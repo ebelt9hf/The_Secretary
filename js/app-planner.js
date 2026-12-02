@@ -1447,6 +1447,12 @@ function refreshOverlayPlannerBlocksIfOpen() {
   const overlay = document.getElementById('note-edit-overlay');
   if (!overlay || overlay.style.display === 'none') return;
   _renderPlannerBlocksForNote(currentNote.id || '');
+  if (typeof renderInspectorPanel === 'function') {
+    const inspector = document.getElementById('overlay-right-panel');
+    if (inspector && inspector.style.display !== 'none') {
+      Promise.resolve(renderInspectorPanel()).catch(() => {});
+    }
+  }
 }
 
 function normalizePlannerEventsStrict(events) {
@@ -1736,7 +1742,11 @@ async function loadPlanner() {
     } else {
       plannerEvents = [];
     }
-    await loadPlannerProposals();
+    try {
+      await loadPlannerProposals();
+    } catch (propErr) {
+      console.warn('Could not load planner proposals during planner load:', propErr);
+    }
     if (typeof plannerLoadState !== 'undefined') {
       plannerLoadState = 'ready';
     } else if (typeof window !== 'undefined') {

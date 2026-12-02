@@ -1,6 +1,6 @@
 // ── Secretary: Note Overlay / Editor ──
 function _getPlannerBlocksSummaryText(noteId) {
-  const plannerReady = typeof plannerLoadState !== 'undefined' ? plannerLoadState === 'ready' : true;
+  const plannerReady = typeof plannerLoadState !== 'undefined' ? (plannerLoadState !== 'loading' && plannerLoadState !== 'idle') : true;
   if (!plannerReady) return '';
   const resolvedNoteId = noteId
     || ((currentNote?.path && typeof getMetaByPath === 'function') ? (getMetaByPath(currentNote.path)?.id || '') : '');
@@ -2815,7 +2815,10 @@ function _renderPlannerBlocksForNote(noteId) {
 
   const resolvedNoteId = noteId
     || ((currentNote?.path && typeof getMetaByPath === 'function') ? (getMetaByPath(currentNote.path)?.id || '') : '');
-  const plannerReady = typeof plannerLoadState !== 'undefined' ? plannerLoadState === 'ready' : true;
+  if (typeof plannerLoadState !== 'undefined' && plannerLoadState === 'idle' && typeof loadPlanner === 'function' && typeof rootHandle !== 'undefined' && rootHandle) {
+    loadPlanner().catch(() => {});
+  }
+  const plannerReady = typeof plannerLoadState !== 'undefined' ? (plannerLoadState !== 'loading' && plannerLoadState !== 'idle') : true;
 
   const linked = (plannerReady && resolvedNoteId && typeof getPlannerEventsForNote === 'function')
     ? getPlannerEventsForNote(resolvedNoteId)
@@ -2914,7 +2917,7 @@ function _renderInspectorBlocAssociatedNotesSection(container) {
   title.textContent = t('editor.inspectorBlocAssociationsTitle') || 'Bloc Associated Notes';
   section.appendChild(title);
 
-  if (!Array.isArray(plannerEvents) || (typeof plannerLoadState !== 'undefined' && plannerLoadState !== 'ready')) {
+  if (!Array.isArray(plannerEvents) || (typeof plannerLoadState !== 'undefined' && (plannerLoadState === 'loading' || plannerLoadState === 'idle'))) {
     const loading = document.createElement('p');
     loading.className = 'inspector-bloc-assoc-loading';
     loading.textContent = t('editor.loadingPlannedBlocks') || 'Loading planned blocks...';

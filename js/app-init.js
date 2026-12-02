@@ -5240,6 +5240,9 @@ async function mountFolder(handle) {
       if (location.hash && location.hash.length > 1) {
         await applyHashState();
       }
+      if (typeof loadPlanner === 'function') {
+        loadPlanner().catch(e => console.warn('Background planner load failed in focused mode:', e));
+      }
       return;
     }
 

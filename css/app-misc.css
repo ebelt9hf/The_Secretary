@@ -1594,8 +1594,8 @@ body.is-electron .daily-review-header [role="button"] {
   pointer-events: auto !important;
 }
 
-body.is-electron.focused-note-mode #overlay-close-note-btn,
-body.is-electron.note-window-standalone #overlay-close-note-btn {
+body.focused-note-mode #overlay-close-note-btn,
+body.note-window-standalone #overlay-close-note-btn {
   display: none !important;
 }
 
