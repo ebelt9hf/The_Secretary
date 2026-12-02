@@ -31,26 +31,29 @@ describe('Workstream & Topic Memory Engine (app-topic-memory.js)', () => {
 
   describe('getWorkstreamMeetings', () => {
     beforeAll(() => {
+      const futureDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+      const pastDate = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+      const otherFutureDate = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
       globalThis.plannerEvents = [
         {
           id: 'evt_1',
           title: 'Sprint Planning: Project Alpha',
           workstream: 'Project Alpha',
-          date: '2026-12-01',
+          date: futureDate,
           startTime: '10:00'
         },
         {
           id: 'evt_2',
           title: 'Architecture Sync',
           major_topic_tags: ['project alpha'],
-          date: '2026-01-10',
+          date: pastDate,
           startTime: '14:00'
         },
         {
           id: 'evt_3',
           title: 'Unrelated Sales Call',
           workstream: 'Sales',
-          date: '2026-12-05',
+          date: otherFutureDate,
           startTime: '11:00'
         }
       ];
