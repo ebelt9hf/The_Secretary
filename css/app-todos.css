@@ -274,6 +274,133 @@ body[data-theme='dark'] .todo-overlay-panel {
   text-overflow: ellipsis;
 }
 
+/* Custom Status Combo-box in Todo Modal */
+.todo-status-combo {
+  position: relative;
+  width: 100%;
+}
+
+.todo-status-combo-trigger {
+  width: 100%;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  cursor: pointer;
+  font-weight: 600;
+  text-align: left;
+  background: var(--input-bg, var(--card-bg));
+  color: var(--text);
+}
+
+.todo-status-combo-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.todo-status-combo[data-status="pending"] .todo-status-combo-trigger .todo-status-combo-icon { color: #6366f1; }
+.todo-status-combo[data-status="wip"] .todo-status-combo-trigger .todo-status-combo-icon { color: #f59e0b; }
+.todo-status-combo[data-status="done"] .todo-status-combo-trigger .todo-status-combo-icon { color: #10b981; }
+.todo-status-combo[data-status="wont_do"] .todo-status-combo-trigger .todo-status-combo-icon { color: #ef4444; }
+
+.todo-status-combo-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.todo-status-combo-chevron {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+  flex-shrink: 0;
+}
+
+.todo-status-combo.is-open .todo-status-combo-chevron {
+  transform: rotate(180deg);
+}
+
+.todo-status-combo-menu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  padding-top: 4px;
+  z-index: 40;
+}
+
+.todo-status-combo.is-open .todo-status-combo-menu,
+.todo-status-combo:focus-within .todo-status-combo-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  padding: 4px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+}
+
+.todo-status-combo-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.todo-status-combo-option:hover {
+  background: color-mix(in srgb, var(--text) 8%, var(--card-bg));
+}
+
+.todo-status-combo-option[data-status="pending"] .todo-status-combo-icon { color: #6366f1; }
+.todo-status-combo-option[data-status="wip"] .todo-status-combo-icon { color: #f59e0b; }
+.todo-status-combo-option[data-status="done"] .todo-status-combo-icon { color: #10b981; }
+.todo-status-combo-option[data-status="wont_do"] .todo-status-combo-icon { color: #ef4444; }
+
+.todo-status-combo-option.active[data-status="pending"] { background: #4f46e5; color: #ffffff; }
+.todo-status-combo-option.active[data-status="wip"] { background: #f59e0b; color: #0f172a; }
+.todo-status-combo-option.active[data-status="done"] { background: #059669; color: #ffffff; }
+.todo-status-combo-option.active[data-status="wont_do"] { background: #dc2626; color: #ffffff; }
+.todo-status-combo-option.active .todo-status-combo-icon { color: currentColor; }
+
+/* Workstream row nested under Description / Context header */
+.todo-context-workstream-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.todo-edit-sublabel {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.todo-context-workstream-row select {
+  flex: 1;
+  min-width: 0;
+}
+
 .todo-modal-title-input::placeholder {
   color: rgba(248, 250, 252, 0.45) !important;
 }
@@ -2563,6 +2690,56 @@ body[data-theme='dark'] .eisenhower-quick-popover {
   border-color: #ef4444;
   font-weight: 700;
   box-shadow: 0 1px 6px rgba(220, 38, 38, 0.4);
+}
+
+.eq-status-done-wrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+}
+
+.eq-status-done-wrap > .eq-status-btn.status-done {
+  width: 100%;
+}
+
+.eq-status-done-wrap.is-wontdo-active > .eq-status-btn.status-done {
+  border-color: rgba(220, 38, 38, 0.65);
+  color: #ef4444;
+}
+
+.eq-status-done-submenu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  right: 0;
+  min-width: 100%;
+  padding-top: 4px;
+  z-index: 30;
+}
+
+.eq-status-done-wrap:hover .eq-status-done-submenu,
+.eq-status-done-wrap:focus-within .eq-status-done-submenu {
+  display: block;
+}
+
+.eq-status-done-submenu .eq-status-btn.status-wontdo {
+  width: 100%;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+  padding: 6px 10px;
+}
+
+.eq-status-done-submenu .eq-status-btn.status-wontdo:hover {
+  background: rgba(220, 38, 38, 0.14);
+  color: #ef4444;
+  border-color: rgba(220, 38, 38, 0.45);
+}
+
+.eq-status-done-submenu .eq-status-btn.active.status-wontdo {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #ef4444;
 }
 
 .todo-board-card-wontdo {

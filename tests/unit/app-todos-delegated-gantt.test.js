@@ -529,6 +529,80 @@ describe('Delegated Tasks & Gantt Timeline View', () => {
       expect(cardAfterHide).toBeNull();
     });
 
+    it('keeps Gantt hover card open when moving cursor onto the card and closes after leaving the card', () => {
+      vi.useFakeTimers();
+      try {
+        const task = {
+          id: 't-hover-keep-open',
+          title: 'Interactive Hover Task',
+          owner: 'Alice',
+          ownerId: 'alice',
+          isDelegated: true,
+          dueDate: '2026-09-30'
+        };
+        global.todosManifest = [task];
+        global.getTodoById = (id) => global.todosManifest.find(x => x.id === id);
+
+        const fakeEvent = {
+          currentTarget: {
+            getBoundingClientRect: () => ({ left: 200, top: 150, width: 100, height: 30 })
+          }
+        };
+
+        showGanttHoverCard(fakeEvent, 't-hover-keep-open', true);
+        const card = document.getElementById('gantt-hover-card');
+        expect(card).not.toBeNull();
+
+        // Simulate cursor leaving the Gantt bar toward the hover card
+        hideGanttHoverCard(false);
+        vi.advanceTimersByTime(100);
+        expect(document.getElementById('gantt-hover-card')).not.toBeNull();
+
+        // Simulate cursor entering the hover card before the grace delay expires
+        card.dispatchEvent(new MouseEvent('mouseenter'));
+        vi.advanceTimersByTime(500);
+        expect(document.getElementById('gantt-hover-card')).not.toBeNull();
+        expect(card.style.opacity).not.toBe('0');
+
+        // Simulate cursor leaving the hover card -> should close after grace delay + fade
+        card.dispatchEvent(new MouseEvent('mouseleave'));
+        vi.advanceTimersByTime(400);
+        expect(document.getElementById('gantt-hover-card')).toBeNull();
+      } finally {
+        hideGanttHoverCard(true);
+        vi.useRealTimers();
+      }
+    });
+
+    it('dismisses Gantt hover card immediately when clicking Done action button', () => {
+      const task = {
+        id: 't-hover-done-btn',
+        title: 'Complete From Hover',
+        owner: 'Alice',
+        ownerId: 'alice',
+        isDelegated: true,
+        dueDate: '2026-09-30'
+      };
+      global.todosManifest = [task];
+      global.getTodoById = (id) => global.todosManifest.find(x => x.id === id);
+
+      const fakeEvent = {
+        currentTarget: {
+          getBoundingClientRect: () => ({ left: 200, top: 150, width: 100, height: 30 })
+        }
+      };
+
+      showGanttHoverCard(fakeEvent, 't-hover-done-btn', true);
+      const card = document.getElementById('gantt-hover-card');
+      expect(card).not.toBeNull();
+
+      const doneBtn = card.querySelector('.ghc-btn');
+      expect(doneBtn).not.toBeNull();
+      expect(doneBtn.getAttribute('onclick')).toContain('hideGanttHoverCard(true)');
+      hideGanttHoverCard(true);
+      expect(document.getElementById('gantt-hover-card')).toBeNull();
+    });
+
     it('switches time scale and scope state triggers rerender', () => {
       global.renderTodosBoard = vi.fn();
       setGanttTimeScale('12w');

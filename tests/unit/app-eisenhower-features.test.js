@@ -320,8 +320,12 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
 
   describe('Eisenhower Matrix Draft Todo Dot and Drag-to-Create', () => {
     let openedDialogOpts = null;
+    let originalOpenNewTodoDialog = null;
 
     beforeEach(() => {
+      if (!originalOpenNewTodoDialog) {
+        originalOpenNewTodoDialog = global.openNewTodoDialog;
+      }
       openedDialogOpts = null;
       global.openNewTodoDialog = (opts) => {
         openedDialogOpts = opts;
@@ -447,6 +451,74 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       expect(document.getElementById('eisenhower-draft-dot')).toBeNull();
     });
+
+    it('opens new todo modal with typed character as title when typing after clicking a location', () => {
+      const canvas = document.getElementById('eisenhower-map-canvas');
+
+      // Click at x=100 (20%), y=120 (30%) -> Q1
+      canvas.dispatchEvent(new MouseEvent('pointerdown', { clientX: 100, clientY: 120, bubbles: true }));
+      window.dispatchEvent(new MouseEvent('pointerup', { clientX: 100, clientY: 120, bubbles: true }));
+
+      const draftDot = document.getElementById('eisenhower-draft-dot');
+      expect(draftDot).not.toBeNull();
+
+      // Start typing 'B'
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'B', bubbles: true }));
+
+      expect(openedDialogOpts).not.toBeNull();
+      expect(openedDialogOpts.title).toBe('B');
+      expect(openedDialogOpts.eisenhowerQuadrant).toBe('Q1');
+      expect(openedDialogOpts.priority).toBe('High');
+      expect(openedDialogOpts.eisenhowerX).toBe(20);
+      expect(openedDialogOpts.eisenhowerY).toBe(30);
+      expect(document.getElementById('eisenhower-draft-dot')).toBeNull();
+    });
+
+    it('does not open new todo modal when typing inside an existing input while draft dot is present', () => {
+      const canvas = document.getElementById('eisenhower-map-canvas');
+      createOrUpdateEisenhowerDraftDot(canvas, 20, 30);
+
+      const input = document.createElement('input');
+      document.body.appendChild(input);
+      input.focus();
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+
+      expect(openedDialogOpts).toBeNull();
+      expect(document.getElementById('eisenhower-draft-dot')).not.toBeNull();
+      input.remove();
+    });
+
+    it('synchronously focuses title input with initial typed text when openNewTodoDialog opens', () => {
+      global.openNewTodoDialog = originalOpenNewTodoDialog;
+      document.body.innerHTML += `
+        <div id="todo-edit-overlay" style="display:none;">
+          <input id="todo-edit-title" type="text" readonly />
+          <select id="todo-edit-quadrant"><option value="Q1">Q1</option><option value="Q2">Q2</option></select>
+          <select id="todo-edit-workstream"></select>
+          <textarea id="todo-edit-context"></textarea>
+        </div>
+      `;
+
+      try {
+        openNewTodoDialog({
+          priority: 'High',
+          eisenhowerQuadrant: 'Q1',
+          eisenhowerX: 20,
+          eisenhowerY: 30,
+          title: 'B',
+          focusTitle: true
+        });
+
+        const overlay = document.getElementById('todo-edit-overlay');
+        const titleInp = document.getElementById('todo-edit-title');
+        expect(overlay.style.display).toBe('flex');
+        expect(titleInp.value).toBe('B');
+        expect(titleInp.readOnly).toBe(false);
+        expect(document.activeElement).toBe(titleInp);
+      } finally {
+        global.openNewTodoDialog = originalOpenNewTodoDialog;
+      }
+    });
   });
 
   describe('Eisenhower Matrix UI Tooltips & Keyboard Accessibility', () => {
@@ -539,6 +611,40 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
       expect(btnRule).toContain('height: 34px;');
       expect(inputRule).toContain('border-radius: var(--radius-sm, 6px);');
       expect(btnRule).toContain('border-radius: var(--radius-sm, 6px);');
+    });
+
+    it('renders 3 primary status options in Eisenhower popover with Won\'t Do nested under Done and SVG icons', () => {
+      document.body.innerHTML = '<div id="swimlane-board"></div>';
+      global.todosManifest = [
+        { id: 't-pop', title: 'Popover Task', ownerId: 'me', priority: 'High', eisenhowerQuadrant: 'Q1', eisenhowerX: 20, eisenhowerY: 20 }
+      ];
+
+      showEisenhowerQuickActionPopover(null, 't-pop', null);
+      const popover = document.querySelector('.eisenhower-quick-popover');
+      expect(popover).not.toBeNull();
+
+      const strip = popover.querySelector('.eq-status-strip');
+      expect(strip).not.toBeNull();
+      expect(strip.children.length).toBe(3);
+      expect(strip.querySelector('#eq-status-pending')).not.toBeNull();
+      expect(strip.querySelector('#eq-status-wip')).not.toBeNull();
+
+      const doneWrap = strip.querySelector('.eq-status-done-wrap');
+      expect(doneWrap).not.toBeNull();
+      expect(doneWrap.querySelector('#eq-status-done')).not.toBeNull();
+
+      const submenu = doneWrap.querySelector('.eq-status-done-submenu');
+      expect(submenu).not.toBeNull();
+      const wontDoBtn = submenu.querySelector('#eq-status-wontdo');
+      expect(wontDoBtn).not.toBeNull();
+
+      expect(strip.querySelector('#eq-status-pending svg')).not.toBeNull();
+      expect(strip.querySelector('#eq-status-wip svg')).not.toBeNull();
+      expect(strip.querySelector('#eq-status-done svg')).not.toBeNull();
+      expect(wontDoBtn.querySelector('svg')).not.toBeNull();
+      expect(strip.textContent).not.toMatch(/[📋⏳✅🚫]/);
+
+      closeEisenhowerQuickActionPopover(true);
     });
   });
 });

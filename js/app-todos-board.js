@@ -1448,6 +1448,16 @@ async function openNewTodoDialog(options = {}) {
   const titleInp = document.getElementById('todo-edit-title');
   if (titleInp) titleInp.value = title;
 
+  overlay.style.display = 'flex';
+  setTodoOverlayBusy(false);
+
+  if (focusTitle && titleInp) {
+    enableTodoModalTitleEdit();
+  } else if (titleInp) {
+    titleInp.readOnly = true;
+    titleInp.classList.remove('is-editing');
+  }
+
   const quadSel = document.getElementById('todo-edit-quadrant');
   if (quadSel) quadSel.value = _todoModalQuadrant;
 
@@ -1492,16 +1502,6 @@ async function openNewTodoDialog(options = {}) {
 
   const deleteBtn = document.getElementById('todo-edit-delete-btn');
   if (deleteBtn) deleteBtn.style.display = 'none';
-
-  overlay.style.display = 'flex';
-  setTodoOverlayBusy(false);
-
-  if (focusTitle && titleInp) {
-    enableTodoModalTitleEdit();
-  } else if (titleInp) {
-    titleInp.readOnly = true;
-    titleInp.classList.remove('is-editing');
-  }
 }
 
 function enableTodoModalTitleEdit() {
@@ -1509,10 +1509,15 @@ function enableTodoModalTitleEdit() {
   if (!titleInp) return;
   titleInp.readOnly = false;
   titleInp.classList.add('is-editing');
+  titleInp.focus();
+  const len = (titleInp.value || '').length;
+  try { titleInp.setSelectionRange(len, len); } catch (e) {}
   setTimeout(() => {
-    titleInp.focus();
-    const len = (titleInp.value || '').length;
-    try { titleInp.setSelectionRange(len, len); } catch (e) {}
+    if (typeof document !== 'undefined' && document.activeElement !== titleInp) {
+      titleInp.focus();
+      const curLen = (titleInp.value || '').length;
+      try { titleInp.setSelectionRange(curLen, curLen); } catch (e) {}
+    }
   }, 0);
 }
 window.enableTodoModalTitleEdit = enableTodoModalTitleEdit;
@@ -1603,26 +1608,99 @@ function clearTodoDueDate() {
   updateTodoDueDateDisplay('');
 }
 
+function getTodoStatusIconSvg(status, size = 14) {
+  const s = String(status || 'pending').toLowerCase();
+  if (s === 'wip') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8" fill="currentColor" stroke="none"/></svg>`;
+  }
+  if (s === 'done') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`;
+  }
+  if (s === 'wont_do') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>`;
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
+}
+window.getTodoStatusIconSvg = getTodoStatusIconSvg;
+
+function openTodoStatusCombo() {
+  const combo = document.getElementById('todo-status-combo');
+  const trigger = document.getElementById('todo-status-combo-trigger');
+  if (combo) combo.classList.add('is-open');
+  if (trigger) trigger.setAttribute('aria-expanded', 'true');
+}
+window.openTodoStatusCombo = openTodoStatusCombo;
+
+function closeTodoStatusCombo() {
+  const combo = document.getElementById('todo-status-combo');
+  const trigger = document.getElementById('todo-status-combo-trigger');
+  if (combo) combo.classList.remove('is-open');
+  if (trigger) trigger.setAttribute('aria-expanded', 'false');
+}
+window.closeTodoStatusCombo = closeTodoStatusCombo;
+
+function toggleTodoStatusCombo(event) {
+  if (event) event.stopPropagation();
+  const combo = document.getElementById('todo-status-combo');
+  if (!combo) return;
+  if (combo.classList.contains('is-open')) {
+    closeTodoStatusCombo();
+  } else {
+    openTodoStatusCombo();
+  }
+}
+window.toggleTodoStatusCombo = toggleTodoStatusCombo;
+
+function selectTodoModalStatus(status) {
+  setTodoModalStatus(status);
+  closeTodoStatusCombo();
+}
+window.selectTodoModalStatus = selectTodoModalStatus;
+
 function setTodoModalStatus(status) {
   _todoModalStatus = status || 'pending';
   const statusSelect = document.getElementById('todo-edit-status');
+  const tooltipKeyMap = {
+    pending: 'todo.statusPendingTooltip',
+    wip: 'todo.statusWipTooltip',
+    done: 'todo.statusDoneTooltip',
+    wont_do: 'todo.statusWontDoTooltip'
+  };
+  const labelKeyMap = {
+    pending: { key: 'todo.statusPending', fallback: 'Pending' },
+    wip: { key: 'todo.statusInProgress', fallback: 'In Progress' },
+    done: { key: 'todo.statusDone', fallback: 'Done' },
+    wont_do: { key: 'todo.statusWontDo', fallback: "Won't Do" }
+  };
+  const tKey = tooltipKeyMap[_todoModalStatus] || 'todo.statusPendingTooltip';
+  const translatedTitle = (typeof t === 'function' && t(tKey) !== tKey) ? t(tKey) : '';
+
   if (statusSelect) {
     statusSelect.value = _todoModalStatus;
     statusSelect.setAttribute('data-status', _todoModalStatus);
-    const tooltipKeyMap = {
-      pending: 'todo.statusPendingTooltip',
-      wip: 'todo.statusWipTooltip',
-      done: 'todo.statusDoneTooltip',
-      wont_do: 'todo.statusWontDoTooltip'
-    };
-    const tKey = tooltipKeyMap[_todoModalStatus] || 'todo.statusPendingTooltip';
-    if (typeof t === 'function') {
-      const translatedTitle = t(tKey);
-      if (translatedTitle && translatedTitle !== tKey) {
-        statusSelect.title = translatedTitle;
-      }
-    }
+    if (translatedTitle) statusSelect.title = translatedTitle;
   }
+
+  const combo = document.getElementById('todo-status-combo');
+  if (combo) {
+    combo.setAttribute('data-status', _todoModalStatus);
+    const iconEl = document.getElementById('todo-status-combo-icon');
+    if (iconEl) iconEl.innerHTML = getTodoStatusIconSvg(_todoModalStatus, 14);
+    const labelEl = document.getElementById('todo-status-combo-label');
+    const lblMeta = labelKeyMap[_todoModalStatus] || labelKeyMap.pending;
+    if (labelEl) {
+      labelEl.textContent = (typeof t === 'function' && t(lblMeta.key) !== lblMeta.key) ? t(lblMeta.key) : lblMeta.fallback;
+    }
+    const trigger = document.getElementById('todo-status-combo-trigger');
+    if (trigger && translatedTitle) trigger.title = translatedTitle;
+    combo.querySelectorAll('.todo-status-combo-option').forEach(opt => {
+      const optStatus = opt.getAttribute('data-status');
+      opt.classList.toggle('active', optStatus === _todoModalStatus);
+      const optIcon = opt.querySelector('.todo-status-combo-icon');
+      if (optIcon) optIcon.innerHTML = getTodoStatusIconSvg(optStatus, 14);
+    });
+  }
+
   const group = document.getElementById('todo-status-segmented-group');
   if (group) {
     group.querySelectorAll('.todo-status-seg-btn').forEach(btn => {
@@ -2998,28 +3076,76 @@ window.buildGanttHoverCardData = buildGanttHoverCardData;
 
 let _ganttHoverCardEl = null;
 let _ganttHoverTimeout = null;
+let _ganttHideTimeout = null;
+let _ganttFadeTimeout = null;
 let _isGanttDragging = false;
+
+function cancelGanttHoverHide() {
+  if (_ganttHideTimeout) {
+    clearTimeout(_ganttHideTimeout);
+    _ganttHideTimeout = null;
+  }
+  if (_ganttFadeTimeout) {
+    clearTimeout(_ganttFadeTimeout);
+    _ganttFadeTimeout = null;
+  }
+  const activeCard = _ganttHoverCardEl || (typeof document !== 'undefined' ? document.getElementById('gantt-hover-card') : null);
+  if (activeCard) {
+    _ganttHoverCardEl = activeCard;
+    activeCard.style.opacity = '1';
+    activeCard.style.transform = 'translateY(0) scale(1)';
+  }
+}
+
+function attachGanttHoverCardEvents(card) {
+  if (!card) return;
+  card.addEventListener('mouseenter', () => {
+    cancelGanttHoverHide();
+  });
+  card.addEventListener('mouseleave', () => {
+    hideGanttHoverCard(false);
+  });
+}
 
 function hideGanttHoverCard(immediate = false) {
   if (_ganttHoverTimeout) {
     clearTimeout(_ganttHoverTimeout);
     _ganttHoverTimeout = null;
   }
-  if (_ganttHoverCardEl) {
-    const el = _ganttHoverCardEl;
-    if (immediate) {
-      if (el && el.parentNode) el.remove();
-    } else {
-      el.style.opacity = '0';
-      el.style.transform = 'translateY(4px) scale(0.98)';
-      setTimeout(() => {
-        if (el && el.parentNode) {
-          el.remove();
-        }
-      }, 150);
-    }
-    _ganttHoverCardEl = null;
+  if (_ganttHideTimeout) {
+    clearTimeout(_ganttHideTimeout);
+    _ganttHideTimeout = null;
   }
+  if (_ganttFadeTimeout) {
+    clearTimeout(_ganttFadeTimeout);
+    _ganttFadeTimeout = null;
+  }
+
+  if (immediate) {
+    const el = _ganttHoverCardEl || (typeof document !== 'undefined' ? document.getElementById('gantt-hover-card') : null);
+    if (el && el.parentNode) el.remove();
+    _ganttHoverCardEl = null;
+    return;
+  }
+
+  if (!_ganttHoverCardEl) return;
+
+  _ganttHideTimeout = setTimeout(() => {
+    _ganttHideTimeout = null;
+    const el = _ganttHoverCardEl;
+    if (!el) return;
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(4px) scale(0.98)';
+    _ganttFadeTimeout = setTimeout(() => {
+      _ganttFadeTimeout = null;
+      if (el && el.parentNode) {
+        el.remove();
+      }
+      if (_ganttHoverCardEl === el) {
+        _ganttHoverCardEl = null;
+      }
+    }, 150);
+  }, 220);
 }
 window.hideGanttHoverCard = hideGanttHoverCard;
 
@@ -3027,10 +3153,16 @@ function showGanttHoverCard(event, todoId, immediate = false) {
   if (_isGanttDragging) return;
   if (_ganttHoverTimeout) clearTimeout(_ganttHoverTimeout);
 
+  if (!immediate && _ganttHoverCardEl && _ganttHoverCardEl.dataset && _ganttHoverCardEl.dataset.todoId === todoId && !_ganttHoverCardEl.classList.contains('ghc-milestone-card')) {
+    cancelGanttHoverHide();
+    return;
+  }
+
   const targetEl = event.currentTarget || event.target;
 
   const renderCard = () => {
     if (_isGanttDragging) return;
+    cancelGanttHoverHide();
     const todo = typeof getTodoById === 'function' ? getTodoById(todoId) : (todosManifest || []).find(x => x && x.id === todoId);
     if (!todo) return;
     const data = buildGanttHoverCardData(todo);
@@ -3041,6 +3173,8 @@ function showGanttHoverCard(event, todoId, immediate = false) {
     const card = document.createElement('div');
     card.id = 'gantt-hover-card';
     card.className = 'gantt-hover-card';
+    card.dataset.todoId = todoId;
+    attachGanttHoverCardEvents(card);
 
     let updatesHtml = '';
     if (data.updates.length > 0) {
@@ -3128,15 +3262,15 @@ function showGanttHoverCard(event, todoId, immediate = false) {
       ${checklistHtml}
       ${updatesHtml}
       <div class="ghc-actions-row">
-        <button type="button" class="ghc-btn" onclick="hideGanttHoverCard();toggleTodoDoneFromGantt('${escA(data.id)}')" title="${escA(t('todo.markDoneTooltip') || 'Mark completed')}">
+        <button type="button" class="ghc-btn" onclick="hideGanttHoverCard(true);toggleTodoDoneFromGantt('${escA(data.id)}')" title="${escA(t('todo.markDoneTooltip') || 'Mark completed')}">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
           <span>${escH(t('todo.done') || 'Done')}</span>
         </button>
-        <button type="button" class="ghc-btn" onclick="hideGanttHoverCard();openQuickUpdatePopover('${escA(data.id)}', event)" title="${escA(t('todo.quickUpdateTooltip') || 'Log checkpoint')}">
+        <button type="button" class="ghc-btn" onclick="hideGanttHoverCard(true);openQuickUpdatePopover('${escA(data.id)}', event)" title="${escA(t('todo.quickUpdateTooltip') || 'Log checkpoint')}">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
           <span>${escH(t('todo.quickUpdateTitle') || 'Log Checkpoint')}</span>
         </button>
-        <button type="button" class="ghc-btn" onclick="hideGanttHoverCard();openTodoOverlay('${escA(data.id)}')" title="${escA(t('todo.editTodoTooltip') || 'Edit full details')}">
+        <button type="button" class="ghc-btn" onclick="hideGanttHoverCard(true);openTodoOverlay('${escA(data.id)}')" title="${escA(t('todo.editTodoTooltip') || 'Edit full details')}">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
           <span>${escH(t('common.edit') || 'Edit')}</span>
         </button>
@@ -3181,9 +3315,15 @@ function showGanttMilestoneHoverCard(event, todoId, updateIdx) {
   if (_isGanttDragging) return;
   if (_ganttHoverTimeout) clearTimeout(_ganttHoverTimeout);
 
+  if (_ganttHoverCardEl && _ganttHoverCardEl.dataset && _ganttHoverCardEl.dataset.todoId === todoId && _ganttHoverCardEl.dataset.updateIdx === String(updateIdx) && _ganttHoverCardEl.classList.contains('ghc-milestone-card')) {
+    cancelGanttHoverHide();
+    return;
+  }
+
   const targetEl = event.currentTarget || event.target;
   _ganttHoverTimeout = setTimeout(() => {
     if (_isGanttDragging) return;
+    cancelGanttHoverHide();
     const todo = typeof getTodoById === 'function' ? getTodoById(todoId) : (todosManifest || []).find(x => x && x.id === todoId);
     if (!todo || !Array.isArray(todo.updates) || !todo.updates[updateIdx]) return;
     const u = todo.updates[updateIdx];
@@ -3193,6 +3333,9 @@ function showGanttMilestoneHoverCard(event, todoId, updateIdx) {
     const card = document.createElement('div');
     card.id = 'gantt-hover-card';
     card.className = 'gantt-hover-card ghc-milestone-card';
+    card.dataset.todoId = todoId;
+    card.dataset.updateIdx = String(updateIdx);
+    attachGanttHoverCardEvents(card);
 
     const uType = u.type || 'general_update';
     let typeLabel = t('todo.updateTypeGeneral') || 'Progress update';
@@ -3266,7 +3409,7 @@ function initGanttDragAndResize() {
 
       e.preventDefault();
       e.stopPropagation();
-      hideGanttHoverCard();
+      hideGanttHoverCard(true);
       _isGanttDragging = true;
 
       const timelineCol = barEl.closest('.delegated-timeline-col');
@@ -4146,6 +4289,33 @@ function removeEisenhowerDraftDot() {
 }
 window.removeEisenhowerDraftDot = removeEisenhowerDraftDot;
 
+function openNewTodoFromDraftDot(initialTitle = '') {
+  const curX = _draftDotX;
+  const curY = _draftDotY;
+  const curQuad = (typeof EisenhowerUtils !== 'undefined' && EisenhowerUtils.getQuadrantFromCoords)
+    ? EisenhowerUtils.getQuadrantFromCoords(curX, curY)
+    : (curX < 50 ? (curY < 50 ? 'Q1' : 'Q3') : (curY < 50 ? 'Q2' : 'Q4'));
+  const curPri = (typeof EisenhowerUtils !== 'undefined' && EisenhowerUtils.getPriorityForQuadrant)
+    ? EisenhowerUtils.getPriorityForQuadrant(curQuad)
+    : (curQuad === 'Q1' ? 'High' : curQuad === 'Q2' ? 'Medium' : 'Low');
+  removeEisenhowerDraftDot();
+  openNewTodoDialog({
+    priority: curPri,
+    eisenhowerQuadrant: curQuad,
+    eisenhowerX: Math.round(curX * 10) / 10,
+    eisenhowerY: Math.round(curY * 10) / 10,
+    title: initialTitle
+  });
+}
+
+function isEditableKeyTarget(el) {
+  if (!el || typeof el.tagName !== 'string') return false;
+  const tag = el.tagName.toUpperCase();
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (el.isContentEditable) return true;
+  return false;
+}
+
 function createOrUpdateEisenhowerDraftDot(canvas, pctX, pctY) {
   const minPct = (typeof EisenhowerUtils !== 'undefined' && EisenhowerUtils.MIN_SCATTER_PCT) ? EisenhowerUtils.MIN_SCATTER_PCT : 6;
   const maxPct = (typeof EisenhowerUtils !== 'undefined' && EisenhowerUtils.MAX_SCATTER_PCT) ? EisenhowerUtils.MAX_SCATTER_PCT : 94;
@@ -4174,21 +4344,12 @@ function createOrUpdateEisenhowerDraftDot(canvas, pctX, pctY) {
     _eisenhowerDraftDot.onkeydown = (ev) => {
       if (ev.key === 'Enter' || ev.key === ' ') {
         ev.preventDefault();
-        const curX = _draftDotX;
-        const curY = _draftDotY;
-        const curQuad = (typeof EisenhowerUtils !== 'undefined' && EisenhowerUtils.getQuadrantFromCoords)
-          ? EisenhowerUtils.getQuadrantFromCoords(curX, curY)
-          : (curX < 50 ? (curY < 50 ? 'Q1' : 'Q3') : (curY < 50 ? 'Q2' : 'Q4'));
-        const curPri = (typeof EisenhowerUtils !== 'undefined' && EisenhowerUtils.getPriorityForQuadrant)
-          ? EisenhowerUtils.getPriorityForQuadrant(curQuad)
-          : (curQuad === 'Q1' ? 'High' : curQuad === 'Q2' ? 'Medium' : 'Low');
-        removeEisenhowerDraftDot();
-        openNewTodoDialog({
-          priority: curPri,
-          eisenhowerQuadrant: curQuad,
-          eisenhowerX: Math.round(curX * 10) / 10,
-          eisenhowerY: Math.round(curY * 10) / 10
-        });
+        ev.stopPropagation();
+        openNewTodoFromDraftDot('');
+      } else if (!ev.ctrlKey && !ev.metaKey && !ev.altKey && ev.key && ev.key.length === 1) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openNewTodoFromDraftDot(ev.key);
       }
     };
     canvas.appendChild(_eisenhowerDraftDot);
@@ -4592,8 +4753,11 @@ function initScatterplotDragAndDrop() {
         });
 
       } else {
-        // First click on empty location: keep draft dot visible on canvas
+        // First click on empty location: keep draft dot visible on canvas and focus it
         activeDot.classList.remove('dragging');
+        if (typeof activeDot.focus === 'function') {
+          try { activeDot.focus({ preventScroll: true }); } catch (_) { activeDot.focus(); }
+        }
       }
 
       activeDot = null;
@@ -4742,6 +4906,16 @@ function initScatterplotDragAndDrop() {
         closeQuadrantDetailOverlay();
         closeEisenhowerQuickActionPopover();
         removeEisenhowerDraftDot();
+        return;
+      }
+      if (_eisenhowerDraftDot && _eisenhowerDraftDot.parentElement) {
+        if (isEditableKeyTarget(ev.target) || isEditableKeyTarget(document.activeElement)) return;
+        const todoOverlay = document.getElementById('todo-edit-overlay');
+        if (todoOverlay && todoOverlay.style.display === 'flex') return;
+        if (!ev.ctrlKey && !ev.metaKey && !ev.altKey && ev.key && ev.key.length === 1 && ev.key !== ' ') {
+          ev.preventDefault();
+          openNewTodoFromDraftDot(ev.key);
+        }
       }
     });
     
@@ -5137,17 +5311,21 @@ function showEisenhowerQuickActionPopover(e, todoId, targetEl) {
     ` : ''}
     <div class="eq-status-strip">
       <button type="button" class="eq-status-btn status-pending${isPending ? ' active' : ''}" id="eq-status-pending" title="${escA(t('todo.quickStatusPendingTooltip') || 'Set task status to Pending (To Do)')}">
-        📋 ${escH(t('todo.quickStatusPending') || 'Pending')}
+        ${getTodoStatusIconSvg('pending', 13)} <span>${escH(t('todo.quickStatusPending') || 'Pending')}</span>
       </button>
       <button type="button" class="eq-status-btn status-wip${isWip ? ' active' : ''}" id="eq-status-wip" title="${escA(t('todo.quickStatusWipTooltip') || 'Set task status to Work in Progress (WIP)')}">
-        ⏳ ${escH(t('todo.quickStatusWip') || 'In Progress')}
+        ${getTodoStatusIconSvg('wip', 13)} <span>${escH(t('todo.quickStatusWip') || 'In Progress')}</span>
       </button>
-      <button type="button" class="eq-status-btn status-done${isDone ? ' active' : ''}" id="eq-status-done" title="${escA(t('todo.quickStatusDoneTooltip') || 'Mark this task as completed')}">
-        ✅ ${escH(t('todo.quickStatusDone') || 'Done')}
-      </button>
-      <button type="button" class="eq-status-btn status-wontdo${isWontDo ? ' active' : ''}" id="eq-status-wontdo" title="${escA(t('todo.quickStatusWontDoTooltip') || "Set task status to Won't Do")}">
-        🚫 ${escH(t('todo.statusWontDo') || "Won't Do")}
-      </button>
+      <div class="eq-status-done-wrap${isWontDo ? ' is-wontdo-active' : ''}">
+        <button type="button" class="eq-status-btn status-done${isDone ? ' active' : ''}" id="eq-status-done" title="${escA(t('todo.quickStatusDoneTooltip') || 'Mark this task as completed')}">
+          ${getTodoStatusIconSvg('done', 13)} <span>${escH(t('todo.quickStatusDone') || 'Done')}</span>
+        </button>
+        <div class="eq-status-done-submenu">
+          <button type="button" class="eq-status-btn status-wontdo${isWontDo ? ' active' : ''}" id="eq-status-wontdo" title="${escA(t('todo.quickStatusWontDoTooltip') || "Set task status to Won't Do")}">
+            ${getTodoStatusIconSvg('wont_do', 13)} <span>${escH(t('todo.statusWontDo') || "Won't Do")}</span>
+          </button>
+        </div>
+      </div>
     </div>
     <div class="eq-popover-actions">
       <button type="button" class="eq-action-btn-main" id="eq-edit-btn" title="${escA(t('todo.editTodoTooltip') || 'Open full modal to edit task details')}">

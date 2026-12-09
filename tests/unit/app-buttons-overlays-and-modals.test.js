@@ -394,6 +394,27 @@ describe('UI Buttons - Todo Edit Overlay & Interactive Matrix Picker', () => {
       expect(globalThis.enableTodoModalTitleEdit).toHaveBeenCalledTimes(1);
     });
 
+    it('renders status combo-box with hover/click menu and places workstream under Description / Context header', () => {
+      const combo = document.getElementById('todo-status-combo');
+      expect(combo).not.toBeNull();
+      expect(combo.getAttribute('data-status')).toBe('pending');
+      expect(document.getElementById('todo-status-combo-trigger')).not.toBeNull();
+      const menu = document.getElementById('todo-status-combo-menu');
+      expect(menu).not.toBeNull();
+      const optionStatuses = Array.from(menu.querySelectorAll('.todo-status-combo-option')).map(el => el.getAttribute('data-status'));
+      expect(optionStatuses).toEqual(['pending', 'wip', 'done', 'wont_do']);
+
+      // Workstream field is placed after Description / Context label and before #todo-edit-context
+      const contextEl = document.getElementById('todo-edit-context');
+      const workstreamEl = document.getElementById('todo-edit-workstream');
+      const contextField = contextEl.closest('.todo-edit-field');
+      const contextLabel = contextField.querySelector('label[for="todo-edit-context"]');
+      expect(contextLabel).not.toBeNull();
+      expect(contextField.contains(workstreamEl)).toBe(true);
+      expect(contextLabel.compareDocumentPosition(workstreamEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(workstreamEl.compareDocumentPosition(contextEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
     it('handles add checklist item button', () => {
       const addChecklistBtn = document.querySelector('button[data-i18n="todo.addChecklistBtn"]');
       globalThis.addTodoChecklistItemFromUI = vi.fn();
