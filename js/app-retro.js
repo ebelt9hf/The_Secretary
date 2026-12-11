@@ -159,8 +159,35 @@ function renderRetroColumn({ id, title, icon, badgeCount = 0, emptyText = '', co
 
 // ── Action Handlers ──
 
+window.getRetroWeekBounds = getRetroWeekBounds;
+window.retroComputeTimeAllocation = retroComputeTimeAllocation;
+window.retroCategorizeEvent = retroCategorizeEvent;
+window.retroHoursBetween = retroHoursBetween;
+window.scanWeekHighlights = scanWeekHighlights;
+window.getRetroRuntimeSnapshot = function() {
+  return {
+    manifest: typeof manifest !== 'undefined' && Array.isArray(manifest) ? manifest : (window.manifest || []),
+    todosManifest: typeof todosManifest !== 'undefined' && Array.isArray(todosManifest) ? todosManifest : (window.todosManifest || []),
+    plannerEvents: typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents) ? plannerEvents : (window.plannerEvents || []),
+    settings: typeof settings !== 'undefined' ? settings : (window.settings || null),
+    getTodoQuadrant: typeof getTodoQuadrant === 'function' ? getTodoQuadrant : window.getTodoQuadrant,
+    isDailyReviewDateReviewed: typeof isDailyReviewDateReviewed === 'function' ? isDailyReviewDateReviewed : window.isDailyReviewDateReviewed,
+    getCoveringOooEvent: typeof getCoveringOooEvent === 'function' ? getCoveringOooEvent : window.getCoveringOooEvent,
+    formatLocalDateValue: typeof formatLocalDateValue === 'function' ? formatLocalDateValue : window.formatLocalDateValue,
+    parseNoteHTML: typeof parseNoteHTML === 'function' ? parseNoteHTML : window.parseNoteHTML,
+    openTodoOverlay: typeof openTodoOverlay === 'function' ? openTodoOverlay : window.openTodoOverlay,
+    openNoteOverlay: typeof openNoteOverlay === 'function' ? openNoteOverlay : window.openNoteOverlay,
+    selectPlannerEvent: typeof selectPlannerEvent === 'function' ? selectPlannerEvent : window.selectPlannerEvent,
+    _getDayCapacity: typeof _getDayCapacity === 'function' ? _getDayCapacity : window._getDayCapacity,
+  };
+};
+
 window.renderRetroPanel = renderRetroPanel;
 window.navigateRetroWeek = function(offset) {
+  if (typeof window !== 'undefined' && window.__secretaryRetroBridge && typeof window.__secretaryRetroBridge.navigateRetroWeek === 'function') {
+    window.__secretaryRetroBridge.navigateRetroWeek(offset);
+    return;
+  }
   if (offset === 0) {
     selectedRetroDate = new Date();
   } else {
@@ -381,6 +408,9 @@ let _retroRenderInProgress = false;
 let _retroRenderPending = false;
 
 async function renderRetroPanel(options = {}) {
+  if (typeof window !== 'undefined' && window.__secretaryRetroBridge && typeof window.__secretaryRetroBridge.renderRetroPanel === 'function') {
+    return window.__secretaryRetroBridge.renderRetroPanel(options);
+  }
   if (_retroRenderInProgress) {
     _retroRenderPending = true;
     return;

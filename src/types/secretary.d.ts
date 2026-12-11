@@ -115,11 +115,91 @@ export interface TrashBinBridgeApi {
   closeModal: () => void;
 }
 
+export interface RetroNoteEntry {
+  id?: string;
+  path: string;
+  title?: string;
+  date?: string;
+  reviewed?: boolean;
+  preview?: string;
+  summary?: string;
+  major_topic_tags?: string[];
+  group_tags?: string[];
+}
+
+export interface RetroTodoEntry {
+  id: string;
+  title: string;
+  priority: string;
+  modified?: string;
+  created?: string;
+  owner?: string;
+  quadrant?: string;
+  isHighPriority?: boolean;
+  assignmentStatus?: string;
+}
+
+export interface RetroPlannerEvent {
+  id: string;
+  title?: string;
+  date?: string;
+  endDate?: string;
+  startTime?: string;
+  endTime?: string;
+  type?: string;
+  allDay?: boolean;
+  todoId?: string;
+}
+
+export interface RetroWeekBounds {
+  weekMonday: Date;
+  weekSunday: Date;
+  weekNumber: number;
+  year: number;
+  weekStr: string;
+  startStr: string;
+  endStr: string;
+  rangeLabel: string;
+  sundayDateStr: string;
+}
+
+export interface RetroTimeAllocation {
+  deep: number;
+  sync: number;
+  call: number;
+  ooo: number;
+  admin: number;
+  total: number;
+}
+
+export interface RetroRuntimeSnapshot {
+  manifest: RetroNoteEntry[];
+  todosManifest: RetroTodoEntry[];
+  plannerEvents: RetroPlannerEvent[];
+  settings: { ui?: { workingDays?: number[]; workEndTime?: string } } | null;
+  getTodoQuadrant?: (todo: RetroTodoEntry) => string;
+  isDailyReviewDateReviewed?: (dateStr: string) => boolean;
+  getCoveringOooEvent?: (dateStr: string) => RetroPlannerEvent | null | undefined;
+  formatLocalDateValue?: (d: Date) => string;
+  parseNoteHTML?: (raw: string) => { title?: string; mainHTML?: string; html?: string };
+  openTodoOverlay?: (id: string) => void;
+  openNoteOverlay?: (path: string) => void;
+  selectPlannerEvent?: (id: string) => void;
+  _getDayCapacity?: (dateStr: string) => { availableMins: number };
+}
+
+export interface RetroBridgeApi {
+  renderRetroPanel: (options?: { isWeekNavigation?: boolean }) => Promise<void> | void;
+  navigateRetroWeek: (offset: number) => void;
+}
+
 declare global {
   interface Window {
     StateBus?: StateBusApi;
     t?: (key: string, vars?: Record<string, string | number> | string) => string;
+    word?: (nounKey: string, count: number) => string;
     getAppLanguage?: () => string;
+    getAppLocale?: (lang?: string) => string;
     StashService?: StashServiceApi;
     QuickStashController?: QuickStashControllerApi;
     KnowledgeGraphViewer?: KnowledgeGraphViewerApi;
@@ -131,11 +211,55 @@ declare global {
       readNoteContent?: (path: string) => Promise<string>;
       getNoteFromCache?: (path: string) => string | null | undefined;
     };
+    DOMPurify?: {
+      sanitize: (html: string) => string;
+    };
+    sanitizeHTML?: (html: string) => string;
     restoreNoteFromTrashUI?: (filename: string) => Promise<void>;
     permanentDeleteTrashUI?: (filename: string) => Promise<void>;
-    emptyTrashFromUI?: () => Promise<void>;
+    emptyTrashFromUI?: ( ) => Promise<void>;
     openTrashBinModal?: () => Promise<void>;
     renderTrashBinList?: () => Promise<void>;
+    manifest?: RetroNoteEntry[];
+    todosManifest?: RetroTodoEntry[];
+    plannerEvents?: RetroPlannerEvent[];
+    settings?: { ui?: { workingDays?: number[]; workEndTime?: string } };
+    selectedRetroDate?: Date;
+    getRetroWeekBounds?: (baseDate: Date) => RetroWeekBounds;
+    retroComputeTimeAllocation?: (events: RetroPlannerEvent[]) => RetroTimeAllocation;
+    retroCategorizeEvent?: (event: RetroPlannerEvent) => 'deep' | 'sync' | 'call' | 'ooo' | 'admin';
+    retroHoursBetween?: (start?: string, end?: string) => number;
+    scanWeekHighlights?: (notes: RetroNoteEntry[]) => Promise<{ highlights: unknown[]; count: number }>;
+    getRetroRuntimeSnapshot?: () => RetroRuntimeSnapshot;
+    renderRetroPanel?: (options?: { isWeekNavigation?: boolean }) => Promise<void> | void;
+    navigateRetroWeek?: (offset: number) => void;
+    freezeRetroAction?: (
+      year: string,
+      week: string,
+      startStr: string,
+      endStr: string,
+      sundayDateStr: string,
+    ) => Promise<void>;
+    startDailyReview?: (dateStr?: string) => void;
+    openTodoOverlay?: (id: string) => void;
+    openNoteOverlay?: (path: string) => void;
+    selectPlannerEvent?: (id: string) => void;
+    isDailyReviewDateReviewed?: (dateStr: string) => boolean;
+    getCoveringOooEvent?: (dateStr: string) => RetroPlannerEvent | null | undefined;
+    getTodoQuadrant?: (todo: RetroTodoEntry) => string;
+    isDailySummaryNote?: (note: RetroNoteEntry) => boolean;
+    formatLocalDateValue?: (d: Date) => string;
+    parseNoteHTML?: (raw: string) => { title?: string; mainHTML?: string; html?: string };
+    _getDayCapacity?: (dateStr: string) => { availableMins: number };
+    _lastRetroTimeStats?: {
+      allocation: RetroTimeAllocation;
+      stashEntriesWeek: number;
+      focusRate: number;
+      interruptionIndex: number;
+    } | null;
+    _lastScannedHighlights?: unknown[];
+    _lastScannedVelocity?: RetroTodoEntry[];
+    _lastScannedDebt?: RetroTodoEntry[];
     openNoteFromCard?: (path: string) => void;
     renderStashList?: () => void;
     rebuildNoteGraphIndex?: (opts?: { fetchDisk?: boolean }) => Promise<void>;
@@ -157,6 +281,7 @@ declare global {
     __secretaryQuickStashBridge?: QuickStashBridgeApi;
     __secretaryKnowledgeGraphBridge?: KnowledgeGraphBridgeApi;
     __secretaryTrashBinBridge?: TrashBinBridgeApi;
+    __secretaryRetroBridge?: RetroBridgeApi;
   }
 }
 

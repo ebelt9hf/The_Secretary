@@ -4,6 +4,7 @@ import { ToastContainer } from './components/ToastContainer';
 import { QuickStashModal } from './components/QuickStashModal';
 import { KnowledgeGraphModal } from './components/KnowledgeGraphModal';
 import { TrashBinModal } from './components/TrashBinModal';
+import { RetroPanel } from './components/RetroPanel';
 
 /**
  * Root shell for migrated React modules in Secretary.
@@ -15,6 +16,7 @@ export function App(): React.ReactElement {
       <QuickStashModal />
       <KnowledgeGraphModal />
       <TrashBinModal />
+      <RetroPanel />
     </ErrorBoundary>
   );
 }
