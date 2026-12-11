@@ -10,6 +10,8 @@ import { FocusPipHud } from './components/FocusPipHud';
 import { NotesSubRow } from './components/NotesSubRow';
 import { FilterBar } from './components/FilterBar';
 import { OmnibarUI } from './components/OmnibarUI';
+import { PrefsTabsNav } from './components/PrefsTabsNav';
+import { FloatingChatHeader } from './components/FloatingChatHeader';
 
 /**
  * Root shell for migrated React modules in Secretary.
@@ -20,6 +22,8 @@ export function App(): React.ReactElement {
       <TopbarNav />
       <NotesSubRow />
       <FilterBar />
+      <PrefsTabsNav />
+      <FloatingChatHeader />
       <ToastContainer />
       <QuickStashModal />
       <KnowledgeGraphModal />

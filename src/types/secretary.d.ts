@@ -249,6 +249,12 @@ export interface OmnibarBridgeApi {
   setTypeMenuOpen: (isOpen: boolean) => void;
 }
 
+export type PrefsTabId = 'general' | 'appearance' | 'schedule' | 'ai' | 'sync' | 'system';
+
+export interface PrefsBridgeApi {
+  setActiveTab: (tabId: PrefsTabId) => void;
+}
+
 declare global {
   interface Window {
     StateBus?: StateBusApi;
@@ -280,7 +286,14 @@ declare global {
       get: (name: string, opts?: { size?: number }) => string;
     };
     switchTab?: (tab: string) => Promise<void> | void;
+    switchPrefsTab?: (tabId: PrefsTabId) => void;
     toggleFloatingChat?: () => void;
+    minimizeFloatingChat?: () => void;
+    toggleMaximizeFloatingChat?: () => void;
+    AIChatController?: {
+      showAgentGuide?: () => void;
+      popoutToWindow?: () => void;
+    };
     startDailyReview?: (dateStr?: string) => void;
     startTutorial?: () => void;
     openCloudSyncModalOrPrefs?: () => void;
@@ -387,6 +400,7 @@ declare global {
     __secretaryFocusPipBridge?: FocusPipBridgeApi;
     __secretaryNotesToolbarBridge?: NotesToolbarBridgeApi;
     __secretaryOmnibarBridge?: OmnibarBridgeApi;
+    __secretaryPrefsBridge?: PrefsBridgeApi;
   }
 }
 

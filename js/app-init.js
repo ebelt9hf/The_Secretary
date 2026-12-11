@@ -783,6 +783,9 @@ let activePrefsTab = 'general';
 
 function switchPrefsTab(tabId) {
   activePrefsTab = tabId;
+  if (window.__secretaryPrefsBridge && typeof window.__secretaryPrefsBridge.setActiveTab === 'function') {
+    window.__secretaryPrefsBridge.setActiveTab(tabId);
+  }
   document.querySelectorAll('.prefs-tab-btn').forEach(btn => {
     const isCurrent = (btn.dataset.tab === tabId);
     btn.classList.toggle('active', isCurrent);
