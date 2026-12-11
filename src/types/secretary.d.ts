@@ -197,6 +197,12 @@ export interface TopbarBridgeApi {
   setActiveTab: (tab: string) => void;
 }
 
+export interface FocusPipBridgeApi {
+  renderFocusPipHud: (taskLabel?: string) => void;
+  toggleFocusPipTimer: () => void;
+  closeFocusPipWindow: () => void;
+}
+
 declare global {
   interface Window {
     StateBus?: StateBusApi;
@@ -208,6 +214,10 @@ declare global {
       isElectron?: boolean;
       windowControls?: {
         toggleMaximize?: () => void;
+        close?: () => void;
+      };
+      notifications?: {
+        show: (title: string, opts?: { body?: string }) => void;
       };
     };
     OmnibarController?: {
@@ -314,6 +324,7 @@ declare global {
     __secretaryTrashBinBridge?: TrashBinBridgeApi;
     __secretaryRetroBridge?: RetroBridgeApi;
     __secretaryTopbarBridge?: TopbarBridgeApi;
+    __secretaryFocusPipBridge?: FocusPipBridgeApi;
   }
 }
 

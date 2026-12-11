@@ -1008,6 +1008,13 @@ function openFocusPipMode() {
 }
 
 function renderFocusPipHud() {
+  if (typeof window !== 'undefined' && window.__secretaryFocusPipBridge && typeof window.__secretaryFocusPipBridge.renderFocusPipHud === 'function') {
+    const activeTitle = (typeof currentFocusNote !== 'undefined' && currentFocusNote?.title)
+      ? currentFocusNote.title
+      : ((typeof activeFocusLaneVal !== 'undefined' && activeFocusLaneVal) ? getFocusLaneTitle(activeFocusLaneVal) : '');
+    window.__secretaryFocusPipBridge.renderFocusPipHud(activeTitle || '');
+    return;
+  }
   const hud = document.getElementById('focus-pip-hud');
   if (!hud) return;
 
@@ -1063,12 +1070,20 @@ function _updateFocusPipDigits() {
 }
 
 function toggleFocusPipTimer() {
+  if (typeof window !== 'undefined' && window.__secretaryFocusPipBridge && typeof window.__secretaryFocusPipBridge.toggleFocusPipTimer === 'function') {
+    window.__secretaryFocusPipBridge.toggleFocusPipTimer();
+    return;
+  }
   _pipIsRunning = !_pipIsRunning;
   const btn = document.getElementById('btn-pip-toggle-timer');
   if (btn) btn.textContent = _pipIsRunning ? '⏸' : '▶';
 }
 
 function closeFocusPipWindow() {
+  if (typeof window !== 'undefined' && window.__secretaryFocusPipBridge && typeof window.__secretaryFocusPipBridge.closeFocusPipWindow === 'function') {
+    window.__secretaryFocusPipBridge.closeFocusPipWindow();
+    return;
+  }
   if (_pipTimerInterval) {
     clearInterval(_pipTimerInterval);
     _pipTimerInterval = null;

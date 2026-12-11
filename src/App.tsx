@@ -6,6 +6,7 @@ import { KnowledgeGraphModal } from './components/KnowledgeGraphModal';
 import { TrashBinModal } from './components/TrashBinModal';
 import { RetroPanel } from './components/RetroPanel';
 import { TopbarNav } from './components/TopbarNav';
+import { FocusPipHud } from './components/FocusPipHud';
 
 /**
  * Root shell for migrated React modules in Secretary.
@@ -19,6 +20,7 @@ export function App(): React.ReactElement {
       <KnowledgeGraphModal />
       <TrashBinModal />
       <RetroPanel />
+      <FocusPipHud />
     </ErrorBoundary>
   );
 }
