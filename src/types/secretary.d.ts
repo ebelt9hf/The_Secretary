@@ -317,6 +317,19 @@ export interface CollabBridgeApi {
   syncView: (view: CollabViewMode) => HTMLElement | null;
 }
 
+export type DailyReviewNextMode = 'next' | 'confirmNext' | 'commit' | 'syncing' | 'waiting' | 'closing';
+
+export interface DailyReviewBridgeApi {
+  setStep: (stepNum: number) => void;
+  setButtonsDisabled: (prevDisabled: boolean, nextDisabled: boolean) => void;
+  setNextMode: (mode: DailyReviewNextMode) => void;
+  setRegenVisibility: (wrapVisible: boolean, btnVisible?: boolean) => void;
+  setRegenPopoverOpen: (open: boolean, clearContext?: boolean) => void;
+  setRegenSuggestWorkstreams: (enabled: boolean) => void;
+  getRegenContext: () => string;
+  getRegenSuggestWorkstreams: () => boolean;
+}
+
 declare global {
   interface Window {
     StateBus?: StateBusApi;
@@ -357,6 +370,13 @@ declare global {
       popoutToWindow?: () => void;
     };
     startDailyReview?: (dateStr?: string) => void;
+    navigateDailyReviewStep?: (dir: number) => void;
+    DailyReviewController?: {
+      handleRegenerateClick?: () => void;
+      hideRegeneratePopover?: () => void;
+      submitRegenerateWithContext?: () => Promise<void> | void;
+      toggleSuggestWorkstreams?: (enabled: boolean) => void;
+    };
     startTutorial?: () => void;
     openCloudSyncModalOrPrefs?: () => void;
     handleLogOffUI?: () => void;
@@ -434,6 +454,13 @@ declare global {
       sundayDateStr: string,
     ) => Promise<void>;
     startDailyReview?: (dateStr?: string) => void;
+    navigateDailyReviewStep?: (dir: number) => void;
+    DailyReviewController?: {
+      handleRegenerateClick?: () => void;
+      hideRegeneratePopover?: () => void;
+      submitRegenerateWithContext?: () => Promise<void> | void;
+      toggleSuggestWorkstreams?: (enabled: boolean) => void;
+    };
     openTodoOverlay?: (id: string) => void;
     openNoteOverlay?: (path: string) => void;
     selectPlannerEvent?: (id: string) => void;
@@ -483,6 +510,7 @@ declare global {
     __secretaryNotesChromeBridge?: NotesChromeBridgeApi;
     __secretaryPlannerBridge?: PlannerBridgeApi;
     __secretaryCollabBridge?: CollabBridgeApi;
+    __secretaryDailyReviewBridge?: DailyReviewBridgeApi;
   }
 }
 

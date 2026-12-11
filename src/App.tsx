@@ -15,6 +15,7 @@ import { FloatingChatHeader } from './components/FloatingChatHeader';
 import { NotesChrome } from './components/NotesChrome';
 import { PlannerPanel } from './components/PlannerPanel';
 import { TeamPanel } from './components/TeamPanel';
+import { DailyReviewFooter } from './components/DailyReviewFooter';
 
 /**
  * Root shell for migrated React modules in Secretary.
@@ -28,6 +29,7 @@ export function App(): React.ReactElement {
       <NotesChrome />
       <PlannerPanel />
       <TeamPanel />
+      <DailyReviewFooter />
       <PrefsTabsNav />
       <FloatingChatHeader />
       <ToastContainer />

@@ -1196,15 +1196,27 @@ const DailyReviewController = {
       if (spinner) spinner.style.display = '';
     }
 
-    const nextBtn = document.getElementById('btn-dr-next');
-    if (this.currentStep === 5 && nextBtn && !this.isClosingDay) {
+    const drBridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    if (this.currentStep === 5 && !this.isClosingDay) {
       if (!isFinished && !options.hide) {
-        nextBtn.innerHTML = '<span class="spinner" style="width:13px;height:13px;display:inline-block;vertical-align:middle;margin-right:6px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin 0.8s linear infinite;"></span>' + escH(t('dailyreview.workstreamSyncingBtn') || 'Mise à jour des dossiers...');
-        nextBtn.title = t('dailyreview.workstreamSyncingTooltip') || 'Les dossiers thématiques sont en cours d\'actualisation en arrière-plan. Cliquez pour finaliser et clôturer la journée.';
+        if (drBridge) {
+          drBridge.setNextMode('syncing');
+        } else {
+          const nextBtn = document.getElementById('btn-dr-next');
+          if (nextBtn) {
+            nextBtn.innerHTML = '<span class="spinner" style="width:13px;height:13px;display:inline-block;vertical-align:middle;margin-right:6px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin 0.8s linear infinite;"></span>' + escH(t('dailyreview.workstreamSyncingBtn') || 'Mise à jour des dossiers...');
+            nextBtn.title = t('dailyreview.workstreamSyncingTooltip') || 'Les dossiers thématiques sont en cours d\'actualisation en arrière-plan. Cliquez pour finaliser et clôturer la journée.';
+          }
+        }
+      } else if (drBridge) {
+        drBridge.setNextMode('commit');
       } else {
-        const lang = (typeof getAppLanguage === 'function') ? getAppLanguage() : 'fr';
-        nextBtn.innerHTML = '✓ ' + escH(t('dailyreview.commitBtn') || (lang === 'fr' ? 'Clôturer la journée' : (lang === 'de' ? 'Tag abschließen' : 'Close Day')));
-        nextBtn.title = t('dailyreview.commitBtnTooltip') || (lang === 'fr' ? 'Enregistrer le bilan quotidien et clôturer la journée' : 'Save daily summary and close day');
+        const nextBtn = document.getElementById('btn-dr-next');
+        if (nextBtn) {
+          const lang = (typeof getAppLanguage === 'function') ? getAppLanguage() : 'fr';
+          nextBtn.innerHTML = '✓ ' + escH(t('dailyreview.commitBtn') || (lang === 'fr' ? 'Clôturer la journée' : (lang === 'de' ? 'Tag abschließen' : 'Close Day')));
+          nextBtn.title = t('dailyreview.commitBtnTooltip') || (lang === 'fr' ? 'Enregistrer le bilan quotidien et clôturer la journée' : 'Save daily summary and close day');
+        }
       }
     }
   },
@@ -1910,13 +1922,14 @@ const DailyReviewController = {
     if (this.currentStep === 5 && dir === 1) {
       if (this.isClosingDay) return;
       this.isClosingDay = true;
+      const drBridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
       const nextBtn = document.getElementById('btn-dr-next');
       const prevBtn = document.getElementById('btn-dr-prev');
-      if (nextBtn) {
-        nextBtn.disabled = true;
-      }
-      if (prevBtn) {
-        prevBtn.disabled = true;
+      if (drBridge) {
+        drBridge.setButtonsDisabled(true, true);
+      } else {
+        if (nextBtn) nextBtn.disabled = true;
+        if (prevBtn) prevBtn.disabled = true;
       }
 
       const lang = (typeof getAppLanguage === 'function') ? getAppLanguage() : 'fr';
@@ -1927,7 +1940,9 @@ const DailyReviewController = {
         // If workstreams are still syncing in the background, wait for them to finish (with a safety timeout)
         const isSyncing = Array.isArray(this.workstreamUpdateStatuses) && this.workstreamUpdateStatuses.some(u => u.status === 'syncing');
         if (isSyncing && this.workstreamSyncPromise) {
-          if (nextBtn) {
+          if (drBridge) {
+            drBridge.setNextMode('waiting');
+          } else if (nextBtn) {
             nextBtn.innerHTML = '<span class="spinner" style="width:13px;height:13px;display:inline-block;vertical-align:middle;margin-right:6px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin 0.8s linear infinite;"></span>' + escH(t('dailyreview.workstreamWaitingBtn') || 'Finalisation des dossiers thématiques...');
             nextBtn.title = t('dailyreview.workstreamWaitingBtn') || 'Finalisation des dossiers thématiques...';
           }
@@ -1937,7 +1952,9 @@ const DailyReviewController = {
           ]);
         }
 
-        if (nextBtn) {
+        if (drBridge) {
+          drBridge.setNextMode('closing');
+        } else if (nextBtn) {
           nextBtn.innerHTML = '<span class="spinner" style="width:13px;height:13px;display:inline-block;vertical-align:middle;margin-right:6px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin 0.8s linear infinite;"></span>' + escH(t('dailyreview.closingDay') || 'Clôture de la journée...');
           nextBtn.title = t('dailyreview.closingDay') || 'Clôture de la journée...';
         }
@@ -1946,12 +1963,17 @@ const DailyReviewController = {
         const saved = await this.saveAISummaryNote();
         if (!saved) {
           this.isClosingDay = false;
-          if (nextBtn) {
-            nextBtn.disabled = false;
-            nextBtn.innerHTML = '✓ ' + escH(t('dailyreview.commitBtn') || commitFallback);
-            nextBtn.title = t('dailyreview.commitBtnTooltip') || commitTooltipFallback;
+          if (drBridge) {
+            drBridge.setButtonsDisabled(false, false);
+            drBridge.setNextMode('commit');
+          } else {
+            if (nextBtn) {
+              nextBtn.disabled = false;
+              nextBtn.innerHTML = '✓ ' + escH(t('dailyreview.commitBtn') || commitFallback);
+              nextBtn.title = t('dailyreview.commitBtnTooltip') || commitTooltipFallback;
+            }
+            if (prevBtn) prevBtn.disabled = false;
           }
-          if (prevBtn) prevBtn.disabled = false;
           return; // Stop navigation if saving failed
         }
         await this.commitFinal();
@@ -1959,12 +1981,17 @@ const DailyReviewController = {
         console.error('Error closing daily review:', err);
         toast(err.message, true);
         this.isClosingDay = false;
-        if (nextBtn) {
-          nextBtn.disabled = false;
-          nextBtn.innerHTML = '✓ ' + escH(t('dailyreview.commitBtn') || commitFallback);
-          nextBtn.title = t('dailyreview.commitBtnTooltip') || commitTooltipFallback;
+        if (drBridge) {
+          drBridge.setButtonsDisabled(false, false);
+          drBridge.setNextMode('commit');
+        } else {
+          if (nextBtn) {
+            nextBtn.disabled = false;
+            nextBtn.innerHTML = '✓ ' + escH(t('dailyreview.commitBtn') || commitFallback);
+            nextBtn.title = t('dailyreview.commitBtnTooltip') || commitTooltipFallback;
+          }
+          if (prevBtn) prevBtn.disabled = false;
         }
-        if (prevBtn) prevBtn.disabled = false;
       }
       return; // Close overlay and finish review
     }
@@ -2066,53 +2093,68 @@ const DailyReviewController = {
       }
     });
 
-    for (let i = 1; i <= 5; i++) {
-      const dot = document.getElementById(`dr-dot-${i}`);
-      if (dot) {
-        dot.classList.toggle('active', i === stepNum);
-        dot.classList.toggle('completed', i < stepNum);
-      }
-    }
-
-    // Step indicators & footer buttons
-    const indicatorText = document.getElementById('dr-step-indicator-text');
-    if (indicatorText) {
-      indicatorText.textContent = t('dailyreview.stepIndicator', { current: stepNum, total: 5 }) || `Étape ${stepNum} sur 5`;
-    }
-
-    const prevBtn = document.getElementById('btn-dr-prev');
-    if (prevBtn) {
-      prevBtn.style.display = (stepNum === 1) ? 'none' : '';
-      prevBtn.disabled = (stepNum === 1);
-    }
-    const nextBtn = document.getElementById('btn-dr-next');
-    if (nextBtn) {
-      nextBtn.style.display = (stepNum === 1) ? 'none' : '';
-      nextBtn.disabled = false; // Ensure button is not left disabled from async transitions
-      const lang = (typeof getAppLanguage === 'function') ? getAppLanguage() : 'fr';
-      const confirmNextFallback = lang === 'fr' ? 'Confirmer & Suivant' : (lang === 'de' ? 'Bestätigen & Weiter' : 'Confirm & Next');
-      const nextFallback = lang === 'fr' ? 'Suivant' : (lang === 'de' ? 'Weiter' : 'Next');
-
+    const drBridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    if (drBridge) {
+      drBridge.setStep(stepNum);
       if (stepNum === 5) {
         const isSyncing = Array.isArray(this.workstreamUpdateStatuses) && this.workstreamUpdateStatuses.some(u => u.status === 'syncing');
-        if (isSyncing) {
-          nextBtn.innerHTML = '<span class="spinner" style="width:13px;height:13px;display:inline-block;vertical-align:middle;margin-right:6px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin 0.8s linear infinite;"></span>' + escH(t('dailyreview.workstreamSyncingBtn') || 'Mise à jour des dossiers...');
-          nextBtn.title = t('dailyreview.workstreamSyncingTooltip') || 'Les dossiers thématiques sont en cours d\'actualisation en arrière-plan. Cliquez pour finaliser et clôturer la journée.';
-        } else {
-          nextBtn.innerHTML = '✓ ' + escH(t('dailyreview.commitBtn') || (lang === 'fr' ? 'Clôturer la journée' : (lang === 'de' ? 'Tag abschließen' : 'Close Day')));
-          nextBtn.title = t('dailyreview.commitBtnTooltip') || (lang === 'fr' ? 'Enregistrer le bilan quotidien et clôturer la journée' : 'Save daily summary and close day');
-        }
+        drBridge.setNextMode(isSyncing ? 'syncing' : 'commit');
       } else if (stepNum === 4) {
-        nextBtn.textContent = t('dailyreview.confirmNextBtn') || confirmNextFallback;
-        nextBtn.title = t('dailyreview.confirmNextBtn') || confirmNextFallback;
+        drBridge.setNextMode('confirmNext');
+        drBridge.setRegenVisibility(false);
       } else {
-        nextBtn.textContent = t('dailyreview.nextBtn') || nextFallback;
-        nextBtn.title = t('dailyreview.nextBtn') || nextFallback;
+        drBridge.setNextMode('next');
+        drBridge.setRegenVisibility(false);
       }
-    }
-    const regenWrap = document.getElementById('dr-ai-regenerate-wrap');
-    if (regenWrap && stepNum !== 5) {
-      regenWrap.style.display = 'none';
+    } else {
+      for (let i = 1; i <= 5; i++) {
+        const dot = document.getElementById(`dr-dot-${i}`);
+        if (dot) {
+          dot.classList.toggle('active', i === stepNum);
+          dot.classList.toggle('completed', i < stepNum);
+        }
+      }
+
+      // Step indicators & footer buttons
+      const indicatorText = document.getElementById('dr-step-indicator-text');
+      if (indicatorText) {
+        indicatorText.textContent = t('dailyreview.stepIndicator', { current: stepNum, total: 5 }) || `Étape ${stepNum} sur 5`;
+      }
+
+      const prevBtn = document.getElementById('btn-dr-prev');
+      if (prevBtn) {
+        prevBtn.style.display = (stepNum === 1) ? 'none' : '';
+        prevBtn.disabled = (stepNum === 1);
+      }
+      const nextBtn = document.getElementById('btn-dr-next');
+      if (nextBtn) {
+        nextBtn.style.display = (stepNum === 1) ? 'none' : '';
+        nextBtn.disabled = false; // Ensure button is not left disabled from async transitions
+        const lang = (typeof getAppLanguage === 'function') ? getAppLanguage() : 'fr';
+        const confirmNextFallback = lang === 'fr' ? 'Confirmer & Suivant' : (lang === 'de' ? 'Bestätigen & Weiter' : 'Confirm & Next');
+        const nextFallback = lang === 'fr' ? 'Suivant' : (lang === 'de' ? 'Weiter' : 'Next');
+
+        if (stepNum === 5) {
+          const isSyncing = Array.isArray(this.workstreamUpdateStatuses) && this.workstreamUpdateStatuses.some(u => u.status === 'syncing');
+          if (isSyncing) {
+            nextBtn.innerHTML = '<span class="spinner" style="width:13px;height:13px;display:inline-block;vertical-align:middle;margin-right:6px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin 0.8s linear infinite;"></span>' + escH(t('dailyreview.workstreamSyncingBtn') || 'Mise à jour des dossiers...');
+            nextBtn.title = t('dailyreview.workstreamSyncingTooltip') || 'Les dossiers thématiques sont en cours d\'actualisation en arrière-plan. Cliquez pour finaliser et clôturer la journée.';
+          } else {
+            nextBtn.innerHTML = '✓ ' + escH(t('dailyreview.commitBtn') || (lang === 'fr' ? 'Clôturer la journée' : (lang === 'de' ? 'Tag abschließen' : 'Close Day')));
+            nextBtn.title = t('dailyreview.commitBtnTooltip') || (lang === 'fr' ? 'Enregistrer le bilan quotidien et clôturer la journée' : 'Save daily summary and close day');
+          }
+        } else if (stepNum === 4) {
+          nextBtn.textContent = t('dailyreview.confirmNextBtn') || confirmNextFallback;
+          nextBtn.title = t('dailyreview.confirmNextBtn') || confirmNextFallback;
+        } else {
+          nextBtn.textContent = t('dailyreview.nextBtn') || nextFallback;
+          nextBtn.title = t('dailyreview.nextBtn') || nextFallback;
+        }
+      }
+      const regenWrap = document.getElementById('dr-ai-regenerate-wrap');
+      if (regenWrap && stepNum !== 5) {
+        regenWrap.style.display = 'none';
+      }
     }
 
     // Run step specific render action
@@ -4126,6 +4168,9 @@ const DailyReviewController = {
     ];
 
     elementsToLocalize.forEach(item => {
+      if ((item.id === 'btn-dr-prev' || item.id === 'btn-dr-ai-regenerate') && window.__secretaryDailyReviewBridge) {
+        return;
+      }
       let el = null;
       if (item.id) {
         el = document.getElementById(item.id);
@@ -4177,14 +4222,17 @@ const DailyReviewController = {
       contentTextarea.setAttribute('data-placeholder', placeholderText);
     }
 
-    const popoverLabel = document.getElementById('dr-ai-regenerate-label');
-    if (popoverLabel) {
-      popoverLabel.textContent = t('dailyreview.regeneratePopoverLabel') || 'Ajouter des instructions de style / contexte :';
-    }
+    const drBridgeFooter = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    if (!drBridgeFooter) {
+      const popoverLabel = document.getElementById('dr-ai-regenerate-label');
+      if (popoverLabel) {
+        popoverLabel.textContent = t('dailyreview.regeneratePopoverLabel') || 'Ajouter des instructions de style / contexte :';
+      }
 
-    const popoverTextarea = document.getElementById('dr-ai-regenerate-context');
-    if (popoverTextarea) {
-      popoverTextarea.placeholder = t('dailyreview.regeneratePopoverPlaceholder') || 'Ex : Rendre plus formel, insister sur le budget...';
+      const popoverTextarea = document.getElementById('dr-ai-regenerate-context');
+      if (popoverTextarea) {
+        popoverTextarea.placeholder = t('dailyreview.regeneratePopoverPlaceholder') || 'Ex : Rendre plus formel, insister sur le budget...';
+      }
     }
 
     const isAIEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
@@ -4329,9 +4377,14 @@ const DailyReviewController = {
       descEl.textContent = isAIEnabled ? (t('dailyreview.stepAIDesc') || "L'IA a agrégé les notes de toutes vos réunions du jour dans une note journalière structurée.") : (t('dailyreview.stepManualSummaryDesc') || "Rédigez un résumé de votre journée. Les résumés de réunions sont affichés dans l'onglet dédié.");
     }
 
-    const regenerateBtn = document.getElementById('btn-dr-ai-regenerate');
-    if (regenerateBtn) {
-      regenerateBtn.style.display = isAIEnabled ? '' : 'none';
+    const drBridge5 = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    if (drBridge5) {
+      drBridge5.setRegenVisibility(isAIEnabled && (Boolean(existingNote) || Boolean(this.summaryJustGenerated)), isAIEnabled);
+    } else {
+      const regenerateBtn = document.getElementById('btn-dr-ai-regenerate');
+      if (regenerateBtn) {
+        regenerateBtn.style.display = isAIEnabled ? '' : 'none';
+      }
     }
 
     const suggestionsPanel = document.getElementById('dr-ai-suggestions-panel');
@@ -4358,8 +4411,13 @@ const DailyReviewController = {
 
       const prevBtn = document.getElementById('btn-dr-prev');
       const nextBtn = document.getElementById('btn-dr-next');
-      if (prevBtn) prevBtn.disabled = true;
-      if (nextBtn) nextBtn.disabled = true;
+      if (drBridge5) {
+        drBridge5.setButtonsDisabled(true, true);
+        drBridge5.setRegenVisibility(false, isAIEnabled);
+      } else {
+        if (prevBtn) prevBtn.disabled = true;
+        if (nextBtn) nextBtn.disabled = true;
+      }
 
       if (loading) {
         loading.style.display = 'flex';
@@ -4368,8 +4426,10 @@ const DailyReviewController = {
         const details = document.getElementById('dr-ai-loading-details');
         if (details) details.textContent = '';
       }
-      const regenWrap = document.getElementById('dr-ai-regenerate-wrap');
-      if (regenWrap) regenWrap.style.display = 'none';
+      if (!drBridge5) {
+        const regenWrap = document.getElementById('dr-ai-regenerate-wrap');
+        if (regenWrap) regenWrap.style.display = 'none';
+      }
       if (editor) editor.style.display = 'none';
       if (suggestionsPanel) suggestionsPanel.style.display = 'none';
 
@@ -4421,8 +4481,12 @@ const DailyReviewController = {
           }
           const suggestionsPanel2 = document.getElementById('dr-ai-suggestions-panel');
           if (suggestionsPanel2) suggestionsPanel2.style.display = 'flex';
-          const regenWrap2 = document.getElementById('dr-ai-regenerate-wrap');
-          if (regenWrap2) regenWrap2.style.display = 'block';
+          if (drBridge5) {
+            drBridge5.setRegenVisibility(true, isAIEnabled);
+          } else {
+            const regenWrap2 = document.getElementById('dr-ai-regenerate-wrap');
+            if (regenWrap2) regenWrap2.style.display = 'block';
+          }
 
           // Mount Note Editor in Step 5 and refresh meeting summaries list
           await this.mountStep5NoteEditor();
@@ -4446,8 +4510,12 @@ const DailyReviewController = {
           await this.refreshStep5SummariesList();
         } finally {
           this.aiAbortController = null;
-          if (prevBtn) prevBtn.disabled = false;
-          if (nextBtn) nextBtn.disabled = false;
+          if (drBridge5) {
+            drBridge5.setButtonsDisabled(false, false);
+          } else {
+            if (prevBtn) prevBtn.disabled = false;
+            if (nextBtn) nextBtn.disabled = false;
+          }
         }
       };
 
@@ -4457,9 +4525,11 @@ const DailyReviewController = {
 
     // Default view setup when compilation is finished/disabled
     if (loading) loading.style.display = 'none';
-    const regenWrap = document.getElementById('dr-ai-regenerate-wrap');
-    // Show regenerate only when AI is enabled AND there's an existing summary or it was just generated
-    if (regenWrap) regenWrap.style.display = (isAIEnabled && (existingNote || this.summaryJustGenerated)) ? 'block' : 'none';
+    if (!drBridge5) {
+      const regenWrap = document.getElementById('dr-ai-regenerate-wrap');
+      // Show regenerate only when AI is enabled AND there's an existing summary or it was just generated
+      if (regenWrap) regenWrap.style.display = (isAIEnabled && (existingNote || this.summaryJustGenerated)) ? 'block' : 'none';
+    }
     if (editor) {
       editor.style.display = 'flex';
       editor.style.opacity = '1';
@@ -5795,18 +5865,25 @@ Réponds UNIQUEMENT avec :
     const editArea = document.getElementById('edit-textarea');
     const hasSummary = (editArea && editArea.textContent.trim().length > 0) || (contentEl && contentEl.textContent.trim().length > 0);
     
+    const drBridgeRegen = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
     if (hasSummary) {
-      const popover = document.getElementById('dr-ai-regenerate-popover');
-      if (popover) {
-        popover.style.display = 'flex';
-        const textarea = document.getElementById('dr-ai-regenerate-context');
-        if (textarea) {
-          textarea.value = '';
-          textarea.focus();
-        }
-        const wsCb = document.getElementById('dr-ai-regen-suggest-workstreams');
-        if (wsCb) {
-          wsCb.checked = window.settings?.ai?.suggestWorkstreams !== false;
+      const suggestWs = window.settings?.ai?.suggestWorkstreams !== false;
+      if (drBridgeRegen) {
+        drBridgeRegen.setRegenSuggestWorkstreams(suggestWs);
+        drBridgeRegen.setRegenPopoverOpen(true, true);
+      } else {
+        const popover = document.getElementById('dr-ai-regenerate-popover');
+        if (popover) {
+          popover.style.display = 'flex';
+          const textarea = document.getElementById('dr-ai-regenerate-context');
+          if (textarea) {
+            textarea.value = '';
+            textarea.focus();
+          }
+          const wsCb = document.getElementById('dr-ai-regen-suggest-workstreams');
+          if (wsCb) {
+            wsCb.checked = suggestWs;
+          }
         }
       }
     } else {
@@ -5815,6 +5892,11 @@ Réponds UNIQUEMENT avec :
   },
   
   hideRegeneratePopover() {
+    const drBridgeRegen = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    if (drBridgeRegen) {
+      drBridgeRegen.setRegenPopoverOpen(false);
+      return;
+    }
     const popover = document.getElementById('dr-ai-regenerate-popover');
     if (popover) {
       popover.style.display = 'none';
@@ -5823,10 +5905,13 @@ Réponds UNIQUEMENT avec :
   
   async submitRegenerateWithContext() {
     this.cancelWorkstreamUpdates();
+    const drBridgeRegen = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
     const textarea = document.getElementById('dr-ai-regenerate-context');
-    const context = textarea ? textarea.value.trim() : '';
+    const context = drBridgeRegen ? drBridgeRegen.getRegenContext() : (textarea ? textarea.value.trim() : '');
     const wsCb = document.getElementById('dr-ai-regen-suggest-workstreams');
-    const suggestWs = wsCb ? wsCb.checked : (window.settings?.ai?.suggestWorkstreams !== false);
+    const suggestWs = drBridgeRegen
+      ? drBridgeRegen.getRegenSuggestWorkstreams()
+      : (wsCb ? wsCb.checked : (window.settings?.ai?.suggestWorkstreams !== false));
     this.hideRegeneratePopover();
     await this.generateAISummary({ force: true, context: context, suggestWorkstreams: suggestWs });
   },
@@ -6423,8 +6508,13 @@ Réponds UNIQUEMENT avec :
     const headerCb = document.getElementById('dr-toggle-suggest-ws');
     if (headerCb) headerCb.checked = !!enabled;
 
-    const regenCb = document.getElementById('dr-ai-regen-suggest-workstreams');
-    if (regenCb) regenCb.checked = !!enabled;
+    const drBridgeWs = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    if (drBridgeWs) {
+      drBridgeWs.setRegenSuggestWorkstreams(!!enabled);
+    } else {
+      const regenCb = document.getElementById('dr-ai-regen-suggest-workstreams');
+      if (regenCb) regenCb.checked = !!enabled;
+    }
 
     const wsSection = document.querySelector('.dr-suggested-workstreams-section');
     if (wsSection) {
