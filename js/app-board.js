@@ -777,10 +777,25 @@ function toggleSearchOption(opt) {
     searchRegex = !searchRegex;
     document.getElementById('search-regex-toggle')?.classList.toggle('on', searchRegex);
   }
+  if (typeof window !== 'undefined' && window.__secretaryNotesToolbarBridge && typeof window.__secretaryNotesToolbarBridge.syncSearchOptions === 'function') {
+    window.__secretaryNotesToolbarBridge.syncSearchOptions({
+      searchInContent: !!searchInContent,
+      searchCaseSensitive: !!searchCaseSensitive,
+      searchRegex: !!searchRegex,
+    });
+  }
   filterNotes();
 }
 
 function updateSearchControlsUI() {
+  if (typeof window !== 'undefined' && window.__secretaryNotesToolbarBridge && typeof window.__secretaryNotesToolbarBridge.syncSearchOptions === 'function') {
+    window.__secretaryNotesToolbarBridge.syncSearchOptions({
+      searchInContent: !!searchInContent,
+      searchCaseSensitive: !!searchCaseSensitive,
+      searchRegex: !!searchRegex,
+    });
+    return;
+  }
   const c = document.getElementById('search-content-toggle');
   const cs = document.getElementById('search-case-toggle');
   const rx = document.getElementById('search-regex-toggle');
@@ -1720,6 +1735,10 @@ function toggleFilterBar() {
   const isNotes = (typeof activeTab === 'undefined' || activeTab === 'notes')
     && (typeof boardMode === 'undefined' || boardMode === 'notes');
   if (!isNotes) return;
+  if (typeof window !== 'undefined' && window.__secretaryNotesToolbarBridge && typeof window.__secretaryNotesToolbarBridge.toggleFilterBar === 'function') {
+    window.__secretaryNotesToolbarBridge.toggleFilterBar();
+    return;
+  }
   const bar = document.getElementById('filter-bar');
   if (!bar) return;
   const isOpen = bar.style.display !== 'none' && bar.style.display !== '';
@@ -1729,7 +1748,26 @@ function toggleFilterBar() {
   if (!isOpen) renderFilterBarChips();
 }
 
+function getFilterBarSnapshot() {
+  const isNotes = (typeof activeTab === 'undefined' || activeTab === 'notes')
+    && (typeof boardMode === 'undefined' || boardMode === 'notes');
+  return {
+    isNotes,
+    workstreams: getKnownWorkstreamsList(manifest),
+    groups: getOrderedTagsFromNotes(manifest, n => n.group_tags || []),
+    majors: getOrderedTagsFromNotes(manifest, n => n.major_topic_tags || []),
+    topics: getOrderedTagsFromNotes(manifest, n => n.topic_tags || []),
+    activeFilter: typeof activeFilter !== 'undefined' ? activeFilter : null,
+    activeGroup: typeof activeGroup !== 'undefined' ? activeGroup : 'All',
+  };
+}
+if (typeof window !== 'undefined') window.getFilterBarSnapshot = getFilterBarSnapshot;
+
 function renderFilterBarChips() {
+  if (typeof window !== 'undefined' && window.__secretaryNotesToolbarBridge && typeof window.__secretaryNotesToolbarBridge.refreshFilterBar === 'function') {
+    window.__secretaryNotesToolbarBridge.refreshFilterBar();
+    return;
+  }
   const isNotes = (typeof activeTab === 'undefined' || activeTab === 'notes')
     && (typeof boardMode === 'undefined' || boardMode === 'notes');
   const bar = document.getElementById('filter-bar');
@@ -2401,6 +2439,9 @@ function setNotesViewMode(mode) {
   if (!['map', 'reader'].includes(mode)) return;
   notesViewMode = mode;
   try { localStorage.setItem('secretaryNotesViewMode', mode); } catch(e) {}
+  if (typeof window !== 'undefined' && window.__secretaryNotesToolbarBridge && typeof window.__secretaryNotesToolbarBridge.syncViewMode === 'function') {
+    window.__secretaryNotesToolbarBridge.syncViewMode(mode);
+  }
   if (typeof updateSubRowVisibility === 'function') updateSubRowVisibility();
   renderBoard();
 }
@@ -3940,6 +3981,15 @@ if (typeof window !== 'undefined') {
   window.updateNotesScrollIndicator = updateNotesScrollIndicator;
   window.getNotesScrollTimelineInfo = getNotesScrollTimelineInfo;
   window.scrollToTodayNotes = scrollToTodayNotes;
+  window.setNotesViewMode = setNotesViewMode;
+  window.filterNotes = filterNotes;
+  window.toggleSearchOption = toggleSearchOption;
+  window.toggleFilterBar = toggleFilterBar;
+  window.setFilter = setFilter;
+  window.clearFilter = clearFilter;
+  window.setLaneAxis = setLaneAxis;
+  window.setWeekSubGrouping = setWeekSubGrouping;
+  window.updateActiveFilterChip = updateActiveFilterChip;
   window.renderNotesWorkstreamBar = renderNotesWorkstreamBar;
   window.isDailySummaryNote = isDailySummaryNote;
   window.loadMoreMapMilestones = loadMoreMapMilestones;

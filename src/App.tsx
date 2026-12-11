@@ -7,6 +7,8 @@ import { TrashBinModal } from './components/TrashBinModal';
 import { RetroPanel } from './components/RetroPanel';
 import { TopbarNav } from './components/TopbarNav';
 import { FocusPipHud } from './components/FocusPipHud';
+import { NotesSubRow } from './components/NotesSubRow';
+import { FilterBar } from './components/FilterBar';
 
 /**
  * Root shell for migrated React modules in Secretary.
@@ -15,6 +17,8 @@ export function App(): React.ReactElement {
   return (
     <ErrorBoundary name="AppRoot">
       <TopbarNav />
+      <NotesSubRow />
+      <FilterBar />
       <ToastContainer />
       <QuickStashModal />
       <KnowledgeGraphModal />

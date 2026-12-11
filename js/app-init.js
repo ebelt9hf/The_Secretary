@@ -29,6 +29,9 @@ function updateSubRowVisibility() {
   const filterBar = document.getElementById('filter-bar');
   if (filterBar && !isNotes) {
     filterBar.style.display = 'none';
+    if (window.__secretaryNotesToolbarBridge && typeof window.__secretaryNotesToolbarBridge.hideFilterBar === 'function') {
+      window.__secretaryNotesToolbarBridge.hideFilterBar();
+    }
   }
 
   const notesViewSwitcher = document.getElementById('notes-view-switcher');

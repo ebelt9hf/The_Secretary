@@ -445,27 +445,29 @@ function applyLocalizedUI() {
     setElementTitle('#btn-prefs-icon', t('topbar.prefsTooltip'));
   }
 
-  setElementPlaceholder('#note-search', t('topbar.searchPlaceholder'));
-  setElementTitle('#note-search', t('topbar.searchTitle'));
-  setElementTitle('#search-content-toggle', t('topbar.searchContentTooltip'));
-  setElementTitle('#search-case-toggle', t('topbar.searchCaseTooltip'));
-  setElementTitle('#search-regex-toggle', t('topbar.searchRegexTooltip'));
-  // Notes View Switcher & Zoom Pills
-  if (window.AppIcons) {
-    const btnMap = document.getElementById('btn-notes-view-map');
-    if (btnMap) btnMap.innerHTML = window.AppIcons.wrap('map', t('notes.mapView'), { size: 13 });
-    const btnTree = document.getElementById('btn-notes-view-tree');
-    if (btnTree) btnTree.innerHTML = window.AppIcons.wrap('grid', t('notes.treeView'), { size: 13 });
-    const btnReader = document.getElementById('btn-notes-view-reader');
-    if (btnReader) btnReader.innerHTML = window.AppIcons.wrap('bookOpen', t('notes.readerView'), { size: 13 });
-  } else {
-    setElementText('#btn-notes-view-map', t('notes.mapView'));
-    setElementText('#btn-notes-view-tree', t('notes.treeView'));
-    setElementText('#btn-notes-view-reader', t('notes.readerView'));
+  if (typeof window === 'undefined' || !window.__secretaryNotesToolbarBridge) {
+    setElementPlaceholder('#note-search', t('topbar.searchPlaceholder'));
+    setElementTitle('#note-search', t('topbar.searchTitle'));
+    setElementTitle('#search-content-toggle', t('topbar.searchContentTooltip'));
+    setElementTitle('#search-case-toggle', t('topbar.searchCaseTooltip'));
+    setElementTitle('#search-regex-toggle', t('topbar.searchRegexTooltip'));
+    // Notes View Switcher & Zoom Pills
+    if (window.AppIcons) {
+      const btnMap = document.getElementById('btn-notes-view-map');
+      if (btnMap) btnMap.innerHTML = window.AppIcons.wrap('map', t('notes.mapView'), { size: 13 });
+      const btnTree = document.getElementById('btn-notes-view-tree');
+      if (btnTree) btnTree.innerHTML = window.AppIcons.wrap('grid', t('notes.treeView'), { size: 13 });
+      const btnReader = document.getElementById('btn-notes-view-reader');
+      if (btnReader) btnReader.innerHTML = window.AppIcons.wrap('bookOpen', t('notes.readerView'), { size: 13 });
+    } else {
+      setElementText('#btn-notes-view-map', t('notes.mapView'));
+      setElementText('#btn-notes-view-tree', t('notes.treeView'));
+      setElementText('#btn-notes-view-reader', t('notes.readerView'));
+    }
+    setElementTitle('#btn-notes-view-map', t('notes.mapViewTooltip'));
+    setElementTitle('#btn-notes-view-tree', t('notes.treeViewTooltip'));
+    setElementTitle('#btn-notes-view-reader', t('notes.readerViewTooltip'));
   }
-  setElementTitle('#btn-notes-view-map', t('notes.mapViewTooltip'));
-  setElementTitle('#btn-notes-view-tree', t('notes.treeViewTooltip'));
-  setElementTitle('#btn-notes-view-reader', t('notes.readerViewTooltip'));
 
   setElementText('#zoom-pill-weeks', t('notes.zoomWeeks'));
   setElementText('#zoom-pill-months', t('notes.zoomMonths'));

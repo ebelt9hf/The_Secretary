@@ -203,6 +203,28 @@ export interface FocusPipBridgeApi {
   closeFocusPipWindow: () => void;
 }
 
+export interface FilterBarSnapshot {
+  isNotes: boolean;
+  workstreams: string[];
+  groups: string[];
+  majors: string[];
+  topics: string[];
+  activeFilter: { type: string; value: string } | null;
+  activeGroup: string;
+}
+
+export interface NotesToolbarBridgeApi {
+  syncViewMode: (mode: 'map' | 'reader') => void;
+  syncSearchOptions: (opts: {
+    searchInContent?: boolean;
+    searchCaseSensitive?: boolean;
+    searchRegex?: boolean;
+  }) => void;
+  toggleFilterBar: () => void;
+  refreshFilterBar: () => void;
+  hideFilterBar: () => void;
+}
+
 declare global {
   interface Window {
     StateBus?: StateBusApi;
@@ -241,6 +263,18 @@ declare global {
     hideRetroHoverCard?: () => void;
     updateRetroFlashAndHoverState?: () => void;
     updateCloudSyncStatusUI?: () => void;
+    setNotesViewMode?: (mode: 'map' | 'reader') => void;
+    scrollToTodayNotes?: () => void;
+    filterNotes?: () => Promise<void> | void;
+    toggleSearchOption?: (opt: 'content' | 'case' | 'regex') => void;
+    toggleFilterBar?: () => void;
+    setFilter?: (type: string, value: string) => Promise<void> | void;
+    clearFilter?: () => Promise<void> | void;
+    getFilterBarSnapshot?: () => FilterBarSnapshot;
+    setLaneAxis?: (axis: string) => void;
+    setWeekSubGrouping?: (val: string) => void;
+    updateSubRowVisibility?: () => void;
+    updateActiveFilterChip?: () => void;
     StashService?: StashServiceApi;
     QuickStashController?: QuickStashControllerApi;
     KnowledgeGraphViewer?: KnowledgeGraphViewerApi;
@@ -325,6 +359,7 @@ declare global {
     __secretaryRetroBridge?: RetroBridgeApi;
     __secretaryTopbarBridge?: TopbarBridgeApi;
     __secretaryFocusPipBridge?: FocusPipBridgeApi;
+    __secretaryNotesToolbarBridge?: NotesToolbarBridgeApi;
   }
 }
 
