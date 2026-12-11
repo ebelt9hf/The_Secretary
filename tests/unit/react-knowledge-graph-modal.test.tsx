@@ -1,0 +1,169 @@
+import React from 'react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
+import { KnowledgeGraphModal } from '../../src/components/KnowledgeGraphModal';
+import type { KnowledgeGraphData, KnowledgeGraphNode } from '../../src/types/secretary';
+import {
+  openKnowledgeGraph,
+  resetKnowledgeGraphStore,
+} from '../../src/store/knowledgeGraphStore';
+
+/**
+ * Unit Tests: React Knowledge Graph Modal (KnowledgeGraphModal & knowledgeGraphStore)
+ *
+ * 4-Point Audit:
+ * 1. Protected Behavior:
+ *    - Portals into #modal-knowledge-graph, renders workstream filter pills from KnowledgeGraphViewer.buildGraphData,
+ *      and filters graph data when a workstream pill is clicked.
+ *    - Closes via Close button and Escape key, cancelling any scheduled requestAnimationFrame.
+ *    - Ignores stale async rebuildNoteGraphIndex resolutions if the modal was closed before completion.
+ * 2. Regression Target:
+ *    - Fails if workstream pills disappear or fail to filter, if animation frames leak on close,
+ *      or if stale disk-hydration updates mutate a closed modal.
+ * 3. Coverage Overlap & Redundancy:
+ *    - Tests React modal UI, lifecycle, and async cancellation (distinct from pure physics/math tests in app-knowledge-graph.test.js).
+ * 4. Production Code Footprint:
+ *    - Zero test-only production flags; resets store and mocks cleanly in afterEach.
+ */
+describe('React Knowledge Graph Modal (src/components/KnowledgeGraphModal.tsx)', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<div class="modal-overlay" id="modal-knowledge-graph"><div>Legacy graph</div></div>';
+    resetKnowledgeGraphStore();
+
+    window.t = (key: string, vars?: Record<string, string | number> | string) => {
+      if (typeof vars === 'object' && vars && typeof vars.fallback === 'string') return vars.fallback;
+      if (typeof vars === 'string') return vars;
+      return key;
+    };
+
+    const sampleData = {
+      nodes: [
+        { id: 'notes/a.html', title: 'Alpha', workstream: 'Eng', degree: 1, x: 100, y: 100, vx: 0, vy: 0, radius: 7 },
+        { id: 'notes/b.html', title: 'Beta', workstream: 'Design', degree: 1, x: 200, y: 200, vx: 0, vy: 0, radius: 7 },
+      ],
+      links: [{ source: 'notes/a.html', target: 'notes/b.html' }],
+      workstreams: ['Design', 'Eng'],
+    };
+
+    window.KnowledgeGraphViewer = {
+      workstreamColors: ['#6366f1', '#10b981'],
+      buildGraphData: vi.fn().mockReturnValue(sampleData),
+      filterGraph: vi.fn((data: KnowledgeGraphData, ws = 'all') => {
+        if (ws === 'all') return { nodes: data.nodes, links: data.links };
+        const nodes = data.nodes.filter((n: KnowledgeGraphNode) => n.workstream === ws);
+        return { nodes, links: [] };
+      }),
+      stepSimulation: vi.fn(),
+      getNodeColor: vi.fn().mockReturnValue('#6366f1'),
+      _getWorldBounds: vi.fn().mockReturnValue({ worldWidth: 800, worldHeight: 600 }),
+      openGraphModal: vi.fn(),
+      closeGraphModal: vi.fn(),
+    };
+
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      save: vi.fn(),
+      restore: vi.fn(),
+      setTransform: vi.fn(),
+      clearRect: vi.fn(),
+      translate: vi.fn(),
+      scale: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      stroke: vi.fn(),
+      arc: vi.fn(),
+      fill: vi.fn(),
+      fillText: vi.fn(),
+    } as unknown as CanvasRenderingContext2D);
+  });
+
+  afterEach(() => {
+    cleanup();
+    resetKnowledgeGraphStore();
+    vi.restoreAllMocks();
+    delete window.__secretaryKnowledgeGraphBridge;
+    delete window.KnowledgeGraphViewer;
+    delete window.noteGraphIndex;
+    delete window.rebuildNoteGraphIndex;
+    delete window.t;
+    document.body.innerHTML = '';
+  });
+
+  it('opens modal, renders workstream pills, and filters graph on pill click', () => {
+    render(<KnowledgeGraphModal />);
+
+    act(() => {
+      openKnowledgeGraph();
+    });
+
+    const overlay = document.getElementById('modal-knowledge-graph')!;
+    expect(overlay.classList.contains('active')).toBe(true);
+    expect(overlay.style.display).toBe('flex');
+
+    const pillsContainer = document.getElementById('knowledge-graph-ws-pills')!;
+    expect(pillsContainer.querySelectorAll('button').length).toBe(3);
+
+    const engBtn = screen.getByRole('button', { name: 'Eng' });
+    expect(engBtn.classList.contains('btn-secondary')).toBe(true);
+
+    fireEvent.click(engBtn);
+
+    expect(engBtn.classList.contains('btn-primary')).toBe(true);
+    expect(window.KnowledgeGraphViewer?.filterGraph).toHaveBeenCalledWith(expect.anything(), 'Eng');
+  });
+
+  it('closes via Close button and Escape key while cancelling animation frames', () => {
+    const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame');
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 42);
+
+    render(<KnowledgeGraphModal />);
+
+    act(() => {
+      openKnowledgeGraph();
+    });
+
+    const closeBtn = screen.getByRole('button', { name: 'Close' });
+    fireEvent.click(closeBtn);
+
+    const overlay = document.getElementById('modal-knowledge-graph')!;
+    expect(overlay.classList.contains('active')).toBe(false);
+    expect(cancelSpy).toHaveBeenCalledWith(42);
+
+    act(() => {
+      openKnowledgeGraph();
+    });
+    expect(overlay.classList.contains('active')).toBe(true);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(overlay.classList.contains('active')).toBe(false);
+  });
+
+  it('ignores stale async rebuildNoteGraphIndex resolution after modal closes', async () => {
+    let resolveHydration!: () => void;
+    window.noteGraphIndex = { isHydrated: false, includesDiskScan: false };
+    window.rebuildNoteGraphIndex = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveHydration = resolve;
+        }),
+    );
+
+    render(<KnowledgeGraphModal />);
+
+    act(() => {
+      openKnowledgeGraph();
+    });
+
+    expect(window.rebuildNoteGraphIndex).toHaveBeenCalledWith({ fetchDisk: true });
+    const callsBeforeClose = vi.mocked(window.KnowledgeGraphViewer!.buildGraphData).mock.calls.length;
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    await act(async () => {
+      resolveHydration();
+      await Promise.resolve();
+    });
+
+    expect(vi.mocked(window.KnowledgeGraphViewer!.buildGraphData).mock.calls.length).toBe(callsBeforeClose);
+  });
+});

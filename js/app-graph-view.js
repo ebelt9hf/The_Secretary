@@ -300,6 +300,10 @@ const KnowledgeGraphViewer = {
   },
 
   openGraphModal() {
+    if (typeof window !== 'undefined' && window.__secretaryKnowledgeGraphBridge && typeof window.__secretaryKnowledgeGraphBridge.openGraphModal === 'function') {
+      window.__secretaryKnowledgeGraphBridge.openGraphModal();
+      return;
+    }
     this.activeWorkstream = 'all';
     this.hoveredNodeId = null;
     this.zoom = 1;
@@ -340,6 +344,10 @@ const KnowledgeGraphViewer = {
   },
 
   closeGraphModal() {
+    if (typeof window !== 'undefined' && window.__secretaryKnowledgeGraphBridge && typeof window.__secretaryKnowledgeGraphBridge.closeGraphModal === 'function') {
+      window.__secretaryKnowledgeGraphBridge.closeGraphModal();
+      return;
+    }
     if (this.animFrameId) {
       cancelAnimationFrame(this.animFrameId);
       this.animFrameId = null;
