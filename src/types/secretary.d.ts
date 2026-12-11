@@ -337,6 +337,24 @@ export interface WorkspaceBoardBridgeApi {
   getHost: (mode: WorkspaceBoardMode) => HTMLElement | null;
 }
 
+export type ChatPanelMode = 'onboarding' | 'active';
+
+export interface ChatPanelState {
+  mode: ChatPanelMode;
+  convTitle: string;
+  currentConversationId: string;
+  leftCollapsed: boolean;
+  rightCollapsed: boolean;
+  leftWidth: number;
+  rightWidth: number;
+  historySearchQuery: string;
+}
+
+export interface ChatPanelBridgeApi {
+  syncPanel: (next: ChatPanelState) => void;
+  setHistorySearchQuery: (query: string) => void;
+}
+
 declare global {
   interface Window {
     StateBus?: StateBusApi;
@@ -375,7 +393,20 @@ declare global {
     AIChatController?: {
       showAgentGuide?: () => void;
       popoutToWindow?: () => void;
+      newConversation?: () => void;
+      handleHistorySearch?: (e: { target: { value: string } }) => void;
+      toggleLeftSidebar?: (e?: { stopPropagation?: () => void }) => void;
+      toggleRightSidebar?: (e?: { stopPropagation?: () => void }) => void;
+      promptRenameConversation?: (id: string) => void;
+      clearChat?: () => void;
+      handleContextSelectChange?: (selectEl: HTMLSelectElement) => void;
+      handleInput?: (e: React.FormEvent<HTMLTextAreaElement>) => void;
+      handleKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
+      closeAutocomplete?: () => void;
+      submitMessage?: () => void;
+      triggerQuickCommand?: (cmd: string) => void;
     };
+    setPromptThinkingEffort?: (scope: string, value: string) => void;
     startDailyReview?: (dateStr?: string) => void;
     navigateDailyReviewStep?: (dir: number) => void;
     DailyReviewController?: {
@@ -519,6 +550,7 @@ declare global {
     __secretaryCollabBridge?: CollabBridgeApi;
     __secretaryDailyReviewBridge?: DailyReviewBridgeApi;
     __secretaryWorkspaceBoardBridge?: WorkspaceBoardBridgeApi;
+    __secretaryChatPanelBridge?: ChatPanelBridgeApi;
   }
 }
 

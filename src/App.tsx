@@ -12,6 +12,7 @@ import { FilterBar } from './components/FilterBar';
 import { OmnibarUI } from './components/OmnibarUI';
 import { PrefsTabsNav } from './components/PrefsTabsNav';
 import { FloatingChatHeader } from './components/FloatingChatHeader';
+import { AIChatPanel } from './components/AIChatPanel';
 import { NotesChrome } from './components/NotesChrome';
 import { PlannerPanel } from './components/PlannerPanel';
 import { TeamPanel } from './components/TeamPanel';
@@ -34,6 +35,7 @@ export function App(): React.ReactElement {
       <DailyReviewFooter />
       <PrefsTabsNav />
       <FloatingChatHeader />
+      <AIChatPanel />
       <ToastContainer />
       <QuickStashModal />
       <KnowledgeGraphModal />

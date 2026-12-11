@@ -203,12 +203,32 @@ const AIChatController = {
       ? LLMService.isSetup()
       : (typeof LLMService !== 'undefined' && typeof LLMService.isEnabled === 'function' ? LLMService.isEnabled() : false);
 
+    const useReactFloatingBody = Boolean(
+      panel.id === 'floating-chat-body' &&
+      typeof window !== 'undefined' &&
+      window.__secretaryChatPanelBridge &&
+      typeof window.__secretaryChatPanelBridge.syncPanel === 'function'
+    );
+
     if (!isAiSetup) {
-      panel.innerHTML = this.renderOnboardingHTML();
-      const existingSidebar = document.getElementById('chat-history-sidebar');
-      if (existingSidebar) existingSidebar.style.display = 'none';
-      const existingResizeHandle = document.getElementById('chat-history-resize-handle');
-      if (existingResizeHandle) existingResizeHandle.style.display = 'none';
+      if (useReactFloatingBody) {
+        window.__secretaryChatPanelBridge.syncPanel({
+          mode: 'onboarding',
+          convTitle: '',
+          currentConversationId: '',
+          leftCollapsed: false,
+          rightCollapsed: false,
+          leftWidth: 260,
+          rightWidth: 240,
+          historySearchQuery: '',
+        });
+      } else {
+        panel.innerHTML = this.renderOnboardingHTML();
+        const existingSidebar = document.getElementById('chat-history-sidebar');
+        if (existingSidebar) existingSidebar.style.display = 'none';
+        const existingResizeHandle = document.getElementById('chat-history-resize-handle');
+        if (existingResizeHandle) existingResizeHandle.style.display = 'none';
+      }
       return;
     }
 
@@ -220,7 +240,19 @@ const AIChatController = {
     const leftWidth = this.leftSidebarWidth || 260;
     const rightWidth = this.rightSidebarWidth || 240;
 
-    panel.innerHTML = `
+    if (useReactFloatingBody) {
+      window.__secretaryChatPanelBridge.syncPanel({
+        mode: 'active',
+        convTitle,
+        currentConversationId: String(this.currentConversationId || ''),
+        leftCollapsed: Boolean(leftCollapsed),
+        rightCollapsed: Boolean(rightCollapsed),
+        leftWidth,
+        rightWidth,
+        historySearchQuery: String(this.historySearchQuery || ''),
+      });
+    } else {
+      panel.innerHTML = `
       <!-- Column 1: Conversations History Left Sidebar -->
       <div class="chat-history-sidebar collapsible-sidebar ${leftCollapsed ? 'collapsed' : ''}" id="chat-history-sidebar" style="${leftCollapsed ? '' : `width:${leftWidth}px; min-width:180px; max-width:${Math.max(leftWidth, 600)}px;`}" onclick="${leftCollapsed ? 'AIChatController.toggleLeftSidebar(event)' : ''}" title="${escA(leftCollapsed ? (t('common.expandSidebar') || 'Click to expand sidebar') : '')}">
         <div class="collab-sidebar-toggle-header" onclick="AIChatController.toggleLeftSidebar(event)" title="${escA(leftCollapsed ? (t('common.expandSidebar') || 'Click to expand sidebar') : (t('common.collapseSidebar') || 'Click to collapse sidebar'))}">
@@ -394,6 +426,7 @@ const AIChatController = {
         </div>
       </div>
     `;
+    }
 
     this.renderHistoryList();
     this.renderMessages();
@@ -4116,6 +4149,9 @@ Directives importantes:
 
   handleHistorySearch(e) {
     this.historySearchQuery = e.target.value;
+    if (typeof window !== 'undefined' && window.__secretaryChatPanelBridge && typeof window.__secretaryChatPanelBridge.setHistorySearchQuery === 'function') {
+      window.__secretaryChatPanelBridge.setHistorySearchQuery(this.historySearchQuery || '');
+    }
     this.renderHistoryList();
   },
 

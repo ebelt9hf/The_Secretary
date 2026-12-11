@@ -1,0 +1,125 @@
+import React from 'react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render, fireEvent, act, cleanup } from '@testing-library/react';
+import { AIChatPanel } from '../../src/components/AIChatPanel';
+import { resetChatPanelStore } from '../../src/store/chatPanelStore';
+
+/**
+ * 4-Point Audit:
+ * 1. Protected Behavior:
+ *    - AIChatPanel portals into #floating-chat-body and registers window.__secretaryChatPanelBridge
+ *      in useLayoutEffect.
+ *    - Renders onboarding instructions + "Go to Preferences" button in onboarding mode, and renders the
+ *      3-column chat workspace (with childless leaf hosts #chat-history-list, #chat-messages-container,
+ *      #chat-attachments-container, #chat-thinking-effort-select, plus form controls with IDs/names) in
+ *      active mode while delegating actions to window.AIChatController.
+ * 2. Regression Target:
+ *    - Fails if bridge registration breaks, if onboarding/active mode switching stops updating DOM,
+ *      or if user actions fail to delegate to AIChatController / switchTab / switchPrefsTab.
+ * 3. Coverage Overlap & Redundancy:
+ *    - Sole happy-dom unit suite for AIChatPanel (paired with tests/e2e/react-chat-panel.spec.js).
+ * 4. Production Code Footprint:
+ *    - Zero test-only flags; cleans up store, DOM, and window bindings in afterEach.
+ */
+
+describe('AIChatPanel React Module', () => {
+  beforeEach(() => {
+    document.body.innerHTML = `<div class="floating-chat-body" id="floating-chat-body"></div>`;
+    resetChatPanelStore();
+    window.t = (key: string, fallback?: Record<string, string | number> | string) =>
+      typeof fallback === 'string' ? fallback : key;
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    resetChatPanelStore();
+    delete window.__secretaryChatPanelBridge;
+    delete window.AIChatController;
+    delete window.switchTab;
+    delete window.switchPrefsTab;
+    delete window.setPromptThinkingEffort;
+    delete window.t;
+    document.body.innerHTML = '';
+  });
+
+  it('renders onboarding mode by default and navigates to AI Preferences on button click', () => {
+    const switchTab = vi.fn();
+    const switchPrefsTab = vi.fn();
+    window.switchTab = switchTab;
+    window.switchPrefsTab = switchPrefsTab;
+
+    render(<AIChatPanel />);
+
+    const onboarding = document.querySelector('[data-react-chat-body="true"][data-chat-mode="onboarding"]');
+    expect(onboarding).not.toBeNull();
+
+    const prefsBtn = onboarding?.querySelector('button.btn-primary') as HTMLButtonElement;
+    expect(prefsBtn.title).toBe('Open AI configuration settings');
+    fireEvent.click(prefsBtn);
+
+    expect(switchTab).toHaveBeenCalledWith('prefs');
+    expect(switchPrefsTab).toHaveBeenCalledWith('ai');
+  });
+
+  it('switches to 3-column active workspace via bridge and delegates composer & sidebar actions', () => {
+    const newConversation = vi.fn();
+    const handleHistorySearch = vi.fn();
+    const toggleLeftSidebar = vi.fn();
+    const toggleRightSidebar = vi.fn();
+    const submitMessage = vi.fn();
+    const triggerQuickCommand = vi.fn();
+
+    window.AIChatController = {
+      newConversation,
+      handleHistorySearch,
+      toggleLeftSidebar,
+      toggleRightSidebar,
+      submitMessage,
+      triggerQuickCommand,
+    };
+
+    render(<AIChatPanel />);
+
+    act(() => {
+      window.__secretaryChatPanelBridge?.syncPanel({
+        mode: 'active',
+        convTitle: 'Project Roadmap Sync',
+        currentConversationId: 'conv-42',
+        leftCollapsed: false,
+        rightCollapsed: false,
+        leftWidth: 260,
+        rightWidth: 240,
+        historySearchQuery: '',
+      });
+    });
+
+    const main = document.querySelector('[data-react-chat-body="true"][data-chat-mode="active"]');
+    expect(main).not.toBeNull();
+    expect(main?.querySelector('h2')?.textContent).toContain('Project Roadmap Sync');
+    expect(document.getElementById('chat-messages-container')?.children.length).toBe(0);
+    expect(document.getElementById('chat-history-list')?.children.length).toBe(0);
+    expect(document.getElementById('chat-attachments-container')?.children.length).toBe(0);
+
+    const searchInput = document.getElementById('chat-history-search-input') as HTMLInputElement;
+    expect(searchInput.name).toBe('chat-history-search-input');
+    fireEvent.change(searchInput, { target: { value: 'architecture' } });
+    expect(handleHistorySearch).toHaveBeenCalledWith({ target: { value: 'architecture' } });
+
+    const textarea = document.getElementById('chat-input-textarea') as HTMLTextAreaElement;
+    expect(textarea.name).toBe('chat-input-textarea');
+    expect((document.getElementById('chat-context-select') as HTMLSelectElement).name).toBe('chat-context-select');
+    expect((document.getElementById('chat-thinking-effort-select') as HTMLSelectElement).name).toBe(
+      'chat-thinking-effort-select',
+    );
+
+    fireEvent.click(document.querySelector('.new-chat-btn') as HTMLButtonElement);
+    expect(newConversation).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(document.getElementById('chat-send-btn') as HTMLButtonElement);
+    expect(submitMessage).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(document.querySelector('[data-cmd="search-notes"]') as HTMLButtonElement);
+    expect(triggerQuickCommand).toHaveBeenCalledWith('search-notes');
+  });
+});

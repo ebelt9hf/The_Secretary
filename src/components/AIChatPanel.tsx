@@ -1,0 +1,568 @@
+import React, { useLayoutEffect } from 'react';
+import { flushSync } from 'react-dom';
+import { PortalSlot } from './PortalSlot';
+import { useI18n } from '../bridge/useI18n';
+import type { ChatPanelState } from '../types/secretary';
+import {
+  setChatHistorySearchStore,
+  syncChatPanelStore,
+  useChatPanelState,
+} from '../store/chatPanelStore';
+
+function syncChatWithFlush(next: ChatPanelState): void {
+  try {
+    flushSync(() => {
+      syncChatPanelStore(next);
+    });
+  } catch {
+    syncChatPanelStore(next);
+  }
+}
+
+/**
+ * React Floating AI Chat Panel Body portaling into #floating-chat-body.
+ * Renders onboarding guidance when local LLM is unconfigured or the 3-column
+ * AI workspace while keeping message/history/attachment/select containers as clean
+ * childless hosts for AIChatController.
+ */
+export function AIChatPanel(): React.ReactElement {
+  const state = useChatPanelState();
+  const { t } = useI18n();
+
+  useLayoutEffect(() => {
+    window.__secretaryChatPanelBridge = {
+      syncPanel: syncChatWithFlush,
+      setHistorySearchQuery: setChatHistorySearchStore,
+    };
+
+    return () => {
+      delete window.__secretaryChatPanelBridge;
+    };
+  }, []);
+
+  if (state.mode === 'onboarding') {
+    return (
+      <PortalSlot targetId="floating-chat-body" clearOnMount>
+        <div
+          className="chat-onboarding"
+          data-react-chat-body="true"
+          data-chat-mode="onboarding"
+        >
+          <h2>
+            <span aria-hidden="true">💬</span> {t('chat.tabTitle', 'AI Chat')}
+          </h2>
+          <p>
+            {t(
+              'chat.onboardingIntro',
+              'Local LLM features are currently disabled. You can easily enable a local LLM from the settings panel to chat, fetch contexts, and orchestrate planner events.',
+            )}
+          </p>
+
+          <div className="chat-onboarding-steps">
+            <h3>
+              <span aria-hidden="true">🛠️</span>{' '}
+              {t('chat.onboardingStepsTitle', 'How to setup your local AI Agent')}
+            </h3>
+            <ol>
+              <li>
+                <strong>LM Studio</strong>:
+                <ul>
+                  <li>Download and open LM Studio.</li>
+                  <li>
+                    Download a model (e.g. <code>qwen2.5-coder-7b-instruct</code>).
+                  </li>
+                  <li>
+                    Go to the Local Server tab and click &quot;Start Server&quot; (runs on{' '}
+                    <code>http://localhost:1234/v1</code>).
+                  </li>
+                </ul>
+              </li>
+              <li>
+                <strong>Ollama</strong>:
+                <ul>
+                  <li>
+                    Install Ollama and run <code>ollama run qwen2.5-coder:7b</code> in your
+                    terminal.
+                  </li>
+                  <li>
+                    Ollama exposes an OpenAI-compatible endpoint at{' '}
+                    <code>http://localhost:11434/v1</code>.
+                  </li>
+                </ul>
+              </li>
+              <li>
+                <strong>Jan</strong>:
+                <ul>
+                  <li>
+                    Open Jan, download a model, and click &quot;Start Server&quot; on the Local API
+                    page (runs on <code>http://localhost:1337/v1</code>).
+                  </li>
+                </ul>
+              </li>
+            </ol>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              void window.switchTab?.('prefs');
+              window.switchPrefsTab?.('ai');
+            }}
+            title={t('chat.goToPreferencesTooltip', 'Open AI configuration settings')}
+            style={{ marginTop: '1rem', padding: 'var(--space-3) var(--space-6)' }}
+          >
+            <span aria-hidden="true">⚙️</span> {t('chat.goToPreferences', 'Go to Preferences')}
+          </button>
+        </div>
+      </PortalSlot>
+    );
+  }
+
+  const leftToggleTitle = state.leftCollapsed
+    ? t('common.expandSidebar', 'Click to expand sidebar')
+    : t('common.collapseSidebar', 'Click to collapse sidebar');
+  const rightToggleTitle = state.rightCollapsed
+    ? t('common.expandSidebar', 'Click to expand sidebar')
+    : t('common.collapseSidebar', 'Click to collapse sidebar');
+
+  return (
+    <PortalSlot targetId="floating-chat-body" clearOnMount>
+      <>
+        <div
+          className={`chat-history-sidebar collapsible-sidebar ${
+            state.leftCollapsed ? 'collapsed' : ''
+          }`}
+          id="chat-history-sidebar"
+          style={
+            state.leftCollapsed
+              ? undefined
+              : {
+                  width: `${state.leftWidth}px`,
+                  minWidth: '180px',
+                  maxWidth: `${Math.max(state.leftWidth, 600)}px`,
+                }
+          }
+          onClick={
+            state.leftCollapsed
+              ? (e) => window.AIChatController?.toggleLeftSidebar?.(e)
+              : undefined
+          }
+          title={
+            state.leftCollapsed ? t('common.expandSidebar', 'Click to expand sidebar') : undefined
+          }
+        >
+          <div
+            className="collab-sidebar-toggle-header"
+            onClick={(e) => window.AIChatController?.toggleLeftSidebar?.(e)}
+            title={leftToggleTitle}
+          >
+            <span className="collab-sidebar-toggle-label">
+              {t('chat.historySidebarTitle', 'History')}
+            </span>
+            <span className="collab-sidebar-toggle-chevron">
+              {state.leftCollapsed ? '›' : '‹'}
+            </span>
+          </div>
+          <div className="chat-sidebar-content" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="btn btn-primary new-chat-btn"
+              onClick={() => window.AIChatController?.newConversation?.()}
+              title={t('chat.clearTooltip', 'Open a new chat (current chat is saved to history)')}
+            >
+              <span aria-hidden="true">➕</span> {t('chat.newConversation', 'New Chat')}
+            </button>
+            <div className="chat-history-search-wrap">
+              <input
+                type="text"
+                id="chat-history-search-input"
+                name="chat-history-search-input"
+                className="prefs-input chat-history-search-input"
+                placeholder={t('chat.searchConversations', 'Search chats...')}
+                title={t('chat.searchConversations', 'Search chats...')}
+                value={state.historySearchQuery}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setChatHistorySearchStore(val);
+                  window.AIChatController?.handleHistorySearch?.({ target: { value: val } });
+                }}
+              />
+            </div>
+            <div className="chat-history-list" id="chat-history-list" />
+          </div>
+        </div>
+
+        <div
+          className={`chat-sidebar-resize-handle history-resize-handle ${
+            state.leftCollapsed ? 'collapsed-handle' : ''
+          }`}
+          id="chat-history-resize-handle"
+          title={t('chat.resizeHistorySidebarTooltip', 'Resize conversation history')}
+        />
+
+        <div
+          className="chat-main"
+          id="chat-main-workspace"
+          data-react-chat-body="true"
+          data-chat-mode="active"
+        >
+          <div className="chat-header">
+            <div className="chat-header-left">
+              <button
+                type="button"
+                className="chat-history-toggle-btn btn"
+                onClick={(e) => window.AIChatController?.toggleLeftSidebar?.(e)}
+                title={t('chat.historySidebarTitle', 'History')}
+                style={{ padding: '.2rem .4rem', marginRight: '4px' }}
+              >
+                <span aria-hidden="true">📜</span>
+              </button>
+              <h2
+                style={{
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  maxWidth: '400px',
+                }}
+                title={state.convTitle}
+              >
+                <span aria-hidden="true">💬</span> {state.convTitle}
+              </h2>
+              <button
+                type="button"
+                className="chat-header-title-edit-btn"
+                onClick={() =>
+                  window.AIChatController?.promptRenameConversation?.(state.currentConversationId)
+                }
+                title={t('chat.renameChatTooltip', 'Rename')}
+              >
+                <span aria-hidden="true">✏️</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              className="btn"
+              style={{ padding: '.3rem .7rem', fontSize: '.78rem' }}
+              onClick={() => window.AIChatController?.clearChat?.()}
+              title={t('chat.clearTooltip', 'Open a new chat (current chat is saved to history)')}
+            >
+              <span aria-hidden="true">➕</span> {t('chat.newConversation', 'New Chat')}
+            </button>
+          </div>
+
+          <div className="chat-messages" id="chat-messages-container" />
+
+          <div className="chat-input-wrap">
+            <div
+              className="chat-autocomplete-popup"
+              id="chat-autocomplete-popup"
+              style={{ display: 'none' }}
+            />
+            <div
+              className="chat-questions-popup"
+              id="chat-questions-popup"
+              style={{ display: 'none' }}
+            />
+            <div className="chat-input-container">
+              <div className="chat-input-top-bar">
+                <div className="chat-input-context-select-wrap">
+                  <span className="chat-context-label">{t('chat.addContext', 'Context')}</span>
+                  <select
+                    id="chat-context-select"
+                    name="chat-context-select"
+                    className="chat-context-select"
+                    defaultValue=""
+                    onChange={(e) => window.AIChatController?.handleContextSelectChange?.(e.target)}
+                    title={t('chat.addContext', 'Add context')}
+                  >
+                    <option value="" disabled>
+                      ➕ Add
+                    </option>
+                    <option value="notes">📝 {t('chat.attachNote', 'Attach Note')}</option>
+                    <option value="tasks">📋 {t('chat.attachTask', 'Attach Task')}</option>
+                    <option value="events">📅 {t('chat.attachEvent', 'Attach Event')}</option>
+                    <option value="decisions">
+                      ⚖️ {t('chat.attachDecision', 'Attach Decision')}
+                    </option>
+                  </select>
+                </div>
+                <div className="chat-input-attachments" id="chat-attachments-container" />
+              </div>
+
+              <textarea
+                id="chat-input-textarea"
+                name="chat-input-textarea"
+                className="chat-textarea"
+                placeholder={t('chat.placeholder', 'Ask anything to the AI...')}
+                title={t('chat.placeholder', 'Ask anything to the AI...')}
+                onInput={(e) => window.AIChatController?.handleInput?.(e)}
+                onKeyDown={(e) => window.AIChatController?.handleKeyDown?.(e)}
+                onBlur={() => setTimeout(() => window.AIChatController?.closeAutocomplete?.(), 200)}
+              />
+
+              <div className="chat-input-bottom-bar">
+                <div className="chat-input-effort-select-wrap" id="chat-effort-select-wrap">
+                  <span className="chat-effort-label">Effort</span>
+                  <select
+                    id="chat-thinking-effort-select"
+                    name="chat-thinking-effort-select"
+                    className="chat-effort-select"
+                    onChange={(e) => window.setPromptThinkingEffort?.('chat', e.target.value)}
+                    title={t('chat.quickCommands', 'Effort')}
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  id="chat-send-btn"
+                  className="chat-send-btn"
+                  onClick={() => window.AIChatController?.submitMessage?.()}
+                  title={t('chat.send', 'Send')}
+                >
+                  <span aria-hidden="true">✈️</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div
+          className={`chat-sidebar-resize-handle commands-resize-handle ${
+            state.rightCollapsed ? 'collapsed-handle' : ''
+          }`}
+          id="chat-commands-resize-handle"
+          title={t('chat.resizeCommandsSidebarTooltip', 'Resize quick commands')}
+        />
+
+        <div
+          className={`chat-sidebar collapsible-sidebar ${
+            state.rightCollapsed ? 'collapsed' : ''
+          }`}
+          id="chat-commands-sidebar"
+          style={
+            state.rightCollapsed
+              ? undefined
+              : {
+                  width: `${state.rightWidth}px`,
+                  minWidth: '180px',
+                  maxWidth: `${Math.max(state.rightWidth, 600)}px`,
+                }
+          }
+          onClick={
+            state.rightCollapsed
+              ? (e) => window.AIChatController?.toggleRightSidebar?.(e)
+              : undefined
+          }
+          title={
+            state.rightCollapsed ? t('common.expandSidebar', 'Click to expand sidebar') : undefined
+          }
+        >
+          <div
+            className="collab-sidebar-toggle-header"
+            onClick={(e) => window.AIChatController?.toggleRightSidebar?.(e)}
+            title={rightToggleTitle}
+          >
+            <span className="collab-sidebar-toggle-label">
+              {t('chat.quickCommands', 'Quick Commands')}
+            </span>
+            <span className="collab-sidebar-toggle-chevron">
+              {state.rightCollapsed ? '‹' : '›'}
+            </span>
+          </div>
+
+          <div className="chat-sidebar-content" onClick={(e) => e.stopPropagation()}>
+            <div className="chat-sidebar-section">
+              <h3
+                style={{
+                  fontSize: '0.75rem',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.5px',
+                  opacity: 0.75,
+                  marginBottom: '6px',
+                }}
+              >
+                📝 {t('chat.notesTab', 'Notes')} &amp; ⚖️ {t('chat.decisionsTab', 'Decisions')}
+              </h3>
+              <button
+                type="button"
+                className="chat-sidebar-btn"
+                data-cmd="search-notes"
+                onClick={() => window.AIChatController?.triggerQuickCommand?.('search-notes')}
+                title={t('chat.cmdSearchNotesTooltip', 'Search across notes')}
+              >
+                <span aria-hidden="true">🔍</span> {t('chat.cmdSearchNotes', 'Search Notes')}
+              </button>
+              <button
+                type="button"
+                className="chat-sidebar-btn"
+                data-cmd="find-decisions"
+                onClick={() => window.AIChatController?.triggerQuickCommand?.('find-decisions')}
+                title={t('chat.cmdFindDecisionsTooltip', 'Find decisions')}
+              >
+                <span aria-hidden="true">⚖️</span> {t('chat.cmdFindDecisions', 'Find Decisions')}
+              </button>
+              <button
+                type="button"
+                className="chat-sidebar-btn"
+                data-cmd="review-notes"
+                onClick={() => window.AIChatController?.triggerQuickCommand?.('review-notes')}
+                title={t('chat.cmdReviewNotesTooltip', 'Review unreviewed notes')}
+              >
+                <span aria-hidden="true">📋</span> {t('chat.cmdReviewNotes', 'Review Notes')}
+              </button>
+            </div>
+
+            <div className="chat-sidebar-section">
+              <h3
+                style={{
+                  fontSize: '0.75rem',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.5px',
+                  opacity: 0.75,
+                  marginBottom: '6px',
+                }}
+              >
+                📋 {t('chat.tasksTab', 'Tasks')} &amp; 📅 {t('chat.eventsTab', 'Events')}
+              </h3>
+              <button
+                type="button"
+                className="chat-sidebar-btn"
+                data-cmd="list-tasks"
+                onClick={() => window.AIChatController?.triggerQuickCommand?.('list-tasks')}
+                title={t('chat.cmdListTasksTooltip', 'List pending tasks')}
+              >
+                <span aria-hidden="true">✅</span> {t('chat.cmdListTasks', 'Pending Tasks')}
+              </button>
+              <button
+                type="button"
+                className="chat-sidebar-btn"
+                data-cmd="create-task"
+                onClick={() => window.AIChatController?.triggerQuickCommand?.('create-task')}
+                title={t('chat.cmdCreateTaskTooltip', 'Create new task')}
+              >
+                <span aria-hidden="true">➕</span> {t('chat.cmdCreateTask', 'Create Task')}
+              </button>
+              <button
+                type="button"
+                className="chat-sidebar-btn"
+                data-cmd="check-schedule"
+                onClick={() => window.AIChatController?.triggerQuickCommand?.('check-schedule')}
+                title={t('chat.cmdCheckScheduleTooltip', 'Check schedule')}
+              >
+                <span aria-hidden="true">📅</span> {t('chat.cmdCheckSchedule', 'Check Schedule')}
+              </button>
+              <button
+                type="button"
+                className="chat-sidebar-btn"
+                data-cmd="schedule-meeting"
+                onClick={() => window.AIChatController?.triggerQuickCommand?.('schedule-meeting')}
+                title={t('chat.cmdScheduleMeetingTooltip', 'Schedule meeting')}
+              >
+                <span aria-hidden="true">🤝</span>{' '}
+                {t('chat.cmdScheduleMeeting', 'Schedule Meeting')}
+              </button>
+            </div>
+
+            <div className="chat-sidebar-section">
+              <h3
+                style={{
+                  fontSize: '0.75rem',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.5px',
+                  opacity: 0.75,
+                  marginBottom: '6px',
+                }}
+              >
+                👥 {t('chat.cmdSearchColleagues', 'Team')} &amp; 🌊{' '}
+                {t('chat.cmdExploreWorkstreams', 'Workstreams')}
+              </h3>
+              <button
+                type="button"
+                className="chat-sidebar-btn"
+                data-cmd="search-colleagues"
+                onClick={() => window.AIChatController?.triggerQuickCommand?.('search-colleagues')}
+                title={t('chat.cmdSearchColleaguesTooltip', 'Search colleagues and org')}
+              >
+                <span aria-hidden="true">👥</span>{' '}
+                {t('chat.cmdSearchColleagues', 'Colleagues & Org')}
+              </button>
+              <button
+                type="button"
+                className="chat-sidebar-btn"
+                data-cmd="explore-workstreams"
+                onClick={() =>
+                  window.AIChatController?.triggerQuickCommand?.('explore-workstreams')
+                }
+                title={t('chat.cmdExploreWorkstreamsTooltip', 'Explore active workstreams')}
+              >
+                <span aria-hidden="true">🌊</span>{' '}
+                {t('chat.cmdExploreWorkstreams', 'Explore Workstreams')}
+              </button>
+              <button
+                type="button"
+                className="chat-sidebar-btn"
+                data-cmd="synthesize-memory"
+                onClick={() => window.AIChatController?.triggerQuickCommand?.('synthesize-memory')}
+                title={t('chat.cmdSynthesizeMemoryTooltip', 'Synthesize workstream memory')}
+              >
+                <span aria-hidden="true">🧠</span>{' '}
+                {t('chat.cmdSynthesizeMemory', 'Synthesize Memory')}
+              </button>
+            </div>
+
+            <div className="chat-sidebar-section">
+              <h3
+                style={{
+                  fontSize: '0.75rem',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.5px',
+                  opacity: 0.75,
+                  marginBottom: '6px',
+                }}
+              >
+                📊 {t('chat.quickCommands', 'Reports')}
+              </h3>
+              <button
+                type="button"
+                className="chat-sidebar-btn"
+                data-cmd="summarize-3"
+                onClick={() => window.AIChatController?.triggerQuickCommand?.('summarize-3')}
+                title={t('chat.cmdSummarize3', 'Summarize Last 3 Days')}
+              >
+                <span aria-hidden="true">📅</span> {t('chat.cmdSummarize3', 'Summarize 3 Days')}
+              </button>
+              <button
+                type="button"
+                className="chat-sidebar-btn"
+                data-cmd="summarize-7"
+                onClick={() => window.AIChatController?.triggerQuickCommand?.('summarize-7')}
+                title={t('chat.cmdSummarize7', 'Summarize Last 7 Days')}
+              >
+                <span aria-hidden="true">📅</span> {t('chat.cmdSummarize7', 'Summarize 7 Days')}
+              </button>
+              <button
+                type="button"
+                className="chat-sidebar-btn"
+                data-cmd="prep-call"
+                onClick={() => window.AIChatController?.triggerQuickCommand?.('prep-call')}
+                title={t('chat.cmdPrepCall', 'Prepare Meeting Call')}
+              >
+                <span aria-hidden="true">📞</span> {t('chat.cmdPrepCall', 'Prepare Call')}
+              </button>
+              <button
+                type="button"
+                className="chat-sidebar-btn"
+                data-cmd="weekly-report"
+                onClick={() => window.AIChatController?.triggerQuickCommand?.('weekly-report')}
+                title={t('chat.cmdWeeklyReport', 'Draft Weekly Report')}
+              >
+                <span aria-hidden="true">📊</span> {t('chat.cmdWeeklyReport', 'Weekly Report')}
+              </button>
+            </div>
+          </div>
+        </div>
+      </>
+    </PortalSlot>
+  );
+}
