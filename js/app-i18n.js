@@ -661,18 +661,20 @@ function applyLocalizedUI() {
 
   syncLanguageSelector();
 
-  setElementTitle('#overlay-edit-btn', t('editor.editNoteTooltip'));
-  setElementTitle('#overlay-delete-note-btn', t('editor.deleteNoteTooltip'));
-  setElementTitle('#overlay-newwindow-btn', t('editor.openWindowTooltip'));
-  setElementTitle('#overlay-back-btn', t('editor.backTooltip'));
-  setElementTitle('.overlay-icon-btn--close', t('editor.closeTooltip'));
-  const metaToggleBtn = document.getElementById('btn-overlay-toggle-meta');
-  if (metaToggleBtn) {
-    const isCollapsed = typeof metadataCollapsed !== 'undefined' ? metadataCollapsed : true;
-    metaToggleBtn.title = isCollapsed ? (t('editor.editInfo') || 'Edit Info') : (t('editor.hideInfo') || 'Hide Info');
+  if (!document.querySelector('#overlay-header [data-react-note-overlay-header="true"]')) {
+    setElementTitle('#overlay-edit-btn', t('editor.editNoteTooltip'));
+    setElementTitle('#overlay-delete-note-btn', t('editor.deleteNoteTooltip'));
+    setElementTitle('#overlay-newwindow-btn', t('editor.openWindowTooltip'));
+    setElementTitle('#overlay-back-btn', t('editor.backTooltip'));
+    setElementTitle('.overlay-icon-btn--close', t('editor.closeTooltip'));
+    const metaToggleBtn = document.getElementById('btn-overlay-toggle-meta');
+    if (metaToggleBtn) {
+      const isCollapsed = typeof metadataCollapsed !== 'undefined' ? metadataCollapsed : true;
+      metaToggleBtn.title = isCollapsed ? (t('editor.editInfo') || 'Edit Info') : (t('editor.hideInfo') || 'Hide Info');
+    }
+    setElementText('#btn-overlay-toggle-meta .overlay-meta-btn-text', t('editor.metaInfoLabel') || 'Info');
+    setElementTitle('#btn-overlay-ai', t('editor.aiFloatingBtnTooltip'));
   }
-  setElementText('#btn-overlay-toggle-meta .overlay-meta-btn-text', t('editor.metaInfoLabel') || 'Info');
-  setElementTitle('#btn-overlay-ai', t('editor.aiFloatingBtnTooltip'));
 
   // Reload banner
   setElementText('#overlay-reload-warn-text', t('editor.reloadWarningText'));
@@ -840,11 +842,13 @@ function applyLocalizedUI() {
   setElementHTML('#todo-edit-body .todo-edit-label:nth-of-type(4)', t('todo.status'));
   setElementHTML('#todo-edit-body .todo-edit-label:nth-of-type(5)', t('todo.context'));
   setElementText('#todo-edit-body .todo-status-toggle span', t('todo.inProgress'));
-  setElementText('#todo-edit-body .btn-danger', `🗑 ${t('todo.delete')}`);
-  setElementText('#todo-edit-body .todo-edit-actions-right .btn:not(.btn-save)', t('todo.cancel'));
-  setElementTitle('#todo-edit-body .todo-edit-actions-right .btn:not(.btn-save)', t('todo.cancelChangesTooltip'));
-  setElementText('#todo-edit-body .todo-edit-actions-right .btn.btn-save', t('todo.save'));
-  setElementTitle('#todo-edit-body .todo-edit-actions-right .btn.btn-save', t('todo.saveTodoTooltip'));
+  if (!document.querySelector('#todo-edit-actions-bar [data-react-todo-overlay-actions="true"]')) {
+    setElementText('#todo-edit-body .btn-danger', `🗑 ${t('todo.delete')}`);
+    setElementText('#todo-edit-body .todo-edit-actions-right .btn:not(.btn-save)', t('todo.cancel'));
+    setElementTitle('#todo-edit-body .todo-edit-actions-right .btn:not(.btn-save)', t('todo.cancelChangesTooltip'));
+    setElementText('#todo-edit-body .todo-edit-actions-right .btn.btn-save', t('todo.save'));
+    setElementTitle('#todo-edit-body .todo-edit-actions-right .btn.btn-save', t('todo.saveTodoTooltip'));
+  }
   setElementTitle('#todo-matrix-picker-btn', t('todo.applyPositionTooltip'));
   setElementText('#todo-matrix-picker-cancel-btn', t('todo.cancel'));
   setElementTitle('#todo-matrix-picker-cancel-btn', t('todo.cancelMatrixPickerTooltip'));

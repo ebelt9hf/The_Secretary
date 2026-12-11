@@ -18,6 +18,7 @@ import { PlannerPanel } from './components/PlannerPanel';
 import { TeamPanel } from './components/TeamPanel';
 import { DailyReviewFooter } from './components/DailyReviewFooter';
 import { WorkspaceBoardHost } from './components/WorkspaceBoardHost';
+import { OverlayChrome } from './components/OverlayChrome';
 
 /**
  * Root shell for migrated React modules in Secretary.
@@ -33,6 +34,7 @@ export function App(): React.ReactElement {
       <PlannerPanel />
       <TeamPanel />
       <DailyReviewFooter />
+      <OverlayChrome />
       <PrefsTabsNav />
       <FloatingChatHeader />
       <AIChatPanel />

@@ -201,7 +201,7 @@
       </div>
 
       <!-- Action Row -->
-      <div class="todo-edit-actions">
+      <div class="todo-edit-actions" id="todo-edit-actions-bar">
         <div class="todo-edit-actions-left" style="display:flex; align-items:center; gap:6px;">
           <button id="todo-edit-delete-btn" class="btn btn-danger-soft todo-btn-danger" onclick="deleteTodoFromOverlay()" title="Delete this todo" style="display:none"><span class="ui-icon-wrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></span> Delete</button>
           <button id="todo-edit-merge-btn" type="button" class="btn btn-secondary" onclick="openTodoMergePanel()" title="Merge this task with another task" data-i18n-title="todo.mergeButtonTooltip"><span class="ui-icon-wrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 21v-8"/><path d="m9 16 3 3 3-3"/><path d="M4 8l5 5"/><path d="M20 8l-5 5"/></svg></span> <span data-i18n="todo.mergeButton">Merge</span></button>
