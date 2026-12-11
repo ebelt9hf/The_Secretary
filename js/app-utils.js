@@ -350,6 +350,10 @@ function lruSet(cacheMap, key, value, limit) {
 // ═══ Toast ═══
 let _toastTimer;
 function toast(msg, isError = false) {
+  if (typeof window !== 'undefined' && window.__secretaryToastBridge && typeof window.__secretaryToastBridge.showToast === 'function') {
+    window.__secretaryToastBridge.showToast(msg, isError);
+    return;
+  }
   if (typeof document === 'undefined' || !document || typeof document.getElementById !== 'function') {
     if (typeof console !== 'undefined' && console.warn) {
       console.warn('[Toast]', msg);
@@ -449,6 +453,10 @@ if (typeof window !== 'undefined') window.normalizeNotePath = normalizeNotePath;
 
 // Show a toast with an action button (e.g., Undo). actionFn may be async. duration in ms (default 7000).
 function toastAction(msg, actionLabel, actionFn, duration = 7000) {
+  if (typeof window !== 'undefined' && window.__secretaryToastBridge && typeof window.__secretaryToastBridge.showToastAction === 'function') {
+    window.__secretaryToastBridge.showToastAction(msg, actionLabel, actionFn, duration);
+    return;
+  }
   if (typeof document === 'undefined' || !document || typeof document.getElementById !== 'function') {
     if (typeof console !== 'undefined' && console.warn) {
       console.warn('[ToastAction]', msg);
