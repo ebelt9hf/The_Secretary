@@ -102,6 +102,19 @@ export interface KnowledgeGraphBridgeApi {
   closeGraphModal: () => void;
 }
 
+export interface TrashItem {
+  filename: string;
+  title?: string;
+  deletedAt?: string | number;
+  originalPath?: string;
+}
+
+export interface TrashBinBridgeApi {
+  openModal: () => Promise<void>;
+  refreshList: () => Promise<void>;
+  closeModal: () => void;
+}
+
 declare global {
   interface Window {
     StateBus?: StateBusApi;
@@ -110,6 +123,19 @@ declare global {
     StashService?: StashServiceApi;
     QuickStashController?: QuickStashControllerApi;
     KnowledgeGraphViewer?: KnowledgeGraphViewerApi;
+    StorageAPI?: {
+      listTrash?: () => Promise<TrashItem[]>;
+      restoreFromTrash?: (filename: string) => Promise<void>;
+      permanentDeleteFromTrash?: (filename: string) => Promise<void>;
+      emptyTrash?: () => Promise<void>;
+      readNoteContent?: (path: string) => Promise<string>;
+      getNoteFromCache?: (path: string) => string | null | undefined;
+    };
+    restoreNoteFromTrashUI?: (filename: string) => Promise<void>;
+    permanentDeleteTrashUI?: (filename: string) => Promise<void>;
+    emptyTrashFromUI?: () => Promise<void>;
+    openTrashBinModal?: () => Promise<void>;
+    renderTrashBinList?: () => Promise<void>;
     openNoteFromCard?: (path: string) => void;
     renderStashList?: () => void;
     rebuildNoteGraphIndex?: (opts?: { fetchDisk?: boolean }) => Promise<void>;
@@ -130,6 +156,7 @@ declare global {
     __secretaryToastBridge?: ToastBridgeApi;
     __secretaryQuickStashBridge?: QuickStashBridgeApi;
     __secretaryKnowledgeGraphBridge?: KnowledgeGraphBridgeApi;
+    __secretaryTrashBinBridge?: TrashBinBridgeApi;
   }
 }
 

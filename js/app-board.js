@@ -260,12 +260,20 @@ async function copyNoteTagsToClipboard(path) {
 
 // ═══ Trash Bin UI Handlers ═══
 async function openTrashBinModal() {
+  if (typeof window !== 'undefined' && window.__secretaryTrashBinBridge && typeof window.__secretaryTrashBinBridge.openModal === 'function') {
+    await window.__secretaryTrashBinBridge.openModal();
+    return;
+  }
   await renderTrashBinList();
   openModal('modal-trash-bin');
 }
 window.openTrashBinModal = openTrashBinModal;
 
 async function renderTrashBinList() {
+  if (typeof window !== 'undefined' && window.__secretaryTrashBinBridge && typeof window.__secretaryTrashBinBridge.refreshList === 'function') {
+    await window.__secretaryTrashBinBridge.refreshList();
+    return;
+  }
   const container = document.getElementById('trash-bin-list');
   const emptyHint = document.getElementById('trash-bin-empty-hint');
   const emptyBtn = document.getElementById('btn-empty-trash');

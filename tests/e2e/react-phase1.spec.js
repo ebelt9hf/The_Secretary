@@ -155,4 +155,25 @@ test.describe('Phase 1 React Modules E2E Verification', () => {
     expect(consoleErrors).toEqual([]);
     expect(failedLocalResponses).toEqual([]);
   });
+
+  test('opens React Trash Bin modal from Notes toolbar and closes on Escape', async ({ page }) => {
+    const { pageErrors, consoleErrors, failedLocalResponses } = attachRuntimeErrorCollectors(page);
+
+    await enterDemoWorkspace(page);
+
+    await page.locator('#tab-notes').click();
+    await expect(page.locator('#tab-notes')).toHaveClass(/active/);
+
+    await page.locator('#btn-trash-bin').click();
+    const trashModal = page.locator('#modal-trash-bin.active');
+    await expect(trashModal).toBeVisible();
+    await expect(trashModal.locator('[data-react-trash-bin="true"]')).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#modal-trash-bin.active')).toHaveCount(0);
+
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+    expect(failedLocalResponses).toEqual([]);
+  });
 });
