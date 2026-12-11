@@ -1,4 +1,7 @@
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import React from 'react';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
+import { render, cleanup } from '@testing-library/react';
+import { FloatingChatHeader } from '../../src/components/FloatingChatHeader';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import fs from 'fs';
 import path from 'path';
@@ -166,16 +169,23 @@ describe('Secretary Agent Window Topbar OS Configuration', () => {
     expect(closeSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('ensures template file has crisp vector SVG icons and no raw entities', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('ensures FloatingChatHeader renders crisp vector SVG icons and template stays a clean mount root', () => {
     const templatePath = path.resolve(__dirname, '../../templates/floating-chat.html');
     const tpl = fs.readFileSync(templatePath, 'utf8');
 
+    expect(tpl).toContain('id="floating-chat-header"');
+    expect(tpl).toContain('id="floating-chat-body"');
     expect(tpl).not.toContain('&minus;');
     expect(tpl).not.toContain('&times;');
-    expect(tpl).toContain('min-btn');
-    expect(tpl).toContain('close-btn');
-    expect(tpl).toMatch(/min-btn[\s\S]*?<svg/);
-    expect(tpl).toMatch(/close-btn[\s\S]*?<svg/);
+
+    render(React.createElement(FloatingChatHeader));
+    const header = document.getElementById('floating-chat-header');
+    expect(header.querySelector('.min-btn svg')).not.toBeNull();
+    expect(header.querySelector('.close-btn svg')).not.toBeNull();
   });
 });
 

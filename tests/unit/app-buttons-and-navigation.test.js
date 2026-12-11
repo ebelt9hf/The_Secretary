@@ -1,6 +1,10 @@
 import fs from 'fs';
 import path from 'path';
+import React from 'react';
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import { render, fireEvent } from '@testing-library/react';
+import { FloatingChatHeader } from '../../src/components/FloatingChatHeader';
+import { OmnibarUI } from '../../src/components/OmnibarUI';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 function triggerClick(el, eventObj = new MouseEvent('click')) {
@@ -1022,41 +1026,51 @@ describe('UI Buttons - Daily Review, Companion Chat & Omnibar', () => {
 
   describe('Floating Chat Companion & Omnibar AI Buttons', () => {
     it('handles floating chat header buttons (guide, popout, minimize, toggle)', () => {
-      const guideBtn = document.getElementById('btn-agent-guide');
-      const popoutBtn = document.getElementById('btn-floating-chat-popout');
-      const chatHeader = document.querySelector('.floating-chat-header');
-      const minBtn = chatHeader.querySelector('button:nth-last-child(2)');
-      const toggleBtn = chatHeader.querySelector('button:nth-last-child(1)');
+      const rendered = render(React.createElement(FloatingChatHeader));
+      try {
+        const guideBtn = document.getElementById('btn-agent-guide');
+        const popoutBtn = document.getElementById('btn-floating-chat-popout');
+        const chatHeader = document.querySelector('.floating-chat-header');
+        const minBtn = chatHeader.querySelector('button:nth-last-child(2)');
+        const toggleBtn = chatHeader.querySelector('button:nth-last-child(1)');
 
-      globalThis.AIChatController = {
-        showAgentGuide: vi.fn(),
-        popoutToWindow: vi.fn()
-      };
-      globalThis.minimizeFloatingChat = vi.fn();
-      globalThis.toggleFloatingChat = vi.fn();
+        globalThis.AIChatController = {
+          showAgentGuide: vi.fn(),
+          popoutToWindow: vi.fn()
+        };
+        globalThis.minimizeFloatingChat = vi.fn();
+        globalThis.toggleFloatingChat = vi.fn();
 
-      triggerClick(guideBtn);
-      expect(globalThis.AIChatController.showAgentGuide).toHaveBeenCalledTimes(1);
+        fireEvent.click(guideBtn);
+        expect(globalThis.AIChatController.showAgentGuide).toHaveBeenCalledTimes(1);
 
-      triggerClick(popoutBtn);
-      expect(globalThis.AIChatController.popoutToWindow).toHaveBeenCalledTimes(1);
+        fireEvent.click(popoutBtn);
+        expect(globalThis.AIChatController.popoutToWindow).toHaveBeenCalledTimes(1);
 
-      triggerClick(minBtn);
-      expect(globalThis.minimizeFloatingChat).toHaveBeenCalledTimes(1);
+        fireEvent.click(minBtn);
+        expect(globalThis.minimizeFloatingChat).toHaveBeenCalledTimes(1);
 
-      triggerClick(toggleBtn);
-      expect(globalThis.toggleFloatingChat).toHaveBeenCalledTimes(1);
+        fireEvent.click(toggleBtn);
+        expect(globalThis.toggleFloatingChat).toHaveBeenCalledTimes(1);
+      } finally {
+        rendered.unmount();
+      }
     });
 
     it('handles omnibar close button trigger', () => {
-      const closeBtn = document.getElementById('omnibar-footer-close-btn');
-      expect(closeBtn).not.toBeNull();
-      globalThis.OmnibarController = {
-        close: vi.fn()
-      };
+      const rendered = render(React.createElement(OmnibarUI));
+      try {
+        const closeBtn = document.getElementById('omnibar-footer-close-btn');
+        expect(closeBtn).not.toBeNull();
+        globalThis.OmnibarController = {
+          close: vi.fn()
+        };
 
-      triggerClick(closeBtn);
-      expect(globalThis.OmnibarController.close).toHaveBeenCalledTimes(1);
+        fireEvent.click(closeBtn);
+        expect(globalThis.OmnibarController.close).toHaveBeenCalledTimes(1);
+      } finally {
+        rendered.unmount();
+      }
     });
   });
 });

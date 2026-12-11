@@ -83,4 +83,17 @@ test.describe('React Preferences Tabs & Floating AI Chat Header E2E', () => {
     expect(consoleErrors).toEqual([]);
     expect(failedLocalResponses).toEqual([]);
   });
+
+  test('mounts React FloatingChatHeader and AIChatPanel cleanly in standalone secretary-window.html', async ({ page }) => {
+    const { pageErrors, consoleErrors, failedLocalResponses } = attachRuntimeErrorCollectors(page);
+
+    await page.goto('/secretary-window.html');
+    await expect(page.locator('#floating-secretary-chat')).toHaveClass(/is-open/);
+    await expect(page.locator('#floating-chat-header [data-react-floating-chat-header="true"]')).toBeVisible();
+    await expect(page.locator('#floating-chat-body [data-react-chat-body="true"]')).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+    expect(failedLocalResponses).toEqual([]);
+  });
 });

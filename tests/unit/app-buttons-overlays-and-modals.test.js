@@ -2,8 +2,14 @@ import fs from 'fs';
 import path from 'path';
 import React from 'react';
 import { describe, it, expect, beforeAll, afterEach, beforeEach, vi } from 'vitest';
-import { render, fireEvent, cleanup } from '@testing-library/react';
+import { render, fireEvent, cleanup, act } from '@testing-library/react';
 import { NoteEditorOverlay } from '../../src/components/note-editor/NoteEditorOverlay';
+import { TrashBinModal } from '../../src/components/TrashBinModal';
+import { KnowledgeGraphModal } from '../../src/components/KnowledgeGraphModal';
+import { QuickStashModal } from '../../src/components/QuickStashModal';
+import { openTrashBin, closeTrashBin } from '../../src/store/trashBinStore';
+import { openKnowledgeGraph, resetKnowledgeGraphStore } from '../../src/store/knowledgeGraphStore';
+import { openQuickStash, resetQuickStashStore } from '../../src/store/quickStashStore';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 function triggerClick(el, eventObj = new MouseEvent('click')) {
@@ -733,21 +739,35 @@ describe('UI Buttons - Modals & Dialogs (templates/modals.html)', () => {
 
   describe('Trash Bin Modal Buttons', () => {
     it('handles close and empty trash buttons', () => {
-      const modal = document.getElementById('modal-trash-bin');
-      const closeIcon = modal.querySelector('.modal-close-icon-btn');
-      const emptyBtn = document.getElementById('btn-empty-trash');
-      const closeBtn = modal.querySelector('.modal-actions button:nth-child(2)');
-
       globalThis.emptyTrashFromUI = vi.fn();
+      act(() => {
+        openTrashBin();
+      });
+      const rendered = render(React.createElement(TrashBinModal));
+      try {
+        const modal = document.getElementById('modal-trash-bin');
+        const closeIcon = modal.querySelector('.modal-close-icon-btn');
+        const emptyBtn = document.getElementById('btn-empty-trash');
+        const closeBtn = modal.querySelector('.modal-actions button:nth-child(2)');
 
-      triggerClick(closeIcon);
-      expect(globalThis.closeModal).toHaveBeenCalledWith('modal-trash-bin');
+        fireEvent.click(emptyBtn);
+        expect(globalThis.emptyTrashFromUI).toHaveBeenCalledTimes(1);
 
-      triggerClick(emptyBtn);
-      expect(globalThis.emptyTrashFromUI).toHaveBeenCalledTimes(1);
+        fireEvent.click(closeIcon);
+        expect(modal.classList.contains('active')).toBe(false);
 
-      triggerClick(closeBtn);
-      expect(globalThis.closeModal).toHaveBeenCalledWith('modal-trash-bin');
+        act(() => {
+          openTrashBin();
+        });
+        expect(modal.classList.contains('active')).toBe(true);
+        fireEvent.click(closeBtn);
+        expect(modal.classList.contains('active')).toBe(false);
+      } finally {
+        act(() => {
+          closeTrashBin();
+        });
+        rendered.unmount();
+      }
     });
   });
 
@@ -809,32 +829,87 @@ describe('UI Buttons - Modals & Dialogs (templates/modals.html)', () => {
     });
 
     it('handles knowledge graph close button', () => {
-      const closeBtn = document.querySelector('#modal-knowledge-graph .modal-close-icon-btn');
-      globalThis.KnowledgeGraphViewer = { closeGraphModal: vi.fn() };
+      globalThis.KnowledgeGraphViewer = {
+        buildGraphData: () => ({ nodes: [], links: [], workstreams: [] }),
+        filterGraph: () => ({ nodes: [], links: [] }),
+        stepSimulation: vi.fn(),
+        getNodeColor: () => '#6366f1',
+        _getWorldBounds: () => ({ worldWidth: 400, worldHeight: 300 }),
+        openGraphModal: vi.fn(),
+        closeGraphModal: vi.fn(),
+        workstreamColors: ['#6366f1'],
+      };
+      act(() => {
+        openKnowledgeGraph();
+      });
+      const rendered = render(React.createElement(KnowledgeGraphModal));
+      try {
+        const modal = document.getElementById('modal-knowledge-graph');
+        const closeBtn = modal.querySelector('.modal-close-icon-btn');
+        expect(modal.classList.contains('active')).toBe(true);
 
-      triggerClick(closeBtn);
-      expect(globalThis.KnowledgeGraphViewer.closeGraphModal).toHaveBeenCalledTimes(1);
+        fireEvent.click(closeBtn);
+        expect(modal.classList.contains('active')).toBe(false);
+      } finally {
+        act(() => {
+          resetKnowledgeGraphStore();
+        });
+        rendered.unmount();
+      }
     });
 
-    it('handles quick stash close and save buttons', () => {
-      const modal = document.getElementById('modal-quick-stash');
-      const closeIcon = modal.querySelector('.modal-close-icon-btn');
-      const cancelBtn = modal.querySelector('.modal-actions button:nth-child(1)');
-      const stashBtn = modal.querySelector('.modal-actions button:nth-child(2)');
-
+    it('handles quick stash close and save buttons', async () => {
+      const addSpy = vi.fn().mockResolvedValue({ id: 's1', filename: 's1.txt', text: 'Buy milk', created: '' });
+      globalThis.StashService = {
+        list: vi.fn().mockResolvedValue([]),
+        add: addSpy,
+        delete: vi.fn(),
+        clear: vi.fn(),
+      };
       globalThis.QuickStashController = {
+        processRawInput: (raw) => ({ text: raw, tags: [] }),
+        isQuickStashShortcut: () => false,
+        openModal: vi.fn(),
         closeModal: vi.fn(),
-        saveFromUI: vi.fn()
+        saveFromUI: vi.fn(),
+        init: vi.fn(),
       };
 
-      triggerClick(closeIcon);
-      expect(globalThis.QuickStashController.closeModal).toHaveBeenCalledTimes(1);
+      act(() => {
+        openQuickStash();
+      });
+      const rendered = render(React.createElement(QuickStashModal));
+      try {
+        const modal = document.getElementById('modal-quick-stash');
+        const closeIcon = modal.querySelector('.modal-close-icon-btn');
+        const cancelBtn = modal.querySelector('.modal-actions button:nth-child(1)');
+        const stashBtn = modal.querySelector('.modal-actions button:nth-child(2)');
+        const textarea = document.getElementById('quick-stash-textarea');
 
-      triggerClick(cancelBtn);
-      expect(globalThis.QuickStashController.closeModal).toHaveBeenCalledTimes(2);
+        fireEvent.click(closeIcon);
+        expect(modal.classList.contains('active')).toBe(false);
 
-      triggerClick(stashBtn);
-      expect(globalThis.QuickStashController.saveFromUI).toHaveBeenCalledTimes(1);
+        act(() => {
+          openQuickStash();
+        });
+        expect(modal.classList.contains('active')).toBe(true);
+        fireEvent.click(cancelBtn);
+        expect(modal.classList.contains('active')).toBe(false);
+
+        act(() => {
+          openQuickStash();
+        });
+        fireEvent.change(textarea, { target: { value: 'Buy milk' } });
+        await act(async () => {
+          fireEvent.click(stashBtn);
+        });
+        expect(addSpy).toHaveBeenCalledWith('Buy milk');
+      } finally {
+        act(() => {
+          resetQuickStashStore();
+        });
+        rendered.unmount();
+      }
     });
 
     it('handles workstream delete confirm and cancel buttons', () => {
