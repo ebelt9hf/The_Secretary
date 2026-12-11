@@ -255,6 +255,34 @@ export interface PrefsBridgeApi {
   setActiveTab: (tabId: PrefsTabId) => void;
 }
 
+export interface NotesWorkstreamBarState {
+  visible: boolean;
+  workstreams: string[];
+  activeWorkstream: string | null;
+}
+
+export interface NotesBreadcrumbBarState {
+  visible: boolean;
+  activeGroup: string | null;
+  groupColorText: string | null;
+  activeFilterValue: string | null;
+  readerTargetValue: string | null;
+}
+
+export interface NotesScrollHudState {
+  visible: boolean;
+  active: boolean;
+  label: string;
+  isToday: boolean;
+  topPos: number | null;
+}
+
+export interface NotesChromeBridgeApi {
+  syncWorkstreamBar: (state: NotesWorkstreamBarState) => void;
+  syncBreadcrumbBar: (state: NotesBreadcrumbBarState) => void;
+  syncScrollHud: (state: NotesScrollHudState) => void;
+}
+
 declare global {
   interface Window {
     StateBus?: StateBusApi;
@@ -314,6 +342,12 @@ declare global {
     setWeekSubGrouping?: (val: string) => void;
     updateSubRowVisibility?: () => void;
     updateActiveFilterChip?: () => void;
+    renderNotesWorkstreamBar?: () => void;
+    renderNotesBreadcrumbBar?: () => void;
+    showBreadcrumbDropdown?: (
+      event: { stopPropagation: () => void; currentTarget: HTMLElement | null },
+      levelType: 'group' | 'tag' | 'target',
+    ) => void;
     StashService?: StashServiceApi;
     QuickStashController?: QuickStashControllerApi;
     KnowledgeGraphViewer?: KnowledgeGraphViewerApi;
@@ -401,6 +435,7 @@ declare global {
     __secretaryNotesToolbarBridge?: NotesToolbarBridgeApi;
     __secretaryOmnibarBridge?: OmnibarBridgeApi;
     __secretaryPrefsBridge?: PrefsBridgeApi;
+    __secretaryNotesChromeBridge?: NotesChromeBridgeApi;
   }
 }
 

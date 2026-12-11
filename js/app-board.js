@@ -2537,10 +2537,30 @@ function renderNotesBreadcrumbBar() {
 
   if (!isNotes || !isReaderView || (!hasGroupFilter && !hasTagFilter && !hasTarget)) {
     bar.style.display = 'none';
+    if (window.__secretaryNotesChromeBridge && typeof window.__secretaryNotesChromeBridge.syncBreadcrumbBar === 'function') {
+      window.__secretaryNotesChromeBridge.syncBreadcrumbBar({
+        visible: false,
+        activeGroup: null,
+        groupColorText: null,
+        activeFilterValue: null,
+        readerTargetValue: null,
+      });
+    }
     return;
   }
 
   bar.style.display = 'flex';
+
+  if (window.__secretaryNotesChromeBridge && typeof window.__secretaryNotesChromeBridge.syncBreadcrumbBar === 'function') {
+    window.__secretaryNotesChromeBridge.syncBreadcrumbBar({
+      visible: true,
+      activeGroup: hasGroupFilter ? activeGroup : null,
+      groupColorText: hasGroupFilter ? colorForGroup(activeGroup).text : null,
+      activeFilterValue: hasTagFilter ? activeFilter.value : null,
+      readerTargetValue: hasTarget ? notesReaderTarget.value : null,
+    });
+    return;
+  }
 
   const iconFolder  = (typeof AppIcons !== 'undefined' && AppIcons.get) ? AppIcons.get('files', { size: 14 }) : '📁';
   const iconBook    = (typeof AppIcons !== 'undefined' && AppIcons.get) ? AppIcons.get('bookOpen', { size: 14 }) : '📖';
@@ -3860,16 +3880,42 @@ function updateNotesScrollIndicator() {
   const isNotes = (typeof activeTab === 'undefined' || activeTab === 'notes')
     && (typeof boardMode === 'undefined' || boardMode === 'notes');
 
+  const hasNotesScrollBridge = Boolean(
+    typeof window !== 'undefined' &&
+    window.__secretaryNotesChromeBridge &&
+    typeof window.__secretaryNotesChromeBridge.syncScrollHud === 'function'
+  );
+
   if (!isNotes) {
-    hud.classList.remove('visible');
-    hud.style.display = 'none';
+    if (hasNotesScrollBridge) {
+      window.__secretaryNotesChromeBridge.syncScrollHud({
+        visible: false,
+        active: false,
+        label: '',
+        isToday: false,
+        topPos: null,
+      });
+    } else {
+      hud.classList.remove('visible');
+      hud.style.display = 'none';
+    }
     return;
   }
   hud.style.display = 'inline-flex';
 
   const scrollableHeight = appMain.scrollHeight - appMain.clientHeight;
   if (scrollableHeight <= 10) {
-    hud.classList.remove('visible');
+    if (hasNotesScrollBridge) {
+      window.__secretaryNotesChromeBridge.syncScrollHud({
+        visible: false,
+        active: true,
+        label: '',
+        isToday: false,
+        topPos: null,
+      });
+    } else {
+      hud.classList.remove('visible');
+    }
     return;
   }
 
@@ -3879,29 +3925,61 @@ function updateNotesScrollIndicator() {
   const bottomOffset = 40;
   const availableHeight = Math.max(50, appMain.clientHeight - topOffset - bottomOffset - hudHeight);
   const topPos = topOffset + scrollRatio * availableHeight;
-  hud.style.top = `${Math.round(topPos)}px`;
 
   const info = getNotesScrollTimelineInfo();
   if (!info || !info.label) {
-    hud.classList.remove('visible');
+    if (hasNotesScrollBridge) {
+      window.__secretaryNotesChromeBridge.syncScrollHud({
+        visible: false,
+        active: true,
+        label: '',
+        isToday: false,
+        topPos,
+      });
+    } else {
+      hud.style.top = `${Math.round(topPos)}px`;
+      hud.classList.remove('visible');
+    }
     return;
   }
 
-  const labelEl = document.getElementById('notes-scroll-hud-label');
-  if (labelEl && labelEl.textContent !== info.label) {
-    labelEl.textContent = info.label;
-  }
+  if (hasNotesScrollBridge) {
+    window.__secretaryNotesChromeBridge.syncScrollHud({
+      visible: true,
+      active: true,
+      label: info.label,
+      isToday: Boolean(info.isToday),
+      topPos,
+    });
+  } else {
+    hud.style.top = `${Math.round(topPos)}px`;
 
-  const todayEl = document.getElementById('notes-scroll-hud-today');
-  if (todayEl) {
-    todayEl.style.display = info.isToday ? 'inline-flex' : 'none';
-  }
+    const labelEl = document.getElementById('notes-scroll-hud-label');
+    if (labelEl && labelEl.textContent !== info.label) {
+      labelEl.textContent = info.label;
+    }
 
-  hud.classList.add('visible');
+    const todayEl = document.getElementById('notes-scroll-hud-today');
+    if (todayEl) {
+      todayEl.style.display = info.isToday ? 'inline-flex' : 'none';
+    }
+
+    hud.classList.add('visible');
+  }
 
   if (_notesScrollHudTimer) clearTimeout(_notesScrollHudTimer);
   _notesScrollHudTimer = setTimeout(() => {
-    if (hud) hud.classList.remove('visible');
+    if (hasNotesScrollBridge) {
+      window.__secretaryNotesChromeBridge?.syncScrollHud({
+        visible: false,
+        active: true,
+        label: info.label,
+        isToday: Boolean(info.isToday),
+        topPos,
+      });
+    } else if (hud) {
+      hud.classList.remove('visible');
+    }
   }, 1200);
 }
 
@@ -3939,6 +4017,13 @@ function renderNotesWorkstreamBar() {
 
   if (!isNotes) {
     bar.style.display = 'none';
+    if (window.__secretaryNotesChromeBridge && typeof window.__secretaryNotesChromeBridge.syncWorkstreamBar === 'function') {
+      window.__secretaryNotesChromeBridge.syncWorkstreamBar({
+        visible: false,
+        workstreams: [],
+        activeWorkstream: null,
+      });
+    }
     return;
   }
 
@@ -3947,6 +4032,16 @@ function renderNotesWorkstreamBar() {
   const workstreams = (typeof getKnownWorkstreamsList === 'function')
     ? getKnownWorkstreamsList(manifest)
     : [];
+
+  if (window.__secretaryNotesChromeBridge && typeof window.__secretaryNotesChromeBridge.syncWorkstreamBar === 'function') {
+    const activeWs = activeFilter?.type === 'workstream' ? (activeFilter.value || null) : null;
+    window.__secretaryNotesChromeBridge.syncWorkstreamBar({
+      visible: true,
+      workstreams,
+      activeWorkstream: activeWs,
+    });
+    return;
+  }
 
   const workstreamIcon = (typeof AppIcons !== 'undefined' && AppIcons.get)
     ? AppIcons.get('workstream', { size: 12 })
@@ -3991,6 +4086,7 @@ if (typeof window !== 'undefined') {
   window.setWeekSubGrouping = setWeekSubGrouping;
   window.updateActiveFilterChip = updateActiveFilterChip;
   window.renderNotesWorkstreamBar = renderNotesWorkstreamBar;
+  window.renderNotesBreadcrumbBar = renderNotesBreadcrumbBar;
   window.isDailySummaryNote = isDailySummaryNote;
   window.loadMoreMapMilestones = loadMoreMapMilestones;
 }
