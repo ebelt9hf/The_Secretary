@@ -9,6 +9,7 @@ import { TopbarNav } from './components/TopbarNav';
 import { FocusPipHud } from './components/FocusPipHud';
 import { NotesSubRow } from './components/NotesSubRow';
 import { FilterBar } from './components/FilterBar';
+import { OmnibarUI } from './components/OmnibarUI';
 
 /**
  * Root shell for migrated React modules in Secretary.
@@ -25,6 +26,7 @@ export function App(): React.ReactElement {
       <TrashBinModal />
       <RetroPanel />
       <FocusPipHud />
+      <OmnibarUI />
     </ErrorBoundary>
   );
 }

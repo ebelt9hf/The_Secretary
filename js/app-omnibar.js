@@ -231,6 +231,9 @@ const OmnibarController = {
           container.removeAttribute('data-urgency');
         }
         if (results) results.style.display = 'none';
+        if (typeof window !== 'undefined' && window.__secretaryOmnibarBridge && typeof window.__secretaryOmnibarBridge.hideResults === 'function') {
+          window.__secretaryOmnibarBridge.hideResults();
+        }
         this.isOpen = false;
         document.body.style.overflow = '';
       }, 150);
@@ -277,6 +280,11 @@ const OmnibarController = {
     if (iconSpan) iconSpan.textContent = current.icon;
     btn.setAttribute('title', (typeof t === 'function' && t('omnibar.typeSelectorTooltip')) || 'Select entry type');
 
+    if (typeof window !== 'undefined' && window.__secretaryOmnibarBridge && typeof window.__secretaryOmnibarBridge.renderTypeMenu === 'function') {
+      window.__secretaryOmnibarBridge.renderTypeMenu(types, this.selectedType);
+      return;
+    }
+
     let html = '';
     types.forEach(item => {
       const isSelected = item.id === this.selectedType;
@@ -299,6 +307,10 @@ const OmnibarController = {
     const isOpen = typeof forceState === 'boolean' ? forceState : !this.typeMenuOpen;
     this.typeMenuOpen = isOpen;
     btn.setAttribute('aria-expanded', String(isOpen));
+    if (typeof window !== 'undefined' && window.__secretaryOmnibarBridge && typeof window.__secretaryOmnibarBridge.setTypeMenuOpen === 'function') {
+      window.__secretaryOmnibarBridge.setTypeMenuOpen(isOpen);
+      return;
+    }
     menu.style.display = isOpen ? 'flex' : 'none';
   },
 
@@ -449,6 +461,9 @@ const OmnibarController = {
 
     if (!query) {
       resultsContainer.style.display = 'none';
+      if (typeof window !== 'undefined' && window.__secretaryOmnibarBridge && typeof window.__secretaryOmnibarBridge.hideResults === 'function') {
+        window.__secretaryOmnibarBridge.hideResults();
+      }
       input.setAttribute('aria-expanded', 'false');
       input.removeAttribute('aria-activedescendant');
       this.results = [];
@@ -652,6 +667,11 @@ const OmnibarController = {
     const resultsContainer = document.getElementById('omnibar-results');
     const input = document.getElementById('omnibar-input');
     if (!resultsContainer || !input) return;
+
+    if (typeof window !== 'undefined' && window.__secretaryOmnibarBridge && typeof window.__secretaryOmnibarBridge.renderResults === 'function') {
+      window.__secretaryOmnibarBridge.renderResults(query, this.results, this.selectedIndex);
+      return;
+    }
 
     if (this.results.length === 0) {
       resultsContainer.style.display = 'block';
@@ -1757,6 +1777,9 @@ const OmnibarController = {
       const q = (input?.value || '').trim();
       if (!q) {
         resultsContainer.style.display = 'none';
+        if (typeof window !== 'undefined' && window.__secretaryOmnibarBridge && typeof window.__secretaryOmnibarBridge.hideResults === 'function') {
+          window.__secretaryOmnibarBridge.hideResults();
+        }
         if (input) input.setAttribute('aria-expanded', 'false');
       } else {
         this.performLiveSearch();
@@ -1957,7 +1980,15 @@ const OmnibarController = {
       `;
     }
 
-    resultsContainer.innerHTML = previewHtml;
+    this._setResultsPreviewHtml(resultsContainer, previewHtml);
+  },
+
+  _setResultsPreviewHtml(resultsContainer, html) {
+    if (typeof window !== 'undefined' && window.__secretaryOmnibarBridge && typeof window.__secretaryOmnibarBridge.renderPreviewHtml === 'function') {
+      window.__secretaryOmnibarBridge.renderPreviewHtml(html);
+      return;
+    }
+    if (resultsContainer) resultsContainer.innerHTML = html;
   },
 
   renderRawCommandLivePreview(cmdMatch, query) {
@@ -2001,7 +2032,7 @@ const OmnibarController = {
         later: { label: t('omnibar.tokenLater') || 'Later (Low priority)', badge: 'badge-later', text: 'LATER' }
       }[pKey] || fallbackPlanRaw;
 
-      resultsContainer.innerHTML = `
+      this._setResultsPreviewHtml(resultsContainer, `
         <div class="omnibar-preview-card">
           <div class="omnibar-preview-header">
             <span class="omnibar-preview-type">✅ ${escH(t('omnibar.previewTodo') || 'New Task')}</span>
@@ -2013,10 +2044,10 @@ const OmnibarController = {
             <span class="omnibar-preview-kbd"><kbd>↵</kbd> ${escH(t('omnibar.enterToCreate') || 'Press Enter to create')}</span>
           </div>
         </div>
-      `;
+      `);
     } else if (type === 'dec') {
       if (container) container.classList.add('theme-decision');
-      resultsContainer.innerHTML = `
+      this._setResultsPreviewHtml(resultsContainer, `
         <div class="omnibar-preview-card">
           <div class="omnibar-preview-header">
             <span class="omnibar-preview-type">⚖️ ${escH(t('omnibar.previewDec') || 'Record Decision')}</span>
@@ -2027,10 +2058,10 @@ const OmnibarController = {
             <span class="omnibar-preview-kbd"><kbd>↵</kbd> ${escH(t('omnibar.enterToCreate') || 'Press Enter to create')}</span>
           </div>
         </div>
-      `;
+      `);
     } else if (type === 'block') {
       if (container) container.classList.add('theme-block');
-      resultsContainer.innerHTML = `
+      this._setResultsPreviewHtml(resultsContainer, `
         <div class="omnibar-preview-card">
           <div class="omnibar-preview-header">
             <span class="omnibar-preview-type">📅 ${escH(t('omnibar.previewBlock') || 'Schedule Block')}</span>
@@ -2040,10 +2071,10 @@ const OmnibarController = {
             <span class="omnibar-preview-kbd"><kbd>↵</kbd> ${escH(t('omnibar.enterToCreate') || 'Press Enter to create')}</span>
           </div>
         </div>
-      `;
+      `);
     } else if (type === 'note') {
       if (container) container.classList.add('theme-note');
-      resultsContainer.innerHTML = `
+      this._setResultsPreviewHtml(resultsContainer, `
         <div class="omnibar-preview-card">
           <div class="omnibar-preview-header">
             <span class="omnibar-preview-type">📝 ${escH(t('omnibar.previewNote') || 'Create Note')}</span>
@@ -2053,10 +2084,10 @@ const OmnibarController = {
             <span class="omnibar-preview-kbd"><kbd>↵</kbd> ${escH(t('omnibar.enterToCreate') || 'Press Enter to create')}</span>
           </div>
         </div>
-      `;
+      `);
     } else if (type === 'call') {
       if (container) container.classList.add('theme-call');
-      resultsContainer.innerHTML = `
+      this._setResultsPreviewHtml(resultsContainer, `
         <div class="omnibar-preview-card">
           <div class="omnibar-preview-header">
             <span class="omnibar-preview-type">📞 ${escH(t('omnibar.previewCall') || 'Call & Note')}</span>
@@ -2066,7 +2097,7 @@ const OmnibarController = {
             <span class="omnibar-preview-kbd"><kbd>↵</kbd> ${escH(t('omnibar.enterToCreate') || 'Press Enter to create')}</span>
           </div>
         </div>
-      `;
+      `);
     }
   },
 

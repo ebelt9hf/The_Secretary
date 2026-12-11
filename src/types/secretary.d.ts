@@ -225,6 +225,30 @@ export interface NotesToolbarBridgeApi {
   hideFilterBar: () => void;
 }
 
+export interface OmnibarTypeItem {
+  id: string;
+  icon: string;
+  label: string;
+  shortcut: string;
+  preview: string;
+}
+
+export interface OmnibarResultItem {
+  title: string;
+  meta?: string;
+  icon?: string;
+  cat?: string;
+  type?: string;
+}
+
+export interface OmnibarBridgeApi {
+  renderResults: (query: string, results: OmnibarResultItem[], selectedIndex: number) => void;
+  renderPreviewHtml: (html: string) => void;
+  hideResults: () => void;
+  renderTypeMenu: (types: OmnibarTypeItem[], selectedType: string) => void;
+  setTypeMenuOpen: (isOpen: boolean) => void;
+}
+
 declare global {
   interface Window {
     StateBus?: StateBusApi;
@@ -243,9 +267,11 @@ declare global {
       };
     };
     OmnibarController?: {
-      open: () => void;
+      open: (initialType?: string) => void;
       close: () => void;
       toggle: () => void;
+      setType?: (typeId: string) => void;
+      selectResultIndex?: (index: number) => void;
     };
     PwaManager?: {
       promptInstall: () => void;
@@ -360,6 +386,7 @@ declare global {
     __secretaryTopbarBridge?: TopbarBridgeApi;
     __secretaryFocusPipBridge?: FocusPipBridgeApi;
     __secretaryNotesToolbarBridge?: NotesToolbarBridgeApi;
+    __secretaryOmnibarBridge?: OmnibarBridgeApi;
   }
 }
 
