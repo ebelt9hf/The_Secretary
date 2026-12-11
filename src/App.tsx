@@ -16,6 +16,7 @@ import { NotesChrome } from './components/NotesChrome';
 import { PlannerPanel } from './components/PlannerPanel';
 import { TeamPanel } from './components/TeamPanel';
 import { DailyReviewFooter } from './components/DailyReviewFooter';
+import { WorkspaceBoardHost } from './components/WorkspaceBoardHost';
 
 /**
  * Root shell for migrated React modules in Secretary.
@@ -27,6 +28,7 @@ export function App(): React.ReactElement {
       <NotesSubRow />
       <FilterBar />
       <NotesChrome />
+      <WorkspaceBoardHost />
       <PlannerPanel />
       <TeamPanel />
       <DailyReviewFooter />

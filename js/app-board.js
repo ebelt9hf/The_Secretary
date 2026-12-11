@@ -1459,7 +1459,7 @@ async function renderBoard() {
   if (boardMode === 'todos' && activeTab !== 'prefs') { renderTodosBoard(); renderGroupNav(); return; }
   if (activeTab !== 'notes' && boardMode !== 'todos') { renderGroupNav(); return; }
   if (expandedLaneVal != null) { await renderExpandedLaneView(); renderGroupNav(); return; }
-  const board = document.getElementById('swimlane-board');
+  const board = (typeof window !== 'undefined' && window.__secretaryWorkspaceBoardBridge?.setMode?.('notes')) || document.getElementById('swimlane-board');
   if (!board) return;
 
   let items = await getFilteredNotes();

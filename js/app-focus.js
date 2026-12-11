@@ -271,7 +271,7 @@ function initFocusTreeEvents() {
 }
 
 async function renderExpandedLaneView() {
-  const board = document.getElementById('swimlane-board');
+  const board = (typeof window !== 'undefined' && window.__secretaryWorkspaceBoardBridge?.setMode?.('notes')) || document.getElementById('swimlane-board');
   if (!board) return;
 
   const laneVal = expandedLaneVal;

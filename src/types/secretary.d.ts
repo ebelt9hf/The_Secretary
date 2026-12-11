@@ -330,6 +330,13 @@ export interface DailyReviewBridgeApi {
   getRegenSuggestWorkstreams: () => boolean;
 }
 
+export type WorkspaceBoardMode = 'notes' | 'todos';
+
+export interface WorkspaceBoardBridgeApi {
+  setMode: (mode: WorkspaceBoardMode) => HTMLElement | null;
+  getHost: (mode: WorkspaceBoardMode) => HTMLElement | null;
+}
+
 declare global {
   interface Window {
     StateBus?: StateBusApi;
@@ -511,6 +518,7 @@ declare global {
     __secretaryPlannerBridge?: PlannerBridgeApi;
     __secretaryCollabBridge?: CollabBridgeApi;
     __secretaryDailyReviewBridge?: DailyReviewBridgeApi;
+    __secretaryWorkspaceBoardBridge?: WorkspaceBoardBridgeApi;
   }
 }
 

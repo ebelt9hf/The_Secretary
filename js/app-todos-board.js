@@ -204,7 +204,7 @@ function getQuadrantMeta(qKey) {
 }
 
 function renderTodosBoard() {
-  const board = document.getElementById('swimlane-board');
+  const board = (typeof window !== 'undefined' && window.__secretaryWorkspaceBoardBridge?.setMode?.('todos')) || document.getElementById('swimlane-board');
   if (!board) return;
   closeTodoContextMenu();
   hideDotTooltip(0);
