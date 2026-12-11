@@ -2720,15 +2720,19 @@ function renderPlannerSidePaneContent() {
   if (unassignedContainer) renderUnscheduledTodos(unassignedContainer);
   if (notDoneContainer) renderNotDoneTodos(notDoneContainer);
 
-  const unassignedBtn = document.getElementById('planner-tab-btn-unassigned');
-  const notDoneBtn = document.getElementById('planner-tab-btn-notdone');
-  if (unassignedBtn) {
-    const unassigned = getPlannerUnassignedTodos();
-    unassignedBtn.textContent = _plannerTabLabel(_plannerText('planner.plannedTasksTab', 'Planned Tasks'), unassigned.length);
-  }
-  if (notDoneBtn) {
-    const notDone = getPlannerNotDoneTodos();
-    notDoneBtn.textContent = _plannerTabLabel(_plannerText('planner.tasksTab', 'Tasks'), notDone.length);
+  const unassignedLabel = _plannerTabLabel(_plannerText('planner.plannedTasksTab', 'Planned Tasks'), getPlannerUnassignedTodos().length);
+  const notDoneLabel = _plannerTabLabel(_plannerText('planner.tasksTab', 'Tasks'), getPlannerNotDoneTodos().length);
+  if (typeof window !== 'undefined' && window.__secretaryPlannerBridge && typeof window.__secretaryPlannerBridge.setTabLabels === 'function') {
+    window.__secretaryPlannerBridge.setTabLabels(unassignedLabel, notDoneLabel);
+  } else {
+    const unassignedBtn = document.getElementById('planner-tab-btn-unassigned');
+    const notDoneBtn = document.getElementById('planner-tab-btn-notdone');
+    if (unassignedBtn) {
+      unassignedBtn.textContent = unassignedLabel;
+    }
+    if (notDoneBtn) {
+      notDoneBtn.textContent = notDoneLabel;
+    }
   }
 
   renderPlannerInspector();
@@ -2946,8 +2950,32 @@ function renderPlanner() {
   const prevTextOnly = String(prevLabel || '').replace(/^[‹<]\s*/, '').trim();
   const nextTextOnly = String(nextLabel || '').replace(/\s*[›>]$/, '').trim();
 
-  // Create Main Calendar Area + Unified Right Sidebar (Tabbed)
-  panel.innerHTML = `
+  if (typeof window !== 'undefined' && window.__secretaryPlannerBridge && typeof window.__secretaryPlannerBridge.syncShell === 'function') {
+    const rawSearchVal = document.getElementById('planner-side-search-input')?.value;
+    window.__secretaryPlannerBridge.syncShell({
+      viewMode: plannerViewMode,
+      pendingProposalsCount,
+      showPlannerProposals: Boolean(showPlannerProposals),
+      prevOffset,
+      nextOffset,
+      prevTextOnly,
+      nextTextOnly,
+      prevTitle,
+      nextTitle,
+      rightSidebarCollapsed: Boolean(plannerRightSidebarCollapsed),
+      paneWidth,
+      sidebarTitleText,
+      hasSelectedBlock,
+      activePaneTab: plannerActivePaneTab,
+      tabUnassigned,
+      tabNotDone,
+      tabDetails,
+      sideSearchQuery: typeof rawSearchVal === 'string' ? rawSearchVal : (_plannerSideSearchQuery || ''),
+      sidePriorityFilter: _plannerSidePriorityFilter || 'All',
+    });
+  } else {
+    // Create Main Calendar Area + Unified Right Sidebar (Tabbed)
+    panel.innerHTML = `
     <div class="planner-main-content">
       <div class="planner-header">
         <div class="planner-header-left">
@@ -3047,6 +3075,7 @@ function renderPlanner() {
       </div>
     </div>
   `;
+  }
 
   renderCalendarGrid();
   _initPlannerPaneResizeHandle();
@@ -12611,6 +12640,12 @@ window.normalizePlannerProposals = normalizePlannerProposals;
 window.loadPlannerProposals = loadPlannerProposals;
 window.persistPlannerProposals = persistPlannerProposals;
 window.togglePlannerProposalsView = togglePlannerProposalsView;
+window.renderPlanner = renderPlanner;
+window.setPlannerViewMode = setPlannerViewMode;
+window.navigatePlannerWeek = navigatePlannerWeek;
+window.togglePlannerMoreDropdown = togglePlannerMoreDropdown;
+window.togglePlannerRightSidebar = togglePlannerRightSidebar;
+window.setPlannerPaneTab = setPlannerPaneTab;
 window.openPlanEventModalFromProposal = openPlanEventModalFromProposal;
 window.quickAcceptPlannerProposal = quickAcceptPlannerProposal;
 window.dismissPlannerProposal = dismissPlannerProposal;

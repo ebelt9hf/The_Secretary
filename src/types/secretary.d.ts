@@ -283,6 +283,34 @@ export interface NotesChromeBridgeApi {
   syncScrollHud: (state: NotesScrollHudState) => void;
 }
 
+export interface PlannerShellState {
+  viewMode: 'today' | '3days' | '5days' | 'week';
+  pendingProposalsCount: number;
+  showPlannerProposals: boolean;
+  prevOffset: number;
+  nextOffset: number;
+  prevTextOnly: string;
+  nextTextOnly: string;
+  prevTitle: string;
+  nextTitle: string;
+  rightSidebarCollapsed: boolean;
+  paneWidth: number;
+  sidebarTitleText: string;
+  hasSelectedBlock: boolean;
+  activePaneTab: 'unassigned' | 'notdone' | 'details';
+  tabUnassigned: string;
+  tabNotDone: string;
+  tabDetails: string;
+  sideSearchQuery: string;
+  sidePriorityFilter: string;
+}
+
+export interface PlannerBridgeApi {
+  syncShell: (state: PlannerShellState) => void;
+  setTabLabels: (tabUnassigned: string, tabNotDone: string) => void;
+  setSideSearchQuery: (query: string) => void;
+}
+
 declare global {
   interface Window {
     StateBus?: StateBusApi;
@@ -344,6 +372,16 @@ declare global {
     updateActiveFilterChip?: () => void;
     renderNotesWorkstreamBar?: () => void;
     renderNotesBreadcrumbBar?: () => void;
+    renderPlanner?: () => void;
+    setPlannerViewMode?: (mode: 'today' | '3days' | '5days' | 'week' | string) => void;
+    togglePlannerProposalsView?: () => void;
+    navigatePlannerWeek?: (daysOffset: number) => void;
+    togglePlannerMoreDropdown?: (event: { stopPropagation: () => void; currentTarget: HTMLElement | null }) => void;
+    togglePlannerRightSidebar?: () => void;
+    setPlannerPaneTab?: (tab: 'unassigned' | 'notdone' | 'details') => void;
+    triggerPlannerAutoBalance?: () => Promise<void> | void;
+    _plannerOnSideSearchInput?: (val: string) => void;
+    _plannerSetSidePriority?: (prio: string) => void;
     showBreadcrumbDropdown?: (
       event: { stopPropagation: () => void; currentTarget: HTMLElement | null },
       levelType: 'group' | 'tag' | 'target',
@@ -436,6 +474,7 @@ declare global {
     __secretaryOmnibarBridge?: OmnibarBridgeApi;
     __secretaryPrefsBridge?: PrefsBridgeApi;
     __secretaryNotesChromeBridge?: NotesChromeBridgeApi;
+    __secretaryPlannerBridge?: PlannerBridgeApi;
   }
 }
 

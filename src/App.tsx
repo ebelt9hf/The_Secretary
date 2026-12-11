@@ -13,6 +13,7 @@ import { OmnibarUI } from './components/OmnibarUI';
 import { PrefsTabsNav } from './components/PrefsTabsNav';
 import { FloatingChatHeader } from './components/FloatingChatHeader';
 import { NotesChrome } from './components/NotesChrome';
+import { PlannerPanel } from './components/PlannerPanel';
 
 /**
  * Root shell for migrated React modules in Secretary.
@@ -24,6 +25,7 @@ export function App(): React.ReactElement {
       <NotesSubRow />
       <FilterBar />
       <NotesChrome />
+      <PlannerPanel />
       <PrefsTabsNav />
       <FloatingChatHeader />
       <ToastContainer />
