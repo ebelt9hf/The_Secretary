@@ -14,6 +14,7 @@ import { PrefsTabsNav } from './components/PrefsTabsNav';
 import { FloatingChatHeader } from './components/FloatingChatHeader';
 import { NotesChrome } from './components/NotesChrome';
 import { PlannerPanel } from './components/PlannerPanel';
+import { TeamPanel } from './components/TeamPanel';
 
 /**
  * Root shell for migrated React modules in Secretary.
@@ -26,6 +27,7 @@ export function App(): React.ReactElement {
       <FilterBar />
       <NotesChrome />
       <PlannerPanel />
+      <TeamPanel />
       <PrefsTabsNav />
       <FloatingChatHeader />
       <ToastContainer />

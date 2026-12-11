@@ -2966,7 +2966,21 @@ function renderTeamPanel() {
 
   const panel = document.getElementById('team-panel');
   if (!panel) return;
-  
+
+  if (window.__secretaryCollabBridge && typeof window.__secretaryCollabBridge.syncView === 'function') {
+    const container = window.__secretaryCollabBridge.syncView(activeCollabView);
+    if (container) {
+      if (activeCollabView === 'org') {
+        renderOrgView(container);
+      } else if (activeCollabView === 'me') {
+        renderMeView(container);
+      } else {
+        renderRegisterView(container);
+      }
+      return;
+    }
+  }
+
   // Clear the panel first
   panel.innerHTML = '';
   
@@ -2987,6 +3001,7 @@ function renderTeamPanel() {
 
   panel.appendChild(fragment);
 }
+window.renderTeamPanel = renderTeamPanel;
 
 let orgZoomLevel = 1.0;
 try {

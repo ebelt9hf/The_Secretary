@@ -311,6 +311,12 @@ export interface PlannerBridgeApi {
   setSideSearchQuery: (query: string) => void;
 }
 
+export type CollabViewMode = 'org' | 'me' | 'registry' | string;
+
+export interface CollabBridgeApi {
+  syncView: (view: CollabViewMode) => HTMLElement | null;
+}
+
 declare global {
   interface Window {
     StateBus?: StateBusApi;
@@ -373,6 +379,7 @@ declare global {
     renderNotesWorkstreamBar?: () => void;
     renderNotesBreadcrumbBar?: () => void;
     renderPlanner?: () => void;
+    renderTeamPanel?: () => void;
     setPlannerViewMode?: (mode: 'today' | '3days' | '5days' | 'week' | string) => void;
     togglePlannerProposalsView?: () => void;
     navigatePlannerWeek?: (daysOffset: number) => void;
@@ -475,6 +482,7 @@ declare global {
     __secretaryPrefsBridge?: PrefsBridgeApi;
     __secretaryNotesChromeBridge?: NotesChromeBridgeApi;
     __secretaryPlannerBridge?: PlannerBridgeApi;
+    __secretaryCollabBridge?: CollabBridgeApi;
   }
 }
 
