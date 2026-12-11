@@ -510,6 +510,32 @@ declare global {
     openNoteShareModal?: () => void;
     openNoteHistoryModal?: () => void;
     openNoteInNewWindow?: () => void;
+    bindNoteEditorDomEvents?: () => void;
+    _setupEditorToolbarFocusListeners?: () => void;
+    reloadNoteFromDisk?: () => void;
+    dismissReloadBanner?: () => void;
+    ConflictResolverController?: {
+      openModalForCurrentNote?: () => void;
+      dismissBanner?: () => void;
+    };
+    RefactorModalController?: {
+      cancelRefactor?: () => void;
+    };
+    zoomEditor?: (delta: number) => void;
+    toggleFormatAaPopover?: (e?: unknown) => void;
+    insertMd?: (type: string) => void;
+    insertNoteLink?: (btn?: HTMLElement | null) => void;
+    toggleInsertItemsPopover?: (e?: unknown) => void;
+    toggleTodoPriority?: (priority?: string) => void;
+    closeInsertItemsPopover?: () => void;
+    toggleDecision?: () => void;
+    showLinkTodoPicker?: (e?: unknown) => void;
+    openNoteTemplatePicker?: () => void;
+    generateNoteSummaryWithAI?: () => void;
+    analyzeCurrentNoteWithLLM?: () => void;
+    refactorCurrentNoteWithLLM?: () => void;
+    popoutNestedNoteToWindow?: () => void;
+    closeNestedNoteOverlay?: () => void;
     deleteTodoFromOverlay?: () => void;
     openTodoMergePanel?: () => void;
     requestCloseTodoOverlay?: () => void;

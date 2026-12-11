@@ -1,0 +1,152 @@
+import React from 'react';
+import { useI18n } from '../../bridge/useI18n';
+import { initHiddenDisplay } from './noteEditorCallbacks';
+
+/**
+ * Status banners and AI refactoring progress bar in Note Editor Overlay:
+ * - `#overlay-reload-banner`
+ * - `#overlay-conflict-banner`
+ * - `#note-editor-ai-progress`
+ */
+export function NoteEditorBanners(): React.ReactElement {
+  const { t } = useI18n();
+
+  return (
+    <>
+      <div id="overlay-reload-banner">
+        <span id="overlay-reload-warn-text">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{ verticalAlign: 'middle', marginRight: '4px' }}
+            aria-hidden="true"
+          >
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+          {' '}
+          {t('editor.reloadWarningText', 'Updated in another window.')}
+        </span>
+        <button
+          type="button"
+          onClick={() => window.reloadNoteFromDisk?.()}
+          title={t('editor.reloadTooltip', 'Reload the note from disk and discard unsaved changes')}
+        >
+          ↩ {t('editor.reload', 'Reload')}
+        </button>
+        <button
+          type="button"
+          onClick={() => window.dismissReloadBanner?.()}
+          title={t('editor.dismissTooltip', 'Hide this warning')}
+          style={{
+            background: 'transparent',
+            color: 'var(--color-medium-text)',
+            border: '1px solid var(--color-medium-border)',
+          }}
+        >
+          {t('editor.dismiss', 'Dismiss')}
+        </button>
+      </div>
+
+      <div ref={initHiddenDisplay} id="overlay-conflict-banner" className="note-conflict-banner">
+        <span id="overlay-conflict-warn-text" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{ flexShrink: 0 }}
+            aria-hidden="true"
+          >
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+          <span>
+            {t(
+              'sync.conflictDetectedBanner',
+              'Sync conflict detected: This note was also modified on another device.',
+            )}
+          </span>
+        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: 'auto' }}>
+          <button
+            type="button"
+            className="btn btn-warning btn-sm"
+            id="btn-open-conflict-resolver"
+            onClick={() => window.ConflictResolverController?.openModalForCurrentNote?.()}
+            title={t('sync.resolveConflictTooltip', 'Open A/B side-by-side comparison to resolve conflict')}
+          >
+            {t('sync.resolveConflict', 'Resolve (A/B)')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            id="btn-dismiss-conflict-banner"
+            onClick={() => window.ConflictResolverController?.dismissBanner?.()}
+            title={t('sync.dismissConflictTooltip', 'Dismiss warning and review later')}
+          >
+            {t('sync.dismissConflict', 'Later')}
+          </button>
+        </div>
+      </div>
+
+      <div ref={initHiddenDisplay} id="note-editor-ai-progress" className="note-editor-ai-progress">
+        <div className="note-editor-ai-progress-header">
+          <div className="note-editor-ai-progress-title-wrap">
+            <span className="note-editor-ai-progress-icon">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
+              </svg>
+            </span>
+            <span className="note-editor-ai-progress-title" id="note-editor-ai-progress-title">
+              Restructuration en cours...
+            </span>
+          </div>
+          <div className="note-editor-ai-progress-actions">
+            <span className="note-editor-ai-progress-pct" id="note-editor-ai-progress-pct">
+              0%
+            </span>
+            <button
+              type="button"
+              className="btn btn-secondary note-editor-ai-cancel-btn"
+              id="btn-note-editor-ai-cancel"
+              onClick={() => window.RefactorModalController?.cancelRefactor?.()}
+              title={t('refactor.cancelRefactorTooltip', 'Cancel note refactoring process')}
+            >
+              {t('common.cancel', 'Cancel')}
+            </button>
+          </div>
+        </div>
+        <div className="note-editor-ai-progress-track">
+          <div id="note-editor-ai-progress-bar" className="note-editor-ai-progress-fill" />
+        </div>
+        <div className="note-editor-ai-progress-status" id="note-editor-ai-progress-status">
+          Analyse de la note et contexte...
+        </div>
+        <div ref={initHiddenDisplay} className="note-editor-ai-progress-thinking" id="note-editor-ai-progress-thinking" />
+      </div>
+    </>
+  );
+}

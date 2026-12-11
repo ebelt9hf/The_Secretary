@@ -1,0 +1,147 @@
+import React from 'react';
+import { useI18n } from '../../bridge/useI18n';
+import { initCollapsedClass, initHiddenDisplay } from './noteEditorCallbacks';
+
+/**
+ * Collapsible Note Metadata Section (`#edit-meta-wrap`).
+ * Tag/chip containers stay childless in JSX so legacy tag editors manage them cleanly.
+ */
+export function NoteEditorMetadata(): React.ReactElement {
+  const { t } = useI18n();
+
+  return (
+    <div ref={initCollapsedClass} className="edit-meta-wrap" id="edit-meta-wrap">
+      <div className="edit-fields" id="edit-fields-collapsible">
+        <div className="field-row">
+          <span className="field-label" id="label-edit-title">
+            {t('editor.titleLabel', 'Title')}
+          </span>
+          <input
+            className="field-input"
+            id="edit-title"
+            name="edit-title"
+            type="text"
+            placeholder={t('omnibar.placeholderNote', 'Note title...')}
+            title={t('editor.clickAndTypeTitle', 'Click and type the note title')}
+          />
+        </div>
+
+        <div
+          ref={initHiddenDisplay}
+          id="title-rename-hint"
+          style={{ paddingLeft: 'calc(75px + .8rem)', marginTop: '-2px', marginBottom: '2px' }}
+        >
+          <span
+            style={{
+              fontSize: '.72rem',
+              color: 'var(--color-medium-text)',
+              background: 'var(--color-medium-bg)',
+              border: '1px solid var(--color-medium-border)',
+              borderRadius: '4px',
+              padding: '2px 8px',
+              display: 'inline-block',
+            }}
+          >
+            {t('editor.titleRenameHint', 'Labels are global metadata; the file path stays stable.')}
+          </span>
+        </div>
+
+        <div className="field-row field-row-split" id="row-date-main-block">
+          <div className="field-col field-col-left">
+            <span className="field-label" id="label-edit-date">
+              {t('editor.dateLabel', 'Date')}
+            </span>
+            <input
+              className="field-input"
+              id="edit-date"
+              name="edit-date"
+              type="date"
+              style={{ maxWidth: '160px' }}
+              title={t('editor.clickAndChooseDate', 'Click to choose the note date')}
+            />
+          </div>
+          <div className="field-col field-col-right" id="main-block-field-col">
+            <span className="field-label" id="label-edit-main-block">
+              {t('editor.mainBlockLabel', 'Main Block')}
+            </span>
+            <div className="main-block-container" id="editor-main-block-container" />
+          </div>
+        </div>
+
+        <div className="field-row field-row-split" id="row-group-workstream">
+          <div className="field-col field-col-left">
+            <span className="field-label" id="label-edit-group">
+              {t('editor.groupLabel', 'Group')}
+            </span>
+            <div className="tags-editor" id="editor-group" data-type="group" />
+          </div>
+          <div className="field-col field-col-right">
+            <span className="field-label" id="label-edit-workstream">
+              {t('editor.workstreamLabel', 'Workstream')}
+            </span>
+            <div className="workstream-editor-box" id="editor-workstream-box">
+              <div className="workstream-chip-selector" id="workstream-chip-selector" />
+            </div>
+          </div>
+        </div>
+
+        <div className="field-row">
+          <span className="field-label" id="label-edit-major">
+            {t('editor.majorLabel', 'Major')}
+          </span>
+          <div className="tags-editor" id="editor-major" data-type="major" />
+        </div>
+
+        <div className="field-row">
+          <span className="field-label" id="label-edit-topic">
+            {t('editor.topicLabel', 'Topic')}
+          </span>
+          <div className="tags-editor" id="editor-topic" data-type="topic" />
+        </div>
+
+        <div
+          ref={initHiddenDisplay}
+          className="field-row"
+          id="overlay-planner-blocks-row"
+          style={{ alignItems: 'flex-start', marginTop: '0.6rem' }}
+        >
+          <span className="field-label" id="label-edit-associated-blocks" style={{ marginTop: '4px' }}>
+            {t('editor.associatedBlocksLabel', 'Associated Blocks')}
+          </span>
+          <div
+            id="overlay-planner-blocks"
+            className="overlay-planner-blocks"
+            style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', flex: 1 }}
+          />
+        </div>
+
+        <div
+          ref={initHiddenDisplay}
+          className="field-row"
+          id="overlay-images-row"
+          style={{
+            alignItems: 'flex-start',
+            marginTop: '0.6rem',
+            paddingTop: '0.6rem',
+            borderTop: '1px solid var(--card-border)',
+          }}
+        >
+          <span className="field-label" id="label-edit-images" style={{ marginTop: '4px' }}>
+            {t('editor.imagesLabel', 'Images')}
+          </span>
+          <div
+            id="overlay-images-strip"
+            className="overlay-images-strip"
+            style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center', flex: 1 }}
+          />
+        </div>
+
+        {/* editor-extra hidden from UI but kept for programmatic access */}
+        <div className="field-row" style={{ display: 'none' }}>
+          <span className="field-label">Extra</span>
+          <div className="tags-editor" id="editor-extra" data-type="extra" />
+        </div>
+      </div>
+    </div>
+  );
+}

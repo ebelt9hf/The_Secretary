@@ -661,7 +661,9 @@ function applyLocalizedUI() {
 
   syncLanguageSelector();
 
-  if (!document.querySelector('#overlay-header [data-react-note-overlay-header="true"]')) {
+  const hasReactNoteEditor = !!document.querySelector('#note-edit-overlay [data-react-note-editor="true"]');
+
+  if (!hasReactNoteEditor && !document.querySelector('#overlay-header [data-react-note-overlay-header="true"]')) {
     setElementTitle('#overlay-edit-btn', t('editor.editNoteTooltip'));
     setElementTitle('#overlay-delete-note-btn', t('editor.deleteNoteTooltip'));
     setElementTitle('#overlay-newwindow-btn', t('editor.openWindowTooltip'));
@@ -676,47 +678,49 @@ function applyLocalizedUI() {
     setElementTitle('#btn-overlay-ai', t('editor.aiFloatingBtnTooltip'));
   }
 
-  // Reload banner
-  setElementText('#overlay-reload-warn-text', t('editor.reloadWarningText'));
-  setElementTitle('#overlay-reload-banner button[onclick="reloadNoteFromDisk()"]', t('editor.reloadTooltip'));
-  setElementTitle('#overlay-reload-banner button[onclick="dismissReloadBanner()"]', t('editor.dismissTooltip'));
-  setElementText('#overlay-reload-banner button[onclick="reloadNoteFromDisk()"]', '↩ ' + (t('editor.reload') || 'Reload'));
-  setElementText('#overlay-reload-banner button[onclick="dismissReloadBanner()"]', t('editor.dismiss') || 'Dismiss');
+  if (!hasReactNoteEditor) {
+    // Reload banner
+    setElementText('#overlay-reload-warn-text', t('editor.reloadWarningText'));
+    setElementTitle('#overlay-reload-banner button[onclick="reloadNoteFromDisk()"]', t('editor.reloadTooltip'));
+    setElementTitle('#overlay-reload-banner button[onclick="dismissReloadBanner()"]', t('editor.dismissTooltip'));
+    setElementText('#overlay-reload-banner button[onclick="reloadNoteFromDisk()"]', '↩ ' + (t('editor.reload') || 'Reload'));
+    setElementText('#overlay-reload-banner button[onclick="dismissReloadBanner()"]', t('editor.dismiss') || 'Dismiss');
 
-  // Markdown Action Bar & Panes
-  setElementTitle('#todo-btn-add', t('editor.insertTodoTooltip'));
-  setElementTitle('#decision-btn-add', t('editor.insertDecisionTooltip'));
-  setElementTitle('#hr-btn-add', t('editor.hrTooltip'));
-  setElementText('#hr-btn-add .popover-action-title', t('editor.insertLineTitle'));
-  setElementText('#hr-btn-add .popover-action-desc', t('editor.insertLineDesc'));
-  setElementTitle('#todo-link-btn', t('editor.linkTodoTooltip'));
-  setElementText('#md-highlight-btn span', t('editor.keyIdeaBlock'));
-  setElementTitle('#editor-zoom-out-btn', t('editor.zoomOutTooltip'));
-  setElementTitle('#editor-zoom-in-btn', t('editor.zoomInTooltip'));
-  setElementTitle('#editor-zoom-label', t('editor.resetZoomTooltip'));
-  setElementTitle('#btn-format-aa', t('editor.formatAaTooltip'));
-  setElementTitle('#fmt-btn-p', t('editor.paragraphTooltip'));
-  setElementTitle('#md-format-toolbar button[onclick="insertMd(\'underline\')"]', t('editor.underlineTooltip'));
+    // Markdown Action Bar & Panes
+    setElementTitle('#todo-btn-add', t('editor.insertTodoTooltip'));
+    setElementTitle('#decision-btn-add', t('editor.insertDecisionTooltip'));
+    setElementTitle('#hr-btn-add', t('editor.hrTooltip'));
+    setElementText('#hr-btn-add .popover-action-title', t('editor.insertLineTitle'));
+    setElementText('#hr-btn-add .popover-action-desc', t('editor.insertLineDesc'));
+    setElementTitle('#todo-link-btn', t('editor.linkTodoTooltip'));
+    setElementText('#md-highlight-btn span', t('editor.keyIdeaBlock'));
+    setElementTitle('#editor-zoom-out-btn', t('editor.zoomOutTooltip'));
+    setElementTitle('#editor-zoom-in-btn', t('editor.zoomInTooltip'));
+    setElementTitle('#editor-zoom-label', t('editor.resetZoomTooltip'));
+    setElementTitle('#btn-format-aa', t('editor.formatAaTooltip'));
+    setElementTitle('#fmt-btn-p', t('editor.paragraphTooltip'));
+    setElementTitle('#md-format-toolbar button[onclick="insertMd(\'underline\')"]', t('editor.underlineTooltip'));
 
-  setElementTitle('#md-format-toolbar button[onclick="insertMd(\'h1set\')"]', t('editor.h1Tooltip'));
-  setElementTitle('#md-format-toolbar button[onclick="insertMd(\'h2set\')"]', t('editor.h2Tooltip'));
-  setElementTitle('#md-format-toolbar button[onclick="insertMd(\'h3\')"]', t('editor.h3Tooltip'));
-  setElementTitle('#md-format-toolbar button[onclick="insertMd(\'bold\')"]', t('editor.boldTooltip'));
-  setElementTitle('#md-format-toolbar button[onclick="insertMd(\'italic\')"]', t('editor.italicTooltip'));
-  setElementTitle('#md-format-toolbar button[onclick="insertMd(\'strike\')"]', t('editor.strikeTooltip'));
-  setElementTitle('#md-highlight-btn', t('editor.highlightTooltip'));
-  setElementTitle('#md-format-toolbar button[onclick="insertMd(\'code\')"]', t('editor.codeTooltip'));
-  setElementTitle('#md-format-toolbar button[onclick="insertMd(\'codeblock\')"]', t('editor.codeblockTooltip'));
-  setElementTitle('#md-format-toolbar button[onclick="insertMd(\'blockquote\')"]', t('editor.blockquoteTooltip'));
-  setElementTitle('#md-format-toolbar button[onclick="insertMd(\'ul\')"]', t('editor.ulTooltip'));
-  setElementTitle('#md-format-toolbar button[onclick="insertMd(\'ol\')"]', t('editor.olTooltip'));
-  setElementTitle('#md-format-toolbar button[onclick="insertMd(\'checklist\')"]', t('editor.checklistTooltip'));
-  setElementTitle('#md-format-toolbar button[onclick="insertMd(\'hr\')"]', t('editor.hrTooltip'));
-  setElementTitle('#md-format-toolbar button[onclick="insertMd(\'link\')"]', t('editor.linkTooltip'));
-  setElementTitle('#fmt-link-note-btn', t('editor.linkNoteTooltip'));
-  setElementTitle('#md-format-toolbar button[onclick="insertMd(\'table\')"]', t('editor.tableTooltip'));
-  setElementTitle('#md-format-toolbar button[onclick="insertMd(\'math\')"]', t('editor.mathTooltip'));
-  setElementTitle('#md-format-toolbar button[onclick="insertMd(\'clear\')"]', t('editor.clearFormattingTooltip') || 'Clear formatting');
+    setElementTitle('#md-format-toolbar button[onclick="insertMd(\'h1set\')"]', t('editor.h1Tooltip'));
+    setElementTitle('#md-format-toolbar button[onclick="insertMd(\'h2set\')"]', t('editor.h2Tooltip'));
+    setElementTitle('#md-format-toolbar button[onclick="insertMd(\'h3\')"]', t('editor.h3Tooltip'));
+    setElementTitle('#md-format-toolbar button[onclick="insertMd(\'bold\')"]', t('editor.boldTooltip'));
+    setElementTitle('#md-format-toolbar button[onclick="insertMd(\'italic\')"]', t('editor.italicTooltip'));
+    setElementTitle('#md-format-toolbar button[onclick="insertMd(\'strike\')"]', t('editor.strikeTooltip'));
+    setElementTitle('#md-highlight-btn', t('editor.highlightTooltip'));
+    setElementTitle('#md-format-toolbar button[onclick="insertMd(\'code\')"]', t('editor.codeTooltip'));
+    setElementTitle('#md-format-toolbar button[onclick="insertMd(\'codeblock\')"]', t('editor.codeblockTooltip'));
+    setElementTitle('#md-format-toolbar button[onclick="insertMd(\'blockquote\')"]', t('editor.blockquoteTooltip'));
+    setElementTitle('#md-format-toolbar button[onclick="insertMd(\'ul\')"]', t('editor.ulTooltip'));
+    setElementTitle('#md-format-toolbar button[onclick="insertMd(\'ol\')"]', t('editor.olTooltip'));
+    setElementTitle('#md-format-toolbar button[onclick="insertMd(\'checklist\')"]', t('editor.checklistTooltip'));
+    setElementTitle('#md-format-toolbar button[onclick="insertMd(\'hr\')"]', t('editor.hrTooltip'));
+    setElementTitle('#md-format-toolbar button[onclick="insertMd(\'link\')"]', t('editor.linkTooltip'));
+    setElementTitle('#fmt-link-note-btn', t('editor.linkNoteTooltip'));
+    setElementTitle('#md-format-toolbar button[onclick="insertMd(\'table\')"]', t('editor.tableTooltip'));
+    setElementTitle('#md-format-toolbar button[onclick="insertMd(\'math\')"]', t('editor.mathTooltip'));
+    setElementTitle('#md-format-toolbar button[onclick="insertMd(\'clear\')"]', t('editor.clearFormattingTooltip') || 'Clear formatting');
+  }
 
   setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'underline\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'underline\')"]', t('editor.underlineTooltip'));
   setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'h1set\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'h1set\')"]', t('editor.h1Tooltip'));
@@ -738,83 +742,87 @@ function applyLocalizedUI() {
   setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'math\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'math\')"]', t('editor.mathTooltip'));
   setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'clear\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'clear\')"]', t('editor.clearFormattingTooltip') || 'Clear formatting');
 
-  setElementTitle('#title-rename-hint span', t('editor.titleRenameHint'));
-  setElementTitle('#edit-title', t('editor.clickAndTypeTitle'));
-  setElementTitle('#edit-date', t('editor.clickAndChooseDate'));
-  setElementTitle('#edit-textarea', t('editor.clickAndTypeContent'));
-  setElementPlaceholder('#edit-textarea', t('editor.writePlaceholder'));
-  setElementText('#note-summary-block .note-summary-title', t('editor.summary') || 'Summary');
-  setElementText('.note-body-header .note-summary-title', t('editor.noteSectionTitle') || 'Note');
+  if (!hasReactNoteEditor) {
+    setElementTitle('#title-rename-hint span', t('editor.titleRenameHint'));
+    setElementTitle('#edit-title', t('editor.clickAndTypeTitle'));
+    setElementTitle('#edit-date', t('editor.clickAndChooseDate'));
+    setElementTitle('#edit-textarea', t('editor.clickAndTypeContent'));
+    setElementPlaceholder('#edit-textarea', t('editor.writePlaceholder'));
+    setElementText('#note-summary-block .note-summary-title', t('editor.summary') || 'Summary');
+    setElementText('.note-body-header .note-summary-title', t('editor.noteSectionTitle') || 'Note');
 
-  setElementText('#label-edit-title', t('editor.titleLabel') || 'Title');
-  setElementText('#label-edit-date', t('editor.dateLabel') || 'Date');
-  setElementText('#label-edit-main-block', t('editor.mainBlockLabel') || 'Main Block');
-  setElementText('#label-edit-group', t('editor.groupLabel') || 'Group');
-  setElementText('#label-edit-workstream', t('editor.workstreamLabel') || 'Workstream');
-  setElementText('#label-edit-major', t('editor.majorLabel') || 'Major');
-  setElementText('#label-edit-topic', t('editor.topicLabel') || 'Topic');
-  setElementText('#label-edit-associated-blocks', t('editor.associatedBlocksLabel') || 'Associated Blocks');
-  setElementText('#label-edit-images', t('editor.imagesLabel') || 'Images');
+    setElementText('#label-edit-title', t('editor.titleLabel') || 'Title');
+    setElementText('#label-edit-date', t('editor.dateLabel') || 'Date');
+    setElementText('#label-edit-main-block', t('editor.mainBlockLabel') || 'Main Block');
+    setElementText('#label-edit-group', t('editor.groupLabel') || 'Group');
+    setElementText('#label-edit-workstream', t('editor.workstreamLabel') || 'Workstream');
+    setElementText('#label-edit-major', t('editor.majorLabel') || 'Major');
+    setElementText('#label-edit-topic', t('editor.topicLabel') || 'Topic');
+    setElementText('#label-edit-associated-blocks', t('editor.associatedBlocksLabel') || 'Associated Blocks');
+    setElementText('#label-edit-images', t('editor.imagesLabel') || 'Images');
 
-  setElementTitle('#btn-insert-items', t('editor.insertItemsTooltip'));
-  setElementText('#btn-insert-items .insert-label', t('editor.insertMenu') || 'Insert');
+    setElementTitle('#btn-insert-items', t('editor.insertItemsTooltip'));
+    setElementText('#btn-insert-items .insert-label', t('editor.insertMenu') || 'Insert');
 
-  const todoAddBtn = document.getElementById('todo-btn-add');
-  if (todoAddBtn) {
-    todoAddBtn.title = t('editor.insertTodoTooltip');
-    const titleEl = todoAddBtn.querySelector('.popover-action-title');
-    const descEl = todoAddBtn.querySelector('.popover-action-desc');
-    if (titleEl && descEl) {
-      titleEl.textContent = t('editor.insertTodoTitle') || 'Task / Todo';
-      descEl.textContent = t('editor.insertTodoDesc') || 'Insert actionable task marker';
-    } else {
-      setElementHTML('#todo-btn-add', `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg> <span>${escH(t('editor.addTodoBtn') || '+ Todo')}</span>`);
+    const todoAddBtn = document.getElementById('todo-btn-add');
+    if (todoAddBtn) {
+      todoAddBtn.title = t('editor.insertTodoTooltip');
+      const titleEl = todoAddBtn.querySelector('.popover-action-title');
+      const descEl = todoAddBtn.querySelector('.popover-action-desc');
+      if (titleEl && descEl) {
+        titleEl.textContent = t('editor.insertTodoTitle') || 'Task / Todo';
+        descEl.textContent = t('editor.insertTodoDesc') || 'Insert actionable task marker';
+      } else {
+        setElementHTML('#todo-btn-add', `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg> <span>${escH(t('editor.addTodoBtn') || '+ Todo')}</span>`);
+      }
     }
-  }
 
-  const decisionAddBtn = document.getElementById('decision-btn-add');
-  if (decisionAddBtn) {
-    decisionAddBtn.title = t('editor.insertDecisionTooltip');
-    const titleEl = decisionAddBtn.querySelector('.popover-action-title');
-    const descEl = decisionAddBtn.querySelector('.popover-action-desc');
-    if (titleEl && descEl) {
-      titleEl.textContent = t('editor.insertDecisionTitle') || 'Decision';
-      descEl.textContent = t('editor.insertDecisionDesc') || 'Record an architectural or team decision';
-    } else {
-      setElementHTML('#decision-btn-add', `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 13-8.3 8.3c-.9.9-2.5.9-3.4 0-.9-.9-.9-2.5 0-3.4L10.6 9.6"/><path d="m16 15 4-4"/><path d="m20.7 5.3-5.4 5.4-2.8-2.8 5.4-5.4c.8-.8 2-.8 2.8 0 .8.8.8 2.1 0 2.8z"/></svg> <span>${escH(t('editor.addDecisionBtn') || '+ Decision')}</span>`);
+    const decisionAddBtn = document.getElementById('decision-btn-add');
+    if (decisionAddBtn) {
+      decisionAddBtn.title = t('editor.insertDecisionTooltip');
+      const titleEl = decisionAddBtn.querySelector('.popover-action-title');
+      const descEl = decisionAddBtn.querySelector('.popover-action-desc');
+      if (titleEl && descEl) {
+        titleEl.textContent = t('editor.insertDecisionTitle') || 'Decision';
+        descEl.textContent = t('editor.insertDecisionDesc') || 'Record an architectural or team decision';
+      } else {
+        setElementHTML('#decision-btn-add', `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 13-8.3 8.3c-.9.9-2.5.9-3.4 0-.9-.9-.9-2.5 0-3.4L10.6 9.6"/><path d="m16 15 4-4"/><path d="m20.7 5.3-5.4 5.4-2.8-2.8 5.4-5.4c.8-.8 2-.8 2.8 0 .8.8.8 2.1 0 2.8z"/></svg> <span>${escH(t('editor.addDecisionBtn') || '+ Decision')}</span>`);
+      }
     }
-  }
 
-  const todoLinkBtn = document.getElementById('todo-link-btn');
-  if (todoLinkBtn) {
-    todoLinkBtn.title = t('editor.linkTodoTooltip');
-    const titleEl = todoLinkBtn.querySelector('.popover-action-title');
-    const descEl = todoLinkBtn.querySelector('.popover-action-desc');
-    if (titleEl && descEl) {
-      titleEl.textContent = t('editor.linkTodoTitle') || 'Link Existing Todo';
-      descEl.textContent = t('editor.linkTodoDesc') || 'Reference an existing todo at cursor';
-    } else {
-      setElementHTML('#todo-link-btn', `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> ${escH(t('editor.linkTodoAction') || 'Link')}`);
+    const todoLinkBtn = document.getElementById('todo-link-btn');
+    if (todoLinkBtn) {
+      todoLinkBtn.title = t('editor.linkTodoTooltip');
+      const titleEl = todoLinkBtn.querySelector('.popover-action-title');
+      const descEl = todoLinkBtn.querySelector('.popover-action-desc');
+      if (titleEl && descEl) {
+        titleEl.textContent = t('editor.linkTodoTitle') || 'Link Existing Todo';
+        descEl.textContent = t('editor.linkTodoDesc') || 'Reference an existing todo at cursor';
+      } else {
+        setElementHTML('#todo-link-btn', `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> ${escH(t('editor.linkTodoAction') || 'Link')}`);
+      }
     }
-  }
 
-  const templateApplyBtn = document.getElementById('btn-apply-template');
-  if (templateApplyBtn) {
-    templateApplyBtn.title = t('templates.openPickerTooltip');
-    const titleEl = templateApplyBtn.querySelector('.popover-action-title');
-    const descEl = templateApplyBtn.querySelector('.popover-action-desc');
-    if (titleEl && descEl) {
-      titleEl.textContent = t('templates.templateBtn') || 'Template';
-      descEl.textContent = t('templates.templateDesc') || 'Apply a structured meeting or planning template';
+    const templateApplyBtn = document.getElementById('btn-apply-template');
+    if (templateApplyBtn) {
+      templateApplyBtn.title = t('templates.openPickerTooltip');
+      const titleEl = templateApplyBtn.querySelector('.popover-action-title');
+      const descEl = templateApplyBtn.querySelector('.popover-action-desc');
+      if (titleEl && descEl) {
+        titleEl.textContent = t('templates.templateBtn') || 'Template';
+        descEl.textContent = t('templates.templateDesc') || 'Apply a structured meeting or planning template';
+      }
     }
   }
 
   setElementTitle('#link-todo-inspector-btn', t('editor.linkTodoInspectorTooltip') || 'Link an existing task to this note');
 
-  const summaryEditor = document.getElementById('edit-summary');
-  if (summaryEditor) {
-    summaryEditor.setAttribute('data-placeholder', t('editor.summaryPlaceholder') || 'Summary of the call...');
-    summaryEditor.title = t('editor.summaryTitle') || 'Summary of the call';
+  if (!hasReactNoteEditor) {
+    const summaryEditor = document.getElementById('edit-summary');
+    if (summaryEditor) {
+      summaryEditor.setAttribute('data-placeholder', t('editor.summaryPlaceholder') || 'Summary of the call...');
+      summaryEditor.title = t('editor.summaryTitle') || 'Summary of the call';
+    }
   }
 
   setElementText('#todo-overlay-edit-btn', t('todo.editTodo'));
@@ -855,10 +863,12 @@ function applyLocalizedUI() {
   setElementText('#todo-matrix-picker-confirm-btn', t('todo.applyPosition'));
   setElementTitle('#todo-matrix-picker-confirm-btn', t('todo.applyPositionTooltip'));
   setElementText('#todo-matrix-picker-title', t('todo.positionInMatrix') || 'Position in Eisenhower Matrix');
-  setElementText('#btn-accept-summary-proposal', t('refactor.acceptSummaryProposal'));
-  setElementTitle('#btn-accept-summary-proposal', t('refactor.acceptSummaryTooltip'));
-  setElementText('#btn-reject-summary-proposal', t('refactor.rejectSummaryProposal'));
-  setElementTitle('#btn-reject-summary-proposal', t('refactor.rejectSummaryTooltip'));
+  if (!hasReactNoteEditor) {
+    setElementText('#btn-accept-summary-proposal', t('refactor.acceptSummaryProposal'));
+    setElementTitle('#btn-accept-summary-proposal', t('refactor.acceptSummaryTooltip'));
+    setElementText('#btn-reject-summary-proposal', t('refactor.rejectSummaryProposal'));
+    setElementTitle('#btn-reject-summary-proposal', t('refactor.rejectSummaryTooltip'));
+  }
 
   const newNoteTitleEl = document.querySelector('#modal-new-note h2 span') || document.querySelector('#modal-new-note h2');
   if (newNoteTitleEl) newNoteTitleEl.textContent = t('editor.newNoteTitle');

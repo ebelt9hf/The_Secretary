@@ -1,6 +1,9 @@
 import fs from 'fs';
 import path from 'path';
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import React from 'react';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
+import { render, cleanup, fireEvent } from '@testing-library/react';
+import { NoteEditorOverlay } from '../../src/components/note-editor/NoteEditorOverlay';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
@@ -36,6 +39,8 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
       <div id="inspector-panel-container"></div>
     `;
 
+    render(React.createElement(NoteEditorOverlay));
+
     globalThis.currentNote = {
       id: 'note-101',
       title: 'Sprint Planning',
@@ -47,6 +52,10 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
       { id: 'todo-1', title: 'Review pull request', priority: 'High', noteId: 'note-101' },
       { id: 'todo-2', title: 'Prepare slide deck', priority: 'Medium', noteId: '' }
     ];
+  });
+
+  afterEach(() => {
+    cleanup();
   });
 
   describe('Insert Items Popover & Progressive Disclosure', () => {
@@ -112,7 +121,7 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
       expect(popover.style.display).toBe('flex');
       globalThis.toggleTodoPriority = vi.fn();
       const todoBtn = document.getElementById('todo-btn-add');
-      new Function('event', todoBtn.getAttribute('onclick')).call(todoBtn, new MouseEvent('click'));
+      fireEvent.click(todoBtn);
       expect(globalThis.toggleTodoPriority).toHaveBeenCalledWith('Medium');
       expect(popover.style.display).toBe('none');
 
@@ -121,7 +130,7 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
       expect(popover.style.display).toBe('flex');
       globalThis.toggleDecision = vi.fn();
       const decisionBtn = document.getElementById('decision-btn-add');
-      new Function('event', decisionBtn.getAttribute('onclick')).call(decisionBtn, new MouseEvent('click'));
+      fireEvent.click(decisionBtn);
       expect(globalThis.toggleDecision).toHaveBeenCalledTimes(1);
       expect(popover.style.display).toBe('none');
 
@@ -130,7 +139,7 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
       expect(popover.style.display).toBe('flex');
       globalThis.insertMd = vi.fn();
       const hrBtn = document.getElementById('hr-btn-add');
-      new Function('event', hrBtn.getAttribute('onclick')).call(hrBtn, new MouseEvent('click'));
+      fireEvent.click(hrBtn);
       expect(globalThis.insertMd).toHaveBeenCalledWith('hr');
       expect(popover.style.display).toBe('none');
 
@@ -139,7 +148,7 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
       expect(popover.style.display).toBe('flex');
       globalThis.showLinkTodoPicker = vi.fn();
       const linkBtn = document.getElementById('todo-link-btn');
-      new Function('event', linkBtn.getAttribute('onclick')).call(linkBtn, new MouseEvent('click'));
+      fireEvent.click(linkBtn);
       expect(globalThis.showLinkTodoPicker).toHaveBeenCalled();
       expect(popover.style.display).toBe('none');
 
@@ -148,7 +157,7 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
       expect(popover.style.display).toBe('flex');
       globalThis.openNoteTemplatePicker = vi.fn();
       const templateBtn = document.getElementById('btn-apply-template');
-      new Function('event', templateBtn.getAttribute('onclick')).call(templateBtn, new MouseEvent('click'));
+      fireEvent.click(templateBtn);
       expect(globalThis.openNoteTemplatePicker).toHaveBeenCalledTimes(1);
       expect(popover.style.display).toBe('none');
     });

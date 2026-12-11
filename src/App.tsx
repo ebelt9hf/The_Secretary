@@ -18,6 +18,7 @@ import { PlannerPanel } from './components/PlannerPanel';
 import { TeamPanel } from './components/TeamPanel';
 import { DailyReviewFooter } from './components/DailyReviewFooter';
 import { WorkspaceBoardHost } from './components/WorkspaceBoardHost';
+import { NoteEditorOverlay } from './components/note-editor/NoteEditorOverlay';
 import { OverlayChrome } from './components/OverlayChrome';
 
 /**
@@ -34,6 +35,9 @@ export function App(): React.ReactElement {
       <PlannerPanel />
       <TeamPanel />
       <DailyReviewFooter />
+      <ErrorBoundary name="NoteEditorOverlay">
+        <NoteEditorOverlay />
+      </ErrorBoundary>
       <OverlayChrome />
       <PrefsTabsNav />
       <FloatingChatHeader />

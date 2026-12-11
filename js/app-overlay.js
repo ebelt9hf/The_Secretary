@@ -7665,13 +7665,7 @@ document.addEventListener('beforeinput', (e) => {
   hideImageActiveOverlay();
 });
 
-const editPreview = document.getElementById('edit-preview');
-if (editPreview) {
-  editPreview.addEventListener('click', handleImageClickForResize);
-  editPreview.addEventListener('scroll', syncScrollToEditor);
-}
-document.getElementById('edit-textarea')?.addEventListener('click', handleImageClickForResize);
-document.getElementById('edit-summary')?.addEventListener('click', handleImageClickForResize);
+// Preview, textarea, and summary click/scroll bindings are registered via bindNoteEditorDomEvents() below.
 
 // ═══ Note Image Fullscreen Lightbox ═══
 function openNoteImageLightbox(src, maybeCaption = '') {
@@ -7776,79 +7770,7 @@ document.addEventListener('dblclick', (e) => {
 });
 
 
-document.getElementById('edit-textarea')?.addEventListener('input', () => { scheduleEditorInputRefresh(); scheduleAutoSave(); });
-document.getElementById('edit-title')?.addEventListener('input', () => {
-  scheduleAutoSave();
-  updateTitleRenameHint();
-  if (_isFocusedMode) {
-    const val = document.getElementById('edit-title')?.value?.trim();
-    document.title = (val || (typeof t === 'function' ? t('common.untitled') : 'Untitled')) + ' — ' + (typeof t === 'function' ? t('app.name') : 'Secretary');
-  }
-});
-document.getElementById('edit-summary')?.addEventListener('input', () => { scheduleEditorInputRefresh(); scheduleAutoSave(); });
-
-
-
-const editPreviewContent = document.getElementById('edit-preview-content');
-if (editPreviewContent) {
-  editPreviewContent.addEventListener('contextmenu', e => {
-    showPreviewHighlightContextMenu(e);
-  });
-  editPreviewContent.addEventListener('click', e => {
-    const ownerTag = e.target.closest('.owner-tag, .inline-reassign-owner');
-    if (ownerTag) {
-      e.preventDefault();
-      e.stopPropagation();
-      showInlineCollaboratorSelector(ownerTag);
-      return;
-    }
-    const marker = e.target.closest('.note-todo, .note-todo-link, [data-todo-id]');
-    if (marker) {
-      let id = marker.getAttribute('data-todo-id');
-      if (!id && marker.tagName === 'A') {
-        const href = marker.getAttribute('href') || '';
-        if (href.startsWith('#todo-')) id = href.replace('#todo-', '');
-      }
-      if (!id) return;
-      const isViewMode = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
-      if (isViewMode) openTodoFromMarker(id);
-      else openTodoFromMarkerEditMode(id);
-      return;
-    }
-
-    const decisionMarker = e.target.closest('.note-decision-wrapper, .pill-decision, .note-decision-badge');
-    if (decisionMarker) {
-      const wrapper = decisionMarker.closest('.note-decision-wrapper') || decisionMarker;
-      if (typeof handleDecisionClick === 'function') {
-        handleDecisionClick(wrapper, e);
-      }
-    }
-  });
-}
-// edit-textarea and edit-summary paste listeners are handled through attachRichTextShortcutsAndToolbar
-document.getElementById('nn-content')?.addEventListener('paste', handleImagePaste);
-document.getElementById('note-edit-overlay')?.addEventListener('paste', handleImagePaste);
-
-['edit-textarea', 'edit-summary', 'nn-content'].forEach(id => {
-  const el = document.getElementById(id);
-  if (el) {
-    el.addEventListener('dragover', e => {
-      if (e.dataTransfer?.types?.includes('Files')) {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = 'copy';
-      }
-    });
-    el.addEventListener('drop', handleImageDrop);
-  }
-});
-
-document.getElementById('edit-textarea')?.addEventListener('keydown', handleEditorKeydown);
-document.getElementById('edit-textarea')?.addEventListener('keydown', handleRichEditorKeydown);
-
-document.getElementById('edit-textarea')?.addEventListener('keyup', e => {
-  if (typeof handleEditorAutocomplete === 'function') handleEditorAutocomplete(e);
-  handleTableContext(e);
-});
+// Title/summary/textarea/preview/drop listeners are registered via bindNoteEditorDomEvents() below.
 // ═══ Link Hover Action Menu ═══
 let _editorLinkHoverMenu = null;
 let _linkHoverHideTimer = null;
@@ -8123,107 +8045,7 @@ window.copyLinkElementUrl = copyLinkElementUrl;
 window.showEditorLinkHoverMenu = showEditorLinkHoverMenu;
 window.hideEditorLinkHoverMenu = hideEditorLinkHoverMenu;
 
-document.getElementById('edit-textarea')?.addEventListener('click', e => {
-  if (typeof closeAutocomplete === 'function') closeAutocomplete(e);
-  handleTableContext(e);
-
-  const linkEl = e.target.closest('a, .wiki-link, .note-link');
-  if (linkEl) {
-    const isNoteLink = linkEl.classList.contains('note-link') || linkEl.classList.contains('wiki-link') || linkEl.hasAttribute('data-note-id') || linkEl.hasAttribute('data-note-path');
-    if (isNoteLink) {
-      e.preventDefault();
-      e.stopPropagation();
-      openNoteFromLink(linkEl);
-      return;
-    }
-    const href = linkEl.getAttribute('href');
-    if (href && href !== '#' && !/^(?:javascript|data|vbscript):/i.test(href.trim())) {
-      if (e.metaKey || e.ctrlKey) {
-        e.preventDefault();
-        e.stopPropagation();
-        openExternalLink(href);
-        return;
-      }
-    }
-  }
-
-  const mathMarker = e.target.closest('.note-math, .note-math-block');
-  if (mathMarker) {
-    const isView = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
-    if (!isView) {
-      e.stopPropagation();
-      e.preventDefault();
-      openMathFormulaEditor(mathMarker, document.getElementById('edit-textarea'));
-      return;
-    }
-  }
-
-  const todoMarker = e.target.closest('.note-todo, .note-todo-link, [data-todo-id]');
-  if (todoMarker) {
-    let id = todoMarker.getAttribute('data-todo-id');
-    if (!id && todoMarker.tagName === 'A') {
-      const href = todoMarker.getAttribute('href') || '';
-      if (href.startsWith('#todo-')) id = href.replace('#todo-', '');
-    }
-    if (id && typeof openTodoFromMarkerEditMode === 'function') {
-      openTodoFromMarkerEditMode(id);
-      return;
-    }
-  }
-
-  const decisionMarker = e.target.closest('.note-decision-wrapper, .pill-decision, .note-decision-badge');
-  if (decisionMarker) {
-    const wrapper = decisionMarker.closest('.note-decision-wrapper') || decisionMarker;
-    if (typeof handleDecisionClick === 'function') {
-      handleDecisionClick(wrapper, e);
-      return;
-    }
-  }
-
-  const isViewMode = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
-  if (isViewMode) {
-    if (e.target.closest('a, .note-todo, .note-decision-wrapper, button, .fmt-btn')) return;
-    enterOverlayEditMode();
-  }
-});
-document.getElementById('edit-summary')?.addEventListener('click', e => {
-  const linkEl = e.target.closest('a, .wiki-link, .note-link');
-  if (linkEl) {
-    const isNoteLink = linkEl.classList.contains('note-link') || linkEl.classList.contains('wiki-link') || linkEl.hasAttribute('data-note-id') || linkEl.hasAttribute('data-note-path');
-    if (isNoteLink) {
-      e.preventDefault();
-      e.stopPropagation();
-      openNoteFromLink(linkEl);
-      return;
-    }
-    const href = linkEl.getAttribute('href');
-    if (href && href !== '#' && !/^(?:javascript|data|vbscript):/i.test(href.trim())) {
-      if (e.metaKey || e.ctrlKey) {
-        e.preventDefault();
-        e.stopPropagation();
-        openExternalLink(href);
-        return;
-      }
-    }
-  }
-
-  const mathMarker = e.target.closest('.note-math, .note-math-block');
-  if (mathMarker) {
-    const isView = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
-    if (!isView) {
-      e.stopPropagation();
-      e.preventDefault();
-      openMathFormulaEditor(mathMarker, document.getElementById('edit-summary'));
-      return;
-    }
-  }
-
-  const isViewMode = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
-  if (isViewMode) {
-    if (e.target.closest('a, .note-todo, button')) return;
-    enterOverlayEditMode();
-  }
-});
+// #edit-textarea and #edit-summary click listeners are registered via bindNoteEditorDomEvents() below.
 
 function getCaretRangeFromPoint(x, y) {
   if (document.caretRangeFromPoint) {
@@ -8464,61 +8286,280 @@ function showInlineCollaboratorSelector(pill) {
   }, 0);
 }
 
-document.getElementById('edit-textarea')?.addEventListener('click', e => {
-  const pill = e.target.closest('.pill-mention, .pill-delegation, .owner-tag, .inline-reassign-owner');
-  if (!pill) return;
-  
+/**
+ * Bind Note Editor DOM event listeners idempotently across both classic HTML templates
+ * and React-portaled NoteEditorOverlay mounts.
+ */
+function bindNoteEditorDomEvents() {
+  if (typeof document === 'undefined') return;
+
+  const overlay = document.getElementById('note-edit-overlay');
+  if (overlay && overlay.dataset.noteEditorBound !== '1') {
+    overlay.dataset.noteEditorBound = '1';
+    overlay.addEventListener('paste', handleImagePaste);
+  }
+
+  const editPreview = document.getElementById('edit-preview');
+  if (editPreview && editPreview.dataset.noteEditorBound !== '1') {
+    editPreview.dataset.noteEditorBound = '1';
+    editPreview.addEventListener('click', handleImageClickForResize);
+    editPreview.addEventListener('scroll', syncScrollToEditor);
+  }
+
+  const editPreviewContent = document.getElementById('edit-preview-content');
+  if (editPreviewContent && editPreviewContent.dataset.noteEditorBound !== '1') {
+    editPreviewContent.dataset.noteEditorBound = '1';
+    editPreviewContent.addEventListener('contextmenu', e => {
+      showPreviewHighlightContextMenu(e);
+    });
+    editPreviewContent.addEventListener('click', e => {
+      const ownerTag = e.target.closest('.owner-tag, .inline-reassign-owner');
+      if (ownerTag) {
+        e.preventDefault();
+        e.stopPropagation();
+        showInlineCollaboratorSelector(ownerTag);
+        return;
+      }
+      const marker = e.target.closest('.note-todo, .note-todo-link, [data-todo-id]');
+      if (marker) {
+        let id = marker.getAttribute('data-todo-id');
+        if (!id && marker.tagName === 'A') {
+          const href = marker.getAttribute('href') || '';
+          if (href.startsWith('#todo-')) id = href.replace('#todo-', '');
+        }
+        if (!id) return;
+        const isViewMode = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+        if (isViewMode) openTodoFromMarker(id);
+        else openTodoFromMarkerEditMode(id);
+        return;
+      }
+
+      const decisionMarker = e.target.closest('.note-decision-wrapper, .pill-decision, .note-decision-badge');
+      if (decisionMarker) {
+        const wrapper = decisionMarker.closest('.note-decision-wrapper') || decisionMarker;
+        if (typeof handleDecisionClick === 'function') {
+          handleDecisionClick(wrapper, e);
+        }
+      }
+    });
+  }
+
+  const titleInput = document.getElementById('edit-title');
+  if (titleInput && titleInput.dataset.noteEditorBound !== '1') {
+    titleInput.dataset.noteEditorBound = '1';
+    titleInput.addEventListener('input', () => {
+      scheduleAutoSave();
+      updateTitleRenameHint();
+      if (_isFocusedMode) {
+        const val = document.getElementById('edit-title')?.value?.trim();
+        document.title = (val || (typeof t === 'function' ? t('common.untitled') : 'Untitled')) + ' — ' + (typeof t === 'function' ? t('app.name') : 'Secretary');
+      }
+    });
+  }
+
+  const nnContent = document.getElementById('nn-content');
+  if (nnContent && nnContent.dataset.noteEditorBound !== '1') {
+    nnContent.dataset.noteEditorBound = '1';
+    nnContent.addEventListener('paste', handleImagePaste);
+    nnContent.addEventListener('dragover', e => {
+      if (e.dataTransfer?.types?.includes('Files')) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      }
+    });
+    nnContent.addEventListener('drop', handleImageDrop);
+  }
+
+  const summaryEl = document.getElementById('edit-summary');
+  if (summaryEl && summaryEl.dataset.noteEditorBound !== '1') {
+    summaryEl.dataset.noteEditorBound = '1';
+    summaryEl.addEventListener('click', handleImageClickForResize);
+    summaryEl.addEventListener('input', () => { scheduleEditorInputRefresh(); scheduleAutoSave(); });
+    summaryEl.addEventListener('dragover', e => {
+      if (e.dataTransfer?.types?.includes('Files')) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      }
+    });
+    summaryEl.addEventListener('drop', handleImageDrop);
+    summaryEl.addEventListener('click', e => {
+      const linkEl = e.target.closest('a, .wiki-link, .note-link');
+      if (linkEl) {
+        const isNoteLink = linkEl.classList.contains('note-link') || linkEl.classList.contains('wiki-link') || linkEl.hasAttribute('data-note-id') || linkEl.hasAttribute('data-note-path');
+        if (isNoteLink) {
+          e.preventDefault();
+          e.stopPropagation();
+          openNoteFromLink(linkEl);
+          return;
+        }
+        const href = linkEl.getAttribute('href');
+        if (href && href !== '#' && !/^(?:javascript|data|vbscript):/i.test(href.trim())) {
+          if (e.metaKey || e.ctrlKey) {
+            e.preventDefault();
+            e.stopPropagation();
+            openExternalLink(href);
+            return;
+          }
+        }
+      }
+
+      const mathMarker = e.target.closest('.note-math, .note-math-block');
+      if (mathMarker) {
+        const isView = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+        if (!isView) {
+          e.stopPropagation();
+          e.preventDefault();
+          openMathFormulaEditor(mathMarker, document.getElementById('edit-summary'));
+          return;
+        }
+      }
+
+      const isViewMode = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+      if (isViewMode) {
+        if (e.target.closest('a, .note-todo, button')) return;
+        enterOverlayEditMode();
+      }
+    });
+  }
+
   const ta = document.getElementById('edit-textarea');
-  if (!ta || ta.contentEditable !== 'true') return;
-  
-  e.preventDefault();
-  e.stopPropagation();
-  
-  showInlineCollaboratorSelector(pill);
-});
+  if (ta && ta.dataset.noteEditorBound !== '1') {
+    ta.dataset.noteEditorBound = '1';
+    ta.addEventListener('click', handleImageClickForResize);
+    ta.addEventListener('input', () => { scheduleEditorInputRefresh(); scheduleAutoSave(); });
+    ta.addEventListener('dragover', e => {
+      if (e.dataTransfer?.types?.includes('Files')) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      }
+    });
+    ta.addEventListener('drop', handleImageDrop);
+    ta.addEventListener('keydown', handleEditorKeydown);
+    ta.addEventListener('keydown', handleRichEditorKeydown);
+    ta.addEventListener('keyup', e => {
+      if (typeof handleEditorAutocomplete === 'function') handleEditorAutocomplete(e);
+      handleTableContext(e);
+    });
+    ta.addEventListener('click', e => {
+      if (typeof closeAutocomplete === 'function') closeAutocomplete(e);
+      handleTableContext(e);
 
-// Double-click to open edit todo or decision modal dialog
-document.getElementById('edit-textarea')?.addEventListener('dblclick', e => {
-  const marker = e.target.closest('.note-todo, .note-todo-link, [data-todo-id]');
-  if (marker) {
-    let id = marker.getAttribute('data-todo-id');
-    if (!id && marker.tagName === 'A') {
-      const href = marker.getAttribute('href') || '';
-      if (href.startsWith('#todo-')) id = href.replace('#todo-', '');
-    }
-    if (id && typeof openTodoFromMarkerEditMode === 'function') {
-      openTodoFromMarkerEditMode(id);
-      return;
-    }
-  }
-  const decisionMarker = e.target.closest('.note-decision-wrapper');
-  if (decisionMarker) {
-    if (typeof handleDecisionClick === 'function') {
-      handleDecisionClick(decisionMarker, e);
-      return;
-    }
-  }
-});
+      const linkEl = e.target.closest('a, .wiki-link, .note-link');
+      if (linkEl) {
+        const isNoteLink = linkEl.classList.contains('note-link') || linkEl.classList.contains('wiki-link') || linkEl.hasAttribute('data-note-id') || linkEl.hasAttribute('data-note-path');
+        if (isNoteLink) {
+          e.preventDefault();
+          e.stopPropagation();
+          openNoteFromLink(linkEl);
+          return;
+        }
+        const href = linkEl.getAttribute('href');
+        if (href && href !== '#' && !/^(?:javascript|data|vbscript):/i.test(href.trim())) {
+          if (e.metaKey || e.ctrlKey) {
+            e.preventDefault();
+            e.stopPropagation();
+            openExternalLink(href);
+            return;
+          }
+        }
+      }
 
-// Delegate blur handler for draft element committing
-document.getElementById('edit-textarea')?.addEventListener('blur', e => {
-  const target = e.target;
-  if (!target) return;
-  const isTodoText = target.classList.contains('note-todo-text');
-  const isDecisionText = target.classList.contains('note-decision-text');
-  if (!isTodoText && !isDecisionText) return;
+      const mathMarker = e.target.closest('.note-math, .note-math-block');
+      if (mathMarker) {
+        const isView = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+        if (!isView) {
+          e.stopPropagation();
+          e.preventDefault();
+          openMathFormulaEditor(mathMarker, document.getElementById('edit-textarea'));
+          return;
+        }
+      }
 
-  const wrapper = target.closest('.note-todo, .note-decision-wrapper');
-  if (wrapper) {
-    if (wrapper.classList.contains('note-todo-draft') || wrapper.classList.contains('note-decision-draft')) {
-      wrapper.classList.remove('note-todo-draft');
-      wrapper.classList.remove('note-decision-draft');
-      
-      const ta = document.getElementById('edit-textarea');
-      if (ta) ta.dispatchEvent(new Event('input', { bubbles: true }));
-    }
+      const todoMarker = e.target.closest('.note-todo, .note-todo-link, [data-todo-id]');
+      if (todoMarker) {
+        let id = todoMarker.getAttribute('data-todo-id');
+        if (!id && todoMarker.tagName === 'A') {
+          const href = todoMarker.getAttribute('href') || '';
+          if (href.startsWith('#todo-')) id = href.replace('#todo-', '');
+        }
+        if (id && typeof openTodoFromMarkerEditMode === 'function') {
+          openTodoFromMarkerEditMode(id);
+          return;
+        }
+      }
+
+      const decisionMarker = e.target.closest('.note-decision-wrapper, .pill-decision, .note-decision-badge');
+      if (decisionMarker) {
+        const wrapper = decisionMarker.closest('.note-decision-wrapper') || decisionMarker;
+        if (typeof handleDecisionClick === 'function') {
+          handleDecisionClick(wrapper, e);
+          return;
+        }
+      }
+
+      const isViewMode = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+      if (isViewMode) {
+        if (e.target.closest('a, .note-todo, .note-decision-wrapper, button, .fmt-btn')) return;
+        enterOverlayEditMode();
+      }
+    });
+    ta.addEventListener('click', e => {
+      const pill = e.target.closest('.pill-mention, .pill-delegation, .owner-tag, .inline-reassign-owner');
+      if (!pill) return;
+      if (ta.contentEditable !== 'true') return;
+      e.preventDefault();
+      e.stopPropagation();
+      showInlineCollaboratorSelector(pill);
+    });
+    // Double-click to open edit todo or decision modal dialog
+    ta.addEventListener('dblclick', e => {
+      const marker = e.target.closest('.note-todo, .note-todo-link, [data-todo-id]');
+      if (marker) {
+        let id = marker.getAttribute('data-todo-id');
+        if (!id && marker.tagName === 'A') {
+          const href = marker.getAttribute('href') || '';
+          if (href.startsWith('#todo-')) id = href.replace('#todo-', '');
+        }
+        if (id && typeof openTodoFromMarkerEditMode === 'function') {
+          openTodoFromMarkerEditMode(id);
+          return;
+        }
+      }
+      const decisionMarker = e.target.closest('.note-decision-wrapper');
+      if (decisionMarker) {
+        if (typeof handleDecisionClick === 'function') {
+          handleDecisionClick(decisionMarker, e);
+          return;
+        }
+      }
+    });
+    // Delegate blur handler for draft element committing (capture phase required because blur does not bubble)
+    ta.addEventListener('blur', e => {
+      const target = e.target;
+      if (!target) return;
+      const isTodoText = target.classList.contains('note-todo-text');
+      const isDecisionText = target.classList.contains('note-decision-text');
+      if (!isTodoText && !isDecisionText) return;
+
+      const wrapper = target.closest('.note-todo, .note-decision-wrapper');
+      if (wrapper) {
+        if (wrapper.classList.contains('note-todo-draft') || wrapper.classList.contains('note-decision-draft')) {
+          wrapper.classList.remove('note-todo-draft');
+          wrapper.classList.remove('note-decision-draft');
+          ta.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      }
+    }, true);
   }
-}, true); // Capture phase is required because blur does not bubble
+
+  if (typeof window !== 'undefined' && typeof window._setupEditorToolbarFocusListeners === 'function') {
+    window._setupEditorToolbarFocusListeners();
+  }
+}
+if (typeof window !== 'undefined') {
+  window.bindNoteEditorDomEvents = bindNoteEditorDomEvents;
+}
+bindNoteEditorDomEvents();
 
 // Update active states of formatting toolbar buttons on selection change
 function updateToolbarActiveStates() {
@@ -8740,8 +8781,14 @@ function updateToolbarForFocusedElement(focusedEl) {
     }
   }
 
-  // 2. Format toolbar restricted buttons: H3, Link, Table, Checklist
-  const restrictedSelectors = ['.fmt-btn.fmt-h3', '.md-format-toolbar button[onclick*="link"]', '.md-format-toolbar button[onclick*="table"]', '.fmt-btn.fmt-checklist'];
+  // 2. Format toolbar restricted buttons: H3, Link, Link Note, Table, Checklist
+  const restrictedSelectors = [
+    '.fmt-btn.fmt-h3',
+    '#fmt-btn-link, .md-format-toolbar button[onclick*="link"]',
+    '#fmt-link-note-btn',
+    '#fmt-btn-table, .md-format-toolbar button[onclick*="table"]',
+    '.fmt-btn.fmt-checklist'
+  ];
   restrictedSelectors.forEach(selector => {
     const el = document.querySelector(selector);
     if (el) {

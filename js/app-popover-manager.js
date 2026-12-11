@@ -34,6 +34,9 @@
       const popover = this.activePopovers.get(id);
       if (!popover) return;
 
+      // Remove before invoking onSave/onClose so re-entrant close calls inside callbacks cannot recurse.
+      this.unregister(id);
+
       if (typeof popover.onSave === 'function') {
         try { popover.onSave(); } catch (err) { console.error('Error in popover onSave:', err); }
       }
@@ -52,8 +55,6 @@
           popover.element.style.display = 'none';
         }
       }
-
-      this.unregister(id);
     }
 
     closeAll() {

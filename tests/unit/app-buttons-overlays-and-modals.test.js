@@ -1,6 +1,9 @@
 import fs from 'fs';
 import path from 'path';
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import React from 'react';
+import { describe, it, expect, beforeAll, afterEach, beforeEach, vi } from 'vitest';
+import { render, fireEvent, cleanup } from '@testing-library/react';
+import { NoteEditorOverlay } from '../../src/components/note-editor/NoteEditorOverlay';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 function triggerClick(el, eventObj = new MouseEvent('click')) {
@@ -8,21 +11,26 @@ function triggerClick(el, eventObj = new MouseEvent('click')) {
   const onclickAttr = el.getAttribute('onclick');
   if (onclickAttr) {
     return new Function('event', onclickAttr).call(el, eventObj);
-  } else if (typeof el.onclick === 'function') {
-    return el.onclick(eventObj);
-  } else {
-    return el.click();
   }
+  if (el.closest('[data-react-note-editor="true"]')) {
+    return fireEvent.click(el);
+  }
+  if (typeof el.onclick === 'function') {
+    return el.onclick(eventObj);
+  }
+  return fireEvent.click(el);
 }
 
 // ═══════════════════════════════════════════════════
 // Sourced from: app-buttons-note-editor-toolbar.test.js
 // ═══════════════════════════════════════════════════
 describe('UI Buttons - Note Editor Overlay & Formatting Toolbar', () => {
+  let templateHtml;
+
   beforeAll(() => {
     // Read actual templates/note-editor-overlay.html content
     const templatePath = path.resolve(process.cwd(), 'templates/note-editor-overlay.html');
-    const templateHtml = fs.readFileSync(templatePath, 'utf-8');
+    templateHtml = fs.readFileSync(templatePath, 'utf-8');
 
     document.body.innerHTML = `
       <div id="screen-main">
@@ -51,6 +59,16 @@ describe('UI Buttons - Note Editor Overlay & Formatting Toolbar', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    document.body.innerHTML = `
+      <div id="screen-main">
+        ${templateHtml}
+      </div>
+    `;
+    render(React.createElement(NoteEditorOverlay));
+  });
+
+  afterEach(() => {
+    cleanup();
   });
 
   describe('Overlay Header Control Buttons', () => {
@@ -172,9 +190,8 @@ describe('UI Buttons - Note Editor Overlay & Formatting Toolbar', () => {
       const linkTodoBtn = document.getElementById('todo-link-btn');
       globalThis.showLinkTodoPicker = vi.fn();
 
-      const ev = { stopPropagation: vi.fn() };
-      triggerClick(linkTodoBtn, ev);
-      expect(globalThis.showLinkTodoPicker).toHaveBeenCalledWith(ev);
+      fireEvent.click(linkTodoBtn);
+      expect(globalThis.showLinkTodoPicker).toHaveBeenCalledTimes(1);
     });
 
     it('handles add decision button toggle', () => {
