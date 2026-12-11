@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
 import fs from 'fs';
 
@@ -146,7 +147,7 @@ function htmlPartialsPlugin() {
 export default defineConfig({
   root: '.',
   base: './',
-  plugins: [cleanDistAssets(), ...preservePwaAssetsPlugin(), htmlPartialsPlugin(), copyStaticAssets(), devAppHtmlRewrite()],
+  plugins: [react(), cleanDistAssets(), ...preservePwaAssetsPlugin(), htmlPartialsPlugin(), copyStaticAssets(), devAppHtmlRewrite()],
   build: {
     outDir: 'dist',
     emptyOutDir: false,

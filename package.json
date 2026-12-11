@@ -9,6 +9,7 @@
     "electron:start": "wait-on http://localhost:5173 && electron .",
     "bundle:firebase": "esbuild development/firebase-entry.js --bundle --minify --format=iife --outfile=js/firebase-bundle.js",
     "build": "npm run bundle:firebase && vite build",
+    "typecheck": "tsc --noEmit",
     "check:translations": "python3 development/check_translations.py",
     "check:version": "python3 development/bump_version.py --check",
     "check:form-fields": "python3 development/check_form_fields.py",
@@ -37,11 +38,16 @@
   "author": "Etienne Beltzung <etienne.beltzung@gmail.com>",
   "license": "MIT",
   "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "concurrently": "^10.0.7",
     "electron": "^42.11.18",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "happy-dom": "^21.0.4",
+    "typescript": "^7.0.2",
     "vite": "^8.3.8",
     "vitest": "^4.1.12",
     "wait-on": "^9.5.1"
@@ -114,6 +120,8 @@
   },
   "dependencies": {
     "@xenova/transformers": "^2.17.2",
-    "firebase": "^13.2.0"
+    "firebase": "^13.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }
