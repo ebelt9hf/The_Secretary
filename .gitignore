@@ -39,3 +39,8 @@ models/
 *.env
 .github_token
 *.token
+
+# Playwright E2E artifacts
+playwright-report/
+test-results/
+blob-report/

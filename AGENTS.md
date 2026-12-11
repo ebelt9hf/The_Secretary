@@ -74,6 +74,21 @@ Secretary supports **15 European languages**: English (`en`), Deutsch (`de`), Fr
   - Never allow tests to mutate shared globals without guaranteed restoration in `afterEach`.
   - Never perform unmocked network or native filesystem calls in unit tests.
 
+### Browser & E2E Testing with Playwright
+
+- **When to Use Playwright**: Use Playwright (`@playwright/test`, `playwright.config.js`, `tests/e2e/*.spec.js`) whenever verifying UI behavior, checking whether the app opens and works in a real browser, debugging runtime/console/network errors, or adding end-to-end tests.
+- **Isolated Chromium Execution**: Playwright launches its own isolated Chromium instance and automatically starts/reuses the Vite dev server on `http://localhost:5173/app.html` via `webServer` in `playwright.config.js`. It does **not** require connecting to the user's personal Chrome profile or enabling Chrome remote debugging.
+- **Commands**:
+  - `npm run test:e2e` — run all Playwright tests headlessly.
+  - `npm run test:e2e:headed` — run Playwright tests in a visible Chromium window.
+  - `npm run test:e2e:ui` — open the interactive Playwright Test UI.
+  - `npx playwright test tests/e2e/<file>.spec.js` — run a single E2E spec file.
+  - `npx playwright install chromium` — install/update Playwright's Chromium binary if missing.
+- **Isolation & Convention Rules**:
+  - Always enter the isolated **Demo Workspace** (`#btn-landing-welcome-demo`) during automated browser checks so real user workspace data is never modified.
+  - Place E2E tests under `tests/e2e/*.spec.js` (never `*.test.js` or `*.ts` under `tests/`, so Vitest and `tsconfig.json` do not pick them up).
+  - Assert zero `pageerror` events, zero `console` errors, and zero failed local HTTP responses (`>= 400`).
+
 ---
 
 ## 5. Pre-Commit / Verification Commands
@@ -83,6 +98,11 @@ Always run the following commands before completing any task:
 python3 development/check_translations.py
 npm test
 npm run build
+```
+
+For UI or browser-facing changes, also verify the live app with Playwright:
+```bash
+npm run test:e2e
 ```
 
 ---
