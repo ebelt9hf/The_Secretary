@@ -115,6 +115,10 @@ const QuickStashController = {
   },
 
   openModal() {
+    if (typeof window !== 'undefined' && window.__secretaryQuickStashBridge && typeof window.__secretaryQuickStashBridge.openModal === 'function') {
+      window.__secretaryQuickStashBridge.openModal();
+      return;
+    }
     const modal = document.getElementById('modal-quick-stash');
     if (!modal) return;
     const ta = document.getElementById('quick-stash-textarea');
@@ -128,10 +132,17 @@ const QuickStashController = {
   },
 
   closeModal() {
+    if (typeof window !== 'undefined' && window.__secretaryQuickStashBridge && typeof window.__secretaryQuickStashBridge.closeModal === 'function') {
+      window.__secretaryQuickStashBridge.closeModal();
+      return;
+    }
     closeModal('modal-quick-stash');
   },
 
   async saveFromUI() {
+    if (typeof window !== 'undefined' && window.__secretaryQuickStashBridge && typeof window.__secretaryQuickStashBridge.saveFromUI === 'function') {
+      return window.__secretaryQuickStashBridge.saveFromUI();
+    }
     const ta = document.getElementById('quick-stash-textarea');
     if (!ta) return;
     const raw = ta.value.trim();
