@@ -940,6 +940,9 @@ function applyLocalizedUI() {
   } else if (typeof window !== 'undefined' && typeof window.updateLocalStorageCardState === 'function') {
     try { window.updateLocalStorageCardState(); } catch (e) { }
   }
+  if (typeof window !== 'undefined' && window.StateBus && typeof window.StateBus.emit === 'function') {
+    try { window.StateBus.emit('i18n:change', { lang: getAppLanguage() }); } catch (e) { }
+  }
 }
 
 function setAppLanguage(lang, { persist = true } = {}) {
