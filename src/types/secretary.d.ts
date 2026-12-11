@@ -193,6 +193,10 @@ export interface RetroBridgeApi {
   navigateRetroWeek: (offset: number) => void;
 }
 
+export interface TopbarBridgeApi {
+  setActiveTab: (tab: string) => void;
+}
+
 declare global {
   interface Window {
     StateBus?: StateBusApi;
@@ -200,6 +204,33 @@ declare global {
     word?: (nounKey: string, count: number) => string;
     getAppLanguage?: () => string;
     getAppLocale?: (lang?: string) => string;
+    AppBridge?: {
+      isElectron?: boolean;
+      windowControls?: {
+        toggleMaximize?: () => void;
+      };
+    };
+    OmnibarController?: {
+      open: () => void;
+      close: () => void;
+      toggle: () => void;
+    };
+    PwaManager?: {
+      promptInstall: () => void;
+    };
+    AppIcons?: {
+      get: (name: string, opts?: { size?: number }) => string;
+    };
+    switchTab?: (tab: string) => Promise<void> | void;
+    toggleFloatingChat?: () => void;
+    startDailyReview?: (dateStr?: string) => void;
+    startTutorial?: () => void;
+    openCloudSyncModalOrPrefs?: () => void;
+    handleLogOffUI?: () => void;
+    showRetroHoverCard?: () => void;
+    hideRetroHoverCard?: () => void;
+    updateRetroFlashAndHoverState?: () => void;
+    updateCloudSyncStatusUI?: () => void;
     StashService?: StashServiceApi;
     QuickStashController?: QuickStashControllerApi;
     KnowledgeGraphViewer?: KnowledgeGraphViewerApi;
@@ -282,6 +313,7 @@ declare global {
     __secretaryKnowledgeGraphBridge?: KnowledgeGraphBridgeApi;
     __secretaryTrashBinBridge?: TrashBinBridgeApi;
     __secretaryRetroBridge?: RetroBridgeApi;
+    __secretaryTopbarBridge?: TopbarBridgeApi;
   }
 }
 

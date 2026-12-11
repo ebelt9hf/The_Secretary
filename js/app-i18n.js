@@ -405,41 +405,44 @@ function applyLocalizedUI() {
   setElementText('#landing-pill-rich-text .landing-pill-text', t('landing.pillRichText'));
   setElementText('#landing-pill-private .landing-pill-text', t('landing.pillPrivate'));
 
-  const setTabLabel = (id, iconName, label) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const iconHtml = window.AppIcons ? window.AppIcons.get(iconName, { size: 15 }) : '';
-    el.innerHTML = `<span class="tab-btn-icon">${iconHtml}</span><span class="tab-btn-label">${escH(label)}</span>`;
-  };
+  if (typeof window === 'undefined' || !window.__secretaryTopbarBridge) {
+    const setTabLabel = (id, iconName, label) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const iconHtml = window.AppIcons ? window.AppIcons.get(iconName, { size: 15 }) : '';
+      el.innerHTML = `<span class="tab-btn-icon">${iconHtml}</span><span class="tab-btn-label">${escH(label)}</span>`;
+    };
 
-  setTabLabel('tab-planner', 'planner', t('topbar.planner'));
-  setElementTitle('#tab-planner', t('topbar.plannerTooltip'));
+    setTabLabel('tab-planner', 'planner', t('topbar.planner'));
+    setElementTitle('#tab-planner', t('topbar.plannerTooltip'));
 
-  setTabLabel('tab-todos-mode', 'todos', t('topbar.todos'));
-  setElementTitle('#tab-todos-mode', t('topbar.todosTooltip'));
+    setTabLabel('tab-todos-mode', 'todos', t('topbar.todos'));
+    setElementTitle('#tab-todos-mode', t('topbar.todosTooltip'));
 
-  setTabLabel('tab-retro', 'retro', t('topbar.retro'));
-  setElementTitle('#tab-retro', t('topbar.retroTooltip'));
+    setTabLabel('tab-retro', 'retro', t('topbar.retro'));
+    setElementTitle('#tab-retro', t('topbar.retroTooltip'));
 
-  setTabLabel('tab-notes', 'notes', t('topbar.notes'));
-  setElementTitle('#tab-notes', t('topbar.notesTooltip'));
+    setTabLabel('tab-notes', 'notes', t('topbar.notes'));
+    setElementTitle('#tab-notes', t('topbar.notesTooltip'));
 
-  setTabLabel('tab-decisions', 'workstreams', t('topbar.workstreams'));
-  setElementTitle('#tab-decisions', t('topbar.workstreamsTooltip'));
+    setTabLabel('tab-decisions', 'workstreams', t('topbar.workstreams'));
+    setElementTitle('#tab-decisions', t('topbar.workstreamsTooltip'));
 
-  setTabLabel('tab-team', 'team', t('topbar.team'));
-  setElementTitle('#tab-team', t('topbar.teamTooltip'));
+    setTabLabel('tab-team', 'team', t('topbar.team'));
+    setElementTitle('#tab-team', t('topbar.teamTooltip'));
 
-  setTabLabel('tab-daily-review-btn', 'dailyReview', t('topbar.dailyReview') || 'Daily Review');
-  setElementTitle('#tab-daily-review-btn', t('topbar.dailyReview') || 'Daily Review');
+    setTabLabel('tab-daily-review-btn', 'dailyReview', t('topbar.dailyReview') || 'Daily Review');
+    setElementTitle('#tab-daily-review-btn', t('topbar.dailyReview') || 'Daily Review');
 
-  const btnTutorial = document.getElementById('btn-tutorial-icon');
-  if (btnTutorial && window.AppIcons) {
-    btnTutorial.innerHTML = window.AppIcons.get('tutorial', { size: 15 });
-  }
-  const btnPrefs = document.getElementById('btn-prefs-icon');
-  if (btnPrefs && window.AppIcons) {
-    btnPrefs.innerHTML = window.AppIcons.get('prefs', { size: 15 });
+    const btnTutorial = document.getElementById('btn-tutorial-icon');
+    if (btnTutorial && window.AppIcons) {
+      btnTutorial.innerHTML = window.AppIcons.get('tutorial', { size: 15 });
+    }
+    const btnPrefs = document.getElementById('btn-prefs-icon');
+    if (btnPrefs && window.AppIcons) {
+      btnPrefs.innerHTML = window.AppIcons.get('prefs', { size: 15 });
+    }
+    setElementTitle('#btn-prefs-icon', t('topbar.prefsTooltip'));
   }
 
   setElementPlaceholder('#note-search', t('topbar.searchPlaceholder'));
@@ -447,7 +450,6 @@ function applyLocalizedUI() {
   setElementTitle('#search-content-toggle', t('topbar.searchContentTooltip'));
   setElementTitle('#search-case-toggle', t('topbar.searchCaseTooltip'));
   setElementTitle('#search-regex-toggle', t('topbar.searchRegexTooltip'));
-  setElementTitle('#btn-prefs-icon', t('topbar.prefsTooltip'));
   // Notes View Switcher & Zoom Pills
   if (window.AppIcons) {
     const btnMap = document.getElementById('btn-notes-view-map');
