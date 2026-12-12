@@ -39,7 +39,7 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
   - [ ] 1.10b Apply `ConfirmModal`/`DialogButton` to confirm-style dialogs in `CloudSyncModals` / `WorkspaceModals`
   - [ ] 1.10c `FormModal`, `PasswordPromptModal`
 - [ ] 1.11 `OverlayPanel` / `OverlayHeader` / `OverlayIconButton` for `TodoEditOverlay`, `TodoMatrixPickerModal`, `NoteEditorOverlay`/`NoteEditorHeader`
-- [ ] 1.12 Split `CloudSyncModals.tsx` (3.1k lines) into one file per modal
+- [x] 1.12 Split `CloudSyncModals.tsx` (3.1k lines) into one file per modal (`modals/cloud-sync/*.tsx`, 8 files; `CloudSyncModals` is now a 28-line aggregator). Largest remaining: `CloudSyncSetupModal` (1.7k lines) -> split into wizard steps later
 
 ## Phase 2 – Legacy-built modals and dialogs to React
 
@@ -79,3 +79,4 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
 - 2026-12-12: 1.7 done. 24 modal shells now use `<Modal>`. Verified: tsc, 1799 unit tests, build, E2E 24/24.
 - 2026-12-12: 1.8a and 1.9 done (6 new unit tests; Knowledge Graph test updated: close button accessible name is now "Close dialog"). Verified: tsc, 1805 unit tests, build, E2E 24/24.
 - 2026-12-12: 1.10a done. `ConfirmModal`/`DialogButton` added (2 unit tests); `AccountModals` rewritten on top of them (~170 fewer lines). Verified: tsc, 1807 unit tests, build, E2E 24/24.
+- 2026-12-12: 1.12 done. Mechanical split, no behavior change. Verified: tsc, 1807 unit tests, build, E2E 24/24.
