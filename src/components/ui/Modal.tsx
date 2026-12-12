@@ -1,0 +1,101 @@
+import React from 'react';
+import { PortalSlot } from '../PortalSlot';
+import { useOverlayLifecycle } from '../../hooks/useOverlayLifecycle';
+
+export type ModalSize = 'sm' | 'md' | 'lg';
+
+const SIZE_MAX_WIDTH: Record<ModalSize, string> = {
+  sm: '420px',
+  md: '520px',
+  lg: '650px',
+};
+
+export interface ModalProps {
+  /** Id of the static host overlay element the modal is portaled into. */
+  slotId: string;
+  /** When defined, React drives open/close (backdrop click, Escape). Leave undefined for legacy-driven overlays. */
+  isOpen?: boolean;
+  onClose?: () => void;
+  size?: ModalSize;
+  className?: string;
+  style?: React.CSSProperties;
+  /** Extra attributes such as `data-react-modal`. */
+  dataAttrs?: Record<`data-${string}`, string>;
+  ariaLabelledBy?: string;
+  children: React.ReactNode;
+}
+
+const NOOP = (): void => {};
+
+/**
+ * Shared modal shell: portals a `.modal` panel into a host overlay and optionally owns its open/close lifecycle.
+ * Compose with `ModalHeader`, `ModalBody` and `ModalFooter`.
+ */
+export function Modal({
+  slotId,
+  isOpen,
+  onClose = NOOP,
+  size,
+  className,
+  style,
+  dataAttrs,
+  ariaLabelledBy,
+  children,
+}: ModalProps): React.ReactElement {
+  useOverlayLifecycle(slotId, isOpen, onClose);
+
+  const sizeStyle: React.CSSProperties = size
+    ? { maxWidth: SIZE_MAX_WIDTH[size], width: '90%' }
+    : {};
+
+  return (
+    <PortalSlot targetId={slotId} clearOnMount>
+      <div
+        className={className ? `modal ${className}` : 'modal'}
+        style={{ ...sizeStyle, ...style }}
+        aria-labelledby={ariaLabelledBy}
+        {...dataAttrs}
+      >
+        {children}
+      </div>
+    </PortalSlot>
+  );
+}
+
+export interface ModalBodyProps {
+  className?: string;
+  style?: React.CSSProperties;
+  children: React.ReactNode;
+}
+
+/** Scrollable modal content area. */
+export function ModalBody({ className, style, children }: ModalBodyProps): React.ReactElement {
+  return (
+    <div
+      className={className ? `sc-modal-body ${className}` : 'sc-modal-body'}
+      style={{ minHeight: 0, overflowY: 'auto', ...style }}
+    >
+      {children}
+    </div>
+  );
+}
+
+export interface ModalFooterProps {
+  /** Right-align the actions (`sc-modal-actions-end`). */
+  alignEnd?: boolean;
+  className?: string;
+  style?: React.CSSProperties;
+  children: React.ReactNode;
+}
+
+/** Standardized action row (`modal-actions`). */
+export function ModalFooter({ alignEnd = false, className, style, children }: ModalFooterProps): React.ReactElement {
+  const classes = ['modal-actions', alignEnd ? 'sc-modal-actions-end' : '', className || '']
+    .filter(Boolean)
+    .join(' ');
+  return (
+    <div className={classes} style={style}>
+      {children}
+    </div>
+  );
+}

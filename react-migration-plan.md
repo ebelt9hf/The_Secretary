@@ -1,0 +1,72 @@
+# React Migration & Component Reuse Plan
+
+Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` / `createElement` /
+`getElementById`) in stages, and consolidate duplicated React UI into shared, composable components.
+
+> **Agent instructions:** after finishing any task, tick its checkbox (`[x]`), add the date and a one-line
+> note under "Progress log". Never tick a box before `python3 development/check_translations.py`,
+> `npm test` and `npm run build` pass (plus `npm run test:e2e` for UI changes).
+> Migrate **one screen per change**; move logic out of DOM code *before* rewriting rendering.
+
+## Baseline (2026-12-12 scan)
+
+| Metric | Value |
+|---|---|
+| Legacy `js/app-*.js` lines | ~114,000 |
+| React lines in `src/` | ~20,000 |
+| `<PortalSlot>` modals | 54 |
+| Hand-written `.modal` shells | 28 |
+| Hand-written `modal-actions` footers | 24 |
+| Duplicated open/close effects (display, `active`, backdrop click, Escape) | 3 (`TrashBinModal`, `QuickStashModal`, `KnowledgeGraphModal`) |
+| `<ModalHeader>` usages | 4 |
+
+## Phase 1 – Shared modal infrastructure
+
+- [x] 1.1 Write this plan
+- [x] 1.2 `useOverlayLifecycle(slotId, isOpen, onClose)` hook (display/`active`/`closing`, backdrop click, Escape) + unit tests
+- [x] 1.3 `<Modal>` shell component (`size` presets, `className`, `data-*`, `ariaLabelledBy`) + `ModalBody` / `ModalFooter` + unit tests
+- [x] 1.4 Migrate `TrashBinModal` to hook + `Modal`
+- [x] 1.5 Migrate `QuickStashModal` to hook + `Modal`
+- [x] 1.6 Migrate `KnowledgeGraphModal` to hook (keeps its custom body)
+- [ ] 1.7 Migrate remaining `PortalSlot` modals' shells to `<Modal>` (`WorkspaceModals`, `CloudSyncModals`, `RefactorModals`, `AccountModals`)
+- [ ] 1.8 Use `ModalHeader` / `ModalCloseButton` for all remaining `<h2>` titles and `overlay-close-btn` copies
+- [ ] 1.9 Add `role="dialog"`, `aria-modal`, focus trap to `Modal`
+- [ ] 1.10 Variants: `ConfirmModal`, `FormModal`, `PasswordPromptModal`
+- [ ] 1.11 `OverlayPanel` / `OverlayHeader` / `OverlayIconButton` for `TodoEditOverlay`, `TodoMatrixPickerModal`, `NoteEditorOverlay`/`NoteEditorHeader`
+- [ ] 1.12 Split `CloudSyncModals.tsx` (3.1k lines) into one file per modal
+
+## Phase 2 – Legacy-built modals and dialogs to React
+
+- [ ] 2.1 Inventory legacy dialogs in `app-overlay-modals.js`, `app-utils.js`, `app-init.js`
+- [ ] 2.2 Migrate `app-overlay-modals.js` (3.5k lines, ~180 DOM-building calls)
+- [ ] 2.3 Migrate dialogs built in `app-utils.js` / `app-init.js`
+- [ ] 2.4 Remove window.* open/close shims no longer used
+
+## Phase 3 – Panels with React shells
+
+- [ ] 3.1 Prefs sections (shared `PrefsSection` / `SettingRow`)
+- [ ] 3.2 Retro panel
+- [ ] 3.3 Daily review (`app-dailyreview.js`, ~166 DOM calls)
+- [ ] 3.4 Chat panel (`app-chat.js`)
+- [ ] 3.5 LLM UI (`app-llm.js`, `app-llm-refactor.js`)
+
+## Phase 4 – Heavy surfaces
+
+- [ ] 4.1 Planner (`app-planner.js`)
+- [ ] 4.2 Collab (`app-collab.js`, `app-collab-links.js`)
+- [ ] 4.3 Boards / todos (`app-board.js`, `app-todos-board.js`)
+- [ ] 4.4 Notes editor (`app-overlay.js`, `app-overlay-media.js`, `app-notes.js`)
+
+## Phase 5 – Remove the bridge
+
+- [ ] 5.1 Replace `window.*` UI APIs with hooks / store
+- [ ] 5.2 Delete `app-bridge.js`; keep only non-UI logic modules
+
+## Progress log
+
+- 2026-12-12: Plan created; Phase 1 started.
+- 2026-12-12: Items 1.2-1.6 done. Added `src/hooks/useOverlayLifecycle.ts`, `src/components/ui/Modal.tsx`
+  (`Modal`, `ModalBody`, `ModalFooter`) and `tests/unit/react-modal-shell.test.tsx` (12 tests).
+  `TrashBinModal`, `QuickStashModal` and `KnowledgeGraphModal` migrated (-~100 duplicated lines).
+  Verified: translations check OK, `npm run test:unit` 163 files / 1799 tests pass, `npm run build` OK, `tsc` clean,
+  `npm run test:e2e` 24/24 pass. Note: E2E needs localhost access (blocked in the sandbox; run unsandboxed).

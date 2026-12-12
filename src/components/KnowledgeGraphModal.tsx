@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PortalSlot } from './PortalSlot';
+import { useOverlayLifecycle } from '../hooks/useOverlayLifecycle';
 import { useI18n } from '../bridge/useI18n';
 import type {
   KnowledgeGraphData,
@@ -247,40 +248,7 @@ export function KnowledgeGraphModal(): React.ReactElement {
     };
   }, [handleClose]);
 
-  useEffect(() => {
-    const overlay = document.getElementById('modal-knowledge-graph');
-    if (!overlay) return;
-
-    if (isOpen) {
-      overlay.style.display = 'flex';
-      overlay.classList.remove('closing');
-      overlay.classList.add('active');
-    } else {
-      overlay.classList.remove('active', 'closing');
-      overlay.style.display = '';
-    }
-
-    if (!isOpen) return;
-
-    const onOverlayClick = (e: MouseEvent) => {
-      if (e.target === overlay) {
-        handleClose();
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        handleClose();
-      }
-    };
-
-    overlay.addEventListener('click', onOverlayClick);
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      overlay.removeEventListener('click', onOverlayClick);
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [isOpen, handleClose]);
+  useOverlayLifecycle('modal-knowledge-graph', isOpen, handleClose);
 
   useEffect(() => {
     if (!isOpen) {
