@@ -1013,80 +1013,19 @@ function renderFocusPipHud() {
       ? currentFocusNote.title
       : ((typeof activeFocusLaneVal !== 'undefined' && activeFocusLaneVal) ? getFocusLaneTitle(activeFocusLaneVal) : '');
     window.__secretaryFocusPipBridge.renderFocusPipHud(activeTitle || '');
-    return;
   }
-  const hud = document.getElementById('focus-pip-hud');
-  if (!hud) return;
-
-  const titleEl = document.getElementById('focus-pip-hud-title');
-  if (titleEl) titleEl.textContent = `⏱️ ${t('focus.session') || 'Focus Session'}`;
-
-  const taskLabelEl = document.getElementById('focus-pip-task-label');
-  if (taskLabelEl) {
-    const activeTitle = (typeof currentFocusNote !== 'undefined' && currentFocusNote?.title)
-      ? currentFocusNote.title
-      : ((typeof activeFocusLaneVal !== 'undefined' && activeFocusLaneVal) ? getFocusLaneTitle(activeFocusLaneVal) : null);
-    taskLabelEl.textContent = activeTitle || t('focus.deepWork') || 'Deep Work Focus';
-  }
-
-  const toggleBtn = document.getElementById('btn-pip-toggle-timer');
-  if (toggleBtn) {
-    toggleBtn.title = t('focus.pauseResume') || 'Pause or resume timer';
-  }
-  const closeBtn = document.getElementById('btn-pip-close');
-  if (closeBtn) {
-    closeBtn.title = t('focus.closeHud') || 'Close Mini HUD';
-  }
-
-  _pipIsRunning = true;
-  _updateFocusPipDigits();
-  if (!_pipTimerInterval) {
-    _pipTimerInterval = setInterval(() => {
-      if (_pipIsRunning && _pipSecondsRemaining > 0) {
-        _pipSecondsRemaining--;
-        _updateFocusPipDigits();
-        if (_pipSecondsRemaining === 0) {
-          _pipIsRunning = false;
-          _triggerFocusCelebration();
-        }
-      }
-    }, 1000);
-  }
-
-  window.addEventListener('beforeunload', () => {
-    if (_pipTimerInterval) {
-      clearInterval(_pipTimerInterval);
-      _pipTimerInterval = null;
-    }
-  }, { once: true });
-}
-
-function _updateFocusPipDigits() {
-  const digitsEl = document.getElementById('focus-pip-digits');
-  if (!digitsEl) return;
-  const mins = Math.floor(_pipSecondsRemaining / 60);
-  const secs = _pipSecondsRemaining % 60;
-  digitsEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
 function toggleFocusPipTimer() {
   if (typeof window !== 'undefined' && window.__secretaryFocusPipBridge && typeof window.__secretaryFocusPipBridge.toggleFocusPipTimer === 'function') {
     window.__secretaryFocusPipBridge.toggleFocusPipTimer();
-    return;
   }
-  _pipIsRunning = !_pipIsRunning;
-  const btn = document.getElementById('btn-pip-toggle-timer');
-  if (btn) btn.textContent = _pipIsRunning ? '⏸' : '▶';
 }
 
 function closeFocusPipWindow() {
   if (typeof window !== 'undefined' && window.__secretaryFocusPipBridge && typeof window.__secretaryFocusPipBridge.closeFocusPipWindow === 'function') {
     window.__secretaryFocusPipBridge.closeFocusPipWindow();
     return;
-  }
-  if (_pipTimerInterval) {
-    clearInterval(_pipTimerInterval);
-    _pipTimerInterval = null;
   }
   if (window.AppBridge?.windowControls?.close) {
     window.AppBridge.windowControls.close();

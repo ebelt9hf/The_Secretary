@@ -219,6 +219,10 @@ const OmnibarController = {
     }
 
     if (overlay) {
+      if (this.searchDebounceTimer) {
+        clearTimeout(this.searchDebounceTimer);
+        this.searchDebounceTimer = null;
+      }
       if (overlay.classList.contains('closing')) return;
       if (overlay._closeTimer) clearTimeout(overlay._closeTimer);
       overlay.classList.add('closing');
@@ -452,6 +456,7 @@ const OmnibarController = {
    * Performs Live Fuzzy Search across workspace objects and commands
    */
   performLiveSearch() {
+    if (typeof document === 'undefined' || !document || typeof document.getElementById !== 'function') return;
     const input = document.getElementById('omnibar-input');
     const resultsContainer = document.getElementById('omnibar-results');
     if (!input || !resultsContainer) return;

@@ -117,55 +117,18 @@ const QuickStashController = {
   openModal() {
     if (typeof window !== 'undefined' && window.__secretaryQuickStashBridge && typeof window.__secretaryQuickStashBridge.openModal === 'function') {
       window.__secretaryQuickStashBridge.openModal();
-      return;
     }
-    const modal = document.getElementById('modal-quick-stash');
-    if (!modal) return;
-    const ta = document.getElementById('quick-stash-textarea');
-    if (ta) {
-      ta.value = '';
-    }
-    openModal('modal-quick-stash');
-    setTimeout(() => {
-      if (ta) ta.focus();
-    }, 50);
   },
 
   closeModal() {
     if (typeof window !== 'undefined' && window.__secretaryQuickStashBridge && typeof window.__secretaryQuickStashBridge.closeModal === 'function') {
       window.__secretaryQuickStashBridge.closeModal();
-      return;
     }
-    closeModal('modal-quick-stash');
   },
 
   async saveFromUI() {
     if (typeof window !== 'undefined' && window.__secretaryQuickStashBridge && typeof window.__secretaryQuickStashBridge.saveFromUI === 'function') {
       return window.__secretaryQuickStashBridge.saveFromUI();
-    }
-    const ta = document.getElementById('quick-stash-textarea');
-    if (!ta) return;
-    const raw = ta.value.trim();
-    if (!raw) return;
-
-    const processed = this.processRawInput(raw);
-    const contentToSave = processed.tags.length > 0 
-      ? `${processed.text}\n\nTags: ${processed.tags.map(t => '#' + t).join(' ')}`
-      : processed.text;
-
-    try {
-      await StashService.add(contentToSave);
-      this.closeModal();
-      if (typeof toast === 'function') {
-        toast(t('stash.quickStashSuccess') || 'Saved to Stash!');
-      }
-      if (typeof renderStashList === 'function') {
-        renderStashList();
-      }
-    } catch (err) {
-      if (typeof toast === 'function') {
-        toast(err.message || 'Failed to save quick stash', true);
-      }
     }
   },
 

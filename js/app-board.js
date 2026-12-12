@@ -258,98 +258,18 @@ async function copyNoteTagsToClipboard(path) {
 
 // Duplicate definition removed — the undo-capable deleteNoteFromCard above is the only implementation.
 
-// ═══ Trash Bin UI Handlers ═══
+// ═══ Trash Bin UI Handlers (React TrashBinModal) ═══
 async function openTrashBinModal() {
   if (typeof window !== 'undefined' && window.__secretaryTrashBinBridge && typeof window.__secretaryTrashBinBridge.openModal === 'function') {
     await window.__secretaryTrashBinBridge.openModal();
-    return;
   }
-  await renderTrashBinList();
-  openModal('modal-trash-bin');
 }
 window.openTrashBinModal = openTrashBinModal;
 
 async function renderTrashBinList() {
   if (typeof window !== 'undefined' && window.__secretaryTrashBinBridge && typeof window.__secretaryTrashBinBridge.refreshList === 'function') {
     await window.__secretaryTrashBinBridge.refreshList();
-    return;
   }
-  const container = document.getElementById('trash-bin-list');
-  const emptyHint = document.getElementById('trash-bin-empty-hint');
-  const emptyBtn = document.getElementById('btn-empty-trash');
-  if (!container) return;
-
-  container.innerHTML = '';
-  const list = await StorageAPI.listTrash();
-
-  if (!list || list.length === 0) {
-    if (emptyHint) emptyHint.style.display = 'block';
-    if (emptyBtn) emptyBtn.style.display = 'none';
-    return;
-  }
-
-  if (emptyHint) emptyHint.style.display = 'none';
-  if (emptyBtn) emptyBtn.style.display = '';
-
-  list.forEach(item => {
-    const card = document.createElement('div');
-    card.style.display = 'flex';
-    card.style.justifyContent = 'space-between';
-    card.style.alignItems = 'center';
-    card.style.padding = '8px 12px';
-    card.style.borderRadius = '6px';
-    card.style.background = 'var(--card-bg-alt)';
-    card.style.border = '1px solid var(--card-border)';
-
-    const info = document.createElement('div');
-    info.style.display = 'flex';
-    info.style.flexDirection = 'column';
-    info.style.gap = '2px';
-    info.style.overflow = 'hidden';
-
-    const title = document.createElement('span');
-    title.style.fontWeight = '600';
-    title.style.fontSize = '0.9rem';
-    title.style.color = 'var(--text)';
-    title.textContent = item.title || item.filename;
-
-    const date = document.createElement('span');
-    date.style.fontSize = '0.75rem';
-    date.style.color = 'var(--text-muted)';
-    const dateStr = item.deletedAt ? new Date(item.deletedAt).toLocaleDateString() : '';
-    date.textContent = `${t('trash.deletedOn') || 'Deleted'}: ${dateStr} • ${item.originalPath || item.filename}`;
-
-    info.appendChild(title);
-    info.appendChild(date);
-
-    const actions = document.createElement('div');
-    actions.style.display = 'flex';
-    actions.style.gap = '6px';
-    actions.style.flexShrink = '0';
-
-    const restoreBtn = document.createElement('button');
-    restoreBtn.className = 'btn btn-secondary btn-sm';
-    restoreBtn.title = t('trash.restoreTooltip') || 'Restore this note';
-    restoreBtn.textContent = t('trash.restore') || 'Restore';
-    restoreBtn.onclick = async () => {
-      await restoreNoteFromTrashUI(item.filename);
-    };
-
-    const deleteBtn = document.createElement('button');
-    deleteBtn.className = 'btn btn-danger btn-sm';
-    deleteBtn.title = t('trash.deletePermanentTooltip') || 'Delete permanently';
-    deleteBtn.textContent = t('trash.deletePermanent') || 'Delete';
-    deleteBtn.onclick = async () => {
-      await permanentDeleteTrashUI(item.filename);
-    };
-
-    actions.appendChild(restoreBtn);
-    actions.appendChild(deleteBtn);
-
-    card.appendChild(info);
-    card.appendChild(actions);
-    container.appendChild(card);
-  });
 }
 window.renderTrashBinList = renderTrashBinList;
 
@@ -2559,49 +2479,7 @@ function renderNotesBreadcrumbBar() {
       activeFilterValue: hasTagFilter ? activeFilter.value : null,
       readerTargetValue: hasTarget ? notesReaderTarget.value : null,
     });
-    return;
   }
-
-  const iconFolder  = (typeof AppIcons !== 'undefined' && AppIcons.get) ? AppIcons.get('files', { size: 14 }) : '📁';
-  const iconBook    = (typeof AppIcons !== 'undefined' && AppIcons.get) ? AppIcons.get('bookOpen', { size: 14 }) : '📖';
-  const iconChevron = (typeof AppIcons !== 'undefined' && AppIcons.get) ? AppIcons.get('chevronDown', { size: 12 }) : '▾';
-
-  const parts = [];
-  parts.push(`
-    <button class="breadcrumb-item" onclick="showBreadcrumbDropdown(event, 'group')" title="${escA(t('notes.breadcrumbTooltip'))}">
-      ${iconFolder} <span>${escH(t('notes.allGroups'))}</span> <span style="font-size:0.7rem;opacity:0.7;margin-left:2px">${iconChevron}</span>
-    </button>
-  `);
-
-  if (hasGroupFilter) {
-    const color = colorForGroup(activeGroup);
-    parts.push(`<span class="breadcrumb-sep">›</span>`);
-    parts.push(`
-      <button class="breadcrumb-item active" style="color:${color.text};cursor:pointer" onclick="showBreadcrumbDropdown(event, 'group')" title="${escA(t('notes.breadcrumbTooltip'))}">
-        ${escH(activeGroup)} <span style="font-size:0.7rem;opacity:0.7;margin-left:2px">${iconChevron}</span>
-      </button>
-    `);
-  }
-
-  if (hasTagFilter) {
-    parts.push(`<span class="breadcrumb-sep">›</span>`);
-    parts.push(`
-      <button class="breadcrumb-item active" style="cursor:pointer" onclick="showBreadcrumbDropdown(event, 'tag')" title="${escA(t('notes.breadcrumbTooltip'))}">
-        ${escH(activeFilter.value)} <span style="font-size:0.7rem;opacity:0.7;margin-left:2px">${iconChevron}</span>
-      </button>
-    `);
-  }
-
-  if (hasTarget) {
-    parts.push(`<span class="breadcrumb-sep">›</span>`);
-    parts.push(`
-      <button class="breadcrumb-item active" style="color:var(--accent);cursor:pointer" onclick="showBreadcrumbDropdown(event, 'target')" title="${escA(t('notes.breadcrumbTooltip'))}">
-        ${iconBook} <span>${escH(notesReaderTarget.value)}</span> <span style="font-size:0.7rem;opacity:0.7;margin-left:2px">${iconChevron}</span>
-      </button>
-    `);
-  }
-
-  bar.innerHTML = parts.join('');
 }
 
 function showBreadcrumbDropdown(event, levelType) {
@@ -4040,35 +3918,7 @@ function renderNotesWorkstreamBar() {
       workstreams,
       activeWorkstream: activeWs,
     });
-    return;
   }
-
-  const workstreamIcon = (typeof AppIcons !== 'undefined' && AppIcons.get)
-    ? AppIcons.get('workstream', { size: 12 })
-    : '<svg class="app-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 9v12"/><path d="M18 9a9 9 0 0 0-9 9"/></svg>';
-
-  const isAllActive = !activeFilter || activeFilter.type !== 'workstream';
-  const allBtn = `
-    <button class="notes-ws-chip${isAllActive ? ' active' : ''}" onclick="clearFilter()" title="${escA(t('notes.filterAllWorkstreams') || 'All Workstreams')}">
-      <span>${escH(t('board.all') || 'All')}</span>
-    </button>
-  `;
-
-  const wsChips = workstreams.map(ws => {
-    const isActive = activeFilter?.type === 'workstream' && activeFilter?.value === ws;
-    return `
-      <button class="notes-ws-chip${isActive ? ' active' : ''}" onclick="setFilter('workstream', ${jq(ws)})" title="${escA(t('board.filterLane', { value: ws }))}">
-        ${workstreamIcon}
-        <span>${escH(ws)}</span>
-      </button>
-    `;
-  }).join('');
-
-  inner.innerHTML = `
-    <span class="notes-ws-bar-label">${workstreamIcon} <span>${escH(t('notes.workstreamsBarTitle') || 'Workstreams')}:</span></span>
-    ${allBtn}
-    ${wsChips}
-  `;
 }
 
 if (typeof window !== 'undefined') {

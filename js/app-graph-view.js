@@ -313,14 +313,10 @@ const KnowledgeGraphViewer = {
 
     this.activeGraphData = this.buildGraphData();
     this.filteredGraphData = this.filterGraph(this.activeGraphData, 'all');
-    this.renderWorkstreamPills();
 
     if (typeof openModal === 'function') {
       openModal('modal-knowledge-graph');
     }
-    setTimeout(() => {
-      this.initCanvas();
-    }, 50);
 
     const needsIndexHydration = typeof noteGraphIndex !== 'undefined' &&
       (!noteGraphIndex.isHydrated || !noteGraphIndex.includesDiskScan);
@@ -329,13 +325,9 @@ const KnowledgeGraphViewer = {
       Promise.resolve(rebuildNoteGraphIndex({ fetchDisk: true }))
         .then(() => {
           this._isHydrating = false;
-          const modal = typeof document !== 'undefined' ? document.getElementById('modal-knowledge-graph') : null;
-          if (modal && !modal.classList.contains('active') && modal.style.display === 'none') return;
           this.activeGraphData = this.buildGraphData();
           this.filteredGraphData = this.filterGraph(this.activeGraphData, this.activeWorkstream);
-          this.renderWorkstreamPills();
           this.simAlpha = Math.max(this.simAlpha, 0.35);
-          this.ensureLoopRunning();
         })
         .catch(() => {
           this._isHydrating = false;
@@ -355,180 +347,6 @@ const KnowledgeGraphViewer = {
     if (typeof closeModal === 'function') {
       closeModal('modal-knowledge-graph');
     }
-  },
-
-  renderWorkstreamPills() {
-    const container = document.getElementById('knowledge-graph-ws-pills');
-    if (!container || !this.activeGraphData) return;
-
-    container.innerHTML = '';
-    const allWs = ['all', ...this.activeGraphData.workstreams];
-
-    allWs.forEach(ws => {
-      const btn = document.createElement('button');
-      btn.className = `btn btn-sm ${this.activeWorkstream === ws ? 'btn-primary' : 'btn-secondary'}`;
-      btn.style.fontSize = '0.78rem';
-      btn.style.padding = '3px 8px';
-      btn.title = t('graph.filterByWsTooltip') || 'Filter graph by workstream';
-      btn.textContent = ws === 'all' ? (t('common.all') || 'All Workstreams') : ws;
-      btn.onclick = () => {
-        this.activeWorkstream = ws;
-        this.filteredGraphData = this.filterGraph(this.activeGraphData, ws);
-        this.renderWorkstreamPills();
-        this.simAlpha = Math.max(this.simAlpha, 0.25);
-        this.ensureLoopRunning();
-      };
-      container.appendChild(btn);
-    });
-  },
-
-  _screenToWorld(sx, sy) {
-    return {
-      x: (sx - this.panX) / this.zoom,
-      y: (sy - this.panY) / this.zoom
-    };
-  },
-
-  _findHitNode(sx, sy) {
-    const nodes = this.filteredGraphData?.nodes;
-    if (!nodes || nodes.length === 0) return null;
-    const { x, y } = this._screenToWorld(sx, sy);
-    const pad = 4 / Math.max(0.5, this.zoom);
-    for (let i = nodes.length - 1; i >= 0; i--) {
-      const n = nodes[i];
-      const dx = n.x - x;
-      const dy = n.y - y;
-      const r = n.radius + pad;
-      if (dx * dx + dy * dy <= r * r) return n;
-    }
-    return null;
-  },
-
-  ensureLoopRunning() {
-    if (this.animFrameId || !this.canvas) return;
-    const loop = () => {
-      const modal = typeof document !== 'undefined' ? document.getElementById('modal-knowledge-graph') : null;
-      if (!this.canvas || (modal && !modal.classList.contains('active') && modal.style.display === 'none')) {
-        this.animFrameId = null;
-        return;
-      }
-
-      if (this.simAlpha >= 0.004) {
-        this.stepSimulation(this.filteredGraphData, this.viewWidth, this.viewHeight, this.simAlpha);
-        this.simAlpha *= 0.985;
-        this.draw();
-        this.animFrameId = requestAnimationFrame(loop);
-      } else {
-        this.draw();
-        this.animFrameId = null;
-      }
-    };
-    this.animFrameId = requestAnimationFrame(loop);
-  },
-
-  initCanvas() {
-    this.canvas = document.getElementById('knowledge-graph-canvas');
-    if (!this.canvas) return;
-    this.ctx = this.canvas.getContext('2d');
-
-    const rect = this.canvas.parentElement ? this.canvas.parentElement.getBoundingClientRect() : { width: 800, height: 600 };
-    const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
-    this.viewWidth = Math.max(100, rect.width || 800);
-    this.viewHeight = Math.max(100, rect.height || 600);
-    this.canvas.width = Math.round(this.viewWidth * dpr);
-    this.canvas.height = Math.round(this.viewHeight * dpr);
-
-    const nodesCount = this.filteredGraphData?.nodes?.length || 0;
-    if (nodesCount > 80) {
-      const { worldWidth, worldHeight } = this._getWorldBounds(this.filteredGraphData.nodes, this.viewWidth, this.viewHeight);
-      const fitScale = Math.min(this.viewWidth / worldWidth, this.viewHeight / worldHeight, 1);
-      this.zoom = Math.max(0.35, fitScale);
-      this.panX = (this.viewWidth - worldWidth * this.zoom) / 2;
-      this.panY = (this.viewHeight - worldHeight * this.zoom) / 2;
-    }
-
-    this.canvas.onwheel = (e) => {
-      e.preventDefault();
-      const cRect = this.canvas.getBoundingClientRect();
-      const sx = e.clientX - cRect.left;
-      const sy = e.clientY - cRect.top;
-      const factor = e.deltaY < 0 ? 1.12 : 0.89;
-      const nextZoom = Math.min(4, Math.max(0.2, this.zoom * factor));
-      if (nextZoom === this.zoom) return;
-      const wx = (sx - this.panX) / this.zoom;
-      const wy = (sy - this.panY) / this.zoom;
-      this.zoom = nextZoom;
-      this.panX = sx - wx * this.zoom;
-      this.panY = sy - wy * this.zoom;
-      this.draw();
-    };
-
-    this.canvas.onmousedown = (e) => {
-      this._isDragging = true;
-      this._dragMoved = false;
-      this._dragStartX = e.clientX;
-      this._dragStartY = e.clientY;
-      this._panStartX = this.panX;
-      this._panStartY = this.panY;
-    };
-
-    this.canvas.onmousemove = (e) => {
-      if (this._isDragging) {
-        const dx = e.clientX - this._dragStartX;
-        const dy = e.clientY - this._dragStartY;
-        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
-          this._dragMoved = true;
-          this.panX = this._panStartX + dx;
-          this.panY = this._panStartY + dy;
-          this.draw();
-        }
-        return;
-      }
-
-      const cRect = this.canvas.getBoundingClientRect();
-      const hit = this._findHitNode(e.clientX - cRect.left, e.clientY - cRect.top);
-      const nextHover = hit ? hit.id : null;
-      if (nextHover !== this.hoveredNodeId) {
-        this.hoveredNodeId = nextHover;
-        this.canvas.style.cursor = hit ? 'pointer' : 'grab';
-        this.draw();
-      }
-    };
-
-    this.canvas.onmouseup = () => {
-      this._isDragging = false;
-    };
-
-    this.canvas.onmouseleave = () => {
-      this._isDragging = false;
-      if (this.hoveredNodeId !== null) {
-        this.hoveredNodeId = null;
-        this.draw();
-      }
-    };
-
-    this.canvas.onclick = (e) => {
-      if (this._dragMoved) {
-        this._dragMoved = false;
-        return;
-      }
-      const cRect = this.canvas.getBoundingClientRect();
-      const hit = this._findHitNode(e.clientX - cRect.left, e.clientY - cRect.top);
-
-      if (hit) {
-        this.selectedNodeId = hit.id;
-        if (typeof openNoteFromCard === 'function') {
-          this.closeGraphModal();
-          openNoteFromCard(hit.id);
-        }
-      }
-    };
-
-    if (this.animFrameId) {
-      cancelAnimationFrame(this.animFrameId);
-      this.animFrameId = null;
-    }
-    this.ensureLoopRunning();
   },
 
   _getResolvedTextColor() {

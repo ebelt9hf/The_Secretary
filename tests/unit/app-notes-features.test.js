@@ -2,6 +2,10 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { describe, it, expect, beforeEach, beforeAll, afterAll, vi } from 'vitest';
+import React from 'react';
+import { render, cleanup, act } from '@testing-library/react';
+import { NotesChrome } from '../../src/components/NotesChrome';
+import { resetNotesChromeStore } from '../../src/store/notesChromeStore';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -377,20 +381,30 @@ describe('Notes Tab Enhancements (Infinite Scroll, Today Button, OOO Exclusion, 
   });
 
   describe('3. Permanent Workstream Bar with Vector SVG', () => {
-    it('renders all workstreams with clean vector SVG icons and no emoticons', () => {
-      globalThis.manifest = [
-        { path: 'n1.html', workstream: 'Infra', other_tags: ['#workstream/Infra'] },
-        { path: 'n2.html', workstream: 'Frontend', other_tags: ['#workstream/Frontend'] }
-      ];
+    it('renders all workstreams with clean vector SVG icons and no emoticons via React NotesChrome', () => {
+      try {
+        resetNotesChromeStore();
+        render(React.createElement(NotesChrome));
+        globalThis.manifest = [
+          { path: 'n1.html', workstream: 'Infra', other_tags: ['#workstream/Infra'] },
+          { path: 'n2.html', workstream: 'Frontend', other_tags: ['#workstream/Frontend'] }
+        ];
 
-      renderNotesWorkstreamBar();
-      const inner = document.getElementById('notes-workstream-bar-inner');
-      expect(inner.innerHTML).toContain('notes-ws-chip');
-      expect(inner.innerHTML).toContain('<svg');
-      expect(inner.innerHTML).not.toContain('⚡');
-      expect(inner.innerHTML).not.toContain('🧠');
-      expect(inner.innerHTML).toContain('Infra');
-      expect(inner.innerHTML).toContain('Frontend');
+        act(() => {
+          renderNotesWorkstreamBar();
+        });
+        const inner = document.getElementById('notes-workstream-bar-inner');
+        expect(inner.innerHTML).toContain('notes-ws-chip');
+        expect(inner.innerHTML).toContain('<svg');
+        expect(inner.innerHTML).not.toContain('⚡');
+        expect(inner.innerHTML).not.toContain('🧠');
+        expect(inner.innerHTML).toContain('Infra');
+        expect(inner.innerHTML).toContain('Frontend');
+      } finally {
+        cleanup();
+        resetNotesChromeStore();
+        delete window.__secretaryNotesChromeBridge;
+      }
     });
   });
 
