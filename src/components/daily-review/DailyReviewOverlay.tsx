@@ -1,0 +1,1227 @@
+import React from 'react';
+import { PortalSlot } from '../PortalSlot';
+import { DailyReviewFooter } from '../DailyReviewFooter';
+import { useI18n } from '../../bridge/useI18n';
+import { FormatToolbar } from '../ui/FormatToolbar';
+import {
+  CalendarIcon,
+  CloseIcon,
+  DocIcon,
+  GitBranchIcon,
+  HelpCircleIcon,
+  SparklesIcon,
+  ZapIcon,
+} from '../ui/Icons';
+import {
+  composeRefs,
+  initActiveClass,
+  initContentEditableFalse,
+  initContentEditableTrue,
+  initFlexColDisplay,
+  initHiddenDisplay,
+  initTextOnce,
+  initZeroWidth,
+} from '../ui/imperativeRefs';
+
+const initDateStepActive = initActiveClass('dr-step-container');
+const initProposalATabActive = initActiveClass('refactor-tab-btn');
+const initStep5TabActive = initActiveClass('dr-step5-tab-btn');
+const initStep5NoteContentActive = initActiveClass('dr-step5-tab-content');
+
+/**
+ * React Daily Review Wizard Overlay portaled into `#daily-review-overlay`.
+ * Preserves all step containers, resize handle, childless editor/list hosts,
+ * and shared formatting toolbar for `DailyReviewController`.
+ */
+export function DailyReviewOverlay(): React.ReactElement {
+  const { t } = useI18n();
+
+  return (
+    <PortalSlot targetId="daily-review-overlay" clearOnMount>
+      <div className="dr-shell" id="dr-shell" data-react-daily-review="true">
+        <div className="dr-header">
+          <div className="dr-title-wrap">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span
+                style={{
+                  fontSize: '1.15rem',
+                  fontWeight: 700,
+                  color: 'var(--text)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                }}
+              >
+                <CalendarIcon size={18} />
+                <span
+                  id="dr-step-title"
+                  ref={initTextOnce(t('topbar.dailyReview', 'Daily Review'))}
+                />
+              </span>
+              <div className="dr-step-date" id="dr-date-title" />
+            </div>
+            <div className="dr-header-desc" id="dr-header-desc" />
+          </div>
+
+          <div className="dr-header-actions">
+            <button
+              type="button"
+              className="btn"
+              id="btn-dr-guide"
+              onClick={() => window.DailyReviewController?.startGuidedTour?.()}
+              title={t(
+                'tutorial.dailyReviewGuide.guideBtnTooltip',
+                'Launch interactive Daily Review guide',
+              )}
+              data-i18n-title="tutorial.dailyReviewGuide.guideBtnTooltip"
+            >
+              <HelpCircleIcon size={14} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
+              <span id="btn-dr-guide-text" data-i18n="tutorial.dailyReviewGuide.guideBtn">
+                {t('tutorial.dailyReviewGuide.guideBtn', 'Guide')}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              id="btn-dr-quit"
+              onClick={() => window.confirmQuitDailyReview?.()}
+              title={t('dailyreview.quitTooltip', 'Exit Daily Review without closing the day')}
+              data-i18n-title="dailyreview.quitTooltip"
+            >
+              {t('dailyreview.quitBtn', 'Quit')}
+            </button>
+          </div>
+        </div>
+
+        <div className="dr-body">
+          {/* Step 0: Date Selection */}
+          <div id="dr-step-date-select" ref={initDateStepActive}>
+            <div
+              className="dr-step-panel"
+              style={{ justifyContent: 'center', alignItems: 'center', padding: '2rem', flex: 1 }}
+            >
+              <div
+                className="dr-start-card"
+                style={{ alignItems: 'center', textAlign: 'center', maxWidth: '480px', margin: '0 auto' }}
+              >
+                <h2 id="dr-start-title" style={{ marginBottom: '0.5rem' }}>
+                  {t('dailyreview.startTitle', 'Ready for your Daily Review?')}
+                </h2>
+                <p
+                  id="dr-start-desc"
+                  style={{ color: 'var(--text-muted)', fontSize: '0.95rem', marginBottom: '1.5rem' }}
+                >
+                  {t(
+                    'dailyreview.startDesc',
+                    "Review today's meetings, validate generated actions, and prepare calmly for tomorrow.",
+                  )}
+                </p>
+                <div
+                  className="dr-date-picker-row"
+                  style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                >
+                  <label
+                    htmlFor="dr-target-date"
+                    id="dr-start-date-label"
+                    style={{ fontWeight: 500, fontSize: '0.9rem' }}
+                  >
+                    {t('dailyreview.startDateLabel', 'Day to review:')}
+                  </label>
+                  <input
+                    id="dr-target-date"
+                    name="dr-target-date"
+                    type="date"
+                    className="dr-review-date-input"
+                    style={{ padding: '6px 12px', fontSize: '0.95rem', fontFamily: 'inherit' }}
+                    title={t('dailyreview.reviewDateTitle', 'Choose the date to review')}
+                    aria-label={t('dailyreview.reviewDateAria', 'Review date')}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  id="btn-dr-start"
+                  onClick={() => window.startDailyReviewForSelectedDate?.()}
+                  style={{ padding: '10px 24px', fontSize: '1.05rem', fontWeight: 600 }}
+                  title={t(
+                    'dailyreview.startBtnTooltip',
+                    'Start the Daily Review for the selected date',
+                  )}
+                >
+                  {t('dailyreview.startBtn', 'Start Review')}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Step 2: Inbox / Stash Routing */}
+          <div className="dr-step-container" id="dr-step-1">
+            <div
+              className="dr-step-panel"
+              style={{
+                flex: 1,
+                padding: '1.5rem',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '1rem',
+                overflow: 'hidden',
+                minHeight: 0,
+              }}
+            >
+              <h3 id="dr-step1-title" style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text)' }}>
+                {t('dailyreview.step1Title', 'Inbox Triage (Stash)')}
+              </h3>
+              <p
+                id="dr-step1-desc"
+                style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.88rem' }}
+              >
+                {t(
+                  'dailyreview.step1Desc',
+                  'Review quick stash notes and turn them into tasks, meeting notes, calendar blocks, or discard them.',
+                )}
+              </p>
+              <div
+                id="stash-routing-grid"
+                className="stash-routing-grid"
+                style={{ flex: 1, overflowY: 'auto' }}
+              />
+            </div>
+          </div>
+
+          {/* Step 3: Planner QA & Day Summary */}
+          <div className="dr-step-container" id="dr-step-2">
+            <div
+              className="dr-step-panel"
+              style={{
+                flex: 1,
+                padding: '1rem',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.8rem',
+                overflow: 'hidden',
+                minHeight: 0,
+              }}
+            >
+              <h3 id="dr-step2-title" style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text)' }}>
+                {t('dailyreview.step2Title', 'Planner Review & Schedule Quality')}
+              </h3>
+              <p
+                id="dr-step2-desc"
+                style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.88rem' }}
+              >
+                {t(
+                  'dailyreview.step2Desc',
+                  "Adjust today's schedule to match reality, validate completed meetings, and plan next steps.",
+                )}
+              </p>
+              <div
+                id="dr-planner-qa-content"
+                style={{
+                  flex: 1,
+                  overflowY: 'auto',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '1rem',
+                  minHeight: 0,
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Step 4: Notes & Decisions Review */}
+          <div className="dr-step-container" id="dr-step-3">
+            <div
+              className="dr-step-panel"
+              style={{
+                flex: 1,
+                padding: '1rem',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.8rem',
+                overflow: 'hidden',
+                minHeight: 0,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  gap: '1rem',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div>
+                  <h3
+                    id="dr-step3-title"
+                    style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text)' }}
+                    data-i18n="dailyreview.step3Title"
+                  >
+                    {t('dailyreview.step3Title', 'Notes & Decisions Review')}
+                  </h3>
+                  <p
+                    id="dr-step3-desc"
+                    style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.88rem' }}
+                    data-i18n="dailyreview.step3Desc"
+                  >
+                    {t(
+                      'dailyreview.step3Desc',
+                      "Review today's notes, link planner blocks as needed, and extract decisions.",
+                    )}
+                  </p>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary dr-batch-btn"
+                    id="btn-dr-batch-perfect"
+                    onClick={() => window.DailyReviewController?.startBatchPerfectNotes?.()}
+                    data-i18n-title="dailyreview.batchConvertTooltip"
+                    title={t(
+                      'dailyreview.batchConvertTooltip',
+                      "Convert all today's notes to Perfect Notes in background",
+                    )}
+                  >
+                    <span className="ui-icon-wrap">
+                      <SparklesIcon size={14} />
+                    </span>
+                    <span data-i18n="dailyreview.batchConvertBtn">
+                      {t('dailyreview.batchConvertBtn', 'Convert All to Perfect Notes')}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <div
+                className="dr-split-container"
+                id="dr-step3-split-container"
+                style={{ flex: 1, minHeight: 0 }}
+              >
+                <button
+                  type="button"
+                  className="dr-step3-toggle-btn"
+                  id="btn-dr-step3-note-toggle"
+                  ref={initTextOnce('-')}
+                  onClick={() => window.DailyReviewController?.toggleStep3EditorPane?.()}
+                  title={t('dailyreview.step3EditorCollapseTitle', 'Toggle notes navigation pane')}
+                />
+                <div
+                  className="dr-split-left"
+                  id="dr-step3-notes-pane"
+                  ref={initFlexColDisplay}
+                  style={{ flex: '0 0 320px', overflow: 'hidden' }}
+                >
+                  <div
+                    id="dr-batch-progress-container"
+                    className="dr-batch-progress-box"
+                    ref={initHiddenDisplay}
+                    style={{
+                      padding: '8px 12px',
+                      margin: '0.6rem 0.6rem 0 0.6rem',
+                      background: 'var(--card-bg-alt)',
+                      border: '1px solid var(--card-border)',
+                      borderRadius: '8px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginBottom: '6px',
+                        fontSize: '0.82rem',
+                      }}
+                    >
+                      <span
+                        id="dr-batch-progress-status"
+                        ref={initTextOnce(t('dailyreview.batchProgress', 'Batch perfecting notes...'))}
+                        style={{ fontWeight: 600, color: 'var(--text)' }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        id="btn-dr-cancel-batch"
+                        style={{ padding: '2px 8px', fontSize: '0.75rem' }}
+                        onClick={() => window.DailyReviewController?.cancelBatchPerfectNotes?.()}
+                        data-i18n-title="dailyreview.cancelBatchTooltip"
+                        title={t('dailyreview.cancelBatchTooltip', 'Cancel batch conversion')}
+                      >
+                        <span data-i18n="dailyreview.cancelBatch">
+                          {t('dailyreview.cancelBatch', 'Cancel')}
+                        </span>
+                      </button>
+                    </div>
+                    <div
+                      style={{
+                        width: '100%',
+                        height: '6px',
+                        background: 'var(--card-border)',
+                        borderRadius: '3px',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <div
+                        id="dr-batch-progress-bar"
+                        ref={initZeroWidth}
+                        style={{
+                          height: '100%',
+                          background: 'var(--accent)',
+                          transition: 'width 0.3s ease',
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <div
+                    id="dr-notes-to-review-list"
+                    style={{
+                      flex: 1,
+                      overflowY: 'auto',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.5rem',
+                      padding: '0.8rem',
+                    }}
+                  />
+                </div>
+
+                <div className="dr-step3-resize-handle" id="dr-step3-resize-handle" />
+
+                <div
+                  className="dr-split-right"
+                  id="dr-step3-note-pane"
+                  style={{
+                    flex: 1,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    overflow: 'hidden',
+                    position: 'relative',
+                  }}
+                >
+                  <div
+                    id="dr-note-review-editor-container"
+                    className="dr-note-review-editor-container"
+                    ref={initFlexColDisplay}
+                    style={{ flex: 1, minHeight: 0 }}
+                  />
+
+                  {/* Integrated Perfect Note Proposal Review Container */}
+                  <div
+                    id="dr-integrated-proposal-container"
+                    className="dr-integrated-proposal-container"
+                    ref={initHiddenDisplay}
+                    style={{
+                      flex: 1,
+                      flexDirection: 'column',
+                      gap: '0.5rem',
+                      height: '100%',
+                      minHeight: 0,
+                      overflow: 'hidden',
+                      padding: '0.25rem 0',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexShrink: 0,
+                        gap: '8px',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div
+                        className="refactor-tab-bar"
+                        style={{
+                          display: 'flex',
+                          gap: '6px',
+                          background: 'color-mix(in srgb, var(--card-bg-alt) 80%, var(--card-bg))',
+                          padding: '4px',
+                          borderRadius: '10px',
+                          border: '1px solid var(--card-border)',
+                        }}
+                      >
+                        <button
+                          type="button"
+                          id="dr-tab-proposal-a"
+                          ref={initProposalATabActive}
+                          onClick={() => window.DailyReviewController?.switchIntegratedTab?.('A')}
+                          data-i18n-title="refactor.proposalATooltip"
+                          title={t('refactor.proposalATooltip', 'Proposal A (Executive)')}
+                        >
+                          {t('refactor.proposalA', 'Proposal A')}
+                        </button>
+                        <button
+                          type="button"
+                          className="refactor-tab-btn"
+                          id="dr-tab-proposal-b"
+                          onClick={() => window.DailyReviewController?.switchIntegratedTab?.('B')}
+                          data-i18n-title="refactor.proposalBTooltip"
+                          title={t('refactor.proposalBTooltip', 'Proposal B (Comprehensive)')}
+                        >
+                          {t('refactor.proposalB', 'Proposal B')}
+                        </button>
+                        <button
+                          type="button"
+                          className="refactor-tab-btn"
+                          id="dr-tab-proposal-c"
+                          ref={initHiddenDisplay}
+                          onClick={() => window.DailyReviewController?.switchIntegratedTab?.('C')}
+                          data-i18n-title="refactor.proposalCTooltip"
+                          title={t('refactor.proposalCTooltip', 'Option C (Custom)')}
+                        >
+                          {t('refactor.proposalC', 'Option C')}
+                        </button>
+                        <button
+                          type="button"
+                          className="refactor-tab-btn"
+                          id="dr-tab-original"
+                          onClick={() =>
+                            window.DailyReviewController?.switchIntegratedTab?.('original')
+                          }
+                          data-i18n-title="refactor.tabOriginalTooltip"
+                          title={t('refactor.tabOriginalTooltip', 'Original Note')}
+                        >
+                          {t('refactor.tabOriginal', 'Original')}
+                        </button>
+                        <button
+                          type="button"
+                          className="refactor-tab-btn"
+                          id="dr-tab-scratchpad"
+                          onClick={() =>
+                            window.DailyReviewController?.switchIntegratedTab?.('scratchpad')
+                          }
+                          data-i18n-title="refactor.scratchpadTooltip"
+                          title={t('refactor.scratchpadTooltip', 'Agent Scratchpad')}
+                        >
+                          {t('refactor.scratchpadTab', 'Agent Scratchpad')}
+                        </button>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          id="btn-dr-switch-raw-editor"
+                          onClick={() => window.DailyReviewController?.switchToRawEditor?.()}
+                          data-i18n-title="dailyreview.switchToRawEditorTooltip"
+                          title={t(
+                            'dailyreview.switchToRawEditorTooltip',
+                            'Switch back to raw note editor',
+                          )}
+                        >
+                          <span data-i18n="dailyreview.switchToRawEditor">
+                            {t('dailyreview.switchToRawEditor', 'Raw Editor')}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div
+                      id="dr-integrated-tab-desc"
+                      style={{
+                        fontSize: '0.82rem',
+                        color: 'var(--text-muted)',
+                        padding: '3px 8px',
+                        borderRadius: '6px',
+                        background: 'var(--card-bg-alt)',
+                        flexShrink: 0,
+                      }}
+                    />
+
+                    <div
+                      id="dr-integrated-tags-container"
+                      ref={initHiddenDisplay}
+                      style={{
+                        flexShrink: 0,
+                        background: 'rgba(99,102,241,0.08)',
+                        border: '1px solid rgba(99,102,241,0.3)',
+                        borderRadius: '8px',
+                        padding: '8px 12px',
+                      }}
+                    />
+
+                    <div
+                      id="dr-integrated-questions-container"
+                      ref={initHiddenDisplay}
+                      style={{
+                        flexShrink: 0,
+                        background: 'rgba(245, 158, 11, 0.1)',
+                        border: '1px solid rgba(245, 158, 11, 0.35)',
+                        borderRadius: '8px',
+                        padding: '8px 12px',
+                      }}
+                    />
+
+                    <div
+                      className="edit-toolbar dr-integrated-toolbar"
+                      id="dr-integrated-toolbar"
+                      style={{
+                        margin: 0,
+                        padding: '2px 6px',
+                        borderRadius: '8px',
+                        background: 'var(--card-bg-alt)',
+                        border: '1px solid var(--card-border)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        flexWrap: 'nowrap',
+                        overflowX: 'auto',
+                        overflowY: 'hidden',
+                        scrollbarWidth: 'none',
+                        flexShrink: 0,
+                        minHeight: '30px',
+                      }}
+                    >
+                      <FormatToolbar
+                        id="dr-integrated-format-toolbar"
+                        onFormat={(cmd) => window.DailyReviewController?.formatProposal?.(cmd)}
+                      />
+                    </div>
+
+                    <div
+                      style={{
+                        flex: 1,
+                        minHeight: 0,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        position: 'relative',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <div
+                        id="dr-integrated-preview-pane"
+                        className="refactor-preview-scroll"
+                        ref={initContentEditableTrue}
+                        style={{
+                          flex: 1,
+                          overflowY: 'auto',
+                          padding: '1.2rem',
+                          background: 'var(--card-bg)',
+                          border: '1px solid var(--card-border)',
+                          borderRadius: '8px',
+                          lineHeight: 1.6,
+                          color: 'var(--text)',
+                        }}
+                        data-i18n-title="refactor.previewPaneTooltip"
+                        title={t(
+                          'refactor.previewPaneTooltip',
+                          'You can edit this proposal directly before applying',
+                        )}
+                      >
+                        <div id="dr-integrated-proposal-html" />
+                        <div
+                          id="dr-integrated-actions-container"
+                          ref={composeRefs(initHiddenDisplay, initContentEditableFalse)}
+                          style={{
+                            marginTop: '16px',
+                            borderTop: '1px solid var(--card-border)',
+                            paddingTop: '12px',
+                          }}
+                        />
+                      </div>
+                      <div
+                        id="dr-integrated-scratchpad-pane"
+                        className="refactor-preview-scroll"
+                        ref={initHiddenDisplay}
+                        style={{
+                          flex: 1,
+                          overflowY: 'auto',
+                          padding: '1.2rem',
+                          background: 'var(--card-bg-alt)',
+                          border: '1px solid var(--card-border)',
+                          borderRadius: '8px',
+                          lineHeight: 1.5,
+                          color: 'var(--text)',
+                          fontSize: '0.88rem',
+                        }}
+                      >
+                        <div id="dr-integrated-scratchpad-content" />
+                      </div>
+                    </div>
+
+                    <div
+                      id="dr-integrated-footer-actions"
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '8px',
+                        flexShrink: 0,
+                        paddingTop: '6px',
+                        borderTop: '1px solid var(--card-border)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          id="btn-dr-integrated-decline"
+                          onClick={() =>
+                            window.DailyReviewController?.toggleIntegratedFeedbackDrawer?.()
+                          }
+                          data-i18n-title="refactor.declineBothTooltip"
+                          title={t('refactor.declineBothTooltip', 'Request custom Option C')}
+                        >
+                          <span data-i18n="refactor.declineBoth">
+                            {t('refactor.declineBoth', 'Request Option C')}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          id="btn-dr-integrated-copy"
+                          onClick={() => window.DailyReviewController?.copyIntegratedProposal?.()}
+                          data-i18n-title="refactor.copyProposalTooltip"
+                          title={t('refactor.copyProposalTooltip', 'Copy proposal to clipboard')}
+                        >
+                          <span data-i18n="refactor.copyProposal">
+                            {t('refactor.copyProposal', 'Copy')}
+                          </span>
+                        </button>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          id="btn-dr-integrated-keep-orig"
+                          onClick={() => window.DailyReviewController?.keepOriginalNote?.()}
+                          data-i18n-title="dailyreview.keepOriginalTooltip"
+                          title={t(
+                            'dailyreview.keepOriginalTooltip',
+                            'Keep original note without changes',
+                          )}
+                        >
+                          <span data-i18n="dailyreview.keepOriginal">
+                            {t('dailyreview.keepOriginal', 'Keep Original')}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          id="btn-dr-integrated-apply"
+                          onClick={() => window.DailyReviewController?.applyIntegratedProposal?.()}
+                          data-i18n-title="dailyreview.applyAndNextTooltip"
+                          title={t(
+                            'dailyreview.applyAndNextTooltip',
+                            'Apply this proposal and proceed to next note',
+                          )}
+                        >
+                          <span data-i18n="dailyreview.applyAndNext">
+                            {t('dailyreview.applyAndNext', 'Apply & Next')}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div
+                      id="dr-integrated-feedback-drawer"
+                      ref={initHiddenDisplay}
+                      style={{
+                        marginTop: '6px',
+                        padding: '10px 12px',
+                        border: '1px solid var(--card-border)',
+                        background: 'var(--card-bg-alt)',
+                        borderRadius: '8px',
+                        flexDirection: 'column',
+                        gap: '8px',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '8px',
+                        }}
+                      >
+                        <span
+                          style={{ fontSize: '0.83rem', fontWeight: 600, color: 'var(--text)' }}
+                          data-i18n="refactor.feedbackTitle"
+                        >
+                          {t('refactor.feedbackTitle', 'Option C Instructions:')}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn"
+                          style={{ padding: '2px 6px', fontSize: '0.75rem' }}
+                          onClick={() =>
+                            window.DailyReviewController?.toggleIntegratedFeedbackDrawer?.(false)
+                          }
+                          data-i18n-title="refactor.closeFeedbackTooltip"
+                          title={t('refactor.closeFeedbackTooltip', 'Close feedback panel')}
+                        >
+                          <CloseIcon size={10} />
+                        </button>
+                      </div>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                        <input
+                          id="dr-integrated-feedback-input"
+                          name="dr-integrated-feedback-input"
+                          type="text"
+                          className="field-input"
+                          style={{
+                            flex: 1,
+                            padding: '6px 10px',
+                            fontSize: '0.84rem',
+                            border: '1px solid var(--card-border)',
+                            borderRadius: '6px',
+                            background: 'var(--card-bg)',
+                            color: 'var(--text)',
+                          }}
+                          placeholder={t(
+                            'refactor.feedbackPlaceholder',
+                            'e.g., Make it more concise, emphasize deadlines...',
+                          )}
+                          title={t(
+                            'refactor.feedbackPlaceholder',
+                            'Type custom instructions for Option C',
+                          )}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          id="btn-dr-integrated-gen-c"
+                          onClick={() =>
+                            window.DailyReviewController?.generateIntegratedOptionC?.()
+                          }
+                          data-i18n-title="refactor.generateOptionCTooltip"
+                          title={t('refactor.generateOptionCTooltip', 'Generate custom Option C')}
+                        >
+                          <span data-i18n="refactor.generateOptionC">
+                            {t('refactor.generateOptionC', 'Generate Option C')}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Step 5: AI Daily Synthesis & Routing */}
+          <div className="dr-step-container" id="dr-step-ai">
+            <div
+              className="dr-step-panel"
+              id="dr-ai-left-panel"
+              style={{
+                flex: 1.8,
+                padding: '1.2rem',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.8rem',
+                overflow: 'hidden',
+                minHeight: 0,
+              }}
+            >
+              <div
+                id="dr-ai-summary-header"
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <div>
+                  <h3
+                    id="dr-step5-title"
+                    ref={initTextOnce(t('dailyreview.stepAITitle', 'Daily AI Synthesis'))}
+                    style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text)' }}
+                  />
+                  <p
+                    id="dr-step5-desc"
+                    ref={initTextOnce(
+                      t(
+                        'dailyreview.stepAIDesc',
+                        "AI aggregated notes from all of today's meetings into a structured daily note.",
+                      ),
+                    )}
+                    style={{ margin: '2px 0 0 0', color: 'var(--text-muted)', fontSize: '0.82rem' }}
+                  />
+                </div>
+              </div>
+
+              <div
+                id="dr-ai-loading"
+                ref={initHiddenDisplay}
+                style={{
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '2.5rem 1.5rem',
+                  flex: 1,
+                }}
+              >
+                <div
+                  className="spinner"
+                  style={{ width: '32px', height: '32px', borderWidth: '3px', marginBottom: '1rem' }}
+                />
+                <span
+                  id="dr-ai-loading-title"
+                  ref={initTextOnce(t('dailyreview.aiLoadingText', 'Generating synthesis...'))}
+                  style={{
+                    fontSize: '1.05rem',
+                    fontWeight: 600,
+                    color: 'var(--text)',
+                    marginBottom: '0.5rem',
+                    textAlign: 'center',
+                  }}
+                />
+                <div
+                  style={{
+                    width: '100%',
+                    maxWidth: '380px',
+                    height: '8px',
+                    background: 'var(--card-border)',
+                    borderRadius: '4px',
+                    overflow: 'hidden',
+                    marginBottom: '0.6rem',
+                  }}
+                >
+                  <div
+                    id="dr-ai-loading-progress-bar"
+                    ref={initZeroWidth}
+                    style={{
+                      height: '100%',
+                      background: 'var(--accent)',
+                      transition: 'width 0.3s ease',
+                    }}
+                  />
+                </div>
+                <div
+                  style={{
+                    fontSize: '0.8rem',
+                    color: 'var(--text-muted)',
+                    minHeight: '1.2rem',
+                    textAlign: 'center',
+                  }}
+                  id="dr-ai-loading-details"
+                />
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  id="btn-dr-ai-cancel"
+                  onClick={() => window.DailyReviewController?.cancelAISummaryGeneration?.()}
+                  style={{ marginTop: '0.5rem', padding: '6px 16px', fontSize: '0.85rem' }}
+                  title={t('dailyreview.cancelAISummaryTooltip', 'Cancel daily summary generation')}
+                  data-i18n-title="dailyreview.cancelAISummaryTooltip"
+                >
+                  <span data-i18n="dailyreview.cancelAISummaryBtn">
+                    {t('dailyreview.cancelAISummaryBtn', 'Cancel')}
+                  </span>
+                </button>
+              </div>
+
+              <div
+                id="dr-ai-editor"
+                ref={initFlexColDisplay}
+                style={{ gap: '0.4rem', flex: 1, minHeight: 0 }}
+              >
+                <input
+                  id="dr-ai-summary-title"
+                  name="dr-ai-summary-title"
+                  type="text"
+                  ref={initHiddenDisplay}
+                  aria-label={t('dailyreview.noteTitleLabel', 'Daily summary note title')}
+                />
+                <div id="dr-ai-summary-content" ref={initHiddenDisplay} />
+
+                <div
+                  id="dr-workstream-sync-banner"
+                  className="dr-ws-sync-banner"
+                  ref={initHiddenDisplay}
+                  role="status"
+                  aria-live="polite"
+                >
+                  <div className="dr-ws-sync-header">
+                    <div className="dr-ws-sync-info">
+                      <span className="dr-ws-sync-spinner" id="dr-ws-sync-spinner" />
+                      <span
+                        id="dr-ws-sync-status-text"
+                        className="dr-ws-sync-text"
+                        ref={initTextOnce(
+                          t('dailyreview.workstreamAgentSyncing', 'Updating workstream folders...'),
+                        )}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-secondary dr-ws-sync-action-btn"
+                      id="dr-ws-sync-view-btn"
+                      onClick={() => window.switchStep5Tab?.('workstreams')}
+                      title={t(
+                        'dailyreview.workstreamUpdatesTabTooltip',
+                        'View workstream updates extracted from notes',
+                      )}
+                      data-i18n-title="dailyreview.workstreamUpdatesTabTooltip"
+                    >
+                      <span data-i18n="dailyreview.workstreamSyncViewDetails">
+                        {t('dailyreview.workstreamSyncViewDetails', 'View details')}
+                      </span>
+                    </button>
+                  </div>
+                  <div className="dr-ws-sync-track">
+                    <div
+                      id="dr-ws-sync-progress-bar"
+                      className="dr-ws-sync-progress"
+                      ref={initZeroWidth}
+                    />
+                  </div>
+                </div>
+
+                {/* Three-Tab Header Navigation */}
+                <div
+                  className="dr-step5-tab-bar"
+                  style={{
+                    display: 'flex',
+                    gap: '6px',
+                    background: 'color-mix(in srgb, var(--card-bg-alt) 80%, var(--card-bg))',
+                    padding: '3px 6px',
+                    borderRadius: '8px',
+                    border: '1px solid var(--card-border)',
+                    flexShrink: 0,
+                  }}
+                >
+                  <button
+                    type="button"
+                    id="dr-tab-summary-note"
+                    ref={initStep5TabActive}
+                    onClick={() => window.switchStep5Tab?.('note')}
+                    title={t('dailyreview.summaryNoteTooltip', 'Edit daily summary note')}
+                    data-i18n-title="dailyreview.summaryNoteTooltip"
+                  >
+                    <DocIcon size={14} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
+                    <span id="dr-tab-summary-note-label" data-i18n="dailyreview.summaryNoteTab">
+                      {t('dailyreview.summaryNoteTab', 'Daily Summary')}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="dr-step5-tab-btn"
+                    id="dr-tab-summaries-list"
+                    onClick={() => window.switchStep5Tab?.('list')}
+                    title={t('dailyreview.summariesListTooltip', 'View list of note summaries')}
+                    data-i18n-title="dailyreview.summariesListTooltip"
+                  >
+                    <DocIcon size={14} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
+                    <span id="dr-tab-summaries-list-label" data-i18n="dailyreview.summariesListTab">
+                      {t('dailyreview.summariesListTab', 'Note Summaries')}
+                    </span>{' '}
+                    (<span id="dr-step5-notes-count" ref={initTextOnce('0')} />)
+                  </button>
+                  <button
+                    type="button"
+                    className="dr-step5-tab-btn"
+                    id="dr-tab-workstream-updates"
+                    onClick={() => window.switchStep5Tab?.('workstreams')}
+                    title={t(
+                      'dailyreview.workstreamUpdatesTabTooltip',
+                      'Workstream updates extracted from notes',
+                    )}
+                    data-i18n-title="dailyreview.workstreamUpdatesTabTooltip"
+                  >
+                    <GitBranchIcon
+                      size={14}
+                      style={{ verticalAlign: 'middle', marginRight: '4px' }}
+                    />
+                    <span
+                      id="dr-tab-workstream-updates-label"
+                      data-i18n="dailyreview.workstreamUpdatesTab"
+                    >
+                      {t('dailyreview.workstreamUpdatesTab', 'Workstreams')}
+                    </span>{' '}
+                    (<span id="dr-step5-ws-count" ref={initTextOnce('0')} />)
+                  </button>
+                </div>
+
+                <div
+                  id="dr-step5-tab-note"
+                  ref={composeRefs(initStep5NoteContentActive, initFlexColDisplay)}
+                  style={{ flex: 1, minHeight: 0, width: '100%' }}
+                >
+                  <div
+                    id="dr-step5-editor-container"
+                    className="dr-note-review-editor-container"
+                    style={{ flex: 1, minHeight: 0, width: '100%' }}
+                  />
+                </div>
+
+                <div
+                  className="dr-step5-tab-content"
+                  id="dr-step5-tab-list"
+                  ref={initHiddenDisplay}
+                  style={{ flexDirection: 'column', flex: 1, minHeight: 0, width: '100%' }}
+                >
+                  <div
+                    id="dr-ai-meeting-summaries-label"
+                    style={{
+                      fontSize: '0.85rem',
+                      fontWeight: 600,
+                      color: 'var(--text-muted)',
+                      display: 'block',
+                      marginBottom: '0.5rem',
+                    }}
+                    data-i18n="dailyreview.meetingSummariesLabel"
+                  >
+                    {t('dailyreview.meetingSummariesLabel', "Today's activities and meetings:")}
+                  </div>
+                  <div
+                    id="dr-ai-meeting-summaries-list"
+                    style={{
+                      flex: 1,
+                      overflowY: 'auto',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.8rem',
+                      paddingRight: '4px',
+                      minHeight: 0,
+                    }}
+                  />
+                </div>
+
+                <div
+                  className="dr-step5-tab-content"
+                  id="dr-step5-tab-workstreams"
+                  ref={initHiddenDisplay}
+                  style={{ flexDirection: 'column', flex: 1, minHeight: 0, width: '100%' }}
+                >
+                  <div
+                    id="dr-ai-workstream-updates-label"
+                    style={{
+                      fontSize: '0.85rem',
+                      fontWeight: 600,
+                      color: 'var(--text-muted)',
+                      display: 'block',
+                      marginBottom: '0.5rem',
+                    }}
+                    data-i18n="dailyreview.workstreamUpdatesDesc"
+                  >
+                    {t(
+                      'dailyreview.workstreamUpdatesDesc',
+                      "Workstream updates extracted by AI from today's notes:",
+                    )}
+                  </div>
+                  <div
+                    id="dr-ai-workstream-updates-list"
+                    style={{
+                      flex: 1,
+                      overflowY: 'auto',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.8rem',
+                      paddingRight: '4px',
+                      minHeight: 0,
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Right panel: AI Suggested Actions */}
+            <div
+              className="dr-step-panel"
+              id="dr-ai-suggestions-panel"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.6rem',
+                flex: 1.1,
+                overflow: 'hidden',
+                minHeight: 0,
+                borderLeft: '1px solid var(--card-border)',
+                paddingLeft: '1rem',
+                paddingRight: '0.2rem',
+              }}
+            >
+              <h4
+                style={{
+                  margin: 0,
+                  fontSize: '0.95rem',
+                  fontWeight: 600,
+                  color: 'var(--text)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.4rem',
+                  flexShrink: 0,
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  <ZapIcon size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                  <span
+                    id="dr-ai-suggestions-title"
+                    ref={initTextOnce(
+                      t('dailyreview.aiSuggestionsTitle', 'AI Suggested Actions'),
+                    )}
+                  />
+                </span>
+                <label
+                  className="dr-toggle-ws-label"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    fontSize: '0.75rem',
+                    fontWeight: 'normal',
+                    cursor: 'pointer',
+                    color: 'var(--text-muted)',
+                  }}
+                  title={t(
+                    'dailyreview.toggleSuggestWorkstreamsTooltip',
+                    'Toggle AI suggestions for new workstreams',
+                  )}
+                  data-i18n-title="dailyreview.toggleSuggestWorkstreamsTooltip"
+                >
+                  <input
+                    id="dr-toggle-suggest-ws"
+                    name="dr-toggle-suggest-ws"
+                    type="checkbox"
+                    defaultChecked
+                    onChange={(e) =>
+                      window.DailyReviewController?.toggleSuggestWorkstreams?.(e.target.checked)
+                    }
+                    style={{ cursor: 'pointer' }}
+                    title={t(
+                      'dailyreview.toggleSuggestWorkstreamsTooltip',
+                      'Toggle AI suggestions for new workstreams',
+                    )}
+                    data-i18n-title="dailyreview.toggleSuggestWorkstreamsTooltip"
+                  />
+                  <span data-i18n="dailyreview.suggestWorkstreamsLabel">
+                    {t('dailyreview.suggestWorkstreamsLabel', 'Workstreams')}
+                  </span>
+                </label>
+              </h4>
+              <p
+                id="dr-ai-suggestions-desc"
+                style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0, flexShrink: 0 }}
+              >
+                {t(
+                  'dailyreview.aiSuggestionsDesc',
+                  "AI extracted these actions from today's notes. Add them to your board or schedule a work block.",
+                )}
+              </p>
+              <div
+                id="dr-ai-suggestions-list"
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.6rem',
+                  flex: 1,
+                  overflowY: 'auto',
+                  paddingRight: '0.2rem',
+                  minHeight: 0,
+                  marginTop: '0.2rem',
+                }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="dr-footer" id="dr-footer-bar">
+          <DailyReviewFooter inline />
+        </div>
+      </div>
+    </PortalSlot>
+  );
+}

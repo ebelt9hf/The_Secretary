@@ -4229,8 +4229,24 @@ const DailyReviewController = {
       { id: 'dr-ai-suggestions-desc', key: 'dailyreview.aiSuggestionsDesc' }
     ];
 
+    const hasReactDrShell = Boolean(document.querySelector('#daily-review-overlay [data-react-daily-review="true"]'));
+    const reactOwnedStaticIds = new Set([
+      'dr-start-title',
+      'dr-start-desc',
+      'dr-start-date-label',
+      'btn-dr-start',
+      'btn-dr-start-review',
+      'dr-ai-loading-title',
+      'dr-ai-meeting-summaries-label',
+      'dr-ai-suggestions-title',
+      'dr-ai-suggestions-desc',
+    ]);
+
     elementsToLocalize.forEach(item => {
       if ((item.id === 'btn-dr-prev' || item.id === 'btn-dr-ai-regenerate') && window.__secretaryDailyReviewBridge) {
+        return;
+      }
+      if (hasReactDrShell && ((item.id && reactOwnedStaticIds.has(item.id)) || item.selector === 'button[onclick="confirmQuitDailyReview()"]')) {
         return;
       }
       let el = null;
@@ -4251,17 +4267,19 @@ const DailyReviewController = {
       deleteBtn.title = t('editor.deleteNoteTooltip') || deleteBtn.title;
     }
 
-    const guideBtn = document.getElementById('btn-dr-guide');
-    if (guideBtn) {
-      guideBtn.title = t('tutorial.dailyReviewGuide.guideBtnTooltip') || 'Launch interactive Daily Review guide';
-      const guideText = document.getElementById('btn-dr-guide-text') || guideBtn.querySelector('span');
-      if (guideText) {
-        guideText.textContent = t('tutorial.dailyReviewGuide.guideBtn') || 'Guide';
+    if (!hasReactDrShell) {
+      const guideBtn = document.getElementById('btn-dr-guide');
+      if (guideBtn) {
+        guideBtn.title = t('tutorial.dailyReviewGuide.guideBtnTooltip') || 'Launch interactive Daily Review guide';
+        const guideText = document.getElementById('btn-dr-guide-text') || guideBtn.querySelector('span');
+        if (guideText) {
+          guideText.textContent = t('tutorial.dailyReviewGuide.guideBtn') || 'Guide';
+        }
       }
-    }
 
-    const quitBtn = document.querySelector('button[onclick="confirmQuitDailyReview()"]');
-    if (quitBtn) quitBtn.title = t('dailyreview.quitTooltip') || t('dailyreview.quitTitle');
+      const quitBtn = document.querySelector('button[onclick="confirmQuitDailyReview()"]');
+      if (quitBtn) quitBtn.title = t('dailyreview.quitTooltip') || t('dailyreview.quitTitle');
+    }
 
     const dateInput = document.getElementById('dr-target-date') || document.getElementById('dr-review-date');
     if (dateInput) {
@@ -4307,36 +4325,38 @@ const DailyReviewController = {
       descEl.textContent = isAIEnabled ? (t('dailyreview.stepAIDesc') || "L'IA a agrégé les notes de toutes vos réunions du jour dans une note journalière structurée.") : (t('dailyreview.stepManualSummaryDesc') || "Rédigez un résumé de votre journée. Les résumés de réunions sont affichés dans l'onglet dédié.");
     }
 
-    const cancelBtn = document.getElementById('btn-dr-ai-cancel');
-    if (cancelBtn) {
-      cancelBtn.title = t('dailyreview.cancelAISummaryTooltip') || 'Annuler la génération du résumé quotidien';
-      const cancelSpan = cancelBtn.querySelector('span');
-      if (cancelSpan) {
-        cancelSpan.textContent = t('dailyreview.cancelAISummaryBtn') || 'Annuler';
-      } else {
-        cancelBtn.textContent = t('dailyreview.cancelAISummaryBtn') || 'Annuler';
+    if (!hasReactDrShell) {
+      const cancelBtn = document.getElementById('btn-dr-ai-cancel');
+      if (cancelBtn) {
+        cancelBtn.title = t('dailyreview.cancelAISummaryTooltip') || 'Annuler la génération du résumé quotidien';
+        const cancelSpan = cancelBtn.querySelector('span');
+        if (cancelSpan) {
+          cancelSpan.textContent = t('dailyreview.cancelAISummaryBtn') || 'Annuler';
+        } else {
+          cancelBtn.textContent = t('dailyreview.cancelAISummaryBtn') || 'Annuler';
+        }
       }
-    }
 
-    const tabNoteBtn = document.getElementById('dr-tab-summary-note');
-    if (tabNoteBtn) {
-      tabNoteBtn.title = t('dailyreview.summaryNoteTooltip') || 'Éditer le résumé quotidien';
-      const label = document.getElementById('dr-tab-summary-note-label') || tabNoteBtn.querySelector('span');
-      if (label) label.textContent = t('dailyreview.summaryNoteTab') || 'Résumé quotidien';
-    }
+      const tabNoteBtn = document.getElementById('dr-tab-summary-note');
+      if (tabNoteBtn) {
+        tabNoteBtn.title = t('dailyreview.summaryNoteTooltip') || 'Éditer le résumé quotidien';
+        const label = document.getElementById('dr-tab-summary-note-label') || tabNoteBtn.querySelector('span');
+        if (label) label.textContent = t('dailyreview.summaryNoteTab') || 'Résumé quotidien';
+      }
 
-    const tabListBtn = document.getElementById('dr-tab-summaries-list');
-    if (tabListBtn) {
-      tabListBtn.title = t('dailyreview.summariesListTooltip') || 'Afficher la liste des synthèses de notes';
-      const label = document.getElementById('dr-tab-summaries-list-label');
-      if (label) label.textContent = t('dailyreview.summariesListTab') || 'Résumés des notes';
-    }
+      const tabListBtn = document.getElementById('dr-tab-summaries-list');
+      if (tabListBtn) {
+        tabListBtn.title = t('dailyreview.summariesListTooltip') || 'Afficher la liste des synthèses de notes';
+        const label = document.getElementById('dr-tab-summaries-list-label');
+        if (label) label.textContent = t('dailyreview.summariesListTab') || 'Résumés des notes';
+      }
 
-    const tabWsBtn = document.getElementById('dr-tab-workstream-updates');
-    if (tabWsBtn) {
-      tabWsBtn.title = t('dailyreview.workstreamUpdatesTabTooltip') || 'Mises à jour des Workstreams extraites des notes';
-      const label = document.getElementById('dr-tab-workstream-updates-label');
-      if (label) label.textContent = t('dailyreview.workstreamUpdatesTab') || 'Workstreams';
+      const tabWsBtn = document.getElementById('dr-tab-workstream-updates');
+      if (tabWsBtn) {
+        tabWsBtn.title = t('dailyreview.workstreamUpdatesTabTooltip') || 'Mises à jour des Workstreams extraites des notes';
+        const label = document.getElementById('dr-tab-workstream-updates-label');
+        if (label) label.textContent = t('dailyreview.workstreamUpdatesTab') || 'Workstreams';
+      }
     }
 
     this.syncReviewDateUI();

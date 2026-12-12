@@ -17,7 +17,7 @@ import { AIChatPanel } from './components/AIChatPanel';
 import { NotesChrome } from './components/NotesChrome';
 import { PlannerPanel } from './components/PlannerPanel';
 import { TeamPanel } from './components/TeamPanel';
-import { DailyReviewFooter } from './components/DailyReviewFooter';
+import { DailyReviewOverlay } from './components/daily-review/DailyReviewOverlay';
 import { WorkspaceBoardHost } from './components/WorkspaceBoardHost';
 import { NoteEditorOverlay } from './components/note-editor/NoteEditorOverlay';
 import { TodoEditOverlay } from './components/todo-editor/TodoEditOverlay';
@@ -41,7 +41,9 @@ export function App(): React.ReactElement {
       <WorkspaceBoardHost />
       <PlannerPanel />
       <TeamPanel />
-      <DailyReviewFooter />
+      <ErrorBoundary name="DailyReviewOverlay">
+        <DailyReviewOverlay />
+      </ErrorBoundary>
       <ErrorBoundary name="NoteEditorOverlay">
         <NoteEditorOverlay />
       </ErrorBoundary>

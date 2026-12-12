@@ -1,0 +1,181 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import React from 'react';
+import { render, fireEvent, cleanup } from '@testing-library/react';
+import { DailyReviewOverlay } from '../../src/components/daily-review/DailyReviewOverlay';
+import { resetDailyReviewStore } from '../../src/store/dailyReviewStore';
+
+/**
+ * Unit Tests: React DailyReviewOverlay
+ *
+ * 4-Point Audit:
+ * 1. Protected Behavior:
+ *    - Portals the full Daily Review wizard shell into `#daily-review-overlay` with `data-react-daily-review="true"` on `#dr-shell`.
+ *    - Mounts `<DailyReviewFooter inline />` inside `#dr-footer-bar` and registers `window.__secretaryDailyReviewBridge`.
+ *    - Keeps imperative list/editor containers strictly childless (`#stash-routing-grid`, `#dr-planner-qa-content`, `#dr-notes-to-review-list`, `#dr-note-review-editor-container`, `#dr-step5-editor-container`, `#dr-ai-suggestions-list`) and initializes hidden panels with `display: none`.
+ *    - Wires shared `<FormatToolbar id="dr-integrated-format-toolbar">` and controller actions cleanly.
+ * 2. Regression Target:
+ *    - Fails if any step container, toolbar format dispatch, footer bridge, childless slot, or localized tooltip regresses.
+ * 3. Coverage Overlap & Redundancy:
+ *    - Covers the overlay shell and integrated toolbar/tabs; `react-daily-review-footer.test.tsx` tests step/footer bridge transitions in detail.
+ * 4. Production Code Footprint:
+ *    - Zero test-only helpers or flags; cleans up DOM, store, and `window` bindings in `afterEach`.
+ */
+describe('React DailyReviewOverlay', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<div class="daily-review-overlay" id="daily-review-overlay"></div>';
+    resetDailyReviewStore();
+    window.t = (key: string, varsOrFallback?: Record<string, string | number> | string) => {
+      if (typeof varsOrFallback === 'object' && varsOrFallback && 'current' in varsOrFallback) {
+        return `Step ${varsOrFallback.current} of ${varsOrFallback.total}`;
+      }
+      return `tr:${key}`;
+    };
+  });
+
+  afterEach(() => {
+    cleanup();
+    resetDailyReviewStore();
+    delete window.__secretaryDailyReviewBridge;
+    delete window.DailyReviewController;
+    delete window.startDailyReviewForSelectedDate;
+    delete window.confirmQuitDailyReview;
+    delete window.switchStep5Tab;
+    delete window.t;
+    document.body.innerHTML = '';
+    vi.restoreAllMocks();
+  });
+
+  it('portals wizard shell, inline footer bridge, and empty imperative containers', () => {
+    render(<DailyReviewOverlay />);
+
+    const shell = document.getElementById('dr-shell');
+    expect(shell?.getAttribute('data-react-daily-review')).toBe('true');
+    expect(window.__secretaryDailyReviewBridge).toBeDefined();
+
+    expect(document.getElementById('dr-footer-bar')?.querySelector('[data-react-dr-footer="true"]')).not.toBeNull();
+    expect(document.getElementById('dr-step-date-select')?.classList.contains('active')).toBe(true);
+
+    for (const hostId of [
+      'stash-routing-grid',
+      'dr-planner-qa-content',
+      'dr-notes-to-review-list',
+      'dr-note-review-editor-container',
+      'dr-step5-editor-container',
+      'dr-ai-meeting-summaries-list',
+      'dr-ai-workstream-updates-list',
+      'dr-ai-suggestions-list',
+    ]) {
+      const host = document.getElementById(hostId);
+      expect(host).not.toBeNull();
+      expect(host?.children.length).toBe(0);
+    }
+
+    for (const hiddenId of [
+      'dr-batch-progress-container',
+      'dr-integrated-proposal-container',
+      'dr-tab-proposal-c',
+      'dr-integrated-tags-container',
+      'dr-integrated-questions-container',
+      'dr-integrated-feedback-drawer',
+      'dr-ai-loading',
+      'dr-ai-summary-title',
+      'dr-ai-summary-content',
+      'dr-workstream-sync-banner',
+      'dr-step5-tab-list',
+      'dr-step5-tab-workstreams',
+    ]) {
+      expect(document.getElementById(hiddenId)?.style.display).toBe('none');
+    }
+  });
+
+  it('dispatches header, step, format toolbar, integrated action, and Step 5 tab callbacks', () => {
+    const startGuidedTour = vi.fn();
+    const startBatchPerfectNotes = vi.fn();
+    const cancelBatchPerfectNotes = vi.fn();
+    const toggleStep3EditorPane = vi.fn();
+    const switchIntegratedTab = vi.fn();
+    const switchToRawEditor = vi.fn();
+    const formatProposal = vi.fn();
+    const applyIntegratedProposal = vi.fn();
+    const keepOriginalNote = vi.fn();
+    const toggleSuggestWorkstreams = vi.fn();
+
+    window.DailyReviewController = {
+      startGuidedTour,
+      startBatchPerfectNotes,
+      cancelBatchPerfectNotes,
+      toggleStep3EditorPane,
+      switchIntegratedTab,
+      switchToRawEditor,
+      formatProposal,
+      applyIntegratedProposal,
+      keepOriginalNote,
+      toggleSuggestWorkstreams,
+    };
+    window.confirmQuitDailyReview = vi.fn();
+    window.startDailyReviewForSelectedDate = vi.fn();
+    window.switchStep5Tab = vi.fn();
+
+    render(<DailyReviewOverlay />);
+
+    fireEvent.click(document.getElementById('btn-dr-guide')!);
+    expect(startGuidedTour).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(document.getElementById('btn-dr-quit')!);
+    expect(window.confirmQuitDailyReview).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(document.getElementById('btn-dr-start')!);
+    expect(window.startDailyReviewForSelectedDate).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(document.getElementById('btn-dr-batch-perfect')!);
+    expect(startBatchPerfectNotes).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(document.getElementById('btn-dr-step3-note-toggle')!);
+    expect(toggleStep3EditorPane).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(document.getElementById('dr-tab-proposal-b')!);
+    expect(switchIntegratedTab).toHaveBeenCalledWith('B');
+
+    fireEvent.click(document.getElementById('btn-dr-switch-raw-editor')!);
+    expect(switchToRawEditor).toHaveBeenCalledTimes(1);
+
+    const boldBtn = document.querySelector('#dr-integrated-format-toolbar .fmt-bold')!;
+    fireEvent.click(boldBtn);
+    expect(formatProposal).toHaveBeenCalledWith('bold');
+
+    fireEvent.click(document.getElementById('btn-dr-integrated-apply')!);
+    expect(applyIntegratedProposal).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(document.getElementById('btn-dr-integrated-keep-orig')!);
+    expect(keepOriginalNote).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(document.getElementById('dr-tab-workstream-updates')!);
+    expect(window.switchStep5Tab).toHaveBeenCalledWith('workstreams');
+
+    const toggleWs = document.getElementById('dr-toggle-suggest-ws') as HTMLInputElement;
+    fireEvent.click(toggleWs);
+    expect(toggleSuggestWorkstreams).toHaveBeenCalledWith(false);
+  });
+
+  it('assigns distinct localized tooltips across interactive buttons', () => {
+    render(<DailyReviewOverlay />);
+
+    for (const id of [
+      'btn-dr-guide',
+      'btn-dr-quit',
+      'btn-dr-start',
+      'btn-dr-batch-perfect',
+      'btn-dr-switch-raw-editor',
+      'btn-dr-integrated-decline',
+      'btn-dr-integrated-copy',
+      'btn-dr-integrated-keep-orig',
+      'btn-dr-integrated-apply',
+      'btn-dr-ai-cancel',
+      'dr-ws-sync-view-btn',
+    ]) {
+      const el = document.getElementById(id)!;
+      expect(el.title).toBeTruthy();
+      expect(el.title).not.toBe(el.textContent?.trim());
+    }
+  });
+});

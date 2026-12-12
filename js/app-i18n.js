@@ -661,27 +661,6 @@ function applyLocalizedUI() {
 
   syncLanguageSelector();
 
-  const drFormatToolbarPrefix = '#dr-integrated-format-toolbar';
-  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('underline')"]`, t('editor.underlineTooltip'));
-  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('h1set')"]`, t('editor.h1Tooltip'));
-  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('h2set')"]`, t('editor.h2Tooltip'));
-  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('h3')"]`, t('editor.h3Tooltip'));
-  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('bold')"]`, t('editor.boldTooltip'));
-  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('italic')"]`, t('editor.italicTooltip'));
-  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('strike')"]`, t('editor.strikeTooltip'));
-  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('mark')"]`, t('editor.highlightTooltip'));
-  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('code')"]`, t('editor.codeTooltip'));
-  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('codeblock')"]`, t('editor.codeblockTooltip'));
-  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('blockquote')"]`, t('editor.blockquoteTooltip'));
-  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('ul')"]`, t('editor.ulTooltip'));
-  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('ol')"]`, t('editor.olTooltip'));
-  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('checklist')"]`, t('editor.checklistTooltip'));
-  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('hr')"]`, t('editor.hrTooltip'));
-  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('link')"]`, t('editor.linkTooltip'));
-  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('table')"]`, t('editor.tableTooltip'));
-  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('math')"]`, t('editor.mathTooltip'));
-  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('clear')"]`, t('editor.clearFormattingTooltip') || 'Clear formatting');
-
   setElementTitle('#link-todo-inspector-btn', t('editor.linkTodoInspectorTooltip') || 'Link an existing task to this note');
 
   // Omnibar

@@ -27,9 +27,14 @@ const SPINNER_STYLE: React.CSSProperties = {
 };
 
 /**
- * React Daily Review wizard footer & step tracker portaling into #dr-footer-bar.
+ * React Daily Review wizard footer & step tracker.
+ * Portals into #dr-footer-bar unless `inline` is true (when rendered directly inside DailyReviewOverlay).
  */
-export function DailyReviewFooter(): React.ReactElement {
+export function DailyReviewFooter({
+  inline = false,
+}: {
+  inline?: boolean;
+} = {}): React.ReactElement {
   const footer = useDailyReviewFooterState();
   const { t } = useI18n();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -110,9 +115,8 @@ export function DailyReviewFooter(): React.ReactElement {
     }
   };
 
-  return (
-    <PortalSlot targetId="dr-footer-bar" clearOnMount>
-      <>
+  const content = (
+    <>
         <div className="dr-footer-left">
           <button
             type="button"
@@ -301,7 +305,16 @@ export function DailyReviewFooter(): React.ReactElement {
             {renderNextContent()}
           </button>
         </div>
-      </>
+    </>
+  );
+
+  if (inline) {
+    return content;
+  }
+
+  return (
+    <PortalSlot targetId="dr-footer-bar" clearOnMount>
+      {content}
     </PortalSlot>
   );
 }
