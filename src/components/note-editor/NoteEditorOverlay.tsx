@@ -14,6 +14,7 @@ import { NoteEditorMetadata } from './NoteEditorMetadata';
 import { NoteEditorBanners } from './NoteEditorBanners';
 import { NoteEditorToolbar } from './NoteEditorToolbar';
 import { NoteEditorBody } from './NoteEditorBody';
+import { OverlayPanel } from '../ui/OverlayPrimitives';
 
 const HOST_TARGET_IDS: Record<NoteEditorHost, string> = {
   overlay: 'note-edit-overlay',
@@ -61,12 +62,7 @@ function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactE
     : undefined;
 
   return (
-    <div
-      className="overlay-panel"
-      data-react-note-editor="true"
-      style={embeddedPanelStyle}
-      onClick={(e) => e.stopPropagation()}
-    >
+    <OverlayPanel dataAttrs={{ 'data-react-note-editor': 'true' }} style={embeddedPanelStyle}>
       <NoteEditorHeader />
       <div className="overlay-main-layout" style={embeddedMainLayoutStyle}>
         <div
@@ -129,7 +125,7 @@ function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactE
         {/* Right side panel for related notes and other sidecar content */}
         <div ref={initHiddenDisplay} id="overlay-right-panel" className="overlay-right-panel" />
       </div>
-    </div>
+    </OverlayPanel>
   );
 }
 

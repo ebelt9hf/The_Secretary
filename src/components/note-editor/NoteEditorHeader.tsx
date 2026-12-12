@@ -1,6 +1,7 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { initCollapsedMetaButton, initHiddenDisplay } from './noteEditorCallbacks';
+import { OverlayIconButton } from '../ui/OverlayPrimitives';
 
 /**
  * Top header bar of the Note Editor Overlay (`#overlay-header`).
@@ -111,11 +112,9 @@ export function NoteEditorHeader(): React.ReactElement {
           style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}
           onClick={(e) => e.stopPropagation()}
         >
-          <button
-            ref={initHiddenDisplay}
-            type="button"
+          <OverlayIconButton
+            buttonRef={initHiddenDisplay}
             id="overlay-edit-btn"
-            className="topbar-icon-btn overlay-icon-btn"
             onClick={() => window.enterOverlayEditMode?.()}
             title={t('editor.editNoteTooltip', 'Edit note')}
           >
@@ -133,13 +132,12 @@ export function NoteEditorHeader(): React.ReactElement {
               <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
               <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
             </svg>
-          </button>
+          </OverlayIconButton>
 
-          <button
-            ref={initHiddenDisplay}
-            type="button"
+          <OverlayIconButton
+            buttonRef={initHiddenDisplay}
             id="overlay-delete-note-btn"
-            className="topbar-icon-btn overlay-icon-btn overlay-icon-btn--danger"
+            variant="danger"
             onClick={() => window.deleteCurrentNote?.()}
             title={t('editor.deleteNoteTooltip', 'Delete note')}
           >
@@ -160,13 +158,11 @@ export function NoteEditorHeader(): React.ReactElement {
               <path d="M14 11v6" />
               <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
             </svg>
-          </button>
+          </OverlayIconButton>
 
-          <button
-            ref={initHiddenDisplay}
-            type="button"
+          <OverlayIconButton
+            buttonRef={initHiddenDisplay}
             id="overlay-validate-note-btn"
-            className="topbar-icon-btn overlay-icon-btn"
             onClick={() => window.DailyReviewController?.markCurrentNoteAsReviewed?.()}
             title={t('dailyreview.markReviewedTooltip', 'Validate note')}
           >
@@ -184,7 +180,7 @@ export function NoteEditorHeader(): React.ReactElement {
               <polyline points="20 6 9 17 4 12" />
             </svg>
             <span className="validate-note-label" />
-          </button>
+          </OverlayIconButton>
 
           <button
             type="button"
@@ -238,11 +234,9 @@ export function NoteEditorHeader(): React.ReactElement {
             </svg>
           </button>
 
-          <button
-            ref={initHiddenDisplay}
-            type="button"
+          <OverlayIconButton
+            buttonRef={initHiddenDisplay}
             id="overlay-newwindow-btn"
-            className="topbar-icon-btn overlay-icon-btn"
             onClick={() => window.openNoteInNewWindow?.()}
             title={t('editor.openInNewWindowTooltip', 'Open in new window')}
           >
@@ -261,12 +255,11 @@ export function NoteEditorHeader(): React.ReactElement {
               <polyline points="15 3 21 3 21 9" />
               <line x1="10" y1="14" x2="21" y2="3" />
             </svg>
-          </button>
+          </OverlayIconButton>
 
-          <button
-            type="button"
+          <OverlayIconButton
             id="overlay-close-note-btn"
-            className="topbar-icon-btn overlay-icon-btn overlay-icon-btn--close"
+            variant="close"
             onClick={() => window.closeNoteOverlay?.(true)}
             title={t('editor.closeTooltip', 'Close (ESC)')}
           >
@@ -284,7 +277,7 @@ export function NoteEditorHeader(): React.ReactElement {
               <line x1="18" y1="6" x2="6" y2="18" />
               <line x1="6" y1="6" x2="18" y2="18" />
             </svg>
-          </button>
+          </OverlayIconButton>
         </div>
       </div>
     </div>

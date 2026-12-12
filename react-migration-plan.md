@@ -32,13 +32,13 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
 - [ ] 1.8 Use `ModalHeader` / `ModalCloseButton` for all remaining `<h2>` titles and `overlay-close-btn` copies
   - [x] 1.8a Hand-rolled close buttons in `TrashBinModal`, `QuickStashModal`, `KnowledgeGraphModal` -> `ModalCloseButton`
   - [ ] 1.8b Remaining ~20 `<h2>` headers -> `ModalHeader` (headers are heterogeneous: refs, ids, colors; needs per-modal visual check)
-  - [ ] 1.8c `overlay-close-btn` copies (done together with 1.11)
+  - [x] 1.8c `overlay-close-btn` copies (done with 1.11)
 - [x] 1.9 Add `role="dialog"`, `aria-modal`, focus trap to `Modal` (`useFocusTrap`: initial focus, Tab wrap, focus restore)
 - [ ] 1.10 Variants: `ConfirmModal`, `FormModal`, `PasswordPromptModal`
   - [x] 1.10a `ConfirmModal` + `DialogButton` (`ui/ConfirmModal.tsx`), used by the 4 `AccountModals` dialogs
   - [ ] 1.10b Apply `ConfirmModal`/`DialogButton` to confirm-style dialogs in `CloudSyncModals` / `WorkspaceModals`
   - [ ] 1.10c `FormModal`, `PasswordPromptModal`
-- [ ] 1.11 `OverlayPanel` / `OverlayHeader` / `OverlayIconButton` for `TodoEditOverlay`, `TodoMatrixPickerModal`, `NoteEditorOverlay`/`NoteEditorHeader`
+- [x] 1.11 `OverlayPanel` / `OverlayCloseButton` / `OverlayIconButton` (`ui/OverlayPrimitives.tsx`) used by `TodoEditOverlay`, `TodoMatrixPickerModal`, `NoteEditorOverlay`; 5 of 7 `NoteEditorHeader` icon buttons migrated (share/history keep an inline style; migrate with a `style` prop later). `OverlayHeader` deliberately not extracted: the three headers differ too much
 - [x] 1.12 Split `CloudSyncModals.tsx` (3.1k lines) into one file per modal (`modals/cloud-sync/*.tsx`, 8 files; `CloudSyncModals` is now a 28-line aggregator). Largest remaining: `CloudSyncSetupModal` (1.7k lines) -> split into wizard steps later
 
 ## Phase 2 – Legacy-built modals and dialogs to React
@@ -80,3 +80,4 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
 - 2026-12-12: 1.8a and 1.9 done (6 new unit tests; Knowledge Graph test updated: close button accessible name is now "Close dialog"). Verified: tsc, 1805 unit tests, build, E2E 24/24.
 - 2026-12-12: 1.10a done. `ConfirmModal`/`DialogButton` added (2 unit tests); `AccountModals` rewritten on top of them (~170 fewer lines). Verified: tsc, 1807 unit tests, build, E2E 24/24.
 - 2026-12-12: 1.12 done. Mechanical split, no behavior change. Verified: tsc, 1807 unit tests, build, E2E 24/24.
+- 2026-12-12: 1.11 and 1.8c done (4 new unit tests). Verified: tsc, 1811 unit tests, build, E2E 24/24.
