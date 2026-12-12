@@ -31,7 +31,6 @@
 .sl-badge-q3 { background: color-mix(in srgb, #6366f1 14%, var(--card-bg)); color: #6366f1; border: 1px solid color-mix(in srgb, #6366f1 30%, transparent); }
 .sl-badge-q4 { background: color-mix(in srgb, #14b8a6 14%, var(--card-bg)); color: #14b8a6; border: 1px solid color-mix(in srgb, #14b8a6 30%, transparent); }
 
-
 /* ── Layout Panels ── */
 .planner-sidebar-left {
   width: clamp(220px, 22vw, 300px);
@@ -1110,7 +1109,6 @@ body[data-theme='dark'] .planner-day-col.planner-day-gap {
   box-shadow: 0 4px 18px color-mix(in srgb, var(--text-muted) 25%, transparent);
 }
 
-
 .planner-event-title {
   font-weight: 700;
   font-size: 0.78rem;
@@ -1264,12 +1262,6 @@ body[data-theme='dark'] .planner-day-col.planner-day-gap {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.planner-ooo-allday-banner .ooo-banner-range {
-  font-size: 0.7rem;
-  opacity: 0.7;
-  white-space: nowrap;
-}
-
 
 .planner-event-card.event-custom,
 .planner-event-card.event-personal {
@@ -1686,7 +1678,6 @@ body[data-theme='dark'] .planner-day-col.planner-day-gap {
   }
 }
 
-
 /* ── Inspector Right Sidebar ── */
 .planner-inspector-title {
   font-weight: 700;
@@ -1722,7 +1713,6 @@ body[data-theme='dark'] .planner-day-col.planner-day-gap {
   grid-column: span 2;
   width: 100%;
 }
-
 
 .planner-inspector-action-btn {
   width: 100%;
@@ -2228,92 +2218,7 @@ body.planner-cloning * {
   cursor: crosshair !important;
 }
 
-
-
 /* ── Overlay: Planner Blocks Info Bar ── */
-.overlay-planner-blocks-wrap {
-  flex-shrink: 0;
-  margin: 0 1rem 0.4rem 1rem;
-  border-radius: var(--radius-md);
-  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
-  background: color-mix(in srgb, var(--accent) 5%, var(--card-bg));
-  overflow: hidden;
-}
-
-.overlay-planner-blocks-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: .45rem .9rem;
-  cursor: pointer;
-  user-select: none;
-  transition: background var(--transition);
-  min-height: 36px;
-  gap: .5rem;
-}
-
-.overlay-planner-blocks-header:hover {
-  background: color-mix(in srgb, var(--accent) 8%, var(--card-bg));
-}
-
-.overlay-planner-blocks-title-preview {
-  font-size: .82rem;
-  font-weight: 600;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  flex: 1;
-}
-
-.overlay-planner-blocks-header-right {
-  display: flex;
-  align-items: center;
-  gap: .35rem;
-  flex-shrink: 0;
-}
-
-.overlay-planner-blocks-toggle-hint {
-  font-size: .65rem;
-  text-transform: uppercase;
-  letter-spacing: .06em;
-  color: var(--text-muted);
-  font-weight: 600;
-}
-
-.overlay-planner-blocks-chevron {
-  font-size: .9rem;
-  color: var(--text-muted);
-  transition: transform 0.25s ease;
-  display: inline-block;
-  line-height: 1;
-}
-
-.overlay-planner-blocks-chevron.collapsed {
-  transform: rotate(-90deg);
-}
-
-.overlay-planner-blocks-body {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  flex-wrap: wrap;
-  padding: 0.35rem 0.75rem;
-  font-size: 0.75rem;
-}
-
-.overlay-planner-blocks-wrap.collapsed .overlay-planner-blocks-body {
-  max-height: 0;
-  padding-top: 0;
-  padding-bottom: 0;
-  margin-bottom: 0;
-  overflow: hidden;
-  border-top: none;
-}
-
-.overlay-planner-blocks-wrap.collapsed .overlay-planner-blocks {
-  display: none;
-}
 
 .overlay-planner-blocks {
   display: flex;
@@ -2321,15 +2226,6 @@ body.planner-cloning * {
   gap: 0.6rem;
   flex-wrap: wrap;
   width: 100%;
-}
-
-.opb-label {
-  font-weight: 700;
-  color: var(--accent);
-  white-space: nowrap;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
 }
 
 .opb-chips {
@@ -3176,10 +3072,6 @@ body.planner-cloning * {
 }
 
 /* Multi-select active highlight */
-.planner-event-card.selected-multi {
-  outline: 2px solid var(--accent) !important;
-  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 50%, transparent) !important;
-}
 
 /* ── 150 Points Usability & Smoothness Enhancements ── */
 
@@ -4352,6 +4244,4 @@ body[data-theme='dark'] .planner-empty-slot::before {
   font-size: 0.85rem;
   color: var(--text);
 }
-
-
 

@@ -657,12 +657,7 @@ body[data-theme='dark'] .todo-overlay-panel {
   align-items: center;
   gap: 0.6rem;
 }
-.overlay-header-title {
-  font-size: 1rem;
-  font-weight: 700;
-  color: var(--text);
-  letter-spacing: 0.01em;
-}
+
 .todo-view-body, .todo-edit-body {
   padding: 1.2rem 1.4rem;
   display: flex;
@@ -1032,146 +1027,11 @@ body[data-theme='dark'] select option {
   box-sizing: border-box;
 }
 
-.eisenhower-grid-wrapper {
-  display: grid;
-  grid-template-columns: 32px 1fr 1fr;
-  grid-template-rows: 28px 1fr 1fr;
-  gap: 0.75rem;
-  flex: 1;
-  min-height: 520px;
-  transition: grid-template-columns 0.3s cubic-bezier(0.4, 0, 0.2, 1), grid-template-rows 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
 /* Axis Labels */
-.eisenhower-axis-corner { grid-column: 1; grid-row: 1; }
-.eisenhower-axis-col {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  background: var(--card-bg-alt);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--card-border);
-  cursor: pointer;
-  user-select: none;
-  transition: all 0.2s ease;
-}
-.eisenhower-axis-col:hover {
-  background: color-mix(in srgb, var(--accent) 12%, var(--card-bg-alt));
-  color: var(--accent);
-}
-.eisenhower-axis-col.urgent { grid-column: 2; grid-row: 1; border-bottom: 2px solid #ef4444; }
-.eisenhower-axis-col.not-urgent { grid-column: 3; grid-row: 1; border-bottom: 2px solid #f59e0b; }
-
-.eisenhower-axis-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  background: var(--card-bg-alt);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--card-border);
-  padding: 0.25rem 0;
-  cursor: pointer;
-  user-select: none;
-  transition: all 0.2s ease;
-}
-.eisenhower-axis-row:hover {
-  background: color-mix(in srgb, var(--accent) 12%, var(--card-bg-alt));
-  color: var(--accent);
-}
-.eisenhower-axis-row.important { grid-column: 1; grid-row: 2; border-left: 2px solid #ef4444; }
-.eisenhower-axis-row.not-important { grid-column: 1; grid-row: 3; border-left: 2px solid #6366f1; }
-
-.axis-collapse-btn {
-  font-size: 0.8rem;
-  opacity: 0.75;
-  font-weight: 900;
-}
 
 /* Quadrant Lanes */
-.sl-lane.eisenhower-lane {
-  border-radius: var(--radius-lg);
-  display: flex;
-  flex-direction: column;
-  padding: 0.6rem;
-  background: var(--todo-lane-bg);
-  border: 1px solid var(--todo-lane-border);
-  transition: all 0.25s ease;
-  min-height: 220px;
-}
-
-.eisenhower-lane-q1 {
-  --todo-lane-bg: color-mix(in srgb, #ef4444 8%, var(--card-bg));
-  --todo-lane-border: rgba(239, 68, 68, 0.25);
-  --todo-lane-accent: #ef4444;
-}
-.eisenhower-lane-q2 {
-  --todo-lane-bg: color-mix(in srgb, #f59e0b 8%, var(--card-bg));
-  --todo-lane-border: rgba(245, 158, 11, 0.25);
-  --todo-lane-accent: #f59e0b;
-}
-.eisenhower-lane-q3 {
-  --todo-lane-bg: color-mix(in srgb, #6366f1 8%, var(--card-bg));
-  --todo-lane-border: rgba(99, 102, 241, 0.25);
-  --todo-lane-accent: #6366f1;
-}
-.eisenhower-lane-q4 {
-  --todo-lane-bg: color-mix(in srgb, #14b8a6 8%, var(--card-bg));
-  --todo-lane-border: rgba(20, 184, 166, 0.25);
-  --todo-lane-accent: #14b8a6;
-}
-
-body[data-theme='dark'] .eisenhower-lane-q1 {
-  --todo-lane-bg: rgba(239, 68, 68, 0.12);
-  --todo-lane-border: rgba(239, 68, 68, 0.35);
-  --todo-lane-accent: #f87171;
-}
-body[data-theme='dark'] .eisenhower-lane-q2 {
-  --todo-lane-bg: rgba(245, 158, 11, 0.12);
-  --todo-lane-border: rgba(245, 158, 11, 0.35);
-  --todo-lane-accent: #fbbf24;
-}
-body[data-theme='dark'] .eisenhower-lane-q3 {
-  --todo-lane-bg: rgba(99, 102, 241, 0.12);
-  --todo-lane-border: rgba(99, 102, 241, 0.35);
-  --todo-lane-accent: #818cf8;
-}
-body[data-theme='dark'] .eisenhower-lane-q4 {
-  --todo-lane-bg: rgba(20, 184, 166, 0.12);
-  --todo-lane-border: rgba(20, 184, 166, 0.35);
-  --todo-lane-accent: #34d399;
-}
-
-.sl-lane.eisenhower-lane.collapsed {
-  min-height: 44px !important;
-  height: 44px !important;
-  overflow: hidden;
-  cursor: pointer;
-}
 
 /* Vertical Collapsed Lane Header (for collapsed column) */
-.sl-lane.eisenhower-lane.axis-col-collapsed {
-  padding: 0.5rem 0.2rem !important;
-  cursor: pointer !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  min-height: auto !important;
-  overflow: hidden !important;
-}
 
 .sl-lane-header-vertical {
   display: flex;
@@ -1205,16 +1065,6 @@ body[data-theme='dark'] .eisenhower-lane-q4 {
 }
 
 /* Horizontal Collapsed Lane Header (for collapsed row) */
-.sl-lane.eisenhower-lane.axis-row-collapsed {
-  padding: 0.35rem 0.6rem !important;
-  cursor: pointer !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  min-height: 44px !important;
-  height: 44px !important;
-  overflow: hidden !important;
-}
 
 .sl-lane-header-horizontal {
   display: flex;
@@ -1240,21 +1090,6 @@ body[data-theme='dark'] .eisenhower-lane-q4 {
   font-size: 0.75rem;
   font-weight: 600;
   opacity: 0.8;
-}
-
-.sl-lane.eisenhower-lane-q1 { grid-column: 2; grid-row: 2; }
-.sl-lane.eisenhower-lane-q2 { grid-column: 3; grid-row: 2; }
-.sl-lane.eisenhower-lane-q3 { grid-column: 2; grid-row: 3; }
-.sl-lane.eisenhower-lane-q4 { grid-column: 3; grid-row: 3; }
-
-.eisenhower-lane .sl-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  align-content: flex-start;
-  gap: 0.55rem;
-  flex: 1;
-  overflow-y: auto;
-  padding: 0.25rem;
 }
 
 /* Star Toggle & High Priority Animation */
@@ -1445,19 +1280,6 @@ body[data-theme='dark'] .todo-delegate-select {
   100% { background: color-mix(in srgb, var(--accent) 14%, var(--card-bg)); }
 }
 
-.eisenhower-lane .sl-cards {
-  min-height: 80px;
-}
-
-.axis-collapse-btn {
-  min-width: 24px;
-  min-height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px;
-}
-
 @media (max-width: 860px) {
   .eisenhower-grid-wrapper {
     grid-template-columns: 1fr;
@@ -1495,45 +1317,6 @@ body[data-theme='dark'] .todo-delegate-select {
   padding: 0.15rem 0.2rem;
   width: 100%;
   box-sizing: border-box;
-}
-
-.eisenhower-view-switcher {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  background: var(--card-bg-alt, rgba(0, 0, 0, 0.05));
-  padding: 3px;
-  border-radius: var(--radius-md, 8px);
-  border: 1px solid var(--card-border);
-}
-
-.eisenhower-switch-btn {
-  font-size: 0.76rem;
-  font-weight: 600;
-  padding: 0 12px;
-  height: 32px;
-  min-height: 32px !important;
-  border-radius: var(--radius-sm, 6px);
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.eisenhower-switch-btn:hover {
-  color: var(--text);
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-}
-
-.eisenhower-switch-btn.active {
-  background: var(--card-bg);
-  color: var(--accent);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
-  font-weight: 700;
 }
 
 .eisenhower-toolbar-actions {
@@ -1701,17 +1484,6 @@ body[data-theme='dark'] .todo-delegate-select {
   background: radial-gradient(circle at center, color-mix(in srgb, var(--accent) 6%, transparent) 0%, transparent 70%);
 }
 
-.eisenhower-graph-grid-lines {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.35;
-  background-image: 
-    linear-gradient(to right, color-mix(in srgb, var(--card-border) 80%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--card-border) 80%, transparent) 1px, transparent 1px);
-  background-size: 10% 10%;
-}
-
 .eisenhower-svg-grid {
   position: absolute;
   inset: 0;
@@ -1721,69 +1493,9 @@ body[data-theme='dark'] .todo-delegate-select {
   color: var(--text);
 }
 
-.quadrant-svg-rect {
-  cursor: pointer;
-  transition: fill-opacity 0.25s ease;
-}
-
-.quadrant-svg-rect:hover {
-  fill-opacity: 0.24 !important;
-}
-
 /* Watermark Corner Badges */
-.eisenhower-quadrant-watermark {
-  position: absolute;
-  font-size: 0.85rem;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  opacity: 0.85;
-  transition: opacity 0.2s ease, transform 0.2s ease;
-  z-index: 3;
-  padding: 4px 10px;
-  border-radius: var(--radius-sm, 6px);
-  background: color-mix(in srgb, var(--card-bg) 80%, transparent);
-  border: 1px solid color-mix(in srgb, var(--card-border) 60%, transparent);
-  backdrop-filter: blur(4px);
-}
-
-.eisenhower-quadrant-watermark:hover {
-  opacity: 1;
-  transform: scale(1.04);
-}
-
-.eisenhower-quadrant-watermark.q2-corner { top: 5%; left: 5%; }
-.eisenhower-quadrant-watermark.q1-corner { top: 5%; right: 5%; }
-.eisenhower-quadrant-watermark.q4-corner { bottom: 5%; left: 5%; }
-.eisenhower-quadrant-watermark.q3-corner { bottom: 5%; right: 5%; }
-
-.eisenhower-quadrant-count {
-  font-size: 0.75rem;
-  opacity: 0.75;
-}
 
 /* Axes & Crosshairs */
-.eisenhower-axis-x {
-  position: absolute;
-  top: 50%; left: 0; right: 0;
-  height: 2px;
-  background: color-mix(in srgb, var(--accent) 30%, var(--card-border));
-  z-index: 1;
-  pointer-events: none;
-}
-
-.eisenhower-axis-y {
-  position: absolute;
-  left: 50%; top: 0; bottom: 0;
-  width: 2px;
-  background: color-mix(in srgb, var(--accent) 30%, var(--card-border));
-  z-index: 1;
-  pointer-events: none;
-}
-
-
 
 /* Interactive Scatter Dots (Guaranteed 100% Perfect Circular Dots) */
 /* Intro Help Banner at Top of Eisenhower Matrix */
@@ -2106,7 +1818,6 @@ body[data-theme='dark'] .todo-delegate-select {
   transition: none !important;
 }
 
-
 /* Integrated Translucent Glassmorphic Axis Pills */
 .eisenhower-axis-pill-left,
 .eisenhower-axis-pill-right,
@@ -2231,70 +1942,6 @@ body[data-theme='dark'] .todo-delegate-select {
   opacity: 1 !important;
   visibility: visible !important;
   transform: scale(1) !important;
-}
-
-.eisenhower-tooltip-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-
-.eisenhower-tooltip-star-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 1rem;
-  padding: 0 2px;
-  color: var(--text-muted);
-  line-height: 1;
-  pointer-events: auto !important;
-  transition: transform 0.15s ease;
-}
-
-.eisenhower-tooltip-star-btn:hover {
-  transform: scale(1.25);
-  color: #f59e0b;
-}
-
-.eisenhower-tooltip-title {
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: var(--text, #ffffff);
-  word-break: break-word;
-  line-height: 1.35;
-  margin-bottom: 4px;
-}
-
-.eisenhower-tooltip-meta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.74rem;
-  color: var(--text-muted, #94a3b8);
-  margin-top: 4px;
-}
-
-.eisenhower-tooltip-hint {
-  font-size: 0.68rem;
-  color: var(--accent, #818cf8);
-  font-weight: 600;
-  border-top: 1px solid color-mix(in srgb, var(--card-border, rgba(255, 255, 255, 0.12)) 60%, transparent);
-  padding-top: 6px;
-  margin-top: 6px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.eisenhower-cluster-badge-inline {
-  font-size: 0.68rem;
-  font-weight: 700;
-  background: color-mix(in srgb, var(--dot-accent, var(--accent)) 20%, transparent);
-  color: var(--dot-accent, var(--accent));
-  padding: 1px 6px;
-  border-radius: 999px;
 }
 
 /* Integrated Background Quadrant Watermarks (Matching Reference Diagram) */
@@ -4018,5 +3665,4 @@ body[data-theme='dark'] .gantt-hover-card {
   background: color-mix(in srgb, var(--accent) 8%, var(--card-bg));
   transform: translateX(2px);
 }
-
 
