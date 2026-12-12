@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, cleanup, renderHook } from '@testing-library/react';
 import { useOverlayLifecycle } from '../../src/hooks/useOverlayLifecycle';
+import { act } from '@testing-library/react';
 import { Modal, ModalBody, ModalFooter } from '../../src/components/ui/Modal';
 
 /**
@@ -185,5 +186,96 @@ describe('Modal shell', () => {
     const footers = host.querySelectorAll('.modal-actions');
     expect((footers[0] as HTMLElement).className).toBe('modal-actions sc-modal-actions-end');
     expect((footers[1] as HTMLElement).className).toBe('modal-actions');
+  });
+});
+
+describe('Modal accessibility and focus trap', () => {
+  let host: HTMLElement;
+  let opener: HTMLButtonElement;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    host = addHost('a11y-overlay');
+    opener = document.createElement('button');
+    document.body.appendChild(opener);
+    opener.focus();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    host.remove();
+    opener.remove();
+  });
+
+  function renderOpen(open = true) {
+    return render(
+      <Modal slotId="a11y-overlay" isOpen={open} onClose={vi.fn()} ariaLabelledBy="ttl">
+        <h2 id="ttl">T</h2>
+        <button id="first">first</button>
+        <button id="mid">mid</button>
+        <button id="last">last</button>
+      </Modal>,
+    );
+  }
+
+  it('exposes role=dialog and aria-modal=true on the panel', () => {
+    renderOpen(false);
+    const panel = host.querySelector('.modal') as HTMLElement;
+    expect(panel.getAttribute('role')).toBe('dialog');
+    expect(panel.getAttribute('aria-modal')).toBe('true');
+  });
+
+  it('moves focus to the first focusable element when opened', () => {
+    renderOpen();
+    act(() => {
+      vi.runAllTimers();
+    });
+    expect(document.activeElement?.id).toBe('first');
+  });
+
+  it('does not steal focus when an element inside the panel is already focused', () => {
+    renderOpen();
+    (host.querySelector('#mid') as HTMLElement).focus();
+    act(() => {
+      vi.runAllTimers();
+    });
+    expect(document.activeElement?.id).toBe('mid');
+  });
+
+  it('wraps Tab from the last element to the first and Shift+Tab from the first to the last', () => {
+    renderOpen();
+    act(() => {
+      vi.runAllTimers();
+    });
+    (host.querySelector('#last') as HTMLElement).focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(document.activeElement?.id).toBe('first');
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement?.id).toBe('last');
+  });
+
+  it('pulls focus back into the panel when Tab is pressed from outside it', () => {
+    renderOpen();
+    act(() => {
+      vi.runAllTimers();
+    });
+    opener.focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(document.activeElement?.id).toBe('first');
+  });
+
+  it('restores focus to the previously focused element when closed', () => {
+    const { rerender } = renderOpen();
+    act(() => {
+      vi.runAllTimers();
+    });
+    expect(document.activeElement?.id).toBe('first');
+    rerender(
+      <Modal slotId="a11y-overlay" isOpen={false} onClose={vi.fn()}>
+        <button id="first">first</button>
+      </Modal>,
+    );
+    expect(document.activeElement).toBe(opener);
   });
 });

@@ -122,7 +122,7 @@ describe('React Knowledge Graph Modal (src/components/KnowledgeGraphModal.tsx)',
       openKnowledgeGraph();
     });
 
-    const closeBtn = screen.getByRole('button', { name: 'Close' });
+    const closeBtn = screen.getByRole('button', { name: 'Close dialog' });
     fireEvent.click(closeBtn);
 
     const overlay = document.getElementById('modal-knowledge-graph')!;

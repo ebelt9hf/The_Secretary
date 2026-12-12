@@ -1,6 +1,7 @@
 import React from 'react';
 import { PortalSlot } from '../PortalSlot';
 import { useOverlayLifecycle } from '../../hooks/useOverlayLifecycle';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 export type ModalSize = 'sm' | 'md' | 'lg';
 
@@ -43,6 +44,7 @@ export function Modal({
   children,
 }: ModalProps): React.ReactElement {
   useOverlayLifecycle(slotId, isOpen, onClose);
+  useFocusTrap(slotId, isOpen);
 
   const sizeStyle: React.CSSProperties = size
     ? { maxWidth: SIZE_MAX_WIDTH[size], width: '90%' }
@@ -53,6 +55,8 @@ export function Modal({
       <div
         className={className ? `modal ${className}` : 'modal'}
         style={{ ...sizeStyle, ...style }}
+        role="dialog"
+        aria-modal="true"
         aria-labelledby={ariaLabelledBy}
         {...dataAttrs}
       >

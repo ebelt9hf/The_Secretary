@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect } from 'react';
 import { Modal } from './ui/Modal';
+import { ModalCloseButton } from './ui/ModalPrimitives';
 import { useOverlayLifecycle } from '../hooks/useOverlayLifecycle';
 import { useI18n } from '../bridge/useI18n';
 import {
@@ -142,28 +143,7 @@ export function TrashBinModal(): React.ReactElement {
           </svg>
           <span>{t('trash.modalTitle', 'Trash Bin')}</span>
         </h2>
-        <button
-          type="button"
-          className="btn btn-secondary modal-close-icon-btn"
-          onClick={handleClose}
-          title={t('common.closeTooltip', 'Close dialog')}
-          aria-label={t('common.close', 'Close')}
-        >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
-        </button>
+        <ModalCloseButton onClick={handleClose} title={t('common.closeTooltip', 'Close dialog')} />
       </div>
 
       <div

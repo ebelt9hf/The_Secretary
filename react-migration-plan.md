@@ -30,7 +30,10 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
 - [x] 1.6 Migrate `KnowledgeGraphModal` to hook (keeps its custom body)
 - [x] 1.7 Migrate remaining `PortalSlot` modals' shells to `<Modal>` (24 shells in `WorkspaceModals`, `CloudSyncModals`, `RefactorModals`, `AccountModals`; intentionally left: empty imperative `modal-attach-context` and non-`.modal` `note-image-lightbox`)
 - [ ] 1.8 Use `ModalHeader` / `ModalCloseButton` for all remaining `<h2>` titles and `overlay-close-btn` copies
-- [ ] 1.9 Add `role="dialog"`, `aria-modal`, focus trap to `Modal`
+  - [x] 1.8a Hand-rolled close buttons in `TrashBinModal`, `QuickStashModal`, `KnowledgeGraphModal` -> `ModalCloseButton`
+  - [ ] 1.8b Remaining ~20 `<h2>` headers -> `ModalHeader` (headers are heterogeneous: refs, ids, colors; needs per-modal visual check)
+  - [ ] 1.8c `overlay-close-btn` copies (done together with 1.11)
+- [x] 1.9 Add `role="dialog"`, `aria-modal`, focus trap to `Modal` (`useFocusTrap`: initial focus, Tab wrap, focus restore)
 - [ ] 1.10 Variants: `ConfirmModal`, `FormModal`, `PasswordPromptModal`
 - [ ] 1.11 `OverlayPanel` / `OverlayHeader` / `OverlayIconButton` for `TodoEditOverlay`, `TodoMatrixPickerModal`, `NoteEditorOverlay`/`NoteEditorHeader`
 - [ ] 1.12 Split `CloudSyncModals.tsx` (3.1k lines) into one file per modal
@@ -71,3 +74,4 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
   Verified: translations check OK, `npm run test:unit` 163 files / 1799 tests pass, `npm run build` OK, `tsc` clean,
   `npm run test:e2e` 24/24 pass. Note: E2E needs localhost access (blocked in the sandbox; run unsandboxed).
 - 2026-12-12: 1.7 done. 24 modal shells now use `<Modal>`. Verified: tsc, 1799 unit tests, build, E2E 24/24.
+- 2026-12-12: 1.8a and 1.9 done (6 new unit tests; Knowledge Graph test updated: close button accessible name is now "Close dialog"). Verified: tsc, 1805 unit tests, build, E2E 24/24.
