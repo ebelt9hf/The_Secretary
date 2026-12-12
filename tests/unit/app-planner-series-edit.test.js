@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { readScriptWithCompanions } from '../helpers/load-globals.js';
 
 describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
   beforeEach(() => {
@@ -112,7 +113,7 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
   });
 
   function loadPlannerModule() {
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    const plannerCode = readScriptWithCompanions('js/app-planner.js');
     const exports = new Function(`
       ${plannerCode}
       return {
@@ -874,7 +875,7 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
   });
 
   it('openCreateWorkstreamModal pre-fills topicName, scope and tags from initialData', () => {
-    const collabCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-collab.js'), 'utf8');
+    const collabCode = readScriptWithCompanions('js/app-collab.js');
     const loadCollab = new Function('window', 'document', `
       ${collabCode}
       return { openCreateWorkstreamModal };

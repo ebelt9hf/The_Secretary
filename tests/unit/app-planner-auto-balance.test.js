@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { readScriptWithCompanions } from '../helpers/load-globals.js';
 
 describe('PlannerScheduler Future Slot and Auto-Balance', () => {
   let PlannerScheduler;
@@ -9,7 +10,7 @@ describe('PlannerScheduler Future Slot and Auto-Balance', () => {
   let formatLocalDateValue;
 
   beforeEach(() => {
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    const plannerCode = readScriptWithCompanions('js/app-planner.js');
 
     const fn = new Function(`
       window.plannerEvents = [];

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { readScriptWithCompanions } from '../helpers/load-globals.js';
 
 describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   beforeEach(() => {
@@ -85,7 +86,7 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('locks editor and summary and auto-collapses metadata when refactor lock state is true', () => {
-    const appLlmCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-llm.js'), 'utf8');
+    const appLlmCode = readScriptWithCompanions('js/app-llm.js');
     const funcMatch = appLlmCode.match(/setRefactorLockState\(locked\)\s*\{([\s\S]*?)\n  \},/);
     expect(funcMatch).toBeTruthy();
 
@@ -116,7 +117,7 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('updates title preview without calendar emojis and omits group tag when workstream is present', () => {
-    const appOverlayCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-overlay.js'), 'utf8');
+    const appOverlayCode = readScriptWithCompanions('js/app-overlay.js');
     const previewMatch = appOverlayCode.match(/function _updateMetaTitlePreview\(\)\s*\{([\s\S]*?)\n\}/);
     expect(previewMatch).toBeTruthy();
 
@@ -143,7 +144,7 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('renders main block chip in row 2 and associated blocks in row 6', () => {
-    const appOverlayCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-overlay.js'), 'utf8');
+    const appOverlayCode = readScriptWithCompanions('js/app-overlay.js');
     const renderBlocksMatch = appOverlayCode.match(/function _renderPlannerBlocksForNote\(noteId\)\s*\{([\s\S]*?)\n\}\n\nfunction _renderInspectorBlocAssociatedNotesSection/);
     expect(renderBlocksMatch).toBeTruthy();
 
@@ -169,7 +170,7 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('hides associated blocks row when note has no associated blocks', () => {
-    const appOverlayCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-overlay.js'), 'utf8');
+    const appOverlayCode = readScriptWithCompanions('js/app-overlay.js');
     const renderBlocksMatch = appOverlayCode.match(/function _renderPlannerBlocksForNote\(noteId\)\s*\{([\s\S]*?)\n\}\n\nfunction _renderInspectorBlocAssociatedNotesSection/);
     expect(renderBlocksMatch).toBeTruthy();
 
@@ -188,7 +189,7 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('assigns note to workstream and auto-fills group, major, topic tags from first selection group', async () => {
-    const appOverlayCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-overlay.js'), 'utf8');
+    const appOverlayCode = readScriptWithCompanions('js/app-overlay.js');
     const assignMatch = appOverlayCode.match(/async function assignNoteToWorkstream\(wsName\)\s*\{([\s\S]*?)\n\}\nwindow\.assignNoteToWorkstream/);
     expect(assignMatch).toBeTruthy();
 
@@ -286,7 +287,7 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('detects multiple workstreams hit by tag selections and selection rules', () => {
-    const appOverlayCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-overlay.js'), 'utf8');
+    const appOverlayCode = readScriptWithCompanions('js/app-overlay.js');
     const detailsMatch = appOverlayCode.match(/function detectWorkstreamDetailsForNote\(note = currentNote, liveTags = null\)\s*\{([\s\S]*?)\n\}\nwindow\.detectWorkstreamDetailsForNote/);
     const detectMatch = appOverlayCode.match(/function detectWorkstreamsForNote\(note = currentNote, liveTags = null\)\s*\{([\s\S]*?)\n\}\nwindow\.detectWorkstreamsForNote/);
     expect(detailsMatch).toBeTruthy();
@@ -339,7 +340,7 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('renders auto-matched workstream chips without clear buttons and with selection group tooltips', () => {
-    const appOverlayCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-overlay.js'), 'utf8');
+    const appOverlayCode = readScriptWithCompanions('js/app-overlay.js');
     const popMatch = appOverlayCode.match(/function populateWorkstreamEditor\(note = currentNote\)\s*\{([\s\S]*?)\n\}\nwindow\.populateWorkstreamEditor/);
     const fmtMatch = appOverlayCode.match(/function formatSelectionGroupForTooltip\(rule\)\s*\{([\s\S]*?)\n\}\nwindow\.formatSelectionGroupForTooltip/);
     expect(popMatch).toBeTruthy();
@@ -395,7 +396,7 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('removes workstream from note and updates workstream string in removeWorkstreamFromNote', async () => {
-    const appOverlayCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-overlay.js'), 'utf8');
+    const appOverlayCode = readScriptWithCompanions('js/app-overlay.js');
     const removeMatch = appOverlayCode.match(/async function removeWorkstreamFromNote\(wsName\)\s*\{([\s\S]*?)\n\}\nwindow\.removeWorkstreamFromNote/);
     expect(removeMatch).toBeTruthy();
 
@@ -421,7 +422,7 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('matches workstreams via wildcards, mapped tags, and associated notes', () => {
-    const appOverlayCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-overlay.js'), 'utf8');
+    const appOverlayCode = readScriptWithCompanions('js/app-overlay.js');
     const detailsMatch = appOverlayCode.match(/function detectWorkstreamDetailsForNote\(note = currentNote, liveTags = null\)\s*\{([\s\S]*?)\n\}\nwindow\.detectWorkstreamDetailsForNote/);
     const detectMatch = appOverlayCode.match(/function detectWorkstreamsForNote\(note = currentNote, liveTags = null\)\s*\{([\s\S]*?)\n\}\nwindow\.detectWorkstreamsForNote/);
     expect(detailsMatch).toBeTruthy();
@@ -482,7 +483,7 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('handles excluded workstreams so explicitly removed workstreams are not re-detected', () => {
-    const appOverlayCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-overlay.js'), 'utf8');
+    const appOverlayCode = readScriptWithCompanions('js/app-overlay.js');
     const detailsMatch = appOverlayCode.match(/function detectWorkstreamDetailsForNote\(note = currentNote, liveTags = null\)\s*\{([\s\S]*?)\n\}\nwindow\.detectWorkstreamDetailsForNote/);
     const detectMatch = appOverlayCode.match(/function detectWorkstreamsForNote\(note = currentNote, liveTags = null\)\s*\{([\s\S]*?)\n\}\nwindow\.detectWorkstreamsForNote/);
     expect(detailsMatch).toBeTruthy();

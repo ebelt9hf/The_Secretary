@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
-import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { loadScriptsIntoGlobal, readScriptWithCompanions } from '../helpers/load-globals.js';
 
 // ═══════════════════════════════════════════════════
 // Sourced from: app-planner-header-ui.test.js
@@ -24,7 +24,7 @@ describe('Planner Header and Side Panel UI Elements', () => {
   });
 
   it('renders responsive planner header controls, contextual sidebar title, and places auto-balance at the bottom of the tasks view only when tasks are shown', () => {
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    const plannerCode = readScriptWithCompanions('js/app-planner.js');
     
     // Create panel container
     const panel = document.createElement('div');
@@ -194,7 +194,7 @@ describe('Planner Block Selection and Right-side Creation Gutter', () => {
   });
 
   it('ensures event cards leave a right-side space and prevent mousedown bubbling to empty slots', () => {
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    const plannerCode = readScriptWithCompanions('js/app-planner.js');
     const renderFunc = new Function(`
       window.plannerEvents = [
         { id: 'evt_1', type: 'call', title: 'Client Sync', date: '2026-08-31', startTime: '10:00', endTime: '11:00' }
@@ -236,7 +236,7 @@ describe('Planner Block Selection and Right-side Creation Gutter', () => {
   });
 
   it('correctly proportions overlapping event cards while maintaining the right-side creation gutter', () => {
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    const plannerCode = readScriptWithCompanions('js/app-planner.js');
     const renderFunc = new Function(`
       window.plannerEvents = [
         { id: 'evt_1', type: 'call', title: 'Call 1', date: '2026-08-31', startTime: '10:00', endTime: '11:00' },
@@ -369,7 +369,7 @@ describe('Planner Block Tag Editing and Apple Device Interaction', () => {
   });
 
   it('generates event note markdown with context on top and notes section without automatic decisions or todos', async () => {
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    const plannerCode = readScriptWithCompanions('js/app-planner.js');
     const generateEventNoteMarkdownFunc = new Function(`
       const NOTE_TRANSLATIONS = {
         en: {
@@ -465,7 +465,7 @@ describe('Planner Bloc Modal Title Localization', () => {
   };
 
   beforeEach(() => {
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    const plannerCode = readScriptWithCompanions('js/app-planner.js');
 
     const fn = new Function(`
       window.t = function(key) {
@@ -562,7 +562,7 @@ describe('Planner Task Drag-and-Drop and Modal Type/Title Fields', () => {
     window.getTodoQuadrant = () => 'Q1';
     window.getAppLocale = () => 'en';
 
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    const plannerCode = readScriptWithCompanions('js/app-planner.js');
     const exports = new Function(`
       ${plannerCode}
       return {
@@ -727,7 +727,7 @@ describe('Planner Type Explanations and Modal Type Localization', () => {
     window.isUserTask = () => true;
     window.getTodoQuadrant = () => 'Q1';
 
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    const plannerCode = readScriptWithCompanions('js/app-planner.js');
     const exports = new Function(`
       ${plannerCode}
       return {
@@ -931,7 +931,7 @@ describe('Planner Reviewed Days Note Opening', () => {
   });
 
   function createPlannerEnvironment(options = {}) {
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    const plannerCode = readScriptWithCompanions('js/app-planner.js');
 
     // Create container
     const panel = document.createElement('div');
@@ -1060,7 +1060,7 @@ describe('Planner All-Day OOO Blocks & Daily Review Triggers', () => {
   });
 
   function createPlannerEnvironment() {
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    const plannerCode = readScriptWithCompanions('js/app-planner.js');
 
     // Create container
     const panel = document.createElement('div');

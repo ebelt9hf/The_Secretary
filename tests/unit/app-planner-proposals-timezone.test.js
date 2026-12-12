@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { readScriptWithCompanions } from '../helpers/load-globals.js';
 
 describe('Planner Agent Proposals & Timezone Normalization Engine', () => {
   let plannerScope;
@@ -53,7 +54,7 @@ describe('Planner Agent Proposals & Timezone Normalization Engine', () => {
     };
 
     // Load app-planner.js
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    const plannerCode = readScriptWithCompanions('js/app-planner.js');
     const plannerEval = new Function('window', 'document', 'globalThis', `
       ${plannerCode}
       return {

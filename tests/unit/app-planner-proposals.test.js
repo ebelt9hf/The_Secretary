@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { readScriptWithCompanions } from '../helpers/load-globals.js';
 
 describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () => {
   let plannerScope;
@@ -11,7 +12,7 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
     document.body.innerHTML = '';
     vi.restoreAllMocks();
 
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    const plannerCode = readScriptWithCompanions('js/app-planner.js');
 
     // Create container element
     const panel = document.createElement('div');

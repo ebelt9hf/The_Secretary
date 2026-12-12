@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { readScriptWithCompanions } from '../helpers/load-globals.js';
 
 describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecycle', () => {
   let overlayScope;
@@ -12,9 +13,9 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
     document.body.innerHTML = '';
     vi.restoreAllMocks();
 
-    const overlayCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-overlay.js'), 'utf8');
-    const collabCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-collab.js'), 'utf8');
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    const overlayCode = readScriptWithCompanions('js/app-overlay.js');
+    const collabCode = readScriptWithCompanions('js/app-collab.js');
+    const plannerCode = readScriptWithCompanions('js/app-planner.js');
 
     const setupCode = `
       var colleaguesDb = {

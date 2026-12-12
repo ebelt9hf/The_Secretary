@@ -1,0 +1,566 @@
+// Extracted companion module from js/app-planner.js (lines 1795-2346)
+// ═══ External Agent Planner Proposals Engine ═══
+
+/**
+ * Parses flexible duration representations into total minutes.
+ * Supports numbers (minutes, decimals as hours), unit strings ("45m", "1.5h", "1h 30m", "01:30"),
+ * ISO 8601 strings ("PT1H30M", "P1D"), and full-day indicators ("1440", "1439", "1d", "all-day").
+ * Resilient against malicious payloads (NaN, Infinity, prototype pollution, ReDoS strings, non-primitives).
+ *
+ * @param {number|string} raw
+ * @param {number|null} [fallback=null]
+ * @returns {number|null} Duration in minutes, or fallback.
+ */
+function parsePlannerDuration(raw, fallback = null) {
+  if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean' || typeof raw === 'function' || typeof raw === 'symbol') {
+    return fallback;
+  }
+
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw) || isNaN(raw) || raw <= 0) {
+      return fallback;
+    }
+    if (!Number.isInteger(raw) && raw < 24) {
+      return Math.min(1440, Math.round(raw * 60));
+    }
+    return Math.min(1440, Math.round(raw));
+  }
+
+  if (typeof raw !== 'string') {
+    return fallback;
+  }
+
+  // Prevent ReDoS / catastrophic backtracking from oversized strings
+  if (raw.length > 200) {
+    return fallback;
+  }
+
+  const str = raw.trim().toLowerCase();
+  if (!str) return fallback;
+
+  // 1. All day / full day keywords & variances
+  if (/^(all[- ]?day|full[- ]?day|ganzt[aä]gig|toute la journ[eé]e|day|1d|1 *day)$/i.test(str)) {
+    return 1440;
+  }
+
+  // 2. ISO 8601 duration (e.g. P1D, PT1H30M, PT45M, PT2H)
+  if (/^p/i.test(str)) {
+    if (/^p1d$/i.test(str)) return 1440;
+    const isoMatch = str.match(/^pt(?:(\d+(?:\.\d+)?)h)?(?:(\d+(?:\.\d+)?)m)?(?:(\d+(?:\.\d+)?)s)?$/i);
+    if (isoMatch) {
+      const h = parseFloat(isoMatch[1]) || 0;
+      const m = parseFloat(isoMatch[2]) || 0;
+      const s = parseFloat(isoMatch[3]) || 0;
+      if (!Number.isFinite(h) || !Number.isFinite(m) || !Number.isFinite(s)) return fallback;
+      const total = Math.round(h * 60 + m + s / 60);
+      return (Number.isFinite(total) && total > 0) ? Math.min(1440, total) : fallback;
+    }
+  }
+
+  // 3. Combined hour & minutes (e.g., "1h30", "1h 30m", "1h30min", "1 hour 30 mins", "1 hr and 30 min")
+  const combinedMatch = str.match(/^(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours|stunde|stunden|heure|heures)\s*(?:and)?\s*(\d+)\s*(?:m|min|mins|minute|minutes|minuten|minutos)?$/i);
+  if (combinedMatch) {
+    const h = parseFloat(combinedMatch[1]) || 0;
+    const m = parseFloat(combinedMatch[2]) || 0;
+    if (!Number.isFinite(h) || !Number.isFinite(m)) return fallback;
+    const total = Math.round(h * 60 + m);
+    return (Number.isFinite(total) && total > 0) ? Math.min(1440, total) : fallback;
+  }
+
+  // 4. Hours only with units (e.g. "2h", "1.5 hrs", "0.5 hours", "3 stunden")
+  const hoursOnlyMatch = str.match(/^(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours|stunde|stunden|heure|heures)$/i);
+  if (hoursOnlyMatch) {
+    const h = parseFloat(hoursOnlyMatch[1]);
+    if (Number.isFinite(h) && h > 0) return Math.min(1440, Math.round(h * 60));
+  }
+
+  // 5. Minutes only with units (e.g. "45m", "45min", "45 mins", "90 minutes")
+  const minsOnlyMatch = str.match(/^(\d+(?:\.\d+)?)\s*(?:m|min|mins|minute|minutes|minuten|minutos)$/i);
+  if (minsOnlyMatch) {
+    const m = parseFloat(minsOnlyMatch[1]);
+    if (Number.isFinite(m) && m > 0) return Math.min(1440, Math.round(m));
+  }
+
+  // 6. Clock format "HH:MM" or "H:MM" (e.g. "01:30" -> 90 mins, "00:45" -> 45 mins, "23:59" -> 1439 mins, "24:00" -> 1440 mins)
+  const clockMatch = str.match(/^(\d{1,2}):(\d{2})$/);
+  if (clockMatch) {
+    const h = parseInt(clockMatch[1], 10);
+    const m = parseInt(clockMatch[2], 10);
+    if (!isNaN(h) && !isNaN(m) && h >= 0 && h <= 24 && m >= 0 && m < 60) {
+      const total = h * 60 + m;
+      return total > 0 ? Math.min(1440, total) : fallback;
+    }
+  }
+
+  // 7. Pure numeric string (e.g. "45", "1440", "1439", "1.5")
+  if (/^(\d+(?:\.\d+)?)$/.test(str)) {
+    const num = parseFloat(str);
+    if (Number.isFinite(num) && num > 0) {
+      if (!Number.isInteger(num) && num < 24) {
+        return Math.min(1440, Math.round(num * 60));
+      }
+      return Math.min(1440, Math.round(num));
+    }
+  }
+
+  return fallback;
+}
+
+const MAX_PLANNER_PROPOSALS_CAP = 1000;
+
+/**
+ * Checks whether an unaccepted proposed event has elapsed into the past.
+ * If a proposal is for an earlier date, or earlier time today, it is considered past.
+ * All-day events today are considered active through today.
+ * @param {Object} proposal
+ * @param {Date} [now=new Date()]
+ * @returns {boolean}
+ */
+function isPlannerProposalInPast(proposal, now = new Date()) {
+  if (!proposal || !proposal.date) return false;
+  if (proposal.isDraft || proposal.source === 'Draft') return false;
+  const todayStr = (typeof formatLocalDateValue === 'function')
+    ? formatLocalDateValue(now)
+    : now.toISOString().slice(0, 10);
+  if (proposal.date < todayStr) return true;
+  if (proposal.date > todayStr) return false;
+  // If proposal.date === todayStr:
+  if (proposal.allDay) return false;
+  const end = proposal.endTime || proposal.startTime;
+  if (end && /^\d{1,2}:\d{2}$/.test(end)) {
+    const [h, m] = end.split(':').map(Number);
+    const nowH = now.getHours();
+    const nowM = now.getMinutes();
+    if (h < nowH || (h === nowH && m <= nowM)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Normalizes raw proposal data from planner-proposals.json.
+ * Deduplicates by unique proposal ID so external agents can safely append entries.
+ * Checks against existing plannerEvents to ensure already accepted proposals do not overlap or duplicate.
+ * Hardened against malicious payloads (prototype pollution, SQL/XSS strings, non-array inputs, corrupt dates, DoS entry floods).
+ */
+function normalizePlannerProposals(rawProposals, currentPlannerEvents = []) {
+  let list = [];
+  if (Array.isArray(rawProposals)) {
+    list = rawProposals;
+  } else if (rawProposals && typeof rawProposals === 'object') {
+    if (Array.isArray(rawProposals.proposals)) {
+      list = rawProposals.proposals;
+    } else if (Array.isArray(rawProposals.events)) {
+      list = rawProposals.events;
+    }
+  }
+
+  // DoS protection: cap list size to prevent memory exhaustion / long event loop blocks
+  if (list.length > MAX_PLANNER_PROPOSALS_CAP) {
+    list = list.slice(-MAX_PLANNER_PROPOSALS_CAP);
+  }
+
+  const existingAcceptedIds = new Set();
+  (Array.isArray(currentPlannerEvents) ? currentPlannerEvents : []).forEach(e => {
+    if (e && e.proposalId) {
+      existingAcceptedIds.add(String(e.proposalId).trim());
+    }
+  });
+
+  const validTypes = new Set(['call', 'sync', 'prep', 'todo', 'work', 'ooo', 'custom', 'personal']);
+  const dedupMap = new Map();
+
+  list.forEach((item, idx) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return;
+
+    const rawId = (typeof item.id === 'string' || typeof item.id === 'number')
+      ? String(item.id).trim()
+      : ((typeof item.proposalId === 'string' || typeof item.proposalId === 'number') ? String(item.proposalId).trim() : '');
+    const id = (rawId || ('prop-' + (item.date || 'date') + '-' + idx)).slice(0, 128);
+
+    if (dedupMap.size >= MAX_PLANNER_PROPOSALS_CAP && !dedupMap.has(id)) return;
+
+    let title = (typeof item.title === 'string' || typeof item.title === 'number')
+      ? String(item.title).trim()
+      : (typeof item.name === 'string' ? item.name.trim() : '');
+    if (!title) title = (typeof t === 'function' ? t('planner.blockLabel') : '') || 'Proposed Event';
+    title = title.slice(0, 500);
+
+    let rawDate = typeof item.date === 'string' ? item.date.trim() : '';
+    let rawStartTime = typeof item.startTime === 'string' ? item.startTime.trim() : (typeof item.start === 'string' ? item.start.trim() : '');
+    let rawEndTime = typeof item.endTime === 'string' ? item.endTime.trim() : (typeof item.end === 'string' ? item.end.trim() : '');
+    let rawTimezone = typeof item.timezone === 'string' ? item.timezone.trim() : (typeof item.timeZone === 'string' ? item.timeZone.trim() : '');
+
+    // Extract ISO strings with time/date/offset from startDateTime / startTime / endDateTime / endTime
+    const startIso = (typeof item.startDateTime === 'string' ? item.startDateTime.trim() : '') || (rawStartTime.includes('T') ? rawStartTime : '');
+    if (startIso) {
+      const isoMatch = startIso.match(/^(\d{4}-\d{2}-\d{2})T(\d{1,2}:\d{2})(?::\d{2})?(?:(\.\d+))?(Z|[+-]\d{2}:?\d{2})?/i);
+      if (isoMatch) {
+        if (!rawDate) rawDate = isoMatch[1];
+        rawStartTime = isoMatch[2];
+        if (isoMatch[4] && !rawTimezone) rawTimezone = isoMatch[4];
+      }
+    }
+    const endIso = (typeof item.endDateTime === 'string' ? item.endDateTime.trim() : '') || (rawEndTime.includes('T') ? rawEndTime : '');
+    if (endIso) {
+      const isoMatch = endIso.match(/^(\d{4}-\d{2}-\d{2})T(\d{1,2}:\d{2})(?::\d{2})?(?:(\.\d+))?(Z|[+-]\d{2}:?\d{2})?/i);
+      if (isoMatch) {
+        rawEndTime = isoMatch[2];
+        if (isoMatch[4] && !rawTimezone) rawTimezone = isoMatch[4];
+      }
+    }
+
+    const offsetInStart = rawStartTime.match(/^(\d{1,2}:\d{2})(Z|[+-]\d{2}:?\d{2})$/i);
+    if (offsetInStart) {
+      rawStartTime = offsetInStart[1];
+      if (!rawTimezone) rawTimezone = offsetInStart[2];
+    }
+    const offsetInEnd = rawEndTime.match(/^(\d{1,2}:\d{2})(Z|[+-]\d{2}:?\d{2})$/i);
+    if (offsetInEnd) {
+      rawEndTime = offsetInEnd[1];
+      if (!rawTimezone) rawTimezone = offsetInEnd[2];
+    }
+
+    const rawDuration = item.duration ?? item.dur ?? item.length ?? item.durationMinutes ?? null;
+    const parsedDuration = parsePlannerDuration(rawDuration, null);
+
+    const isExplicitAllDay = (
+      item.allDay === true ||
+      item.isAllDay === true ||
+      (typeof rawDuration === 'string' && /^(all[- ]?day|full[- ]?day|ganzt[aä]gig|toute la journ[eé]e|day|1d|1 *day)$/i.test(rawDuration.trim())) ||
+      parsedDuration === 1440 ||
+      parsedDuration === 1439
+    );
+
+    let origDate = rawDate;
+    let origStartTime = rawStartTime;
+    let origEndTime = rawEndTime;
+    let wasConverted = false;
+
+    if (!isExplicitAllDay && rawTimezone && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) && /^\d{1,2}:\d{2}$/.test(rawStartTime)) {
+      const conv = convertEventToLocalTime(rawDate, rawStartTime, rawEndTime, rawTimezone, parsedDuration);
+      if (conv) {
+        rawDate = conv.date;
+        rawStartTime = conv.startTime;
+        if (conv.endTime) rawEndTime = conv.endTime;
+        wasConverted = conv.converted;
+      }
+    }
+
+    let date = rawDate;
+    let isValidDate = /^\d{4}-\d{2}-\d{2}$/.test(date);
+    if (isValidDate) {
+      const [y, m, d] = date.split('-').map(Number);
+      if (m < 1 || m > 12 || d < 1 || d > 31) isValidDate = false;
+    }
+    if (!isValidDate) {
+      date = (typeof formatLocalDateValue === 'function')
+        ? formatLocalDateValue(new Date())
+        : new Date().toISOString().slice(0, 10);
+    }
+
+    let startTime = rawStartTime;
+    let isValidStartTime = /^\d{1,2}:\d{2}$/.test(startTime);
+    if (isValidStartTime) {
+      const [sh, sm] = startTime.split(':').map(Number);
+      if (sh < 0 || sh > 24 || sm < 0 || sm > 59) isValidStartTime = false;
+    }
+    if (!isValidStartTime) {
+      startTime = isExplicitAllDay ? '00:00' : '10:00';
+    }
+    if (startTime.length === 4) startTime = '0' + startTime;
+
+    let endTime = rawEndTime;
+    let isValidEndTime = /^\d{1,2}:\d{2}$/.test(endTime);
+    if (isValidEndTime) {
+      const [eh, em] = endTime.split(':').map(Number);
+      if (eh < 0 || eh > 24 || em < 0 || em > 59) isValidEndTime = false;
+    }
+    if (!isValidEndTime) {
+      endTime = '';
+    }
+
+    const startMins = typeof timeToMinutes === 'function' ? timeToMinutes(startTime, false) : 600;
+    let endMins = (endTime && typeof timeToMinutes === 'function') ? timeToMinutes(endTime, true) : NaN;
+
+    let duration = parsedDuration;
+
+    if (isNaN(endMins) || (endMins <= startMins && !(endMins === 1440 && startMins < 1440))) {
+      if (isExplicitAllDay) {
+        duration = (parsedDuration === 1439) ? 1439 : 1440;
+        endTime = '23:59';
+      } else {
+        const effectiveDur = (duration !== null && duration > 0) ? Math.min(1440, duration) : 30;
+        duration = effectiveDur;
+        endMins = startMins + effectiveDur;
+        if (endMins >= 1439) {
+          endTime = '23:59';
+        } else {
+          endTime = (typeof minutesToTime === 'function') ? minutesToTime(endMins) : '10:30';
+        }
+      }
+    } else {
+      if (duration === null) {
+        duration = Math.max(1, Math.min(1440, endMins - startMins));
+      }
+    }
+
+    if (endTime.length === 4) endTime = '0' + endTime;
+
+    let rawType = typeof item.type === 'string' ? item.type.trim().toLowerCase() : '';
+    if (!validTypes.has(rawType)) {
+      rawType = (typeof inferPlannerEventType === 'function')
+        ? inferPlannerEventType(title, (typeof item.description === 'string' ? item.description : (typeof item.context === 'string' ? item.context : '')))
+        : 'work';
+    }
+
+    let description = typeof item.description === 'string'
+      ? item.description.trim().slice(0, 5000)
+      : (typeof item.context === 'string' ? item.context.trim().slice(0, 5000) : '');
+    if (wasConverted && rawTimezone && !description.includes(rawTimezone)) {
+      const tzNotice = `[Timezone: ${rawTimezone} (${origStartTime})]`;
+      description = description ? `${description}\n${tzNotice}` : tzNotice;
+    }
+
+    const source = (typeof item.source === 'string' ? item.source.trim().slice(0, 100) : '') || (typeof t === 'function' ? t('planner.proposedByAgent') : 'Agent');
+    const collaborators = Array.isArray(item.collaborators)
+      ? item.collaborators.map(c => (typeof c === 'string' || typeof c === 'number' ? String(c).trim().slice(0, 100) : '')).filter(Boolean).slice(0, 50)
+      : [];
+
+    let status = typeof item.status === 'string' ? item.status.trim().toLowerCase() : 'pending';
+    if (existingAcceptedIds.has(id)) {
+      status = 'accepted';
+    } else if (status !== 'accepted' && status !== 'dismissed') {
+      status = 'pending';
+    }
+
+    const normalized = {
+      id,
+      title,
+      date,
+      startTime,
+      endTime,
+      duration: Math.max(1, Math.min(1440, duration || 30)),
+      type: rawType,
+      description,
+      source,
+      collaborators,
+      status
+    };
+
+    if (rawTimezone) {
+      normalized.timezone = rawTimezone;
+    }
+    if (wasConverted) {
+      normalized.originalTimezone = rawTimezone;
+      normalized.originalStartTime = origStartTime;
+      normalized.originalDate = origDate;
+      if (origEndTime) normalized.originalEndTime = origEndTime;
+    }
+
+    if (item.isDraft || source === 'Draft') {
+      normalized.isDraft = true;
+    }
+    if (item.collaboratorIds) normalized.collaboratorIds = item.collaboratorIds;
+    if (item.todoId) normalized.todoId = item.todoId;
+    if (item.prepForEventId) normalized.prepForEventId = item.prepForEventId;
+    if (item.noteId) normalized.noteId = item.noteId;
+    if (item.linkedNoteIds) normalized.linkedNoteIds = item.linkedNoteIds;
+    if (item.group_tags) normalized.group_tags = item.group_tags;
+    if (item.major_topic_tags) normalized.major_topic_tags = item.major_topic_tags;
+    if (item.topic_tags) normalized.topic_tags = item.topic_tags;
+
+    if (isExplicitAllDay) {
+      normalized.allDay = true;
+    }
+
+    // Keep the latest if duplicates exist in file
+    dedupMap.set(id, normalized);
+  });
+
+  return Array.from(dedupMap.values());
+}
+
+async function loadPlannerProposals() {
+  try {
+    if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.hasPlannerProposals === 'function' && await StorageAPI.hasPlannerProposals()) {
+      const raw = await StorageAPI.readPlannerProposals();
+      plannerProposals = normalizePlannerProposals(raw, plannerEvents);
+    } else {
+      plannerProposals = [];
+      if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.writePlannerProposals === 'function') {
+        try {
+          const defaultPayload = {
+            _notice: "IMPORTANT FOR AGENTS: Do NOT delete or overwrite existing proposed events in this file. Only append new proposals. Secretary tracks processed/accepted proposals by their unique 'id' to prevent duplicate entries and calendar overlaps.",
+            version: 1,
+            proposals: []
+          };
+          await StorageAPI.writePlannerProposals(defaultPayload);
+          _lastProposalsJSON = JSON.stringify(defaultPayload);
+        } catch (initErr) {
+          console.warn('Could not auto-create planner-proposals.json:', initErr);
+        }
+      }
+    }
+    if (typeof window !== 'undefined') {
+      window.plannerProposals = plannerProposals;
+    }
+  } catch (err) {
+    console.warn('Could not load planner-proposals.json:', err);
+    plannerProposals = [];
+  }
+}
+
+async function persistPlannerProposals() {
+  try {
+    if (typeof StorageAPI === 'undefined' || typeof StorageAPI.writePlannerProposals !== 'function') return;
+    let existingRaw = null;
+    if (typeof StorageAPI.hasPlannerProposals === 'function' && await StorageAPI.hasPlannerProposals()) {
+      existingRaw = await StorageAPI.readPlannerProposals();
+    }
+    const notice = (existingRaw && existingRaw._notice) || "IMPORTANT FOR AGENTS: Do NOT delete or overwrite existing proposed events in this file. Only append new proposals. Secretary tracks processed/accepted proposals by their unique 'id' to prevent duplicate entries and calendar overlaps.";
+    const version = (existingRaw && existingRaw.version) || 1;
+    const payload = {
+      _notice: notice,
+      version,
+      proposals: plannerProposals
+    };
+    await StorageAPI.writePlannerProposals(payload);
+    _lastProposalsJSON = JSON.stringify(payload);
+    broadcastSync({ type: 'PLANNER_PROPOSALS_UPDATED' });
+  } catch (err) {
+    console.warn('Failed to persist planner proposals:', err);
+  }
+}
+
+function getPlannerProposals() {
+  if (plannerProposals && plannerProposals.length > 0) return plannerProposals;
+  if (typeof window !== 'undefined' && Array.isArray(window.plannerProposals) && window.plannerProposals.length > 0) {
+    return window.plannerProposals;
+  }
+  return plannerProposals || [];
+}
+
+function setPlannerProposals(list) {
+  plannerProposals = Array.isArray(list) ? list : [];
+  if (typeof window !== 'undefined') {
+    window.plannerProposals = plannerProposals;
+  }
+}
+
+function togglePlannerProposalsView() {
+  showPlannerProposals = !showPlannerProposals;
+  if (typeof window !== 'undefined') {
+    window.showPlannerProposals = showPlannerProposals;
+  }
+  if (typeof renderPlanner === 'function') {
+    renderPlanner();
+  }
+}
+
+function openPlanEventModalFromProposal(proposalId) {
+  const proposal = getPlannerProposals().find(p => p.id === proposalId);
+  if (!proposal) return;
+  openPlanEventModal({
+    title: proposal.title,
+    date: proposal.date,
+    startTime: proposal.startTime,
+    endTime: proposal.endTime,
+    type: proposal.type,
+    context: proposal.context || proposal.description,
+    collaborators: proposal.collaborators,
+    collaboratorIds: proposal.collaboratorIds || [],
+    todoId: proposal.todoId || '',
+    prepForEventId: proposal.prepForEventId || '',
+    noteId: proposal.noteId || '',
+    linkedNoteIds: proposal.linkedNoteIds || [],
+    group_tags: proposal.group_tags || [],
+    major_topic_tags: proposal.major_topic_tags || [],
+    topic_tags: proposal.topic_tags || [],
+    _proposalId: proposal.id,
+    _proposalSource: proposal.source,
+    _isDraft: Boolean(proposal.isDraft || proposal.source === 'Draft')
+  });
+}
+
+async function savePlannerProposals() {
+  return await persistPlannerProposals();
+}
+
+async function quickAcceptPlannerProposal(proposalId) {
+  const proposal = getPlannerProposals().find(p => p.id === proposalId);
+  if (!proposal) return;
+  const newEvent = {
+    id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+    proposalId: proposal.id,
+    title: proposal.title || 'Event',
+    date: proposal.date,
+    startTime: proposal.startTime,
+    endTime: proposal.endTime,
+    type: proposal.type || 'work',
+    context: proposal.description || '',
+    collaborators: proposal.collaborators ? [...proposal.collaborators] : [],
+    collaboratorIds: [],
+    linkedNoteIds: [],
+    linkedTodoIds: []
+  };
+  if (proposal.timezone) newEvent.timezone = proposal.timezone;
+  if (proposal.originalTimezone) newEvent.originalTimezone = proposal.originalTimezone;
+  if (proposal.originalStartTime) newEvent.originalStartTime = proposal.originalStartTime;
+  if (proposal.originalDate) newEvent.originalDate = proposal.originalDate;
+  if (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) {
+    plannerEvents.push(newEvent);
+  }
+  if (typeof window !== 'undefined' && Array.isArray(window.plannerEvents) && (!Array.isArray(plannerEvents) || window.plannerEvents !== plannerEvents)) {
+    window.plannerEvents.push(newEvent);
+  }
+  await savePlanner();
+  await markPlannerProposalAccepted(proposal.id);
+  if (typeof renderPlanner === 'function') {
+    renderPlanner();
+  }
+  toast(t('planner.proposalAccepted'));
+}
+
+async function dismissPlannerProposal(proposalId) {
+  const proposals = getPlannerProposals();
+  const proposal = proposals.find(p => p.id === proposalId);
+  if (!proposal) return;
+  const isDraft = proposal.isDraft || proposal.source === 'Draft';
+  if (isDraft) {
+    const idx = proposals.indexOf(proposal);
+    if (idx >= 0) proposals.splice(idx, 1);
+    setPlannerProposals(proposals);
+    await persistPlannerProposals();
+    toast(t('planner.draftDiscarded') || 'Draft discarded');
+  } else {
+    proposal.status = 'dismissed';
+    await persistPlannerProposals();
+    toast(t('planner.proposalDismissed') || 'Proposal dismissed');
+  }
+  if (typeof renderPlanner === 'function') {
+    renderPlanner();
+  }
+}
+
+async function markPlannerProposalAccepted(proposalId) {
+  const proposal = getPlannerProposals().find(p => p.id === proposalId);
+  if (proposal) {
+    proposal.status = 'accepted';
+  }
+  await persistPlannerProposals();
+}
+
+window.getPlannerProposals = getPlannerProposals;
+window.setPlannerProposals = setPlannerProposals;
+window.parsePlannerDuration = parsePlannerDuration;
+window.normalizePlannerProposals = normalizePlannerProposals;
+window.loadPlannerProposals = loadPlannerProposals;
+window.persistPlannerProposals = persistPlannerProposals;
+window.togglePlannerProposalsView = togglePlannerProposalsView;
+window.openPlanEventModalFromProposal = openPlanEventModalFromProposal;
+window.quickAcceptPlannerProposal = quickAcceptPlannerProposal;
+window.dismissPlannerProposal = dismissPlannerProposal;
+window.markPlannerProposalAccepted = markPlannerProposalAccepted;
+window.isPlannerProposalInPast = isPlannerProposalInPast;

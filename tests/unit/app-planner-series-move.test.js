@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { readScriptWithCompanions } from '../helpers/load-globals.js';
 
 describe('Planner Series Instance Moving & Exception Tracking', () => {
   beforeEach(() => {
@@ -105,7 +106,7 @@ describe('Planner Series Instance Moving & Exception Tracking', () => {
   });
 
   function loadPlannerModule() {
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    const plannerCode = readScriptWithCompanions('js/app-planner.js');
     const exports = new Function(`
       ${plannerCode}
       return {
