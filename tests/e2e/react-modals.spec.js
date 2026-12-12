@@ -106,4 +106,48 @@ test.describe('React Workspace & Action Modals E2E', () => {
     expect(consoleErrors).toEqual([]);
     expect(failedLocalResponses).toEqual([]);
   });
+
+  test('opens Cloud Sync Setup and Log Off Warning React modals cleanly in Demo Workspace', async ({ page }) => {
+    const { pageErrors, consoleErrors, failedLocalResponses } = attachRuntimeErrorCollectors(page);
+
+    await page.goto('/app.html');
+    await page.locator('#btn-landing-welcome-demo').click();
+    await expect(page.locator('#screen-main.active')).toBeVisible();
+
+    const setupWizardOverlay = page.locator('#setup-wizard-overlay.active');
+    const wizardAppeared = await setupWizardOverlay
+      .waitFor({ state: 'visible', timeout: 2000 })
+      .then(() => true)
+      .catch(() => false);
+    if (wizardAppeared) {
+      await setupWizardOverlay.locator('.setup-wizard-close').click();
+      await expect(setupWizardOverlay).toBeHidden();
+    }
+
+    // 1. Open Unified Log Off Confirmation modal via Topbar Logoff button and close cleanly
+    await page.locator('#btn-topbar-logoff').click();
+    const logoffConfirmModal = page.locator('#modal-logoff-confirm');
+    await expect(logoffConfirmModal).toBeVisible();
+    await expect(logoffConfirmModal.locator('[data-react-modal="true"]')).toBeVisible();
+    await logoffConfirmModal.locator('.modal-close-icon-btn').click();
+    await expect(logoffConfirmModal).toBeHidden();
+
+    // 2. Open Cloud Sync Setup modal via openCloudSyncSetupUI/openModal and close cleanly
+    await page.evaluate(() => {
+      if (typeof window.openCloudSyncModal === 'function') {
+        window.openCloudSyncModal();
+      } else {
+        window.openModal?.('modal-cloud-sync-setup');
+      }
+    });
+    const cloudSyncModal = page.locator('#modal-cloud-sync-setup');
+    await expect(cloudSyncModal).toBeVisible();
+    await expect(cloudSyncModal.locator('[data-react-modal="true"]')).toBeVisible();
+    await cloudSyncModal.locator('.modal-close-icon-btn').click();
+    await expect(cloudSyncModal).toBeHidden();
+
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+    expect(failedLocalResponses).toEqual([]);
+  });
 });

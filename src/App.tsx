@@ -23,6 +23,8 @@ import { TodoEditOverlay } from './components/todo-editor/TodoEditOverlay';
 import { TodoMatrixPickerModal } from './components/todo-editor/TodoMatrixPickerModal';
 import { WorkspaceModals } from './components/modals/WorkspaceModals';
 import { RefactorModals } from './components/modals/RefactorModals';
+import { CloudSyncModals } from './components/modals/CloudSyncModals';
+import { AccountModals } from './components/modals/AccountModals';
 
 /**
  * Root shell for migrated React modules in Secretary.
@@ -48,6 +50,10 @@ export function App(): React.ReactElement {
       <ErrorBoundary name="WorkspaceModals">
         <WorkspaceModals />
         <RefactorModals />
+      </ErrorBoundary>
+      <ErrorBoundary name="CloudAccountModals">
+        <CloudSyncModals />
+        <AccountModals />
       </ErrorBoundary>
       <PrefsTabsNav />
       <FloatingChatHeader />

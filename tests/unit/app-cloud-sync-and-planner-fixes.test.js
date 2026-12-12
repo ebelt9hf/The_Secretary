@@ -2,6 +2,9 @@ import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import React from 'react';
+import { render, cleanup } from '@testing-library/react';
+import { CloudSyncModals } from '../../src/components/modals/CloudSyncModals';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -141,12 +144,26 @@ describe('Cloud Sync, Planner Note Resolution, and UI Fixes', () => {
 
   it('Bug 3: Checkboxes in cloud sync setup modal have proper inline-flex alignment styling', () => {
     const modalsHtml = fs.readFileSync(path.resolve(__dirname, '../../templates/modals.html'), 'utf-8');
-    expect(modalsHtml).toContain('id="sync-setup-remember-pass"');
-    expect(modalsHtml).toContain('id="sync-setup-dont-show-again"');
-    
-    const setupSection = modalsHtml.slice(modalsHtml.indexOf('id="modal-cloud-sync-setup"'), modalsHtml.indexOf('id="modal-cloud-sync-unlock"'));
-    expect(setupSection).not.toContain('<div class="form-field" style="margin-bottom:8px;">\n        <label style="display:flex;');
-    expect(setupSection).toContain('display:inline-flex; align-items:center; gap:8px;');
+    document.body.innerHTML = modalsHtml;
+    const { unmount } = render(React.createElement(CloudSyncModals));
+    try {
+      const remPass = document.getElementById('sync-setup-remember-pass');
+      const dontShow = document.getElementById('sync-setup-dont-show-again');
+      expect(remPass).not.toBeNull();
+      expect(dontShow).not.toBeNull();
+
+      const remLabel = remPass.closest('label');
+      const dontLabel = dontShow.closest('label');
+      expect(remLabel?.style.display).toBe('inline-flex');
+      expect(remLabel?.style.alignItems).toBe('center');
+      expect(remLabel?.style.gap).toBe('8px');
+      expect(dontLabel?.style.display).toBe('inline-flex');
+      expect(dontLabel?.style.alignItems).toBe('center');
+      expect(dontLabel?.style.gap).toBe('8px');
+    } finally {
+      unmount();
+      cleanup();
+    }
   });
 
   it('Bug 6: _readTodosManifestFromDisk does not wipe todos in Firebase mode when doc does not exist', async () => {

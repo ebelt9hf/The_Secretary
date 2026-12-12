@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import React from 'react';
+import { render, cleanup } from '@testing-library/react';
 import { Window } from 'happy-dom';
+import { AccountModals } from '../../src/components/modals/AccountModals';
 
 describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-user-and-data.test.js)', () => {
   beforeEach(() => {
@@ -108,16 +111,24 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
     expect(btn.disabled).toBe(true);
   });
 
-  it('includes proper modals and danger zone card in templates/modals.html and app.html', () => {
+  it('includes proper modals and danger zone card in rendered AccountModals and app.html', () => {
     const modalsHtml = fs.readFileSync(path.join(process.cwd(), 'templates/modals.html'), 'utf-8');
     const appHtml = fs.readFileSync(path.join(process.cwd(), 'app.html'), 'utf-8');
 
-    // Modals
-    expect(modalsHtml).toContain('id="modal-logoff-confirm"');
-    expect(modalsHtml).toContain('id="btn-logoff-wipe-local"');
-    expect(modalsHtml).toContain('id="modal-delete-user-confirm"');
-    expect(modalsHtml).toContain('id="delete-user-confirm-input"');
-    expect(modalsHtml).toContain('id="btn-confirm-delete-user"');
+    document.body.innerHTML = modalsHtml;
+    const { unmount } = render(React.createElement(AccountModals));
+    try {
+      // Modals rendered via React AccountModals
+      expect(document.getElementById('modal-logoff-confirm')).not.toBeNull();
+      expect(document.getElementById('btn-logoff-wipe-local')).not.toBeNull();
+      expect(document.getElementById('modal-delete-user-confirm')).not.toBeNull();
+      expect(document.getElementById('delete-user-confirm-input')).not.toBeNull();
+      expect(document.getElementById('btn-confirm-delete-user')).not.toBeNull();
+    } finally {
+      unmount();
+      cleanup();
+      document.body.innerHTML = '';
+    }
 
     // App Preferences Card
     expect(appHtml).toContain('id="prefs-danger-zone-row"');

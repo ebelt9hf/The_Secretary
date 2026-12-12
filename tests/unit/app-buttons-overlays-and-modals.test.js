@@ -11,6 +11,8 @@ import { KnowledgeGraphModal } from '../../src/components/KnowledgeGraphModal';
 import { QuickStashModal } from '../../src/components/QuickStashModal';
 import { WorkspaceModals } from '../../src/components/modals/WorkspaceModals';
 import { RefactorModals } from '../../src/components/modals/RefactorModals';
+import { CloudSyncModals } from '../../src/components/modals/CloudSyncModals';
+import { AccountModals } from '../../src/components/modals/AccountModals';
 import { openTrashBin, closeTrashBin } from '../../src/store/trashBinStore';
 import { openKnowledgeGraph, resetKnowledgeGraphStore } from '../../src/store/knowledgeGraphStore';
 import { openQuickStash, resetQuickStashStore } from '../../src/store/quickStashStore';
@@ -573,6 +575,8 @@ describe('UI Buttons - Modals & Dialogs (templates/modals.html)', () => {
     `;
     render(React.createElement(WorkspaceModals));
     render(React.createElement(RefactorModals));
+    render(React.createElement(CloudSyncModals));
+    render(React.createElement(AccountModals));
   });
 
   afterEach(() => {

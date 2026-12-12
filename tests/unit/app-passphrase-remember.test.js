@@ -1,6 +1,9 @@
-import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import React from 'react';
+import { render, cleanup } from '@testing-library/react';
+import { CloudSyncModals } from '../../src/components/modals/CloudSyncModals';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 describe('Passphrase Autofill & Remember Integration', () => {
@@ -35,6 +38,7 @@ describe('Passphrase Autofill & Remember Integration', () => {
       ${modalsHtml}
       ${cleanedAppHtml}
     `;
+    render(React.createElement(CloudSyncModals));
 
     window.settings = {
       storageEngine: 'firebase',
@@ -54,6 +58,10 @@ describe('Passphrase Autofill & Remember Integration', () => {
       localCache: new Map(),
       manifestCache: new Map()
     };
+  });
+
+  afterEach(() => {
+    cleanup();
   });
 
   describe('Password Manager / Password Filler Autofill DOM Structure', () => {

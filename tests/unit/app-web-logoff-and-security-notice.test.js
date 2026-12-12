@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import React from 'react';
+import { render, cleanup } from '@testing-library/react';
 import { Window } from 'happy-dom';
+import { CloudSyncModals } from '../../src/components/modals/CloudSyncModals';
+import { AccountModals } from '../../src/components/modals/AccountModals';
 
 describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-and-security-notice.test.js)', () => {
   beforeEach(() => {
@@ -37,9 +41,23 @@ describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-a
     const modalsHtml = fs.readFileSync(path.join(process.cwd(), 'templates/modals.html'), 'utf-8');
     const appHtml = fs.readFileSync(path.join(process.cwd(), 'app.html'), 'utf-8');
 
-    // Cloud setup modal should display the security notice
-    expect(modalsHtml).toContain('data-i18n="sync.localEnvMachineWarning"');
-    expect(modalsHtml).toContain('id="modal-logoff-local-warning"');
+    document.body.innerHTML = modalsHtml;
+    const cloudMount = render(React.createElement(CloudSyncModals));
+    const accountMount = render(React.createElement(AccountModals));
+    try {
+      // Cloud setup modal & logoff warning modal should display the security notice via React
+      expect(
+        document.querySelector('#modal-cloud-sync-setup [data-i18n="sync.localEnvMachineWarning"]'),
+      ).not.toBeNull();
+      expect(
+        document.querySelector('#modal-logoff-local-warning [data-i18n="sync.localEnvMachineWarning"]'),
+      ).not.toBeNull();
+    } finally {
+      cloudMount.unmount();
+      accountMount.unmount();
+      cleanup();
+      document.body.innerHTML = '';
+    }
 
     // Landing setup options should display the security notice
     expect(appHtml).toContain('data-i18n="sync.localEnvMachineWarning"');
