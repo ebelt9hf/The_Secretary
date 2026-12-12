@@ -8165,17 +8165,6 @@ function handleEditorRowRightClick(e) {
 }
 
 document.addEventListener('mousedown', handleEditorRowRightClick);
-document.getElementById('nn-content')?.addEventListener('keyup', e => {
-  if (typeof handleEditorAutocomplete === 'function') handleEditorAutocomplete(e);
-});
-document.getElementById('nn-content')?.addEventListener('click', e => {
-  if (typeof closeAutocomplete === 'function') closeAutocomplete(e);
-});
-document.getElementById('nn-content')?.addEventListener('keydown', e => {
-  if (typeof handleAutocompleteKeydown === 'function' && handleAutocompleteKeydown(e)) {
-    return;
-  }
-});
 
 // Inline urgency selection handler
 window.setTodoUrgencyInline = function(optEl, priority) {
@@ -8387,6 +8376,17 @@ function bindNoteEditorDomEvents() {
       }
     });
     nnContent.addEventListener('drop', handleImageDrop);
+    nnContent.addEventListener('keyup', e => {
+      if (typeof handleEditorAutocomplete === 'function') handleEditorAutocomplete(e);
+    });
+    nnContent.addEventListener('click', e => {
+      if (typeof closeAutocomplete === 'function') closeAutocomplete(e);
+    });
+    nnContent.addEventListener('keydown', e => {
+      if (typeof handleAutocompleteKeydown === 'function' && handleAutocompleteKeydown(e)) {
+        return;
+      }
+    });
   }
 
   const summaryEl = document.getElementById('edit-summary');
@@ -11435,6 +11435,9 @@ async function createNewNote() {
     if (activeTab !== 'notes') await switchTab('notes');
     toast(t('common.noteCreated'));
   } catch (e) { toast(t('common.couldNotCreateNote', { message: e.message }), true); }
+}
+if (typeof window !== 'undefined') {
+  window.createNewNote = createNewNote;
 }
 // ═══ Modals ═══
 /** Hides "remember passphrase" controls when the OS keychain is unavailable (e.g. plain browser). */

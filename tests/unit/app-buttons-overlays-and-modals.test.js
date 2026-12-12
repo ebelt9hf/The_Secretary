@@ -9,6 +9,8 @@ import { TodoMatrixPickerModal } from '../../src/components/todo-editor/TodoMatr
 import { TrashBinModal } from '../../src/components/TrashBinModal';
 import { KnowledgeGraphModal } from '../../src/components/KnowledgeGraphModal';
 import { QuickStashModal } from '../../src/components/QuickStashModal';
+import { WorkspaceModals } from '../../src/components/modals/WorkspaceModals';
+import { RefactorModals } from '../../src/components/modals/RefactorModals';
 import { openTrashBin, closeTrashBin } from '../../src/store/trashBinStore';
 import { openKnowledgeGraph, resetKnowledgeGraphStore } from '../../src/store/knowledgeGraphStore';
 import { openQuickStash, resetQuickStashStore } from '../../src/store/quickStashStore';
@@ -537,8 +539,10 @@ describe('UI Buttons - Todo Edit Overlay & Interactive Matrix Picker', () => {
 // Sourced from: app-buttons-modals-and-dialogs.test.js
 // ═══════════════════════════════════════════════════
 describe('UI Buttons - Modals & Dialogs (templates/modals.html)', () => {
+  let modalsHtml;
+
   beforeAll(() => {
-    const modalsHtml = fs.readFileSync(path.resolve(process.cwd(), 'templates/modals.html'), 'utf-8');
+    modalsHtml = fs.readFileSync(path.resolve(process.cwd(), 'templates/modals.html'), 'utf-8');
 
     document.body.innerHTML = `
       <div id="screen-main">
@@ -562,6 +566,17 @@ describe('UI Buttons - Modals & Dialogs (templates/modals.html)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    document.body.innerHTML = `
+      <div id="screen-main">
+        ${modalsHtml}
+      </div>
+    `;
+    render(React.createElement(WorkspaceModals));
+    render(React.createElement(RefactorModals));
+  });
+
+  afterEach(() => {
+    cleanup();
   });
 
   describe('New Note Modal Buttons', () => {

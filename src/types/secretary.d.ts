@@ -422,6 +422,7 @@ declare global {
       submitRegenerateWithContext?: () => Promise<void> | void;
       toggleSuggestWorkstreams?: (enabled: boolean) => void;
       markCurrentNoteAsReviewed?: () => void;
+      cancelRoutedTodoCreation?: () => void;
     };
     startTutorial?: () => void;
     openCloudSyncModalOrPrefs?: () => void;
@@ -507,6 +508,7 @@ declare global {
       submitRegenerateWithContext?: () => Promise<void> | void;
       toggleSuggestWorkstreams?: (enabled: boolean) => void;
       markCurrentNoteAsReviewed?: () => void;
+      cancelRoutedTodoCreation?: () => void;
     };
     openTodoOverlay?: (id: string) => void;
     openNoteOverlay?: (path: string) => void;
@@ -528,6 +530,36 @@ declare global {
     };
     RefactorModalController?: {
       cancelRefactor?: () => void;
+      closeClarificationsModal?: () => void;
+      skipClarifications?: () => void;
+      submitClarifications?: () => void;
+      popoutAuxiliaryWindow?: () => void;
+      closeProposalsModal?: () => void;
+      switchTab?: (tab: string) => void;
+      formatProposal?: (cmd: string) => void;
+      onFeedbackPresetSelected?: (val: string) => void;
+      toggleFeedbackDrawer?: (open: boolean) => void;
+      generateOptionC?: () => void;
+      reperfectWithEdits?: () => void;
+      copyCurrentProposal?: () => void;
+      applyCurrentProposal?: () => void;
+    };
+    closeModal?: (id: string) => void;
+    createNewNote?: () => Promise<void> | void;
+    createNewTodo?: () => Promise<void> | void;
+    updateNewTodoPinColor?: (priority: string) => void;
+    deleteDecisionFromModal?: () => Promise<void> | void;
+    saveDecisionFromModal?: () => Promise<void> | void;
+    confirmExportDecisions?: () => void;
+    onTemplatePickerLanguageChange?: (lang: string) => void;
+    switchShareTab?: (tab: string) => void;
+    copyFormattedShareText?: () => void;
+    createManualSnapshotFromUI?: () => void;
+    closeNoteImageLightbox?: () => void;
+    currentNote?: unknown;
+    NoteFileExportEngine?: {
+      downloadMarkdown?: (note?: unknown) => void;
+      printToPdf?: () => void;
     };
     zoomEditor?: (delta: number) => void;
     toggleFormatAaPopover?: (e?: unknown) => void;

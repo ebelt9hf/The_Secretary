@@ -3290,6 +3290,9 @@ async function createNewTodo() {
     }
   } catch (e) { toast(t('common.createTodoFailed', { message: e.message }), true); }
 }
+if (typeof window !== 'undefined') {
+  window.createNewTodo = createNewTodo;
+}
 function generateTodoId() {
   return 'ntodo-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 }

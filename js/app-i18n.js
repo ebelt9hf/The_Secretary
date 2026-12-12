@@ -722,25 +722,49 @@ function applyLocalizedUI() {
     setElementTitle('#md-format-toolbar button[onclick="insertMd(\'clear\')"]', t('editor.clearFormattingTooltip') || 'Clear formatting');
   }
 
-  setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'underline\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'underline\')"]', t('editor.underlineTooltip'));
-  setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'h1set\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'h1set\')"]', t('editor.h1Tooltip'));
-  setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'h2set\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'h2set\')"]', t('editor.h2Tooltip'));
-  setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'h3\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'h3\')"]', t('editor.h3Tooltip'));
-  setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'bold\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'bold\')"]', t('editor.boldTooltip'));
-  setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'italic\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'italic\')"]', t('editor.italicTooltip'));
-  setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'strike\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'strike\')"]', t('editor.strikeTooltip'));
-  setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'mark\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'mark\')"]', t('editor.highlightTooltip'));
-  setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'code\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'code\')"]', t('editor.codeTooltip'));
-  setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'codeblock\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'codeblock\')"]', t('editor.codeblockTooltip'));
-  setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'blockquote\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'blockquote\')"]', t('editor.blockquoteTooltip'));
-  setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'ul\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'ul\')"]', t('editor.ulTooltip'));
-  setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'ol\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'ol\')"]', t('editor.olTooltip'));
-  setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'checklist\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'checklist\')"]', t('editor.checklistTooltip'));
-  setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'hr\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'hr\')"]', t('editor.hrTooltip'));
-  setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'link\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'link\')"]', t('editor.linkTooltip'));
-  setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'table\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'table\')"]', t('editor.tableTooltip'));
-  setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'math\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'math\')"]', t('editor.mathTooltip'));
-  setElementTitle('#dr-integrated-format-toolbar button[onclick*="formatProposal(\'clear\')"], #refactor-modal-format-toolbar button[onclick*="formatProposal(\'clear\')"]', t('editor.clearFormattingTooltip') || 'Clear formatting');
+  const drFormatToolbarPrefix = '#dr-integrated-format-toolbar';
+  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('underline')"]`, t('editor.underlineTooltip'));
+  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('h1set')"]`, t('editor.h1Tooltip'));
+  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('h2set')"]`, t('editor.h2Tooltip'));
+  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('h3')"]`, t('editor.h3Tooltip'));
+  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('bold')"]`, t('editor.boldTooltip'));
+  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('italic')"]`, t('editor.italicTooltip'));
+  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('strike')"]`, t('editor.strikeTooltip'));
+  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('mark')"]`, t('editor.highlightTooltip'));
+  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('code')"]`, t('editor.codeTooltip'));
+  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('codeblock')"]`, t('editor.codeblockTooltip'));
+  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('blockquote')"]`, t('editor.blockquoteTooltip'));
+  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('ul')"]`, t('editor.ulTooltip'));
+  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('ol')"]`, t('editor.olTooltip'));
+  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('checklist')"]`, t('editor.checklistTooltip'));
+  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('hr')"]`, t('editor.hrTooltip'));
+  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('link')"]`, t('editor.linkTooltip'));
+  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('table')"]`, t('editor.tableTooltip'));
+  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('math')"]`, t('editor.mathTooltip'));
+  setElementTitle(`${drFormatToolbarPrefix} button[onclick*="formatProposal('clear')"]`, t('editor.clearFormattingTooltip') || 'Clear formatting');
+
+  if (!document.querySelector('#modal-refactor-proposals [data-react-modal="true"]')) {
+    const rmPrefix = '#refactor-modal-format-toolbar';
+    setElementTitle(`${rmPrefix} button[onclick*="formatProposal('underline')"]`, t('editor.underlineTooltip'));
+    setElementTitle(`${rmPrefix} button[onclick*="formatProposal('h1set')"]`, t('editor.h1Tooltip'));
+    setElementTitle(`${rmPrefix} button[onclick*="formatProposal('h2set')"]`, t('editor.h2Tooltip'));
+    setElementTitle(`${rmPrefix} button[onclick*="formatProposal('h3')"]`, t('editor.h3Tooltip'));
+    setElementTitle(`${rmPrefix} button[onclick*="formatProposal('bold')"]`, t('editor.boldTooltip'));
+    setElementTitle(`${rmPrefix} button[onclick*="formatProposal('italic')"]`, t('editor.italicTooltip'));
+    setElementTitle(`${rmPrefix} button[onclick*="formatProposal('strike')"]`, t('editor.strikeTooltip'));
+    setElementTitle(`${rmPrefix} button[onclick*="formatProposal('mark')"]`, t('editor.highlightTooltip'));
+    setElementTitle(`${rmPrefix} button[onclick*="formatProposal('code')"]`, t('editor.codeTooltip'));
+    setElementTitle(`${rmPrefix} button[onclick*="formatProposal('codeblock')"]`, t('editor.codeblockTooltip'));
+    setElementTitle(`${rmPrefix} button[onclick*="formatProposal('blockquote')"]`, t('editor.blockquoteTooltip'));
+    setElementTitle(`${rmPrefix} button[onclick*="formatProposal('ul')"]`, t('editor.ulTooltip'));
+    setElementTitle(`${rmPrefix} button[onclick*="formatProposal('ol')"]`, t('editor.olTooltip'));
+    setElementTitle(`${rmPrefix} button[onclick*="formatProposal('checklist')"]`, t('editor.checklistTooltip'));
+    setElementTitle(`${rmPrefix} button[onclick*="formatProposal('hr')"]`, t('editor.hrTooltip'));
+    setElementTitle(`${rmPrefix} button[onclick*="formatProposal('link')"]`, t('editor.linkTooltip'));
+    setElementTitle(`${rmPrefix} button[onclick*="formatProposal('table')"]`, t('editor.tableTooltip'));
+    setElementTitle(`${rmPrefix} button[onclick*="formatProposal('math')"]`, t('editor.mathTooltip'));
+    setElementTitle(`${rmPrefix} button[onclick*="formatProposal('clear')"]`, t('editor.clearFormattingTooltip') || 'Clear formatting');
+  }
 
   if (!hasReactNoteEditor) {
     setElementTitle('#title-rename-hint span', t('editor.titleRenameHint'));
@@ -877,70 +901,76 @@ function applyLocalizedUI() {
     setElementTitle('#btn-reject-summary-proposal', t('refactor.rejectSummaryTooltip'));
   }
 
-  const newNoteTitleEl = document.querySelector('#modal-new-note h2 span') || document.querySelector('#modal-new-note h2');
-  if (newNoteTitleEl) newNoteTitleEl.textContent = t('editor.newNoteTitle');
-  setElementText('#modal-new-note .form-field:nth-of-type(1) > label', t('editor.noteTitle'));
-  setElementText('#modal-new-note .form-field:nth-of-type(2) > label', t('editor.noteDate'));
-  setElementText('#modal-new-note .form-field:nth-of-type(3) > label', t('editor.groupTag'));
-  setElementText('#modal-new-note .form-field:nth-of-type(3) .form-hint', t('editor.firstLevelFolder'));
-  setElementText('#modal-new-note .form-field:nth-of-type(4) > label', t('editor.majorTopicTag'));
-  setElementText('#modal-new-note .form-field:nth-of-type(5) > label', t('editor.topicTag'));
-  setElementText('#modal-new-note .form-field:nth-of-type(5) .form-hint', t('editor.secondLevelFolder'));
-  setElementText('#modal-new-note .form-field:nth-of-type(6) > label', t('editor.content'));
-  setElementText('#md-tab-write', t('editor.mdWrite'));
-  setElementText('#md-tab-preview', t('editor.mdPreview'));
-  setElementText('#md-tab-write', t('editor.mdWrite'));
-  setElementText('#md-tab-preview', t('editor.mdPreview'));
-  setElementText('#md-tab-write', t('editor.mdWrite'));
-  setElementText('#md-tab-preview', t('editor.mdPreview'));
-  setElementText('#md-tab-preview + .md-tab-hint', t('editor.mdHint'));
-  setElementTitle('#md-highlight-btn', t('editor.highlightSelection'));
-  setElementPlaceholder('#nn-title', t('editor.clickAndTypeTitle'));
-  setElementPlaceholder('#nn-date', '');
-  setElementPlaceholder('#nn-group', t('editor.clickAndTypeGroup'));
-  setElementPlaceholder('#nn-major', t('editor.clickAndTypeMajor'));
-  setElementPlaceholder('#nn-topic', t('editor.clickAndTypeTopic'));
-  setElementPlaceholder('#nn-content', t('editor.noteContentPlaceholder'));
-  setElementTitle('#nn-title', t('editor.clickAndTypeTitle'));
-  setElementTitle('#nn-date', t('editor.clickAndChooseDate'));
-  setElementTitle('#nn-group', t('editor.clickAndTypeGroup'));
-  setElementTitle('#nn-major', t('editor.clickAndTypeMajor'));
-  setElementTitle('#nn-topic', t('editor.clickAndTypeTopic'));
-  setElementTitle('#nn-content', t('editor.clickAndTypeContent'));
-  setElementText('#modal-new-note .modal-actions button:nth-of-type(1)', t('editor.cancel'));
-  setElementTitle('#modal-new-note .modal-actions button:nth-of-type(1)', t('editor.cancelNoteModalTooltip'));
-  setElementText('#modal-new-note .modal-actions button:nth-of-type(2)', t('editor.createNote'));
-  setElementTitle('#modal-new-note .modal-actions button:nth-of-type(2)', t('editor.createNoteTooltip'));
+  if (!document.querySelector('#modal-new-note [data-react-modal="true"]')) {
+    const newNoteTitleEl = document.querySelector('#modal-new-note h2 span') || document.querySelector('#modal-new-note h2');
+    if (newNoteTitleEl) newNoteTitleEl.textContent = t('editor.newNoteTitle');
+    setElementText('#modal-new-note .form-field:nth-of-type(1) > label', t('editor.noteTitle'));
+    setElementText('#modal-new-note .form-field:nth-of-type(2) > label', t('editor.noteDate'));
+    setElementText('#modal-new-note .form-field:nth-of-type(3) > label', t('editor.groupTag'));
+    setElementText('#modal-new-note .form-field:nth-of-type(3) .form-hint', t('editor.firstLevelFolder'));
+    setElementText('#modal-new-note .form-field:nth-of-type(4) > label', t('editor.majorTopicTag'));
+    setElementText('#modal-new-note .form-field:nth-of-type(5) > label', t('editor.topicTag'));
+    setElementText('#modal-new-note .form-field:nth-of-type(5) .form-hint', t('editor.secondLevelFolder'));
+    setElementText('#modal-new-note .form-field:nth-of-type(6) > label', t('editor.content'));
+    setElementText('#md-tab-write', t('editor.mdWrite'));
+    setElementText('#md-tab-preview', t('editor.mdPreview'));
+    setElementText('#md-tab-write', t('editor.mdWrite'));
+    setElementText('#md-tab-preview', t('editor.mdPreview'));
+    setElementText('#md-tab-write', t('editor.mdWrite'));
+    setElementText('#md-tab-preview', t('editor.mdPreview'));
+    setElementText('#md-tab-preview + .md-tab-hint', t('editor.mdHint'));
+    setElementTitle('#md-highlight-btn', t('editor.highlightSelection'));
+    setElementPlaceholder('#nn-title', t('editor.clickAndTypeTitle'));
+    setElementPlaceholder('#nn-date', '');
+    setElementPlaceholder('#nn-group', t('editor.clickAndTypeGroup'));
+    setElementPlaceholder('#nn-major', t('editor.clickAndTypeMajor'));
+    setElementPlaceholder('#nn-topic', t('editor.clickAndTypeTopic'));
+    setElementPlaceholder('#nn-content', t('editor.noteContentPlaceholder'));
+    setElementTitle('#nn-title', t('editor.clickAndTypeTitle'));
+    setElementTitle('#nn-date', t('editor.clickAndChooseDate'));
+    setElementTitle('#nn-group', t('editor.clickAndTypeGroup'));
+    setElementTitle('#nn-major', t('editor.clickAndTypeMajor'));
+    setElementTitle('#nn-topic', t('editor.clickAndTypeTopic'));
+    setElementTitle('#nn-content', t('editor.clickAndTypeContent'));
+    setElementText('#modal-new-note .modal-actions button:nth-of-type(1)', t('editor.cancel'));
+    setElementTitle('#modal-new-note .modal-actions button:nth-of-type(1)', t('editor.cancelNoteModalTooltip'));
+    setElementText('#modal-new-note .modal-actions button:nth-of-type(2)', t('editor.createNote'));
+    setElementTitle('#modal-new-note .modal-actions button:nth-of-type(2)', t('editor.createNoteTooltip'));
+  }
 
-  setElementText('#label-manager-title', t('editor.labelManager'));
+  if (!document.querySelector('#modal-label-manager [data-react-modal="true"]')) {
+    setElementText('#label-manager-title', t('editor.labelManager'));
+  }
 
-  setElementText('#nt-dialog-title', t('todo.newTodo'));
-  setElementHTML('#modal-new-todo .form-field:nth-of-type(1) > label', `${t('todo.title')} <span style="color:#bbb;font-weight:normal">${t('todo.usedAsFileName')}</span>`);
-  setElementText('#modal-new-todo .form-field:nth-of-type(2) > label', t('todo.description'));
-  setElementText('#modal-new-todo .form-field:nth-of-type(3) > label', t('todo.priority'));
-  setElementHTML('#modal-new-todo .form-field:nth-of-type(4) > label', `${t('todo.dueDate')} <span style="color:#bbb;font-weight:normal">${t('todo.optional')}</span>`);
-  setElementHTML('#modal-new-todo .form-field:nth-of-type(5) > label, #modal-new-todo .form-field:nth-of-type(5) > .form-label', `${t('todo.owner')} <span style="color:#bbb;font-weight:normal">${t('todo.optional')}</span>`);
-  setElementHTML('#modal-new-todo .form-field:nth-of-type(6) > label, #modal-new-todo .form-field:nth-of-type(6) > .form-label', `${t('todo.context')} <span style="color:#bbb;font-weight:normal">${t('todo.optional')}</span>`);
-  setElementText('#nt-priority option[value="WIP"]', `🟣 ${t('todo.wip')}`);
-  setElementText('#nt-priority option[value="High"]', `🔴 ${t('todo.high')}`);
-  setElementText('#nt-priority option[value="Medium"]', `🟡 ${t('todo.medium')}`);
-  setElementText('#nt-priority option[value="Low"]', `🟢 ${t('todo.low')}`);
-  setElementPlaceholder('#nt-title', t('todo.todoTitlePlaceholder'));
-  setElementPlaceholder('#nt-text', t('todo.todoDescriptionPlaceholder'));
-  setElementTitle('#nt-due-date', t('todo.todoDueDatePlaceholder'));
-  setElementTitle('#nt-owner-picker', t('todo.clickToTypeOwner'));
-  setElementPlaceholder('#nt-context', t('todo.todoContextPlaceholder'));
-  setElementTitle('#nt-title', t('todo.clickToTypeTitle'));
-  setElementTitle('#nt-text', t('todo.todoDescriptionPlaceholder'));
-  setElementTitle('#nt-context', t('todo.clickToTypeContext'));
-  setElementText('#modal-new-todo .modal-actions button:nth-of-type(1)', t('todo.cancel'));
-  setElementTitle('#modal-new-todo .modal-actions button:nth-of-type(1)', t('todo.cancelTodoModalTooltip'));
-  setElementText('#modal-new-todo .modal-actions button:nth-of-type(2)', t('todo.save'));
-  setElementTitle('#modal-new-todo .modal-actions button:nth-of-type(2)', t('todo.saveTodoModalTooltip'));
-  setElementText('#nt-schedule-label', t('todo.scheduleLabel'));
-  setElementText('#nt-schedule option[value="next-slot"]', t('todo.scheduleNextSlot'));
-  setElementText('#nt-schedule option[value="open-modal"]', t('todo.scheduleOpenModal'));
-  setElementText('#nt-schedule option[value="none"]', t('todo.scheduleNone'));
+  if (!document.querySelector('#modal-new-todo [data-react-modal="true"]')) {
+    setElementText('#nt-dialog-title', t('todo.newTodo'));
+    setElementHTML('#modal-new-todo .form-field:nth-of-type(1) > label', `${t('todo.title')} <span style="color:#bbb;font-weight:normal">${t('todo.usedAsFileName')}</span>`);
+    setElementText('#modal-new-todo .form-field:nth-of-type(2) > label', t('todo.description'));
+    setElementText('#modal-new-todo .form-field:nth-of-type(3) > label', t('todo.priority'));
+    setElementHTML('#modal-new-todo .form-field:nth-of-type(4) > label', `${t('todo.dueDate')} <span style="color:#bbb;font-weight:normal">${t('todo.optional')}</span>`);
+    setElementHTML('#modal-new-todo .form-field:nth-of-type(5) > label, #modal-new-todo .form-field:nth-of-type(5) > .form-label', `${t('todo.owner')} <span style="color:#bbb;font-weight:normal">${t('todo.optional')}</span>`);
+    setElementHTML('#modal-new-todo .form-field:nth-of-type(6) > label, #modal-new-todo .form-field:nth-of-type(6) > .form-label', `${t('todo.context')} <span style="color:#bbb;font-weight:normal">${t('todo.optional')}</span>`);
+    setElementText('#nt-priority option[value="WIP"]', `🟣 ${t('todo.wip')}`);
+    setElementText('#nt-priority option[value="High"]', `🔴 ${t('todo.high')}`);
+    setElementText('#nt-priority option[value="Medium"]', `🟡 ${t('todo.medium')}`);
+    setElementText('#nt-priority option[value="Low"]', `🟢 ${t('todo.low')}`);
+    setElementPlaceholder('#nt-title', t('todo.todoTitlePlaceholder'));
+    setElementPlaceholder('#nt-text', t('todo.todoDescriptionPlaceholder'));
+    setElementTitle('#nt-due-date', t('todo.todoDueDatePlaceholder'));
+    setElementTitle('#nt-owner-picker', t('todo.clickToTypeOwner'));
+    setElementPlaceholder('#nt-context', t('todo.todoContextPlaceholder'));
+    setElementTitle('#nt-title', t('todo.clickToTypeTitle'));
+    setElementTitle('#nt-text', t('todo.todoDescriptionPlaceholder'));
+    setElementTitle('#nt-context', t('todo.clickToTypeContext'));
+    setElementText('#modal-new-todo .modal-actions button:nth-of-type(1)', t('todo.cancel'));
+    setElementTitle('#modal-new-todo .modal-actions button:nth-of-type(1)', t('todo.cancelTodoModalTooltip'));
+    setElementText('#modal-new-todo .modal-actions button:nth-of-type(2)', t('todo.save'));
+    setElementTitle('#modal-new-todo .modal-actions button:nth-of-type(2)', t('todo.saveTodoModalTooltip'));
+    setElementText('#nt-schedule-label', t('todo.scheduleLabel'));
+    setElementText('#nt-schedule option[value="next-slot"]', t('todo.scheduleNextSlot'));
+    setElementText('#nt-schedule option[value="open-modal"]', t('todo.scheduleOpenModal'));
+    setElementText('#nt-schedule option[value="none"]', t('todo.scheduleNone'));
+  }
 
   // Omnibar
   setElementPlaceholder('#omnibar-input', t('omnibar.placeholderStash') || t('omnibar.inputPlaceholder'));
