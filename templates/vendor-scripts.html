@@ -1,0 +1,53 @@
+<!-- Vendor Markdown & LaTeX libraries -->
+<script src="js/vendor/katex.min.js?v=4.0.105"></script>
+<script src="js/vendor/katex-auto-render.min.js?v=4.0.105"></script>
+<script src="js/vendor/dompurify.min.js?v=4.0.105"></script>
+<script src="js/vendor/marked.min.js?v=4.0.105"></script>
+<script src="js/vendor/turndown.js?v=4.0.105"></script>
+<script src="js/vendor/turndown-plugin-gfm.js?v=4.0.105"></script>
+<script>
+  // Ensure marked options are securely set
+  try {
+    if (typeof marked !== 'undefined' && typeof marked.setOptions === 'function') {
+      marked.setOptions({
+        gfm: true,
+        breaks: false,
+        headerIds: false,
+        mangle: false,
+        smartLists: true
+      });
+    }
+  } catch (e) { console.warn('Could not set marked options', e); }
+
+  // Turndown service instance for HTML -> Markdown conversion
+  const turndownService = new TurndownService({
+    codeBlockStyle: 'fenced',
+    bulletListMarker: '-'
+  });
+  try {
+    if (typeof turndownPluginGfm !== 'undefined') {
+      turndownService.use(turndownPluginGfm.gfm);
+    }
+  } catch (e) { console.warn('Could not load turndown GFM plugin', e); }
+  try { turndownService.keep(['mark']); } catch (e) { console.warn('Could not keep mark tags', e); }
+  try {
+    turndownService.addRule('mathInline', {
+      filter: function (node) {
+        return node.nodeName === 'SPAN' && (node.classList.contains('note-math') || node.hasAttribute('data-latex'));
+      },
+      replacement: function (content, node) {
+        const latex = node.getAttribute('data-latex') || content || '';
+        return `$${latex}$`;
+      }
+    });
+    turndownService.addRule('mathBlock', {
+      filter: function (node) {
+        return (node.nodeName === 'DIV' || node.nodeName === 'P' || node.nodeName === 'SPAN') && (node.classList.contains('note-math-block') || (node.classList.contains('note-math') && node.getAttribute('data-math-mode') === 'block'));
+      },
+      replacement: function (content, node) {
+        const latex = node.getAttribute('data-latex') || content || '';
+        return `\n\n$$\n${latex}\n$$\n\n`;
+      }
+    });
+  } catch (e) { console.warn('Could not add turndown math rules', e); }
+</script>

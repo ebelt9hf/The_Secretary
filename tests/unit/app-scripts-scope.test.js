@@ -2,10 +2,11 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
+import { readExpandedHtml } from '../helpers/load-html.js';
 
 describe('Global Script Execution & Identifier Scope (app-fs.js, app-state.js, app-init.js)', () => {
   it('has no top-level const/let identifier collisions across script files loaded in app.html', () => {
-    const htmlContent = fs.readFileSync(path.resolve(process.cwd(), 'app.html'), 'utf-8');
+    const htmlContent = readExpandedHtml('app.html');
     const scriptSrcMatches = [...htmlContent.matchAll(/<script\s+src=["'](js\/[^"']+)["']/g)];
     const scriptPaths = scriptSrcMatches.map(m => m[1].split('?')[0]);
 

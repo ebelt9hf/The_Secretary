@@ -20200,6 +20200,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Bağlantı Kopyalandı!",
       "uk": "Посилання скопійовано!"
     },
+    "landing.setupSwitchHint": {
+      "cs": "Úložiště můžete kdykoli přepnout nebo změnit v Nastavení",
+      "de": "Sie können den Speicher jederzeit in den Einstellungen wechseln oder ändern",
+      "en": "You can switch or change storage anytime in Settings",
+      "es": "Puedes cambiar o modificar el almacenamiento en cualquier momento en Ajustes",
+      "fr": "Vous pouvez changer ou modifier le stockage à tout moment dans les Paramètres",
+      "hu": "A tárhelyet bármikor átválthatja vagy módosíthatja a Beállításokban",
+      "it": "Puoi cambiare o modificare l'archiviazione in qualsiasi momento nelle Impostazioni",
+      "nl": "U kunt de opslag op elk moment wijzigen of wisselen in Instellingen",
+      "pl": "Możesz zmienić lub przełączyć pamięć w dowolnym momencie w Ustawieniach",
+      "pt": "Pode alterar ou mudar o armazenamento a qualquer momento nas Definições",
+      "ro": "Puteți schimba sau modifica stocarea oricând în Setări",
+      "ru": "Вы можете сменить или изменить хранилище в любое время в Настройках",
+      "sv": "Du kan byta eller ändra lagring när som helst i Inställningar",
+      "tr": "Depolamayı istediğiniz zaman Ayarlar'dan değiştirebilirsiniz",
+      "uk": "Ви можете будь-коли перемкнути або змінити сховище в Налаштуваннях"
+    },
     "landing.versionHint": {
       "cs": "Verze {version}",
       "de": "Version {version}",

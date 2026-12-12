@@ -7,6 +7,7 @@ import { TrashBinModal } from './components/TrashBinModal';
 import { RetroPanel } from './components/RetroPanel';
 import { TopbarNav } from './components/TopbarNav';
 import { FocusPipHud } from './components/FocusPipHud';
+import { ConnectScreen } from './components/ConnectScreen';
 import { NotesSubRow } from './components/NotesSubRow';
 import { FilterBar } from './components/FilterBar';
 import { OmnibarUI } from './components/OmnibarUI';
@@ -32,6 +33,7 @@ import { AccountModals } from './components/modals/AccountModals';
 export function App(): React.ReactElement {
   return (
     <ErrorBoundary name="AppRoot">
+      <ConnectScreen />
       <TopbarNav />
       <NotesSubRow />
       <FilterBar />

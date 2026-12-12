@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach, beforeAll } from 'vitest';
+import React from 'react';
+import { render, cleanup } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { ConnectScreen } from '../../src/components/ConnectScreen';
 
 describe('Landing Screen Onboarding & Language Flow', () => {
   beforeAll(() => {
@@ -349,18 +352,32 @@ describe('Landing Screen Onboarding & Language Flow', () => {
       window.location.hash = '';
     });
 
-    it('verifies app.html contains LCP optimizations for landing logo icon.svg', () => {
+    it('verifies app.html and ConnectScreen contain LCP optimizations for landing logo icon.svg', () => {
       const fs = require('fs');
       const html = fs.readFileSync('app.html', 'utf8');
 
       // Preload link in <head> for LCP discovery
       expect(html).toMatch(/<link\s+rel="preload"\s+href="icon\.svg"\s+as="image"\s+type="image\/svg\+xml"\s+fetchpriority="high">/);
 
-      // landing-logo <img> has explicit width/height and fetchpriority="high"
-      expect(html).toMatch(/<img\s+class="landing-logo"\s+src="icon\.svg"\s+alt="Secretary Logo"\s+width="64"\s+height="64"\s+fetchpriority="high">/);
-
       // katex.min.css is non-blocking on initial paint
       expect(html).toMatch(/media="print"\s+onload="this\.media='all'"/);
+
+      // landing-logo <img> rendered by ConnectScreen has explicit width/height and fetchpriority="high"
+      document.body.innerHTML = '<div id="screen-connect"></div>';
+      const mount = render(React.createElement(ConnectScreen));
+      try {
+        const logo = document.querySelector('#screen-connect img.landing-logo');
+        expect(logo).not.toBeNull();
+        expect(logo.getAttribute('src')).toBe('icon.svg');
+        expect(logo.getAttribute('alt')).toBe('Secretary Logo');
+        expect(logo.getAttribute('width')).toBe('64');
+        expect(logo.getAttribute('height')).toBe('64');
+        expect(logo.getAttribute('fetchpriority')).toBe('high');
+      } finally {
+        mount.unmount();
+        cleanup();
+        document.body.innerHTML = '';
+      }
     });
 
     it('opens cloud sync modal with custom firebase section when openCustomFirebaseSetupFromLanding is called', () => {

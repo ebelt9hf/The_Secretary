@@ -69,25 +69,35 @@ def update_package_lock_json(version: str):
     print(f"  ✓ package-lock.json -> {version}")
 
 def update_app_html(version: str):
-    for filename in ["app.html", "note-window.html", "secretary-window.html"]:
-        html_file = ROOT / filename
+    targets = [ROOT / name for name in ("app.html", "note-window.html", "secretary-window.html")]
+    templates_dir = ROOT / "templates"
+    if templates_dir.exists():
+        targets.extend(sorted(templates_dir.glob("*.html")))
+
+    for html_file in targets:
         if not html_file.exists():
             continue
         content = html_file.read_text(encoding="utf-8")
-        
+
         # 1. Update cache busters ?v=X.X.X
         new_content = re.sub(r'\?v=[0-9]+\.[0-9]+\.[0-9]+', f'?v={version}', content)
-        
-        # 2. Update landing page connect-version-hint if present
+
+        # 2. Update <meta name="secretary-version" content="X.X.X">
+        meta_pattern = r'(<meta\s+name="secretary-version"\s+content=")[^"]*(")'
+        new_content = re.sub(meta_pattern, rf'\g<1>{version}\g<2>', new_content)
+
+        # 3. Update legacy landing page connect-version-hint if present
         hint_pattern = r'(<(?:p|span)\s+id="connect-version-hint"\s+data-version=")[^"]*(".*?>)Version\s+[^<]*(</(?:p|span)>)'
         new_content = re.sub(
             hint_pattern,
             rf'\g<1>{version}\g<2>Version {version}\g<3>',
             new_content
         )
-        
-        html_file.write_text(new_content, encoding="utf-8")
-        print(f"  ✓ {filename} (cache busters) -> {version}")
+
+        if new_content != content:
+            html_file.write_text(new_content, encoding="utf-8")
+            rel = html_file.relative_to(ROOT)
+            print(f"  ✓ {rel} -> {version}")
 
 def update_readme(version: str):
     readme_file = ROOT / "README.md"
@@ -132,18 +142,28 @@ def check_parity() -> bool:
     curr = get_current_version()
     mismatches = []
     
-    for filename in ["app.html", "note-window.html", "secretary-window.html"]:
-        html_file = ROOT / filename
+    check_targets = [ROOT / name for name in ("app.html", "note-window.html", "secretary-window.html")]
+    templates_dir = ROOT / "templates"
+    if templates_dir.exists():
+        check_targets.extend(sorted(templates_dir.glob("*.html")))
+
+    for html_file in check_targets:
         if not html_file.exists():
             continue
+        rel = html_file.relative_to(ROOT)
         content = html_file.read_text(encoding="utf-8")
         busting_tags = re.findall(r'\?v=([0-9]+\.[0-9]+\.[0-9]+)', content)
         stale_tags = [v for v in busting_tags if v != curr]
         if stale_tags:
-            mismatches.append(f"{filename} has {len(stale_tags)} cache busters not matching {curr} (found: {set(stale_tags)})")
-            
+            mismatches.append(f"{rel} has {len(stale_tags)} cache busters not matching {curr} (found: {set(stale_tags)})")
+
     html_file = ROOT / "app.html"
     content = html_file.read_text(encoding="utf-8")
+    meta_match = re.search(r'<meta\s+name="secretary-version"\s+content="([^"]*)"', content)
+    if not meta_match:
+        mismatches.append(f"app.html is missing <meta name=\"secretary-version\" content=\"{curr}\">")
+    elif meta_match.group(1) != curr:
+        mismatches.append(f"app.html secretary-version meta is '{meta_match.group(1)}' but package.json is '{curr}'")
     hint_match = re.search(r'id="connect-version-hint"\s+data-version="([^"]*)"', content)
     if hint_match and hint_match.group(1) != curr:
         mismatches.append(f"app.html landing version hint is '{hint_match.group(1)}' but package.json is '{curr}'")

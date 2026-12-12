@@ -388,6 +388,7 @@ declare global {
     };
     PwaManager?: {
       promptInstall: () => void;
+      updateInstallUI?: () => void;
     };
     AppIcons?: {
       get: (name: string, opts?: { size?: number }) => string;
@@ -677,6 +678,14 @@ declare global {
       actionFn: () => unknown | Promise<unknown>,
       duration?: number,
     ) => void;
+    showLandingStep?: (step: 'welcome' | 'setup' | string) => void;
+    changeLandingLanguage?: (langCode: string) => void;
+    startDemoWorkspaceFromLanding?: () => Promise<void> | void;
+    openManagedFirebaseSetupFromLanding?: () => void;
+    syncLanguageSelector?: () => void;
+    updateLandingVersionBanner?: () => void;
+    isLocalFolderOptionAvailable?: () => boolean;
+    renderBrowserCompatibilityOptions?: () => void;
     __SECRETARY_REACT_MOUNTED__?: boolean;
     __secretaryToastBridge?: ToastBridgeApi;
     __secretaryQuickStashBridge?: QuickStashBridgeApi;

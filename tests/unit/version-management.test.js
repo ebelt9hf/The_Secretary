@@ -1,9 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import React from 'react';
+import { render, cleanup } from '@testing-library/react';
 import { execSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { readExpandedHtml } from '../helpers/load-html.js';
+import { ConnectScreen } from '../../src/components/ConnectScreen';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -22,19 +26,39 @@ describe('Version Management and Main Branch Parity', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     const pkgLock = JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8'));
     const appHtml = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
+    const expandedAppHtml = readExpandedHtml('app.html');
 
     const expectedVersion = pkg.version;
     expect(expectedVersion).toMatch(/^\d+\.\d+\.\d+$/);
     expect(pkgLock.version).toBe(expectedVersion);
     expect(pkgLock.packages[''].version).toBe(expectedVersion);
 
-    // Landing hint element in app.html
-    const hintMatch = appHtml.match(/id="connect-version-hint"\s+data-version="([^"]+)"/);
-    expect(hintMatch).not.toBeNull();
-    expect(hintMatch[1]).toBe(expectedVersion);
+    // Version meta tag in app.html propagates into React ConnectScreen
+    const metaMatch = appHtml.match(/<meta\s+name="secretary-version"\s+content="([^"]+)"/);
+    expect(metaMatch).not.toBeNull();
+    expect(metaMatch[1]).toBe(expectedVersion);
 
-    // Cache-busting queries in app.html
-    const cacheBusters = [...appHtml.matchAll(/\?v=([0-9]+\.[0-9]+\.[0-9]+)/g)].map(m => m[1]);
+    const prevMeta = document.head.querySelector('meta[name="secretary-version"]');
+    const metaEl = document.createElement('meta');
+    metaEl.setAttribute('name', 'secretary-version');
+    metaEl.setAttribute('content', expectedVersion);
+    document.head.appendChild(metaEl);
+    document.body.innerHTML = '<div id="screen-connect"></div>';
+    const rendered = render(React.createElement(ConnectScreen));
+    try {
+      const hintEl = document.getElementById('connect-version-hint');
+      expect(hintEl).not.toBeNull();
+      expect(hintEl.getAttribute('data-version')).toBe(expectedVersion);
+    } finally {
+      rendered.unmount();
+      cleanup();
+      metaEl.remove();
+      if (prevMeta) document.head.appendChild(prevMeta);
+      document.body.innerHTML = '';
+    }
+
+    // Cache-busting queries across app.html and its included templates
+    const cacheBusters = [...expandedAppHtml.matchAll(/\?v=([0-9]+\.[0-9]+\.[0-9]+)/g)].map(m => m[1]);
     expect(cacheBusters.length).toBeGreaterThan(0);
     const staleTags = cacheBusters.filter(v => v !== expectedVersion);
     expect(staleTags).toEqual([]);

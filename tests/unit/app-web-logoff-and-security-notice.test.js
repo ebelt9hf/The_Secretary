@@ -6,6 +6,7 @@ import { render, cleanup } from '@testing-library/react';
 import { Window } from 'happy-dom';
 import { CloudSyncModals } from '../../src/components/modals/CloudSyncModals';
 import { AccountModals } from '../../src/components/modals/AccountModals';
+import { ConnectScreen } from '../../src/components/ConnectScreen';
 
 describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-and-security-notice.test.js)', () => {
   beforeEach(() => {
@@ -41,9 +42,10 @@ describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-a
     const modalsHtml = fs.readFileSync(path.join(process.cwd(), 'templates/modals.html'), 'utf-8');
     const appHtml = fs.readFileSync(path.join(process.cwd(), 'app.html'), 'utf-8');
 
-    document.body.innerHTML = modalsHtml;
+    document.body.innerHTML = `${modalsHtml}<div id="screen-connect"></div>`;
     const cloudMount = render(React.createElement(CloudSyncModals));
     const accountMount = render(React.createElement(AccountModals));
+    const connectMount = render(React.createElement(ConnectScreen));
     try {
       // Cloud setup modal & logoff warning modal should display the security notice via React
       expect(
@@ -52,15 +54,18 @@ describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-a
       expect(
         document.querySelector('#modal-logoff-local-warning [data-i18n="sync.localEnvMachineWarning"]'),
       ).not.toBeNull();
+      // Landing setup options rendered by ConnectScreen should display the security notice
+      expect(
+        document.querySelector('#screen-connect [data-i18n="sync.localEnvMachineWarning"]'),
+      ).not.toBeNull();
     } finally {
+      connectMount.unmount();
       cloudMount.unmount();
       accountMount.unmount();
       cleanup();
       document.body.innerHTML = '';
     }
 
-    // Landing setup options should display the security notice
-    expect(appHtml).toContain('data-i18n="sync.localEnvMachineWarning"');
     // Topbar should have logoff button
     expect(appHtml).toContain('id="btn-topbar-logoff"');
   });

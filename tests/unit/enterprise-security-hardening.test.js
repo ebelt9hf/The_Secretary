@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { readExpandedHtml } from '../helpers/load-html.js';
 
 describe('Enterprise Security Hardening Audit', () => {
   const rootDir = path.resolve(__dirname, '../../');
@@ -11,7 +12,7 @@ describe('Enterprise Security Hardening Audit', () => {
     for (const file of htmlFiles) {
       const fullPath = path.join(rootDir, file);
       expect(fs.existsSync(fullPath)).toBe(true);
-      const content = fs.readFileSync(fullPath, 'utf8');
+      const content = readExpandedHtml(file);
 
       // Zero external CDN scripts / stylesheets in <script> and <link>
       expect(content).not.toMatch(/<script[^>]*src=["']https?:\/\//i);

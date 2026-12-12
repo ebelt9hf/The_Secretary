@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' app: file: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' app: file: blob: https://*.firebaseio.com https://*.firebasedatabase.app; script-src-elem 'self' 'unsafe-inline' app: file: blob: https://*.firebaseio.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline' app: file:; font-src 'self' data: app: file:; img-src 'self' data: blob: app: file: https:; media-src 'self' data: blob: app: file:; connect-src 'self' data: blob: app: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:* https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://*.googleapis.com https://api.openai.com https://api.anthropic.com https://api.groq.com https://*.huggingface.co https://cdn-lfs.huggingface.co; object-src 'none'; base-uri 'self';">
 <title>Secretary</title>
+<meta name="secretary-version" content="4.0.105">
 <meta name="color-scheme" content="light dark">
 <script>
   (function() {
@@ -59,18 +60,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1e1b4b">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="css/app-base.css?v=4.0.105">
-<link rel="stylesheet" href="css/app-board.css?v=4.0.105">
-<link rel="stylesheet" href="css/app-focus.css?v=4.0.105">
-<link rel="stylesheet" href="css/app-todos.css?v=4.0.105">
-<link rel="stylesheet" href="css/app-editor.css?v=4.0.105">
-<link rel="stylesheet" href="css/app-misc.css?v=4.0.105">
-<link rel="stylesheet" href="css/app-planner.css?v=4.0.105">
-<link rel="stylesheet" href="css/app-collab.css?v=4.0.105">
-<link rel="stylesheet" href="css/app-omnibar.css?v=4.0.105">
-<link rel="stylesheet" href="css/app-dailyreview.css?v=4.0.105">
-<link rel="stylesheet" href="css/app-tutorial.css?v=4.0.105">
-<link rel="stylesheet" href="css/app-chat.css?v=4.0.105">
+<include src="templates/head-styles.html" />
 <link rel="stylesheet" href="css/vendor/katex.min.css?v=4.0.105" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="css/vendor/katex.min.css?v=4.0.105"></noscript>
 <script>
@@ -172,208 +162,10 @@
 </head>
 <body>
 
-<!-- ── Custom window controls (Windows/Linux only; macOS uses native traffic lights) ── -->
-<div id="win-controls" class="win-controls">
-  <button class="win-ctrl-btn" id="win-min" title="Minimize window" data-i18n-title="window.minimize" aria-label="Minimize">
-    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="0" y="4.5" width="10" height="1" fill="currentColor"/></svg>
-  </button>
-  <button class="win-ctrl-btn" id="win-max" title="Maximize window" data-i18n-title="window.maximize" aria-label="Maximize">
-    <svg class="icon-max" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1"/></svg>
-    <svg class="icon-restore" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="0.5" y="2.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1"/><path d="M2.5 2.5 V0.5 H9.5 V7.5 H7.5" fill="none" stroke="currentColor" stroke-width="1"/></svg>
-  </button>
-  <button class="win-ctrl-btn win-ctrl-close" id="win-close" title="Close window" data-i18n-title="window.close" aria-label="Close">
-    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0.5 0.5 L9.5 9.5 M9.5 0.5 L0.5 9.5" stroke="currentColor" stroke-width="1.1"/></svg>
-  </button>
-</div>
+<include src="templates/win-controls.html" />
 
-<!-- ── Landing ── -->
-<div id="screen-connect" class="loading">
-  <!-- Draggable strip: the landing screen has no titlebar header, so this
-       replaces the drag region the native overlay used to provide. -->
-  <div class="landing-drag-strip"></div>
-  <div id="screen-connect-card">
-    <!-- Landing Top Navigation & Language Selector Bar -->
-    <div class="landing-topbar" id="landing-topbar">
-      <button type="button" class="landing-btn-back" id="btn-landing-back" onclick="showLandingStep('welcome')" title="Back to welcome screen" data-i18n-title="landing.backTooltip" style="display:none;">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
-        <span data-i18n="landing.back">Back</span>
-      </button>
-      <div class="landing-lang-wrapper" id="landing-lang-wrapper">
-        <svg class="landing-lang-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-        <select id="landing-language-select" class="landing-lang-select" onchange="changeLandingLanguage(this.value)" title="Select interface language" data-i18n-title="landing.langSelectTooltip" aria-label="Select interface language"></select>
-      </div>
-    </div>
-
-    <!-- Step 1: Welcome Screen -->
-    <div id="landing-step-welcome" class="landing-step-view">
-      <div class="landing-logo-wrap">
-        <img class="landing-logo" src="icon.svg" alt="Secretary Logo" width="64" height="64" fetchpriority="high">
-      </div>
-      <h1>Secretary</h1>
-      <p class="landing-desc" data-i18n="landing.description">Browse, edit, and manage your notes and todos — entirely in the browser, reading and writing directly to disk.</p>
-      <div id="landing-version-banner" class="app-version-banner landing-version-banner" style="display:none;" role="status"></div>
-
-      <p class="connect-note-hint"></p>
-      <p class="connect-status-hint" id="connect-status-hint" aria-live="polite"></p>
-      
-      <!-- Startup progress bar container -->
-      <div id="startup-progress-wrap" class="startup-progress-container" style="display:none;" aria-live="polite">
-        <div class="startup-progress-track">
-          <div id="startup-progress-fill" class="startup-progress-fill"></div>
-        </div>
-        <div class="startup-progress-info">
-          <div class="startup-progress-status">
-            <span id="startup-progress-icon" class="startup-progress-icon">
-              <svg class="icon-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"/><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"/><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"/></svg>
-            </span>
-            <span id="startup-progress-step" class="startup-progress-step">Initializing workspace…</span>
-          </div>
-          <span id="startup-progress-pct" class="startup-progress-pct">0%</span>
-        </div>
-      </div>
-      
-      <!-- Action buttons container -->
-      <div class="landing-actions-container">
-        <!-- Resume card button: shown when a previously used folder is remembered -->
-        <div id="landing-resume-wrap" class="landing-resume-wrap" style="display:none">
-          <button class="landing-btn-resume" id="btn-resume-folder" title="Reopen the last folder that was used">
-            <div class="landing-btn-resume-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><polyline points="10 14 14 10 18 14"/><path d="M14 10v7"/></svg>
-            </div>
-            <div class="landing-btn-resume-content">
-              <span class="landing-btn-resume-label" id="btn-resume-folder-label">Resume workspace</span>
-              <span class="landing-btn-resume-folder" id="btn-resume-folder-name"></span>
-            </div>
-            <div class="landing-btn-resume-arrow">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-            </div>
-          </button>
-        </div>
-
-        <!-- Get Started / Set Up Workspace button -->
-        <button class="landing-btn-primary-start" id="btn-landing-setup" onclick="showLandingStep('setup')" title="Choose storage and configure your workspace" data-i18n-title="landing.setupTooltip">
-          <span class="landing-btn-text" data-i18n="landing.getStarted">Set Up Workspace</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-        </button>
-
-        <!-- Quick Demo Launcher on Welcome Screen -->
-        <button type="button" class="landing-btn-secondary-demo" id="btn-landing-welcome-demo" onclick="window.startDemoWorkspaceFromLanding()" title="Start an interactive tour and explore Secretary features" data-i18n-title="landing.sandboxOptionTooltip">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-          <span data-i18n="landing.sandboxOptionBtn">Launch Demo Workspace</span>
-        </button>
-
-        <!-- Install App Button (shown in supported web browsers) -->
-        <button type="button" class="landing-btn-install" id="btn-landing-install" onclick="window.PwaManager?.promptInstall()" title="Install Secretary as a standalone desktop application" data-i18n-title="pwa.installTooltip" style="display:none;">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span data-i18n="pwa.installApp">Install App</span>
-        </button>
-      </div>
-
-      <div class="landing-kbd-hint">
-        <span id="connect-version-hint" data-version="4.0.105">Version 4.0.105</span>
-      </div>
-    </div>
-
-    <!-- Step 2: Storage Setup Screen -->
-    <div id="landing-step-setup" class="landing-step-view landing-step-setup" style="display:none;">
-      <div class="landing-setup-header">
-        <h2 class="landing-setup-title" data-i18n="landing.setupTitle">Choose Workspace Storage</h2>
-        <p class="landing-setup-subtitle" data-i18n="landing.setupDesc">Select how and where you want Secretary to store and sync your notes, tasks, and data.</p>
-      </div>
-
-      <div class="landing-storage-grid">
-        <!-- Option A: Local Folder (Recommended) -->
-        <div class="landing-storage-card landing-storage-card-local is-recommended" id="landing-card-local">
-          <div class="landing-card-top">
-            <span class="landing-card-badge is-primary" data-i18n="landing.recommendedBadge">Recommended</span>
-            <div class="landing-card-icon-wrap is-primary">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-            </div>
-          </div>
-          <div class="landing-card-body">
-            <h3 data-i18n="landing.localOptionTitle">Local Folder</h3>
-            <p data-i18n="landing.localOptionDesc">Direct read and write access to files on your computer. 100% private, offline-first, fast, and no cloud lock-in.</p>
-          </div>
-          <div class="landing-card-footer">
-            <button type="button" class="landing-card-btn landing-card-btn-primary" id="btn-open-folder" title="Pick a folder on your computer to store your Secretary workspace" data-i18n-title="landing.localOptionTooltip">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M12 11v6"/><path d="M9 14l3-3 3 3"/></svg>
-              <span id="btn-open-folder-text" data-i18n="landing.localOptionBtn">Open Local Folder</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Option B: Connect Own Firebase (Free BYO) -->
-        <div class="landing-storage-card landing-storage-card-own-firebase" id="landing-card-own-firebase">
-          <div class="landing-card-top">
-            <span class="landing-card-badge is-free" data-i18n="landing.badgeFree">Free · BYO Firebase</span>
-            <div class="landing-card-icon-wrap is-own-firebase">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            </div>
-          </div>
-          <div class="landing-card-body">
-            <h3 data-i18n="landing.optionOwnFirebaseTitle">Connect Own Firebase</h3>
-            <p data-i18n="landing.optionOwnFirebaseDesc">100% Free on Google's Spark tier. Bring your own Firebase project with client-side AES-256-GCM Zero-Knowledge encryption.</p>
-            <p style="margin-top:6px; font-size:0.75rem; color:var(--text-muted); display:flex; align-items:center; gap:5px;">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-              <span data-i18n="sync.localEnvMachineWarning">The local environment should only be used on machines that you know and trust.</span>
-            </p>
-          </div>
-          <div class="landing-card-footer">
-            <button type="button" class="landing-card-btn landing-card-btn-own-firebase" id="btn-landing-own-firebase" onclick="window.openCustomFirebaseSetupFromLanding()" title="Connect your own free Google Firebase project" data-i18n-title="sync.customFirebaseTooltip">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
-              <span data-i18n="landing.optionOwnFirebaseBtn">Connect Own Firebase</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Option C: Etienne's Managed Cloud Vault -->
-        <div class="landing-storage-card landing-storage-card-cloud is-managed" id="landing-card-managed-firebase">
-          <div class="landing-card-top">
-            <span class="landing-card-badge is-preview" data-i18n="sync.inviteRequiredBadge">Invite Required</span>
-            <div class="landing-card-icon-wrap is-cloud">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
-            </div>
-          </div>
-          <div class="landing-card-body">
-            <h3 data-i18n="landing.optionManagedFirebaseTitle">Etienne's Managed Cloud Vault</h3>
-            <p data-i18n="landing.optionManagedFirebaseDesc">Turnkey managed cloud infrastructure with Zero-Knowledge E2EE encryption, automated sync and backups. Free during early preview (Paid subscription service in future).</p>
-            <p style="margin-top:6px; font-size:0.75rem; color:var(--text-muted); display:flex; align-items:center; gap:5px;">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-              <span data-i18n="sync.localEnvMachineWarning">The local environment should only be used on machines that you know and trust.</span>
-            </p>
-          </div>
-          <div class="landing-card-footer">
-            <button type="button" class="landing-card-btn landing-card-btn-cloud" id="btn-landing-cloud-link" onclick="window.openManagedFirebaseSetupFromLanding()" title="Connect and unlock your encrypted cloud workspace" data-i18n-title="landing.cloudOptionTooltip">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-              <span data-i18n="landing.optionManagedFirebaseBtn">Connect Cloud Vault</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Demo Workspace Region: Interactive Sandbox Environment -->
-      <div class="landing-demo-banner" id="landing-demo-banner">
-        <div class="landing-demo-banner-content">
-          <div class="landing-demo-badge"><span class="landing-demo-badge-dot"></span> <span data-i18n="landing.sandboxBadge">Instant Preview</span></div>
-          <h4 data-i18n="landing.sandboxOptionTitle">Interactive Demo Workspace</h4>
-          <p data-i18n="landing.sandboxOptionDesc">Explore Secretary instantly in your browser with interactive sample notes, tasks, and calendar blocks.</p>
-        </div>
-        <button type="button" class="landing-card-btn landing-card-btn-demo" id="btn-landing-sandbox" onclick="window.startDemoWorkspaceFromLanding()" title="Start an interactive tour and explore Secretary features" data-i18n-title="landing.sandboxOptionTooltip">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-          <span data-i18n="landing.sandboxOptionBtn">Launch Demo Workspace</span>
-        </button>
-      </div>
-
-      <div class="landing-setup-footer">
-        <span class="landing-divider" id="landing-divider" style="display:none"><span>or</span></span>
-        <div class="landing-kbd-hint">
-          <span>You can switch or change storage anytime in Settings</span>
-        </div>
-      </div>
-    </div>
-
-  </div>
-</div>
+<!-- ── Landing (rendered by React ConnectScreen) ── -->
+<div id="screen-connect" class="loading"></div>
 
 <!-- ── Main App ── -->
 <div id="screen-main">
@@ -1718,20 +1510,8 @@
   <include src="templates/todo-edit-overlay.html" />
 </div><!-- /screen-main -->
 
-<!-- Focus Mode Mini HUD (PiP Window) -->
-<div id="focus-pip-hud">
-  <div class="focus-pip-hud-top">
-    <span class="focus-pip-hud-title" id="focus-pip-hud-title" data-i18n="focus.session"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle; margin-right:4px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Focus Session</span>
-    <div class="focus-pip-hud-controls">
-      <button class="focus-pip-btn" id="btn-pip-toggle-timer" onclick="toggleFocusPipTimer()" title="Pause or resume timer" data-i18n-title="focus.pauseResume"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg></button>
-      <button class="focus-pip-btn" id="btn-pip-close" onclick="closeFocusPipWindow()" title="Close Mini HUD" data-i18n-title="focus.closeHud"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-    </div>
-  </div>
-  <div class="focus-pip-timer-display">
-    <div class="focus-pip-digits" id="focus-pip-digits">25:00</div>
-    <div class="focus-pip-task-label" id="focus-pip-task-label" data-i18n="focus.deepWork">Deep Work Focus</div>
-  </div>
-</div>
+<!-- Focus Mode Mini HUD (rendered by React FocusPipHud) -->
+<div id="focus-pip-hud"></div>
 
 <include src="templates/floating-chat.html" />
 <include src="templates/modals.html" />
@@ -1741,97 +1521,11 @@
 <!-- ── Toast ── -->
 <div class="toast" id="toast"></div>
 
-<!-- Vendor Markdown & LaTeX libraries -->
-<script src="js/vendor/katex.min.js?v=4.0.105"></script>
-<script src="js/vendor/katex-auto-render.min.js?v=4.0.105"></script>
-<script src="js/vendor/dompurify.min.js?v=4.0.105"></script>
-<script src="js/vendor/marked.min.js?v=4.0.105"></script>
-<script src="js/vendor/turndown.js?v=4.0.105"></script>
-<script src="js/vendor/turndown-plugin-gfm.js?v=4.0.105"></script>
-<script>
-  // Ensure marked options are securely set
-  try {
-    if (typeof marked !== 'undefined' && typeof marked.setOptions === 'function') {
-      marked.setOptions({
-        gfm: true,
-        breaks: false,
-        headerIds: false,
-        mangle: false,
-        smartLists: true
-      });
-    }
-  } catch (e) { console.warn('Could not set marked options', e); }
+<include src="templates/vendor-scripts.html" />
 
-  // Turndown service instance for HTML -> Markdown conversion
-  const turndownService = new TurndownService({
-    codeBlockStyle: 'fenced',
-    bulletListMarker: '-'
-  });
-  try {
-    if (typeof turndownPluginGfm !== 'undefined') {
-      turndownService.use(turndownPluginGfm.gfm);
-    }
-  } catch (e) { console.warn('Could not load turndown GFM plugin', e); }
-  try { turndownService.keep(['mark']); } catch (e) { console.warn('Could not keep mark tags', e); }
-  try {
-    turndownService.addRule('mathInline', {
-      filter: function (node) {
-        return node.nodeName === 'SPAN' && (node.classList.contains('note-math') || node.hasAttribute('data-latex'));
-      },
-      replacement: function (content, node) {
-        const latex = node.getAttribute('data-latex') || content || '';
-        return `$${latex}$`;
-      }
-    });
-    turndownService.addRule('mathBlock', {
-      filter: function (node) {
-        return (node.nodeName === 'DIV' || node.nodeName === 'P' || node.nodeName === 'SPAN') && (node.classList.contains('note-math-block') || (node.classList.contains('note-math') && node.getAttribute('data-math-mode') === 'block'));
-      },
-      replacement: function (content, node) {
-        const latex = node.getAttribute('data-latex') || content || '';
-        return `\n\n$$\n${latex}\n$$\n\n`;
-      }
-    });
-  } catch (e) { console.warn('Could not add turndown math rules', e); }
-</script>
-
-<script src="js/app-state.js?v=4.0.105"></script>
-<script src="js/app-utils.js?v=4.0.105"></script>
-<script src="js/app-icons.js?v=4.0.105"></script>
-<script src="js/app-popover-manager.js?v=4.0.105"></script>
-<script src="js/translations.js?v=4.0.105"></script>
-<script src="js/app-i18n.js?v=4.0.105"></script>
-<script src="js/app-bridge.js?v=4.0.105"></script>
 <script src="js/app-pwa.js?v=4.0.105"></script>
-<script src="js/app-fs.js?v=4.0.105"></script>
-<script src="js/firebase-bundle.js?v=4.0.105"></script>
-<script src="js/firebase-config.js?v=4.0.105"></script>
-<script src="js/app-crypto.js?v=4.0.105"></script>
-<script src="js/app-image-optimizer.js?v=4.0.105"></script>
-<script src="js/app-idb.js?v=4.0.105"></script>
-<script src="js/app-firebase-sync.js?v=4.0.105"></script>
-<script src="js/app-sync-pipeline.js?v=4.0.105"></script>
-<script src="js/app-storage.js?v=4.0.105"></script>
-<script src="js/storage-migration.js?v=4.0.105"></script>
-<script src="js/app-stash-service.js?v=4.0.105"></script>
-<script src="js/app-omnibar.js?v=4.0.105"></script>
-<script src="js/app-topic-memory.js?v=4.0.105"></script>
-<script src="js/app-prompts.js?v=4.0.105"></script>
-<script src="js/app-llm.js?v=4.0.105"></script>
-<script src="js/app-dailyreview.js?v=4.0.105"></script>
-<script src="js/app-notes.js?v=4.0.105"></script>
-<script src="js/app-todos-board.js?v=4.0.105"></script>
-<script src="js/app-board.js?v=4.0.105"></script>
-<script src="js/app-focus.js?v=4.0.105"></script>
-<script src="js/app-overlay.js?v=4.0.105"></script>
 <script src="js/app-calendar-sync.js?v=4.0.105"></script>
-<script src="js/app-planner.js?v=4.0.105"></script>
-<script src="js/app-collab.js?v=4.0.105"></script>
-<script src="js/app-retro.js?v=4.0.105"></script>
-<script src="js/app-tutorial.js?v=4.0.105"></script>
-<script src="js/app-graph-view.js?v=4.0.105"></script>
-<script src="js/app-chat.js?v=4.0.105"></script>
-<script src="js/app-init.js?v=4.0.105"></script>
+<include src="templates/app-scripts.html" />
 <div id="react-root"></div>
 <script type="module" src="/src/main.tsx"></script>
 </body>

@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import React from 'react';
+import { render, cleanup } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { ConnectScreen } from '../../src/components/ConnectScreen';
 
 describe('Progressive Web App (PWA) Implementation (tests/unit/app-pwa.test.js)', () => {
   beforeAll(() => {
@@ -63,9 +66,18 @@ describe('Progressive Web App (PWA) Implementation (tests/unit/app-pwa.test.js)'
     expect(appHtml).toContain('<meta name="theme-color" content="#1e1b4b">');
     expect(appHtml).toContain('<link rel="apple-touch-icon" href="icon-192.png">');
     expect(appHtml).toContain('id="btn-install-app"');
-    expect(appHtml).toContain('id="btn-landing-install"');
     expect(appHtml).toContain('id="btn-prefs-pwa-install"');
     expect(appHtml).toContain('js/app-pwa.js');
+
+    document.body.innerHTML = '<div id="screen-connect"></div>';
+    const mount = render(React.createElement(ConnectScreen));
+    try {
+      expect(document.getElementById('btn-landing-install')).not.toBeNull();
+    } finally {
+      mount.unmount();
+      cleanup();
+      document.body.innerHTML = '';
+    }
   });
 
   it('verifies sw.js exists and defines install and fetch event listeners', () => {
