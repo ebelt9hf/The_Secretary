@@ -151,11 +151,22 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: false,
-    rollupOptions: {
+    rolldownOptions: {
       input: {
         main: resolve(__dirname, 'app.html'),
         noteWindow: resolve(__dirname, 'note-window.html'),
         secretaryWindow: resolve(__dirname, 'secretary-window.html')
+      },
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 30 },
+            { name: 'react-modals', test: /src[\\/]components[\\/]modals[\\/]/, priority: 20 },
+            { name: 'react-editors', test: /src[\\/]components[\\/](note-editor|todo-editor|daily-review)[\\/]/, priority: 20 },
+            { name: 'react-prefs', test: /src[\\/]components[\\/]prefs[\\/]/, priority: 20 },
+            { name: 'react-ui', test: /src[\\/]components[\\/]ui[\\/]/, priority: 15 },
+          ]
+        }
       }
     }
   },
