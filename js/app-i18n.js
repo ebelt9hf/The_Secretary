@@ -501,7 +501,8 @@ function applyLocalizedUI() {
   }
   setElementTitle('#btn-filter-bar', t('subrow.filterTooltip'));
 
-  setElementText('#prefs-panel h2', t('prefs.title'));
+  if (!document.querySelector('#prefs-panel [data-react-prefs-panel="true"]')) {
+    setElementText('#prefs-panel h2', t('prefs.title'));
   if (!document.querySelector('#prefs-tabs-bar [data-react-prefs-tab="true"]')) {
     if (window.AppIcons) {
       setElementHTML('#prefs-tab-general-btn', window.AppIcons.wrap('user', t('prefs.tabGeneral'), { size: 14 }));
@@ -654,9 +655,10 @@ function applyLocalizedUI() {
   setElementText('#prefs-ai-connection-label', t('prefs.aiConnection'));
   setElementText('#btn-test-ai-connection', '🧪 ' + (t('llm.testConnection') || 'Test connection'));
   setElementTitle('#btn-test-ai-connection', t('llm.testConnectionTitle'));
-  const aiStatusEl = document.getElementById('prefs-ai-test-status');
-  if (aiStatusEl && !aiStatusEl.classList.contains('prefs-ai-status-badge--success') && !aiStatusEl.classList.contains('prefs-ai-status-badge--error') && !aiStatusEl.classList.contains('prefs-ai-status-badge--testing')) {
-    aiStatusEl.textContent = t('llm.testStatusNotTested') || 'Not tested';
+    const aiStatusEl = document.getElementById('prefs-ai-test-status');
+    if (aiStatusEl && !aiStatusEl.classList.contains('prefs-ai-status-badge--success') && !aiStatusEl.classList.contains('prefs-ai-status-badge--error') && !aiStatusEl.classList.contains('prefs-ai-status-badge--testing')) {
+      aiStatusEl.textContent = t('llm.testStatusNotTested') || 'Not tested';
+    }
   }
 
   syncLanguageSelector();

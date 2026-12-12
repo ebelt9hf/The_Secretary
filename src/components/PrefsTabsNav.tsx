@@ -107,9 +107,14 @@ const PREFS_TABS: PrefsTabDef[] = [
 ];
 
 /**
- * React Preferences Tab Navigation portaling into #prefs-tabs-bar.
+ * React Preferences Tab Navigation.
+ * Portals into #prefs-tabs-bar unless `inline` is true (when rendered directly inside PrefsPanel).
  */
-export function PrefsTabsNav(): React.ReactElement {
+export function PrefsTabsNav({
+  inline = false,
+}: {
+  inline?: boolean;
+} = {}): React.ReactElement {
   const activeTab = useActivePrefsTab();
   const { t } = useI18n();
 
@@ -123,29 +128,37 @@ export function PrefsTabsNav(): React.ReactElement {
     };
   }, []);
 
+  const content = (
+    <>
+      {PREFS_TABS.map((tab) => {
+        const isCurrent = tab.id === activeTab;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            className={`prefs-tab-btn${isCurrent ? ' active' : ''}`}
+            id={tab.btnId}
+            data-tab={tab.id}
+            data-react-prefs-tab="true"
+            role="tab"
+            aria-selected={isCurrent}
+            title={t(tab.tooltipKey, tab.defaultTooltip)}
+            onClick={() => window.switchPrefsTab?.(tab.id)}
+          >
+            {tab.icon} <span>{t(tab.labelKey, tab.defaultLabel)}</span>
+          </button>
+        );
+      })}
+    </>
+  );
+
+  if (inline) {
+    return content;
+  }
+
   return (
     <PortalSlot targetId="prefs-tabs-bar" clearOnMount>
-      <>
-        {PREFS_TABS.map((tab) => {
-          const isCurrent = tab.id === activeTab;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              className={`prefs-tab-btn${isCurrent ? ' active' : ''}`}
-              id={tab.btnId}
-              data-tab={tab.id}
-              data-react-prefs-tab="true"
-              role="tab"
-              aria-selected={isCurrent}
-              title={t(tab.tooltipKey, tab.defaultTooltip)}
-              onClick={() => window.switchPrefsTab?.(tab.id)}
-            >
-              {tab.icon} <span>{t(tab.labelKey, tab.defaultLabel)}</span>
-            </button>
-          );
-        })}
-      </>
+      {content}
     </PortalSlot>
   );
 }

@@ -868,7 +868,7 @@ function openCloudSyncModalOrPrefs() {
 window.openCloudSyncModalOrPrefs = openCloudSyncModalOrPrefs;
 
 function updateCloudSyncUI(statusObj) {
-  const status = statusObj || (typeof StorageAPI !== 'undefined' && StorageAPI.getConnectorStatus ? StorageAPI.getConnectorStatus() : (window.FirebaseSyncService ? window.FirebaseSyncService.getStatus() : { status: 'disconnected', engine: 'filesystem' }));
+  const status = statusObj || (typeof StorageAPI !== 'undefined' && StorageAPI.getConnectorStatus ? StorageAPI.getConnectorStatus() : (window.FirebaseSyncService && typeof window.FirebaseSyncService.getStatus === 'function' ? window.FirebaseSyncService.getStatus() : { status: 'disconnected', engine: window.FirebaseSyncService?.state?.engine || 'filesystem' }));
   const iconWrap = document.getElementById('cloud-sync-icon-wrap');
   const btn = document.getElementById('btn-cloud-sync-status');
   const statusText = document.getElementById('prefs-sync-status-text');
@@ -1019,11 +1019,15 @@ function updateCloudSyncUI(statusObj) {
   if (btnRevert) btnRevert.style.display = isFirebase ? '' : 'none';
   if (btnRotate) btnRotate.style.display = isFirebase ? '' : 'none';
 
-  const user = window.FirebaseSyncService ? window.FirebaseSyncService.getAuthUser() : null;
+  const user = (window.FirebaseSyncService && typeof window.FirebaseSyncService.getAuthUser === 'function')
+    ? window.FirebaseSyncService.getAuthUser()
+    : null;
 
   const syncCodeRow = document.getElementById('prefs-sync-code-row');
   const syncCodeInput = document.getElementById('prefs-sync-code-input');
-  let syncCode = window.FirebaseSyncService ? window.FirebaseSyncService.getSyncCode() : null;
+  let syncCode = (window.FirebaseSyncService && typeof window.FirebaseSyncService.getSyncCode === 'function')
+    ? window.FirebaseSyncService.getSyncCode()
+    : null;
   if (!syncCode && typeof settings !== 'undefined' && settings?.vaultId) {
     syncCode = settings.vaultId;
   }

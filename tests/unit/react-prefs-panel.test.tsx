@@ -1,0 +1,157 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import React from 'react';
+import { render, fireEvent, cleanup } from '@testing-library/react';
+import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
+
+/**
+ * Unit Tests: React PrefsPanel & Modular Preference Sections
+ *
+ * 4-Point Audit:
+ * 1. Protected Behavior:
+ *    - PrefsPanel portals into `#prefs-panel` with `data-react-prefs-panel="true"` and renders `<PrefsTabsNav inline />` inside `#prefs-tabs-bar`.
+ *    - Mounts all sections (`Appearance`, `Schedule` with deduplicated `<WatchedFolderCard />`, `General` with `#prefs-sec-user-info` before `#prefs-sec-profile`, `AI` with `<PasswordField id="prefs-ai-key" />`, `System` with `#prefs-sec-about` & `#prefs-about-version`, `#prefs-sec-sync`).
+ *    - Keeps `#prefs-language` and `#prefs-ai-language` childless for `syncLanguageSelector()` and initializes hidden sections via `initHiddenDisplay`.
+ *    - Invokes mount hydration (`syncLanguageSelector`, `PwaManager.updateInstallUI`, `updateCloudSyncUI`, `populatePrefs`) and wires preference callbacks and tooltips.
+ * 2. Regression Target:
+ *    - Fails if any section, tab button, watched folder card, PasswordField, version display, callback, or localized tooltip (`title != textContent`) regresses.
+ * 3. Coverage Overlap & Redundancy:
+ *    - Complements `app-prefs-user-settings.test.js` and `react-prefs-tabs-nav.test.tsx`.
+ * 4. Production Code Footprint:
+ *    - Zero test-only production flags; cleans up DOM and `window` bindings in `afterEach`.
+ */
+describe('React PrefsPanel', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<div id="prefs-panel" class="prefs-panel"></div>';
+    const meta = document.createElement('meta');
+    meta.setAttribute('name', 'secretary-version');
+    meta.setAttribute('content', '4.0.105');
+    document.head.appendChild(meta);
+
+    window.t = (key: string) => `tr:${key}`;
+  });
+
+  afterEach(() => {
+    cleanup();
+    document.body.innerHTML = '';
+    document.head.querySelectorAll('meta[name="secretary-version"]').forEach((m) => m.remove());
+    delete window.__secretaryPrefsBridge;
+    delete window.t;
+    delete window.syncLanguageSelector;
+    delete window.PwaManager;
+    delete window.updateCloudSyncUI;
+    delete window.populatePrefs;
+    delete window.switchPrefsTab;
+    delete window.prefsThemeChanged;
+    delete window.switchCalendarSyncTab;
+    delete window.CalendarSyncService;
+    delete window.openPassphraseRotateUI;
+    delete window.testLocalLLMConnection;
+    delete window.savePrefs;
+    vi.restoreAllMocks();
+  });
+
+  it('portals all modular sections, hydrates on mount, and preserves childless imperative containers', () => {
+    const syncLangSpy = vi.fn();
+    const pwaUpdateSpy = vi.fn();
+    const cloudUpdateSpy = vi.fn();
+    const populatePrefsSpy = vi.fn();
+
+    window.syncLanguageSelector = syncLangSpy;
+    window.PwaManager = { promptInstall: vi.fn(), updateInstallUI: pwaUpdateSpy };
+    window.updateCloudSyncUI = cloudUpdateSpy;
+    window.populatePrefs = populatePrefsSpy;
+
+    render(<PrefsPanel />);
+
+    expect(document.querySelector('#prefs-panel [data-react-prefs-panel="true"]')).not.toBeNull();
+    expect(document.querySelectorAll('#prefs-tabs-bar [data-react-prefs-tab="true"]').length).toBe(6);
+    expect(document.getElementById('prefs-about-version')?.textContent).toBe('4.0.105');
+
+    // Watched folder cards exist in both Pane 2 & Pane 3
+    expect(document.getElementById('prefs-watched-folder-badge')).not.toBeNull();
+    expect(document.getElementById('prefs-agent-watched-folder-badge')).not.toBeNull();
+
+    // Childless hosts remain empty for legacy DOM populator compatibility
+    expect(document.getElementById('prefs-language')?.children.length).toBe(0);
+    expect(document.getElementById('prefs-ai-language')?.children.length).toBe(0);
+    expect(document.getElementById('prefs-ai-providers-grid')?.children.length).toBe(0);
+    expect(document.getElementById('prefs-calendar-feeds-list')?.children.length).toBe(0);
+
+    // Hidden-by-default sections & panels
+    for (const id of [
+      'prefs-sec-user-info',
+      'prefs-sec-sync',
+      'prefs-cal-pane-folder',
+      'prefs-cal-pane-agent',
+      'prefs-sync-remember-row',
+      'btn-prefs-pwa-install',
+      'prefs-pwa-installed-status',
+    ]) {
+      expect(document.getElementById(id)?.style.display).toBe('none');
+    }
+
+    expect(syncLangSpy).toHaveBeenCalledTimes(1);
+    expect(pwaUpdateSpy).toHaveBeenCalledTimes(1);
+    expect(cloudUpdateSpy).toHaveBeenCalledTimes(1);
+    expect(populatePrefsSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('wires preferences callbacks across tabs, sections, PasswordField, and save actions', () => {
+    window.switchPrefsTab = vi.fn();
+    window.prefsThemeChanged = vi.fn();
+    window.switchCalendarSyncTab = vi.fn();
+    window.CalendarSyncService = { linkExternalAgentFolder: vi.fn() };
+    window.openPassphraseRotateUI = vi.fn();
+    window.testLocalLLMConnection = vi.fn();
+    window.savePrefs = vi.fn();
+
+    render(<PrefsPanel />);
+
+    fireEvent.click(document.getElementById('prefs-tab-ai-btn')!);
+    expect(window.switchPrefsTab).toHaveBeenCalledWith('ai');
+
+    fireEvent.change(document.getElementById('prefs-theme')!, { target: { value: 'dark' } });
+    expect(window.prefsThemeChanged).toHaveBeenCalledWith('dark');
+
+    fireEvent.click(document.getElementById('prefs-sync-tab-folder')!);
+    expect(window.switchCalendarSyncTab).toHaveBeenCalledWith('folder');
+
+    fireEvent.click(document.getElementById('btn-change-watched-folder')!);
+    expect(window.CalendarSyncService.linkExternalAgentFolder).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(document.getElementById('btn-auth-change-pass')!);
+    expect(window.openPassphraseRotateUI).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(document.getElementById('btn-test-ai-connection')!);
+    expect(window.testLocalLLMConnection).toHaveBeenCalledTimes(1);
+
+    expect((document.getElementById('prefs-ai-key') as HTMLInputElement).type).toBe('password');
+    expect((document.getElementById('prefs-sync-pass-input') as HTMLInputElement).readOnly).toBe(true);
+
+    fireEvent.click(document.querySelector('.prefs-global-actions .btn-save')!);
+    expect(window.savePrefs).toHaveBeenCalledTimes(1);
+  });
+
+  it('provides distinct localized hover tooltips on interactive controls', () => {
+    render(<PrefsPanel />);
+
+    for (const id of [
+      'btn-user-switch-account',
+      'btn-user-signout',
+      'btn-auth-change-pass',
+      'btn-user-delete-account',
+      'btn-test-ai-connection',
+      'btn-copy-ai-schema',
+      'btn-run-bulk-summaries',
+      'prefs-setup-wizard-btn',
+      'prefs-tutorial-btn',
+      'btn-prefs-sync-now',
+      'btn-copy-sync-code',
+      'btn-change-sync-pass',
+    ]) {
+      const el = document.getElementById(id)!;
+      expect(el.title).toBeTruthy();
+      expect(el.title).not.toBe(el.textContent?.trim());
+    }
+  });
+});

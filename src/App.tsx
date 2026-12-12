@@ -11,7 +11,7 @@ import { ConnectScreen } from './components/ConnectScreen';
 import { NotesSubRow } from './components/NotesSubRow';
 import { FilterBar } from './components/FilterBar';
 import { OmnibarUI } from './components/OmnibarUI';
-import { PrefsTabsNav } from './components/PrefsTabsNav';
+import { PrefsPanel } from './components/prefs/PrefsPanel';
 import { FloatingChatHeader } from './components/FloatingChatHeader';
 import { AIChatPanel } from './components/AIChatPanel';
 import { NotesChrome } from './components/NotesChrome';
@@ -59,7 +59,9 @@ export function App(): React.ReactElement {
         <CloudSyncModals />
         <AccountModals />
       </ErrorBoundary>
-      <PrefsTabsNav />
+      <ErrorBoundary name="PrefsPanel">
+        <PrefsPanel />
+      </ErrorBoundary>
       <FloatingChatHeader />
       <AIChatPanel />
       <ToastContainer />

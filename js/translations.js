@@ -34025,6 +34025,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Uygulama dilini seçin",
       "uk": "Виберіть мову програми"
     },
+    "prefs.collaboratorProfile": {
+      "cs": "Profil spolupracovníka",
+      "de": "Mitarbeiterprofil",
+      "en": "Collaborator Profile",
+      "es": "Perfil de colaborador",
+      "fr": "Profil collaborateur",
+      "hu": "Munkatárs profil",
+      "it": "Profilo collaboratore",
+      "nl": "Medewerkersprofiel",
+      "pl": "Profil współpracownika",
+      "pt": "Perfil de colaborador",
+      "ro": "Profil colaborator",
+      "ru": "Профиль сотрудника",
+      "sv": "Samarbetsprofil",
+      "tr": "Ortak Profili",
+      "uk": "Профіль колеги"
+    },
     "prefs.colors": {
       "cs": "Barvy",
       "de": "Farben",
@@ -36540,6 +36557,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "Hur hittar du din kalenderlänk?",
       "tr": "Takvim bağlantınızı nasıl bulabilirsiniz?",
       "uk": "Як знайти посилання на ваш календар?"
+    },
+    "prefs.howToFindLinkTooltip": {
+      "cs": "Podrobný návod krok za krokem, jak najít odkaz na váš kalendář",
+      "de": "Schritt-für-Schritt-Anleitung zum Finden Ihres Kalender-Links",
+      "en": "Step-by-step instructions for finding your calendar link",
+      "es": "Instrucciones paso a paso para encontrar el enlace de su calendario",
+      "fr": "Instructions étape par étape pour trouver le lien de votre calendrier",
+      "hu": "Lépésről lépésre útmutató a naptár hivatkozásának megtalálásához",
+      "it": "Istruzioni passo dopo passo per trovare il link del calendario",
+      "nl": "Stapsgewijze instructies voor het vinden van uw agendalink",
+      "pl": "Instrukcje krok po kroku, jak znaleźć link do kalendarza",
+      "pt": "Instruções passo a passo para encontrar o link do seu calendário",
+      "ro": "Instrucțiuni pas cu pas pentru a găsi linkul calendarului",
+      "ru": "Пошаговая инструкция по поиску ссылки на ваш календарь",
+      "sv": "Steg-för-steg-instruktioner för att hitta din kalenderlänk",
+      "tr": "Takvim bağlantınızı bulmak için adım adım talimatlar",
+      "uk": "Покрокова інструкція для пошуку посилання на ваш календар"
     },
     "prefs.closeGuideBtn": {
       "cs": "Skrýt nápovědu",

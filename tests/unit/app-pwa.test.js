@@ -5,6 +5,7 @@ import React from 'react';
 import { render, cleanup } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { ConnectScreen } from '../../src/components/ConnectScreen';
+import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
 
 describe('Progressive Web App (PWA) Implementation (tests/unit/app-pwa.test.js)', () => {
   beforeAll(() => {
@@ -66,15 +67,18 @@ describe('Progressive Web App (PWA) Implementation (tests/unit/app-pwa.test.js)'
     expect(appHtml).toContain('<meta name="theme-color" content="#1e1b4b">');
     expect(appHtml).toContain('<link rel="apple-touch-icon" href="icon-192.png">');
     expect(appHtml).toContain('id="btn-install-app"');
-    expect(appHtml).toContain('id="btn-prefs-pwa-install"');
     expect(appHtml).toContain('js/app-pwa.js');
 
-    document.body.innerHTML = '<div id="screen-connect"></div>';
-    const mount = render(React.createElement(ConnectScreen));
+    document.body.innerHTML = '<div id="screen-connect"></div><div id="prefs-panel"></div>';
+    const connectMount = render(React.createElement(ConnectScreen));
+    const prefsMount = render(React.createElement(PrefsPanel));
     try {
       expect(document.getElementById('btn-landing-install')).not.toBeNull();
+      expect(document.getElementById('btn-prefs-pwa-install')).not.toBeNull();
+      expect(document.getElementById('prefs-pwa-installed-status')).not.toBeNull();
     } finally {
-      mount.unmount();
+      prefsMount.unmount();
+      connectMount.unmount();
       cleanup();
       document.body.innerHTML = '';
     }

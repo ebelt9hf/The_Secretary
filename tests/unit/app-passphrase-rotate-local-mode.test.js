@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import React from 'react';
+import { render, fireEvent, cleanup } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
 
 /**
  * Regression: in local filesystem mode (e.g. after reverting from Firebase),
@@ -94,12 +97,29 @@ describe('Master passphrase UI in local filesystem mode', () => {
     expect(errEl.textContent).toBe(t('sync.rotateRequiresCloudVault'));
   });
 
-  it('wires every Change Passphrase button in app.html through openPassphraseRotateUI', async () => {
-    const fs = await import('fs');
-    const path = await import('path');
-    const html = fs.readFileSync(path.resolve(__dirname, '../../app.html'), 'utf8');
-    expect(html).not.toContain(`onclick="openModal('modal-cloud-sync-password-rotate')"`);
-    expect(html).toContain('id="auth-method-row-passphrase"');
-    expect(html).toContain('id="auth-method-passphrase-badge"');
+  it('wires every Change Passphrase button in PrefsPanel through openPassphraseRotateUI', () => {
+    const appFs = globalThis;
+    const prevOpenModal = appFs.openModal;
+    const prevShowToast = appFs.showToast;
+    document.body.innerHTML = '<div id="prefs-panel"></div>';
+    const mount = render(React.createElement(PrefsPanel));
+    try {
+      expect(document.getElementById('auth-method-row-passphrase')).not.toBeNull();
+      expect(document.getElementById('auth-method-passphrase-badge')).not.toBeNull();
+      window.FirebaseSyncService = { state: { engine: 'firebase', isUnlocked: true } };
+      for (const id of ['btn-auth-change-pass', 'btn-change-sync-pass', 'btn-prefs-rotate-pass']) {
+        const btn = document.getElementById(id);
+        expect(btn).not.toBeNull();
+        fireEvent.click(btn);
+      }
+      expect(globalThis.openModal).toHaveBeenCalledTimes(3);
+      expect(globalThis.openModal).toHaveBeenCalledWith('modal-cloud-sync-password-rotate');
+    } finally {
+      mount.unmount();
+      cleanup();
+      document.body.innerHTML = '';
+      appFs.openModal = prevOpenModal;
+      appFs.showToast = prevShowToast;
+    }
   });
 });

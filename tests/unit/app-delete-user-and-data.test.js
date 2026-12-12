@@ -5,6 +5,7 @@ import React from 'react';
 import { render, cleanup } from '@testing-library/react';
 import { Window } from 'happy-dom';
 import { AccountModals } from '../../src/components/modals/AccountModals';
+import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
 
 describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-user-and-data.test.js)', () => {
   beforeEach(() => {
@@ -111,12 +112,12 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
     expect(btn.disabled).toBe(true);
   });
 
-  it('includes proper modals and danger zone card in rendered AccountModals and app.html', () => {
+  it('includes proper modals and danger zone card in rendered AccountModals and PrefsPanel', () => {
     const modalsHtml = fs.readFileSync(path.join(process.cwd(), 'templates/modals.html'), 'utf-8');
-    const appHtml = fs.readFileSync(path.join(process.cwd(), 'app.html'), 'utf-8');
 
-    document.body.innerHTML = modalsHtml;
-    const { unmount } = render(React.createElement(AccountModals));
+    document.body.innerHTML = `${modalsHtml}<div id="prefs-panel"></div>`;
+    const accountMount = render(React.createElement(AccountModals));
+    const prefsMount = render(React.createElement(PrefsPanel));
     try {
       // Modals rendered via React AccountModals
       expect(document.getElementById('modal-logoff-confirm')).not.toBeNull();
@@ -124,15 +125,16 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
       expect(document.getElementById('modal-delete-user-confirm')).not.toBeNull();
       expect(document.getElementById('delete-user-confirm-input')).not.toBeNull();
       expect(document.getElementById('btn-confirm-delete-user')).not.toBeNull();
+
+      // App Preferences Card rendered via React PrefsPanel
+      expect(document.getElementById('prefs-danger-zone-row')).not.toBeNull();
+      expect(document.getElementById('btn-user-delete-account')).not.toBeNull();
     } finally {
-      unmount();
+      prefsMount.unmount();
+      accountMount.unmount();
       cleanup();
       document.body.innerHTML = '';
     }
-
-    // App Preferences Card
-    expect(appHtml).toContain('id="prefs-danger-zone-row"');
-    expect(appHtml).toContain('id="btn-user-delete-account"');
   });
 
   it('executes StorageAPI.wipeAllLocalData correctly', async () => {

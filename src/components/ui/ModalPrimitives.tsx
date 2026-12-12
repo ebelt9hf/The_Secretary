@@ -131,6 +131,7 @@ export interface PasswordFieldProps {
   wrapperStyle?: React.CSSProperties;
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onInput?: (e: React.FormEvent<HTMLInputElement>) => void;
+  onToggle?: (btn: HTMLButtonElement) => void;
 }
 
 /** Standardized password / passphrase input with explicit id+name and eye visibility toggle. */
@@ -153,6 +154,7 @@ export function PasswordField({
   wrapperStyle,
   onChange,
   onInput,
+  onToggle,
 }: PasswordFieldProps): React.ReactElement {
   const { t } = useI18n();
   const resolvedToggleTitle =
@@ -181,7 +183,13 @@ export function PasswordField({
         type="button"
         id={toggleButtonId}
         className="sc-modal-eye-btn"
-        onClick={(e) => window.togglePassVisibility?.(id, e.currentTarget)}
+        onClick={(e) => {
+          if (onToggle) {
+            onToggle(e.currentTarget);
+          } else {
+            window.togglePassVisibility?.(id, e.currentTarget);
+          }
+        }}
         title={resolvedToggleTitle}
         data-i18n-title={toggleI18nTitle}
         aria-label={resolvedToggleTitle}

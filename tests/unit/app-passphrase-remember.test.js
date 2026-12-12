@@ -4,6 +4,7 @@ import path from 'path';
 import React from 'react';
 import { render, cleanup } from '@testing-library/react';
 import { CloudSyncModals } from '../../src/components/modals/CloudSyncModals';
+import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 describe('Passphrase Autofill & Remember Integration', () => {
@@ -39,6 +40,7 @@ describe('Passphrase Autofill & Remember Integration', () => {
       ${cleanedAppHtml}
     `;
     render(React.createElement(CloudSyncModals));
+    render(React.createElement(PrefsPanel));
 
     window.settings = {
       storageEngine: 'firebase',

@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
+import React from 'react';
+import { render, cleanup } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
 
 describe('Preferences User Settings Tab & User Info Promotion', () => {
   beforeAll(() => {
@@ -83,17 +86,21 @@ describe('Preferences User Settings Tab & User Info Promotion', () => {
     expect(profile.style.display).toBe('block');
   });
 
-  it('positions prefs-sec-user-info before prefs-sec-profile in app.html DOM structure', async () => {
-    const fs = await import('fs');
-    const path = await import('path');
-    const appHtmlPath = path.resolve(__dirname, '../../app.html');
-    const htmlContent = fs.readFileSync(appHtmlPath, 'utf8');
+  it('positions prefs-sec-user-info before prefs-sec-profile in rendered PrefsPanel DOM structure', () => {
+    document.body.innerHTML = '<div id="prefs-panel"></div>';
+    const mount = render(React.createElement(PrefsPanel));
+    try {
+      const userInfo = document.getElementById('prefs-sec-user-info');
+      const profile = document.getElementById('prefs-sec-profile');
 
-    const userInfoIdx = htmlContent.indexOf('id="prefs-sec-user-info"');
-    const profileIdx = htmlContent.indexOf('id="prefs-sec-profile"');
-
-    expect(userInfoIdx).toBeGreaterThan(-1);
-    expect(profileIdx).toBeGreaterThan(-1);
-    expect(userInfoIdx).toBeLessThan(profileIdx);
+      expect(userInfo).not.toBeNull();
+      expect(profile).not.toBeNull();
+      const rel = userInfo.compareDocumentPosition(profile);
+      expect((rel & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).toBe(true);
+    } finally {
+      mount.unmount();
+      cleanup();
+      document.body.innerHTML = '';
+    }
   });
 });
