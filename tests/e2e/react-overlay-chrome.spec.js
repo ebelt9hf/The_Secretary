@@ -111,7 +111,42 @@ test.describe('React Note & Todo Overlays Chrome E2E', () => {
     await newTodoBtn.click();
 
     await expect(page.locator('#todo-edit-overlay')).toBeVisible();
+    await expect(page.locator('#todo-edit-overlay [data-react-todo-overlay="true"]')).toBeVisible();
     await expect(page.locator('#todo-edit-actions-bar [data-react-todo-overlay-actions="true"]')).toBeVisible();
+
+    // Open status combo menu and select In Progress
+    await page.locator('#todo-status-combo-trigger').click();
+    await page.locator('.todo-status-combo-option[data-status="wip"]').click();
+    await expect(page.locator('#todo-status-combo')).toHaveAttribute('data-status', 'wip');
+
+    // Open and close Interactive Matrix Picker React modal
+    await page.locator('#todo-matrix-picker-btn').click();
+    await expect(page.locator('#todo-matrix-picker-overlay')).toBeVisible();
+    await expect(page.locator('#todo-matrix-picker-overlay [data-react-todo-matrix-picker="true"]')).toBeVisible();
+    await page.locator('#todo-matrix-picker-cancel-btn').click();
+    await expect(page.locator('#todo-matrix-picker-overlay')).toBeHidden();
+
+    // Toggle recurrence controls and save a test todo so Merge/Delete panel can be exercised on an existing todo
+    await page.locator('#todo-edit-title').dblclick();
+    await page.locator('#todo-edit-title').fill('E2E React Overlay Task');
+    await page.locator('#todo-edit-recurrence-enabled').check();
+    await expect(page.locator('#todo-edit-recurrence-controls')).toBeVisible();
+    await page.locator('#todo-edit-actions-bar .todo-edit-actions-right .btn-save').click();
+    await expect(page.locator('#todo-edit-overlay')).toBeHidden();
+
+    // Reopen saved todo and verify Merge panel open/cancel
+    await page.evaluate(() => {
+      const created = (typeof todosManifest !== 'undefined' ? todosManifest : []).find((t) =>
+        t && String(t.text || t.title || '').includes('E2E React Overlay Task'),
+      );
+      if (created) window.openTodoOverlay?.(created.id);
+    });
+    await expect(page.locator('#todo-edit-overlay')).toBeVisible();
+    await page.locator('#todo-edit-merge-btn').click();
+    await expect(page.locator('#todo-edit-merge-panel')).toBeVisible();
+    await page.locator('#todo-edit-merge-panel button[data-i18n="todo.mergeCancelBtn"]').click();
+    await expect(page.locator('#todo-edit-merge-panel')).toBeHidden();
+
     await page.locator('#todo-edit-actions-bar .todo-edit-actions-right .btn-secondary').click();
     await expect(page.locator('#todo-edit-overlay')).toBeHidden();
 

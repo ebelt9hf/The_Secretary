@@ -4044,7 +4044,12 @@ function openSingleTodoMatrixPicker() {
 
   const pickerBtn = document.getElementById('todo-matrix-picker-btn');
   if (pickerBtn) {
-    pickerBtn.textContent = `📍 ${t('todo.interactiveMatrixPicker') || 'Interactive Matrix'}`;
+    const labelSpan = pickerBtn.querySelector('[data-i18n="todo.interactiveMatrixPicker"]');
+    if (labelSpan) {
+      labelSpan.textContent = t('todo.interactiveMatrixPicker') || 'Interactive Matrix';
+    } else {
+      pickerBtn.textContent = `📍 ${t('todo.interactiveMatrixPicker') || 'Interactive Matrix'}`;
+    }
     pickerBtn.title = t('todo.positionInMatrix') || 'Position in Eisenhower Matrix';
   }
 

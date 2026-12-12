@@ -19,7 +19,8 @@ import { TeamPanel } from './components/TeamPanel';
 import { DailyReviewFooter } from './components/DailyReviewFooter';
 import { WorkspaceBoardHost } from './components/WorkspaceBoardHost';
 import { NoteEditorOverlay } from './components/note-editor/NoteEditorOverlay';
-import { OverlayChrome } from './components/OverlayChrome';
+import { TodoEditOverlay } from './components/todo-editor/TodoEditOverlay';
+import { TodoMatrixPickerModal } from './components/todo-editor/TodoMatrixPickerModal';
 
 /**
  * Root shell for migrated React modules in Secretary.
@@ -38,7 +39,10 @@ export function App(): React.ReactElement {
       <ErrorBoundary name="NoteEditorOverlay">
         <NoteEditorOverlay />
       </ErrorBoundary>
-      <OverlayChrome />
+      <ErrorBoundary name="TodoEditOverlay">
+        <TodoEditOverlay />
+        <TodoMatrixPickerModal />
+      </ErrorBoundary>
       <PrefsTabsNav />
       <FloatingChatHeader />
       <AIChatPanel />

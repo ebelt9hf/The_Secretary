@@ -4,6 +4,8 @@ import React from 'react';
 import { describe, it, expect, beforeAll, afterEach, beforeEach, vi } from 'vitest';
 import { render, fireEvent, cleanup, act } from '@testing-library/react';
 import { NoteEditorOverlay } from '../../src/components/note-editor/NoteEditorOverlay';
+import { TodoEditOverlay } from '../../src/components/todo-editor/TodoEditOverlay';
+import { TodoMatrixPickerModal } from '../../src/components/todo-editor/TodoMatrixPickerModal';
 import { TrashBinModal } from '../../src/components/TrashBinModal';
 import { KnowledgeGraphModal } from '../../src/components/KnowledgeGraphModal';
 import { QuickStashModal } from '../../src/components/QuickStashModal';
@@ -18,7 +20,7 @@ function triggerClick(el, eventObj = new MouseEvent('click')) {
   if (onclickAttr) {
     return new Function('event', onclickAttr).call(el, eventObj);
   }
-  if (el.closest('[data-react-note-editor="true"]')) {
+  if (el.closest('[data-react-note-editor="true"], [data-react-todo-overlay="true"], [data-react-todo-matrix-picker="true"], [data-react-modal="true"]')) {
     return fireEvent.click(el);
   }
   if (typeof el.onclick === 'function') {
@@ -332,9 +334,11 @@ describe('UI Buttons - Note Editor Overlay & Formatting Toolbar', () => {
 // Sourced from: app-buttons-todo-overlay.test.js
 // ═══════════════════════════════════════════════════
 describe('UI Buttons - Todo Edit Overlay & Interactive Matrix Picker', () => {
+  let templateHtml;
+
   beforeAll(() => {
     const templatePath = path.resolve(process.cwd(), 'templates/todo-edit-overlay.html');
-    const templateHtml = fs.readFileSync(templatePath, 'utf-8');
+    templateHtml = fs.readFileSync(templatePath, 'utf-8');
 
     document.body.innerHTML = `
       <div id="screen-main">
@@ -364,6 +368,17 @@ describe('UI Buttons - Todo Edit Overlay & Interactive Matrix Picker', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    document.body.innerHTML = `
+      <div id="screen-main">
+        ${templateHtml}
+      </div>
+    `;
+    render(React.createElement(TodoEditOverlay));
+    render(React.createElement(TodoMatrixPickerModal));
+  });
+
+  afterEach(() => {
+    cleanup();
   });
 
   describe('Todo Overlay Navigation and Control Buttons', () => {
@@ -386,11 +401,11 @@ describe('UI Buttons - Todo Edit Overlay & Interactive Matrix Picker', () => {
     it('handles clear due date button', () => {
       const clearDueBtn = document.getElementById('todo-due-clear-btn');
       globalThis.clearTodoDueDate = vi.fn();
+      globalThis.triggerTodoDatePicker = vi.fn();
 
-      const ev = { stopPropagation: vi.fn() };
-      triggerClick(clearDueBtn, ev);
-      expect(ev.stopPropagation).toHaveBeenCalled();
+      triggerClick(clearDueBtn);
       expect(globalThis.clearTodoDueDate).toHaveBeenCalledTimes(1);
+      expect(globalThis.triggerTodoDatePicker).not.toHaveBeenCalled();
     });
 
     it('handles execution status dropdown select (pending, wip, done, wont_do) and title edit button', () => {
@@ -401,12 +416,10 @@ describe('UI Buttons - Todo Edit Overlay & Interactive Matrix Picker', () => {
 
       globalThis.setTodoModalStatus = vi.fn();
 
-      statusSelect.value = 'wip';
-      new Function('event', statusSelect.getAttribute('onchange')).call(statusSelect, new Event('change'));
+      fireEvent.change(statusSelect, { target: { value: 'wip' } });
       expect(globalThis.setTodoModalStatus).toHaveBeenCalledWith('wip');
 
-      statusSelect.value = 'wont_do';
-      new Function('event', statusSelect.getAttribute('onchange')).call(statusSelect, new Event('change'));
+      fireEvent.change(statusSelect, { target: { value: 'wont_do' } });
       expect(globalThis.setTodoModalStatus).toHaveBeenCalledWith('wont_do');
 
       const editTitleBtn = document.getElementById('todo-edit-title-btn');

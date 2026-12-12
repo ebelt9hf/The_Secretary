@@ -825,44 +825,51 @@ function applyLocalizedUI() {
     }
   }
 
-  setElementText('#todo-overlay-edit-btn', t('todo.editTodo'));
-  setElementTitle('#todo-overlay-edit-btn', t('todo.editTodo'));
-  setElementTitle('#todo-edit-overlay .overlay-close-btn', t('todo.closeOverlay'));
-  setElementText('#todo-done-banner span', t('todo.doneBanner'));
-  setElementText('#todo-view-done-btn', t('todo.setDone'));
-  setElementTitle('#todo-view-done-btn', t('todo.setDone'));
-  setElementText('#todo-view-reopen-btn', t('todo.reopenAs'));
-  setElementTitle('#todo-view-reopen-btn', t('todo.reopenAs'));
-  setElementTitle('#todo-view-reopen-priority', t('todo.choosePriority'));
-  setSelectOptionText('#todo-view-reopen-priority', [t('todo.high'), t('todo.medium'), t('todo.low')]);
-  setElementText('#todo-view-body .btn[onclick="closeTodoOverlay()"]', t('todo.close'));
-  setElementText('#todo-view-blocks-label', t('todo.plannedBlocks'));
-  setElementTitle('#todo-edit-title', t('todo.clickToTypeTitle'));
-  setElementTitle('#todo-edit-priority', t('todo.clickToChoosePriority'));
-  setElementTitle('#todo-edit-owner', t('todo.clickToTypeOwner'));
-  setElementTitle('#todo-edit-context', t('todo.clickToTypeContext'));
-  setSelectOptionText('#todo-edit-priority', [t('todo.high'), t('todo.medium'), t('todo.low'), t('todo.done')]);
-  setElementHTML('#todo-edit-body .todo-edit-label:nth-of-type(1)', t('todo.title'));
-  setElementHTML('#todo-edit-body .todo-edit-label:nth-of-type(2)', t('todo.priority'));
-  setElementHTML('#todo-edit-workstream-label', `${t('todo.workstreamLabel')} <span class="todo-field-hint">(${t('todo.optional')})</span>`);
-  setElementTitle('#todo-edit-workstream', t('todo.workstreamTooltip'));
-  setElementHTML('#todo-edit-body .todo-edit-label:nth-of-type(3)', `${t('todo.owner')} <span class="todo-field-hint">${t('todo.optional')}</span>`);
-  setElementHTML('#todo-edit-body .todo-edit-label:nth-of-type(4)', t('todo.status'));
-  setElementHTML('#todo-edit-body .todo-edit-label:nth-of-type(5)', t('todo.context'));
-  setElementText('#todo-edit-body .todo-status-toggle span', t('todo.inProgress'));
-  if (!document.querySelector('#todo-edit-actions-bar [data-react-todo-overlay-actions="true"]')) {
-    setElementText('#todo-edit-body .btn-danger', `🗑 ${t('todo.delete')}`);
-    setElementText('#todo-edit-body .todo-edit-actions-right .btn:not(.btn-save)', t('todo.cancel'));
-    setElementTitle('#todo-edit-body .todo-edit-actions-right .btn:not(.btn-save)', t('todo.cancelChangesTooltip'));
-    setElementText('#todo-edit-body .todo-edit-actions-right .btn.btn-save', t('todo.save'));
-    setElementTitle('#todo-edit-body .todo-edit-actions-right .btn.btn-save', t('todo.saveTodoTooltip'));
+  const hasReactTodoOverlay = !!document.querySelector('[data-react-todo-overlay="true"]');
+  if (!hasReactTodoOverlay) {
+    setElementText('#todo-overlay-edit-btn', t('todo.editTodo'));
+    setElementTitle('#todo-overlay-edit-btn', t('todo.editTodo'));
+    setElementTitle('#todo-edit-overlay .overlay-close-btn', t('todo.closeOverlay'));
+    setElementText('#todo-done-banner span', t('todo.doneBanner'));
+    setElementText('#todo-view-done-btn', t('todo.setDone'));
+    setElementTitle('#todo-view-done-btn', t('todo.setDone'));
+    setElementText('#todo-view-reopen-btn', t('todo.reopenAs'));
+    setElementTitle('#todo-view-reopen-btn', t('todo.reopenAs'));
+    setElementTitle('#todo-view-reopen-priority', t('todo.choosePriority'));
+    setSelectOptionText('#todo-view-reopen-priority', [t('todo.high'), t('todo.medium'), t('todo.low')]);
+    setElementText('#todo-view-body .btn[onclick="closeTodoOverlay()"]', t('todo.close'));
+    setElementText('#todo-view-blocks-label', t('todo.plannedBlocks'));
+    setElementTitle('#todo-edit-title', t('todo.clickToTypeTitle'));
+    setElementTitle('#todo-edit-priority', t('todo.clickToChoosePriority'));
+    setElementTitle('#todo-edit-owner', t('todo.clickToTypeOwner'));
+    setElementTitle('#todo-edit-context', t('todo.clickToTypeContext'));
+    setSelectOptionText('#todo-edit-priority', [t('todo.high'), t('todo.medium'), t('todo.low'), t('todo.done')]);
+    setElementHTML('#todo-edit-body .todo-edit-label:nth-of-type(1)', t('todo.title'));
+    setElementHTML('#todo-edit-body .todo-edit-label:nth-of-type(2)', t('todo.priority'));
+    setElementHTML('#todo-edit-workstream-label', `${t('todo.workstreamLabel')} <span class="todo-field-hint">(${t('todo.optional')})</span>`);
+    setElementTitle('#todo-edit-workstream', t('todo.workstreamTooltip'));
+    setElementHTML('#todo-edit-body .todo-edit-label:nth-of-type(3)', `${t('todo.owner')} <span class="todo-field-hint">${t('todo.optional')}</span>`);
+    setElementHTML('#todo-edit-body .todo-edit-label:nth-of-type(4)', t('todo.status'));
+    setElementHTML('#todo-edit-body .todo-edit-label:nth-of-type(5)', t('todo.context'));
+    setElementText('#todo-edit-body .todo-status-toggle span', t('todo.inProgress'));
+    if (!document.querySelector('#todo-edit-actions-bar [data-react-todo-overlay-actions="true"]')) {
+      setElementText('#todo-edit-body .btn-danger', `🗑 ${t('todo.delete')}`);
+      setElementText('#todo-edit-body .todo-edit-actions-right .btn:not(.btn-save)', t('todo.cancel'));
+      setElementTitle('#todo-edit-body .todo-edit-actions-right .btn:not(.btn-save)', t('todo.cancelChangesTooltip'));
+      setElementText('#todo-edit-body .todo-edit-actions-right .btn.btn-save', t('todo.save'));
+      setElementTitle('#todo-edit-body .todo-edit-actions-right .btn.btn-save', t('todo.saveTodoTooltip'));
+    }
+    setElementTitle('#todo-matrix-picker-btn', t('todo.applyPositionTooltip'));
   }
-  setElementTitle('#todo-matrix-picker-btn', t('todo.applyPositionTooltip'));
-  setElementText('#todo-matrix-picker-cancel-btn', t('todo.cancel'));
-  setElementTitle('#todo-matrix-picker-cancel-btn', t('todo.cancelMatrixPickerTooltip'));
-  setElementText('#todo-matrix-picker-confirm-btn', t('todo.applyPosition'));
-  setElementTitle('#todo-matrix-picker-confirm-btn', t('todo.applyPositionTooltip'));
-  setElementText('#todo-matrix-picker-title', t('todo.positionInMatrix') || 'Position in Eisenhower Matrix');
+
+  const hasReactTodoMatrixPicker = !!document.querySelector('[data-react-todo-matrix-picker="true"]');
+  if (!hasReactTodoMatrixPicker) {
+    setElementText('#todo-matrix-picker-cancel-btn', t('todo.cancel'));
+    setElementTitle('#todo-matrix-picker-cancel-btn', t('todo.cancelMatrixPickerTooltip'));
+    setElementText('#todo-matrix-picker-confirm-btn', t('todo.applyPosition'));
+    setElementTitle('#todo-matrix-picker-confirm-btn', t('todo.applyPositionTooltip'));
+    setElementText('#todo-matrix-picker-title', t('todo.positionInMatrix') || 'Position in Eisenhower Matrix');
+  }
   if (!hasReactNoteEditor) {
     setElementText('#btn-accept-summary-proposal', t('refactor.acceptSummaryProposal'));
     setElementTitle('#btn-accept-summary-proposal', t('refactor.acceptSummaryTooltip'));
