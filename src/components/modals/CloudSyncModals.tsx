@@ -1,6 +1,26 @@
-import React, { useCallback } from 'react';
+import React from 'react';
 import { PortalSlot } from '../PortalSlot';
 import { useI18n } from '../../bridge/useI18n';
+import { initHiddenDisplay, initSelectedCard, initTextOnce } from '../ui/imperativeRefs';
+import {
+  AlertTriangleIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  ChevronLeftIcon,
+  ClockIcon,
+  CloudIcon,
+  CloudLockIcon,
+  CopyIcon,
+  GitBranchIcon,
+  InfoCircleIcon,
+  LayersIcon,
+  LockIcon,
+  MailIcon,
+  MonitorIcon,
+  RefreshIcon,
+  ShieldIcon,
+} from '../ui/Icons';
+import { ModalCloseButton, PasswordField } from '../ui/ModalPrimitives';
 
 /**
  * React portals for Cloud Sync, E2EE Auth, Conflict Resolution, Password Reset/Rotate,
@@ -8,29 +28,6 @@ import { useI18n } from '../../bridge/useI18n';
  */
 export function CloudSyncModals(): React.ReactElement {
   const { t } = useI18n();
-
-  const initHiddenDisplay = useCallback((el: HTMLElement | null) => {
-    if (el && !el.dataset.reactDisplayInit) {
-      el.dataset.reactDisplayInit = '1';
-      el.style.display = 'none';
-    }
-  }, []);
-
-  const initSelectedCard = useCallback((el: HTMLElement | null) => {
-    if (el && !el.dataset.reactSelectedInit) {
-      el.dataset.reactSelectedInit = '1';
-      el.classList.add('selected');
-    }
-  }, []);
-
-  const initTextOnce = useCallback((fallbackText: string) => {
-    return (el: HTMLElement | null) => {
-      if (el && !el.dataset.reactTextInit) {
-        el.dataset.reactTextInit = '1';
-        el.textContent = fallbackText;
-      }
-    };
-  }, []);
 
   return (
     <>
@@ -75,17 +72,7 @@ export function CloudSyncModals(): React.ReactElement {
                 title={t('sync.backBtnTooltip', 'Go back to previous step')}
                 data-i18n-title="sync.backBtnTooltip"
               >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  aria-hidden="true"
-                >
-                  <polyline points="15 18 9 12 15 6" />
-                </svg>
+                <ChevronLeftIcon size={14} strokeWidth={2.5} />
                 <span id="btn-sync-step-back-text" data-i18n="sync.backBtn">
                   {t('sync.backBtn', 'Back')}
                 </span>
@@ -100,33 +87,8 @@ export function CloudSyncModals(): React.ReactElement {
                   fontSize: '1.2rem',
                 }}
               >
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '8px',
-                    background: 'color-mix(in srgb, var(--accent) 15%, transparent)',
-                    color: 'var(--accent)',
-                  }}
-                >
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
-                    <rect x="8" y="14" width="8" height="6" rx="1" />
-                    <path d="M10 14v-2a2 2 0 1 1 4 0v2" />
-                  </svg>
+                <span className="sc-modal-icon-badge">
+                  <CloudLockIcon size={18} />
                 </span>
                 <span
                   id="sync-setup-modal-title"
@@ -135,28 +97,7 @@ export function CloudSyncModals(): React.ReactElement {
                 />
               </h2>
             </div>
-            <button
-              type="button"
-              className="btn btn-secondary modal-close-icon-btn"
-              onClick={() => window.closeModal?.('modal-cloud-sync-setup')}
-              title={t('common.close', 'Close dialog')}
-              data-i18n-title="common.close"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
+            <ModalCloseButton onClick={() => window.closeModal?.('modal-cloud-sync-setup')} />
           </div>
 
           {/* Active Backend Indicator */}
@@ -175,17 +116,7 @@ export function CloudSyncModals(): React.ReactElement {
             }}
           >
             <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)' }}>
-              <svg
-                width="13"
-                height="13"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden="true"
-              >
-                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-              </svg>
+              <LayersIcon size={13} />
               <span data-i18n="sync.activeBackendLabel">
                 {t('sync.activeBackendLabel', 'Active Backend:')}
               </span>
@@ -281,17 +212,7 @@ export function CloudSyncModals(): React.ReactElement {
                   marginBottom: '4px',
                 }}
               >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  aria-hidden="true"
-                >
-                  <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
-                </svg>
+                <CloudIcon size={16} />
                 <span data-i18n="sync.inviteCalloutTitle">
                   {t('sync.inviteCalloutTitle', 'Limited Access · Invite Code Required')}
                 </span>
@@ -578,18 +499,7 @@ export function CloudSyncModals(): React.ReactElement {
                     )}
                     data-i18n-title="sync.copyGeminiPromptTooltip"
                   >
-                    <svg
-                      width="12"
-                      height="12"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      aria-hidden="true"
-                    >
-                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                    </svg>
+                    <CopyIcon size={12} />
                     <span data-i18n="sync.copyGeminiPromptBtn">
                       {t('sync.copyGeminiPromptBtn', 'Copy AI Setup Prompt')}
                     </span>
@@ -786,20 +696,7 @@ export function CloudSyncModals(): React.ReactElement {
                       marginBottom: '10px',
                     }}
                   >
-                    <svg
-                      width="20"
-                      height="20"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                    </svg>
+                    <LockIcon size={20} />
                   </div>
                   <h3
                     style={{
@@ -879,19 +776,7 @@ export function CloudSyncModals(): React.ReactElement {
                       marginBottom: '10px',
                     }}
                   >
-                    <svg
-                      width="20"
-                      height="20"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                    </svg>
+                    <ShieldIcon size={20} />
                   </div>
                   <h3
                     style={{
@@ -1135,19 +1020,7 @@ export function CloudSyncModals(): React.ReactElement {
                     id="sync-connect-error-icon"
                     style={{ flexShrink: 0, marginTop: '1px', color: '#ef4444' }}
                   >
-                    <svg
-                      width="15"
-                      height="15"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      aria-hidden="true"
-                    >
-                      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-                      <line x1="12" y1="9" x2="12" y2="13" />
-                      <line x1="12" y1="17" x2="12.01" y2="17" />
-                    </svg>
+                    <AlertTriangleIcon size={15} />
                   </span>
                   <div style={{ flex: 1 }}>
                     <strong
@@ -1196,19 +1069,7 @@ export function CloudSyncModals(): React.ReactElement {
                     marginTop: '2px',
                   }}
                 >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                  </svg>
+                  <ShieldIcon size={14} />
                 </span>
                 <span data-i18n="sync.localEnvMachineWarning">
                   {t(
@@ -1366,54 +1227,18 @@ export function CloudSyncModals(): React.ReactElement {
                       </a>
                     </div>
                   </div>
-                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                    <input
-                      id="sync-setup-auth-password"
-                      name="auth-password"
-                      type="password"
-                      autoComplete="current-password"
-                      placeholder={t('sync.accountPasswordPlaceholder', 'Enter account password...')}
-                      className="prefs-input"
-                      style={{ width: '100%', paddingRight: '36px', fontSize: '0.83rem' }}
-                      title={t('sync.accountPasswordTooltip', 'Your cloud account password')}
-                      data-i18n-title="sync.accountPasswordTooltip"
-                      data-i18n-placeholder="sync.accountPasswordPlaceholder"
-                    />
-                    <button
-                      type="button"
-                      id="btn-sync-setup-auth-pass-visibility"
-                      onClick={(e) =>
-                        window.togglePassVisibility?.(
-                          'sync-setup-auth-password',
-                          e.currentTarget,
-                        )
-                      }
-                      style={{
-                        position: 'absolute',
-                        right: '8px',
-                        background: 'none',
-                        border: 'none',
-                        color: 'var(--text-muted)',
-                        cursor: 'pointer',
-                        padding: '4px',
-                      }}
-                      title={t('common.togglePasswordVisibility', 'Toggle password visibility')}
-                      data-i18n-title="common.togglePasswordVisibility"
-                    >
-                      <svg
-                        width="15"
-                        height="15"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        aria-hidden="true"
-                      >
-                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                        <circle cx="12" cy="12" r="3" />
-                      </svg>
-                    </button>
-                  </div>
+                  <PasswordField
+                    id="sync-setup-auth-password"
+                    name="auth-password"
+                    autoComplete="current-password"
+                    placeholder={t('sync.accountPasswordPlaceholder', 'Enter account password...')}
+                    inputStyle={{ fontSize: '0.83rem' }}
+                    title={t('sync.accountPasswordTooltip', 'Your cloud account password')}
+                    i18nTitle="sync.accountPasswordTooltip"
+                    i18nPlaceholder="sync.accountPasswordPlaceholder"
+                    toggleButtonId="btn-sync-setup-auth-pass-visibility"
+                    toggleTitle={t('common.togglePasswordVisibility', 'Toggle password visibility')}
+                  />
                   <small
                     id="sync-setup-auth-pass-hint"
                     style={{
@@ -1471,17 +1296,7 @@ export function CloudSyncModals(): React.ReactElement {
                     data-i18n-title="sync.regenerateCodeTooltip"
                     style={{ padding: '6px 9px' }}
                   >
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      aria-hidden="true"
-                    >
-                      <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
-                    </svg>
+                    <RefreshIcon size={14} />
                   </button>
                   <button
                     type="button"
@@ -1492,18 +1307,7 @@ export function CloudSyncModals(): React.ReactElement {
                     data-i18n-title="sync.copyCodeTooltip"
                     style={{ padding: '6px 9px' }}
                   >
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      aria-hidden="true"
-                    >
-                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                    </svg>
+                    <CopyIcon size={14} />
                   </button>
                 </div>
                 <small
@@ -1557,63 +1361,29 @@ export function CloudSyncModals(): React.ReactElement {
                   />
                 </div>
                 <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                  <div style={{ position: 'relative', flex: 1, display: 'flex', alignItems: 'center' }}>
-                    <input
-                      id="sync-setup-passphrase"
-                      name="password"
-                      type="password"
-                      autoComplete="new-password"
-                      placeholder={t('sync.passphrasePlaceholder', 'Enter master passphrase...')}
-                      className="prefs-input"
-                      style={{
-                        width: '100%',
-                        paddingRight: '36px',
-                        fontFamily: 'monospace',
-                        fontSize: '0.83rem',
-                        fontWeight: 500,
-                      }}
-                      minLength={10}
-                      required
-                      title={t(
-                        'sync.passphrasePlaceholder',
-                        'Enter a master passphrase for encryption',
-                      )}
-                      data-i18n-title="sync.passphrasePlaceholder"
-                      data-i18n-placeholder="sync.passphrasePlaceholder"
-                      onInput={(e) => window.handleSetupPassphraseInput?.(e.currentTarget.value)}
-                    />
-                    <button
-                      type="button"
-                      id="btn-sync-setup-pass-visibility"
-                      onClick={(e) =>
-                        window.togglePassVisibility?.('sync-setup-passphrase', e.currentTarget)
-                      }
-                      style={{
-                        position: 'absolute',
-                        right: '8px',
-                        background: 'none',
-                        border: 'none',
-                        color: 'var(--text-muted)',
-                        cursor: 'pointer',
-                        padding: '4px',
-                      }}
-                      title={t('common.togglePasswordVisibility', 'Toggle passphrase visibility')}
-                      data-i18n-title="common.togglePasswordVisibility"
-                    >
-                      <svg
-                        width="15"
-                        height="15"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        aria-hidden="true"
-                      >
-                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                        <circle cx="12" cy="12" r="3" />
-                      </svg>
-                    </button>
-                  </div>
+                  <PasswordField
+                    id="sync-setup-passphrase"
+                    name="password"
+                    autoComplete="new-password"
+                    wrapperStyle={{ flex: 1 }}
+                    placeholder={t('sync.passphrasePlaceholder', 'Enter master passphrase...')}
+                    inputStyle={{
+                      fontFamily: 'monospace',
+                      fontSize: '0.83rem',
+                      fontWeight: 500,
+                    }}
+                    minLength={10}
+                    required
+                    title={t(
+                      'sync.passphrasePlaceholder',
+                      'Enter a master passphrase for encryption',
+                    )}
+                    i18nTitle="sync.passphrasePlaceholder"
+                    i18nPlaceholder="sync.passphrasePlaceholder"
+                    toggleButtonId="btn-sync-setup-pass-visibility"
+                    toggleTitle={t('common.togglePasswordVisibility', 'Toggle passphrase visibility')}
+                    onInput={(e) => window.handleSetupPassphraseInput?.(e.currentTarget.value)}
+                  />
                   <button
                     type="button"
                     ref={initHiddenDisplay}
@@ -1627,17 +1397,7 @@ export function CloudSyncModals(): React.ReactElement {
                     data-i18n-title="sync.regeneratePassphraseTooltip"
                     style={{ padding: '6px 9px' }}
                   >
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      aria-hidden="true"
-                    >
-                      <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
-                    </svg>
+                    <RefreshIcon size={14} />
                   </button>
                   <button
                     type="button"
@@ -1652,18 +1412,7 @@ export function CloudSyncModals(): React.ReactElement {
                     data-i18n-title="sync.copyPassphraseTooltip"
                     style={{ padding: '6px 9px' }}
                   >
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      aria-hidden="true"
-                    >
-                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                    </svg>
+                    <CopyIcon size={14} />
                   </button>
                 </div>
 
@@ -1683,18 +1432,7 @@ export function CloudSyncModals(): React.ReactElement {
                     gap: '6px',
                   }}
                 >
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="#3b82f6"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                  >
-                    <circle cx="12" cy="12" r="10" />
-                    <polyline points="12 6 12 12 16 14" />
-                  </svg>
+                  <ClockIcon size={13} style={{ color: '#3b82f6' }} />
                   <span style={{ color: 'var(--text-muted)' }} data-i18n="sync.crackTimeLabel">
                     {t('sync.crackTimeLabel', 'Supercomputer crack time:')}
                   </span>
@@ -1735,19 +1473,7 @@ export function CloudSyncModals(): React.ReactElement {
                       marginBottom: '2px',
                     }}
                   >
-                    <svg
-                      width="13"
-                      height="13"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      aria-hidden="true"
-                    >
-                      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-                      <line x1="12" y1="9" x2="12" y2="13" />
-                      <line x1="12" y1="17" x2="12.01" y2="17" />
-                    </svg>
+                    <AlertTriangleIcon size={13} />
                     <span data-i18n="sync.passphraseUnrecoverableTitle">
                       {t(
                         'sync.passphraseUnrecoverableTitle',
@@ -1790,17 +1516,7 @@ export function CloudSyncModals(): React.ReactElement {
                       marginBottom: '2px',
                     }}
                   >
-                    <svg
-                      width="13"
-                      height="13"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      aria-hidden="true"
-                    >
-                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                    </svg>
+                    <ShieldIcon size={13} />
                     <span data-i18n="sync.passphraseClarityTitle">
                       {t('sync.passphraseClarityTitle', 'All Data Encrypted With This Key')}
                     </span>
@@ -1994,61 +1710,18 @@ export function CloudSyncModals(): React.ReactElement {
                 fontSize: '1.2rem',
               }}
             >
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: '34px',
-                  height: '34px',
-                  borderRadius: '8px',
-                  background: 'rgba(245, 158, 11, 0.15)',
-                  color: '#f59e0b',
-                }}
-              >
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <circle cx="18" cy="18" r="3" />
-                  <circle cx="6" cy="6" r="3" />
-                  <path d="M13 6h3a2 2 0 0 1 2 2v7" />
-                  <path d="M6 9v12" />
-                </svg>
+              <span className="sc-modal-icon-badge sc-modal-icon-badge--warn" style={{ width: '34px', height: '34px' }}>
+                <GitBranchIcon size={20} />
               </span>
               <span data-i18n="sync.conflictModalTitle">
                 {t('sync.conflictModalTitle', 'Sync Conflict: Existing Cloud Vault')}
               </span>
             </h2>
-            <button
-              type="button"
-              className="btn btn-secondary modal-close-icon-btn"
+            <ModalCloseButton
               onClick={() => window.cancelSyncConflictModalUI?.()}
               title={t('sync.cancelConflictTooltip', 'Cancel and keep local files')}
-              data-i18n-title="sync.cancelConflictTooltip"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
+              i18nTitle="sync.cancelConflictTooltip"
+            />
           </div>
 
           <p
@@ -2071,19 +1744,7 @@ export function CloudSyncModals(): React.ReactElement {
             <div className="sync-conflict-stat-card">
               <div className="sync-conflict-stat-header">
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                  >
-                    <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
-                    <line x1="8" y1="21" x2="16" y2="21" />
-                    <line x1="12" y1="17" x2="12" y2="21" />
-                  </svg>
+                  <MonitorIcon size={15} />
                   <span data-i18n="sync.conflictLocalHeader">
                     {t('sync.conflictLocalHeader', 'Local Workspace')}
                   </span>
@@ -2112,17 +1773,7 @@ export function CloudSyncModals(): React.ReactElement {
             <div className="sync-conflict-stat-card">
               <div className="sync-conflict-stat-header">
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="#3b82f6"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                  >
-                    <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
-                  </svg>
+                  <CloudIcon size={15} style={{ color: '#3b82f6' }} />
                   <span data-i18n="sync.conflictRemoteHeader">
                     {t('sync.conflictRemoteHeader', 'Cloud Vault')}
                   </span>
@@ -2150,19 +1801,7 @@ export function CloudSyncModals(): React.ReactElement {
           </div>
 
           <div className="sync-conflict-summary-banner" id="sync-conflict-summary-banner">
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="12" r="10" />
-              <line x1="12" y1="16" x2="12" y2="12" />
-              <line x1="12" y1="8" x2="12.01" y2="8" />
-            </svg>
+            <InfoCircleIcon size={14} />
             <span id="sync-conflict-summary-text" ref={initTextOnce('Analyzing differences...')} />
           </div>
 
@@ -2394,59 +2033,14 @@ export function CloudSyncModals(): React.ReactElement {
                 fontSize: '1.15rem',
               }}
             >
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '8px',
-                  background: 'color-mix(in srgb, var(--accent) 15%, transparent)',
-                  color: 'var(--accent)',
-                }}
-              >
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                </svg>
+              <span className="sc-modal-icon-badge">
+                <LockIcon size={18} />
               </span>
               <span data-i18n="sync.resetPasswordModalTitle">
                 {t('sync.resetPasswordModalTitle', 'Reset Cloud Account Password')}
               </span>
             </h2>
-            <button
-              type="button"
-              className="btn btn-secondary modal-close-icon-btn"
-              onClick={() => window.closeModal?.('modal-cloud-password-reset')}
-              title={t('common.close', 'Close dialog')}
-              data-i18n-title="common.close"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
+            <ModalCloseButton onClick={() => window.closeModal?.('modal-cloud-password-reset')} />
           </div>
 
           <p
@@ -2574,47 +2168,13 @@ export function CloudSyncModals(): React.ReactElement {
                   color: '#a855f7',
                 }}
               >
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
-                  <polyline points="22,6 12,13 2,6" />
-                </svg>
+                <MailIcon size={18} />
               </span>
               <span data-i18n="sync.linkEmailModalTitle">
                 {t('sync.linkEmailModalTitle', 'Link Email & Password')}
               </span>
             </h2>
-            <button
-              type="button"
-              className="btn btn-secondary modal-close-icon-btn"
-              onClick={() => window.closeModal?.('modal-cloud-link-email')}
-              title={t('common.close', 'Close dialog')}
-              data-i18n-title="common.close"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
+            <ModalCloseButton onClick={() => window.closeModal?.('modal-cloud-link-email')} />
           </div>
 
           <p
@@ -2670,52 +2230,15 @@ export function CloudSyncModals(): React.ReactElement {
               >
                 {t('sync.accountPasswordLabel', 'Account Password')}
               </label>
-              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                <input
-                  id="link-password-input"
-                  name="link-password"
-                  type="password"
-                  autoComplete="new-password"
-                  placeholder={t('sync.accountPasswordPlaceholder', 'Minimum 6 characters')}
-                  className="prefs-input"
-                  style={{ width: '100%', paddingRight: '36px' }}
-                  title={t(
-                    'sync.accountPasswordTooltip',
-                    'Account password (minimum 6 characters)',
-                  )}
-                  data-i18n-title="sync.accountPasswordTooltip"
-                />
-                <button
-                  type="button"
-                  onClick={(e) =>
-                    window.togglePassVisibility?.('link-password-input', e.currentTarget)
-                  }
-                  style={{
-                    position: 'absolute',
-                    right: '8px',
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-muted)',
-                    cursor: 'pointer',
-                    padding: '4px',
-                  }}
-                  title={t('common.togglePasswordVisibility', 'Toggle password visibility')}
-                  data-i18n-title="common.togglePasswordVisibility"
-                >
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                  >
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                </button>
-              </div>
+              <PasswordField
+                id="link-password-input"
+                name="link-password"
+                autoComplete="new-password"
+                placeholder={t('sync.accountPasswordPlaceholder', 'Minimum 6 characters')}
+                title={t('sync.accountPasswordTooltip', 'Account password (minimum 6 characters)')}
+                i18nTitle="sync.accountPasswordTooltip"
+                toggleTitle={t('common.togglePasswordVisibility', 'Toggle password visibility')}
+              />
             </div>
             <div
               className="modal-actions"
@@ -2807,62 +2330,21 @@ export function CloudSyncModals(): React.ReactElement {
                   fontSize: '1.2rem',
                 }}
               >
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '8px',
-                    background: 'color-mix(in srgb, var(--accent) 15%, transparent)',
-                    color: 'var(--accent)',
-                  }}
-                >
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                  </svg>
+                <span className="sc-modal-icon-badge">
+                  <LockIcon size={18} />
                 </span>
                 <span data-i18n="sync.unlockTitle">
                   {t('sync.unlockTitle', 'Unlock Encrypted Vault')}
                 </span>
               </h2>
-              <button
-                type="button"
-                className="btn btn-secondary modal-close-icon-btn"
+              <ModalCloseButton
                 onClick={() => window.cancelCloudSyncUnlock?.()}
                 title={t(
                   'sync.switchWorkspaceTooltip',
                   'Exit this locked vault and choose another workspace or local folder',
                 )}
-                data-i18n-title="sync.switchWorkspaceTooltip"
-              >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
+                i18nTitle="sync.switchWorkspaceTooltip"
+              />
             </div>
             <p
               style={{
@@ -2882,53 +2364,16 @@ export function CloudSyncModals(): React.ReactElement {
               <label htmlFor="sync-unlock-passphrase" data-i18n="sync.masterPasswordLabel">
                 {t('sync.masterPasswordLabel', 'Master Passphrase')}
               </label>
-              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                <input
-                  id="sync-unlock-passphrase"
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  placeholder={t('sync.passphrasePlaceholder', 'Enter passphrase...')}
-                  className="prefs-input"
-                  style={{ width: '100%', paddingRight: '36px' }}
-                  title={t(
-                    'sync.passphrasePlaceholder',
-                    'Enter your master passphrase to decrypt notes',
-                  )}
-                  data-i18n-title="sync.passphrasePlaceholder"
-                  data-i18n-placeholder="sync.passphrasePlaceholder"
-                />
-                <button
-                  type="button"
-                  onClick={(e) =>
-                    window.togglePassVisibility?.('sync-unlock-passphrase', e.currentTarget)
-                  }
-                  style={{
-                    position: 'absolute',
-                    right: '8px',
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-muted)',
-                    cursor: 'pointer',
-                    padding: '4px',
-                  }}
-                  title={t('common.togglePasswordVisibility', 'Toggle passphrase visibility')}
-                  data-i18n-title="common.togglePasswordVisibility"
-                >
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                  >
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                </button>
-              </div>
+              <PasswordField
+                id="sync-unlock-passphrase"
+                name="password"
+                autoComplete="current-password"
+                placeholder={t('sync.passphrasePlaceholder', 'Enter passphrase...')}
+                title={t('sync.passphrasePlaceholder', 'Enter your master passphrase to decrypt notes')}
+                i18nTitle="sync.passphrasePlaceholder"
+                i18nPlaceholder="sync.passphrasePlaceholder"
+                toggleTitle={t('common.togglePasswordVisibility', 'Toggle passphrase visibility')}
+              />
               <span
                 id="sync-unlock-error"
                 ref={initHiddenDisplay}
@@ -3055,59 +2500,14 @@ export function CloudSyncModals(): React.ReactElement {
                 fontSize: '1.2rem',
               }}
             >
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: '34px',
-                  height: '34px',
-                  borderRadius: '8px',
-                  background: 'rgba(16, 185, 129, 0.15)',
-                  color: '#10b981',
-                }}
-              >
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-                  <polyline points="22 4 12 14.01 9 11.01" />
-                </svg>
+              <span className="sc-modal-icon-badge sc-modal-icon-badge--success" style={{ width: '34px', height: '34px' }}>
+                <CheckCircleIcon size={20} />
               </span>
               <span data-i18n="sync.revertCompleteModalTitle">
                 {t('sync.revertCompleteModalTitle', 'Local Export Verified & Complete')}
               </span>
             </h2>
-            <button
-              type="button"
-              className="btn btn-secondary modal-close-icon-btn"
-              onClick={() => window.closeModal?.('modal-revert-cleanup')}
-              title={t('common.close', 'Close dialog')}
-              data-i18n-title="common.close"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
+            <ModalCloseButton onClick={() => window.closeModal?.('modal-revert-cleanup')} />
           </div>
 
           <div
@@ -3130,17 +2530,7 @@ export function CloudSyncModals(): React.ReactElement {
                 marginBottom: '6px',
               }}
             >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden="true"
-              >
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
+              <CheckIcon size={16} />
               <span
                 id="revert-cleanup-count-msg"
                 ref={initTextOnce(
@@ -3293,61 +2683,14 @@ export function CloudSyncModals(): React.ReactElement {
                   fontSize: '1.2rem',
                 }}
               >
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '8px',
-                    background: 'color-mix(in srgb, var(--accent) 15%, transparent)',
-                    color: 'var(--accent)',
-                  }}
-                >
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M21 2v6h-6" />
-                    <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
-                    <path d="M3 22v-6h6" />
-                    <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
-                  </svg>
+                <span className="sc-modal-icon-badge">
+                  <RefreshIcon size={18} />
                 </span>
                 <span data-i18n="sync.rotatePasswordTitle">
                   {t('sync.rotatePasswordTitle', 'Change Master Passphrase')}
                 </span>
               </h2>
-              <button
-                type="button"
-                className="btn btn-secondary modal-close-icon-btn"
-                onClick={() => window.closeModal?.('modal-cloud-sync-password-rotate')}
-                title={t('common.close', 'Close dialog')}
-                data-i18n-title="common.close"
-              >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
+              <ModalCloseButton onClick={() => window.closeModal?.('modal-cloud-sync-password-rotate')} />
             </div>
             <p
               style={{
@@ -3367,149 +2710,47 @@ export function CloudSyncModals(): React.ReactElement {
               <label htmlFor="sync-rotate-current-pass" data-i18n="sync.currentPasswordLabel">
                 {t('sync.currentPasswordLabel', 'Current Passphrase')}
               </label>
-              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                <input
-                  id="sync-rotate-current-pass"
-                  name="current-password"
-                  type="password"
-                  autoComplete="current-password"
-                  placeholder={t('sync.currentPasswordTooltip', 'Current passphrase...')}
-                  className="prefs-input"
-                  style={{ width: '100%', paddingRight: '36px' }}
-                  title={t('sync.currentPasswordTooltip', 'Enter your current passphrase')}
-                  data-i18n-title="sync.currentPasswordTooltip"
-                />
-                <button
-                  type="button"
-                  onClick={(e) =>
-                    window.togglePassVisibility?.('sync-rotate-current-pass', e.currentTarget)
-                  }
-                  style={{
-                    position: 'absolute',
-                    right: '8px',
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-muted)',
-                    cursor: 'pointer',
-                    padding: '4px',
-                  }}
-                  title={t('common.togglePasswordVisibility', 'Toggle passphrase visibility')}
-                  data-i18n-title="common.togglePasswordVisibility"
-                >
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                  >
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                </button>
-              </div>
+              <PasswordField
+                id="sync-rotate-current-pass"
+                name="current-password"
+                autoComplete="current-password"
+                placeholder={t('sync.currentPasswordTooltip', 'Current passphrase...')}
+                title={t('sync.currentPasswordTooltip', 'Enter your current passphrase')}
+                i18nTitle="sync.currentPasswordTooltip"
+                toggleTitle={t('common.togglePasswordVisibility', 'Toggle passphrase visibility')}
+              />
             </div>
             <div className="form-field" style={{ marginBottom: '10px' }}>
               <label htmlFor="sync-rotate-new-pass" data-i18n="sync.newPasswordLabel">
                 {t('sync.newPasswordLabel', 'New Passphrase')}
               </label>
-              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                <input
-                  id="sync-rotate-new-pass"
-                  name="new-password"
-                  type="password"
-                  autoComplete="new-password"
-                  placeholder={t('sync.newPasswordTooltip', 'New strong passphrase...')}
-                  className="prefs-input"
-                  style={{ width: '100%', paddingRight: '36px' }}
-                  minLength={10}
-                  required
-                  title={t('sync.newPasswordTooltip', 'Enter your new master passphrase')}
-                  data-i18n-title="sync.newPasswordTooltip"
-                />
-                <button
-                  type="button"
-                  onClick={(e) =>
-                    window.togglePassVisibility?.('sync-rotate-new-pass', e.currentTarget)
-                  }
-                  style={{
-                    position: 'absolute',
-                    right: '8px',
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-muted)',
-                    cursor: 'pointer',
-                    padding: '4px',
-                  }}
-                  title={t('common.togglePasswordVisibility', 'Toggle passphrase visibility')}
-                  data-i18n-title="common.togglePasswordVisibility"
-                >
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                  >
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                </button>
-              </div>
+              <PasswordField
+                id="sync-rotate-new-pass"
+                name="new-password"
+                autoComplete="new-password"
+                placeholder={t('sync.newPasswordTooltip', 'New strong passphrase...')}
+                minLength={10}
+                required
+                title={t('sync.newPasswordTooltip', 'Enter your new master passphrase')}
+                i18nTitle="sync.newPasswordTooltip"
+                toggleTitle={t('common.togglePasswordVisibility', 'Toggle passphrase visibility')}
+              />
             </div>
             <div className="form-field" style={{ marginBottom: '12px' }}>
               <label htmlFor="sync-rotate-confirm-pass" data-i18n="sync.confirmPasswordLabel">
                 {t('sync.confirmPasswordLabel', 'Confirm New Passphrase')}
               </label>
-              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                <input
-                  id="sync-rotate-confirm-pass"
-                  name="confirm-password"
-                  type="password"
-                  autoComplete="new-password"
-                  placeholder={t('sync.confirmPasswordTooltip', 'Repeat new passphrase...')}
-                  className="prefs-input"
-                  style={{ width: '100%', paddingRight: '36px' }}
-                  minLength={10}
-                  required
-                  title={t('sync.confirmPasswordTooltip', 'Repeat your new passphrase')}
-                  data-i18n-title="sync.confirmPasswordTooltip"
-                />
-                <button
-                  type="button"
-                  onClick={(e) =>
-                    window.togglePassVisibility?.('sync-rotate-confirm-pass', e.currentTarget)
-                  }
-                  style={{
-                    position: 'absolute',
-                    right: '8px',
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-muted)',
-                    cursor: 'pointer',
-                    padding: '4px',
-                  }}
-                  title={t('common.togglePasswordVisibility', 'Toggle passphrase visibility')}
-                  data-i18n-title="common.togglePasswordVisibility"
-                >
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                  >
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                </button>
-              </div>
+              <PasswordField
+                id="sync-rotate-confirm-pass"
+                name="confirm-password"
+                autoComplete="new-password"
+                placeholder={t('sync.confirmPasswordTooltip', 'Repeat new passphrase...')}
+                minLength={10}
+                required
+                title={t('sync.confirmPasswordTooltip', 'Repeat your new passphrase')}
+                i18nTitle="sync.confirmPasswordTooltip"
+                toggleTitle={t('common.togglePasswordVisibility', 'Toggle passphrase visibility')}
+              />
               <span
                 id="sync-rotate-error"
                 ref={initHiddenDisplay}
@@ -3591,34 +2832,8 @@ export function CloudSyncModals(): React.ReactElement {
                   gap: '8px',
                 }}
               >
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '8px',
-                    background:
-                      'color-mix(in srgb, var(--color-medium-text, #f59e0b) 15%, transparent)',
-                    color: 'var(--color-medium-text, #f59e0b)',
-                  }}
-                >
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
-                    <line x1="12" y1="9" x2="12" y2="13" />
-                    <line x1="12" y1="17" x2="12.01" y2="17" />
-                  </svg>
+                <span className="sc-modal-icon-badge sc-modal-icon-badge--warn">
+                  <AlertTriangleIcon size={18} />
                 </span>
                 <span data-i18n="sync.conflictModalTitle">
                   {t('sync.conflictModalTitle', 'Resolve Synchronization Conflict')}
@@ -3639,28 +2854,7 @@ export function CloudSyncModals(): React.ReactElement {
                 )}
               </p>
             </div>
-            <button
-              type="button"
-              className="btn btn-secondary modal-close-icon-btn"
-              onClick={() => window.closeModal?.('modal-sync-conflict')}
-              title={t('common.close', 'Close dialog')}
-              data-i18n-title="common.close"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
+            <ModalCloseButton onClick={() => window.closeModal?.('modal-sync-conflict')} />
           </div>
 
           {/* A/B Comparison Grid */}
@@ -3711,19 +2905,7 @@ export function CloudSyncModals(): React.ReactElement {
                     gap: '5px',
                   }}
                 >
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                  >
-                    <rect x="2" y="3" width="20" height="14" rx="2" />
-                    <line x1="8" y1="21" x2="16" y2="21" />
-                    <line x1="12" y1="17" x2="12" y2="21" />
-                  </svg>
+                  <MonitorIcon size={13} />
                   <span data-i18n="sync.conflictOptionALabel">
                     {t('sync.conflictOptionALabel', 'Option A: This Device (Local)')}
                   </span>
@@ -3814,17 +2996,7 @@ export function CloudSyncModals(): React.ReactElement {
                     gap: '5px',
                   }}
                 >
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                  >
-                    <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
-                  </svg>
+                  <CloudIcon size={13} />
                   <span data-i18n="sync.conflictOptionBLabel">
                     {t('sync.conflictOptionBLabel', 'Option B: Other Device (Remote)')}
                   </span>
@@ -3891,20 +3063,7 @@ export function CloudSyncModals(): React.ReactElement {
               flexShrink: 0,
             }}
           >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              style={{ flexShrink: 0 }}
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="12" r="10" />
-              <line x1="12" y1="16" x2="12" y2="12" />
-              <line x1="12" y1="8" x2="12.01" y2="8" />
-            </svg>
+            <InfoCircleIcon size={14} style={{ flexShrink: 0 }} />
             <span data-i18n="sync.conflictHistoryNotice">
               {t(
                 'sync.conflictHistoryNotice',

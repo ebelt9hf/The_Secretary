@@ -1,6 +1,15 @@
-import React, { useCallback } from 'react';
+import React from 'react';
 import { PortalSlot } from '../PortalSlot';
 import { useI18n } from '../../bridge/useI18n';
+import { initDisabled } from '../ui/imperativeRefs';
+import {
+  CloudIcon,
+  InfoCircleIcon,
+  LogOutIcon,
+  ShieldIcon,
+  TrashIcon,
+} from '../ui/Icons';
+import { ModalAlertBanner, ModalHeader } from '../ui/ModalPrimitives';
 
 /**
  * React portals for Account Lifecycle, Session Security, Log Off, and Permanent Data
@@ -12,13 +21,6 @@ import { useI18n } from '../../bridge/useI18n';
  */
 export function AccountModals(): React.ReactElement {
   const { t } = useI18n();
-
-  const initDisabled = useCallback((el: HTMLButtonElement | null) => {
-    if (el && !el.dataset.reactDisabledInit) {
-      el.dataset.reactDisabledInit = '1';
-      el.disabled = true;
-    }
-  }, []);
 
   const handleCloseExit = () => {
     if (typeof window.resolveCloudExitDialog === 'function') {
@@ -47,142 +49,36 @@ export function AccountModals(): React.ReactElement {
             boxShadow: '0 16px 40px rgba(0,0,0,0.4)',
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'flex-start',
-              flexShrink: 0,
-            }}
-          >
-            <div>
-              <h2
-                id="cloud-exit-title"
-                style={{
-                  margin: 0,
-                  fontSize: '1.25rem',
-                  fontWeight: 700,
-                  color: 'var(--text)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                }}
-              >
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '8px',
-                    background: 'color-mix(in srgb, var(--accent, #3b82f6) 15%, transparent)',
-                    color: 'var(--accent, #3b82f6)',
-                  }}
-                >
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
-                  </svg>
-                </span>
-                <span data-i18n="confirm.cloudExitTitle">
-                  {t('confirm.cloudExitTitle', 'Close Secretary (Cloud Mode)')}
-                </span>
-              </h2>
-              <p
-                style={{
-                  margin: '6px 0 0 0',
-                  fontSize: '0.88rem',
-                  color: 'var(--text-muted)',
-                  lineHeight: 1.45,
-                }}
-                data-i18n="confirm.cloudExitSubtitle"
-              >
-                {t(
-                  'confirm.cloudExitSubtitle',
-                  'All changes will be securely synchronized to your cloud vault. Choose how to handle local working copies on this device:',
-                )}
-              </p>
-            </div>
-            <button
-              type="button"
-              className="btn btn-secondary modal-close-icon-btn"
-              onClick={handleCloseExit}
-              title={t('confirm.closeAppCancelTooltip', 'Cancel and stay in Secretary')}
-              data-i18n-title="confirm.closeAppCancelTooltip"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
-          </div>
+          <ModalHeader
+            icon={<CloudIcon size={18} />}
+            title={t('confirm.cloudExitTitle', 'Close Secretary (Cloud Mode)')}
+            titleId="cloud-exit-title"
+            titleI18n="confirm.cloudExitTitle"
+            subtitle={t(
+              'confirm.cloudExitSubtitle',
+              'All changes will be securely synchronized to your cloud vault. Choose how to handle local working copies on this device:',
+            )}
+            subtitleI18n="confirm.cloudExitSubtitle"
+            onClose={handleCloseExit}
+            closeTitle={t('confirm.closeAppCancelTooltip', 'Cancel and stay in Secretary')}
+            closeI18nTitle="confirm.closeAppCancelTooltip"
+          />
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div
-              style={{
-                padding: '10px 12px',
-                borderRadius: '8px',
-                background: 'var(--card-bg-alt)',
-                border: '1px solid var(--card-border)',
-              }}
-            >
-              <div
-                style={{
-                  fontWeight: 600,
-                  fontSize: '0.88rem',
-                  color: 'var(--text)',
-                  marginBottom: '2px',
-                }}
-                data-i18n="confirm.cloudExitKeepOptionTitle"
-              >
+          <div className="sc-modal-stack">
+            <div className="sc-modal-card">
+              <div className="sc-modal-card-title" data-i18n="confirm.cloudExitKeepOptionTitle">
                 {t('confirm.cloudExitKeepOptionTitle', 'Keep Local Working Copies (Fast Startup)')}
               </div>
-              <div
-                style={{ fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.4 }}
-                data-i18n="confirm.cloudExitKeepOptionDesc"
-              >
+              <div className="sc-modal-card-desc" data-i18n="confirm.cloudExitKeepOptionDesc">
                 {t(
                   'confirm.cloudExitKeepOptionDesc',
                   'Leaves local cache in IndexedDB on this private computer for instant offline access and rapid search next time you launch.',
                 )}
               </div>
             </div>
-            <div
-              style={{
-                padding: '10px 12px',
-                borderRadius: '8px',
-                background: 'var(--card-bg-alt)',
-                border:
-                  '1px solid color-mix(in srgb, var(--color-danger, #ef4444) 30%, transparent)',
-              }}
-            >
+            <div className="sc-modal-card sc-modal-card--danger">
               <div
-                style={{
-                  fontWeight: 600,
-                  fontSize: '0.88rem',
-                  color: 'var(--color-danger, #ef4444)',
-                  marginBottom: '2px',
-                }}
+                className="sc-modal-card-title sc-modal-card-title--danger"
                 data-i18n="confirm.cloudExitPurgeOptionTitle"
               >
                 {t(
@@ -190,10 +86,7 @@ export function AccountModals(): React.ReactElement {
                   'Delete Local Copies (Shared & Work Computers)',
                 )}
               </div>
-              <div
-                style={{ fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.4 }}
-                data-i18n="confirm.cloudExitPurgeOptionDesc"
-              >
+              <div className="sc-modal-card-desc" data-i18n="confirm.cloudExitPurgeOptionDesc">
                 {t(
                   'confirm.cloudExitPurgeOptionDesc',
                   'Flushes all writes to Firebase, wipes local IndexedDB and memory cache, and locks vault. Zero traces left on this device.',
@@ -202,16 +95,7 @@ export function AccountModals(): React.ReactElement {
             </div>
           </div>
 
-          <div
-            className="modal-actions"
-            style={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              gap: '8px',
-              marginTop: '6px',
-              flexWrap: 'wrap',
-            }}
-          >
+          <div className="modal-actions sc-modal-actions-end">
             <button
               type="button"
               className="btn btn-secondary"
@@ -269,145 +153,33 @@ export function AccountModals(): React.ReactElement {
             boxShadow: '0 16px 40px rgba(0,0,0,0.4)',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <div>
-              <h2
-                id="logoff-local-warning-title"
-                style={{
-                  margin: 0,
-                  fontSize: '1.2rem',
-                  fontWeight: 700,
-                  color: 'var(--text)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                }}
-              >
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '8px',
-                    background: 'rgba(239, 68, 68, 0.12)',
-                    color: '#ef4444',
-                  }}
-                >
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <circle cx="12" cy="12" r="10" />
-                    <line x1="12" y1="8" x2="12" y2="12" />
-                    <line x1="12" y1="16" x2="12.01" y2="16" />
-                  </svg>
-                </span>
-                <span data-i18n="confirm.logOffNotPossibleTitle">
-                  {t('confirm.logOffNotPossibleTitle', 'Log Off Not Possible')}
-                </span>
-              </h2>
-              <p
-                style={{
-                  margin: '8px 0 0 0',
-                  fontSize: '0.88rem',
-                  color: 'var(--text-muted)',
-                  lineHeight: 1.45,
-                }}
-                data-i18n="confirm.logOffNotPossibleMessage"
-              >
-                {t(
-                  'confirm.logOffNotPossibleMessage',
-                  "Logging off is not possible because your workspace data is saved locally on this machine. Local storage operates directly on your computer's disk without a cloud session.",
-                )}
-              </p>
-            </div>
-            <button
-              type="button"
-              className="btn btn-secondary modal-close-icon-btn"
-              onClick={() => window.closeModal?.('modal-logoff-local-warning')}
-              title={t('common.close', 'Close dialog')}
-              data-i18n-title="common.close"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
-          </div>
+          <ModalHeader
+            icon={<InfoCircleIcon size={18} />}
+            iconVariant="danger"
+            title={t('confirm.logOffNotPossibleTitle', 'Log Off Not Possible')}
+            titleId="logoff-local-warning-title"
+            titleI18n="confirm.logOffNotPossibleTitle"
+            subtitle={t(
+              'confirm.logOffNotPossibleMessage',
+              "Logging off is not possible because your workspace data is saved locally on this machine. Local storage operates directly on your computer's disk without a cloud session.",
+            )}
+            subtitleI18n="confirm.logOffNotPossibleMessage"
+            onClose={() => window.closeModal?.('modal-logoff-local-warning')}
+          />
 
-          <div
-            style={{
-              padding: '10px 12px',
-              borderRadius: '8px',
-              background: 'rgba(245, 158, 11, 0.08)',
-              border: '1px solid rgba(245, 158, 11, 0.25)',
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: '8px',
-            }}
+          <ModalAlertBanner
+            variant="warn"
+            icon={<ShieldIcon size={15} style={{ color: '#f59e0b' }} />}
           >
-            <span
-              style={{
-                color: '#f59e0b',
-                display: 'inline-flex',
-                alignItems: 'center',
-                marginTop: '2px',
-              }}
-            >
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              </svg>
-            </span>
-            <span
-              style={{ fontSize: '0.8rem', color: 'var(--text)', lineHeight: 1.45 }}
-              data-i18n="sync.localEnvMachineWarning"
-            >
+            <span data-i18n="sync.localEnvMachineWarning">
               {t(
                 'sync.localEnvMachineWarning',
                 'The local environment should only be used on machines that you know and trust.',
               )}
             </span>
-          </div>
+          </ModalAlertBanner>
 
-          <div
-            className="modal-actions"
-            style={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              gap: '8px',
-              marginTop: '4px',
-              flexWrap: 'wrap',
-            }}
-          >
+          <div className="modal-actions sc-modal-actions-end" style={{ marginTop: '4px' }}>
             <button
               type="button"
               className="btn btn-secondary"
@@ -460,114 +232,32 @@ export function AccountModals(): React.ReactElement {
             boxShadow: '0 16px 40px rgba(0,0,0,0.4)',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <div>
-              <h2
-                id="logoff-confirm-title"
-                style={{
-                  margin: 0,
-                  fontSize: '1.25rem',
-                  fontWeight: 700,
-                  color: 'var(--text)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                }}
-              >
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '8px',
-                    background: 'rgba(239, 68, 68, 0.12)',
-                    color: '#ef4444',
-                  }}
-                >
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                    <polyline points="16 17 21 12 16 7" />
-                    <line x1="21" y1="12" x2="9" y2="12" />
-                  </svg>
-                </span>
-                <span data-i18n="confirm.logOffModalTitle">
-                  {t('confirm.logOffModalTitle', 'Log Off')}
-                </span>
-              </h2>
-              <p
-                style={{
-                  margin: '6px 0 0 0',
-                  fontSize: '0.88rem',
-                  color: 'var(--text-muted)',
-                  lineHeight: 1.45,
-                }}
-                data-i18n="confirm.logOffModalDesc"
-              >
-                {t(
-                  'confirm.logOffModalDesc',
-                  'Choose how you want to log off from this device:',
-                )}
-              </p>
-            </div>
-            <button
-              type="button"
-              className="btn btn-secondary modal-close-icon-btn"
-              onClick={() => window.closeModal?.('modal-logoff-confirm')}
-              title={t('common.close', 'Close dialog')}
-              data-i18n-title="common.close"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
-          </div>
+          <ModalHeader
+            icon={<LogOutIcon size={18} />}
+            iconVariant="danger"
+            title={t('confirm.logOffModalTitle', 'Log Off')}
+            titleId="logoff-confirm-title"
+            titleI18n="confirm.logOffModalTitle"
+            subtitle={t(
+              'confirm.logOffModalDesc',
+              'Choose how you want to log off from this device:',
+            )}
+            subtitleI18n="confirm.logOffModalDesc"
+            onClose={() => window.closeModal?.('modal-logoff-confirm')}
+          />
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div
-              id="logoff-keep-cache-card"
-              style={{
-                padding: '10px 12px',
-                borderRadius: '8px',
-                background: 'var(--card-bg-alt)',
-                border: '1px solid var(--card-border)',
-              }}
-            >
+          <div className="sc-modal-stack">
+            <div id="logoff-keep-cache-card" className="sc-modal-card">
               <div
-                style={{
-                  fontWeight: 600,
-                  fontSize: '0.86rem',
-                  color: 'var(--text)',
-                  marginBottom: '2px',
-                }}
+                className="sc-modal-card-title"
+                style={{ fontSize: '0.86rem' }}
                 data-i18n="confirm.cloudExitKeepOptionTitle"
               >
                 {t('confirm.cloudExitKeepOptionTitle', 'Keep Local Working Copies (Fast Startup)')}
               </div>
               <div
-                style={{ fontSize: '0.79rem', color: 'var(--text-muted)', lineHeight: 1.4 }}
+                className="sc-modal-card-desc"
+                style={{ fontSize: '0.79rem' }}
                 data-i18n="confirm.logOffKeepCacheTooltip"
               >
                 {t(
@@ -576,28 +266,17 @@ export function AccountModals(): React.ReactElement {
                 )}
               </div>
             </div>
-            <div
-              style={{
-                padding: '10px 12px',
-                borderRadius: '8px',
-                background: 'var(--card-bg-alt)',
-                border:
-                  '1px solid color-mix(in srgb, var(--color-danger, #ef4444) 30%, transparent)',
-              }}
-            >
+            <div className="sc-modal-card sc-modal-card--danger">
               <div
-                style={{
-                  fontWeight: 600,
-                  fontSize: '0.86rem',
-                  color: 'var(--color-danger, #ef4444)',
-                  marginBottom: '2px',
-                }}
+                className="sc-modal-card-title sc-modal-card-title--danger"
+                style={{ fontSize: '0.86rem' }}
                 data-i18n="confirm.logOffWipeLocalBtn"
               >
                 {t('confirm.logOffWipeLocalBtn', 'Log Off & Delete Local Data')}
               </div>
               <div
-                style={{ fontSize: '0.79rem', color: 'var(--text-muted)', lineHeight: 1.4 }}
+                className="sc-modal-card-desc"
+                style={{ fontSize: '0.79rem' }}
                 data-i18n="confirm.logOffWipeLocalTooltip"
               >
                 {t(
@@ -608,16 +287,7 @@ export function AccountModals(): React.ReactElement {
             </div>
           </div>
 
-          <div
-            className="modal-actions"
-            style={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              gap: '8px',
-              marginTop: '6px',
-              flexWrap: 'wrap',
-            }}
-          >
+          <div className="modal-actions sc-modal-actions-end">
             <button
               type="button"
               className="btn btn-secondary"
@@ -678,113 +348,22 @@ export function AccountModals(): React.ReactElement {
             border: '1px solid color-mix(in srgb, var(--color-danger, #ef4444) 40%, transparent)',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <div>
-              <h2
-                id="delete-user-confirm-title"
-                style={{
-                  margin: 0,
-                  fontSize: '1.25rem',
-                  fontWeight: 700,
-                  color: 'var(--color-danger, #ef4444)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                }}
-              >
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '8px',
-                    background: 'rgba(239, 68, 68, 0.15)',
-                    color: '#ef4444',
-                  }}
-                >
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M3 6h18" />
-                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                    <line x1="10" y1="11" x2="10" y2="17" />
-                    <line x1="14" y1="11" x2="14" y2="17" />
-                  </svg>
-                </span>
-                <span data-i18n="confirm.deleteUserTitle">
-                  {t('confirm.deleteUserTitle', 'Delete User Account and Data')}
-                </span>
-              </h2>
-              <p
-                style={{
-                  margin: '6px 0 0 0',
-                  fontSize: '0.88rem',
-                  color: 'var(--text-muted)',
-                  lineHeight: 1.45,
-                }}
-                data-i18n="confirm.deleteUserWarning"
-              >
-                {t(
-                  'confirm.deleteUserWarning',
-                  'This action is permanent and cannot be undone. All notes, documents, and cloud synchronization data will be permanently destroyed.',
-                )}
-              </p>
-            </div>
-            <button
-              type="button"
-              className="btn btn-secondary modal-close-icon-btn"
-              onClick={() => window.closeModal?.('modal-delete-user-confirm')}
-              title={t('common.close', 'Close dialog')}
-              data-i18n-title="common.close"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
-          </div>
+          <ModalHeader
+            icon={<TrashIcon size={18} />}
+            iconVariant="danger"
+            title={t('confirm.deleteUserTitle', 'Delete User Account and Data')}
+            titleId="delete-user-confirm-title"
+            titleI18n="confirm.deleteUserTitle"
+            subtitle={t(
+              'confirm.deleteUserWarning',
+              'This action is permanent and cannot be undone. All notes, documents, and cloud synchronization data will be permanently destroyed.',
+            )}
+            subtitleI18n="confirm.deleteUserWarning"
+            onClose={() => window.closeModal?.('modal-delete-user-confirm')}
+          />
 
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px',
-              padding: '10px 12px',
-              borderRadius: '8px',
-              background: 'rgba(239, 68, 68, 0.08)',
-              border: '1px solid rgba(239, 68, 68, 0.25)',
-            }}
-          >
-            <div
-              style={{
-                fontSize: '0.8rem',
-                color: 'var(--text)',
-                lineHeight: 1.45,
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '6px',
-              }}
-            >
+          <ModalAlertBanner variant="danger" style={{ flexDirection: 'column', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', color: 'var(--text)' }}>
               <span style={{ color: '#ef4444', fontWeight: 700 }}>•</span>
               <span data-i18n="confirm.deleteUserCloudNotice">
                 {t(
@@ -793,16 +372,7 @@ export function AccountModals(): React.ReactElement {
                 )}
               </span>
             </div>
-            <div
-              style={{
-                fontSize: '0.8rem',
-                color: 'var(--text)',
-                lineHeight: 1.45,
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '6px',
-              }}
-            >
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', color: 'var(--text)' }}>
               <span style={{ color: '#ef4444', fontWeight: 700 }}>•</span>
               <span data-i18n="confirm.deleteUserLocalNotice">
                 {t(
@@ -811,16 +381,7 @@ export function AccountModals(): React.ReactElement {
                 )}
               </span>
             </div>
-            <div
-              style={{
-                fontSize: '0.8rem',
-                color: 'var(--text)',
-                lineHeight: 1.45,
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '6px',
-              }}
-            >
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', color: 'var(--text)' }}>
               <span style={{ color: '#ef4444', fontWeight: 700 }}>•</span>
               <span data-i18n="confirm.deleteUserEmailNotice">
                 {t(
@@ -829,7 +390,7 @@ export function AccountModals(): React.ReactElement {
                 )}
               </span>
             </div>
-          </div>
+          </ModalAlertBanner>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '2px' }}>
             <label
@@ -856,10 +417,7 @@ export function AccountModals(): React.ReactElement {
             />
           </div>
 
-          <div
-            className="modal-actions"
-            style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}
-          >
+          <div className="modal-actions sc-modal-actions-end">
             <button
               type="button"
               className="btn btn-secondary"

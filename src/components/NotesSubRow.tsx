@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { PortalSlot } from './PortalSlot';
 import { useI18n } from '../bridge/useI18n';
+import { initHiddenDisplay } from './ui/imperativeRefs';
 import {
   refreshFilterBarStore,
   setNotesToolbarState,
@@ -89,13 +90,6 @@ export function NotesSubRow(): React.ReactElement {
         searchCaseSensitive: init.searchCaseSensitive,
         searchRegex: init.searchRegex,
       });
-    }
-  }, []);
-
-  const initHiddenDisplay = useCallback((el: HTMLElement | null) => {
-    if (el && !el.dataset.reactDisplayInit) {
-      el.dataset.reactDisplayInit = '1';
-      el.style.display = 'none';
     }
   }, []);
 

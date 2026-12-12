@@ -1,6 +1,22 @@
 import React, { useCallback } from 'react';
 import { PortalSlot } from '../PortalSlot';
 import { useI18n } from '../../bridge/useI18n';
+import {
+  initFlexColDisplay,
+  initHiddenDisplay,
+  initReadOnly,
+  initTextOnce,
+} from '../ui/imperativeRefs';
+import {
+  CalendarIcon,
+  ChevronDownIcon,
+  ClockIcon,
+  CloseIcon,
+  EditIcon,
+  MapPinIcon,
+  MergeIcon,
+  TrashIcon,
+} from '../ui/Icons';
 
 const PENDING_CLOCK_SVG =
   '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
@@ -22,28 +38,6 @@ const STATUS_ICON_SVG: Record<string, string> = {
 export function TodoEditOverlay(): React.ReactElement {
   const { t } = useI18n();
 
-  const initHiddenDisplay = useCallback((el: HTMLElement | null) => {
-    if (el && !el.dataset.reactDisplayInit) {
-      el.dataset.reactDisplayInit = '1';
-      el.style.display = 'none';
-    }
-  }, []);
-
-  const initFlexColDisplay = useCallback((el: HTMLElement | null) => {
-    if (el && !el.dataset.reactDisplayInit) {
-      el.dataset.reactDisplayInit = '1';
-      el.style.display = 'flex';
-      el.style.flexDirection = 'column';
-    }
-  }, []);
-
-  const initReadOnly = useCallback((el: HTMLInputElement | null) => {
-    if (el && !el.dataset.reactReadOnlyInit) {
-      el.dataset.reactReadOnlyInit = '1';
-      el.readOnly = true;
-    }
-  }, []);
-
   const initWorkstreamSelect = useCallback(
     (el: HTMLSelectElement | null) => {
       if (el && !el.dataset.reactSelectInit) {
@@ -62,15 +56,6 @@ export function TodoEditOverlay(): React.ReactElement {
       if (el && !el.dataset.reactIconInit) {
         el.dataset.reactIconInit = '1';
         el.innerHTML = STATUS_ICON_SVG[status] || PENDING_CLOCK_SVG;
-      }
-    };
-  }, []);
-
-  const initTextOnce = useCallback((fallbackText: string) => {
-    return (el: HTMLElement | null) => {
-      if (el && !el.dataset.reactTextInit) {
-        el.dataset.reactTextInit = '1';
-        el.textContent = fallbackText;
       }
     };
   }, []);
@@ -105,20 +90,7 @@ export function TodoEditOverlay(): React.ReactElement {
               data-i18n-title="todo.editTodo"
               title={t('todo.editTodo', 'Edit task title')}
             >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M12 20h9" />
-                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-              </svg>
+              <EditIcon size={14} />
             </button>
             <span id="todo-overlay-indicator" className="save-indicator" />
           </div>
@@ -128,20 +100,7 @@ export function TodoEditOverlay(): React.ReactElement {
             onClick={() => window.requestCloseTodoOverlay?.()}
             title={t('todo.closeOverlay', 'Close overlay')}
           >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
+            <CloseIcon size={14} />
           </button>
         </div>
 
@@ -187,20 +146,7 @@ export function TodoEditOverlay(): React.ReactElement {
                   )}
                 >
                   <span className="ui-icon-wrap">
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                      <circle cx="12" cy="10" r="3" />
-                    </svg>
+                    <MapPinIcon size={14} />
                   </span>{' '}
                   <span data-i18n="todo.interactiveMatrixPicker">
                     {t('todo.interactiveMatrixPicker', 'Interactive Matrix')}
@@ -247,22 +193,7 @@ export function TodoEditOverlay(): React.ReactElement {
                 title={t('todo.dueDateTooltip', 'Click to choose a due date')}
               >
                 <span className="todo-due-icon">
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                    <line x1="16" y1="2" x2="16" y2="6" />
-                    <line x1="8" y1="2" x2="8" y2="6" />
-                    <line x1="3" y1="10" x2="21" y2="10" />
-                  </svg>
+                  <CalendarIcon size={14} />
                 </span>
                 <span
                   id="todo-due-display-text"
@@ -289,20 +220,7 @@ export function TodoEditOverlay(): React.ReactElement {
                   data-i18n-title="todo.clearDueDateTooltip"
                   title={t('todo.clearDueDateTooltip', 'Clear due date')}
                 >
-                  <svg
-                    width="12"
-                    height="12"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
+                  <CloseIcon size={12} />
                 </button>
               </div>
             </div>
@@ -365,18 +283,7 @@ export function TodoEditOverlay(): React.ReactElement {
                     data-i18n="todo.statusPending"
                   />
                   <span className="todo-status-combo-chevron" aria-hidden="true">
-                    <svg
-                      width="12"
-                      height="12"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <polyline points="6 9 12 15 18 9" />
-                    </svg>
+                    <ChevronDownIcon size={12} strokeWidth={2.2} />
                   </span>
                 </button>
                 <div className="todo-status-combo-menu" id="todo-status-combo-menu" role="listbox">
@@ -628,20 +535,7 @@ export function TodoEditOverlay(): React.ReactElement {
                   style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
                   <span className="ui-icon-wrap" style={{ color: 'var(--accent)' }}>
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <circle cx="12" cy="12" r="10" />
-                      <polyline points="12 6 12 12 16 14" />
-                    </svg>
+                    <ClockIcon size={14} />
                   </span>
                   <span data-i18n="todo.delegatedUpdatesSectionTitle">
                     {t('todo.delegatedUpdatesSectionTitle', 'Delegation Tracking & Dated Updates')}
@@ -855,24 +749,7 @@ export function TodoEditOverlay(): React.ReactElement {
                 }}
               >
                 <span className="ui-icon-wrap">
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M16 3h5v5" />
-                    <path d="M8 3H3v5" />
-                    <path d="M12 21v-8" />
-                    <path d="m9 16 3 3 3-3" />
-                    <path d="M4 8l5 5" />
-                    <path d="M20 8l-5 5" />
-                  </svg>
+                  <MergeIcon size={15} />
                 </span>
                 <span data-i18n="todo.mergeModalTitle">{t('todo.mergeModalTitle', 'Merge Tasks')}</span>
               </div>
@@ -977,22 +854,7 @@ export function TodoEditOverlay(): React.ReactElement {
                 title={t('todo.deleteTooltip', 'Delete this todo')}
               >
                 <span className="ui-icon-wrap">
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <polyline points="3 6 5 6 21 6" />
-                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                    <line x1="10" y1="11" x2="10" y2="17" />
-                    <line x1="14" y1="11" x2="14" y2="17" />
-                  </svg>
+                  <TrashIcon size={14} />
                 </span>{' '}
                 <span>{t('todo.delete', 'Delete')}</span>
               </button>
@@ -1006,24 +868,7 @@ export function TodoEditOverlay(): React.ReactElement {
                 title={t('todo.mergeButtonTooltip', 'Merge this task with another task')}
               >
                 <span className="ui-icon-wrap">
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M16 3h5v5" />
-                    <path d="M8 3H3v5" />
-                    <path d="M12 21v-8" />
-                    <path d="m9 16 3 3 3-3" />
-                    <path d="M4 8l5 5" />
-                    <path d="M20 8l-5 5" />
-                  </svg>
+                  <MergeIcon size={14} />
                 </span>{' '}
                 <span data-i18n="todo.mergeButton">{t('todo.mergeButton', 'Merge')}</span>
               </button>

@@ -2295,6 +2295,159 @@ body.focused-note-mode #screen-connect p.connect-note-hint {
   border-color: var(--card-border);
 }
 
+/* ── Shared Modal Primitives & Layout Utilities ── */
+.sc-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.sc-modal-header--center {
+  align-items: center;
+}
+.sc-modal-header-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+.sc-modal-title-row {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sc-modal-icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--accent, #3b82f6) 15%, transparent);
+  color: var(--accent, #3b82f6);
+}
+.sc-modal-icon-badge--warn {
+  background: rgba(245, 158, 11, 0.14);
+  color: #d97706;
+}
+.sc-modal-icon-badge--danger {
+  background: rgba(239, 68, 68, 0.14);
+  color: var(--color-danger, #ef4444);
+}
+.sc-modal-icon-badge--success {
+  background: rgba(16, 185, 129, 0.14);
+  color: #10b981;
+}
+.sc-modal-subtitle {
+  margin: 6px 0 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.sc-modal-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sc-modal-card {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--card-bg-alt);
+  border: 1px solid var(--card-border);
+}
+.sc-modal-card--danger {
+  border-color: color-mix(in srgb, var(--color-danger, #ef4444) 30%, transparent);
+}
+.sc-modal-card-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+.sc-modal-card-title--danger {
+  color: var(--color-danger, #ef4444);
+}
+.sc-modal-card-desc {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+.sc-modal-banner {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.sc-modal-banner--info {
+  background: color-mix(in srgb, var(--accent, #3b82f6) 10%, var(--card-bg-alt));
+  border: 1px solid color-mix(in srgb, var(--accent, #3b82f6) 30%, transparent);
+  color: var(--text);
+}
+.sc-modal-banner--warn {
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: var(--text);
+}
+.sc-modal-banner--danger {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: var(--color-danger, #ef4444);
+}
+.sc-modal-banner--success {
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: var(--text);
+}
+.sc-modal-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.sc-modal-password-wrap > input.prefs-input {
+  width: 100%;
+  padding-right: 36px;
+}
+.sc-modal-eye-btn {
+  position: absolute;
+  right: 8px;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.sc-modal-eye-btn:hover {
+  color: var(--text);
+}
+.sc-modal-actions-end {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+.fmt-math-fx {
+  font-family: 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: -0.5px;
+}
+
+
 
 
 

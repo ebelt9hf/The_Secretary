@@ -1,6 +1,27 @@
-import React, { useCallback } from 'react';
+import React from 'react';
 import { PortalSlot } from '../PortalSlot';
 import { useI18n } from '../../bridge/useI18n';
+import {
+  composeRefs,
+  initActiveClass,
+  initContentEditableFalse,
+  initContentEditableTrue,
+  initHiddenDisplay,
+  initTextOnce,
+  initZeroWidth,
+} from '../ui/imperativeRefs';
+import {
+  BrainIcon,
+  CheckIcon,
+  CloseIcon,
+  DocIcon,
+  ExternalLinkIcon,
+  HelpCircleIcon,
+  SparklesIcon,
+} from '../ui/Icons';
+import { FormatToolbar } from '../ui/FormatToolbar';
+
+const initActiveRefactorTab = initActiveClass('refactor-tab-btn');
 
 /**
  * React portals for AI Refactor Modals:
@@ -9,50 +30,6 @@ import { useI18n } from '../../bridge/useI18n';
  */
 export function RefactorModals(): React.ReactElement {
   const { t } = useI18n();
-
-  const initHiddenDisplay = useCallback((el: HTMLElement | null) => {
-    if (el && !el.dataset.reactDisplayInit) {
-      el.dataset.reactDisplayInit = '1';
-      el.style.display = 'none';
-    }
-  }, []);
-
-  const initContentEditableTrue = useCallback((el: HTMLElement | null) => {
-    if (el && !el.dataset.reactCeInit) {
-      el.dataset.reactCeInit = '1';
-      el.setAttribute('contenteditable', 'true');
-    }
-  }, []);
-
-  const initContentEditableFalse = useCallback((el: HTMLElement | null) => {
-    if (el && !el.dataset.reactCeFalseInit) {
-      el.dataset.reactCeFalseInit = '1';
-      el.setAttribute('contenteditable', 'false');
-    }
-  }, []);
-
-  const initActiveTab = useCallback((el: HTMLElement | null) => {
-    if (el && !el.dataset.reactActiveInit) {
-      el.dataset.reactActiveInit = '1';
-      el.className = 'refactor-tab-btn active';
-    }
-  }, []);
-
-  const initTextOnce = useCallback((fallbackText: string) => {
-    return (el: HTMLElement | null) => {
-      if (el && !el.dataset.reactTextInit) {
-        el.dataset.reactTextInit = '1';
-        el.textContent = fallbackText;
-      }
-    };
-  }, []);
-
-  const initZeroWidth = useCallback((el: HTMLElement | null) => {
-    if (el && !el.dataset.reactWidthInit) {
-      el.dataset.reactWidthInit = '1';
-      el.style.width = '0%';
-    }
-  }, []);
 
   return (
     <>
@@ -85,21 +62,7 @@ export function RefactorModals(): React.ReactElement {
                   gap: '8px',
                 }}
               >
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                  <line x1="12" y1="17" x2="12.01" y2="17" />
-                </svg>{' '}
+                <HelpCircleIcon size={18} />{' '}
                 <span id="refactor-clarification-title-text" data-i18n="refactor.clarificationTitle">
                   {t('refactor.clarificationTitle', 'Clarifications & Additional Details')}
                 </span>
@@ -123,20 +86,7 @@ export function RefactorModals(): React.ReactElement {
               data-i18n-title="common.closeTooltip"
               title={t('common.closeTooltip', 'Close dialog')}
             >
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
+              <CloseIcon size={12} />
             </button>
           </div>
 
@@ -246,19 +196,7 @@ export function RefactorModals(): React.ReactElement {
                   gap: '8px',
                 }}
               >
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
-                </svg>{' '}
+                <SparklesIcon size={20} />{' '}
                 <span id="refactor-proposals-title-text" data-i18n="refactor.proposalsTitle">
                   {t('refactor.proposalsTitle', 'Perfect Note Proposals')}
                 </span>
@@ -281,21 +219,7 @@ export function RefactorModals(): React.ReactElement {
                   'Loaded persistent topic memory from prior notes in this topic',
                 )}
               >
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  style={{ verticalAlign: 'middle', marginRight: '4px' }}
-                  aria-hidden="true"
-                >
-                  <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.04z" />
-                  <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.04z" />
-                </svg>{' '}
+                <BrainIcon size={13} style={{ verticalAlign: 'middle', marginRight: '4px' }} />{' '}
                 Topic Memory
               </span>
             </div>
@@ -327,21 +251,7 @@ export function RefactorModals(): React.ReactElement {
                 data-i18n-title="refactor.popoutTooltip"
                 title={t('refactor.popoutTooltip', 'Open note in dedicated auxiliary window')}
               >
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                  <polyline points="15 3 21 3 21 9" />
-                  <line x1="10" y1="14" x2="21" y2="3" />
-                </svg>
+                <ExternalLinkIcon size={13} />
               </button>
               <button
                 type="button"
@@ -351,20 +261,7 @@ export function RefactorModals(): React.ReactElement {
                 data-i18n-title="refactor.closeProposalsTooltip"
                 title={t('refactor.closeProposalsTooltip', 'Close proposals dialog')}
               >
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
+                <CloseIcon size={12} />
               </button>
             </div>
           </div>
@@ -384,7 +281,7 @@ export function RefactorModals(): React.ReactElement {
           >
             <button
               type="button"
-              ref={initActiveTab}
+              ref={initActiveRefactorTab}
               className="refactor-tab-btn"
               id="tab-proposal-a"
               onClick={() => window.RefactorModalController?.switchTab?.('A')}
@@ -491,23 +388,7 @@ export function RefactorModals(): React.ReactElement {
               )}
             >
               <span className="ui-icon-wrap">
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                  <polyline points="14 2 14 8 20 8" />
-                  <line x1="16" y1="13" x2="8" y2="13" />
-                  <line x1="16" y1="17" x2="8" y2="17" />
-                  <line x1="10" y1="9" x2="8" y2="9" />
-                </svg>
+                <DocIcon size={14} />
               </span>{' '}
               <span data-i18n="refactor.tabOriginal">
                 {t('refactor.tabOriginal', 'Original Note')}
@@ -525,20 +406,7 @@ export function RefactorModals(): React.ReactElement {
               )}
             >
               <span className="ui-icon-wrap">
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.04z" />
-                  <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.04z" />
-                </svg>
+                <BrainIcon size={14} />
               </span>{' '}
               <span data-i18n="refactor.scratchpadTab">
                 {t('refactor.scratchpadTab', 'Agent Scratchpad')}
@@ -659,380 +527,10 @@ export function RefactorModals(): React.ReactElement {
               minHeight: '30px',
             }}
           >
-            <div
-              className="md-format-toolbar"
+            <FormatToolbar
               id="refactor-modal-format-toolbar"
-              style={{ display: 'flex', alignItems: 'center', gap: '2px', flexWrap: 'nowrap' }}
-              onMouseDown={(e) => {
-                if ((e.target as HTMLElement | null)?.closest('button')) e.preventDefault();
-              }}
-            >
-              <button
-                type="button"
-                className="fmt-btn fmt-h1"
-                title={t('editor.h1Tooltip', 'Heading 1')}
-                data-i18n-title="editor.h1Tooltip"
-                onClick={() => window.RefactorModalController?.formatProposal?.('h1set')}
-              >
-                H1
-              </button>
-              <button
-                type="button"
-                className="fmt-btn fmt-h2"
-                title={t('editor.h2Tooltip', 'Heading 2')}
-                data-i18n-title="editor.h2Tooltip"
-                onClick={() => window.RefactorModalController?.formatProposal?.('h2set')}
-              >
-                H2
-              </button>
-              <button
-                type="button"
-                className="fmt-btn fmt-h3"
-                title={t('editor.h3Tooltip', 'Heading 3')}
-                data-i18n-title="editor.h3Tooltip"
-                onClick={() => window.RefactorModalController?.formatProposal?.('h3')}
-              >
-                H3
-              </button>
-              <div className="toolbar-divider" aria-hidden="true" style={{ height: '14px', margin: '0 2px' }} />
-              <button
-                type="button"
-                className="fmt-btn fmt-bold"
-                title={t('editor.boldTooltip', 'Bold')}
-                data-i18n-title="editor.boldTooltip"
-                onClick={() => window.RefactorModalController?.formatProposal?.('bold')}
-              >
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z" />
-                  <path d="M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                className="fmt-btn fmt-italic"
-                title={t('editor.italicTooltip', 'Italic')}
-                data-i18n-title="editor.italicTooltip"
-                onClick={() => window.RefactorModalController?.formatProposal?.('italic')}
-              >
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <line x1="19" y1="4" x2="10" y2="4" />
-                  <line x1="14" y1="20" x2="5" y2="20" />
-                  <line x1="15" y1="4" x2="9" y2="20" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                className="fmt-btn fmt-underline"
-                title={t('editor.underlineTooltip', 'Underline')}
-                data-i18n-title="editor.underlineTooltip"
-                onClick={() => window.RefactorModalController?.formatProposal?.('underline')}
-              >
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M6 3v7a6 6 0 0 0 6 6 6 6 0 0 0 6-6V3" />
-                  <line x1="4" y1="21" x2="20" y2="21" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                className="fmt-btn fmt-strike"
-                title={t('editor.strikeTooltip', 'Strikethrough')}
-                data-i18n-title="editor.strikeTooltip"
-                onClick={() => window.RefactorModalController?.formatProposal?.('strike')}
-              >
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M16 4H9a3 3 0 0 0-2.83 4H14a3 3 0 0 1 0 6H7" />
-                  <line x1="4" y1="10" x2="20" y2="10" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                className="fmt-btn fmt-highlight fmt-highlight-prominent"
-                title={t('editor.highlightTooltip', 'Highlight')}
-                data-i18n-title="editor.highlightTooltip"
-                onClick={() => window.RefactorModalController?.formatProposal?.('mark')}
-              >
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M9 11l-6 6v3h3l6-6" />
-                  <path d="M22 6l-4.6-4.6a1 1 0 0 0-1.4 0L5 12l7 7 10-10a1 1 0 0 0 0-1.4z" />
-                </svg>
-              </button>
-              <div className="toolbar-divider" aria-hidden="true" style={{ height: '14px', margin: '0 2px' }} />
-              <button
-                type="button"
-                className="fmt-btn fmt-code"
-                title={t('editor.codeTooltip', 'Inline code')}
-                data-i18n-title="editor.codeTooltip"
-                onClick={() => window.RefactorModalController?.formatProposal?.('code')}
-              >
-                `
-              </button>
-              <button
-                type="button"
-                className="fmt-btn"
-                title={t('editor.codeblockTooltip', 'Code block')}
-                data-i18n-title="editor.codeblockTooltip"
-                onClick={() => window.RefactorModalController?.formatProposal?.('codeblock')}
-              >
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <polyline points="16 18 22 12 16 6" />
-                  <polyline points="8 6 2 12 8 18" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                className="fmt-btn fmt-quote"
-                title={t('editor.blockquoteTooltip', 'Blockquote')}
-                data-i18n-title="editor.blockquoteTooltip"
-                onClick={() => window.RefactorModalController?.formatProposal?.('blockquote')}
-              >
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z" />
-                  <path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                className="fmt-btn fmt-clear"
-                title={t('editor.clearFormattingTooltip', 'Clear formatting')}
-                data-i18n-title="editor.clearFormattingTooltip"
-                onClick={() => window.RefactorModalController?.formatProposal?.('clear')}
-              >
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <path d="M4 20h16" />
-                </svg>
-              </button>
-              <div className="toolbar-divider" aria-hidden="true" style={{ height: '14px', margin: '0 2px' }} />
-              <button
-                type="button"
-                className="fmt-btn"
-                title={t('editor.ulTooltip', 'Bullet list')}
-                data-i18n-title="editor.ulTooltip"
-                onClick={() => window.RefactorModalController?.formatProposal?.('ul')}
-              >
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <line x1="8" y1="6" x2="21" y2="6" />
-                  <line x1="8" y1="12" x2="21" y2="12" />
-                  <line x1="8" y1="18" x2="21" y2="18" />
-                  <line x1="3" y1="6" x2="3.01" y2="6" />
-                  <line x1="3" y1="12" x2="3.01" y2="12" />
-                  <line x1="3" y1="18" x2="3.01" y2="18" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                className="fmt-btn"
-                title={t('editor.olTooltip', 'Numbered list')}
-                data-i18n-title="editor.olTooltip"
-                onClick={() => window.RefactorModalController?.formatProposal?.('ol')}
-              >
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <line x1="10" y1="6" x2="21" y2="6" />
-                  <line x1="10" y1="12" x2="21" y2="12" />
-                  <line x1="10" y1="18" x2="21" y2="18" />
-                  <path d="M4 6h1v4" />
-                  <path d="M4 10h2" />
-                  <path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                className="fmt-btn fmt-checklist"
-                title={t('editor.checklistTooltip', 'Checklist')}
-                data-i18n-title="editor.checklistTooltip"
-                onClick={() => window.RefactorModalController?.formatProposal?.('checklist')}
-              >
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <polyline points="9 11 12 14 22 4" />
-                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-                </svg>
-              </button>
-              <div className="toolbar-divider" aria-hidden="true" style={{ height: '14px', margin: '0 2px' }} />
-              <button
-                type="button"
-                className="fmt-btn"
-                title={t('editor.hrTooltip', 'Horizontal rule')}
-                data-i18n-title="editor.hrTooltip"
-                onClick={() => window.RefactorModalController?.formatProposal?.('hr')}
-              >
-                —
-              </button>
-              <button
-                type="button"
-                className="fmt-btn"
-                title={t('editor.linkTooltip', 'Insert link')}
-                data-i18n-title="editor.linkTooltip"
-                onClick={() => window.RefactorModalController?.formatProposal?.('link')}
-              >
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                className="fmt-btn"
-                title={t('editor.tableTooltip', 'Table')}
-                data-i18n-title="editor.tableTooltip"
-                onClick={() => window.RefactorModalController?.formatProposal?.('table')}
-              >
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <rect x="3" y="3" width="18" height="18" rx="2" />
-                  <line x1="3" y1="9" x2="21" y2="9" />
-                  <line x1="3" y1="15" x2="21" y2="15" />
-                  <line x1="12" y1="3" x2="12" y2="21" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                className="fmt-btn fmt-math"
-                title={t('editor.mathTooltip', 'LaTeX formula')}
-                data-i18n-title="editor.mathTooltip"
-                onClick={() => window.RefactorModalController?.formatProposal?.('math')}
-              >
-                <span
-                  style={{
-                    fontFamily: "'Times New Roman', serif",
-                    fontStyle: 'italic',
-                    fontWeight: 700,
-                    fontSize: '12px',
-                    letterSpacing: '-0.5px',
-                  }}
-                >
-                  fx
-                </span>
-              </button>
-            </div>
+              onFormat={(cmd) => window.RefactorModalController?.formatProposal?.(cmd)}
+            />
           </div>
 
           {/* Main Container */}
@@ -1070,10 +568,7 @@ export function RefactorModals(): React.ReactElement {
               <div id="refactor-proposal-html" />
               <div
                 id="refactor-actions-review-container"
-                ref={(el) => {
-                  initHiddenDisplay(el);
-                  initContentEditableFalse(el);
-                }}
+                ref={composeRefs(initHiddenDisplay, initContentEditableFalse)}
                 style={{
                   marginTop: '16px',
                   borderTop: '1px solid var(--card-border)',
@@ -1212,20 +707,7 @@ export function RefactorModals(): React.ReactElement {
                   data-i18n-title="refactor.closeFeedbackTooltip"
                   title={t('refactor.closeFeedbackTooltip', 'Close feedback panel')}
                 >
-                  <svg
-                    width="10"
-                    height="10"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
+                  <CloseIcon size={10} />
                 </button>
               </div>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -1266,19 +748,7 @@ export function RefactorModals(): React.ReactElement {
                   style={{ whiteSpace: 'nowrap', padding: '6px 14px', fontSize: '0.84rem' }}
                 >
                   <span className="ui-icon-wrap">
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
-                    </svg>
+                    <SparklesIcon size={14} />
                   </span>{' '}
                   {t('refactor.generateOptionC', 'Generate Option C')}
                 </button>
@@ -1361,19 +831,7 @@ export function RefactorModals(): React.ReactElement {
                 )}
               >
                 <span className="ui-icon-wrap">
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
+                  <CheckIcon size={14} strokeWidth={2.5} />
                 </span>{' '}
                 {t('refactor.applyProposal', 'Apply Proposal')}
               </button>

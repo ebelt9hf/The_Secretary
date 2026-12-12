@@ -1,6 +1,27 @@
-import React, { useCallback, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { PortalSlot } from '../PortalSlot';
 import { useI18n } from '../../bridge/useI18n';
+import {
+  initActiveClass,
+  initHiddenDisplay,
+  initReadOnly,
+  initTextOnce,
+} from '../ui/imperativeRefs';
+import {
+  BarChartIcon,
+  ClockIcon,
+  CloseIcon,
+  CodeIcon,
+  DocIcon,
+  DownloadIcon,
+  ScaleIcon,
+  ShareIcon,
+  TrashIcon,
+} from '../ui/Icons';
+import { ModalCloseButton } from '../ui/ModalPrimitives';
+
+const initActiveShareTab = initActiveClass('prefs-tab-btn');
+const initDeleteWsMsg = initTextOnce('Are you sure you want to delete this workstream?');
 
 /**
  * React portals for Workspace, Note Action, Decision, Collaborator, Template, Share,
@@ -13,38 +34,6 @@ export function WorkspaceModals(): React.ReactElement {
     window.bindNoteEditorDomEvents?.();
   }, []);
 
-  const initHiddenDisplay = useCallback((el: HTMLElement | null) => {
-    if (el && !el.dataset.reactDisplayInit) {
-      el.dataset.reactDisplayInit = '1';
-      el.style.display = 'none';
-    }
-  }, []);
-
-  const initReadOnly = useCallback((el: HTMLTextAreaElement | null) => {
-    if (el && !el.dataset.reactReadOnlyInit) {
-      el.dataset.reactReadOnlyInit = '1';
-      el.readOnly = true;
-    }
-  }, []);
-
-  const initActiveClass = useCallback((baseClass: string) => {
-    return (el: HTMLElement | null) => {
-      if (el && !el.dataset.reactClassInit) {
-        el.dataset.reactClassInit = '1';
-        el.className = `${baseClass} active`;
-      }
-    };
-  }, []);
-
-  const initTextOnce = useCallback((fallbackText: string) => {
-    return (el: HTMLElement | null) => {
-      if (el && !el.dataset.reactTextInit) {
-        el.dataset.reactTextInit = '1';
-        el.textContent = fallbackText;
-      }
-    };
-  }, []);
-
   const optionalText = t('todo.optional', '(optional)');
 
   return (
@@ -53,23 +42,7 @@ export function WorkspaceModals(): React.ReactElement {
       <PortalSlot targetId="modal-new-note" clearOnMount>
         <div className="modal" data-react-modal="true">
           <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <svg
-              className="app-icon"
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-              <line x1="16" y1="13" x2="8" y2="13" />
-              <line x1="16" y1="17" x2="8" y2="17" />
-            </svg>{' '}
+            <DocIcon className="app-icon" size={20} />{' '}
             <span data-i18n="editor.newNoteTitle">{t('editor.newNoteTitle', 'New Note')}</span>
           </h2>
           <div className="form-field">
@@ -404,24 +377,7 @@ export function WorkspaceModals(): React.ReactElement {
           style={{ width: 'min(640px, 98vw)', maxWidth: '98vw', maxHeight: '94vh' }}
         >
           <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <svg
-              className="app-icon"
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z" />
-              <path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z" />
-              <path d="M7 21h10" />
-              <path d="M12 3v18" />
-              <path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2" />
-            </svg>{' '}
+            <ScaleIcon className="app-icon" size={20} />{' '}
             <span id="ed-dialog-title" data-i18n="team.editDecisionModalTitle">
               {t('team.editDecisionModalTitle', 'Modifier la décision')}
             </span>
@@ -678,22 +634,7 @@ export function WorkspaceModals(): React.ReactElement {
           }}
         >
           <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <svg
-              className="app-icon"
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <polyline points="7 10 12 15 17 10" />
-              <line x1="12" y1="15" x2="12" y2="3" />
-            </svg>{' '}
+            <DownloadIcon className="app-icon" size={20} />{' '}
             <span id="export-dialog-title" data-i18n="export.decisionsTitle">
               {t('export.decisionsTitle', 'Exporter le Registre des Décisions')}
             </span>
@@ -745,23 +686,7 @@ export function WorkspaceModals(): React.ReactElement {
                     gap: '6px',
                   }}
                 >
-                  <svg
-                    className="app-icon"
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                    <polyline points="14 2 14 8 20 8" />
-                    <line x1="16" y1="13" x2="8" y2="13" />
-                    <line x1="16" y1="17" x2="8" y2="17" />
-                  </svg>{' '}
+                  <DocIcon className="app-icon" size={15} />{' '}
                   <span data-i18n="export.markdownTitle">
                     {t('export.markdownTitle', 'Markdown (.md)')}
                   </span>
@@ -811,21 +736,7 @@ export function WorkspaceModals(): React.ReactElement {
                     gap: '6px',
                   }}
                 >
-                  <svg
-                    className="app-icon"
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <polyline points="16 18 22 12 16 6" />
-                    <polyline points="8 6 2 12 8 18" />
-                  </svg>{' '}
+                  <CodeIcon className="app-icon" size={15} />{' '}
                   <span data-i18n="export.jsonTitle">{t('export.jsonTitle', 'JSON (.json)')}</span>
                 </strong>
                 <span
@@ -873,22 +784,7 @@ export function WorkspaceModals(): React.ReactElement {
                     gap: '6px',
                   }}
                 >
-                  <svg
-                    className="app-icon"
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <line x1="18" y1="20" x2="18" y2="10" />
-                    <line x1="12" y1="20" x2="12" y2="4" />
-                    <line x1="6" y1="20" x2="6" y2="14" />
-                  </svg>{' '}
+                  <BarChartIcon className="app-icon" size={15} />{' '}
                   <span data-i18n="export.csvTitle">{t('export.csvTitle', 'CSV (.csv)')}</span>
                 </strong>
                 <span
@@ -950,49 +846,12 @@ export function WorkspaceModals(): React.ReactElement {
             }}
           >
             <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
-              <svg
-                className="app-icon"
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                <polyline points="14 2 14 8 20 8" />
-                <line x1="16" y1="13" x2="8" y2="13" />
-                <line x1="16" y1="17" x2="8" y2="17" />
-              </svg>{' '}
+              <DocIcon className="app-icon" size={20} />{' '}
               <span data-i18n="templates.pickerTitle">
                 {t('templates.pickerTitle', 'Choose Note Template')}
               </span>
             </h2>
-            <button
-              type="button"
-              className="btn btn-secondary modal-close-icon-btn"
-              onClick={() => window.closeModal?.('modal-template-picker')}
-              title={t('common.close', 'Close dialog')}
-              data-i18n-title="common.close"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
+            <ModalCloseButton onClick={() => window.closeModal?.('modal-template-picker')} />
           </div>
 
           <div
@@ -1145,55 +1004,17 @@ export function WorkspaceModals(): React.ReactElement {
             }}
           >
             <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
-              <svg
-                className="app-icon"
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <circle cx="18" cy="5" r="3" />
-                <circle cx="6" cy="12" r="3" />
-                <circle cx="18" cy="19" r="3" />
-                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-              </svg>{' '}
+              <ShareIcon className="app-icon" size={20} />{' '}
               <span data-i18n="share.modalTitle">
                 {t('share.modalTitle', 'Share & Export Note')}
               </span>
             </h2>
-            <button
-              type="button"
-              className="btn btn-secondary modal-close-icon-btn"
-              onClick={() => window.closeModal?.('modal-note-share')}
-              title={t('common.close', 'Close dialog')}
-              data-i18n-title="common.close"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
+            <ModalCloseButton onClick={() => window.closeModal?.('modal-note-share')} />
           </div>
           <div className="prefs-tabs" style={{ marginBottom: '12px' }}>
             <button
               type="button"
-              ref={initActiveClass('prefs-tab-btn')}
+              ref={initActiveShareTab}
               className="prefs-tab-btn"
               id="share-tab-slack-btn"
               onClick={() => window.switchShareTab?.('slack')}
@@ -1352,48 +1173,12 @@ export function WorkspaceModals(): React.ReactElement {
             }}
           >
             <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
-              <svg
-                className="app-icon"
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="10" />
-                <polyline points="12 6 12 12 14 14" />
-                <path d="M4 12a8 8 0 0 1 8-8" />
-              </svg>{' '}
+              <ClockIcon className="app-icon" size={20} />{' '}
               <span data-i18n="history.modalTitle">
                 {t('history.modalTitle', 'Revision History')}
               </span>
             </h2>
-            <button
-              type="button"
-              className="btn btn-secondary modal-close-icon-btn"
-              onClick={() => window.closeModal?.('modal-note-history')}
-              title={t('common.close', 'Close dialog')}
-              data-i18n-title="common.close"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
+            <ModalCloseButton onClick={() => window.closeModal?.('modal-note-history')} />
           </div>
           <div
             id="note-history-empty-hint"
@@ -1469,54 +1254,16 @@ export function WorkspaceModals(): React.ReactElement {
                 color: 'var(--color-high, #ef4444)',
               }}
             >
-              <svg
-                className="app-icon"
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <polyline points="3 6 5 6 21 6" />
-                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                <path d="M10 11v6" />
-                <path d="M14 11v6" />
-                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-              </svg>
+              <TrashIcon className="app-icon" size={20} />
               <span data-i18n="workstream.deleteModalTitle">
                 {t('workstream.deleteModalTitle', 'Delete Workstream')}
               </span>
             </h2>
-            <button
-              type="button"
-              className="btn btn-secondary modal-close-icon-btn"
-              onClick={() => window.closeModal?.('modal-delete-workstream')}
-              title={t('common.close', 'Close dialog')}
-              data-i18n-title="common.close"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
+            <ModalCloseButton onClick={() => window.closeModal?.('modal-delete-workstream')} />
           </div>
           <p
             id="delete-ws-confirm-msg"
-            ref={initTextOnce('Are you sure you want to delete this workstream?')}
+            ref={initDeleteWsMsg}
             style={{
               margin: '0.8rem 0 0.5rem 0',
               fontSize: '0.92rem',
@@ -1584,20 +1331,7 @@ export function WorkspaceModals(): React.ReactElement {
             title={t('common.close', 'Close (ESC)')}
             data-i18n-title="common.close"
           >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
+            <CloseIcon size={18} strokeWidth={2.5} />
           </button>
           <img
             id="note-image-lightbox-img"
