@@ -408,7 +408,7 @@ declare global {
       promptRenameConversation?: (id: string) => void;
       clearChat?: () => void;
       handleContextSelectChange?: (selectEl: HTMLSelectElement) => void;
-      handleInput?: (e: React.FormEvent<HTMLTextAreaElement>) => void;
+      handleInput?: (e: React.InputEvent<HTMLTextAreaElement>) => void;
       handleKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
       closeAutocomplete?: () => void;
       submitMessage?: () => void;

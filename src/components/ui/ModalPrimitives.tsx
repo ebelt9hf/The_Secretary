@@ -130,7 +130,7 @@ export interface PasswordFieldProps {
   inputRef?: (el: HTMLInputElement | null) => void;
   wrapperStyle?: React.CSSProperties;
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onInput?: (e: React.FormEvent<HTMLInputElement>) => void;
+  onInput?: (e: React.InputEvent<HTMLInputElement>) => void;
   onToggle?: (btn: HTMLButtonElement) => void;
 }
 
