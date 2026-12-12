@@ -355,6 +355,13 @@ export interface ChatPanelBridgeApi {
   setHistorySearchQuery: (query: string) => void;
 }
 
+export type NoteEditorHost = 'overlay' | 'daily-review-step3' | 'daily-review-step5';
+
+export interface NoteEditorBridgeApi {
+  setHost: (host: NoteEditorHost) => void;
+  getHost: () => NoteEditorHost;
+}
+
 declare global {
   interface Window {
     StateBus?: StateBusApi;
@@ -512,6 +519,7 @@ declare global {
     openNoteInNewWindow?: () => void;
     bindNoteEditorDomEvents?: () => void;
     _setupEditorToolbarFocusListeners?: () => void;
+    openNestedNote?: (path: string) => Promise<void> | void;
     reloadNoteFromDisk?: () => void;
     dismissReloadBanner?: () => void;
     ConflictResolverController?: {
@@ -590,6 +598,7 @@ declare global {
     __secretaryDailyReviewBridge?: DailyReviewBridgeApi;
     __secretaryWorkspaceBoardBridge?: WorkspaceBoardBridgeApi;
     __secretaryChatPanelBridge?: ChatPanelBridgeApi;
+    __secretaryNoteEditorBridge?: NoteEditorBridgeApi;
   }
 }
 

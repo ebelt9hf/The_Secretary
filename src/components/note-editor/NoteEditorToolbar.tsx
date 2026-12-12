@@ -9,7 +9,8 @@ export function NoteEditorToolbar(): React.ReactElement {
   const { t } = useI18n();
 
   return (
-    <div className="edit-toolbar edit-toolbar-modern" id="edit-toolbar">
+    <div className="edit-toolbar-wrapper">
+      <div className="edit-toolbar edit-toolbar-modern" id="edit-toolbar">
       {/* Segment: Zoom controls */}
       <div className="toolbar-group editor-zoom-toolbar" style={{ display: 'flex', alignItems: 'center', gap: '.25rem' }}>
         <button
@@ -741,6 +742,49 @@ export function NoteEditorToolbar(): React.ReactElement {
           </div>
         </div>
       </div>
+      </div>
+      <button
+        type="button"
+        id="toolbar-scroll-left-btn"
+        className="toolbar-scroll-btn scroll-left"
+        onClick={() => document.getElementById('edit-toolbar')?.scrollBy({ left: -150, behavior: 'smooth' })}
+        title={t('editor.scrollLeft', 'Scroll left')}
+      >
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <polyline points="15 18 9 12 15 6" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        id="toolbar-scroll-right-btn"
+        className="toolbar-scroll-btn scroll-right"
+        onClick={() => document.getElementById('edit-toolbar')?.scrollBy({ left: 150, behavior: 'smooth' })}
+        title={t('editor.scrollRight', 'Scroll right')}
+      >
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <polyline points="9 18 15 12 9 6" />
+        </svg>
+      </button>
     </div>
   );
 }

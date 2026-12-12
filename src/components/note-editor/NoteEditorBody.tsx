@@ -1,6 +1,6 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
-import { initHiddenDisplay } from './noteEditorCallbacks';
+import { initContentEditableTrue, initHiddenDisplay } from './noteEditorCallbacks';
 
 /**
  * Note Summary & Body Editor Surface (`#edit-body`).
@@ -53,10 +53,9 @@ export function NoteEditorBody(): React.ReactElement {
             </div>
 
             <div
+              ref={initContentEditableTrue}
               className="note-summary-textarea note-editor-rich"
               id="edit-summary"
-              contentEditable="true"
-              suppressContentEditableWarning
               data-placeholder={t('editor.summaryPlaceholder', 'Summary of the call...')}
               title={t('editor.summaryTitle', 'Summary of the call')}
               spellCheck
@@ -168,9 +167,8 @@ export function NoteEditorBody(): React.ReactElement {
           </div>
 
           <div
+            ref={initContentEditableTrue}
             id="edit-textarea"
-            contentEditable="true"
-            suppressContentEditableWarning
             spellCheck={false}
             {...bodyPlaceholderAttr}
             title={t('editor.clickAndTypeContent', 'Click and type the note content')}

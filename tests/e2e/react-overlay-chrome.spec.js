@@ -133,4 +133,94 @@ test.describe('React Note & Todo Overlays Chrome E2E', () => {
     expect(consoleErrors).toEqual([]);
     expect(failedLocalResponses).toEqual([]);
   });
+
+  test('supports View Mode, edit-mode transition, click-to-edit, Nested Note View, and Notes Reader Mode', async ({ page }) => {
+    const { pageErrors, consoleErrors, failedLocalResponses } = attachRuntimeErrorCollectors(page);
+
+    await page.goto('/app.html');
+    await page.locator('#btn-landing-welcome-demo').click();
+    await expect(page.locator('#screen-main.active')).toBeVisible();
+
+    const setupWizardOverlay = page.locator('#setup-wizard-overlay.active');
+    const wizardAppeared = await setupWizardOverlay
+      .waitFor({ state: 'visible', timeout: 2000 })
+      .then(() => true)
+      .catch(() => false);
+    if (wizardAppeared) {
+      await setupWizardOverlay.locator('.setup-wizard-close').click();
+      await expect(setupWizardOverlay).toBeHidden();
+    }
+
+    await page.locator('#tab-notes').click();
+    await expect(page.locator('#notes-board-slot .map-note-card, #notes-board-slot .sl-card').first()).toBeVisible();
+
+    const samplePaths = await page.evaluate(() => {
+      const notes = (typeof manifest !== 'undefined' ? manifest : []).filter((n) => n && n.path);
+      return notes.slice(0, 2).map((n) => n.path);
+    });
+    expect(samplePaths.length).toBeGreaterThan(0);
+
+    // 1. Open Note in View Mode and transition via #overlay-edit-btn
+    await page.evaluate(async (path) => {
+      await window.openNoteOverlay?.(path, null, null, false, null, { viewMode: true, sameWindow: true });
+    }, samplePaths[0]);
+
+    const overlayPanel = page.locator('#note-edit-overlay [data-react-note-editor="true"]');
+    const overlayTextarea = page.locator('#note-edit-overlay #edit-textarea');
+    const overlaySummary = page.locator('#note-edit-overlay #edit-summary');
+    const overlayToolbar = page.locator('#note-edit-overlay #edit-toolbar');
+    const editBtn = page.locator('#note-edit-overlay #overlay-edit-btn');
+
+    await expect(overlayPanel).toBeVisible();
+    await expect(overlayPanel).toHaveClass(/overlay-view-mode/);
+    await expect(overlayTextarea).toHaveAttribute('contenteditable', 'false');
+    await expect(overlaySummary).toHaveAttribute('contenteditable', 'false');
+    await expect(overlayToolbar).toBeHidden();
+    await expect(editBtn).toBeVisible();
+
+    await editBtn.click();
+    await expect(overlayPanel).not.toHaveClass(/overlay-view-mode/);
+    await expect(overlayTextarea).toHaveAttribute('contenteditable', 'true');
+    await expect(overlayToolbar).toBeVisible();
+
+    // 2. Reopen in View Mode and verify click-to-edit on #edit-textarea via bindNoteEditorDomEvents()
+    await page.evaluate(async (path) => {
+      await window.openNoteOverlay?.(path, null, null, false, null, { viewMode: true, sameWindow: true });
+    }, samplePaths[0]);
+    await expect(overlayPanel).toHaveClass(/overlay-view-mode/);
+    await expect(overlayTextarea).toHaveAttribute('contenteditable', 'false');
+
+    await overlayTextarea.click();
+    await expect(overlayPanel).not.toHaveClass(/overlay-view-mode/);
+    await expect(overlayTextarea).toHaveAttribute('contenteditable', 'true');
+    await expect(overlayToolbar).toBeVisible();
+
+    // 3. Open Nested Note Overlay View and close cleanly
+    const nestedPath = samplePaths[1] || samplePaths[0];
+    await page.evaluate(async (path) => {
+      await window.openNestedNote?.(path);
+    }, nestedPath);
+
+    const nestedOverlay = page.locator('#nested-note-overlay');
+    await expect(nestedOverlay).toBeVisible();
+    await expect(page.locator('#nested-note-title')).not.toBeEmpty();
+    await expect(page.locator('#nested-note-body')).not.toBeEmpty();
+
+    await page.locator('#nested-note-close-btn').click();
+    await expect(nestedOverlay).toBeHidden();
+
+    await page.locator('#overlay-close-note-btn').click();
+    await expect(page.locator('#note-edit-overlay')).toBeHidden();
+
+    // 4. Switch Notes tab into Reader View Mode and verify integrated reader renders cleanly
+    await page.locator('#tab-notes').click();
+    await page.locator('#btn-notes-view-reader').click();
+    await expect(page.locator('#btn-notes-view-reader')).toHaveClass(/active/);
+    await expect(page.locator('#notes-board-slot').getByRole('heading', { name: 'Integrated Reader' })).toBeVisible();
+    await expect(page.locator('#notes-board-slot').getByRole('button', { name: 'Edit note' }).first()).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+    expect(failedLocalResponses).toEqual([]);
+  });
 });

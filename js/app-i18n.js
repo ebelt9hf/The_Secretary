@@ -661,7 +661,7 @@ function applyLocalizedUI() {
 
   syncLanguageSelector();
 
-  const hasReactNoteEditor = !!document.querySelector('#note-edit-overlay [data-react-note-editor="true"]');
+  const hasReactNoteEditor = !!document.querySelector('[data-react-note-editor="true"]');
 
   if (!hasReactNoteEditor && !document.querySelector('#overlay-header [data-react-note-overlay-header="true"]')) {
     setElementTitle('#overlay-edit-btn', t('editor.editNoteTooltip'));

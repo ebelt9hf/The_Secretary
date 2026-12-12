@@ -398,11 +398,35 @@ const DailyReviewController = {
 
   mountStep3NoteEditor() {
     const editorContainer = document.getElementById('dr-note-review-editor-container');
+    const inspectorPanel = document.getElementById('overlay-right-panel');
+    if (!editorContainer) return;
+
+    if (typeof window !== 'undefined' && window.__secretaryNoteEditorBridge) {
+      editorContainer.style.display = 'flex';
+      editorContainer.style.flexDirection = 'column';
+      editorContainer.style.minHeight = '0';
+      editorContainer.style.gap = '0';
+
+      if (window.__secretaryNoteEditorBridge.getHost() !== 'daily-review-step3') {
+        editorContainer.innerHTML = '';
+        delete editorContainer.dataset.reactSlotCleared;
+        window.__secretaryNoteEditorBridge.setHost('daily-review-step3');
+      }
+
+      if (typeof relatedNotesOpen !== 'undefined') {
+        relatedNotesOpen = false;
+      }
+      document.getElementById('overlay-right-panel')?.classList.add('collapsed');
+      this.setStep3OverlayActionMode(true);
+      this.hideStep3NotePreviewPane();
+      if (typeof updateLLMToolbarVisibility === 'function') updateLLMToolbarVisibility();
+      return;
+    }
+
     const headerContainer = document.querySelector('.overlay-header-container');
     const metaWrap = document.getElementById('edit-meta-wrap');
     const overlayMain = document.querySelector('.overlay-main-layout');
-    const inspectorPanel = document.getElementById('overlay-right-panel');
-    if (!editorContainer || !metaWrap || !overlayMain || !inspectorPanel) return;
+    if (!metaWrap || !overlayMain || !inspectorPanel) return;
 
     if (headerContainer && !this.overlayHeaderOriginalParent) {
       this.overlayHeaderOriginalParent = headerContainer.parentElement;
@@ -448,6 +472,16 @@ const DailyReviewController = {
   },
 
   restoreStep3NoteEditor() {
+    if (typeof window !== 'undefined' && window.__secretaryNoteEditorBridge) {
+      if (window.__secretaryNoteEditorBridge.getHost() !== 'overlay') {
+        window.__secretaryNoteEditorBridge.setHost('overlay');
+      }
+      if (typeof updateLLMToolbarVisibility === 'function') updateLLMToolbarVisibility();
+      this.updateNoteEditorLockState(null);
+      this.setStep3OverlayActionMode(false);
+      return;
+    }
+
     const headerContainer = document.querySelector('.overlay-header-container');
     const metaWrap = document.getElementById('edit-meta-wrap');
     const overlayMain = document.querySelector('.overlay-main-layout');
@@ -885,52 +919,73 @@ const DailyReviewController = {
 
   async mountStep5NoteEditor() {
     const editorContainer = document.getElementById('dr-step5-editor-container');
-    const headerContainer = document.querySelector('.overlay-header-container');
-    const metaWrap = document.getElementById('edit-meta-wrap');
-    const overlayMain = document.querySelector('.overlay-main-layout');
-    const inspectorPanel = document.getElementById('overlay-right-panel');
-    if (!editorContainer || !metaWrap || !overlayMain || !inspectorPanel) return;
+    if (!editorContainer) return;
 
-    if (headerContainer && !this.overlayHeaderOriginalParent) {
-      this.overlayHeaderOriginalParent = headerContainer.parentElement;
-      this.overlayHeaderOriginalNextSibling = headerContainer.nextSibling;
-    }
-    if (!this.editorMetaOriginalParent) {
-      this.editorMetaOriginalParent = metaWrap.parentElement;
-      this.editorMetaOriginalNextSibling = metaWrap.nextSibling;
-    }
-    if (!this.overlayMainOriginalParent) {
-      this.overlayMainOriginalParent = overlayMain.parentElement;
-      this.overlayMainOriginalNextSibling = overlayMain.nextSibling;
-    }
+    if (typeof window !== 'undefined' && window.__secretaryNoteEditorBridge) {
+      editorContainer.style.display = 'flex';
+      editorContainer.style.flexDirection = 'column';
+      editorContainer.style.minHeight = '0';
+      editorContainer.style.gap = '0';
 
-    editorContainer.style.display = 'flex';
-    editorContainer.style.flexDirection = 'column';
-    editorContainer.style.minHeight = '0';
-    editorContainer.style.gap = '0';
-    editorContainer.innerHTML = '';
+      if (window.__secretaryNoteEditorBridge.getHost() !== 'daily-review-step5') {
+        editorContainer.innerHTML = '';
+        delete editorContainer.dataset.reactSlotCleared;
+        window.__secretaryNoteEditorBridge.setHost('daily-review-step5');
+      }
 
-    if (headerContainer) {
-      headerContainer.style.display = 'none';
-      headerContainer.style.width = '100%';
-      editorContainer.appendChild(headerContainer);
+      if (typeof relatedNotesOpen !== 'undefined') {
+        relatedNotesOpen = false;
+      }
+      document.getElementById('overlay-right-panel')?.classList.add('collapsed');
+      this.setStep3OverlayActionMode(false);
+    } else {
+      const headerContainer = document.querySelector('.overlay-header-container');
+      const metaWrap = document.getElementById('edit-meta-wrap');
+      const overlayMain = document.querySelector('.overlay-main-layout');
+      const inspectorPanel = document.getElementById('overlay-right-panel');
+      if (!metaWrap || !overlayMain || !inspectorPanel) return;
+
+      if (headerContainer && !this.overlayHeaderOriginalParent) {
+        this.overlayHeaderOriginalParent = headerContainer.parentElement;
+        this.overlayHeaderOriginalNextSibling = headerContainer.nextSibling;
+      }
+      if (!this.editorMetaOriginalParent) {
+        this.editorMetaOriginalParent = metaWrap.parentElement;
+        this.editorMetaOriginalNextSibling = metaWrap.nextSibling;
+      }
+      if (!this.overlayMainOriginalParent) {
+        this.overlayMainOriginalParent = overlayMain.parentElement;
+        this.overlayMainOriginalNextSibling = overlayMain.nextSibling;
+      }
+
+      editorContainer.style.display = 'flex';
+      editorContainer.style.flexDirection = 'column';
+      editorContainer.style.minHeight = '0';
+      editorContainer.style.gap = '0';
+      editorContainer.innerHTML = '';
+
+      if (headerContainer) {
+        headerContainer.style.display = 'none';
+        headerContainer.style.width = '100%';
+        editorContainer.appendChild(headerContainer);
+      }
+      // Hide metadata bar in Step 5 so metadata is auto-filled behind the scenes
+      metaWrap.style.display = 'none';
+      metaWrap.style.width = '100%';
+      editorContainer.appendChild(metaWrap);
+
+      overlayMain.style.display = 'flex';
+      overlayMain.style.flex = '1 1 auto';
+      overlayMain.style.minHeight = '0';
+      overlayMain.style.width = '100%';
+      editorContainer.appendChild(overlayMain);
+
+      if (typeof relatedNotesOpen !== 'undefined') {
+        relatedNotesOpen = false;
+      }
+      inspectorPanel.classList.add('collapsed');
+      this.setStep3OverlayActionMode(false);
     }
-    // Hide metadata bar in Step 5 so metadata is auto-filled behind the scenes
-    metaWrap.style.display = 'none';
-    metaWrap.style.width = '100%';
-    editorContainer.appendChild(metaWrap);
-
-    overlayMain.style.display = 'flex';
-    overlayMain.style.flex = '1 1 auto';
-    overlayMain.style.minHeight = '0';
-    overlayMain.style.width = '100%';
-    editorContainer.appendChild(overlayMain);
-
-    if (typeof relatedNotesOpen !== 'undefined') {
-      relatedNotesOpen = false;
-    }
-    inspectorPanel.classList.add('collapsed');
-    this.setStep3OverlayActionMode(false);
 
     // Hide validate note button specifically in Step 5
     const validateBtn = document.getElementById('overlay-validate-note-btn');
@@ -2927,6 +2982,7 @@ const DailyReviewController = {
       }
     } else {
       // If there are no today's notes but we have unassociated blocks
+      this.restoreStep3NoteEditor();
       listContainer.innerHTML = `
         <div style="padding: 16px 8px; text-align: center; color: var(--text-muted); font-size: 0.85rem;">
           ${t('dailyreview.noNotesToReview')}
@@ -3111,6 +3167,9 @@ const DailyReviewController = {
       btn.classList.toggle('active', btn.dataset.notePath === path);
     });
 
+    // Mount embedded Step 4 editor before populating it so React portal DOM exists synchronously
+    this.mountStep3NoteEditor();
+
     // Call openNoteOverlay to populate it
     if (typeof openNoteOverlay === 'function') {
       await openNoteOverlay(path, null, null, false, null, { sameWindow: true, embeddedInDailyReview: true });
@@ -3121,7 +3180,7 @@ const DailyReviewController = {
         if (typeof _updateMetaTitlePreview === 'function') _updateMetaTitlePreview();
       }
 
-      this.mountStep3NoteEditor();
+      this.setStep3OverlayActionMode(true);
       this.hideStep3NotePreviewPane();
       this.updateNoteEditorLockState(path);
       
@@ -3323,6 +3382,9 @@ const DailyReviewController = {
       const noteEntry = this.todayNotes.find(n => n.path === notePath);
       if (noteEntry) noteEntry.reviewed = false;
       toast(t('dailyreview.noteReviewSaveFailed'), true);
+    }
+    if (typeof updateReviewNoteButtonState === 'function') {
+      updateReviewNoteButtonState();
     }
   },
 

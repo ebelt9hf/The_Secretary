@@ -2,18 +2,21 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { NoteEditorOverlay } from '../../src/components/note-editor/NoteEditorOverlay';
+import { resetNoteEditorHostStore } from '../../src/store/noteEditorHostStore';
 
 /**
  * 4-Point Audit:
  * 1. Protected Behavior:
  *    - NoteEditorOverlay portals the complete Note Editor panel ([data-react-note-editor="true"])
- *      into #note-edit-overlay, invokes idempotent window.bindNoteEditorDomEvents() once portal
- *      DOM mounts, preserves imperative style.display and .collapsed state across i18n
- *      re-renders, keeps childless contenteditable/imperative containers untouched, and delegates
- *      header/banner/toolbar/AI/nested-note actions to window globals.
+ *      into #note-edit-overlay, switches cleanly between #note-edit-overlay, Daily Review Step 4
+ *      (#dr-note-review-editor-container), and Daily Review Step 5 (#dr-step5-editor-container)
+ *      via window.__secretaryNoteEditorBridge.setHost, invokes idempotent window.bindNoteEditorDomEvents()
+ *      on each host mount, preserves imperative style.display / .collapsed / view-mode
+ *      contentEditable="false" state across i18n re-renders, and delegates header/banner/toolbar/AI/
+ *      nested-note actions to window globals.
  * 2. Regression Target:
- *    - Fails if any control ID, popover toggle, callback-ref display/.collapsed persistence,
- *      mount-time bindNoteEditorDomEvents hook, or click delegation breaks.
+ *    - Fails if any control ID, host portal switch, popover toggle, callback-ref display/.collapsed/
+ *      contentEditable persistence, mount-time bindNoteEditorDomEvents hook, or click delegation breaks.
  * 3. Coverage Overlap & Redundancy:
  *    - Sole dedicated React unit test suite for NoteEditorOverlay (paired with
  *      tests/e2e/react-overlay-chrome.spec.js).
@@ -23,14 +26,21 @@ import { NoteEditorOverlay } from '../../src/components/note-editor/NoteEditorOv
 
 describe('NoteEditorOverlay React Module', () => {
   beforeEach(() => {
-    document.body.innerHTML = `<div id="note-edit-overlay" style="display:none"></div>`;
+    document.body.innerHTML = `
+      <div id="note-edit-overlay" style="display:none"></div>
+      <div id="dr-note-review-editor-container"></div>
+      <div id="dr-step5-editor-container"></div>
+    `;
+    resetNoteEditorHostStore();
     window.t = (key: string, fallback?: Record<string, string | number> | string) =>
       typeof fallback === 'string' ? fallback : key;
   });
 
   afterEach(() => {
     cleanup();
+    resetNoteEditorHostStore();
     vi.restoreAllMocks();
+    delete window.__secretaryNoteEditorBridge;
     delete window.StateBus;
     delete window.bindNoteEditorDomEvents;
     delete window._setupEditorToolbarFocusListeners;
@@ -211,5 +221,96 @@ describe('NoteEditorOverlay React Module', () => {
     fireEvent.click(document.getElementById('nested-note-close-btn')!);
     expect(popoutNestedNoteToWindow).toHaveBeenCalledTimes(1);
     expect(closeNestedNoteOverlay).toHaveBeenCalledTimes(1);
+  });
+
+  it('switches portal hosts into Daily Review Step 3/4 and Step 5 while preserving click handlers and View Mode across i18n updates', () => {
+    const bindNoteEditorDomEvents = vi.fn();
+    const toggleMetadataCollapse = vi.fn();
+    const markCurrentNoteAsReviewed = vi.fn();
+    const toggleFormatAaPopover = vi.fn();
+    const toggleInsertItemsPopover = vi.fn();
+
+    window.bindNoteEditorDomEvents = bindNoteEditorDomEvents;
+    window.toggleMetadataCollapse = toggleMetadataCollapse;
+    window.DailyReviewController = { markCurrentNoteAsReviewed };
+    window.toggleFormatAaPopover = toggleFormatAaPopover;
+    window.toggleInsertItemsPopover = toggleInsertItemsPopover;
+
+    render(<NoteEditorOverlay />);
+
+    expect(window.__secretaryNoteEditorBridge?.getHost()).toBe('overlay');
+    expect(bindNoteEditorDomEvents).toHaveBeenCalledTimes(1);
+
+    // Switch host synchronously into Daily Review Step 4 container
+    act(() => {
+      window.__secretaryNoteEditorBridge?.setHost('daily-review-step3');
+    });
+    expect(window.__secretaryNoteEditorBridge?.getHost()).toBe('daily-review-step3');
+    expect(
+      document.querySelector('#dr-note-review-editor-container [data-react-note-editor="true"]'),
+    ).not.toBeNull();
+    expect(
+      document.querySelector('#note-edit-overlay [data-react-note-editor="true"]'),
+    ).toBeNull();
+    expect(bindNoteEditorDomEvents).toHaveBeenCalledTimes(2);
+
+    // Embedded SVG + label span inside #overlay-validate-note-btn remain intact
+    const validateBtn = document.getElementById('overlay-validate-note-btn') as HTMLButtonElement;
+    expect(validateBtn.querySelector('svg')).not.toBeNull();
+    expect(validateBtn.querySelector('.validate-note-label')).not.toBeNull();
+
+    // React delegated clicks fire cleanly inside Daily Review host
+    fireEvent.click(document.getElementById('btn-overlay-toggle-meta')!);
+    fireEvent.click(validateBtn);
+    fireEvent.click(document.getElementById('btn-format-aa')!);
+    fireEvent.click(document.getElementById('btn-insert-items')!);
+    expect(toggleMetadataCollapse).toHaveBeenCalledTimes(1);
+    expect(markCurrentNoteAsReviewed).toHaveBeenCalledTimes(1);
+    expect(toggleFormatAaPopover).toHaveBeenCalledTimes(1);
+    expect(toggleInsertItemsPopover).toHaveBeenCalledTimes(1);
+
+    // Switch host into Daily Review Step 5 container
+    act(() => {
+      window.__secretaryNoteEditorBridge?.setHost('daily-review-step5');
+    });
+    expect(window.__secretaryNoteEditorBridge?.getHost()).toBe('daily-review-step5');
+    expect(
+      document.querySelector('#dr-step5-editor-container [data-react-note-editor="true"]'),
+    ).not.toBeNull();
+    expect(
+      document.querySelector('#dr-note-review-editor-container [data-react-note-editor="true"]'),
+    ).toBeNull();
+    expect(bindNoteEditorDomEvents).toHaveBeenCalledTimes(3);
+
+    // Switch back to main overlay and verify View Mode DOM mutations survive i18n updates
+    act(() => {
+      window.__secretaryNoteEditorBridge?.setHost('overlay');
+    });
+    expect(
+      document.querySelector('#note-edit-overlay [data-react-note-editor="true"]'),
+    ).not.toBeNull();
+    expect(bindNoteEditorDomEvents).toHaveBeenCalledTimes(4);
+
+    const panel = document.querySelector('#note-edit-overlay .overlay-panel') as HTMLElement;
+    const summaryEl = document.getElementById('edit-summary') as HTMLElement;
+    const textareaEl = document.getElementById('edit-textarea') as HTMLElement;
+    const toolbarEl = document.getElementById('edit-toolbar') as HTMLElement;
+    const editBtn = document.getElementById('overlay-edit-btn') as HTMLElement;
+
+    panel.classList.add('overlay-view-mode');
+    summaryEl.contentEditable = 'false';
+    textareaEl.contentEditable = 'false';
+    toolbarEl.style.display = 'none';
+    editBtn.style.display = '';
+
+    act(() => {
+      window.StateBus?.emit?.('i18n:change', { lang: 'en' });
+    });
+
+    expect(panel.classList.contains('overlay-view-mode')).toBe(true);
+    expect(summaryEl.contentEditable).toBe('false');
+    expect(textareaEl.contentEditable).toBe('false');
+    expect(toolbarEl.style.display).toBe('none');
+    expect(editBtn.style.display).toBe('');
   });
 });

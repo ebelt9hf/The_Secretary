@@ -1,6 +1,13 @@
 import React, { useLayoutEffect } from 'react';
+import { flushSync } from 'react-dom';
 import { PortalSlot } from '../PortalSlot';
 import { useI18n } from '../../bridge/useI18n';
+import {
+  getNoteEditorHost,
+  setNoteEditorHost,
+  useNoteEditorHost,
+} from '../../store/noteEditorHostStore';
+import type { NoteEditorHost } from '../../types/secretary';
 import { initHiddenDisplay } from './noteEditorCallbacks';
 import { NoteEditorHeader } from './NoteEditorHeader';
 import { NoteEditorMetadata } from './NoteEditorMetadata';
@@ -8,7 +15,17 @@ import { NoteEditorBanners } from './NoteEditorBanners';
 import { NoteEditorToolbar } from './NoteEditorToolbar';
 import { NoteEditorBody } from './NoteEditorBody';
 
-function NoteEditorContent(): React.ReactElement {
+const HOST_TARGET_IDS: Record<NoteEditorHost, string> = {
+  overlay: 'note-edit-overlay',
+  'daily-review-step3': 'dr-note-review-editor-container',
+  'daily-review-step5': 'dr-step5-editor-container',
+};
+
+interface NoteEditorContentProps {
+  isEmbedded: boolean;
+}
+
+function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactElement {
   const { t } = useI18n();
 
   useLayoutEffect(() => {
@@ -16,14 +33,42 @@ function NoteEditorContent(): React.ReactElement {
     window._setupEditorToolbarFocusListeners?.();
   }, []);
 
+  const embeddedPanelStyle: React.CSSProperties | undefined = isEmbedded
+    ? {
+        display: 'flex',
+        flexDirection: 'column',
+        flex: '1 1 auto',
+        minHeight: 0,
+        width: '100%',
+        height: '100%',
+        maxWidth: 'none',
+        maxHeight: 'none',
+        margin: 0,
+        borderRadius: 0,
+        boxShadow: 'none',
+        border: 'none',
+        animation: 'none',
+      }
+    : undefined;
+
+  const embeddedMainLayoutStyle: React.CSSProperties | undefined = isEmbedded
+    ? {
+        display: 'flex',
+        flex: '1 1 auto',
+        minHeight: 0,
+        width: '100%',
+      }
+    : undefined;
+
   return (
     <div
       className="overlay-panel"
       data-react-note-editor="true"
+      style={embeddedPanelStyle}
       onClick={(e) => e.stopPropagation()}
     >
       <NoteEditorHeader />
-      <div className="overlay-main-layout">
+      <div className="overlay-main-layout" style={embeddedMainLayoutStyle}>
         <div
           id="note-edit"
           style={{
@@ -89,14 +134,33 @@ function NoteEditorContent(): React.ReactElement {
 }
 
 /**
- * Full React Note Editor Overlay portaling into `#note-edit-overlay`.
- * Uses an inner content component so `useLayoutEffect` runs only after portal DOM mounts
- * and binds idempotent DOM listeners on `#edit-textarea`, `#edit-summary`, and `#edit-title`.
+ * Full React Note Editor Overlay supporting dynamic portal switching between `#note-edit-overlay`
+ * and Daily Review embedded containers (`#dr-note-review-editor-container`,
+ * `#dr-step5-editor-container`) without breaking React event delegation.
  */
 export function NoteEditorOverlay(): React.ReactElement {
+  const host = useNoteEditorHost();
+
+  useLayoutEffect(() => {
+    window.__secretaryNoteEditorBridge = {
+      setHost: (nextHost: NoteEditorHost) => {
+        flushSync(() => {
+          setNoteEditorHost(nextHost);
+        });
+      },
+      getHost: getNoteEditorHost,
+    };
+
+    return () => {
+      delete window.__secretaryNoteEditorBridge;
+    };
+  }, []);
+
+  const targetId = HOST_TARGET_IDS[host] || 'note-edit-overlay';
+
   return (
-    <PortalSlot targetId="note-edit-overlay" clearOnMount>
-      <NoteEditorContent />
+    <PortalSlot targetId={targetId} clearOnMount>
+      <NoteEditorContent key={host} isEmbedded={host !== 'overlay'} />
     </PortalSlot>
   );
 }

@@ -2039,11 +2039,18 @@ function updateReviewNoteButtonState() {
   const closeBtn = document.getElementById('overlay-close-note-btn');
   if (!currentNote) return;
 
-  const isDailyReviewActive = typeof DailyReviewController !== 'undefined'
-    && DailyReviewController
-    && DailyReviewController.currentStep > 0
-    && typeof activeTab !== 'undefined'
-    && activeTab === 'daily-review';
+  const hostMode = (typeof window !== 'undefined' && window.__secretaryNoteEditorBridge?.getHost)
+    ? window.__secretaryNoteEditorBridge.getHost()
+    : null;
+  const isDailyReviewActive = hostMode
+    ? hostMode === 'daily-review-step3'
+    : (
+        typeof DailyReviewController !== 'undefined'
+        && DailyReviewController
+        && DailyReviewController.currentStep === 4
+        && typeof activeTab !== 'undefined'
+        && activeTab === 'daily-review'
+      );
 
   const isReviewed = !!currentNote.reviewed;
   const reviewedText = typeof t === 'function' ? (t('dailyreview.reviewedState') || '✓ Note revue') : '✓ Note revue';
@@ -2060,7 +2067,12 @@ function updateReviewNoteButtonState() {
     overlayValidateBtn.classList.toggle('reviewed', isReviewed);
     overlayValidateBtn.title = isReviewed ? toastTitle : tooltipText;
     const cleanLabel = (isReviewed ? reviewedText : unreviewedText).replace(/^✓\s*/, '');
-    overlayValidateBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> <span>${escH(cleanLabel)}</span>`;
+    const labelSpan = overlayValidateBtn.querySelector('.validate-note-label');
+    if (labelSpan) {
+      labelSpan.textContent = cleanLabel;
+    } else {
+      overlayValidateBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> <span>${escH(cleanLabel)}</span>`;
+    }
   }
 
   if (closeBtn) {
@@ -3079,13 +3091,15 @@ function setOverlayViewMode(isView) {
   
   const textarea = document.getElementById('edit-textarea');
   const summaryArea = document.getElementById('edit-summary');
-  const toolbar = document.querySelector('.edit-toolbar');
+  const toolbar = document.getElementById('edit-toolbar');
+  const toolbarWrapper = toolbar?.closest('.edit-toolbar-wrapper');
 
   if (isView) {
     panel.classList.add('overlay-view-mode');
     if (textarea) textarea.contentEditable = 'false';
     if (summaryArea) summaryArea.contentEditable = 'false';
     if (toolbar) toolbar.style.display = 'none';
+    if (toolbarWrapper) toolbarWrapper.style.display = 'none';
     if (typeof renderLatexInElement === 'function') {
       if (textarea) renderLatexInElement(textarea);
       if (summaryArea) renderLatexInElement(summaryArea);
@@ -3095,6 +3109,7 @@ function setOverlayViewMode(isView) {
     if (textarea) textarea.contentEditable = 'true';
     if (summaryArea) summaryArea.contentEditable = 'true';
     if (toolbar) toolbar.style.display = '';
+    if (toolbarWrapper) toolbarWrapper.style.display = '';
     if (typeof renderLatexInElement === 'function') {
       if (textarea) renderLatexInElement(textarea);
       if (summaryArea) renderLatexInElement(summaryArea);
@@ -3624,8 +3639,12 @@ async function closeNoteOverlay(forceCloseAll = false) {
     if (typeof DailyReviewController !== 'undefined' && DailyReviewController && typeof activeTab !== 'undefined' && activeTab === 'daily-review') {
       if (DailyReviewController.currentStep === 5 && typeof DailyReviewController.mountStep5NoteEditor === 'function') {
         DailyReviewController.mountStep5NoteEditor();
-      } else if (DailyReviewController.currentStep === 4 && typeof DailyReviewController.mountStep3NoteEditor === 'function') {
-        DailyReviewController.mountStep3NoteEditor();
+      } else if (DailyReviewController.currentStep === 4) {
+        if (DailyReviewController.activeNotePath && typeof DailyReviewController.selectNoteForReview === 'function') {
+          DailyReviewController.selectNoteForReview(DailyReviewController.activeNotePath);
+        } else if (typeof DailyReviewController.mountStep3NoteEditor === 'function') {
+          DailyReviewController.mountStep3NoteEditor();
+        }
       }
     }
 
@@ -13194,6 +13213,9 @@ function closeNestedNoteOverlay() {
   }
   currentNestedNotePath = null;
 }
+if (typeof window !== 'undefined') {
+  window.openNestedNote = openNestedNote;
+}
 
 function popoutNestedNoteToWindow() {
   if (!currentNestedNotePath) return;
@@ -14049,57 +14071,56 @@ async function generateNoteSummaryWithAI() {
 }
 
 function setupToolbarScrollButtons() {
-  if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
-  const toolbar = document.querySelector('.edit-toolbar');
-  if (!toolbar) return;
-  
+  if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+  const toolbar = document.getElementById('edit-toolbar');
+  if (!toolbar || toolbar.dataset.scrollBound === '1') return;
+  toolbar.dataset.scrollBound = '1';
+
   // Wrap in container if not already wrapped
   let wrapper = toolbar.parentElement;
   if (!wrapper.classList.contains('edit-toolbar-wrapper')) {
     wrapper = document.createElement('div');
     wrapper.className = 'edit-toolbar-wrapper';
-    
+
     toolbar.parentNode.insertBefore(wrapper, toolbar);
     wrapper.appendChild(toolbar);
-    
-    // Create scroll left button
-    const btnLeft = document.createElement('button');
+  }
+
+  let btnLeft = wrapper.querySelector('#toolbar-scroll-left-btn');
+  if (!btnLeft) {
+    btnLeft = document.createElement('button');
     btnLeft.id = 'toolbar-scroll-left-btn';
     btnLeft.className = 'toolbar-scroll-btn scroll-left';
     btnLeft.type = 'button';
     btnLeft.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`;
     btnLeft.title = t('editor.scrollLeft') || 'Scroll left';
-    
-    // Create scroll right button
-    const btnRight = document.createElement('button');
+    btnLeft.addEventListener('click', () => {
+      toolbar.scrollBy({ left: -150, behavior: 'smooth' });
+    });
+    wrapper.appendChild(btnLeft);
+  }
+
+  let btnRight = wrapper.querySelector('#toolbar-scroll-right-btn');
+  if (!btnRight) {
+    btnRight = document.createElement('button');
     btnRight.id = 'toolbar-scroll-right-btn';
     btnRight.className = 'toolbar-scroll-btn scroll-right';
     btnRight.type = 'button';
     btnRight.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`;
     btnRight.title = t('editor.scrollRight') || 'Scroll right';
-    
-    wrapper.appendChild(btnLeft);
-    wrapper.appendChild(btnRight);
-    
-    // Wire click events
-    btnLeft.addEventListener('click', () => {
-      toolbar.scrollBy({ left: -150, behavior: 'smooth' });
-    });
     btnRight.addEventListener('click', () => {
       toolbar.scrollBy({ left: 150, behavior: 'smooth' });
     });
-    
-    // Map vertical mouse wheel down to scroll right, and up to scroll left
-    toolbar.addEventListener('wheel', (e) => {
-      if (e.deltaY !== 0) {
-        e.preventDefault();
-        toolbar.scrollLeft += e.deltaY;
-      }
-    }, { passive: false });
+    wrapper.appendChild(btnRight);
   }
-  
-  const btnLeft = wrapper.querySelector('#toolbar-scroll-left-btn');
-  const btnRight = wrapper.querySelector('#toolbar-scroll-right-btn');
+
+  // Map vertical mouse wheel down to scroll right, and up to scroll left
+  toolbar.addEventListener('wheel', (e) => {
+    if (e.deltaY !== 0) {
+      e.preventDefault();
+      toolbar.scrollLeft += e.deltaY;
+    }
+  }, { passive: false });
   
   const updateButtons = () => {
     const scrollLeft = toolbar.scrollLeft;

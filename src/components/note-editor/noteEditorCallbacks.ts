@@ -30,3 +30,14 @@ export function initCollapsedMetaButton(el: HTMLButtonElement | null): void {
     el.setAttribute('aria-expanded', 'false');
   }
 }
+
+/**
+ * One-time callback ref to initialize `contentEditable="true"` on rich editor surfaces
+ * without overwriting imperative view-mode `contentEditable = "false"` across re-renders.
+ */
+export function initContentEditableTrue(el: HTMLElement | null): void {
+  if (el && !el.dataset.reactEditableInit) {
+    el.dataset.reactEditableInit = '1';
+    el.contentEditable = 'true';
+  }
+}

@@ -183,6 +183,7 @@ export function NoteEditorHeader(): React.ReactElement {
             >
               <polyline points="20 6 9 17 4 12" />
             </svg>
+            <span className="validate-note-label" />
           </button>
 
           <button

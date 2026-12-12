@@ -27,6 +27,6 @@ export function PortalSlot({ targetId, clearOnMount = false, children }: PortalS
     setContainer(el);
   }, [targetId, clearOnMount]);
 
-  if (!container) return null;
+  if (!container || container.id !== targetId) return null;
   return createPortal(children, container);
 }
