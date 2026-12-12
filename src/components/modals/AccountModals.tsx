@@ -8,8 +8,8 @@ import {
   ShieldIcon,
   TrashIcon,
 } from '../ui/Icons';
-import { ModalAlertBanner, ModalHeader } from '../ui/ModalPrimitives';
-import { Modal } from '../ui/Modal';
+import { ModalAlertBanner } from '../ui/ModalPrimitives';
+import { ConfirmModal, DialogButton } from '../ui/ConfirmModal';
 
 /**
  * React portals for Account Lifecycle, Session Security, Log Off, and Permanent Data
@@ -30,40 +30,68 @@ export function AccountModals(): React.ReactElement {
     }
   };
 
+  const closeLocalWarning = () => window.closeModal?.('modal-logoff-local-warning');
+  const closeLogoff = () => window.closeModal?.('modal-logoff-confirm');
+  const closeDeleteUser = () => window.closeModal?.('modal-delete-user-confirm');
+  const cancelButton = (onClick: () => void) => (
+    <DialogButton
+      labelKey="common.cancel"
+      label="Cancel"
+      tooltipKey="common.cancelTooltip"
+      tooltip="Cancel"
+      onClick={onClick}
+    />
+  );
+
   return (
     <>
       {/* Cloud Mode Exit Confirmation Modal */}
-      <Modal
+      <ConfirmModal
         slotId="modal-cloud-exit-confirm"
         className="cloud-exit-modal"
-        dataAttrs={{ 'data-react-modal': 'true' }}
-        style={{
-            width: 'min(560px, 92vw)',
-            maxWidth: '92vw',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1rem',
-            padding: '1.4rem 1.6rem',
-            boxSizing: 'border-box',
-            borderRadius: '12px',
-            boxShadow: '0 16px 40px rgba(0,0,0,0.4)',
-          }}
-      >
-        <ModalHeader
-          icon={<CloudIcon size={18} />}
-          title={t('confirm.cloudExitTitle', 'Close Secretary (Cloud Mode)')}
-          titleId="cloud-exit-title"
-          titleI18n="confirm.cloudExitTitle"
-          subtitle={t(
+        width={560}
+        header={{
+          icon: <CloudIcon size={18} />,
+          title: t('confirm.cloudExitTitle', 'Close Secretary (Cloud Mode)'),
+          titleId: 'cloud-exit-title',
+          titleI18n: 'confirm.cloudExitTitle',
+          subtitle: t(
             'confirm.cloudExitSubtitle',
             'All changes will be securely synchronized to your cloud vault. Choose how to handle local working copies on this device:',
-          )}
-          subtitleI18n="confirm.cloudExitSubtitle"
-          onClose={handleCloseExit}
-          closeTitle={t('confirm.closeAppCancelTooltip', 'Cancel and stay in Secretary')}
-          closeI18nTitle="confirm.closeAppCancelTooltip"
-        />
-
+          ),
+          subtitleI18n: 'confirm.cloudExitSubtitle',
+          onClose: handleCloseExit,
+          closeTitle: t('confirm.closeAppCancelTooltip', 'Cancel and stay in Secretary'),
+          closeI18nTitle: 'confirm.closeAppCancelTooltip',
+        }}
+        actions={
+          <>
+            <DialogButton
+              labelKey="confirm.closeAppCancel"
+              label="Cancel"
+              tooltipKey="confirm.closeAppCancelTooltip"
+              tooltip="Cancel and keep Secretary open"
+              onClick={handleCloseExit}
+            />
+            <DialogButton
+              variant="danger"
+              labelKey="confirm.cloudExitPurgeBtn"
+              label="Close & Delete Local Copies"
+              tooltipKey="confirm.cloudExitPurgeBtnTooltip"
+              tooltip="Flush all changes to cloud, delete local copies and close application"
+              onClick={() => window.resolveCloudExitDialog?.('close_and_delete')}
+            />
+            <DialogButton
+              variant="save"
+              labelKey="confirm.cloudExitKeepBtn"
+              label="Close"
+              tooltipKey="confirm.cloudExitKeepBtnTooltip"
+              tooltip="Synchronize changes and close while keeping fast local cache"
+              onClick={() => window.resolveCloudExitDialog?.('close')}
+            />
+          </>
+        }
+      >
         <div className="sc-modal-stack">
           <div className="sc-modal-card">
             <div className="sc-modal-card-title" data-i18n="confirm.cloudExitKeepOptionTitle">
@@ -94,77 +122,48 @@ export function AccountModals(): React.ReactElement {
             </div>
           </div>
         </div>
-
-        <div className="modal-actions sc-modal-actions-end">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={handleCloseExit}
-            data-i18n="confirm.closeAppCancel"
-            data-i18n-title="confirm.closeAppCancelTooltip"
-            title={t('confirm.closeAppCancelTooltip', 'Cancel and keep Secretary open')}
-          >
-            {t('confirm.closeAppCancel', 'Cancel')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-danger"
-            onClick={() => window.resolveCloudExitDialog?.('close_and_delete')}
-            data-i18n="confirm.cloudExitPurgeBtn"
-            data-i18n-title="confirm.cloudExitPurgeBtnTooltip"
-            title={t(
-              'confirm.cloudExitPurgeBtnTooltip',
-              'Flush all changes to cloud, delete local copies and close application',
-            )}
-          >
-            {t('confirm.cloudExitPurgeBtn', 'Close & Delete Local Copies')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-save"
-            onClick={() => window.resolveCloudExitDialog?.('close')}
-            data-i18n="confirm.cloudExitKeepBtn"
-            data-i18n-title="confirm.cloudExitKeepBtnTooltip"
-            title={t(
-              'confirm.cloudExitKeepBtnTooltip',
-              'Synchronize changes and close while keeping fast local cache',
-            )}
-          >
-            {t('confirm.cloudExitKeepBtn', 'Close')}
-          </button>
-        </div>
-      </Modal>
+      </ConfirmModal>
 
       {/* Local Storage Log Off Warning Modal */}
-      <Modal
+      <ConfirmModal
         slotId="modal-logoff-local-warning"
-        dataAttrs={{ 'data-react-modal': 'true' }}
-        style={{
-            width: 'min(520px, 92vw)',
-            maxWidth: '92vw',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1rem',
-            padding: '1.4rem 1.6rem',
-            boxSizing: 'border-box',
-            borderRadius: '12px',
-            boxShadow: '0 16px 40px rgba(0,0,0,0.4)',
-          }}
-      >
-        <ModalHeader
-          icon={<InfoCircleIcon size={18} />}
-          iconVariant="danger"
-          title={t('confirm.logOffNotPossibleTitle', 'Log Off Not Possible')}
-          titleId="logoff-local-warning-title"
-          titleI18n="confirm.logOffNotPossibleTitle"
-          subtitle={t(
+        header={{
+          icon: <InfoCircleIcon size={18} />,
+          iconVariant: 'danger',
+          title: t('confirm.logOffNotPossibleTitle', 'Log Off Not Possible'),
+          titleId: 'logoff-local-warning-title',
+          titleI18n: 'confirm.logOffNotPossibleTitle',
+          subtitle: t(
             'confirm.logOffNotPossibleMessage',
             "Logging off is not possible because your workspace data is saved locally on this machine. Local storage operates directly on your computer's disk without a cloud session.",
-          )}
-          subtitleI18n="confirm.logOffNotPossibleMessage"
-          onClose={() => window.closeModal?.('modal-logoff-local-warning')}
-        />
-
+          ),
+          subtitleI18n: 'confirm.logOffNotPossibleMessage',
+          onClose: closeLocalWarning,
+        }}
+        actionsStyle={{ marginTop: '4px' }}
+        actions={
+          <>
+            {cancelButton(closeLocalWarning)}
+            <DialogButton
+              variant="primary"
+              labelKey="common.understood"
+              label="Understood"
+              tooltipKey="common.understoodTooltip"
+              tooltip="Dismiss this notice"
+              onClick={closeLocalWarning}
+            />
+            <DialogButton
+              variant="danger"
+              id="btn-logoff-wipe-local"
+              labelKey="confirm.logOffWipeLocalBtn"
+              label="Log Off & Delete Local Data"
+              tooltipKey="confirm.logOffWipeLocalTooltip"
+              tooltip="Log Off & Delete Local Data"
+              onClick={() => window.confirmLogOffWithLocalWipeUI?.()}
+            />
+          </>
+        }
+      >
         <ModalAlertBanner
           variant="warn"
           icon={<ShieldIcon size={15} style={{ color: '#f59e0b' }} />}
@@ -176,72 +175,44 @@ export function AccountModals(): React.ReactElement {
             )}
           </span>
         </ModalAlertBanner>
-
-        <div className="modal-actions sc-modal-actions-end" style={{ marginTop: '4px' }}>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => window.closeModal?.('modal-logoff-local-warning')}
-            data-i18n="common.cancel"
-            data-i18n-title="common.cancelTooltip"
-            title={t('common.cancelTooltip', 'Cancel')}
-          >
-            {t('common.cancel', 'Cancel')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => window.closeModal?.('modal-logoff-local-warning')}
-            data-i18n="common.understood"
-            data-i18n-title="common.understoodTooltip"
-            title={t('common.understoodTooltip', 'Dismiss this notice')}
-          >
-            {t('common.understood', 'Understood')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-danger"
-            id="btn-logoff-wipe-local"
-            onClick={() => window.confirmLogOffWithLocalWipeUI?.()}
-            data-i18n="confirm.logOffWipeLocalBtn"
-            data-i18n-title="confirm.logOffWipeLocalTooltip"
-            title={t('confirm.logOffWipeLocalTooltip', 'Log Off & Delete Local Data')}
-          >
-            {t('confirm.logOffWipeLocalBtn', 'Log Off & Delete Local Data')}
-          </button>
-        </div>
-      </Modal>
+      </ConfirmModal>
 
       {/* Unified Log Off Confirmation Modal */}
-      <Modal
+      <ConfirmModal
         slotId="modal-logoff-confirm"
-        dataAttrs={{ 'data-react-modal': 'true' }}
-        style={{
-            width: 'min(520px, 92vw)',
-            maxWidth: '92vw',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1rem',
-            padding: '1.4rem 1.6rem',
-            boxSizing: 'border-box',
-            borderRadius: '12px',
-            boxShadow: '0 16px 40px rgba(0,0,0,0.4)',
-          }}
+        header={{
+          icon: <LogOutIcon size={18} />,
+          iconVariant: 'danger',
+          title: t('confirm.logOffModalTitle', 'Log Off'),
+          titleId: 'logoff-confirm-title',
+          titleI18n: 'confirm.logOffModalTitle',
+          subtitle: t('confirm.logOffModalDesc', 'Choose how you want to log off from this device:'),
+          subtitleI18n: 'confirm.logOffModalDesc',
+          onClose: closeLogoff,
+        }}
+        actions={
+          <>
+            {cancelButton(closeLogoff)}
+            <DialogButton
+              id="btn-logoff-keep-cache"
+              labelKey="confirm.logOffKeepCacheBtn"
+              label="Log Off (Keep Local Cache)"
+              tooltipKey="confirm.logOffKeepCacheTooltip"
+              tooltip="Sign out from cloud session while keeping local offline cache on this device"
+              onClick={() => window.confirmStandardSignOutUI?.()}
+            />
+            <DialogButton
+              variant="danger"
+              id="btn-logoff-wipe-local-main"
+              labelKey="confirm.logOffWipeLocalBtn"
+              label="Log Off & Delete Local Data"
+              tooltipKey="confirm.logOffWipeLocalTooltip"
+              tooltip="Sign out, wipe local IndexedDB, clear stored credentials, and reset this device"
+              onClick={() => window.confirmLogOffWithLocalWipeUI?.()}
+            />
+          </>
+        }
       >
-        <ModalHeader
-          icon={<LogOutIcon size={18} />}
-          iconVariant="danger"
-          title={t('confirm.logOffModalTitle', 'Log Off')}
-          titleId="logoff-confirm-title"
-          titleI18n="confirm.logOffModalTitle"
-          subtitle={t(
-            'confirm.logOffModalDesc',
-            'Choose how you want to log off from this device:',
-          )}
-          subtitleI18n="confirm.logOffModalDesc"
-          onClose={() => window.closeModal?.('modal-logoff-confirm')}
-        />
-
         <div className="sc-modal-stack">
           <div id="logoff-keep-cache-card" className="sc-modal-card">
             <div
@@ -282,80 +253,44 @@ export function AccountModals(): React.ReactElement {
             </div>
           </div>
         </div>
-
-        <div className="modal-actions sc-modal-actions-end">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => window.closeModal?.('modal-logoff-confirm')}
-            data-i18n="common.cancel"
-            data-i18n-title="common.cancelTooltip"
-            title={t('common.cancelTooltip', 'Cancel')}
-          >
-            {t('common.cancel', 'Cancel')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            id="btn-logoff-keep-cache"
-            onClick={() => window.confirmStandardSignOutUI?.()}
-            data-i18n="confirm.logOffKeepCacheBtn"
-            data-i18n-title="confirm.logOffKeepCacheTooltip"
-            title={t(
-              'confirm.logOffKeepCacheTooltip',
-              'Sign out from cloud session while keeping local offline cache on this device',
-            )}
-          >
-            {t('confirm.logOffKeepCacheBtn', 'Log Off (Keep Local Cache)')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-danger"
-            id="btn-logoff-wipe-local-main"
-            onClick={() => window.confirmLogOffWithLocalWipeUI?.()}
-            data-i18n="confirm.logOffWipeLocalBtn"
-            data-i18n-title="confirm.logOffWipeLocalTooltip"
-            title={t(
-              'confirm.logOffWipeLocalTooltip',
-              'Sign out, wipe local IndexedDB, clear stored credentials, and reset this device',
-            )}
-          >
-            {t('confirm.logOffWipeLocalBtn', 'Log Off & Delete Local Data')}
-          </button>
-        </div>
-      </Modal>
+      </ConfirmModal>
 
       {/* Delete User Account & Data Confirmation Modal */}
-      <Modal
+      <ConfirmModal
         slotId="modal-delete-user-confirm"
-        dataAttrs={{ 'data-react-modal': 'true' }}
+        width={540}
         style={{
-            width: 'min(540px, 92vw)',
-            maxWidth: '92vw',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1rem',
-            padding: '1.4rem 1.6rem',
-            boxSizing: 'border-box',
-            borderRadius: '12px',
-            boxShadow: '0 16px 40px rgba(0,0,0,0.4)',
-            border: '1px solid color-mix(in srgb, var(--color-danger, #ef4444) 40%, transparent)',
-          }}
-      >
-        <ModalHeader
-          icon={<TrashIcon size={18} />}
-          iconVariant="danger"
-          title={t('confirm.deleteUserTitle', 'Delete User Account and Data')}
-          titleId="delete-user-confirm-title"
-          titleI18n="confirm.deleteUserTitle"
-          subtitle={t(
+          border: '1px solid color-mix(in srgb, var(--color-danger, #ef4444) 40%, transparent)',
+        }}
+        header={{
+          icon: <TrashIcon size={18} />,
+          iconVariant: 'danger',
+          title: t('confirm.deleteUserTitle', 'Delete User Account and Data'),
+          titleId: 'delete-user-confirm-title',
+          titleI18n: 'confirm.deleteUserTitle',
+          subtitle: t(
             'confirm.deleteUserWarning',
             'This action is permanent and cannot be undone. All notes, documents, and cloud synchronization data will be permanently destroyed.',
-          )}
-          subtitleI18n="confirm.deleteUserWarning"
-          onClose={() => window.closeModal?.('modal-delete-user-confirm')}
-        />
-
+          ),
+          subtitleI18n: 'confirm.deleteUserWarning',
+          onClose: closeDeleteUser,
+        }}
+        actions={
+          <>
+            {cancelButton(closeDeleteUser)}
+            <DialogButton
+              variant="danger"
+              id="btn-confirm-delete-user"
+              buttonRef={initDisabled}
+              labelKey="confirm.deleteUserConfirmBtn"
+              label="Permanently Delete User & All Data"
+              tooltipKey="confirm.deleteUserConfirmTooltip"
+              tooltip="Confirm permanent deletion of account and all data"
+              onClick={() => window.confirmDeleteUserAndDataUI?.()}
+            />
+          </>
+        }
+      >
         <ModalAlertBanner variant="danger" style={{ flexDirection: 'column', gap: '8px' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', color: 'var(--text)' }}>
             <span style={{ color: '#ef4444', fontWeight: 700 }}>•</span>
@@ -410,35 +345,7 @@ export function AccountModals(): React.ReactElement {
             onInput={(e) => window.onDeleteUserConfirmInputChange?.(e.currentTarget.value)}
           />
         </div>
-
-        <div className="modal-actions sc-modal-actions-end">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => window.closeModal?.('modal-delete-user-confirm')}
-            data-i18n="common.cancel"
-            data-i18n-title="common.cancelTooltip"
-            title={t('common.cancelTooltip', 'Cancel')}
-          >
-            {t('common.cancel', 'Cancel')}
-          </button>
-          <button
-            type="button"
-            ref={initDisabled}
-            className="btn btn-danger"
-            id="btn-confirm-delete-user"
-            onClick={() => window.confirmDeleteUserAndDataUI?.()}
-            data-i18n="confirm.deleteUserConfirmBtn"
-            data-i18n-title="confirm.deleteUserConfirmTooltip"
-            title={t(
-              'confirm.deleteUserConfirmTooltip',
-              'Confirm permanent deletion of account and all data',
-            )}
-          >
-            {t('confirm.deleteUserConfirmBtn', 'Permanently Delete User & All Data')}
-          </button>
-        </div>
-      </Modal>
+      </ConfirmModal>
     </>
   );
 }

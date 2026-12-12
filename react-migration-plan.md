@@ -35,6 +35,9 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
   - [ ] 1.8c `overlay-close-btn` copies (done together with 1.11)
 - [x] 1.9 Add `role="dialog"`, `aria-modal`, focus trap to `Modal` (`useFocusTrap`: initial focus, Tab wrap, focus restore)
 - [ ] 1.10 Variants: `ConfirmModal`, `FormModal`, `PasswordPromptModal`
+  - [x] 1.10a `ConfirmModal` + `DialogButton` (`ui/ConfirmModal.tsx`), used by the 4 `AccountModals` dialogs
+  - [ ] 1.10b Apply `ConfirmModal`/`DialogButton` to confirm-style dialogs in `CloudSyncModals` / `WorkspaceModals`
+  - [ ] 1.10c `FormModal`, `PasswordPromptModal`
 - [ ] 1.11 `OverlayPanel` / `OverlayHeader` / `OverlayIconButton` for `TodoEditOverlay`, `TodoMatrixPickerModal`, `NoteEditorOverlay`/`NoteEditorHeader`
 - [ ] 1.12 Split `CloudSyncModals.tsx` (3.1k lines) into one file per modal
 
@@ -75,3 +78,4 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
   `npm run test:e2e` 24/24 pass. Note: E2E needs localhost access (blocked in the sandbox; run unsandboxed).
 - 2026-12-12: 1.7 done. 24 modal shells now use `<Modal>`. Verified: tsc, 1799 unit tests, build, E2E 24/24.
 - 2026-12-12: 1.8a and 1.9 done (6 new unit tests; Knowledge Graph test updated: close button accessible name is now "Close dialog"). Verified: tsc, 1805 unit tests, build, E2E 24/24.
+- 2026-12-12: 1.10a done. `ConfirmModal`/`DialogButton` added (2 unit tests); `AccountModals` rewritten on top of them (~170 fewer lines). Verified: tsc, 1807 unit tests, build, E2E 24/24.

@@ -1,0 +1,102 @@
+import React from 'react';
+import { useI18n } from '../../bridge/useI18n';
+import { Modal } from './Modal';
+import { ModalFooter } from './Modal';
+import { ModalHeader, type ModalHeaderProps } from './ModalPrimitives';
+
+const DIALOG_STYLE: React.CSSProperties = {
+  maxWidth: '92vw',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '1rem',
+  padding: '1.4rem 1.6rem',
+  boxSizing: 'border-box',
+  borderRadius: '12px',
+  boxShadow: '0 16px 40px rgba(0,0,0,0.4)',
+};
+
+export interface ConfirmModalProps {
+  slotId: string;
+  /** Panel width in px (capped at 92vw). */
+  width?: number;
+  className?: string;
+  /** Extra panel styles, e.g. a danger border. */
+  style?: React.CSSProperties;
+  header: ModalHeaderProps;
+  /** Dialog content between the header and the action row. */
+  children?: React.ReactNode;
+  /** Action buttons, rendered right-aligned (usually `DialogButton`s). */
+  actions: React.ReactNode;
+  actionsStyle?: React.CSSProperties;
+}
+
+/**
+ * Standard confirmation / notice dialog: padded card panel + `ModalHeader` + content + right-aligned actions.
+ * Compose actions with `DialogButton`.
+ */
+export function ConfirmModal({
+  slotId,
+  width = 520,
+  className,
+  style,
+  header,
+  children,
+  actions,
+  actionsStyle,
+}: ConfirmModalProps): React.ReactElement {
+  return (
+    <Modal
+      slotId={slotId}
+      className={className}
+      dataAttrs={{ 'data-react-modal': 'true' }}
+      style={{ ...DIALOG_STYLE, width: `min(${width}px, 92vw)`, ...style }}
+    >
+      <ModalHeader {...header} />
+      {children}
+      <ModalFooter alignEnd style={actionsStyle}>
+        {actions}
+      </ModalFooter>
+    </Modal>
+  );
+}
+
+export interface DialogButtonProps {
+  variant?: 'secondary' | 'primary' | 'danger' | 'save';
+  /** i18n key + English fallback for the label. */
+  labelKey: string;
+  label: string;
+  /** i18n key + English fallback for the hover tooltip. */
+  tooltipKey: string;
+  tooltip: string;
+  onClick: () => void;
+  id?: string;
+  buttonRef?: (el: HTMLButtonElement | null) => void;
+}
+
+/** Localized dialog action button with a mandatory hover tooltip (`title`). */
+export function DialogButton({
+  variant = 'secondary',
+  labelKey,
+  label,
+  tooltipKey,
+  tooltip,
+  onClick,
+  id,
+  buttonRef,
+}: DialogButtonProps): React.ReactElement {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      id={id}
+      ref={buttonRef}
+      className={`btn btn-${variant}`}
+      onClick={onClick}
+      data-i18n={labelKey}
+      data-i18n-title={tooltipKey}
+      title={t(tooltipKey, tooltip)}
+    >
+      {t(labelKey, label)}
+    </button>
+  );
+}
