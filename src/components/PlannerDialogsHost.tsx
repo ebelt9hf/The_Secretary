@@ -6,8 +6,11 @@ import { DialogButton } from './ui/ConfirmModal';
 import { ModalHeader } from './ui/ModalPrimitives';
 import { ModalBody, ModalFooter } from './ui/Modal';
 import {
+  closePlannerAutoBalanceStore,
+  closePlannerMoreDropdownStore,
   closePlannerShortcutsModalStore,
   hidePlannerProgressDialogStore,
+  openPlannerAutoBalanceStore,
   openPlannerDeleteConfirmStore,
   openPlannerScopePromptStore,
   openPlannerShortcutsModalStore,
@@ -16,9 +19,12 @@ import {
   resolvePlannerDeleteConfirmStore,
   resolvePlannerScopePromptStore,
   showPlannerProgressDialogStore,
+  togglePlannerMoreDropdownStore,
   updatePlannerProgressDialogStore,
   usePlannerDialogsState,
 } from '../store/plannerDialogsStore';
+import { PlannerAutoBalanceModal } from './planner/PlannerAutoBalanceModal';
+import { PlannerMoreDropdown } from './planner/PlannerMoreDropdown';
 import type { PlannerScopeChoice } from '../types/secretary';
 
 function ScopePromptDialog({ req }: { req: PlannerScopePromptRequest }): React.ReactElement {
@@ -312,6 +318,10 @@ export function PlannerDialogsHost(): React.ReactElement | null {
       openDeleteConfirm: openPlannerDeleteConfirmStore,
       openShortcuts: openPlannerShortcutsModalStore,
       closeShortcuts: closePlannerShortcutsModalStore,
+      openAutoBalance: openPlannerAutoBalanceStore,
+      closeAutoBalance: closePlannerAutoBalanceStore,
+      toggleMoreDropdown: togglePlannerMoreDropdownStore,
+      closeMoreDropdown: closePlannerMoreDropdownStore,
     };
 
     return () => {
@@ -327,7 +337,9 @@ export function PlannerDialogsHost(): React.ReactElement | null {
     state.progress.visible ||
     Boolean(state.scopePrompt) ||
     Boolean(state.deleteConfirm) ||
-    state.shortcutsOpen;
+    state.shortcutsOpen ||
+    Boolean(state.autoBalance) ||
+    Boolean(state.moreDropdown);
 
   if (!hasAny) {
     return null;
@@ -380,6 +392,19 @@ export function PlannerDialogsHost(): React.ReactElement | null {
       ) : null}
       {state.shortcutsOpen ? (
         <PlannerShortcutsDialog onClose={closePlannerShortcutsModalStore} />
+      ) : null}
+      {state.autoBalance ? (
+        <PlannerAutoBalanceModal
+          key={state.autoBalance.requestId}
+          payload={state.autoBalance}
+          onClose={closePlannerAutoBalanceStore}
+        />
+      ) : null}
+      {state.moreDropdown ? (
+        <PlannerMoreDropdown
+          dropdown={state.moreDropdown}
+          onClose={closePlannerMoreDropdownStore}
+        />
       ) : null}
     </>,
     document.body,

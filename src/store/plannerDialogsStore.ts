@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import type {
+  PlannerAutoBalanceOpenPayload,
   PlannerDeleteConfirmResult,
+  PlannerMoreDropdownPayload,
   PlannerProgressPayload,
   PlannerProgressUpdatePayload,
   PlannerScopeChoice,
@@ -34,6 +36,8 @@ export interface PlannerDialogsSnapshot {
   scopePrompt: PlannerScopePromptRequest | null;
   deleteConfirm: PlannerDeleteConfirmRequest | null;
   shortcutsOpen: boolean;
+  autoBalance: (PlannerAutoBalanceOpenPayload & { requestId: number }) | null;
+  moreDropdown: (PlannerMoreDropdownPayload & { requestId: number }) | null;
 }
 
 const DEFAULT_PROGRESS: PlannerProgressState = {
@@ -44,19 +48,14 @@ const DEFAULT_PROGRESS: PlannerProgressState = {
   percentage: 0,
 };
 
-const DEFAULT_SNAPSHOT: PlannerDialogsSnapshot = {
-  progress: { ...DEFAULT_PROGRESS },
-  scopePrompt: null,
-  deleteConfirm: null,
-  shortcutsOpen: false,
-};
-
 let nextRequestId = 1;
 let snapshot: PlannerDialogsSnapshot = {
   progress: { ...DEFAULT_PROGRESS },
   scopePrompt: null,
   deleteConfirm: null,
   shortcutsOpen: false,
+  autoBalance: null,
+  moreDropdown: null,
 };
 
 const listeners = new Set<() => void>();
@@ -201,6 +200,53 @@ export function closePlannerShortcutsModalStore(): void {
   emit();
 }
 
+export function openPlannerAutoBalanceStore(payload: PlannerAutoBalanceOpenPayload): void {
+  snapshot = {
+    ...snapshot,
+    autoBalance: {
+      ...payload,
+      requestId: nextRequestId++,
+    },
+  };
+  emit();
+}
+
+export function closePlannerAutoBalanceStore(): void {
+  if (!snapshot.autoBalance) return;
+  snapshot = {
+    ...snapshot,
+    autoBalance: null,
+  };
+  emit();
+}
+
+export function togglePlannerMoreDropdownStore(payload: PlannerMoreDropdownPayload): void {
+  if (snapshot.moreDropdown) {
+    snapshot = {
+      ...snapshot,
+      moreDropdown: null,
+    };
+  } else {
+    snapshot = {
+      ...snapshot,
+      moreDropdown: {
+        ...payload,
+        requestId: nextRequestId++,
+      },
+    };
+  }
+  emit();
+}
+
+export function closePlannerMoreDropdownStore(): void {
+  if (!snapshot.moreDropdown) return;
+  snapshot = {
+    ...snapshot,
+    moreDropdown: null,
+  };
+  emit();
+}
+
 export function resetPlannerDialogsStore(): void {
   if (snapshot.scopePrompt) {
     snapshot.scopePrompt.resolve(null);
@@ -213,6 +259,8 @@ export function resetPlannerDialogsStore(): void {
     scopePrompt: null,
     deleteConfirm: null,
     shortcutsOpen: false,
+    autoBalance: null,
+    moreDropdown: null,
   };
   emit();
 }

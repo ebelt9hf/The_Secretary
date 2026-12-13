@@ -352,6 +352,68 @@ function openPlannerAutoBalanceModal() {
   }
   syncSelectedIdsToLimit();
 
+  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
+  if (dialogsBridge && typeof dialogsBridge.openAutoBalance === 'function') {
+    const resolveScopeDays = (scopeName) => {
+      if (scopeName === 'today') return scopeTodayDays;
+      if (scopeName === 'next3days') return scopeNext3Days;
+      return scopeWeekDays;
+    };
+
+    const runSimulation = ({ scope: nextScope, selectedIds: nextSelectedIds, meetingBufferEnabled: nextBuffer }) => {
+      const selectedSet = new Set(nextSelectedIds || []);
+      const checkedTodos = allCandidateTodos.filter(td => selectedSet.has(td.id));
+      const assignments = PlannerScheduler.simulateSchedule({
+        candidateTodos: checkedTodos,
+        targetDays: resolveScopeDays(nextScope),
+        bufferRatio: nextBuffer ? 0.3 : 0,
+        options: { futureOnly: true, now }
+      });
+      return assignments.map(a => ({
+        todoId: a.todo.id,
+        date: a.date,
+        startTime: a.startTime,
+        endTime: a.endTime
+      }));
+    };
+
+    dialogsBridge.openAutoBalance({
+      todayStr,
+      todayHasRemainingHours,
+      initialScope: currentScope,
+      initialLimit: currentLimit,
+      initialBufferEnabled: meetingBufferEnabled,
+      initialSelectedIds: Array.from(selectedTodoIds),
+      candidates: allCandidateTodos.map(todo => {
+        const quad = typeof getTodoQuadrant === 'function' ? getTodoQuadrant(todo) : (todo.eisenhowerQuadrant || 'Q2');
+        const quadColor = (typeof getQuadrantMeta === 'function' ? getQuadrantMeta(quad)?.color : '#3b82f6') || '#3b82f6';
+        const taskTitle = typeof getCleanTaskTitle === 'function' ? getCleanTaskTitle(todo) : (todo.title || 'Task');
+        const durationMins = Math.max(15, todo.durationMins || (typeof defaultPlannerDuration !== 'undefined' ? defaultPlannerDuration : 30));
+        return {
+          id: todo.id,
+          title: taskTitle,
+          quadrant: quad,
+          quadColor,
+          durationMins
+        };
+      }),
+      simulate: runSimulation,
+      onApply: async ({ scope: nextScope, selectedIds: nextSelectedIds, meetingBufferEnabled: nextBuffer }) => {
+        const selectedSet = new Set(nextSelectedIds || []);
+        const checkedTodos = allCandidateTodos.filter(td => selectedSet.has(td.id));
+        const activeDays = resolveScopeDays(nextScope);
+        const simulatedAssignments = PlannerScheduler.simulateSchedule({
+          candidateTodos: checkedTodos,
+          targetDays: activeDays,
+          bufferRatio: nextBuffer ? 0.3 : 0,
+          options: { futureOnly: true, now }
+        });
+        await PlannerScheduler.applyAssignments(simulatedAssignments, activeDays);
+      }
+    });
+    return;
+  }
+
   const overlay = document.createElement('div');
   overlay.id = 'planner-autobalance-modal';
   overlay.className = 'planner-modal-overlay';
@@ -1275,8 +1337,11 @@ function exportPlannerWeekToICS() {
 }
 
 function closePlannerMoreDropdown() {
+  if (typeof window !== 'undefined' && window.__secretaryPlannerDialogsBridge?.closeMoreDropdown) {
+    window.__secretaryPlannerDialogsBridge.closeMoreDropdown();
+  }
   const existing = document.getElementById('planner-more-dropdown-menu') || document.getElementById('planner-ics-dropdown-menu');
-  if (existing) {
+  if (existing && existing.getAttribute('data-react-planner-more-dropdown') !== 'true') {
     existing.remove();
   }
 }
@@ -1287,15 +1352,25 @@ function closePlannerICSDropdown() {
 
 function togglePlannerMoreDropdown(event) {
   if (event) event.stopPropagation();
+  const btn = event?.currentTarget || document.getElementById('planner-more-menu-btn') || document.getElementById('planner-ics-menu-btn');
+  if (!btn) return;
+  const rect = btn.getBoundingClientRect();
+
+  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
+  if (dialogsBridge && typeof dialogsBridge.toggleMoreDropdown === 'function') {
+    dialogsBridge.toggleMoreDropdown({
+      top: rect.bottom + 4,
+      left: Math.max(8, Math.min(window.innerWidth - 230, rect.left)),
+      anchorId: btn.id || 'planner-more-menu-btn'
+    });
+    return;
+  }
+
   const existing = document.getElementById('planner-more-dropdown-menu') || document.getElementById('planner-ics-dropdown-menu');
   if (existing) {
     closePlannerMoreDropdown();
     return;
   }
-
-  const btn = event?.currentTarget || document.getElementById('planner-more-menu-btn') || document.getElementById('planner-ics-menu-btn');
-  if (!btn) return;
-  const rect = btn.getBoundingClientRect();
 
   const dropdown = document.createElement('div');
   dropdown.id = 'planner-more-dropdown-menu';

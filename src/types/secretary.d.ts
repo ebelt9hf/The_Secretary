@@ -901,6 +901,50 @@ export interface PlannerDeleteConfirmResult {
   deleteBlocNote: boolean;
 }
 
+export type PlannerAutoBalanceScope = 'today' | 'next3days' | 'week';
+export type PlannerAutoBalanceLimit = 'top3' | 'top5' | 'q1q2' | 'all' | 'custom';
+
+export interface PlannerAutoBalanceCandidateItem {
+  id: string;
+  title: string;
+  quadrant: string;
+  quadColor: string;
+  durationMins: number;
+}
+
+export interface PlannerAutoBalanceAssignment {
+  todoId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+}
+
+export interface PlannerAutoBalanceOpenPayload {
+  todayStr: string;
+  todayHasRemainingHours: boolean;
+  initialScope: PlannerAutoBalanceScope;
+  initialLimit: PlannerAutoBalanceLimit;
+  initialBufferEnabled: boolean;
+  initialSelectedIds: string[];
+  candidates: PlannerAutoBalanceCandidateItem[];
+  simulate: (params: {
+    scope: PlannerAutoBalanceScope;
+    selectedIds: string[];
+    meetingBufferEnabled: boolean;
+  }) => PlannerAutoBalanceAssignment[];
+  onApply: (params: {
+    scope: PlannerAutoBalanceScope;
+    selectedIds: string[];
+    meetingBufferEnabled: boolean;
+  }) => Promise<void> | void;
+}
+
+export interface PlannerMoreDropdownPayload {
+  top: number;
+  left: number;
+  anchorId?: string;
+}
+
 export interface PlannerDialogsBridgeApi {
   showProgress: (payload: PlannerProgressPayload) => void;
   updateProgress: (payload: PlannerProgressUpdatePayload) => void;
@@ -916,6 +960,10 @@ export interface PlannerDialogsBridgeApi {
   }) => Promise<PlannerDeleteConfirmResult>;
   openShortcuts: () => void;
   closeShortcuts: () => void;
+  openAutoBalance: (payload: PlannerAutoBalanceOpenPayload) => void;
+  closeAutoBalance: () => void;
+  toggleMoreDropdown: (payload: PlannerMoreDropdownPayload) => void;
+  closeMoreDropdown: () => void;
 }
 
 export type PlannerContextMenuIcon =
@@ -1141,6 +1189,8 @@ declare global {
     openContinueWorkModal?: (eventId: string) => void;
     openPlannerSeriesModal?: (recurrenceId: string, initialEventId?: string | null) => void;
     deletePlannerEvent?: (eventId: string) => Promise<void> | void;
+    importPlannerICS?: () => void;
+    exportPlannerWeekToICS?: () => void;
     showBreadcrumbDropdown?: (
       event: { stopPropagation: () => void; currentTarget: HTMLElement | null },
       levelType: 'group' | 'tag' | 'target',

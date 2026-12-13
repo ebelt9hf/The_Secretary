@@ -22618,6 +22618,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "{count} Görevi Planla",
       "uk": "Запланувати {count} завдань"
     },
+    "planner.autoBalanceApplyTooltip": {
+      "cs": "Vytvořit naplánované pracovní bloky pro {count} vyhovujících úkolů",
+      "de": "Geplante Arbeitsblöcke für die {count} passenden Aufgaben erstellen",
+      "en": "Create scheduled work blocks for the {count} fitting tasks",
+      "es": "Crear bloques de trabajo programados para las {count} tareas adecuadas",
+      "fr": "Créer des blocs de travail planifiés pour les {count} tâches compatibles",
+      "hu": "Ütemezett munkablokkok létrehozása a(z) {count} beilleszthető feladathoz",
+      "it": "Crea blocchi di lavoro pianificati per le {count} attività compatibili",
+      "nl": "Geplande werkblokken maken voor de {count} passende taken",
+      "pl": "Utwórz zaplanowane bloki pracy dla {count} pasujących zadań",
+      "pt": "Criar blocos de trabalho agendados para as {count} tarefas compatíveis",
+      "ro": "Creați blocuri de lucru programate pentru cele {count} sarcini compatibile",
+      "ru": "Создать запланированные рабочие блоки для {count} подходящих задач",
+      "sv": "Skapa schemalagda arbetsblock för de {count} passande uppgifterna",
+      "tr": "Uygun {count} görev için planlanmış çalışma blokları oluştur",
+      "uk": "Створити заплановані робочі блоки для {count} відповідних завдань"
+    },
     "planner.autoBalanceLimit": {
       "cs": "Úkoly k naplánování",
       "de": "Einzuplanende Aufgaben",
@@ -22634,6 +22651,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "Uppgifter att schemalägga",
       "tr": "Planlanacak Görevler",
       "uk": "Завдань для планування"
+    },
+    "planner.autoBalanceLimitTooltip": {
+      "cs": "Vybrat tuto předvolenou skupinu prioritních úkolů",
+      "de": "Diese vordefinierte Gruppe priorisierter Aufgaben auswählen",
+      "en": "Select this preset group of priority tasks",
+      "es": "Seleccionar este grupo predefinido de tareas prioritarias",
+      "fr": "Sélectionner ce groupe prédéfini de tâches prioritaires",
+      "hu": "A kiemelt feladatok ezen előre beállított csoportjának kiválasztása",
+      "it": "Seleziona questo gruppo predefinito di attività prioritarie",
+      "nl": "Selecteer deze vooraf ingestelde groep prioriteitstaken",
+      "pl": "Wybierz tę wstępnie ustawioną grupę zadań priorytetowych",
+      "pt": "Selecionar este grupo predefinido de tarefas prioritárias",
+      "ro": "Selectați acest grup presetat de sarcini prioritare",
+      "ru": "Выбрать эту предустановленную группу приоритетных задач",
+      "sv": "Välj denna förvalda grupp av prioriterade uppgifter",
+      "tr": "Bu öncelikli görev ön ayar grubunu seç",
+      "uk": "Вибрати цю попередньо налаштовану групу пріоритетних завдань"
     },
     "planner.autoBalanceMeetingBuffer": {
       "cs": "Ponechat prostor pro schůzky",
@@ -22771,6 +22805,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Sonraki 3 Gün",
       "uk": "Наступні 3 дні"
     },
+    "planner.autoBalanceScopeNext3DaysTooltip": {
+      "cs": "Naplánovat úkoly na následující 3 pracovní dny",
+      "de": "Aufgaben auf die nächsten 3 Arbeitstage verteilen",
+      "en": "Schedule tasks across the next 3 working days",
+      "es": "Programar tareas en los próximos 3 días laborables",
+      "fr": "Planifier les tâches sur les 3 prochains jours ouvrés",
+      "hu": "Feladatok ütemezése a következő 3 munkanapra",
+      "it": "Pianifica le attività nei prossimi 3 giorni lavorativi",
+      "nl": "Plan taken over de komende 3 werkdagen",
+      "pl": "Zaplanuj zadania na kolejne 3 dni robocze",
+      "pt": "Agendar tarefas pelos próximos 3 dias úteis",
+      "ro": "Programați sarcinile în următoarele 3 zile lucrătoare",
+      "ru": "Распределить задачи по следующим 3 рабочим дням",
+      "sv": "Schemalägg uppgifter över de kommande 3 arbetsdagarna",
+      "tr": "Görevleri sonraki 3 iş gününe planla",
+      "uk": "Запланувати завдання на наступні 3 робочі дні"
+    },
     "planner.autoBalanceScopeToday": {
       "cs": "Dnes",
       "de": "Heute",
@@ -22788,6 +22839,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Bugün",
       "uk": "Сьогодні"
     },
+    "planner.autoBalanceScopeTodayTooltip": {
+      "cs": "Naplánovat úkoly do zbývajících volných slotů dnes",
+      "de": "Aufgaben in die heute noch verfügbaren Zeitfenster einplanen",
+      "en": "Schedule tasks into remaining free slots today",
+      "es": "Programar tareas en los huecos libres restantes de hoy",
+      "fr": "Planifier les tâches dans les créneaux libres restants aujourd'hui",
+      "hu": "Feladatok ütemezése a mai fennmaradó szabad időrésekbe",
+      "it": "Pianifica le attività negli spazi liberi rimasti oggi",
+      "nl": "Plan taken in de resterende vrije tijdvakken vandaag",
+      "pl": "Zaplanuj zadania w pozostałych dziś wolnych terminach",
+      "pt": "Agendar tarefas nos espaços livres restantes de hoje",
+      "ro": "Programați sarcinile în intervalele libere rămase astăzi",
+      "ru": "Запланировать задачи в оставшиеся свободные слоты сегодня",
+      "sv": "Schemalägg uppgifter i återstående lediga luckor idag",
+      "tr": "Görevleri bugün kalan boş aralıklara planla",
+      "uk": "Запланувати завдання у вільні слоти на сьогодні"
+    },
     "planner.autoBalanceScopeWeek": {
       "cs": "Zbytek týdne",
       "de": "Rest der Woche",
@@ -22804,6 +22872,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "Resten av veckan",
       "tr": "Haftanın Geri Kalanı",
       "uk": "Залишок тижня"
+    },
+    "planner.autoBalanceScopeWeekTooltip": {
+      "cs": "Naplánovat úkoly do konce viditelného týdne",
+      "de": "Aufgaben im restlichen sichtbaren Wochenzeitraum einplanen",
+      "en": "Schedule tasks across the rest of the visible week",
+      "es": "Programar tareas durante el resto de la semana visible",
+      "fr": "Planifier les tâches sur le reste de la semaine affichée",
+      "hu": "Feladatok ütemezése a látható hét hátralévő részére",
+      "it": "Pianifica le attività per il resto della settimana visibile",
+      "nl": "Plan taken over de rest van de zichtbare week",
+      "pl": "Zaplanuj zadania do końca widocznego tygodnia",
+      "pt": "Agendar tarefas pelo restante da semana visível",
+      "ro": "Programați sarcinile pentru restul săptămânii vizibile",
+      "ru": "Запланировать задачи до конца видимой недели",
+      "sv": "Schemalägg uppgifter över resten av den synliga veckan",
+      "tr": "Görevleri görünen haftanın geri kalanına planla",
+      "uk": "Запланувати завдання до кінця видимого тижня"
     },
     "planner.autoBalanceSuccess": {
       "en": "Scheduled {count} tasks into open calendar slots!",
@@ -28414,6 +28499,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "Ställ in blockets varaktighet till {minutes} minuter",
       "tr": "Blok süresini {minutes} dakika olarak ayarla",
       "uk": "Встановити тривалість блоку на {minutes} хвилин"
+    },
+    "planner.shortcutsMenuTooltip": {
+      "cs": "Zobrazit klávesové zkratky plánovače",
+      "de": "Tastaturkürzel des Planers anzeigen",
+      "en": "View planner keyboard shortcuts",
+      "es": "Ver atajos de teclado del planificador",
+      "fr": "Afficher les raccourcis clavier du planificateur",
+      "hu": "Tervező billentyűparancsainak megtekintése",
+      "it": "Visualizza le scorciatoie da tastiera del pianificatore",
+      "nl": "Sneltoetsen van de planner bekijken",
+      "pl": "Wyświetl skróty klawiszowe planera",
+      "pt": "Ver atalhos de teclado do planejador",
+      "ro": "Vedeți comenzile rapide ale planificatorului",
+      "ru": "Показать горячие клавиши планировщика",
+      "sv": "Visa planerarens tangentbordsgenvägar",
+      "tr": "Planlayıcı klavye kısayollarını görüntüle",
+      "uk": "Переглянути гарячі клавіші планувальника"
     },
     "planner.shortcutsTitle": {
       "cs": "Klávesové zkratky",
