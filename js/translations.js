@@ -6702,6 +6702,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Kabul Et",
       "uk": "Прийняти"
     },
+    "dailyreview.acceptInferenceTooltip": {
+      "cs": "Přijmout tento odvozený detail do poznámky",
+      "de": "Dieses abgeleitete Detail in der Notiz annehmen",
+      "en": "Accept this inferred detail into the note",
+      "es": "Aceptar este detalle inferido en la nota",
+      "fr": "Accepter ce détail déduit dans la note",
+      "hu": "Következtetett részlet elfogadása a jegyzetben",
+      "it": "Accetta questo dettaglio dedotto nella nota",
+      "nl": "Accepteer dit afgeleide detail in de notitie",
+      "pl": "Zaakceptuj ten wywnioskowany szczegół w notatce",
+      "pt": "Aceitar este detalhe inferido na nota",
+      "ro": "Acceptați acest detaliu dedus în notă",
+      "ru": "Принять эту выведенную деталь в заметку",
+      "sv": "Acceptera denna härledda detalj i anteckningen",
+      "tr": "Bu çıkarılan ayrıntıyı notta kabul et",
+      "uk": "Прийняти цю виведену деталь у нотатку"
+    },
     "dailyreview.acceptTagSuggestions": {
       "cs": "Přijmout návrhy",
       "de": "Vorschläge annehmen",
@@ -8708,6 +8725,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Örn. Daha resmi hale getirin, bütçeyi vurgulayın...",
       "uk": "наприклад Зробіть це більш офіційним, підкресліть бюджет..."
     },
+    "dailyreview.rawNoteLabel": {
+      "cs": "Původní poznámka:",
+      "de": "Originalnotiz:",
+      "en": "Raw note:",
+      "es": "Nota original:",
+      "fr": "Note brute :",
+      "hu": "Eredeti jegyzet:",
+      "it": "Nota originale:",
+      "nl": "Originele notitie:",
+      "pl": "Oryginalna notatka:",
+      "pt": "Nota original:",
+      "ro": "Notă brută:",
+      "ru": "Исходная заметка:",
+      "sv": "Ursprunglig anteckning:",
+      "tr": "Ham not:",
+      "uk": "Початкова нотатка:"
+    },
     "dailyreview.regeneratePrompt": {
       "cs": "Klikněte na Znovu vygenerovat pro obnovení návrhů akcí.",
       "de": "Klicken Sie auf Neu generieren, um Aktionsvorschläge zu aktualisieren.",
@@ -8741,6 +8775,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "Återställ",
       "tr": "Geri Al",
       "uk": "Відновити"
+    },
+    "dailyreview.revertInferenceTooltip": {
+      "cs": "Obnovit původní text z hrubé poznámky",
+      "de": "Auf den ursprünglichen Text aus der Rohnotiz zurücksetzen",
+      "en": "Revert to the original text from the raw note",
+      "es": "Revertir al texto original de la nota sin procesar",
+      "fr": "Revenir au texte original de la note brute",
+      "hu": "Visszaállítás az eredeti jegyzetszövegre",
+      "it": "Ripristina il testo originale dalla nota grezza",
+      "nl": "Herstel de originele tekst uit de ruwe notitie",
+      "pl": "Przywróć oryginalny tekst z surowej notatki",
+      "pt": "Reverter para o texto original da nota bruta",
+      "ro": "Reveniți la textul original din nota brută",
+      "ru": "Вернуться к исходному тексту из черновика",
+      "sv": "Återgå till originaltexten från råanteckningen",
+      "tr": "Ham nottaki orijinal metne geri dön",
+      "uk": "Повернутися до початкового тексту з чорнової нотатки"
     },
     "dailyreview.reviewDateAria": {
       "cs": "Vyberte datum k přezkoumání",

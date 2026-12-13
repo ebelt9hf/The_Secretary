@@ -70,6 +70,10 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
   - [x] 3.4f Chat messages feed (`#chat-messages-container`, `js/app-chat.js` `renderMessages`/`copyMessageText`) migrated to `AIChatPanel` + `chatPanelStore` (`__secretaryChatPanelBridge.syncMessages`)
   - [x] 3.4g Verified `#inspector-chat-*` / `mountAiConversationLaneInInspector` is dead superseded code (zero callers; overridden by empty no-op in `js/app-llm.js`)
 - [ ] 3.5 LLM UI (`app-llm.js`, `app-llm-refactor.js`)
+  - [x] 3.5a Uncertainty hover card (`#uncertainty-hover-popover`, `js/app-llm-refactor.js` `setupUncertaintyHoverCards`) migrated to `UncertaintyHoverPopover` + `uncertaintyPopoverStore` (`__secretaryUncertaintyPopoverBridge`)
+  - [ ] 3.5b Refactor modals dynamic lists (`#refactor-questions-list`, `#refactor-topic-split-container`, `#refactor-tags-container`, `#refactor-scratchpad-content`, `#refactor-actions-review-container`) in `RefactorModals`
+  - [ ] 3.5c `app-llm.js` note AI inspection/analysis UI & AI check controls
+  - [ ] 3.5d `app-llm.js` selection menu / inline diff actions (`#ai-ask-floating-menu`, inline diff controls)
 
 ## Phase 4 – Heavy surfaces
 
@@ -114,3 +118,4 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
 - 2026-12-13: 3.3b done. Migrated Step 5 `#dr-ai-meeting-summaries-list` & `#dr-ai-workstream-updates-list` (`js/app-dailyreview.js`) to `DailyReviewOverlay` + `dailyReviewStore` (`__secretaryDailyReviewBridge.syncStep5MeetingSummaries`/`syncStep5WorkstreamUpdates`, +1 unit test in `react-daily-review-overlay.test.tsx`). Verified: tsc, npm test (172 files / 1841 tests), build, E2E 24/24.
 - 2026-12-13: 3.3c done. Migrated Step 1 `#stash-routing-grid` and Step 5 `#dr-ai-suggestions-list` (`js/app-dailyreview.js`) to `DailyReviewOverlay` + `DailyReviewStep5Suggestions` + `dailyReviewStore` (`__secretaryDailyReviewBridge.syncStep1StashItems`/`syncStep5Suggestions`) with 7 localized tooltip/prompt keys in `js/translations.js` (+1 unit test in `react-daily-review-overlay.test.tsx`). Verified: tsc, npm test (172 files / 1842 tests), build, E2E 24/24.
 - 2026-12-13: 3.3d and 3.3 done. Migrated Step 3 `#dr-notes-to-review-list`, `#dr-integrated-questions-container`, and `#dr-integrated-actions-container` (`js/app-dailyreview.js`) to `DailyReviewStep3NotesList` + `DailyReviewOverlay` + `dailyReviewStore` (`__secretaryDailyReviewBridge.syncStep3NotesList`/`syncStep3IntegratedQuestions`/`syncStep3IntegratedActions`) with 4 tooltip keys in `js/translations.js` (+1 unit test in `react-daily-review-overlay.test.tsx`). Verified: tsc, npm test (172 files / 1843 tests), build, E2E 24/24.
+- 2026-12-13: 3.5a done. Migrated `#uncertainty-hover-popover` (`js/app-llm-refactor.js` `setupUncertaintyHoverCards`) to `src/store/uncertaintyPopoverStore.ts` + `src/components/UncertaintyHoverPopover.tsx` (`__secretaryUncertaintyPopoverBridge`) mounted in `App.tsx` with 3 localized tooltip/label keys in `js/translations.js` (+2 unit tests in `react-uncertainty-hover-popover.test.tsx`). Verified: tsc, npm test (173 files / 1845 tests), build, E2E 24/24.

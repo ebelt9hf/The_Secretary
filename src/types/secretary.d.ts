@@ -481,6 +481,20 @@ export interface DailyReviewIntegratedActionsState {
   todos: Array<{ title: string }>;
 }
 
+export interface UncertaintyPopoverPayload {
+  reason: string;
+  originalText?: string;
+  top: number;
+  left: number;
+}
+
+export interface UncertaintyPopoverBridgeApi {
+  show: (payload: UncertaintyPopoverPayload) => void;
+  hide: () => void;
+  scheduleHide: (delayMs?: number) => void;
+  cancelHide: () => void;
+}
+
 export interface DailyReviewBridgeApi {
   setStep: (stepNum: number) => void;
   setButtonsDisabled: (prevDisabled: boolean, nextDisabled: boolean) => void;
@@ -1083,6 +1097,9 @@ declare global {
     isLocalFolderOptionAvailable?: () => boolean;
     renderBrowserCompatibilityOptions?: () => void;
     insertLinkedNoteWikiLink?: (note: RetroNoteEntry) => void;
+    acceptInlineUncertainty?: (target: unknown) => void;
+    revertInlineUncertainty?: (target: unknown) => void;
+    _activeUncertainSpan?: HTMLElement | null;
     __SECRETARY_REACT_MOUNTED__?: boolean;
     __secretaryToastBridge?: ToastBridgeApi;
     __secretaryDialogBridge?: DialogBridgeApi;
@@ -1106,6 +1123,7 @@ declare global {
     __secretaryChatPanelBridge?: ChatPanelBridgeApi;
     __secretaryNoteEditorBridge?: NoteEditorBridgeApi;
     __secretaryAttachContextBridge?: AttachContextBridgeApi;
+    __secretaryUncertaintyPopoverBridge?: UncertaintyPopoverBridgeApi;
   }
 }
 

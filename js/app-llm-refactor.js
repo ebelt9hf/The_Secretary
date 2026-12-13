@@ -16,8 +16,13 @@ window.acceptInlineUncertainty = function(target) {
   parent.replaceChild(textNode, span);
   parent.dispatchEvent(new Event('input', { bubbles: true }));
 
-  const popover = document.getElementById('uncertainty-hover-popover');
-  if (popover) popover.style.display = 'none';
+  const bridgeHide = typeof window !== 'undefined' ? window.__secretaryUncertaintyPopoverBridge : null;
+  if (bridgeHide && typeof bridgeHide.hide === 'function') {
+    bridgeHide.hide();
+  } else {
+    const popover = document.getElementById('uncertainty-hover-popover');
+    if (popover) popover.style.display = 'none';
+  }
 
   if (typeof toast === 'function') {
     toast(typeof t === 'function' ? (t('dailyreview.inferenceAcceptedToast') || 'Inférence acceptée.') : 'Inference accepted.');
@@ -44,8 +49,13 @@ window.revertInlineUncertainty = function(target) {
   }
   parent.dispatchEvent(new Event('input', { bubbles: true }));
 
-  const popover = document.getElementById('uncertainty-hover-popover');
-  if (popover) popover.style.display = 'none';
+  const bridgeHide = typeof window !== 'undefined' ? window.__secretaryUncertaintyPopoverBridge : null;
+  if (bridgeHide && typeof bridgeHide.hide === 'function') {
+    bridgeHide.hide();
+  } else {
+    const popover = document.getElementById('uncertainty-hover-popover');
+    if (popover) popover.style.display = 'none';
+  }
 
   if (typeof toast === 'function') {
     toast(typeof t === 'function' ? (t('dailyreview.inferenceRevertedToast') || 'Rétabli selon la note brute.') : 'Reverted to raw note.');
@@ -55,8 +65,11 @@ window.revertInlineUncertainty = function(target) {
 window.setupUncertaintyHoverCards = function(containerEl) {
   if (!containerEl || typeof document === 'undefined') return;
 
-  let popover = document.getElementById('uncertainty-hover-popover');
-  if (!popover && document.body) {
+  const bridge = typeof window !== 'undefined' ? window.__secretaryUncertaintyPopoverBridge : null;
+  const useReactBridge = Boolean(bridge && typeof bridge.show === 'function');
+
+  let popover = useReactBridge ? document.getElementById('uncertainty-hover-popover') : document.getElementById('uncertainty-hover-popover');
+  if (!useReactBridge && !popover && document.body) {
     popover = document.createElement('div');
     popover.id = 'uncertainty-hover-popover';
     popover.className = 'uncertainty-hover-card';
@@ -66,7 +79,7 @@ window.setupUncertaintyHoverCards = function(containerEl) {
 
   let hideTimeout = null;
 
-  if (popover) {
+  if (!useReactBridge && popover) {
     popover.onmouseenter = () => {
       if (hideTimeout) clearTimeout(hideTimeout);
     };
@@ -81,11 +94,40 @@ window.setupUncertaintyHoverCards = function(containerEl) {
     span._hasHoverListener = true;
 
     span.addEventListener('mouseenter', () => {
-      if (hideTimeout) clearTimeout(hideTimeout);
-      if (!popover) return;
-
+      const activeBridge = typeof window !== 'undefined' ? window.__secretaryUncertaintyPopoverBridge : null;
       const reason = span.getAttribute('data-uncertainty-reason') || ((typeof t === 'function' && t('dailyreview.uncertainDetail')) || 'Détail inféré / incertain');
       const orig = span.getAttribute('data-original-text') || '';
+
+      let top = 0;
+      let left = 0;
+      if (typeof span.getBoundingClientRect === 'function') {
+        const rect = span.getBoundingClientRect();
+        const existingPop = document.getElementById('uncertainty-hover-popover');
+        const measured = existingPop && existingPop.getBoundingClientRect ? existingPop.getBoundingClientRect() : null;
+        const popW = (measured && measured.width > 0) ? measured.width : 260;
+        const popH = (measured && measured.height > 0) ? measured.height : 110;
+        top = rect.bottom + 6;
+        left = rect.left + (rect.width / 2) - (popW / 2);
+
+        if (left < 10) left = 10;
+        if (typeof window !== 'undefined' && left + popW > window.innerWidth - 10) {
+          left = window.innerWidth - popW - 10;
+        }
+        if (typeof window !== 'undefined' && top + popH > window.innerHeight - 10) {
+          top = rect.top - popH - 6;
+        }
+      }
+
+      window._activeUncertainSpan = span;
+
+      if (activeBridge && typeof activeBridge.show === 'function') {
+        activeBridge.cancelHide?.();
+        activeBridge.show({ reason, originalText: orig, top, left });
+        return;
+      }
+
+      if (hideTimeout) clearTimeout(hideTimeout);
+      if (!popover) return;
 
       const acceptLabel = (typeof t === 'function' && t('dailyreview.acceptInference')) || 'Accepter';
       const revertLabel = (typeof t === 'function' && t('dailyreview.revertInference')) || 'Rétablir';
@@ -106,29 +148,17 @@ window.setupUncertaintyHoverCards = function(containerEl) {
         </div>
       `;
 
-      window._activeUncertainSpan = span;
       popover.style.display = 'flex';
-
-      if (typeof span.getBoundingClientRect === 'function') {
-        const rect = span.getBoundingClientRect();
-        const popRect = popover.getBoundingClientRect ? popover.getBoundingClientRect() : { width: 260, height: 110 };
-        let top = rect.bottom + 6;
-        let left = rect.left + (rect.width / 2) - (popRect.width / 2);
-
-        if (left < 10) left = 10;
-        if (typeof window !== 'undefined' && left + popRect.width > window.innerWidth - 10) {
-          left = window.innerWidth - popRect.width - 10;
-        }
-        if (typeof window !== 'undefined' && top + popRect.height > window.innerHeight - 10) {
-          top = rect.top - popRect.height - 6;
-        }
-
-        popover.style.top = `${Math.round(top)}px`;
-        popover.style.left = `${Math.round(left)}px`;
-      }
+      popover.style.top = `${Math.round(top)}px`;
+      popover.style.left = `${Math.round(left)}px`;
     });
 
     span.addEventListener('mouseleave', () => {
+      const activeBridge = typeof window !== 'undefined' ? window.__secretaryUncertaintyPopoverBridge : null;
+      if (activeBridge && typeof activeBridge.scheduleHide === 'function') {
+        activeBridge.scheduleHide(250);
+        return;
+      }
       hideTimeout = setTimeout(() => {
         if (popover) popover.style.display = 'none';
       }, 250);

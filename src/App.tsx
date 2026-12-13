@@ -4,6 +4,7 @@ import { ToastContainer } from './components/ToastContainer';
 import { SystemDialogHost } from './components/SystemDialogHost';
 import { MigrationProgressModal } from './components/MigrationProgressModal';
 import { LinkNotePicker } from './components/LinkNotePicker';
+import { UncertaintyHoverPopover } from './components/UncertaintyHoverPopover';
 import { QuickStashModal } from './components/QuickStashModal';
 import { KnowledgeGraphModal } from './components/KnowledgeGraphModal';
 import { TrashBinModal } from './components/TrashBinModal';
@@ -57,6 +58,7 @@ export function App(): React.ReactElement {
       <ErrorBoundary name="WorkspaceModals">
         <WorkspaceModals />
         <RefactorModals />
+        <UncertaintyHoverPopover />
       </ErrorBoundary>
       <ErrorBoundary name="CloudAccountModals">
         <CloudSyncModals />
