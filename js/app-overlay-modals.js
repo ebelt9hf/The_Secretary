@@ -2478,8 +2478,6 @@ async function processDoneCommandsInText(text, taElement = null) {
 }
 
 // ─── Interactive Decisions Modal & Status Editing ───
-let activeDecisionElement = null;
-
 window.handleDecisionClick = function(element, event) {
   if (event) {
     event.stopPropagation();
@@ -2491,8 +2489,6 @@ window.handleDecisionClick = function(element, event) {
   if (element.closest('#modal-refactor-proposals, .refactor-proposals-modal')) {
     return;
   }
-
-  activeDecisionElement = element;
 
   const status = element.getAttribute('data-decision-status') || 'active';
   const textSpan = element.querySelector('.note-decision-text');
@@ -2638,118 +2634,6 @@ window.removeDecisionFromNoteFile = async function(notePath, decisionText) {
   } catch (e) {
     console.error('Failed to remove decision from note:', notePath, e);
   }
-};
-
-window.closeDecisionPopover = function() {
-  const popover = document.getElementById('decision-action-popover');
-  if (popover) {
-    popover.style.display = 'none';
-  }
-  if (window.PopoverManager) {
-    window.PopoverManager.unregister('decision-action-popover');
-  }
-  activeDecisionElement = null;
-};
-
-window.saveDecisionFromPopover = async function() {
-  if (!activeDecisionElement) return;
-
-  const newStatus = document.getElementById('decision-popover-status')?.value || 'active';
-  const newText = document.getElementById('decision-popover-text')?.value.trim() || '';
-  const newOwner = document.getElementById('decision-popover-owner')?.value.trim() || '';
-  const newReporter = document.getElementById('decision-popover-reporter')?.value.trim() || '';
-  const newTopic = document.getElementById('decision-popover-topic')?.value.trim() || '';
-  const newContext = document.getElementById('decision-popover-context')?.value.trim() || '';
-
-  if (!newText) {
-    toast(t('editor.decisionTextEmpty') || 'Le texte de la décision ne peut pas être vide.', true);
-    return;
-  }
-
-  activeDecisionElement.setAttribute('data-decision-status', newStatus);
-  activeDecisionElement.setAttribute('data-decision-text', newText);
-  if (newOwner) activeDecisionElement.setAttribute('data-decision-owner', newOwner);
-  else activeDecisionElement.removeAttribute('data-decision-owner');
-  if (newReporter) activeDecisionElement.setAttribute('data-decision-reporter', newReporter);
-  else activeDecisionElement.removeAttribute('data-decision-reporter');
-  if (newTopic) activeDecisionElement.setAttribute('data-decision-topic', newTopic);
-  else activeDecisionElement.removeAttribute('data-decision-topic');
-  if (newContext) activeDecisionElement.setAttribute('data-decision-context', newContext);
-  else activeDecisionElement.removeAttribute('data-decision-context');
-
-  const textSpan = activeDecisionElement.querySelector('.note-decision-text');
-  if (textSpan) textSpan.textContent = newText;
-
-  const badge = activeDecisionElement.querySelector('.pill-decision');
-  if (badge) {
-    badge.className = `pill-decision pill-decision-${newStatus}`;
-    badge.textContent = `!decision:${newStatus}`;
-  }
-
-  const editTa = document.getElementById('edit-textarea');
-  if (editTa) {
-    editTa.dispatchEvent(new Event('input', { bubbles: true }));
-    if (typeof scheduleAutoSave === 'function') scheduleAutoSave();
-  }
-
-  const cardEl = activeDecisionElement?.closest('[data-note-path]');
-  const targetPath = cardEl?.getAttribute('data-note-path') || (typeof currentNote !== 'undefined' ? currentNote?.path : null);
-  if (targetPath && typeof notifyDailyReviewNoteChanged === 'function') {
-    notifyDailyReviewNoteChanged(targetPath, { decisionText: newText });
-  }
-
-  toast(t('common.noteSaved') || 'Saved ✓');
-  closeDecisionPopover();
-};
-
-window.deleteDecisionFromNote = async function() {
-  if (!activeDecisionElement) return;
-  
-  const oldText = activeDecisionElement.getAttribute('data-decision-text');
-  
-  const editTa = document.getElementById('edit-textarea');
-  const nnTa = document.getElementById('nn-content');
-  let ta = null;
-  if (editTa && editTa.offsetParent !== null) {
-    ta = editTa;
-  } else if (nnTa && nnTa.offsetParent !== null) {
-    ta = nnTa;
-  } else {
-    ta = editTa || nnTa;
-  }
-  
-  if (!ta) {
-    closeDecisionPopover();
-    return;
-  }
-  
-  const lines = ta.value.split('\n');
-  const oldTextEsc = escapeRegex(oldText);
-  const lineRegex = new RegExp('!decision(?::(?:active|superseded))?\\s*(?:"' + oldTextEsc + '"|' + oldTextEsc + ')', 'i');
-  const index = lines.findIndex(line => lineRegex.test(line));
-  
-  if (index !== -1) {
-    lines.splice(index, 1);
-    ta.value = lines.join('\n');
-    ta.dispatchEvent(new Event('input'));
-    
-    if (ta.id === 'nn-content') {
-      const previewEl = document.getElementById('nn-preview');
-      if (previewEl && previewEl.style.display !== 'none') {
-        previewEl.innerHTML = ta.value ? mdToPreviewHTML(ta.value) : `<em style="color:#aaa">${escH(t('common.nothingToPreviewYet'))}</em>`;
-      }
-    } else {
-      syncPreview();
-      scheduleAutoSave();
-      await renderInspectorPanel();
-    }
-    
-    toast(t('common.noteSaved') || 'Saved ✓');
-  } else {
-    toast(t('editor.decisionNotFoundInEditor'), true);
-  }
-  
-  closeDecisionPopover();
 };
 
 function getPastSeriesNotesForNote(note) {
