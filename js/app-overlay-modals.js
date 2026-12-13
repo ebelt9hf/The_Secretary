@@ -472,21 +472,495 @@ function _initInspectorPaneResizeHandle() {
   });
 }
 
-async function renderInspectorPanel() {
+function toggleNoteInspectorCollapsed() {
+  relatedNotesOpen = !relatedNotesOpen;
+  try { localStorage.setItem('secretaryRelatedNotesOpen', relatedNotesOpen ? '1' : '0'); } catch(err) {}
+  renderInspectorPanel();
+}
+
+function expandNoteInspectorFromDrag(e) {
   const panel = document.getElementById('overlay-right-panel');
-  if (!panel) return;
+  if (!panel || e.button !== 0) return;
+  const downX = e.clientX;
+  let isMouseDown = true;
+  let didDrag = false;
+
+  const onMouseMove = moveEvt => {
+    if (!isMouseDown) return;
+    const diff = downX - moveEvt.clientX;
+    if (diff > 6) {
+      didDrag = true;
+      isMouseDown = false;
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+
+      relatedNotesOpen = true;
+      try { localStorage.setItem('secretaryRelatedNotesOpen', '1'); } catch(err) {}
+      renderInspectorPanel();
+
+      const main = document.querySelector('.overlay-main-layout');
+      if (main) {
+        const mainRect = main.getBoundingClientRect();
+        const { minW, maxW } = _getInspectorPaneBounds(mainRect.width);
+        const next = mainRect.right - moveEvt.clientX;
+        const width = Math.max(minW, Math.min(maxW, next));
+        noteInspectorPaneWidth = Math.round(width);
+        panel.style.width = `${noteInspectorPaneWidth}px`;
+        panel.style.minWidth = `${Math.round(minW)}px`;
+        panel.style.maxWidth = `${Math.round(maxW)}px`;
+
+        const st = window._inspectorPaneResizeState;
+        if (st) {
+          st.dragging = true;
+          st.mainRect = mainRect;
+          if (st.handle) st.handle.classList.add('dragging');
+          document.body.classList.add('note-inspector-resizing');
+        }
+      }
+    }
+  };
+
+  const onMouseUp = () => {
+    isMouseDown = false;
+    window.removeEventListener('mousemove', onMouseMove);
+    window.removeEventListener('mouseup', onMouseUp);
+    if (!didDrag) {
+      relatedNotesOpen = true;
+      try { localStorage.setItem('secretaryRelatedNotesOpen', '1'); } catch(err) {}
+      renderInspectorPanel();
+    }
+  };
+
+  window.addEventListener('mousemove', onMouseMove);
+  window.addEventListener('mouseup', onMouseUp);
+}
+
+function openInspectorLinkNotePicker(anchorEl) {
+  openLinkNotePicker(anchorEl);
+}
+
+function openInspectorBlocAssocPicker(anchorEl, eventId) {
+  if (!currentNote?.id || typeof plannerEvents === 'undefined') return;
+  const ev = plannerEvents.find(item => item && item.id === eventId);
+  if (!ev) return;
+  const currentAssociated = (typeof getPlannerEventLinkedNoteIds === 'function')
+    ? getPlannerEventLinkedNoteIds(ev, { includePrimary: false })
+    : [];
+  openLinkNotePicker(anchorEl, {
+    activeNoteId: currentNote.id,
+    excludeNoteIds: [currentNote.id, ...currentAssociated],
+    placeholder: t('editor.inspectorAssocPickerPlaceholder') || 'Search note to associate...',
+    emptyText: t('editor.inspectorAssocPickerEmpty') || 'No note available to associate.',
+    onSelect: async (noteMeta) => {
+      if (typeof setPlannerEventAssociatedNote !== 'function') return;
+      await setPlannerEventAssociatedNote(ev.id, noteMeta.id, true);
+      if (typeof _renderPlannerBlocksForNote === 'function') _renderPlannerBlocksForNote(currentNote.id);
+      await renderInspectorPanel();
+    }
+  });
+}
+
+async function removeInspectorBlocAssocNote(eventId, assocId) {
+  if (typeof setPlannerEventAssociatedNote !== 'function' || !currentNote?.id) return;
+  await setPlannerEventAssociatedNote(eventId, assocId, false);
+  if (typeof _renderPlannerBlocksForNote === 'function') _renderPlannerBlocksForNote(currentNote.id);
+  await renderInspectorPanel();
+}
+
+async function linkifyInspectorUnlinkedMention(notePath) {
+  try {
+    let noteText = (htmlLRUCache.get(notePath)?.text) || (noteContentCache[notePath]?.text);
+    if (!noteText && StorageAPI && StorageAPI.readNoteContent) {
+      const raw = await StorageAPI.readNoteContent(notePath);
+      noteText = typeof raw === 'string' ? raw : (raw?.text || '');
+    }
+    if (noteText && currentNote?.title) {
+      const escapeReg = str => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(noteText, 'text/html');
+      const mainEl = doc.querySelector('main') || doc.body;
+
+      let modified = false;
+      const textNodes = [];
+      const walk = node => {
+        if (node.nodeType === Node.TEXT_NODE) {
+          if (node.parentNode && !['SCRIPT', 'STYLE', 'A', 'CODE', 'PRE'].includes(node.parentNode.tagName)) {
+            textNodes.push(node);
+          }
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+          Array.from(node.childNodes).forEach(walk);
+        }
+      };
+      walk(mainEl);
+
+      const regex = new RegExp(`(^|[^[\\w])(${escapeReg(currentNote.title)})(?=[^\\]\\w]|$)`, 'i');
+      for (const tNode of textNodes) {
+        if (regex.test(tNode.nodeValue)) {
+          tNode.nodeValue = tNode.nodeValue.replace(regex, `$1[[${currentNote.title}]]`);
+          modified = true;
+          break;
+        }
+      }
+
+      if (modified) {
+        const nextText = doc.documentElement.outerHTML;
+        await StorageAPI.writeNoteContent(notePath, nextText);
+        if (noteContentCache[notePath]) noteContentCache[notePath].text = nextText;
+        toast(t('editor.mentionLinkified') || 'Mention linked successfully!');
+        if (typeof rebuildNoteGraphIndex === 'function') await rebuildNoteGraphIndex();
+        if (typeof renderInspectorPanel === 'function') await renderInspectorPanel();
+      }
+    }
+  } catch (err) {
+    console.warn('Could not linkify mention', err);
+  }
+}
+
+async function completeInspectorLinkedTodo(todoId) {
+  const todo = (todosManifest || []).find(item => item && item.id === todoId);
+  if (!todo) return;
+  changeTodoPriority(todo.id, 'Done');
+  await saveTodosManifest();
+
+  const ta = document.getElementById('edit-textarea');
+  if (ta) {
+    const isRich = ta.contentEditable === 'true';
+    if (isRich) {
+      const marker = ta.querySelector(`[data-todo-id="${todo.id}"]`);
+      if (marker) {
+        marker.setAttribute('data-todo-priority', 'Done');
+        marker.removeAttribute('data-todo-status');
+        marker.classList.add('note-todo-done');
+        marker.classList.remove('note-todo-wip');
+      }
+    } else {
+      ta.value = patchNoteSpanInText(ta.value, todo.id, {
+        setAttr: {
+          'data-todo-priority': 'Done',
+          'data-todo-original-priority': todo.originalPriority || todo.priority || '',
+          'data-todo-status': todo.status || ''
+        },
+        addClass: ['note-todo-done']
+      });
+    }
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  syncPreview();
+  if (typeof renderBoard === 'function') renderBoard();
+  await renderInspectorPanel();
+  toast(t('common.todoMarkedDone'));
+}
+
+function updateInspectorAiSuggestionAssignee(idx, nextAssigneeId) {
+  if (typeof window.setAiSuggestionAssignee !== 'function') return;
+  const assigneeLabel = (typeof getColleagueLabelById === 'function')
+    ? getColleagueLabelById(nextAssigneeId || '', nextAssigneeId || '')
+    : (nextAssigneeId || '');
+  window.setAiSuggestionAssignee(idx, assigneeLabel || '');
+  toast(t('editor.delegationUpdatedOnProposal'));
+}
+
+async function updateInspectorLinkedTodoOwner(todoId, nextOwnerId) {
+  const todo = (todosManifest || []).find(item => item && item.id === todoId);
+  if (!todo) return;
+  const targetOwnerId = String(nextOwnerId || '').trim() || 'me';
+  if ((todo.ownerId || todo.owner || 'me') === targetOwnerId) return;
+  todo.ownerId = targetOwnerId;
+  todo.owner = (typeof getColleagueLabelById === 'function')
+    ? getColleagueLabelById(targetOwnerId, targetOwnerId)
+    : targetOwnerId;
+  todo.modified = new Date().toISOString().slice(0, 10);
+  if (typeof saveTodosManifest === 'function') await saveTodosManifest();
+  if (typeof renderBoard === 'function') renderBoard();
+  toast(t('editor.todoDelegationSaved'));
+}
+
+if (typeof window !== 'undefined') {
+  window._applyInspectorPaneWidth = _applyInspectorPaneWidth;
+  window._initInspectorPaneResizeHandle = _initInspectorPaneResizeHandle;
+  window.toggleNoteInspectorCollapsed = toggleNoteInspectorCollapsed;
+  window.expandNoteInspectorFromDrag = expandNoteInspectorFromDrag;
+  window.openInspectorLinkNotePicker = openInspectorLinkNotePicker;
+  window.openInspectorBlocAssocPicker = openInspectorBlocAssocPicker;
+  window.removeInspectorBlocAssocNote = removeInspectorBlocAssocNote;
+  window.linkifyInspectorUnlinkedMention = linkifyInspectorUnlinkedMention;
+  window.completeInspectorLinkedTodo = completeInspectorLinkedTodo;
+  window.updateInspectorAiSuggestionAssignee = updateInspectorAiSuggestionAssignee;
+  window.updateInspectorLinkedTodoOwner = updateInspectorLinkedTodoOwner;
+}
+
+async function _buildInspectorStatePayload(currentNoteId, aiEnabled, isCollapsed) {
+  const activeTab = (activeInspectorTab === 'B' || activeInspectorTab === 'C') ? activeInspectorTab : 'A';
+  const payload = {
+    synced: true,
+    visible: !!currentNote,
+    collapsed: !!isCollapsed,
+    currentNoteId: currentNoteId || '',
+    activeTab,
+    aiEnabled: !!aiEnabled,
+    blocAssocStatus: 'empty',
+    blocAssocEvents: [],
+    backlinks: [],
+    outgoingMentions: [],
+    unlinkedMentions: [],
+    pastSeriesNotes: [],
+    similarNotes: [],
+    showDecisionPicker: !!showDecisionPicker,
+    decisionPickerQuery: decisionPickerQuery || '',
+    decisionOptions: [],
+    isDecisionMetadataLoading: false,
+    activeDecisions: [],
+    supersededDecisions: [],
+    aiTodoSuggestions: [],
+    linkedTodos: [],
+    collaboratorGroups: [],
+    knownCollaborators: [],
+  };
+
+  if (!currentNote || isCollapsed) {
+    return payload;
+  }
+
+  const curManifest = (typeof manifest !== 'undefined' && Array.isArray(manifest))
+    ? manifest
+    : ((typeof window !== 'undefined' && Array.isArray(window.manifest)) ? window.manifest : []);
+
+  if (activeTab === 'A') {
+    if (currentNote.id) {
+      if (!Array.isArray(plannerEvents) || (typeof plannerLoadState !== 'undefined' && (plannerLoadState === 'loading' || plannerLoadState === 'idle'))) {
+        payload.blocAssocStatus = 'loading';
+      } else {
+        const primaryEvents = plannerEvents
+          .filter(ev => ev && String(ev.noteId || '').trim() === String(currentNote.id || '').trim())
+          .sort((a, b) => {
+            const d = String(a.date || '').localeCompare(String(b.date || ''));
+            return d !== 0 ? d : String(a.startTime || '').localeCompare(String(b.startTime || ''));
+          });
+        payload.blocAssocStatus = primaryEvents.length ? 'ready' : 'empty';
+        payload.blocAssocEvents = primaryEvents.map(ev => {
+          const typeLabel = t(`planner.${String(ev.type || '').toLowerCase()}`) || String(ev.type || 'bloc');
+          const assocIds = (typeof getPlannerEventLinkedNoteIds === 'function')
+            ? getPlannerEventLinkedNoteIds(ev, { includePrimary: false }).filter(id => String(id || '').trim() !== String(currentNote.id || '').trim())
+            : [];
+          return {
+            id: ev.id,
+            headerText: `${ev.date || ''} ${ev.startTime || ''}-${ev.endTime || ''} · ${typeLabel}`,
+            associatedNotes: assocIds.map(assocId => {
+              const noteMeta = curManifest.find(n => String(n?.id || '').trim() === String(assocId || '').trim());
+              return { id: assocId, title: noteMeta?.title || assocId, path: noteMeta?.path || '' };
+            }),
+          };
+        });
+      }
+    }
+
+    try {
+      const backlinks = await getBacklinksForNote(currentNote);
+      payload.backlinks = backlinks.map(n => ({ title: n.title || '', path: n.path || '', date: n.date || '' }));
+    } catch (e) { console.warn(e); }
+
+    const ta = document.getElementById('edit-textarea');
+    const textVal = ta ? (ta.contentEditable === 'true' ? ta.textContent : ta.value) : (currentNote.mainHTML || '');
+    const outgoingMatches = [];
+    const wikiLinkRegex = /\[\[([^\]]+)\]\]/g;
+    let match;
+    while ((match = wikiLinkRegex.exec(textVal)) !== null) {
+      outgoingMatches.push(match[1].trim());
+    }
+    if (ta && ta.querySelectorAll) {
+      ta.querySelectorAll('.note-link, .wiki-link, a[data-note-path], a[data-note-id]').forEach(a => {
+        const id = a.getAttribute('data-note-id');
+        const path = a.getAttribute('data-note-path');
+        const resolved = (id ? curManifest.find(n => n.id === id) : null) || (path ? curManifest.find(n => n.path === path) : null);
+        const title = resolved?.title || a.textContent.replace(/^📝\s*/, '').trim();
+        if (title) outgoingMatches.push(title);
+      });
+    }
+    payload.outgoingMentions = Array.from(new Set(outgoingMatches)).map(title => {
+      const found = curManifest.find(n => (n.title || '').toLowerCase() === title.toLowerCase());
+      return { title, path: found?.path || null };
+    });
+
+    try {
+      if (typeof getUnlinkedMentionsForNote === 'function') {
+        const unlinked = await getUnlinkedMentionsForNote(currentNote);
+        payload.unlinkedMentions = unlinked.map(({ note: mNote, snippet }) => ({
+          title: mNote?.title || '',
+          path: mNote?.path || '',
+          snippet: snippet || '',
+        }));
+      }
+    } catch (e) { console.warn('Could not compute unlinked mentions', e); }
+
+    try {
+      const pastSeries = getPastSeriesNotesForNote(currentNote);
+      payload.pastSeriesNotes = pastSeries.map(n => ({ title: n.title || '', path: n.path || '', date: n.date || '' }));
+    } catch (e) { console.warn(e); }
+
+    try {
+      const similar = getNotesSharingTags(currentNote);
+      payload.similarNotes = similar.map(n => ({ title: n.title || '', path: n.path || '', date: n.date || '' }));
+    } catch (e) { console.warn(e); }
+  } else if (activeTab === 'B') {
+    const activeMajor = (currentNote.major_topic_tags || [])[0];
+    const decisionMetadataReady = (typeof isNoteDecisionMetadataReady === 'function')
+      ? isNoteDecisionMetadataReady(currentNote)
+      : false;
+    const isDecisionMetadataLoading = !decisionMetadataReady && !!metadataHydrationProgress?.running;
+    const noteDecisionSource = (decisionMetadataReady && typeof getMetadataDecisionEntriesForNote === 'function')
+      ? getMetadataDecisionEntriesForNote(currentNote)
+      : [];
+    const majorDecisionSource = (decisionMetadataReady && typeof getMetadataDecisionEntriesForMajor === 'function')
+      ? getMetadataDecisionEntriesForMajor(activeMajor)
+      : [];
+    const decisionSource = (() => {
+      if (!(decisionMetadataReady && typeof getMetadataDecisionEntriesForNote === 'function')) {
+        return isDecisionMetadataLoading ? [] : decisionsList;
+      }
+      const seen = new Set();
+      const merged = [];
+      for (const d of [...noteDecisionSource, ...majorDecisionSource]) {
+        const key = `${d.status || 'active'}::${d.notePath || ''}::${d.text || ''}::${d.isLinked ? '1' : '0'}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        merged.push(d);
+      }
+      return merged;
+    })();
+
+    const query = (decisionPickerQuery || '').toLowerCase().trim();
+    let optionsList = decisionSource;
+    if (showDecisionPicker) {
+      if (decisionMetadataReady && typeof searchMetadataDecisionEntries === 'function') {
+        optionsList = query
+          ? searchMetadataDecisionEntries(query, { major: activeMajor })
+          : (activeMajor ? getMetadataDecisionEntriesForMajor(activeMajor) : getAllMetadataDecisionEntries());
+      } else if (query) {
+        optionsList = decisionSource.filter(d => d.text.toLowerCase().includes(query) || d.noteTitle.toLowerCase().includes(query));
+      }
+      payload.decisionOptions = optionsList.map(d => ({
+        text: d.text || '',
+        notePath: d.notePath || '',
+        noteTitle: d.noteTitle || '',
+        date: d.date || '',
+        status: d.status || 'active',
+      }));
+    }
+
+    const filterNoteOrMajor = (d, expectedStatus) => {
+      if (d.status !== expectedStatus) return false;
+      const isFromCurrentNote = (currentNote.id && d.noteId === currentNote.id) || (currentNote.path && d.notePath === currentNote.path);
+      const hasSameMajor = (currentNote.major_topic_tags || []).some(major =>
+        (d.major_topic_tags || []).map(x => x.toLowerCase()).includes(major.toLowerCase())
+      );
+      return isFromCurrentNote || hasSameMajor;
+    };
+
+    payload.isDecisionMetadataLoading = isDecisionMetadataLoading;
+    payload.activeDecisions = decisionSource
+      .filter(d => filterNoteOrMajor(d, 'active'))
+      .map(d => ({ text: d.text || '', notePath: d.notePath || '', noteTitle: d.noteTitle || '', date: d.date || '', status: 'active' }));
+    payload.supersededDecisions = decisionSource
+      .filter(d => filterNoteOrMajor(d, 'superseded'))
+      .map(d => ({ text: d.text || '', notePath: d.notePath || '', noteTitle: d.noteTitle || '', date: d.date || '', status: 'superseded' }));
+  } else if (activeTab === 'C') {
+    const aiSuggestions = Array.isArray(window._lastLLMSuggestions) ? window._lastLLMSuggestions : [];
+    const aiStates = Array.isArray(window._lastLLMProposalStates) ? window._lastLLMProposalStates : [];
+    payload.aiTodoSuggestions = aiSuggestions
+      .map((item, idx) => ({ item, idx, state: aiStates[idx] || 'pending' }))
+      .filter(entry => entry.item?.action === 'create_todo' && entry.state !== 'rejected')
+      .map(({ item, idx, state }) => ({
+        idx,
+        title: String(item?.properties?.title || t('common.untitled') || 'Untitled').trim(),
+        priority: item?.properties?.priority || 'Medium',
+        state,
+        assignee: item?.properties?.assignee || '',
+      }));
+
+    const linkedTodos = (todosManifest || [])
+      .filter(todo => todo && todo.priority !== 'Done' && todo.noteId === currentNote?.id)
+      .sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
+    payload.linkedTodos = linkedTodos.map(todo => ({
+      id: todo.id,
+      title: String(todo.title || '').trim() || (t('common.untitled') || 'Untitled'),
+      priority: todo.priority || 'Medium',
+      owner: todo.ownerId || todo.owner || 'me',
+    }));
+
+    const knownCollaborators = typeof getAllKnownCollaboratorNames === 'function'
+      ? getAllKnownCollaboratorNames()
+      : (typeof collaboratorsMap !== 'undefined' ? Object.keys(collaboratorsMap) : []);
+    const knownByKey = new Map(knownCollaborators.map(name => [String(name || '').trim().toLowerCase(), name]));
+    const resolveCollaboratorName = (name) => {
+      const clean = String(name || '').trim();
+      if (!clean || isUserCollaborator(clean)) return '';
+      const lower = clean.toLowerCase();
+      if (knownByKey.has(lower)) return knownByKey.get(lower);
+      if (typeof getCollaboratorDisplayName === 'function') return getCollaboratorDisplayName(clean);
+      return clean.charAt(0).toUpperCase() + clean.slice(1);
+    };
+
+    const noteCollaborators = new Set();
+    (currentNote.topic_tags || []).forEach(tag => {
+      const matched = resolveCollaboratorName(tag);
+      if (matched) noteCollaborators.add(matched);
+    });
+    if (typeof plannerEvents !== 'undefined') {
+      plannerEvents
+        .filter(e => e.noteId === currentNote.id && ((e.type || '').toLowerCase() === 'call' || (e.type || '').toLowerCase() === 'sync'))
+        .forEach(evt => {
+          if (evt.collaborators && Array.isArray(evt.collaborators)) {
+            evt.collaborators.forEach(collab => {
+              const matched = resolveCollaboratorName(collab);
+              if (matched) noteCollaborators.add(matched);
+            });
+          }
+        });
+    }
+
+    payload.collaboratorGroups = Array.from(noteCollaborators).map(tag => ({
+      name: tag,
+      tasks: (todosManifest || [])
+        .filter(item => item.priority !== 'Done' && item.owner && item.owner.trim().toLowerCase() === tag.toLowerCase())
+        .map(task => ({ id: task.id, title: task.title || '', priority: task.priority || 'Medium' })),
+    }));
+    payload.knownCollaborators = knownCollaborators
+      .filter(name => !isUserCollaborator(name))
+      .sort()
+      .map(name => {
+        const color = colorForGroup(name);
+        return { name, bg: color.bg, text: color.text };
+      });
+  }
+
+  return payload;
+}
+
+async function renderInspectorPanel() {
+  const inspectorBridge = typeof window !== 'undefined' ? window.__secretaryNoteInspectorBridge : null;
+  const panel = document.getElementById('overlay-right-panel');
+  if (!panel && !(inspectorBridge && typeof inspectorBridge.syncState === 'function')) return;
 
   const currentNoteId = currentNote ? currentNote.id : null;
   const aiEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
+
+  if (typeof unmountAiLane === 'function') {
+    unmountAiLane();
+  }
+
+  if (inspectorBridge && typeof inspectorBridge.syncState === 'function') {
+    const isCollapsed = !relatedNotesOpen;
+    const payload = await _buildInspectorStatePayload(currentNoteId, aiEnabled, isCollapsed);
+    inspectorBridge.syncState(payload);
+    return;
+  }
+
   const isCollapsed = panel.classList.contains('collapsed') || !relatedNotesOpen;
 
   panel.dataset.currentNoteId = currentNoteId || '';
   panel.dataset.activeTab = activeInspectorTab || '';
   panel.dataset.aiEnabled = String(aiEnabled);
-
-  if (typeof unmountAiLane === 'function') {
-    unmountAiLane();
-  }
 
   panel.innerHTML = '';
   if (!currentNote) {

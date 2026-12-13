@@ -722,6 +722,105 @@ export interface AttachContextBridgeApi {
   close: () => void;
 }
 
+export interface NoteInspectorAssocNoteItem {
+  id: string;
+  title: string;
+  path: string;
+}
+
+export interface NoteInspectorBlocAssocEventItem {
+  id: string;
+  headerText: string;
+  associatedNotes: NoteInspectorAssocNoteItem[];
+}
+
+export interface NoteInspectorNoteLinkItem {
+  title: string;
+  path: string;
+  date: string;
+}
+
+export interface NoteInspectorOutgoingMentionItem {
+  title: string;
+  path: string | null;
+}
+
+export interface NoteInspectorUnlinkedMentionItem {
+  title: string;
+  path: string;
+  snippet: string;
+}
+
+export interface NoteInspectorDecisionItem {
+  text: string;
+  notePath: string;
+  noteTitle: string;
+  date: string;
+  status: string;
+}
+
+export interface NoteInspectorAiTodoProposalItem {
+  idx: number;
+  title: string;
+  priority: string;
+  state: string;
+  assignee: string;
+}
+
+export interface NoteInspectorLinkedTodoItem {
+  id: string;
+  title: string;
+  priority: string;
+  owner: string;
+}
+
+export interface NoteInspectorCollabGroup {
+  name: string;
+  tasks: Array<{
+    id: string;
+    title: string;
+    priority: string;
+  }>;
+}
+
+export interface NoteInspectorKnownCollab {
+  name: string;
+  bg: string;
+  text: string;
+}
+
+export type NoteInspectorTabId = 'A' | 'B' | 'C';
+
+export interface NoteInspectorState {
+  synced: boolean;
+  visible: boolean;
+  collapsed: boolean;
+  currentNoteId: string;
+  activeTab: NoteInspectorTabId;
+  aiEnabled: boolean;
+  blocAssocStatus: 'loading' | 'empty' | 'ready';
+  blocAssocEvents: NoteInspectorBlocAssocEventItem[];
+  backlinks: NoteInspectorNoteLinkItem[];
+  outgoingMentions: NoteInspectorOutgoingMentionItem[];
+  unlinkedMentions: NoteInspectorUnlinkedMentionItem[];
+  pastSeriesNotes: NoteInspectorNoteLinkItem[];
+  similarNotes: NoteInspectorNoteLinkItem[];
+  showDecisionPicker: boolean;
+  decisionPickerQuery: string;
+  decisionOptions: NoteInspectorDecisionItem[];
+  isDecisionMetadataLoading: boolean;
+  activeDecisions: NoteInspectorDecisionItem[];
+  supersededDecisions: NoteInspectorDecisionItem[];
+  aiTodoSuggestions: NoteInspectorAiTodoProposalItem[];
+  linkedTodos: NoteInspectorLinkedTodoItem[];
+  collaboratorGroups: NoteInspectorCollabGroup[];
+  knownCollaborators: NoteInspectorKnownCollab[];
+}
+
+export interface NoteInspectorBridgeApi {
+  syncState: (next: NoteInspectorState) => void;
+}
+
 export interface InlineCorrectionMenuPayload {
   cardIdx: number;
   annotation?: string;
@@ -1144,6 +1243,35 @@ declare global {
     focusNoteImageFromStrip?: (item: NoteImageStripItem) => void;
     removeNoteImageFromStrip?: (item: NoteImageStripItem) => void;
     renderLatexInElement?: (el: HTMLElement) => void;
+    toggleNoteInspectorCollapsed?: () => void;
+    expandNoteInspectorFromDrag?: (event: unknown) => void;
+    switchInspectorTab?: (tab: NoteInspectorTabId | string) => void;
+    openInspectorLinkNotePicker?: (anchorEl: HTMLElement | null) => void;
+    openInspectorBlocAssocPicker?: (anchorEl: HTMLElement | null, eventId: string) => void;
+    removeInspectorBlocAssocNote?: (eventId: string, assocId: string) => Promise<void> | void;
+    createNoteFromBacklink?: (title: string) => void;
+    linkifyInspectorUnlinkedMention?: (notePath: string) => Promise<void> | void;
+    toggleDecisionPicker?: () => void;
+    updateDecisionPickerQuery?: (query: string) => void;
+    linkDecisionAction?: (notePath: string, decisionText: string, actionType: 'replace' | 'reference' | string) => Promise<void> | void;
+    completeInspectorLinkedTodo?: (todoId: string) => Promise<void> | void;
+    updateInspectorAiSuggestionAssignee?: (idx: number, nextAssigneeId: string) => void;
+    updateInspectorLinkedTodoOwner?: (todoId: string, nextOwnerId: string) => Promise<void> | void;
+    convertToSyncCall?: (collaboratorName: string) => Promise<void> | void;
+    openTodoOverlay?: (todoId: string) => void;
+    populateCollaboratorPicker?: (
+      pickerId: string,
+      currentOwner: string,
+      options?: {
+        allowEmpty?: boolean;
+        includeMe?: boolean;
+        createOnType?: boolean;
+        onChange?: (nextOwnerId: string) => void;
+      },
+    ) => void;
+    _applyInspectorPaneWidth?: () => void;
+    _initInspectorPaneResizeHandle?: () => void;
+    initCardPreviews?: () => void;
     deleteTodoFromOverlay?: () => void;
     openTodoMergePanel?: () => void;
     closeTodoMergePanel?: () => void;
@@ -1244,6 +1372,7 @@ declare global {
     __secretaryWorkspaceBoardBridge?: WorkspaceBoardBridgeApi;
     __secretaryChatPanelBridge?: ChatPanelBridgeApi;
     __secretaryNoteEditorBridge?: NoteEditorBridgeApi;
+    __secretaryNoteInspectorBridge?: NoteInspectorBridgeApi;
     __secretaryAttachContextBridge?: AttachContextBridgeApi;
     __secretaryUncertaintyPopoverBridge?: UncertaintyPopoverBridgeApi;
     __secretaryRefactorModalBridge?: RefactorModalBridgeApi;
