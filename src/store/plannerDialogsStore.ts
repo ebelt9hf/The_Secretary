@@ -7,6 +7,7 @@ import type {
   PlannerProgressPayload,
   PlannerProgressUpdatePayload,
   PlannerScopeChoice,
+  PlannerSeriesModalPayload,
 } from '../types/secretary';
 
 export interface PlannerProgressState {
@@ -40,6 +41,7 @@ export interface PlannerDialogsSnapshot {
   autoBalance: (PlannerAutoBalanceOpenPayload & { requestId: number }) | null;
   moreDropdown: (PlannerMoreDropdownPayload & { requestId: number }) | null;
   continueWork: (PlannerContinueWorkPayload & { requestId: number }) | null;
+  seriesModal: (PlannerSeriesModalPayload & { requestId: number }) | null;
 }
 
 const DEFAULT_PROGRESS: PlannerProgressState = {
@@ -59,6 +61,7 @@ let snapshot: PlannerDialogsSnapshot = {
   autoBalance: null,
   moreDropdown: null,
   continueWork: null,
+  seriesModal: null,
 };
 
 const listeners = new Set<() => void>();
@@ -270,6 +273,26 @@ export function closePlannerContinueWorkStore(): void {
   emit();
 }
 
+export function openPlannerSeriesModalStore(payload: PlannerSeriesModalPayload): void {
+  snapshot = {
+    ...snapshot,
+    seriesModal: {
+      ...payload,
+      requestId: nextRequestId++,
+    },
+  };
+  emit();
+}
+
+export function closePlannerSeriesModalStore(): void {
+  if (!snapshot.seriesModal) return;
+  snapshot = {
+    ...snapshot,
+    seriesModal: null,
+  };
+  emit();
+}
+
 export function resetPlannerDialogsStore(): void {
   if (snapshot.scopePrompt) {
     snapshot.scopePrompt.resolve(null);
@@ -285,6 +308,7 @@ export function resetPlannerDialogsStore(): void {
     autoBalance: null,
     moreDropdown: null,
     continueWork: null,
+    seriesModal: null,
   };
   emit();
 }

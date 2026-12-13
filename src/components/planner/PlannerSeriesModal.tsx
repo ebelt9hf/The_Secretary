@@ -1,0 +1,1179 @@
+import React, { useEffect, useRef } from 'react';
+import { useI18n } from '../../bridge/useI18n';
+import type { PlannerSeriesModalPayload } from '../../types/secretary';
+import {
+  AlertTriangleIcon,
+  CalendarIcon,
+  CheckIcon,
+  ClockIcon,
+  CloseIcon,
+  DocIcon,
+  PlusIcon,
+  RefreshIcon,
+  SettingsIcon,
+  TrashIcon,
+  UsersIcon,
+} from '../ui/Icons';
+
+function TagSmallIcon({ size = 15 }: { size?: number }): React.ReactElement {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+      <line x1="7" y1="7" x2="7.01" y2="7" />
+    </svg>
+  );
+}
+
+function GlobeIcon(): React.ReactElement {
+  return (
+    <svg
+      width={15}
+      height={15}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <line x1="2" y1="12" x2="22" y2="12" />
+      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+    </svg>
+  );
+}
+
+function SaveDiskIcon(): React.ReactElement {
+  return (
+    <svg
+      width={14}
+      height={14}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+      <polyline points="17 21 17 13 7 13 7 21" />
+      <polyline points="7 3 7 8 15 8" />
+    </svg>
+  );
+}
+
+interface PlannerSeriesModalProps {
+  payload: PlannerSeriesModalPayload & { requestId: number };
+  onClose: () => void;
+}
+
+const SCOPE_DIMENSIONS = [
+  { key: 'title', labelKey: 'planner.titleAndType', fallback: 'Title & Type' },
+  { key: 'schedule', labelKey: 'planner.seriesScheduleSettings', fallback: 'Schedule' },
+  { key: 'tags', labelKey: 'planner.tags', fallback: 'Tags' },
+  { key: 'collab', labelKey: 'planner.collaborators', fallback: 'Participants' },
+  { key: 'template', labelKey: 'planner.meetingNoteLayout', fallback: 'Layout' },
+] as const;
+
+/**
+ * Full-featured Recurring Series editor modal hosted via `PlannerDialogsHost`.
+ * Preserves `#ps-*` element IDs and unmanaged inputs/selects so imperative planner
+ * series helpers read and sync DOM state seamlessly.
+ */
+export function PlannerSeriesModal({
+  payload,
+  onClose,
+}: PlannerSeriesModalProps): React.ReactElement {
+  const { t } = useI18n();
+  const overlayRef = useRef<HTMLDivElement | null>(null);
+
+  const requestClose = (): void => {
+    if (window.closePlannerSeriesModal) {
+      window.closePlannerSeriesModal();
+    } else {
+      onClose();
+    }
+  };
+
+  useEffect(() => {
+    const el = overlayRef.current;
+    const unmountCleanup = el ? payload.onMount?.(el) : undefined;
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        requestClose();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (typeof unmountCleanup === 'function') {
+        unmountCleanup();
+      }
+    };
+  }, [payload]);
+
+  return (
+    <div
+      ref={overlayRef}
+      id="planner-series-modal"
+      className="planner-series-modal-overlay active"
+      data-react-planner-series-modal="true"
+    >
+      <div
+        className="planner-series-modal-box"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ps-modal-title"
+      >
+        <div className="planner-series-modal-header">
+          <div className="planner-series-modal-header-left">
+            <h2 className="planner-series-modal-title" id="ps-modal-title">
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <RefreshIcon size={18} />
+                <span>{t('planner.editSeriesTitle', 'Edit Recurring Series')}</span>
+              </span>
+            </h2>
+            <span className="planner-series-rule-badge" id="ps-rule-badge">
+              {payload.ruleSummaryText}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="btn-icon"
+            onClick={requestClose}
+            title={t('common.closeTooltip', 'Close dialog')}
+            aria-label={t('common.closeTooltip', 'Close dialog')}
+            style={{
+              border: 'none',
+              background: 'transparent',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '4px',
+            }}
+          >
+            <CloseIcon size={14} />
+          </button>
+        </div>
+
+        <div className="planner-series-modal-body">
+          <div className="planner-series-settings-pane">
+            <div
+              style={{
+                fontWeight: 700,
+                fontSize: '0.95rem',
+                color: 'var(--accent)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+              }}
+            >
+              <SettingsIcon size={15} />
+              <span>{t('planner.seriesPropertiesSettings', 'Series Details')}</span>
+            </div>
+
+            <div className="field-row">
+              <label htmlFor="ps-title" className="field-label">
+                {t('planner.title', 'Title')}
+              </label>
+              <input
+                type="text"
+                id="ps-title"
+                name="ps-title"
+                className="field-input"
+                defaultValue={payload.baseTitle}
+                placeholder={t('planner.eventTitlePlaceholder', 'Series title…')}
+                title={t('planner.titleTooltip', 'Enter title for this scheduled block')}
+              />
+            </div>
+
+            <div className="field-row">
+              <label htmlFor="ps-type" className="field-label">
+                {t('planner.type', 'Type')}
+              </label>
+              <select
+                id="ps-type"
+                name="ps-type"
+                className="field-input"
+                defaultValue={payload.baseType}
+                title={t('planner.typeTooltip', 'Select the event type for this series')}
+              >
+                <option value="call">{t('planner.call', 'Call')}</option>
+                <option value="sync">{t('planner.sync', 'Sync')}</option>
+                <option value="work">{t('planner.work', 'Work')}</option>
+                <option value="custom">{t('planner.custom', 'Custom')}</option>
+                <option value="ooo">{t('planner.ooo', 'Out of Office')}</option>
+              </select>
+            </div>
+
+            <div
+              style={{
+                fontWeight: 700,
+                fontSize: '0.88rem',
+                color: 'var(--text)',
+                marginTop: '0.4rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+              }}
+            >
+              <ClockIcon size={15} />
+              <span>{t('planner.seriesScheduleSettings', 'Schedule & Timing')}</span>
+            </div>
+
+            <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', width: '100%' }}>
+              <div style={{ flex: 1, minWidth: '100px' }}>
+                <label
+                  htmlFor="ps-start-time"
+                  className="field-label"
+                  style={{ fontSize: '0.78rem' }}
+                >
+                  {t('planner.startTime', 'Start')}
+                </label>
+                <input
+                  type="time"
+                  id="ps-start-time"
+                  name="ps-start-time"
+                  className="field-input"
+                  defaultValue={payload.baseStartTime}
+                  title={t('planner.startTimeTooltip', 'Set the start time for this block')}
+                  onInput={() => window._plannerSeriesSyncDuration?.()}
+                  style={{ width: '100%' }}
+                />
+              </div>
+
+              <div style={{ flex: 1, minWidth: '100px' }}>
+                <label
+                  htmlFor="ps-duration"
+                  className="field-label"
+                  style={{ fontSize: '0.78rem' }}
+                >
+                  {t('planner.durationLabel', 'Duration')}
+                </label>
+                <select
+                  id="ps-duration"
+                  name="ps-duration"
+                  className="field-input"
+                  defaultValue={payload.isCustomDur ? 'custom' : String(payload.baseDuration)}
+                  title={t('planner.durationTooltip', 'Select duration for this block')}
+                  onInput={() => window._plannerSeriesSyncEndFromDuration?.()}
+                  onChange={() => window._plannerSeriesSyncEndFromDuration?.()}
+                  style={{ width: '100%' }}
+                >
+                  <option value="15">{t('planner.duration15m', '15 min')}</option>
+                  <option value="30">{t('planner.duration30m', '30 min')}</option>
+                  <option value="45">{t('planner.duration45m', '45 min')}</option>
+                  <option value="60">{t('planner.duration1h', '1 h')}</option>
+                  <option value="90">{t('planner.duration1h30m', '1 h 30')}</option>
+                  <option value="120">{t('planner.duration2h', '2 h')}</option>
+                  <option value="180">{t('planner.duration3h', '3 h')}</option>
+                  <option value="custom">{t('planner.customEndTime', 'Custom end time')}</option>
+                </select>
+              </div>
+
+              <div
+                id="ps-end-time-field"
+                style={{
+                  flex: 1,
+                  minWidth: '100px',
+                  display: payload.isCustomDur ? 'block' : 'none',
+                }}
+              >
+                <label
+                  htmlFor="ps-end-time"
+                  className="field-label"
+                  style={{ fontSize: '0.78rem' }}
+                >
+                  {t('planner.endTime', 'End')}
+                </label>
+                <input
+                  type="time"
+                  id="ps-end-time"
+                  name="ps-end-time"
+                  className="field-input"
+                  defaultValue={payload.baseEndTime}
+                  title={t('planner.endTimeTooltip', 'Set the end time for this block')}
+                  onInput={() => window._plannerSeriesSyncDurationFromEnd?.()}
+                  style={{ width: '100%' }}
+                />
+              </div>
+            </div>
+
+            <div
+              style={{
+                background: 'var(--card-bg-alt)',
+                padding: '0.65rem 0.75rem',
+                borderRadius: 'var(--radius-sm, 6px)',
+                border: '1px solid var(--card-border)',
+                marginTop: '0.35rem',
+              }}
+            >
+              <div
+                style={{
+                  fontWeight: 700,
+                  fontSize: '0.85rem',
+                  color: 'var(--text)',
+                  marginBottom: '0.45rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
+              >
+                <RefreshIcon size={15} />
+                <span>{t('planner.seriesRecurrenceSettings', 'Series Recurrence')}</span>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  flexWrap: 'wrap',
+                  marginBottom: '0.45rem',
+                }}
+              >
+                <label htmlFor="ps-recurrence-interval" style={{ fontSize: '0.8rem' }}>
+                  {t('planner.repeatLabel', 'Every')}
+                </label>
+                <input
+                  type="number"
+                  id="ps-recurrence-interval"
+                  name="ps-recurrence-interval"
+                  defaultValue={payload.baseInterval}
+                  min={1}
+                  max={99}
+                  className="field-input"
+                  onInput={() => window._updatePlannerSeriesRuleBadge?.()}
+                  style={{ width: '55px', textAlign: 'center' }}
+                  title={t('planner.repeatLabel', 'Repeat interval')}
+                />
+                <select
+                  id="ps-recurrence-unit"
+                  name="ps-recurrence-unit"
+                  className="field-input"
+                  defaultValue={payload.baseUnit}
+                  onChange={(e) => window._togglePlannerRecurrenceUnit?.(e.target.value, 'ps')}
+                  style={{ width: '105px' }}
+                  title={t('planner.everyLabel', 'Repeat unit')}
+                >
+                  <option value="day">{t('planner.dayLabel', 'day(s)')}</option>
+                  <option value="week">{t('planner.weekLabel', 'week(s)')}</option>
+                  <option value="month">{t('planner.monthLabel', 'month(s)')}</option>
+                  <option value="year">{t('planner.yearLabel', 'year(s)')}</option>
+                </select>
+              </div>
+
+              <div
+                id="ps-recurrence-daily-wrap"
+                style={{
+                  display: payload.baseUnit === 'day' ? 'flex' : 'none',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  marginBottom: '0.45rem',
+                }}
+              >
+                <label
+                  htmlFor="ps-recurrence-workdays-only"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
+                  title={t('planner.repeatWorkdaysOnlyTooltip', 'Repeat only Monday through Friday')}
+                >
+                  <input
+                    type="checkbox"
+                    id="ps-recurrence-workdays-only"
+                    name="ps-recurrence-workdays-only"
+                    defaultChecked={payload.workdaysOnly}
+                    onChange={() => window._updatePlannerSeriesRuleBadge?.()}
+                    style={{ accentColor: 'var(--accent)' }}
+                  />
+                  <span style={{ fontSize: '0.8rem' }}>
+                    {t('planner.repeatWorkdaysOnly', 'Workdays only (Mon-Fri)')}
+                  </span>
+                </label>
+              </div>
+
+              <div
+                id="ps-recurrence-weekly-wrap"
+                style={{
+                  display: payload.baseUnit === 'week' ? 'flex' : 'none',
+                  flexDirection: 'column',
+                  gap: '0.3rem',
+                  marginBottom: '0.45rem',
+                }}
+              >
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  {t('planner.repeatDaysLabel', 'Repeat on')}:
+                </span>
+                <div
+                  id="ps-recurrence-weekdays"
+                  style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}
+                >
+                  {payload.weekdays.map((d) => (
+                    <button
+                      key={d.day}
+                      type="button"
+                      className={`btn btn-sm planner-weekday-pill ${d.selected ? 'active' : ''}`}
+                      data-day={d.day}
+                      onClick={(e) => window._togglePlannerWeekdayPill?.(e.currentTarget)}
+                      title={`${t('planner.weekdayToggleTooltip', 'Toggle weekday')}: ${t(
+                        d.fullKey,
+                        d.fallbackFull,
+                      )}`}
+                      style={{
+                        minWidth: '32px',
+                        padding: '2px 6px',
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        textAlign: 'center',
+                        borderRadius: 'var(--radius-sm, 6px)',
+                        ...(d.selected
+                          ? {
+                              background: 'var(--accent)',
+                              color: '#fff',
+                              borderColor: 'var(--accent)',
+                            }
+                          : undefined),
+                      }}
+                    >
+                      {t(d.key, d.fallback)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div
+                id="ps-recurrence-monthly-wrap"
+                style={{
+                  display: payload.baseUnit === 'month' ? 'flex' : 'none',
+                  flexDirection: 'column',
+                  gap: '0.4rem',
+                  marginBottom: '0.45rem',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <label
+                    htmlFor="ps-recurrence-monthly-type"
+                    style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}
+                  >
+                    {t('planner.monthlyPatternLabel', 'Monthly pattern')}:
+                  </label>
+                  <select
+                    id="ps-recurrence-monthly-type"
+                    name="ps-recurrence-monthly-type"
+                    className="field-input"
+                    defaultValue={payload.monthlyType || 'day_of_month'}
+                    onChange={(e) => window._togglePlannerMonthlyType?.(e.target.value, 'ps')}
+                    style={{ flex: 1, minWidth: '170px', fontSize: '0.78rem' }}
+                    title={t('planner.monthlyPatternLabel', 'Monthly pattern')}
+                  >
+                    <option value="day_of_month">
+                      {t('planner.monthlyOnDay', 'On day of the month')}
+                    </option>
+                    <option value="nth_workday">
+                      {t('planner.monthlyOnNthWorkday', 'On the work day of the month')}
+                    </option>
+                    <option value="nth_weekday">
+                      {t('planner.monthlyOnNthWeekday', 'On the weekday of the month')}
+                    </option>
+                  </select>
+                </div>
+
+                <div
+                  id="ps-recurrence-monthly-day-sub"
+                  style={{
+                    display:
+                      (payload.monthlyType || 'day_of_month') === 'day_of_month' ? 'flex' : 'none',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                  }}
+                >
+                  <label htmlFor="ps-recurrence-monthly-day" style={{ fontSize: '0.78rem' }}>
+                    {t('planner.onDayLabel', 'on day')}:
+                  </label>
+                  <input
+                    type="number"
+                    id="ps-recurrence-monthly-day"
+                    name="ps-recurrence-monthly-day"
+                    className="field-input"
+                    defaultValue={payload.monthlyDay}
+                    min={1}
+                    max={31}
+                    onInput={() => window._updatePlannerSeriesRuleBadge?.()}
+                    style={{ width: '55px', textAlign: 'center', fontSize: '0.78rem' }}
+                    title={t('planner.monthlyOnDayTooltip', 'Day of the month')}
+                  />
+                </div>
+
+                <div
+                  id="ps-recurrence-monthly-nth-workday-sub"
+                  style={{
+                    display: payload.monthlyType === 'nth_workday' ? 'flex' : 'none',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                  }}
+                >
+                  <label htmlFor="ps-recurrence-monthly-workday-nth" style={{ fontSize: '0.78rem' }}>
+                    {t('planner.onTheLabel', 'on the')}:
+                  </label>
+                  <select
+                    id="ps-recurrence-monthly-workday-nth"
+                    name="ps-recurrence-monthly-workday-nth"
+                    className="field-input"
+                    defaultValue={payload.monthlyNth || '1'}
+                    onChange={() => window._updatePlannerSeriesRuleBadge?.()}
+                    style={{ width: '90px', fontSize: '0.78rem' }}
+                    title={t('planner.monthlyOnNthWorkdayTooltip', 'Workday ordinal')}
+                  >
+                    <option value="1">{t('planner.nthFirst', '1st')}</option>
+                    <option value="2">{t('planner.nthSecond', '2nd')}</option>
+                    <option value="3">{t('planner.nthThird', '3rd')}</option>
+                    <option value="4">{t('planner.nthFourth', '4th')}</option>
+                    <option value="-1">{t('planner.nthLast', 'Last')}</option>
+                  </select>
+                  <span style={{ fontSize: '0.78rem' }}>
+                    {t('planner.workdayLabel', 'work day')}
+                  </span>
+                </div>
+
+                <div
+                  id="ps-recurrence-monthly-nth-weekday-sub"
+                  style={{
+                    display: payload.monthlyType === 'nth_weekday' ? 'flex' : 'none',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <label htmlFor="ps-recurrence-monthly-weekday-nth" style={{ fontSize: '0.78rem' }}>
+                    {t('planner.onTheLabel', 'on the')}:
+                  </label>
+                  <select
+                    id="ps-recurrence-monthly-weekday-nth"
+                    name="ps-recurrence-monthly-weekday-nth"
+                    className="field-input"
+                    defaultValue={payload.monthlyNth || '1'}
+                    onChange={() => window._updatePlannerSeriesRuleBadge?.()}
+                    style={{ width: '85px', fontSize: '0.78rem' }}
+                    title={t('planner.monthlyOnNthWeekdayTooltip', 'Weekday ordinal')}
+                  >
+                    <option value="1">{t('planner.nthFirst', '1st')}</option>
+                    <option value="2">{t('planner.nthSecond', '2nd')}</option>
+                    <option value="3">{t('planner.nthThird', '3rd')}</option>
+                    <option value="4">{t('planner.nthFourth', '4th')}</option>
+                    <option value="-1">{t('planner.nthLast', 'Last')}</option>
+                  </select>
+                  <select
+                    id="ps-recurrence-monthly-weekday"
+                    name="ps-recurrence-monthly-weekday"
+                    className="field-input"
+                    defaultValue={String(payload.monthlyWeekday)}
+                    onChange={() => window._updatePlannerSeriesRuleBadge?.()}
+                    style={{ flex: 1, minWidth: '100px', fontSize: '0.78rem' }}
+                    title={t('planner.monthlyOnNthWeekdayTooltip', 'Weekday of month')}
+                  >
+                    {payload.weekdays.map((d) => (
+                      <option key={d.day} value={String(d.day)}>
+                        {t(d.fullKey, d.fallbackFull)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div
+              style={{
+                background: 'var(--card-bg-alt)',
+                padding: '0.65rem 0.75rem',
+                borderRadius: 'var(--radius-sm, 6px)',
+                border: '1px solid var(--card-border)',
+                marginTop: '0.2rem',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: '0.45rem',
+                }}
+              >
+                <label
+                  htmlFor="ps-until-date"
+                  style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text)' }}
+                >
+                  {t('planner.endDateLabel', 'End date')}
+                </label>
+                <label
+                  htmlFor="ps-no-end-date"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    fontSize: '0.78rem',
+                    cursor: 'pointer',
+                  }}
+                  title={t(
+                    'planner.noEndDateTooltip',
+                    'Allow recurrence to continue indefinitely without an end date',
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    id="ps-no-end-date"
+                    name="ps-no-end-date"
+                    defaultChecked={!payload.baseUntil}
+                    onChange={(e) => window._togglePlannerSeriesNoEndDate?.(e.target.checked)}
+                    style={{ accentColor: 'var(--accent)' }}
+                  />
+                  <span>{t('planner.noEndDate', 'No end date')}</span>
+                </label>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <input
+                  type="date"
+                  id="ps-until-date"
+                  name="ps-until-date"
+                  className="field-input"
+                  defaultValue={payload.baseUntil}
+                  disabled={!payload.baseUntil}
+                  style={
+                    !payload.baseUntil
+                      ? { opacity: 0.5, flex: 1, minWidth: '130px' }
+                      : { flex: 1, minWidth: '130px' }
+                  }
+                  title={t('planner.endDateTooltip', 'Date when this recurring series stops')}
+                />
+                <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => window._setPlannerSeriesEndDatePreset?.('3m')}
+                    title={t(
+                      'planner.quickAdd3MonthsTooltip',
+                      'Set end date to 3 months from today',
+                    )}
+                  >
+                    {t('planner.quickAdd3Months', '+3m')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => window._setPlannerSeriesEndDatePreset?.('6m')}
+                    title={t(
+                      'planner.quickAdd6MonthsTooltip',
+                      'Set end date to 6 months from today',
+                    )}
+                  >
+                    {t('planner.quickAdd6Months', '+6m')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => window._setPlannerSeriesEndDatePreset?.('1y')}
+                    title={t('planner.quickAdd1YearTooltip', 'Set end date to 1 year from today')}
+                  >
+                    {t('planner.quickAdd1Year', '+1y')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => window._setPlannerSeriesEndDatePreset?.('now')}
+                    title={t(
+                      'planner.quickEndNowTooltip',
+                      'Set end date to today to end future recurrence',
+                    )}
+                  >
+                    {t('planner.quickEndNow', 'End now')}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="field-row" style={{ marginTop: '0.3rem' }}>
+              <label
+                htmlFor="ps-note-template"
+                className="field-label"
+                title={t(
+                  'planner.meetingNoteLayoutTooltip',
+                  'Template used when generating notes for sessions in this series',
+                )}
+              >
+                {t('planner.meetingNoteLayout', 'Meeting Note Layout')}
+              </label>
+              <select
+                id="ps-note-template"
+                name="ps-note-template"
+                className="field-input"
+                defaultValue={payload.baseTemplateId}
+                title={t(
+                  'planner.meetingNoteLayoutTooltip',
+                  'Template used when generating notes for sessions in this series',
+                )}
+              >
+                {payload.availableTemplates.map((tmpl) => (
+                  <option key={tmpl.id} value={tmpl.id}>
+                    {tmpl.icon ? `${tmpl.icon} ` : ''}
+                    {tmpl.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div style={{ marginTop: '0.3rem' }}>
+              <div
+                style={{
+                  fontWeight: 700,
+                  fontSize: '0.88rem',
+                  color: 'var(--text)',
+                  marginBottom: '0.35rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
+              >
+                <TagSmallIcon size={15} />
+                <span>{t('planner.tags', 'Tags')}</span>
+              </div>
+              <div className="field-row" style={{ marginBottom: '0.4rem' }}>
+                <span className="field-label" style={{ fontSize: '0.78rem' }}>
+                  {t('planner.groupTags', 'Groups')}
+                </span>
+                <div id="ps-group-tags" className="tag-editor-container" style={{ flex: 1 }} />
+              </div>
+              <div className="field-row" style={{ marginBottom: '0.4rem' }}>
+                <span className="field-label" style={{ fontSize: '0.78rem' }}>
+                  {t('planner.majorTopicTags', 'Majors')}
+                </span>
+                <div id="ps-major-tags" className="tag-editor-container" style={{ flex: 1 }} />
+              </div>
+              <div className="field-row" style={{ marginBottom: '0.4rem' }}>
+                <span className="field-label" style={{ fontSize: '0.78rem' }}>
+                  {t('planner.topicTags', 'Topics')}
+                </span>
+                <div id="ps-topic-tags" className="tag-editor-container" style={{ flex: 1 }} />
+              </div>
+            </div>
+
+            <div style={{ marginTop: '0.3rem' }}>
+              <div
+                style={{
+                  fontWeight: 700,
+                  fontSize: '0.88rem',
+                  color: 'var(--text)',
+                  marginBottom: '0.35rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
+              >
+                <UsersIcon size={15} />
+                <span>{t('planner.collaborators', 'Participants')}</span>
+              </div>
+              <div id="ps-collaborators-list" style={{ width: '100%' }} />
+            </div>
+
+            <div
+              style={{
+                background: 'color-mix(in srgb, var(--accent) 8%, var(--card-bg-alt))',
+                padding: '0.75rem 0.85rem',
+                borderRadius: 'var(--radius-md, 8px)',
+                border: '1px solid color-mix(in srgb, var(--accent) 25%, var(--card-border))',
+                marginTop: '0.5rem',
+              }}
+            >
+              <div
+                style={{
+                  fontWeight: 700,
+                  fontSize: '0.85rem',
+                  color: 'var(--accent)',
+                  marginBottom: '0.5rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <GlobeIcon />
+                  <span>{t('planner.propagationOptionsTitle', 'Apply Changes To')}</span>
+                </span>
+              </div>
+
+              <select
+                id="ps-global-scope"
+                name="ps-global-scope"
+                className="field-input"
+                defaultValue="coming"
+                title={t(
+                  'planner.globalScopeTooltip',
+                  'Default propagation scope for modified series settings',
+                )}
+                onChange={(e) => window._applyPlannerSeriesGlobalScope?.(e.target.value)}
+                style={{ width: '100%', marginBottom: '0.5rem', fontWeight: 600 }}
+              >
+                <option value="coming">
+                  {t('planner.allComingSessions', 'Upcoming sessions only')}
+                </option>
+                <option value="all_history">
+                  {t('planner.allSessionsHistory', 'All sessions (past & future)')}
+                </option>
+                <option value="unmodified">
+                  {t('planner.onlyUnmodifiedSessions', 'Only unmodified sessions for this setting')}
+                </option>
+                <option value="selection">
+                  {t('planner.selectedSessionsOnly', 'Selected sessions only')}
+                </option>
+              </select>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.78rem' }}>
+                {SCOPE_DIMENSIONS.map((dim) => (
+                  <div
+                    key={dim.key}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '0.5rem',
+                    }}
+                  >
+                    <label
+                      htmlFor={`ps-scope-${dim.key}`}
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      {t(dim.labelKey, dim.fallback)}:
+                    </label>
+                    <select
+                      id={`ps-scope-${dim.key}`}
+                      name={`ps-scope-${dim.key}`}
+                      className="field-input"
+                      disabled
+                      defaultValue="all_history"
+                      style={{
+                        padding: '2px 6px',
+                        fontSize: '0.75rem',
+                        width: '180px',
+                        opacity: 0.55,
+                        cursor: 'not-allowed',
+                      }}
+                      title={t(
+                        'planner.scopeDisabledNoChangesTooltip',
+                        'No changes made to this field',
+                      )}
+                    >
+                      <option value="all_history">
+                        {t('planner.allSessionsHistory', 'All sessions')}
+                      </option>
+                      <option value="coming">
+                        {t('planner.allComingSessions', 'Upcoming sessions')}
+                      </option>
+                      <option value="unmodified">
+                        {t('planner.onlyUnmodifiedSessions', 'Unmodified only')}
+                      </option>
+                      <option value="selection">
+                        {t('planner.selectedSessionsOnly', 'Selected only')}
+                      </option>
+                    </select>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="planner-series-explorer-pane">
+            <div className="planner-series-explorer-header">
+              <div
+                style={{
+                  fontWeight: 700,
+                  fontSize: '0.95rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                }}
+              >
+                <CalendarIcon size={16} />
+                <span>{t('planner.sessionsExplorerTitle', 'Series Sessions')}</span>
+                <span
+                  style={{
+                    fontSize: '0.78rem',
+                    fontWeight: 600,
+                    padding: '0.1rem 0.5rem',
+                    background: 'color-mix(in srgb, var(--accent) 15%, transparent)',
+                    color: 'var(--accent)',
+                    borderRadius: '999px',
+                  }}
+                >
+                  {payload.sessions.length}
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => window._togglePlannerSeriesSessionSelection?.(true)}
+                  title={t('planner.selectAllTooltip', 'Select all sessions in this series')}
+                >
+                  {t('common.selectAll', 'Select all')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => window._togglePlannerSeriesSessionSelection?.(false)}
+                  title={t('planner.deselectAllTooltip', 'Deselect all sessions in this series')}
+                >
+                  {t('common.deselectAll', 'Deselect all')}
+                </button>
+              </div>
+            </div>
+
+            <div className="planner-series-sessions-scroll" id="ps-sessions-scroll">
+              {payload.sessions.map((item, idx) => {
+                const showUpcomingDivider =
+                  (idx === payload.firstUpcomingIndex && idx > 0) || (idx === 0 && !item.isPast);
+                const showPastDivider = idx === 0 && item.isPast;
+                const noteBtnTitle = item.hasNote
+                  ? t(
+                      'planner.openSessionNoteTooltip',
+                      'Open note for this session in the note editor',
+                    )
+                  : t(
+                      'planner.createSessionNoteTooltip',
+                      'Create note for this session with the series layout',
+                    );
+
+                return (
+                  <React.Fragment key={item.id}>
+                    {showUpcomingDivider ? (
+                      <div
+                        className="planner-series-divider planner-series-divider--upcoming"
+                        id="ps-upcoming-divider"
+                      >
+                        <span>{t('planner.upcomingSessionsHeader', 'Upcoming Sessions')}</span>
+                      </div>
+                    ) : null}
+                    {showPastDivider ? (
+                      <div className="planner-series-divider">
+                        <span>{t('planner.pastSessionsHeader', 'Past Sessions')}</span>
+                      </div>
+                    ) : null}
+
+                    <div
+                      className={`planner-series-session-card ${item.isPast ? 'is-past' : ''}`}
+                      data-event-id={item.id}
+                      onDoubleClick={() => window._handlePlannerSeriesCardDblClick?.(item.id)}
+                      title={t(
+                        'planner.doubleClickSessionToEdit',
+                        'Double-click to edit this session block',
+                      )}
+                    >
+                      <div className="planner-series-session-card-header">
+                        <div className="planner-series-session-card-left">
+                          <input
+                            type="checkbox"
+                            id={`ps-session-cb-${item.id}`}
+                            name={`ps-session-cb-${item.id}`}
+                            className="planner-series-session-checkbox"
+                            data-event-id={item.id}
+                            defaultChecked
+                            title={t(
+                              'planner.selectSessionCheckboxTooltip',
+                              'Include this session when applying selected-session changes',
+                            )}
+                            onClick={(e) => e.stopPropagation()}
+                          />
+                          <span className="planner-series-session-date">{item.date}</span>
+                          <span className="planner-series-session-time">
+                            {item.startTime} - {item.endTime}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: '0.8rem',
+                              fontWeight: 500,
+                              color: 'var(--text)',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                              maxWidth: '180px',
+                            }}
+                          >
+                            {item.title}
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <button
+                            type="button"
+                            className={`planner-session-note-btn ${
+                              item.hasNote ? 'has-note' : 'no-note'
+                            }`}
+                            onClick={(e) => window._handlePlannerSeriesNoteClick?.(e, item.id)}
+                            title={noteBtnTitle}
+                          >
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                              {item.hasNote ? (
+                                <DocIcon size={12} />
+                              ) : (
+                                <>
+                                  <PlusIcon size={11} />
+                                  <DocIcon size={12} />
+                                </>
+                              )}
+                              <span>{t('planner.noteLabel', 'Note')}</span>
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="planner-drift-chips">
+                        <span
+                          className={`planner-drift-badge ${
+                            item.isScheduleDrifted
+                              ? 'planner-drift-badge--override'
+                              : 'planner-drift-badge--match'
+                          }`}
+                        >
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            {item.isScheduleDrifted ? (
+                              <AlertTriangleIcon size={12} />
+                            ) : (
+                              <CheckIcon size={12} />
+                            )}
+                            <span>
+                              {item.isScheduleDrifted
+                                ? t('planner.statusRescheduled', 'Rescheduled')
+                                : t('planner.statusOnSchedule', 'On schedule')}
+                            </span>
+                          </span>
+                        </span>
+
+                        <span
+                          className={`planner-drift-badge ${
+                            item.isDurationDrifted
+                              ? 'planner-drift-badge--override'
+                              : 'planner-drift-badge--match'
+                          }`}
+                        >
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <ClockIcon size={12} />
+                            <span>
+                              {item.isDurationDrifted
+                                ? t('planner.statusDurationCustom', 'Modified duration')
+                                : t('planner.statusDurationSame', 'Same duration')}{' '}
+                              ({item.duration}m)
+                            </span>
+                          </span>
+                        </span>
+
+                        <span
+                          className={`planner-drift-badge ${
+                            item.isTagsDrifted
+                              ? 'planner-drift-badge--override'
+                              : 'planner-drift-badge--match'
+                          }`}
+                        >
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <TagSmallIcon size={12} />
+                            <span>
+                              {item.isTagsDrifted
+                                ? t('planner.statusTagsCustom', 'Different tags')
+                                : t('planner.statusTagsSame', 'Same tags')}
+                            </span>
+                          </span>
+                        </span>
+
+                        {item.isTagsDrifted && item.tags.length > 0
+                          ? item.tags.map((tag) => (
+                              <span key={tag} className="planner-diff-tag-pill">
+                                {tag}
+                              </span>
+                            ))
+                          : null}
+
+                        <span
+                          className={`planner-drift-badge ${
+                            item.isCollabDrifted
+                              ? 'planner-drift-badge--override'
+                              : 'planner-drift-badge--match'
+                          }`}
+                        >
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <UsersIcon size={12} />
+                            <span>
+                              {item.isCollabDrifted
+                                ? t('planner.statusCollabsCustom', 'Modified participants')
+                                : t('planner.statusCollabsSame', 'Same participants')}
+                            </span>
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div className="planner-series-modal-footer">
+          <button
+            type="button"
+            className="btn"
+            style={{
+              color: '#dc2626',
+              borderColor: '#fca5a5',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+            onClick={() => {
+              void window.deletePlannerSeries?.(payload.recurrenceId);
+            }}
+            title={t('planner.deleteEventTooltip', 'Delete entire recurring series')}
+          >
+            <TrashIcon size={14} />
+            <span>{t('planner.deleteEvent', 'Delete Series')}</span>
+          </button>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+            <button
+              type="button"
+              className="btn"
+              onClick={requestClose}
+              title={t('common.cancelTooltip', 'Cancel this dialog and discard unsaved changes')}
+            >
+              {t('editor.cancel', 'Cancel')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-save"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              onClick={() => {
+                void window.savePlannerSeriesFromModal?.(payload.recurrenceId);
+              }}
+              title={t(
+                'planner.seriesModalSaveTooltip',
+                'Apply changes and update recurring series',
+              )}
+            >
+              <SaveDiskIcon />
+              <span>{t('planner.seriesModalSave', 'Save Series')}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

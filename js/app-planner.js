@@ -6250,9 +6250,94 @@ function syncPlannerEventTagsToLinkedNote(event) {
 
 // Close the dedicated series modal
 function closePlannerSeriesModal() {
+  if (typeof window !== 'undefined' && window.__secretaryPlannerDialogsBridge?.closeSeriesModal) {
+    window.__secretaryPlannerDialogsBridge.closeSeriesModal();
+  }
   const modal = document.getElementById('planner-series-modal');
-  if (modal) modal.remove();
+  if (modal && modal.getAttribute('data-react-planner-series-modal') !== 'true') {
+    modal.remove();
+  }
   window._plannerSeriesBaseline = null;
+}
+
+function _initPlannerSeriesModalWidgets(overlay, opts) {
+  if (!overlay) return undefined;
+  const {
+    baseType,
+    baseTemplateId,
+    isCustomDur,
+    baseDuration,
+    baseUnit,
+    baseGroupTags,
+    baseMajorTags,
+    baseTopicTags,
+    masterEvent,
+  } = opts;
+
+  // Explicitly sync select values after DOM insertion
+  const typeSelect = overlay.querySelector('#ps-type');
+  if (typeSelect && baseType) typeSelect.value = baseType;
+  const templateSelect = overlay.querySelector('#ps-note-template');
+  if (templateSelect && baseTemplateId) templateSelect.value = baseTemplateId;
+  const durationSelect = overlay.querySelector('#ps-duration');
+  if (durationSelect) durationSelect.value = isCustomDur ? 'custom' : String(baseDuration);
+  const unitSelect = overlay.querySelector('#ps-recurrence-unit');
+  if (unitSelect && baseUnit) unitSelect.value = baseUnit;
+
+  // Initialize Tag Editors
+  if (typeof populateTagEditor === 'function') {
+    populateTagEditor('ps-group-tags', baseGroupTags, 'group');
+    populateTagEditor('ps-major-tags', baseMajorTags, 'major');
+    populateTagEditor('ps-topic-tags', baseTopicTags, 'topic');
+  }
+
+  // Initialize Collaborator Picker
+  if (typeof populateCollaboratorMultiPicker === 'function') {
+    const rawIds = Array.isArray(masterEvent.collaboratorIds) ? masterEvent.collaboratorIds : [];
+    populateCollaboratorMultiPicker('ps-collaborators-list', rawIds, {
+      includeMe: false,
+      allowEmpty: true,
+      createOnType: true,
+      placeholder: t('planner.addNewNamePlaceholder') || 'Add new name...',
+      title: t('planner.peopleInputTitle') || t('common.typeOrClickSuggestion') || 'Type or click a suggestion'
+    });
+  }
+
+  // Bind change listeners to update field dirty states and propagation scope enable/disable states
+  const inputs = overlay.querySelectorAll('#ps-title, #ps-type, #ps-start-time, #ps-duration, #ps-end-time, #ps-note-template, #ps-recurrence-interval, #ps-recurrence-unit, #ps-recurrence-workdays-only, #ps-recurrence-monthly-type, #ps-recurrence-monthly-day, #ps-recurrence-monthly-workday-nth, #ps-recurrence-monthly-weekday-nth, #ps-recurrence-monthly-weekday, #ps-no-end-date, #ps-until-date');
+  inputs.forEach(input => {
+    input.addEventListener('input', _updatePlannerSeriesFieldChangeStates);
+    input.addEventListener('change', _updatePlannerSeriesFieldChangeStates);
+  });
+
+  const observeTargets = overlay.querySelectorAll('#ps-group-tags, #ps-major-tags, #ps-topic-tags, #ps-collaborators-list');
+  let observer = null;
+  if (typeof MutationObserver !== 'undefined') {
+    observer = new MutationObserver(() => {
+      _updatePlannerSeriesFieldChangeStates();
+    });
+    observeTargets.forEach(target => {
+      observer.observe(target, { childList: true, subtree: true });
+    });
+  }
+  observeTargets.forEach(target => {
+    target.addEventListener('click', () => setTimeout(_updatePlannerSeriesFieldChangeStates, 30));
+    target.addEventListener('keydown', () => setTimeout(_updatePlannerSeriesFieldChangeStates, 30));
+  });
+  _updatePlannerSeriesFieldChangeStates();
+
+  // Auto-scroll explorer pane so upcoming sessions start at the top, past sessions above
+  const scrollTimer = setTimeout(() => {
+    const divider = document.getElementById('ps-upcoming-divider');
+    if (divider && typeof divider.scrollIntoView === 'function') {
+      divider.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }, 60);
+
+  return () => {
+    clearTimeout(scrollTimer);
+    if (observer) observer.disconnect();
+  };
 }
 
 // Delete an entire recurring series
@@ -6408,6 +6493,71 @@ function openPlannerSeriesModal(recurrenceId, initialEventId = null) {
 
   // Find index of first upcoming session for scroll target
   const firstUpcomingIndex = analyzedSessions.findIndex(s => !s.isPast);
+
+  const widgetInitOpts = {
+    baseType,
+    baseTemplateId,
+    isCustomDur,
+    baseDuration,
+    baseUnit,
+    baseGroupTags,
+    baseMajorTags,
+    baseTopicTags,
+    masterEvent
+  };
+
+  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
+  if (dialogsBridge && typeof dialogsBridge.openSeriesModal === 'function') {
+    const selectedWeekdays = (recRule.weekdays && recRule.weekdays.length)
+      ? recRule.weekdays
+      : [masterEventDate ? masterEventDate.getDay() : 1];
+    dialogsBridge.openSeriesModal({
+      recurrenceId,
+      ruleSummaryText,
+      baseTitle,
+      baseType,
+      baseStartTime,
+      baseEndTime,
+      baseDuration,
+      isCustomDur,
+      baseInterval,
+      baseUnit,
+      baseUntil,
+      workdaysOnly: Boolean(recRule.workdaysOnly),
+      weekdays: _PLANNER_WEEKDAY_DEFS.map(d => ({
+        day: d.day,
+        key: d.key,
+        fallback: d.fallback,
+        fullKey: d.fullKey,
+        fallbackFull: d.fallbackFull,
+        selected: selectedWeekdays.includes(d.day)
+      })),
+      monthlyType: recRule.monthlyType || 'day_of_month',
+      monthlyDay: recRule.monthlyDay || (masterEventDate ? masterEventDate.getDate() : 1),
+      monthlyNth: String(recRule.monthlyNth || '1'),
+      monthlyWeekday: recRule.monthlyWeekday !== undefined ? parseInt(recRule.monthlyWeekday, 10) : (masterEventDate ? masterEventDate.getDay() : 2),
+      baseTemplateId,
+      availableTemplates,
+      sessions: analyzedSessions.map(item => ({
+        id: item.event.id,
+        date: item.event.date || '',
+        startTime: item.event.startTime || '',
+        endTime: item.event.endTime || '',
+        title: item.event.title || '',
+        isPast: Boolean(item.isPast),
+        hasNote: Boolean(item.event.noteId),
+        duration: item.duration,
+        isScheduleDrifted: Boolean(item.isScheduleDrifted),
+        isDurationDrifted: Boolean(item.isDurationDrifted),
+        isTagsDrifted: Boolean(item.isTagsDrifted),
+        isCollabDrifted: Boolean(item.isCollabDrifted),
+        tags: Array.isArray(item.tags) ? [...item.tags] : []
+      })),
+      firstUpcomingIndex,
+      onMount: overlayEl => _initPlannerSeriesModalWidgets(overlayEl, widgetInitOpts)
+    });
+    return;
+  }
 
   // Build Modal DOM
   const overlay = document.createElement('div');
@@ -6797,68 +6947,7 @@ function openPlannerSeriesModal(recurrenceId, initialEventId = null) {
   `;
 
   document.body.appendChild(overlay);
-
-  // Explicitly sync select values after DOM insertion
-  const typeSelect = overlay.querySelector('#ps-type');
-  if (typeSelect && baseType) typeSelect.value = baseType;
-  const templateSelect = overlay.querySelector('#ps-note-template');
-  if (templateSelect && baseTemplateId) templateSelect.value = baseTemplateId;
-  const durationSelect = overlay.querySelector('#ps-duration');
-  if (durationSelect) durationSelect.value = isCustomDur ? 'custom' : String(baseDuration);
-  const unitSelect = overlay.querySelector('#ps-recurrence-unit');
-  if (unitSelect && baseUnit) unitSelect.value = baseUnit;
-
-  // Initialize Tag Editors
-  if (typeof populateTagEditor === 'function') {
-    populateTagEditor('ps-group-tags', baseGroupTags, 'group');
-    populateTagEditor('ps-major-tags', baseMajorTags, 'major');
-    populateTagEditor('ps-topic-tags', baseTopicTags, 'topic');
-  }
-
-  // Initialize Collaborator Picker
-  if (typeof populateCollaboratorMultiPicker === 'function') {
-    const rawIds = Array.isArray(masterEvent.collaboratorIds) ? masterEvent.collaboratorIds : [];
-    populateCollaboratorMultiPicker('ps-collaborators-list', rawIds, {
-      includeMe: false,
-      allowEmpty: true,
-      createOnType: true,
-      placeholder: t('planner.addNewNamePlaceholder') || 'Add new name...',
-      title: t('planner.peopleInputTitle') || t('common.typeOrClickSuggestion') || 'Type or click a suggestion'
-    });
-  }
-
-  // Bind change listeners to update field dirty states and propagation scope enable/disable states
-  const bindSeriesFieldListeners = () => {
-    const inputs = overlay.querySelectorAll('#ps-title, #ps-type, #ps-start-time, #ps-duration, #ps-end-time, #ps-note-template, #ps-recurrence-interval, #ps-recurrence-unit, #ps-recurrence-workdays-only, #ps-recurrence-monthly-type, #ps-recurrence-monthly-day, #ps-recurrence-monthly-workday-nth, #ps-recurrence-monthly-weekday-nth, #ps-recurrence-monthly-weekday, #ps-no-end-date, #ps-until-date');
-    inputs.forEach(input => {
-      input.addEventListener('input', _updatePlannerSeriesFieldChangeStates);
-      input.addEventListener('change', _updatePlannerSeriesFieldChangeStates);
-    });
-
-    const observeTargets = overlay.querySelectorAll('#ps-group-tags, #ps-major-tags, #ps-topic-tags, #ps-collaborators-list');
-    if (typeof MutationObserver !== 'undefined') {
-      const observer = new MutationObserver(() => {
-        _updatePlannerSeriesFieldChangeStates();
-      });
-      observeTargets.forEach(target => {
-        observer.observe(target, { childList: true, subtree: true });
-      });
-    }
-    observeTargets.forEach(target => {
-      target.addEventListener('click', () => setTimeout(_updatePlannerSeriesFieldChangeStates, 30));
-      target.addEventListener('keydown', () => setTimeout(_updatePlannerSeriesFieldChangeStates, 30));
-    });
-  };
-  bindSeriesFieldListeners();
-  _updatePlannerSeriesFieldChangeStates();
-
-  // Auto-scroll explorer pane so upcoming sessions start at the top, past sessions above
-  setTimeout(() => {
-    const divider = document.getElementById('ps-upcoming-divider');
-    if (divider) {
-      divider.scrollIntoView({ block: 'start', behavior: 'instant' });
-    }
-  }, 60);
+  _initPlannerSeriesModalWidgets(overlay, widgetInitOpts);
 }
 
 window._updatePlannerSeriesFieldChangeStates = function() {
@@ -7432,6 +7521,10 @@ window._updatePlannerSeriesFieldChangeStates = _updatePlannerSeriesFieldChangeSt
 window._getNthWorkdayOfMonth = _getNthWorkdayOfMonth;
 window._renderPlannerSvgIcon = _renderPlannerSvgIcon;
 window.precreateRecurringEventsForWeek = precreateRecurringEventsForWeek;
+window._togglePlannerWeekdayPill = _togglePlannerWeekdayPill;
+window._togglePlannerRecurrenceUnit = _togglePlannerRecurrenceUnit;
+window._togglePlannerMonthlyType = _togglePlannerMonthlyType;
+window._updatePlannerSeriesRuleBadge = _updatePlannerSeriesRuleBadge;
 
 function _getPlannerReferencedNoteIds(events = plannerEvents) {
   const ids = new Set();

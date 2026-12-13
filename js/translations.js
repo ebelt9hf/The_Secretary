@@ -25134,6 +25134,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Not oluşturuluyor",
       "uk": "Створення нотатки"
     },
+    "planner.globalScopeTooltip": {
+      "cs": "Výchozí rozsah šíření pro upravená nastavení série",
+      "de": "Standardbereich für die Übernahme geänderter Serieneinstellungen",
+      "en": "Default propagation scope for modified series settings",
+      "es": "Alcance de propagación predeterminado para los ajustes modificados de la serie",
+      "fr": "Portée de propagation par défaut pour les paramètres modifiés de la série",
+      "hu": "Alapértelmezett hatókör a módosított sorozatbeállításokhoz",
+      "it": "Ambito di propagazione predefinito per le impostazioni modificate della serie",
+      "nl": "Standaard toepassingsbereik voor gewijzigde serie-instellingen",
+      "pl": "Domyślny zakres propagacji dla zmodyfikowanych ustawień serii",
+      "pt": "Escopo de propagação padrão para configurações modificadas da série",
+      "ro": "Domeniu de propagare implicit pentru setările modificate ale seriei",
+      "ru": "Область распространения по умолчанию для измененных настроек серии",
+      "sv": "Standardomfång för spridning av ändrade serieinställningar",
+      "tr": "Değiştirilen seri ayarları için varsayılan yayılım kapsamı",
+      "uk": "Область поширення за замовчуванням для змінених налаштувань серії"
+    },
     "planner.groupTags": {
       "cs": "Skupiny",
       "de": "Gruppen",
@@ -28364,6 +28381,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Yalnızca seçilen oturumlar",
       "uk": "Лише вибрані сеанси"
     },
+    "planner.selectSessionCheckboxTooltip": {
+      "cs": "Zahrnout tuto relaci při použití změn vybraných relací",
+      "de": "Diese Sitzung beim Anwenden auf ausgewählte Sitzungen einschließen",
+      "en": "Include this session when applying selected-session changes",
+      "es": "Incluir esta sesión al aplicar cambios a sesiones seleccionadas",
+      "fr": "Inclure cette séance lors de l'application aux séances sélectionnées",
+      "hu": "Ezen alkalom bevonása a kijelölt alkalmak módosításakor",
+      "it": "Includi questa sessione quando applichi le modifiche alle sessioni selezionate",
+      "nl": "Deze sessie meenemen bij het toepassen op geselecteerde sessies",
+      "pl": "Uwzględnij tę sesję podczas stosowania zmian do wybranych sesji",
+      "pt": "Incluir esta sessão ao aplicar alterações às sessões selecionadas",
+      "ro": "Includeți această sesiune la aplicarea modificărilor pentru sesiunile selectate",
+      "ru": "Включить эту сессию при применении изменений к выбранным сессиям",
+      "sv": "Inkludera denna session när ändringar för valda sessioner tillämpas",
+      "tr": "Seçili oturum değişiklikleri uygulanırken bu oturumu dahil et",
+      "uk": "Включити цей сеанс під час застосування змін до вибраних сеансів"
+    },
     "planner.selectedSessionsOnlyTooltip": {
       "cs": "Aktualizovat pouze relace zaškrtnuté v níže uvedeném seznamu",
       "de": "Nur die in der Liste unten markierten Sitzungen aktualisieren",
@@ -29485,6 +29519,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "Typ",
       "tr": "Tür",
       "uk": "Тип"
+    },
+    "planner.typeTooltip": {
+      "cs": "Vyberte typ události pro tuto sérii",
+      "de": "Ereignistyp für diese Serie auswählen",
+      "en": "Select the event type for this series",
+      "es": "Seleccionar el tipo de evento para esta serie",
+      "fr": "Sélectionner le type d'événement pour cette série",
+      "hu": "Válassza ki a sorozat eseménytípusát",
+      "it": "Seleziona il tipo di evento per questa serie",
+      "nl": "Selecteer het gebeurtenistype voor deze reeks",
+      "pl": "Wybierz typ wydarzenia dla tej serii",
+      "pt": "Selecionar o tipo de evento para esta série",
+      "ro": "Selectați tipul de eveniment pentru această serie",
+      "ru": "Выбрать тип события для этой серии",
+      "sv": "Välj händelsetyp för denna serie",
+      "tr": "Bu seri için etkinlik türünü seçin",
+      "uk": "Виберіть тип події для цієї серії"
     },
     "planner.typeUpdated": {
       "cs": "Kategorie události aktualizována",

@@ -9,12 +9,14 @@ import {
   closePlannerAutoBalanceStore,
   closePlannerContinueWorkStore,
   closePlannerMoreDropdownStore,
+  closePlannerSeriesModalStore,
   closePlannerShortcutsModalStore,
   hidePlannerProgressDialogStore,
   openPlannerAutoBalanceStore,
   openPlannerContinueWorkStore,
   openPlannerDeleteConfirmStore,
   openPlannerScopePromptStore,
+  openPlannerSeriesModalStore,
   openPlannerShortcutsModalStore,
   type PlannerDeleteConfirmRequest,
   type PlannerScopePromptRequest,
@@ -28,6 +30,7 @@ import {
 import { PlannerAutoBalanceModal } from './planner/PlannerAutoBalanceModal';
 import { PlannerContinueWorkModal } from './planner/PlannerContinueWorkModal';
 import { PlannerMoreDropdown } from './planner/PlannerMoreDropdown';
+import { PlannerSeriesModal } from './planner/PlannerSeriesModal';
 import type { PlannerScopeChoice } from '../types/secretary';
 
 function ScopePromptDialog({ req }: { req: PlannerScopePromptRequest }): React.ReactElement {
@@ -327,6 +330,8 @@ export function PlannerDialogsHost(): React.ReactElement | null {
       closeMoreDropdown: closePlannerMoreDropdownStore,
       openContinueWork: openPlannerContinueWorkStore,
       closeContinueWork: closePlannerContinueWorkStore,
+      openSeriesModal: openPlannerSeriesModalStore,
+      closeSeriesModal: closePlannerSeriesModalStore,
     };
 
     return () => {
@@ -345,7 +350,8 @@ export function PlannerDialogsHost(): React.ReactElement | null {
     state.shortcutsOpen ||
     Boolean(state.autoBalance) ||
     Boolean(state.moreDropdown) ||
-    Boolean(state.continueWork);
+    Boolean(state.continueWork) ||
+    Boolean(state.seriesModal);
 
   if (!hasAny) {
     return null;
@@ -417,6 +423,13 @@ export function PlannerDialogsHost(): React.ReactElement | null {
           key={state.continueWork.requestId}
           payload={state.continueWork}
           onClose={closePlannerContinueWorkStore}
+        />
+      ) : null}
+      {state.seriesModal ? (
+        <PlannerSeriesModal
+          key={state.seriesModal.requestId}
+          payload={state.seriesModal}
+          onClose={closePlannerSeriesModalStore}
         />
       ) : null}
     </>,

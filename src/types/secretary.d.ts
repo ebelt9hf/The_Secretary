@@ -963,6 +963,62 @@ export interface PlannerContinueWorkPayload {
   onSave: (values: PlannerContinueWorkSaveValues) => Promise<boolean | void> | boolean | void;
 }
 
+export interface PlannerSeriesTemplateOption {
+  id: string;
+  name: string;
+  icon?: string;
+}
+
+export interface PlannerSeriesWeekdayOption {
+  day: number;
+  key: string;
+  fallback: string;
+  fullKey: string;
+  fallbackFull: string;
+  selected: boolean;
+}
+
+export interface PlannerSeriesSessionItem {
+  id: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  title: string;
+  isPast: boolean;
+  hasNote: boolean;
+  duration: number;
+  isScheduleDrifted: boolean;
+  isDurationDrifted: boolean;
+  isTagsDrifted: boolean;
+  isCollabDrifted: boolean;
+  tags: string[];
+}
+
+export interface PlannerSeriesModalPayload {
+  recurrenceId: string;
+  ruleSummaryText: string;
+  baseTitle: string;
+  baseType: string;
+  baseStartTime: string;
+  baseEndTime: string;
+  baseDuration: number;
+  isCustomDur: boolean;
+  baseInterval: number;
+  baseUnit: string;
+  baseUntil: string;
+  workdaysOnly: boolean;
+  weekdays: PlannerSeriesWeekdayOption[];
+  monthlyType: string;
+  monthlyDay: number;
+  monthlyNth: string;
+  monthlyWeekday: number;
+  baseTemplateId: string;
+  availableTemplates: PlannerSeriesTemplateOption[];
+  sessions: PlannerSeriesSessionItem[];
+  firstUpcomingIndex: number;
+  onMount?: (overlayEl: HTMLElement) => (() => void) | void;
+}
+
 export interface PlannerDialogsBridgeApi {
   showProgress: (payload: PlannerProgressPayload) => void;
   updateProgress: (payload: PlannerProgressUpdatePayload) => void;
@@ -984,6 +1040,8 @@ export interface PlannerDialogsBridgeApi {
   closeMoreDropdown: () => void;
   openContinueWork: (payload: PlannerContinueWorkPayload) => void;
   closeContinueWork: () => void;
+  openSeriesModal: (payload: PlannerSeriesModalPayload) => void;
+  closeSeriesModal: () => void;
 }
 
 export type PlannerContextMenuIcon =
@@ -1208,6 +1266,22 @@ declare global {
     selectPlannerEventAndFocus?: (eventId: string) => void;
     openContinueWorkModal?: (eventId: string) => void;
     openPlannerSeriesModal?: (recurrenceId: string, initialEventId?: string | null) => void;
+    closePlannerSeriesModal?: () => void;
+    savePlannerSeriesFromModal?: (recurrenceId: string) => Promise<void> | void;
+    deletePlannerSeries?: (recurrenceId: string) => Promise<void> | void;
+    _plannerSeriesSyncDuration?: () => void;
+    _plannerSeriesSyncEndFromDuration?: () => void;
+    _plannerSeriesSyncDurationFromEnd?: () => void;
+    _updatePlannerSeriesRuleBadge?: () => void;
+    _togglePlannerRecurrenceUnit?: (unit: string, prefix?: string) => void;
+    _togglePlannerWeekdayPill?: (btn: HTMLElement | null) => void;
+    _togglePlannerMonthlyType?: (type: string, prefix?: string) => void;
+    _togglePlannerSeriesNoEndDate?: (checked: boolean) => void;
+    _setPlannerSeriesEndDatePreset?: (preset: string) => void;
+    _applyPlannerSeriesGlobalScope?: (scopeValue: string) => void;
+    _togglePlannerSeriesSessionSelection?: (selectAll: boolean) => void;
+    _handlePlannerSeriesCardDblClick?: (eventId: string) => void;
+    _handlePlannerSeriesNoteClick?: (event: unknown, eventId: string) => void;
     deletePlannerEvent?: (eventId: string) => Promise<void> | void;
     importPlannerICS?: () => void;
     exportPlannerWeekToICS?: () => void;
