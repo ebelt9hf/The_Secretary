@@ -2,6 +2,7 @@ import React from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastContainer } from './components/ToastContainer';
 import { SystemDialogHost } from './components/SystemDialogHost';
+import { MigrationProgressModal } from './components/MigrationProgressModal';
 import { QuickStashModal } from './components/QuickStashModal';
 import { KnowledgeGraphModal } from './components/KnowledgeGraphModal';
 import { TrashBinModal } from './components/TrashBinModal';
@@ -67,6 +68,7 @@ export function App(): React.ReactElement {
       <AIChatPanel />
       <ToastContainer />
       <SystemDialogHost />
+      <MigrationProgressModal />
       <QuickStashModal />
       <KnowledgeGraphModal />
       <TrashBinModal />

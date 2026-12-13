@@ -43,6 +43,7 @@ describe('SystemDialogHost & dialogStore', () => {
     expect(typeof window.__secretaryDialogBridge?.showConfirm).toBe('function');
     expect(typeof window.__secretaryDialogBridge?.showPrompt).toBe('function');
     expect(typeof window.__secretaryDialogBridge?.showAlert).toBe('function');
+    expect(typeof window.__secretaryDialogBridge?.showUnsavedChanges).toBe('function');
 
     unmount();
     expect(window.__secretaryDialogBridge).toBeUndefined();
@@ -258,5 +259,83 @@ describe('SystemDialogHost & dialogStore', () => {
     });
     expect(await p2).toBe('seed');
     expect(container.querySelector('.dialog-overlay')).toBeNull();
+  });
+
+  it('handles unsavedChanges dialog via Keep/Discard/Save buttons, Escape, Enter, backdrop, and custom labels', async () => {
+    const { container } = render(<SystemDialogHost />);
+    const bridge = window.__secretaryDialogBridge!;
+
+    // 1. Custom labels & Discard button
+    let p!: Promise<'cancel' | 'discard' | 'save'>;
+    act(() => {
+      p = bridge.showUnsavedChanges({
+        message: 'Unsaved note edits',
+        cancelLabel: 'Keep editing',
+        discardLabel: 'Throw away',
+        saveLabel: 'Save changes',
+      });
+    });
+
+    expect(container.querySelector('.dialog-message')?.textContent).toBe('Unsaved note edits');
+    const buttons = container.querySelectorAll('.dialog-actions button');
+    expect(buttons.length).toBe(3);
+    expect(buttons[0].textContent).toBe('Keep editing');
+    expect(buttons[1].textContent).toBe('Throw away');
+    expect((buttons[1] as HTMLElement).className).toBe('btn btn-danger');
+    expect(buttons[2].textContent).toBe('Save changes');
+    expect(document.activeElement).toBe(buttons[2]);
+
+    await act(async () => {
+      fireEvent.click(buttons[1]);
+    });
+    expect(await p).toBe('discard');
+
+    // 2. Keep button -> cancel
+    act(() => {
+      p = bridge.showUnsavedChanges();
+    });
+    expect(container.querySelector('.dialog-message')?.textContent).toBe(
+      'You have unsaved changes. Close this dialog?',
+    );
+    await act(async () => {
+      fireEvent.click(container.querySelectorAll('.dialog-actions button')[0]);
+    });
+    expect(await p).toBe('cancel');
+
+    // 3. Save button -> save
+    act(() => {
+      p = bridge.showUnsavedChanges();
+    });
+    await act(async () => {
+      fireEvent.click(container.querySelectorAll('.dialog-actions button')[2]);
+    });
+    expect(await p).toBe('save');
+
+    // 4. Escape -> cancel
+    act(() => {
+      p = bridge.showUnsavedChanges();
+    });
+    await act(async () => {
+      fireEvent.keyDown(document, { key: 'Escape' });
+    });
+    expect(await p).toBe('cancel');
+
+    // 5. Enter -> save
+    act(() => {
+      p = bridge.showUnsavedChanges();
+    });
+    await act(async () => {
+      fireEvent.keyDown(document, { key: 'Enter' });
+    });
+    expect(await p).toBe('save');
+
+    // 6. Backdrop -> cancel
+    act(() => {
+      p = bridge.showUnsavedChanges();
+    });
+    await act(async () => {
+      fireEvent.click(container.querySelector('.dialog-overlay')!);
+    });
+    expect(await p).toBe('cancel');
   });
 });

@@ -5,6 +5,7 @@ import {
   openAlertDialog,
   openConfirmDialog,
   openPromptDialog,
+  openUnsavedChangesDialog,
   resolveActiveDialog,
   useActiveDialog,
 } from '../store/dialogStore';
@@ -36,6 +37,8 @@ function SystemDialogInner({ dialog }: SystemDialogInnerProps): React.ReactEleme
       settle(false);
     } else if (dialog.kind === 'prompt') {
       settle(null);
+    } else if (dialog.kind === 'unsavedChanges') {
+      settle('cancel');
     } else {
       settle(undefined);
     }
@@ -46,6 +49,8 @@ function SystemDialogInner({ dialog }: SystemDialogInnerProps): React.ReactEleme
       settle(true);
     } else if (dialog.kind === 'prompt') {
       settle(promptValueRef.current);
+    } else if (dialog.kind === 'unsavedChanges') {
+      settle('save');
     } else {
       settle(undefined);
     }
@@ -85,13 +90,26 @@ function SystemDialogInner({ dialog }: SystemDialogInnerProps): React.ReactEleme
     ? { zIndex: options.zIndex }
     : undefined;
 
-  const cancelLabel = options.cancelLabel || t('editor.cancel', 'Cancel');
+  const messageText =
+    dialog.kind === 'unsavedChanges'
+      ? dialog.message || t('confirm.unsavedChangesClose', 'You have unsaved changes. Close this dialog?')
+      : dialog.message;
+
+  const cancelLabel =
+    dialog.kind === 'unsavedChanges'
+      ? options.cancelLabel || t('confirm.keepEditing', 'No, keep editing')
+      : options.cancelLabel || t('editor.cancel', 'Cancel');
   const cancelTooltip =
     options.cancelTooltip ||
     options.cancelLabel ||
     (dialog.kind === 'confirm'
       ? t('editor.cancelTooltip', 'Cancel this dialog')
-      : t('common.cancelTooltip', 'Cancel'));
+      : dialog.kind === 'unsavedChanges'
+        ? t('confirm.keepEditing', 'No, keep editing')
+        : t('common.cancelTooltip', 'Cancel'));
+
+  const discardLabel = options.discardLabel || t('confirm.discardAndClose', 'Yes, discard changes');
+  const saveLabel = options.saveLabel || t('confirm.saveAndClose', 'Yes, save and close');
 
   const confirmLabel = options.confirmLabel || t('common.ok', 'OK');
   const confirmTooltip = options.confirmTooltip || options.confirmLabel || t('common.ok', 'Confirm this action');
@@ -117,7 +135,7 @@ function SystemDialogInner({ dialog }: SystemDialogInnerProps): React.ReactEleme
       }}
     >
       <div className="dialog-box" role="dialog" aria-modal="true">
-        <div className="dialog-message">{dialog.message}</div>
+        <div className="dialog-message">{messageText}</div>
 
         {dialog.kind === 'prompt' && (
           <input
@@ -143,7 +161,27 @@ function SystemDialogInner({ dialog }: SystemDialogInnerProps): React.ReactEleme
               {cancelLabel}
             </button>
           )}
-          {dialog.kind === 'confirm' ? (
+          {dialog.kind === 'unsavedChanges' ? (
+            <>
+              <button
+                type="button"
+                className="btn btn-danger"
+                title={discardLabel}
+                onClick={() => settle('discard')}
+              >
+                {discardLabel}
+              </button>
+              <button
+                ref={primaryBtnRef}
+                type="button"
+                className="btn btn-save"
+                title={saveLabel}
+                onClick={handleConfirm}
+              >
+                {saveLabel}
+              </button>
+            </>
+          ) : dialog.kind === 'confirm' ? (
             <button
               ref={primaryBtnRef}
               type="button"
@@ -183,6 +221,7 @@ export function SystemDialogHost(): React.ReactElement | null {
       showConfirm: openConfirmDialog,
       showPrompt: openPromptDialog,
       showAlert: openAlertDialog,
+      showUnsavedChanges: openUnsavedChangesDialog,
     };
 
     return () => {

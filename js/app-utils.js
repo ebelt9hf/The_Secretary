@@ -1672,6 +1672,9 @@ function hasDialogUnsavedChanges(container) {
 }
 
 function showUnsavedChangesDialog(options = {}) {
+  if (typeof window !== 'undefined' && window.__secretaryDialogBridge?.showUnsavedChanges) {
+    return window.__secretaryDialogBridge.showUnsavedChanges(options);
+  }
   return new Promise(resolve => {
     const overlay = document.createElement('div');
     overlay.className = 'dialog-overlay';

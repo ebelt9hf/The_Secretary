@@ -2047,6 +2047,9 @@ async function rememberPassphraseAfterSetup(pass) {
 }
 
 function showMigrationProgressDialog(title, initialMsg) {
+  if (typeof window !== 'undefined' && window.__secretaryMigrationProgressBridge?.open) {
+    return window.__secretaryMigrationProgressBridge.open(title, initialMsg);
+  }
   let overlay = document.getElementById('migration-progress-overlay');
   if (!overlay) {
     overlay = document.createElement('div');

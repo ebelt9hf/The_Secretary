@@ -2,10 +2,13 @@ import { useSyncExternalStore } from 'react';
 
 export interface SystemDialogOptions {
   isDanger?: boolean;
+  message?: string;
   cancelLabel?: string;
   cancelTooltip?: string;
   confirmLabel?: string;
   confirmTooltip?: string;
+  discardLabel?: string;
+  saveLabel?: string;
   okLabel?: string;
   okTooltip?: string;
   zIndex?: string | number;
@@ -36,10 +39,21 @@ export interface AlertDialogRequest {
   resolve: () => void;
 }
 
+export type UnsavedChangesChoice = 'cancel' | 'discard' | 'save';
+
+export interface UnsavedChangesDialogRequest {
+  id: number;
+  kind: 'unsavedChanges';
+  message: string;
+  options: SystemDialogOptions;
+  resolve: (value: UnsavedChangesChoice) => void;
+}
+
 export type ActiveDialogRequest =
   | ConfirmDialogRequest
   | PromptDialogRequest
-  | AlertDialogRequest;
+  | AlertDialogRequest
+  | UnsavedChangesDialogRequest;
 
 let queue: ActiveDialogRequest[] = [];
 let nextId = 1;
@@ -103,7 +117,24 @@ export function openAlertDialog(
   });
 }
 
-export function resolveActiveDialog(value?: boolean | string | null, expectedId?: number): void {
+export function openUnsavedChangesDialog(
+  options: SystemDialogOptions = {},
+): Promise<UnsavedChangesChoice> {
+  return new Promise((resolve) => {
+    enqueue({
+      id: nextId++,
+      kind: 'unsavedChanges',
+      message: String(options?.message ?? ''),
+      options: options || {},
+      resolve,
+    });
+  });
+}
+
+export function resolveActiveDialog(
+  value?: boolean | string | null,
+  expectedId?: number,
+): void {
   if (queue.length === 0) return;
   const active = queue[0];
   if (expectedId !== undefined && active.id !== expectedId) return;
@@ -115,6 +146,10 @@ export function resolveActiveDialog(value?: boolean | string | null, expectedId?
     active.resolve(Boolean(value));
   } else if (active.kind === 'prompt') {
     active.resolve(typeof value === 'string' ? value : null);
+  } else if (active.kind === 'unsavedChanges') {
+    const choice: UnsavedChangesChoice =
+      value === 'discard' || value === 'save' ? value : 'cancel';
+    active.resolve(choice);
   } else {
     active.resolve();
   }

@@ -93,10 +93,13 @@ export interface ToastBridgeApi {
 
 export interface DialogBridgeOptions {
   isDanger?: boolean;
+  message?: string;
   cancelLabel?: string;
   cancelTooltip?: string;
   confirmLabel?: string;
   confirmTooltip?: string;
+  discardLabel?: string;
+  saveLabel?: string;
   okLabel?: string;
   okTooltip?: string;
   zIndex?: string | number;
@@ -110,6 +113,18 @@ export interface DialogBridgeApi {
     options?: DialogBridgeOptions,
   ) => Promise<string | null>;
   showAlert: (message: string, options?: DialogBridgeOptions) => Promise<void>;
+  showUnsavedChanges: (
+    options?: DialogBridgeOptions,
+  ) => Promise<'cancel' | 'discard' | 'save'>;
+}
+
+export interface MigrationProgressHandle {
+  update: (msg?: string | null, pct?: number) => void;
+  close: () => void;
+}
+
+export interface MigrationProgressBridgeApi {
+  open: (title?: string, initialMsg?: string) => MigrationProgressHandle;
 }
 
 export interface QuickStashBridgeApi {
@@ -806,6 +821,7 @@ declare global {
     __SECRETARY_REACT_MOUNTED__?: boolean;
     __secretaryToastBridge?: ToastBridgeApi;
     __secretaryDialogBridge?: DialogBridgeApi;
+    __secretaryMigrationProgressBridge?: MigrationProgressBridgeApi;
     __secretaryQuickStashBridge?: QuickStashBridgeApi;
     __secretaryKnowledgeGraphBridge?: KnowledgeGraphBridgeApi;
     __secretaryTrashBinBridge?: TrashBinBridgeApi;
