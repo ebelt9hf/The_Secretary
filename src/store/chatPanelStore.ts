@@ -3,6 +3,7 @@ import type {
   ChatAttachmentChip,
   ChatAutocompleteState,
   ChatHistoryItemSnapshot,
+  ChatMessagesState,
   ChatPanelState,
   ChatQuestionsPopupState,
 } from '../types/secretary';
@@ -38,6 +39,7 @@ let historyItems: ChatHistoryItemSnapshot[] | null = null;
 let attachmentChips: ChatAttachmentChip[] | null = null;
 let autocompleteState: ChatAutocompleteState = { ...DEFAULT_AUTOCOMPLETE_STATE };
 let questionsPopupState: ChatQuestionsPopupState = { ...DEFAULT_QUESTIONS_POPUP_STATE };
+let messagesState: ChatMessagesState | null = null;
 const listeners = new Set<() => void>();
 
 function notify(): void {
@@ -96,6 +98,16 @@ export function syncChatQuestionsPopupStore(next: ChatQuestionsPopupState): void
   notify();
 }
 
+export function syncChatMessagesStore(next: ChatMessagesState): void {
+  messagesState = {
+    empty: Boolean(next?.empty),
+    items: Array.isArray(next?.items) ? next.items : [],
+    isThinking: Boolean(next?.isThinking),
+    thinkingMessage: String(next?.thinkingMessage || ''),
+  };
+  notify();
+}
+
 export function updateChatQuestionAnswerStore(qIdx: number, value: string): void {
   const nextAnswers = [...questionsPopupState.answers];
   nextAnswers[qIdx] = value;
@@ -113,7 +125,19 @@ export function resetChatPanelStore(): void {
   attachmentChips = null;
   autocompleteState = { ...DEFAULT_AUTOCOMPLETE_STATE };
   questionsPopupState = { ...DEFAULT_QUESTIONS_POPUP_STATE };
+  messagesState = null;
   notify();
+}
+
+export function useChatMessagesState(): ChatMessagesState | null {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => messagesState,
+    () => messagesState,
+  );
 }
 
 export function useChatAutocompleteState(): ChatAutocompleteState {

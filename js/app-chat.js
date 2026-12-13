@@ -654,10 +654,21 @@ const AIChatController = {
   },
 
   renderMessages() {
+    const bridge = typeof window !== 'undefined' ? window.__secretaryChatPanelBridge : null;
+    const useReactBridge = Boolean(bridge && typeof bridge.syncMessages === 'function');
     const container = document.getElementById('chat-messages-container');
-    if (!container) return;
+    if (!useReactBridge && !container) return;
 
     if (this.messages.length === 0) {
+      if (useReactBridge) {
+        bridge.syncMessages({
+          empty: true,
+          items: [],
+          isThinking: Boolean(this.isThinking),
+          thinkingMessage: String(this.thinkingMessage || ''),
+        });
+        return;
+      }
       container.innerHTML = `
         <div style="display:flex; align-items:center; justify-content:center; height:100%; color:var(--text-muted); font-size:var(--font-size-ui);">
           ${escH(t('chat.noMessagesYet') || 'No messages yet. Ask Secretary anything!')}
@@ -666,6 +677,7 @@ const AIChatController = {
       return;
     }
 
+    const items = [];
     let html = '';
     this.messages.forEach((msg, idx) => {
       const contentStr = String(msg.content || '');
@@ -687,6 +699,17 @@ const AIChatController = {
         if (msg.parsed && Array.isArray(msg.parsed.suggested_actions)) {
           bodyHTML += this.renderSuggestionCardsHTML(msg.parsed.suggested_actions, idx);
         }
+      }
+
+      if (useReactBridge) {
+        items.push({
+          idx,
+          role: bubbleClass,
+          senderName,
+          bodyHtml: bodyHTML,
+          date: String(msg.date || ''),
+        });
+        return;
       }
 
       let copyButtonHTML = '';
@@ -712,6 +735,16 @@ const AIChatController = {
         </div>
       `;
     });
+
+    if (useReactBridge) {
+      bridge.syncMessages({
+        empty: false,
+        items,
+        isThinking: Boolean(this.isThinking),
+        thinkingMessage: String(this.thinkingMessage || ''),
+      });
+      return;
+    }
 
     if (this.isThinking) {
       const botSvg = (typeof AppIcons !== 'undefined' && typeof AppIcons.get === 'function')
@@ -1198,24 +1231,27 @@ const AIChatController = {
 
   async copyMessageText(btn, idx) {
     const msg = this.messages[idx];
-    if (!msg) return;
+    if (!msg) return false;
 
     try {
       await navigator.clipboard.writeText(msg.content || '');
       
-      const oldText = btn.textContent;
-      btn.textContent = '✓ ' + (t('common.copied') || 'Copied');
-      btn.style.color = 'var(--success, #10b981)';
-      
-      setTimeout(() => {
-        btn.textContent = '📋';
-        btn.style.color = '';
-      }, 1800);
+      if (btn) {
+        btn.textContent = '✓ ' + (t('common.copied') || 'Copied');
+        btn.style.color = 'var(--success, #10b981)';
+        
+        setTimeout(() => {
+          btn.textContent = '📋';
+          btn.style.color = '';
+        }, 1800);
+      }
       
       toast(t('common.copied') || 'Copied to clipboard.');
+      return true;
     } catch (err) {
       console.error('Could not copy message text', err);
       toast(t('common.copyFailed') || 'Copy failed.', true);
+      return false;
     }
   },
 

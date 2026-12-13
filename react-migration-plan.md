@@ -63,7 +63,8 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
   - [x] 3.4c Chat attachments strip (`#chat-attachments-container`) migrated to `AIChatPanel` + `chatPanelStore` (`__secretaryChatPanelBridge.syncAttachments`)
   - [x] 3.4d Attach Context modal (`#modal-attach-context`, `js/app-chat.js`) migrated to `AttachContextModal` + `attachContextStore` + `__secretaryAttachContextBridge`
   - [x] 3.4e Autocomplete (`#chat-autocomplete-popup`) and Clarifying Questions (`#chat-questions-popup`) popups migrated to `AIChatPanel` + `chatPanelStore` (`__secretaryChatPanelBridge.syncAutocomplete` / `syncQuestionsPopup`)
-  - [ ] 3.4f Remaining message list (`#chat-messages-container`) and note-chat (`#inspector-chat-*`) in `app-chat.js`
+  - [x] 3.4f Chat messages feed (`#chat-messages-container`, `js/app-chat.js` `renderMessages`/`copyMessageText`) migrated to `AIChatPanel` + `chatPanelStore` (`__secretaryChatPanelBridge.syncMessages`)
+  - [ ] 3.4g Note inspector chat (`#inspector-chat-*`, `mountAiConversationLaneInInspector` / `renderNoteMessages` / `renderNoteAttachments` in `js/app-chat.js`)
 - [ ] 3.5 LLM UI (`app-llm.js`, `app-llm-refactor.js`)
 
 ## Phase 4 – Heavy surfaces
@@ -104,3 +105,4 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
 - 2026-12-13: 3.4c done. Migrated `#chat-attachments-container` (`js/app-chat.js` `renderAttachments`) to `AIChatPanel` + `chatPanelStore` (`__secretaryChatPanelBridge.syncAttachments`, +1 unit test in `react-chat-panel.test.tsx`). Verified: tsc, npm test (171 files / 1833 tests), build, E2E 24/24.
 - 2026-12-13: 3.4d done. Migrated `#modal-attach-context` (`js/app-chat.js` `openAttachModal`/`closeAttachModal`/`switchModalTab`/`handleModalSearchInput`/`renderAttachModalContents`/`renderModalSearchResults`) to `src/store/attachContextStore.ts` + `src/components/modals/AttachContextModal.tsx` (`__secretaryAttachContextBridge`) wired in `WorkspaceModals` (+3 unit tests in `react-attach-context-modal.test.tsx`). Verified: tsc, npm test (172 files / 1836 tests), build, E2E 24/24.
 - 2026-12-13: 3.4e done. Migrated `#chat-autocomplete-popup` and `#chat-questions-popup` (`js/app-chat.js`) to `AIChatPanel` + `chatPanelStore` (`__secretaryChatPanelBridge.syncAutocomplete` / `syncQuestionsPopup`) with 5 localized translation keys in `js/translations.js` (+2 unit tests in `react-chat-panel.test.tsx`). Verified: tsc, npm test (172 files / 1838 tests), build, E2E 24/24.
+- 2026-12-13: 3.4f done. Migrated `#chat-messages-container` (`js/app-chat.js` `renderMessages`/`copyMessageText`) to `AIChatPanel` + `chatPanelStore` (`__secretaryChatPanelBridge.syncMessages`, +1 unit test in `react-chat-panel.test.tsx`). Verified: tsc, npm test (172 files / 1839 tests), build, E2E 24/24.

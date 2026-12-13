@@ -456,6 +456,21 @@ export interface ChatQuestionsPopupState {
   answers: string[];
 }
 
+export interface ChatMessageSnapshot {
+  idx: number;
+  role: 'user' | 'assistant';
+  senderName: string;
+  bodyHtml: string;
+  date: string;
+}
+
+export interface ChatMessagesState {
+  empty: boolean;
+  items: ChatMessageSnapshot[];
+  isThinking: boolean;
+  thinkingMessage: string;
+}
+
 export interface ChatPanelBridgeApi {
   syncPanel: (next: ChatPanelState) => void;
   setHistorySearchQuery: (query: string) => void;
@@ -464,6 +479,7 @@ export interface ChatPanelBridgeApi {
   syncAttachments?: (chips: ChatAttachmentChip[]) => void;
   syncAutocomplete?: (next: ChatAutocompleteState) => void;
   syncQuestionsPopup?: (next: ChatQuestionsPopupState) => void;
+  syncMessages?: (next: ChatMessagesState) => void;
 }
 
 export type NoteEditorHost = 'overlay' | 'daily-review-step3' | 'daily-review-step5';
@@ -547,6 +563,10 @@ declare global {
       selectAutocompleteItemIdx?: (idx: number) => void;
       closeQuestionsPopup?: () => void;
       submitQuestions?: (msgIdx: number, actIdx: number) => Promise<void> | void;
+      copyMessageText?: (btn: HTMLElement | null, idx: number) => Promise<boolean | void> | void;
+      openNoteFromChat?: (pathOrId: string, title?: string) => void;
+      openTodoFromChat?: (todoId: string) => void;
+      openDecisionFromChat?: (decisionText: string) => void;
       submitMessage?: () => void;
       triggerQuickCommand?: (cmd: string) => void;
     };

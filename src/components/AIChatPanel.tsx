@@ -1,4 +1,4 @@
-import React, { useLayoutEffect } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { PortalSlot } from './PortalSlot';
 import { useI18n } from '../bridge/useI18n';
@@ -9,6 +9,7 @@ import {
   syncChatAttachmentsStore,
   syncChatAutocompleteStore,
   syncChatHistoryListStore,
+  syncChatMessagesStore,
   syncChatPanelStore,
   syncChatQuestionsPopupStore,
   toggleAgentGuideStore,
@@ -17,9 +18,66 @@ import {
   useChatAttachments,
   useChatAutocompleteState,
   useChatHistoryItems,
+  useChatMessagesState,
   useChatPanelState,
   useChatQuestionsPopupState,
 } from '../store/chatPanelStore';
+
+function MessageCopyButton({ msgIdx }: { msgIdx: number }): React.ReactElement {
+  const { t } = useI18n();
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopy = async () => {
+    const result = await Promise.resolve(
+      window.AIChatController?.copyMessageText?.(null, msgIdx),
+    );
+    if (result === false) return;
+    setCopied(true);
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+    }
+    timerRef.current = window.setTimeout(() => {
+      setCopied(false);
+      timerRef.current = null;
+    }, 1800);
+  };
+
+  return (
+    <button
+      type="button"
+      className="chat-msg-copy-btn"
+      onClick={handleCopy}
+      title={t('common.copy', 'Copy response')}
+      style={copied ? { color: 'var(--success, #10b981)' } : undefined}
+    >
+      {copied ? (
+        `✓ ${t('common.copied', 'Copied')}`
+      ) : (
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+        </svg>
+      )}
+    </button>
+  );
+}
 
 function AgentGuideCard({ onClose }: { onClose: () => void }): React.ReactElement {
   const { t } = useI18n();
@@ -116,6 +174,8 @@ export function AIChatPanel(): React.ReactElement {
   const attachmentChips = useChatAttachments();
   const autocompleteState = useChatAutocompleteState();
   const questionsPopupState = useChatQuestionsPopupState();
+  const messagesState = useChatMessagesState();
+  const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const { t } = useI18n();
 
   useLayoutEffect(() => {
@@ -127,12 +187,51 @@ export function AIChatPanel(): React.ReactElement {
       syncAttachments: syncChatAttachmentsStore,
       syncAutocomplete: syncChatAutocompleteStore,
       syncQuestionsPopup: syncChatQuestionsPopupStore,
+      syncMessages: syncChatMessagesStore,
     };
 
     return () => {
       delete window.__secretaryChatPanelBridge;
     };
   }, []);
+
+  useEffect(() => {
+    if (messagesContainerRef.current && messagesState && !messagesState.empty) {
+      messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+    }
+  }, [messagesState]);
+
+  const handleMessagesClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (!target) return;
+
+    const noteLink = target.closest('.chat-note-link');
+    if (noteLink) {
+      e.preventDefault();
+      e.stopPropagation();
+      const notePath = noteLink.getAttribute('data-note-path') || '';
+      const noteTitle = noteLink.getAttribute('data-note-title') || noteLink.textContent || '';
+      window.AIChatController?.openNoteFromChat?.(notePath, noteTitle);
+      return;
+    }
+
+    const todoLink = target.closest('.chat-todo-link');
+    if (todoLink) {
+      e.preventDefault();
+      e.stopPropagation();
+      const todoId = todoLink.getAttribute('data-todo-id') || '';
+      window.AIChatController?.openTodoFromChat?.(todoId);
+      return;
+    }
+
+    const decisionChip = target.closest('.chat-decision-chip');
+    if (decisionChip) {
+      e.preventDefault();
+      e.stopPropagation();
+      const decisionText = decisionChip.getAttribute('data-decision-text') || '';
+      window.AIChatController?.openDecisionFromChat?.(decisionText);
+    }
+  };
 
   if (state.mode === 'onboarding') {
     return (
@@ -404,7 +503,86 @@ export function AIChatPanel(): React.ReactElement {
           {agentGuideOpen && (
             <AgentGuideCard onClose={() => setAgentGuideOpenStore(false)} />
           )}
-          <div className="chat-messages" id="chat-messages-container" />
+          <div
+            className="chat-messages"
+            id="chat-messages-container"
+            ref={messagesContainerRef}
+            onClick={handleMessagesClick}
+          >
+            {messagesState === null ? null : messagesState.empty ? (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  height: '100%',
+                  color: 'var(--text-muted)',
+                  fontSize: 'var(--font-size-ui)',
+                }}
+              >
+                {t('chat.noMessagesYet', 'No messages yet. Ask Secretary anything!')}
+              </div>
+            ) : (
+              <>
+                {messagesState.items.map((item) => (
+                  <div
+                    key={`${item.idx}-${item.role}`}
+                    className={`chat-message-bubble ${item.role}`}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        marginBottom: '6px',
+                        opacity: 0.8,
+                      }}
+                    >
+                      <span>{item.senderName}</span>
+                      {item.role === 'assistant' && <MessageCopyButton msgIdx={item.idx} />}
+                    </div>
+                    <div
+                      className="chat-message-body"
+                      dangerouslySetInnerHTML={{ __html: item.bodyHtml }}
+                    />
+                    <span className="chat-message-time">{item.date}</span>
+                  </div>
+                ))}
+                {messagesState.isThinking && (
+                  <div className="chat-thinking">
+                    <div className="chat-thinking-indicator">
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <svg
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          aria-hidden="true"
+                        >
+                          <rect x="3" y="11" width="18" height="10" rx="2" />
+                          <circle cx="12" cy="5" r="2" />
+                          <path d="M12 7v4" />
+                        </svg>{' '}
+                        {t('chat.assistant', 'Assistant')}
+                      </span>
+                      <div className="chat-thinking-dots">
+                        <span>.</span>
+                        <span>.</span>
+                        <span>.</span>
+                      </div>
+                    </div>
+                    {messagesState.thinkingMessage && (
+                      <div className="chat-thinking-subtext">{messagesState.thinkingMessage}</div>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
 
           <div className="chat-input-wrap">
             <div

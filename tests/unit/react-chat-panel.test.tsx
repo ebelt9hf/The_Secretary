@@ -447,4 +447,103 @@ describe('AIChatPanel React Module', () => {
     expect(popup.style.display).toBe('none');
     expect(popup.children.length).toBe(0);
   });
+
+  it('renders messages feed via syncMessages, delegates inline entity links, and copies assistant replies', async () => {
+    const copyMessageText = vi.fn().mockResolvedValue(true);
+    const openNoteFromChat = vi.fn();
+    const openTodoFromChat = vi.fn();
+    const openDecisionFromChat = vi.fn();
+
+    window.AIChatController = {
+      copyMessageText,
+      openNoteFromChat,
+      openTodoFromChat,
+      openDecisionFromChat,
+    };
+
+    render(<AIChatPanel />);
+
+    act(() => {
+      window.__secretaryChatPanelBridge?.syncPanel({
+        mode: 'active',
+        convTitle: 'Messages Test',
+        currentConversationId: 'c-msg',
+        leftCollapsed: false,
+        rightCollapsed: false,
+        leftWidth: 260,
+        rightWidth: 240,
+        historySearchQuery: '',
+      });
+    });
+
+    const container = document.getElementById('chat-messages-container') as HTMLElement;
+    expect(container.children.length).toBe(0);
+
+    // Empty state
+    act(() => {
+      window.__secretaryChatPanelBridge?.syncMessages?.({
+        empty: true,
+        items: [],
+        isThinking: false,
+        thinkingMessage: '',
+      });
+    });
+    expect(container.textContent).toContain('No messages yet. Ask Secretary anything!');
+
+    // Populated user + assistant messages + thinking indicator
+    act(() => {
+      window.__secretaryChatPanelBridge?.syncMessages?.({
+        empty: false,
+        items: [
+          {
+            idx: 0,
+            role: 'user',
+            senderName: 'You',
+            bodyHtml: 'Check sprint links',
+            date: '10:00',
+          },
+          {
+            idx: 1,
+            role: 'assistant',
+            senderName: 'Assistant',
+            bodyHtml:
+              '<a class="chat-note-link" data-note-path="notes/a.html" data-note-title="Note A">Note A</a>' +
+              '<a class="chat-todo-link" data-todo-id="todo-9">Todo 9</a>' +
+              '<span class="chat-decision-chip" data-decision-text="Ship v4">Ship v4</span>',
+            date: '10:01',
+          },
+        ],
+        isThinking: true,
+        thinkingMessage: 'Reading workspace notes...',
+      });
+    });
+
+    const bubbles = container.querySelectorAll('.chat-message-bubble');
+    expect(bubbles.length).toBe(2);
+    expect(bubbles[0].classList.contains('user')).toBe(true);
+    expect(bubbles[1].classList.contains('assistant')).toBe(true);
+    expect(bubbles[0].querySelector('.chat-msg-copy-btn')).toBeNull();
+    expect(bubbles[1].querySelector('.chat-msg-copy-btn')).not.toBeNull();
+    expect(container.querySelector('.chat-thinking-subtext')?.textContent).toBe(
+      'Reading workspace notes...',
+    );
+
+    // Delegated entity link clicks
+    fireEvent.click(container.querySelector('.chat-note-link') as HTMLElement);
+    expect(openNoteFromChat).toHaveBeenCalledWith('notes/a.html', 'Note A');
+
+    fireEvent.click(container.querySelector('.chat-todo-link') as HTMLElement);
+    expect(openTodoFromChat).toHaveBeenCalledWith('todo-9');
+
+    fireEvent.click(container.querySelector('.chat-decision-chip') as HTMLElement);
+    expect(openDecisionFromChat).toHaveBeenCalledWith('Ship v4');
+
+    // Copy assistant message
+    const copyBtn = bubbles[1].querySelector('.chat-msg-copy-btn') as HTMLButtonElement;
+    await act(async () => {
+      fireEvent.click(copyBtn);
+    });
+    expect(copyMessageText).toHaveBeenCalledWith(null, 1);
+    expect(copyBtn.textContent).toContain('Copied');
+  });
 });
