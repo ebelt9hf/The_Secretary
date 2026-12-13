@@ -13,7 +13,9 @@ import {
   setDrRegenSuggestWorkstreamsStore,
   setDrRegenVisibilityStore,
   setDrStepStore,
+  syncDrStep1StashItemsStore,
   syncDrStep5MeetingSummariesStore,
+  syncDrStep5SuggestionsStore,
   syncDrStep5WorkstreamUpdatesStore,
   useDailyReviewFooterState,
 } from '../store/dailyReviewStore';
@@ -58,6 +60,8 @@ export function DailyReviewFooter({
       closeGuidedTour: closeDrGuidedTourStore,
       syncStep5WorkstreamUpdates: syncDrStep5WorkstreamUpdatesStore,
       syncStep5MeetingSummaries: syncDrStep5MeetingSummariesStore,
+      syncStep1StashItems: syncDrStep1StashItemsStore,
+      syncStep5Suggestions: syncDrStep5SuggestionsStore,
     };
 
     return () => {

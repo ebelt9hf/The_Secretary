@@ -132,8 +132,12 @@ const DailyReviewController = {
     this.isGeneratingSummaries = false;
     this.todayNotes = [];
 
+    const bridgeInit = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    if (bridgeInit && typeof bridgeInit.syncStep5Suggestions === 'function') {
+      bridgeInit.syncStep5Suggestions(null);
+    }
     const sugListInit = document.getElementById('dr-ai-suggestions-list');
-    if (sugListInit) sugListInit.innerHTML = '';
+    if (sugListInit && !(bridgeInit && typeof bridgeInit.syncStep5Suggestions === 'function')) sugListInit.innerHTML = '';
     const contentTextareaInit = document.getElementById('dr-ai-summary-content');
     if (contentTextareaInit) contentTextareaInit.innerHTML = '';
     const titleInputInit = document.getElementById('dr-ai-summary-title');
@@ -1838,8 +1842,13 @@ const DailyReviewController = {
       this.summaryJustGenerated = false;
       this.isGeneratingSummaries = false;
 
-      const sugList = document.getElementById('dr-ai-suggestions-list');
-      if (sugList) sugList.innerHTML = '';
+      const bridgeReset = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+      if (bridgeReset && typeof bridgeReset.syncStep5Suggestions === 'function') {
+        bridgeReset.syncStep5Suggestions(null);
+      } else {
+        const sugList = document.getElementById('dr-ai-suggestions-list');
+        if (sugList) sugList.innerHTML = '';
+      }
       const contentTextarea = document.getElementById('dr-ai-summary-content');
       if (contentTextarea) contentTextarea.innerHTML = '';
       const titleInput = document.getElementById('dr-ai-summary-title');
@@ -2299,14 +2308,27 @@ const DailyReviewController = {
    * Render Step 2: Stash routing list (Inbox)
    */
   async renderStep1() {
+    const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    const useReactBridge = Boolean(bridge && typeof bridge.syncStep1StashItems === 'function');
     const grid = document.getElementById('stash-routing-grid');
-    if (!grid) return;
-    grid.innerHTML = '';
+    if (!useReactBridge && !grid) return;
+    if (grid && !useReactBridge) grid.innerHTML = '';
 
     this.stashItems = await StashService.list();
 
     if (this.stashItems.length === 0) {
+      if (useReactBridge) bridge.syncStep1StashItems([]);
       await this.loadStep(3);
+      return;
+    }
+
+    if (useReactBridge) {
+      bridge.syncStep1StashItems(
+        this.stashItems.map((item) => ({
+          id: item.id,
+          text: item.text || '',
+        })),
+      );
       return;
     }
 
@@ -4693,9 +4715,12 @@ const DailyReviewController = {
         await this.generateAISummary({ force: true });
       } else {
         // Render prompt to regenerate suggestions
-        const sugList = document.getElementById('dr-ai-suggestions-list');
-        if (sugList && (!this.currentSuggestions || this.currentSuggestions.length === 0)) {
-          sugList.innerHTML = `<div style="font-size:0.82rem; color:var(--text-muted); text-align:center; padding:1rem;">Cliquez sur Régénérer pour rafraîchir les suggestions d'actions.</div>`;
+        if (!this.currentSuggestions || this.currentSuggestions.length === 0) {
+          if (this._syncStep5SuggestionsToReact('regenerate-prompt')) return;
+          const sugList = document.getElementById('dr-ai-suggestions-list');
+          if (sugList) {
+            sugList.innerHTML = `<div style="font-size:0.82rem; color:var(--text-muted); text-align:center; padding:1rem;">${escH(t('dailyreview.regeneratePrompt') || 'Click Regenerate to refresh action suggestions.')}</div>`;
+          }
         }
       }
     }
@@ -5625,13 +5650,14 @@ Réponds UNIQUEMENT avec :
         }
         
         // Render suggestion cards
-        if (sugList) {
+        const isWsSuggestEnabled = (window.settings?.ai?.suggestWorkstreams !== false);
+        const headerToggle = document.getElementById('dr-toggle-suggest-ws');
+        if (headerToggle) headerToggle.checked = isWsSuggestEnabled;
+
+        if (!this._syncStep5SuggestionsToReact('list') && sugList) {
           sugList.innerHTML = '';
 
           // Render suggested workstreams for growing topics first
-          const isWsSuggestEnabled = (window.settings?.ai?.suggestWorkstreams !== false);
-          const headerToggle = document.getElementById('dr-toggle-suggest-ws');
-          if (headerToggle) headerToggle.checked = isWsSuggestEnabled;
 
           if (Array.isArray(this.suggestedWorkstreams) && this.suggestedWorkstreams.length > 0) {
             const wsSection = document.createElement('div');
@@ -5754,7 +5780,49 @@ Réponds UNIQUEMENT avec :
     return this.generateAISummary(options);
   },
 
+  _syncStep5SuggestionsToReact(mode = 'list') {
+    const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    if (!bridge || typeof bridge.syncStep5Suggestions !== 'function') return false;
+
+    const showWorkstreams = mode === 'regenerate-prompt'
+      ? false
+      : (window.settings?.ai?.suggestWorkstreams !== false);
+
+    bridge.syncStep5Suggestions({
+      mode,
+      showWorkstreams,
+      suggestedWorkstreams: Array.isArray(this.suggestedWorkstreams)
+        ? this.suggestedWorkstreams.map((wsItem) => {
+            const tags = wsItem.tags || {};
+            const tagDisplay = [tags.group, tags.major, tags.topic].filter(Boolean).join(' / ');
+            return {
+              topicName: wsItem.createdName || wsItem.topic_name || wsItem.workstream || wsItem.title || 'Workstream',
+              reason: wsItem.reason || '',
+              scope: wsItem.scope || '',
+              tagDisplay,
+              created: Boolean(wsItem.created),
+              createdName: wsItem.createdName || undefined,
+            };
+          })
+        : [],
+      suggestions: Array.isArray(this.currentSuggestions)
+        ? this.currentSuggestions.map((item) => ({
+            title: item.title || '',
+            duration: item.duration || 0,
+            priority: item.priority || 'Medium',
+            isUpdate: Boolean(item.isUpdate),
+            dependsOn: item.dependsOn || '',
+            reason: item.reason || '',
+            actionState: item._actionState || undefined,
+          }))
+        : [],
+    });
+    return true;
+  },
+
   renderAISuggestionsList() {
+    if (this._syncStep5SuggestionsToReact('list')) return;
+
     const sugList = document.getElementById('dr-ai-suggestions-list');
     if (!sugList) return;
 
@@ -6188,21 +6256,29 @@ Réponds UNIQUEMENT avec :
         notifyDailyReviewNoteChanged(summaryPath, { todoId: existingTodo.id, date: reviewDateStr });
       }
 
-      const actionsRow = document.getElementById(`btn-dr-ai-actions-${index}`);
-      if (actionsRow) {
-        const elevatedLabel = t('dailyreview.aiSuggestionUpdated') || '✓ Priority Elevated';
-        const openLabel = t('dailyreview.aiSuggestionOpenTask') || 'Click to open task';
-        actionsRow.innerHTML = `
-          <div style="display:flex; align-items:center; gap:0.5rem; width:100%; background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius-sm); padding:5px 8px; cursor:pointer; font-size:0.78rem;" 
-               title="${escA(openLabel)}"
-               role="button"
-               tabindex="0"
-               onclick="if(typeof openTodoOverlay === 'function') openTodoOverlay(${JSON.stringify(existingTodo.id)})">
-            <span style="color:var(--color-high, #ef4444); font-weight:700;">${escH(elevatedLabel)}</span>
-            <span style="color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">⭐ 📋 ${escH(existingTodo.title)}</span>
-            <span style="font-size:0.65rem; color:var(--text-muted); flex-shrink:0;">${escH(openLabel)}</span>
-          </div>
-        `;
+      const elevatedLabel = t('dailyreview.aiSuggestionUpdated') || '✓ Priority Elevated';
+      item._actionState = {
+        kind: 'todo-elevated',
+        label: elevatedLabel,
+        displayText: existingTodo.title || item.title || '',
+        todoId: existingTodo.id,
+      };
+      if (!this._syncStep5SuggestionsToReact('list')) {
+        const actionsRow = document.getElementById(`btn-dr-ai-actions-${index}`);
+        if (actionsRow) {
+          const openLabel = t('dailyreview.aiSuggestionOpenTask') || 'Click to open task';
+          actionsRow.innerHTML = `
+            <div style="display:flex; align-items:center; gap:0.5rem; width:100%; background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius-sm); padding:5px 8px; cursor:pointer; font-size:0.78rem;" 
+                 title="${escA(openLabel)}"
+                 role="button"
+                 tabindex="0"
+                 onclick="if(typeof openTodoOverlay === 'function') openTodoOverlay(${JSON.stringify(existingTodo.id)})">
+              <span style="color:var(--color-high, #ef4444); font-weight:700;">${escH(elevatedLabel)}</span>
+              <span style="color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">⭐ 📋 ${escH(existingTodo.title)}</span>
+              <span style="font-size:0.65rem; color:var(--text-muted); flex-shrink:0;">${escH(openLabel)}</span>
+            </div>
+          `;
+        }
       }
       toast(t('dailyreview.aiSuggestionUpdatedToast', { title: existingTodo.title }) || `Importance & priority elevated for: ${existingTodo.title}`);
       this.appendSuggestionToSummaryText(existingTodo.title, 'todo');
@@ -6282,21 +6358,29 @@ Réponds UNIQUEMENT avec :
       }
       
       // Replace action buttons with an interactive task chip
-      const actionsRow = document.getElementById(`btn-dr-ai-actions-${index}`);
-      if (actionsRow) {
-        const createdLabel = t('dailyreview.aiSuggestionCreated') || '✓ Created';
-        const openLabel = t('dailyreview.aiSuggestionOpenTask') || 'Click to open task';
-        actionsRow.innerHTML = `
-          <div style="display:flex; align-items:center; gap:0.5rem; width:100%; background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius-sm); padding:5px 8px; cursor:pointer; font-size:0.78rem;" 
-               title="${escA(openLabel)}"
-               role="button"
-               tabindex="0"
-               onclick="if(typeof openTodoOverlay === 'function') openTodoOverlay(${JSON.stringify(item.todoId)})">
-            <span style="color:var(--accent); font-weight:600;">${escH(createdLabel)}</span>
-            <span style="color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">📋 ${escH(item.title)}</span>
-            <span style="font-size:0.65rem; color:var(--text-muted); flex-shrink:0;">${escH(openLabel)}</span>
-          </div>
-        `;
+      const createdLabel = t('dailyreview.aiSuggestionCreated') || '✓ Created';
+      item._actionState = {
+        kind: 'todo-created',
+        label: createdLabel,
+        displayText: item.title || '',
+        todoId: item.todoId,
+      };
+      if (!this._syncStep5SuggestionsToReact('list')) {
+        const actionsRow = document.getElementById(`btn-dr-ai-actions-${index}`);
+        if (actionsRow) {
+          const openLabel = t('dailyreview.aiSuggestionOpenTask') || 'Click to open task';
+          actionsRow.innerHTML = `
+            <div style="display:flex; align-items:center; gap:0.5rem; width:100%; background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius-sm); padding:5px 8px; cursor:pointer; font-size:0.78rem;" 
+                 title="${escA(openLabel)}"
+                 role="button"
+                 tabindex="0"
+                 onclick="if(typeof openTodoOverlay === 'function') openTodoOverlay(${JSON.stringify(item.todoId)})">
+              <span style="color:var(--accent); font-weight:600;">${escH(createdLabel)}</span>
+              <span style="color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">📋 ${escH(item.title)}</span>
+              <span style="font-size:0.65rem; color:var(--text-muted); flex-shrink:0;">${escH(openLabel)}</span>
+            </div>
+          `;
+        }
       }
       toast(t('dailyreview.aiSuggestionBoardBtn') ? (t('dailyreview.aiSuggestionCreated') + ' — ' + item.title).slice(0, 80) : '✓ Task added to Board');
       this.appendSuggestionToSummaryText(item.title, 'todo');
@@ -6440,21 +6524,30 @@ Réponds UNIQUEMENT avec :
       if (typeof renderPlanner === 'function') renderPlanner();
 
       // Replace action buttons with a planner confirmation chip
-      const actionsRow = document.getElementById(`btn-dr-ai-actions-${index}`);
-      if (actionsRow) {
-        const createdLabel = existingTodo ? (t('dailyreview.aiSuggestionUpdated') || '✓ Priority Elevated') : (t('dailyreview.aiSuggestionCreated') || '✓ Created');
-        const openBlockTooltip = t('dailyreview.aiSuggestionOpenBlock') || 'Click to edit planned block';
-        actionsRow.innerHTML = `
-          <div style="display:flex; align-items:center; gap:0.5rem; width:100%; background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius-sm); padding:5px 8px; cursor:pointer; font-size:0.78rem;"
-               title="${escA(openBlockTooltip)}"
-               role="button"
-               tabindex="0"
-               onclick="DailyReviewController.openPlanEventFromSuggestion(${JSON.stringify(newEvent.id)}, ${JSON.stringify(item.todoId || '')}, ${index})">
-            <span style="color:var(--accent); font-weight:600;">${escH(createdLabel)}</span>
-            <span id="dr-ai-planned-text-${index}" style="color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">📅 ${escH(startTime)}–${escH(endTime)}: ${escH(item.title)}</span>
-            <span style="font-size:0.75rem; color:var(--text-muted); flex-shrink:0;">✏️</span>
-          </div>
-        `;
+      const createdLabel = existingTodo ? (t('dailyreview.aiSuggestionUpdated') || '✓ Priority Elevated') : (t('dailyreview.aiSuggestionCreated') || '✓ Created');
+      item._actionState = {
+        kind: 'planned',
+        label: createdLabel,
+        displayText: `${startTime}–${endTime}: ${item.title}`,
+        eventId: newEvent.id,
+        todoId: item.todoId || '',
+      };
+      if (!this._syncStep5SuggestionsToReact('list')) {
+        const actionsRow = document.getElementById(`btn-dr-ai-actions-${index}`);
+        if (actionsRow) {
+          const openBlockTooltip = t('dailyreview.aiSuggestionOpenBlock') || 'Click to edit planned block';
+          actionsRow.innerHTML = `
+            <div style="display:flex; align-items:center; gap:0.5rem; width:100%; background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius-sm); padding:5px 8px; cursor:pointer; font-size:0.78rem;"
+                 title="${escA(openBlockTooltip)}"
+                 role="button"
+                 tabindex="0"
+                 onclick="DailyReviewController.openPlanEventFromSuggestion(${JSON.stringify(newEvent.id)}, ${JSON.stringify(item.todoId || '')}, ${index})">
+              <span style="color:var(--accent); font-weight:600;">${escH(createdLabel)}</span>
+              <span id="dr-ai-planned-text-${index}" style="color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">📅 ${escH(startTime)}–${escH(endTime)}: ${escH(item.title)}</span>
+              <span style="font-size:0.75rem; color:var(--text-muted); flex-shrink:0;">✏️</span>
+            </div>
+          `;
+        }
       }
       const activeLang = (typeof getAppLanguage === 'function') ? getAppLanguage() : 'fr';
       const toastPlanText = activeLang === 'fr'
@@ -6486,12 +6579,17 @@ Réponds UNIQUEMENT avec :
             const updatedEv = (Array.isArray(plannerEvents) ? plannerEvents.find(e => e && e.id === eventId) : null)
               || (typeof window !== 'undefined' && Array.isArray(window.plannerEvents) ? window.plannerEvents.find(e => e && e.id === eventId) : null);
             if (updatedEv) {
-              const chipTextEl = document.getElementById(`dr-ai-planned-text-${index}`);
-              if (chipTextEl) {
-                const sTime = updatedEv.startTime || '';
-                const eTime = updatedEv.endTime || '';
-                const timing = (sTime && eTime) ? `${sTime}–${eTime}: ` : '';
-                chipTextEl.textContent = `📅 ${timing}${updatedEv.title || ''}`;
+              const sTime = updatedEv.startTime || '';
+              const eTime = updatedEv.endTime || '';
+              const timing = (sTime && eTime) ? `${sTime}–${eTime}: ` : '';
+              if (this.currentSuggestions?.[index]?._actionState) {
+                this.currentSuggestions[index]._actionState.displayText = `${timing}${updatedEv.title || ''}`;
+              }
+              if (!this._syncStep5SuggestionsToReact('list')) {
+                const chipTextEl = document.getElementById(`dr-ai-planned-text-${index}`);
+                if (chipTextEl) {
+                  chipTextEl.textContent = `📅 ${timing}${updatedEv.title || ''}`;
+                }
               }
             }
           }
@@ -6528,6 +6626,7 @@ Réponds UNIQUEMENT avec :
     item.createdName = finalName;
 
     // 1. Refresh suggestion card to interactive confirmation chip
+    if (this._syncStep5SuggestionsToReact('list')) return;
     const cardEl = document.getElementById(`dr-suggested-ws-${index}`);
     if (cardEl) {
       const createdBadge = t('dailyreview.workstreamCreatedBadge') || 'Workstream Created';
@@ -6646,9 +6745,14 @@ Réponds UNIQUEMENT avec :
       if (regenCb) regenCb.checked = !!enabled;
     }
 
-    const wsSection = document.querySelector('.dr-suggested-workstreams-section');
-    if (wsSection) {
-      wsSection.style.display = enabled ? 'flex' : 'none';
+    const hasStep5Content =
+      (Array.isArray(this.suggestedWorkstreams) && this.suggestedWorkstreams.length > 0) ||
+      (Array.isArray(this.currentSuggestions) && this.currentSuggestions.length > 0);
+    if (!hasStep5Content || !this._syncStep5SuggestionsToReact('list')) {
+      const wsSection = document.querySelector('.dr-suggested-workstreams-section');
+      if (wsSection) {
+        wsSection.style.display = enabled ? 'flex' : 'none';
+      }
     }
 
     if (typeof saveLocalSettings === 'function') saveLocalSettings();

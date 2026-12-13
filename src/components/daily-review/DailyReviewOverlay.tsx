@@ -2,8 +2,10 @@ import React from 'react';
 import { PortalSlot } from '../PortalSlot';
 import { DailyReviewFooter } from '../DailyReviewFooter';
 import { DailyReviewGuidedTourModal } from './DailyReviewGuidedTourModal';
+import { DailyReviewStep5Suggestions } from './DailyReviewStep5Suggestions';
 import { useI18n } from '../../bridge/useI18n';
 import {
+  useDrStep1StashItems,
   useDrStep5MeetingSummaries,
   useDrStep5WorkstreamUpdates,
 } from '../../store/dailyReviewStore';
@@ -40,6 +42,7 @@ const initStep5NoteContentActive = initActiveClass('dr-step5-tab-content');
  */
 export function DailyReviewOverlay(): React.ReactElement {
   const { t } = useI18n();
+  const step1StashItems = useDrStep1StashItems();
   const step5MeetingSummaries = useDrStep5MeetingSummaries();
   const step5WorkstreamUpdates = useDrStep5WorkstreamUpdates();
 
@@ -192,7 +195,53 @@ export function DailyReviewOverlay(): React.ReactElement {
                 id="stash-routing-grid"
                 className="stash-routing-grid"
                 style={{ flex: 1, overflowY: 'auto' }}
-              />
+              >
+                {step1StashItems?.map((item) => (
+                  <div key={item.id} className="stash-routing-card">
+                    <div className="stash-routing-text">{item.text}</div>
+                    <div className="stash-routing-actions">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          window.DailyReviewController?.routeStashToTodo?.(item.id, item.text)
+                        }
+                        title={t('dailyreview.toTodoTooltip', 'Convert this stash item into a task')}
+                      >
+                        {t('dailyreview.toTodoBtn', 'Todo')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          window.DailyReviewController?.routeStashToNote?.(item.id, item.text)
+                        }
+                        title={t('dailyreview.toNoteTooltip', 'Convert this stash item into a note')}
+                      >
+                        {t('dailyreview.toNoteBtn', 'Note')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          window.DailyReviewController?.routeStashToBloc?.(item.id, item.text)
+                        }
+                        title={t(
+                          'dailyreview.toBlocTooltip',
+                          'Schedule this stash item as a planner block',
+                        )}
+                      >
+                        {t('dailyreview.toBlocBtn', 'Block')}
+                      </button>
+                      <button
+                        type="button"
+                        className="discard"
+                        onClick={() => void window.DailyReviewController?.discardStashItem?.(item.id)}
+                        title={t('dailyreview.discardTooltip', 'Delete this stash item')}
+                      >
+                        {t('dailyreview.discardBtn', 'Discard')}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -1466,7 +1515,9 @@ export function DailyReviewOverlay(): React.ReactElement {
                   minHeight: 0,
                   marginTop: '0.2rem',
                 }}
-              />
+              >
+                <DailyReviewStep5Suggestions />
+              </div>
             </div>
           </div>
         </div>

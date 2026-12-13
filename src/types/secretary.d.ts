@@ -403,6 +403,45 @@ export interface DailyReviewMeetingSummaryItem {
   summaryHtml: string;
 }
 
+export interface DailyReviewStashItem {
+  id: string;
+  text: string;
+}
+
+export interface DailyReviewSuggestedWorkstream {
+  topicName: string;
+  reason?: string;
+  scope?: string;
+  tagDisplay?: string;
+  created?: boolean;
+  createdName?: string;
+}
+
+export interface DailyReviewSuggestionActionState {
+  kind: 'todo-elevated' | 'todo-created' | 'planned';
+  label: string;
+  displayText: string;
+  todoId?: string;
+  eventId?: string;
+}
+
+export interface DailyReviewSuggestionItem {
+  title: string;
+  duration: number;
+  priority: string;
+  isUpdate?: boolean;
+  dependsOn?: string;
+  reason?: string;
+  actionState?: DailyReviewSuggestionActionState;
+}
+
+export interface DailyReviewStep5SuggestionsState {
+  mode: 'empty' | 'regenerate-prompt' | 'list';
+  showWorkstreams: boolean;
+  suggestedWorkstreams: DailyReviewSuggestedWorkstream[];
+  suggestions: DailyReviewSuggestionItem[];
+}
+
 export interface DailyReviewBridgeApi {
   setStep: (stepNum: number) => void;
   setButtonsDisabled: (prevDisabled: boolean, nextDisabled: boolean) => void;
@@ -416,6 +455,8 @@ export interface DailyReviewBridgeApi {
   closeGuidedTour?: () => void;
   syncStep5WorkstreamUpdates?: (items: DailyReviewWorkstreamUpdateItem[]) => void;
   syncStep5MeetingSummaries?: (items: DailyReviewMeetingSummaryItem[]) => void;
+  syncStep1StashItems?: (items: DailyReviewStashItem[]) => void;
+  syncStep5Suggestions?: (next: DailyReviewStep5SuggestionsState | null) => void;
 }
 
 export type WorkspaceBoardMode = 'notes' | 'todos';
@@ -622,6 +663,16 @@ declare global {
       openWorkstreamDossier?: (wsName: string) => void;
       openStandaloneNoteReader?: (notePath: string) => Promise<void> | void;
       insertNoteIntoSummary?: (notePath: string) => Promise<void> | void;
+      discardStashItem?: (id: string) => Promise<void> | void;
+      routeStashToTodo?: (id: string, text: string) => void;
+      routeStashToNote?: (id: string, text: string) => void;
+      routeStashToBloc?: (id: string, text: string) => void;
+      createTodoForWorkstream?: (topicName: string) => void;
+      planEventForWorkstream?: (topicName: string) => void;
+      openCreateWorkstreamFromSuggestion?: (index: number) => void;
+      createTodoFromSuggestion?: (index: number) => Promise<void> | void;
+      planTimeFromSuggestion?: (index: number) => Promise<void> | void;
+      openPlanEventFromSuggestion?: (eventId: string, todoId: string, index: number) => void;
     };
     startTutorial?: () => void;
     openCloudSyncModalOrPrefs?: () => void;
@@ -727,6 +778,16 @@ declare global {
       openWorkstreamDossier?: (wsName: string) => void;
       openStandaloneNoteReader?: (notePath: string) => Promise<void> | void;
       insertNoteIntoSummary?: (notePath: string) => Promise<void> | void;
+      discardStashItem?: (id: string) => Promise<void> | void;
+      routeStashToTodo?: (id: string, text: string) => void;
+      routeStashToNote?: (id: string, text: string) => void;
+      routeStashToBloc?: (id: string, text: string) => void;
+      createTodoForWorkstream?: (topicName: string) => void;
+      planEventForWorkstream?: (topicName: string) => void;
+      openCreateWorkstreamFromSuggestion?: (index: number) => void;
+      createTodoFromSuggestion?: (index: number) => Promise<void> | void;
+      planTimeFromSuggestion?: (index: number) => Promise<void> | void;
+      openPlanEventFromSuggestion?: (eventId: string, todoId: string, index: number) => void;
     };
     openTodoOverlay?: (id: string) => void;
     openNoteOverlay?: (path: string) => void;

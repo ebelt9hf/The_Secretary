@@ -6821,6 +6821,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Pano",
       "uk": "Дошка"
     },
+    "dailyreview.aiSuggestionBoardTooltip": {
+      "cs": "Vytvořit úkol na nástěnce z tohoto návrhu",
+      "de": "Aus diesem Vorschlag eine Aufgabe auf dem Board erstellen",
+      "en": "Create a task on your board from this suggestion",
+      "es": "Crear una tarea en el tablero a partir de esta sugerencia",
+      "fr": "Créer une tâche sur votre tableau à partir de cette suggestion",
+      "hu": "Feladat létrehozása a táblán ebből a javaslatból",
+      "it": "Crea un'attività nella bacheca da questo suggerimento",
+      "nl": "Maak een taak op het bord van deze suggestie",
+      "pl": "Utwórz zadanie na tablicy z tej sugestii",
+      "pt": "Criar uma tarefa no quadro a partir desta sugestão",
+      "ro": "Creați o sarcină pe panou din această sugestie",
+      "ru": "Создать задачу на доске из этого предложения",
+      "sv": "Skapa en uppgift på tavlan från detta förslag",
+      "tr": "Bu öneriden panoda bir görev oluştur",
+      "uk": "Створити завдання на дошці з цієї пропозиції"
+    },
     "dailyreview.aiSuggestionCreated": {
       "cs": "Vytvořeno",
       "de": "Erstellt",
@@ -6888,6 +6905,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "Planerare",
       "tr": "Planlayıcı",
       "uk": "Планувальник"
+    },
+    "dailyreview.aiSuggestionPlannerTooltip": {
+      "cs": "Naplánovat časový blok pro tento návrh",
+      "de": "Zeitblock im Planer für diesen Vorschlag anlegen",
+      "en": "Schedule a planner work block for this suggestion",
+      "es": "Programar un bloque en el planificador para esta sugerencia",
+      "fr": "Planifier un créneau dans l'agenda pour cette suggestion",
+      "hu": "Munkaidőblokk ütemezése ehhez a javaslathoz",
+      "it": "Pianifica un blocco di lavoro per questo suggerimento",
+      "nl": "Plan een werkblok in de planner voor deze suggestie",
+      "pl": "Zaplanuj blok czasu w planerze dla tej sugestii",
+      "pt": "Agendar um bloco no planeador para esta sugestão",
+      "ro": "Programați un bloc în planificator pentru această sugestie",
+      "ru": "Запланировать блок времени в планировщике для этого предложения",
+      "sv": "Schemalägg ett arbetspass i planeraren för detta förslag",
+      "tr": "Bu öneri için planlayıcıda bir çalışma bloğu planla",
+      "uk": "Запланувати робочий блок у планувальнику для цієї пропозиції"
     },
     "dailyreview.aiSuggestionUpdated": {
       "cs": "Priorita zvýšena",
@@ -7568,6 +7602,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "Kasta",
       "tr": "At",
       "uk": "Відхилити"
+    },
+    "dailyreview.discardTooltip": {
+      "cs": "Odstranit tuto rychlou poznámku",
+      "de": "Dieses Stash-Element verwerfen und löschen",
+      "en": "Delete this stash item",
+      "es": "Eliminar este elemento rápido",
+      "fr": "Supprimer cet élément rapide",
+      "hu": "Gyorsjegyzet törlése",
+      "it": "Elimina questo elemento rapido",
+      "nl": "Verwijder dit snelle item",
+      "pl": "Usuń ten szybki element",
+      "pt": "Excluir este item rápido",
+      "ro": "Ștergeți acest element rapid",
+      "ru": "Удалить эту быструю заметку",
+      "sv": "Ta bort detta snabbinlägg",
+      "tr": "Bu hızlı notu sil",
+      "uk": "Видалити цей швидкий запис"
     },
     "dailyreview.emptyStashWarning": {
       "cs": "Než budete pokračovat, zpracujte prosím všechny schované položky.",
@@ -8606,6 +8657,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Örn. Daha resmi hale getirin, bütçeyi vurgulayın...",
       "uk": "наприклад Зробіть це більш офіційним, підкресліть бюджет..."
     },
+    "dailyreview.regeneratePrompt": {
+      "cs": "Klikněte na Znovu vygenerovat pro obnovení návrhů akcí.",
+      "de": "Klicken Sie auf Neu generieren, um Aktionsvorschläge zu aktualisieren.",
+      "en": "Click Regenerate to refresh action suggestions.",
+      "es": "Haz clic en Regenerar para actualizar las sugerencias de acciones.",
+      "fr": "Cliquez sur Régénérer pour rafraîchir les suggestions d'actions.",
+      "hu": "Kattintson az Újragenerálás gombra a műveleti javaslatok frissítéséhez.",
+      "it": "Fai clic su Rigenera per aggiornare i suggerimenti di azioni.",
+      "nl": "Klik op Opnieuw genereren om actievoorstellen te vernieuwen.",
+      "pl": "Kliknij Wygeneruj ponownie, aby odświeżyć sugestie działań.",
+      "pt": "Clique em Regenerar para atualizar as sugestões de ações.",
+      "ro": "Faceți clic pe Regenerare pentru a reîmprospăta sugestiile de acțiuni.",
+      "ru": "Нажмите «Перегенерировать», чтобы обновить предложения действий.",
+      "sv": "Klicka på Återskapa för att uppdatera åtgärdsförslag.",
+      "tr": "Eylem önerilerini yenilemek için Yeniden Oluştur'a tıklayın.",
+      "uk": "Натисніть «Перегенерувати», щоб оновити пропозиції дій."
+    },
     "dailyreview.revertInference": {
       "cs": "Vrátit zpět",
       "de": "Verwerfen",
@@ -9371,6 +9439,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Blok",
       "uk": "Блок"
     },
+    "dailyreview.toBlocTooltip": {
+      "cs": "Naplánovat tuto položku jako blok v kalendáři",
+      "de": "Dieses Element als Planer-Block terminieren",
+      "en": "Schedule this stash item as a planner block",
+      "es": "Programar este elemento como bloque en el planificador",
+      "fr": "Planifier cet élément comme un bloc dans l'agenda",
+      "hu": "Elem ütemezése tervezőblokként",
+      "it": "Pianifica questo elemento come blocco",
+      "nl": "Plan dit item als een blok in de planner",
+      "pl": "Zaplanuj ten element jako blok w planerze",
+      "pt": "Agendar este item como um bloco no planeador",
+      "ro": "Programați acest element ca bloc în planificator",
+      "ru": "Запланировать этот элемент как блок в планировщике",
+      "sv": "Schemalägg detta objekt som ett planerablock",
+      "tr": "Bu öğeyi planlayıcı bloğu olarak zamanla",
+      "uk": "Запланувати цей елемент як блок у планувальнику"
+    },
     "dailyreview.toNoteBtn": {
       "cs": "Poznámka",
       "de": "Notiz",
@@ -9388,6 +9473,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Not",
       "uk": "Примітка"
     },
+    "dailyreview.toNoteTooltip": {
+      "cs": "Převést tuto položku na novou poznámku",
+      "de": "Dieses Element in eine Notiz umwandeln",
+      "en": "Convert this stash item into a note",
+      "es": "Convertir este elemento en una nota",
+      "fr": "Convertir cet élément en note",
+      "hu": "Elem átalakítása jegyzetté",
+      "it": "Converti questo elemento in una nota",
+      "nl": "Zet dit item om in een notitie",
+      "pl": "Przekształć ten element w notatkę",
+      "pt": "Converter este item em uma nota",
+      "ro": "Transformați acest element într-o notă",
+      "ru": "Преобразовать этот элемент в заметку",
+      "sv": "Omvandla detta objekt till en anteckning",
+      "tr": "Bu öğeyi nota dönüştür",
+      "uk": "Перетворити цей елемент на нотатку"
+    },
     "dailyreview.toTodoBtn": {
       "cs": "Úkol",
       "de": "Aufgabe",
@@ -9404,6 +9506,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "Uppgift",
       "tr": "Görev",
       "uk": "Завдання"
+    },
+    "dailyreview.toTodoTooltip": {
+      "cs": "Převést tuto položku na úkol",
+      "de": "Dieses Element in eine Aufgabe umwandeln",
+      "en": "Convert this stash item into a task",
+      "es": "Convertir este elemento en una tarea",
+      "fr": "Convertir cet élément en tâche",
+      "hu": "Elem átalakítása feladattá",
+      "it": "Converti questo elemento in un'attività",
+      "nl": "Zet dit item om in een taak",
+      "pl": "Przekształć ten element w zadanie",
+      "pt": "Converter este item em uma tarefa",
+      "ro": "Transformați acest element într-o sarcină",
+      "ru": "Преобразовать этот элемент в задачу",
+      "sv": "Omvandla detta objekt till en uppgift",
+      "tr": "Bu öğeyi göreve dönüştür",
+      "uk": "Перетворити цей елемент на завдання"
     },
     "dailyreview.toggleSuggestWorkstreamsTooltip": {
       "en": "Toggle AI suggestions for new workstreams",

@@ -318,4 +318,154 @@ describe('React DailyReviewOverlay', () => {
     fireEvent.click(wsCards[0].querySelector('button.btn-secondary')!);
     expect(openWorkstreamDossier).toHaveBeenCalledWith('Platform Migration');
   });
+
+  it('renders Step 1 stash routing grid and Step 5 AI suggestions via bridge and delegates card actions', () => {
+    const routeStashToTodo = vi.fn();
+    const routeStashToNote = vi.fn();
+    const routeStashToBloc = vi.fn();
+    const discardStashItem = vi.fn();
+    const openCreateWorkstreamFromSuggestion = vi.fn();
+    const createTodoForWorkstream = vi.fn();
+    const planEventForWorkstream = vi.fn();
+    const createTodoFromSuggestion = vi.fn();
+    const planTimeFromSuggestion = vi.fn();
+    const openPlanEventFromSuggestion = vi.fn();
+    const openTodoOverlay = vi.fn();
+    const openWorkstreamDossier = vi.fn();
+
+    window.openTodoOverlay = openTodoOverlay;
+    window.DailyReviewController = {
+      routeStashToTodo,
+      routeStashToNote,
+      routeStashToBloc,
+      discardStashItem,
+      openCreateWorkstreamFromSuggestion,
+      createTodoForWorkstream,
+      planEventForWorkstream,
+      createTodoFromSuggestion,
+      planTimeFromSuggestion,
+      openPlanEventFromSuggestion,
+      openWorkstreamDossier,
+    };
+
+    render(<DailyReviewOverlay />);
+
+    // Step 1 Stash routing cards
+    act(() => {
+      window.__secretaryDailyReviewBridge?.syncStep1StashItems?.([
+        { id: 'st-1', text: 'Follow up with design team' },
+      ]);
+    });
+    const grid = document.getElementById('stash-routing-grid')!;
+    const stashCard = grid.querySelector('.stash-routing-card')!;
+    expect(stashCard).not.toBeNull();
+    expect(stashCard.querySelector('.stash-routing-text')?.textContent).toBe(
+      'Follow up with design team',
+    );
+    const stashBtns = Array.from(
+      stashCard.querySelectorAll('.stash-routing-actions button'),
+    ) as HTMLButtonElement[];
+    expect(stashBtns.length).toBe(4);
+    stashBtns.forEach((btn) => {
+      expect(btn.title).toBeTruthy();
+      expect(btn.title).not.toBe(btn.textContent?.trim());
+    });
+    fireEvent.click(stashBtns[0]);
+    expect(routeStashToTodo).toHaveBeenCalledWith('st-1', 'Follow up with design team');
+    fireEvent.click(stashBtns[1]);
+    expect(routeStashToNote).toHaveBeenCalledWith('st-1', 'Follow up with design team');
+    fireEvent.click(stashBtns[2]);
+    expect(routeStashToBloc).toHaveBeenCalledWith('st-1', 'Follow up with design team');
+    fireEvent.click(stashBtns[3]);
+    expect(discardStashItem).toHaveBeenCalledWith('st-1');
+
+    // Step 5 regenerate prompt
+    const sugList = document.getElementById('dr-ai-suggestions-list')!;
+    act(() => {
+      window.__secretaryDailyReviewBridge?.syncStep5Suggestions?.({
+        mode: 'regenerate-prompt',
+        showWorkstreams: false,
+        suggestedWorkstreams: [],
+        suggestions: [],
+      });
+    });
+    expect(sugList.textContent).toContain('tr:dailyreview.regeneratePrompt');
+
+    // Step 5 suggested workstreams (pending + created) and suggestion cards (action buttons + chips)
+    act(() => {
+      window.__secretaryDailyReviewBridge?.syncStep5Suggestions?.({
+        mode: 'list',
+        showWorkstreams: true,
+        suggestedWorkstreams: [
+          {
+            topicName: 'API Hardening',
+            reason: 'Multiple security notes this week',
+            scope: 'Auth and rate limits',
+            tagDisplay: 'Platform / Security',
+            created: false,
+          },
+          {
+            topicName: 'Mobile Sync',
+            createdName: 'Mobile Sync v2',
+            scope: 'Offline queue',
+            created: true,
+          },
+        ],
+        suggestions: [
+          {
+            title: 'Write threat model',
+            duration: 45,
+            priority: 'High',
+            isUpdate: true,
+            dependsOn: 'todo-0',
+            reason: 'Blocking release',
+          },
+          {
+            title: 'Send recap mail',
+            duration: 15,
+            priority: 'Low',
+            actionState: {
+              kind: 'todo-created',
+              label: '✓ Created',
+              displayText: 'Send recap mail',
+              todoId: 'todo-99',
+            },
+          },
+          {
+            title: 'Architecture review',
+            duration: 60,
+            priority: 'Medium',
+            actionState: {
+              kind: 'planned',
+              label: '✓ Created',
+              displayText: '14:00–15:00: Architecture review',
+              eventId: 'ev-88',
+              todoId: 'todo-88',
+            },
+          },
+        ],
+      });
+    });
+
+    fireEvent.click(document.getElementById('btn-dr-create-ws-0')!);
+    expect(openCreateWorkstreamFromSuggestion).toHaveBeenCalledWith(0);
+
+    const createdWsCard = document.getElementById('dr-suggested-ws-1')!;
+    const wsActionBtns = createdWsCard.querySelectorAll('button.btn-secondary');
+    fireEvent.click(wsActionBtns[0]);
+    expect(createTodoForWorkstream).toHaveBeenCalledWith('Mobile Sync v2');
+    fireEvent.click(wsActionBtns[1]);
+    expect(planEventForWorkstream).toHaveBeenCalledWith('Mobile Sync v2');
+
+    fireEvent.click(document.getElementById('btn-dr-ai-todo-0')!);
+    expect(createTodoFromSuggestion).toHaveBeenCalledWith(0);
+    fireEvent.click(document.getElementById('btn-dr-ai-plan-0')!);
+    expect(planTimeFromSuggestion).toHaveBeenCalledWith(0);
+
+    // Click created task chip and planned event chip
+    fireEvent.click(document.querySelector('#btn-dr-ai-actions-1 [role="button"]')!);
+    expect(openTodoOverlay).toHaveBeenCalledWith('todo-99');
+    fireEvent.click(document.querySelector('#btn-dr-ai-actions-2 [role="button"]')!);
+    expect(openPlanEventFromSuggestion).toHaveBeenCalledWith('ev-88', 'todo-88', 2);
+  });
 });

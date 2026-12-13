@@ -2,6 +2,8 @@ import { useSyncExternalStore } from 'react';
 import type {
   DailyReviewMeetingSummaryItem,
   DailyReviewNextMode,
+  DailyReviewStashItem,
+  DailyReviewStep5SuggestionsState,
   DailyReviewTourStep,
   DailyReviewWorkstreamUpdateItem,
 } from '../types/secretary';
@@ -47,6 +49,8 @@ let state: DailyReviewFooterState = { ...DEFAULT_STATE };
 let guidedTourState: DailyReviewGuidedTourState = { ...DEFAULT_GUIDED_TOUR_STATE };
 let step5WorkstreamUpdates: DailyReviewWorkstreamUpdateItem[] | null = null;
 let step5MeetingSummaries: DailyReviewMeetingSummaryItem[] | null = null;
+let step1StashItems: DailyReviewStashItem[] | null = null;
+let step5Suggestions: DailyReviewStep5SuggestionsState | null = null;
 const listeners = new Set<() => void>();
 
 function notify(): void {
@@ -163,11 +167,34 @@ export function syncDrStep5MeetingSummariesStore(
   notify();
 }
 
+export function syncDrStep1StashItemsStore(items: DailyReviewStashItem[]): void {
+  step1StashItems = Array.isArray(items) ? [...items] : [];
+  notify();
+}
+
+export function syncDrStep5SuggestionsStore(
+  next: DailyReviewStep5SuggestionsState | null,
+): void {
+  step5Suggestions = next
+    ? {
+        mode: next.mode,
+        showWorkstreams: Boolean(next.showWorkstreams),
+        suggestedWorkstreams: Array.isArray(next.suggestedWorkstreams)
+          ? [...next.suggestedWorkstreams]
+          : [],
+        suggestions: Array.isArray(next.suggestions) ? [...next.suggestions] : [],
+      }
+    : null;
+  notify();
+}
+
 export function resetDailyReviewStore(): void {
   state = { ...DEFAULT_STATE };
   guidedTourState = { ...DEFAULT_GUIDED_TOUR_STATE };
   step5WorkstreamUpdates = null;
   step5MeetingSummaries = null;
+  step1StashItems = null;
+  step5Suggestions = null;
   notify();
 }
 
@@ -212,5 +239,27 @@ export function useDrStep5MeetingSummaries(): DailyReviewMeetingSummaryItem[] | 
     },
     () => step5MeetingSummaries,
     () => step5MeetingSummaries,
+  );
+}
+
+export function useDrStep1StashItems(): DailyReviewStashItem[] | null {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => step1StashItems,
+    () => step1StashItems,
+  );
+}
+
+export function useDrStep5Suggestions(): DailyReviewStep5SuggestionsState | null {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => step5Suggestions,
+    () => step5Suggestions,
   );
 }
