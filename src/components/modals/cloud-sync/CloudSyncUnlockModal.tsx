@@ -4,7 +4,7 @@ import { initHiddenDisplay } from '../../ui/imperativeRefs';
 import {
   LockIcon,
 } from '../../ui/Icons';
-import { ModalCloseButton, PasswordField } from '../../ui/ModalPrimitives';
+import { ModalHeader, PasswordField } from '../../ui/ModalPrimitives';
 import { Modal } from '../../ui/Modal';
 
 /** Cloud Sync Unlock Modal * */
@@ -50,40 +50,19 @@ export function CloudSyncUnlockModal(): React.ReactElement {
           tabIndex={-1}
           aria-hidden="true"
         />
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '12px',
-          }}
-        >
-          <h2
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              margin: 0,
-              color: 'var(--text)',
-              fontSize: '1.2rem',
-            }}
-          >
-            <span className="sc-modal-icon-badge">
-              <LockIcon size={18} />
-            </span>
-            <span data-i18n="sync.unlockTitle">
-              {t('sync.unlockTitle', 'Unlock Encrypted Vault')}
-            </span>
-          </h2>
-          <ModalCloseButton
-            onClick={() => window.cancelCloudSyncUnlock?.()}
-            title={t(
-              'sync.switchWorkspaceTooltip',
-              'Exit this locked vault and choose another workspace or local folder',
-            )}
-            i18nTitle="sync.switchWorkspaceTooltip"
-          />
-        </div>
+        <ModalHeader
+          alignCenter
+          style={{ marginBottom: '12px' }}
+          icon={<LockIcon size={18} />}
+          title={t('sync.unlockTitle', 'Unlock Encrypted Vault')}
+          titleI18n="sync.unlockTitle"
+          onClose={() => window.cancelCloudSyncUnlock?.()}
+          closeTitle={t(
+            'sync.switchWorkspaceTooltip',
+            'Exit this locked vault and choose another workspace or local folder',
+          )}
+          closeI18nTitle="sync.switchWorkspaceTooltip"
+        />
         <p
           style={{
             margin: '0.2rem 0 1rem 0',

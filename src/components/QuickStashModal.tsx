@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from './ui/Modal';
-import { ModalCloseButton } from './ui/ModalPrimitives';
+import { ModalHeader } from './ui/ModalPrimitives';
 import { useOverlayLifecycle } from '../hooks/useOverlayLifecycle';
 import { useI18n } from '../bridge/useI18n';
 import { showToast } from '../store/toastStore';
@@ -123,15 +123,11 @@ export function QuickStashModal(): React.ReactElement {
 
   return (
     <Modal slotId="modal-quick-stash" isOpen={isOpen} onClose={handleClose} size="md">
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '12px',
-        }}
-      >
-        <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
+      <ModalHeader
+        plainIcon
+        alignCenter
+        style={{ marginBottom: '12px' }}
+        icon={
           <svg
             className="app-icon"
             width="20"
@@ -146,10 +142,11 @@ export function QuickStashModal(): React.ReactElement {
           >
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
           </svg>
-          <span>{t('stash.quickCaptureTitle', 'Quick Stash Capture')}</span>
-        </h2>
-        <ModalCloseButton onClick={handleClose} title={t('common.closeTooltip', 'Close dialog')} />
-      </div>
+        }
+        title={t('stash.quickCaptureTitle', 'Quick Stash Capture')}
+        onClose={handleClose}
+        closeTitle={t('common.closeTooltip', 'Close dialog')}
+      />
 
       <div style={{ marginBottom: '12px' }}>
         <textarea

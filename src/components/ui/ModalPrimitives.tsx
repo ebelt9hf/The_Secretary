@@ -43,10 +43,14 @@ export interface ModalHeaderProps {
   titleId?: string;
   titleI18n?: string;
   titleRef?: (el: HTMLElement | null) => void;
+  titleStyle?: React.CSSProperties;
   subtitle?: React.ReactNode;
   subtitleI18n?: string;
   icon?: React.ReactNode;
   iconVariant?: 'accent' | 'warn' | 'danger' | 'success';
+  /** Render `icon` directly inside the title row instead of wrapping it in `.sc-modal-icon-badge`. */
+  plainIcon?: boolean;
+  iconStyle?: React.CSSProperties;
   leftSlot?: React.ReactNode;
   onClose?: () => void;
   closeId?: string;
@@ -62,10 +66,13 @@ export function ModalHeader({
   titleId,
   titleI18n,
   titleRef,
+  titleStyle,
   subtitle,
   subtitleI18n,
   icon,
   iconVariant = 'accent',
+  plainIcon = false,
+  iconStyle,
   leftSlot,
   onClose,
   closeId,
@@ -87,8 +94,15 @@ export function ModalHeader({
       <div style={{ minWidth: 0, flex: 1 }}>
         <div className="sc-modal-header-main">
           {leftSlot}
-          <h2 className="sc-modal-title-row">
-            {icon && <span className={badgeClass}>{icon}</span>}
+          <h2 className="sc-modal-title-row" style={titleStyle}>
+            {icon &&
+              (plainIcon ? (
+                icon
+              ) : (
+                <span className={badgeClass} style={iconStyle}>
+                  {icon}
+                </span>
+              ))}
             <span id={titleId} ref={titleRef} data-i18n={titleI18n}>
               {title}
             </span>

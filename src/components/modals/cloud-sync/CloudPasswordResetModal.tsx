@@ -4,7 +4,7 @@ import { initHiddenDisplay } from '../../ui/imperativeRefs';
 import {
   LockIcon,
 } from '../../ui/Icons';
-import { ModalCloseButton } from '../../ui/ModalPrimitives';
+import { ModalHeader } from '../../ui/ModalPrimitives';
 import { Modal } from '../../ui/Modal';
 
 /** Cloud Password Reset Modal * */
@@ -22,33 +22,14 @@ export function CloudPasswordResetModal(): React.ReactElement {
           boxShadow: '0 12px 36px rgba(0,0,0,0.35)',
         }}
     >
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '12px',
-        }}
-      >
-        <h2
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            margin: 0,
-            color: 'var(--text)',
-            fontSize: '1.15rem',
-          }}
-        >
-          <span className="sc-modal-icon-badge">
-            <LockIcon size={18} />
-          </span>
-          <span data-i18n="sync.resetPasswordModalTitle">
-            {t('sync.resetPasswordModalTitle', 'Reset Cloud Account Password')}
-          </span>
-        </h2>
-        <ModalCloseButton onClick={() => window.closeModal?.('modal-cloud-password-reset')} />
-      </div>
+      <ModalHeader
+        alignCenter
+        style={{ marginBottom: '12px' }}
+        icon={<LockIcon size={18} />}
+        title={t('sync.resetPasswordModalTitle', 'Reset Cloud Account Password')}
+        titleI18n="sync.resetPasswordModalTitle"
+        onClose={() => window.closeModal?.('modal-cloud-password-reset')}
+      />
 
       <p
         style={{

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect } from 'react';
 import { Modal } from './ui/Modal';
-import { ModalCloseButton } from './ui/ModalPrimitives';
+import { TrashIcon } from './ui/Icons';
+import { ModalHeader } from './ui/ModalPrimitives';
 import { useOverlayLifecycle } from '../hooks/useOverlayLifecycle';
 import { useI18n } from '../bridge/useI18n';
 import {
@@ -112,39 +113,19 @@ export function TrashBinModal(): React.ReactElement {
       dataAttrs={{ 'data-react-trash-bin': 'true' }}
       style={{ maxHeight: '80vh', display: 'flex', flexDirection: 'column' }}
     >
-      <div
+      <ModalHeader
+        plainIcon
+        alignCenter
         style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
           borderBottom: '1px solid var(--card-border)',
           paddingBottom: '10px',
           marginBottom: '12px',
         }}
-      >
-        <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
-          <svg
-            className="app-icon"
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <polyline points="3 6 5 6 21 6" />
-            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-            <path d="M10 11v6" />
-            <path d="M14 11v6" />
-            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-          </svg>
-          <span>{t('trash.modalTitle', 'Trash Bin')}</span>
-        </h2>
-        <ModalCloseButton onClick={handleClose} title={t('common.closeTooltip', 'Close dialog')} />
-      </div>
+        icon={<TrashIcon className="app-icon" size={20} />}
+        title={t('trash.modalTitle', 'Trash Bin')}
+        onClose={handleClose}
+        closeTitle={t('common.closeTooltip', 'Close dialog')}
+      />
 
       <div
         id="trash-bin-empty-hint"

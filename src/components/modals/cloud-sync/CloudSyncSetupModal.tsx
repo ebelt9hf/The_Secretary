@@ -13,7 +13,7 @@ import {
   RefreshIcon,
   ShieldIcon,
 } from '../../ui/Icons';
-import { ModalCloseButton, PasswordField } from '../../ui/ModalPrimitives';
+import { ModalHeader, PasswordField } from '../../ui/ModalPrimitives';
 import { Modal } from '../../ui/Modal';
 
 /** Cloud Sync / Firebase E2EE Onboarding & Setup Modal * */
@@ -36,15 +36,10 @@ export function CloudSyncSetupModal(): React.ReactElement {
         }}
     >
       {/* Header row with title & close icon */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '12px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+      <ModalHeader
+        alignCenter
+        style={{ marginBottom: '12px' }}
+        leftSlot={
           <button
             type="button"
             ref={initHiddenDisplay}
@@ -66,28 +61,14 @@ export function CloudSyncSetupModal(): React.ReactElement {
               {t('sync.backBtn', 'Back')}
             </span>
           </button>
-          <h2
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              margin: 0,
-              color: 'var(--text)',
-              fontSize: '1.2rem',
-            }}
-          >
-            <span className="sc-modal-icon-badge">
-              <CloudLockIcon size={18} />
-            </span>
-            <span
-              id="sync-setup-modal-title"
-              ref={initTextOnce(t('sync.setupTitle', 'Cloud Sync & E2EE Setup'))}
-              data-i18n="sync.setupTitle"
-            />
-          </h2>
-        </div>
-        <ModalCloseButton onClick={() => window.closeModal?.('modal-cloud-sync-setup')} />
-      </div>
+        }
+        icon={<CloudLockIcon size={18} />}
+        title={null}
+        titleId="sync-setup-modal-title"
+        titleRef={initTextOnce(t('sync.setupTitle', 'Cloud Sync & E2EE Setup'))}
+        titleI18n="sync.setupTitle"
+        onClose={() => window.closeModal?.('modal-cloud-sync-setup')}
+      />
 
       {/* Active Backend Indicator */}
       <div

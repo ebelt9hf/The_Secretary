@@ -7,7 +7,7 @@ import {
   InfoCircleIcon,
   MonitorIcon,
 } from '../../ui/Icons';
-import { ModalCloseButton } from '../../ui/ModalPrimitives';
+import { ModalHeader } from '../../ui/ModalPrimitives';
 import { Modal } from '../../ui/Modal';
 
 /** Cloud Sync Conflict & Smart Reconciliation Modal * */
@@ -26,37 +26,18 @@ export function SyncConflictResolutionModal(): React.ReactElement {
           boxShadow: '0 16px 48px rgba(0,0,0,0.4)',
         }}
     >
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '12px',
-        }}
-      >
-        <h2
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            margin: 0,
-            color: 'var(--text)',
-            fontSize: '1.2rem',
-          }}
-        >
-          <span className="sc-modal-icon-badge sc-modal-icon-badge--warn" style={{ width: '34px', height: '34px' }}>
-            <GitBranchIcon size={20} />
-          </span>
-          <span data-i18n="sync.conflictModalTitle">
-            {t('sync.conflictModalTitle', 'Sync Conflict: Existing Cloud Vault')}
-          </span>
-        </h2>
-        <ModalCloseButton
-          onClick={() => window.cancelSyncConflictModalUI?.()}
-          title={t('sync.cancelConflictTooltip', 'Cancel and keep local files')}
-          i18nTitle="sync.cancelConflictTooltip"
-        />
-      </div>
+      <ModalHeader
+        alignCenter
+        style={{ marginBottom: '12px' }}
+        icon={<GitBranchIcon size={20} />}
+        iconVariant="warn"
+        iconStyle={{ width: '34px', height: '34px' }}
+        title={t('sync.conflictModalTitle', 'Sync Conflict: Existing Cloud Vault')}
+        titleI18n="sync.conflictModalTitle"
+        onClose={() => window.cancelSyncConflictModalUI?.()}
+        closeTitle={t('sync.cancelConflictTooltip', 'Cancel and keep local files')}
+        closeI18nTitle="sync.cancelConflictTooltip"
+      />
 
       <p
         style={{

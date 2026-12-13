@@ -4,7 +4,7 @@ import { initHiddenDisplay } from '../../ui/imperativeRefs';
 import {
   RefreshIcon,
 } from '../../ui/Icons';
-import { ModalCloseButton, PasswordField } from '../../ui/ModalPrimitives';
+import { ModalHeader, PasswordField } from '../../ui/ModalPrimitives';
 import { Modal } from '../../ui/Modal';
 
 /** Cloud Sync Password Rotation Modal * */
@@ -50,33 +50,14 @@ export function CloudPasswordRotateModal(): React.ReactElement {
           tabIndex={-1}
           aria-hidden="true"
         />
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '12px',
-          }}
-        >
-          <h2
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              margin: 0,
-              color: 'var(--text)',
-              fontSize: '1.2rem',
-            }}
-          >
-            <span className="sc-modal-icon-badge">
-              <RefreshIcon size={18} />
-            </span>
-            <span data-i18n="sync.rotatePasswordTitle">
-              {t('sync.rotatePasswordTitle', 'Change Master Passphrase')}
-            </span>
-          </h2>
-          <ModalCloseButton onClick={() => window.closeModal?.('modal-cloud-sync-password-rotate')} />
-        </div>
+        <ModalHeader
+          alignCenter
+          style={{ marginBottom: '12px' }}
+          icon={<RefreshIcon size={18} />}
+          title={t('sync.rotatePasswordTitle', 'Change Master Passphrase')}
+          titleI18n="sync.rotatePasswordTitle"
+          onClose={() => window.closeModal?.('modal-cloud-sync-password-rotate')}
+        />
         <p
           style={{
             margin: '0.2rem 0 1rem 0',

@@ -6,7 +6,7 @@ import {
   InfoCircleIcon,
   MonitorIcon,
 } from '../../ui/Icons';
-import { ModalCloseButton } from '../../ui/ModalPrimitives';
+import { ModalHeader } from '../../ui/ModalPrimitives';
 import { Modal } from '../../ui/Modal';
 
 /** Sync Conflict Resolution Modal (A/B) * */
@@ -32,51 +32,19 @@ export function SyncConflictModal(): React.ReactElement {
         }}
     >
       {/* Header */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          flexShrink: 0,
-        }}
-      >
-        <div>
-          <h2
-            id="sync-conflict-title"
-            style={{
-              margin: 0,
-              fontSize: '1.25rem',
-              fontWeight: 700,
-              color: 'var(--text)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-            }}
-          >
-            <span className="sc-modal-icon-badge sc-modal-icon-badge--warn">
-              <AlertTriangleIcon size={18} />
-            </span>
-            <span data-i18n="sync.conflictModalTitle">
-              {t('sync.conflictModalTitle', 'Resolve Synchronization Conflict')}
-            </span>
-          </h2>
-          <p
-            style={{
-              margin: '4px 0 0 0',
-              fontSize: '0.86rem',
-              color: 'var(--text-muted)',
-              lineHeight: 1.4,
-            }}
-            data-i18n="sync.conflictModalSubtitle"
-          >
-            {t(
-              'sync.conflictModalSubtitle',
-              'This note was edited on another device. Select which version you want to keep. The unselected version is automatically preserved in Note History (.history).',
-            )}
-          </p>
-        </div>
-        <ModalCloseButton onClick={() => window.closeModal?.('modal-sync-conflict')} />
-      </div>
+      <ModalHeader
+        icon={<AlertTriangleIcon size={18} />}
+        iconVariant="warn"
+        title={t('sync.conflictModalTitle', 'Resolve Synchronization Conflict')}
+        titleId="sync-conflict-title"
+        titleI18n="sync.conflictModalTitle"
+        subtitle={t(
+          'sync.conflictModalSubtitle',
+          'This note was edited on another device. Select which version you want to keep. The unselected version is automatically preserved in Note History (.history).',
+        )}
+        subtitleI18n="sync.conflictModalSubtitle"
+        onClose={() => window.closeModal?.('modal-sync-conflict')}
+      />
 
       {/* A/B Comparison Grid */}
       <div

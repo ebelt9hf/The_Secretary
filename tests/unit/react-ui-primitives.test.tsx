@@ -182,6 +182,34 @@ describe('Shared React UI Primitives (imperativeRefs, Icons, ModalPrimitives, Fo
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('supports plainIcon, iconStyle, and titleStyle on ModalHeader', () => {
+    const { container } = render(
+      <div>
+        <ModalHeader
+          icon={<LockIcon size={16} />}
+          plainIcon
+          title="Plain Header"
+          titleStyle={{ color: 'rgb(239, 68, 68)' }}
+        />
+        <ModalHeader
+          icon={<LockIcon size={16} />}
+          iconStyle={{ width: '34px', height: '34px' }}
+          title="Styled Badge"
+        />
+      </div>,
+    );
+
+    const titles = container.querySelectorAll<HTMLElement>('.sc-modal-title-row');
+    expect(titles[0].style.color).toBe('rgb(239, 68, 68)');
+    expect(titles[0].querySelector('.sc-modal-icon-badge')).toBeNull();
+    expect(titles[0].querySelector('svg')).not.toBeNull();
+
+    const badge = titles[1].querySelector<HTMLElement>('.sc-modal-icon-badge')!;
+    expect(badge).not.toBeNull();
+    expect(badge.style.width).toBe('34px');
+    expect(badge.style.height).toBe('34px');
+  });
+
   it('renders all 19 FormatToolbar controls, delegates commands, and prevents mousedown blur', () => {
     const onFormat = vi.fn();
     const { container } = render(<FormatToolbar id="test-toolbar" onFormat={onFormat} />);

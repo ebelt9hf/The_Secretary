@@ -3,7 +3,7 @@ import { useI18n } from '../../../bridge/useI18n';
 import {
   MailIcon,
 } from '../../ui/Icons';
-import { ModalCloseButton, PasswordField } from '../../ui/ModalPrimitives';
+import { ModalHeader, PasswordField } from '../../ui/ModalPrimitives';
 import { Modal } from '../../ui/Modal';
 
 /** Link Email & Password Modal * */
@@ -21,44 +21,15 @@ export function CloudLinkEmailModal(): React.ReactElement {
           boxShadow: '0 12px 36px rgba(0,0,0,0.35)',
         }}
     >
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '12px',
-        }}
-      >
-        <h2
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            margin: 0,
-            color: 'var(--text)',
-            fontSize: '1.15rem',
-          }}
-        >
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '32px',
-              height: '32px',
-              borderRadius: '8px',
-              background: 'rgba(168,85,247,0.15)',
-              color: '#a855f7',
-            }}
-          >
-            <MailIcon size={18} />
-          </span>
-          <span data-i18n="sync.linkEmailModalTitle">
-            {t('sync.linkEmailModalTitle', 'Link Email & Password')}
-          </span>
-        </h2>
-        <ModalCloseButton onClick={() => window.closeModal?.('modal-cloud-link-email')} />
-      </div>
+      <ModalHeader
+        alignCenter
+        style={{ marginBottom: '12px' }}
+        icon={<MailIcon size={18} />}
+        iconStyle={{ background: 'rgba(168,85,247,0.15)', color: '#a855f7' }}
+        title={t('sync.linkEmailModalTitle', 'Link Email & Password')}
+        titleI18n="sync.linkEmailModalTitle"
+        onClose={() => window.closeModal?.('modal-cloud-link-email')}
+      />
 
       <p
         style={{

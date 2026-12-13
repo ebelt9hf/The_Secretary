@@ -29,9 +29,9 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
 - [x] 1.5 Migrate `QuickStashModal` to hook + `Modal`
 - [x] 1.6 Migrate `KnowledgeGraphModal` to hook (keeps its custom body)
 - [x] 1.7 Migrate remaining `PortalSlot` modals' shells to `<Modal>` (24 shells in `WorkspaceModals`, `CloudSyncModals`, `RefactorModals`, `AccountModals`; intentionally left: empty imperative `modal-attach-context` and non-`.modal` `note-image-lightbox`)
-- [ ] 1.8 Use `ModalHeader` / `ModalCloseButton` for all remaining `<h2>` titles and `overlay-close-btn` copies
+- [x] 1.8 Use `ModalHeader` / `ModalCloseButton` for all remaining `<h2>` titles and `overlay-close-btn` copies
   - [x] 1.8a Hand-rolled close buttons in `TrashBinModal`, `QuickStashModal`, `KnowledgeGraphModal` -> `ModalCloseButton`
-  - [ ] 1.8b Remaining ~20 `<h2>` headers -> `ModalHeader` (headers are heterogeneous: refs, ids, colors; needs per-modal visual check)
+  - [x] 1.8b Remaining `<h2>` headers -> `ModalHeader` (extended `ModalHeader` with `plainIcon`, `iconStyle`, `titleStyle`; migrated all 8 `cloud-sync/` modals, `TrashBinModal`, `QuickStashModal`, and 4 close-button modals in `WorkspaceModals`)
   - [x] 1.8c `overlay-close-btn` copies (done with 1.11)
 - [x] 1.9 Add `role="dialog"`, `aria-modal`, focus trap to `Modal` (`useFocusTrap`: initial focus, Tab wrap, focus restore)
 - [ ] 1.10 Variants: `ConfirmModal`, `FormModal`, `PasswordPromptModal`
@@ -81,3 +81,4 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
 - 2026-12-12: 1.10a done. `ConfirmModal`/`DialogButton` added (2 unit tests); `AccountModals` rewritten on top of them (~170 fewer lines). Verified: tsc, 1807 unit tests, build, E2E 24/24.
 - 2026-12-12: 1.12 done. Mechanical split, no behavior change. Verified: tsc, 1807 unit tests, build, E2E 24/24.
 - 2026-12-12: 1.11 and 1.8c done (4 new unit tests). Verified: tsc, 1811 unit tests, build, E2E 24/24.
+- 2026-12-13: 1.8b and 1.8 done. Extended `ModalHeader` (`plainIcon`, `iconStyle`, `titleStyle`, +1 unit test) and adopted across all 8 `cloud-sync/` modals, `TrashBinModal`, `QuickStashModal`, and 4 `WorkspaceModals` headers. Verified: tsc, check_translations, 1812 unit tests, build, E2E 24/24.

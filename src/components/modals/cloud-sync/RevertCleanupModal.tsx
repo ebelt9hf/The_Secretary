@@ -5,7 +5,7 @@ import {
   CheckCircleIcon,
   CheckIcon,
 } from '../../ui/Icons';
-import { ModalCloseButton } from '../../ui/ModalPrimitives';
+import { ModalHeader } from '../../ui/ModalPrimitives';
 import { Modal } from '../../ui/Modal';
 
 /** Local Export Verification & Cloud Data Cleanup Modal * */
@@ -24,33 +24,15 @@ export function RevertCleanupModal(): React.ReactElement {
           padding: '1.5rem 1.7rem',
         }}
     >
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '12px',
-        }}
-      >
-        <h2
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            margin: 0,
-            color: 'var(--text)',
-            fontSize: '1.2rem',
-          }}
-        >
-          <span className="sc-modal-icon-badge sc-modal-icon-badge--success" style={{ width: '34px', height: '34px' }}>
-            <CheckCircleIcon size={20} />
-          </span>
-          <span data-i18n="sync.revertCompleteModalTitle">
-            {t('sync.revertCompleteModalTitle', 'Local Export Verified & Complete')}
-          </span>
-        </h2>
-        <ModalCloseButton onClick={() => window.closeModal?.('modal-revert-cleanup')} />
-      </div>
+      <ModalHeader
+        alignCenter
+        style={{ marginBottom: '12px' }}
+        icon={<CheckCircleIcon size={20} />}
+        iconVariant="success"
+        title={t('sync.revertCompleteModalTitle', 'Local Export Verified & Complete')}
+        titleI18n="sync.revertCompleteModalTitle"
+        onClose={() => window.closeModal?.('modal-revert-cleanup')}
+      />
 
       <div
         style={{

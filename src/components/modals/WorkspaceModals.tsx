@@ -18,7 +18,7 @@ import {
   ShareIcon,
   TrashIcon,
 } from '../ui/Icons';
-import { ModalCloseButton } from '../ui/ModalPrimitives';
+import { ModalHeader } from '../ui/ModalPrimitives';
 import { Modal } from '../ui/Modal';
 
 const initActiveShareTab = initActiveClass('prefs-tab-btn');
@@ -833,24 +833,19 @@ export function WorkspaceModals(): React.ReactElement {
         dataAttrs={{ 'data-react-modal': 'true' }}
         style={{ maxWidth: '720px', width: '92%', maxHeight: '85vh', display: 'flex', flexDirection: 'column' }}
       >
-        <div
+        <ModalHeader
+          plainIcon
+          alignCenter
           style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
             borderBottom: '1px solid var(--card-border)',
             paddingBottom: '10px',
             marginBottom: '12px',
           }}
-        >
-          <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
-            <DocIcon className="app-icon" size={20} />{' '}
-            <span data-i18n="templates.pickerTitle">
-              {t('templates.pickerTitle', 'Choose Note Template')}
-            </span>
-          </h2>
-          <ModalCloseButton onClick={() => window.closeModal?.('modal-template-picker')} />
-        </div>
+          icon={<DocIcon className="app-icon" size={20} />}
+          title={t('templates.pickerTitle', 'Choose Note Template')}
+          titleI18n="templates.pickerTitle"
+          onClose={() => window.closeModal?.('modal-template-picker')}
+        />
 
         <div
           style={{
@@ -989,24 +984,19 @@ export function WorkspaceModals(): React.ReactElement {
             flexDirection: 'column',
           }}
       >
-        <div
+        <ModalHeader
+          plainIcon
+          alignCenter
           style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
             borderBottom: '1px solid var(--card-border)',
             paddingBottom: '10px',
             marginBottom: '12px',
           }}
-        >
-          <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
-            <ShareIcon className="app-icon" size={20} />{' '}
-            <span data-i18n="share.modalTitle">
-              {t('share.modalTitle', 'Share & Export Note')}
-            </span>
-          </h2>
-          <ModalCloseButton onClick={() => window.closeModal?.('modal-note-share')} />
-        </div>
+          icon={<ShareIcon className="app-icon" size={20} />}
+          title={t('share.modalTitle', 'Share & Export Note')}
+          titleI18n="share.modalTitle"
+          onClose={() => window.closeModal?.('modal-note-share')}
+        />
         <div className="prefs-tabs" style={{ marginBottom: '12px' }}>
           <button
             type="button"
@@ -1156,24 +1146,19 @@ export function WorkspaceModals(): React.ReactElement {
             flexDirection: 'column',
           }}
       >
-        <div
+        <ModalHeader
+          plainIcon
+          alignCenter
           style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
             borderBottom: '1px solid var(--card-border)',
             paddingBottom: '10px',
             marginBottom: '12px',
           }}
-        >
-          <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
-            <ClockIcon className="app-icon" size={20} />{' '}
-            <span data-i18n="history.modalTitle">
-              {t('history.modalTitle', 'Revision History')}
-            </span>
-          </h2>
-          <ModalCloseButton onClick={() => window.closeModal?.('modal-note-history')} />
-        </div>
+          icon={<ClockIcon className="app-icon" size={20} />}
+          title={t('history.modalTitle', 'Revision History')}
+          titleI18n="history.modalTitle"
+          onClose={() => window.closeModal?.('modal-note-history')}
+        />
         <div
           id="note-history-empty-hint"
           ref={initHiddenDisplay}
@@ -1233,30 +1218,16 @@ export function WorkspaceModals(): React.ReactElement {
         dataAttrs={{ 'data-react-modal': 'true' }}
         style={{ maxWidth: '480px', width: '90%' }}
       >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '12px',
-          }}
-        >
-          <h2
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              margin: 0,
-              color: 'var(--color-high, #ef4444)',
-            }}
-          >
-            <TrashIcon className="app-icon" size={20} />
-            <span data-i18n="workstream.deleteModalTitle">
-              {t('workstream.deleteModalTitle', 'Delete Workstream')}
-            </span>
-          </h2>
-          <ModalCloseButton onClick={() => window.closeModal?.('modal-delete-workstream')} />
-        </div>
+        <ModalHeader
+          plainIcon
+          alignCenter
+          style={{ marginBottom: '12px' }}
+          titleStyle={{ color: 'var(--color-high, #ef4444)' }}
+          icon={<TrashIcon className="app-icon" size={20} />}
+          title={t('workstream.deleteModalTitle', 'Delete Workstream')}
+          titleI18n="workstream.deleteModalTitle"
+          onClose={() => window.closeModal?.('modal-delete-workstream')}
+        />
         <p
           id="delete-ws-confirm-msg"
           ref={initDeleteWsMsg}
