@@ -2884,6 +2884,7 @@ const AIChatController = {
       this.attachedEvents.push(id);
     }
     this.renderAttachments();
+    this.renderModalSearchResults();
     this.saveCurrentConversation();
   },
 
@@ -4267,31 +4268,80 @@ Directives importantes:
     return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   },
 
+  _getAttachContextPayload() {
+    const notesList = typeof manifest !== 'undefined' && Array.isArray(manifest)
+      ? manifest
+      : (Array.isArray(window.manifest) ? window.manifest : []);
+    const tasksList = typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)
+      ? todosManifest
+      : (Array.isArray(window.todosManifest) ? window.todosManifest : []);
+    const eventsData = typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)
+      ? plannerEvents
+      : (Array.isArray(window.plannerEvents) ? window.plannerEvents : []);
+    return {
+      tab: this.modalTab || 'notes',
+      searchQuery: this.modalSearchQuery || '',
+      attachedNotes: Array.isArray(this.attachedNotes) ? [...this.attachedNotes] : [],
+      attachedTasks: Array.isArray(this.attachedTasks) ? [...this.attachedTasks] : [],
+      attachedEvents: Array.isArray(this.attachedEvents) ? [...this.attachedEvents] : [],
+      notes: notesList,
+      tasks: tasksList,
+      events: eventsData,
+    };
+  },
+
   // Modal selector for attachments
   openAttachModal(tab) {
     this.modalTab = tab;
     this.modalSearchQuery = '';
-    
+
+    const bridge = typeof window !== 'undefined' ? window.__secretaryAttachContextBridge : null;
+    if (bridge && typeof bridge.open === 'function') {
+      bridge.open(this._getAttachContextPayload());
+      return;
+    }
+
     // Ensure modal exists in DOM and display active
     openModal('modal-attach-context');
     this.renderAttachModalContents();
   },
 
   closeAttachModal() {
+    const bridge = typeof window !== 'undefined' ? window.__secretaryAttachContextBridge : null;
+    if (bridge && typeof bridge.close === 'function') {
+      bridge.close();
+      return;
+    }
     closeModal('modal-attach-context');
   },
 
   switchModalTab(tab) {
     this.modalTab = tab;
+    const bridge = typeof window !== 'undefined' ? window.__secretaryAttachContextBridge : null;
+    if (bridge && typeof bridge.update === 'function') {
+      bridge.update(this._getAttachContextPayload());
+      return;
+    }
     this.renderAttachModalContents();
   },
 
   handleModalSearchInput(e) {
     this.modalSearchQuery = e.target.value;
+    const bridge = typeof window !== 'undefined' ? window.__secretaryAttachContextBridge : null;
+    if (bridge && typeof bridge.update === 'function') {
+      bridge.update(this._getAttachContextPayload());
+      return;
+    }
     this.renderModalSearchResults();
   },
 
   renderAttachModalContents() {
+    const bridge = typeof window !== 'undefined' ? window.__secretaryAttachContextBridge : null;
+    if (bridge && typeof bridge.update === 'function') {
+      bridge.update(this._getAttachContextPayload());
+      return;
+    }
+
     const container = document.getElementById('attach-modal-content');
     if (!container) return;
 
@@ -4346,6 +4396,12 @@ Directives importantes:
   },
 
   renderModalSearchResults() {
+    const bridge = typeof window !== 'undefined' ? window.__secretaryAttachContextBridge : null;
+    if (bridge && typeof bridge.update === 'function') {
+      bridge.update(this._getAttachContextPayload());
+      return;
+    }
+
     const container = document.getElementById('attach-modal-results-list');
     if (!container) return;
 
@@ -4399,7 +4455,10 @@ Directives importantes:
         });
       }
     } else if (this.modalTab === 'events') {
-      const filteredEvents = eventsList.filter(e =>
+      const eventsSource = typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)
+        ? plannerEvents
+        : (Array.isArray(window.plannerEvents) ? window.plannerEvents : []);
+      const filteredEvents = eventsSource.filter(e =>
         (e.title && e.title.toLowerCase().includes(query)) ||
         (e.date && e.date.toLowerCase().includes(query)) ||
         (Array.isArray(e.collaborators) && e.collaborators.some(c => String(c).toLowerCase().includes(query)))

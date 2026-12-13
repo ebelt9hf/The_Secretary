@@ -21,6 +21,7 @@ import {
 import { ModalHeader } from '../ui/ModalPrimitives';
 import { DialogButton } from '../ui/ConfirmModal';
 import { Modal, ModalFooter } from '../ui/Modal';
+import { AttachContextModal } from './AttachContextModal';
 
 const initActiveShareTab = initActiveClass('prefs-tab-btn');
 const initDeleteWsMsg = initTextOnce('Are you sure you want to delete this workstream?');
@@ -331,23 +332,8 @@ export function WorkspaceModals(): React.ReactElement {
         </div>
       </Modal>
 
-      {/* Attach Context Modal (empty imperative modal body) */}
-      <PortalSlot targetId="modal-attach-context" clearOnMount>
-        <div
-          className="modal"
-          id="attach-modal-content"
-          data-react-modal="true"
-          style={{
-            width: 'min(580px, 98vw)',
-            maxWidth: '98vw',
-            maxHeight: '94vh',
-            padding: '1.5rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 'var(--space-3)',
-          }}
-        />
-      </PortalSlot>
+      {/* Attach Context Modal */}
+      <AttachContextModal />
 
       {/* Collaborator Details Modal */}
       <Modal

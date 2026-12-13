@@ -188,6 +188,7 @@ export interface RetroNoteEntry {
   summary?: string;
   major_topic_tags?: string[];
   group_tags?: string[];
+  decisions?: string[];
 }
 
 export interface RetroTodoEntry {
@@ -212,6 +213,7 @@ export interface RetroPlannerEvent {
   type?: string;
   allDay?: boolean;
   todoId?: string;
+  collaborators?: string[];
 }
 
 export interface RetroWeekBounds {
@@ -440,6 +442,23 @@ export type NoteEditorHost = 'overlay' | 'daily-review-step3' | 'daily-review-st
 export interface NoteEditorBridgeApi {
   setHost: (host: NoteEditorHost) => void;
   getHost: () => NoteEditorHost;
+}
+
+export interface AttachContextBridgePayload {
+  tab?: 'notes' | 'tasks' | 'events' | 'decisions';
+  searchQuery?: string;
+  attachedNotes?: string[];
+  attachedTasks?: string[];
+  attachedEvents?: string[];
+  notes?: RetroNoteEntry[];
+  tasks?: RetroTodoEntry[];
+  events?: RetroPlannerEvent[];
+}
+
+export interface AttachContextBridgeApi {
+  open: (payload?: AttachContextBridgePayload) => void;
+  update: (partial: AttachContextBridgePayload) => void;
+  close: () => void;
 }
 
 declare global {
@@ -890,6 +909,7 @@ declare global {
     __secretaryWorkspaceBoardBridge?: WorkspaceBoardBridgeApi;
     __secretaryChatPanelBridge?: ChatPanelBridgeApi;
     __secretaryNoteEditorBridge?: NoteEditorBridgeApi;
+    __secretaryAttachContextBridge?: AttachContextBridgeApi;
   }
 }
 

@@ -94,7 +94,8 @@ describe('WorkspaceModals & RefactorModals React Modules', () => {
     // Childless hosts for legacy innerHTML injection
     expect(document.getElementById('label-manager-body')?.children.length).toBe(0);
     expect(document.getElementById('nt-owner-picker')?.children.length).toBe(0);
-    expect(document.getElementById('attach-modal-content')?.children.length).toBe(0);
+    expect(document.getElementById('attach-modal-content')).not.toBeNull();
+    expect(document.getElementById('attach-modal-search')).not.toBeNull();
     expect(document.getElementById('template-picker-grid')?.children.length).toBe(0);
     expect(document.getElementById('note-history-list')?.children.length).toBe(0);
 
