@@ -1256,6 +1256,31 @@ const AIChatController = {
       this.saveCurrentConversation();
     }
 
+    if (typeof window !== 'undefined' && window.__secretaryChatPanelBridge?.syncAttachments) {
+      const chips = [];
+      this.attachedNotes.forEach(path => {
+        const note = (typeof manifest !== 'undefined' ? manifest : []).find(n => n.path === path);
+        const title = note ? note.title : String(path || '').split('/').pop();
+        chips.push({ kind: 'note', id: path, title: title || '' });
+      });
+      this.attachedTasks.forEach(id => {
+        const todo = (typeof todosManifest !== 'undefined' ? todosManifest : []).find(t => t.id === id);
+        chips.push({ kind: 'task', id: String(id), title: todo ? todo.title : String(id) });
+      });
+      this.attachedEvents.forEach(id => {
+        const ev = (typeof plannerEvents !== 'undefined' ? plannerEvents : []).find(e => e.id === id);
+        chips.push({ kind: 'event', id: String(id), title: ev ? ev.title : String(id) });
+      });
+      if (suggestedNote) {
+        chips.push({ kind: 'note', id: suggestedNote.path, title: suggestedNote.title || '', suggested: true });
+      }
+      if (suggestedEvent) {
+        chips.push({ kind: 'event', id: String(suggestedEvent.id), title: suggestedEvent.title || '', suggested: true });
+      }
+      window.__secretaryChatPanelBridge.syncAttachments(chips);
+      return;
+    }
+
     if (this.attachedNotes.length === 0 && this.attachedTasks.length === 0 && this.attachedEvents.length === 0 && !suggestedNote && !suggestedEvent) {
       container.innerHTML = '';
       container.style.display = 'none';

@@ -420,11 +420,19 @@ export interface ChatHistoryItemSnapshot {
   isActive: boolean;
 }
 
+export interface ChatAttachmentChip {
+  kind: 'note' | 'task' | 'event';
+  id: string;
+  title: string;
+  suggested?: boolean;
+}
+
 export interface ChatPanelBridgeApi {
   syncPanel: (next: ChatPanelState) => void;
   setHistorySearchQuery: (query: string) => void;
   toggleAgentGuide?: () => void;
   syncHistoryList?: (items: ChatHistoryItemSnapshot[]) => void;
+  syncAttachments?: (chips: ChatAttachmentChip[]) => void;
 }
 
 export type NoteEditorHost = 'overlay' | 'daily-review-step3' | 'daily-review-step5';
@@ -480,6 +488,9 @@ declare global {
       selectConversation?: (id: string) => void;
       deleteConversation?: (id: string) => void;
       promptRenameConversation?: (id: string) => void;
+      toggleAttachNote?: (path: string, e?: unknown) => void;
+      toggleAttachTask?: (id: string, e?: unknown) => void;
+      toggleAttachEvent?: (id: string, e?: unknown) => void;
       clearChat?: () => void;
       handleContextSelectChange?: (selectEl: HTMLSelectElement) => void;
       handleInput?: (e: React.InputEvent<HTMLTextAreaElement>) => void;

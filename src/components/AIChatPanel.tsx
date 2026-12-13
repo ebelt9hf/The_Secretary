@@ -6,10 +6,12 @@ import type { ChatPanelState } from '../types/secretary';
 import {
   setAgentGuideOpenStore,
   setChatHistorySearchStore,
+  syncChatAttachmentsStore,
   syncChatHistoryListStore,
   syncChatPanelStore,
   toggleAgentGuideStore,
   useAgentGuideOpen,
+  useChatAttachments,
   useChatHistoryItems,
   useChatPanelState,
 } from '../store/chatPanelStore';
@@ -106,6 +108,7 @@ export function AIChatPanel(): React.ReactElement {
   const state = useChatPanelState();
   const agentGuideOpen = useAgentGuideOpen();
   const historyItems = useChatHistoryItems();
+  const attachmentChips = useChatAttachments();
   const { t } = useI18n();
 
   useLayoutEffect(() => {
@@ -114,6 +117,7 @@ export function AIChatPanel(): React.ReactElement {
       setHistorySearchQuery: setChatHistorySearchStore,
       toggleAgentGuide: toggleAgentGuideStore,
       syncHistoryList: syncChatHistoryListStore,
+      syncAttachments: syncChatAttachmentsStore,
     };
 
     return () => {
@@ -427,7 +431,67 @@ export function AIChatPanel(): React.ReactElement {
                     </option>
                   </select>
                 </div>
-                <div className="chat-input-attachments" id="chat-attachments-container" />
+                <div
+                  className="chat-input-attachments"
+                  id="chat-attachments-container"
+                  style={
+                    attachmentChips === null
+                      ? undefined
+                      : attachmentChips.length > 0
+                        ? { display: 'flex' }
+                        : { display: 'none' }
+                  }
+                >
+                  {attachmentChips?.map((chip) => {
+                    const icon =
+                      chip.kind === 'note' ? '📝' : chip.kind === 'task' ? '📋' : '📅';
+                    const toggle = (e: React.MouseEvent) => {
+                      if (chip.kind === 'note') {
+                        window.AIChatController?.toggleAttachNote?.(chip.id, e);
+                      } else if (chip.kind === 'task') {
+                        window.AIChatController?.toggleAttachTask?.(chip.id, e);
+                      } else {
+                        window.AIChatController?.toggleAttachEvent?.(chip.id, e);
+                      }
+                    };
+                    if (chip.suggested) {
+                      return (
+                        <div
+                          key={`suggested-${chip.kind}-${chip.id}`}
+                          className="chat-attachment-chip suggested-chip"
+                          onClick={toggle}
+                          style={{
+                            border: '1px dashed var(--accent)',
+                            background: 'rgba(59, 130, 246, 0.08)',
+                            color: 'var(--accent)',
+                            cursor: 'pointer',
+                            fontWeight: 500,
+                          }}
+                          title={
+                            chip.kind === 'note'
+                              ? t('chat.attachNote', 'Attach current note context')
+                              : t('chat.attachEvent', 'Attach selected block context')
+                          }
+                        >
+                          <span>{`➕ ${icon} ${chip.title}`}</span>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div key={`${chip.kind}-${chip.id}`} className="chat-attachment-chip">
+                        <span>{`${icon} ${chip.title}`}</span>
+                        <button
+                          type="button"
+                          onClick={toggle}
+                          title={t('common.remove', 'Remove')}
+                          aria-label={t('common.remove', 'Remove')}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
               <textarea

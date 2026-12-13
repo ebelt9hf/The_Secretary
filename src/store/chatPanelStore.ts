@@ -1,5 +1,9 @@
 import { useSyncExternalStore } from 'react';
-import type { ChatHistoryItemSnapshot, ChatPanelState } from '../types/secretary';
+import type {
+  ChatAttachmentChip,
+  ChatHistoryItemSnapshot,
+  ChatPanelState,
+} from '../types/secretary';
 
 const DEFAULT_STATE: ChatPanelState = {
   mode: 'onboarding',
@@ -15,6 +19,7 @@ const DEFAULT_STATE: ChatPanelState = {
 let state: ChatPanelState = { ...DEFAULT_STATE };
 let agentGuideOpen = false;
 let historyItems: ChatHistoryItemSnapshot[] | null = null;
+let attachmentChips: ChatAttachmentChip[] | null = null;
 const listeners = new Set<() => void>();
 
 function notify(): void {
@@ -48,10 +53,16 @@ export function syncChatHistoryListStore(items: ChatHistoryItemSnapshot[]): void
   notify();
 }
 
+export function syncChatAttachmentsStore(chips: ChatAttachmentChip[]): void {
+  attachmentChips = Array.isArray(chips) ? chips : [];
+  notify();
+}
+
 export function resetChatPanelStore(): void {
   state = { ...DEFAULT_STATE };
   agentGuideOpen = false;
   historyItems = null;
+  attachmentChips = null;
   notify();
 }
 
@@ -63,6 +74,17 @@ export function useChatHistoryItems(): ChatHistoryItemSnapshot[] | null {
     },
     () => historyItems,
     () => historyItems,
+  );
+}
+
+export function useChatAttachments(): ChatAttachmentChip[] | null {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => attachmentChips,
+    () => attachmentChips,
   );
 }
 

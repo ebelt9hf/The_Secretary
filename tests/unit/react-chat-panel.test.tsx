@@ -236,4 +236,73 @@ describe('AIChatPanel React Module', () => {
     expect(deleteConversation).toHaveBeenCalledWith('c1');
     expect(selectConversation).toHaveBeenCalledTimes(1);
   });
+
+  it('renders attached and suggested chips via syncAttachments and delegates toggle clicks', () => {
+    const toggleAttachNote = vi.fn();
+    const toggleAttachTask = vi.fn();
+    const toggleAttachEvent = vi.fn();
+    window.AIChatController = {
+      toggleAttachNote,
+      toggleAttachTask,
+      toggleAttachEvent,
+    };
+
+    render(<AIChatPanel />);
+
+    act(() => {
+      window.__secretaryChatPanelBridge?.syncPanel({
+        mode: 'active',
+        convTitle: 'Attachments Test',
+        currentConversationId: 'c-att',
+        leftCollapsed: false,
+        rightCollapsed: false,
+        leftWidth: 260,
+        rightWidth: 240,
+        historySearchQuery: '',
+      });
+    });
+
+    // Empty synced array hides container
+    act(() => {
+      window.__secretaryChatPanelBridge?.syncAttachments?.([]);
+    });
+    const host = document.getElementById('chat-attachments-container') as HTMLElement;
+    expect(host.style.display).toBe('none');
+    expect(host.children.length).toBe(0);
+
+    // Populated attached + suggested chips
+    act(() => {
+      window.__secretaryChatPanelBridge?.syncAttachments?.([
+        { kind: 'note', id: 'notes/a.html', title: 'Sprint Notes' },
+        { kind: 'task', id: 't-1', title: 'Ship Release' },
+        { kind: 'event', id: 'ev-1', title: 'Design Sync' },
+        { kind: 'note', id: 'notes/b.html', title: 'Current Note', suggested: true },
+        { kind: 'event', id: 'ev-2', title: 'Selected Block', suggested: true },
+      ]);
+    });
+
+    expect(host.style.display).toBe('flex');
+    const chips = host.querySelectorAll('.chat-attachment-chip');
+    expect(chips.length).toBe(5);
+    expect(chips[0].textContent).toContain('Sprint Notes');
+    expect(chips[1].textContent).toContain('Ship Release');
+    expect(chips[2].textContent).toContain('Design Sync');
+    expect(chips[3].classList.contains('suggested-chip')).toBe(true);
+    expect(chips[4].classList.contains('suggested-chip')).toBe(true);
+
+    fireEvent.click(chips[0].querySelector('button')!);
+    expect(toggleAttachNote).toHaveBeenCalledWith('notes/a.html', expect.any(Object));
+
+    fireEvent.click(chips[1].querySelector('button')!);
+    expect(toggleAttachTask).toHaveBeenCalledWith('t-1', expect.any(Object));
+
+    fireEvent.click(chips[2].querySelector('button')!);
+    expect(toggleAttachEvent).toHaveBeenCalledWith('ev-1', expect.any(Object));
+
+    fireEvent.click(chips[3]);
+    expect(toggleAttachNote).toHaveBeenCalledWith('notes/b.html', expect.any(Object));
+
+    fireEvent.click(chips[4]);
+    expect(toggleAttachEvent).toHaveBeenCalledWith('ev-2', expect.any(Object));
+  });
 });
