@@ -200,6 +200,10 @@ const RefactorModalController = {
 
   toggleAcceptTags(btn) {
     this.acceptedTagChanges = !this.acceptedTagChanges;
+    const bridge = typeof window !== 'undefined' ? window.__secretaryRefactorModalBridge : null;
+    if (bridge && typeof bridge.setTagsAccepted === 'function') {
+      bridge.setTagsAccepted(this.acceptedTagChanges);
+    }
     if (btn) {
       btn.textContent = this.acceptedTagChanges
         ? '✓ ' + ((typeof t === 'function' && t('common.accepted')) || 'Accepted')
@@ -224,6 +228,32 @@ const RefactorModalController = {
     const proposedTopic = proposal.proposedTopic || null;
     const tagChangeReason = proposal.tagChangeReason || '';
 
+    // Extract current tags from note
+    const currentWorkstreams = (typeof getNoteWorkstreams === 'function' && note)
+      ? getNoteWorkstreams(note)
+      : (note?.workstreams || (typeof note?.workstream === 'string' ? note.workstream.split(',').map(s => s.trim()).filter(Boolean) : []));
+    const currentGroup = note?.group || (Array.isArray(note?.group_tags) && note.group_tags.length ? note.group_tags.join(', ') : '') || '';
+    const currentTopic = note?.topic || (Array.isArray(note?.topic_tags) && note.topic_tags.length ? note.topic_tags.join(', ') : '') || '';
+
+    const bridge = typeof window !== 'undefined' ? window.__secretaryRefactorModalBridge : null;
+    if (container.id === 'refactor-tags-container' && bridge && typeof bridge.syncTagsBanner === 'function') {
+      if (proposedWorkstreams.length === 0 && !proposedGroup && !proposedTopic) {
+        bridge.syncTagsBanner(null);
+      } else {
+        bridge.syncTagsBanner({
+          currentWorkstreams: Array.isArray(currentWorkstreams) ? [...currentWorkstreams] : [],
+          currentGroup,
+          currentTopic,
+          proposedWorkstreams: [...proposedWorkstreams],
+          proposedGroup,
+          proposedTopic,
+          tagChangeReason,
+          accepted: isAccepted,
+        });
+      }
+      return;
+    }
+
     if (proposedWorkstreams.length === 0 && !proposedGroup && !proposedTopic) {
       container.style.display = 'none';
       container.innerHTML = '';
@@ -231,13 +261,6 @@ const RefactorModalController = {
     }
 
     container.style.display = 'block';
-
-    // Extract current tags from note
-    const currentWorkstreams = (typeof getNoteWorkstreams === 'function' && note)
-      ? getNoteWorkstreams(note)
-      : (note?.workstreams || (typeof note?.workstream === 'string' ? note.workstream.split(',').map(s => s.trim()).filter(Boolean) : []));
-    const currentGroup = note?.group || (Array.isArray(note?.group_tags) && note.group_tags.length ? note.group_tags.join(', ') : '') || '';
-    const currentTopic = note?.topic || (Array.isArray(note?.topic_tags) && note.topic_tags.length ? note.topic_tags.join(', ') : '') || '';
 
     const noneLabel = (typeof t === 'function' && t('refactor.noTagsAssigned')) || 'None';
     const currentLabel = (typeof t === 'function' && t('refactor.currentTags')) || 'Currently Assigned';
@@ -694,35 +717,49 @@ const RefactorModalController = {
 
   showClarificationsModal(questions) {
     this.clarificationQuestions = Array.isArray(questions) ? questions : [];
+    const bridge = typeof window !== 'undefined' ? window.__secretaryRefactorModalBridge : null;
     const listContainer = document.getElementById('refactor-questions-list');
-    if (!listContainer) return;
 
-    listContainer.innerHTML = '';
-    this.clarificationQuestions.forEach((q, idx) => {
-      if (!q) return;
-      const card = document.createElement('div');
-      card.className = 'refactor-question-card';
-      const qId = q.id || `q_${idx}`;
+    if (bridge && typeof bridge.syncClarificationQuestions === 'function') {
+      bridge.syncClarificationQuestions(
+        this.clarificationQuestions
+          .filter(Boolean)
+          .map((q, idx) => ({
+            id: q.id || `q_${idx}`,
+            question: q.question || '',
+            context: q.context || '',
+          })),
+      );
+    } else {
+      if (!listContainer) return;
 
-      card.innerHTML = `
-        <div class="refactor-question-title">
-          <span style="color:var(--accent); font-weight:700;">#${idx + 1}</span>
-          <span>${escH(q.question || '')}</span>
-        </div>
-        ${q.context ? `<div class="refactor-question-context">"${escH(q.context)}"</div>` : ''}
-        <input type="text" class="refactor-question-input" data-question-id="${escA(qId)}" placeholder="${escA(t('refactor.answerPlaceholder') || 'Type clarification details or answer...')}" title="${escA(t('refactor.answerTooltip') || 'Enter additional context or clarification for this point')}" />
-      `;
-      const inputEl = card.querySelector('input');
-      if (inputEl) {
-        inputEl.addEventListener('keydown', (ev) => {
-          if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {
-            ev.preventDefault();
-            RefactorModalController.submitClarifications();
-          }
-        });
-      }
-      listContainer.appendChild(card);
-    });
+      listContainer.innerHTML = '';
+      this.clarificationQuestions.forEach((q, idx) => {
+        if (!q) return;
+        const card = document.createElement('div');
+        card.className = 'refactor-question-card';
+        const qId = q.id || `q_${idx}`;
+
+        card.innerHTML = `
+          <div class="refactor-question-title">
+            <span style="color:var(--accent); font-weight:700;">#${idx + 1}</span>
+            <span>${escH(q.question || '')}</span>
+          </div>
+          ${q.context ? `<div class="refactor-question-context">"${escH(q.context)}"</div>` : ''}
+          <input type="text" class="refactor-question-input" data-question-id="${escA(qId)}" placeholder="${escA(t('refactor.answerPlaceholder') || 'Type clarification details or answer...')}" title="${escA(t('refactor.answerTooltip') || 'Enter additional context or clarification for this point')}" />
+        `;
+        const inputEl = card.querySelector('input');
+        if (inputEl) {
+          inputEl.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {
+              ev.preventDefault();
+              RefactorModalController.submitClarifications();
+            }
+          });
+        }
+        listContainer.appendChild(card);
+      });
+    }
 
     const titleEl = document.getElementById('refactor-clarifications-title-text');
     if (titleEl) titleEl.textContent = t('refactor.clarificationTitle') || 'Points of Clarification';
@@ -879,18 +916,28 @@ const RefactorModalController = {
     const modal = document.getElementById('modal-refactor-proposals');
     if (!modal) return;
 
+    const refactorBridge = typeof window !== 'undefined' ? window.__secretaryRefactorModalBridge : null;
+
     // Set topic memory badge
-    const badge = document.getElementById('refactor-topic-memory-badge');
-    if (badge) {
-      if (this.topicMemories && this.topicMemories.length > 0) {
-        const brainIcon = typeof AppIcons !== 'undefined' ? AppIcons.get('brain', { size: 13 }) : '';
-        badge.style.display = 'inline-flex';
-        badge.style.alignItems = 'center';
-        badge.style.gap = '4px';
-        badge.innerHTML = `${brainIcon} ${escH(this.topicMemories.map(m => m.topicName || m.majorTopic).join(', '))}`;
-        badge.title = t('refactor.topicMemoryTooltip') || 'Loaded persistent topic memory from prior notes in this topic';
-      } else {
-        badge.style.display = 'none';
+    if (refactorBridge && typeof refactorBridge.syncTopicMemoryNames === 'function') {
+      refactorBridge.syncTopicMemoryNames(
+        this.topicMemories && this.topicMemories.length > 0
+          ? this.topicMemories.map(m => m.topicName || m.majorTopic).join(', ')
+          : null,
+      );
+    } else {
+      const badge = document.getElementById('refactor-topic-memory-badge');
+      if (badge) {
+        if (this.topicMemories && this.topicMemories.length > 0) {
+          const brainIcon = typeof AppIcons !== 'undefined' ? AppIcons.get('brain', { size: 13 }) : '';
+          badge.style.display = 'inline-flex';
+          badge.style.alignItems = 'center';
+          badge.style.gap = '4px';
+          badge.innerHTML = `${brainIcon} ${escH(this.topicMemories.map(m => m.topicName || m.majorTopic).join(', '))}`;
+          badge.title = t('refactor.topicMemoryTooltip') || 'Loaded persistent topic memory from prior notes in this topic';
+        } else {
+          badge.style.display = 'none';
+        }
       }
     }
 
@@ -906,29 +953,43 @@ const RefactorModalController = {
     }
 
     // Render New Topic Split Callout Banner if detected
-    const bannerWrap = document.getElementById('refactor-topic-split-container');
-    if (bannerWrap) {
-      bannerWrap.innerHTML = '';
-      if (this.proposedTopicSplits && this.proposedTopicSplits.length > 0) {
-        bannerWrap.style.display = 'block';
-        const lightbulbIcon = typeof AppIcons !== 'undefined' ? AppIcons.get('lightbulb', { size: 14 }) : '';
-        this.proposedTopicSplits.forEach(split => {
-          if (!split || !split.topicName) return;
-          const card = document.createElement('div');
-          card.style.cssText = 'background:rgba(99,102,241,0.08); border:1px solid rgba(99,102,241,0.3); border-radius:8px; padding:8px 12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.83rem;';
-          card.innerHTML = `
-            <div style="display:flex; align-items:center; gap:6px;">
-              <span style="font-weight:700; color:var(--accent); display:inline-flex; align-items:center; gap:4px;">${lightbulbIcon} ${t('refactor.newTopicDetected') || 'New Major Workstream Detected'}:</span>
-              <span>"${escH(split.topicName)}" — ${escH(split.reason || split.initialSummary || '')}</span>
-            </div>
-            <button type="button" class="btn btn-secondary" style="font-size:0.75rem; padding:3px 10px; white-space:nowrap;" onclick="RefactorModalController.confirmCreateTopicSplit('${escA(split.topicName)}', '${escA(split.initialSummary || '')}')" title="${escA(t('refactor.confirmTopicSplitTooltip') || 'Split this out into a separate Workstream Memory file upon applying')}">
-              ✓ ${t('refactor.createTopicMemory') || 'Create Workstream Memory'}
-            </button>
-          `;
-          bannerWrap.appendChild(card);
-        });
-      } else {
-        bannerWrap.style.display = 'none';
+    if (refactorBridge && typeof refactorBridge.syncTopicSplits === 'function') {
+      refactorBridge.syncTopicSplits(
+        this.proposedTopicSplits && this.proposedTopicSplits.length > 0
+          ? this.proposedTopicSplits
+              .filter(s => s && s.topicName)
+              .map(s => ({
+                topicName: s.topicName,
+                initialSummary: s.initialSummary || '',
+                reason: s.reason || '',
+              }))
+          : null,
+      );
+    } else {
+      const bannerWrap = document.getElementById('refactor-topic-split-container');
+      if (bannerWrap) {
+        bannerWrap.innerHTML = '';
+        if (this.proposedTopicSplits && this.proposedTopicSplits.length > 0) {
+          bannerWrap.style.display = 'block';
+          const lightbulbIcon = typeof AppIcons !== 'undefined' ? AppIcons.get('lightbulb', { size: 14 }) : '';
+          this.proposedTopicSplits.forEach(split => {
+            if (!split || !split.topicName) return;
+            const card = document.createElement('div');
+            card.style.cssText = 'background:rgba(99,102,241,0.08); border:1px solid rgba(99,102,241,0.3); border-radius:8px; padding:8px 12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.83rem;';
+            card.innerHTML = `
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span style="font-weight:700; color:var(--accent); display:inline-flex; align-items:center; gap:4px;">${lightbulbIcon} ${t('refactor.newTopicDetected') || 'New Major Workstream Detected'}:</span>
+                <span>"${escH(split.topicName)}" — ${escH(split.reason || split.initialSummary || '')}</span>
+              </div>
+              <button type="button" class="btn btn-secondary" style="font-size:0.75rem; padding:3px 10px; white-space:nowrap;" onclick="RefactorModalController.confirmCreateTopicSplit('${escA(split.topicName)}', '${escA(split.initialSummary || '')}')" title="${escA(t('refactor.confirmTopicSplitTooltip') || 'Split this out into a separate Workstream Memory file upon applying')}">
+                ✓ ${t('refactor.createTopicMemory') || 'Create Workstream Memory'}
+              </button>
+            `;
+            bannerWrap.appendChild(card);
+          });
+        } else {
+          bannerWrap.style.display = 'none';
+        }
       }
     }
 
@@ -1538,6 +1599,37 @@ const RefactorModalController = {
   },
 
   renderScratchpadView() {
+    const bridge = typeof window !== 'undefined' ? window.__secretaryRefactorModalBridge : null;
+    if (bridge && typeof bridge.syncScratchpad === 'function') {
+      const thinkingHtml =
+        this.scratchpad && typeof LLMService !== 'undefined' && typeof LLMService.renderThinkingAccordionHTML === 'function'
+          ? LLMService.renderThinkingAccordionHTML(this.scratchpad, { isOpen: true, title: t('chat.thinkingProcess') || 'Thought Process' })
+          : '';
+      const topicMemories = Array.isArray(this.topicMemories)
+        ? this.topicMemories.filter(Boolean).map(tm => ({
+            majorTopic: tm.majorTopic || '',
+            summary: tm.summary || '',
+            keyFactsText: Array.isArray(tm.keyFacts)
+              ? tm.keyFacts.map(f => (typeof f === 'string' ? f : JSON.stringify(f))).join(' • ')
+              : '',
+          }))
+        : [];
+      const logs = Array.isArray(this.scratchpadLog)
+        ? this.scratchpadLog.filter(Boolean).map(log => ({
+            step: log.step,
+            title: log.title || '',
+            content: typeof log.content === 'string' ? log.content : JSON.stringify(log.content, null, 2),
+          }))
+        : [];
+      bridge.syncScratchpad({
+        thinkingHtml,
+        topicMemories,
+        logs,
+        rawScratchpad: this.scratchpad || '',
+      });
+      return;
+    }
+
     const container = document.getElementById('refactor-scratchpad-content');
     if (!container) return;
 

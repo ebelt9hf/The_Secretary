@@ -1,5 +1,18 @@
-import React from 'react';
+import React, { useLayoutEffect } from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import {
+  setRefactorTagsAcceptedStore,
+  syncRefactorClarificationQuestionsStore,
+  syncRefactorScratchpadStore,
+  syncRefactorTagsBannerStore,
+  syncRefactorTopicMemoryNamesStore,
+  syncRefactorTopicSplitsStore,
+  useRefactorClarificationQuestions,
+  useRefactorScratchpad,
+  useRefactorTagsBanner,
+  useRefactorTopicMemoryNames,
+  useRefactorTopicSplits,
+} from '../../store/refactorModalStore';
 import {
   composeRefs,
   initActiveClass,
@@ -13,6 +26,7 @@ import {
   BrainIcon,
   CheckIcon,
   CloseIcon,
+  CopyIcon,
   DocIcon,
   ExternalLinkIcon,
   HelpCircleIcon,
@@ -30,6 +44,32 @@ const initActiveRefactorTab = initActiveClass('refactor-tab-btn');
  */
 export function RefactorModals(): React.ReactElement {
   const { t } = useI18n();
+  const questions = useRefactorClarificationQuestions();
+  const topicMemoryNames = useRefactorTopicMemoryNames();
+  const topicSplits = useRefactorTopicSplits();
+  const tagsBanner = useRefactorTagsBanner();
+  const scratchpad = useRefactorScratchpad();
+
+  useLayoutEffect(() => {
+    window.__secretaryRefactorModalBridge = {
+      syncClarificationQuestions: syncRefactorClarificationQuestionsStore,
+      syncTopicMemoryNames: syncRefactorTopicMemoryNamesStore,
+      syncTopicSplits: syncRefactorTopicSplitsStore,
+      syncTagsBanner: syncRefactorTagsBannerStore,
+      setTagsAccepted: setRefactorTagsAcceptedStore,
+      syncScratchpad: syncRefactorScratchpadStore,
+    };
+
+    return () => {
+      delete window.__secretaryRefactorModalBridge;
+    };
+  }, []);
+
+  const noneLabel = t('refactor.noTagsAssigned', 'None');
+  const currentTagsLabel = t('refactor.currentTags', 'Currently Assigned');
+  const proposedTagsLabel = t('refactor.proposedTags', 'Proposed Changes');
+  const groupLabel = t('refactor.groupLabel', 'Group');
+  const topicLabel = t('refactor.topicLabel', 'Topic');
 
   return (
     <>
@@ -101,7 +141,40 @@ export function RefactorModals(): React.ReactElement {
             maxHeight: '55vh',
             paddingRight: '4px',
           }}
-        />
+        >
+          {questions?.map((q, idx) => (
+            <div key={q.id} className="refactor-question-card">
+              <div className="refactor-question-title">
+                <span style={{ color: 'var(--accent)', fontWeight: 700 }}>{`#${idx + 1}`}</span>
+                <span>{q.question}</span>
+              </div>
+              {q.context && (
+                <div className="refactor-question-context">{`"${q.context}"`}</div>
+              )}
+              <input
+                type="text"
+                id={`refactor-question-input-${q.id}`}
+                name={`refactor-question-input-${q.id}`}
+                className="refactor-question-input"
+                data-question-id={q.id}
+                placeholder={t(
+                  'refactor.answerPlaceholder',
+                  'Type clarification details or answer...',
+                )}
+                title={t(
+                  'refactor.answerTooltip',
+                  'Enter additional context or clarification for this point',
+                )}
+                onKeyDown={(ev) => {
+                  if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {
+                    ev.preventDefault();
+                    void window.RefactorModalController?.submitClarifications?.();
+                  }
+                }}
+              />
+            </div>
+          ))}
+        </div>
 
         <div
           className="modal-actions"
@@ -202,9 +275,11 @@ export function RefactorModals(): React.ReactElement {
             </h3>
             <span
               id="refactor-topic-memory-badge"
-              ref={initHiddenDisplay}
               className="badge"
               style={{
+                display: topicMemoryNames ? 'inline-flex' : 'none',
+                alignItems: 'center',
+                gap: '4px',
                 fontSize: '0.75rem',
                 background: 'rgba(99,102,241,0.12)',
                 color: '#6366f1',
@@ -219,7 +294,7 @@ export function RefactorModals(): React.ReactElement {
               )}
             >
               <BrainIcon size={13} style={{ verticalAlign: 'middle', marginRight: '4px' }} />{' '}
-              Topic Memory
+              {topicMemoryNames || 'Topic Memory'}
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -489,13 +564,80 @@ export function RefactorModals(): React.ReactElement {
         {/* Proposed Topic Split & Tags Banners */}
         <div
           id="refactor-topic-split-container"
-          ref={initHiddenDisplay}
-          style={{ flexShrink: 0 }}
-        />
+          style={{
+            display: topicSplits && topicSplits.length > 0 ? 'block' : 'none',
+            flexShrink: 0,
+          }}
+        >
+          {topicSplits?.map((split, idx) => (
+            <div
+              key={`${split.topicName}-${idx}`}
+              style={{
+                background: 'rgba(99,102,241,0.08)',
+                border: '1px solid rgba(99,102,241,0.3)',
+                borderRadius: '8px',
+                padding: '8px 12px',
+                marginBottom: '8px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '8px',
+                fontSize: '0.83rem',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span
+                  style={{
+                    fontWeight: 700,
+                    color: 'var(--accent)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                  }}
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+                    <path d="M9 18h6" />
+                    <path d="M10 22h4" />
+                  </svg>{' '}
+                  {`${t('refactor.newTopicDetected', 'New Major Workstream Detected')}:`}
+                </span>
+                <span>{`"${split.topicName}" — ${split.reason || split.initialSummary || ''}`}</span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ fontSize: '0.75rem', padding: '3px 10px', whiteSpace: 'nowrap' }}
+                onClick={() =>
+                  window.RefactorModalController?.confirmCreateTopicSplit?.(
+                    split.topicName,
+                    split.initialSummary || '',
+                  )
+                }
+                title={t(
+                  'refactor.confirmTopicSplitTooltip',
+                  'Split this out into a separate Workstream Memory file upon applying',
+                )}
+              >
+                {`✓ ${t('refactor.createTopicMemory', 'Create Workstream Memory')}`}
+              </button>
+            </div>
+          ))}
+        </div>
         <div
           id="refactor-tags-container"
-          ref={initHiddenDisplay}
           style={{
+            display: tagsBanner ? 'block' : 'none',
             flexShrink: 0,
             background: 'rgba(99,102,241,0.08)',
             border: '1px solid rgba(99,102,241,0.3)',
@@ -503,7 +645,157 @@ export function RefactorModals(): React.ReactElement {
             padding: '8px 12px',
             marginBottom: '8px',
           }}
-        />
+        >
+          {tagsBanner && (
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: '12px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div
+                style={{
+                  flex: 1,
+                  minWidth: '240px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '4px',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    fontSize: '0.82rem',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      color: 'var(--text-muted)',
+                    }}
+                  >
+                    <span style={{ fontWeight: 600 }}>{`${currentTagsLabel}:`}</span>
+                    <span style={{ display: 'inline-flex', gap: '3px', alignItems: 'center' }}>
+                      {tagsBanner.currentWorkstreams.length > 0 ? (
+                        tagsBanner.currentWorkstreams.map((w) => (
+                          <span
+                            key={w}
+                            className="workstream-chip"
+                            style={{ fontSize: '0.75rem', opacity: 0.85 }}
+                          >
+                            {w}
+                          </span>
+                        ))
+                      ) : (
+                        <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>
+                          {noneLabel}
+                        </span>
+                      )}
+                    </span>
+                    {(tagsBanner.currentGroup || tagsBanner.currentTopic) && (
+                      <span style={{ fontSize: '0.76rem' }}>
+                        (
+                        {tagsBanner.currentGroup && (
+                          <>
+                            {`${groupLabel}: `}
+                            <strong>{tagsBanner.currentGroup}</strong>
+                          </>
+                        )}
+                        {tagsBanner.currentGroup && tagsBanner.currentTopic ? ' • ' : null}
+                        {tagsBanner.currentTopic && (
+                          <>
+                            {`${topicLabel}: `}
+                            <strong>{tagsBanner.currentTopic}</strong>
+                          </>
+                        )}
+                        )
+                      </span>
+                    )}
+                  </div>
+                  <span style={{ color: 'var(--accent)', fontWeight: 700, opacity: 0.8 }}>➔</span>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <span style={{ fontWeight: 700, color: 'var(--accent)' }}>
+                      {`🏷️ ${proposedTagsLabel}:`}
+                    </span>
+                    <span style={{ display: 'inline-flex', gap: '3px', alignItems: 'center' }}>
+                      {tagsBanner.proposedWorkstreams.length > 0 ? (
+                        tagsBanner.proposedWorkstreams.map((w) => (
+                          <span
+                            key={w}
+                            className="workstream-chip active-workstream-chip"
+                            style={{ fontSize: '0.78rem', fontWeight: 600 }}
+                          >
+                            {w}
+                          </span>
+                        ))
+                      ) : (
+                        <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>
+                          {noneLabel}
+                        </span>
+                      )}
+                    </span>
+                    {(tagsBanner.proposedGroup || tagsBanner.proposedTopic) && (
+                      <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        (
+                        {tagsBanner.proposedGroup && (
+                          <>
+                            {`${groupLabel}: `}
+                            <strong>{tagsBanner.proposedGroup}</strong>
+                          </>
+                        )}
+                        {tagsBanner.proposedGroup && tagsBanner.proposedTopic ? ' • ' : null}
+                        {tagsBanner.proposedTopic && (
+                          <>
+                            {`${topicLabel}: `}
+                            <strong>{tagsBanner.proposedTopic}</strong>
+                          </>
+                        )}
+                        )
+                      </span>
+                    )}
+                  </div>
+                </div>
+                {tagsBanner.tagChangeReason && (
+                  <div
+                    style={{
+                      fontSize: '0.78rem',
+                      color: 'var(--text-muted)',
+                      fontStyle: 'italic',
+                      lineHeight: 1.3,
+                      marginTop: '2px',
+                    }}
+                  >
+                    {`"${tagsBanner.tagChangeReason}"`}
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                className={`btn ${tagsBanner.accepted ? 'btn-primary' : 'btn-secondary'} refactor-accept-tags-btn`}
+                style={{
+                  fontSize: '0.75rem',
+                  padding: '4px 10px',
+                  whiteSpace: 'nowrap',
+                  alignSelf: 'center',
+                }}
+                onClick={() => window.RefactorModalController?.toggleAcceptTags?.()}
+                title={t('dailyreview.acceptTagSuggestions', 'Accept Workstream & Tag suggestions')}
+              >
+                {tagsBanner.accepted
+                  ? `✓ ${t('common.accepted', 'Accepted')}`
+                  : `+ ${t('dailyreview.acceptTagSuggestions', 'Accept Suggestions')}`}
+              </button>
+            </div>
+          )}
+        </div>
 
         {/* Formatting Toolbar */}
         <div
@@ -593,7 +885,116 @@ export function RefactorModals(): React.ReactElement {
               fontSize: '0.88rem',
             }}
           >
-            <div id="refactor-scratchpad-content" />
+            <div id="refactor-scratchpad-content">
+              {scratchpad && (
+                <>
+                  {scratchpad.thinkingHtml && (
+                    <div dangerouslySetInnerHTML={{ __html: scratchpad.thinkingHtml }} />
+                  )}
+                  {scratchpad.topicMemories.map((tm, idx) => (
+                    <div key={`${tm.majorTopic}-${idx}`} className="scratchpad-topic-memory-box">
+                      <div
+                        style={{
+                          fontWeight: 700,
+                          color: 'var(--accent)',
+                          marginBottom: '4px',
+                          fontSize: '0.9rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                        }}
+                      >
+                        <BrainIcon size={14} />{' '}
+                        {`Persistent Major Topic Memory: "${tm.majorTopic}"`}
+                      </div>
+                      <div style={{ marginBottom: '4px', fontSize: '0.84rem' }}>
+                        <strong>Summary:</strong> {tm.summary || 'No summary recorded'}
+                      </div>
+                      {tm.keyFactsText && (
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                          <strong>Key Facts:</strong> {tm.keyFactsText}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                  {scratchpad.logs.map((log, idx) => (
+                    <div key={`${log.step}-${idx}`} className="scratchpad-log-entry">
+                      <div className="scratchpad-log-header">
+                        <span>{`Step ${log.step}: ${log.title}`}</span>
+                      </div>
+                      <div
+                        style={{
+                          color: 'var(--text)',
+                          fontSize: '0.83rem',
+                          whiteSpace: 'pre-wrap',
+                        }}
+                      >
+                        {log.content}
+                      </div>
+                    </div>
+                  ))}
+                  {scratchpad.rawScratchpad && (
+                    <div
+                      style={{
+                        marginTop: '12px',
+                        padding: '10px',
+                        background: 'var(--card-bg)',
+                        borderRadius: '6px',
+                        border: '1px solid var(--card-border)',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          marginBottom: '6px',
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontWeight: 700,
+                            fontSize: '0.82rem',
+                            color: 'var(--text-muted)',
+                          }}
+                        >
+                          Current Agent Scratchpad Buffer:
+                        </span>
+                        <button
+                          type="button"
+                          className="btn"
+                          style={{
+                            padding: '2px 8px',
+                            fontSize: '0.75rem',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                          }}
+                          onClick={() => window.RefactorModalController?.copyScratchpadBuffer?.()}
+                          title={t('refactor.copyScratchpad', 'Copy Scratchpad to Clipboard')}
+                        >
+                          <CopyIcon size={12} /> {t('common.copy', 'Copy')}
+                        </button>
+                      </div>
+                      <pre
+                        id="scratchpad-raw-buffer"
+                        style={{
+                          margin: 0,
+                          fontSize: '0.8rem',
+                          whiteSpace: 'pre-wrap',
+                          color: 'var(--text)',
+                          fontFamily: 'monospace',
+                          maxHeight: '220px',
+                          overflowY: 'auto',
+                        }}
+                      >
+                        {scratchpad.rawScratchpad}
+                      </pre>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
           </div>
 
           {/* Inline Feedback Drawer for Option C */}

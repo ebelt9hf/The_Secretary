@@ -495,6 +495,45 @@ export interface UncertaintyPopoverBridgeApi {
   cancelHide: () => void;
 }
 
+export interface RefactorQuestionItem {
+  id: string;
+  question: string;
+  context?: string;
+}
+
+export interface RefactorTopicSplitItem {
+  topicName: string;
+  initialSummary?: string;
+  reason?: string;
+}
+
+export interface RefactorTagsBannerSnapshot {
+  currentWorkstreams: string[];
+  currentGroup: string;
+  currentTopic: string;
+  proposedWorkstreams: string[];
+  proposedGroup: string | null;
+  proposedTopic: string | null;
+  tagChangeReason: string;
+  accepted: boolean;
+}
+
+export interface RefactorScratchpadSnapshot {
+  thinkingHtml: string;
+  topicMemories: Array<{ majorTopic: string; summary: string; keyFactsText: string }>;
+  logs: Array<{ step: number | string; title: string; content: string }>;
+  rawScratchpad: string;
+}
+
+export interface RefactorModalBridgeApi {
+  syncClarificationQuestions: (questions: RefactorQuestionItem[] | null) => void;
+  syncTopicMemoryNames: (names: string | null) => void;
+  syncTopicSplits: (splits: RefactorTopicSplitItem[] | null) => void;
+  syncTagsBanner: (banner: RefactorTagsBannerSnapshot | null) => void;
+  setTagsAccepted: (accepted: boolean) => void;
+  syncScratchpad: (scratchpad: RefactorScratchpadSnapshot | null) => void;
+}
+
 export interface DailyReviewBridgeApi {
   setStep: (stepNum: number) => void;
   setButtonsDisabled: (prevDisabled: boolean, nextDisabled: boolean) => void;
@@ -891,6 +930,9 @@ declare global {
       reperfectWithEdits?: () => void;
       copyCurrentProposal?: () => void;
       applyCurrentProposal?: () => void;
+      confirmCreateTopicSplit?: (topicName: string, initialSummary?: string) => void;
+      toggleAcceptTags?: (btn?: HTMLElement | null) => void;
+      copyScratchpadBuffer?: () => void;
     };
     openModal?: (id: string) => void;
     closeModal?: (id: string) => void;
@@ -1124,6 +1166,7 @@ declare global {
     __secretaryNoteEditorBridge?: NoteEditorBridgeApi;
     __secretaryAttachContextBridge?: AttachContextBridgeApi;
     __secretaryUncertaintyPopoverBridge?: UncertaintyPopoverBridgeApi;
+    __secretaryRefactorModalBridge?: RefactorModalBridgeApi;
   }
 }
 
