@@ -5,6 +5,7 @@ import { SystemDialogHost } from './components/SystemDialogHost';
 import { MigrationProgressModal } from './components/MigrationProgressModal';
 import { LinkNotePicker } from './components/LinkNotePicker';
 import { UncertaintyHoverPopover } from './components/UncertaintyHoverPopover';
+import { InlineCorrectionMenu } from './components/InlineCorrectionMenu';
 import { QuickStashModal } from './components/QuickStashModal';
 import { KnowledgeGraphModal } from './components/KnowledgeGraphModal';
 import { TrashBinModal } from './components/TrashBinModal';
@@ -59,6 +60,7 @@ export function App(): React.ReactElement {
         <WorkspaceModals />
         <RefactorModals />
         <UncertaintyHoverPopover />
+        <InlineCorrectionMenu />
       </ErrorBoundary>
       <ErrorBoundary name="CloudAccountModals">
         <CloudSyncModals />

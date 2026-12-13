@@ -696,6 +696,18 @@ export interface AttachContextBridgeApi {
   close: () => void;
 }
 
+export interface InlineCorrectionMenuPayload {
+  cardIdx: number;
+  annotation?: string;
+  top: number;
+  left: number;
+}
+
+export interface InlineCorrectionMenuBridgeApi {
+  open: (payload: InlineCorrectionMenuPayload) => void;
+  close: () => void;
+}
+
 declare global {
   interface Window {
     StateBus?: StateBusApi;
@@ -1176,6 +1188,8 @@ declare global {
     insertLinkedNoteWikiLink?: (note: RetroNoteEntry) => void;
     acceptInlineUncertainty?: (target: unknown) => void;
     revertInlineUncertainty?: (target: unknown) => void;
+    applyInlineCorrectionFromMenu?: (index: number) => void;
+    rejectInlineCorrectionFromMenu?: (index: number) => void;
     _activeUncertainSpan?: HTMLElement | null;
     __SECRETARY_REACT_MOUNTED__?: boolean;
     __secretaryToastBridge?: ToastBridgeApi;
@@ -1203,6 +1217,7 @@ declare global {
     __secretaryAttachContextBridge?: AttachContextBridgeApi;
     __secretaryUncertaintyPopoverBridge?: UncertaintyPopoverBridgeApi;
     __secretaryRefactorModalBridge?: RefactorModalBridgeApi;
+    __secretaryInlineCorrectionMenuBridge?: InlineCorrectionMenuBridgeApi;
   }
 }
 

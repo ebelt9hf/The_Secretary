@@ -6470,6 +6470,9 @@ function renderInlineAdditionsHTML(note = currentNote) {
 let _activeInlineCorrectionMenu = null;
 
 function closeInlineCorrectionMenu() {
+  if (typeof window !== 'undefined' && window.__secretaryInlineCorrectionMenuBridge?.close) {
+    window.__secretaryInlineCorrectionMenuBridge.close();
+  }
   if (_activeInlineCorrectionMenu) {
     _activeInlineCorrectionMenu.remove();
     _activeInlineCorrectionMenu = null;
@@ -6503,14 +6506,25 @@ function showInlineCorrectionMenu(element, event) {
   const props = normalizeTextCorrectionProps(card.properties);
   const annotation = props.annotation || card.properties?.annotation || '';
 
+  const rect = element.getBoundingClientRect();
+  const top = window.scrollY + rect.bottom + 5;
+  const left = window.scrollX + rect.left;
+
+  const menuBridge = typeof window !== 'undefined' ? window.__secretaryInlineCorrectionMenuBridge : null;
+  if (menuBridge && typeof menuBridge.open === 'function') {
+    menuBridge.open({
+      cardIdx,
+      annotation,
+      top,
+      left,
+    });
+    return;
+  }
+
   const menu = document.createElement('div');
   menu.className = 'inline-correction-popup-menu';
   menu.style.position = 'absolute';
   menu.style.zIndex = 3000;
-
-  const rect = element.getBoundingClientRect();
-  const top = window.scrollY + rect.bottom + 5;
-  const left = window.scrollX + rect.left;
   menu.style.top = top + 'px';
   menu.style.left = left + 'px';
 
