@@ -23400,6 +23400,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Bu etkinlik için bir takip planlı blok planlayın",
       "uk": "Заплануйте наступний запланований блок для цієї події"
     },
+    "planner.continuedFromYesterday": {
+      "cs": "pokr. ze včerejška",
+      "de": "Forts. von gestern",
+      "en": "cont. from yesterday",
+      "es": "cont. de ayer",
+      "fr": "suite d'hier",
+      "hu": "folyt. tegnapról",
+      "it": "cont. da ieri",
+      "nl": "vervolg van gisteren",
+      "pl": "ciąg dalszy z wczoraj",
+      "pt": "cont. de ontem",
+      "ro": "cont. de ieri",
+      "ru": "продолж. со вчера",
+      "sv": "forts. från igår",
+      "tr": "dünden devam",
+      "uk": "продовж. відучора"
+    },
     "planner.copyEvent": {
       "cs": "Kopírovat událost",
       "de": "Ereignis kopieren",
@@ -29639,6 +29656,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "tarihine kadar",
       "uk": "до"
     },
+    "planner.unplannedSlotTooltip": {
+      "cs": "Neplánováno: {start} - {end}",
+      "de": "Ungeplant: {start} - {end}",
+      "en": "Unplanned: {start} - {end}",
+      "es": "Sin planificar: {start} - {end}",
+      "fr": "Non planifié : {start} - {end}",
+      "hu": "Nem tervezett: {start} - {end}",
+      "it": "Non pianificato: {start} - {end}",
+      "nl": "Ongepland: {start} - {end}",
+      "pl": "Niezaplanowane: {start} - {end}",
+      "pt": "Não planejado: {start} - {end}",
+      "ro": "Neplanificat: {start} - {end}",
+      "ru": "Не запланировано: {start} - {end}",
+      "sv": "Oplanerat: {start} - {end}",
+      "tr": "Planlanmamış: {start} - {end}",
+      "uk": "Незаплановано: {start} - {end}"
+    },
     "planner.upcomingMeetingNotification": {
       "cs": "Nadcházející událost",
       "de": "Bevorstehendes Ereignis",
@@ -29893,6 +29927,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "vecka/veckor",
       "tr": "hafta",
       "uk": "тиждень/тижні"
+    },
+    "planner.weekNumberTooltip": {
+      "cs": "Týden {week}",
+      "de": "Woche {week}",
+      "en": "Week {week}",
+      "es": "Semana {week}",
+      "fr": "Semaine {week}",
+      "hu": "{week}. hét",
+      "it": "Settimana {week}",
+      "nl": "Kalenderweek {week}",
+      "pl": "Tydzień {week}",
+      "pt": "Semana {week}",
+      "ro": "Săptămâna {week}",
+      "ru": "Неделя {week}",
+      "sv": "Vecka {week}",
+      "tr": "Hafta {week}",
+      "uk": "Тиждень {week}"
     },
     "planner.weekdayToggleTooltip": {
       "cs": "Přepnout opakování v tento den",

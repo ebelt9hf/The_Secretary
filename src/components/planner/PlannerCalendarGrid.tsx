@@ -1,0 +1,579 @@
+import React, { useState } from 'react';
+import { useI18n } from '../../bridge/useI18n';
+import type { PlannerGridDay, PlannerGridEventItem, PlannerGridState } from '../../types/secretary';
+import {
+  CheckIcon,
+  CloseIcon,
+  CopyIcon,
+  DocIcon,
+  EditIcon,
+  RefreshIcon,
+  SparklesIcon,
+  TrashIcon,
+  UsersIcon,
+} from '../ui/Icons';
+
+const PX_PER_MIN = 80 / 60;
+const EMPTY_SLOT_DURATION_MINS = 30;
+const EMPTY_SLOTS: Array<{ timeCursor: number; startTime: string; endTime: string; topPx: number; heightPx: number }> =
+  [];
+
+function formatMinutesClamped(mins: number): string {
+  const clamped = Math.max(0, Math.min(1439, mins));
+  const h = Math.floor(clamped / 60);
+  const m = clamped % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+for (let timeCursor = 0; timeCursor < 1440; timeCursor += EMPTY_SLOT_DURATION_MINS) {
+  EMPTY_SLOTS.push({
+    timeCursor,
+    startTime: formatMinutesClamped(timeCursor),
+    endTime: formatMinutesClamped(timeCursor + EMPTY_SLOT_DURATION_MINS),
+    topPx: timeCursor * PX_PER_MIN,
+    heightPx: EMPTY_SLOT_DURATION_MINS * PX_PER_MIN,
+  });
+}
+
+const HOURS = Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, '0')}:00`);
+
+export interface PlannerCalendarGridProps {
+  grid: PlannerGridState;
+}
+
+/**
+ * Interactive multi-day Planner calendar grid rendering column headers, hourly
+ * time gutter, empty clickable/droppable 30m slots, off-hours and unplanned bands,
+ * and regular/proposed/draft event cards with resize handles and quick actions.
+ */
+export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.ReactElement {
+  const { t } = useI18n();
+  const [dragOverDate, setDragOverDate] = useState<string | null>(null);
+  const [resizingHoverKey, setResizingHoverKey] = useState<string | null>(null);
+
+  const days = grid.days || [];
+
+  const handleOpenReview = (dateStr: string, isReviewed: boolean) => {
+    window.startDailyReview?.(dateStr, isReviewed ? 5 : undefined);
+  };
+
+  const renderHeaderCell = (day: PlannerGridDay) => {
+    const reviewTooltip = day.isReviewed
+      ? t('planner.openDailyReviewNoteTooltip', 'Open daily review note')
+      : t('retro.reviewDayTooltip', 'Review this day');
+    const oooReviewedTooltip = t('planner.oooDayAutoReviewedTooltip', 'Out of Office (automatically reviewed)');
+    const isReviewable = !day.isFuture && !day.isCoveredByOoo;
+
+    const headerCls = [
+      'planner-header-cell',
+      day.hasGapBefore ? 'planner-day-gap' : '',
+      day.isToday ? 'today' : '',
+      day.isReviewed ? 'reviewed' : '',
+      isReviewable ? 'reviewable' : '',
+      day.isCoveredByOoo ? 'is-ooo' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    const headerTitle = day.isCoveredByOoo ? oooReviewedTooltip : !day.isFuture ? reviewTooltip : undefined;
+
+    return (
+      <div
+        key={`hdr-${day.dateStr}`}
+        className={headerCls}
+        data-has-day-gap={day.hasGapBefore ? 'true' : undefined}
+        style={{
+          backgroundImage: `linear-gradient(to top, hsla(${day.hue}, 75%, 45%, 0.22) ${day.percentage}%, transparent ${day.percentage}%)`,
+        }}
+        onClick={isReviewable ? () => handleOpenReview(day.dateStr, day.isReviewed) : undefined}
+        title={headerTitle}
+      >
+        {day.isCoveredByOoo ? (
+          <button
+            type="button"
+            className="planner-header-reviewed ooo-reviewed"
+            onClick={(e) => e.stopPropagation()}
+            title={oooReviewedTooltip}
+            aria-label={oooReviewedTooltip}
+          >
+            <CheckIcon size={10} strokeWidth={3} />
+          </button>
+        ) : day.isReviewed || !day.isFuture ? (
+          <button
+            type="button"
+            className={`planner-header-reviewed${day.isReviewed ? '' : ' unreviewed'}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleOpenReview(day.dateStr, day.isReviewed);
+            }}
+            title={reviewTooltip}
+            aria-label={reviewTooltip}
+          >
+            <CheckIcon size={10} strokeWidth={3} />
+          </button>
+        ) : null}
+
+        <span className="planner-header-day">{day.dayName}</span>
+        <span className="planner-header-date">{day.dateNum}</span>
+
+        {day.oooHeaders.map((ooo) => (
+          <div
+            key={`ooo-${day.dateStr}-${ooo.id}`}
+            className="planner-ooo-allday-banner"
+            title={ooo.title || t('planner.oooFullDayBanner', 'Out of Office')}
+            onClick={(e) => {
+              e.stopPropagation();
+              window.selectPlannerEvent?.(ooo.id);
+            }}
+            onDoubleClick={(e) => {
+              e.stopPropagation();
+              window.openPlanEventModalById?.(ooo.id);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                window.selectPlannerEvent?.(ooo.id);
+              }
+            }}
+            role="button"
+            tabIndex={0}
+          >
+            <span className="ooo-banner-icon" aria-hidden="true">
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M13 8c0-2.76-2.46-5-5.5-5S2 5.24 2 8h11z" />
+                <path d="M13 7.14A5.82 5.82 0 0 1 16.5 6c3.04 0 5.5 2.24 5.5 5h-11" />
+                <path d="M5.8 15.5c1.5 1.5 3.7 2.5 6.2 2.5s4.7-1 6.2-2.5" />
+                <path d="M12 10v12" />
+              </svg>
+            </span>{' '}
+            <span className="ooo-banner-label">
+              {t('planner.oooFullDayBanner', 'Out of Office')}: {ooo.title || t('planner.oooFullDayBanner', 'Out of Office')}
+            </span>
+          </div>
+        ))}
+
+        {day.oooHeaders.length === 0 && (
+          <span
+            className={`planner-header-capacity ${day.scoreCls}`}
+            title={t('planner.capacityTooltip', '{planned}/{available}h', {
+              planned: day.plannedH,
+              available: day.availableH,
+            })}
+          >
+            {day.plannedH}
+            <span className="phc-sep">/</span>
+            {day.availableH}h
+          </span>
+        )}
+      </div>
+    );
+  };
+
+  const renderProposedCard = (item: PlannerGridEventItem) => {
+    const safeType = /^[a-z]+$/.test(item.type) ? item.type : 'work';
+    const cardCls = [
+      'planner-event-card',
+      'proposed-event',
+      item.isDraft ? 'event-draft' : '',
+      `event-${safeType}`,
+      item.isShort ? 'short-event' : '',
+      item.isTimeInvalid ? 'invalid-time' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    const editTooltip = item.isDraft
+      ? t('planner.editDraftTooltip', 'Edit draft')
+      : t('planner.acceptProposalTooltip', 'Review and accept proposal');
+
+    return (
+      <div
+        key={item.key}
+        className={cardCls}
+        style={{
+          top: `${item.topPx}px`,
+          height: `${item.heightPx}px`,
+          left: item.leftVal,
+          width: item.widthVal,
+        }}
+        data-event-id={item.id}
+        data-is-proposed="true"
+        data-is-draft={item.isDraft ? 'true' : undefined}
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          window.openPlanEventModalFromProposal?.(item.id);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            window.openPlanEventModalFromProposal?.(item.id);
+          }
+        }}
+        title={
+          item.isDraft
+            ? editTooltip
+            : t('planner.clickToReviewProposalTooltip', 'Click to review and accept proposal')
+        }
+        role="button"
+        tabIndex={0}
+        aria-label={item.ariaLabel}
+      >
+        <div className="planner-event-quick-actions" onClick={(e) => e.stopPropagation()}>
+          {item.isDraft ? (
+            <>
+              <button
+                type="button"
+                className="planner-event-act-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  window.openPlanEventModalFromProposal?.(item.id);
+                }}
+                title={editTooltip}
+              >
+                <EditIcon size={12} />
+              </button>
+              <button
+                type="button"
+                className="planner-event-act-btn planner-event-act-btn--danger"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  window.dismissPlannerProposal?.(item.id);
+                }}
+                title={t('planner.discardDraftTooltip', 'Discard draft')}
+              >
+                <TrashIcon size={12} />
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="planner-event-act-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  window.openPlanEventModalFromProposal?.(item.id);
+                }}
+                title={editTooltip}
+              >
+                <EditIcon size={12} />
+              </button>
+              <button
+                type="button"
+                className="planner-event-act-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  window.quickAcceptPlannerProposal?.(item.id);
+                }}
+                title={t('planner.quickAcceptProposalTooltip', 'Quick accept proposal')}
+              >
+                <CheckIcon size={12} />
+              </button>
+              <button
+                type="button"
+                className="planner-event-act-btn planner-event-act-btn--danger"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  window.dismissPlannerProposal?.(item.id);
+                }}
+                title={t('planner.dismissProposalTooltip', 'Dismiss proposal')}
+              >
+                <CloseIcon size={12} />
+              </button>
+            </>
+          )}
+        </div>
+
+        <div className="planner-event-main-col">
+          <div className="planner-event-title">
+            {item.title || t('planner.blockLabel', 'Event')}
+          </div>
+          {item.isDraft ? (
+            <div className="planner-proposal-badge planner-draft-badge">
+              <EditIcon size={11} className="app-icon" />
+              <span>{t('planner.draftBadge', 'Draft')}</span>
+            </div>
+          ) : (
+            <div className="planner-proposal-badge">
+              <SparklesIcon size={11} className="app-icon" />
+              <span>{item.source || t('planner.proposedBadge', 'Proposed')}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="planner-event-time-col">
+          <span className="planner-event-time-pill">{item.timeLabel}</span>
+        </div>
+      </div>
+    );
+  };
+
+  const renderRegularCard = (item: PlannerGridEventItem) => {
+    const safeType = /^[a-z]+$/.test(item.type) ? item.type : 'work';
+    const cardCls = [
+      'planner-event-card',
+      `event-${safeType}`,
+      item.isAllDayOoo ? 'event-allday-ooo' : '',
+      item.isSelected ? 'selected' : '',
+      item.isHighlighted ? 'highlighted' : '',
+      item.isDimmed ? 'dimmed' : '',
+      item.isFilteredOut ? 'event-dimmed-by-filter' : '',
+      item.autoPlaced ? 'auto-placed' : '',
+      item.isShort ? 'short-event' : '',
+      item.isTimeInvalid ? 'invalid-time' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    return (
+      <div
+        key={item.key}
+        className={cardCls}
+        style={{
+          top: `${item.topPx}px`,
+          height: `${item.heightPx}px`,
+          left: item.leftVal,
+          width: item.widthVal,
+        }}
+        draggable={resizingHoverKey !== item.key}
+        data-event-id={item.id}
+        onDragStart={(e) => window.handlePlannerEventDragStart?.(e, item.id)}
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          window.selectPlannerEvent?.(item.id);
+        }}
+        onDoubleClick={(e) => {
+          e.stopPropagation();
+          window.openPlanEventModalById?.(item.id);
+        }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          window.showPlannerEventContextMenu?.(e, item.id);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            window.selectPlannerEvent?.(item.id);
+          }
+        }}
+        role="button"
+        tabIndex={0}
+        aria-label={item.ariaLabel}
+      >
+        <div className="planner-event-quick-actions" onClick={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            className="planner-event-act-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              window.openPlanEventModalById?.(item.id);
+            }}
+            title={t('planner.editBlockTooltip', t('planner.quickEdit', 'Edit'))}
+          >
+            <EditIcon size={12} />
+          </button>
+          {item.recurrenceId ? (
+            <button
+              type="button"
+              className="planner-event-act-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                window.openPlannerSeriesModal?.(item.recurrenceId!, item.id);
+              }}
+              title={t('planner.editSeriesTooltip', 'Edit entire recurring series')}
+            >
+              <RefreshIcon size={12} />
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="planner-event-act-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              window.duplicatePlannerEventById?.(item.id);
+            }}
+            title={t('planner.quickDuplicate', 'Duplicate')}
+          >
+            <CopyIcon size={12} />
+          </button>
+          {item.noteId ? (
+            <button
+              type="button"
+              className="planner-event-act-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                window.openPlannerLinkedNote?.(item.noteId!);
+              }}
+              title={t('planner.quickOpenNote', 'Open Note')}
+            >
+              <DocIcon size={12} />
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="planner-event-act-btn planner-event-act-btn--danger"
+            onClick={(e) => {
+              e.stopPropagation();
+              window.deletePlannerEventWithDissolve?.(item.id);
+            }}
+            title={t('planner.quickDelete', 'Delete')}
+          >
+            <TrashIcon size={12} />
+          </button>
+        </div>
+
+        <div className="planner-event-main-col">
+          <div className="planner-event-title">
+            {item.title || t('planner.oooFullDayBanner', 'Out of Office')}
+          </div>
+          {item.isContinuationFromYesterday && (
+            <span className="planner-continuation-badge">
+              {t('planner.continuedFromYesterday', 'cont. from yesterday')}
+            </span>
+          )}
+          {!item.isShort && item.collaborators.length > 0 && (
+            <span
+              className="planner-event-collabs"
+              style={{
+                fontSize: '0.72rem',
+                opacity: 0.85,
+                display: 'block',
+                marginTop: '2px',
+              }}
+            >
+              <UsersIcon size={11} className="app-icon" style={{ verticalAlign: '-1px' }} />{' '}
+              <span>{item.collaborators.join(', ')}</span>
+            </span>
+          )}
+        </div>
+
+        <div className="planner-event-time-col">
+          <span className="planner-event-time-pill">{item.timeLabel}</span>
+        </div>
+
+        <div
+          className="planner-event-resize-handle top"
+          data-resize-id={item.id}
+          onMouseDown={(e) => window._startPlannerEventResize?.(e, item.id, 'top')}
+          onMouseEnter={() => setResizingHoverKey(item.key)}
+          onMouseLeave={() => setResizingHoverKey((prev) => (prev === item.key ? null : prev))}
+        />
+        <div
+          className="planner-event-resize-handle bottom"
+          data-resize-id={item.id}
+          onMouseDown={(e) => window._startPlannerEventResize?.(e, item.id, 'bottom')}
+          onMouseEnter={() => setResizingHoverKey(item.key)}
+          onMouseLeave={() => setResizingHoverKey((prev) => (prev === item.key ? null : prev))}
+        />
+      </div>
+    );
+  };
+
+  return (
+    <div
+      className="planner-calendar-grid"
+      id="planner-grid-body"
+      style={{
+        gridTemplateColumns: `50px repeat(${days.length}, minmax(0, 1fr))`,
+        minWidth: '0px',
+      }}
+    >
+      <div className="planner-header-cell-spacer" />
+      {days.map(renderHeaderCell)}
+
+      <div className="planner-time-col">
+        {HOURS.map((hourStr) => (
+          <div key={hourStr} className="planner-time-cell">
+            {hourStr}
+          </div>
+        ))}
+      </div>
+
+      {days.map((day) => {
+        const colCls = [
+          'planner-day-col',
+          day.hasGapBefore ? 'planner-day-gap' : '',
+          day.isToday ? 'today' : '',
+          dragOverDate === day.dateStr ? 'drag-over' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+
+        return (
+          <div
+            key={`col-${day.dateStr}`}
+            className={colCls}
+            data-date={day.dateStr}
+            data-has-day-gap={day.hasGapBefore ? 'true' : undefined}
+            onDragOver={(e) => window.handlePlannerDayColDragOver?.(e)}
+            onDrop={(e) => {
+              setDragOverDate(null);
+              window.handlePlannerDayColDrop?.(e, day.dateStr);
+            }}
+            onDragEnter={() => setDragOverDate(day.dateStr)}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                setDragOverDate((prev) => (prev === day.dateStr ? null : prev));
+              }
+            }}
+          >
+            {EMPTY_SLOTS.map((slot) => (
+              <div
+                key={`slot-${day.dateStr}-${slot.timeCursor}`}
+                className="planner-empty-slot"
+                style={{ top: `${slot.topPx}px`, height: `${slot.heightPx}px` }}
+                onMouseDown={(e) => window.handlePlannerEmptyMouseDown?.(e, day.dateStr, slot.timeCursor)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  window.showPlannerEmptyContextMenu?.(e, day.dateStr, slot.startTime, slot.endTime);
+                }}
+                title={t('planner.planTimeSlot', 'Schedule at {time}', { time: slot.startTime })}
+              />
+            ))}
+
+            {day.offHoursZones.map((zone, idx) => (
+              <div
+                key={`off-${day.dateStr}-${idx}`}
+                className="planner-off-hours"
+                style={{ top: `${zone.topPx}px`, height: `${zone.heightPx}px` }}
+              />
+            ))}
+
+            {day.unplannedSlots.map((slot, idx) => (
+              <div
+                key={`unp-${day.dateStr}-${idx}`}
+                className="planner-unplanned-slot"
+                style={{
+                  pointerEvents: 'none',
+                  top: `${slot.topPx}px`,
+                  height: `${slot.heightPx}px`,
+                }}
+                title={t('planner.unplannedSlotTooltip', 'Unplanned: {start} - {end}', {
+                  start: slot.startTime,
+                  end: slot.endTime,
+                })}
+              />
+            ))}
+
+            {day.events.map((item) =>
+              item.isProposed ? renderProposedCard(item) : renderRegularCard(item),
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

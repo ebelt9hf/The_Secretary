@@ -1827,3 +1827,4 @@ async function savePlanner() {
 }
 window.recordPlannerSeriesMoveException = recordPlannerSeriesMoveException;
 window.togglePlannerMoreDropdown = togglePlannerMoreDropdown;
+window.deletePlannerEventWithDissolve = deletePlannerEventWithDissolve;

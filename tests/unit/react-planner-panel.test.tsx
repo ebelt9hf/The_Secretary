@@ -9,9 +9,8 @@ import type { PlannerShellState } from '../../src/types/secretary';
  * 4-Point Audit:
  * 1. Protected Behavior:
  *    - PlannerPanel portals the Planner shell, toolbar controls, proposals button, collapsible right sidebar,
- *      side pane tabs, search input, Q1-Q4 priority pills, and Auto-Balance footer into #planner-panel while
- *      leaving #planner-grid-body, #planner-week-range-title, #planner-pane-tab-unassigned,
- *      #planner-pane-tab-notdone, and #planner-right-sidebar-inspector as clean empty leaf hosts.
+ *      side pane tabs, search input, Q1-Q4 priority pills, and Auto-Balance footer into #planner-panel along
+ *      with React leaf components (`PlannerCalendarGrid`, `PlannerSideTodoList`, `PlannerInspector`).
  *    - Delegates all user interactions to window globals (setPlannerViewMode, navigatePlannerWeek,
  *      togglePlannerProposalsView, togglePlannerRightSidebar, setPlannerPaneTab, _plannerOnSideSearchInput,
  *      _plannerSetSidePriority, triggerPlannerAutoBalance).
@@ -103,7 +102,7 @@ describe('PlannerPanel React Module', () => {
 
     const panel = document.getElementById('planner-panel');
     expect(panel?.querySelector('[data-react-planner-panel="true"]')).not.toBeNull();
-    expect(document.getElementById('planner-grid-body')?.children.length).toBe(0);
+    expect(document.getElementById('planner-grid-body')?.querySelectorAll('.planner-day-col').length).toBe(0);
     expect(document.getElementById('planner-week-range-title')?.children.length).toBe(0);
 
     const viewSelect = document.getElementById('planner-view-select') as HTMLSelectElement;

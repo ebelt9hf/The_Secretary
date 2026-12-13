@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type {
+  PlannerGridState,
   PlannerInspectorState,
   PlannerShellState,
   PlannerSideTodoItem,
@@ -27,15 +28,22 @@ const DEFAULT_SHELL_STATE: PlannerShellState = {
   sidePriorityFilter: 'All',
 };
 
+const DEFAULT_GRID_STATE: PlannerGridState = {
+  weekTitle: { mode: 'empty', text: '' },
+  days: [],
+};
+
 let shellState: PlannerShellState = { ...DEFAULT_SHELL_STATE };
 let unassignedTodosState: PlannerSideTodoItem[] = [];
 let notDoneTodosState: PlannerSideTodoItem[] = [];
 let inspectorState: PlannerInspectorState | null = null;
+let gridState: PlannerGridState = { ...DEFAULT_GRID_STATE };
 
 const shellListeners = new Set<() => void>();
 const unassignedListeners = new Set<() => void>();
 const notDoneListeners = new Set<() => void>();
 const inspectorListeners = new Set<() => void>();
+const gridListeners = new Set<() => void>();
 
 function notify(listeners: Set<() => void>): void {
   listeners.forEach((listener) => listener());
@@ -73,15 +81,22 @@ export function syncPlannerInspectorStore(next: PlannerInspectorState | null): v
   notify(inspectorListeners);
 }
 
+export function syncPlannerGridStore(next: PlannerGridState): void {
+  gridState = next;
+  notify(gridListeners);
+}
+
 export function resetPlannerStore(): void {
   shellState = { ...DEFAULT_SHELL_STATE };
   unassignedTodosState = [];
   notDoneTodosState = [];
   inspectorState = null;
+  gridState = { ...DEFAULT_GRID_STATE };
   notify(shellListeners);
   notify(unassignedListeners);
   notify(notDoneListeners);
   notify(inspectorListeners);
+  notify(gridListeners);
 }
 
 export function usePlannerShellState(): PlannerShellState {
@@ -125,5 +140,16 @@ export function usePlannerInspectorState(): PlannerInspectorState | null {
     },
     () => inspectorState,
     () => inspectorState,
+  );
+}
+
+export function usePlannerGridState(): PlannerGridState {
+  return useSyncExternalStore(
+    (listener) => {
+      gridListeners.add(listener);
+      return () => gridListeners.delete(listener);
+    },
+    () => gridState,
+    () => gridState,
   );
 }

@@ -1087,8 +1087,107 @@ function quickScheduleTodo(todoId, todoTitle) {
   });
 }
 
+function _buildPlannerGridState() {
+  const days = getPlannerDaysToDisplay();
+  const locale = getAppLocale();
+
+  let weekTitle;
+  if (days.length === 0) {
+    weekTitle = { mode: 'empty', text: '' };
+  } else if (days.length === 1) {
+    const d = days[0];
+    const options = { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' };
+    weekTitle = { mode: 'single', text: new Intl.DateTimeFormat(locale, options).format(d) };
+  } else {
+    const startStr = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(days[0]);
+    const endStr = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(days[days.length - 1]);
+    const year = days[0].getFullYear();
+    const weekNum = _getPlannerIsoWeekNumber(days[0]);
+    weekTitle = { mode: 'range', text: `${startStr} – ${endStr}, ${year}`, weekNum };
+  }
+
+  const todayStr = formatLocalDateValue(new Date());
+  const dayNames = t('week.dayNames') || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  const gridDays = days.map((colDate, idx) => {
+    const colDateStr = formatLocalDateValue(colDate);
+    const isToday = colDateStr === todayStr;
+    const isReviewed = isDailyReviewDateReviewed(colDateStr);
+    const isFuture = colDateStr > todayStr;
+    const hasGapBefore = idx > 0 && hasPlannerDayGap(days[idx - 1], colDate);
+    const jsDay = colDate.getDay();
+    const dayName = dayNames[jsDay === 0 ? 6 : jsDay - 1] || '';
+    const dateNum = colDate.getDate();
+
+    const { plannedMins, availableMins } = _getDayCapacity(colDateStr);
+    const plannedH = (plannedMins / 60).toFixed(1).replace('.0', '');
+    const availableH = (availableMins / 60).toFixed(1).replace('.0', '');
+    const ratio = availableMins > 0 ? Math.min(1, plannedMins / availableMins) : 0;
+    const percentage = Math.round(ratio * 100);
+    const hue = Math.round(120 - ratio * 120);
+    const scoreCls = ratio >= 1 ? 'phc-full' : ratio >= 0.75 ? 'phc-high' : ratio >= 0.4 ? 'phc-mid' : 'phc-low';
+
+    const coveringOooHeaders = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents))
+      ? plannerEvents.filter(ev => ev.type === 'ooo' && (ev.allDay || (!ev.startTime && !ev.endTime)) && colDateStr >= ev.date && colDateStr <= (ev.endDate || ev.date))
+      : [];
+    const isCoveredByOoo = (typeof isDateCoveredByOoo === 'function')
+      ? isDateCoveredByOoo(colDateStr)
+      : (coveringOooHeaders.length > 0);
+    const oooHeaders = coveringOooHeaders.map(ev => ({
+      id: ev.id,
+      title: ev.title || 'Out of Office',
+    }));
+
+    const { offHoursZones, unplannedSlots } = _computePlannerDayZonesData(colDateStr);
+    const events = _buildPlannerDayGridEvents(colDateStr);
+
+    return {
+      dateStr: colDateStr,
+      dayName,
+      dateNum,
+      isToday,
+      isReviewed,
+      isFuture,
+      hasGapBefore,
+      plannedH,
+      availableH,
+      percentage,
+      hue,
+      scoreCls,
+      isCoveredByOoo,
+      oooHeaders,
+      offHoursZones,
+      unplannedSlots,
+      events,
+    };
+  });
+
+  return { weekTitle, days: gridDays };
+}
+
+function openPlanEventModalById(eventId) {
+  const evObj = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents))
+    ? (plannerEvents.find(e => e.id === eventId) || {})
+    : {};
+  openPlanEventModal(evObj);
+}
+
 // ── Calendar Grid Area ──
 function renderCalendarGrid() {
+  const bridge = typeof window !== 'undefined' ? window.__secretaryPlannerBridge : null;
+  if (bridge && typeof bridge.syncGrid === 'function') {
+    bridge.syncGrid(_buildPlannerGridState());
+    drawCurrentTimeLine();
+    schedulePlannerCurrentTimeLineRefresh();
+    const creationModal = document.getElementById('planner-dynamic-modal');
+    if (creationModal && creationModal.getAttribute('data-is-creation') === 'true') {
+      syncPlannerModalCreationPreview();
+    } else {
+      removePlannerCreatePreview();
+    }
+    return;
+  }
+
   const grid = document.getElementById('planner-grid-body');
   const weekTitle = document.getElementById('planner-week-range-title');
   if (!grid || !weekTitle) return;
@@ -1486,10 +1585,9 @@ function isPlannerEventLinked(evtA, evtB) {
   return false;
 }
 
-function renderPlannerEventsForDayHTML(dateStr) {
+function _computePlannerDayEventLayoutItems(dateStr) {
   // 1. Find events that start today (excluding full-day OOO — those are shown as banners in the header)
   const startsToday = plannerEvents.filter(e => e.date === dateStr && !(e.type === 'ooo' && e.allDay));
-
 
   // 2. Find events that started yesterday but cross midnight (end on dateStr)
   let startsYesterday = [];
@@ -1517,13 +1615,13 @@ function renderPlannerEventsForDayHTML(dateStr) {
     let start = timeToMinutes(e.startTime, false);
     let end = timeToMinutes(e.endTime, true);
     const isTimeInvalid = isNaN(start) || isNaN(end) || (end <= start && !(end === 1440 && start < 1440));
-    
+
     if (isTimeInvalid) {
       start = fallbackStart;
       const dur = parseInt(e.duration, 10) || 30;
       end = start + dur;
     }
-    
+
     const crossesMidnight = !isTimeInvalid && (end < start);
     return {
       event: e,
@@ -1584,7 +1682,7 @@ function renderPlannerEventsForDayHTML(dateStr) {
   }
 
   const allItems = [...todayItems, ...yesterdayItems, ...oooItems, ...proposalItems].filter(item => item.end > item.start);
-  if (allItems.length === 0) return '';
+  if (allItems.length === 0) return [];
 
   const selectedEvent = selectedPlannerEventId ? plannerEvents.find(e => e.id === selectedPlannerEventId) : null;
 
@@ -1593,7 +1691,7 @@ function renderPlannerEventsForDayHTML(dateStr) {
     return b.end - a.end; // longer events first
   });
 
-  // 2. Group into contiguous overlapping clusters
+  // Group into contiguous overlapping clusters
   const clusters = [];
   let currentCluster = [];
   let clusterEnd = -1;
@@ -1612,162 +1710,235 @@ function renderPlannerEventsForDayHTML(dateStr) {
     clusters.push(currentCluster);
   }
 
-  // 3. For each cluster, assign columns side-by-side
+  // Assign columns side-by-side within each cluster
   for (const cluster of clusters) {
-    const columns = []; // each column is an array of items
+    const columns = [];
     for (const item of cluster) {
-        let placed = false;
-        for (let i = 0; i < columns.length; i++) {
-          const lastInCol = columns[i][columns[i].length - 1];
-          if (item.start >= lastInCol.end) {
-            columns[i].push(item);
-            item.colIdx = i;
-            placed = true;
-            break;
-          }
-        }
-        if (!placed) {
-          columns.push([item]);
-          item.colIdx = columns.length - 1;
+      let placed = false;
+      for (let i = 0; i < columns.length; i++) {
+        const lastInCol = columns[i][columns[i].length - 1];
+        if (item.start >= lastInCol.end) {
+          columns[i].push(item);
+          item.colIdx = i;
+          placed = true;
+          break;
         }
       }
-      const numCols = columns.length;
-      for (const item of cluster) {
-        item.totalCols = numCols;
+      if (!placed) {
+        columns.push([item]);
+        item.colIdx = columns.length - 1;
       }
     }
+    const numCols = columns.length;
+    for (const item of cluster) {
+      item.totalCols = numCols;
+    }
+  }
 
-    // 4. Render HTML
-    let html = '';
+  const matchesTypeFilter = (evType, filter) => {
+    if (!filter) return true;
+    if (filter === 'call') return evType === 'call' || evType === 'sync';
+    if (filter === 'work') return evType === 'work' || evType === 'todo';
+    if (filter === 'prep') return evType === 'prep';
+    return evType === filter;
+  };
 
-    for (const item of sortedEvents) {
-      const event = item.event;
-      const top = item.start * (80 / 60);
-      const height = (item.end - item.start) * (80 / 60);
+  return sortedEvents.map((item, idx) => {
+    const event = item.event;
+    const topPx = item.start * (80 / 60);
+    const heightPx = (item.end - item.start) * (80 / 60);
+    const colIdx = item.colIdx || 0;
+    const totalCols = item.totalCols || 1;
+    const rightGutter = 24;
+    const leftVal = totalCols > 1
+      ? `calc(4px + ${colIdx} * ((100% - ${rightGutter + 4}px) / ${totalCols}))`
+      : '4px';
+    const widthVal = totalCols > 1
+      ? `calc(((100% - ${rightGutter + 4}px) / ${totalCols}) - 3px)`
+      : `calc(100% - ${rightGutter + 4}px)`;
+    const isShort = (item.end - item.start) <= 15;
+    const safeType = /^[a-z]+$/.test(event.type) ? event.type : 'work';
 
-      const isSelected = selectedPlannerEventId === event.id;
-      let isHighlighted = false;
-      let isDimmed = false;
-
-      if (selectedEvent) {
-        if (event.id === selectedPlannerEventId || isPlannerEventLinked(selectedEvent, event)) {
-          isHighlighted = true;
-        } else {
-          isDimmed = true;
-        }
-      }
-
-      const matchesTypeFilter = (evType, filter) => {
-        if (!filter) return true;
-        if (filter === 'call') return evType === 'call' || evType === 'sync';
-        if (filter === 'work') return evType === 'work' || evType === 'todo';
-        if (filter === 'prep') return evType === 'prep';
-        return evType === filter;
+    if (item.isProposed) {
+      const isDraft = !!(event.isDraft || event.source === 'Draft');
+      const timeLabel = item.isTimeInvalid ? '??:??' : `${event.startTime} - ${event.endTime}`;
+      const ariaLabel = isDraft
+        ? `${event.title || 'Draft Event'}, ${t('planner.draftBadge') || 'Draft'}`
+        : `${event.title || 'Proposed Event'}, ${t('planner.proposedByAgent')}`;
+      return {
+        key: `${dateStr}:prop:${event.id || idx}:${item.start}`,
+        id: event.id,
+        title: event.title || t('planner.blockLabel') || 'Event',
+        type: safeType,
+        topPx,
+        heightPx,
+        leftVal,
+        widthVal,
+        isShort,
+        isTimeInvalid: !!item.isTimeInvalid,
+        isAllDayOoo: false,
+        isContinuationFromYesterday: false,
+        isProposed: true,
+        isDraft,
+        source: event.source || undefined,
+        isSelected: false,
+        isHighlighted: false,
+        isDimmed: false,
+        isFilteredOut: false,
+        autoPlaced: false,
+        timeLabel,
+        ariaLabel,
+        collaborators: [],
+        recurrenceId: undefined,
+        noteId: undefined,
+        _rawEvent: event,
       };
-      const isFilteredOut = _plannerTypeFilter && !matchesTypeFilter(event.type, _plannerTypeFilter);
+    }
 
-      const isShort = (item.end - item.start) <= 15;
-      const safeEvType = /^[a-z]+$/.test(event.type) ? event.type : 'work';
-      let cardClsFinal = `planner-event-card event-${safeEvType}`;
-      if (item.isAllDayOoo) cardClsFinal += ' event-allday-ooo';
-      if (isSelected) cardClsFinal += ' selected';
-      if (isHighlighted) cardClsFinal += ' highlighted';
-      if (isDimmed) cardClsFinal += ' dimmed';
-      if (isFilteredOut) cardClsFinal += ' event-dimmed-by-filter';
-      if (event.autoPlaced) cardClsFinal += ' auto-placed';
-      if (isShort) cardClsFinal += ' short-event';
+    const isSelected = selectedPlannerEventId === event.id;
+    let isHighlighted = false;
+    let isDimmed = false;
+    if (selectedEvent) {
+      if (event.id === selectedPlannerEventId || isPlannerEventLinked(selectedEvent, event)) {
+        isHighlighted = true;
+      } else {
+        isDimmed = true;
+      }
+    }
+    const isFilteredOut = !!(_plannerTypeFilter && !matchesTypeFilter(event.type, _plannerTypeFilter));
+    const timeLabel = item.isAllDayOoo
+      ? (t('planner.allDayBadge') || 'All day')
+      : (item.isTimeInvalid ? '??:??' : (event.startTime || '??:??'));
+    const ariaLabel = `${event.title || 'Event'}${item.isAllDayOoo ? `, ${t('planner.allDayBadge') || 'All day'}` : (event.startTime && event.endTime ? `, ${event.startTime} to ${event.endTime}` : '')}`;
+
+    return {
+      key: `${dateStr}:${item.isContinuationFromYesterday ? 'cont' : 'ev'}:${event.id || idx}:${item.start}`,
+      id: event.id,
+      title: event.title || t('planner.oooFullDayBanner') || 'Out of Office',
+      type: safeType,
+      topPx,
+      heightPx,
+      leftVal,
+      widthVal,
+      isShort,
+      isTimeInvalid: !!item.isTimeInvalid,
+      isAllDayOoo: !!item.isAllDayOoo,
+      isContinuationFromYesterday: !!item.isContinuationFromYesterday,
+      isProposed: false,
+      isDraft: false,
+      source: undefined,
+      isSelected,
+      isHighlighted,
+      isDimmed,
+      isFilteredOut,
+      autoPlaced: !!event.autoPlaced,
+      timeLabel,
+      ariaLabel,
+      collaborators: Array.isArray(event.collaborators) ? [...event.collaborators] : [],
+      recurrenceId: event.recurrenceId || undefined,
+      noteId: event.noteId || undefined,
+      _rawEvent: event,
+    };
+  });
+}
+
+function _buildPlannerDayGridEvents(dateStr) {
+  return _computePlannerDayEventLayoutItems(dateStr).map(({ _rawEvent, ...rest }) => rest);
+}
+
+function renderPlannerEventsForDayHTML(dateStr) {
+  const layoutItems = _computePlannerDayEventLayoutItems(dateStr);
+  if (layoutItems.length === 0) return '';
+
+  let html = '';
+
+  for (const item of layoutItems) {
+    const event = item._rawEvent;
+    const top = item.topPx;
+    const height = item.heightPx;
+    const leftVal = item.leftVal;
+    const widthVal = item.widthVal;
+
+    if (item.isProposed) {
+      const isDraft = item.isDraft;
+      let cardClsFinal = `planner-event-card proposed-event ${isDraft ? 'event-draft ' : ''}event-${item.type}`;
+      if (item.isShort) cardClsFinal += ' short-event';
       if (item.isTimeInvalid) cardClsFinal += ' invalid-time';
 
-      // Position percentages for overlapping items
-      const colIdx = item.colIdx || 0;
-      const totalCols = item.totalCols || 1;
-      const rightGutter = 24; // Small space on right side to create new blocks
-      const leftVal = totalCols > 1
-        ? `calc(4px + ${colIdx} * ((100% - ${rightGutter + 4}px) / ${totalCols}))`
-        : '4px';
-      const widthVal = totalCols > 1
-        ? `calc(((100% - ${rightGutter + 4}px) / ${totalCols}) - 3px)`
-        : `calc(100% - ${rightGutter + 4}px)`;
-
-      if (item.isProposed) {
-        const isDraft = event.isDraft || event.source === 'Draft';
-        const timeLabel = item.isTimeInvalid ? '??:??' : `${event.startTime} - ${event.endTime}`;
-        const ariaLabel = isDraft
-          ? `${escA(event.title || 'Draft Event')}, ${escA(t('planner.draftBadge') || 'Draft')}`
-          : `${escA(event.title || 'Proposed Event')}, ${escA(t('planner.proposedByAgent'))}`;
-        const isShort = (item.end - item.start) <= 15;
-        const safeProposedType = /^[a-z]+$/.test(event.type) ? event.type : 'work';
-        let cardClsFinal = `planner-event-card proposed-event ${isDraft ? 'event-draft ' : ''}event-${safeProposedType}`;
-        if (isShort) cardClsFinal += ' short-event';
-        if (item.isTimeInvalid) cardClsFinal += ' invalid-time';
-
-        const quickActionsHtml = isDraft
-          ? `
-            <div class="planner-event-quick-actions" onclick="event.stopPropagation()">
-              <button type="button" class="planner-event-act-btn" onclick="event.stopPropagation(); openPlanEventModalFromProposal(${jq(event.id)})" title="${escA(t('planner.editDraftTooltip') || 'Edit draft')}">${_renderPlannerSvgIcon('pencil', 12)}</button>
-              <button type="button" class="planner-event-act-btn planner-event-act-btn--danger" onclick="event.stopPropagation(); dismissPlannerProposal(${jq(event.id)})" title="${escA(t('planner.discardDraftTooltip') || 'Discard draft')}">${_renderPlannerSvgIcon('trash', 12)}</button>
-            </div>
-          `
-          : `
-            <div class="planner-event-quick-actions" onclick="event.stopPropagation()">
-              <button type="button" class="planner-event-act-btn" onclick="event.stopPropagation(); openPlanEventModalFromProposal(${jq(event.id)})" title="${escA(t('planner.acceptProposalTooltip'))}">${_renderPlannerSvgIcon('pencil', 12)}</button>
-              <button type="button" class="planner-event-act-btn" onclick="event.stopPropagation(); quickAcceptPlannerProposal(${jq(event.id)})" title="${escA(t('planner.quickAcceptProposalTooltip'))}">${_renderPlannerSvgIcon('check', 12)}</button>
-              <button type="button" class="planner-event-act-btn planner-event-act-btn--danger" onclick="event.stopPropagation(); dismissPlannerProposal(${jq(event.id)})" title="${escA(t('planner.dismissProposalTooltip'))}">${_renderPlannerSvgIcon('close', 12)}</button>
-            </div>
-          `;
-
-        const badgeHtml = isDraft
-          ? `
-            <div class="planner-proposal-badge planner-draft-badge">
-              <svg class="app-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-              <span>${escH(t('planner.draftBadge') || 'Draft')}</span>
-            </div>
-          `
-          : `
-            <div class="planner-proposal-badge">
-              <svg class="app-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
-              <span>${escH(event.source || t('planner.proposedBadge'))}</span>
-            </div>
-          `;
-
-        html += `
-          <div class="${cardClsFinal}" 
-            style="top: ${top}px; height: ${height}px; left: ${leftVal}; width: ${widthVal};"
-            data-event-id="${escA(event.id)}"
-            data-is-proposed="true"
-            ${isDraft ? 'data-is-draft="true"' : ''}
-            onmousedown="event.stopPropagation()"
-            onclick="event.stopPropagation(); openPlanEventModalFromProposal(${jq(event.id)})"
-            title="${escA(isDraft ? (t('planner.editDraftTooltip') || 'Edit draft') : (t('planner.clickToReviewProposalTooltip')))}"
-            role="button"
-            tabindex="0"
-            aria-label="${ariaLabel}"
-          >
-            ${quickActionsHtml}
-            <div class="planner-event-main-col">
-              <div class="planner-event-title">
-                ${escH(event.title || t('planner.blockLabel') || 'Event')}
-              </div>
-              ${badgeHtml}
-            </div>
-            <div class="planner-event-time-col">
-              <span class="planner-event-time-pill">${escH(timeLabel)}</span>
-            </div>
+      const quickActionsHtml = isDraft
+        ? `
+          <div class="planner-event-quick-actions" onclick="event.stopPropagation()">
+            <button type="button" class="planner-event-act-btn" onclick="event.stopPropagation(); openPlanEventModalFromProposal(${jq(event.id)})" title="${escA(t('planner.editDraftTooltip') || 'Edit draft')}">${_renderPlannerSvgIcon('pencil', 12)}</button>
+            <button type="button" class="planner-event-act-btn planner-event-act-btn--danger" onclick="event.stopPropagation(); dismissPlannerProposal(${jq(event.id)})" title="${escA(t('planner.discardDraftTooltip') || 'Discard draft')}">${_renderPlannerSvgIcon('trash', 12)}</button>
+          </div>
+        `
+        : `
+          <div class="planner-event-quick-actions" onclick="event.stopPropagation()">
+            <button type="button" class="planner-event-act-btn" onclick="event.stopPropagation(); openPlanEventModalFromProposal(${jq(event.id)})" title="${escA(t('planner.acceptProposalTooltip'))}">${_renderPlannerSvgIcon('pencil', 12)}</button>
+            <button type="button" class="planner-event-act-btn" onclick="event.stopPropagation(); quickAcceptPlannerProposal(${jq(event.id)})" title="${escA(t('planner.quickAcceptProposalTooltip'))}">${_renderPlannerSvgIcon('check', 12)}</button>
+            <button type="button" class="planner-event-act-btn planner-event-act-btn--danger" onclick="event.stopPropagation(); dismissPlannerProposal(${jq(event.id)})" title="${escA(t('planner.dismissProposalTooltip'))}">${_renderPlannerSvgIcon('close', 12)}</button>
           </div>
         `;
-        continue;
-      }
 
-      const collabText = (event.collaborators && event.collaborators.length > 0)
-        ? `<span style="font-size:0.72rem;opacity:0.85;display:block;margin-top:2px;">👥 ${escH(event.collaborators.join(', '))}</span>`
-        : '';
+      const badgeHtml = isDraft
+        ? `
+          <div class="planner-proposal-badge planner-draft-badge">
+            <svg class="app-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            <span>${escH(t('planner.draftBadge') || 'Draft')}</span>
+          </div>
+        `
+        : `
+          <div class="planner-proposal-badge">
+            <svg class="app-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+            <span>${escH(event.source || t('planner.proposedBadge'))}</span>
+          </div>
+        `;
 
-      const contBadge = item.isContinuationFromYesterday
-        ? `<span class="planner-continuation-badge">↩ cont. from yesterday</span>`
-        : '';
+      html += `
+        <div class="${cardClsFinal}" 
+          style="top: ${top}px; height: ${height}px; left: ${leftVal}; width: ${widthVal};"
+          data-event-id="${escA(event.id)}"
+          data-is-proposed="true"
+          ${isDraft ? 'data-is-draft="true"' : ''}
+          onmousedown="event.stopPropagation()"
+          onclick="event.stopPropagation(); openPlanEventModalFromProposal(${jq(event.id)})"
+          title="${escA(isDraft ? (t('planner.editDraftTooltip') || 'Edit draft') : (t('planner.clickToReviewProposalTooltip')))}"
+          role="button"
+          tabindex="0"
+          aria-label="${escA(item.ariaLabel)}"
+        >
+          ${quickActionsHtml}
+          <div class="planner-event-main-col">
+            <div class="planner-event-title">
+              ${escH(item.title)}
+            </div>
+            ${badgeHtml}
+          </div>
+          <div class="planner-event-time-col">
+            <span class="planner-event-time-pill">${escH(item.timeLabel)}</span>
+          </div>
+        </div>
+      `;
+      continue;
+    }
 
-      const timeLabel = item.isAllDayOoo ? (t('planner.allDayBadge') || 'All day') : (item.isTimeInvalid ? '??:??' : (event.startTime || '??:??'));
-      const ariaLabel = `${escA(event.title || 'Event')}${item.isAllDayOoo ? `, ${escA(t('planner.allDayBadge') || 'All day')}` : (event.startTime && event.endTime ? `, ${escA(event.startTime)} to ${escA(event.endTime)}` : '')}`;
+    let cardClsFinal = `planner-event-card event-${item.type}`;
+    if (item.isAllDayOoo) cardClsFinal += ' event-allday-ooo';
+    if (item.isSelected) cardClsFinal += ' selected';
+    if (item.isHighlighted) cardClsFinal += ' highlighted';
+    if (item.isDimmed) cardClsFinal += ' dimmed';
+    if (item.isFilteredOut) cardClsFinal += ' event-dimmed-by-filter';
+    if (item.autoPlaced) cardClsFinal += ' auto-placed';
+    if (item.isShort) cardClsFinal += ' short-event';
+    if (item.isTimeInvalid) cardClsFinal += ' invalid-time';
+
+    const collabText = (item.collaborators.length > 0)
+      ? `<span style="font-size:0.72rem;opacity:0.85;display:block;margin-top:2px;">👥 ${escH(item.collaborators.join(', '))}</span>`
+      : '';
+
+    const contBadge = item.isContinuationFromYesterday
+      ? `<span class="planner-continuation-badge">${escH(t('planner.continuedFromYesterday') || 'cont. from yesterday')}</span>`
+      : '';
 
     html += `
       <div class="${cardClsFinal}" 
@@ -1781,7 +1952,7 @@ function renderPlannerEventsForDayHTML(dateStr) {
         oncontextmenu="return showPlannerEventContextMenu(event, ${jq(event.id)})"
         role="button"
         tabindex="0"
-        aria-label="${ariaLabel}"
+        aria-label="${escA(item.ariaLabel)}"
       >
         <div class="planner-event-quick-actions" onclick="event.stopPropagation()">
           <button type="button" class="planner-event-act-btn" onclick="event.stopPropagation(); openPlanEventModal(plannerEvents.find(e => e.id === ${jq(event.id)}) || {})" title="${escA(t('planner.editBlockTooltip') || t('planner.quickEdit') || 'Edit')}">${_renderPlannerSvgIcon('pencil', 12)}</button>
@@ -1792,13 +1963,13 @@ function renderPlannerEventsForDayHTML(dateStr) {
         </div>
         <div class="planner-event-main-col">
           <div class="planner-event-title">
-            ${escH(event.title || t('planner.oooFullDayBanner') || 'Out of Office')}
+            ${escH(item.title)}
           </div>
           ${contBadge}
-          ${isShort ? '' : collabText}
+          ${item.isShort ? '' : collabText}
         </div>
         <div class="planner-event-time-col">
-          <span class="planner-event-time-pill">${escH(timeLabel)}</span>
+          <span class="planner-event-time-pill">${escH(item.timeLabel)}</span>
         </div>
         <div class="planner-event-resize-handle top" data-resize-id="${escA(event.id)}"></div>
         <div class="planner-event-resize-handle bottom" data-resize-id="${escA(event.id)}"></div>
@@ -2321,219 +2492,181 @@ function schedulePlannerCurrentTimeLineRefresh() {
 }
 window.schedulePlannerCurrentTimeLineRefresh = schedulePlannerCurrentTimeLineRefresh;
 
-// Add off-hours dim zones and unplanned-time indicators for each day column
-function _renderPlannerDayZones() {
+function _computePlannerDayZonesData(dateStr) {
   const workStartMin = timeToMinutes(workStartTime || '09:00');
   const workEndMin = timeToMinutes(workEndTime || '18:30');
   const gridStart = 0; // 00:00
   const gridEnd = 1440; // 24:00
   const pxPerMin = 80 / 60;
 
-  document.querySelectorAll('.planner-day-col').forEach(col => {
-    const dateStr = col.dataset.date;
+  const offHoursZones = [];
+  const preWorkH = Math.max(0, workStartMin - gridStart);
+  if (preWorkH > 0) {
+    offHoursZones.push({ topPx: 0, heightPx: preWorkH * pxPerMin });
+  }
+  const postWorkStart = Math.min(gridEnd, workEndMin);
+  const postWorkH = gridEnd - postWorkStart;
+  if (postWorkH > 0) {
+    offHoursZones.push({ topPx: (postWorkStart - gridStart) * pxPerMin, heightPx: postWorkH * pxPerMin });
+  }
 
-    // 1. Off-hours zones (pre-work and post-work)
-    const preWorkH = Math.max(0, workStartMin - gridStart);
-    if (preWorkH > 0) {
-      const div = document.createElement('div');
-      div.className = 'planner-off-hours';
-      div.style.top = '0';
-      div.style.height = `${preWorkH * pxPerMin}px`;
-      col.appendChild(div);
-    }
-    const postWorkStart = Math.min(gridEnd, workEndMin);
-    const postWorkH = gridEnd - postWorkStart;
-    if (postWorkH > 0) {
-      const div = document.createElement('div');
-      div.className = 'planner-off-hours';
-      div.style.top = `${(postWorkStart - gridStart) * pxPerMin}px`;
-      div.style.height = `${postWorkH * pxPerMin}px`;
-      col.appendChild(div);
-    }
+  const dayEvents = plannerEvents
+    .filter(e => e.date === dateStr)
+    .map(e => ({ s: timeToMinutes(e.startTime), en: timeToMinutes(e.endTime) }))
+    .filter(e => !isNaN(e.s) && !isNaN(e.en) && e.en > e.s)
+    .sort((a, b) => a.s - b.s);
 
-    // 2. Unplanned work-time gaps
-    const dayEvents = plannerEvents
-      .filter(e => e.date === dateStr)
-      .map(e => ({ s: timeToMinutes(e.startTime), en: timeToMinutes(e.endTime) }))
-      .filter(e => !isNaN(e.s) && !isNaN(e.en) && e.en > e.s)
-      .sort((a, b) => a.s - b.s);
+  const unplannedSlots = [];
+  let cursor = Math.max(gridStart, workStartMin);
+  const workEnd = Math.min(gridEnd, workEndMin);
 
-    let cursor = Math.max(gridStart, workStartMin);
-    const workEnd = Math.min(gridEnd, workEndMin);
-
-    for (const ev of dayEvents) {
-      const evStart = Math.max(workStartMin, ev.s);
-      const evEnd = Math.min(workEndMin, ev.en);
-      if (evStart > cursor && cursor < workEnd) {
-        const gapStart = cursor;
-        const gapEnd = Math.min(evStart, workEnd);
-        if (gapEnd > gapStart) {
-          const div = document.createElement('div');
-          div.className = 'planner-unplanned-slot';
-          div.style.pointerEvents = 'none';
-          div.title = `Unplanned: ${minutesToTime(gapStart)} - ${minutesToTime(gapEnd)}`;
-          div.style.top = `${(gapStart - gridStart) * pxPerMin}px`;
-          div.style.height = `${(gapEnd - gapStart) * pxPerMin}px`;
-          col.appendChild(div);
-        }
+  for (const ev of dayEvents) {
+    const evStart = Math.max(workStartMin, ev.s);
+    const evEnd = Math.min(workEndMin, ev.en);
+    if (evStart > cursor && cursor < workEnd) {
+      const gapStart = cursor;
+      const gapEnd = Math.min(evStart, workEnd);
+      if (gapEnd > gapStart) {
+        unplannedSlots.push({
+          topPx: (gapStart - gridStart) * pxPerMin,
+          heightPx: (gapEnd - gapStart) * pxPerMin,
+          startTime: minutesToTime(gapStart),
+          endTime: minutesToTime(gapEnd),
+        });
       }
-      if (evEnd > cursor) cursor = evEnd;
     }
+    if (evEnd > cursor) cursor = evEnd;
+  }
 
-    // Trailing unplanned gap
-    if (cursor < workEnd) {
+  if (cursor < workEnd) {
+    unplannedSlots.push({
+      topPx: (cursor - gridStart) * pxPerMin,
+      heightPx: (workEnd - cursor) * pxPerMin,
+      startTime: minutesToTime(cursor),
+      endTime: minutesToTime(workEnd),
+    });
+  }
+
+  return { offHoursZones, unplannedSlots };
+}
+
+// Add off-hours dim zones and unplanned-time indicators for each day column
+function _renderPlannerDayZones() {
+  document.querySelectorAll('.planner-day-col').forEach(col => {
+    const { offHoursZones, unplannedSlots } = _computePlannerDayZonesData(col.dataset.date);
+
+    offHoursZones.forEach(zone => {
+      const div = document.createElement('div');
+      div.className = 'planner-off-hours';
+      div.style.top = `${zone.topPx}px`;
+      div.style.height = `${zone.heightPx}px`;
+      col.appendChild(div);
+    });
+
+    unplannedSlots.forEach(slot => {
       const div = document.createElement('div');
       div.className = 'planner-unplanned-slot';
       div.style.pointerEvents = 'none';
-      div.title = `Unplanned: ${minutesToTime(cursor)} - ${minutesToTime(workEnd)}`;
-      div.style.top = `${(cursor - gridStart) * pxPerMin}px`;
-      div.style.height = `${(workEnd - cursor) * pxPerMin}px`;
+      div.title = t('planner.unplannedSlotTooltip', { start: slot.startTime, end: slot.endTime }) || `Unplanned: ${slot.startTime} - ${slot.endTime}`;
+      div.style.top = `${slot.topPx}px`;
+      div.style.height = `${slot.heightPx}px`;
       col.appendChild(div);
-    }
+    });
   });
 }
 
-// Initialise bottom-drag resize handles on rendered event cards
+function _startPlannerEventResize(e, eventId, edge) {
+  e.stopPropagation();
+  e.preventDefault();
+  const evObj = plannerEvents.find(ev => ev.id === eventId);
+  if (!evObj) return;
+
+  const targetEl = e.currentTarget;
+  const card = targetEl?.closest?.('.planner-event-card');
+  const col = card?.closest?.('.planner-day-col');
+  if (!card || !col) return;
+
+  const colRect = col.getBoundingClientRect();
+  const pxPerMin = 80 / 60;
+  const gridStart = 0;
+
+  const startMinRaw = timeToMinutes(evObj.startTime);
+  const endMinRaw = timeToMinutes(evObj.endTime);
+  const isTimeInvalid = isNaN(startMinRaw) || isNaN(endMinRaw) || endMinRaw <= startMinRaw;
+  const defaultWorkStartMins = timeToMinutes(workStartTime || '09:00');
+  const isBottom = edge === 'bottom';
+  const anchorStartMin = isTimeInvalid ? defaultWorkStartMins : startMinRaw;
+  const anchorEndMin = isTimeInvalid ? (defaultWorkStartMins + (parseInt(evObj.duration, 10) || 30)) : endMinRaw;
+
+  const tooltip = document.createElement('div');
+  tooltip.className = 'planner-resize-tooltip';
+  document.body.appendChild(tooltip);
+
+  function onMove(mv) {
+    const y = mv.clientY - colRect.top;
+    const rawMin = gridStart + y / pxPerMin;
+    const snapped = Math.round(rawMin / 15) * 15;
+    if (isBottom) {
+      const newEndMin = Math.max(anchorStartMin + 15, Math.min(1440, snapped));
+      const newEndTime = minutesToTime(newEndMin);
+      card.style.height = `${(newEndMin - anchorStartMin) * pxPerMin}px`;
+      const elStart = card.querySelector('.planner-event-time-start');
+      const elEnd = card.querySelector('.planner-event-time-end');
+      if (elStart) elStart.textContent = evObj.startTime;
+      if (elEnd) elEnd.textContent = newEndTime;
+      card.classList.toggle('short-event', (newEndMin - anchorStartMin) <= 15);
+      card._pendingEndTime = newEndTime;
+      tooltip.textContent = `${evObj.startTime} – ${newEndTime}`;
+    } else {
+      const newStartMin = Math.min(anchorEndMin - 15, Math.max(0, snapped));
+      const newStartTime = minutesToTime(newStartMin);
+      card.style.top = `${(newStartMin - gridStart) * pxPerMin}px`;
+      card.style.height = `${(anchorEndMin - newStartMin) * pxPerMin}px`;
+      const elStart = card.querySelector('.planner-event-time-start');
+      const elEnd = card.querySelector('.planner-event-time-end');
+      if (elStart) elStart.textContent = newStartTime;
+      if (elEnd) elEnd.textContent = evObj.endTime;
+      card.classList.toggle('short-event', (anchorEndMin - newStartMin) <= 15);
+      card._pendingStartTime = newStartTime;
+      tooltip.textContent = `${newStartTime} – ${evObj.endTime}`;
+    }
+    tooltip.style.left = `${mv.clientX + 14}px`;
+    tooltip.style.top = `${mv.clientY - 18}px`;
+  }
+
+  function onUp() {
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onUp);
+    tooltip.remove();
+    if (isBottom && card._pendingEndTime && card._pendingEndTime !== evObj.endTime) {
+      if (isTimeInvalid) evObj.startTime = minutesToTime(anchorStartMin);
+      evObj.endTime = card._pendingEndTime;
+      delete card._pendingEndTime;
+      savePlanner();
+      renderPlanner();
+    } else if (!isBottom && card._pendingStartTime && card._pendingStartTime !== evObj.startTime) {
+      evObj.startTime = card._pendingStartTime;
+      if (isTimeInvalid) evObj.endTime = minutesToTime(anchorEndMin);
+      delete card._pendingStartTime;
+      savePlanner();
+      renderPlanner();
+    }
+  }
+
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onUp);
+}
+
+// Initialise top and bottom drag resize handles on rendered event cards
 function _initPlannerResizeHandles() {
-  // 1. Bottom-resize handles
   document.querySelectorAll('.planner-event-resize-handle.bottom').forEach(handle => {
-    handle.addEventListener('mousedown', e => {
-      e.stopPropagation();
-      e.preventDefault();
-      const eventId = handle.dataset.resizeId;
-      const evObj = plannerEvents.find(ev => ev.id === eventId);
-      if (!evObj) return;
-
-      const card = handle.closest('.planner-event-card');
-      const col = card?.closest('.planner-day-col');
-      if (!card || !col) return;
-
-      const colRect = col.getBoundingClientRect();
-      const pxPerMin = 80 / 60;
-      const gridStart = 0;
-
-      const dateStr = evObj.date;
-      const startMinRaw = timeToMinutes(evObj.startTime);
-      const endMinRaw = timeToMinutes(evObj.endTime);
-      const isTimeInvalid = isNaN(startMinRaw) || isNaN(endMinRaw) || endMinRaw <= startMinRaw;
-      const defaultWorkStartMins = timeToMinutes(workStartTime || '09:00');
-      const startMin = isTimeInvalid ? defaultWorkStartMins : startMinRaw;
-      const ceilMin = 1440; // 24:00 hard cap allow resizes to overlap
-
-      const tooltip = document.createElement('div');
-      tooltip.className = 'planner-resize-tooltip';
-      document.body.appendChild(tooltip);
-
-      function onMove(mv) {
-        const y = mv.clientY - colRect.top;
-        const rawMin = gridStart + y / pxPerMin;
-        const snapped = Math.round(rawMin / 15) * 15;
-        const newEndMin = Math.max(startMin + 15, Math.min(ceilMin, snapped));
-        const newEndTime = minutesToTime(newEndMin);
-        card.style.height = `${(newEndMin - startMin) * pxPerMin}px`;
-        const elStart = card.querySelector('.planner-event-time-start');
-        const elEnd = card.querySelector('.planner-event-time-end');
-        if (elStart) elStart.textContent = evObj.startTime;
-        if (elEnd) elEnd.textContent = newEndTime;
-        card.classList.toggle('short-event', (newEndMin - startMin) <= 15);
-        card._pendingEndTime = newEndTime;
-
-        tooltip.textContent = `${evObj.startTime} – ${newEndTime}`;
-        tooltip.style.left = `${mv.clientX + 14}px`;
-        tooltip.style.top = `${mv.clientY - 18}px`;
-      }
-
-      function onUp() {
-        document.removeEventListener('mousemove', onMove);
-        document.removeEventListener('mouseup', onUp);
-        tooltip.remove();
-        if (card._pendingEndTime && card._pendingEndTime !== evObj.endTime) {
-          if (isTimeInvalid) {
-            evObj.startTime = minutesToTime(startMin);
-          }
-          evObj.endTime = card._pendingEndTime;
-          delete card._pendingEndTime;
-          savePlanner();
-          renderPlanner();
-        }
-      }
-
-      document.addEventListener('mousemove', onMove);
-      document.addEventListener('mouseup', onUp);
-    });
+    handle.addEventListener('mousedown', e => _startPlannerEventResize(e, handle.dataset.resizeId, 'bottom'));
   });
-
-  // 2. Top-resize handles
   document.querySelectorAll('.planner-event-resize-handle.top').forEach(handle => {
-    handle.addEventListener('mousedown', e => {
-      e.stopPropagation();
-      e.preventDefault();
-      const eventId = handle.dataset.resizeId;
-      const evObj = plannerEvents.find(ev => ev.id === eventId);
-      if (!evObj) return;
-
-      const card = handle.closest('.planner-event-card');
-      const col = card?.closest('.planner-day-col');
-      if (!card || !col) return;
-
-      const colRect = col.getBoundingClientRect();
-      const pxPerMin = 80 / 60;
-      const gridStart = 0;
-
-      const dateStr = evObj.date;
-      const startMinRaw = timeToMinutes(evObj.startTime);
-      const endMinRaw = timeToMinutes(evObj.endTime);
-      const isTimeInvalid = isNaN(startMinRaw) || isNaN(endMinRaw) || endMinRaw <= startMinRaw;
-      const defaultWorkStartMins = timeToMinutes(workStartTime || '09:00');
-      const endMin = isTimeInvalid ? (defaultWorkStartMins + (parseInt(evObj.duration, 10) || 30)) : endMinRaw;
-      const floorMin = 0; // 00:00 hard cap allow resizes to overlap
-
-      const tooltip = document.createElement('div');
-      tooltip.className = 'planner-resize-tooltip';
-      document.body.appendChild(tooltip);
-
-      function onMove(mv) {
-        const y = mv.clientY - colRect.top;
-        const rawMin = gridStart + y / pxPerMin;
-        const snapped = Math.round(rawMin / 15) * 15;
-        const newStartMin = Math.min(endMin - 15, Math.max(floorMin, snapped));
-        const newStartTime = minutesToTime(newStartMin);
-
-        card.style.top = `${(newStartMin - gridStart) * pxPerMin}px`;
-        card.style.height = `${(endMin - newStartMin) * pxPerMin}px`;
-        const elStart = card.querySelector('.planner-event-time-start');
-        const elEnd = card.querySelector('.planner-event-time-end');
-        if (elStart) elStart.textContent = newStartTime;
-        if (elEnd) elEnd.textContent = evObj.endTime;
-        card.classList.toggle('short-event', (endMin - newStartMin) <= 15);
-        card._pendingStartTime = newStartTime;
-
-        tooltip.textContent = `${newStartTime} – ${evObj.endTime}`;
-        tooltip.style.left = `${mv.clientX + 14}px`;
-        tooltip.style.top = `${mv.clientY - 18}px`;
-      }
-
-      function onUp() {
-        document.removeEventListener('mousemove', onMove);
-        document.removeEventListener('mouseup', onUp);
-        tooltip.remove();
-        if (card._pendingStartTime && card._pendingStartTime !== evObj.startTime) {
-          evObj.startTime = card._pendingStartTime;
-          if (isTimeInvalid) {
-            evObj.endTime = minutesToTime(endMin);
-          }
-          delete card._pendingStartTime;
-          savePlanner();
-          renderPlanner();
-        }
-      }
-
-      document.addEventListener('mousemove', onMove);
-      document.addEventListener('mouseup', onUp);
-    });
+    handle.addEventListener('mousedown', e => _startPlannerEventResize(e, handle.dataset.resizeId, 'top'));
   });
 
-  // 3. Disable parent card draggable attribute on hover to avoid dragging instead of resizing
+  // Disable parent card draggable attribute on hover to avoid dragging instead of resizing
   document.querySelectorAll('.planner-event-resize-handle').forEach(handle => {
     const card = handle.closest('.planner-event-card');
     if (card) {
@@ -10861,6 +10994,15 @@ window.removePlannerCreatePreview = removePlannerCreatePreview;
 window.syncPlannerModalCreationPreview = syncPlannerModalCreationPreview;
 window.updateOrCreatePlannerCreationPreview = updateOrCreatePlannerCreationPreview;
 window.renderPlannerEventsForDayHTML = renderPlannerEventsForDayHTML;
+window.openPlanEventModalById = openPlanEventModalById;
+window._startPlannerEventResize = _startPlannerEventResize;
+window.handlePlannerEmptyMouseDown = handlePlannerEmptyMouseDown;
+window.handlePlannerDayColDragOver = handlePlannerDayColDragOver;
+window.handlePlannerDayColDrop = handlePlannerDayColDrop;
+window.handlePlannerEventDragStart = handlePlannerEventDragStart;
+window.showPlannerEmptyContextMenu = showPlannerEmptyContextMenu;
+window.showPlannerEventContextMenu = showPlannerEventContextMenu;
+window.selectPlannerEvent = selectPlannerEvent;
 
 // Proposals window exports
 window.plannerProposals = plannerProposals;

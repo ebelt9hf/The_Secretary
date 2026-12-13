@@ -448,6 +448,82 @@ export interface PlannerInspectorState {
   canContinueWork: boolean;
 }
 
+export interface PlannerGridWeekTitle {
+  mode: 'empty' | 'single' | 'range';
+  text: string;
+  weekNum?: number;
+}
+
+export interface PlannerGridOooBanner {
+  id: string;
+  title: string;
+}
+
+export interface PlannerGridOffHoursZone {
+  topPx: number;
+  heightPx: number;
+}
+
+export interface PlannerGridUnplannedSlot {
+  topPx: number;
+  heightPx: number;
+  startTime: string;
+  endTime: string;
+}
+
+export interface PlannerGridEventItem {
+  key: string;
+  id: string;
+  title: string;
+  type: string;
+  topPx: number;
+  heightPx: number;
+  leftVal: string;
+  widthVal: string;
+  isShort: boolean;
+  isTimeInvalid: boolean;
+  isAllDayOoo: boolean;
+  isContinuationFromYesterday: boolean;
+  isProposed: boolean;
+  isDraft: boolean;
+  source?: string;
+  isSelected: boolean;
+  isHighlighted: boolean;
+  isDimmed: boolean;
+  isFilteredOut: boolean;
+  autoPlaced: boolean;
+  timeLabel: string;
+  ariaLabel: string;
+  collaborators: string[];
+  recurrenceId?: string;
+  noteId?: string;
+}
+
+export interface PlannerGridDay {
+  dateStr: string;
+  dayName: string;
+  dateNum: number;
+  isToday: boolean;
+  isReviewed: boolean;
+  isFuture: boolean;
+  hasGapBefore: boolean;
+  plannedH: string;
+  availableH: string;
+  percentage: number;
+  hue: number;
+  scoreCls: 'phc-full' | 'phc-high' | 'phc-mid' | 'phc-low';
+  isCoveredByOoo: boolean;
+  oooHeaders: PlannerGridOooBanner[];
+  offHoursZones: PlannerGridOffHoursZone[];
+  unplannedSlots: PlannerGridUnplannedSlot[];
+  events: PlannerGridEventItem[];
+}
+
+export interface PlannerGridState {
+  weekTitle: PlannerGridWeekTitle;
+  days: PlannerGridDay[];
+}
+
 export interface PlannerBridgeApi {
   syncShell: (state: PlannerShellState) => void;
   setTabLabels: (tabUnassigned: string, tabNotDone: string) => void;
@@ -455,6 +531,7 @@ export interface PlannerBridgeApi {
   syncUnassignedTodos: (items: PlannerSideTodoItem[]) => void;
   syncNotDoneTodos: (items: PlannerSideTodoItem[]) => void;
   syncInspector: (state: PlannerInspectorState | null) => void;
+  syncGrid?: (state: PlannerGridState) => void;
 }
 
 export type CollabViewMode = 'org' | 'me' | 'registry' | string;
@@ -1192,7 +1269,7 @@ declare global {
       triggerQuickCommand?: (cmd: string) => void;
     };
     setPromptThinkingEffort?: (scope: string, value: string) => void;
-    startDailyReview?: (dateStr?: string) => void;
+    startDailyReview?: (dateStr?: string, step?: number) => void;
     startDailyReviewForSelectedDate?: () => void;
     confirmQuitDailyReview?: () => void;
     switchStep5Tab?: (tab: 'note' | 'list' | 'workstreams' | string) => void;
@@ -1341,7 +1418,7 @@ declare global {
       endStr: string,
       sundayDateStr: string,
     ) => Promise<void>;
-    startDailyReview?: (dateStr?: string) => void;
+    startDailyReview?: (dateStr?: string, step?: number) => void;
     startDailyReviewForSelectedDate?: () => void;
     confirmQuitDailyReview?: () => void;
     switchStep5Tab?: (tab: 'note' | 'list' | 'workstreams' | string) => void;
@@ -1670,6 +1747,20 @@ declare global {
     revertInlineUncertainty?: (target: unknown) => void;
     applyInlineCorrectionFromMenu?: (index: number) => void;
     rejectInlineCorrectionFromMenu?: (index: number) => void;
+    openPlanEventModalById?: (eventId: string) => void;
+    _startPlannerEventResize?: (e: unknown, eventId: string, edge: 'top' | 'bottom') => void;
+    handlePlannerEmptyMouseDown?: (e: unknown, dateStr: string, slotStartMins: number) => void;
+    handlePlannerDayColDragOver?: (e: unknown) => void;
+    handlePlannerDayColDrop?: (e: unknown, dateStr: string) => void;
+    handlePlannerEventDragStart?: (e: unknown, eventId: string) => void;
+    showPlannerEmptyContextMenu?: (e: unknown, dateStr: string, startTime: string, endTime: string) => boolean | void;
+    showPlannerEventContextMenu?: (e: unknown, eventId: string) => boolean | void;
+    openPlanEventModalFromProposal?: (proposalId: string) => void;
+    quickAcceptPlannerProposal?: (proposalId: string) => void;
+    dismissPlannerProposal?: (proposalId: string) => void;
+    duplicatePlannerEventById?: (eventId: string) => void;
+    openPlannerLinkedNote?: (noteId: string) => void;
+    deletePlannerEventWithDissolve?: (eventId: string) => void;
     closePlannerDynamicModal?: () => void;
     _activeUncertainSpan?: HTMLElement | null;
     __SECRETARY_REACT_MOUNTED__?: boolean;

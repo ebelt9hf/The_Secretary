@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { PortalSlot } from './PortalSlot';
 import { useI18n } from '../bridge/useI18n';
 import type {
+  PlannerGridState,
   PlannerInspectorState,
   PlannerShellState,
   PlannerSideTodoItem,
@@ -10,16 +11,19 @@ import type {
 import {
   setPlannerSideSearchStore,
   setPlannerTabLabelsStore,
+  syncPlannerGridStore,
   syncPlannerInspectorStore,
   syncPlannerNotDoneTodosStore,
   syncPlannerShellStore,
   syncPlannerUnassignedTodosStore,
+  usePlannerGridState,
   usePlannerNotDoneTodos,
   usePlannerShellState,
   usePlannerUnassignedTodos,
 } from '../store/plannerStore';
 import { PlannerSideTodoList } from './planner/PlannerSideTodoList';
 import { PlannerInspector } from './planner/PlannerInspector';
+import { PlannerCalendarGrid } from './planner/PlannerCalendarGrid';
 
 function syncWithFlush(next: PlannerShellState): void {
   try {
@@ -61,15 +65,26 @@ function syncInspectorWithFlush(next: PlannerInspectorState | null): void {
   }
 }
 
+function syncGridWithFlush(next: PlannerGridState): void {
+  try {
+    flushSync(() => {
+      syncPlannerGridStore(next);
+    });
+  } catch {
+    syncPlannerGridStore(next);
+  }
+}
+
 /**
  * React Planner Panel shell portaling into #planner-panel.
- * Renders toolbar controls, side pane task lists, and block inspector while leaving
- * #planner-week-range-title and #planner-grid-body as clean leaf hosts for calendar blocks.
+ * Renders toolbar controls, week range title, calendar grid, side pane task lists,
+ * and block inspector.
  */
 export function PlannerPanel(): React.ReactElement {
   const shell = usePlannerShellState();
   const unassignedTodos = usePlannerUnassignedTodos();
   const notDoneTodos = usePlannerNotDoneTodos();
+  const grid = usePlannerGridState();
   const { t } = useI18n();
 
   useLayoutEffect(() => {
@@ -80,6 +95,7 @@ export function PlannerPanel(): React.ReactElement {
       syncUnassignedTodos: syncUnassignedWithFlush,
       syncNotDoneTodos: syncNotDoneWithFlush,
       syncInspector: syncInspectorWithFlush,
+      syncGrid: syncGridWithFlush,
     };
 
     return () => {
@@ -143,7 +159,32 @@ export function PlannerPanel(): React.ReactElement {
         <div className="planner-main-content" data-react-planner-panel="true">
           <div className="planner-header">
             <div className="planner-header-left">
-              <div className="planner-week-title" id="planner-week-range-title" />
+              <div className="planner-week-title" id="planner-week-range-title">
+                {grid.weekTitle.mode === 'single' ? (
+                  <span>{grid.weekTitle.text}</span>
+                ) : grid.weekTitle.mode === 'range' ? (
+                  <>
+                    <span>{grid.weekTitle.text}</span>{' '}
+                    <span
+                      className="badge badge-subtle"
+                      style={{
+                        fontSize: '0.75rem',
+                        padding: '2px 7px',
+                        borderRadius: '10px',
+                        fontWeight: 600,
+                        background: 'color-mix(in srgb, var(--accent) 12%, var(--card-bg))',
+                        color: 'var(--accent)',
+                        marginLeft: '6px',
+                      }}
+                      title={t('planner.weekNumberTooltip', `Week ${grid.weekTitle.weekNum ?? ''}`, {
+                        week: String(grid.weekTitle.weekNum ?? ''),
+                      })}
+                    >
+                      W{grid.weekTitle.weekNum}
+                    </span>
+                  </>
+                ) : null}
+              </div>
 
               <div className="planner-view-switcher">
                 {viewButtons.map((btn) => (
@@ -279,7 +320,7 @@ export function PlannerPanel(): React.ReactElement {
           </div>
 
           <div className="planner-calendar-scroll">
-            <div className="planner-calendar-grid" id="planner-grid-body" />
+            <PlannerCalendarGrid grid={grid} />
           </div>
         </div>
 
