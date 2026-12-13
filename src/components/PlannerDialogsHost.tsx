@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { useI18n } from '../bridge/useI18n';
 import { InfoCircleIcon, TrashIcon } from './ui/Icons';
 import { DialogButton } from './ui/ConfirmModal';
@@ -8,6 +8,7 @@ import { ModalBody, ModalFooter } from './ui/Modal';
 import {
   closePlannerAutoBalanceStore,
   closePlannerContinueWorkStore,
+  closePlannerDynamicModalStore,
   closePlannerMoreDropdownStore,
   closePlannerSeriesModalStore,
   closePlannerShortcutsModalStore,
@@ -15,6 +16,7 @@ import {
   openPlannerAutoBalanceStore,
   openPlannerContinueWorkStore,
   openPlannerDeleteConfirmStore,
+  openPlannerDynamicModalStore,
   openPlannerScopePromptStore,
   openPlannerSeriesModalStore,
   openPlannerShortcutsModalStore,
@@ -29,9 +31,10 @@ import {
 } from '../store/plannerDialogsStore';
 import { PlannerAutoBalanceModal } from './planner/PlannerAutoBalanceModal';
 import { PlannerContinueWorkModal } from './planner/PlannerContinueWorkModal';
+import { PlannerDynamicModal } from './planner/PlannerDynamicModal';
 import { PlannerMoreDropdown } from './planner/PlannerMoreDropdown';
 import { PlannerSeriesModal } from './planner/PlannerSeriesModal';
-import type { PlannerScopeChoice } from '../types/secretary';
+import type { PlannerDynamicModalPayload, PlannerScopeChoice } from '../types/secretary';
 
 function ScopePromptDialog({ req }: { req: PlannerScopePromptRequest }): React.ReactElement {
   const { t } = useI18n();
@@ -316,6 +319,26 @@ export function PlannerDialogsHost(): React.ReactElement | null {
   const state = usePlannerDialogsState();
 
   useEffect(() => {
+    const openDynamicWithFlush = (payload: PlannerDynamicModalPayload): void => {
+      try {
+        flushSync(() => {
+          openPlannerDynamicModalStore(payload);
+        });
+      } catch {
+        openPlannerDynamicModalStore(payload);
+      }
+    };
+
+    const closeDynamicWithFlush = (): void => {
+      try {
+        flushSync(() => {
+          closePlannerDynamicModalStore();
+        });
+      } catch {
+        closePlannerDynamicModalStore();
+      }
+    };
+
     window.__secretaryPlannerDialogsBridge = {
       showProgress: showPlannerProgressDialogStore,
       updateProgress: updatePlannerProgressDialogStore,
@@ -332,6 +355,8 @@ export function PlannerDialogsHost(): React.ReactElement | null {
       closeContinueWork: closePlannerContinueWorkStore,
       openSeriesModal: openPlannerSeriesModalStore,
       closeSeriesModal: closePlannerSeriesModalStore,
+      openDynamicModal: openDynamicWithFlush,
+      closeDynamicModal: closeDynamicWithFlush,
     };
 
     return () => {
@@ -351,7 +376,8 @@ export function PlannerDialogsHost(): React.ReactElement | null {
     Boolean(state.autoBalance) ||
     Boolean(state.moreDropdown) ||
     Boolean(state.continueWork) ||
-    Boolean(state.seriesModal);
+    Boolean(state.seriesModal) ||
+    Boolean(state.dynamicModal);
 
   if (!hasAny) {
     return null;
@@ -430,6 +456,13 @@ export function PlannerDialogsHost(): React.ReactElement | null {
           key={state.seriesModal.requestId}
           payload={state.seriesModal}
           onClose={closePlannerSeriesModalStore}
+        />
+      ) : null}
+      {state.dynamicModal ? (
+        <PlannerDynamicModal
+          key={state.dynamicModal.requestId}
+          payload={state.dynamicModal}
+          onClose={closePlannerDynamicModalStore}
         />
       ) : null}
     </>,

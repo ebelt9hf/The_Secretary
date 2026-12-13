@@ -3224,23 +3224,54 @@ function getIntrinsicAssociatedNotesForPlannerEvent(event, limit = 6) {
 
 // ── Event Modals: Creation & Editing ──
 
+function closePlannerDynamicModal() {
+  if (typeof window !== 'undefined' && window.__secretaryPlannerDialogsBridge?.closeDynamicModal) {
+    window.__secretaryPlannerDialogsBridge.closeDynamicModal();
+  }
+  const el = document.getElementById('planner-dynamic-modal');
+  if (el && el.getAttribute('data-react-planner-dynamic-modal') !== 'true') {
+    el.remove();
+  }
+}
+if (typeof window !== 'undefined') window.closePlannerDynamicModal = closePlannerDynamicModal;
+
 // Schedule overlay dialog builder
 function openPlannerModal(titleText, htmlContent, onSave, onCancel, onBackdropClick) {
-  document.getElementById('planner-dynamic-modal')?.remove();
+  closePlannerDynamicModal();
+
+  const todoOverlay = document.getElementById('todo-edit-overlay');
+  const drOverlay = document.getElementById('daily-review-overlay');
+  let modalZIndex = 2100;
+  if (todoOverlay && todoOverlay.style.display !== 'none') {
+    modalZIndex = 3000;
+  } else if (drOverlay && drOverlay.style.display !== 'none') {
+    modalZIndex = 10000;
+  }
+
+  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
+  if (dialogsBridge && typeof dialogsBridge.openDynamicModal === 'function') {
+    dialogsBridge.openDynamicModal({
+      titleHtml: titleText,
+      bodyHtml: htmlContent,
+      zIndex: modalZIndex,
+      onSave,
+      onCancel,
+      onBackdropClick,
+      onCleanup: (overlayEl) => {
+        if (typeof removePlannerCreatePreview === 'function') removePlannerCreatePreview();
+        if (typeof clearDialogFormState === 'function' && overlayEl) clearDialogFormState(overlayEl);
+        if (window.AIChatController) {
+          window.AIChatController.activeSuggestionRoute = null;
+        }
+      }
+    });
+    return;
+  }
 
   const overlay = document.createElement('div');
   overlay.id = 'planner-dynamic-modal';
   overlay.className = 'modal-overlay active';
-  
-  const todoOverlay = document.getElementById('todo-edit-overlay');
-  const drOverlay = document.getElementById('daily-review-overlay');
-  if (todoOverlay && todoOverlay.style.display !== 'none') {
-    overlay.style.zIndex = '3000';
-  } else if (drOverlay && drOverlay.style.display !== 'none') {
-    overlay.style.zIndex = '10000';
-  } else {
-    overlay.style.zIndex = '2100';
-  }
+  overlay.style.zIndex = String(modalZIndex);
 
   const modal = document.createElement('div');
   modal.className = 'modal';
@@ -4034,7 +4065,7 @@ function openPlanEventModal(prefill = {}) {
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
           ${escH(t('planner.partOfSeriesNotice') || 'This session is part of a recurring series. Modifying it will only affect this individual block.')}
         </span>
-        <button type="button" class="btn btn-sm" style="display:inline-flex;align-items:center;gap:6px;" onclick="document.getElementById('planner-dynamic-modal')?.remove(); openPlannerSeriesModal(${jq(event.recurrenceId)}, ${jq(event.id)})" title="${escA(t('planner.editSeriesInsteadTooltip') || 'Open modal to configure the entire recurring series')}">
+        <button type="button" class="btn btn-sm" style="display:inline-flex;align-items:center;gap:6px;" onclick="closePlannerDynamicModal(); openPlannerSeriesModal(${jq(event.recurrenceId)}, ${jq(event.id)})" title="${escA(t('planner.editSeriesInsteadTooltip') || 'Open modal to configure the entire recurring series')}">
           ${_renderPlannerSvgIcon('repeat', 13)} <span>${escH(t('planner.editSeriesInstead') || 'Edit Series...')}</span>
         </button>
       </div>
@@ -6368,7 +6399,7 @@ async function deletePlannerSeries(recurrenceId) {
 function openPlannerSeriesModal(recurrenceId, initialEventId = null) {
   if (!recurrenceId) return;
   closePlannerSeriesModal();
-  document.getElementById('planner-dynamic-modal')?.remove();
+  closePlannerDynamicModal();
 
   // Find all series events (excluding auto prep blocks)
   const seriesEvents = (typeof plannerEvents !== 'undefined' ? plannerEvents : [])

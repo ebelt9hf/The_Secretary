@@ -3,6 +3,7 @@ import type {
   PlannerAutoBalanceOpenPayload,
   PlannerContinueWorkPayload,
   PlannerDeleteConfirmResult,
+  PlannerDynamicModalPayload,
   PlannerMoreDropdownPayload,
   PlannerProgressPayload,
   PlannerProgressUpdatePayload,
@@ -42,6 +43,7 @@ export interface PlannerDialogsSnapshot {
   moreDropdown: (PlannerMoreDropdownPayload & { requestId: number }) | null;
   continueWork: (PlannerContinueWorkPayload & { requestId: number }) | null;
   seriesModal: (PlannerSeriesModalPayload & { requestId: number }) | null;
+  dynamicModal: (PlannerDynamicModalPayload & { requestId: number }) | null;
 }
 
 const DEFAULT_PROGRESS: PlannerProgressState = {
@@ -62,6 +64,7 @@ let snapshot: PlannerDialogsSnapshot = {
   moreDropdown: null,
   continueWork: null,
   seriesModal: null,
+  dynamicModal: null,
 };
 
 const listeners = new Set<() => void>();
@@ -293,6 +296,26 @@ export function closePlannerSeriesModalStore(): void {
   emit();
 }
 
+export function openPlannerDynamicModalStore(payload: PlannerDynamicModalPayload): void {
+  snapshot = {
+    ...snapshot,
+    dynamicModal: {
+      ...payload,
+      requestId: nextRequestId++,
+    },
+  };
+  emit();
+}
+
+export function closePlannerDynamicModalStore(): void {
+  if (!snapshot.dynamicModal) return;
+  snapshot = {
+    ...snapshot,
+    dynamicModal: null,
+  };
+  emit();
+}
+
 export function resetPlannerDialogsStore(): void {
   if (snapshot.scopePrompt) {
     snapshot.scopePrompt.resolve(null);
@@ -309,6 +332,7 @@ export function resetPlannerDialogsStore(): void {
     moreDropdown: null,
     continueWork: null,
     seriesModal: null,
+    dynamicModal: null,
   };
   emit();
 }

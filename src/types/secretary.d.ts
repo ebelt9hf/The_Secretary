@@ -1019,6 +1019,16 @@ export interface PlannerSeriesModalPayload {
   onMount?: (overlayEl: HTMLElement) => (() => void) | void;
 }
 
+export interface PlannerDynamicModalPayload {
+  titleHtml: string;
+  bodyHtml: string;
+  zIndex?: number;
+  onSave?: () => Promise<boolean | void> | boolean | void;
+  onCancel?: () => Promise<void> | void;
+  onBackdropClick?: () => Promise<boolean | void> | boolean | void;
+  onCleanup?: (overlayEl: HTMLElement | null) => void;
+}
+
 export interface PlannerDialogsBridgeApi {
   showProgress: (payload: PlannerProgressPayload) => void;
   updateProgress: (payload: PlannerProgressUpdatePayload) => void;
@@ -1042,6 +1052,8 @@ export interface PlannerDialogsBridgeApi {
   closeContinueWork: () => void;
   openSeriesModal: (payload: PlannerSeriesModalPayload) => void;
   closeSeriesModal: () => void;
+  openDynamicModal: (payload: PlannerDynamicModalPayload) => void;
+  closeDynamicModal: () => void;
 }
 
 export type PlannerContextMenuIcon =
@@ -1658,6 +1670,7 @@ declare global {
     revertInlineUncertainty?: (target: unknown) => void;
     applyInlineCorrectionFromMenu?: (index: number) => void;
     rejectInlineCorrectionFromMenu?: (index: number) => void;
+    closePlannerDynamicModal?: () => void;
     _activeUncertainSpan?: HTMLElement | null;
     __SECRETARY_REACT_MOUNTED__?: boolean;
     __secretaryToastBridge?: ToastBridgeApi;
