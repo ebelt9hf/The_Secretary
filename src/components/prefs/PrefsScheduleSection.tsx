@@ -13,6 +13,7 @@ import {
   PlayIcon,
 } from '../ui/Icons';
 import { initHiddenDisplay, initReadOnly, initTextOnce } from '../ui/imperativeRefs';
+import { PrefsSection, SettingRow } from '../ui/PrefsPrimitives';
 
 const WORKING_DAY_OPTIONS = [
   { day: 1, key: 'setupWizard.dayMon', fallback: 'Mon', fullKey: 'setupWizard.dayMonFull' },
@@ -327,13 +328,8 @@ export function PrefsScheduleSection(): React.ReactElement {
   const { t } = useI18n();
 
   return (
-    <div className="prefs-section" id="prefs-sec-schedule">
-      <h3>{t('prefs.workSchedule', 'Work Schedule')}</h3>
-
-      <div className="prefs-row">
-        <label className="prefs-label" htmlFor="prefs-work-start">
-          {t('prefs.workStart', 'Work start')}
-        </label>
+    <PrefsSection id="prefs-sec-schedule" title={t('prefs.workSchedule', 'Work Schedule')}>
+      <SettingRow label={t('prefs.workStart', 'Work start')} htmlFor="prefs-work-start">
         <input
           id="prefs-work-start"
           name="prefs-work-start"
@@ -344,12 +340,9 @@ export function PrefsScheduleSection(): React.ReactElement {
           onChange={() => window.prefsWorkTimeChanged?.()}
           title={t('setupWizard.workStartTooltip', 'Work day start time')}
         />
-      </div>
+      </SettingRow>
 
-      <div className="prefs-row">
-        <label className="prefs-label" htmlFor="prefs-work-end">
-          {t('prefs.workEnd', 'Work end')}
-        </label>
+      <SettingRow label={t('prefs.workEnd', 'Work end')} htmlFor="prefs-work-end">
         <input
           id="prefs-work-end"
           name="prefs-work-end"
@@ -360,12 +353,13 @@ export function PrefsScheduleSection(): React.ReactElement {
           onChange={() => window.prefsWorkTimeChanged?.()}
           title={t('setupWizard.workEndTooltip', 'Work day end time')}
         />
-      </div>
+      </SettingRow>
 
-      <div className="prefs-row">
-        <span className="prefs-label" id="prefs-working-days-label">
-          {t('setupWizard.workingDaysLabel', 'Working days')}
-        </span>
+      <SettingRow
+        label={t('setupWizard.workingDaysLabel', 'Working days')}
+        labelId="prefs-working-days-label"
+        labelAsSpan
+      >
         <div
           style={{
             display: 'flex',
@@ -394,16 +388,13 @@ export function PrefsScheduleSection(): React.ReactElement {
             </label>
           ))}
         </div>
-      </div>
+      </SettingRow>
 
-      <div className="prefs-row">
-        <label
-          className="prefs-label"
-          id="prefs-default-duration-label"
-          htmlFor="prefs-default-duration"
-        >
-          {t('prefs.defaultPlannerDuration', 'Default block duration')}
-        </label>
+      <SettingRow
+        label={t('prefs.defaultPlannerDuration', 'Default block duration')}
+        labelId="prefs-default-duration-label"
+        htmlFor="prefs-default-duration"
+      >
         <select
           id="prefs-default-duration"
           name="prefs-default-duration"
@@ -420,7 +411,7 @@ export function PrefsScheduleSection(): React.ReactElement {
           <option value="90">90 min</option>
           <option value="120">120 min</option>
         </select>
-      </div>
+      </SettingRow>
       <small style={{ display: 'block', color: '#6b7280', marginTop: '.3rem' }}>
         {t(
           'prefs.workScheduleHint',
@@ -1029,6 +1020,6 @@ export function PrefsScheduleSection(): React.ReactElement {
           </div>
         </div>
       </div>
-    </div>
+    </PrefsSection>
   );
 }

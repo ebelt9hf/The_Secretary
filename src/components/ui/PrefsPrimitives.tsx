@@ -57,34 +57,42 @@ export function PrefsSection({
 
 export interface SettingRowProps {
   id?: string;
+  rowRef?: (el: HTMLElement | null) => void;
   className?: string;
   subsection?: boolean;
   style?: React.CSSProperties;
   label?: React.ReactNode;
+  labelId?: string;
   labelI18n?: string;
   labelStyle?: React.CSSProperties;
   labelAsSpan?: boolean;
   htmlFor?: string;
   hint?: React.ReactNode;
+  hintId?: string;
   hintI18n?: string;
   hintClassName?: string;
+  hintStyle?: React.CSSProperties;
   children: React.ReactNode;
 }
 
 /** Standardized Preferences setting row (`.prefs-row`) with optional label/subsection header and hint. */
 export function SettingRow({
   id,
+  rowRef,
   className,
   subsection = false,
   style,
   label,
+  labelId,
   labelI18n,
   labelStyle,
   labelAsSpan = false,
   htmlFor,
   hint,
+  hintId,
   hintI18n,
   hintClassName,
+  hintStyle,
   children,
 }: SettingRowProps): React.ReactElement {
   const rowClass = ['prefs-row', subsection ? 'prefs-subsection' : '', className || '']
@@ -93,22 +101,29 @@ export function SettingRow({
   const labelClass = subsection ? 'prefs-label prefs-subtitle' : 'prefs-label';
 
   return (
-    <div id={id} className={rowClass} style={style}>
+    <div id={id} ref={rowRef} className={rowClass} style={style}>
       {label &&
         (labelAsSpan || !htmlFor ? (
-          <span className={labelClass} style={labelStyle} data-i18n={labelI18n}>
+          <span id={labelId} className={labelClass} style={labelStyle} data-i18n={labelI18n}>
             {label}
           </span>
         ) : (
-          <label className={labelClass} style={labelStyle} htmlFor={htmlFor} data-i18n={labelI18n}>
+          <label
+            id={labelId}
+            className={labelClass}
+            style={labelStyle}
+            htmlFor={htmlFor}
+            data-i18n={labelI18n}
+          >
             {label}
           </label>
         ))}
       {children}
       {hint && (
         <small
+          id={hintId}
           className={hintClassName}
-          style={{ display: 'block', color: '#6b7280', marginTop: '.3rem' }}
+          style={{ display: 'block', color: '#6b7280', marginTop: '.3rem', ...hintStyle }}
           data-i18n={hintI18n}
         >
           {hint}

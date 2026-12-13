@@ -3,6 +3,7 @@ import { useI18n } from '../../bridge/useI18n';
 import { CopyIcon, ExternalLinkIcon, ZapIcon } from '../ui/Icons';
 import { PasswordField } from '../ui/ModalPrimitives';
 import { initHiddenDisplay, initReadOnly, initTextOnce } from '../ui/imperativeRefs';
+import { PrefsSection } from '../ui/PrefsPrimitives';
 
 /**
  * Preferences AI Assistant section (`#prefs-sec-ai`):
@@ -13,8 +14,7 @@ export function PrefsAISection(): React.ReactElement {
   const { t } = useI18n();
 
   return (
-    <div className="prefs-section" id="prefs-sec-ai">
-      <h3 data-i18n="prefs.tabAi">{t('prefs.tabAi', 'AI Assistant')}</h3>
+    <PrefsSection id="prefs-sec-ai" title={t('prefs.tabAi', 'AI Assistant')} titleI18n="prefs.tabAi">
       <p className="setup-wizard-step-intro" style={{ marginBottom: '1rem' }} data-i18n="setupWizard.step3Desc">
         {t(
           'setupWizard.step3Desc',
@@ -522,6 +522,6 @@ export function PrefsAISection(): React.ReactElement {
           </div>
         </div>
       </div>
-    </div>
+    </PrefsSection>
   );
 }

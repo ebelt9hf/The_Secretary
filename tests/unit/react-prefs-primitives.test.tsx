@@ -56,39 +56,50 @@ describe('PrefsPrimitives (PrefsSection & SettingRow)', () => {
     expect(section.querySelector('#sec-child')?.textContent).toBe('child');
   });
 
-  it('renders SettingRow variants (standard label, subsection, span label, and hint)', () => {
+  it('renders SettingRow variants (standard label, subsection, span label, ref, and hint)', () => {
+    let capturedRow: HTMLElement | null = null;
     const { container } = render(
       <div>
         <SettingRow
           id="row-1"
+          rowRef={(el) => {
+            capturedRow = el;
+          }}
           subsection
           label="Accent Color"
+          labelId="lbl-1"
           labelI18n="prefs.colors"
           htmlFor="inp-color"
           hint="Pick an accent color"
+          hintId="hint-1"
           hintI18n="prefs.colorsHint"
+          hintStyle={{ marginTop: '0px' }}
         >
           <input id="inp-color" name="inp-color" type="text" />
         </SettingRow>
-        <SettingRow id="row-2" label="Auth Methods" labelAsSpan>
+        <SettingRow id="row-2" label="Auth Methods" labelId="lbl-2" labelAsSpan>
           <div id="auth-box" />
         </SettingRow>
       </div>,
     );
 
     const row1 = container.querySelector('#row-1') as HTMLElement;
+    expect(capturedRow).toBe(row1);
     expect(row1.className).toBe('prefs-row prefs-subsection');
     const label1 = row1.querySelector('label') as HTMLLabelElement;
+    expect(label1.id).toBe('lbl-1');
     expect(label1.className).toBe('prefs-label prefs-subtitle');
     expect(label1.htmlFor).toBe('inp-color');
     expect(label1.getAttribute('data-i18n')).toBe('prefs.colors');
     const hint1 = row1.querySelector('small') as HTMLElement;
+    expect(hint1.id).toBe('hint-1');
+    expect(hint1.style.marginTop).toBe('0px');
     expect(hint1.textContent).toBe('Pick an accent color');
     expect(hint1.getAttribute('data-i18n')).toBe('prefs.colorsHint');
 
     const row2 = container.querySelector('#row-2') as HTMLElement;
     expect(row2.querySelector('label')).toBeNull();
-    expect(row2.querySelector('span.prefs-label')?.textContent).toBe('Auth Methods');
+    expect(row2.querySelector('span#lbl-2.prefs-label')?.textContent).toBe('Auth Methods');
     expect(row2.querySelector('#auth-box')).not.toBeNull();
   });
 });

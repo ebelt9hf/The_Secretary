@@ -3,6 +3,7 @@ import { useI18n } from '../../bridge/useI18n';
 import { FolderIcon, RefreshIcon, UserIcon } from '../ui/Icons';
 import { PasswordField } from '../ui/ModalPrimitives';
 import { initHiddenDisplay, initReadOnly, initTextOnce } from '../ui/imperativeRefs';
+import { PrefsSection, SettingRow } from '../ui/PrefsPrimitives';
 
 /**
  * Preferences System & Cloud Sync sections:
@@ -18,9 +19,22 @@ export function PrefsSystemSection({
 
   return (
     <>
-      <div className="prefs-section" id="prefs-sec-maintenance">
-        <h3 data-i18n="prefs.maintenanceTitle">{t('prefs.maintenanceTitle', 'Index & Maintenance')}</h3>
-        <div className="prefs-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '6px' }}>
+      <PrefsSection
+        id="prefs-sec-maintenance"
+        title={t('prefs.maintenanceTitle', 'Index & Maintenance')}
+        titleI18n="prefs.maintenanceTitle"
+      >
+        <SettingRow
+          style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '6px' }}
+          hint={t(
+            'prefs.rebuildIndexDesc',
+            'Rescans note files in your workspace folder, registers new orphan files, and removes deleted notes from the app index.',
+          )}
+          hintId="prefs-rebuild-index-desc"
+          hintI18n="prefs.rebuildIndexDesc"
+          hintClassName="prefs-desc"
+          hintStyle={{ margin: 0, fontSize: '0.8rem' }}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
             <span
               className="prefs-label"
@@ -40,23 +54,25 @@ export function PrefsSystemSection({
               <span data-i18n="prefs.rebuild">{t('prefs.rebuild', 'Rebuild')}</span>
             </button>
           </div>
-          <small
-            id="prefs-rebuild-index-desc"
-            className="prefs-desc"
-            style={{ color: '#6b7280', fontSize: '0.8rem', margin: 0 }}
-            data-i18n="prefs.rebuildIndexDesc"
-          >
-            {t(
-              'prefs.rebuildIndexDesc',
-              'Rescans note files in your workspace folder, registers new orphan files, and removes deleted notes from the app index.',
-            )}
-          </small>
-        </div>
-      </div>
+        </SettingRow>
+      </PrefsSection>
 
-      <div className="prefs-section" id="prefs-sec-help">
-        <h3 data-i18n="prefs.helpAndTutorial">{t('prefs.helpAndTutorial', 'Help & Tutorial')}</h3>
-        <div className="prefs-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '6px' }}>
+      <PrefsSection
+        id="prefs-sec-help"
+        title={t('prefs.helpAndTutorial', 'Help & Tutorial')}
+        titleI18n="prefs.helpAndTutorial"
+      >
+        <SettingRow
+          style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '6px' }}
+          hint={t(
+            'prefs.setupWizardDesc',
+            'Relaunches the step-by-step setup wizard to configure folder location, AI options, and default workspace parameters.',
+          )}
+          hintId="prefs-setup-wizard-desc"
+          hintI18n="prefs.setupWizardDesc"
+          hintClassName="prefs-desc"
+          hintStyle={{ margin: 0, fontSize: '0.8rem' }}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
             <span
               className="prefs-label"
@@ -80,22 +96,18 @@ export function PrefsSystemSection({
               {t('prefs.runSetupWizardBtn', 'Run Setup Wizard')}
             </button>
           </div>
-          <small
-            id="prefs-setup-wizard-desc"
-            className="prefs-desc"
-            style={{ color: '#6b7280', fontSize: '0.8rem', margin: 0 }}
-            data-i18n="prefs.setupWizardDesc"
-          >
-            {t(
-              'prefs.setupWizardDesc',
-              'Relaunches the step-by-step setup wizard to configure folder location, AI options, and default workspace parameters.',
-            )}
-          </small>
-        </div>
+        </SettingRow>
 
-        <div
-          className="prefs-row"
+        <SettingRow
           style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '6px', marginTop: '12px' }}
+          hint={t(
+            'prefs.tutorialDesc',
+            'Launches the guided walkthrough introducing key views, keyboard shortcuts, and board features.',
+          )}
+          hintId="prefs-tutorial-desc"
+          hintI18n="prefs.tutorialDesc"
+          hintClassName="prefs-desc"
+          hintStyle={{ margin: 0, fontSize: '0.8rem' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
             <span
@@ -117,23 +129,16 @@ export function PrefsSystemSection({
               {t('prefs.startTour', 'Start Tour')}
             </button>
           </div>
-          <small
-            id="prefs-tutorial-desc"
-            className="prefs-desc"
-            style={{ color: '#6b7280', fontSize: '0.8rem', margin: 0 }}
-            data-i18n="prefs.tutorialDesc"
-          >
-            {t(
-              'prefs.tutorialDesc',
-              'Launches the guided walkthrough introducing key views, keyboard shortcuts, and board features.',
-            )}
-          </small>
-        </div>
+        </SettingRow>
 
-        <div
-          className="prefs-row"
+        <SettingRow
           id="prefs-row-pwa-install"
           style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '6px', marginTop: '12px' }}
+          hint={t('pwa.installTooltip', 'Install Secretary as a standalone desktop application.')}
+          hintId="prefs-pwa-install-desc"
+          hintI18n="pwa.installTooltip"
+          hintClassName="prefs-desc"
+          hintStyle={{ margin: 0, fontSize: '0.8rem' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
             <span className="prefs-label" id="prefs-pwa-install-label" data-i18n="pwa.installApp">
@@ -160,27 +165,16 @@ export function PrefsSystemSection({
               {t('pwa.standaloneRunning', 'Running in standalone window')}
             </span>
           </div>
-          <small
-            id="prefs-pwa-install-desc"
-            className="prefs-desc"
-            style={{ color: '#6b7280', fontSize: '0.8rem', margin: 0 }}
-            data-i18n="pwa.installTooltip"
-          >
-            {t('pwa.installTooltip', 'Install Secretary as a standalone desktop application.')}
-          </small>
-        </div>
-      </div>
+        </SettingRow>
+      </PrefsSection>
 
-      <div className="prefs-section" id="prefs-sec-about">
-        <h3 data-i18n="prefs.aboutTitle">{t('prefs.aboutTitle', 'About')}</h3>
-        <div className="prefs-row">
-          <span
-            className="prefs-label"
-            id="prefs-about-version-label"
-            data-i18n="prefs.versionLabel"
-          >
-            {t('prefs.versionLabel', 'Application Version')}
-          </span>
+      <PrefsSection id="prefs-sec-about" title={t('prefs.aboutTitle', 'About')} titleI18n="prefs.aboutTitle">
+        <SettingRow
+          label={t('prefs.versionLabel', 'Application Version')}
+          labelId="prefs-about-version-label"
+          labelI18n="prefs.versionLabel"
+          labelAsSpan
+        >
           <span
             id="prefs-about-version"
             ref={initTextOnce(appVersion)}
@@ -190,15 +184,11 @@ export function PrefsSystemSection({
               color: 'var(--text)',
             }}
           />
-        </div>
-      </div>
+        </SettingRow>
+      </PrefsSection>
 
-      <div className="prefs-section" id="prefs-sec-folder">
-        <h3 data-i18n="prefs.folder">{t('prefs.folder', 'Folder')}</h3>
-        <div className="prefs-row">
-          <span className="prefs-label" data-i18n="prefs.savedFolder">
-            {t('prefs.savedFolder', 'Saved folder')}
-          </span>
+      <PrefsSection id="prefs-sec-folder" title={t('prefs.folder', 'Folder')} titleI18n="prefs.folder">
+        <SettingRow label={t('prefs.savedFolder', 'Saved folder')} labelI18n="prefs.savedFolder" labelAsSpan>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
             <span
               id="prefs-folder-name"
@@ -226,17 +216,17 @@ export function PrefsSystemSection({
               {t('prefs.forget', 'Forget')}
             </button>
           </div>
-        </div>
-      </div>
+        </SettingRow>
+      </PrefsSection>
 
-      <div className="prefs-section" id="prefs-sec-sync" ref={initHiddenDisplay}>
-        <h3 data-i18n="prefs.syncSectionTitle">
-          {t('prefs.syncSectionTitle', 'Cloud Sync & Storage Engine')}
-        </h3>
-
+      <PrefsSection
+        id="prefs-sec-sync"
+        sectionRef={initHiddenDisplay}
+        title={t('prefs.syncSectionTitle', 'Cloud Sync & Storage Engine')}
+        titleI18n="prefs.syncSectionTitle"
+      >
         {/* Active Storage Engine & Folder Banner */}
-        <div
-          className="prefs-row"
+        <SettingRow
           id="prefs-sync-folder-banner"
           style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '8px' }}
         >
@@ -327,11 +317,14 @@ export function PrefsSystemSection({
               </button>
             </div>
           </div>
-        </div>
+        </SettingRow>
 
-        <div
-          className="prefs-row"
+        <SettingRow
           id="prefs-sync-account-row"
+          label={t('sync.accountCardTitle', 'Cloud Account')}
+          labelI18n="sync.accountCardTitle"
+          labelAsSpan
+          labelStyle={{ minWidth: 'auto', width: 'auto' }}
           style={{
             flexDirection: 'column',
             alignItems: 'flex-start',
@@ -339,13 +332,6 @@ export function PrefsSystemSection({
             marginTop: '12px',
           }}
         >
-          <span
-            className="prefs-label"
-            style={{ minWidth: 'auto', width: 'auto' }}
-            data-i18n="sync.accountCardTitle"
-          >
-            {t('sync.accountCardTitle', 'Cloud Account')}
-          </span>
           <div
             style={{
               display: 'flex',
@@ -421,16 +407,22 @@ export function PrefsSystemSection({
               </button>
             </div>
           </div>
-        </div>
+        </SettingRow>
 
-        <div
-          className="prefs-row"
+        <SettingRow
           style={{
             flexDirection: 'column',
             alignItems: 'flex-start',
             gap: '8px',
             marginTop: '12px',
           }}
+          hint={t(
+            'sync.engineDesc',
+            'Local Filesystem stores plain HTML/JSON files directly on your computer in your local folder. Firebase Cloud Vault enables optional multi-device sync with zero-knowledge AES-256-GCM encryption using your own Firebase project.',
+          )}
+          hintI18n="sync.engineDesc"
+          hintClassName="prefs-desc"
+          hintStyle={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: 0 }}
         >
           <div
             style={{
@@ -470,20 +462,13 @@ export function PrefsSystemSection({
               </option>
             </select>
           </div>
-          <small
-            className="prefs-desc"
-            style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}
-            data-i18n="sync.engineDesc"
-          >
-            {t(
-              'sync.engineDesc',
-              'Local Filesystem stores plain HTML/JSON files directly on your computer in your local folder. Firebase Cloud Vault enables optional multi-device sync with zero-knowledge AES-256-GCM encryption using your own Firebase project.',
-            )}
-          </small>
-        </div>
+        </SettingRow>
 
-        <div
-          className="prefs-row"
+        <SettingRow
+          label={t('sync.statusCardTitle', 'Synchronization Status')}
+          labelI18n="sync.statusCardTitle"
+          labelAsSpan
+          labelStyle={{ minWidth: 'auto', width: 'auto' }}
           style={{
             flexDirection: 'column',
             alignItems: 'flex-start',
@@ -491,13 +476,6 @@ export function PrefsSystemSection({
             marginTop: '12px',
           }}
         >
-          <span
-            className="prefs-label"
-            style={{ minWidth: 'auto', width: 'auto' }}
-            data-i18n="sync.statusCardTitle"
-          >
-            {t('sync.statusCardTitle', 'Synchronization Status')}
-          </span>
           <div
             style={{
               display: 'flex',
@@ -534,10 +512,9 @@ export function PrefsSystemSection({
               {t('sync.syncNowBtn', 'Sync Now')}
             </button>
           </div>
-        </div>
+        </SettingRow>
 
-        <div
-          className="prefs-row"
+        <SettingRow
           id="prefs-sync-code-row"
           style={{
             flexDirection: 'column',
@@ -545,6 +522,12 @@ export function PrefsSystemSection({
             gap: '8px',
             marginTop: '12px',
           }}
+          hint={t(
+            'sync.syncCodeHelp',
+            'Enter this Sync Code and your Master Passphrase on any other computer to synchronize your notes.',
+          )}
+          hintI18n="sync.syncCodeHelp"
+          hintStyle={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: 0 }}
         >
           <div
             style={{
@@ -608,16 +591,9 @@ export function PrefsSystemSection({
               {t('sync.copyCodeBtn', 'Copy Code')}
             </button>
           </div>
-          <small style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }} data-i18n="sync.syncCodeHelp">
-            {t(
-              'sync.syncCodeHelp',
-              'Enter this Sync Code and your Master Passphrase on any other computer to synchronize your notes.',
-            )}
-          </small>
-        </div>
+        </SettingRow>
 
-        <div
-          className="prefs-row"
+        <SettingRow
           id="prefs-sync-pass-row"
           style={{
             flexDirection: 'column',
@@ -625,6 +601,13 @@ export function PrefsSystemSection({
             gap: '8px',
             marginTop: '12px',
           }}
+          hint={t(
+            'sync.passphrasePrefsHelp',
+            'Your master passphrase encrypts all your notes with Zero-Knowledge AES-256-GCM before syncing and never leaves your device.',
+          )}
+          hintI18n="sync.passphrasePrefsHelp"
+          hintClassName="prefs-desc"
+          hintStyle={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: 0 }}
         >
           <div
             style={{
@@ -708,28 +691,24 @@ export function PrefsSystemSection({
               {t('sync.rotatePassBtn', 'Change Passphrase')}
             </button>
           </div>
-          <small
-            className="prefs-desc"
-            style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}
-            data-i18n="sync.passphrasePrefsHelp"
-          >
-            {t(
-              'sync.passphrasePrefsHelp',
-              'Your master passphrase encrypts all your notes with Zero-Knowledge AES-256-GCM before syncing and never leaves your device.',
-            )}
-          </small>
-        </div>
+        </SettingRow>
 
-        <div
-          className="prefs-row"
+        <SettingRow
           id="prefs-sync-remember-row"
-          ref={initHiddenDisplay}
+          rowRef={initHiddenDisplay}
           style={{
             flexDirection: 'column',
             alignItems: 'flex-start',
             gap: '8px',
             marginTop: '12px',
           }}
+          hint={t(
+            'sync.rememberPassHelp',
+            'Automatically unlock encrypted vault on startup without asking for passphrase. Uncheck to require master passphrase every time.',
+          )}
+          hintI18n="sync.rememberPassHelp"
+          hintClassName="prefs-desc"
+          hintStyle={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: 0 }}
         >
           <div
             style={{
@@ -766,20 +745,12 @@ export function PrefsSystemSection({
               </span>
             </label>
           </div>
-          <small
-            className="prefs-desc"
-            style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}
-            data-i18n="sync.rememberPassHelp"
-          >
-            {t(
-              'sync.rememberPassHelp',
-              'Automatically unlock encrypted vault on startup without asking for passphrase. Uncheck to require master passphrase every time.',
-            )}
-          </small>
-        </div>
+        </SettingRow>
 
-        <div
-          className="prefs-row"
+        <SettingRow
+          label={t('sync.vaultActionsTitle', 'Vault & Migration Actions')}
+          labelI18n="sync.vaultActionsTitle"
+          labelAsSpan
           style={{
             flexDirection: 'column',
             alignItems: 'flex-start',
@@ -787,9 +758,6 @@ export function PrefsSystemSection({
             marginTop: '12px',
           }}
         >
-          <span className="prefs-label" data-i18n="sync.vaultActionsTitle">
-            {t('sync.vaultActionsTitle', 'Vault & Migration Actions')}
-          </span>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <button
               type="button"
@@ -865,8 +833,8 @@ export function PrefsSystemSection({
               {t('sync.rotatePassBtn', 'Change Passphrase')}
             </button>
           </div>
-        </div>
-      </div>
+        </SettingRow>
+      </PrefsSection>
     </>
   );
 }
