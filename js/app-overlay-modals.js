@@ -2263,6 +2263,9 @@ let _linkNotePicker = null;
 let _linkNotePickerAnchor = null;
 
 function closeLinkNotePicker() {
+  if (typeof window !== 'undefined' && window.__secretaryLinkNotePickerBridge?.close) {
+    window.__secretaryLinkNotePickerBridge.close();
+  }
   if (_linkNotePicker) {
     _linkNotePicker.remove();
     _linkNotePicker = null;
@@ -2289,6 +2292,22 @@ function _escNoteLinkPicker(e) {
 }
 
 function openLinkNotePicker(anchorBtn, options = {}) {
+  if (typeof window !== 'undefined' && window.__secretaryLinkNotePickerBridge?.open) {
+    const activeNoteId = String(
+      options.activeNoteId || (typeof currentNote !== 'undefined' ? currentNote?.id : '') || '',
+    ).trim();
+    const notesList = Array.isArray(options.notes)
+      ? options.notes
+      : (typeof manifest !== 'undefined' && Array.isArray(manifest))
+        ? manifest
+        : (Array.isArray(window.manifest) ? window.manifest : undefined);
+    window.__secretaryLinkNotePickerBridge.open(anchorBtn, {
+      ...options,
+      activeNoteId,
+      notes: notesList,
+    });
+    return;
+  }
   if (_linkNotePicker && _linkNotePickerAnchor === anchorBtn) {
     closeLinkNotePicker();
     return;

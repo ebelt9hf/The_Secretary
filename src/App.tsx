@@ -3,6 +3,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastContainer } from './components/ToastContainer';
 import { SystemDialogHost } from './components/SystemDialogHost';
 import { MigrationProgressModal } from './components/MigrationProgressModal';
+import { LinkNotePicker } from './components/LinkNotePicker';
 import { QuickStashModal } from './components/QuickStashModal';
 import { KnowledgeGraphModal } from './components/KnowledgeGraphModal';
 import { TrashBinModal } from './components/TrashBinModal';
@@ -69,6 +70,7 @@ export function App(): React.ReactElement {
       <ToastContainer />
       <SystemDialogHost />
       <MigrationProgressModal />
+      <LinkNotePicker />
       <QuickStashModal />
       <KnowledgeGraphModal />
       <TrashBinModal />

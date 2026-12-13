@@ -127,6 +127,20 @@ export interface MigrationProgressBridgeApi {
   open: (title?: string, initialMsg?: string) => MigrationProgressHandle;
 }
 
+export interface LinkNotePickerBridgeOptions {
+  activeNoteId?: string;
+  excludeNoteIds?: string[];
+  placeholder?: string;
+  emptyText?: string;
+  notes?: RetroNoteEntry[];
+  onSelect?: (note: RetroNoteEntry) => unknown | Promise<unknown>;
+}
+
+export interface LinkNotePickerBridgeApi {
+  open: (anchorBtn: HTMLElement | null, options?: LinkNotePickerBridgeOptions) => void;
+  close: () => void;
+}
+
 export interface QuickStashBridgeApi {
   openModal: () => void;
   closeModal: () => void;
@@ -818,10 +832,12 @@ declare global {
     updateLandingVersionBanner?: () => void;
     isLocalFolderOptionAvailable?: () => boolean;
     renderBrowserCompatibilityOptions?: () => void;
+    insertLinkedNoteWikiLink?: (note: RetroNoteEntry) => void;
     __SECRETARY_REACT_MOUNTED__?: boolean;
     __secretaryToastBridge?: ToastBridgeApi;
     __secretaryDialogBridge?: DialogBridgeApi;
     __secretaryMigrationProgressBridge?: MigrationProgressBridgeApi;
+    __secretaryLinkNotePickerBridge?: LinkNotePickerBridgeApi;
     __secretaryQuickStashBridge?: QuickStashBridgeApi;
     __secretaryKnowledgeGraphBridge?: KnowledgeGraphBridgeApi;
     __secretaryTrashBinBridge?: TrashBinBridgeApi;
