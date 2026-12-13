@@ -416,6 +416,7 @@ export interface ChatPanelState {
 export interface ChatPanelBridgeApi {
   syncPanel: (next: ChatPanelState) => void;
   setHistorySearchQuery: (query: string) => void;
+  toggleAgentGuide?: () => void;
 }
 
 export type NoteEditorHost = 'overlay' | 'daily-review-step3' | 'daily-review-step5';

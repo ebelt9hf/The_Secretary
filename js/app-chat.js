@@ -600,6 +600,10 @@ const AIChatController = {
   },
 
   showAgentGuide() {
+    if (typeof window !== 'undefined' && window.__secretaryChatPanelBridge?.toggleAgentGuide) {
+      window.__secretaryChatPanelBridge.toggleAgentGuide();
+      return;
+    }
     let guideModal = document.getElementById('agent-guided-tour-modal');
     if (guideModal) {
       guideModal.remove();

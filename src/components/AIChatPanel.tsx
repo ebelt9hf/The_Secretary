@@ -4,10 +4,85 @@ import { PortalSlot } from './PortalSlot';
 import { useI18n } from '../bridge/useI18n';
 import type { ChatPanelState } from '../types/secretary';
 import {
+  setAgentGuideOpenStore,
   setChatHistorySearchStore,
   syncChatPanelStore,
+  toggleAgentGuideStore,
+  useAgentGuideOpen,
   useChatPanelState,
 } from '../store/chatPanelStore';
+
+function AgentGuideCard({ onClose }: { onClose: () => void }): React.ReactElement {
+  const { t } = useI18n();
+  const closeTooltip = t('common.closeTooltip', 'Close');
+  const gotItLabel = t('common.understood', 'Got it!');
+
+  return (
+    <div
+      id="agent-guided-tour-modal"
+      className="agent-guide-card"
+      data-react-agent-guide="true"
+    >
+      <div className="agent-guide-header">
+        <div>
+          <h4 className="agent-guide-title">
+            {t('tutorial.agentGuide.title', '🤖 How to Use Your AI Assistant')}
+          </h4>
+          <span className="agent-guide-sub">
+            {t('tutorial.agentGuide.subtitle', 'Privacy-first intelligence in your workspace')}
+          </span>
+        </div>
+        <button
+          type="button"
+          className="agent-guide-close"
+          onClick={onClose}
+          title={closeTooltip}
+          aria-label={t('common.close', 'Close')}
+        >
+          ✕
+        </button>
+      </div>
+      <div className="agent-guide-body">
+        <div className="agent-guide-tip">
+          {t(
+            'tutorial.agentGuide.tipContext',
+            '📎 Attach Context: Type "@" or click the attachment icon to include notes, tasks, or calendar events.',
+          )}
+        </div>
+        <div className="agent-guide-tip">
+          {t(
+            'tutorial.agentGuide.tipPrompts',
+            "⚡ Quick Prompts: Click prompt pills to summarize today's work, extract decisions, or write meeting notes.",
+          )}
+        </div>
+        <div className="agent-guide-tip">
+          {t(
+            'tutorial.agentGuide.tipTools',
+            '🛠️ Agentic Actions: The assistant can search notes, create tasks, and schedule events directly on disk.',
+          )}
+        </div>
+      </div>
+      <div className="agent-guide-footer">
+        <button
+          type="button"
+          className="btn btn-primary"
+          style={{ width: '100%' }}
+          title={t('common.understoodTooltip', 'Dismiss this notice')}
+          onClick={() => {
+            onClose();
+            try {
+              localStorage.setItem('secretary_agent_guided_seen', 'true');
+            } catch {
+              // ignore storage errors
+            }
+          }}
+        >
+          {gotItLabel}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function syncChatWithFlush(next: ChatPanelState): void {
   try {
@@ -27,12 +102,14 @@ function syncChatWithFlush(next: ChatPanelState): void {
  */
 export function AIChatPanel(): React.ReactElement {
   const state = useChatPanelState();
+  const agentGuideOpen = useAgentGuideOpen();
   const { t } = useI18n();
 
   useLayoutEffect(() => {
     window.__secretaryChatPanelBridge = {
       syncPanel: syncChatWithFlush,
       setHistorySearchQuery: setChatHistorySearchStore,
+      toggleAgentGuide: toggleAgentGuideStore,
     };
 
     return () => {
@@ -48,6 +125,9 @@ export function AIChatPanel(): React.ReactElement {
           data-react-chat-body="true"
           data-chat-mode="onboarding"
         >
+          {agentGuideOpen && (
+            <AgentGuideCard onClose={() => setAgentGuideOpenStore(false)} />
+          )}
           <h2>
             <span aria-hidden="true">💬</span> {t('chat.tabTitle', 'AI Chat')}
           </h2>
@@ -251,6 +331,9 @@ export function AIChatPanel(): React.ReactElement {
             </button>
           </div>
 
+          {agentGuideOpen && (
+            <AgentGuideCard onClose={() => setAgentGuideOpenStore(false)} />
+          )}
           <div className="chat-messages" id="chat-messages-container" />
 
           <div className="chat-input-wrap">

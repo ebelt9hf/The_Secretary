@@ -122,4 +122,55 @@ describe('AIChatPanel React Module', () => {
     fireEvent.click(document.querySelector('[data-cmd="search-notes"]') as HTMLButtonElement);
     expect(triggerQuickCommand).toHaveBeenCalledWith('search-notes');
   });
+
+  it('toggles Agent Guide card open/closed via bridge and persists seen flag on dismiss', () => {
+    localStorage.removeItem('secretary_agent_guided_seen');
+    render(<AIChatPanel />);
+
+    act(() => {
+      window.__secretaryChatPanelBridge?.syncPanel({
+        mode: 'active',
+        convTitle: 'Guide Test',
+        currentConversationId: 'conv-guide',
+        leftCollapsed: false,
+        rightCollapsed: false,
+        leftWidth: 260,
+        rightWidth: 240,
+        historySearchQuery: '',
+      });
+    });
+
+    expect(document.getElementById('agent-guided-tour-modal')).toBeNull();
+
+    // Open via bridge
+    act(() => {
+      window.__secretaryChatPanelBridge?.toggleAgentGuide?.();
+    });
+    const guide = document.getElementById('agent-guided-tour-modal');
+    expect(guide).not.toBeNull();
+    expect(guide?.getAttribute('data-react-agent-guide')).toBe('true');
+    // Keeps #chat-messages-container childless
+    expect(document.getElementById('chat-messages-container')?.children.length).toBe(0);
+
+    // Toggle closed via bridge
+    act(() => {
+      window.__secretaryChatPanelBridge?.toggleAgentGuide?.();
+    });
+    expect(document.getElementById('agent-guided-tour-modal')).toBeNull();
+
+    // Re-open and dismiss via close button
+    act(() => {
+      window.__secretaryChatPanelBridge?.toggleAgentGuide?.();
+    });
+    fireEvent.click(document.querySelector('.agent-guide-close') as HTMLButtonElement);
+    expect(document.getElementById('agent-guided-tour-modal')).toBeNull();
+
+    // Re-open and dismiss via "Got it!" button -> persists localStorage flag
+    act(() => {
+      window.__secretaryChatPanelBridge?.toggleAgentGuide?.();
+    });
+    fireEvent.click(document.querySelector('.agent-guide-footer button') as HTMLButtonElement);
+    expect(document.getElementById('agent-guided-tour-modal')).toBeNull();
+    expect(localStorage.getItem('secretary_agent_guided_seen')).toBe('true');
+  });
 });

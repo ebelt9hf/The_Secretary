@@ -13,6 +13,7 @@ const DEFAULT_STATE: ChatPanelState = {
 };
 
 let state: ChatPanelState = { ...DEFAULT_STATE };
+let agentGuideOpen = false;
 const listeners = new Set<() => void>();
 
 function notify(): void {
@@ -30,9 +31,32 @@ export function setChatHistorySearchStore(historySearchQuery: string): void {
   notify();
 }
 
+export function toggleAgentGuideStore(): void {
+  agentGuideOpen = !agentGuideOpen;
+  notify();
+}
+
+export function setAgentGuideOpenStore(open: boolean): void {
+  if (agentGuideOpen === open) return;
+  agentGuideOpen = open;
+  notify();
+}
+
 export function resetChatPanelStore(): void {
   state = { ...DEFAULT_STATE };
+  agentGuideOpen = false;
   notify();
+}
+
+export function useAgentGuideOpen(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => agentGuideOpen,
+    () => agentGuideOpen,
+  );
 }
 
 export function useChatPanelState(): ChatPanelState {
