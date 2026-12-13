@@ -197,6 +197,16 @@ const DailyReviewController = {
       }
     ];
 
+    const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    if (bridge && typeof bridge.openGuidedTour === 'function') {
+      bridge.openGuidedTour(steps, () => {
+        try {
+          localStorage.setItem('secretary_daily_review_guided_seen', 'true');
+        } catch (e) {}
+      });
+      return;
+    }
+
     let tourIndex = 0;
     const renderTourModal = () => {
       let modalEl = document.getElementById('dr-guided-tour-modal');

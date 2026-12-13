@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { DailyReviewNextMode } from '../types/secretary';
+import type { DailyReviewNextMode, DailyReviewTourStep } from '../types/secretary';
 
 export interface DailyReviewFooterState {
   stepNum: number;
@@ -11,6 +11,13 @@ export interface DailyReviewFooterState {
   regenPopoverOpen: boolean;
   regenContext: string;
   regenSuggestWorkstreams: boolean;
+}
+
+export interface DailyReviewGuidedTourState {
+  open: boolean;
+  stepIndex: number;
+  steps: DailyReviewTourStep[];
+  onFinish?: () => void;
 }
 
 const DEFAULT_STATE: DailyReviewFooterState = {
@@ -25,7 +32,14 @@ const DEFAULT_STATE: DailyReviewFooterState = {
   regenSuggestWorkstreams: true,
 };
 
+const DEFAULT_GUIDED_TOUR_STATE: DailyReviewGuidedTourState = {
+  open: false,
+  stepIndex: 0,
+  steps: [],
+};
+
 let state: DailyReviewFooterState = { ...DEFAULT_STATE };
+let guidedTourState: DailyReviewGuidedTourState = { ...DEFAULT_GUIDED_TOUR_STATE };
 const listeners = new Set<() => void>();
 
 function notify(): void {
@@ -98,8 +112,39 @@ export function getDrRegenSuggestWorkstreamsValue(): boolean {
   return state.regenSuggestWorkstreams;
 }
 
+export function openDrGuidedTourStore(
+  steps: DailyReviewTourStep[],
+  onFinish?: () => void,
+): void {
+  guidedTourState = {
+    open: Array.isArray(steps) && steps.length > 0,
+    stepIndex: 0,
+    steps: Array.isArray(steps) ? [...steps] : [],
+    onFinish,
+  };
+  notify();
+}
+
+export function setDrGuidedTourStepStore(stepIndex: number): void {
+  if (!guidedTourState.open || guidedTourState.steps.length === 0) return;
+  const clamped = Math.max(0, Math.min(guidedTourState.steps.length - 1, stepIndex));
+  if (guidedTourState.stepIndex === clamped) return;
+  guidedTourState = {
+    ...guidedTourState,
+    stepIndex: clamped,
+  };
+  notify();
+}
+
+export function closeDrGuidedTourStore(): void {
+  if (!guidedTourState.open) return;
+  guidedTourState = { ...DEFAULT_GUIDED_TOUR_STATE };
+  notify();
+}
+
 export function resetDailyReviewStore(): void {
   state = { ...DEFAULT_STATE };
+  guidedTourState = { ...DEFAULT_GUIDED_TOUR_STATE };
   notify();
 }
 
@@ -111,5 +156,16 @@ export function useDailyReviewFooterState(): DailyReviewFooterState {
     },
     () => state,
     () => state,
+  );
+}
+
+export function useDailyReviewGuidedTourState(): DailyReviewGuidedTourState {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => guidedTourState,
+    () => guidedTourState,
   );
 }

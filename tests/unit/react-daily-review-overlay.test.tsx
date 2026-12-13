@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import React from 'react';
-import { render, fireEvent, cleanup } from '@testing-library/react';
+import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { DailyReviewOverlay } from '../../src/components/daily-review/DailyReviewOverlay';
 import { resetDailyReviewStore } from '../../src/store/dailyReviewStore';
 
@@ -177,5 +177,60 @@ describe('React DailyReviewOverlay', () => {
       expect(el.title).toBeTruthy();
       expect(el.title).not.toBe(el.textContent?.trim());
     }
+  });
+
+  it('opens DailyReviewGuidedTourModal via bridge, steps forward/backward, and closes or finishes', () => {
+    const onFinish = vi.fn();
+    render(<DailyReviewOverlay />);
+    expect(document.getElementById('dr-guided-tour-modal')).toBeNull();
+
+    act(() => {
+      window.__secretaryDailyReviewBridge?.openGuidedTour?.(
+        [
+          { title: 'Step One', text: 'First step text' },
+          { title: 'Step Two', text: 'Second step text' },
+        ],
+        onFinish,
+      );
+    });
+
+    const modal = document.getElementById('dr-guided-tour-modal')!;
+    expect(modal).not.toBeNull();
+    expect(modal.getAttribute('data-react-dr-tour')).toBe('true');
+    expect(modal.querySelector('.dr-tour-title')?.textContent).toBe('Step One');
+    expect(document.getElementById('dr-tour-prev')).toBeNull();
+
+    // Advance to step 2
+    fireEvent.click(document.getElementById('dr-tour-next')!);
+    expect(modal.querySelector('.dr-tour-title')?.textContent).toBe('Step Two');
+    expect(document.getElementById('dr-tour-prev')).not.toBeNull();
+
+    // Go back to step 1
+    fireEvent.click(document.getElementById('dr-tour-prev')!);
+    expect(modal.querySelector('.dr-tour-title')?.textContent).toBe('Step One');
+
+    // Step forward and finish on final step
+    fireEvent.click(document.getElementById('dr-tour-next')!);
+    fireEvent.click(document.getElementById('dr-tour-next')!);
+    expect(onFinish).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('dr-guided-tour-modal')).toBeNull();
+
+    // Reopen and close via Escape key & close button
+    act(() => {
+      window.__secretaryDailyReviewBridge?.openGuidedTour?.([
+        { title: 'Only Step', text: 'Only text' },
+      ]);
+    });
+    expect(document.getElementById('dr-guided-tour-modal')).not.toBeNull();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(document.getElementById('dr-guided-tour-modal')).toBeNull();
+
+    act(() => {
+      window.__secretaryDailyReviewBridge?.openGuidedTour?.([
+        { title: 'Close Btn Step', text: 'Close text' },
+      ]);
+    });
+    fireEvent.click(document.querySelector('#dr-guided-tour-modal .dr-tour-close')!);
+    expect(document.getElementById('dr-guided-tour-modal')).toBeNull();
   });
 });

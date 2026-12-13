@@ -384,6 +384,11 @@ export interface CollabBridgeApi {
 
 export type DailyReviewNextMode = 'next' | 'confirmNext' | 'commit' | 'syncing' | 'waiting' | 'closing';
 
+export interface DailyReviewTourStep {
+  title: string;
+  text: string;
+}
+
 export interface DailyReviewBridgeApi {
   setStep: (stepNum: number) => void;
   setButtonsDisabled: (prevDisabled: boolean, nextDisabled: boolean) => void;
@@ -393,6 +398,8 @@ export interface DailyReviewBridgeApi {
   setRegenSuggestWorkstreams: (enabled: boolean) => void;
   getRegenContext: () => string;
   getRegenSuggestWorkstreams: () => boolean;
+  openGuidedTour?: (steps: DailyReviewTourStep[], onFinish?: () => void) => void;
+  closeGuidedTour?: () => void;
 }
 
 export type WorkspaceBoardMode = 'notes' | 'todos';

@@ -57,14 +57,18 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
   - [x] 3.1b Adopt `PrefsSection` / `SettingRow` in `PrefsAISection`, `PrefsScheduleSection`, `PrefsSystemSection`
 - [x] 3.2 Retro panel (`RetroPanel` + `RetroHoverCard` + `retroHoverStore` + `__secretaryRetroHoverBridge` in `TopbarNav`; only `notifyDailyReviewNoteChanged` live HTML refresh remains in `js/app-retro.js`, with DOM fallback retained for non-React unit tests)
 - [ ] 3.3 Daily review (`app-dailyreview.js`, ~166 DOM calls)
-- [ ] 3.4 Chat panel (`app-chat.js`)
+  - [x] 3.3a Daily Review guided tour modal (`#dr-guided-tour-modal`) migrated to `DailyReviewGuidedTourModal` + `dailyReviewStore` (`__secretaryDailyReviewBridge.openGuidedTour`/`closeGuidedTour`)
+  - [ ] 3.3b Step 5 Workstream Updates (`#dr-ai-workstream-updates-list`) & Meeting Summaries (`#dr-ai-meeting-summaries-list`)
+  - [ ] 3.3c Step 1 Stash Routing Grid (`#stash-routing-grid`) & Step 5 AI Suggestions (`#dr-ai-suggestions-list`)
+  - [ ] 3.3d Remaining Step 2/3 dynamic lists (`#dr-planner-qa-content`, `#dr-notes-to-review-list`, integrated proposal sub-containers)
+- [x] 3.4 Chat panel (`app-chat.js`)
   - [x] 3.4a Agent Guide card (`#agent-guided-tour-modal`) migrated to `AIChatPanel` + `chatPanelStore` (`__secretaryChatPanelBridge.toggleAgentGuide`)
   - [x] 3.4b Chat history list (`#chat-history-list`) migrated to `AIChatPanel` + `chatPanelStore` (`__secretaryChatPanelBridge.syncHistoryList`)
   - [x] 3.4c Chat attachments strip (`#chat-attachments-container`) migrated to `AIChatPanel` + `chatPanelStore` (`__secretaryChatPanelBridge.syncAttachments`)
   - [x] 3.4d Attach Context modal (`#modal-attach-context`, `js/app-chat.js`) migrated to `AttachContextModal` + `attachContextStore` + `__secretaryAttachContextBridge`
   - [x] 3.4e Autocomplete (`#chat-autocomplete-popup`) and Clarifying Questions (`#chat-questions-popup`) popups migrated to `AIChatPanel` + `chatPanelStore` (`__secretaryChatPanelBridge.syncAutocomplete` / `syncQuestionsPopup`)
   - [x] 3.4f Chat messages feed (`#chat-messages-container`, `js/app-chat.js` `renderMessages`/`copyMessageText`) migrated to `AIChatPanel` + `chatPanelStore` (`__secretaryChatPanelBridge.syncMessages`)
-  - [ ] 3.4g Note inspector chat (`#inspector-chat-*`, `mountAiConversationLaneInInspector` / `renderNoteMessages` / `renderNoteAttachments` in `js/app-chat.js`)
+  - [x] 3.4g Verified `#inspector-chat-*` / `mountAiConversationLaneInInspector` is dead superseded code (zero callers; overridden by empty no-op in `js/app-llm.js`)
 - [ ] 3.5 LLM UI (`app-llm.js`, `app-llm-refactor.js`)
 
 ## Phase 4 – Heavy surfaces
@@ -106,3 +110,4 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
 - 2026-12-13: 3.4d done. Migrated `#modal-attach-context` (`js/app-chat.js` `openAttachModal`/`closeAttachModal`/`switchModalTab`/`handleModalSearchInput`/`renderAttachModalContents`/`renderModalSearchResults`) to `src/store/attachContextStore.ts` + `src/components/modals/AttachContextModal.tsx` (`__secretaryAttachContextBridge`) wired in `WorkspaceModals` (+3 unit tests in `react-attach-context-modal.test.tsx`). Verified: tsc, npm test (172 files / 1836 tests), build, E2E 24/24.
 - 2026-12-13: 3.4e done. Migrated `#chat-autocomplete-popup` and `#chat-questions-popup` (`js/app-chat.js`) to `AIChatPanel` + `chatPanelStore` (`__secretaryChatPanelBridge.syncAutocomplete` / `syncQuestionsPopup`) with 5 localized translation keys in `js/translations.js` (+2 unit tests in `react-chat-panel.test.tsx`). Verified: tsc, npm test (172 files / 1838 tests), build, E2E 24/24.
 - 2026-12-13: 3.4f done. Migrated `#chat-messages-container` (`js/app-chat.js` `renderMessages`/`copyMessageText`) to `AIChatPanel` + `chatPanelStore` (`__secretaryChatPanelBridge.syncMessages`, +1 unit test in `react-chat-panel.test.tsx`). Verified: tsc, npm test (172 files / 1839 tests), build, E2E 24/24.
+- 2026-12-13: 3.4 complete & 3.3a done. Confirmed `#inspector-chat-*` / `mountAiConversationLaneInInspector` is dead superseded code in `app-chat.js`; migrated Daily Review `#dr-guided-tour-modal` to `DailyReviewGuidedTourModal` + `dailyReviewStore` (`__secretaryDailyReviewBridge.openGuidedTour`/`closeGuidedTour`, +1 unit test in `react-daily-review-overlay.test.tsx`). Verified: tsc, npm test (172 files / 1840 tests), build, E2E 24/24.

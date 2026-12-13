@@ -1,6 +1,7 @@
 import React from 'react';
 import { PortalSlot } from '../PortalSlot';
 import { DailyReviewFooter } from '../DailyReviewFooter';
+import { DailyReviewGuidedTourModal } from './DailyReviewGuidedTourModal';
 import { useI18n } from '../../bridge/useI18n';
 import { FormatToolbar } from '../ui/FormatToolbar';
 import {
@@ -37,7 +38,8 @@ export function DailyReviewOverlay(): React.ReactElement {
   const { t } = useI18n();
 
   return (
-    <PortalSlot targetId="daily-review-overlay" clearOnMount>
+    <>
+      <PortalSlot targetId="daily-review-overlay" clearOnMount>
       <div className="dr-shell" id="dr-shell" data-react-daily-review="true">
         <div className="dr-header">
           <div className="dr-title-wrap">
@@ -1222,6 +1224,8 @@ export function DailyReviewOverlay(): React.ReactElement {
           <DailyReviewFooter inline />
         </div>
       </div>
-    </PortalSlot>
+      </PortalSlot>
+      <DailyReviewGuidedTourModal />
+    </>
   );
 }

@@ -2,8 +2,10 @@ import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { PortalSlot } from './PortalSlot';
 import { useI18n } from '../bridge/useI18n';
 import {
+  closeDrGuidedTourStore,
   getDrRegenContextValue,
   getDrRegenSuggestWorkstreamsValue,
+  openDrGuidedTourStore,
   setDrButtonsDisabledStore,
   setDrNextModeStore,
   setDrRegenContextStore,
@@ -50,6 +52,8 @@ export function DailyReviewFooter({
       setRegenSuggestWorkstreams: setDrRegenSuggestWorkstreamsStore,
       getRegenContext: getDrRegenContextValue,
       getRegenSuggestWorkstreams: getDrRegenSuggestWorkstreamsValue,
+      openGuidedTour: openDrGuidedTourStore,
+      closeGuidedTour: closeDrGuidedTourStore,
     };
 
     return () => {
