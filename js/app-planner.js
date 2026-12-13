@@ -1827,7 +1827,48 @@ function getPlannerNoteSavingStageText() {
 if (typeof window !== 'undefined') window.getPlannerNoteSavingStageText = getPlannerNoteSavingStageText;
 if (typeof globalThis !== 'undefined') globalThis.getPlannerNoteSavingStageText = getPlannerNoteSavingStageText;
 
-function showPlannerNoteGenerationProgress(message, customTitle) {
+function _createPlannerProgressDialog(logName, resolvedTitle, resolvedMessage) {
+  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
+  if (dialogsBridge && typeof dialogsBridge.showProgress === 'function') {
+    dialogsBridge.showProgress({ title: resolvedTitle, message: resolvedMessage });
+    let isClosed = false;
+    const watchdogTimer = setTimeout(() => {
+      if (!isClosed) {
+        console.warn(`[${logName}] Watchdog timer fired: auto-dismissing progress dialog`);
+        closeFn();
+      }
+    }, 10000);
+
+    const closeFn = () => {
+      if (isClosed) return;
+      isClosed = true;
+      clearTimeout(watchdogTimer);
+      if (typeof window !== 'undefined' && window.AppBridge?.setProgressBar) {
+        try { window.AppBridge.setProgressBar(-1); } catch (_e) {}
+      }
+      dialogsBridge.hideProgress?.();
+    };
+
+    closeFn.updateStage = (stageText, detailText, percentage) => {
+      dialogsBridge.updateProgress?.({
+        message: stageText || undefined,
+        detail: detailText || '',
+        percentage,
+      });
+      if (percentage !== undefined && typeof window !== 'undefined' && window.AppBridge?.setProgressBar) {
+        const pct = Math.max(0, Math.min(100, typeof percentage === 'number' ? percentage : 0));
+        window.AppBridge.setProgressBar(pct / 100);
+      }
+    };
+
+    closeFn.update = (nextMessage, percentage) => {
+      closeFn.updateStage(nextMessage, null, percentage);
+    };
+
+    closeFn.close = closeFn;
+    return closeFn;
+  }
+
   const overlay = document.createElement('div');
   overlay.className = 'dialog-overlay planner-progress-overlay';
   overlay.style.zIndex = '99999';
@@ -1841,11 +1882,11 @@ function showPlannerNoteGenerationProgress(message, customTitle) {
 
   const title = document.createElement('div');
   title.className = 'planner-progress-title';
-  title.textContent = customTitle || t('planner.generatingNoteTitle') || 'Generating note';
+  title.textContent = resolvedTitle;
 
   const body = document.createElement('div');
   body.className = 'planner-progress-message';
-  body.textContent = message || t('planner.generatingNoteMessage') || 'Please wait while the note is being generated...';
+  body.textContent = resolvedMessage;
 
   const barContainer = document.createElement('div');
   barContainer.className = 'planner-progress-bar-container';
@@ -1881,7 +1922,7 @@ function showPlannerNoteGenerationProgress(message, customTitle) {
   let isClosed = false;
   const watchdogTimer = setTimeout(() => {
     if (!isClosed) {
-      console.warn('[showPlannerNoteGenerationProgress] Watchdog timer fired: auto-dismissing progress dialog');
+      console.warn(`[${logName}] Watchdog timer fired: auto-dismissing progress dialog`);
       closeFn();
     }
   }, 10000);
@@ -1928,113 +1969,23 @@ function showPlannerNoteGenerationProgress(message, customTitle) {
   };
 
   closeFn.close = closeFn;
-
   return closeFn;
 }
 
+function showPlannerNoteGenerationProgress(message, customTitle) {
+  return _createPlannerProgressDialog(
+    'showPlannerNoteGenerationProgress',
+    customTitle || t('planner.generatingNoteTitle') || 'Generating note',
+    message || t('planner.generatingNoteMessage') || 'Please wait while the note is being generated...'
+  );
+}
+
 function showPlannerBlocCreationProgress(message, customTitle) {
-  const overlay = document.createElement('div');
-  overlay.className = 'dialog-overlay planner-progress-overlay';
-  overlay.style.zIndex = '99999';
-
-  const box = document.createElement('div');
-  box.className = 'dialog-box planner-progress-dialog';
-
-  const spinner = document.createElement('div');
-  spinner.className = 'planner-progress-spinner';
-  spinner.setAttribute('aria-hidden', 'true');
-
-  const title = document.createElement('div');
-  title.className = 'planner-progress-title';
-  title.textContent = customTitle || t('planner.creatingBlocTitle') || 'Creating bloc';
-
-  const body = document.createElement('div');
-  body.className = 'planner-progress-message';
-  body.textContent = message || t('planner.creatingBlocMessage') || 'Please wait while the bloc is being scheduled...';
-
-  const barContainer = document.createElement('div');
-  barContainer.className = 'planner-progress-bar-container';
-
-  const barFill = document.createElement('div');
-  barFill.className = 'planner-progress-bar-fill';
-  barFill.style.width = '0%';
-
-  barContainer.appendChild(barFill);
-
-  const percentText = document.createElement('div');
-  percentText.className = 'planner-progress-percent';
-  percentText.textContent = '0%';
-  percentText.style.fontSize = '0.75rem';
-  percentText.style.fontWeight = '600';
-  percentText.style.color = 'var(--accent, #4f46e5)';
-  percentText.style.textAlign = 'right';
-  percentText.style.marginTop = '2px';
-
-  const detail = document.createElement('div');
-  detail.className = 'planner-progress-detail';
-  detail.style.display = 'none';
-
-  box.appendChild(spinner);
-  box.appendChild(title);
-  box.appendChild(body);
-  box.appendChild(barContainer);
-  box.appendChild(percentText);
-  box.appendChild(detail);
-  overlay.appendChild(box);
-  document.body.appendChild(overlay);
-
-  let isClosed = false;
-  const watchdogTimer = setTimeout(() => {
-    if (!isClosed) {
-      console.warn('[showPlannerBlocCreationProgress] Watchdog timer fired: auto-dismissing progress dialog');
-      closeFn();
-    }
-  }, 10000);
-
-  const closeFn = () => {
-    if (isClosed) return;
-    isClosed = true;
-    clearTimeout(watchdogTimer);
-    if (typeof window !== 'undefined' && window.AppBridge?.setProgressBar) {
-      try { window.AppBridge.setProgressBar(-1); } catch (_e) {}
-    }
-    if (overlay && overlay.parentNode) {
-      overlay.parentNode.removeChild(overlay);
-    }
-  };
-
-  closeFn.updateStage = (stageText, detailText, percentage) => {
-    if (stageText && body) {
-      body.textContent = stageText;
-    }
-    if (detail) {
-      if (detailText) {
-        detail.textContent = detailText;
-        detail.style.display = 'block';
-      } else {
-        detail.textContent = '';
-        detail.style.display = 'none';
-      }
-    }
-    if (barFill && percentage !== undefined) {
-      const pct = Math.max(0, Math.min(100, typeof percentage === 'number' ? percentage : 0));
-      barFill.style.width = pct + '%';
-      if (percentText) {
-        percentText.textContent = pct + '%';
-      }
-      if (typeof window !== 'undefined' && window.AppBridge?.setProgressBar) {
-        window.AppBridge.setProgressBar(pct / 100);
-      }
-    }
-  };
-
-  closeFn.update = (nextMessage, percentage) => {
-    closeFn.updateStage(nextMessage, null, percentage);
-  };
-
-  closeFn.close = closeFn;
-
-  return closeFn;
+  return _createPlannerProgressDialog(
+    'showPlannerBlocCreationProgress',
+    customTitle || t('planner.creatingBlocTitle') || 'Creating bloc',
+    message || t('planner.creatingBlocMessage') || 'Please wait while the bloc is being scheduled...'
+  );
 }
 
 function findNextAvailablePlannerSlot(durationMins) {
@@ -7386,6 +7337,25 @@ async function _deletePlannerNotesById(noteIds = []) {
 }
 
 function showPlannerDeleteConfirmDialog(event, scope = 'only') {
+  const scopeLabel = scope === 'all'
+    ? (t('planner.deleteAllInSeries') || 'Delete all in series')
+    : scope === 'following'
+      ? (t('planner.deleteThisAndFollowing') || 'Delete this and following')
+      : (t('planner.deleteOnlyThis') || 'Delete this bloc only');
+  const messageText = scope === 'only'
+    ? (t('planner.deleteEventNamed', { title: event?.title || '' }) || `Delete "${event?.title || ''}"?`)
+    : `${scopeLabel}: ${event?.title || ''}`;
+  const noteId = String(event?.noteId || '').trim();
+  const noteMeta = noteId ? manifest.find(n => String(n?.id || '').trim() === noteId) : null;
+
+  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
+  if (dialogsBridge && typeof dialogsBridge.openDeleteConfirm === 'function') {
+    return dialogsBridge.openDeleteConfirm({
+      message: messageText,
+      noteTitle: noteMeta ? (noteMeta.title || noteMeta.id || noteId) : undefined,
+    });
+  }
+
   return new Promise(resolve => {
     const overlay = document.createElement('div');
     overlay.className = 'dialog-overlay';
@@ -7394,21 +7364,11 @@ function showPlannerDeleteConfirmDialog(event, scope = 'only') {
     const box = document.createElement('div');
     box.className = 'dialog-box';
 
-    const scopeLabel = scope === 'all'
-      ? (t('planner.deleteAllInSeries') || 'Delete all in series')
-      : scope === 'following'
-        ? (t('planner.deleteThisAndFollowing') || 'Delete this and following')
-        : (t('planner.deleteOnlyThis') || 'Delete this bloc only');
-
     const msg = document.createElement('div');
     msg.className = 'dialog-message';
-    msg.textContent = scope === 'only'
-      ? (t('planner.deleteEventNamed', { title: event?.title || '' }) || `Delete "${event?.title || ''}"?`)
-      : `${scopeLabel}: ${event?.title || ''}`;
+    msg.textContent = messageText;
     box.appendChild(msg);
 
-    const noteId = String(event?.noteId || '').trim();
-    const noteMeta = noteId ? manifest.find(n => String(n?.id || '').trim() === noteId) : null;
     let deleteNoteCheckbox = null;
     if (noteMeta) {
       const checkboxWrap = document.createElement('label');
@@ -9404,6 +9364,11 @@ function precreateRecurringEventsForWeek(days, options = {}) {
 
 // ── Edit/Delete Series Scope Selection Dialog ──
 function showScopePromptDialog(title, message, isDelete = false) {
+  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
+  if (dialogsBridge && typeof dialogsBridge.openScopePrompt === 'function') {
+    return dialogsBridge.openScopePrompt({ title, message, isDelete });
+  }
+
   return new Promise(resolve => {
     const overlay = document.createElement('div');
     overlay.className = 'dialog-overlay';

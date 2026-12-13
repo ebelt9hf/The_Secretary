@@ -862,6 +862,12 @@ function togglePlannerQuietHours() {
 }
 
 function openPlannerShortcutsModal() {
+  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
+  if (dialogsBridge && typeof dialogsBridge.openShortcuts === 'function') {
+    dialogsBridge.openShortcuts();
+    return;
+  }
+
   const shortcutsHtml = `
     <div class="planner-shortcuts-grid">
       <div class="planner-shortcut-item"><span>Navigation Today</span><span class="planner-shortcut-key">T</span></div>

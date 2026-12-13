@@ -821,6 +821,41 @@ export interface NoteInspectorBridgeApi {
   syncState: (next: NoteInspectorState) => void;
 }
 
+export type PlannerScopeChoice = 'only' | 'following' | 'all';
+
+export interface PlannerProgressPayload {
+  title: string;
+  message: string;
+}
+
+export interface PlannerProgressUpdatePayload {
+  message?: string;
+  detail?: string;
+  percentage?: number;
+}
+
+export interface PlannerDeleteConfirmResult {
+  confirmed: boolean;
+  deleteBlocNote: boolean;
+}
+
+export interface PlannerDialogsBridgeApi {
+  showProgress: (payload: PlannerProgressPayload) => void;
+  updateProgress: (payload: PlannerProgressUpdatePayload) => void;
+  hideProgress: () => void;
+  openScopePrompt: (opts: {
+    title: string;
+    message: string;
+    isDelete?: boolean;
+  }) => Promise<PlannerScopeChoice | null>;
+  openDeleteConfirm: (opts: {
+    message: string;
+    noteTitle?: string;
+  }) => Promise<PlannerDeleteConfirmResult>;
+  openShortcuts: () => void;
+  closeShortcuts: () => void;
+}
+
 export interface InlineCorrectionMenuPayload {
   cardIdx: number;
   annotation?: string;
@@ -1373,6 +1408,7 @@ declare global {
     __secretaryChatPanelBridge?: ChatPanelBridgeApi;
     __secretaryNoteEditorBridge?: NoteEditorBridgeApi;
     __secretaryNoteInspectorBridge?: NoteInspectorBridgeApi;
+    __secretaryPlannerDialogsBridge?: PlannerDialogsBridgeApi;
     __secretaryAttachContextBridge?: AttachContextBridgeApi;
     __secretaryUncertaintyPopoverBridge?: UncertaintyPopoverBridgeApi;
     __secretaryRefactorModalBridge?: RefactorModalBridgeApi;
