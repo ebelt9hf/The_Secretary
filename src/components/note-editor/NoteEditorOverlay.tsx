@@ -1,11 +1,15 @@
-import React, { useLayoutEffect } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { PortalSlot } from '../PortalSlot';
 import { useI18n } from '../../bridge/useI18n';
+import { CalendarIcon } from '../ui/Icons';
 import {
   getNoteEditorHost,
+  setNestedNoteState,
   setNoteEditorAiControls,
   setNoteEditorHost,
+  setNoteImageStripItems,
+  useNestedNoteState,
   useNoteEditorHost,
 } from '../../store/noteEditorHostStore';
 import type { NoteEditorHost } from '../../types/secretary';
@@ -29,11 +33,19 @@ interface NoteEditorContentProps {
 
 function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactElement {
   const { t } = useI18n();
+  const nestedNote = useNestedNoteState();
+  const nestedBodyRef = useRef<HTMLDivElement | null>(null);
 
   useLayoutEffect(() => {
     window.bindNoteEditorDomEvents?.();
     window._setupEditorToolbarFocusListeners?.();
   }, []);
+
+  useEffect(() => {
+    if (!nestedNote.visible || nestedNote.loading || nestedNote.error || !nestedBodyRef.current) return;
+    window.renderLatexInElement?.(nestedBodyRef.current);
+    nestedBodyRef.current.scrollTop = 0;
+  }, [nestedNote.visible, nestedNote.loading, nestedNote.error, nestedNote.bodyHtml]);
 
   const embeddedPanelStyle: React.CSSProperties | undefined = isEmbedded
     ? {
@@ -83,9 +95,15 @@ function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactE
         </div>
 
         {/* Nested note overlay that slides in over the editor */}
-        <div ref={initHiddenDisplay} id="nested-note-overlay" className="nested-note-overlay">
+        <div
+          id="nested-note-overlay"
+          className={`nested-note-overlay${nestedNote.visible ? ' active' : ''}`}
+          style={{ display: nestedNote.visible ? 'flex' : 'none' }}
+        >
           <div className="nested-note-header">
-            <span className="nested-note-title" id="nested-note-title" />
+            <span className="nested-note-title" id="nested-note-title">
+              {nestedNote.title}
+            </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <button
                 type="button"
@@ -120,7 +138,61 @@ function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactE
               </button>
             </div>
           </div>
-          <div className="nested-note-body" id="nested-note-body" />
+          <div className="nested-note-body" id="nested-note-body" ref={nestedBodyRef}>
+            {nestedNote.visible && !nestedNote.loading ? (
+              nestedNote.error ? (
+                <div style={{ color: 'red', padding: '1rem' }}>{nestedNote.error}</div>
+              ) : (
+                <>
+                  <div
+                    className="nested-note-meta-row"
+                    style={{
+                      marginBottom: '1rem',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: '0.5rem',
+                      alignItems: 'center',
+                    }}
+                  >
+                    {nestedNote.date ? (
+                      <span
+                        className="nested-meta-item"
+                        style={{
+                          fontSize: '0.8rem',
+                          color: 'var(--text-muted)',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                        }}
+                      >
+                        <CalendarIcon size={12} />
+                        <span>{nestedNote.date}</span>
+                      </span>
+                    ) : null}
+                    {nestedNote.tags.map((tag, idx) => (
+                      <span
+                        key={`${tag.label}-${idx}`}
+                        className="tag"
+                        style={{
+                          background: tag.bg,
+                          color: tag.text,
+                          fontSize: '0.75rem',
+                          padding: '2px 6px',
+                          borderRadius: '4px',
+                        }}
+                      >
+                        {tag.label}
+                      </span>
+                    ))}
+                  </div>
+                  <div
+                    className="md-preview edit-preview-content"
+                    dangerouslySetInnerHTML={{ __html: nestedNote.bodyHtml }}
+                  />
+                </>
+              )
+            ) : null}
+          </div>
         </div>
 
         {/* Right side panel for related notes and other sidecar content */}
@@ -147,6 +219,8 @@ export function NoteEditorOverlay(): React.ReactElement {
       },
       getHost: getNoteEditorHost,
       syncAiControls: setNoteEditorAiControls,
+      syncNestedNote: setNestedNoteState,
+      syncImageStrip: setNoteImageStripItems,
     };
 
     return () => {

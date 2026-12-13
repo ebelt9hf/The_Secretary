@@ -76,6 +76,9 @@ describe('NoteEditorOverlay React Module', () => {
     delete window.refactorCurrentNoteWithLLM;
     delete window.popoutNestedNoteToWindow;
     delete window.closeNestedNoteOverlay;
+    delete window.focusNoteImageFromStrip;
+    delete window.removeNoteImageFromStrip;
+    delete window.renderLatexInElement;
     delete window.t;
     document.body.innerHTML = '';
   });
@@ -390,5 +393,123 @@ describe('NoteEditorOverlay React Module', () => {
     expect(analyzeBtn.textContent?.trim()).toBe('AI Check');
     expect(refactorBtn.disabled).toBe(false);
     expect(summaryBtn.disabled).toBe(false);
+  });
+
+  it('renders NestedNoteOverlay via syncNestedNote (loading, loaded with tags and LaTeX, error, and close)', () => {
+    const renderLatexSpy = vi.fn();
+    window.renderLatexInElement = renderLatexSpy;
+
+    render(<NoteEditorOverlay />);
+
+    const nestedOverlay = document.getElementById('nested-note-overlay') as HTMLDivElement;
+    const titleEl = document.getElementById('nested-note-title') as HTMLSpanElement;
+    const bodyEl = document.getElementById('nested-note-body') as HTMLDivElement;
+
+    act(() => {
+      window.__secretaryNoteEditorBridge?.syncNestedNote?.({
+        visible: true,
+        loading: true,
+        path: 'notes/a.html',
+        title: 'Loading…',
+        tags: [],
+        bodyHtml: '',
+      });
+    });
+    expect(nestedOverlay.style.display).toBe('flex');
+    expect(nestedOverlay.classList.contains('active')).toBe(true);
+    expect(titleEl.textContent).toBe('Loading…');
+    expect(bodyEl.children.length).toBe(0);
+
+    act(() => {
+      window.__secretaryNoteEditorBridge?.syncNestedNote?.({
+        visible: true,
+        loading: false,
+        path: 'notes/a.html',
+        title: 'Architecture Spec',
+        date: '2026-12-13',
+        tags: [{ label: 'Platform', bg: '#eee', text: '#111' }],
+        bodyHtml: '<p>Specs ready</p>',
+      });
+    });
+
+    expect(titleEl.textContent).toBe('Architecture Spec');
+    expect(bodyEl.textContent).toContain('2026-12-13');
+    expect(bodyEl.textContent).toContain('Platform');
+    expect(bodyEl.querySelector('.edit-preview-content')?.innerHTML).toBe('<p>Specs ready</p>');
+    expect(renderLatexSpy).toHaveBeenCalledTimes(1);
+    expect(renderLatexSpy).toHaveBeenCalledWith(bodyEl);
+
+    act(() => {
+      window.__secretaryNoteEditorBridge?.syncNestedNote?.({
+        visible: true,
+        loading: false,
+        path: 'notes/a.html',
+        title: 'Error',
+        tags: [],
+        bodyHtml: '',
+        error: 'Disk read failed',
+      });
+    });
+    expect(bodyEl.textContent).toBe('Disk read failed');
+
+    act(() => {
+      window.__secretaryNoteEditorBridge?.syncNestedNote?.({
+        visible: false,
+        loading: false,
+        path: null,
+        title: '',
+        tags: [],
+        bodyHtml: '',
+      });
+    });
+    expect(nestedOverlay.style.display).toBe('none');
+    expect(nestedOverlay.classList.contains('active')).toBe(false);
+  });
+
+  it('renders NoteEditorMetadata image strip thumbnails and delegates focus/remove actions via syncImageStrip', () => {
+    const focusSpy = vi.fn();
+    const removeSpy = vi.fn();
+    window.focusNoteImageFromStrip = focusSpy;
+    window.removeNoteImageFromStrip = removeSpy;
+
+    render(<NoteEditorOverlay />);
+
+    const row = document.getElementById('overlay-images-row') as HTMLDivElement;
+    const strip = document.getElementById('overlay-images-strip') as HTMLDivElement;
+    expect(row.style.display).toBe('none');
+
+    const item = {
+      src: 'blob:demo-image',
+      id: 'img-1',
+      assetPath: 'assets/demo.png',
+      tagHtml: '<img src="blob:demo-image" data-id="img-1">',
+    };
+
+    act(() => {
+      window.__secretaryNoteEditorBridge?.syncImageStrip?.([item]);
+    });
+
+    expect(row.style.display).toBe('flex');
+    const thumb = strip.querySelector('img.edit-img-thumb') as HTMLImageElement;
+    const delBtn = strip.querySelector('button.edit-img-thumb-del') as HTMLButtonElement;
+    expect(thumb).not.toBeNull();
+    expect(thumb.getAttribute('src')).toBe('blob:demo-image');
+    expect(thumb.title).toBe('Scroll to and select image in note');
+    expect(delBtn.title).toBe('Remove this image from note');
+    expect(delBtn.title).not.toBe(delBtn.textContent?.trim());
+
+    fireEvent.click(thumb);
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+    expect(focusSpy).toHaveBeenCalledWith(item);
+
+    fireEvent.click(delBtn);
+    expect(removeSpy).toHaveBeenCalledTimes(1);
+    expect(removeSpy).toHaveBeenCalledWith(item);
+
+    act(() => {
+      window.__secretaryNoteEditorBridge?.syncImageStrip?.([]);
+    });
+    expect(row.style.display).toBe('none');
+    expect(strip.children.length).toBe(0);
   });
 });

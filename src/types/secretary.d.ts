@@ -673,10 +673,36 @@ export interface NoteEditorAiControlsState {
   showSummary?: boolean;
 }
 
+export interface NestedNoteTag {
+  label: string;
+  bg: string;
+  text: string;
+}
+
+export interface NestedNoteState {
+  visible: boolean;
+  loading: boolean;
+  path: string | null;
+  title: string;
+  date?: string;
+  tags: NestedNoteTag[];
+  bodyHtml: string;
+  error?: string;
+}
+
+export interface NoteImageStripItem {
+  src: string;
+  id: string | null;
+  assetPath: string | null;
+  tagHtml: string;
+}
+
 export interface NoteEditorBridgeApi {
   setHost: (host: NoteEditorHost) => void;
   getHost: () => NoteEditorHost;
   syncAiControls?: (next: NoteEditorAiControlsState) => void;
+  syncNestedNote?: (next: NestedNoteState) => void;
+  syncImageStrip?: (items: NoteImageStripItem[]) => void;
 }
 
 export interface AttachContextBridgePayload {
@@ -1112,8 +1138,12 @@ declare global {
     toggleAiFeatureEnabled?: () => Promise<void> | void;
     syncAiEditorButtonState?: () => void;
     updateLLMToolbarVisibility?: () => void;
+    openNestedNote?: (path: string) => Promise<void> | void;
     popoutNestedNoteToWindow?: () => void;
     closeNestedNoteOverlay?: () => void;
+    focusNoteImageFromStrip?: (item: NoteImageStripItem) => void;
+    removeNoteImageFromStrip?: (item: NoteImageStripItem) => void;
+    renderLatexInElement?: (el: HTMLElement) => void;
     deleteTodoFromOverlay?: () => void;
     openTodoMergePanel?: () => void;
     closeTodoMergePanel?: () => void;

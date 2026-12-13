@@ -1,5 +1,7 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { CloseIcon } from '../ui/Icons';
+import { useNoteImageStrip } from '../../store/noteEditorHostStore';
 import { initCollapsedClass, initHiddenDisplay } from './noteEditorCallbacks';
 
 /**
@@ -8,6 +10,7 @@ import { initCollapsedClass, initHiddenDisplay } from './noteEditorCallbacks';
  */
 export function NoteEditorMetadata(): React.ReactElement {
   const { t } = useI18n();
+  const imageStrip = useNoteImageStrip();
 
   return (
     <div ref={initCollapsedClass} className="edit-meta-wrap" id="edit-meta-wrap">
@@ -120,6 +123,9 @@ export function NoteEditorMetadata(): React.ReactElement {
           className="field-row"
           id="overlay-images-row"
           style={{
+            ...(imageStrip.synced
+              ? { display: imageStrip.items.length > 0 ? 'flex' : 'none' }
+              : {}),
             alignItems: 'flex-start',
             marginTop: '0.6rem',
             paddingTop: '0.6rem',
@@ -133,7 +139,35 @@ export function NoteEditorMetadata(): React.ReactElement {
             id="overlay-images-strip"
             className="overlay-images-strip"
             style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center', flex: 1 }}
-          />
+          >
+            {imageStrip.items.map((item, idx) => (
+              <div key={item.id || item.assetPath || `${item.src}-${idx}`} className="edit-img-thumb-wrap">
+                <img
+                  className="edit-img-thumb"
+                  src={item.src}
+                  alt="Image"
+                  title={t('editor.locateImageTooltip', 'Scroll to and select image in note')}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    window.focusNoteImageFromStrip?.(item);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="edit-img-thumb-del"
+                  title={t('editor.removeImageTooltip', 'Remove this image from note')}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    window.removeNoteImageFromStrip?.(item);
+                  }}
+                >
+                  <CloseIcon size={9} strokeWidth={3} />
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
 
         {/* editor-extra hidden from UI but kept for programmatic access */}

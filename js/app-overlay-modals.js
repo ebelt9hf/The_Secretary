@@ -157,6 +157,107 @@ document.addEventListener('click', e => {
 });
 
 // ── Image thumbnail strip in editor (inside info section below blocs) ─────────
+function _findNoteImageInElement(container, item) {
+  if (!container || !item) return null;
+  if (item.id) {
+    const byId = container.querySelector(`img[data-id="${item.id}"]`);
+    if (byId) return byId;
+  }
+  if (item.assetPath) {
+    const byAsset = container.querySelector(`img[data-asset-path="${item.assetPath}"]`);
+    if (byAsset) return byAsset;
+  }
+  return Array.from(container.querySelectorAll('img')).find(
+    img => img.src === item.src || img.getAttribute('src') === item.src
+  ) || null;
+}
+
+function focusNoteImageFromStrip(item) {
+  if (!item || !item.src) return;
+  const ta = document.getElementById('edit-textarea');
+  const sum = document.getElementById('edit-summary');
+  let targetImg = null;
+  let targetEditor = null;
+
+  if (ta) {
+    targetImg = _findNoteImageInElement(ta, item);
+    if (targetImg) targetEditor = ta;
+  }
+  if (!targetImg && sum) {
+    targetImg = _findNoteImageInElement(sum, item);
+    if (targetImg) targetEditor = sum;
+  }
+
+  if (targetImg && targetEditor) {
+    try {
+      targetImg.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (err) {
+      targetImg.scrollIntoView();
+    }
+    if (typeof selectEditorImage === 'function') {
+      selectEditorImage(targetImg, targetEditor);
+    }
+  } else {
+    const win = window.open();
+    if (win) {
+      win.document.write(`<img src="${escA(item.src)}" style="max-width:100%;display:block;margin:auto;background:#000;min-height:100vh">`);
+      win.document.title = (typeof t === 'function' ? t('editor.imagePreview') : null) || 'Image preview';
+    }
+  }
+}
+
+function removeNoteImageFromStrip(item) {
+  if (!item || !item.src) return;
+  const ta = document.getElementById('edit-textarea');
+  const sum = document.getElementById('edit-summary');
+  let targetImg = null;
+  let targetEditor = null;
+
+  if (ta) {
+    targetImg = _findNoteImageInElement(ta, item);
+    if (targetImg) targetEditor = ta;
+  }
+  if (!targetImg && sum) {
+    targetImg = _findNoteImageInElement(sum, item);
+    if (targetImg) targetEditor = sum;
+  }
+
+  if (typeof hideImageActiveOverlay === 'function') {
+    hideImageActiveOverlay();
+  }
+
+  if (targetImg) {
+    const figure = targetImg.closest('.note-image-figure');
+    if (figure) figure.remove();
+    else targetImg.remove();
+    if (targetEditor) {
+      targetEditor.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  } else {
+    if (typeof _imgTokenMap !== 'undefined') {
+      for (const k in _imgTokenMap) {
+        if (_imgTokenMap[k]?.includes(item.src) || (item.id && _imgTokenMap[k]?.includes(item.id))) {
+          delete _imgTokenMap[k];
+        }
+      }
+    }
+    if (ta && typeof ta.value === 'string') {
+      const escapedSrc = item.src.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+      const regex = new RegExp(`<img[^>]*(${item.id ? `data-id="${item.id}"|` : ''}src="${escapedSrc}")[^>]*>`, 'g');
+      ta.value = ta.value.replace(regex, '');
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+
+  _lastImageStripSignature = null;
+  syncImageStrip();
+}
+
+if (typeof window !== 'undefined') {
+  window.focusNoteImageFromStrip = focusNoteImageFromStrip;
+  window.removeNoteImageFromStrip = removeNoteImageFromStrip;
+}
+
 function syncImageStrip() {
   const noteEdit = document.getElementById('note-edit');
   if (!noteEdit) return;
@@ -174,6 +275,25 @@ function syncImageStrip() {
   const signature = imgs.join('\u0001');
   if (signature === _lastImageStripSignature) return;
   _lastImageStripSignature = signature;
+
+  const items = imgs.map(tagHtml => {
+    const srcMatch = tagHtml.match(/src="([^"]+)"/);
+    if (!srcMatch) return null;
+    const idMatch = tagHtml.match(/data-id="([^"]+)"/);
+    const assetMatch = tagHtml.match(/data-asset-path="([^"]+)"/);
+    return {
+      src: srcMatch[1],
+      id: idMatch ? idMatch[1] : null,
+      assetPath: assetMatch ? assetMatch[1] : null,
+      tagHtml,
+    };
+  }).filter(Boolean);
+
+  const editorBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorBridge : null;
+  if (editorBridge && typeof editorBridge.syncImageStrip === 'function') {
+    editorBridge.syncImageStrip(items);
+    return;
+  }
 
   const fieldsContainer = document.getElementById('edit-fields-collapsible');
   let imagesRow = document.getElementById('overlay-images-row');
@@ -207,7 +327,7 @@ function syncImageStrip() {
 
   if (!imagesRow || !imagesStrip) return;
 
-  if (!imgs.length) {
+  if (!items.length) {
     imagesRow.style.display = 'none';
     imagesStrip.innerHTML = '';
     return;
@@ -216,24 +336,13 @@ function syncImageStrip() {
   imagesRow.style.display = 'flex';
   imagesStrip.innerHTML = '';
 
-  imgs.forEach(tagHtml => {
-    // Extract src from the img tag
-    const srcMatch = tagHtml.match(/src="([^"]+)"/);
-    if (!srcMatch) return;
-    const src = srcMatch[1];
-    
-    // Extract data-id or data-asset-path if available
-    const idMatch = tagHtml.match(/data-id="([^"]+)"/);
-    const id = idMatch ? idMatch[1] : null;
-    const assetMatch = tagHtml.match(/data-asset-path="([^"]+)"/);
-    const assetPath = assetMatch ? assetMatch[1] : null;
-    
+  items.forEach(item => {
     const wrap = document.createElement('div');
     wrap.className = 'edit-img-thumb-wrap';
 
     const thumb = document.createElement('img');
     thumb.className = 'edit-img-thumb';
-    thumb.src = src;
+    thumb.src = item.src;
     thumb.alt = 'Image';
     thumb.title = (typeof t === 'function' ? t('editor.locateImageTooltip') : null) || 'Scroll to and select image in note';
 
@@ -243,99 +352,18 @@ function syncImageStrip() {
     delBtn.title = (typeof t === 'function' ? t('editor.removeImageTooltip') : null) || 'Remove this image from note';
     delBtn.innerHTML = '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
 
-    const findImageInElement = (container) => {
-      if (!container) return null;
-      if (id) {
-        const byId = container.querySelector(`img[data-id="${id}"]`);
-        if (byId) return byId;
-      }
-      if (assetPath) {
-        const byAsset = container.querySelector(`img[data-asset-path="${assetPath}"]`);
-        if (byAsset) return byAsset;
-      }
-      return Array.from(container.querySelectorAll('img')).find(img => img.src === src || img.getAttribute('src') === src);
-    };
-
     delBtn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-
-      let targetImg = null;
-      let targetEditor = null;
-      if (ta) {
-        targetImg = findImageInElement(ta);
-        if (targetImg) targetEditor = ta;
-      }
-      if (!targetImg && sum) {
-        targetImg = findImageInElement(sum);
-        if (targetImg) targetEditor = sum;
-      }
-
-      if (typeof hideImageActiveOverlay === 'function') {
-        hideImageActiveOverlay();
-      }
-
-      if (targetImg) {
-        const figure = targetImg.closest('.note-image-figure');
-        if (figure) figure.remove();
-        else targetImg.remove();
-        if (targetEditor) {
-          targetEditor.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-      } else {
-        if (typeof _imgTokenMap !== 'undefined') {
-          for (const k in _imgTokenMap) {
-            if (_imgTokenMap[k]?.includes(src) || (id && _imgTokenMap[k]?.includes(id))) {
-              delete _imgTokenMap[k];
-            }
-          }
-        }
-        if (ta && typeof ta.value === 'string') {
-          const regex = new RegExp(`<img[^>]*(${id ? `data-id="${id}"|` : ''}src="${src.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')}")[^>]*>`, 'g');
-          ta.value = ta.value.replace(regex, '');
-          ta.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-      }
-
-      wrap.remove();
-      _lastImageStripSignature = '';
-      syncImageStrip();
+      removeNoteImageFromStrip(item);
     });
-    
+
     thumb.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      
-      let targetImg = null;
-      let targetEditor = null;
-      
-      if (ta) {
-        targetImg = findImageInElement(ta);
-        if (targetImg) targetEditor = ta;
-      }
-      if (!targetImg && sum) {
-        targetImg = findImageInElement(sum);
-        if (targetImg) targetEditor = sum;
-      }
-      
-      if (targetImg && targetEditor) {
-        try {
-          targetImg.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        } catch (err) {
-          targetImg.scrollIntoView();
-        }
-        if (typeof selectEditorImage === 'function') {
-          selectEditorImage(targetImg, targetEditor);
-        }
-      } else {
-        const win = window.open();
-        if (win) {
-          win.document.write(`<img src="${src}" style="max-width:100%;display:block;margin:auto;background:#000;min-height:100vh">`);
-          win.document.title = (typeof t === 'function' ? t('editor.imagePreview') : null) || 'Image preview';
-        }
-      }
+      focusNoteImageFromStrip(item);
     });
-    
+
     wrap.appendChild(thumb);
     wrap.appendChild(delBtn);
     imagesStrip.appendChild(wrap);
@@ -1722,21 +1750,38 @@ window.updateDecisionInFile = async function(notePath, matchText, fields = {}) {
 let currentNestedNotePath = null;
 
 async function openNestedNote(path) {
+  const editorBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorBridge : null;
+  const hasBridge = !!(editorBridge && typeof editorBridge.syncNestedNote === 'function');
   const overlay = document.getElementById('nested-note-overlay');
   const titleEl = document.getElementById('nested-note-title');
   const bodyEl  = document.getElementById('nested-note-body');
-  if (!overlay || !titleEl || !bodyEl) return;
+  if (!hasBridge && (!overlay || !titleEl || !bodyEl)) return;
 
   currentNestedNotePath = path;
-  titleEl.textContent = t('common.loading') || 'Loading…';
-  bodyEl.innerHTML = '';
-  overlay.style.display = 'flex';
-  overlay.classList.add('active');
+  const loadingTitle = t('common.loading') || 'Loading…';
+
+  if (hasBridge) {
+    editorBridge.syncNestedNote({
+      visible: true,
+      loading: true,
+      path,
+      title: loadingTitle,
+      date: '',
+      tags: [],
+      bodyHtml: '',
+    });
+  } else {
+    titleEl.textContent = loadingTitle;
+    bodyEl.innerHTML = '';
+    overlay.style.display = 'flex';
+    overlay.classList.add('active');
+  }
 
   try {
     const html = await StorageAPI.readNoteContent(path);
+    if (currentNestedNotePath !== path) return;
     const parsed = parseNoteHTML(html);
-    
+
     // Resolve any pasted images/tokens
     let finalHTML = parsed.mainHTML || '';
     if (parsed.images) {
@@ -1745,34 +1790,78 @@ async function openNestedNote(path) {
       });
     }
     finalHTML = await resolveNoteImages(finalHTML);
+    if (currentNestedNotePath !== path) return;
 
-    titleEl.textContent = parsed.title || path.split('/').pop();
-    bodyEl.innerHTML = `
-      <div class="nested-note-meta-row" style="margin-bottom: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
-        ${parsed.date ? `<span class="nested-meta-item" style="font-size: 0.8rem; color: var(--text-muted);">📅 ${escH(parsed.date)}</span>` : ''}
-        ${[...(parsed.group_tags||[]), ...(parsed.major_topic_tags||[]), ...(parsed.topic_tags||[])].map(t => {
-          const tc = colorForGroup(t);
-          return `<span class="tag" style="background:${tc.bg};color:${tc.text};font-size: 0.75rem;padding: 2px 6px;border-radius: 4px;">${escH(t)}</span>`;
-        }).join(' ')}
-      </div>
-      <div class="md-preview edit-preview-content">
-        ${finalHTML}
-      </div>
-    `;
-    
-    if (typeof renderLatexInElement === 'function') renderLatexInElement(bodyEl);
-    bodyEl.scrollTop = 0;
+    const noteTitle = parsed.title || path.split('/').pop();
+    const rawTags = [...(parsed.group_tags || []), ...(parsed.major_topic_tags || []), ...(parsed.topic_tags || [])];
+    const tags = rawTags.map(tagLabel => {
+      const tc = colorForGroup(tagLabel);
+      return { label: tagLabel, bg: tc.bg, text: tc.text };
+    });
+
+    if (hasBridge) {
+      editorBridge.syncNestedNote({
+        visible: true,
+        loading: false,
+        path,
+        title: noteTitle,
+        date: parsed.date || '',
+        tags,
+        bodyHtml: finalHTML,
+      });
+    } else {
+      titleEl.textContent = noteTitle;
+      bodyEl.innerHTML = `
+        <div class="nested-note-meta-row" style="margin-bottom: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
+          ${parsed.date ? `<span class="nested-meta-item" style="font-size: 0.8rem; color: var(--text-muted);">📅 ${escH(parsed.date)}</span>` : ''}
+          ${tags.map(tc => `<span class="tag" style="background:${tc.bg};color:${tc.text};font-size: 0.75rem;padding: 2px 6px;border-radius: 4px;">${escH(tc.label)}</span>`).join(' ')}
+        </div>
+        <div class="md-preview edit-preview-content">
+          ${finalHTML}
+        </div>
+      `;
+
+      if (typeof renderLatexInElement === 'function') renderLatexInElement(bodyEl);
+      bodyEl.scrollTop = 0;
+    }
   } catch (e) {
-    titleEl.textContent = t('common.couldNotLoadNote') || 'Error';
-    bodyEl.innerHTML = `<div style="color:red;padding:1rem;">${escH(e.message)}</div>`;
+    if (currentNestedNotePath !== path) return;
+    const errTitle = t('common.couldNotLoadNote') || 'Error';
+    if (hasBridge) {
+      editorBridge.syncNestedNote({
+        visible: true,
+        loading: false,
+        path,
+        title: errTitle,
+        date: '',
+        tags: [],
+        bodyHtml: '',
+        error: e?.message || String(e),
+      });
+    } else {
+      titleEl.textContent = errTitle;
+      bodyEl.innerHTML = `<div style="color:red;padding:1rem;">${escH(e.message)}</div>`;
+    }
   }
 }
 
 function closeNestedNoteOverlay() {
-  const overlay = document.getElementById('nested-note-overlay');
-  if (overlay) {
-    overlay.style.display = 'none';
-    overlay.classList.remove('active');
+  const editorBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorBridge : null;
+  if (editorBridge && typeof editorBridge.syncNestedNote === 'function') {
+    editorBridge.syncNestedNote({
+      visible: false,
+      loading: false,
+      path: null,
+      title: '',
+      tags: [],
+      bodyHtml: '',
+    });
+  } else {
+    const overlay = document.getElementById('nested-note-overlay');
+    if (overlay) {
+      overlay.style.display = 'none';
+      overlay.classList.remove('active');
+    }
   }
   currentNestedNotePath = null;
 }

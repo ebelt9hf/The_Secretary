@@ -1,5 +1,10 @@
 import { useSyncExternalStore } from 'react';
-import type { NoteEditorAiControlsState, NoteEditorHost } from '../types/secretary';
+import type {
+  NestedNoteState,
+  NoteEditorAiControlsState,
+  NoteEditorHost,
+  NoteImageStripItem,
+} from '../types/secretary';
 
 const DEFAULT_AI_CONTROLS: NoteEditorAiControlsState = {
   synced: false,
@@ -7,8 +12,29 @@ const DEFAULT_AI_CONTROLS: NoteEditorAiControlsState = {
   llmEnabled: true,
 };
 
+const DEFAULT_NESTED_NOTE: NestedNoteState = {
+  visible: false,
+  loading: false,
+  path: null,
+  title: '',
+  tags: [],
+  bodyHtml: '',
+};
+
+export interface NoteImageStripState {
+  synced: boolean;
+  items: NoteImageStripItem[];
+}
+
+const DEFAULT_IMAGE_STRIP: NoteImageStripState = {
+  synced: false,
+  items: [],
+};
+
 let currentHost: NoteEditorHost = 'overlay';
 let aiControlsState: NoteEditorAiControlsState = { ...DEFAULT_AI_CONTROLS };
+let nestedNoteState: NestedNoteState = { ...DEFAULT_NESTED_NOTE };
+let imageStripState: NoteImageStripState = { ...DEFAULT_IMAGE_STRIP };
 
 const listeners = new Set<() => void>();
 
@@ -40,9 +66,27 @@ export function setNoteEditorAiControls(next: NoteEditorAiControlsState): void {
   emit();
 }
 
+export function setNestedNoteState(next: NestedNoteState): void {
+  nestedNoteState = {
+    ...next,
+    tags: Array.isArray(next.tags) ? [...next.tags] : [],
+  };
+  emit();
+}
+
+export function setNoteImageStripItems(items: NoteImageStripItem[]): void {
+  imageStripState = {
+    synced: true,
+    items: Array.isArray(items) ? [...items] : [],
+  };
+  emit();
+}
+
 export function resetNoteEditorHostStore(): void {
   currentHost = 'overlay';
   aiControlsState = { ...DEFAULT_AI_CONTROLS };
+  nestedNoteState = { ...DEFAULT_NESTED_NOTE };
+  imageStripState = { ...DEFAULT_IMAGE_STRIP };
   emit();
 }
 
@@ -62,5 +106,21 @@ export function useNoteEditorAiControls(): NoteEditorAiControlsState {
     subscribe,
     () => aiControlsState,
     () => aiControlsState,
+  );
+}
+
+export function useNestedNoteState(): NestedNoteState {
+  return useSyncExternalStore(
+    subscribe,
+    () => nestedNoteState,
+    () => nestedNoteState,
+  );
+}
+
+export function useNoteImageStrip(): NoteImageStripState {
+  return useSyncExternalStore(
+    subscribe,
+    () => imageStripState,
+    () => imageStripState,
   );
 }
