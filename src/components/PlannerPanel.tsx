@@ -2,13 +2,24 @@ import React, { useEffect, useLayoutEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { PortalSlot } from './PortalSlot';
 import { useI18n } from '../bridge/useI18n';
-import type { PlannerShellState } from '../types/secretary';
+import type {
+  PlannerInspectorState,
+  PlannerShellState,
+  PlannerSideTodoItem,
+} from '../types/secretary';
 import {
   setPlannerSideSearchStore,
   setPlannerTabLabelsStore,
+  syncPlannerInspectorStore,
+  syncPlannerNotDoneTodosStore,
   syncPlannerShellStore,
+  syncPlannerUnassignedTodosStore,
+  usePlannerNotDoneTodos,
   usePlannerShellState,
+  usePlannerUnassignedTodos,
 } from '../store/plannerStore';
+import { PlannerSideTodoList } from './planner/PlannerSideTodoList';
+import { PlannerInspector } from './planner/PlannerInspector';
 
 function syncWithFlush(next: PlannerShellState): void {
   try {
@@ -20,14 +31,45 @@ function syncWithFlush(next: PlannerShellState): void {
   }
 }
 
+function syncUnassignedWithFlush(items: PlannerSideTodoItem[]): void {
+  try {
+    flushSync(() => {
+      syncPlannerUnassignedTodosStore(items);
+    });
+  } catch {
+    syncPlannerUnassignedTodosStore(items);
+  }
+}
+
+function syncNotDoneWithFlush(items: PlannerSideTodoItem[]): void {
+  try {
+    flushSync(() => {
+      syncPlannerNotDoneTodosStore(items);
+    });
+  } catch {
+    syncPlannerNotDoneTodosStore(items);
+  }
+}
+
+function syncInspectorWithFlush(next: PlannerInspectorState | null): void {
+  try {
+    flushSync(() => {
+      syncPlannerInspectorStore(next);
+    });
+  } catch {
+    syncPlannerInspectorStore(next);
+  }
+}
+
 /**
  * React Planner Panel shell portaling into #planner-panel.
- * Keeps #planner-week-range-title, #planner-grid-body, #planner-pane-tab-unassigned,
- * #planner-pane-tab-notdone, and #planner-right-sidebar-inspector as clean empty
- * leaf containers for imperatively rendered blocks and cards without DOM collisions.
+ * Renders toolbar controls, side pane task lists, and block inspector while leaving
+ * #planner-week-range-title and #planner-grid-body as clean leaf hosts for calendar blocks.
  */
 export function PlannerPanel(): React.ReactElement {
   const shell = usePlannerShellState();
+  const unassignedTodos = usePlannerUnassignedTodos();
+  const notDoneTodos = usePlannerNotDoneTodos();
   const { t } = useI18n();
 
   useLayoutEffect(() => {
@@ -35,6 +77,9 @@ export function PlannerPanel(): React.ReactElement {
       syncShell: syncWithFlush,
       setTabLabels: setPlannerTabLabelsStore,
       setSideSearchQuery: setPlannerSideSearchStore,
+      syncUnassignedTodos: syncUnassignedWithFlush,
+      syncNotDoneTodos: syncNotDoneWithFlush,
+      syncInspector: syncInspectorWithFlush,
     };
 
     return () => {
@@ -526,17 +571,31 @@ export function PlannerPanel(): React.ReactElement {
                 className={`planner-pane-tab-panel${
                   !shell.hasSelectedBlock && shell.activePaneTab === 'unassigned' ? ' active' : ''
                 }`}
-              />
+              >
+                <PlannerSideTodoList
+                  items={unassignedTodos}
+                  draggable
+                  hideWhenScheduled={false}
+                />
+              </div>
               <div
                 id="planner-pane-tab-notdone"
                 className={`planner-pane-tab-panel${
                   !shell.hasSelectedBlock && shell.activePaneTab === 'notdone' ? ' active' : ''
                 }`}
-              />
+              >
+                <PlannerSideTodoList
+                  items={notDoneTodos}
+                  draggable={false}
+                  hideWhenScheduled
+                />
+              </div>
               <div
                 id="planner-right-sidebar-inspector"
                 className={`planner-pane-tab-panel${shell.hasSelectedBlock ? ' active' : ''}`}
-              />
+              >
+                <PlannerInspector />
+              </div>
             </div>
 
             {!shell.hasSelectedBlock && (

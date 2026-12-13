@@ -992,8 +992,39 @@ function _renderPlannerVirtualizedTodoList(container, todos, options = {}) {
   requestAnimationFrame(renderWindow);
 }
 
+function _buildPlannerSideTodoItem(todo, scheduledTodoIds = null) {
+  const dueInfo = getTodoDueDateInfo(todo);
+  const plannerAssoc = typeof getTodoPlannerAssociations === 'function'
+    ? getTodoPlannerAssociations(todo.id)
+    : { workSessions: [], meetings: [] };
+  const displayTitle = typeof getCleanTaskTitle === 'function'
+    ? getCleanTaskTitle(todo)
+    : (todo.title || todo.id);
+
+  return {
+    id: todo.id,
+    title: displayTitle,
+    quadrant: getTodoQuadrant(todo),
+    isHighPriority: Boolean(todo.isHighPriority),
+    isManagerTask: typeof isAskedByManagerChain === 'function' && isAskedByManagerChain(todo),
+    hasCommitmentRing: plannerAssoc.workSessions.length > 0 || plannerAssoc.meetings.length > 0,
+    isScheduled: scheduledTodoIds ? scheduledTodoIds.has(todo.id) : false,
+    dueDate: dueInfo ? dueInfo.date : undefined,
+    dueBracket: dueInfo ? dueInfo.bracket : undefined,
+    dueUrgencyClass: dueInfo ? dueInfo.urgencyClass : undefined
+  };
+}
+
 // ── Left Sidebar: Unscheduled Todos ──
 function renderUnscheduledTodos(container = null) {
+  const bridge = typeof window !== 'undefined' ? window.__secretaryPlannerBridge : null;
+  if ((!container || container.id === 'planner-pane-tab-unassigned') && bridge && typeof bridge.syncUnassignedTodos === 'function') {
+    const uncompletedTodos = getPlannerUnassignedTodos();
+    const sortedTodos = [...uncompletedTodos].sort(compareTodosByDueDate);
+    bridge.syncUnassignedTodos(sortedTodos.map(todo => _buildPlannerSideTodoItem(todo)));
+    return;
+  }
+
   if (!container) container = document.getElementById('planner-pane-tab-unassigned');
   if (!container) return;
 
@@ -1012,6 +1043,15 @@ function renderUnscheduledTodos(container = null) {
 }
 
 function renderNotDoneTodos(container = null) {
+  const bridge = typeof window !== 'undefined' ? window.__secretaryPlannerBridge : null;
+  if ((!container || container.id === 'planner-pane-tab-notdone') && bridge && typeof bridge.syncNotDoneTodos === 'function') {
+    const allNotDone = getPlannerNotDoneTodos();
+    const scheduledTodoIds = getPlannerActiveScheduledTodoIds();
+    const sortedTodos = [...allNotDone].sort(compareTodosByDueDate);
+    bridge.syncNotDoneTodos(sortedTodos.map(todo => _buildPlannerSideTodoItem(todo, scheduledTodoIds)));
+    return;
+  }
+
   if (!container) container = document.getElementById('planner-pane-tab-notdone');
   if (!container) return;
 
@@ -2530,17 +2570,21 @@ function clickEmptySlot(dateStr, startTime, endTime) {
 
 // ── Right Sidebar: Inspector ──
 function renderPlannerInspector() {
-  const container = document.getElementById('planner-right-sidebar-inspector');
-  if (!container) return;
+  const bridge = typeof window !== 'undefined' ? window.__secretaryPlannerBridge : null;
+  const hasInspectorBridge = Boolean(bridge && typeof bridge.syncInspector === 'function');
+  const container = hasInspectorBridge ? null : document.getElementById('planner-right-sidebar-inspector');
+  if (!hasInspectorBridge && !container) return;
 
   if (!selectedPlannerEventId) {
-    container.innerHTML = `<div class="sidebar-empty">${escH(t('planner.noEventSelected'))}</div>`;
+    if (hasInspectorBridge) bridge.syncInspector(null);
+    else container.innerHTML = `<div class="sidebar-empty">${escH(t('planner.noEventSelected'))}</div>`;
     return;
   }
 
   const event = plannerEvents.find(e => e.id === selectedPlannerEventId);
   if (!event) {
-    container.innerHTML = `<div class="sidebar-empty">${escH(t('planner.noEventSelected'))}</div>`;
+    if (hasInspectorBridge) bridge.syncInspector(null);
+    else container.innerHTML = `<div class="sidebar-empty">${escH(t('planner.noEventSelected'))}</div>`;
     return;
   }
 
@@ -2690,6 +2734,102 @@ function renderPlannerInspector() {
     ...(event.major_topic_tags || []),
     ...(event.topic_tags || [])
   ])].filter(Boolean);
+
+  if (hasInspectorBridge) {
+    const prepRows = prepAssociationEntries.map(prep => ({
+      id: `prep-${prep.id}`,
+      title: prep.title || 'Prep',
+      subtitle: `${prep.date || ''} · ${prep.startTime || ''}-${prep.endTime || ''}`.trim(),
+      rowTitle: t('planner.focusPrepSessionTooltip') || 'Click or double-click to focus preparation session',
+      removeTitle: t('planner.removePreparationSession') || 'Remove preparation session',
+      onClick: () => selectPlannerEventAndFocus(prep.id),
+      onDblClick: () => selectPlannerEventAndFocus(prep.id),
+      onRemove: () => removePlannerInspectorPrepAssociation(event.id, prep.id)
+    }));
+
+    const noteRows = [];
+    if (!effectiveNoteId && !noteAssociationEntries.some(e => e.selected)) {
+      noteRows.push({
+        id: `note-dummy-${event.id}`,
+        title: t('planner.defaultDummyNoteLabel') || 'Create Template Note',
+        subtitle: t('planner.defaultDummyNoteHint') || 'Click here to create now, remove to change',
+        rowTitle: t('planner.defaultDummyNoteHint') || 'Click here to create note template',
+        dummy: true,
+        onClick: () => openNoteForEvent(event),
+        onDblClick: () => openNoteForEvent(event)
+      });
+    }
+    noteAssociationEntries.forEach(entry => {
+      const note = entry.note;
+      noteRows.push({
+        id: `note-${note.id}`,
+        title: note.title || 'Untitled',
+        subtitle: _plannerNoteSubtitle(note, event),
+        selected: !!entry.selected,
+        rowTitle: t('planner.openLinkedNoteTooltip') || 'Click or double-click to open note',
+        removeTitle: t('planner.removeToChange') || 'Remove to change',
+        onClick: () => openPlannerLinkedNote(note.id),
+        onDblClick: () => openPlannerLinkedNote(note.id),
+        onRemove: () => removePlannerInspectorNoteAssociation(event.id, note.id)
+      });
+    });
+
+    const todoRows = [
+      {
+        id: `todo-dummy-${event.id}`,
+        title: t('planner.associateTaskToType', { type: eventTypeLabel }) || `Associate Task to this ${eventTypeLabel}`,
+        subtitle: t('planner.clickHereCreateNow') || 'Click here to create now',
+        rowTitle: t('planner.clickHereCreateNow') || 'Click here to create now',
+        dummy: true,
+        onClick: () => editPlannerEvent(event.id),
+        onDblClick: () => editPlannerEvent(event.id)
+      },
+      ...todoAssociationEntries.map(entry => {
+        const todo = entry.todo;
+        return {
+          id: `todo-${todo.id}`,
+          title: todo.title || todo.id,
+          subtitle: _plannerTodoSubtitle(todo),
+          selected: !!entry.selected,
+          rowTitle: t('todo.openTodoTooltip') || 'Click or double-click to open task',
+          removeTitle: t('planner.removeToChange') || 'Remove to change',
+          onClick: () => openTodoOverlay(todo.id),
+          onDblClick: () => openTodoOverlay(todo.id),
+          onRemove: () => removePlannerInspectorTodoAssociation(event.id, todo.id)
+        };
+      })
+    ];
+
+    bridge.syncInspector({
+      eventId: event.id,
+      eventType: event.type,
+      eventTypeLabel,
+      title: event.title || '',
+      date: event.date || '',
+      endDate: event.endDate || undefined,
+      allDay: Boolean(event.allDay),
+      startTime: event.startTime || '',
+      endTime: event.endTime || '',
+      collaborators: Array.isArray(event.collaborators) ? [...event.collaborators] : [],
+      tags: allInspectorTags,
+      showPrepSection: event.type === 'call' || event.type === 'sync' || prepAssociationEntries.length > 0,
+      prepRows,
+      showNoteSection: plannerEventSupportsNoteAction(event),
+      noteRows,
+      showTodoSection: event.type === 'todo' || todoAssociationEntries.length > 0,
+      todoRows,
+      recurrenceId: event.recurrenceId || undefined,
+      recurrenceChain: chainEvents.map(e => ({
+        id: e.id,
+        date: e.date || '',
+        startTime: e.startTime || '',
+        endTime: e.endTime || '',
+        active: e.id === event.id
+      })),
+      canContinueWork: event.type !== 'ooo'
+    });
+    return;
+  }
 
   container.innerHTML = `
     <div class="planner-todo-section" style="gap: 0.6rem;">

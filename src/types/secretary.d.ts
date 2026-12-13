@@ -389,10 +389,72 @@ export interface PlannerShellState {
   sidePriorityFilter: string;
 }
 
+export interface PlannerSideTodoItem {
+  id: string;
+  title: string;
+  quadrant: 'Q1' | 'Q2' | 'Q3' | 'Q4' | string;
+  isHighPriority: boolean;
+  isManagerTask: boolean;
+  hasCommitmentRing: boolean;
+  isScheduled: boolean;
+  dueDate?: string;
+  dueBracket?: string;
+  dueUrgencyClass?: string;
+}
+
+export interface PlannerInspectorAssocRow {
+  id: string;
+  title: string;
+  subtitle?: string;
+  rowTitle?: string;
+  selected?: boolean;
+  dummy?: boolean;
+  removeTitle?: string;
+  onClick: () => void;
+  onDblClick?: () => void;
+  onRemove?: () => void;
+}
+
+export interface PlannerInspectorRecurrenceChip {
+  id: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  active: boolean;
+}
+
+export interface PlannerInspectorState {
+  eventId: string;
+  eventType: string;
+  eventTypeLabel: string;
+  title: string;
+  date: string;
+  endDate?: string;
+  allDay: boolean;
+  startTime: string;
+  endTime: string;
+  collaborators: string[];
+  tags: string[];
+  noteActionLabel?: string;
+  onOpenNote?: () => void;
+  showPrepSection: boolean;
+  prepRows: PlannerInspectorAssocRow[];
+  showNoteSection: boolean;
+  noteRows: PlannerInspectorAssocRow[];
+  showTodoSection: boolean;
+  todoRows: PlannerInspectorAssocRow[];
+  recurrenceId?: string;
+  recurrenceChain: PlannerInspectorRecurrenceChip[];
+  canContinueWork: boolean;
+}
+
 export interface PlannerBridgeApi {
   syncShell: (state: PlannerShellState) => void;
   setTabLabels: (tabUnassigned: string, tabNotDone: string) => void;
   setSideSearchQuery: (query: string) => void;
+  syncUnassignedTodos: (items: PlannerSideTodoItem[]) => void;
+  syncNotDoneTodos: (items: PlannerSideTodoItem[]) => void;
+  syncInspector: (state: PlannerInspectorState | null) => void;
 }
 
 export type CollabViewMode = 'org' | 'me' | 'registry' | string;
@@ -1069,6 +1131,16 @@ declare global {
     triggerPlannerAutoBalance?: () => Promise<void> | void;
     _plannerOnSideSearchInput?: (val: string) => void;
     _plannerSetSidePriority?: (prio: string) => void;
+    handlePlannerTodoDragStart?: (event: unknown, todoId: string, todoTitle: string) => void;
+    quickScheduleTodo?: (todoId: string, todoTitle: string) => void;
+    openPlanSyncModalForTodo?: (todoId: string) => void;
+    showTodoCardContextMenu?: (event: unknown, todoId: string) => boolean | void;
+    editPlannerEvent?: (eventId: string) => void;
+    schedulePrepForCall?: (eventId: string) => void;
+    selectPlannerEventAndFocus?: (eventId: string) => void;
+    openContinueWorkModal?: (eventId: string) => void;
+    openPlannerSeriesModal?: (recurrenceId: string, initialEventId?: string | null) => void;
+    deletePlannerEvent?: (eventId: string) => Promise<void> | void;
     showBreadcrumbDropdown?: (
       event: { stopPropagation: () => void; currentTarget: HTMLElement | null },
       levelType: 'group' | 'tag' | 'target',

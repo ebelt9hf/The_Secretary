@@ -1,7 +1,11 @@
 import { useSyncExternalStore } from 'react';
-import type { PlannerShellState } from '../types/secretary';
+import type {
+  PlannerInspectorState,
+  PlannerShellState,
+  PlannerSideTodoItem,
+} from '../types/secretary';
 
-const DEFAULT_STATE: PlannerShellState = {
+const DEFAULT_SHELL_STATE: PlannerShellState = {
   viewMode: '3days',
   pendingProposalsCount: 0,
   showPlannerProposals: false,
@@ -23,42 +27,103 @@ const DEFAULT_STATE: PlannerShellState = {
   sidePriorityFilter: 'All',
 };
 
-let state: PlannerShellState = { ...DEFAULT_STATE };
-const listeners = new Set<() => void>();
+let shellState: PlannerShellState = { ...DEFAULT_SHELL_STATE };
+let unassignedTodosState: PlannerSideTodoItem[] = [];
+let notDoneTodosState: PlannerSideTodoItem[] = [];
+let inspectorState: PlannerInspectorState | null = null;
 
-function notify(): void {
+const shellListeners = new Set<() => void>();
+const unassignedListeners = new Set<() => void>();
+const notDoneListeners = new Set<() => void>();
+const inspectorListeners = new Set<() => void>();
+
+function notify(listeners: Set<() => void>): void {
   listeners.forEach((listener) => listener());
 }
 
 export function syncPlannerShellStore(next: PlannerShellState): void {
-  state = { ...next };
-  notify();
+  shellState = { ...next };
+  notify(shellListeners);
 }
 
 export function setPlannerTabLabelsStore(tabUnassigned: string, tabNotDone: string): void {
-  if (state.tabUnassigned === tabUnassigned && state.tabNotDone === tabNotDone) return;
-  state = { ...state, tabUnassigned, tabNotDone };
-  notify();
+  if (shellState.tabUnassigned === tabUnassigned && shellState.tabNotDone === tabNotDone) return;
+  shellState = { ...shellState, tabUnassigned, tabNotDone };
+  notify(shellListeners);
 }
 
 export function setPlannerSideSearchStore(sideSearchQuery: string): void {
-  if (state.sideSearchQuery === sideSearchQuery) return;
-  state = { ...state, sideSearchQuery };
-  notify();
+  if (shellState.sideSearchQuery === sideSearchQuery) return;
+  shellState = { ...shellState, sideSearchQuery };
+  notify(shellListeners);
+}
+
+export function syncPlannerUnassignedTodosStore(items: PlannerSideTodoItem[]): void {
+  unassignedTodosState = Array.isArray(items) ? items : [];
+  notify(unassignedListeners);
+}
+
+export function syncPlannerNotDoneTodosStore(items: PlannerSideTodoItem[]): void {
+  notDoneTodosState = Array.isArray(items) ? items : [];
+  notify(notDoneListeners);
+}
+
+export function syncPlannerInspectorStore(next: PlannerInspectorState | null): void {
+  inspectorState = next;
+  notify(inspectorListeners);
 }
 
 export function resetPlannerStore(): void {
-  state = { ...DEFAULT_STATE };
-  notify();
+  shellState = { ...DEFAULT_SHELL_STATE };
+  unassignedTodosState = [];
+  notDoneTodosState = [];
+  inspectorState = null;
+  notify(shellListeners);
+  notify(unassignedListeners);
+  notify(notDoneListeners);
+  notify(inspectorListeners);
 }
 
 export function usePlannerShellState(): PlannerShellState {
   return useSyncExternalStore(
     (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
+      shellListeners.add(listener);
+      return () => shellListeners.delete(listener);
     },
-    () => state,
-    () => state,
+    () => shellState,
+    () => shellState,
+  );
+}
+
+export function usePlannerUnassignedTodos(): PlannerSideTodoItem[] {
+  return useSyncExternalStore(
+    (listener) => {
+      unassignedListeners.add(listener);
+      return () => unassignedListeners.delete(listener);
+    },
+    () => unassignedTodosState,
+    () => unassignedTodosState,
+  );
+}
+
+export function usePlannerNotDoneTodos(): PlannerSideTodoItem[] {
+  return useSyncExternalStore(
+    (listener) => {
+      notDoneListeners.add(listener);
+      return () => notDoneListeners.delete(listener);
+    },
+    () => notDoneTodosState,
+    () => notDoneTodosState,
+  );
+}
+
+export function usePlannerInspectorState(): PlannerInspectorState | null {
+  return useSyncExternalStore(
+    (listener) => {
+      inspectorListeners.add(listener);
+      return () => inspectorListeners.delete(listener);
+    },
+    () => inspectorState,
+    () => inspectorState,
   );
 }
