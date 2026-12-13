@@ -464,7 +464,21 @@ function showAutocompleteSuggestions(textarea, type, query, startPos, extra = {}
   
   autocompleteItems = items;
   autocompleteSelectedIndex = 0;
-  
+
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.showAutocomplete === 'function') {
+    const staleDom = document.getElementById('editor-autocomplete-list');
+    if (staleDom && !staleDom.dataset?.reactAutocomplete) staleDom.remove();
+    const coords = getCaretCoordinates(textarea, startPos);
+    overlaysBridge.showAutocomplete({
+      items: autocompleteItems.map(i => ({ label: i.label })),
+      selectedIndex: autocompleteSelectedIndex,
+      anchorLeft: coords.left,
+      anchorTop: coords.top,
+    });
+    return;
+  }
+
   let dropdown = document.getElementById('editor-autocomplete-list');
   if (!dropdown) {
     dropdown = document.createElement('div');
@@ -495,6 +509,12 @@ function showAutocompleteSuggestions(textarea, type, query, startPos, extra = {}
 }
 
 function renderAutocompleteDropdown() {
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.updateAutocompleteSelection === 'function') {
+    overlaysBridge.updateAutocompleteSelection(autocompleteSelectedIndex);
+    return;
+  }
+
   const dropdown = document.getElementById('editor-autocomplete-list');
   if (!dropdown) return;
   
@@ -678,8 +698,13 @@ function selectAutocompleteItem(idx) {
 }
 
 function closeAutocomplete() {
-  const dropdown = document.getElementById('editor-autocomplete-list');
-  if (dropdown) dropdown.remove();
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.closeAutocomplete === 'function') {
+    overlaysBridge.closeAutocomplete();
+  } else {
+    const dropdown = document.getElementById('editor-autocomplete-list');
+    if (dropdown) dropdown.remove();
+  }
   
   activeAutocompleteTextarea = null;
   autocompleteStartPos = 0;
@@ -1606,6 +1631,117 @@ window.deleteColleagueEntirelyGlobal = async function(oldName) {
   toast(t('team.deleteSuccessToast', { name: oldName }) || `Colleague ${oldName} deleted entirely.`);
 };
 
+async function _executeCollabMerge(primaryId, primaryName, selectedList, onDismiss) {
+  if (!selectedList || selectedList.length === 0) {
+    await showAlertDialog(t('team.pleaseSelectColleague') || "Please select at least one colleague to merge.");
+    return false;
+  }
+
+  const selectedNames = selectedList.map(c => c.label).join(', ');
+  const confirmed = await showConfirmDialog(
+    t('team.confirmMergePrompt', { names: selectedNames, target: primaryName }) || `Are you sure you want to merge ${selectedNames} into ${primaryName}? This action is permanent.`,
+    { isDanger: true, confirmLabel: t('team.mergeColleague') || "Merge" }
+  );
+  if (!confirmed) return false;
+
+  toast(t('common.processing') || "Processing...");
+  if (typeof onDismiss === 'function') onDismiss();
+
+  let todosChanged = false;
+  let plannerChanged = false;
+
+  for (const item of selectedList) {
+    const sourceId = item.id;
+    const sourceName = item.label;
+
+    if (sourceId === 'me') {
+      await showAlertDialog("Cannot merge 'Me' (current user) into another colleague.");
+      continue;
+    }
+
+    // 1. Rename collaborator key across settings
+    remapCollaboratorKeyAcrossSettings(sourceName, primaryName);
+
+    // 2. Update collaborator mentions in all notes
+    await updateCollaboratorInAllNotes(sourceName, primaryName);
+
+    // 3. Update database: remove source colleague record
+    colleaguesDb.colleagues = colleaguesDb.colleagues.filter(c => c.id !== sourceId);
+
+    // 4. Update team management: if source managed a team, transfer to primary
+    colleaguesDb.teams.forEach(team => {
+      if (team.managerId === sourceId) {
+        if (primaryId && !colleaguesDb.teams.some(other => other.id !== team.id && other.managerId === primaryId)) {
+          team.managerId = primaryId;
+        } else {
+          team.managerId = '';
+        }
+      }
+    });
+
+    // 5. Update tasks in todosManifest
+    if (Array.isArray(todosManifest)) {
+      todosManifest.forEach(todo => {
+        if (!todo || typeof todo !== 'object') return;
+        const ownerId = resolveColleagueId(todo.ownerId || todo.owner || 'me', { allowCreate: false, allowMe: true }) || 'me';
+        if (ownerId === sourceId) {
+          todo.ownerId = primaryId;
+          todo.owner = primaryId === 'me' ? getDefaultMeLabel() : primaryName;
+          todosChanged = true;
+        }
+      });
+    }
+
+    // 6. Update calendar events in plannerEvents
+    if (Array.isArray(plannerEvents)) {
+      plannerEvents.forEach(event => {
+        if (!event || typeof event !== 'object') return;
+        let changed = false;
+        if (Array.isArray(event.collaboratorIds)) {
+          const idx = event.collaboratorIds.indexOf(sourceId);
+          if (idx !== -1) {
+            event.collaboratorIds.splice(idx, 1);
+            if (primaryId !== 'me' && !event.collaboratorIds.includes(primaryId)) {
+              event.collaboratorIds.push(primaryId);
+            }
+            changed = true;
+          }
+        }
+        if (Array.isArray(event.collaborators)) {
+          const idx = event.collaborators.findIndex(c => normalizeCollaboratorKey(c) === normalizeCollaboratorKey(sourceName));
+          if (idx !== -1) {
+            event.collaborators.splice(idx, 1);
+            if (primaryId !== 'me' && !event.collaborators.some(c => normalizeCollaboratorKey(c) === normalizeCollaboratorKey(primaryName))) {
+              event.collaborators.push(primaryName);
+            }
+            changed = true;
+          }
+        }
+        if (changed) plannerChanged = true;
+      });
+    }
+  }
+
+  if (todosChanged && typeof saveTodosManifest === 'function') {
+    await saveTodosManifest();
+  }
+  if (plannerChanged && typeof savePlanner === 'function') {
+    await savePlanner();
+  }
+
+  // 7. Save DB, re-index, and dedupe
+  await saveColleaguesDb();
+  reindexColleaguesDb();
+  await dedupeColleaguesWorkspaceData({ persist: true });
+
+  // 8. Refresh UI
+  closeModal('modal-collab-details');
+  renderTeamPanel();
+  if (typeof renderBoard === 'function') renderBoard();
+  toast(t('team.mergeSuccessToast', { name: primaryName }) || `Successfully merged selected colleagues into ${primaryName}.`);
+  return true;
+}
+
 window.mergeColleagueGlobal = async function(primaryName) {
   const primaryId = resolveColleagueId(primaryName, { allowCreate: false, allowMe: true });
   if (!primaryId) return;
@@ -1616,6 +1752,21 @@ window.mergeColleagueGlobal = async function(primaryName) {
 
   if (candidates.length === 0) {
     await showAlertDialog(t('team.noOtherColleagues') || "There are no other colleagues to merge.");
+    return;
+  }
+
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.openMergeModal === 'function') {
+    overlaysBridge.openMergeModal({
+      primaryName,
+      candidates: candidates.map(c => ({ id: c.id, label: c.label, isMe: c.id === 'me' })),
+      onConfirm: async (selected) => _executeCollabMerge(
+        primaryId,
+        primaryName,
+        selected,
+        () => overlaysBridge.closeMergeModal(),
+      ),
+    });
     return;
   }
 
@@ -1733,113 +1884,8 @@ window.mergeColleagueGlobal = async function(primaryName) {
   mergeBtn.textContent = t('team.mergeColleague') || 'Merge';
   mergeBtn.onclick = async () => {
     const checkedBoxes = Array.from(checkboxContainer.querySelectorAll('input[type="checkbox"]:checked'));
-    if (checkedBoxes.length === 0) {
-      await showAlertDialog(t('team.pleaseSelectColleague') || "Please select at least one colleague to merge.");
-      return;
-    }
-
-    const selectedNames = checkedBoxes.map(cb => cb.dataset.name).join(', ');
-    const confirmed = await showConfirmDialog(
-      t('team.confirmMergePrompt', { names: selectedNames, target: primaryName }) || `Are you sure you want to merge ${selectedNames} into ${primaryName}? This action is permanent.`,
-      { isDanger: true, confirmLabel: t('team.mergeColleague') || "Merge" }
-    );
-    if (!confirmed) return;
-
-    toast(t('common.processing') || "Processing...");
-    overlay.remove();
-
-    let todosChanged = false;
-    let plannerChanged = false;
-
-    for (const cb of checkedBoxes) {
-      const sourceId = cb.value;
-      const sourceName = cb.dataset.name;
-
-      if (sourceId === 'me') {
-        await showAlertDialog("Cannot merge 'Me' (current user) into another colleague.");
-        continue;
-      }
-
-      // 1. Rename collaborator key across settings
-      remapCollaboratorKeyAcrossSettings(sourceName, primaryName);
-
-      // 2. Update collaborator mentions in all notes
-      await updateCollaboratorInAllNotes(sourceName, primaryName);
-
-      // 3. Update database: remove source colleague record
-      colleaguesDb.colleagues = colleaguesDb.colleagues.filter(c => c.id !== sourceId);
-
-      // 4. Update team management: if source managed a team, transfer to primary
-      colleaguesDb.teams.forEach(t => {
-        if (t.managerId === sourceId) {
-          if (primaryId && !colleaguesDb.teams.some(team => team.id !== t.id && team.managerId === primaryId)) {
-            t.managerId = primaryId;
-          } else {
-            t.managerId = '';
-          }
-        }
-      });
-
-      // 5. Update tasks in todosManifest
-      if (Array.isArray(todosManifest)) {
-        todosManifest.forEach(todo => {
-          if (!todo || typeof todo !== 'object') return;
-          const ownerId = resolveColleagueId(todo.ownerId || todo.owner || 'me', { allowCreate: false, allowMe: true }) || 'me';
-          if (ownerId === sourceId) {
-            todo.ownerId = primaryId;
-            todo.owner = primaryId === 'me' ? getDefaultMeLabel() : primaryName;
-            todosChanged = true;
-          }
-        });
-      }
-
-      // 6. Update calendar events in plannerEvents
-      if (Array.isArray(plannerEvents)) {
-        plannerEvents.forEach(event => {
-          if (!event || typeof event !== 'object') return;
-          let changed = false;
-          if (Array.isArray(event.collaboratorIds)) {
-            const idx = event.collaboratorIds.indexOf(sourceId);
-            if (idx !== -1) {
-              event.collaboratorIds.splice(idx, 1);
-              if (primaryId !== 'me' && !event.collaboratorIds.includes(primaryId)) {
-                event.collaboratorIds.push(primaryId);
-              }
-              changed = true;
-            }
-          }
-          if (Array.isArray(event.collaborators)) {
-            const idx = event.collaborators.findIndex(c => normalizeCollaboratorKey(c) === normalizeCollaboratorKey(sourceName));
-            if (idx !== -1) {
-              event.collaborators.splice(idx, 1);
-              if (primaryId !== 'me' && !event.collaborators.some(c => normalizeCollaboratorKey(c) === normalizeCollaboratorKey(primaryName))) {
-                event.collaborators.push(primaryName);
-              }
-              changed = true;
-            }
-          }
-          if (changed) plannerChanged = true;
-        });
-      }
-    }
-
-    if (todosChanged && typeof saveTodosManifest === 'function') {
-      await saveTodosManifest();
-    }
-    if (plannerChanged && typeof savePlanner === 'function') {
-      await savePlanner();
-    }
-
-    // 7. Save DB, re-index, and dedupe
-    await saveColleaguesDb();
-    reindexColleaguesDb();
-    await dedupeColleaguesWorkspaceData({ persist: true });
-
-    // 8. Refresh UI
-    closeModal('modal-collab-details');
-    renderTeamPanel();
-    if (typeof renderBoard === 'function') renderBoard();
-    toast(t('team.mergeSuccessToast', { name: primaryName }) || `Successfully merged selected colleagues into ${primaryName}.`);
+    const selected = checkedBoxes.map(cb => ({ id: cb.value, label: cb.dataset.name }));
+    await _executeCollabMerge(primaryId, primaryName, selected, () => overlay.remove());
   };
   actions.appendChild(mergeBtn);
   box.appendChild(actions);
@@ -1849,6 +1895,12 @@ window.mergeColleagueGlobal = async function(primaryName) {
 };
 
 function showProgressModal(titleText, statusText) {
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.showProgress === 'function') {
+    overlaysBridge.showProgress({ title: titleText, status: statusText, percent: 0 });
+    return document.getElementById('progress-modal-overlay');
+  }
+
   let overlay = document.getElementById('progress-modal-overlay');
   if (!overlay) {
     overlay = document.createElement('div');
@@ -1895,6 +1947,12 @@ function showProgressModal(titleText, statusText) {
 }
 
 function updateProgressModal(statusText, percent) {
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.updateProgress === 'function') {
+    overlaysBridge.updateProgress(statusText, percent);
+    return;
+  }
+
   const status = document.getElementById('progress-modal-status');
   if (status) status.textContent = statusText;
   const bar = document.getElementById('progress-modal-bar');
@@ -1902,6 +1960,12 @@ function updateProgressModal(statusText, percent) {
 }
 
 function hideProgressModal() {
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.hideProgress === 'function') {
+    overlaysBridge.hideProgress();
+    return;
+  }
+
   const overlay = document.getElementById('progress-modal-overlay');
   if (overlay) overlay.remove();
 }
@@ -2029,5 +2093,9 @@ async function updateCollaboratorInAllNotes(oldName, newName) {
     console.error("Error updating collaborators:", err);
     await showAlertDialog(t('team.updateCollaboratorsError', { message: err.message }));
   }
+}
+
+if (typeof window !== 'undefined') {
+  window.selectAutocompleteItem = selectAutocompleteItem;
 }
 

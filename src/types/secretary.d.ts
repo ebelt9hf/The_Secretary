@@ -540,6 +540,46 @@ export interface CollabBridgeApi {
   syncView: (view: CollabViewMode) => HTMLElement | null;
 }
 
+export interface EditorAutocompleteItem {
+  label: string;
+}
+
+export interface EditorAutocompleteState {
+  items: EditorAutocompleteItem[];
+  selectedIndex: number;
+  anchorLeft: number;
+  anchorTop: number;
+}
+
+export interface CollabProgressState {
+  title: string;
+  status: string;
+  percent: number;
+}
+
+export interface CollabMergeCandidate {
+  id: string;
+  label: string;
+  isMe?: boolean;
+}
+
+export interface CollabMergeModalState {
+  primaryName: string;
+  candidates: CollabMergeCandidate[];
+  onConfirm: (selected: CollabMergeCandidate[]) => Promise<boolean | void> | boolean | void;
+}
+
+export interface CollabOverlaysBridgeApi {
+  showAutocomplete: (state: EditorAutocompleteState) => void;
+  updateAutocompleteSelection: (selectedIndex: number) => void;
+  closeAutocomplete: () => void;
+  showProgress: (state: CollabProgressState) => void;
+  updateProgress: (status: string, percent: number) => void;
+  hideProgress: () => void;
+  openMergeModal: (state: CollabMergeModalState) => void;
+  closeMergeModal: () => void;
+}
+
 export type DailyReviewNextMode = 'next' | 'confirmNext' | 'commit' | 'syncing' | 'waiting' | 'closing';
 
 export interface DailyReviewTourStep {
@@ -1792,6 +1832,8 @@ declare global {
     __secretaryAttachContextBridge?: AttachContextBridgeApi;
     __secretaryUncertaintyPopoverBridge?: UncertaintyPopoverBridgeApi;
     __secretaryRefactorModalBridge?: RefactorModalBridgeApi;
+    selectAutocompleteItem?: (idx: number) => void;
+    __secretaryCollabOverlaysBridge?: CollabOverlaysBridgeApi;
     __secretaryInlineCorrectionMenuBridge?: InlineCorrectionMenuBridgeApi;
   }
 }

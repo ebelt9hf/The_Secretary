@@ -12941,6 +12941,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Görseller",
       "uk": "Зображення"
     },
+    "editor.insertAutocompleteTooltip": {
+      "cs": "Vložit vybraný návrh",
+      "de": "Ausgewählten Vorschlag einfügen",
+      "en": "Insert selected suggestion",
+      "es": "Insertar sugerencia seleccionada",
+      "fr": "Insérer la suggestion sélectionnée",
+      "hu": "Kijelölt javaslat beszúrása",
+      "it": "Inserisci il suggerimento selezionato",
+      "nl": "Geselecteerde suggestie invoegen",
+      "pl": "Wstaw wybraną sugestię",
+      "pt": "Inserir sugestão selecionada",
+      "ro": "Inserați sugestia selectată",
+      "ru": "Вставить выбранную подсказку",
+      "sv": "Infoga valt förslag",
+      "tr": "Seçili öneriyi ekle",
+      "uk": "Вставити вибрану підказку"
+    },
     "editor.insertDecisionDesc": {
       "cs": "Zaznamenat architektonické nebo týmové rozhodnutí",
       "de": "Architektur- oder Teamentscheidung festhalten",
@@ -46758,6 +46775,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "her hafta",
       "uk": "щотижня"
     },
+    "team.cancelMergeTooltip": {
+      "cs": "Zrušit sloučení kolegů a zavřít dialog",
+      "de": "Zusammenführung abbrechen und Dialog schließen",
+      "en": "Cancel colleague merge and close dialog",
+      "es": "Cancelar fusión de colegas y cerrar diálogo",
+      "fr": "Annuler la fusion des collègues et fermer la boîte",
+      "hu": "Kollégák egyesítésének megszakítása és ablak bezárása",
+      "it": "Annulla unione colleghi e chiudi finestra",
+      "nl": "Samenvoegen annuleren en venster sluiten",
+      "pl": "Anuluj łączenie współpracowników i zamknij okno",
+      "pt": "Cancelar mesclagem de colegas e fechar diálogo",
+      "ro": "Anulați fuzionarea colegilor și închideți dialogul",
+      "ru": "Отменить объединение коллег и закрыть окно",
+      "sv": "Avbryt sammanslagning av kollegor och stäng dialog",
+      "tr": "Birleştirmeyi iptal et ve pencereyi kapat",
+      "uk": "Скасувати об'єднання колег і закрити вікно"
+    },
     "team.centerMyTeam": {
       "cs": "Můj tým",
       "de": "Mein Team",
@@ -48253,6 +48287,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "Slå samman kollega...",
       "tr": "İş arkadaşını birleştir...",
       "uk": "Об'єднати колегу..."
+    },
+    "team.mergeColleagueTooltip": {
+      "cs": "Sloučit vybrané kolegy do tohoto profilu",
+      "de": "Ausgewählte Kollegen in dieses Profil zusammenführen",
+      "en": "Merge selected colleagues into this profile",
+      "es": "Fusionar los colegas seleccionados en este perfil",
+      "fr": "Fusionner les collègues sélectionnés dans ce profil",
+      "hu": "Kijelölt kollégák egyesítése ebbe a profilba",
+      "it": "Unisci i colleghi selezionati in questo profilo",
+      "nl": "Geselecteerde collega's samenvoegen in dit profiel",
+      "pl": "Połącz wybranych współpracowników z tym profilem",
+      "pt": "Mesclar colegas selecionados neste perfil",
+      "ro": "Fuzionați colegii selectați în acest profil",
+      "ru": "Объединить выбранных коллег в этот профиль",
+      "sv": "Slå samman valda kollegor till denna profil",
+      "tr": "Seçilen iş arkadaşlarını bu profille birleştir",
+      "uk": "Об'єднати вибраних колег у цей профіль"
     },
     "team.mergeIntoDescription": {
       "cs": "Vyberte kolegy, které chcete sloučit do \"{name}\". Všechny jejich úkoly, události plánovače, správa týmu a zmínky o poznámkách budou přemapovány na \"{name}\" a budou smazány.",
