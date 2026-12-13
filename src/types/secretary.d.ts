@@ -945,6 +945,24 @@ export interface PlannerMoreDropdownPayload {
   anchorId?: string;
 }
 
+export interface PlannerContinueWorkSaveValues {
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  linkSameNote: boolean;
+}
+
+export interface PlannerContinueWorkPayload {
+  initialTitle: string;
+  initialDate: string;
+  initialStartTime: string;
+  initialEndTime: string;
+  hasSourceNote: boolean;
+  zIndex?: number;
+  onSave: (values: PlannerContinueWorkSaveValues) => Promise<boolean | void> | boolean | void;
+}
+
 export interface PlannerDialogsBridgeApi {
   showProgress: (payload: PlannerProgressPayload) => void;
   updateProgress: (payload: PlannerProgressUpdatePayload) => void;
@@ -964,6 +982,8 @@ export interface PlannerDialogsBridgeApi {
   closeAutoBalance: () => void;
   toggleMoreDropdown: (payload: PlannerMoreDropdownPayload) => void;
   closeMoreDropdown: () => void;
+  openContinueWork: (payload: PlannerContinueWorkPayload) => void;
+  closeContinueWork: () => void;
 }
 
 export type PlannerContextMenuIcon =

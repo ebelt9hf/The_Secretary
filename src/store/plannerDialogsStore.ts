@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type {
   PlannerAutoBalanceOpenPayload,
+  PlannerContinueWorkPayload,
   PlannerDeleteConfirmResult,
   PlannerMoreDropdownPayload,
   PlannerProgressPayload,
@@ -38,6 +39,7 @@ export interface PlannerDialogsSnapshot {
   shortcutsOpen: boolean;
   autoBalance: (PlannerAutoBalanceOpenPayload & { requestId: number }) | null;
   moreDropdown: (PlannerMoreDropdownPayload & { requestId: number }) | null;
+  continueWork: (PlannerContinueWorkPayload & { requestId: number }) | null;
 }
 
 const DEFAULT_PROGRESS: PlannerProgressState = {
@@ -56,6 +58,7 @@ let snapshot: PlannerDialogsSnapshot = {
   shortcutsOpen: false,
   autoBalance: null,
   moreDropdown: null,
+  continueWork: null,
 };
 
 const listeners = new Set<() => void>();
@@ -247,6 +250,26 @@ export function closePlannerMoreDropdownStore(): void {
   emit();
 }
 
+export function openPlannerContinueWorkStore(payload: PlannerContinueWorkPayload): void {
+  snapshot = {
+    ...snapshot,
+    continueWork: {
+      ...payload,
+      requestId: nextRequestId++,
+    },
+  };
+  emit();
+}
+
+export function closePlannerContinueWorkStore(): void {
+  if (!snapshot.continueWork) return;
+  snapshot = {
+    ...snapshot,
+    continueWork: null,
+  };
+  emit();
+}
+
 export function resetPlannerDialogsStore(): void {
   if (snapshot.scopePrompt) {
     snapshot.scopePrompt.resolve(null);
@@ -261,6 +284,7 @@ export function resetPlannerDialogsStore(): void {
     shortcutsOpen: false,
     autoBalance: null,
     moreDropdown: null,
+    continueWork: null,
   };
   emit();
 }

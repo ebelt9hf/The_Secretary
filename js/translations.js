@@ -23604,6 +23604,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Tarih",
       "uk": "Дата"
     },
+    "planner.dateTooltip": {
+      "cs": "Vyberte datum tohoto bloku",
+      "de": "Datum für diesen Block auswählen",
+      "en": "Select the date for this block",
+      "es": "Seleccionar la fecha de este bloque",
+      "fr": "Sélectionner la date de ce bloc",
+      "hu": "A blokk dátumának kiválasztása",
+      "it": "Seleziona la data per questo blocco",
+      "nl": "Selecteer de datum voor dit blok",
+      "pl": "Wybierz datę dla tego bloku",
+      "pt": "Selecionar a data para este bloco",
+      "ro": "Selectați data pentru acest bloc",
+      "ru": "Выбрать дату для этого блока",
+      "sv": "Välj datum för detta block",
+      "tr": "Bu blok için tarih seçin",
+      "uk": "Виберіть дату для цього блоку"
+    },
     "planner.dayLabel": {
       "cs": "den/dny",
       "de": "Tag(e)",
@@ -24148,6 +24165,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Dur.",
       "uk": "Dur."
     },
+    "planner.durationTooltip": {
+      "cs": "Vyberte dobu trvání tohoto bloku",
+      "de": "Dauer für diesen Block auswählen",
+      "en": "Select duration for this block",
+      "es": "Seleccionar duración para este bloque",
+      "fr": "Sélectionner la durée de ce bloc",
+      "hu": "A blokk időtartamának kiválasztása",
+      "it": "Seleziona la durata per questo blocco",
+      "nl": "Selecteer de duur voor dit blok",
+      "pl": "Wybierz czas trwania dla tego bloku",
+      "pt": "Selecionar duração para este bloco",
+      "ro": "Selectați durata pentru acest bloc",
+      "ru": "Выбрать длительность для этого блока",
+      "sv": "Välj varaktighet för detta block",
+      "tr": "Bu blok için süre seçin",
+      "uk": "Виберіть тривалість для цього блоку"
+    },
     "planner.durationUpdated": {
       "cs": "Délka nastavena na {mins} min",
       "de": "Dauer auf {mins} Min gesetzt",
@@ -24420,6 +24454,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Bu yinelenen seri için son tarihi belirleyin",
       "uk": "Встановити кінцеву дату для цієї повторюваної серії"
     },
+    "planner.endAfterStartError": {
+      "cs": "Čas ukončení musí být po čase zahájení.",
+      "de": "Endzeit muss nach der Startzeit liegen.",
+      "en": "End Time must be after Start Time.",
+      "es": "La hora de fin debe ser posterior a la de inicio.",
+      "fr": "L'heure de fin doit être postérieure à l'heure de début.",
+      "hu": "A befejezésnek a kezdés után kell lennie.",
+      "it": "L'ora di fine deve essere successiva a quella di inizio.",
+      "nl": "Eindtijd moet na de starttijd liggen.",
+      "pl": "Czas zakończenia musi być późniejszy niż czas rozpoczęcia.",
+      "pt": "A hora de término deve ser posterior à hora de início.",
+      "ro": "Ora de sfârșit trebuie să fie după ora de început.",
+      "ru": "Время окончания должно быть позже времени начала.",
+      "sv": "Sluttiden måste vara efter starttiden.",
+      "tr": "Bitiş saati başlangıç saatinden sonra olmalıdır.",
+      "uk": "Час завершення має бути пізнішим за час початку."
+    },
     "planner.endTime": {
       "cs": "Čas ukončení",
       "de": "Endzeit",
@@ -24436,6 +24487,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "Sluttid",
       "tr": "Bitiş Saati",
       "uk": "Час завершення"
+    },
+    "planner.endTimeTooltip": {
+      "cs": "Nastavte čas ukončení tohoto bloku",
+      "de": "Endzeit dieses Blocks festlegen",
+      "en": "Set the end time for this block",
+      "es": "Establecer la hora de fin de este bloque",
+      "fr": "Définir l'heure de fin de ce bloc",
+      "hu": "A blokk befejezési idejének beállítása",
+      "it": "Imposta l'ora di fine per questo blocco",
+      "nl": "Stel de eindtijd van dit blok in",
+      "pl": "Ustaw czas zakończenia tego bloku",
+      "pt": "Definir a hora de término para este bloco",
+      "ro": "Setați ora de sfârșit pentru acest bloc",
+      "ru": "Установить время окончания этого блока",
+      "sv": "Ange sluttid för detta block",
+      "tr": "Bu blok için bitiş saatini ayarlayın",
+      "uk": "Встановити час завершення цього блоку"
     },
     "planner.event": {
       "cs": "Událost",
@@ -24845,6 +24913,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Mevcut haftayı bir ICS dosyasına aktarın",
       "uk": "Експорт поточного тижня у файл ICS"
     },
+    "planner.fillDateTimeError": {
+      "cs": "Vyplňte prosím datum, čas zahájení a čas ukončení.",
+      "de": "Bitte Datum, Startzeit und Endzeit ausfüllen.",
+      "en": "Please fill in Date, Start Time and End Time.",
+      "es": "Complete fecha, hora de inicio y hora de fin.",
+      "fr": "Veuillez renseigner la date, l'heure de début et l'heure de fin.",
+      "hu": "Kérjük, adja meg a dátumot, a kezdési és befejezési időt.",
+      "it": "Inserisci data, ora di inizio e ora di fine.",
+      "nl": "Vul datum, starttijd en eindtijd in.",
+      "pl": "Wypełnij datę, czas rozpoczęcia i czas zakończenia.",
+      "pt": "Preencha a data, hora de início e hora de término.",
+      "ro": "Completați data, ora de început și ora de sfârșit.",
+      "ru": "Пожалуйста, заполните дату, время начала и время окончания.",
+      "sv": "Fyll i datum, starttid och sluttid.",
+      "tr": "Lütfen tarih, başlangıç saati ve bitiş saatini doldurun.",
+      "uk": "Будь ласка, заповніть дату, час початку та час завершення."
+    },
     "planner.filterPriorityAllTooltip": {
       "cs": "Zobrazit všechny úkoly",
       "de": "Alle Aufgaben anzeigen",
@@ -24980,6 +25065,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "Klicka eller dubbelklicka för att fokusera förberedelsesessionen",
       "tr": "Hazırlık oturumuna odaklanmak için tıklayın veya çift tıklayın",
       "uk": "Натисніть або двічі клацніть, щоб перейти до сеансу підготовки"
+    },
+    "planner.followUpPlanned": {
+      "cs": "Navazující relace naplánována",
+      "de": "Folgesitzung eingeplant",
+      "en": "Follow-up session planned",
+      "es": "Sesión de seguimiento programada",
+      "fr": "Session de suivi planifiée",
+      "hu": "Követő munkamenet betervezve",
+      "it": "Sessione di follow-up pianificata",
+      "nl": "Vervolgsessie ingepland",
+      "pl": "Zaplanowano sesję kontynuacji",
+      "pt": "Sessão de acompanhamento planejada",
+      "ro": "Sesiune de continuare planificată",
+      "ru": "Последующая сессия запланирована",
+      "sv": "Uppföljningssession planerad",
+      "tr": "Takip oturumu planlandı",
+      "uk": "Наступний сеанс заплановано"
     },
     "planner.generateNewNote": {
       "cs": "Vygenerovat novou poznámku",
@@ -25388,6 +25490,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "Länka till samma anteckning",
       "tr": "Aynı nota bağla",
       "uk": "Прив'язати до тієї ж нотатки"
+    },
+    "planner.linkSameNoteTooltip": {
+      "cs": "Ponechat navazující relaci propojenou se stejnou poznámkou",
+      "de": "Die Folgesitzung mit derselben Notiz verknüpft lassen",
+      "en": "Keep the follow-up session linked to the same note",
+      "es": "Mantener la sesión de seguimiento vinculada a la misma nota",
+      "fr": "Conserver le lien vers la même note pour cette séance",
+      "hu": "A követő munkamenet kapcsolva tartása ugyanahhoz a jegyzethez",
+      "it": "Mantieni la sessione di follow-up collegata alla stessa nota",
+      "nl": "Houd de vervolgsessie gekoppeld aan dezelfde notitie",
+      "pl": "Zachowaj powiązanie kolejnej sesji z tą samą notatką",
+      "pt": "Manter a sessão de acompanhamento vinculada à mesma nota",
+      "ro": "Păstrați sesiunea următoare conectată la aceeași notă",
+      "ru": "Оставить последующую сессию связанной с той же заметкой",
+      "sv": "Behåll uppföljningssessionen länkad till samma anteckning",
+      "tr": "Takip oturumunu aynı nota bağlı tut",
+      "uk": "Залишити наступний сеанс пов'язаним із тією ж нотаткою"
     },
     "planner.linkedNote": {
       "cs": "Linked Poznámka",
@@ -28823,6 +28942,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Başlangıç Saati",
       "uk": "Час початку"
     },
+    "planner.startTimeTooltip": {
+      "cs": "Nastavte čas zahájení tohoto bloku",
+      "de": "Startzeit dieses Blocks festlegen",
+      "en": "Set the start time for this block",
+      "es": "Establecer la hora de inicio de este bloque",
+      "fr": "Définir l'heure de début de ce bloc",
+      "hu": "A blokk kezdési idejének beállítása",
+      "it": "Imposta l'ora di inizio per questo blocco",
+      "nl": "Stel de starttijd van dit blok in",
+      "pl": "Ustaw czas rozpoczęcia tego bloku",
+      "pt": "Definir a hora de início para este bloco",
+      "ro": "Setați ora de început pentru acest bloc",
+      "ru": "Установить время начала этого блока",
+      "sv": "Ange starttid för detta block",
+      "tr": "Bu blok için başlangıç saatini ayarlayın",
+      "uk": "Встановити час початку цього блоку"
+    },
     "planner.statusCollabsCustom": {
       "cs": "Upravení účastníci",
       "de": "Geänderte Teilnehmer",
@@ -29077,6 +29213,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "Titel",
       "tr": "Başlık",
       "uk": "Заголовок"
+    },
+    "planner.titleTooltip": {
+      "cs": "Zadejte název tohoto naplánovaného bloku",
+      "de": "Titel für diesen geplanten Block eingeben",
+      "en": "Enter title for this scheduled block",
+      "es": "Ingrese el título de este bloque programado",
+      "fr": "Saisir le titre de ce bloc planifié",
+      "hu": "Adja meg az ütemezett blokk címét",
+      "it": "Inserisci il titolo per questo blocco pianificato",
+      "nl": "Voer een titel in voor dit geplande blok",
+      "pl": "Wpisz tytuł tego zaplanowanego bloku",
+      "pt": "Digite o título para este bloco agendado",
+      "ro": "Introduceți titlul pentru acest bloc programat",
+      "ru": "Введите название для этого запланированного блока",
+      "sv": "Ange titel för detta schemalagda block",
+      "tr": "Bu planlanan blok için başlık girin",
+      "uk": "Введіть назву для цього запланованого блоку"
     },
     "planner.titleAndType": {
       "cs": "Název a typ",

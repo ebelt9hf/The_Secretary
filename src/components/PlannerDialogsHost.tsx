@@ -7,10 +7,12 @@ import { ModalHeader } from './ui/ModalPrimitives';
 import { ModalBody, ModalFooter } from './ui/Modal';
 import {
   closePlannerAutoBalanceStore,
+  closePlannerContinueWorkStore,
   closePlannerMoreDropdownStore,
   closePlannerShortcutsModalStore,
   hidePlannerProgressDialogStore,
   openPlannerAutoBalanceStore,
+  openPlannerContinueWorkStore,
   openPlannerDeleteConfirmStore,
   openPlannerScopePromptStore,
   openPlannerShortcutsModalStore,
@@ -24,6 +26,7 @@ import {
   usePlannerDialogsState,
 } from '../store/plannerDialogsStore';
 import { PlannerAutoBalanceModal } from './planner/PlannerAutoBalanceModal';
+import { PlannerContinueWorkModal } from './planner/PlannerContinueWorkModal';
 import { PlannerMoreDropdown } from './planner/PlannerMoreDropdown';
 import type { PlannerScopeChoice } from '../types/secretary';
 
@@ -322,6 +325,8 @@ export function PlannerDialogsHost(): React.ReactElement | null {
       closeAutoBalance: closePlannerAutoBalanceStore,
       toggleMoreDropdown: togglePlannerMoreDropdownStore,
       closeMoreDropdown: closePlannerMoreDropdownStore,
+      openContinueWork: openPlannerContinueWorkStore,
+      closeContinueWork: closePlannerContinueWorkStore,
     };
 
     return () => {
@@ -339,7 +344,8 @@ export function PlannerDialogsHost(): React.ReactElement | null {
     Boolean(state.deleteConfirm) ||
     state.shortcutsOpen ||
     Boolean(state.autoBalance) ||
-    Boolean(state.moreDropdown);
+    Boolean(state.moreDropdown) ||
+    Boolean(state.continueWork);
 
   if (!hasAny) {
     return null;
@@ -404,6 +410,13 @@ export function PlannerDialogsHost(): React.ReactElement | null {
         <PlannerMoreDropdown
           dropdown={state.moreDropdown}
           onClose={closePlannerMoreDropdownStore}
+        />
+      ) : null}
+      {state.continueWork ? (
+        <PlannerContinueWorkModal
+          key={state.continueWork.requestId}
+          payload={state.continueWork}
+          onClose={closePlannerContinueWorkStore}
         />
       ) : null}
     </>,

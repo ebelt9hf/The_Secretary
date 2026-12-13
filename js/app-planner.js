@@ -9871,6 +9871,45 @@ function showScopePromptDialog(title, message, isDelete = false) {
 }
 
 // ── Continue Work Feature ──
+async function _saveContinueWorkFollowUp(sourceEvent, { title, date, startTime, endTime, linkNote }) {
+  if (!date || !startTime || !endTime) {
+    throw new Error(t('planner.fillDateTimeError') || 'Please fill in Date, Start Time and End Time.');
+  }
+  if (timeToMinutes(endTime) <= timeToMinutes(startTime)) {
+    throw new Error(t('planner.endAfterStartError') || 'End Time must be after Start Time.');
+  }
+
+  let recurrenceId = sourceEvent.recurrenceId;
+  if (!recurrenceId) {
+    recurrenceId = 'rec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+    sourceEvent.recurrenceId = recurrenceId;
+  }
+
+  const noteId = linkNote ? sourceEvent.noteId : '';
+  const newEvent = {
+    id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '-cont',
+    type: sourceEvent.type,
+    title: title || sourceEvent.title,
+    date,
+    startTime,
+    endTime,
+    noteId,
+    todoId: sourceEvent.todoId || '',
+    prepForEventId: sourceEvent.prepForEventId || '',
+    group_tags: [...(sourceEvent.group_tags || [])],
+    major_topic_tags: [...(sourceEvent.major_topic_tags || [])],
+    topic_tags: [...(sourceEvent.topic_tags || [])],
+    extra_tags: [...(sourceEvent.extra_tags || [])],
+    recurrenceId
+  };
+
+  plannerEvents.push(newEvent);
+  await savePlanner();
+  selectPlannerEventAndFocus(newEvent.id);
+  toast(t('planner.followUpPlanned') || 'Follow-up session planned');
+  return true;
+}
+
 function openContinueWorkModal(sourceEventId) {
   const sourceEvent = plannerEvents.find(e => e.id === sourceEventId);
   if (!sourceEvent) return;
@@ -9879,6 +9918,27 @@ function openContinueWorkModal(sourceEventId) {
   const nextDay = new Date(srcDate);
   nextDay.setDate(srcDate.getDate() + 1);
   const dateStr = formatLocalDateValue(nextDay);
+
+  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
+  if (dialogsBridge && typeof dialogsBridge.openContinueWork === 'function') {
+    const todoOverlay = document.getElementById('todo-edit-overlay');
+    const drOverlay = document.getElementById('daily-review-overlay');
+    let zIndex = 2100;
+    if (todoOverlay && todoOverlay.style.display !== 'none') zIndex = 3000;
+    else if (drOverlay && drOverlay.style.display !== 'none') zIndex = 10000;
+
+    dialogsBridge.openContinueWork({
+      initialTitle: sourceEvent.title || '',
+      initialDate: dateStr,
+      initialStartTime: sourceEvent.startTime || '',
+      initialEndTime: sourceEvent.endTime || '',
+      hasSourceNote: Boolean(sourceEvent.noteId),
+      zIndex,
+      onSave: ({ title, date, startTime, endTime, linkSameNote }) =>
+        _saveContinueWorkFollowUp(sourceEvent, { title, date, startTime, endTime, linkNote: linkSameNote })
+    });
+    return;
+  }
 
   const modalHtml = `
     <div class="form-field">
@@ -9895,7 +9955,7 @@ function openContinueWorkModal(sourceEventId) {
         <input type="time" id="cw-start-time" value="${sourceEvent.startTime}" oninput="_cwSyncDuration()">
       </div>
       <div class="form-field" style="flex:1;min-width:80px">
-        <label for="cw-duration">Duration</label>
+        <label for="cw-duration">${escH(t('common.duration') || 'Duration')}</label>
         <select id="cw-duration" oninput="_cwSyncEndFromDuration()">
           <option value="15" ${_calcDurationMins(sourceEvent.startTime, sourceEvent.endTime) === 15 ? 'selected' : ''}>15 min</option>
           <option value="30" ${_calcDurationMins(sourceEvent.startTime, sourceEvent.endTime) === 30 ? 'selected' : ''}>30 min</option>
@@ -9928,47 +9988,8 @@ function openContinueWorkModal(sourceEventId) {
       const date = document.getElementById('cw-date')?.value || '';
       const startTime = document.getElementById('cw-start-time')?.value || '';
       const endTime = document.getElementById('cw-end-time')?.value || '';
-
-      if (!date || !startTime || !endTime) {
-        throw new Error('Please fill in Date, Start Time and End Time.');
-      }
-      if (timeToMinutes(endTime) <= timeToMinutes(startTime)) {
-        throw new Error('End Time must be after Start Time.');
-      }
-
-      let recurrenceId = sourceEvent.recurrenceId;
-      if (!recurrenceId) {
-        recurrenceId = 'rec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
-        sourceEvent.recurrenceId = recurrenceId;
-      }
-
       const linkNote = document.getElementById('cw-link-note')?.checked;
-      const noteId = linkNote ? sourceEvent.noteId : '';
-
-      const newEvent = {
-        id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '-cont',
-        type: sourceEvent.type,
-        title: title,
-        date: date,
-        startTime: startTime,
-        endTime: endTime,
-        noteId: noteId,
-        todoId: sourceEvent.todoId || '',
-        prepForEventId: sourceEvent.prepForEventId || '',
-        group_tags: [...(sourceEvent.group_tags || [])],
-        major_topic_tags: [...(sourceEvent.major_topic_tags || [])],
-        topic_tags: [...(sourceEvent.topic_tags || [])],
-        extra_tags: [...(sourceEvent.extra_tags || [])],
-        recurrenceId: recurrenceId
-      };
-
-      plannerEvents.push(newEvent);
-      await savePlanner();
-
-      selectPlannerEventAndFocus(newEvent.id);
-
-      toast('Follow-up session planned');
-      return true;
+      return _saveContinueWorkFollowUp(sourceEvent, { title, date, startTime, endTime, linkNote });
     }
   );
 
