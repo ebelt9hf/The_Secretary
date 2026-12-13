@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react';
-import type { PrefsTabId } from '../types/secretary';
+import type { AiConnectionTestState, PrefsTabId } from '../types/secretary';
 
 let activePrefsTab: PrefsTabId = 'general';
+let aiTestState: AiConnectionTestState = { status: 'idle' };
+let discoveredAiModels: string[] | null = null;
 const listeners = new Set<() => void>();
 
 function notify(): void {
@@ -14,8 +16,26 @@ export function setActivePrefsTabStore(tabId: PrefsTabId): void {
   notify();
 }
 
+export function setAiConnectionTestState(next: AiConnectionTestState): void {
+  aiTestState = { ...next };
+  notify();
+}
+
+export function setDiscoveredAiModels(models: string[] | null): void {
+  discoveredAiModels = Array.isArray(models) && models.length > 0 ? [...models] : null;
+  notify();
+}
+
+export function clearDiscoveredAiModels(): void {
+  if (discoveredAiModels === null) return;
+  discoveredAiModels = null;
+  notify();
+}
+
 export function resetPrefsStore(): void {
   activePrefsTab = 'general';
+  aiTestState = { status: 'idle' };
+  discoveredAiModels = null;
   notify();
 }
 
@@ -27,5 +47,27 @@ export function useActivePrefsTab(): PrefsTabId {
     },
     () => activePrefsTab,
     () => activePrefsTab,
+  );
+}
+
+export function useAiConnectionTestState(): AiConnectionTestState {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => aiTestState,
+    () => aiTestState,
+  );
+}
+
+export function useDiscoveredAiModels(): string[] | null {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => discoveredAiModels,
+    () => discoveredAiModels,
   );
 }

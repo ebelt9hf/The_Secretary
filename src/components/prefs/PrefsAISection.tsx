@@ -1,9 +1,23 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
-import { CopyIcon, ExternalLinkIcon, ZapIcon } from '../ui/Icons';
+import {
+  CheckIcon,
+  CloseIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  InfoCircleIcon,
+  ZapIcon,
+} from '../ui/Icons';
 import { PasswordField } from '../ui/ModalPrimitives';
 import { initHiddenDisplay, initReadOnly, initTextOnce } from '../ui/imperativeRefs';
 import { PrefsSection } from '../ui/PrefsPrimitives';
+import {
+  clearDiscoveredAiModels,
+  setAiConnectionTestState,
+  setDiscoveredAiModels,
+  useAiConnectionTestState,
+  useDiscoveredAiModels,
+} from '../../store/prefsStore';
 
 /**
  * Preferences AI Assistant section (`#prefs-sec-ai`):
@@ -12,6 +26,70 @@ import { PrefsSection } from '../ui/PrefsPrimitives';
  */
 export function PrefsAISection(): React.ReactElement {
   const { t } = useI18n();
+  const aiTestState = useAiConnectionTestState();
+  const discoveredModels = useDiscoveredAiModels();
+  const [copiedError, setCopiedError] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    window.__secretaryPrefsAiBridge = {
+      setTestState: setAiConnectionTestState,
+      setDiscoveredModels: setDiscoveredAiModels,
+      clearDiscoveredModels: clearDiscoveredAiModels,
+    };
+
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+      delete window.__secretaryPrefsAiBridge;
+    };
+  }, []);
+
+  useEffect(() => {
+    setCopiedError(false);
+  }, [aiTestState]);
+
+  const handleSelectDiscoveredModel = (modelName: string): void => {
+    const input = document.getElementById('prefs-ai-model') as HTMLInputElement | null;
+    if (input) {
+      input.value = modelName;
+      window.prefsAiSettingChanged?.();
+    }
+    clearDiscoveredAiModels();
+  };
+
+  const handleCopyTestError = (): void => {
+    const details = aiTestState.errorDetails || '';
+    if (!details) return;
+    navigator.clipboard
+      ?.writeText(details)
+      .then(() => {
+        window.toast?.(t('llm.errorCopied', 'Error copied to clipboard!'));
+        setCopiedError(true);
+        if (copyTimerRef.current !== null) {
+          window.clearTimeout(copyTimerRef.current);
+        }
+        copyTimerRef.current = window.setTimeout(() => {
+          copyTimerRef.current = null;
+          setCopiedError(false);
+        }, 2000);
+      })
+      .catch(() => {
+        window.toast?.(t('llm.errorCopied', 'Error copied to clipboard!'));
+      });
+  };
+
+  const isTesting = aiTestState.status === 'testing';
+  const statusBadgeClass =
+    aiTestState.status === 'testing'
+      ? 'prefs-ai-status-badge prefs-ai-status-badge--testing'
+      : aiTestState.status === 'success'
+        ? 'prefs-ai-status-badge prefs-ai-status-badge--success'
+        : aiTestState.status === 'error'
+          ? 'prefs-ai-status-badge prefs-ai-status-badge--error'
+          : 'setup-wizard-test-badge';
 
   return (
     <PrefsSection id="prefs-sec-ai" title={t('prefs.tabAi', 'AI Assistant')} titleI18n="prefs.tabAi">
@@ -128,8 +206,8 @@ export function PrefsAISection(): React.ReactElement {
             </div>
             <div
               id="prefs-ai-model-list"
-              ref={initHiddenDisplay}
               style={{
+                display: discoveredModels && discoveredModels.length > 0 ? 'block' : 'none',
                 marginTop: '4px',
                 maxHeight: '100px',
                 overflowY: 'auto',
@@ -138,7 +216,34 @@ export function PrefsAISection(): React.ReactElement {
                 padding: '4px',
                 background: 'var(--card-bg-alt)',
               }}
-            />
+            >
+              {discoveredModels?.map((modelName) => (
+                <button
+                  key={modelName}
+                  type="button"
+                  className="prefs-ai-discovered-model-item"
+                  onClick={() => handleSelectDiscoveredModel(modelName)}
+                  title={t(
+                    'setupWizard.selectDiscoveredModelTooltip',
+                    'Use discovered model {model}',
+                  ).replace('{model}', modelName)}
+                  style={{
+                    display: 'block',
+                    width: '100%',
+                    textAlign: 'left',
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'inherit',
+                    padding: '3px 6px',
+                    cursor: 'pointer',
+                    fontSize: '0.78rem',
+                    borderRadius: '3px',
+                  }}
+                >
+                  {modelName}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -167,28 +272,125 @@ export function PrefsAISection(): React.ReactElement {
             type="button"
             id="btn-test-ai-connection"
             className="setup-wizard-btn setup-wizard-btn-test"
+            disabled={isTesting}
             onClick={() => window.testLocalLLMConnection?.()}
             title={t(
               'setupWizard.testConnectionTooltip',
               'Send a ping request to check if Secretary can communicate with the AI endpoint',
             )}
           >
-            <ZapIcon size={13} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
-            <span data-i18n="setupWizard.testConnectionBtn">
-              {t('setupWizard.testConnectionBtn', 'Test Connection')}
-            </span>
+            {isTesting ? (
+              <span>{t('llm.testStatusTesting', 'Testing...')}</span>
+            ) : (
+              <>
+                <ZapIcon size={13} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
+                <span data-i18n="setupWizard.testConnectionBtn">
+                  {t('setupWizard.testConnectionBtn', 'Test Connection')}
+                </span>
+              </>
+            )}
           </button>
           <span
             id="prefs-ai-test-status"
-            ref={initHiddenDisplay}
-            className="setup-wizard-test-badge"
-          />
+            className={statusBadgeClass}
+            style={{ display: aiTestState.status === 'idle' ? 'none' : undefined }}
+          >
+            {aiTestState.status === 'testing' && t('llm.testStatusTesting', 'Testing...')}
+            {aiTestState.status === 'success' && (
+              <>
+                <CheckIcon size={12} style={{ marginRight: '4px' }} />
+                {t('llm.connectionOkMs', 'OK in {ms} ms').replace(
+                  '{ms}',
+                  String(aiTestState.elapsedMs ?? 0),
+                )}
+              </>
+            )}
+            {aiTestState.status === 'error' && (
+              <>
+                <CloseIcon size={12} style={{ marginRight: '4px' }} />
+                {t('llm.testStatusFailed', 'Connection failed')}
+              </>
+            )}
+          </span>
         </div>
         <div
           id="prefs-ai-test-result"
-          ref={initHiddenDisplay}
-          style={{ width: '100%', marginTop: '0.5rem' }}
-        />
+          style={{
+            display:
+              aiTestState.status === 'success' || aiTestState.status === 'error' ? 'block' : 'none',
+            width: '100%',
+            marginTop: '0.5rem',
+          }}
+        >
+          {aiTestState.status === 'success' && (
+            <div className="prefs-ai-test-card prefs-ai-test-card--success">
+              <div className="prefs-ai-test-card-header">
+                <div className="prefs-ai-test-card-title">
+                  <CheckIcon size={14} />
+                  <span>{t('llm.testSuccessTitle', 'Connection Successful')}</span>
+                </div>
+                <span className="prefs-ai-test-card-badge">{aiTestState.elapsedMs ?? 0} ms</span>
+              </div>
+              <div className="prefs-ai-test-card-grid">
+                <span className="grid-label">{t('llm.testEndpoint', 'Endpoint')}:</span>
+                <span className="grid-value">{aiTestState.endpoint || '-'}</span>
+                <span className="grid-label">{t('llm.testModel', 'Model')}:</span>
+                <span className="grid-value">{aiTestState.model || '-'}</span>
+                <span className="grid-label">{t('llm.testProvider', 'Provider')}:</span>
+                <span className="grid-value">{aiTestState.provider || '-'}</span>
+                {aiTestState.reply ? (
+                  <>
+                    <span className="grid-label">{t('llm.testReply', 'Response')}:</span>
+                    <span className="grid-value">"{aiTestState.reply.slice(0, 150)}"</span>
+                  </>
+                ) : null}
+              </div>
+            </div>
+          )}
+          {aiTestState.status === 'error' && (
+            <div className="prefs-ai-test-card prefs-ai-test-card--error">
+              <div className="prefs-ai-test-card-header">
+                <div className="prefs-ai-test-card-title">
+                  <CloseIcon size={14} />
+                  <span>{t('llm.testFailedTitle', 'Connection Error')}</span>
+                </div>
+                {aiTestState.httpStatus ? (
+                  <span className="prefs-ai-test-card-badge">HTTP {String(aiTestState.httpStatus)}</span>
+                ) : null}
+              </div>
+              <div className="prefs-ai-test-error-box">{aiTestState.errorMsg || ''}</div>
+              <div className="prefs-ai-test-card-grid">
+                <span className="grid-label">{t('llm.testEndpoint', 'Endpoint')}:</span>
+                <span className="grid-value">{aiTestState.endpoint || '-'}</span>
+                <span className="grid-label">{t('llm.testModel', 'Model')}:</span>
+                <span className="grid-value">{aiTestState.model || '-'}</span>
+              </div>
+              {aiTestState.suggestionText ? (
+                <div className="prefs-ai-test-suggestion">
+                  <InfoCircleIcon size={14} />
+                  <div>
+                    <strong>{t('llm.suggestion', 'Suggestion')}:</strong> {aiTestState.suggestionText}
+                  </div>
+                </div>
+              ) : null}
+              <div className="prefs-ai-test-card-actions">
+                <button
+                  type="button"
+                  className="btn"
+                  id="btn-copy-ai-test-error"
+                  onClick={handleCopyTestError}
+                  title={t('llm.copyErrorTooltip', 'Copy error message and details to clipboard')}
+                  style={{ padding: '.25rem .6rem', fontSize: '.74rem' }}
+                >
+                  {copiedError ? <CheckIcon size={12} /> : <CopyIcon size={12} />}{' '}
+                  {copiedError
+                    ? t('llm.errorCopied', 'Copied')
+                    : t('llm.copyError', 'Copy error details')}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Advanced AI Settings */}

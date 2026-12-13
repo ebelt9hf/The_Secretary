@@ -1,6 +1,62 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { useNoteEditorAiControls } from '../../store/noteEditorHostStore';
 import { initContentEditableTrue, initHiddenDisplay } from './noteEditorCallbacks';
+
+function AiActionSpinner(): React.ReactElement {
+  return (
+    <span
+      className="spinner"
+      style={{
+        display: 'inline-block',
+        width: '12px',
+        height: '12px',
+        border: '2px solid currentColor',
+        borderRightColor: 'transparent',
+        borderRadius: '50%',
+        animation: 'spin 0.8s linear infinite',
+        marginRight: '4px',
+      }}
+      aria-hidden="true"
+    />
+  );
+}
+
+function AiZapSvg(): React.ReactElement {
+  return (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+    </svg>
+  );
+}
+
+function AiSparklesSvg(): React.ReactElement {
+  return (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
+    </svg>
+  );
+}
 
 /**
  * Note Summary & Body Editor Surface (`#edit-body`).
@@ -9,6 +65,7 @@ import { initContentEditableTrue, initHiddenDisplay } from './noteEditorCallback
  */
 export function NoteEditorBody(): React.ReactElement {
   const { t } = useI18n();
+  const aiControls = useNoteEditorAiControls();
 
   const bodyPlaceholderAttr = {
     placeholder: t(
@@ -16,6 +73,86 @@ export function NoteEditorBody(): React.ReactElement {
       'Type your note content here...\n\nPaste images with Ctrl+V',
     ),
   } as React.HTMLAttributes<HTMLDivElement>;
+
+  const isSynced = aiControls.synced;
+  const aiEnabled = !isSynced || aiControls.llmEnabled;
+  const actionState = isSynced ? aiControls.actionState : 'idle';
+
+  const summaryDisabled = isSynced && (!aiEnabled || actionState !== 'idle');
+  const summaryLabel = !isSynced
+    ? 'AI'
+    : actionState === 'analyzing'
+      ? t('editor.aiSummaryQueued', 'Queued...')
+      : actionState === 'summarizing'
+        ? t('editor.aiSummaryGenerating', 'Generating...')
+        : t('editor.aiSummaryShort', 'AI');
+  const summaryTitle = !isSynced || !aiEnabled || actionState === 'idle'
+    ? t('editor.aiSummaryTooltip', 'Generate summary with AI')
+    : actionState === 'analyzing'
+      ? t('editor.aiSummaryQueuedTooltip', 'Summary will automatically generate after verification completes')
+      : actionState === 'summarizing'
+        ? t('editor.aiSummaryGeneratingTooltip', 'Generating meeting summary with AI...')
+        : t('editor.aiSummaryDisabledDuringRefactor', 'Disabled during note refactoring');
+
+  const analyzeDisabled = isSynced && aiEnabled && actionState !== 'idle';
+  const analyzeLabel = !isSynced
+    ? t('editor.aiCheck', 'AI Check')
+    : !aiEnabled
+      ? t('llm.enableButton', 'Enable AI')
+      : actionState === 'analyzing'
+        ? t('llm.analyzingButton', 'Analyzing...')
+        : t('editor.aiCheck', 'AI Check');
+  const analyzeTitle = !isSynced
+    ? t(
+        'editor.aiCheckTooltip',
+        'Check grammar, typos, and extract tasks & decisions without altering the note structure',
+      )
+    : !aiEnabled
+      ? t('llm.enableButtonTitle', 'Enable local LLM first')
+      : actionState === 'analyzing'
+        ? t('editor.aiCheckInProgressTooltip', 'AI note verification in progress...')
+        : actionState === 'summarizing'
+          ? t('editor.aiAnalyzeDisabledDuringSummary', 'Disabled during summary generation')
+          : actionState === 'refactoring'
+            ? t('editor.aiAnalyzeDisabledDuringRefactor', 'Disabled during note refactoring')
+            : t(
+                'editor.aiCheckTooltip',
+                'Check grammar, typos, and extract tasks & decisions without altering the note structure',
+              );
+
+  const refactorDisabled = isSynced && aiEnabled && actionState !== 'idle';
+  const refactorLabel = !isSynced || actionState !== 'refactoring'
+    ? t('editor.aiRefactorNote', 'Perfect Note')
+    : t('refactor.refactoringInProgress', 'Refactoring...');
+  const refactorTitle = !isSynced
+    ? t(
+        'editor.aiRefactorTooltip',
+        'Refactor into a perfectly structured note with A/B proposals, rich formatting, and clarification questions',
+      )
+    : actionState === 'analyzing'
+      ? t('editor.aiRefactorDisabledDuringCheck', 'Disabled during note verification')
+      : actionState === 'summarizing'
+        ? t('editor.aiRefactorDisabledDuringSummary', 'Disabled during summary generation')
+        : actionState === 'refactoring'
+          ? t('refactor.refactoringInProgressTooltip', 'Refactoring note with AI...')
+          : t(
+              'editor.aiRefactorTooltip',
+              'Refactor into a perfectly structured note with A/B proposals, rich formatting, and clarification questions',
+            );
+
+  const handleAnalyzeClick = async (): Promise<void> => {
+    if (isSynced && !aiEnabled) {
+      if (typeof window.toggleAiFeatureEnabled === 'function') {
+        await window.toggleAiFeatureEnabled();
+        window.syncAiEditorButtonState?.();
+        window.updateLLMToolbarVisibility?.();
+        return;
+      }
+      window.toast?.(t('llm.enableInPreferencesFirst', 'Enable Local LLM in Preferences first.'), true);
+      return;
+    }
+    window.analyzeCurrentNoteWithLLM?.();
+  };
 
   return (
     <div className="edit-body" id="edit-body">
@@ -30,24 +167,30 @@ export function NoteEditorBody(): React.ReactElement {
                   type="button"
                   id="btn-generate-summary-ai"
                   className="summary-ai-btn"
+                  disabled={summaryDisabled}
                   onClick={() => window.generateNoteSummaryWithAI?.()}
-                  title={t('editor.aiSummaryTooltip', 'Generate summary with AI')}
-                  style={{ marginLeft: '8px' }}
+                  title={summaryTitle}
+                  style={{
+                    marginLeft: '8px',
+                    ...(isSynced && aiControls.showSummary !== undefined
+                      ? { display: aiControls.showSummary ? 'inline-flex' : 'none' }
+                      : {}),
+                    ...(isSynced && (actionState === 'analyzing' || actionState === 'summarizing')
+                      ? { opacity: actionState === 'analyzing' ? 0.7 : 0.85, cursor: 'wait' }
+                      : isSynced && actionState === 'refactoring'
+                        ? { opacity: 0.5, cursor: 'not-allowed' }
+                        : isSynced
+                          ? { opacity: 1, cursor: '' }
+                          : {}),
+                  }}
                 >
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
-                  </svg>
-                  {' '}AI
+                  {isSynced && (actionState === 'analyzing' || actionState === 'summarizing') ? (
+                    <AiActionSpinner />
+                  ) : (
+                    <AiSparklesSvg />
+                  )}
+                  {' '}
+                  {summaryLabel}
                 </button>
               </div>
             </div>
@@ -113,55 +256,53 @@ export function NoteEditorBody(): React.ReactElement {
                 type="button"
                 id="btn-ai-analyze"
                 className="summary-ai-btn"
-                onClick={() => window.analyzeCurrentNoteWithLLM?.()}
-                title={t(
-                  'editor.aiCheckTooltip',
-                  'Check grammar, typos, and extract tasks & decisions without altering the note structure',
-                )}
-                style={{ marginLeft: '8px' }}
+                disabled={analyzeDisabled}
+                onClick={() => void handleAnalyzeClick()}
+                title={analyzeTitle}
+                style={{
+                  marginLeft: '8px',
+                  ...(isSynced && aiControls.showAnalyze !== undefined
+                    ? { display: aiControls.showAnalyze ? 'inline-flex' : 'none' }
+                    : {}),
+                  ...(isSynced && !aiEnabled
+                    ? { opacity: 0.9, cursor: '' }
+                    : isSynced && actionState === 'analyzing'
+                      ? { opacity: 0.85, cursor: 'wait' }
+                      : isSynced && (actionState === 'summarizing' || actionState === 'refactoring')
+                        ? { opacity: 0.5, cursor: 'not-allowed' }
+                        : isSynced
+                          ? { opacity: 1, cursor: '' }
+                          : {}),
+                }}
               >
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-                </svg>
+                {isSynced && aiEnabled && actionState === 'analyzing' ? <AiActionSpinner /> : <AiZapSvg />}
                 {' '}
-                {t('editor.aiCheck', 'AI Check')}
+                {analyzeLabel}
               </button>
               <button
                 ref={initHiddenDisplay}
                 type="button"
                 id="btn-ai-refactor"
                 className="summary-ai-btn summary-ai-refactor-btn"
+                disabled={refactorDisabled}
                 onClick={() => window.refactorCurrentNoteWithLLM?.()}
-                title={t(
-                  'editor.aiRefactorTooltip',
-                  'Refactor into a perfectly structured note with A/B proposals, rich formatting, and clarification questions',
-                )}
+                title={refactorTitle}
+                style={{
+                  ...(isSynced && aiControls.showRefactor !== undefined
+                    ? { display: aiControls.showRefactor ? 'inline-flex' : 'none' }
+                    : {}),
+                  ...(isSynced && actionState === 'refactoring'
+                    ? { opacity: 0.85, cursor: 'wait' }
+                    : isSynced && (actionState === 'analyzing' || actionState === 'summarizing')
+                      ? { opacity: 0.5, cursor: 'not-allowed' }
+                      : isSynced
+                        ? { opacity: 1, cursor: '' }
+                        : {}),
+                }}
               >
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
-                </svg>
+                {isSynced && actionState === 'refactoring' ? <AiActionSpinner /> : <AiSparklesSvg />}
                 {' '}
-                {t('editor.aiRefactorNote', 'Perfect Note')}
+                {refactorLabel}
               </button>
             </div>
           </div>

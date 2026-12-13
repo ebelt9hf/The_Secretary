@@ -320,6 +320,25 @@ export interface PrefsBridgeApi {
   setActiveTab: (tabId: PrefsTabId) => void;
 }
 
+export interface AiConnectionTestState {
+  status: 'idle' | 'testing' | 'success' | 'error';
+  elapsedMs?: number;
+  endpoint?: string;
+  model?: string;
+  provider?: string;
+  reply?: string;
+  errorMsg?: string;
+  httpStatus?: number | string;
+  suggestionText?: string;
+  errorDetails?: string;
+}
+
+export interface PrefsAiBridgeApi {
+  setTestState: (next: AiConnectionTestState) => void;
+  setDiscoveredModels: (models: string[] | null) => void;
+  clearDiscoveredModels: () => void;
+}
+
 export interface NotesWorkstreamBarState {
   visible: boolean;
   workstreams: string[];
@@ -643,9 +662,21 @@ export interface ChatPanelBridgeApi {
 
 export type NoteEditorHost = 'overlay' | 'daily-review-step3' | 'daily-review-step5';
 
+export type NoteEditorAiActionState = 'idle' | 'analyzing' | 'summarizing' | 'refactoring';
+
+export interface NoteEditorAiControlsState {
+  synced: boolean;
+  actionState: NoteEditorAiActionState;
+  llmEnabled: boolean;
+  showAnalyze?: boolean;
+  showRefactor?: boolean;
+  showSummary?: boolean;
+}
+
 export interface NoteEditorBridgeApi {
   setHost: (host: NoteEditorHost) => void;
   getHost: () => NoteEditorHost;
+  syncAiControls?: (next: NoteEditorAiControlsState) => void;
 }
 
 export interface AttachContextBridgePayload {
@@ -978,6 +1009,7 @@ declare global {
     prefsAiSettingChanged?: () => void;
     prefsAiProviderChanged?: (val: string) => void;
     scanLocalModelsFromUI?: () => void;
+    prefsAiSettingChanged?: () => void;
     testLocalLLMConnection?: () => void;
     copyAiJsonSchema?: () => void;
     runBulkAISummaries?: () => void;
@@ -1065,6 +1097,9 @@ declare global {
     generateNoteSummaryWithAI?: () => void;
     analyzeCurrentNoteWithLLM?: () => void;
     refactorCurrentNoteWithLLM?: () => void;
+    toggleAiFeatureEnabled?: () => Promise<void> | void;
+    syncAiEditorButtonState?: () => void;
+    updateLLMToolbarVisibility?: () => void;
     popoutNestedNoteToWindow?: () => void;
     closeNestedNoteOverlay?: () => void;
     deleteTodoFromOverlay?: () => void;
@@ -1157,6 +1192,7 @@ declare global {
     __secretaryNotesToolbarBridge?: NotesToolbarBridgeApi;
     __secretaryOmnibarBridge?: OmnibarBridgeApi;
     __secretaryPrefsBridge?: PrefsBridgeApi;
+    __secretaryPrefsAiBridge?: PrefsAiBridgeApi;
     __secretaryNotesChromeBridge?: NotesChromeBridgeApi;
     __secretaryPlannerBridge?: PlannerBridgeApi;
     __secretaryCollabBridge?: CollabBridgeApi;

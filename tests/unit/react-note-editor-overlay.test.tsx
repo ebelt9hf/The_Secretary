@@ -58,6 +58,9 @@ describe('NoteEditorOverlay React Module', () => {
     delete window.dismissReloadBanner;
     delete window.ConflictResolverController;
     delete window.RefactorModalController;
+    delete window.toggleAiFeatureEnabled;
+    delete window.syncAiEditorButtonState;
+    delete window.updateLLMToolbarVisibility;
     delete window.zoomEditor;
     delete window.toggleFormatAaPopover;
     delete window.insertMd;
@@ -312,5 +315,80 @@ describe('NoteEditorOverlay React Module', () => {
     expect(textareaEl.contentEditable).toBe('false');
     expect(toolbarEl.style.display).toBe('none');
     expect(editBtn.style.display).toBe('');
+  });
+
+  it('syncs AI Check, Perfect Note, and Summary AI controls declaratively via syncAiControls', async () => {
+    const toggleAiFeatureEnabled = vi.fn().mockResolvedValue(undefined);
+    const syncAiEditorButtonState = vi.fn();
+    const updateLLMToolbarVisibility = vi.fn();
+    window.toggleAiFeatureEnabled = toggleAiFeatureEnabled;
+    window.syncAiEditorButtonState = syncAiEditorButtonState;
+    window.updateLLMToolbarVisibility = updateLLMToolbarVisibility;
+
+    render(<NoteEditorOverlay />);
+
+    const analyzeBtn = document.getElementById('btn-ai-analyze') as HTMLButtonElement;
+    const refactorBtn = document.getElementById('btn-ai-refactor') as HTMLButtonElement;
+    const summaryBtn = document.getElementById('btn-generate-summary-ai') as HTMLButtonElement;
+
+    act(() => {
+      window.__secretaryNoteEditorBridge?.syncAiControls?.({
+        synced: true,
+        actionState: 'idle',
+        llmEnabled: false,
+        showAnalyze: true,
+        showRefactor: false,
+        showSummary: false,
+      });
+    });
+
+    expect(analyzeBtn.style.display).toBe('inline-flex');
+    expect(analyzeBtn.textContent?.trim()).toBe('Enable AI');
+    expect(analyzeBtn.disabled).toBe(false);
+    expect(refactorBtn.style.display).toBe('none');
+    expect(summaryBtn.style.display).toBe('none');
+
+    await act(async () => {
+      fireEvent.click(analyzeBtn);
+    });
+    expect(toggleAiFeatureEnabled).toHaveBeenCalledTimes(1);
+    expect(syncAiEditorButtonState).toHaveBeenCalledTimes(1);
+    expect(updateLLMToolbarVisibility).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      window.__secretaryNoteEditorBridge?.syncAiControls?.({
+        synced: true,
+        actionState: 'analyzing',
+        llmEnabled: true,
+        showAnalyze: true,
+        showRefactor: true,
+        showSummary: true,
+      });
+    });
+
+    expect(analyzeBtn.disabled).toBe(true);
+    expect(analyzeBtn.textContent?.trim()).toBe('Analyzing...');
+    expect(analyzeBtn.querySelector('.spinner')).not.toBeNull();
+    expect(analyzeBtn.title).toBe('AI note verification in progress...');
+    expect(refactorBtn.disabled).toBe(true);
+    expect(refactorBtn.style.display).toBe('inline-flex');
+    expect(summaryBtn.disabled).toBe(true);
+    expect(summaryBtn.textContent?.trim()).toBe('Queued...');
+
+    act(() => {
+      window.__secretaryNoteEditorBridge?.syncAiControls?.({
+        synced: true,
+        actionState: 'idle',
+        llmEnabled: true,
+        showAnalyze: true,
+        showRefactor: true,
+        showSummary: true,
+      });
+    });
+
+    expect(analyzeBtn.disabled).toBe(false);
+    expect(analyzeBtn.textContent?.trim()).toBe('AI Check');
+    expect(refactorBtn.disabled).toBe(false);
+    expect(summaryBtn.disabled).toBe(false);
   });
 });

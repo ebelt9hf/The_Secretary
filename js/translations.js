@@ -37000,6 +37000,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "{n} model keşfedildi.",
       "uk": "Знайдено {n} моделей."
     },
+    "setupWizard.selectDiscoveredModelTooltip": {
+      "en": "Use discovered model {model}",
+      "de": "Entdecktes Modell {model} verwenden",
+      "fr": "Utiliser le modèle détecté {model}",
+      "cs": "Použít nalezený model {model}",
+      "es": "Usar el modelo detectado {model}",
+      "hu": "A felderített {model} modell használata",
+      "it": "Usa il modello rilevato {model}",
+      "nl": "Ontdekt model {model} gebruiken",
+      "pl": "Użyj wykrytego modelu {model}",
+      "pt": "Usar modelo descoberto {model}",
+      "ro": "Folosește modelul descoperit {model}",
+      "ru": "Использовать обнаруженную модель {model}",
+      "sv": "Använd upptäckt modell {model}",
+      "tr": "Bulunan {model} modelini kullan",
+      "uk": "Використати знайдену модель {model}"
+    },
     "setupWizard.nextBtn": {
       "en": "Next →",
       "de": "Weiter →",

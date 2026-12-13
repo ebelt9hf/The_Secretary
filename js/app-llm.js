@@ -62,11 +62,15 @@ async function scanLocalModelsFromUI() {
     return;
   }
 
+  const aiBridge = typeof window !== 'undefined' ? window.__secretaryPrefsAiBridge : null;
+
   if (btn) btn.disabled = true;
   try {
     const res = await LLMModelDiscoveryEngine.discoverModels(endpoint, apiKey);
     if (res.models && res.models.length > 0) {
-      if (listEl) {
+      if (aiBridge && typeof aiBridge.setDiscoveredModels === 'function') {
+        aiBridge.setDiscoveredModels(res.models);
+      } else if (listEl) {
         listEl.innerHTML = '';
         listEl.style.display = 'block';
         res.models.forEach(modelName => {
@@ -5235,16 +5239,54 @@ window.setAiActionState = setAiActionState;
 window.getAiActionState = function() { return currentAiActionState; };
 
 function syncAiEditorButtonState() {
-  const btn = document.getElementById('btn-ai-analyze');
   const fbtn = document.getElementById('btn-ai-analyze-floating');
-  const refactorBtn = document.getElementById('btn-ai-refactor');
   const cancelRefactorBtn = document.getElementById('btn-note-editor-ai-cancel') || document.getElementById('btn-dr-step3-cancel-refactor') || document.getElementById('btn-ai-cancel-refactor');
+  const enabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
+  const editorBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorBridge : null;
+  const checkIconSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
+
+  if (editorBridge && typeof editorBridge.syncAiControls === 'function') {
+    editorBridge.syncAiControls({
+      synced: true,
+      actionState: currentAiActionState,
+      llmEnabled: enabled,
+      ...(!enabled ? { showRefactor: false, showSummary: false } : {}),
+    });
+    if (fbtn) {
+      if (!enabled) {
+        fbtn.disabled = false;
+        fbtn.innerHTML = `${checkIconSvg} ${t('editor.aiCheck') || 'AI Check'}`;
+        fbtn.title = llmText('llm.enableButtonTitle', 'Enable local LLM first');
+      } else if (currentAiActionState === 'analyzing') {
+        fbtn.disabled = true;
+        fbtn.innerHTML = `<span class="spinner" style="display:inline-block; width:12px; height:12px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin 0.8s linear infinite; margin-right:4px;"></span> ${llmText('llm.analyzingButton', 'Analyzing...')}`;
+        fbtn.title = t('editor.aiCheckInProgressTooltip') || 'AI note verification in progress...';
+      } else if (currentAiActionState === 'summarizing') {
+        fbtn.disabled = true;
+        fbtn.innerHTML = `${checkIconSvg} ${t('editor.aiCheck') || 'AI Check'}`;
+        fbtn.title = t('editor.aiAnalyzeDisabledDuringSummary') || 'Disabled during summary generation';
+      } else if (currentAiActionState === 'refactoring') {
+        fbtn.disabled = true;
+        fbtn.innerHTML = `${checkIconSvg} ${t('editor.aiCheck') || 'AI Check'}`;
+        fbtn.title = t('editor.aiAnalyzeDisabledDuringRefactor') || 'Disabled during note refactoring';
+      } else {
+        fbtn.disabled = false;
+        fbtn.innerHTML = `${checkIconSvg} ${t('editor.aiCheck') || 'AI Check'}`;
+        fbtn.title = t('editor.aiFloatingBtnTooltip') || 'Open Secretary AI floating assistant';
+      }
+    }
+    if (cancelRefactorBtn && enabled) {
+      cancelRefactorBtn.style.display = 'none';
+    }
+    return;
+  }
+
+  const btn = document.getElementById('btn-ai-analyze');
+  const refactorBtn = document.getElementById('btn-ai-refactor');
   const summaryBtn = document.getElementById('btn-generate-summary-ai');
 
-  const checkIconSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
   const sparkIconSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>`;
 
-  const enabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
   if (!enabled) {
     if (btn) {
       btn.disabled = false;
@@ -5425,9 +5467,21 @@ function updateLLMToolbarVisibility() {
   const shouldShow = !!((inOverlay || inDailyReview) && !isViewMode);
 
   syncAiEditorButtonState();
-  if (btn) btn.style.display = shouldShow ? 'inline-flex' : 'none';
-  if (refactorBtn) refactorBtn.style.display = (shouldShow && isAiEnabled) ? 'inline-flex' : 'none';
-  if (summaryBtn) summaryBtn.style.display = (shouldShow && isAiEnabled) ? 'inline-flex' : 'none';
+  const editorBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorBridge : null;
+  if (editorBridge && typeof editorBridge.syncAiControls === 'function') {
+    editorBridge.syncAiControls({
+      synced: true,
+      actionState: currentAiActionState,
+      llmEnabled: isAiEnabled,
+      showAnalyze: shouldShow,
+      showRefactor: shouldShow && isAiEnabled,
+      showSummary: shouldShow && isAiEnabled,
+    });
+  } else {
+    if (btn) btn.style.display = shouldShow ? 'inline-flex' : 'none';
+    if (refactorBtn) refactorBtn.style.display = (shouldShow && isAiEnabled) ? 'inline-flex' : 'none';
+    if (summaryBtn) summaryBtn.style.display = (shouldShow && isAiEnabled) ? 'inline-flex' : 'none';
+  }
 
   // Toggle editor preview tabs based on whether LLM service is enabled
   const tabsHeader = document.querySelector('.inspector-tabs');
@@ -5820,72 +5874,84 @@ async function analyzeCurrentNoteWithLLM() {
 }
 
 async function testLocalLLMConnection() {
-  const btn = document.getElementById('btn-test-ai-connection');
-  const statusEl = document.getElementById('prefs-ai-test-status');
-  const resultContainer = document.getElementById('prefs-ai-test-result');
+  const aiBridge = typeof window !== 'undefined' ? window.__secretaryPrefsAiBridge : null;
+  const hasBridge = !!(aiBridge && typeof aiBridge.setTestState === 'function');
+  const btn = hasBridge ? null : document.getElementById('btn-test-ai-connection');
+  const statusEl = hasBridge ? null : document.getElementById('prefs-ai-test-status');
+  const resultContainer = hasBridge ? null : document.getElementById('prefs-ai-test-result');
 
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = '⏳ ' + (t('llm.testStatusTesting') || 'Testing...');
-  }
-  if (statusEl) {
-    statusEl.className = 'prefs-ai-status-badge prefs-ai-status-badge--testing';
-    statusEl.textContent = '⏳ ' + (t('llm.testStatusTesting') || 'Testing...');
-  }
-  if (resultContainer) {
-    resultContainer.style.display = 'none';
-    resultContainer.innerHTML = '';
+  if (hasBridge) {
+    aiBridge.setTestState({ status: 'testing' });
+  } else {
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ ' + (t('llm.testStatusTesting') || 'Testing...');
+    }
+    if (statusEl) {
+      statusEl.className = 'prefs-ai-status-badge prefs-ai-status-badge--testing';
+      statusEl.textContent = '⏳ ' + (t('llm.testStatusTesting') || 'Testing...');
+    }
+    if (resultContainer) {
+      resultContainer.style.display = 'none';
+      resultContainer.innerHTML = '';
+    }
   }
 
   try {
     const result = await LLMService.testConnection();
 
-    if (statusEl) {
-      statusEl.className = 'prefs-ai-status-badge prefs-ai-status-badge--success';
-      statusEl.textContent = '✓ ' + (t('llm.connectionOkMs') || 'OK in {ms} ms').replace('{ms}', String(result.elapsedMs));
-    }
+    if (hasBridge) {
+      aiBridge.setTestState({
+        status: 'success',
+        elapsedMs: result.elapsedMs,
+        endpoint: result.endpoint || '-',
+        model: result.model || '-',
+        provider: result.provider || '-',
+        reply: result.reply || '',
+      });
+    } else {
+      if (statusEl) {
+        statusEl.className = 'prefs-ai-status-badge prefs-ai-status-badge--success';
+        statusEl.textContent = '✓ ' + (t('llm.connectionOkMs') || 'OK in {ms} ms').replace('{ms}', String(result.elapsedMs));
+      }
 
-    if (resultContainer) {
-      resultContainer.style.display = 'block';
-      const successTitle = escH(t('llm.testSuccessTitle') || 'Connection Successful');
-      const responseTimeLabel = escH(t('llm.testResponseTime') || 'Response time');
-      const endpointLabel = escH(t('llm.testEndpoint') || 'Endpoint');
-      const modelLabel = escH(t('llm.testModel') || 'Model');
-      const providerLabel = escH(t('llm.testProvider') || 'Provider');
-      const replyLabel = escH(t('llm.testReply') || 'Response');
+      if (resultContainer) {
+        resultContainer.style.display = 'block';
+        const successTitle = escH(t('llm.testSuccessTitle') || 'Connection Successful');
+        const endpointLabel = escH(t('llm.testEndpoint') || 'Endpoint');
+        const modelLabel = escH(t('llm.testModel') || 'Model');
+        const providerLabel = escH(t('llm.testProvider') || 'Provider');
+        const replyLabel = escH(t('llm.testReply') || 'Response');
 
-      resultContainer.innerHTML = `
-        <div class="prefs-ai-test-card prefs-ai-test-card--success">
-          <div class="prefs-ai-test-card-header">
-            <div class="prefs-ai-test-card-title">
-              <span>✓</span>
-              <span>${successTitle}</span>
+        resultContainer.innerHTML = `
+          <div class="prefs-ai-test-card prefs-ai-test-card--success">
+            <div class="prefs-ai-test-card-header">
+              <div class="prefs-ai-test-card-title">
+                <span>✓</span>
+                <span>${successTitle}</span>
+              </div>
+              <span class="prefs-ai-test-card-badge">${result.elapsedMs} ms</span>
             </div>
-            <span class="prefs-ai-test-card-badge">${result.elapsedMs} ms</span>
+            <div class="prefs-ai-test-card-grid">
+              <span class="grid-label">${endpointLabel}:</span>
+              <span class="grid-value">${escH(result.endpoint || '-')}</span>
+              <span class="grid-label">${modelLabel}:</span>
+              <span class="grid-value">${escH(result.model || '-')}</span>
+              <span class="grid-label">${providerLabel}:</span>
+              <span class="grid-value">${escH(result.provider || '-')}</span>
+              ${result.reply ? `
+              <span class="grid-label">${replyLabel}:</span>
+              <span class="grid-value">"${escH(result.reply.slice(0, 150))}"</span>
+              ` : ''}
+            </div>
           </div>
-          <div class="prefs-ai-test-card-grid">
-            <span class="grid-label">${endpointLabel}:</span>
-            <span class="grid-value">${escH(result.endpoint || '-')}</span>
-            <span class="grid-label">${modelLabel}:</span>
-            <span class="grid-value">${escH(result.model || '-')}</span>
-            <span class="grid-label">${providerLabel}:</span>
-            <span class="grid-value">${escH(result.provider || '-')}</span>
-            ${result.reply ? `
-            <span class="grid-label">${replyLabel}:</span>
-            <span class="grid-value">"${escH(result.reply.slice(0, 150))}"</span>
-            ` : ''}
-          </div>
-        </div>
-      `;
+        `;
+      }
     }
 
     toast(llmText('llm.localReachableMs', 'Local LLM reachable ({ms} ms).').replace('{ms}', String(result.elapsedMs)));
   } catch (err) {
     const errorMsg = (err && err.message) ? err.message : String(err);
-    if (statusEl) {
-      statusEl.className = 'prefs-ai-status-badge prefs-ai-status-badge--error';
-      statusEl.textContent = '✕ ' + (t('llm.testStatusFailed') || 'Connection failed');
-    }
 
     // Determine actionable suggestion
     let suggestionText = '';
@@ -5900,46 +5966,66 @@ async function testLocalLLMConnection() {
       suggestionText = t('llm.hintTimeout') || 'The server did not respond in time. Verify the model is loaded and ready.';
     }
 
-    if (resultContainer) {
-      resultContainer.style.display = 'block';
-      const failedTitle = escH(t('llm.testFailedTitle') || 'Connection Error');
-      const endpointLabel = escH(t('llm.testEndpoint') || 'Endpoint');
-      const modelLabel = escH(t('llm.testModel') || 'Model');
-      const suggestionLabel = escH(t('llm.suggestion') || 'Suggestion');
-      const copyBtnText = escH(t('llm.copyError') || 'Copy error details');
-      const copyBtnTooltip = escH(t('llm.copyErrorTooltip') || 'Copy error message and details to clipboard');
+    const errorDetails = `Error: ${errorMsg}\nEndpoint: ${err?.endpoint || '-'}\nModel: ${err?.model || '-'}\nProvider: ${err?.provider || '-'}\nRequest URL: ${err?.requestUrl || '-'}`;
 
-      resultContainer.innerHTML = `
-        <div class="prefs-ai-test-card prefs-ai-test-card--error">
-          <div class="prefs-ai-test-card-header">
-            <div class="prefs-ai-test-card-title">
-              <span>✕</span>
-              <span>${failedTitle}</span>
+    if (hasBridge) {
+      aiBridge.setTestState({
+        status: 'error',
+        errorMsg,
+        httpStatus: err?.status,
+        endpoint: err?.endpoint || '-',
+        model: err?.model || '-',
+        provider: err?.provider || '-',
+        suggestionText,
+        errorDetails,
+      });
+    } else {
+      if (statusEl) {
+        statusEl.className = 'prefs-ai-status-badge prefs-ai-status-badge--error';
+        statusEl.textContent = '✕ ' + (t('llm.testStatusFailed') || 'Connection failed');
+      }
+
+      if (resultContainer) {
+        resultContainer.style.display = 'block';
+        const failedTitle = escH(t('llm.testFailedTitle') || 'Connection Error');
+        const endpointLabel = escH(t('llm.testEndpoint') || 'Endpoint');
+        const modelLabel = escH(t('llm.testModel') || 'Model');
+        const suggestionLabel = escH(t('llm.suggestion') || 'Suggestion');
+        const copyBtnText = escH(t('llm.copyError') || 'Copy error details');
+        const copyBtnTooltip = escH(t('llm.copyErrorTooltip') || 'Copy error message and details to clipboard');
+
+        resultContainer.innerHTML = `
+          <div class="prefs-ai-test-card prefs-ai-test-card--error">
+            <div class="prefs-ai-test-card-header">
+              <div class="prefs-ai-test-card-title">
+                <span>✕</span>
+                <span>${failedTitle}</span>
+              </div>
+              ${err?.status ? `<span class="prefs-ai-test-card-badge">HTTP ${escH(String(err.status))}</span>` : ''}
             </div>
-            ${err?.status ? `<span class="prefs-ai-test-card-badge">HTTP ${escH(String(err.status))}</span>` : ''}
+            <div class="prefs-ai-test-error-box">${escH(errorMsg)}</div>
+            <div class="prefs-ai-test-card-grid">
+              <span class="grid-label">${endpointLabel}:</span>
+              <span class="grid-value">${escH(err?.endpoint || '-')}</span>
+              <span class="grid-label">${modelLabel}:</span>
+              <span class="grid-value">${escH(err?.model || '-')}</span>
+            </div>
+            ${suggestionText ? `
+            <div class="prefs-ai-test-suggestion">
+              <span>💡</span>
+              <div><strong>${suggestionLabel}:</strong> ${escH(suggestionText)}</div>
+            </div>
+            ` : ''}
+            <div class="prefs-ai-test-card-actions">
+              <button class="btn" id="btn-copy-ai-test-error" onclick="copyAiTestError(this)" title="${copyBtnTooltip}" style="padding:.25rem .6rem;font-size:.74rem;">
+                📋 ${copyBtnText}
+              </button>
+            </div>
           </div>
-          <div class="prefs-ai-test-error-box">${escH(errorMsg)}</div>
-          <div class="prefs-ai-test-card-grid">
-            <span class="grid-label">${endpointLabel}:</span>
-            <span class="grid-value">${escH(err?.endpoint || '-')}</span>
-            <span class="grid-label">${modelLabel}:</span>
-            <span class="grid-value">${escH(err?.model || '-')}</span>
-          </div>
-          ${suggestionText ? `
-          <div class="prefs-ai-test-suggestion">
-            <span>💡</span>
-            <div><strong>${suggestionLabel}:</strong> ${escH(suggestionText)}</div>
-          </div>
-          ` : ''}
-          <div class="prefs-ai-test-card-actions">
-            <button class="btn" id="btn-copy-ai-test-error" onclick="copyAiTestError(this)" title="${copyBtnTooltip}" style="padding:.25rem .6rem;font-size:.74rem;">
-              📋 ${copyBtnText}
-            </button>
-          </div>
-        </div>
-      `;
-      // Store full error on element for copying
-      resultContainer._lastErrorDetails = `Error: ${errorMsg}\nEndpoint: ${err?.endpoint || '-'}\nModel: ${err?.model || '-'}\nProvider: ${err?.provider || '-'}\nRequest URL: ${err?.requestUrl || '-'}`;
+        `;
+        // Store full error on element for copying
+        resultContainer._lastErrorDetails = errorDetails;
+      }
     }
 
     toast(llmText('llm.localTestFailedMessage', 'Local LLM test failed: {message}').replace('{message}', errorMsg), true);

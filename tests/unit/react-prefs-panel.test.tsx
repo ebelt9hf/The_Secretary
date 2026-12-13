@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import React from 'react';
-import { render, fireEvent, cleanup } from '@testing-library/react';
+import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
+import { resetPrefsStore } from '../../src/store/prefsStore';
 
 /**
  * Unit Tests: React PrefsPanel & Modular Preference Sections
@@ -28,13 +29,18 @@ describe('React PrefsPanel', () => {
     document.head.appendChild(meta);
 
     window.t = (key: string) => `tr:${key}`;
+    resetPrefsStore();
   });
 
   afterEach(() => {
     cleanup();
+    resetPrefsStore();
     document.body.innerHTML = '';
     document.head.querySelectorAll('meta[name="secretary-version"]').forEach((m) => m.remove());
     delete window.__secretaryPrefsBridge;
+    delete window.__secretaryPrefsAiBridge;
+    delete window.prefsAiSettingChanged;
+    delete window.toast;
     delete window.t;
     delete window.syncLanguageSelector;
     delete window.PwaManager;
@@ -153,5 +159,91 @@ describe('React PrefsPanel', () => {
       expect(el.title).toBeTruthy();
       expect(el.title).not.toBe(el.textContent?.trim());
     }
+  });
+
+  it('renders AI connection test states, copy action, and discovered model picker via __secretaryPrefsAiBridge', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+    const toastSpy = vi.fn();
+    const settingChangedSpy = vi.fn();
+    window.toast = toastSpy;
+    window.prefsAiSettingChanged = settingChangedSpy;
+
+    render(<PrefsPanel />);
+
+    act(() => {
+      window.__secretaryPrefsAiBridge?.setTestState({ status: 'testing' });
+    });
+
+    const testBtn = document.getElementById('btn-test-ai-connection') as HTMLButtonElement;
+    const statusBadge = document.getElementById('prefs-ai-test-status') as HTMLElement;
+    const resultCard = document.getElementById('prefs-ai-test-result') as HTMLElement;
+    expect(testBtn.disabled).toBe(true);
+    expect(statusBadge.className).toContain('prefs-ai-status-badge--testing');
+    expect(resultCard.style.display).toBe('none');
+
+    act(() => {
+      window.__secretaryPrefsAiBridge?.setTestState({
+        status: 'success',
+        elapsedMs: 42,
+        endpoint: 'http://localhost:11434',
+        model: 'qwen2.5',
+        provider: 'ollama',
+        reply: 'pong',
+      });
+    });
+
+    expect(testBtn.disabled).toBe(false);
+    expect(statusBadge.className).toContain('prefs-ai-status-badge--success');
+    expect(resultCard.style.display).toBe('block');
+    expect(resultCard.textContent).toContain('42 ms');
+    expect(resultCard.textContent).toContain('http://localhost:11434');
+    expect(resultCard.textContent).toContain('qwen2.5');
+    expect(resultCard.textContent).toContain('"pong"');
+
+    act(() => {
+      window.__secretaryPrefsAiBridge?.setTestState({
+        status: 'error',
+        errorMsg: 'Connection refused',
+        httpStatus: 503,
+        endpoint: 'http://localhost:11434',
+        model: 'qwen2.5',
+        suggestionText: 'Check server',
+        errorDetails: 'Error: Connection refused\nHTTP 503',
+      });
+    });
+
+    expect(statusBadge.className).toContain('prefs-ai-status-badge--error');
+    expect(resultCard.textContent).toContain('HTTP 503');
+    expect(resultCard.textContent).toContain('Connection refused');
+    expect(resultCard.textContent).toContain('Check server');
+
+    const copyBtn = document.getElementById('btn-copy-ai-test-error') as HTMLButtonElement;
+    expect(copyBtn.title).toBeTruthy();
+    expect(copyBtn.title).not.toBe(copyBtn.textContent?.trim());
+    await act(async () => {
+      fireEvent.click(copyBtn);
+    });
+    expect(writeText).toHaveBeenCalledWith('Error: Connection refused\nHTTP 503');
+    expect(toastSpy).toHaveBeenCalledWith('tr:llm.errorCopied');
+
+    act(() => {
+      window.__secretaryPrefsAiBridge?.setDiscoveredModels(['qwen2.5-coder', 'llama3.2']);
+    });
+
+    const modelList = document.getElementById('prefs-ai-model-list') as HTMLElement;
+    expect(modelList.style.display).toBe('block');
+    const items = modelList.querySelectorAll('button');
+    expect(items.length).toBe(2);
+    expect(items[0].title).toBeTruthy();
+    expect(items[0].title).not.toBe(items[0].textContent?.trim());
+
+    fireEvent.click(items[1]);
+    expect((document.getElementById('prefs-ai-model') as HTMLInputElement).value).toBe('llama3.2');
+    expect(settingChangedSpy).toHaveBeenCalledTimes(1);
+    expect(modelList.style.display).toBe('none');
   });
 });

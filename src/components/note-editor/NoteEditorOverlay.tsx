@@ -4,6 +4,7 @@ import { PortalSlot } from '../PortalSlot';
 import { useI18n } from '../../bridge/useI18n';
 import {
   getNoteEditorHost,
+  setNoteEditorAiControls,
   setNoteEditorHost,
   useNoteEditorHost,
 } from '../../store/noteEditorHostStore';
@@ -145,6 +146,7 @@ export function NoteEditorOverlay(): React.ReactElement {
         });
       },
       getHost: getNoteEditorHost,
+      syncAiControls: setNoteEditorAiControls,
     };
 
     return () => {
