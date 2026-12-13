@@ -856,6 +856,65 @@ export interface PlannerDialogsBridgeApi {
   closeShortcuts: () => void;
 }
 
+export type PlannerContextMenuIcon =
+  | 'video'
+  | 'note'
+  | 'sparkle'
+  | 'todo'
+  | 'clock'
+  | 'trash'
+  | 'plus'
+  | 'copy'
+  | 'repeat'
+  | 'edit'
+  | 'call'
+  | 'work'
+  | 'ooo'
+  | 'custom'
+  | 'none';
+
+export interface PlannerContextMenuActionItem {
+  kind: 'action';
+  id: string;
+  label: string;
+  tooltip: string;
+  icon?: PlannerContextMenuIcon;
+  variant?: 'default' | 'danger' | 'video';
+  shortcut?: string;
+  onSelect: () => void | Promise<void>;
+}
+
+export interface PlannerContextMenuDurationRowItem {
+  kind: 'duration-row';
+  id: string;
+  title: string;
+  durations: number[];
+  tooltipTemplate?: string;
+  onSelectDuration: (minutes: number) => void;
+}
+
+export interface PlannerContextMenuSeparatorItem {
+  kind: 'separator';
+  id: string;
+}
+
+export type PlannerContextMenuItem =
+  | PlannerContextMenuActionItem
+  | PlannerContextMenuDurationRowItem
+  | PlannerContextMenuSeparatorItem;
+
+export interface PlannerContextMenuPayload {
+  anchorX: number;
+  anchorY: number;
+  enableArrowNav?: boolean;
+  items: PlannerContextMenuItem[];
+}
+
+export interface PlannerContextMenuBridgeApi {
+  open: (payload: PlannerContextMenuPayload) => void;
+  close: () => void;
+}
+
 export interface InlineCorrectionMenuPayload {
   cardIdx: number;
   annotation?: string;
@@ -1409,6 +1468,7 @@ declare global {
     __secretaryNoteEditorBridge?: NoteEditorBridgeApi;
     __secretaryNoteInspectorBridge?: NoteInspectorBridgeApi;
     __secretaryPlannerDialogsBridge?: PlannerDialogsBridgeApi;
+    __secretaryPlannerContextMenuBridge?: PlannerContextMenuBridgeApi;
     __secretaryAttachContextBridge?: AttachContextBridgeApi;
     __secretaryUncertaintyPopoverBridge?: UncertaintyPopoverBridgeApi;
     __secretaryRefactorModalBridge?: RefactorModalBridgeApi;

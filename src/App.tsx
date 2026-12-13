@@ -7,6 +7,7 @@ import { LinkNotePicker } from './components/LinkNotePicker';
 import { UncertaintyHoverPopover } from './components/UncertaintyHoverPopover';
 import { InlineCorrectionMenu } from './components/InlineCorrectionMenu';
 import { PlannerDialogsHost } from './components/PlannerDialogsHost';
+import { PlannerContextMenu } from './components/PlannerContextMenu';
 import { QuickStashModal } from './components/QuickStashModal';
 import { KnowledgeGraphModal } from './components/KnowledgeGraphModal';
 import { TrashBinModal } from './components/TrashBinModal';
@@ -77,6 +78,7 @@ export function App(): React.ReactElement {
       <MigrationProgressModal />
       <LinkNotePicker />
       <PlannerDialogsHost />
+      <PlannerContextMenu />
       <QuickStashModal />
       <KnowledgeGraphModal />
       <TrashBinModal />

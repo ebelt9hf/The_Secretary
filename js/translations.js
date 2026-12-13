@@ -25338,6 +25338,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Ofis Dışında Olarak İşaretle (OOO)",
       "uk": "Позначити як відсутність (OOO)"
     },
+    "planner.markOooTooltip": {
+      "cs": "Naplánovat blok nepřítomnosti nebo volna",
+      "de": "Einen Abwesenheits- oder Urlaubsblock planen",
+      "en": "Schedule an out of office or time off block",
+      "es": "Programar un bloque de ausencia o tiempo libre",
+      "fr": "Planifier un bloc d'absence ou de congé",
+      "hu": "Irodán kívüli vagy szabadságblokk ütemezése",
+      "it": "Pianifica un blocco di assenza o ferie",
+      "nl": "Plan een afwezigheids- of verlofblok",
+      "pl": "Zaplanuj blok nieobecności lub urlopu",
+      "pt": "Agendar um bloco de ausência ou folga",
+      "ro": "Programați un bloc de absență sau concediu",
+      "ru": "Запланировать блок отсутствия или отпуска",
+      "sv": "Schemalägg ett block för frånvaro eller ledighet",
+      "tr": "Ofis dışında veya izin bloğu planla",
+      "uk": "Запланувати блок відсутності або відпустки"
+    },
     "planner.meetingContext": {
       "cs": "Kontext schůzky / hovoru",
       "de": "Besprechungs- / Anrufkontext",
@@ -26426,6 +26443,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Open Not",
       "uk": "Open Примітка"
     },
+    "planner.openNoteActionTooltip": {
+      "cs": "Otevřít nebo vytvořit propojenou poznámku k tomuto bloku",
+      "de": "Verknüpfte Notiz für diesen Block öffnen oder erstellen",
+      "en": "Open or create the linked note for this block",
+      "es": "Abrir o crear la nota vinculada para este bloque",
+      "fr": "Ouvrir ou créer la note liée à ce bloc",
+      "hu": "A blokkhoz kapcsolódó jegyzet megnyitása vagy létrehozása",
+      "it": "Apri o crea la nota collegata per questo blocco",
+      "nl": "Open of maak de gekoppelde notitie voor dit blok",
+      "pl": "Otwórz lub utwórz powiązaną notatkę dla tego bloku",
+      "pt": "Abrir ou criar a nota vinculada para este bloco",
+      "ro": "Deschideți sau creați nota asociată acestui bloc",
+      "ru": "Открыть или создать связанную заметку для этого блока",
+      "sv": "Öppna eller skapa den länkade anteckningen för detta block",
+      "tr": "Bu blok için bağlantılı notu aç veya oluştur",
+      "uk": "Відкрити або створити пов'язану нотатку для цього блоку"
+    },
     "planner.openOnPlannerTooltip": {
       "cs": "Otevřít v plánovači",
       "de": "Im Planer öffnen",
@@ -26596,6 +26630,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "\"{title}\" buraya yapıştır",
       "uk": "Вставити \"{title}\" сюди"
     },
+    "planner.pasteEventTooltip": {
+      "cs": "Vložit zkopírovaný blok kalendáře do tohoto časového úseku",
+      "de": "Den kopierten Kalenderblock in dieses Zeitfenster einfügen",
+      "en": "Paste the copied calendar block at this time slot",
+      "es": "Pegar el bloque de calendario copiado en esta franja horaria",
+      "fr": "Coller le bloc de calendrier copié dans ce créneau",
+      "hu": "A másolt naptárblokk beillesztése ebbe az idősávba",
+      "it": "Incolla il blocco calendario copiato in questa fascia oraria",
+      "nl": "Plak het gekopieerde agendablok in dit tijdslot",
+      "pl": "Wklej skopiowany blok kalendarza w tym przedziale czasowym",
+      "pt": "Colar o bloco de calendário copiado neste horário",
+      "ro": "Lipiți blocul de calendar copiat în acest interval orar",
+      "ru": "Вставить скопированный блок календаря в этот интервал",
+      "sv": "Klistra in det kopierade kalenderblocket i denna tidslucka",
+      "tr": "Kopyalanan takvim bloğunu bu zaman aralığına yapıştır",
+      "uk": "Вставити скопійований блок календаря у цей часовий інтервал"
+    },
     "planner.peopleInputTitle": {
       "cs": "Napište jméno, stiskněte Tab pro doplnění, Enter pro přidání",
       "de": "Namen eingeben, Tab zum Ausfüllen, Enter zum Hinzufügen",
@@ -26647,6 +26698,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Bir Arama Planla",
       "uk": "Запланувати дзвінок"
     },
+    "planner.planCallTooltip": {
+      "cs": "Naplánovat hovor nebo schůzku v tomto časovém úseku",
+      "de": "Einen Anruf oder ein Meeting in diesem Zeitfenster planen",
+      "en": "Schedule a call or meeting in this time slot",
+      "es": "Programar una llamada o reunión en esta franja horaria",
+      "fr": "Planifier un appel ou une réunion sur ce créneau",
+      "hu": "Hívás vagy megbeszélés ütemezése ebbe az idősávba",
+      "it": "Pianifica una chiamata o riunione in questa fascia oraria",
+      "nl": "Plan een gesprek of vergadering in dit tijdslot",
+      "pl": "Zaplanuj rozmowę lub spotkanie w tym przedziale czasowym",
+      "pt": "Agendar uma chamada ou reunião neste horário",
+      "ro": "Programați un apel sau o ședință în acest interval",
+      "ru": "Запланировать звонок или встречу в этом интервале",
+      "sv": "Schemalägg ett samtal eller möte i denna tidslucka",
+      "tr": "Bu zaman aralığında bir arama veya toplantı planla",
+      "uk": "Запланувати дзвінок або зустріч у цьому інтервалі"
+    },
     "planner.planCustom": {
       "cs": "Naplánovat vlastní blok",
       "de": "Benutzerdefinierten Block planen",
@@ -26663,6 +26731,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "Planera anpassat pass",
       "tr": "Özel Blok Planla",
       "uk": "Запланувати власний блок"
+    },
+    "planner.planCustomTooltip": {
+      "cs": "Naplánovat vlastní blok v tomto časovém úseku",
+      "de": "Einen benutzerdefinierten Block in diesem Zeitfenster planen",
+      "en": "Schedule a custom block in this time slot",
+      "es": "Programar un bloque personalizado en esta franja horaria",
+      "fr": "Planifier un bloc personnalisé sur ce créneau",
+      "hu": "Egyéni blokk ütemezése ebbe az idősávba",
+      "it": "Pianifica un blocco personalizzato in questa fascia oraria",
+      "nl": "Plan een aangepast blok in dit tijdslot",
+      "pl": "Zaplanuj własny blok w tym przedziale czasowym",
+      "pt": "Agendar um bloco personalizado neste horário",
+      "ro": "Programați un bloc personalizat în acest interval",
+      "ru": "Запланировать пользовательский блок в этом интервале",
+      "sv": "Schemalägg ett anpassat block i denna tidslucka",
+      "tr": "Bu zaman aralığında özel bir blok planla",
+      "uk": "Запланувати власний блок у цьому інтервалі"
     },
     "planner.planOoo": {
       "cs": "Označit nepřítomnost",
@@ -26715,6 +26800,40 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Arama Hazırlığı Planla",
       "uk": "План підготовки до дзвінка"
     },
+    "planner.planPrepRange": {
+      "cs": "Naplánovat přípravu ({start} - {end})",
+      "de": "Vorbereitung planen ({start} - {end})",
+      "en": "Plan Prep ({start} - {end})",
+      "es": "Planificar preparación ({start} - {end})",
+      "fr": "Planifier préparation ({start} - {end})",
+      "hu": "Előkészítés ütemezése ({start} - {end})",
+      "it": "Pianifica preparazione ({start} - {end})",
+      "nl": "Voorbereiding plannen ({start} - {end})",
+      "pl": "Zaplanuj przygotowanie ({start} - {end})",
+      "pt": "Planejar preparação ({start} - {end})",
+      "ro": "Planificați pregătirea ({start} - {end})",
+      "ru": "Запланировать подготовку ({start} - {end})",
+      "sv": "Planera förberedelse ({start} - {end})",
+      "tr": "Hazırlık Planla ({start} - {end})",
+      "uk": "Запланувати підготовку ({start} - {end})"
+    },
+    "planner.planPrepTooltip": {
+      "cs": "Naplánovat přípravnou relaci v tomto časovém úseku",
+      "de": "Eine Vorbereitungssitzung in diesem Zeitfenster planen",
+      "en": "Schedule a preparation session in this time slot",
+      "es": "Programar una sesión de preparación en esta franja horaria",
+      "fr": "Planifier une session de préparation sur ce créneau",
+      "hu": "Előkészítő munkamenet ütemezése ebbe az idősávba",
+      "it": "Pianifica una sessione di preparazione in questa fascia oraria",
+      "nl": "Plan een voorbereidingssessie in dit tijdslot",
+      "pl": "Zaplanuj sesję przygotowawczą w tym przedziale czasowym",
+      "pt": "Agendar uma sessão de preparação neste horário",
+      "ro": "Programați o sesiune de pregătire în acest interval",
+      "ru": "Запланировать сессию подготовки в этом интервале",
+      "sv": "Schemalägg en förberedelsesession i denna tidslucka",
+      "tr": "Bu zaman aralığında bir hazırlık oturumu planla",
+      "uk": "Запланувати сесію підготовки у цьому інтервалі"
+    },
     "planner.planSync": {
       "cs": "Naplánovat synchronizaci",
       "de": "Einen Sync planen",
@@ -26766,6 +26885,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Görev Planla",
       "uk": "Запланувати завдання"
     },
+    "planner.planTodoTooltip": {
+      "cs": "Naplánovat pracovní relaci pro úkol v tomto časovém úseku",
+      "de": "Eine Arbeitssitzung für eine Aufgabe in diesem Zeitfenster planen",
+      "en": "Schedule a task work session in this time slot",
+      "es": "Programar una sesión de trabajo de tarea en esta franja horaria",
+      "fr": "Planifier une session de travail sur une tâche sur ce créneau",
+      "hu": "Feladat-munkamenet ütemezése ebbe az idősávba",
+      "it": "Pianifica una sessione di lavoro su attività in questa fascia oraria",
+      "nl": "Plan een taakwerksessie in dit tijdslot",
+      "pl": "Zaplanuj sesję pracy nad zadaniem w tym przedziale czasowym",
+      "pt": "Agendar uma sessão de trabalho de tarefa neste horário",
+      "ro": "Programați o sesiune de lucru pentru o sarcină în acest interval",
+      "ru": "Запланировать рабочий сеанс по задаче в этом интервале",
+      "sv": "Schemalägg ett arbetspass för en uppgift i denna tidslucka",
+      "tr": "Bu zaman aralığında bir görev çalışma oturumu planla",
+      "uk": "Запланувати сеанс роботи над завданням у цьому інтервалі"
+    },
     "planner.planWork": {
       "cs": "Naplánujte pracovní zasedání",
       "de": "Arbeitssitzung planen",
@@ -26782,6 +26918,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "Planera arbetssession",
       "tr": "Çalışma Oturumunu Planlayın",
       "uk": "План роботи"
+    },
+    "planner.planWorkTooltip": {
+      "cs": "Naplánovat blok soustředěné práce v tomto časovém úseku",
+      "de": "Eine konzentrierte Arbeitssitzung in diesem Zeitfenster planen",
+      "en": "Schedule a focused work session in this time slot",
+      "es": "Programar una sesión de trabajo enfocado en esta franja horaria",
+      "fr": "Planifier une session de travail concentré sur ce créneau",
+      "hu": "Fókuszált munkamenet ütemezése ebbe az idősávba",
+      "it": "Pianifica una sessione di lavoro mirata in questa fascia oraria",
+      "nl": "Plan een gerichte werksessie in dit tijdslot",
+      "pl": "Zaplanuj sesję pracy skupionej w tym przedziale czasowym",
+      "pt": "Agendar uma sessão de trabalho focado neste horário",
+      "ro": "Programați o sesiune de lucru concentrat în acest interval",
+      "ru": "Запланировать сессию сосредоточенной работы в этом интервале",
+      "sv": "Schemalägg ett fokuserat arbetspass i denna tidslucka",
+      "tr": "Bu zaman aralığında odaklanmış bir çalışma oturumu planla",
+      "uk": "Запланувати сеанс зосередженої роботи у цьому інтервалі"
     },
     "planner.plannedTasksTab": {
       "cs": "Neplánováno",
@@ -28227,6 +28380,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "Ange varaktighet",
       "tr": "Süre Belirle",
       "uk": "Встановити тривалість"
+    },
+    "planner.setDurationMinutesTooltip": {
+      "cs": "Nastavit dobu trvání bloku na {minutes} minut",
+      "de": "Blockdauer auf {minutes} Minuten festlegen",
+      "en": "Set block duration to {minutes} minutes",
+      "es": "Establecer la duración del bloque en {minutes} minutos",
+      "fr": "Définir la durée du bloc à {minutes} minutes",
+      "hu": "Blokk időtartamának beállítása {minutes} percre",
+      "it": "Imposta la durata del blocco a {minutes} minuti",
+      "nl": "Blokduur instellen op {minutes} minuten",
+      "pl": "Ustaw czas trwania bloku na {minutes} minut",
+      "pt": "Definir a duração do bloco para {minutes} minutos",
+      "ro": "Setați durata blocului la {minutes} minute",
+      "ru": "Установить длительность блока на {minutes} минут",
+      "sv": "Ställ in blockets varaktighet till {minutes} minuter",
+      "tr": "Blok süresini {minutes} dakika olarak ayarla",
+      "uk": "Встановити тривалість блоку на {minutes} хвилин"
     },
     "planner.shortcutsTitle": {
       "cs": "Klávesové zkratky",
