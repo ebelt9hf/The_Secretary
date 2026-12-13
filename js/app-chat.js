@@ -3034,6 +3034,19 @@ const AIChatController = {
   },
 
   renderAutocompletePopup() {
+    const bridge = typeof window !== 'undefined' ? window.__secretaryChatPanelBridge : null;
+    if (bridge && typeof bridge.syncAutocomplete === 'function') {
+      bridge.syncAutocomplete({
+        open: true,
+        items: (this.autocompleteFilteredNotes || []).map((n) => ({
+          title: String(n?.title || ''),
+          date: String(n?.date || ''),
+        })),
+        activeIndex: Number(this.autocompleteIndex || 0),
+      });
+      return;
+    }
+
     const popup = document.getElementById('chat-autocomplete-popup');
     if (!popup) return;
 
@@ -3055,6 +3068,12 @@ const AIChatController = {
 
   closeAutocomplete() {
     this.autocompleteOpen = false;
+    const bridge = typeof window !== 'undefined' ? window.__secretaryChatPanelBridge : null;
+    if (bridge && typeof bridge.syncAutocomplete === 'function') {
+      bridge.syncAutocomplete({ open: false, items: [], activeIndex: 0 });
+      return;
+    }
+
     const popup = document.getElementById('chat-autocomplete-popup');
     if (popup) popup.style.display = 'none';
   },
@@ -5166,6 +5185,29 @@ ${noteSection}`;
     const act = msg.parsed.suggested_actions[actIdx];
     if (!act || !act.properties || !Array.isArray(act.properties.questions)) return;
 
+    // Store selected options/values state temporarily on the controller
+    this.currentQuestionsState = {
+      answers: act.properties.questions.map(() => '')
+    };
+
+    const bridge = typeof window !== 'undefined' ? window.__secretaryChatPanelBridge : null;
+    if (bridge && typeof bridge.syncQuestionsPopup === 'function') {
+      bridge.syncQuestionsPopup({
+        open: true,
+        msgIdx,
+        actIdx,
+        questions: act.properties.questions.map((q, qIdx) => ({
+          id: q.id || `q_${qIdx}`,
+          text: q.text || '',
+          options: Array.isArray(q.options) ? [...q.options] : [],
+          allowCustom: q.allow_custom !== false,
+          placeholder: q.placeholder || '',
+        })),
+        answers: [...this.currentQuestionsState.answers],
+      });
+      return;
+    }
+
     const popup = document.getElementById('chat-questions-popup');
     if (!popup) return;
 
@@ -5258,12 +5300,24 @@ ${noteSection}`;
   },
 
   closeQuestionsPopup() {
+    this.currentQuestionsState = null;
+    const bridge = typeof window !== 'undefined' ? window.__secretaryChatPanelBridge : null;
+    if (bridge && typeof bridge.syncQuestionsPopup === 'function') {
+      bridge.syncQuestionsPopup({
+        open: false,
+        msgIdx: -1,
+        actIdx: -1,
+        questions: [],
+        answers: [],
+      });
+      return;
+    }
+
     const popup = document.getElementById('chat-questions-popup');
     if (popup) {
       popup.style.display = 'none';
       popup.innerHTML = '';
     }
-    this.currentQuestionsState = null;
   },
 
   async submitQuestions(msgIdx, actIdx) {
@@ -5284,7 +5338,7 @@ ${noteSection}`;
     });
 
     if (!answersText.trim()) {
-      toast("Veuillez répondre à au moins une question.", true);
+      toast(t('chat.questionsMissingToast') || "Veuillez répondre à au moins une question.", true);
       return;
     }
 

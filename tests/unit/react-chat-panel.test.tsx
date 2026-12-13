@@ -305,4 +305,146 @@ describe('AIChatPanel React Module', () => {
     fireEvent.click(chips[4]);
     expect(toggleAttachEvent).toHaveBeenCalledWith('ev-2', expect.any(Object));
   });
+
+  it('renders note autocomplete popup via syncAutocomplete and delegates item selection', () => {
+    const selectAutocompleteItemIdx = vi.fn();
+    window.AIChatController = {
+      selectAutocompleteItemIdx,
+    };
+
+    render(<AIChatPanel />);
+
+    act(() => {
+      window.__secretaryChatPanelBridge?.syncPanel({
+        mode: 'active',
+        convTitle: 'Autocomplete Test',
+        currentConversationId: 'c-auto',
+        leftCollapsed: false,
+        rightCollapsed: false,
+        leftWidth: 260,
+        rightWidth: 240,
+        historySearchQuery: '',
+      });
+    });
+
+    const popup = document.getElementById('chat-autocomplete-popup') as HTMLElement;
+    expect(popup.style.display).toBe('none');
+
+    act(() => {
+      window.__secretaryChatPanelBridge?.syncAutocomplete?.({
+        open: true,
+        items: [
+          { title: 'Architecture Notes', date: '2026-09-10' },
+          { title: 'Sprint Retro', date: '2026-09-12' },
+        ],
+        activeIndex: 1,
+      });
+    });
+
+    expect(popup.style.display).toBe('block');
+    const items = popup.querySelectorAll('.chat-autocomplete-item');
+    expect(items.length).toBe(2);
+    expect(items[0].classList.contains('active')).toBe(false);
+    expect(items[1].classList.contains('active')).toBe(true);
+    expect(items[0].textContent).toContain('Architecture Notes');
+    expect(items[1].querySelector('.chat-autocomplete-meta')?.textContent).toBe('2026-09-12');
+
+    fireEvent.click(items[0]);
+    expect(selectAutocompleteItemIdx).toHaveBeenCalledWith(0);
+
+    act(() => {
+      window.__secretaryChatPanelBridge?.syncAutocomplete?.({
+        open: false,
+        items: [],
+        activeIndex: 0,
+      });
+    });
+    expect(popup.style.display).toBe('none');
+    expect(popup.children.length).toBe(0);
+  });
+
+  it('renders clarifying questions popup via syncQuestionsPopup, syncs answers, and submits or closes', () => {
+    const closeQuestionsPopup = vi.fn();
+    const submitQuestions = vi.fn();
+    const controller = {
+      closeQuestionsPopup,
+      submitQuestions,
+      currentQuestionsState: { answers: ['', ''] },
+    };
+    window.AIChatController = controller;
+
+    render(<AIChatPanel />);
+
+    act(() => {
+      window.__secretaryChatPanelBridge?.syncPanel({
+        mode: 'active',
+        convTitle: 'Questions Test',
+        currentConversationId: 'c-q',
+        leftCollapsed: false,
+        rightCollapsed: false,
+        leftWidth: 260,
+        rightWidth: 240,
+        historySearchQuery: '',
+      });
+    });
+
+    const popup = document.getElementById('chat-questions-popup') as HTMLElement;
+    expect(popup.style.display).toBe('none');
+
+    act(() => {
+      window.__secretaryChatPanelBridge?.syncQuestionsPopup?.({
+        open: true,
+        msgIdx: 2,
+        actIdx: 0,
+        questions: [
+          {
+            id: 'q-scope',
+            text: 'Which environment?',
+            options: ['Staging', 'Production'],
+            allowCustom: true,
+            placeholder: 'Or custom env...',
+          },
+          {
+            id: 'q-owner',
+            text: 'Who owns rollout?',
+            options: [],
+            allowCustom: true,
+          },
+        ],
+        answers: ['', ''],
+      });
+    });
+
+    expect(popup.style.display).toBe('flex');
+    const optionBtns = popup.querySelectorAll('.chat-question-option-btn');
+    expect(optionBtns.length).toBe(2);
+
+    fireEvent.click(optionBtns[1]);
+    expect(optionBtns[1].classList.contains('selected')).toBe(true);
+    expect((document.getElementById('chat-q-input-0') as HTMLInputElement).value).toBe('Production');
+    expect(controller.currentQuestionsState.answers[0]).toBe('Production');
+
+    const secondInput = document.getElementById('chat-q-input-1') as HTMLInputElement;
+    expect(secondInput.name).toBe('chat-q-input-1');
+    fireEvent.change(secondInput, { target: { value: 'Alice' } });
+    expect(controller.currentQuestionsState.answers[1]).toBe('Alice');
+
+    fireEvent.click(popup.querySelector('.chat-questions-submit-btn') as HTMLButtonElement);
+    expect(submitQuestions).toHaveBeenCalledWith(2, 0);
+
+    fireEvent.click(popup.querySelector('.chat-questions-close') as HTMLButtonElement);
+    expect(closeQuestionsPopup).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      window.__secretaryChatPanelBridge?.syncQuestionsPopup?.({
+        open: false,
+        msgIdx: -1,
+        actIdx: -1,
+        questions: [],
+        answers: [],
+      });
+    });
+    expect(popup.style.display).toBe('none');
+    expect(popup.children.length).toBe(0);
+  });
 });

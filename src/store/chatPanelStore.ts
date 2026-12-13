@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import type {
   ChatAttachmentChip,
+  ChatAutocompleteState,
   ChatHistoryItemSnapshot,
   ChatPanelState,
+  ChatQuestionsPopupState,
 } from '../types/secretary';
 
 const DEFAULT_STATE: ChatPanelState = {
@@ -16,10 +18,26 @@ const DEFAULT_STATE: ChatPanelState = {
   historySearchQuery: '',
 };
 
+const DEFAULT_AUTOCOMPLETE_STATE: ChatAutocompleteState = {
+  open: false,
+  items: [],
+  activeIndex: 0,
+};
+
+const DEFAULT_QUESTIONS_POPUP_STATE: ChatQuestionsPopupState = {
+  open: false,
+  msgIdx: -1,
+  actIdx: -1,
+  questions: [],
+  answers: [],
+};
+
 let state: ChatPanelState = { ...DEFAULT_STATE };
 let agentGuideOpen = false;
 let historyItems: ChatHistoryItemSnapshot[] | null = null;
 let attachmentChips: ChatAttachmentChip[] | null = null;
+let autocompleteState: ChatAutocompleteState = { ...DEFAULT_AUTOCOMPLETE_STATE };
+let questionsPopupState: ChatQuestionsPopupState = { ...DEFAULT_QUESTIONS_POPUP_STATE };
 const listeners = new Set<() => void>();
 
 function notify(): void {
@@ -58,12 +76,66 @@ export function syncChatAttachmentsStore(chips: ChatAttachmentChip[]): void {
   notify();
 }
 
+export function syncChatAutocompleteStore(next: ChatAutocompleteState): void {
+  autocompleteState = {
+    open: Boolean(next?.open),
+    items: Array.isArray(next?.items) ? next.items : [],
+    activeIndex: typeof next?.activeIndex === 'number' ? next.activeIndex : 0,
+  };
+  notify();
+}
+
+export function syncChatQuestionsPopupStore(next: ChatQuestionsPopupState): void {
+  questionsPopupState = {
+    open: Boolean(next?.open),
+    msgIdx: typeof next?.msgIdx === 'number' ? next.msgIdx : -1,
+    actIdx: typeof next?.actIdx === 'number' ? next.actIdx : -1,
+    questions: Array.isArray(next?.questions) ? next.questions : [],
+    answers: Array.isArray(next?.answers) ? [...next.answers] : [],
+  };
+  notify();
+}
+
+export function updateChatQuestionAnswerStore(qIdx: number, value: string): void {
+  const nextAnswers = [...questionsPopupState.answers];
+  nextAnswers[qIdx] = value;
+  questionsPopupState = {
+    ...questionsPopupState,
+    answers: nextAnswers,
+  };
+  notify();
+}
+
 export function resetChatPanelStore(): void {
   state = { ...DEFAULT_STATE };
   agentGuideOpen = false;
   historyItems = null;
   attachmentChips = null;
+  autocompleteState = { ...DEFAULT_AUTOCOMPLETE_STATE };
+  questionsPopupState = { ...DEFAULT_QUESTIONS_POPUP_STATE };
   notify();
+}
+
+export function useChatAutocompleteState(): ChatAutocompleteState {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => autocompleteState,
+    () => autocompleteState,
+  );
+}
+
+export function useChatQuestionsPopupState(): ChatQuestionsPopupState {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => questionsPopupState,
+    () => questionsPopupState,
+  );
 }
 
 export function useChatHistoryItems(): ChatHistoryItemSnapshot[] | null {

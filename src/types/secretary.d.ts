@@ -429,12 +429,41 @@ export interface ChatAttachmentChip {
   suggested?: boolean;
 }
 
+export interface ChatAutocompleteItem {
+  title: string;
+  date?: string;
+}
+
+export interface ChatAutocompleteState {
+  open: boolean;
+  items: ChatAutocompleteItem[];
+  activeIndex: number;
+}
+
+export interface ChatQuestionItem {
+  id?: string;
+  text: string;
+  options?: string[];
+  allowCustom?: boolean;
+  placeholder?: string;
+}
+
+export interface ChatQuestionsPopupState {
+  open: boolean;
+  msgIdx: number;
+  actIdx: number;
+  questions: ChatQuestionItem[];
+  answers: string[];
+}
+
 export interface ChatPanelBridgeApi {
   syncPanel: (next: ChatPanelState) => void;
   setHistorySearchQuery: (query: string) => void;
   toggleAgentGuide?: () => void;
   syncHistoryList?: (items: ChatHistoryItemSnapshot[]) => void;
   syncAttachments?: (chips: ChatAttachmentChip[]) => void;
+  syncAutocomplete?: (next: ChatAutocompleteState) => void;
+  syncQuestionsPopup?: (next: ChatQuestionsPopupState) => void;
 }
 
 export type NoteEditorHost = 'overlay' | 'daily-review-step3' | 'daily-review-step5';
@@ -515,6 +544,9 @@ declare global {
       handleInput?: (e: React.InputEvent<HTMLTextAreaElement>) => void;
       handleKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
       closeAutocomplete?: () => void;
+      selectAutocompleteItemIdx?: (idx: number) => void;
+      closeQuestionsPopup?: () => void;
+      submitQuestions?: (msgIdx: number, actIdx: number) => Promise<void> | void;
       submitMessage?: () => void;
       triggerQuickCommand?: (cmd: string) => void;
     };

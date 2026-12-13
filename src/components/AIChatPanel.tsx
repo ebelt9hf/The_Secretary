@@ -7,13 +7,18 @@ import {
   setAgentGuideOpenStore,
   setChatHistorySearchStore,
   syncChatAttachmentsStore,
+  syncChatAutocompleteStore,
   syncChatHistoryListStore,
   syncChatPanelStore,
+  syncChatQuestionsPopupStore,
   toggleAgentGuideStore,
+  updateChatQuestionAnswerStore,
   useAgentGuideOpen,
   useChatAttachments,
+  useChatAutocompleteState,
   useChatHistoryItems,
   useChatPanelState,
+  useChatQuestionsPopupState,
 } from '../store/chatPanelStore';
 
 function AgentGuideCard({ onClose }: { onClose: () => void }): React.ReactElement {
@@ -109,6 +114,8 @@ export function AIChatPanel(): React.ReactElement {
   const agentGuideOpen = useAgentGuideOpen();
   const historyItems = useChatHistoryItems();
   const attachmentChips = useChatAttachments();
+  const autocompleteState = useChatAutocompleteState();
+  const questionsPopupState = useChatQuestionsPopupState();
   const { t } = useI18n();
 
   useLayoutEffect(() => {
@@ -118,6 +125,8 @@ export function AIChatPanel(): React.ReactElement {
       toggleAgentGuide: toggleAgentGuideStore,
       syncHistoryList: syncChatHistoryListStore,
       syncAttachments: syncChatAttachmentsStore,
+      syncAutocomplete: syncChatAutocompleteStore,
+      syncQuestionsPopup: syncChatQuestionsPopupStore,
     };
 
     return () => {
@@ -401,13 +410,136 @@ export function AIChatPanel(): React.ReactElement {
             <div
               className="chat-autocomplete-popup"
               id="chat-autocomplete-popup"
-              style={{ display: 'none' }}
-            />
+              style={{ display: autocompleteState.open ? 'block' : 'none' }}
+            >
+              {autocompleteState.open &&
+                autocompleteState.items.map((item, idx) => (
+                  <div
+                    key={`${item.title}-${idx}`}
+                    className={`chat-autocomplete-item${idx === autocompleteState.activeIndex ? ' active' : ''}`}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => window.AIChatController?.selectAutocompleteItemIdx?.(idx)}
+                    title={t('chat.openNoteTooltip', 'Open note')}
+                  >
+                    <span>{`📝 ${item.title}`}</span>
+                    <span className="chat-autocomplete-meta">{item.date || ''}</span>
+                  </div>
+                ))}
+            </div>
             <div
               className="chat-questions-popup"
               id="chat-questions-popup"
-              style={{ display: 'none' }}
-            />
+              style={{ display: questionsPopupState.open ? 'flex' : 'none' }}
+            >
+              {questionsPopupState.open && (
+                <>
+                  <h4>
+                    <span>
+                      <span aria-hidden="true">❓</span>{' '}
+                      {t('chat.questionsTitle', 'Clarifications / Questions')}
+                    </span>
+                    <button
+                      type="button"
+                      className="chat-questions-close"
+                      onClick={() => window.AIChatController?.closeQuestionsPopup?.()}
+                      title={t('common.closeTooltip', 'Close')}
+                      aria-label={t('common.close', 'Close dialog')}
+                    >
+                      ×
+                    </button>
+                  </h4>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '12px',
+                      marginTop: '8px',
+                      maxHeight: '240px',
+                      overflowY: 'auto',
+                      paddingRight: '4px',
+                    }}
+                  >
+                    {questionsPopupState.questions.map((q, qIdx) => {
+                      const qOptions = Array.isArray(q.options) ? q.options : [];
+                      const allowCustom = q.allowCustom !== false;
+                      const answerVal = questionsPopupState.answers[qIdx] ?? '';
+                      const placeholder =
+                        q.placeholder || t('chat.questionsPlaceholder', 'Your answer...');
+                      return (
+                        <div
+                          key={q.id || `q_${qIdx}`}
+                          className="chat-question-item"
+                          data-question-id={q.id || `q_${qIdx}`}
+                        >
+                          <div className="chat-question-text">{q.text}</div>
+                          {qOptions.length > 0 && (
+                            <div className="chat-question-options">
+                              {qOptions.map((opt) => (
+                                <button
+                                  key={opt}
+                                  type="button"
+                                  className={`chat-question-option-btn${answerVal === opt ? ' selected' : ''}`}
+                                  title={`${t('chat.selectOptionTooltip', 'Select this option')}: ${opt}`}
+                                  onClick={() => {
+                                    updateChatQuestionAnswerStore(qIdx, opt);
+                                    const ctrl = window.AIChatController as
+                                      | { currentQuestionsState?: { answers: string[] } | null }
+                                      | undefined;
+                                    if (ctrl?.currentQuestionsState?.answers) {
+                                      ctrl.currentQuestionsState.answers[qIdx] = opt;
+                                    }
+                                  }}
+                                >
+                                  {opt}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                          {(allowCustom || qOptions.length === 0) && (
+                            <input
+                              type="text"
+                              className="chat-question-input"
+                              id={`chat-q-input-${qIdx}`}
+                              name={`chat-q-input-${qIdx}`}
+                              placeholder={placeholder}
+                              title={placeholder}
+                              value={answerVal}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                updateChatQuestionAnswerStore(qIdx, val);
+                                const ctrl = window.AIChatController as
+                                  | { currentQuestionsState?: { answers: string[] } | null }
+                                  | undefined;
+                                if (ctrl?.currentQuestionsState?.answers) {
+                                  ctrl.currentQuestionsState.answers[qIdx] = val;
+                                }
+                              }}
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    className="chat-questions-submit-btn"
+                    style={{ marginTop: '10px' }}
+                    title={t(
+                      'chat.questionsSubmitTooltip',
+                      'Submit your answers to the assistant',
+                    )}
+                    onClick={() =>
+                      window.AIChatController?.submitQuestions?.(
+                        questionsPopupState.msgIdx,
+                        questionsPopupState.actIdx,
+                      )
+                    }
+                  >
+                    {t('chat.send', 'Send')}
+                  </button>
+                </>
+              )}
+            </div>
             <div className="chat-input-container">
               <div className="chat-input-top-bar">
                 <div className="chat-input-context-select-wrap">
