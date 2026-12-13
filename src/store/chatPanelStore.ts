@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { ChatPanelState } from '../types/secretary';
+import type { ChatHistoryItemSnapshot, ChatPanelState } from '../types/secretary';
 
 const DEFAULT_STATE: ChatPanelState = {
   mode: 'onboarding',
@@ -14,6 +14,7 @@ const DEFAULT_STATE: ChatPanelState = {
 
 let state: ChatPanelState = { ...DEFAULT_STATE };
 let agentGuideOpen = false;
+let historyItems: ChatHistoryItemSnapshot[] | null = null;
 const listeners = new Set<() => void>();
 
 function notify(): void {
@@ -42,10 +43,27 @@ export function setAgentGuideOpenStore(open: boolean): void {
   notify();
 }
 
+export function syncChatHistoryListStore(items: ChatHistoryItemSnapshot[]): void {
+  historyItems = Array.isArray(items) ? items : [];
+  notify();
+}
+
 export function resetChatPanelStore(): void {
   state = { ...DEFAULT_STATE };
   agentGuideOpen = false;
+  historyItems = null;
   notify();
+}
+
+export function useChatHistoryItems(): ChatHistoryItemSnapshot[] | null {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => historyItems,
+    () => historyItems,
+  );
 }
 
 export function useAgentGuideOpen(): boolean {

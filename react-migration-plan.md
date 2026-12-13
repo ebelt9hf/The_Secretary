@@ -59,7 +59,8 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
 - [ ] 3.3 Daily review (`app-dailyreview.js`, ~166 DOM calls)
 - [ ] 3.4 Chat panel (`app-chat.js`)
   - [x] 3.4a Agent Guide card (`#agent-guided-tour-modal`) migrated to `AIChatPanel` + `chatPanelStore` (`__secretaryChatPanelBridge.toggleAgentGuide`)
-  - [ ] 3.4b Remaining chat message list, history list, attachments, and autocomplete popups in `app-chat.js`
+  - [x] 3.4b Chat history list (`#chat-history-list`) migrated to `AIChatPanel` + `chatPanelStore` (`__secretaryChatPanelBridge.syncHistoryList`)
+  - [ ] 3.4c Remaining chat attachments, attach-context modal, message list, and autocomplete popups in `app-chat.js`
 - [ ] 3.5 LLM UI (`app-llm.js`, `app-llm-refactor.js`)
 
 ## Phase 4 – Heavy surfaces
@@ -96,3 +97,4 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
 - 2026-12-13: 3.1b and 3.1 done. Extended `SettingRow` (`labelId`, `rowRef`, `hintId`, `hintStyle`) and adopted `PrefsSection`/`SettingRow` across `PrefsAISection`, `PrefsScheduleSection`, and `PrefsSystemSection`. Verified: tsc, npm test (170 files / 1828 tests), build, E2E 24/24.
 - 2026-12-13: 3.2 done. Migrated `#retro-hover-card` (`js/app-retro.js`) to `src/store/retroHoverStore.ts` + `src/components/RetroHoverCard.tsx` (`__secretaryRetroHoverBridge`) mounted in `TopbarNav` (+2 unit tests in `react-retro-hover-card.test.tsx`). Verified: tsc, npm test (171 files / 1830 tests), build, E2E 24/24.
 - 2026-12-13: 3.4a done. Migrated `#agent-guided-tour-modal` (`js/app-chat.js`) to `AIChatPanel` + `chatPanelStore` (`__secretaryChatPanelBridge.toggleAgentGuide`, +1 unit test in `react-chat-panel.test.tsx`). Verified: tsc, npm test (171 files / 1831 tests), build, E2E 24/24.
+- 2026-12-13: 3.4b done. Migrated `#chat-history-list` (`js/app-chat.js` `renderHistoryList`) to `AIChatPanel` + `chatPanelStore` (`__secretaryChatPanelBridge.syncHistoryList`, +1 unit test in `react-chat-panel.test.tsx`). Verified: tsc, npm test (171 files / 1832 tests), build, E2E 24/24.

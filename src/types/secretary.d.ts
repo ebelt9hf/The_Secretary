@@ -413,10 +413,18 @@ export interface ChatPanelState {
   historySearchQuery: string;
 }
 
+export interface ChatHistoryItemSnapshot {
+  id: string;
+  title: string;
+  formattedDate: string;
+  isActive: boolean;
+}
+
 export interface ChatPanelBridgeApi {
   syncPanel: (next: ChatPanelState) => void;
   setHistorySearchQuery: (query: string) => void;
   toggleAgentGuide?: () => void;
+  syncHistoryList?: (items: ChatHistoryItemSnapshot[]) => void;
 }
 
 export type NoteEditorHost = 'overlay' | 'daily-review-step3' | 'daily-review-step5';
@@ -469,6 +477,8 @@ declare global {
       handleHistorySearch?: (e: { target: { value: string } }) => void;
       toggleLeftSidebar?: (e?: { stopPropagation?: () => void }) => void;
       toggleRightSidebar?: (e?: { stopPropagation?: () => void }) => void;
+      selectConversation?: (id: string) => void;
+      deleteConversation?: (id: string) => void;
       promptRenameConversation?: (id: string) => void;
       clearChat?: () => void;
       handleContextSelectChange?: (selectEl: HTMLSelectElement) => void;

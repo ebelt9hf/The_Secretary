@@ -173,4 +173,67 @@ describe('AIChatPanel React Module', () => {
     expect(document.getElementById('agent-guided-tour-modal')).toBeNull();
     expect(localStorage.getItem('secretary_agent_guided_seen')).toBe('true');
   });
+
+  it('renders conversation history list via syncHistoryList and delegates select/rename/delete', () => {
+    const selectConversation = vi.fn();
+    const promptRenameConversation = vi.fn();
+    const deleteConversation = vi.fn();
+    window.AIChatController = {
+      selectConversation,
+      promptRenameConversation,
+      deleteConversation,
+    };
+
+    render(<AIChatPanel />);
+
+    act(() => {
+      window.__secretaryChatPanelBridge?.syncPanel({
+        mode: 'active',
+        convTitle: 'History Test',
+        currentConversationId: 'c1',
+        leftCollapsed: false,
+        rightCollapsed: false,
+        leftWidth: 260,
+        rightWidth: 240,
+        historySearchQuery: '',
+      });
+    });
+
+    // Empty synced list -> empty state
+    act(() => {
+      window.__secretaryChatPanelBridge?.syncHistoryList?.([]);
+    });
+    expect(document.getElementById('chat-history-list')?.textContent).toContain(
+      'No conversations found',
+    );
+
+    // Populated synced list
+    act(() => {
+      window.__secretaryChatPanelBridge?.syncHistoryList?.([
+        { id: 'c1', title: 'First Chat', formattedDate: '10:30', isActive: true },
+        { id: 'c2', title: 'Second Chat', formattedDate: 'Yesterday', isActive: false },
+      ]);
+    });
+
+    const items = document.querySelectorAll('#chat-history-list .chat-history-item');
+    expect(items.length).toBe(2);
+    expect(items[0].classList.contains('active')).toBe(true);
+    expect(items[1].classList.contains('active')).toBe(false);
+    expect(items[0].querySelector('.chat-history-item-title')?.textContent).toBe('First Chat');
+    expect(items[1].querySelector('.chat-history-item-meta')?.textContent).toBe('Yesterday');
+
+    // Clicking row selects conversation
+    fireEvent.click(items[1]);
+    expect(selectConversation).toHaveBeenCalledWith('c2');
+
+    // Clicking rename / delete stops propagation and calls respective handler
+    const actionBtns = items[0].querySelectorAll('.chat-history-action-btn');
+    fireEvent.click(actionBtns[0]);
+    expect(promptRenameConversation).toHaveBeenCalledWith('c1');
+    expect(selectConversation).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(actionBtns[1]);
+    expect(deleteConversation).toHaveBeenCalledWith('c1');
+    expect(selectConversation).toHaveBeenCalledTimes(1);
+  });
 });

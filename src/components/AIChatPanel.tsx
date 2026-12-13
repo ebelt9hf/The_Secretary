@@ -6,9 +6,11 @@ import type { ChatPanelState } from '../types/secretary';
 import {
   setAgentGuideOpenStore,
   setChatHistorySearchStore,
+  syncChatHistoryListStore,
   syncChatPanelStore,
   toggleAgentGuideStore,
   useAgentGuideOpen,
+  useChatHistoryItems,
   useChatPanelState,
 } from '../store/chatPanelStore';
 
@@ -103,6 +105,7 @@ function syncChatWithFlush(next: ChatPanelState): void {
 export function AIChatPanel(): React.ReactElement {
   const state = useChatPanelState();
   const agentGuideOpen = useAgentGuideOpen();
+  const historyItems = useChatHistoryItems();
   const { t } = useI18n();
 
   useLayoutEffect(() => {
@@ -110,6 +113,7 @@ export function AIChatPanel(): React.ReactElement {
       syncPanel: syncChatWithFlush,
       setHistorySearchQuery: setChatHistorySearchStore,
       toggleAgentGuide: toggleAgentGuideStore,
+      syncHistoryList: syncChatHistoryListStore,
     };
 
     return () => {
@@ -269,7 +273,60 @@ export function AIChatPanel(): React.ReactElement {
                 }}
               />
             </div>
-            <div className="chat-history-list" id="chat-history-list" />
+            <div className="chat-history-list" id="chat-history-list">
+              {historyItems === null ? null : historyItems.length === 0 ? (
+                <div
+                  style={{
+                    textAlign: 'center',
+                    color: 'var(--text-muted)',
+                    fontSize: 'var(--font-size-caption)',
+                    padding: 'var(--space-4)',
+                  }}
+                >
+                  {t('chat.noConversationsFound', 'No conversations found')}
+                </div>
+              ) : (
+                historyItems.map((conv) => (
+                  <div
+                    key={conv.id}
+                    className={`chat-history-item${conv.isActive ? ' active' : ''}`}
+                    onClick={() => window.AIChatController?.selectConversation?.(conv.id)}
+                    title={t('chat.openChatTooltip', 'Click to open this conversation')}
+                  >
+                    <div className="chat-history-item-content">
+                      <span className="chat-history-item-title" title={conv.title}>
+                        {conv.title}
+                      </span>
+                      <span className="chat-history-item-meta">{conv.formattedDate}</span>
+                    </div>
+                    <div className="chat-history-item-actions">
+                      <button
+                        type="button"
+                        className="chat-history-action-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          window.AIChatController?.promptRenameConversation?.(conv.id);
+                        }}
+                        title={t('chat.renameChatTooltip', 'Rename')}
+                      >
+                        ✏️
+                      </button>
+                      <button
+                        type="button"
+                        className="chat-history-action-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          window.AIChatController?.deleteConversation?.(conv.id);
+                        }}
+                        title={t('chat.deleteChatTooltip', 'Delete')}
+                      >
+                        🗑️
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </div>
 

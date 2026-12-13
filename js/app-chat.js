@@ -4168,6 +4168,17 @@ Directives importantes:
       c.title.toLowerCase().includes(query)
     );
 
+    if (typeof window !== 'undefined' && window.__secretaryChatPanelBridge?.syncHistoryList) {
+      const items = filtered.map(conv => ({
+        id: conv.id,
+        title: conv.title,
+        formattedDate: this.formatConversationDate(new Date(conv.lastModified || conv.created)),
+        isActive: conv.id === this.currentConversationId,
+      }));
+      window.__secretaryChatPanelBridge.syncHistoryList(items);
+      return;
+    }
+
     if (filtered.length === 0) {
       container.innerHTML = `
         <div style="text-align:center; color:var(--text-muted); font-size:var(--font-size-caption); padding: var(--space-4);">
