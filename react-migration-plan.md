@@ -43,9 +43,9 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
 
 ## Phase 2 – Legacy-built modals and dialogs to React
 
-- [ ] 2.1 Inventory legacy dialogs in `app-overlay-modals.js`, `app-utils.js`, `app-init.js`
+- [x] 2.1 Inventory legacy dialogs in `app-overlay-modals.js`, `app-utils.js`, `app-init.js` (`js/app-utils.js`: `showConfirmDialog`/`showPromptDialog`/`showAlertDialog`; `js/app-init.js`: `showMigrationProgressDialog` / `#migration-progress-overlay`; `js/app-overlay-modals.js`: `openModal`/`closeModal` helpers + note editor inspector pane & link-note picker)
 - [ ] 2.2 Migrate `app-overlay-modals.js` (3.5k lines, ~180 DOM-building calls)
-- [ ] 2.3 Migrate dialogs built in `app-utils.js` / `app-init.js`
+- [x] 2.3 Migrate dialogs built in `app-utils.js` / `app-init.js` (`showConfirmDialog`/`showPromptDialog`/`showAlertDialog` now React-driven via `SystemDialogHost` + `dialogStore` + `__secretaryDialogBridge` with DOM fallback for isolated non-React unit tests; `showMigrationProgressDialog` in `app-init.js` remains as a small follow-up)
 - [ ] 2.4 Remove window.* open/close shims no longer used
 
 ## Phase 3 – Panels with React shells
@@ -83,3 +83,4 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
 - 2026-12-12: 1.11 and 1.8c done (4 new unit tests). Verified: tsc, 1811 unit tests, build, E2E 24/24.
 - 2026-12-13: 1.8b and 1.8 done. Extended `ModalHeader` (`plainIcon`, `iconStyle`, `titleStyle`, +1 unit test) and adopted across all 8 `cloud-sync/` modals, `TrashBinModal`, `QuickStashModal`, and 4 `WorkspaceModals` headers. Verified: tsc, check_translations, 1812 unit tests, build, E2E 24/24.
 - 2026-12-13: 1.10b, 1.10c, and 1.10 done — Phase 1 complete. Added `FormModal` (`ui/FormModal.tsx`, +2 unit tests), made `DialogButton.onClick` optional, adopted `FormModal`/`ModalFooter`/`DialogButton` across `CloudPasswordResetModal`, `CloudLinkEmailModal`, `CloudSyncUnlockModal`, `CloudPasswordRotateModal`, `RevertCleanupModal`, and `modal-delete-workstream`. Verified: tsc, check_translations, 1814 unit tests, build, E2E 24/24.
+- 2026-12-13: 2.1 and 2.3 done. Inventoried legacy dialogs; added `src/store/dialogStore.ts` + `src/components/SystemDialogHost.tsx` + `__secretaryDialogBridge` and delegated `showConfirmDialog`/`showPromptDialog`/`showAlertDialog` in `js/app-utils.js` (+5 unit tests in `react-system-dialog.test.tsx`). Verified: tsc, check_translations, 1819 unit tests, build, E2E 24/24.

@@ -1421,6 +1421,9 @@ if (typeof globalThis !== 'undefined') {
 
 // ═══ Custom Dialog Modals (replacing native alert/confirm/prompt) ═══
 function showConfirmDialog(message, options = {}) {
+  if (typeof window !== 'undefined' && window.__secretaryDialogBridge?.showConfirm) {
+    return window.__secretaryDialogBridge.showConfirm(message, options);
+  }
   return new Promise(resolve => {
     const overlay = document.createElement('div');
     overlay.className = 'dialog-overlay';
@@ -1488,6 +1491,9 @@ function showConfirmDialog(message, options = {}) {
 }
 
 function showPromptDialog(message, defaultValue = '', options = {}) {
+  if (typeof window !== 'undefined' && window.__secretaryDialogBridge?.showPrompt) {
+    return window.__secretaryDialogBridge.showPrompt(message, defaultValue, options);
+  }
   return new Promise(resolve => {
     const overlay = document.createElement('div');
     overlay.className = 'dialog-overlay';
@@ -1563,6 +1569,9 @@ function showPromptDialog(message, defaultValue = '', options = {}) {
 }
 
 function showAlertDialog(message, options = {}) {
+  if (typeof window !== 'undefined' && window.__secretaryDialogBridge?.showAlert) {
+    return window.__secretaryDialogBridge.showAlert(message, options);
+  }
   return new Promise(resolve => {
     const overlay = document.createElement('div');
     overlay.className = 'dialog-overlay';

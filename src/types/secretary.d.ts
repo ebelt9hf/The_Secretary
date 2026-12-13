@@ -91,6 +91,27 @@ export interface ToastBridgeApi {
   dismissToast: () => void;
 }
 
+export interface DialogBridgeOptions {
+  isDanger?: boolean;
+  cancelLabel?: string;
+  cancelTooltip?: string;
+  confirmLabel?: string;
+  confirmTooltip?: string;
+  okLabel?: string;
+  okTooltip?: string;
+  zIndex?: string | number;
+}
+
+export interface DialogBridgeApi {
+  showConfirm: (message: string, options?: DialogBridgeOptions) => Promise<boolean>;
+  showPrompt: (
+    message: string,
+    defaultValue?: string,
+    options?: DialogBridgeOptions,
+  ) => Promise<string | null>;
+  showAlert: (message: string, options?: DialogBridgeOptions) => Promise<void>;
+}
+
 export interface QuickStashBridgeApi {
   openModal: () => void;
   closeModal: () => void;
@@ -784,6 +805,7 @@ declare global {
     renderBrowserCompatibilityOptions?: () => void;
     __SECRETARY_REACT_MOUNTED__?: boolean;
     __secretaryToastBridge?: ToastBridgeApi;
+    __secretaryDialogBridge?: DialogBridgeApi;
     __secretaryQuickStashBridge?: QuickStashBridgeApi;
     __secretaryKnowledgeGraphBridge?: KnowledgeGraphBridgeApi;
     __secretaryTrashBinBridge?: TrashBinBridgeApi;

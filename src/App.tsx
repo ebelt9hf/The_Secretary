@@ -1,6 +1,7 @@
 import React from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastContainer } from './components/ToastContainer';
+import { SystemDialogHost } from './components/SystemDialogHost';
 import { QuickStashModal } from './components/QuickStashModal';
 import { KnowledgeGraphModal } from './components/KnowledgeGraphModal';
 import { TrashBinModal } from './components/TrashBinModal';
@@ -65,6 +66,7 @@ export function App(): React.ReactElement {
       <FloatingChatHeader />
       <AIChatPanel />
       <ToastContainer />
+      <SystemDialogHost />
       <QuickStashModal />
       <KnowledgeGraphModal />
       <TrashBinModal />
