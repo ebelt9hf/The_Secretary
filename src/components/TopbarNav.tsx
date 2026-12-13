@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { PortalSlot } from './PortalSlot';
 import { useI18n } from '../bridge/useI18n';
+import { RetroHoverCard } from './RetroHoverCard';
 import {
   setActiveTabStore,
   useActiveTab,
@@ -53,7 +54,6 @@ export function TopbarNav(): React.ReactElement {
     initialSnapshotRef.current = readInitialDomState();
   }
 
-  const retroHoverRef = useRef<HTMLDivElement | null>(null);
   const aiBtnRef = useRef<HTMLButtonElement | null>(null);
   const tabInitRef = useRef(false);
 
@@ -77,14 +77,6 @@ export function TopbarNav(): React.ReactElement {
     if (el && !el.dataset.reactDisplayInit) {
       el.dataset.reactDisplayInit = '1';
       el.style.display = initialSnapshotRef.current?.dailyReviewDisplay || 'none';
-    }
-  }, []);
-
-  const initRetroHover = useCallback((el: HTMLDivElement | null) => {
-    retroHoverRef.current = el;
-    if (el && !el.dataset.reactDisplayInit) {
-      el.dataset.reactDisplayInit = '1';
-      el.style.display = 'none';
     }
   }, []);
 
@@ -227,15 +219,7 @@ export function TopbarNav(): React.ReactElement {
           </span>
           <span className="tab-btn-label">{t('topbar.retro', 'Retrospective')}</span>
         </button>
-        <div
-          ref={initRetroHover}
-          className="retro-hover-card"
-          id="retro-hover-card"
-          role="tooltip"
-          aria-live="polite"
-          onMouseEnter={() => window.showRetroHoverCard?.()}
-          onMouseLeave={() => window.hideRetroHoverCard?.()}
-        />
+        <RetroHoverCard />
       </div>
 
       <button

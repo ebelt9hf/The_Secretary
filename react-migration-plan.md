@@ -55,7 +55,7 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
 - [x] 3.1 Prefs sections (shared `PrefsSection` / `SettingRow`)
   - [x] 3.1a `PrefsSection` & `SettingRow` (`ui/PrefsPrimitives.tsx`) + adopted in `PrefsAppearanceSection` and `PrefsGeneralSection`
   - [x] 3.1b Adopt `PrefsSection` / `SettingRow` in `PrefsAISection`, `PrefsScheduleSection`, `PrefsSystemSection`
-- [ ] 3.2 Retro panel
+- [x] 3.2 Retro panel (`RetroPanel` + `RetroHoverCard` + `retroHoverStore` + `__secretaryRetroHoverBridge` in `TopbarNav`; only `notifyDailyReviewNoteChanged` live HTML refresh remains in `js/app-retro.js`, with DOM fallback retained for non-React unit tests)
 - [ ] 3.3 Daily review (`app-dailyreview.js`, ~166 DOM calls)
 - [ ] 3.4 Chat panel (`app-chat.js`)
 - [ ] 3.5 LLM UI (`app-llm.js`, `app-llm-refactor.js`)
@@ -92,3 +92,4 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
 - 2026-12-13: 2.2a done. Migrated `openLinkNotePicker` / `closeLinkNotePicker` (`js/app-overlay-modals.js`) to `src/store/linkNotePickerStore.ts` + `src/components/LinkNotePicker.tsx` + `__secretaryLinkNotePickerBridge` (+4 unit tests in `react-link-note-picker.test.tsx`). Verified: tsc, check_translations, check_form_fields, 1826 unit tests, build, E2E 24/24.
 - 2026-12-13: 3.1a done. Added `PrefsSection` & `SettingRow` (`src/components/ui/PrefsPrimitives.tsx`, +2 unit tests in `react-prefs-primitives.test.tsx`) and adopted them across `PrefsAppearanceSection` and `PrefsGeneralSection`. Verified: tsc, check_translations, check_version, check_form_fields, 1828 unit tests, build, E2E 24/24.
 - 2026-12-13: 3.1b and 3.1 done. Extended `SettingRow` (`labelId`, `rowRef`, `hintId`, `hintStyle`) and adopted `PrefsSection`/`SettingRow` across `PrefsAISection`, `PrefsScheduleSection`, and `PrefsSystemSection`. Verified: tsc, npm test (170 files / 1828 tests), build, E2E 24/24.
+- 2026-12-13: 3.2 done. Migrated `#retro-hover-card` (`js/app-retro.js`) to `src/store/retroHoverStore.ts` + `src/components/RetroHoverCard.tsx` (`__secretaryRetroHoverBridge`) mounted in `TopbarNav` (+2 unit tests in `react-retro-hover-card.test.tsx`). Verified: tsc, npm test (171 files / 1830 tests), build, E2E 24/24.

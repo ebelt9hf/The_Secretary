@@ -141,6 +141,19 @@ export interface LinkNotePickerBridgeApi {
   close: () => void;
 }
 
+export interface RetroHoverBridgePayload {
+  top: number;
+  left: number;
+  todayStr: string;
+  unreviewedCount: number;
+  estimateMinutes: number | null;
+}
+
+export interface RetroHoverBridgeApi {
+  show: (payload: RetroHoverBridgePayload) => void;
+  hide: () => void;
+}
+
 export interface QuickStashBridgeApi {
   openModal: () => void;
   closeModal: () => void;
@@ -838,6 +851,7 @@ declare global {
     __secretaryDialogBridge?: DialogBridgeApi;
     __secretaryMigrationProgressBridge?: MigrationProgressBridgeApi;
     __secretaryLinkNotePickerBridge?: LinkNotePickerBridgeApi;
+    __secretaryRetroHoverBridge?: RetroHoverBridgeApi;
     __secretaryQuickStashBridge?: QuickStashBridgeApi;
     __secretaryKnowledgeGraphBridge?: KnowledgeGraphBridgeApi;
     __secretaryTrashBinBridge?: TrashBinBridgeApi;

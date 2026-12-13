@@ -568,7 +568,9 @@ window.updateRetroFlashAndHoverState = function() {
     tabBtn.classList.add('retro-flash-active');
   } else {
     tabBtn.classList.remove('retro-flash-active');
-    if (hoverCard && hoverCard.style.display !== 'none') {
+    if (window.__secretaryRetroHoverBridge?.hide) {
+      window.__secretaryRetroHoverBridge.hide();
+    } else if (hoverCard && hoverCard.style.display !== 'none') {
       hoverCard.style.display = 'none';
     }
   }
@@ -585,7 +587,11 @@ window.showRetroHoverCard = function() {
   if (!tabBtn || !hoverCard) return;
 
   if (!window.isEndOfDayReviewWindow()) {
-    hoverCard.style.display = 'none';
+    if (window.__secretaryRetroHoverBridge?.hide) {
+      window.__secretaryRetroHoverBridge.hide();
+    } else {
+      hoverCard.style.display = 'none';
+    }
     return;
   }
 
@@ -599,6 +605,22 @@ window.showRetroHoverCard = function() {
   }
   const unreviewedNotes = todayNotes.filter(n => !n.reviewed);
   const estimate = window.DailyReviewTimeTracker.getEstimate(unreviewedNotes.length);
+
+  const rect = tabBtn.getBoundingClientRect();
+  const cardWidth = hoverCard.offsetWidth || 300;
+  const clampedLeft = Math.max(10, Math.min(window.innerWidth - cardWidth - 10, Math.round(rect.left)));
+  const top = Math.round(rect.bottom + 8);
+
+  if (window.__secretaryRetroHoverBridge?.show) {
+    window.__secretaryRetroHoverBridge.show({
+      top,
+      left: clampedLeft,
+      todayStr,
+      unreviewedCount: unreviewedNotes.length,
+      estimateMinutes: estimate && typeof estimate.minutes === 'number' ? estimate.minutes : null,
+    });
+    return;
+  }
 
   const titleText = t('retro.reviewTodayHoverTitle') || 'Review Today';
   const descText = t('retro.reviewTodayHoverDesc') || 'Complete your end-of-day walkthrough & organize thoughts';
@@ -629,10 +651,7 @@ window.showRetroHoverCard = function() {
     </button>
   `;
 
-  const rect = tabBtn.getBoundingClientRect();
-  const cardWidth = hoverCard.offsetWidth || 300;
-  const clampedLeft = Math.max(10, Math.min(window.innerWidth - cardWidth - 10, Math.round(rect.left)));
-  hoverCard.style.top = Math.round(rect.bottom + 8) + 'px';
+  hoverCard.style.top = top + 'px';
   hoverCard.style.left = clampedLeft + 'px';
   hoverCard.style.display = 'flex';
 };
@@ -640,6 +659,10 @@ window.showRetroHoverCard = function() {
 window.hideRetroHoverCard = function() {
   if (_retroHoverCardHideTimer) clearTimeout(_retroHoverCardHideTimer);
   _retroHoverCardHideTimer = setTimeout(() => {
+    if (window.__secretaryRetroHoverBridge?.hide) {
+      window.__secretaryRetroHoverBridge.hide();
+      return;
+    }
     const hoverCard = document.getElementById('retro-hover-card');
     if (hoverCard) hoverCard.style.display = 'none';
   }, 220);
