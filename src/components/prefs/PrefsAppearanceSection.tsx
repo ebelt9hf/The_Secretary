@@ -1,5 +1,6 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { PrefsSection, SettingRow } from '../ui/PrefsPrimitives';
 
 /**
  * Preferences Appearance section (`#prefs-sec-appearance`):
@@ -9,13 +10,8 @@ export function PrefsAppearanceSection(): React.ReactElement {
   const { t } = useI18n();
 
   return (
-    <div className="prefs-section" id="prefs-sec-appearance">
-      <h3>{t('prefs.appearance', 'Appearance')}</h3>
-
-      <div className="prefs-row">
-        <label className="prefs-label" htmlFor="prefs-theme">
-          {t('prefs.theme', 'Theme')}
-        </label>
+    <PrefsSection id="prefs-sec-appearance" title={t('prefs.appearance', 'Appearance')}>
+      <SettingRow label={t('prefs.theme', 'Theme')} htmlFor="prefs-theme">
         <select
           id="prefs-theme"
           name="prefs-theme"
@@ -28,12 +24,14 @@ export function PrefsAppearanceSection(): React.ReactElement {
           <option value="light">{t('setupWizard.themeLight', 'Studio Light')}</option>
           <option value="dark">{t('setupWizard.themeDark', 'Onyx Black')}</option>
         </select>
-      </div>
+      </SettingRow>
 
-      <div className="prefs-row prefs-subsection">
-        <label className="prefs-label prefs-subtitle" htmlFor="prefs-accent-color">
-          {t('prefs.colors', 'Accent Color')}
-        </label>
+      <SettingRow
+        subsection
+        label={t('prefs.colors', 'Accent Color')}
+        htmlFor="prefs-accent-color"
+        hint={t('prefs.colorsHint', 'Customize workspace accent color')}
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <input
             id="prefs-accent-color"
@@ -62,15 +60,13 @@ export function PrefsAppearanceSection(): React.ReactElement {
             <option value="#06b6d4">Cyan</option>
           </select>
         </div>
-        <small style={{ display: 'block', color: '#6b7280', marginTop: '.3rem' }}>
-          {t('prefs.colorsHint', 'Customize workspace accent color')}
-        </small>
-      </div>
+      </SettingRow>
 
-      <div className="prefs-row">
-        <label className="prefs-label" htmlFor="prefs-lane-sorting">
-          {t('prefs.laneSorting', 'Lane sorting')}
-        </label>
+      <SettingRow
+        label={t('prefs.laneSorting', 'Lane sorting')}
+        htmlFor="prefs-lane-sorting"
+        hint={t('prefs.laneSortingHint', 'Controls ordering of lanes in the Notes board')}
+      >
         <select
           id="prefs-lane-sorting"
           name="prefs-lane-sorting"
@@ -82,15 +78,12 @@ export function PrefsAppearanceSection(): React.ReactElement {
           <option value="recent">{t('prefs.newestFirst', 'Newest first')}</option>
           <option value="alpha">{t('prefs.alphabetical', 'Alphabetical')}</option>
         </select>
-        <small style={{ display: 'block', color: '#6b7280', marginTop: '.3rem' }}>
-          {t('prefs.laneSortingHint', 'Controls ordering of lanes in the Notes board')}
-        </small>
-      </div>
+      </SettingRow>
 
-      <div className="prefs-row">
-        <label className="prefs-label" htmlFor="prefs-week-cutoff">
-          {t('prefs.olderNotesThreshold', 'Older notes threshold')}
-        </label>
+      <SettingRow
+        label={t('prefs.olderNotesThreshold', 'Older notes threshold')}
+        htmlFor="prefs-week-cutoff"
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
           <input
             id="prefs-week-cutoff"
@@ -113,7 +106,7 @@ export function PrefsAppearanceSection(): React.ReactElement {
             )}
           </small>
         </div>
-      </div>
-    </div>
+      </SettingRow>
+    </PrefsSection>
   );
 }

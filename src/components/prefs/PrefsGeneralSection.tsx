@@ -2,6 +2,7 @@ import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { LinkIcon, MailIcon, ShieldIcon, TrashIcon, UserIcon } from '../ui/Icons';
 import { initHiddenDisplay, initTextOnce } from '../ui/imperativeRefs';
+import { PrefsSection, SettingRow } from '../ui/PrefsPrimitives';
 
 const WORKING_LANGUAGE_OPTIONS = [
   { code: 'en', label: 'English' },
@@ -32,26 +33,22 @@ export function PrefsGeneralSection(): React.ReactElement {
   return (
     <>
       {/* User Information & Multi-Provider Authentication Section */}
-      <div className="prefs-section" id="prefs-sec-user-info" ref={initHiddenDisplay}>
-        <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-          <UserIcon size={18} className="app-icon" />
-          <span data-i18n="sync.userInfoSectionTitle">
-            {t('sync.userInfoSectionTitle', 'User Information & Authentication')}
-          </span>
-        </h3>
-        <p
-          className="prefs-desc"
-          style={{ color: 'var(--text-muted)', fontSize: '0.8rem', margin: '0 0 12px 0' }}
-          data-i18n="sync.userInfoSectionDesc"
-        >
-          {t(
-            'sync.userInfoSectionDesc',
-            'Authenticate and link multiple sign-in methods (Google, Email, Magic Link, Passphrase) to access your zero-knowledge encrypted vault from any device.',
-          )}
-        </p>
-
+      <PrefsSection
+        id="prefs-sec-user-info"
+        sectionRef={initHiddenDisplay}
+        icon={<UserIcon size={18} className="app-icon" />}
+        title={t('sync.userInfoSectionTitle', 'User Information & Authentication')}
+        titleI18n="sync.userInfoSectionTitle"
+        titleStyle={{ marginBottom: '4px' }}
+        description={t(
+          'sync.userInfoSectionDesc',
+          'Authenticate and link multiple sign-in methods (Google, Email, Magic Link, Passphrase) to access your zero-knowledge encrypted vault from any device.',
+        )}
+        descriptionI18n="sync.userInfoSectionDesc"
+        descriptionStyle={{ color: 'var(--text-muted)', fontSize: '0.8rem', margin: '0 0 12px 0' }}
+      >
         {/* Current User Account Overview Card */}
-        <div className="prefs-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '8px' }}>
+        <SettingRow style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '8px' }}>
           <div
             style={{
               width: '100%',
@@ -158,16 +155,15 @@ export function PrefsGeneralSection(): React.ReactElement {
               </div>
             </div>
           </div>
-        </div>
+        </SettingRow>
 
         {/* Linked Authentication Methods */}
-        <div
-          className="prefs-row"
+        <SettingRow
+          label={t('sync.linkedAuthMethodsTitle', 'Available Authentication Methods')}
+          labelI18n="sync.linkedAuthMethodsTitle"
+          labelAsSpan
           style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '8px', marginTop: '12px' }}
         >
-          <span className="prefs-label" data-i18n="sync.linkedAuthMethodsTitle">
-            {t('sync.linkedAuthMethodsTitle', 'Available Authentication Methods')}
-          </span>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
             {/* 1. Master Passphrase (E2EE) */}
             <div
@@ -517,12 +513,15 @@ export function PrefsGeneralSection(): React.ReactElement {
               </div>
             </div>
           </div>
-        </div>
+        </SettingRow>
 
         {/* Danger Zone: User Account & Data Deletion Card */}
-        <div
-          className="prefs-row"
+        <SettingRow
           id="prefs-danger-zone-row"
+          label={t('prefs.dangerZoneTitle', 'Danger Zone')}
+          labelI18n="prefs.dangerZoneTitle"
+          labelAsSpan
+          labelStyle={{ color: 'var(--color-danger, #ef4444)', fontWeight: 700 }}
           style={{
             flexDirection: 'column',
             alignItems: 'flex-start',
@@ -530,13 +529,6 @@ export function PrefsGeneralSection(): React.ReactElement {
             marginTop: '16px',
           }}
         >
-          <span
-            className="prefs-label"
-            style={{ color: 'var(--color-danger, #ef4444)', fontWeight: 700 }}
-            data-i18n="prefs.dangerZoneTitle"
-          >
-            {t('prefs.dangerZoneTitle', 'Danger Zone')}
-          </span>
           <div
             style={{
               width: '100%',
@@ -604,16 +596,18 @@ export function PrefsGeneralSection(): React.ReactElement {
               </button>
             </div>
           </div>
-        </div>
-      </div>
+        </SettingRow>
+      </PrefsSection>
 
       {/* Collaborator Profile */}
-      <div className="prefs-section" id="prefs-sec-profile">
-        <h3>{t('prefs.collaboratorProfile', 'Collaborator Profile')}</h3>
-        <div className="prefs-row">
-          <label className="prefs-label" htmlFor="prefs-username">
-            {t('common.firstRunNamePrompt', 'My Name (alias for "me")')}
-          </label>
+      <PrefsSection
+        id="prefs-sec-profile"
+        title={t('prefs.collaboratorProfile', 'Collaborator Profile')}
+      >
+        <SettingRow
+          label={t('common.firstRunNamePrompt', 'My Name (alias for "me")')}
+          htmlFor="prefs-username"
+        >
           <input
             id="prefs-username"
             name="prefs-username"
@@ -624,16 +618,20 @@ export function PrefsGeneralSection(): React.ReactElement {
             placeholder={t('setupWizard.userNamePlaceholder', 'e.g. Alex')}
             title={t('setupWizard.userNameTooltip', 'Your name as an alias for "me"')}
           />
-        </div>
-      </div>
+        </SettingRow>
+      </PrefsSection>
 
       {/* Language Selection */}
-      <div className="prefs-section" id="prefs-sec-language">
-        <h3 data-i18n="prefs.language">{t('prefs.language', 'Language')}</h3>
-        <div className="prefs-row">
-          <label className="prefs-label" htmlFor="prefs-language" data-i18n="prefs.appLanguage">
-            {t('prefs.appLanguage', 'App Language')}
-          </label>
+      <PrefsSection
+        id="prefs-sec-language"
+        title={t('prefs.language', 'Language')}
+        titleI18n="prefs.language"
+      >
+        <SettingRow
+          label={t('prefs.appLanguage', 'App Language')}
+          labelI18n="prefs.appLanguage"
+          htmlFor="prefs-language"
+        >
           <select
             id="prefs-language"
             name="prefs-language"
@@ -642,15 +640,18 @@ export function PrefsGeneralSection(): React.ReactElement {
             title={t('prefs.chooseLanguage', 'Choose the app interface language')}
             data-i18n-title="prefs.appLanguageTooltip"
           />
-        </div>
-        <div className="prefs-row">
-          <label
-            className="prefs-label"
-            htmlFor="prefs-working-language"
-            data-i18n="prefs.workingLanguage"
-          >
-            {t('prefs.workingLanguage', 'Working Language')}
-          </label>
+        </SettingRow>
+        <SettingRow
+          label={t('prefs.workingLanguage', 'Working Language')}
+          labelI18n="prefs.workingLanguage"
+          htmlFor="prefs-working-language"
+          hint={t(
+            'prefs.workingLanguageDesc',
+            'Language used for note templates, meeting structures, and automatic note generation.',
+          )}
+          hintI18n="prefs.workingLanguageDesc"
+          hintClassName="prefs-desc"
+        >
           <select
             id="prefs-working-language"
             name="prefs-working-language"
@@ -668,18 +669,8 @@ export function PrefsGeneralSection(): React.ReactElement {
               </option>
             ))}
           </select>
-          <small
-            className="prefs-desc"
-            style={{ display: 'block', color: '#6b7280', marginTop: '.3rem' }}
-            data-i18n="prefs.workingLanguageDesc"
-          >
-            {t(
-              'prefs.workingLanguageDesc',
-              'Language used for note templates, meeting structures, and automatic note generation.',
-            )}
-          </small>
-        </div>
-      </div>
+        </SettingRow>
+      </PrefsSection>
     </>
   );
 }

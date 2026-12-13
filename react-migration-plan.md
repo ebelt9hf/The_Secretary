@@ -53,6 +53,8 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
 ## Phase 3 – Panels with React shells
 
 - [ ] 3.1 Prefs sections (shared `PrefsSection` / `SettingRow`)
+  - [x] 3.1a `PrefsSection` & `SettingRow` (`ui/PrefsPrimitives.tsx`) + adopted in `PrefsAppearanceSection` and `PrefsGeneralSection`
+  - [ ] 3.1b Adopt `PrefsSection` / `SettingRow` in `PrefsAISection`, `PrefsScheduleSection`, `PrefsSystemSection`
 - [ ] 3.2 Retro panel
 - [ ] 3.3 Daily review (`app-dailyreview.js`, ~166 DOM calls)
 - [ ] 3.4 Chat panel (`app-chat.js`)
@@ -88,3 +90,4 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
 - 2026-12-13: 2.1 and 2.3 done. Inventoried legacy dialogs; added `src/store/dialogStore.ts` + `src/components/SystemDialogHost.tsx` + `__secretaryDialogBridge` and delegated `showConfirmDialog`/`showPromptDialog`/`showAlertDialog` in `js/app-utils.js` (+5 unit tests in `react-system-dialog.test.tsx`). Verified: tsc, check_translations, 1819 unit tests, build, E2E 24/24.
 - 2026-12-13: Completed remainder of 2.3. Extended `SystemDialogHost` for `showUnsavedChangesDialog` (+1 unit test) and added `src/store/migrationProgressStore.ts` + `src/components/MigrationProgressModal.tsx` (`__secretaryMigrationProgressBridge`) for `showMigrationProgressDialog` in `js/app-init.js` (+2 unit tests). Verified: tsc, check_translations, 1822 unit tests, build, E2E 24/24.
 - 2026-12-13: 2.2a done. Migrated `openLinkNotePicker` / `closeLinkNotePicker` (`js/app-overlay-modals.js`) to `src/store/linkNotePickerStore.ts` + `src/components/LinkNotePicker.tsx` + `__secretaryLinkNotePickerBridge` (+4 unit tests in `react-link-note-picker.test.tsx`). Verified: tsc, check_translations, check_form_fields, 1826 unit tests, build, E2E 24/24.
+- 2026-12-13: 3.1a done. Added `PrefsSection` & `SettingRow` (`src/components/ui/PrefsPrimitives.tsx`, +2 unit tests in `react-prefs-primitives.test.tsx`) and adopted them across `PrefsAppearanceSection` and `PrefsGeneralSection`. Verified: tsc, check_translations, check_version, check_form_fields, 1828 unit tests, build, E2E 24/24.
