@@ -62,35 +62,42 @@ export function ConfirmModal({
 
 export interface DialogButtonProps {
   variant?: 'secondary' | 'primary' | 'danger' | 'save';
+  type?: 'button' | 'submit';
   /** i18n key + English fallback for the label. */
   labelKey: string;
   label: string;
   /** i18n key + English fallback for the hover tooltip. */
   tooltipKey: string;
   tooltip: string;
-  onClick: () => void;
+  onClick?: () => void;
   id?: string;
+  className?: string;
+  style?: React.CSSProperties;
   buttonRef?: (el: HTMLButtonElement | null) => void;
 }
 
 /** Localized dialog action button with a mandatory hover tooltip (`title`). */
 export function DialogButton({
   variant = 'secondary',
+  type = 'button',
   labelKey,
   label,
   tooltipKey,
   tooltip,
   onClick,
   id,
+  className,
+  style,
   buttonRef,
 }: DialogButtonProps): React.ReactElement {
   const { t } = useI18n();
   return (
     <button
-      type="button"
+      type={type}
       id={id}
       ref={buttonRef}
-      className={`btn btn-${variant}`}
+      className={className || `btn btn-${variant}`}
+      style={style}
       onClick={onClick}
       data-i18n={labelKey}
       data-i18n-title={tooltipKey}

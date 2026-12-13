@@ -6,7 +6,8 @@ import {
   CheckIcon,
 } from '../../ui/Icons';
 import { ModalHeader } from '../../ui/ModalPrimitives';
-import { Modal } from '../../ui/Modal';
+import { DialogButton } from '../../ui/ConfirmModal';
+import { Modal, ModalFooter } from '../../ui/Modal';
 
 /** Local Export Verification & Cloud Data Cleanup Modal * */
 export function RevertCleanupModal(): React.ReactElement {
@@ -108,44 +109,34 @@ export function RevertCleanupModal(): React.ReactElement {
         </div>
       </div>
 
-      <div
+      <ModalFooter
         style={{
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: '10px',
           flexWrap: 'wrap',
+          marginTop: 0,
         }}
       >
-        <button
-          type="button"
-          className="btn btn-secondary"
+        <DialogButton
+          labelKey="sync.keepCloudDataBtn"
+          label="Keep Cloud Backup"
+          tooltipKey="sync.keepCloudDataTooltip"
+          tooltip="Keep remote encrypted data in Firebase as backup"
           onClick={() => window.keepCloudBackupUI?.()}
-          title={t(
-            'sync.keepCloudDataTooltip',
-            'Keep remote encrypted data in Firebase as backup',
-          )}
-          data-i18n-title="sync.keepCloudDataTooltip"
-          data-i18n="sync.keepCloudDataBtn"
-        >
-          {t('sync.keepCloudDataBtn', 'Keep Cloud Backup')}
-        </button>
-        <button
-          type="button"
+        />
+        <DialogButton
           className="btn"
           id="btn-revert-delete-cloud"
+          labelKey="sync.deleteCloudDataBtn"
+          label="Delete Cloud Data"
+          tooltipKey="sync.deleteCloudDataTooltip"
+          tooltip="Permanently delete your remote encrypted vault data from Firebase"
           onClick={() => window.confirmDeleteCloudDataUI?.()}
           style={{ background: '#ef4444', color: '#fff', borderColor: '#dc2626' }}
-          title={t(
-            'sync.deleteCloudDataTooltip',
-            'Permanently delete your remote encrypted vault data from Firebase',
-          )}
-          data-i18n-title="sync.deleteCloudDataTooltip"
-          data-i18n="sync.deleteCloudDataBtn"
-        >
-          {t('sync.deleteCloudDataBtn', 'Delete Cloud Data')}
-        </button>
-      </div>
+        />
+      </ModalFooter>
     </Modal>
   );
 }

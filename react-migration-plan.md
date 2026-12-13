@@ -34,10 +34,10 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
   - [x] 1.8b Remaining `<h2>` headers -> `ModalHeader` (extended `ModalHeader` with `plainIcon`, `iconStyle`, `titleStyle`; migrated all 8 `cloud-sync/` modals, `TrashBinModal`, `QuickStashModal`, and 4 close-button modals in `WorkspaceModals`)
   - [x] 1.8c `overlay-close-btn` copies (done with 1.11)
 - [x] 1.9 Add `role="dialog"`, `aria-modal`, focus trap to `Modal` (`useFocusTrap`: initial focus, Tab wrap, focus restore)
-- [ ] 1.10 Variants: `ConfirmModal`, `FormModal`, `PasswordPromptModal`
+- [x] 1.10 Variants: `ConfirmModal`, `FormModal`, `PasswordPromptModal`
   - [x] 1.10a `ConfirmModal` + `DialogButton` (`ui/ConfirmModal.tsx`), used by the 4 `AccountModals` dialogs
-  - [ ] 1.10b Apply `ConfirmModal`/`DialogButton` to confirm-style dialogs in `CloudSyncModals` / `WorkspaceModals`
-  - [ ] 1.10c `FormModal`, `PasswordPromptModal`
+  - [x] 1.10b Apply `ConfirmModal`/`DialogButton` to confirm-style dialogs in `CloudSyncModals` / `WorkspaceModals` (`RevertCleanupModal`, `modal-delete-workstream`, and `DialogButton` actions across form modals)
+  - [x] 1.10c `FormModal` (`ui/FormModal.tsx`), adopted by `CloudPasswordResetModal`, `CloudLinkEmailModal`, `CloudSyncUnlockModal`, and `CloudPasswordRotateModal` (all password prompts use `FormModal` + `PasswordField`, so no separate `PasswordPromptModal` wrapper needed)
 - [x] 1.11 `OverlayPanel` / `OverlayCloseButton` / `OverlayIconButton` (`ui/OverlayPrimitives.tsx`) used by `TodoEditOverlay`, `TodoMatrixPickerModal`, `NoteEditorOverlay`; 5 of 7 `NoteEditorHeader` icon buttons migrated (share/history keep an inline style; migrate with a `style` prop later). `OverlayHeader` deliberately not extracted: the three headers differ too much
 - [x] 1.12 Split `CloudSyncModals.tsx` (3.1k lines) into one file per modal (`modals/cloud-sync/*.tsx`, 8 files; `CloudSyncModals` is now a 28-line aggregator). Largest remaining: `CloudSyncSetupModal` (1.7k lines) -> split into wizard steps later
 
@@ -82,3 +82,4 @@ Goal: remove the legacy vanilla-JS UI building (`js/app-*.js` using `innerHTML` 
 - 2026-12-12: 1.12 done. Mechanical split, no behavior change. Verified: tsc, 1807 unit tests, build, E2E 24/24.
 - 2026-12-12: 1.11 and 1.8c done (4 new unit tests). Verified: tsc, 1811 unit tests, build, E2E 24/24.
 - 2026-12-13: 1.8b and 1.8 done. Extended `ModalHeader` (`plainIcon`, `iconStyle`, `titleStyle`, +1 unit test) and adopted across all 8 `cloud-sync/` modals, `TrashBinModal`, `QuickStashModal`, and 4 `WorkspaceModals` headers. Verified: tsc, check_translations, 1812 unit tests, build, E2E 24/24.
+- 2026-12-13: 1.10b, 1.10c, and 1.10 done — Phase 1 complete. Added `FormModal` (`ui/FormModal.tsx`, +2 unit tests), made `DialogButton.onClick` optional, adopted `FormModal`/`ModalFooter`/`DialogButton` across `CloudPasswordResetModal`, `CloudLinkEmailModal`, `CloudSyncUnlockModal`, `CloudPasswordRotateModal`, `RevertCleanupModal`, and `modal-delete-workstream`. Verified: tsc, check_translations, 1814 unit tests, build, E2E 24/24.

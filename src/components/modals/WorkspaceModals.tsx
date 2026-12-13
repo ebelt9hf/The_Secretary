@@ -19,7 +19,8 @@ import {
   TrashIcon,
 } from '../ui/Icons';
 import { ModalHeader } from '../ui/ModalPrimitives';
-import { Modal } from '../ui/Modal';
+import { DialogButton } from '../ui/ConfirmModal';
+import { Modal, ModalFooter } from '../ui/Modal';
 
 const initActiveShareTab = initActiveClass('prefs-tab-btn');
 const initDeleteWsMsg = initTextOnce('Are you sure you want to delete this workstream?');
@@ -1253,34 +1254,23 @@ export function WorkspaceModals(): React.ReactElement {
             'This will permanently delete the workstream memory dossier and remove it from your workspace. Associated notes and decisions will remain in their respective sections.',
           )}
         </p>
-        <div
-          className="modal-actions"
-          style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}
-        >
-          <button
-            type="button"
-            className="btn btn-secondary"
+        <ModalFooter style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <DialogButton
+            labelKey="common.cancel"
+            label="Cancel"
+            tooltipKey="common.cancelTooltip"
+            tooltip="Cancel deletion"
             onClick={() => window.closeModal?.('modal-delete-workstream')}
-            data-i18n="common.cancel"
-            title={t('common.cancelTooltip', 'Cancel deletion')}
-            data-i18n-title="common.cancelTooltip"
-          >
-            {t('common.cancel', 'Cancel')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-danger"
+          />
+          <DialogButton
+            variant="danger"
             id="btn-confirm-delete-ws"
-            data-i18n="common.delete"
-            title={t(
-              'workstream.deleteConfirmBtnTooltip',
-              'Confirm permanent deletion of this workstream',
-            )}
-            data-i18n-title="workstream.deleteConfirmBtnTooltip"
-          >
-            {t('common.delete', 'Delete')}
-          </button>
-        </div>
+            labelKey="common.delete"
+            label="Delete"
+            tooltipKey="workstream.deleteConfirmBtnTooltip"
+            tooltip="Confirm permanent deletion of this workstream"
+          />
+        </ModalFooter>
       </Modal>
 
       {/* Note Image Lightbox Modal */}
