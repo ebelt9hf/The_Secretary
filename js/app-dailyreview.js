@@ -543,6 +543,8 @@ const DailyReviewController = {
   },
 
   updateStep3NotesListBadges() {
+    if (this._syncStep3NotesListToReact()) return;
+
     const listContainer = document.getElementById('dr-notes-to-review-list');
     if (!listContainer) return;
     listContainer.querySelectorAll('.dr-note-item-btn').forEach(btn => {
@@ -581,6 +583,8 @@ const DailyReviewController = {
         targetNote.summary = summaryText;
       }
     }
+
+    if (this._syncStep3NotesListToReact()) return;
 
     const noteBtn = document.querySelector(`.dr-note-item-btn[data-note-path="${notePath}"]`);
     if (!noteBtn) return;
@@ -2886,13 +2890,90 @@ const DailyReviewController = {
     document.addEventListener('keydown', keyHandler);
   },
 
+  async openAssociatedBlockNote(eventId) {
+    const ev = (Array.isArray(plannerEvents) ? plannerEvents : []).find(e => e && e.id === eventId);
+    if (!ev || !ev.noteId) return;
+    const note = (typeof manifest !== 'undefined' && Array.isArray(manifest) ? manifest : []).find(n => n && n.id === ev.noteId);
+    if (note && note.path) {
+      if (typeof syncTagsBetweenBlocAndNote === 'function') {
+        await syncTagsBetweenBlocAndNote(ev, note);
+      }
+      if (typeof openNoteOverlay === 'function') {
+        openNoteOverlay(note.path, null, null, false, null, { collapseMetadata: true, fromBloc: true, sourceEvent: ev, sameWindow: true });
+      }
+    }
+  },
+
+  _buildStep3UnassociatedEvents(reviewDateStr) {
+    return (Array.isArray(plannerEvents) ? plannerEvents : [])
+      .filter(ev => ev && ev.date === reviewDateStr && !ev.noteId && ev.type !== 'custom' && ev.type !== 'ooo');
+  },
+
+  _syncStep3NotesListToReact(explicitUnassociated = null) {
+    const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    if (!bridge || typeof bridge.syncStep3NotesList !== 'function') return false;
+
+    const reviewDateStr = this.getReviewDateValue();
+    const notesList = Array.isArray(this.todayNotes) ? this.todayNotes : [];
+    const unassociatedEvents = Array.isArray(explicitUnassociated)
+      ? explicitUnassociated
+      : this._buildStep3UnassociatedEvents(reviewDateStr);
+    const isDummy = (title, id) => !title || title === id || title === 'Untitled' || title === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(title) || /^note[-_]/.test(title);
+    const manifestArr = typeof manifest !== 'undefined' && Array.isArray(manifest) ? manifest : [];
+
+    bridge.syncStep3NotesList({
+      emptyAll: notesList.length === 0 && unassociatedEvents.length === 0,
+      emptyNotesMessage: notesList.length === 0 && unassociatedEvents.length > 0,
+      notes: notesList.map(note => {
+        const noteId = note.id || (note.path ? note.path.replace(/^notes\//i, '').replace(/\.html$/i, '') : '');
+        let displayTitle = note.title;
+        if (isDummy(displayTitle, noteId)) {
+          const cachedHtml = (typeof StorageAPI !== 'undefined' && StorageAPI.getNoteFromCache) ? StorageAPI.getNoteFromCache(note.path || noteId) : null;
+          if (cachedHtml && typeof parseNoteHTML === 'function') {
+            const parsed = parseNoteHTML(cachedHtml);
+            if (parsed.title && !isDummy(parsed.title, noteId)) {
+              displayTitle = parsed.title;
+            }
+          }
+        }
+        const prop = this.noteProposals && this.noteProposals[note.path];
+        return {
+          path: note.path,
+          displayTitle: displayTitle || note.title || (typeof t === 'function' ? t('common.untitledNote') : 'Untitled Note'),
+          active: this.activeNotePath === note.path,
+          reviewed: Boolean(note.reviewed),
+          finalizing: this._finalizingNotePath === note.path,
+          hasSummary: _stripHtml(note.summary).trim().length > 0,
+          isOpenInWindow: Boolean(window.AppBridge?.noteWindow?.isNoteOpen?.(note.id, note.path)),
+          proposalStatus: prop && prop.status ? prop.status : 'idle',
+        };
+      }),
+      unassociatedEvents: unassociatedEvents.map(ev => {
+        const isAssociated = Boolean(ev.noteId);
+        const linkedNote = isAssociated ? manifestArr.find(n => n && n.id === ev.noteId) : null;
+        return {
+          id: ev.id,
+          title: ev.title || 'Untitled Session',
+          timeRange: `${ev.startTime || ''} - ${ev.endTime || ''}`,
+          context: ev.context || '',
+          isAssociated,
+          isIgnored: Boolean(this.ignoredBlockIds && this.ignoredBlockIds.has(ev.id)),
+          linkedNoteTitle: linkedNote?.title || '',
+        };
+      }),
+    });
+    return true;
+  },
+
   /**
    * Render Step 4: Split-screen note normalizer
    */
   async renderStep3() {
+    const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    const useReactBridge = Boolean(bridge && typeof bridge.syncStep3NotesList === 'function');
     const listContainer = document.getElementById('dr-notes-to-review-list');
-    if (!listContainer) return;
-    listContainer.innerHTML = '';
+    if (!useReactBridge && !listContainer) return;
+    if (listContainer && !useReactBridge) listContainer.innerHTML = '';
     this.bindStep3ResizeHandle();
     this.toggleStep3EditorPane(this.step3NotePaneVisible !== false);
 
@@ -2900,17 +2981,18 @@ const DailyReviewController = {
 
     this.todayNotes = this.collectTodayNotes(reviewDateStr);
 
-    const unassociatedEvents = (Array.isArray(plannerEvents) ? plannerEvents : [])
-      .filter(ev => ev && ev.date === reviewDateStr && !ev.noteId && ev.type !== 'custom' && ev.type !== 'ooo');
+    const unassociatedEvents = this._buildStep3UnassociatedEvents(reviewDateStr);
 
     if (this.todayNotes.length === 0 && unassociatedEvents.length === 0) {
       this.ensureStep3EditorPaneVisible();
       this.restoreStep3NoteEditor();
-      listContainer.innerHTML = `
-        <div style="padding: 24px; text-align: center; color: var(--text-muted);">
-          ${t('dailyreview.noNotesToReview')}
-        </div>
-      `;
+      if (!this._syncStep3NotesListToReact(unassociatedEvents) && listContainer) {
+        listContainer.innerHTML = `
+          <div style="padding: 24px; text-align: center; color: var(--text-muted);">
+            ${t('dailyreview.noNotesToReview')}
+          </div>
+        `;
+      }
       const editorContainer = document.getElementById('dr-note-review-editor-container');
       const overlayMain = document.querySelector('.overlay-main-layout');
       const headerContainer = document.querySelector('.overlay-header-container');
@@ -2957,7 +3039,8 @@ const DailyReviewController = {
     if (this.todayNotes.length > 0) {
       this.mountStep3NoteEditor();
 
-      this.todayNotes.forEach(note => {
+      if (!useReactBridge) {
+        this.todayNotes.forEach(note => {
         const summaryText = _stripHtml(note.summary).trim();
         const hasSummary = summaryText.length > 0;
 
@@ -3037,6 +3120,9 @@ const DailyReviewController = {
         btn.onclick = () => this.selectNoteForReview(note.path);
         listContainer.appendChild(btn);
       });
+      } else {
+        this._syncStep3NotesListToReact(unassociatedEvents);
+      }
 
       // Auto-select first note if none active
       if (this.todayNotes.length > 0 && !this.activeNotePath) {
@@ -3053,11 +3139,15 @@ const DailyReviewController = {
     } else {
       // If there are no today's notes but we have unassociated blocks
       this.restoreStep3NoteEditor();
-      listContainer.innerHTML = `
-        <div style="padding: 16px 8px; text-align: center; color: var(--text-muted); font-size: 0.85rem;">
-          ${t('dailyreview.noNotesToReview')}
-        </div>
-      `;
+      if (useReactBridge) {
+        this._syncStep3NotesListToReact(unassociatedEvents);
+      } else {
+        listContainer.innerHTML = `
+          <div style="padding: 16px 8px; text-align: center; color: var(--text-muted); font-size: 0.85rem;">
+            ${t('dailyreview.noNotesToReview')}
+          </div>
+        `;
+      }
       const editorContainer = document.getElementById('dr-note-review-editor-container');
       if (editorContainer) {
         editorContainer.innerHTML = `
@@ -3069,7 +3159,7 @@ const DailyReviewController = {
     }
 
     // Append unassociated calendar blocks section at the bottom of the list container
-    if (unassociatedEvents.length > 0) {
+    if (!useReactBridge && unassociatedEvents.length > 0) {
       const heading = document.createElement('h4');
       heading.className = 'dr-unassociated-blocks-heading';
       heading.style.margin = '16px 0 8px 0';
@@ -3233,9 +3323,11 @@ const DailyReviewController = {
     this.activeNotePath = path;
 
     // Update active highlight classes
-    document.querySelectorAll('.dr-note-item-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.notePath === path);
-    });
+    if (!this._syncStep3NotesListToReact()) {
+      document.querySelectorAll('.dr-note-item-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.notePath === path);
+      });
+    }
 
     // Mount embedded Step 4 editor before populating it so React portal DOM exists synchronously
     this.mountStep3NoteEditor();
@@ -3280,6 +3372,12 @@ const DailyReviewController = {
 
   setStep3NoteItemState(notePath, { finalizing = false, reviewed = null } = {}) {
     if (!notePath) return;
+    this._finalizingNotePath = finalizing ? notePath : (this._finalizingNotePath === notePath ? null : this._finalizingNotePath);
+    if (Array.isArray(this.todayNotes) && reviewed !== null) {
+      const target = this.todayNotes.find(n => n && n.path === notePath);
+      if (target) target.reviewed = Boolean(reviewed);
+    }
+    if (this._syncStep3NotesListToReact()) return;
 
     let noteBtn = null;
     document.querySelectorAll('.dr-note-item-btn').forEach(btn => {
@@ -3671,6 +3769,8 @@ const DailyReviewController = {
   },
 
   renderStep3ListBadges() {
+    if (this._syncStep3NotesListToReact()) return;
+
     document.querySelectorAll('.dr-note-item-btn').forEach(btn => {
       const path = btn.dataset.notePath;
       if (!path) return;
@@ -3739,18 +3839,30 @@ const DailyReviewController = {
     }
 
     // Clarification Questions banner (if agent raised questions)
-    const questionsContainer = document.getElementById('dr-integrated-questions-container');
-    if (questionsContainer) {
-      if (Array.isArray(proposal.questions) && proposal.questions.length > 0) {
-        questionsContainer.style.display = 'block';
-        questionsContainer.innerHTML = `
-          <div style="font-weight:700; color:#b45309; font-size:0.85rem; margin-bottom:4px;">⚠️ Points of Clarification:</div>
-          <ul style="margin:0; padding-left:18px; font-size:0.82rem; color:var(--text);">
-            ${proposal.questions.map(q => `<li><strong>${escH(q.question || '')}</strong>${q.context ? ` <em style="color:var(--text-muted);">("${escH(q.context)}")</em>` : ''}</li>`).join('')}
-          </ul>
-        `;
-      } else {
-        questionsContainer.style.display = 'none';
+    const bridgeQ = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    if (bridgeQ && typeof bridgeQ.syncStep3IntegratedQuestions === 'function') {
+      bridgeQ.syncStep3IntegratedQuestions(
+        Array.isArray(proposal.questions) && proposal.questions.length > 0
+          ? proposal.questions.map(q => ({
+              question: q.question || '',
+              context: q.context || '',
+            }))
+          : [],
+      );
+    } else {
+      const questionsContainer = document.getElementById('dr-integrated-questions-container');
+      if (questionsContainer) {
+        if (Array.isArray(proposal.questions) && proposal.questions.length > 0) {
+          questionsContainer.style.display = 'block';
+          questionsContainer.innerHTML = `
+            <div style="font-weight:700; color:#b45309; font-size:0.85rem; margin-bottom:4px;">⚠️ Points of Clarification:</div>
+            <ul style="margin:0; padding-left:18px; font-size:0.82rem; color:var(--text);">
+              ${proposal.questions.map(q => `<li><strong>${escH(q.question || '')}</strong>${q.context ? ` <em style="color:var(--text-muted);">("${escH(q.context)}")</em>` : ''}</li>`).join('')}
+            </ul>
+          `;
+        } else {
+          questionsContainer.style.display = 'none';
+        }
       }
     }
 
@@ -3916,12 +4028,18 @@ const DailyReviewController = {
   },
 
   renderIntegratedActionsReviewPanel(proposal, tabKey) {
+    const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    const useReactBridge = Boolean(bridge && typeof bridge.syncStep3IntegratedActions === 'function');
     const container = document.getElementById('dr-integrated-actions-container');
-    if (!container) return;
+    if (!useReactBridge && !container) return;
 
     if (tabKey === 'original') {
-      container.style.display = 'none';
-      container.innerHTML = '';
+      if (useReactBridge) {
+        bridge.syncStep3IntegratedActions(null);
+      } else {
+        container.style.display = 'none';
+        container.innerHTML = '';
+      }
       return;
     }
 
@@ -3939,6 +4057,19 @@ const DailyReviewController = {
     }
 
     const { decisions = [], todos = [] } = actions || {};
+
+    if (useReactBridge) {
+      if (decisions.length === 0 && todos.length === 0) {
+        bridge.syncStep3IntegratedActions(null);
+      } else {
+        bridge.syncStep3IntegratedActions({
+          tabKey,
+          decisions: decisions.map(d => ({ text: d.text || '' })),
+          todos: todos.map(todo => ({ title: todo.title || '' })),
+        });
+      }
+      return;
+    }
 
     if (decisions.length === 0 && todos.length === 0) {
       container.style.display = 'none';

@@ -468,4 +468,128 @@ describe('React DailyReviewOverlay', () => {
     fireEvent.click(document.querySelector('#btn-dr-ai-actions-2 [role="button"]')!);
     expect(openPlanEventFromSuggestion).toHaveBeenCalledWith('ev-88', 'todo-88', 2);
   });
+
+  it('renders Step 3 notes list, unassociated blocks, and integrated questions/actions via bridge', () => {
+    const selectNoteForReview = vi.fn();
+    const toggleNoteReviewed = vi.fn();
+    const openBlockAssociationModal = vi.fn();
+    const toggleBlockIgnored = vi.fn();
+    const associateNoteToBlock = vi.fn();
+    const openAssociatedBlockNote = vi.fn();
+
+    window.DailyReviewController = {
+      selectNoteForReview,
+      toggleNoteReviewed,
+      openBlockAssociationModal,
+      toggleBlockIgnored,
+      associateNoteToBlock,
+      openAssociatedBlockNote,
+    };
+
+    render(<DailyReviewOverlay />);
+
+    act(() => {
+      window.__secretaryDailyReviewBridge?.syncStep3NotesList?.({
+        emptyAll: false,
+        emptyNotesMessage: false,
+        notes: [
+          {
+            path: 'notes/a.html',
+            displayTitle: 'Architecture Sync',
+            active: true,
+            reviewed: false,
+            finalizing: false,
+            hasSummary: true,
+            isOpenInWindow: true,
+            proposalStatus: 'ready',
+          },
+          {
+            path: 'notes/b.html',
+            displayTitle: 'Retrospective',
+            active: false,
+            reviewed: true,
+            finalizing: false,
+            hasSummary: false,
+            isOpenInWindow: false,
+            proposalStatus: 'processing',
+          },
+        ],
+        unassociatedEvents: [
+          {
+            id: 'ev-unlinked',
+            title: 'Client Call',
+            timeRange: '10:00 - 11:00',
+            context: 'Roadmap check-in',
+            isAssociated: false,
+            isIgnored: false,
+            linkedNoteTitle: '',
+          },
+          {
+            id: 'ev-ignored',
+            title: 'Lunch',
+            timeRange: '12:00 - 13:00',
+            context: '',
+            isAssociated: false,
+            isIgnored: true,
+            linkedNoteTitle: '',
+          },
+        ],
+      });
+    });
+
+    const listEl = document.getElementById('dr-notes-to-review-list')!;
+    const noteBtns = listEl.querySelectorAll('.dr-note-item-btn');
+    expect(noteBtns.length).toBe(2);
+    expect(noteBtns[0].classList.contains('active')).toBe(true);
+    expect(noteBtns[0].classList.contains('has-open-window')).toBe(true);
+    expect(noteBtns[0].querySelector('.dr-batch-badge')?.classList.contains('status-ready')).toBe(
+      true,
+    );
+    expect(noteBtns[1].classList.contains('reviewed')).toBe(true);
+
+    // Click note selection vs checkbox toggle (which stops propagation)
+    fireEvent.click(noteBtns[1]);
+    expect(selectNoteForReview).toHaveBeenCalledWith('notes/b.html');
+
+    fireEvent.click(noteBtns[0].querySelector('.dr-note-checkbox-indicator')!);
+    expect(toggleNoteReviewed).toHaveBeenCalledWith('notes/a.html', true);
+    expect(selectNoteForReview).toHaveBeenCalledTimes(1);
+
+    // Unassociated block card buttons
+    const blockCards = listEl.querySelectorAll('.dr-unassociated-block-card');
+    expect(blockCards.length).toBe(2);
+    fireEvent.click(blockCards[0].querySelector('button.btn-primary')!);
+    expect(openBlockAssociationModal).toHaveBeenCalledWith('ev-unlinked');
+    fireEvent.click(blockCards[0].querySelector('.btn-dr-direct-ignore')!);
+    expect(toggleBlockIgnored).toHaveBeenCalledWith('ev-unlinked');
+    fireEvent.click(blockCards[1].querySelector('button.btn-secondary')!);
+    expect(toggleBlockIgnored).toHaveBeenCalledWith('ev-ignored');
+
+    // Integrated questions & actions subpanels
+    act(() => {
+      window.__secretaryDailyReviewBridge?.syncStep3IntegratedQuestions?.([
+        { question: 'Target launch quarter?', context: 'Mentioned Q4' },
+      ]);
+      window.__secretaryDailyReviewBridge?.syncStep3IntegratedActions?.({
+        tabKey: 'A',
+        decisions: [{ text: 'Adopt React store pattern' }],
+        todos: [{ title: 'Benchmark render pass' }],
+      });
+    });
+
+    const qContainer = document.getElementById('dr-integrated-questions-container')!;
+    expect(qContainer.style.display).toBe('block');
+    expect(qContainer.textContent).toContain('Target launch quarter?');
+    expect(qContainer.textContent).toContain('Mentioned Q4');
+
+    const aContainer = document.getElementById('dr-integrated-actions-container')!;
+    expect(aContainer.style.display).toBe('block');
+    expect((document.getElementById('dr-int-dec-A-0') as HTMLInputElement).checked).toBe(true);
+    expect((document.getElementById('dr-int-dec-input-A-0') as HTMLInputElement).value).toBe(
+      'Adopt React store pattern',
+    );
+    expect((document.getElementById('dr-int-todo-title-A-0') as HTMLInputElement).value).toBe(
+      'Benchmark render pass',
+    );
+  });
 });

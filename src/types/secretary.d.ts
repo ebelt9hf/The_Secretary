@@ -442,6 +442,45 @@ export interface DailyReviewStep5SuggestionsState {
   suggestions: DailyReviewSuggestionItem[];
 }
 
+export interface DailyReviewStep3NoteItem {
+  path: string;
+  displayTitle: string;
+  active: boolean;
+  reviewed: boolean;
+  finalizing: boolean;
+  hasSummary: boolean;
+  isOpenInWindow: boolean;
+  proposalStatus: 'idle' | 'queued' | 'processing' | 'ready' | 'error' | string;
+}
+
+export interface DailyReviewUnassociatedBlockItem {
+  id: string;
+  title: string;
+  timeRange: string;
+  context: string;
+  isAssociated: boolean;
+  isIgnored: boolean;
+  linkedNoteTitle: string;
+}
+
+export interface DailyReviewStep3NotesState {
+  emptyAll: boolean;
+  emptyNotesMessage: boolean;
+  notes: DailyReviewStep3NoteItem[];
+  unassociatedEvents: DailyReviewUnassociatedBlockItem[];
+}
+
+export interface DailyReviewIntegratedQuestion {
+  question: string;
+  context?: string;
+}
+
+export interface DailyReviewIntegratedActionsState {
+  tabKey: string;
+  decisions: Array<{ text: string }>;
+  todos: Array<{ title: string }>;
+}
+
 export interface DailyReviewBridgeApi {
   setStep: (stepNum: number) => void;
   setButtonsDisabled: (prevDisabled: boolean, nextDisabled: boolean) => void;
@@ -457,6 +496,9 @@ export interface DailyReviewBridgeApi {
   syncStep5MeetingSummaries?: (items: DailyReviewMeetingSummaryItem[]) => void;
   syncStep1StashItems?: (items: DailyReviewStashItem[]) => void;
   syncStep5Suggestions?: (next: DailyReviewStep5SuggestionsState | null) => void;
+  syncStep3NotesList?: (next: DailyReviewStep3NotesState | null) => void;
+  syncStep3IntegratedQuestions?: (questions: DailyReviewIntegratedQuestion[] | null) => void;
+  syncStep3IntegratedActions?: (actions: DailyReviewIntegratedActionsState | null) => void;
 }
 
 export type WorkspaceBoardMode = 'notes' | 'todos';
@@ -673,6 +715,12 @@ declare global {
       createTodoFromSuggestion?: (index: number) => Promise<void> | void;
       planTimeFromSuggestion?: (index: number) => Promise<void> | void;
       openPlanEventFromSuggestion?: (eventId: string, todoId: string, index: number) => void;
+      selectNoteForReview?: (path: string) => Promise<void> | void;
+      toggleNoteReviewed?: (path: string, reviewed: boolean) => Promise<void> | void;
+      toggleBlockIgnored?: (eventId: string) => void;
+      openBlockAssociationModal?: (eventId: string) => void;
+      associateNoteToBlock?: (eventId: string, noteId: string) => Promise<void> | void;
+      openAssociatedBlockNote?: (eventId: string) => Promise<void> | void;
     };
     startTutorial?: () => void;
     openCloudSyncModalOrPrefs?: () => void;
@@ -788,6 +836,12 @@ declare global {
       createTodoFromSuggestion?: (index: number) => Promise<void> | void;
       planTimeFromSuggestion?: (index: number) => Promise<void> | void;
       openPlanEventFromSuggestion?: (eventId: string, todoId: string, index: number) => void;
+      selectNoteForReview?: (path: string) => Promise<void> | void;
+      toggleNoteReviewed?: (path: string, reviewed: boolean) => Promise<void> | void;
+      toggleBlockIgnored?: (eventId: string) => void;
+      openBlockAssociationModal?: (eventId: string) => void;
+      associateNoteToBlock?: (eventId: string, noteId: string) => Promise<void> | void;
+      openAssociatedBlockNote?: (eventId: string) => Promise<void> | void;
     };
     openTodoOverlay?: (id: string) => void;
     openNoteOverlay?: (path: string) => void;

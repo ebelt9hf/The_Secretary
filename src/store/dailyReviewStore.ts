@@ -1,8 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import type {
+  DailyReviewIntegratedActionsState,
+  DailyReviewIntegratedQuestion,
   DailyReviewMeetingSummaryItem,
   DailyReviewNextMode,
   DailyReviewStashItem,
+  DailyReviewStep3NotesState,
   DailyReviewStep5SuggestionsState,
   DailyReviewTourStep,
   DailyReviewWorkstreamUpdateItem,
@@ -51,6 +54,9 @@ let step5WorkstreamUpdates: DailyReviewWorkstreamUpdateItem[] | null = null;
 let step5MeetingSummaries: DailyReviewMeetingSummaryItem[] | null = null;
 let step1StashItems: DailyReviewStashItem[] | null = null;
 let step5Suggestions: DailyReviewStep5SuggestionsState | null = null;
+let step3NotesList: DailyReviewStep3NotesState | null = null;
+let step3IntegratedQuestions: DailyReviewIntegratedQuestion[] | null = null;
+let step3IntegratedActions: DailyReviewIntegratedActionsState | null = null;
 const listeners = new Set<() => void>();
 
 function notify(): void {
@@ -188,6 +194,42 @@ export function syncDrStep5SuggestionsStore(
   notify();
 }
 
+export function syncDrStep3NotesListStore(
+  next: DailyReviewStep3NotesState | null,
+): void {
+  step3NotesList = next
+    ? {
+        emptyAll: Boolean(next.emptyAll),
+        emptyNotesMessage: Boolean(next.emptyNotesMessage),
+        notes: Array.isArray(next.notes) ? [...next.notes] : [],
+        unassociatedEvents: Array.isArray(next.unassociatedEvents)
+          ? [...next.unassociatedEvents]
+          : [],
+      }
+    : null;
+  notify();
+}
+
+export function syncDrStep3IntegratedQuestionsStore(
+  questions: DailyReviewIntegratedQuestion[] | null,
+): void {
+  step3IntegratedQuestions = Array.isArray(questions) ? [...questions] : null;
+  notify();
+}
+
+export function syncDrStep3IntegratedActionsStore(
+  actions: DailyReviewIntegratedActionsState | null,
+): void {
+  step3IntegratedActions = actions
+    ? {
+        tabKey: actions.tabKey,
+        decisions: Array.isArray(actions.decisions) ? [...actions.decisions] : [],
+        todos: Array.isArray(actions.todos) ? [...actions.todos] : [],
+      }
+    : null;
+  notify();
+}
+
 export function resetDailyReviewStore(): void {
   state = { ...DEFAULT_STATE };
   guidedTourState = { ...DEFAULT_GUIDED_TOUR_STATE };
@@ -195,6 +237,9 @@ export function resetDailyReviewStore(): void {
   step5MeetingSummaries = null;
   step1StashItems = null;
   step5Suggestions = null;
+  step3NotesList = null;
+  step3IntegratedQuestions = null;
+  step3IntegratedActions = null;
   notify();
 }
 
@@ -261,5 +306,38 @@ export function useDrStep5Suggestions(): DailyReviewStep5SuggestionsState | null
     },
     () => step5Suggestions,
     () => step5Suggestions,
+  );
+}
+
+export function useDrStep3NotesList(): DailyReviewStep3NotesState | null {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => step3NotesList,
+    () => step3NotesList,
+  );
+}
+
+export function useDrStep3IntegratedQuestions(): DailyReviewIntegratedQuestion[] | null {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => step3IntegratedQuestions,
+    () => step3IntegratedQuestions,
+  );
+}
+
+export function useDrStep3IntegratedActions(): DailyReviewIntegratedActionsState | null {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => step3IntegratedActions,
+    () => step3IntegratedActions,
   );
 }

@@ -2,10 +2,13 @@ import React from 'react';
 import { PortalSlot } from '../PortalSlot';
 import { DailyReviewFooter } from '../DailyReviewFooter';
 import { DailyReviewGuidedTourModal } from './DailyReviewGuidedTourModal';
+import { DailyReviewStep3NotesList } from './DailyReviewStep3NotesList';
 import { DailyReviewStep5Suggestions } from './DailyReviewStep5Suggestions';
 import { useI18n } from '../../bridge/useI18n';
 import {
   useDrStep1StashItems,
+  useDrStep3IntegratedActions,
+  useDrStep3IntegratedQuestions,
   useDrStep5MeetingSummaries,
   useDrStep5WorkstreamUpdates,
 } from '../../store/dailyReviewStore';
@@ -43,6 +46,8 @@ const initStep5NoteContentActive = initActiveClass('dr-step5-tab-content');
 export function DailyReviewOverlay(): React.ReactElement {
   const { t } = useI18n();
   const step1StashItems = useDrStep1StashItems();
+  const step3Questions = useDrStep3IntegratedQuestions();
+  const step3Actions = useDrStep3IntegratedActions();
   const step5MeetingSummaries = useDrStep5MeetingSummaries();
   const step5WorkstreamUpdates = useDrStep5WorkstreamUpdates();
 
@@ -438,7 +443,9 @@ export function DailyReviewOverlay(): React.ReactElement {
                       gap: '0.5rem',
                       padding: '0.8rem',
                     }}
-                  />
+                  >
+                    <DailyReviewStep3NotesList />
+                  </div>
                 </div>
 
                 <div className="dr-step3-resize-handle" id="dr-step3-resize-handle" />
@@ -598,15 +605,47 @@ export function DailyReviewOverlay(): React.ReactElement {
 
                     <div
                       id="dr-integrated-questions-container"
-                      ref={initHiddenDisplay}
                       style={{
+                        display: step3Questions && step3Questions.length > 0 ? 'block' : 'none',
                         flexShrink: 0,
                         background: 'rgba(245, 158, 11, 0.1)',
                         border: '1px solid rgba(245, 158, 11, 0.35)',
                         borderRadius: '8px',
                         padding: '8px 12px',
                       }}
-                    />
+                    >
+                      {step3Questions && step3Questions.length > 0 && (
+                        <>
+                          <div
+                            style={{
+                              fontWeight: 700,
+                              color: '#b45309',
+                              fontSize: '0.85rem',
+                              marginBottom: '4px',
+                            }}
+                          >
+                            {`⚠️ ${t('refactor.clarificationTitle', 'Points of Clarification')}:`}
+                          </div>
+                          <ul
+                            style={{
+                              margin: 0,
+                              paddingLeft: '18px',
+                              fontSize: '0.82rem',
+                              color: 'var(--text)',
+                            }}
+                          >
+                            {step3Questions.map((q, idx) => (
+                              <li key={`${q.question}-${idx}`}>
+                                <strong>{q.question}</strong>
+                                {q.context && (
+                                  <em style={{ color: 'var(--text-muted)' }}>{` ("${q.context}")`}</em>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
+                    </div>
 
                     <div
                       className="edit-toolbar dr-integrated-toolbar"
@@ -667,13 +706,193 @@ export function DailyReviewOverlay(): React.ReactElement {
                         <div id="dr-integrated-proposal-html" />
                         <div
                           id="dr-integrated-actions-container"
-                          ref={composeRefs(initHiddenDisplay, initContentEditableFalse)}
+                          contentEditable={false}
+                          suppressContentEditableWarning
                           style={{
+                            display:
+                              step3Actions &&
+                              (step3Actions.decisions.length > 0 || step3Actions.todos.length > 0)
+                                ? 'block'
+                                : 'none',
                             marginTop: '16px',
                             borderTop: '1px solid var(--card-border)',
                             paddingTop: '12px',
                           }}
-                        />
+                        >
+                          {step3Actions &&
+                            (step3Actions.decisions.length > 0 ||
+                              step3Actions.todos.length > 0) && (
+                              <div
+                                className="refactor-actions-review-panel"
+                                style={{
+                                  background: 'var(--card-bg-alt)',
+                                  border: '1px solid var(--card-border)',
+                                  borderRadius: '10px',
+                                  padding: '12px 14px',
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    fontWeight: 700,
+                                    fontSize: '0.88rem',
+                                    color: 'var(--accent)',
+                                    marginBottom: '10px',
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                  }}
+                                >
+                                  <span>
+                                    {`⚡ ${t('refactor.proposedActionsHeader', 'Proposed Actions & Decisions')}`}
+                                  </span>
+                                </div>
+
+                                {step3Actions.decisions.length > 0 && (
+                                  <div style={{ marginBottom: '10px' }}>
+                                    <div
+                                      style={{
+                                        fontWeight: 700,
+                                        fontSize: '0.8rem',
+                                        color: 'var(--text)',
+                                        marginBottom: '6px',
+                                      }}
+                                    >
+                                      {`🎯 ${t('refactor.proposedDecisions', 'Decisions')} (${step3Actions.decisions.length})`}
+                                    </div>
+                                    <div
+                                      style={{
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '6px',
+                                      }}
+                                    >
+                                      {step3Actions.decisions.map((dec, idx) => (
+                                        <div
+                                          key={`${step3Actions.tabKey}-dec-${idx}`}
+                                          style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '8px',
+                                            background: 'var(--card-bg)',
+                                            border: '1px solid var(--card-border)',
+                                            borderRadius: '6px',
+                                            padding: '6px 10px',
+                                          }}
+                                        >
+                                          <input
+                                            type="checkbox"
+                                            className="dr-int-check-dec"
+                                            data-idx={idx}
+                                            defaultChecked
+                                            id={`dr-int-dec-${step3Actions.tabKey}-${idx}`}
+                                            name={`dr-int-dec-${step3Actions.tabKey}-${idx}`}
+                                            title={t(
+                                              'refactor.includeActionTooltip',
+                                              'Include this item when applying the proposal',
+                                            )}
+                                            style={{ cursor: 'pointer' }}
+                                          />
+                                          <span
+                                            className="note-decision-badge"
+                                            style={{ fontSize: '0.68rem' }}
+                                          >
+                                            🎯 Decision
+                                          </span>
+                                          <input
+                                            type="text"
+                                            id={`dr-int-dec-input-${step3Actions.tabKey}-${idx}`}
+                                            name={`dr-int-dec-input-${step3Actions.tabKey}-${idx}`}
+                                            className="dr-int-dec-input field-input"
+                                            data-idx={idx}
+                                            defaultValue={dec.text}
+                                            style={{
+                                              flex: 1,
+                                              fontSize: '0.82rem',
+                                              padding: '2px 6px',
+                                              border: '1px solid var(--card-border)',
+                                              borderRadius: '4px',
+                                              background: 'var(--card-bg-alt)',
+                                              color: 'var(--text)',
+                                            }}
+                                            title={dec.text || 'Decision'}
+                                          />
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+
+                                {step3Actions.todos.length > 0 && (
+                                  <div style={{ marginBottom: '10px' }}>
+                                    <div
+                                      style={{
+                                        fontWeight: 700,
+                                        fontSize: '0.8rem',
+                                        color: 'var(--text)',
+                                        marginBottom: '6px',
+                                      }}
+                                    >
+                                      {`📋 ${t('refactor.proposedTodos', 'Todos & Tasks')} (${step3Actions.todos.length})`}
+                                    </div>
+                                    <div
+                                      style={{
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '6px',
+                                      }}
+                                    >
+                                      {step3Actions.todos.map((todo, idx) => (
+                                        <div
+                                          key={`${step3Actions.tabKey}-todo-${idx}`}
+                                          style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '8px',
+                                            background: 'var(--card-bg)',
+                                            border: '1px solid var(--card-border)',
+                                            borderRadius: '6px',
+                                            padding: '6px 10px',
+                                          }}
+                                        >
+                                          <input
+                                            type="checkbox"
+                                            className="dr-int-check-todo"
+                                            data-idx={idx}
+                                            defaultChecked
+                                            id={`dr-int-todo-${step3Actions.tabKey}-${idx}`}
+                                            name={`dr-int-todo-${step3Actions.tabKey}-${idx}`}
+                                            title={t(
+                                              'refactor.includeActionTooltip',
+                                              'Include this item when applying the proposal',
+                                            )}
+                                            style={{ cursor: 'pointer' }}
+                                          />
+                                          <input
+                                            type="text"
+                                            id={`dr-int-todo-title-${step3Actions.tabKey}-${idx}`}
+                                            name={`dr-int-todo-title-${step3Actions.tabKey}-${idx}`}
+                                            className="dr-int-todo-title field-input"
+                                            data-idx={idx}
+                                            defaultValue={todo.title}
+                                            style={{
+                                              flex: 1,
+                                              fontSize: '0.82rem',
+                                              padding: '2px 6px',
+                                              border: '1px solid var(--card-border)',
+                                              borderRadius: '4px',
+                                              background: 'var(--card-bg-alt)',
+                                              color: 'var(--text)',
+                                            }}
+                                            title={todo.title || 'Task'}
+                                          />
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                        </div>
                       </div>
                       <div
                         id="dr-integrated-scratchpad-pane"

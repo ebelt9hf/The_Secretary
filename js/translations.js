@@ -7382,6 +7382,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Değiştir",
       "uk": "Змінити"
     },
+    "dailyreview.changeBtnTooltip": {
+      "cs": "Znovu povolit propojení poznámky s tímto blokem",
+      "de": "Notizverknüpfung für diesen Block wieder aktivieren",
+      "en": "Re-enable note linking for this block",
+      "es": "Volver a habilitar la vinculación de notas para este bloque",
+      "fr": "Réactiver l'association d'une note pour ce bloc",
+      "hu": "Jegyzetkapcsolás újraengedélyezése ehhez a blokkhoz",
+      "it": "Riattiva collegamento note per questo blocco",
+      "nl": "Notitiekoppeling opnieuw inschakelen voor dit blok",
+      "pl": "Włącz ponownie łączenie notatek dla tego bloku",
+      "pt": "Reativar vinculação de nota para este bloco",
+      "ro": "Reactivați asocierea notelor pentru acest bloc",
+      "ru": "Вновь разрешить привязку заметки к этому блоку",
+      "sv": "Aktivera anteckningslänkning igen för detta block",
+      "tr": "Bu blok için not bağlamayı yeniden etkinleştir",
+      "uk": "Знову ввімкнути прив'язку нотатки для цього блоку"
+    },
     "dailyreview.closingDay": {
       "cs": "Zavírání dne...",
       "de": "Tag wird abgeschlossen...",
@@ -7739,6 +7756,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Yoksay",
       "uk": "Ігнорувати"
     },
+    "dailyreview.ignoreBtnTooltip": {
+      "cs": "Označit blok jako nevyžadující poznámku",
+      "de": "Diesen Block als nicht notizpflichtig ignorieren",
+      "en": "Mark this calendar block as needing no note",
+      "es": "Marcar este bloque como que no necesita nota",
+      "fr": "Marquer ce bloc comme ne nécessitant pas de note",
+      "hu": "Blokk megjelölése jegyzet nélküliként",
+      "it": "Segna questo blocco come privo di nota necessaria",
+      "nl": "Markeer dit blok als geen notitie nodig",
+      "pl": "Oznacz ten blok jako niewymagający notatki",
+      "pt": "Marcar este bloco como sem necessidade de nota",
+      "ro": "Marcați acest bloc ca neavând nevoie de notă",
+      "ru": "Отметить этот блок как не требующий заметки",
+      "sv": "Markera detta block som att det inte behöver någon anteckning",
+      "tr": "Bu bloğu not gerektirmez olarak işaretle",
+      "uk": "Позначити цей блок як такий, що не потребує нотатки"
+    },
     "dailyreview.inferenceAccepted": {
       "cs": "Úprava přijata",
       "de": "Schlussfolgerung akzeptiert",
@@ -7891,6 +7925,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "Link / Skapa Anteckning",
       "tr": "Link / Oluştur Not",
       "uk": "Link / Створити Примітка"
+    },
+    "dailyreview.linkOrCreateNoteTooltip": {
+      "cs": "Propojit existující poznámku nebo vytvořit novou pro tento blok",
+      "de": "Bestehende Notiz verknüpfen oder eine neue für diesen Block erstellen",
+      "en": "Link an existing note or create a new one for this block",
+      "es": "Vincular una nota existente o crear una nueva para este bloque",
+      "fr": "Associer une note existante ou en créer une nouvelle pour ce bloc",
+      "hu": "Meglévő jegyzet összekapcsolása vagy új létrehozása ehhez a blokkhoz",
+      "it": "Collega una nota esistente o creane una nuova per questo blocco",
+      "nl": "Koppel een bestaande notitie of maak een nieuwe voor dit blok",
+      "pl": "Połącz istniejącą notatkę lub utwórz nową dla tego bloku",
+      "pt": "Vincular uma nota existente ou criar uma nova para este bloco",
+      "ro": "Asociați o notă existentă sau creați una nouă pentru acest bloc",
+      "ru": "Привязать существующую заметку или создать новую для этого блока",
+      "sv": "Länka en befintlig anteckning eller skapa en ny för detta block",
+      "tr": "Bu blok için mevcut bir notu bağlayın veya yeni bir tane oluşturun",
+      "uk": "Прив'язати наявну нотатку або створити нову для цього блоку"
     },
     "dailyreview.markReviewed": {
       "cs": "Označit jako zkontrolované",
@@ -33905,6 +33956,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "Förslag på perfekt anteckning",
       "tr": "Mükemmel Not Önerileri",
       "uk": "Варіанти ідеальної нотатки"
+    },
+    "refactor.includeActionTooltip": {
+      "cs": "Zahrnout tuto položku při použití návrhu",
+      "de": "Dieses Element beim Übernehmen einbeziehen",
+      "en": "Include this item when applying the proposal",
+      "es": "Incluir este elemento al aplicar la propuesta",
+      "fr": "Inclure cet élément lors de l'application",
+      "hu": "Elem bevonása a javaslat alkalmazásakor",
+      "it": "Includi questo elemento quando applichi la proposta",
+      "nl": "Neem dit item op bij het toepassen van het voorstel",
+      "pl": "Uwzględnij ten element przy zastosowaniu propozycji",
+      "pt": "Incluir este item ao aplicar a proposta",
+      "ro": "Includeți acest element la aplicarea propunerii",
+      "ru": "Включить этот пункт при применении предложения",
+      "sv": "Inkludera detta objekt när förslaget tillämpas",
+      "tr": "Öneriyi uygularken bu öğeyi dahil et",
+      "uk": "Включити цей елемент під час застосування пропозиції"
     },
     "refactor.proposedActionsHeader": {
       "cs": "Navržené akce a rozhodnutí",

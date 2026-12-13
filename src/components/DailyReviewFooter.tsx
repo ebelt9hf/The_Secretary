@@ -14,6 +14,9 @@ import {
   setDrRegenVisibilityStore,
   setDrStepStore,
   syncDrStep1StashItemsStore,
+  syncDrStep3IntegratedActionsStore,
+  syncDrStep3IntegratedQuestionsStore,
+  syncDrStep3NotesListStore,
   syncDrStep5MeetingSummariesStore,
   syncDrStep5SuggestionsStore,
   syncDrStep5WorkstreamUpdatesStore,
@@ -62,6 +65,9 @@ export function DailyReviewFooter({
       syncStep5MeetingSummaries: syncDrStep5MeetingSummariesStore,
       syncStep1StashItems: syncDrStep1StashItemsStore,
       syncStep5Suggestions: syncDrStep5SuggestionsStore,
+      syncStep3NotesList: syncDrStep3NotesListStore,
+      syncStep3IntegratedQuestions: syncDrStep3IntegratedQuestionsStore,
+      syncStep3IntegratedActions: syncDrStep3IntegratedActionsStore,
     };
 
     return () => {
