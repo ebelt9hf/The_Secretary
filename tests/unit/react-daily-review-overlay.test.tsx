@@ -233,4 +233,89 @@ describe('React DailyReviewOverlay', () => {
     fireEvent.click(document.querySelector('#dr-guided-tour-modal .dr-tour-close')!);
     expect(document.getElementById('dr-guided-tour-modal')).toBeNull();
   });
+
+  it('renders Step 5 meeting summaries and workstream updates via bridge and delegates card actions', () => {
+    const openStandaloneNoteReader = vi.fn();
+    const insertNoteIntoSummary = vi.fn();
+    const openWorkstreamDossier = vi.fn();
+    window.DailyReviewController = {
+      openStandaloneNoteReader,
+      insertNoteIntoSummary,
+      openWorkstreamDossier,
+    };
+
+    render(<DailyReviewOverlay />);
+
+    // Empty state for both lists
+    act(() => {
+      window.__secretaryDailyReviewBridge?.syncStep5MeetingSummaries?.([]);
+      window.__secretaryDailyReviewBridge?.syncStep5WorkstreamUpdates?.([]);
+    });
+
+    const summariesList = document.getElementById('dr-ai-meeting-summaries-list')!;
+    const wsList = document.getElementById('dr-ai-workstream-updates-list')!;
+    expect(document.getElementById('dr-step5-notes-count')?.textContent).toBe('0');
+    expect(document.getElementById('dr-step5-ws-count')?.textContent).toBe('0');
+    expect(summariesList.textContent).toContain('tr:dailyreview.noNotesReviewedToday');
+    expect(wsList.textContent).toContain('tr:dailyreview.noWorkstreamUpdates');
+
+    // Populated state
+    act(() => {
+      window.__secretaryDailyReviewBridge?.syncStep5MeetingSummaries?.([
+        {
+          path: 'notes/standup.html',
+          title: 'Daily Standup',
+          group: 'Engineering',
+          summaryHtml: '<p>Aligned on Q4 goals</p>',
+        },
+        {
+          path: 'notes/1on1.html',
+          title: '1:1 Sync',
+          summaryHtml: '',
+        },
+      ]);
+      window.__secretaryDailyReviewBridge?.syncStep5WorkstreamUpdates?.([
+        {
+          workstream: 'Platform Migration',
+          updates: 'Completed chat & modal migration',
+          status: 'synced',
+          isUntaggedSource: true,
+        },
+        {
+          workstream: 'Mobile App',
+          updates: 'Pending sync',
+          status: 'syncing',
+        },
+      ]);
+    });
+
+    expect(document.getElementById('dr-step5-notes-count')?.textContent).toBe('2');
+    expect(document.getElementById('dr-step5-ws-count')?.textContent).toBe('2');
+
+    const summaryCards = summariesList.querySelectorAll('.dr-meeting-summary-card');
+    expect(summaryCards.length).toBe(2);
+    expect(summaryCards[0].querySelector('.dr-card-group-tag')?.textContent).toBe('Engineering');
+    expect(summaryCards[0].querySelector('.dr-card-body')?.innerHTML).toBe(
+      '<p>Aligned on Q4 goals</p>',
+    );
+    expect(summaryCards[1].querySelector('.dr-card-body')?.textContent).toContain(
+      'tr:dailyreview.noSummaryAvailable',
+    );
+
+    fireEvent.click(summaryCards[0].querySelector('.dr-open-note-btn')!);
+    expect(openStandaloneNoteReader).toHaveBeenCalledWith('notes/standup.html');
+
+    fireEvent.click(summaryCards[0].querySelector('.dr-insert-note-btn')!);
+    expect(insertNoteIntoSummary).toHaveBeenCalledWith('notes/standup.html');
+
+    const wsCards = wsList.querySelectorAll('.retro-item-card');
+    expect(wsCards.length).toBe(2);
+    expect(wsCards[0].textContent).toContain('Platform Migration');
+    expect(wsCards[0].textContent).toContain('tr:dailyreview.workstreamExtractedFromUntagged');
+    expect(wsCards[0].textContent).toContain('tr:dailyreview.workstreamAgentSynced');
+    expect(wsCards[1].textContent).toContain('tr:dailyreview.workstreamAgentSyncing');
+
+    fireEvent.click(wsCards[0].querySelector('button.btn-secondary')!);
+    expect(openWorkstreamDossier).toHaveBeenCalledWith('Platform Migration');
+  });
 });

@@ -1160,12 +1160,25 @@ const DailyReviewController = {
   },
 
   renderStep5WorkstreamUpdatesList() {
+    const list = this.workstreamUpdateStatuses || [];
+    const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    if (bridge && typeof bridge.syncStep5WorkstreamUpdates === 'function') {
+      bridge.syncStep5WorkstreamUpdates(
+        list.map((item) => ({
+          workstream: item.workstream || '',
+          updates: item.updates || '',
+          status: item.status || 'syncing',
+          isUntaggedSource: Boolean(item.is_untagged_source),
+        })),
+      );
+      return;
+    }
+
     const container = document.getElementById('dr-ai-workstream-updates-list');
     const countBadge = document.getElementById('dr-step5-ws-count');
     if (!container) return;
 
     container.innerHTML = '';
-    const list = this.workstreamUpdateStatuses || [];
     if (countBadge) countBadge.textContent = list.length;
 
     if (list.length === 0) {
@@ -1396,16 +1409,41 @@ const DailyReviewController = {
   },
 
   async refreshStep5SummariesList() {
+    const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    const useReactBridge = Boolean(bridge && typeof bridge.syncStep5MeetingSummaries === 'function');
     const refList = document.getElementById('dr-ai-meeting-summaries-list');
     const countBadge = document.getElementById('dr-step5-notes-count');
-    if (!refList) return;
+    if (!useReactBridge && !refList) return;
 
-    refList.innerHTML = '';
+    if (refList && !useReactBridge) refList.innerHTML = '';
     const activeLang = (typeof getAppLanguage === 'function') ? getAppLanguage() : 'fr';
 
     const dateStr = this.getReviewDateValue();
     const targetNotes = this.collectTodayNotes(dateStr);
     this.todayNotes = targetNotes;
+
+    if (useReactBridge) {
+      const items = [];
+      for (const n of targetNotes) {
+        let summaryText = n.summary || '';
+        if (!summaryText && n.path && typeof StorageAPI !== 'undefined' && typeof StorageAPI.readNoteContent === 'function') {
+          try {
+            const rawHtml = await StorageAPI.readNoteContent(n.path);
+            const parsed = (typeof parseNoteHTML === 'function') ? parseNoteHTML(rawHtml) : null;
+            if (parsed && parsed.summaryHTML) summaryText = parsed.summaryHTML;
+            else if (parsed && parsed.previewText) summaryText = parsed.previewText;
+          } catch (err) {}
+        }
+        items.push({
+          path: n.path,
+          title: n.title || (typeof t === 'function' ? t('common.untitled') : 'Sans titre'),
+          group: n.group || undefined,
+          summaryHtml: summaryText,
+        });
+      }
+      bridge.syncStep5MeetingSummaries(items);
+      return;
+    }
 
     if (countBadge) countBadge.textContent = targetNotes.length;
 

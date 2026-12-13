@@ -389,6 +389,20 @@ export interface DailyReviewTourStep {
   text: string;
 }
 
+export interface DailyReviewWorkstreamUpdateItem {
+  workstream: string;
+  updates: string;
+  status: 'syncing' | 'synced' | 'cancelled' | 'error' | string;
+  isUntaggedSource?: boolean;
+}
+
+export interface DailyReviewMeetingSummaryItem {
+  path: string;
+  title: string;
+  group?: string;
+  summaryHtml: string;
+}
+
 export interface DailyReviewBridgeApi {
   setStep: (stepNum: number) => void;
   setButtonsDisabled: (prevDisabled: boolean, nextDisabled: boolean) => void;
@@ -400,6 +414,8 @@ export interface DailyReviewBridgeApi {
   getRegenSuggestWorkstreams: () => boolean;
   openGuidedTour?: (steps: DailyReviewTourStep[], onFinish?: () => void) => void;
   closeGuidedTour?: () => void;
+  syncStep5WorkstreamUpdates?: (items: DailyReviewWorkstreamUpdateItem[]) => void;
+  syncStep5MeetingSummaries?: (items: DailyReviewMeetingSummaryItem[]) => void;
 }
 
 export type WorkspaceBoardMode = 'notes' | 'todos';
@@ -603,6 +619,9 @@ declare global {
       applyIntegratedProposal?: () => void;
       generateIntegratedOptionC?: () => void;
       cancelAISummaryGeneration?: () => void;
+      openWorkstreamDossier?: (wsName: string) => void;
+      openStandaloneNoteReader?: (notePath: string) => Promise<void> | void;
+      insertNoteIntoSummary?: (notePath: string) => Promise<void> | void;
     };
     startTutorial?: () => void;
     openCloudSyncModalOrPrefs?: () => void;
@@ -705,6 +724,9 @@ declare global {
       applyIntegratedProposal?: () => void;
       generateIntegratedOptionC?: () => void;
       cancelAISummaryGeneration?: () => void;
+      openWorkstreamDossier?: (wsName: string) => void;
+      openStandaloneNoteReader?: (notePath: string) => Promise<void> | void;
+      insertNoteIntoSummary?: (notePath: string) => Promise<void> | void;
     };
     openTodoOverlay?: (id: string) => void;
     openNoteOverlay?: (path: string) => void;

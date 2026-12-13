@@ -1,5 +1,10 @@
 import { useSyncExternalStore } from 'react';
-import type { DailyReviewNextMode, DailyReviewTourStep } from '../types/secretary';
+import type {
+  DailyReviewMeetingSummaryItem,
+  DailyReviewNextMode,
+  DailyReviewTourStep,
+  DailyReviewWorkstreamUpdateItem,
+} from '../types/secretary';
 
 export interface DailyReviewFooterState {
   stepNum: number;
@@ -40,6 +45,8 @@ const DEFAULT_GUIDED_TOUR_STATE: DailyReviewGuidedTourState = {
 
 let state: DailyReviewFooterState = { ...DEFAULT_STATE };
 let guidedTourState: DailyReviewGuidedTourState = { ...DEFAULT_GUIDED_TOUR_STATE };
+let step5WorkstreamUpdates: DailyReviewWorkstreamUpdateItem[] | null = null;
+let step5MeetingSummaries: DailyReviewMeetingSummaryItem[] | null = null;
 const listeners = new Set<() => void>();
 
 function notify(): void {
@@ -142,9 +149,25 @@ export function closeDrGuidedTourStore(): void {
   notify();
 }
 
+export function syncDrStep5WorkstreamUpdatesStore(
+  items: DailyReviewWorkstreamUpdateItem[],
+): void {
+  step5WorkstreamUpdates = Array.isArray(items) ? [...items] : [];
+  notify();
+}
+
+export function syncDrStep5MeetingSummariesStore(
+  items: DailyReviewMeetingSummaryItem[],
+): void {
+  step5MeetingSummaries = Array.isArray(items) ? [...items] : [];
+  notify();
+}
+
 export function resetDailyReviewStore(): void {
   state = { ...DEFAULT_STATE };
   guidedTourState = { ...DEFAULT_GUIDED_TOUR_STATE };
+  step5WorkstreamUpdates = null;
+  step5MeetingSummaries = null;
   notify();
 }
 
@@ -167,5 +190,27 @@ export function useDailyReviewGuidedTourState(): DailyReviewGuidedTourState {
     },
     () => guidedTourState,
     () => guidedTourState,
+  );
+}
+
+export function useDrStep5WorkstreamUpdates(): DailyReviewWorkstreamUpdateItem[] | null {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => step5WorkstreamUpdates,
+    () => step5WorkstreamUpdates,
+  );
+}
+
+export function useDrStep5MeetingSummaries(): DailyReviewMeetingSummaryItem[] | null {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => step5MeetingSummaries,
+    () => step5MeetingSummaries,
   );
 }

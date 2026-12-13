@@ -3,6 +3,10 @@ import { PortalSlot } from '../PortalSlot';
 import { DailyReviewFooter } from '../DailyReviewFooter';
 import { DailyReviewGuidedTourModal } from './DailyReviewGuidedTourModal';
 import { useI18n } from '../../bridge/useI18n';
+import {
+  useDrStep5MeetingSummaries,
+  useDrStep5WorkstreamUpdates,
+} from '../../store/dailyReviewStore';
 import { FormatToolbar } from '../ui/FormatToolbar';
 import {
   CalendarIcon,
@@ -36,6 +40,8 @@ const initStep5NoteContentActive = initActiveClass('dr-step5-tab-content');
  */
 export function DailyReviewOverlay(): React.ReactElement {
   const { t } = useI18n();
+  const step5MeetingSummaries = useDrStep5MeetingSummaries();
+  const step5WorkstreamUpdates = useDrStep5WorkstreamUpdates();
 
   return (
     <>
@@ -1009,7 +1015,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                     <span id="dr-tab-summaries-list-label" data-i18n="dailyreview.summariesListTab">
                       {t('dailyreview.summariesListTab', 'Note Summaries')}
                     </span>{' '}
-                    (<span id="dr-step5-notes-count" ref={initTextOnce('0')} />)
+                    (<span id="dr-step5-notes-count">{step5MeetingSummaries?.length ?? 0}</span>)
                   </button>
                   <button
                     type="button"
@@ -1032,7 +1038,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                     >
                       {t('dailyreview.workstreamUpdatesTab', 'Workstreams')}
                     </span>{' '}
-                    (<span id="dr-step5-ws-count" ref={initTextOnce('0')} />)
+                    (<span id="dr-step5-ws-count">{step5WorkstreamUpdates?.length ?? 0}</span>)
                   </button>
                 </div>
 
@@ -1078,7 +1084,95 @@ export function DailyReviewOverlay(): React.ReactElement {
                       paddingRight: '4px',
                       minHeight: 0,
                     }}
-                  />
+                  >
+                    {step5MeetingSummaries === null ? null : step5MeetingSummaries.length === 0 ? (
+                      <div
+                        style={{
+                          padding: '16px',
+                          textAlign: 'center',
+                          color: 'var(--text-muted)',
+                          fontStyle: 'italic',
+                        }}
+                      >
+                        {t(
+                          'dailyreview.noNotesReviewedToday',
+                          'No notes created or reviewed today.',
+                        )}
+                      </div>
+                    ) : (
+                      step5MeetingSummaries.map((item) => (
+                        <div key={item.path} className="dr-meeting-summary-card">
+                          <div className="dr-card-header">
+                            <a
+                              className="dr-card-title"
+                              href="#"
+                              title={t('editor.openNoteTooltip', 'Open this note in reader mode')}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                void window.DailyReviewController?.openStandaloneNoteReader?.(
+                                  item.path,
+                                );
+                              }}
+                            >
+                              {item.title}
+                            </a>
+                            {item.group && (
+                              <span className="dr-card-group-tag">{item.group}</span>
+                            )}
+                          </div>
+                          {item.summaryHtml ? (
+                            <div
+                              className="dr-card-body"
+                              dangerouslySetInnerHTML={{ __html: item.summaryHtml }}
+                            />
+                          ) : (
+                            <div className="dr-card-body">
+                              <p>
+                                <em>
+                                  {t('dailyreview.noSummaryAvailable', 'No summary available.')}
+                                </em>
+                              </p>
+                            </div>
+                          )}
+                          <div
+                            className="dr-card-footer"
+                            style={{ display: 'flex', gap: '0.5rem' }}
+                          >
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm dr-open-note-btn"
+                              title={t(
+                                'dailyreview.readNoteBtnTooltip',
+                                'Open this note in reader mode in a separate window',
+                              )}
+                              onClick={() =>
+                                void window.DailyReviewController?.openStandaloneNoteReader?.(
+                                  item.path,
+                                )
+                              }
+                            >
+                              {`📖 ${t('dailyreview.readNoteBtn', 'Read note')}`}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm dr-insert-note-btn"
+                              title={t(
+                                'dailyreview.insertIntoSummaryTooltip',
+                                'Insert this note title and summary into your daily note',
+                              )}
+                              onClick={() =>
+                                void window.DailyReviewController?.insertNoteIntoSummary?.(
+                                  item.path,
+                                )
+                              }
+                            >
+                              {`+ 📝 ${t('dailyreview.insertIntoSummaryBtn', 'Insert into summary')}`}
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
 
                 <div
@@ -1114,7 +1208,164 @@ export function DailyReviewOverlay(): React.ReactElement {
                       paddingRight: '4px',
                       minHeight: 0,
                     }}
-                  />
+                  >
+                    {step5WorkstreamUpdates === null ? null : step5WorkstreamUpdates.length ===
+                      0 ? (
+                      <div
+                        style={{
+                          fontSize: '0.82rem',
+                          color: 'var(--text-muted)',
+                          textAlign: 'center',
+                          padding: '1.5rem',
+                        }}
+                      >
+                        {t(
+                          'dailyreview.noWorkstreamUpdates',
+                          "No workstream updates extracted from today's notes.",
+                        )}
+                      </div>
+                    ) : (
+                      step5WorkstreamUpdates.map((item, idx) => (
+                        <div
+                          key={`${item.workstream}-${idx}`}
+                          className="retro-item-card"
+                          style={{
+                            padding: '0.9rem',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '0.5rem',
+                            border: '1px solid var(--card-border)',
+                            borderRadius: 'var(--radius-sm)',
+                            background: 'var(--card-bg-alt)',
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: '8px',
+                            }}
+                          >
+                            <div
+                              style={{
+                                fontSize: '0.9rem',
+                                fontWeight: 700,
+                                color: 'var(--text)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                              }}
+                            >
+                              <span>{`⚖️ ${item.workstream}`}</span>
+                            </div>
+                            {item.isUntaggedSource && (
+                              <span
+                                style={{
+                                  fontSize: '0.7rem',
+                                  background: 'color-mix(in srgb, var(--accent) 15%, transparent)',
+                                  color: 'var(--accent)',
+                                  padding: '2px 6px',
+                                  borderRadius: '4px',
+                                  fontWeight: 600,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '4px',
+                                }}
+                                title={t(
+                                  'dailyreview.workstreamExtractedFromUntagged',
+                                  'Extracted from non-workstream tagged note',
+                                )}
+                              >
+                                <GitBranchIcon size={12} />
+                                <span>
+                                  {t(
+                                    'dailyreview.workstreamExtractedFromUntagged',
+                                    'Extracted from non-workstream tagged note',
+                                  )}
+                                </span>
+                              </span>
+                            )}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: '0.83rem',
+                              color: 'var(--text-secondary)',
+                              lineHeight: 1.4,
+                              whiteSpace: 'pre-wrap',
+                            }}
+                          >
+                            {item.updates}
+                          </div>
+                          <div
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              marginTop: '0.3rem',
+                            }}
+                          >
+                            {item.status === 'syncing' ? (
+                              <span
+                                style={{
+                                  fontSize: '0.75rem',
+                                  color: 'var(--text-muted)',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '4px',
+                                }}
+                              >
+                                <span
+                                  className="spinner"
+                                  style={{ width: '12px', height: '12px', borderWidth: '2px' }}
+                                />{' '}
+                                {t(
+                                  'dailyreview.workstreamAgentSyncing',
+                                  'Updating Workstream Agent in background...',
+                                )}
+                              </span>
+                            ) : item.status === 'synced' ? (
+                              <span
+                                style={{
+                                  fontSize: '0.75rem',
+                                  color: 'var(--color-low, #10b981)',
+                                  fontWeight: 600,
+                                }}
+                              >
+                                {`✓ ${t('dailyreview.workstreamAgentSynced', 'Synced with Workstream Agent')}`}
+                              </span>
+                            ) : item.status === 'cancelled' ? (
+                              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                                {`🚫 ${t('dailyreview.workstreamAgentCancelled', 'Sync cancelled')}`}
+                              </span>
+                            ) : (
+                              <span
+                                style={{ fontSize: '0.75rem', color: 'var(--color-high, #ef4444)' }}
+                              >
+                                ⚠️ Sync error
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              onClick={() =>
+                                window.DailyReviewController?.openWorkstreamDossier?.(
+                                  item.workstream,
+                                )
+                              }
+                              style={{ padding: '3px 8px', fontSize: '0.73rem' }}
+                              title={t(
+                                'dailyreview.openCreatedWorkstreamTooltip',
+                                'Click to open this workstream dossier',
+                              )}
+                            >
+                              {t('dailyreview.openWorkstreamDossier', 'Open Workstream')}
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
