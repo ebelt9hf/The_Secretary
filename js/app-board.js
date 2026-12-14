@@ -630,7 +630,9 @@ async function renderWeekAxisBoard(board, items) {
   }
 
   if (!html_parts.length) {
-    board.innerHTML = `<div style="color:#9ca3af;padding:2rem;text-align:center">${escH(t('board.noNotesMatchFilter'))}</div>`;
+    if (!_syncNotesBoardIfReact(board, { kind: 'empty', message: t('board.noNotesMatchFilter') })) {
+      board.innerHTML = `<div style="color:#9ca3af;padding:2rem;text-align:center">${escH(t('board.noNotesMatchFilter'))}</div>`;
+    }
     renderGroupNav();
     return;
   }
@@ -642,7 +644,19 @@ async function renderWeekAxisBoard(board, items) {
     if (laneVal != null) savedScrollPositions.set(laneVal, el.scrollLeft);
   });
 
-  board.innerHTML = html_parts.join('');
+  const weekLanesData = weekKeys.map((weekKey, index) => {
+    const label = getWeekLaneLabel(weekKey, currentWeekKey, lastWeekKey);
+    const color = getWeekLaneColor(index, total);
+    return _buildWeekLaneData(weekKey, label, weekMap.get(weekKey), color);
+  });
+  if (olderNotes.length > 0) {
+    const olderColor = { bg: 'hsl(220, 14%, 96%)', text: 'hsl(215, 16%, 47%)' };
+    weekLanesData.push(_buildWeekLaneData('__older__', t('board.olderNotesLane'), olderNotes, olderColor));
+  }
+
+  if (!_syncNotesBoardIfReact(board, { kind: 'lanes', lanes: weekLanesData, callbacks: _buildNotesBoardCallbacks() })) {
+    board.innerHTML = html_parts.join('');
+  }
 
   savedScrollPositions.forEach((scrollLeft, laneVal) => {
     const el = board.querySelector(`.sl-cards[data-lane-val="${CSS.escape(laneVal)}"]`);
@@ -1248,6 +1262,197 @@ function getKnownWorkstreamsList(notes = []) {
 }
 window.getKnownWorkstreamsList = getKnownWorkstreamsList;
 
+function _syncNotesBoardIfReact(board, state) {
+  if (
+    typeof window !== 'undefined' &&
+    window.__secretaryWorkspaceBoardBridge &&
+    typeof window.__secretaryWorkspaceBoardBridge.syncNotesBoard === 'function' &&
+    board &&
+    board.id === 'notes-board-slot'
+  ) {
+    window.__secretaryWorkspaceBoardBridge.syncNotesBoard(state);
+    return true;
+  }
+  return false;
+}
+
+function _buildNotesBoardCallbacks() {
+  return {
+    onToggleLane: (laneKey) => toggleLane(laneKey),
+    onFilterLane: (axisType, laneKey) => setFilter(axisType, laneKey),
+    onNewNoteInLane: (laneKey) => newNoteInLane(laneKey),
+    onOpenLaneFocus: (laneKey) => openLaneFocus(laneKey),
+    onOpenLabelManager: (axis, laneKey) => openLabelManager(axis, laneKey),
+    onToggleMaximize: (laneKey) => toggleMaximizedLane(laneKey),
+    onRestoreHeight: (laneKey) => restoreDefaultLaneHeight(laneKey),
+    onSetSubcol: (laneKey, subVal) => setLaneSubcol(laneKey, subVal),
+    onLoadMore: (laneKey) => loadMoreNotesInLane(laneKey),
+    onLabelContextMenu: (e, axis, laneKey) => onLabelNavContextMenu(e, axis, laneKey),
+    onCardClick: (e, card) => {
+      if (card.isPlannedNote) {
+        e.stopPropagation();
+        if (typeof openNoteForEvent === 'function') {
+          openNoteForEvent((typeof plannerEvents !== 'undefined' ? plannerEvents.find(ev => ev.id === card.plannedEventId) : null) || card.plannedEvent);
+        }
+      } else {
+        onNoteCardClick(e, card.path);
+      }
+    },
+    onCardAuxClick: (e, card) => onNoteCardAuxClick(e, card.path),
+    onCardDoubleClick: (e, card) => {
+      if (card.isPlannedNote) {
+        e.stopPropagation();
+        if (typeof openNoteForEvent === 'function') {
+          openNoteForEvent((typeof plannerEvents !== 'undefined' ? plannerEvents.find(ev => ev.id === card.plannedEventId) : null) || card.plannedEvent);
+        }
+      } else {
+        openNoteOverlay(card.path);
+      }
+    },
+    onCardContextMenu: (e, card) => onNoteCardContextMenu(e, card.path),
+    onCardPlannerClick: (e, card) => {
+      if (card.isPlannedNote) {
+        if (typeof openNoteForEvent === 'function') {
+          openNoteForEvent((typeof plannerEvents !== 'undefined' ? plannerEvents.find(ev => ev.id === card.plannedEventId) : null) || card.plannedEvent);
+        }
+      } else {
+        openNoteOverlay(card.path, null, null, false, null, { collapseMetadata: true, fromBloc: true });
+      }
+    },
+  };
+}
+
+function _buildWeekLaneData(laneKey, laneLabel, laneNotes, color) {
+  const isCollapsed = collapsedLanes.has(laneKey);
+  const isMax = maximizedLanes.has(laneKey);
+  const subGroupMap = new Map();
+  const subGroupOrder = [];
+  const sorted = laneNotes.slice().sort((a, b) => (b.date || '') > (a.date || '') ? 1 : -1);
+  const currentLimit = laneLimits[laneKey] || 30;
+  const sliced = sorted.slice(0, currentLimit);
+  for (const n of sliced) {
+    const subKey = getNoteSubGroupKey(n);
+    if (!subGroupMap.has(subKey)) { subGroupMap.set(subKey, []); subGroupOrder.push(subKey); }
+    subGroupMap.get(subKey).push(n);
+  }
+  if (weekSubGrouping === 'day') {
+    subGroupOrder.sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
+  } else {
+    subGroupOrder.sort((a, b) => {
+      if (a === '(Untagged)') return 1;
+      if (b === '(Untagged)') return -1;
+      return a.localeCompare(b);
+    });
+  }
+  const groups = subGroupOrder.map(subKey => ({
+    key: subKey,
+    label: getNoteSubGroupLabel(subKey),
+    cards: subGroupMap.get(subKey).map(n => _serializeNoteCardData(n, laneKey, { showDragHandle: false, showContextTags: true })),
+  }));
+  return {
+    laneKey,
+    laneLabel,
+    laneAxis: 'week',
+    colorText: color.text,
+    laneSurface: hslWithAlpha(color.text, 0.08),
+    laneSurfaceHover: hslWithAlpha(color.text, 0.13),
+    totalCount: laneNotes.length,
+    isCollapsed,
+    isMax,
+    isSelectedLane: false,
+    canEditLane: false,
+    showAddBtn: false,
+    canFilterLane: false,
+    subtabs: [],
+    groups,
+    remainingCount: Math.max(0, sorted.length - currentLimit),
+  };
+}
+
+function _serializeNoteCardData(n, laneVal, opts = {}) {
+  const isPlannedNote = !!n.isPlannedNote;
+  const isSelected = !isPlannedNote && currentNote?.path === n.path;
+  const showDragHandle = opts.showDragHandle !== false && !isPlannedNote;
+  const showContextTags = opts.showContextTags === true;
+  const hideTags = opts.hideTags === true;
+  const wsName = !hideTags ? getNoteWorkstreamName(n) : '';
+  const tags = [];
+  if (!hideTags && !wsName) {
+    if (showContextTags) {
+      (n.group_tags || []).forEach(tg => tags.push({ label: tg, kind: 'group' }));
+      (n.major_topic_tags || []).forEach(tg => tags.push({ label: tg, kind: 'major' }));
+    }
+    (n.topic_tags || []).forEach(tg => {
+      const tc = colorForGroup(tg);
+      tags.push({ label: tg, kind: 'topic', bg: tc.bg, text: tc.text });
+    });
+  }
+  const badges = [];
+  const extra = n.extra_tags || [];
+  if (extra.includes('TODO HIGH')) badges.push({ kind: 'high', badgeText: 'Q1' });
+  if (extra.includes('TODO MED')) badges.push({ kind: 'med', badgeText: 'Q2' });
+  if (extra.includes('TODO WIP')) badges.push({ kind: 'wip', badgeText: 'WIP' });
+  if (extra.includes('TODO LOW')) badges.push({ kind: 'low', badgeText: 'Q3' });
+
+  let blockTypeName = 'Block';
+  if (n.event && n.event.type) {
+    const rawType = String(n.event.type).toLowerCase();
+    if (rawType === 'sync') blockTypeName = 'Sync';
+    else if (rawType === 'call') blockTypeName = 'Call';
+    else if (rawType === 'prep') blockTypeName = 'Prep';
+    else if (rawType === 'todo') blockTypeName = 'Todo';
+    else if (rawType === 'meeting') blockTypeName = 'Meeting';
+    else blockTypeName = rawType.charAt(0).toUpperCase() + rawType.slice(1);
+  } else if (n.title && n.title.toLowerCase().includes('sync')) blockTypeName = 'Sync';
+  else if (n.title && n.title.toLowerCase().includes('call')) blockTypeName = 'Call';
+  else if (n.title && n.title.toLowerCase().includes('prep')) blockTypeName = 'Prep';
+
+  const typeOhneNotizText = t('board.typeOhneNotiz', { type: blockTypeName }) || `${blockTypeName} ohne Notiz`;
+  const previewData = notePreviewCache[n.path];
+  const cachedPreview = previewData && typeof previewData === 'object' ? previewData.text : (previewData != null ? previewData : (n.preview || ''));
+  const highlights = previewData && typeof previewData === 'object' && Array.isArray(previewData.highlights) ? previewData.highlights : [];
+  const hasHighlights = highlights.length > 0;
+  const summaryVal = n.summary || cachedPreview || '';
+  const plainTextSummary = typeof htmlToPlainText === 'function' ? htmlToPlainText(summaryVal) : summaryVal;
+  const cardTitle = isPlannedNote
+    ? (t('board.uncreatedNoteTooltip') || 'Planned note from bloc. Double-click to create.')
+    : (plainTextSummary ? t('board.openNoteWithSummary', { summary: plainTextSummary }) : t('board.openNoteAction'));
+
+  const linkedBlocks = (!isPlannedNote && typeof getPlannerEventsForNote === 'function' && n.id)
+    ? getPlannerEventsForNote(n.id)
+    : (n.event ? [n.event] : []);
+  const plannerChips = (!opts.hideTimeBadge && linkedBlocks.length > 0)
+    ? linkedBlocks.map(ev => ({
+        type: ev.type || '',
+        title: `${ev.date || ''} ${ev.startTime || ''}–${ev.endTime || ''}`.trim(),
+        label: `${ev.startTime || ev.date || ''}${ev.type === 'prep' ? ' (prep)' : ''}${ev.recurrenceId ? ' (series)' : ''}`,
+      }))
+    : [];
+
+  return {
+    path: n.path || '',
+    laneVal: laneVal != null ? String(laneVal) : null,
+    title: n.title || (n.path ? n.path.split('/').pop() : ''),
+    date: n.date || '',
+    showCardDate: Boolean(opts.showCardDate && n.date),
+    isPlannedNote,
+    plannedEventId: n.event?.id,
+    plannedEvent: n.event,
+    isSelected,
+    showDragHandle,
+    workstreamName: wsName,
+    tags,
+    badges,
+    cardTitle,
+    tintColor: opts.tintColor || null,
+    typeOhneNotizText,
+    summaryHtml: (!isPlannedNote && n.summary) ? n.summary : '',
+    highlightsHtml: (!isPlannedNote && !n.summary && hasHighlights) ? buildNoteHighlightSectionHTML(highlights, { compact: true, showAll: false }) : '',
+    cachedPreviewHtml: (!isPlannedNote && !n.summary) ? (cachedPreview || '') : '',
+    plannerChips,
+  };
+}
+
 // ═══ Notes Board ═══
 function renderNoteCard(n, laneVal, opts = {}) {
   const isPlannedNote   = !!n.isPlannedNote;
@@ -1454,6 +1659,7 @@ async function renderBoard() {
   const laneValues = getOrderedLaneValues(items, laneAxis);
 
   const html_parts = [];
+  const lanesData = [];
 
   for (const laneVal of laneValues) {
     const laneNotes = items.filter(n => getLanePrimaryValue(n, laneAxis) === laneVal);
@@ -1476,6 +1682,17 @@ async function renderBoard() {
     const activeSubCol = laneSubcols[laneVal] || 'All';
     const visibleNotes = activeSubCol === 'All' ? laneNotes : laneNotes.filter(n => getSubVal(n) === activeSubCol);
 
+    const subtabDataList = subVals.length > 1
+      ? subVals.map(v => {
+          if (v === 'All') {
+            return { value: v, active: activeSubCol === v, title: t('board.showAllNotes') };
+          }
+          const sc = colorForGroup(v);
+          const subtabTitle = v === '—' ? t('board.showNotesForUnassigned') : t('board.showNotesFor', { value: v });
+          return { value: v, active: activeSubCol === v, title: subtabTitle, colorText: sc.text };
+        })
+      : [];
+
     const subtabs = subVals.length > 1 ? `<div class="sl-subtabs">${subVals.map(v => {
       if (v === 'All') return `<button class="sl-subtab${activeSubCol===v?' active':''}" onclick="setLaneSubcol(${jq(laneVal)},${jq(v)})" title="${escA(t('board.showAllNotes'))}">${escH(v)}</button>`;
       const sc = colorForGroup(v);
@@ -1494,6 +1711,34 @@ async function renderBoard() {
       if (!weekGroups.has(key)) weekGroups.set(key, { label, notes: [] });
       weekGroups.get(key).notes.push(n);
     }
+
+    const groupsData = [];
+    for (const [wKey, { label, notes }] of weekGroups) {
+      groupsData.push({
+        key: wKey,
+        label,
+        cards: notes.map(n => _serializeNoteCardData(n, laneVal)),
+      });
+    }
+
+    lanesData.push({
+      laneKey: laneVal,
+      laneLabel: laneVal,
+      laneAxis,
+      colorText: color.text,
+      laneSurface,
+      laneSurfaceHover,
+      totalCount: laneNotes.length,
+      isCollapsed,
+      isMax,
+      isSelectedLane,
+      canEditLane,
+      showAddBtn: true,
+      canFilterLane: true,
+      subtabs: subtabDataList,
+      groups: groupsData,
+      remainingCount: Math.max(0, sorted.length - currentLimit),
+    });
 
     // Build horizontal strip: [week-group] [sep] [week-group] ...
     const weekParts = [];
@@ -1548,7 +1793,9 @@ async function renderBoard() {
   }
 
   if (!laneValues.length) {
-    board.innerHTML = `<div style="color:#9ca3af;padding:2rem;text-align:center">${escH(t('board.noNotesMatchFilter'))}</div>`;
+    if (!_syncNotesBoardIfReact(board, { kind: 'empty', message: t('board.noNotesMatchFilter') })) {
+      board.innerHTML = `<div style="color:#9ca3af;padding:2rem;text-align:center">${escH(t('board.noNotesMatchFilter'))}</div>`;
+    }
     renderGroupNav();
     return;
   }
@@ -1560,7 +1807,9 @@ async function renderBoard() {
     if (laneVal != null) savedScrollPositions.set(laneVal, el.scrollLeft);
   });
 
-  board.innerHTML = html_parts.join('');
+  if (!_syncNotesBoardIfReact(board, { kind: 'lanes', lanes: lanesData, callbacks: _buildNotesBoardCallbacks() })) {
+    board.innerHTML = html_parts.join('');
+  }
 
   savedScrollPositions.forEach((scrollLeft, laneVal) => {
     const el = board.querySelector(`.sl-cards[data-lane-val="${CSS.escape(laneVal)}"]`);
@@ -2986,7 +3235,9 @@ async function renderChronologicalMapView(board, items) {
   if (typeof renderNotesWorkstreamBar === 'function') renderNotesWorkstreamBar();
 
   if (!allItems.length) {
-    board.innerHTML = `<div style="color:#9ca3af;padding:3rem 2rem;text-align:center;font-size:0.9rem">${escH(t('board.noNotesMatchFilter'))}</div>`;
+    if (!_syncNotesBoardIfReact(board, { kind: 'empty', message: t('board.noNotesMatchFilter'), padding: '3rem 2rem', fontSize: '0.9rem' })) {
+      board.innerHTML = `<div style="color:#9ca3af;padding:3rem 2rem;text-align:center;font-size:0.9rem">${escH(t('board.noNotesMatchFilter'))}</div>`;
+    }
     renderNotesBreadcrumbBar();
     if (typeof updateNotesScrollIndicator === 'function') updateNotesScrollIndicator();
     return;
@@ -3044,12 +3295,15 @@ async function renderChronologicalMapView(board, items) {
   const isSearchActive = !!(typeof searchQuery !== 'undefined' && searchQuery && searchQuery.trim());
   const prevScrollTop = (!isSearchActive && appMain) ? appMain.scrollTop : null;
 
-  board.innerHTML = `
+  const mapHtml = `
     <div class="notes-map-view" style="display:flex;flex-direction:column;gap:1.5rem;position:relative;padding:0.5rem 0">
       <div class="${spineClass}"></div>
       ${html_parts.join('')}
     </div>
   `;
+  if (!_syncNotesBoardIfReact(board, { kind: 'html', viewKind: 'map', html: mapHtml })) {
+    board.innerHTML = mapHtml;
+  }
 
   setupBoardInteractions();
   if (typeof initCardPreviews === 'function') initCardPreviews();
@@ -3261,7 +3515,9 @@ function renderMapMilestoneHTML(milestoneKey, milestoneLabel, notes, opts = {}) 
 // ── Modern Apple Photos-Style Visual Tree View Renderer ────────────────────
 async function renderNotesTreeView(board, items) {
   if (!items || !items.length) {
-    board.innerHTML = `<div style="color:#9ca3af;padding:3rem 2rem;text-align:center;font-size:0.9rem">${escH(t('board.noNotesMatchFilter'))}</div>`;
+    if (!_syncNotesBoardIfReact(board, { kind: 'empty', message: t('board.noNotesMatchFilter'), padding: '3rem 2rem', fontSize: '0.9rem' })) {
+      board.innerHTML = `<div style="color:#9ca3af;padding:3rem 2rem;text-align:center;font-size:0.9rem">${escH(t('board.noNotesMatchFilter'))}</div>`;
+    }
     renderNotesBreadcrumbBar();
     return;
   }
@@ -3359,11 +3615,14 @@ async function renderNotesTreeView(board, items) {
   }
   treeHTML += '</div>';
 
-  board.innerHTML = `
+  const treeViewHtml = `
     <div class="notes-tree-view" style="padding:0.5rem 0">
       ${treeHTML}
     </div>
   `;
+  if (!_syncNotesBoardIfReact(board, { kind: 'html', viewKind: 'tree', html: treeViewHtml })) {
+    board.innerHTML = treeViewHtml;
+  }
 
   setupBoardInteractions();
   initCardPreviews();
@@ -3503,12 +3762,15 @@ async function renderIntegratedReaderView(board, items) {
   }
 
   if (!targetItems.length) {
-    board.innerHTML = `
+    const emptyReaderHtml = `
       <div style="padding:3rem;text-align:center;color:var(--text-muted)">
         <p style="font-size:0.95rem">${escH(t('notes.noNotesInNode'))}</p>
         ${notesReaderTarget ? `<button class="notes-action-btn" onclick="clearNotesReaderTarget()" style="margin-top:0.75rem">${escH(t('notes.showAllNotes'))}</button>` : ''}
       </div>
     `;
+    if (!_syncNotesBoardIfReact(board, { kind: 'html', viewKind: 'reader', html: emptyReaderHtml })) {
+      board.innerHTML = emptyReaderHtml;
+    }
     renderNotesBreadcrumbBar();
     return;
   }
@@ -3568,7 +3830,7 @@ async function renderIntegratedReaderView(board, items) {
     ? `${targetTypeLabel}: ${notesReaderTarget.value}`
     : t('notes.readerHeader');
 
-  board.innerHTML = `
+  const readerViewHtml = `
     <div class="notes-reader-container" style="display:flex;gap:1.5rem;width:100%;position:relative;align-items:flex-start">
       <!-- Left Sticky Aligned TOC Sidebar -->
       <div class="reader-toc-sidebar">
@@ -3591,6 +3853,9 @@ async function renderIntegratedReaderView(board, items) {
       </div>
     </div>
   `;
+  if (!_syncNotesBoardIfReact(board, { kind: 'html', viewKind: 'reader', html: readerViewHtml })) {
+    board.innerHTML = readerViewHtml;
+  }
 
   const loadContentForIdx = async (idx) => {
     const n = sortedNotes[idx];

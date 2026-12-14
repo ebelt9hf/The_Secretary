@@ -1215,9 +1215,114 @@ export interface DailyReviewBridgeApi {
 
 export type WorkspaceBoardMode = 'notes' | 'todos';
 
+export interface NotesBoardCardTag {
+  label: string;
+  kind: 'group' | 'major' | 'topic';
+  bg?: string;
+  text?: string;
+}
+
+export interface NotesBoardPlannerChip {
+  type: string;
+  title: string;
+  label: string;
+}
+
+export interface NotesBoardCardData {
+  path: string;
+  laneVal: string | null;
+  title: string;
+  date: string;
+  showCardDate: boolean;
+  isPlannedNote: boolean;
+  plannedEventId?: string;
+  plannedEvent?: unknown;
+  isSelected: boolean;
+  showDragHandle: boolean;
+  workstreamName: string;
+  tags: NotesBoardCardTag[];
+  badges: Array<{ kind: 'high' | 'med' | 'wip' | 'low'; badgeText: string }>;
+  cardTitle: string;
+  tintColor: string | null;
+  typeOhneNotizText: string;
+  summaryHtml: string;
+  highlightsHtml: string;
+  cachedPreviewHtml: string;
+  plannerChips: NotesBoardPlannerChip[];
+}
+
+export interface NotesBoardGroupData {
+  key: string;
+  label: string;
+  cards: NotesBoardCardData[];
+}
+
+export interface NotesBoardSubTabData {
+  value: string;
+  active: boolean;
+  title: string;
+  colorText?: string;
+}
+
+export interface NotesBoardLaneData {
+  laneKey: string;
+  laneLabel: string;
+  laneAxis: string;
+  colorText: string;
+  laneSurface: string;
+  laneSurfaceHover: string;
+  totalCount: number;
+  isCollapsed: boolean;
+  isMax: boolean;
+  isSelectedLane: boolean;
+  canEditLane: boolean;
+  showAddBtn: boolean;
+  canFilterLane: boolean;
+  subtabs: NotesBoardSubTabData[];
+  groups: NotesBoardGroupData[];
+  remainingCount: number;
+}
+
+export interface NotesBoardLanesCallbacks {
+  onToggleLane: (laneKey: string) => void;
+  onFilterLane: (axisType: 'group' | 'major', laneKey: string) => void;
+  onNewNoteInLane: (laneKey: string) => void;
+  onOpenLaneFocus: (laneKey: string) => void;
+  onOpenLabelManager: (laneAxis: string, laneKey: string) => void;
+  onToggleMaximize: (laneKey: string) => void;
+  onRestoreHeight: (laneKey: string) => void;
+  onSetSubcol: (laneKey: string, subVal: string) => void;
+  onLoadMore: (laneKey: string) => void;
+  onLabelContextMenu: (e: React.MouseEvent, laneAxis: string, laneKey: string) => void;
+  onCardClick: (e: React.MouseEvent, card: NotesBoardCardData) => void;
+  onCardAuxClick: (e: React.MouseEvent, card: NotesBoardCardData) => void;
+  onCardDoubleClick: (e: React.MouseEvent, card: NotesBoardCardData) => void;
+  onCardContextMenu: (e: React.MouseEvent, card: NotesBoardCardData) => void;
+  onCardPlannerClick: (e: React.MouseEvent, card: NotesBoardCardData) => void;
+}
+
+export type NotesBoardViewState =
+  | {
+      kind: 'empty';
+      message: string;
+      padding?: string;
+      fontSize?: string;
+    }
+  | {
+      kind: 'lanes';
+      lanes: NotesBoardLaneData[];
+      callbacks: NotesBoardLanesCallbacks;
+    }
+  | {
+      kind: 'html';
+      viewKind: 'map' | 'tree' | 'reader';
+      html: string;
+    };
+
 export interface WorkspaceBoardBridgeApi {
   setMode: (mode: WorkspaceBoardMode) => HTMLElement | null;
   getHost: (mode: WorkspaceBoardMode) => HTMLElement | null;
+  syncNotesBoard: (state: NotesBoardViewState | null) => HTMLElement | null;
 }
 
 export type ChatPanelMode = 'onboarding' | 'active';

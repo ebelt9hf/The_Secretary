@@ -1,10 +1,12 @@
 import React, { useLayoutEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { PortalSlot } from './PortalSlot';
-import type { WorkspaceBoardMode } from '../types/secretary';
+import { NotesBoardView } from './board/NotesBoardView';
+import type { NotesBoardViewState, WorkspaceBoardMode } from '../types/secretary';
 import {
   setWorkspaceBoardModeStore,
-  useWorkspaceBoardMode,
+  syncNotesBoardStore,
+  useWorkspaceBoardState,
 } from '../store/workspaceBoardStore';
 
 function getBoardSlotHost(mode: WorkspaceBoardMode): HTMLElement | null {
@@ -22,18 +24,36 @@ function setModeWithFlush(mode: WorkspaceBoardMode): HTMLElement | null {
   return getBoardSlotHost(mode);
 }
 
+function syncNotesBoardWithFlush(next: NotesBoardViewState | null): HTMLElement | null {
+  const host = getBoardSlotHost('notes');
+  if (host && host.getAttribute('data-react-notes-populated') !== 'true') {
+    host.innerHTML = '';
+    host.setAttribute('data-react-notes-populated', 'true');
+  }
+  try {
+    flushSync(() => {
+      syncNotesBoardStore(next);
+    });
+  } catch {
+    syncNotesBoardStore(next);
+  }
+  return getBoardSlotHost('notes');
+}
+
 /**
  * React Workspace Board Host portaling into #swimlane-board.
- * Maintains two clean childless leaf slots (#notes-board-slot and #todos-board-slot)
- * so Notes and Todos boards never wipe each other's DOM or collide with React reconciliation.
+ * Renders React NotesBoardView inside #notes-board-slot while keeping
+ * #todos-board-slot as an isolated sibling host until Todos board migrates.
  */
 export function WorkspaceBoardHost(): React.ReactElement {
-  const mode = useWorkspaceBoardMode();
+  const boardState = useWorkspaceBoardState();
+  const mode = boardState.mode;
 
   useLayoutEffect(() => {
     window.__secretaryWorkspaceBoardBridge = {
       setMode: setModeWithFlush,
       getHost: getBoardSlotHost,
+      syncNotesBoard: syncNotesBoardWithFlush,
     };
 
     return () => {
@@ -55,7 +75,9 @@ export function WorkspaceBoardHost(): React.ReactElement {
             gap: '0.6rem',
             width: '100%',
           }}
-        />
+        >
+          {boardState.notesBoard ? <NotesBoardView state={boardState.notesBoard} /> : null}
+        </div>
         <div
           id="todos-board-slot"
           data-react-workspace-board="true"

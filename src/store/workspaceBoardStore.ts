@@ -1,7 +1,16 @@
 import { useSyncExternalStore } from 'react';
-import type { WorkspaceBoardMode } from '../types/secretary';
+import type { NotesBoardViewState, WorkspaceBoardMode } from '../types/secretary';
 
-let currentMode: WorkspaceBoardMode = 'notes';
+export interface WorkspaceBoardStoreState {
+  mode: WorkspaceBoardMode;
+  notesBoard: NotesBoardViewState | null;
+}
+
+let state: WorkspaceBoardStoreState = {
+  mode: 'notes',
+  notesBoard: null,
+};
+
 const listeners = new Set<() => void>();
 
 function notify(): void {
@@ -9,23 +18,42 @@ function notify(): void {
 }
 
 export function setWorkspaceBoardModeStore(mode: WorkspaceBoardMode): void {
-  if (currentMode === mode) return;
-  currentMode = mode;
+  if (state.mode === mode) return;
+  state = {
+    ...state,
+    mode,
+  };
+  notify();
+}
+
+export function syncNotesBoardStore(notesBoard: NotesBoardViewState | null): void {
+  state = {
+    ...state,
+    mode: 'notes',
+    notesBoard,
+  };
   notify();
 }
 
 export function resetWorkspaceBoardStore(): void {
-  currentMode = 'notes';
+  state = {
+    mode: 'notes',
+    notesBoard: null,
+  };
   notify();
 }
 
 export function useWorkspaceBoardMode(): WorkspaceBoardMode {
+  return useWorkspaceBoardState().mode;
+}
+
+export function useWorkspaceBoardState(): WorkspaceBoardStoreState {
   return useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    () => currentMode,
-    () => currentMode,
+    () => state,
+    () => state,
   );
 }
