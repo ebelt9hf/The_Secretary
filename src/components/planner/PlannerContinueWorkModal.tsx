@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { notifyToast } from '../../hooks/useSecretaryUI';
 import type { PlannerContinueWorkPayload } from '../../types/secretary';
 import { DialogButton } from '../ui/ConfirmModal';
 import { CloseIcon } from '../ui/Icons';
@@ -127,14 +128,14 @@ export function PlannerContinueWorkModal({
   const handleSave = async (): Promise<void> => {
     if (isSaving) return;
     if (!date || !startTime || !endTime) {
-      window.toast?.(
+      notifyToast(
         t('planner.fillDateTimeError', 'Please fill in Date, Start Time and End Time.'),
         true,
       );
       return;
     }
     if (calcDurationMins(startTime, endTime) <= 0) {
-      window.toast?.(
+      notifyToast(
         t('planner.endAfterStartError', 'End Time must be after Start Time.'),
         true,
       );
@@ -156,7 +157,7 @@ export function PlannerContinueWorkModal({
         setIsSaving(false);
       }
     } catch (err) {
-      window.toast?.((err as Error)?.message || String(err), true);
+      notifyToast((err as Error)?.message || String(err), true);
       setIsSaving(false);
     }
   };

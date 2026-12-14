@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { PortalSlot } from './PortalSlot';
 import { useI18n } from '../bridge/useI18n';
+import { openTrashBin } from '../hooks/useSecretaryUI';
 import { initHiddenDisplay } from './ui/imperativeRefs';
 import {
   refreshFilterBarStore,
@@ -329,7 +330,7 @@ export function NotesSubRow(): React.ReactElement {
         type="button"
         className="topbar-btn"
         id="btn-trash-bin"
-        onClick={() => void window.openTrashBinModal?.()}
+        onClick={() => openTrashBin()}
         title={t('trash.openTrashTooltip', 'View and restore trashed notes')}
       >
         <svg

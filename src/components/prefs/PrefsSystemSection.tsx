@@ -1,5 +1,6 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { openAppModal } from '../../store/modalStore';
 import { FolderIcon, RefreshIcon, UserIcon } from '../ui/Icons';
 import { PasswordField } from '../ui/ModalPrimitives';
 import { initHiddenDisplay, initReadOnly, initTextOnce } from '../ui/imperativeRefs';
@@ -373,7 +374,7 @@ export function PrefsSystemSection({
                 className="btn"
                 id="btn-prefs-sync-signin"
                 onClick={() => {
-                  window.openModal?.('modal-cloud-sync-setup');
+                  openAppModal('modal-cloud-sync-setup');
                   window.switchSyncSetupTab?.('signin');
                 }}
                 title={t('sync.accountSignInTooltip', 'Sign in or switch cloud account')}
@@ -763,7 +764,7 @@ export function PrefsSystemSection({
               type="button"
               className="btn"
               id="btn-prefs-migrate-firebase"
-              onClick={() => window.openModal?.('modal-cloud-sync-setup')}
+              onClick={() => openAppModal('modal-cloud-sync-setup')}
               title={t(
                 'sync.migrateToFirebaseTooltip',
                 'Import all local notes into encrypted Firebase vault',
@@ -778,7 +779,7 @@ export function PrefsSystemSection({
               className="btn"
               id="btn-prefs-configure-firebase"
               onClick={() => {
-                window.openModal?.('modal-cloud-sync-setup');
+                openAppModal('modal-cloud-sync-setup');
                 window.toggleCustomFirebaseSetupUI?.();
               }}
               title={t(

@@ -5,6 +5,7 @@ import { RefreshIcon } from '../../ui/Icons';
 import { PasswordField } from '../../ui/ModalPrimitives';
 import { DialogButton } from '../../ui/ConfirmModal';
 import { FormModal } from '../../ui/FormModal';
+import { closeAppModal } from '../../../store/modalStore';
 
 /** Cloud Sync Password Rotation Modal * */
 export function CloudPasswordRotateModal(): React.ReactElement {
@@ -20,7 +21,7 @@ export function CloudPasswordRotateModal(): React.ReactElement {
         icon: <RefreshIcon size={18} />,
         title: t('sync.rotatePasswordTitle', 'Change Master Passphrase'),
         titleI18n: 'sync.rotatePasswordTitle',
-        onClose: () => window.closeModal?.('modal-cloud-sync-password-rotate'),
+        onClose: () => closeAppModal('modal-cloud-sync-password-rotate'),
       }}
       description={t(
         'sync.rotatePasswordDesc',
@@ -37,7 +38,7 @@ export function CloudPasswordRotateModal(): React.ReactElement {
             label="Cancel"
             tooltipKey="common.cancelTooltip"
             tooltip="Close dialog without changing passphrase"
-            onClick={() => window.closeModal?.('modal-cloud-sync-password-rotate')}
+            onClick={() => closeAppModal('modal-cloud-sync-password-rotate')}
           />
           <DialogButton
             variant="primary"

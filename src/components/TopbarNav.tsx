@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { PortalSlot } from './PortalSlot';
 import { useI18n } from '../bridge/useI18n';
+import { navigateTab } from '../hooks/useSecretaryUI';
 import { RetroHoverCard } from './RetroHoverCard';
 import {
   setActiveTabStore,
@@ -164,7 +165,7 @@ export function TopbarNav(): React.ReactElement {
         type="button"
         className={`tab-btn${activeTab === 'planner' ? ' active' : ''}`}
         id="tab-planner"
-        onClick={() => void window.switchTab?.('planner')}
+        onClick={() => navigateTab('planner')}
         title={t('topbar.plannerTooltip', 'Switch to the weekly planner view to schedule calls, tasks, and meetings')}
       >
         <span className="tab-btn-icon">
@@ -182,7 +183,7 @@ export function TopbarNav(): React.ReactElement {
         type="button"
         className={`tab-btn${activeTab === 'todos' ? ' active' : ''}`}
         id="tab-todos-mode"
-        onClick={() => void window.switchTab?.('todos')}
+        onClick={() => navigateTab('todos')}
         title={t('topbar.todosTooltip', 'Switch to the tasks board to organize your actions by priority')}
       >
         <span className="tab-btn-icon">
@@ -204,7 +205,7 @@ export function TopbarNav(): React.ReactElement {
           type="button"
           className={`tab-btn${activeTab === 'retro' ? ' active' : ''}`}
           id="tab-retro"
-          onClick={() => void window.switchTab?.('retro')}
+          onClick={() => navigateTab('retro')}
           title={t(
             'topbar.retroTooltip',
             'Switch to the retrospective module to scan weekly highlights, task velocity, and technical debt',
@@ -226,7 +227,7 @@ export function TopbarNav(): React.ReactElement {
         type="button"
         className={`tab-btn${activeTab === 'notes' ? ' active' : ''}`}
         id="tab-notes"
-        onClick={() => void window.switchTab?.('notes')}
+        onClick={() => navigateTab('notes')}
         title={t('topbar.notesTooltip', 'Switch to the notes board to browse and edit your Markdown files')}
       >
         <span className="tab-btn-icon">
@@ -244,7 +245,7 @@ export function TopbarNav(): React.ReactElement {
         type="button"
         className={`tab-btn${activeTab === 'decisions' ? ' active' : ''}`}
         id="tab-decisions"
-        onClick={() => void window.switchTab?.('decisions')}
+        onClick={() => navigateTab('decisions')}
         title={t('topbar.workstreamsTooltip', 'View and manage workstreams, topics, and strategic decisions')}
       >
         <span className="tab-btn-icon">
@@ -262,7 +263,7 @@ export function TopbarNav(): React.ReactElement {
         type="button"
         className={`tab-btn${activeTab === 'team' ? ' active' : ''}`}
         id="tab-team"
-        onClick={() => void window.switchTab?.('team')}
+        onClick={() => navigateTab('team')}
         title={t('topbar.teamTooltip', 'Switch to the teams dashboard to view active collaborators')}
       >
         <span className="tab-btn-icon">
@@ -344,7 +345,7 @@ export function TopbarNav(): React.ReactElement {
         type="button"
         className={`topbar-icon-btn${activeTab === 'prefs' ? ' active' : ''}`}
         id="btn-prefs-icon"
-        onClick={() => void window.switchTab?.('prefs')}
+        onClick={() => navigateTab('prefs')}
         title={t('topbar.prefsTooltip', 'Open the settings and preferences configuration panel')}
         aria-label={t('topbar.prefsTitle', 'Preferences')}
       >

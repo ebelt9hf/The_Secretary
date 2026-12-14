@@ -3,7 +3,7 @@ import { Modal } from './ui/Modal';
 import { ModalHeader } from './ui/ModalPrimitives';
 import { useOverlayLifecycle } from '../hooks/useOverlayLifecycle';
 import { useI18n } from '../bridge/useI18n';
-import { showToast } from '../store/toastStore';
+import { notifyToast } from '../hooks/useSecretaryUI';
 import {
   closeQuickStash,
   openQuickStash,
@@ -26,14 +26,6 @@ function extractDraftPreview(raw: string): { text: string; tags: string[] } {
     .replace(/[ \t]+\n/g, '\n')
     .trim();
   return { text: cleanText || text, tags };
-}
-
-function notifyToast(msg: string, isError = false): void {
-  if (typeof window !== 'undefined' && typeof window.toast === 'function') {
-    window.toast(msg, isError);
-    return;
-  }
-  showToast(msg, isError);
 }
 
 /**
@@ -78,7 +70,7 @@ export function QuickStashModal(): React.ReactElement {
       }
       setDraft('');
       closeQuickStash();
-      notifyToast(t('stash.quickStashSuccess', 'Saved to Stash!'));
+      notifyToast(t('stash.quickStashSuccess', 'Saved to Stash!'), false);
       if (typeof window !== 'undefined' && typeof window.renderStashList === 'function') {
         window.renderStashList();
       }

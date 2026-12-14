@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { notifyToast } from '../../hooks/useSecretaryUI';
 import {
   CheckIcon,
   CloseIcon,
@@ -66,7 +67,7 @@ export function PrefsAISection(): React.ReactElement {
     navigator.clipboard
       ?.writeText(details)
       .then(() => {
-        window.toast?.(t('llm.errorCopied', 'Error copied to clipboard!'));
+        notifyToast(t('llm.errorCopied', 'Error copied to clipboard!'));
         setCopiedError(true);
         if (copyTimerRef.current !== null) {
           window.clearTimeout(copyTimerRef.current);
@@ -77,7 +78,7 @@ export function PrefsAISection(): React.ReactElement {
         }, 2000);
       })
       .catch(() => {
-        window.toast?.(t('llm.errorCopied', 'Error copied to clipboard!'));
+        notifyToast(t('llm.errorCopied', 'Error copied to clipboard!'));
       });
   };
 

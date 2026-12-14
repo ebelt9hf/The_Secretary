@@ -1,5 +1,6 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { notifyToast } from '../../hooks/useSecretaryUI';
 import { useNoteEditorAiControls } from '../../store/noteEditorHostStore';
 import { initContentEditableTrue, initHiddenDisplay } from './noteEditorCallbacks';
 
@@ -148,7 +149,7 @@ export function NoteEditorBody(): React.ReactElement {
         window.updateLLMToolbarVisibility?.();
         return;
       }
-      window.toast?.(t('llm.enableInPreferencesFirst', 'Enable Local LLM in Preferences first.'), true);
+      notifyToast(t('llm.enableInPreferencesFirst', 'Enable Local LLM in Preferences first.'), true);
       return;
     }
     window.analyzeCurrentNoteWithLLM?.();

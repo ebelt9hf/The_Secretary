@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { PortalSlot } from './PortalSlot';
 import { useI18n } from '../bridge/useI18n';
+import { navigateTab } from '../hooks/useSecretaryUI';
 import type { ChatPanelState } from '../types/secretary';
 import {
   setAgentGuideOpenStore,
@@ -302,7 +303,7 @@ export function AIChatPanel(): React.ReactElement {
             type="button"
             className="btn btn-primary"
             onClick={() => {
-              void window.switchTab?.('prefs');
+              navigateTab('prefs');
               window.switchPrefsTab?.('ai');
             }}
             title={t('chat.goToPreferencesTooltip', 'Open AI configuration settings')}

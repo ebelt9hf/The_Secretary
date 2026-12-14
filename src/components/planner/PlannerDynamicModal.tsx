@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { notifyToast } from '../../hooks/useSecretaryUI';
 import type { PlannerDynamicModalPayload } from '../../types/secretary';
 import { CloseIcon } from '../ui/Icons';
 
@@ -96,7 +97,7 @@ export function PlannerDynamicModal({
         cleanupAndClose();
       }
     } catch (err) {
-      window.toast?.((err as Error)?.message || String(err), true);
+      notifyToast((err as Error)?.message || String(err), true);
     }
   };
 

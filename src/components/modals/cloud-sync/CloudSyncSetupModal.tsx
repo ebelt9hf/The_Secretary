@@ -15,6 +15,7 @@ import {
 } from '../../ui/Icons';
 import { ModalHeader, PasswordField } from '../../ui/ModalPrimitives';
 import { Modal } from '../../ui/Modal';
+import { closeAppModal } from '../../../store/modalStore';
 
 /** Cloud Sync / Firebase E2EE Onboarding & Setup Modal * */
 export function CloudSyncSetupModal(): React.ReactElement {
@@ -67,7 +68,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
         titleId="sync-setup-modal-title"
         titleRef={initTextOnce(t('sync.setupTitle', 'Cloud Sync & E2EE Setup'))}
         titleI18n="sync.setupTitle"
-        onClose={() => window.closeModal?.('modal-cloud-sync-setup')}
+        onClose={() => closeAppModal('modal-cloud-sync-setup')}
       />
 
       {/* Active Backend Indicator */}
@@ -315,7 +316,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={() => window.closeModal?.('modal-cloud-sync-setup')}
+            onClick={() => closeAppModal('modal-cloud-sync-setup')}
             style={{ fontSize: '0.75rem' }}
             data-i18n="common.cancel"
             data-i18n-title="common.cancelTooltip"
@@ -597,7 +598,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
               <button
                 type="button"
                 className="btn btn-secondary"
-                onClick={() => window.closeModal?.('modal-cloud-sync-setup')}
+                onClick={() => closeAppModal('modal-cloud-sync-setup')}
                 style={{ padding: '5px 10px', fontSize: '0.76rem' }}
                 data-i18n="common.cancel"
                 data-i18n-title="common.cancelTooltip"
@@ -821,7 +822,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={() => window.closeModal?.('modal-cloud-sync-setup')}
+            onClick={() => closeAppModal('modal-cloud-sync-setup')}
             data-i18n="common.cancel"
             data-i18n-title="common.cancelTooltip"
             title={t('common.cancelTooltip', 'Close this dialog')}
@@ -1623,7 +1624,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
               <button
                 type="button"
                 className="btn btn-secondary"
-                onClick={() => window.closeModal?.('modal-cloud-sync-setup')}
+                onClick={() => closeAppModal('modal-cloud-sync-setup')}
                 data-i18n="common.cancel"
                 data-i18n-title="common.cancelTooltip"
                 title={t('common.cancelTooltip', 'Close this dialog')}

@@ -21,6 +21,7 @@ import {
 import { ModalHeader } from '../ui/ModalPrimitives';
 import { DialogButton } from '../ui/ConfirmModal';
 import { Modal, ModalFooter } from '../ui/Modal';
+import { closeAppModal } from '../../store/modalStore';
 import { AttachContextModal } from './AttachContextModal';
 import { CollabDetailsContent } from '../collab/CollabDetailsContent';
 import { LabelManagerContent } from '../board/LabelManagerContent';
@@ -134,7 +135,7 @@ export function WorkspaceModals(): React.ReactElement {
           <button
             type="button"
             className="btn"
-            onClick={() => window.closeModal?.('modal-new-note')}
+            onClick={() => closeAppModal('modal-new-note')}
             data-i18n="common.cancel"
             data-i18n-title="editor.cancelNoteModalTooltip"
             title={t(
@@ -319,7 +320,7 @@ export function WorkspaceModals(): React.ReactElement {
               ) {
                 window.DailyReviewController.cancelRoutedTodoCreation();
               }
-              window.closeModal?.('modal-new-todo');
+              closeAppModal('modal-new-todo');
             }}
             data-i18n="common.cancel"
             data-i18n-title="todo.cancelTodoModalTooltip"
@@ -359,7 +360,7 @@ export function WorkspaceModals(): React.ReactElement {
           <button
             type="button"
             className="btn"
-            onClick={() => window.closeModal?.('modal-collab-details')}
+            onClick={() => closeAppModal('modal-collab-details')}
             data-i18n="common.close"
             data-i18n-title="team.closeCollabDetailsTooltip"
             title={t('team.closeCollabDetailsTooltip', 'Close collaborator details')}
@@ -595,7 +596,7 @@ export function WorkspaceModals(): React.ReactElement {
             <button
               type="button"
               className="btn"
-              onClick={() => window.closeModal?.('modal-edit-decision')}
+              onClick={() => closeAppModal('modal-edit-decision')}
               title={t('decision.cancelTooltip', 'Fermer sans enregistrer la décision')}
               data-i18n="common.cancel"
               data-i18n-title="decision.cancelTooltip"
@@ -804,7 +805,7 @@ export function WorkspaceModals(): React.ReactElement {
           <button
             type="button"
             className="btn"
-            onClick={() => window.closeModal?.('modal-export-decisions')}
+            onClick={() => closeAppModal('modal-export-decisions')}
             title={t('export.cancelTooltip', "Annuler l'exportation")}
             data-i18n="common.cancel"
             data-i18n-title="export.cancelTooltip"
@@ -841,7 +842,7 @@ export function WorkspaceModals(): React.ReactElement {
           icon={<DocIcon className="app-icon" size={20} />}
           title={t('templates.pickerTitle', 'Choose Note Template')}
           titleI18n="templates.pickerTitle"
-          onClose={() => window.closeModal?.('modal-template-picker')}
+          onClose={() => closeAppModal('modal-template-picker')}
         />
 
         <div
@@ -960,7 +961,7 @@ export function WorkspaceModals(): React.ReactElement {
             <button
               type="button"
               className="btn"
-              onClick={() => window.closeModal?.('modal-template-picker')}
+              onClick={() => closeAppModal('modal-template-picker')}
               title={t('common.cancel', 'Cancel and close dialog')}
               data-i18n-title="common.cancel"
               data-i18n="common.cancel"
@@ -994,7 +995,7 @@ export function WorkspaceModals(): React.ReactElement {
           icon={<ShareIcon className="app-icon" size={20} />}
           title={t('share.modalTitle', 'Share & Export Note')}
           titleI18n="share.modalTitle"
-          onClose={() => window.closeModal?.('modal-note-share')}
+          onClose={() => closeAppModal('modal-note-share')}
         />
         <div className="prefs-tabs" style={{ marginBottom: '12px' }}>
           <button
@@ -1112,7 +1113,7 @@ export function WorkspaceModals(): React.ReactElement {
             <button
               type="button"
               className="btn"
-              onClick={() => window.closeModal?.('modal-note-share')}
+              onClick={() => closeAppModal('modal-note-share')}
               title={t('common.close', 'Close dialog')}
               data-i18n-title="common.close"
               data-i18n="common.close"
@@ -1156,7 +1157,7 @@ export function WorkspaceModals(): React.ReactElement {
           icon={<ClockIcon className="app-icon" size={20} />}
           title={t('history.modalTitle', 'Revision History')}
           titleI18n="history.modalTitle"
-          onClose={() => window.closeModal?.('modal-note-history')}
+          onClose={() => closeAppModal('modal-note-history')}
         />
         <div
           id="note-history-empty-hint"
@@ -1203,7 +1204,7 @@ export function WorkspaceModals(): React.ReactElement {
           <button
             type="button"
             className="btn"
-            onClick={() => window.closeModal?.('modal-note-history')}
+            onClick={() => closeAppModal('modal-note-history')}
             title={t('common.close', 'Close dialog')}
             data-i18n-title="common.close"
             data-i18n="common.close"
@@ -1227,7 +1228,7 @@ export function WorkspaceModals(): React.ReactElement {
           icon={<TrashIcon className="app-icon" size={20} />}
           title={t('workstream.deleteModalTitle', 'Delete Workstream')}
           titleI18n="workstream.deleteModalTitle"
-          onClose={() => window.closeModal?.('modal-delete-workstream')}
+          onClose={() => closeAppModal('modal-delete-workstream')}
         />
         <p
           id="delete-ws-confirm-msg"
@@ -1260,7 +1261,7 @@ export function WorkspaceModals(): React.ReactElement {
             label="Cancel"
             tooltipKey="common.cancelTooltip"
             tooltip="Cancel deletion"
-            onClick={() => window.closeModal?.('modal-delete-workstream')}
+            onClick={() => closeAppModal('modal-delete-workstream')}
           />
           <DialogButton
             variant="danger"

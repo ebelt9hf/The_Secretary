@@ -4,6 +4,7 @@ import { MailIcon } from '../../ui/Icons';
 import { PasswordField } from '../../ui/ModalPrimitives';
 import { DialogButton } from '../../ui/ConfirmModal';
 import { FormModal } from '../../ui/FormModal';
+import { closeAppModal } from '../../../store/modalStore';
 
 /** Link Email & Password Modal * */
 export function CloudLinkEmailModal(): React.ReactElement {
@@ -19,7 +20,7 @@ export function CloudLinkEmailModal(): React.ReactElement {
         iconStyle: { background: 'rgba(168,85,247,0.15)', color: '#a855f7' },
         title: t('sync.linkEmailModalTitle', 'Link Email & Password'),
         titleI18n: 'sync.linkEmailModalTitle',
-        onClose: () => window.closeModal?.('modal-cloud-link-email'),
+        onClose: () => closeAppModal('modal-cloud-link-email'),
       }}
       description={t(
         'sync.linkEmailModalDesc',
@@ -35,7 +36,7 @@ export function CloudLinkEmailModal(): React.ReactElement {
             label="Cancel"
             tooltipKey="common.cancelTooltip"
             tooltip="Cancel"
-            onClick={() => window.closeModal?.('modal-cloud-link-email')}
+            onClick={() => closeAppModal('modal-cloud-link-email')}
           />
           <DialogButton
             variant="primary"

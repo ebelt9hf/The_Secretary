@@ -1,5 +1,6 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { closeAppModal } from '../../store/modalStore';
 import { initDisabled } from '../ui/imperativeRefs';
 import {
   CloudIcon,
@@ -26,13 +27,13 @@ export function AccountModals(): React.ReactElement {
     if (typeof window.resolveCloudExitDialog === 'function') {
       window.resolveCloudExitDialog('cancel');
     } else {
-      window.closeModal?.('modal-cloud-exit-confirm');
+      closeAppModal('modal-cloud-exit-confirm');
     }
   };
 
-  const closeLocalWarning = () => window.closeModal?.('modal-logoff-local-warning');
-  const closeLogoff = () => window.closeModal?.('modal-logoff-confirm');
-  const closeDeleteUser = () => window.closeModal?.('modal-delete-user-confirm');
+  const closeLocalWarning = () => closeAppModal('modal-logoff-local-warning');
+  const closeLogoff = () => closeAppModal('modal-logoff-confirm');
+  const closeDeleteUser = () => closeAppModal('modal-delete-user-confirm');
   const cancelButton = (onClick: () => void) => (
     <DialogButton
       labelKey="common.cancel"

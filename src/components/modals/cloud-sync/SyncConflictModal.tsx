@@ -8,6 +8,7 @@ import {
 } from '../../ui/Icons';
 import { ModalHeader } from '../../ui/ModalPrimitives';
 import { Modal } from '../../ui/Modal';
+import { closeAppModal } from '../../../store/modalStore';
 
 /** Sync Conflict Resolution Modal (A/B) * */
 export function SyncConflictModal(): React.ReactElement {
@@ -43,7 +44,7 @@ export function SyncConflictModal(): React.ReactElement {
           'This note was edited on another device. Select which version you want to keep. The unselected version is automatically preserved in Note History (.history).',
         )}
         subtitleI18n="sync.conflictModalSubtitle"
-        onClose={() => window.closeModal?.('modal-sync-conflict')}
+        onClose={() => closeAppModal('modal-sync-conflict')}
       />
 
       {/* A/B Comparison Grid */}
@@ -288,7 +289,7 @@ export function SyncConflictModal(): React.ReactElement {
         <button
           type="button"
           className="btn btn-secondary"
-          onClick={() => window.closeModal?.('modal-sync-conflict')}
+          onClick={() => closeAppModal('modal-sync-conflict')}
           title={t('common.cancelTooltip', 'Close dialog and review conflict later')}
           data-i18n-title="common.cancelTooltip"
           data-i18n="common.cancel"

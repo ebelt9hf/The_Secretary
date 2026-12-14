@@ -1,5 +1,6 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { openAppModal } from '../../store/modalStore';
 import { LinkIcon, MailIcon, ShieldIcon, TrashIcon, UserIcon } from '../ui/Icons';
 import { initHiddenDisplay, initTextOnce } from '../ui/imperativeRefs';
 import { PrefsSection, SettingRow } from '../ui/PrefsPrimitives';
@@ -129,7 +130,7 @@ export function PrefsGeneralSection(): React.ReactElement {
                   className="btn btn-secondary"
                   id="btn-user-switch-account"
                   onClick={() => {
-                    window.openModal?.('modal-cloud-sync-setup');
+                    openAppModal('modal-cloud-sync-setup');
                     window.switchSyncSetupTab?.('signin');
                   }}
                   title={t(

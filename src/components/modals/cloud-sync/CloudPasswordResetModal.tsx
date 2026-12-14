@@ -4,6 +4,7 @@ import { initHiddenDisplay } from '../../ui/imperativeRefs';
 import { LockIcon } from '../../ui/Icons';
 import { DialogButton } from '../../ui/ConfirmModal';
 import { FormModal } from '../../ui/FormModal';
+import { closeAppModal } from '../../../store/modalStore';
 
 /** Cloud Password Reset Modal * */
 export function CloudPasswordResetModal(): React.ReactElement {
@@ -18,7 +19,7 @@ export function CloudPasswordResetModal(): React.ReactElement {
         icon: <LockIcon size={18} />,
         title: t('sync.resetPasswordModalTitle', 'Reset Cloud Account Password'),
         titleI18n: 'sync.resetPasswordModalTitle',
-        onClose: () => window.closeModal?.('modal-cloud-password-reset'),
+        onClose: () => closeAppModal('modal-cloud-password-reset'),
       }}
       description={t(
         'sync.resetPasswordModalDesc',
@@ -34,7 +35,7 @@ export function CloudPasswordResetModal(): React.ReactElement {
             label="Cancel"
             tooltipKey="common.cancelTooltip"
             tooltip="Cancel"
-            onClick={() => window.closeModal?.('modal-cloud-password-reset')}
+            onClick={() => closeAppModal('modal-cloud-password-reset')}
           />
           <DialogButton
             variant="primary"

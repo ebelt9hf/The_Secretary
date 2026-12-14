@@ -8,6 +8,7 @@ import {
 import { ModalHeader } from '../../ui/ModalPrimitives';
 import { DialogButton } from '../../ui/ConfirmModal';
 import { Modal, ModalFooter } from '../../ui/Modal';
+import { closeAppModal } from '../../../store/modalStore';
 
 /** Local Export Verification & Cloud Data Cleanup Modal * */
 export function RevertCleanupModal(): React.ReactElement {
@@ -32,7 +33,7 @@ export function RevertCleanupModal(): React.ReactElement {
         iconVariant="success"
         title={t('sync.revertCompleteModalTitle', 'Local Export Verified & Complete')}
         titleI18n="sync.revertCompleteModalTitle"
-        onClose={() => window.closeModal?.('modal-revert-cleanup')}
+        onClose={() => closeAppModal('modal-revert-cleanup')}
       />
 
       <div

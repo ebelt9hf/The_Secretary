@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useI18n } from '../../bridge/useI18n';
+import { closeAppModal } from '../../store/modalStore';
 import {
   syncNoteHistoryStore,
   syncRecoveredBlocPickerStore,
@@ -26,14 +27,10 @@ function flushSyncCall(fn: () => void): void {
 }
 
 function closeRecoveryModalOverlay(modalId: string, overlayEl?: HTMLElement | null): void {
-  if (typeof window.closeModal === 'function') {
-    window.closeModal(modalId);
-    return;
-  }
-  const el = overlayEl || document.getElementById(modalId);
-  if (el) {
-    el.style.display = 'none';
-    el.classList.remove('active');
+  closeAppModal(modalId);
+  if (overlayEl && !document.getElementById(modalId)) {
+    overlayEl.style.display = 'none';
+    overlayEl.classList.remove('active');
   }
 }
 
