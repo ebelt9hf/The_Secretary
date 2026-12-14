@@ -10,16 +10,20 @@ import type {
 import {
   closeAssociateNoteModalStore,
   closeCollabContextMenuStore,
+  closeCollabDynamicModalStore,
   closeCollabMergeModalStore,
   closeEditorAutocompleteStore,
   closeTeamAssignModalStore,
   closeTeamSettingsModalStore,
+  closeWorkstreamScratchpadModalStore,
   hideCollabProgressStore,
   openAssociateNoteModalStore,
   openCollabContextMenuStore,
+  openCollabDynamicModalStore,
   openCollabMergeModalStore,
   openTeamAssignModalStore,
   openTeamSettingsModalStore,
+  openWorkstreamScratchpadModalStore,
   showCollabProgressStore,
   showEditorAutocompleteStore,
   syncCollabDetailsStore,
@@ -28,7 +32,13 @@ import {
   useCollabOverlaysState,
 } from '../../store/collabOverlaysStore';
 import { CheckIcon } from '../ui/Icons';
-import { AssociateNoteModal, TeamAssignModal, TeamSettingsModal } from './CollabModals';
+import {
+  AssociateNoteModal,
+  CollabDynamicModal,
+  TeamAssignModal,
+  TeamSettingsModal,
+  WorkstreamScratchpadModal,
+} from './CollabModals';
 
 function withFlush(fn: () => void): void {
   try {
@@ -512,6 +522,8 @@ export function CollabOverlaysHost(): React.ReactElement | null {
     teamAssignModal,
     teamSettingsModal,
     associateNoteModal,
+    scratchpadModal,
+    dynamicModal,
   } = useCollabOverlaysState();
 
   useLayoutEffect(() => {
@@ -535,6 +547,13 @@ export function CollabOverlaysHost(): React.ReactElement | null {
       closeTeamSettingsModal: () => withFlush(() => closeTeamSettingsModalStore()),
       openAssociateNoteModal: (next) => withFlush(() => openAssociateNoteModalStore(next)),
       closeAssociateNoteModal: () => withFlush(() => closeAssociateNoteModalStore()),
+      openScratchpadModal: (next) => withFlush(() => openWorkstreamScratchpadModalStore(next)),
+      closeScratchpadModal: () => withFlush(() => closeWorkstreamScratchpadModalStore()),
+      openDynamicModal: (next) => {
+        withFlush(() => openCollabDynamicModalStore(next));
+        return document.getElementById(next.id);
+      },
+      closeDynamicModal: (id) => withFlush(() => closeCollabDynamicModalStore(id)),
     };
 
     return () => {
@@ -549,7 +568,9 @@ export function CollabOverlaysHost(): React.ReactElement | null {
     !contextMenu &&
     !teamAssignModal &&
     !teamSettingsModal &&
-    !associateNoteModal
+    !associateNoteModal &&
+    !scratchpadModal &&
+    !dynamicModal
   ) {
     return null;
   }
@@ -594,6 +615,20 @@ export function CollabOverlaysHost(): React.ReactElement | null {
           key={associateNoteModal.topicName}
           modal={associateNoteModal}
           onClose={() => withFlush(() => closeAssociateNoteModalStore())}
+        />
+      )}
+      {scratchpadModal && (
+        <WorkstreamScratchpadModal
+          key={scratchpadModal.topicName}
+          modal={scratchpadModal}
+          onClose={() => withFlush(() => closeWorkstreamScratchpadModalStore())}
+        />
+      )}
+      {dynamicModal && (
+        <CollabDynamicModal
+          key={dynamicModal.id}
+          modal={dynamicModal}
+          onClose={() => withFlush(() => closeCollabDynamicModalStore(dynamicModal.id))}
         />
       )}
     </>,

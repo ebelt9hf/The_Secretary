@@ -3,11 +3,13 @@ import type {
   AssociateNoteModalState,
   CollabContextMenuState,
   CollabDetailsState,
+  CollabDynamicModalState,
   CollabMergeModalState,
   CollabProgressState,
   EditorAutocompleteState,
   TeamAssignModalState,
   TeamSettingsModalState,
+  WorkstreamScratchpadModalState,
 } from '../types/secretary';
 
 export interface CollabOverlaysState {
@@ -19,6 +21,8 @@ export interface CollabOverlaysState {
   teamAssignModal: TeamAssignModalState | null;
   teamSettingsModal: TeamSettingsModalState | null;
   associateNoteModal: AssociateNoteModalState | null;
+  scratchpadModal: WorkstreamScratchpadModalState | null;
+  dynamicModal: CollabDynamicModalState | null;
 }
 
 const DEFAULT_STATE: CollabOverlaysState = {
@@ -30,6 +34,8 @@ const DEFAULT_STATE: CollabOverlaysState = {
   teamAssignModal: null,
   teamSettingsModal: null,
   associateNoteModal: null,
+  scratchpadModal: null,
+  dynamicModal: null,
 };
 
 let state: CollabOverlaysState = { ...DEFAULT_STATE };
@@ -143,6 +149,29 @@ export function openAssociateNoteModalStore(next: AssociateNoteModalState): void
 export function closeAssociateNoteModalStore(): void {
   if (!state.associateNoteModal) return;
   state = { ...state, associateNoteModal: null };
+  notify();
+}
+
+export function openWorkstreamScratchpadModalStore(next: WorkstreamScratchpadModalState): void {
+  state = { ...state, scratchpadModal: next };
+  notify();
+}
+
+export function closeWorkstreamScratchpadModalStore(): void {
+  if (!state.scratchpadModal) return;
+  state = { ...state, scratchpadModal: null };
+  notify();
+}
+
+export function openCollabDynamicModalStore(next: CollabDynamicModalState): void {
+  state = { ...state, dynamicModal: next };
+  notify();
+}
+
+export function closeCollabDynamicModalStore(id?: string): void {
+  if (!state.dynamicModal) return;
+  if (id && state.dynamicModal.id !== id) return;
+  state = { ...state, dynamicModal: null };
   notify();
 }
 

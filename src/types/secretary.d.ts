@@ -721,6 +721,20 @@ export interface AssociateNoteModalState {
   onSelectNote: (note: AssociateNoteCandidate) => Promise<void> | void;
 }
 
+export interface WorkstreamScratchpadModalState {
+  topicName: string;
+  initialHtml: string;
+  sanitizeHtml: (raw: string) => string;
+  onAttachRichText?: (el: HTMLElement) => void;
+  onSave: (finalHtml: string) => Promise<void> | void;
+}
+
+export interface CollabDynamicModalState {
+  id: string;
+  innerHtml: string;
+  onCleanup?: () => void;
+}
+
 export interface CollabOverlaysBridgeApi {
   showAutocomplete: (state: EditorAutocompleteState) => void;
   updateAutocompleteSelection: (selectedIndex: number) => void;
@@ -739,6 +753,10 @@ export interface CollabOverlaysBridgeApi {
   closeTeamSettingsModal: () => void;
   openAssociateNoteModal: (state: AssociateNoteModalState) => void;
   closeAssociateNoteModal: () => void;
+  openScratchpadModal: (state: WorkstreamScratchpadModalState) => void;
+  closeScratchpadModal: () => void;
+  openDynamicModal: (state: CollabDynamicModalState) => HTMLElement | null;
+  closeDynamicModal: (id?: string) => void;
 }
 
 export type DailyReviewNextMode = 'next' | 'confirmNext' | 'commit' | 'syncing' | 'waiting' | 'closing';

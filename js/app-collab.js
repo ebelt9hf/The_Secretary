@@ -5600,16 +5600,58 @@ let isWorkstreamLoading = false;
 let workstreamLoadingName = '';
 const REGISTRY_OTHER_PROJECTS_KEY = '__OTHER_WORKSTREAM__';
 
-function openCreateWorkstreamModal(initialData = {}) {
-  const existingOverlay = document.getElementById('modal-create-workstream');
-  if (existingOverlay) existingOverlay.remove();
+function _openCollabDynamicBackdropModal({ id, innerHtml, onCleanup }) {
+  let cleanedUp = false;
+  const runCleanupOnce = () => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    if (typeof onCleanup === 'function') onCleanup();
+  };
+
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.openDynamicModal === 'function') {
+    const staleEl = document.getElementById(id);
+    if (staleEl && !staleEl.dataset?.reactCollabDynamicModal) staleEl.remove();
+    const overlay = overlaysBridge.openDynamicModal({
+      id,
+      innerHtml,
+      onCleanup: runCleanupOnce,
+    });
+    const close = () => {
+      runCleanupOnce();
+      overlaysBridge.closeDynamicModal(id);
+    };
+    return { overlay, close };
+  }
+
+  const existing = document.getElementById(id);
+  if (existing) existing.remove();
 
   const overlay = document.createElement('div');
-  overlay.id = 'modal-create-workstream';
+  overlay.id = id;
   overlay.className = 'modal-backdrop';
   overlay.style.cssText = 'position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;';
+  overlay.innerHTML = innerHtml;
+  document.body.appendChild(overlay);
 
-  overlay.innerHTML = `
+  const onKeyDown = (e) => {
+    if (e.key === 'Escape') close();
+  };
+  const close = () => {
+    document.removeEventListener('keydown', onKeyDown);
+    runCleanupOnce();
+    overlay.remove();
+  };
+  document.addEventListener('keydown', onKeyDown);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) close();
+  });
+
+  return { overlay, close };
+}
+
+function openCreateWorkstreamModal(initialData = {}) {
+  const modalHtml = `
     <div class="modal-card" style="background:var(--card-bg); color:var(--text); border:1px solid var(--card-border); border-radius:14px; width:100%; max-width:760px; max-height:88vh; box-shadow:var(--shadow-lg); opacity:1; display:flex; flex-direction:column; overflow:hidden;">
       <!-- Fixed Header -->
       <div style="display:flex; justify-content:space-between; align-items:center; padding:18px 22px 14px 22px; border-bottom:1px solid var(--card-border); flex-shrink:0;">
@@ -5686,7 +5728,18 @@ function openCreateWorkstreamModal(initialData = {}) {
     </div>
   `;
 
-  document.body.appendChild(overlay);
+  let groupEditor, majorEditor, topicEditor;
+  const { overlay, close } = _openCollabDynamicBackdropModal({
+    id: 'modal-create-workstream',
+    innerHtml: modalHtml,
+    onCleanup: () => {
+      groupEditor?.closeDropdown();
+      majorEditor?.closeDropdown();
+      topicEditor?.closeDropdown();
+      document.querySelectorAll('.tag-suggest-dropdown').forEach(d => d.remove());
+    },
+  });
+  if (!overlay) return;
 
   const closeBtn = overlay.querySelector('#close-ws-modal');
   const cancelBtn = overlay.querySelector('#btn-ws-cancel');
@@ -5698,8 +5751,6 @@ function openCreateWorkstreamModal(initialData = {}) {
   const groupContainer = overlay.querySelector('#ws-create-tag-group');
   const majorContainer = overlay.querySelector('#ws-create-tag-major');
   const topicContainer = overlay.querySelector('#ws-create-tag-topic');
-
-  let groupEditor, majorEditor, topicEditor;
 
   const getContextValues = () => ({
     group: groupEditor?.getValue() || '',
@@ -5859,23 +5910,6 @@ function openCreateWorkstreamModal(initialData = {}) {
     inputEl?.focus();
   }
 
-  const close = () => {
-    document.removeEventListener('keydown', onKeyDown);
-    groupEditor?.closeDropdown();
-    majorEditor?.closeDropdown();
-    topicEditor?.closeDropdown();
-    document.querySelectorAll('.tag-suggest-dropdown').forEach(d => d.remove());
-    overlay.remove();
-  };
-  const onKeyDown = (e) => {
-    if (e.key === 'Escape') close();
-  };
-  document.addEventListener('keydown', onKeyDown);
-
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) close();
-  });
-
   closeBtn?.addEventListener('click', close);
   cancelBtn?.addEventListener('click', close);
 
@@ -6015,15 +6049,7 @@ window.openWorkstreamDossier = (topicName) => {
 async function openWorkstreamSynthesisModal(topicName, options = {}) {
   if (!topicName) return;
 
-  const existingOverlay = document.getElementById('modal-workstream-synthesis');
-  if (existingOverlay) existingOverlay.remove();
-
-  const overlay = document.createElement('div');
-  overlay.id = 'modal-workstream-synthesis';
-  overlay.className = 'modal-backdrop';
-  overlay.style.cssText = 'position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.6); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); z-index:99999; display:flex; align-items:center; justify-content:center; padding:16px;';
-
-  overlay.innerHTML = `
+  const modalHtml = `
     <div class="modal-card" style="background:var(--card-bg); color:var(--text); border:1px solid var(--card-border); border-radius:14px; width:100%; max-width:820px; max-height:90vh; box-shadow:var(--shadow-lg); opacity:1; display:flex; flex-direction:column; overflow:hidden;" role="dialog" aria-modal="true" aria-labelledby="ws-synth-modal-title">
       
       <!-- Fixed Header with fixed Title -->
@@ -6079,7 +6105,11 @@ async function openWorkstreamSynthesisModal(topicName, options = {}) {
     </div>
   `;
 
-  document.body.appendChild(overlay);
+  const { overlay, close } = _openCollabDynamicBackdropModal({
+    id: 'modal-workstream-synthesis',
+    innerHtml: modalHtml,
+  });
+  if (!overlay) return;
 
   const dynamicSlot = overlay.querySelector('#ws-synthesis-dynamic-slot');
   const footerActions = overlay.querySelector('#ws-synthesis-footer-actions');
@@ -6110,18 +6140,6 @@ async function openWorkstreamSynthesisModal(topicName, options = {}) {
     return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   };
 
-  const close = () => {
-    document.removeEventListener('keydown', onKeyDown);
-    overlay.remove();
-  };
-  const onKeyDown = (e) => {
-    if (e.key === 'Escape') close();
-  };
-  document.addEventListener('keydown', onKeyDown);
-
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) close();
-  });
   closeBtn?.addEventListener('click', close);
   cancelBtn?.addEventListener('click', close);
 
@@ -6492,7 +6510,42 @@ window.openWorkstreamSynthesisModal = openWorkstreamSynthesisModal;
 /**
  * Edit Scratchpad Memory Modal (Dark & Light Theme Compliant with Tab Indentation Support)
  */
+async function _saveWorkstreamScratchpad(topicName, memory, finalContent) {
+  if (typeof saveMajorTopicMemory !== 'function') return;
+  await saveMajorTopicMemory(topicName, {
+    ...memory,
+    scratchpad: finalContent
+  });
+  toast(`${t('common.saved') || 'Scratchpad memory updated!'}`);
+  const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
+  if (c) renderRegisterView(c);
+}
+
 function openEditScratchpadModal(topicName, memory) {
+  const initialText = (memory?.scratchpad || '').trim();
+  let initialHtml = initialText;
+  if (initialText && !initialText.includes('<') && (initialText.includes('#') || initialText.includes('*') || initialText.includes('-'))) {
+    if (typeof marked !== 'undefined' && typeof marked.parse === 'function') {
+      initialHtml = marked.parse(initialText);
+    }
+  }
+
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.openScratchpadModal === 'function') {
+    overlaysBridge.openScratchpadModal({
+      topicName,
+      initialHtml: initialHtml || '',
+      sanitizeHtml: (raw) => (typeof sanitizeHTML === 'function' ? sanitizeHTML(raw || '') : (raw || '')),
+      onAttachRichText: (editorEl) => {
+        if (typeof attachRichTextShortcutsAndToolbar === 'function' && editorEl) {
+          attachRichTextShortcutsAndToolbar(editorEl);
+        }
+      },
+      onSave: (finalContent) => _saveWorkstreamScratchpad(topicName, memory, finalContent),
+    });
+    return;
+  }
+
   const existingModal = document.getElementById('modal-edit-scratchpad');
   if (existingModal) existingModal.remove();
 
@@ -6558,14 +6611,6 @@ function openEditScratchpadModal(topicName, memory) {
   const codeContainer = overlay.querySelector('#scratchpad-code-container');
   const visualEditor = overlay.querySelector('#scratchpad-modal-editor');
   const textareaEl = overlay.querySelector('#scratchpad-modal-content');
-
-  const initialText = (memory?.scratchpad || '').trim();
-  let initialHtml = initialText;
-  if (initialText && !initialText.includes('<') && (initialText.includes('#') || initialText.includes('*') || initialText.includes('-'))) {
-    if (typeof marked !== 'undefined' && typeof marked.parse === 'function') {
-      initialHtml = marked.parse(initialText);
-    }
-  }
 
   if (visualEditor) visualEditor.innerHTML = sanitizeHTML(initialHtml || '');
   if (textareaEl) textareaEl.value = initialHtml;
@@ -6641,15 +6686,7 @@ function openEditScratchpadModal(topicName, memory) {
   saveBtn?.addEventListener('click', async () => {
     const finalContent = currentMode === 'visual' ? visualEditor.innerHTML : textareaEl.value;
     close();
-    if (typeof saveMajorTopicMemory === 'function') {
-      await saveMajorTopicMemory(topicName, {
-        ...memory,
-        scratchpad: finalContent
-      });
-      toast(`${t('common.saved') || 'Scratchpad memory updated!'}`);
-      const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-      if (c) renderRegisterView(c);
-    }
+    await _saveWorkstreamScratchpad(topicName, memory, finalContent);
   });
 }
 window.openEditScratchpadModal = openEditScratchpadModal;
@@ -6971,14 +7008,6 @@ function setupWorkstreamSelectionTagEditor(containerEl, initialVal, type, onTagS
 }
 
 function openAssignTagModal(topicName, memory, editGroupIndex = -1) {
-  const existingModal = document.getElementById('modal-assign-tag');
-  if (existingModal) existingModal.remove();
-
-  const overlay = document.createElement('div');
-  overlay.id = 'modal-assign-tag';
-  overlay.className = 'modal-backdrop';
-  overlay.style.cssText = 'position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;';
-
   const currentMapped = memory?.mappedTags || { major_topic_tags: [], topic_tags: [], group_tags: [], tagGroups: [] };
   const currentTagGroups = Array.isArray(currentMapped.tagGroups) ? [...currentMapped.tagGroups] : [];
 
@@ -6989,7 +7018,7 @@ function openAssignTagModal(topicName, memory, editGroupIndex = -1) {
 
   const isEditMode = editGroupIndex >= 0 && !!existingRule;
 
-  overlay.innerHTML = `
+  const modalHtml = `
     <div class="modal-card" style="background:var(--card-bg); color:var(--text); border:1px solid var(--card-border); border-radius:14px; width:100%; max-width:760px; max-height:88vh; box-shadow:var(--shadow-lg); opacity:1; display:flex; flex-direction:column; overflow:hidden;">
       
       <!-- Fixed Header -->
@@ -7083,13 +7112,23 @@ function openAssignTagModal(topicName, memory, editGroupIndex = -1) {
     </div>
   `;
 
-  document.body.appendChild(overlay);
+  let groupEditor, majorEditor, topicEditor;
+  const { overlay, close } = _openCollabDynamicBackdropModal({
+    id: 'modal-assign-tag',
+    innerHtml: modalHtml,
+    onCleanup: () => {
+      groupEditor?.closeDropdown();
+      majorEditor?.closeDropdown();
+      topicEditor?.closeDropdown();
+      document.querySelectorAll('.tag-suggest-dropdown').forEach(d => d.remove());
+    },
+  });
+  if (!overlay) return;
 
   const groupContainer = overlay.querySelector('#ws-tag-group');
   const majorContainer = overlay.querySelector('#ws-tag-major');
   const topicContainer = overlay.querySelector('#ws-tag-topic');
 
-  let groupEditor, majorEditor, topicEditor;
   let currentActivePreviewTab = 'notes';
 
   const getContextValues = () => ({
@@ -7356,23 +7395,6 @@ function openAssignTagModal(topicName, memory, editGroupIndex = -1) {
   topicEditor = setupWorkstreamSelectionTagEditor(topicContainer, initialTopicVal, 'topic', () => updateMatchingCount(), getContextValues);
 
   updateMatchingCount();
-
-  const close = () => {
-    document.removeEventListener('keydown', onKeyDown);
-    groupEditor?.closeDropdown();
-    majorEditor?.closeDropdown();
-    topicEditor?.closeDropdown();
-    document.querySelectorAll('.tag-suggest-dropdown').forEach(d => d.remove());
-    overlay.remove();
-  };
-  const onKeyDown = (e) => {
-    if (e.key === 'Escape') close();
-  };
-  document.addEventListener('keydown', onKeyDown);
-
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) close();
-  });
 
   overlay.querySelector('#close-assign-tag-modal')?.addEventListener('click', close);
   overlay.querySelector('#btn-assign-tag-close')?.addEventListener('click', close);
@@ -10745,29 +10767,7 @@ async function renderWorkstreamMeetingsTab(topicName, parentContainer, currentWs
 // ── Meeting Prep & Agenda Briefing Modal ──
 
 async function openMeetingPrepBriefingModal(meetingEvent, topicName) {
-  const existing = document.getElementById('modal-meeting-prep-briefing');
-  if (existing) existing.remove();
-
-  const overlay = document.createElement('div');
-  overlay.id = 'modal-meeting-prep-briefing';
-  overlay.className = 'modal-backdrop';
-  overlay.style.cssText = 'position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;';
-
-  const closeModal = () => {
-    document.removeEventListener('keydown', handleEsc);
-    overlay.remove();
-  };
-
-  const handleEsc = (e) => {
-    if (e.key === 'Escape') closeModal();
-  };
-  document.addEventListener('keydown', handleEsc);
-
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) closeModal();
-  });
-
-  overlay.innerHTML = `
+  const modalHtml = `
     <div class="modal-card" style="background:var(--card-bg); color:var(--text); border:1px solid var(--card-border); border-radius:14px; width:100%; max-width:680px; max-height:88vh; box-shadow:var(--shadow-lg); display:flex; flex-direction:column; overflow:hidden;">
       <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid var(--card-border); flex-shrink:0;">
         <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--text); display:flex; align-items:center; gap:8px;">
@@ -10799,7 +10799,11 @@ async function openMeetingPrepBriefingModal(meetingEvent, topicName) {
     </div>
   `;
 
-  document.body.appendChild(overlay);
+  const { overlay, close: closeModal } = _openCollabDynamicBackdropModal({
+    id: 'modal-meeting-prep-briefing',
+    innerHtml: modalHtml,
+  });
+  if (!overlay) return;
 
   overlay.querySelector('#close-prep-briefing-modal')?.addEventListener('click', closeModal);
 
@@ -10985,28 +10989,6 @@ ${(briefingData.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
 // ── Schedule Meeting Modal ──
 
 async function openScheduleMeetingModal(suggestion, topicName) {
-  const existing = document.getElementById('modal-schedule-ws-meeting');
-  if (existing) existing.remove();
-
-  const overlay = document.createElement('div');
-  overlay.id = 'modal-schedule-ws-meeting';
-  overlay.className = 'modal-backdrop';
-  overlay.style.cssText = 'position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.6); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;';
-
-  const closeModal = () => {
-    document.removeEventListener('keydown', handleEsc);
-    overlay.remove();
-  };
-
-  const handleEsc = (e) => {
-    if (e.key === 'Escape') closeModal();
-  };
-  document.addEventListener('keydown', handleEsc);
-
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) closeModal();
-  });
-
   const toMins = (tStr) => {
     if (typeof timeToMinutes === 'function') return timeToMinutes(tStr);
     const parts = String(tStr || '').split(':').map(Number);
@@ -11054,7 +11036,7 @@ async function openScheduleMeetingModal(suggestion, topicName) {
     }
   }
 
-  overlay.innerHTML = `
+  const modalHtml = `
     <div class="modal-card" style="background:var(--card-bg); color:var(--text); border:1px solid var(--card-border); border-radius:14px; width:100%; max-width:880px; max-height:92vh; box-shadow:var(--shadow-lg); display:flex; flex-direction:column; overflow:hidden;">
       <!-- Header -->
       <div style="display:flex; justify-content:space-between; align-items:center; padding:14px 20px; border-bottom:1px solid var(--card-border); flex-shrink:0;">
@@ -11214,7 +11196,11 @@ async function openScheduleMeetingModal(suggestion, topicName) {
     </div>
   `;
 
-  document.body.appendChild(overlay);
+  const { overlay, close: closeModal } = _openCollabDynamicBackdropModal({
+    id: 'modal-schedule-ws-meeting',
+    innerHtml: modalHtml,
+  });
+  if (!overlay) return;
 
   // Timeline configuration: 08:00 (480) to 20:00 (1200) = 720 minutes
   const TIMELINE_START_MINS = 480; // 08:00
@@ -11626,32 +11612,10 @@ async function openScheduleMeetingModal(suggestion, topicName) {
 // ── Post-Meeting Sync Modal ──
 
 async function openPostMeetingSyncModal(meetingEvent, topicName) {
-  const existing = document.getElementById('modal-post-meeting-sync');
-  if (existing) existing.remove();
-
   const rawPlanner = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
   const liveEvt = rawPlanner.find(e => e && e.id === meetingEvent?.id) || meetingEvent || {};
 
-  const overlay = document.createElement('div');
-  overlay.id = 'modal-post-meeting-sync';
-  overlay.className = 'modal-backdrop';
-  overlay.style.cssText = 'position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;';
-
-  const closeModal = () => {
-    document.removeEventListener('keydown', handleEsc);
-    overlay.remove();
-  };
-
-  const handleEsc = (e) => {
-    if (e.key === 'Escape') closeModal();
-  };
-  document.addEventListener('keydown', handleEsc);
-
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) closeModal();
-  });
-
-  overlay.innerHTML = `
+  const modalHtml = `
     <div class="modal-card" style="background:var(--card-bg); color:var(--text); border:1px solid var(--card-border); border-radius:14px; width:100%; max-width:640px; max-height:88vh; box-shadow:var(--shadow-lg); display:flex; flex-direction:column; overflow:hidden;">
       <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid var(--card-border);">
         <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--text); display:flex; align-items:center; gap:8px;">
@@ -11674,7 +11638,11 @@ async function openPostMeetingSyncModal(meetingEvent, topicName) {
     </div>
   `;
 
-  document.body.appendChild(overlay);
+  const { overlay, close: closeModal } = _openCollabDynamicBackdropModal({
+    id: 'modal-post-meeting-sync',
+    innerHtml: modalHtml,
+  });
+  if (!overlay) return;
 
   overlay.querySelector('#close-post-sync-modal')?.addEventListener('click', closeModal);
   overlay.querySelector('#btn-cancel-post-sync')?.addEventListener('click', closeModal);
