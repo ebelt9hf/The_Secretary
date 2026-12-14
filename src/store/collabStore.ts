@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type {
   CollabMeViewState,
   CollabOrgViewState,
+  CollabRegisterViewState,
   CollabViewMode,
 } from '../types/secretary';
 
@@ -10,6 +11,7 @@ export interface CollabState {
   renderCount: number;
   meViewState: CollabMeViewState | null;
   orgViewState: CollabOrgViewState | null;
+  registerViewState: CollabRegisterViewState | null;
 }
 
 let state: CollabState = {
@@ -17,6 +19,7 @@ let state: CollabState = {
   renderCount: 0,
   meViewState: null,
   orgViewState: null,
+  registerViewState: null,
 };
 
 const listeners = new Set<() => void>();
@@ -35,6 +38,7 @@ export function syncCollabViewStore(view: CollabViewMode): void {
     renderCount: state.renderCount + 1,
     meViewState: null,
     orgViewState: null,
+    registerViewState: null,
   };
   notify();
 }
@@ -45,6 +49,7 @@ export function syncCollabMeViewStore(meViewState: CollabMeViewState): void {
     renderCount: state.renderCount + 1,
     meViewState,
     orgViewState: null,
+    registerViewState: null,
   };
   notify();
 }
@@ -55,6 +60,18 @@ export function syncCollabOrgViewStore(orgViewState: CollabOrgViewState): void {
     renderCount: state.renderCount + 1,
     meViewState: null,
     orgViewState,
+    registerViewState: null,
+  };
+  notify();
+}
+
+export function syncCollabRegisterViewStore(registerViewState: CollabRegisterViewState): void {
+  state = {
+    activeView: 'registry',
+    renderCount: state.renderCount + 1,
+    meViewState: null,
+    orgViewState: null,
+    registerViewState,
   };
   notify();
 }
@@ -65,6 +82,7 @@ export function resetCollabStore(): void {
     renderCount: 0,
     meViewState: null,
     orgViewState: null,
+    registerViewState: null,
   };
   notify();
 }

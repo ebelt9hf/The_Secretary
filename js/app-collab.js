@@ -8855,11 +8855,423 @@ window.doesItemMatchWorkstream = doesItemMatchWorkstream;
 
 let _isFetchingCatalogForRegistry = false;
 
+function _serializeRegisterDecisionItem(d) {
+  const taken = (d.takenNotes && d.takenNotes.length > 0)
+    ? d.takenNotes.map(n => ({ noteTitle: n.noteTitle || 'Note', notePath: n.notePath || '' }))
+    : (d.noteTitle && d.notePath ? [{ noteTitle: d.noteTitle, notePath: d.notePath }] : []);
+  return {
+    id: d.id || '',
+    text: d.text || '',
+    status: d.status || 'active',
+    authority: d.authority || (String(d.text || '').toLowerCase().includes('manager') ? 'manager' : 'team'),
+    impact: d.impact || 'high',
+    date: d.date || '',
+    noteTitle: d.noteTitle || '',
+    notePath: d.notePath || '',
+    takenNotes: taken,
+    rawDecision: d,
+  };
+}
+
+function _buildGroupedRegisterDecisions(projectDecs) {
+  const groupedProjectDecs = [];
+  const groupedByDecisionKey = new Map();
+  for (const decision of projectDecs) {
+    const key = `${decision.status || 'active'}::${(decision.text || '').trim().toLowerCase()}`;
+    if (!groupedByDecisionKey.has(key)) {
+      groupedByDecisionKey.set(key, {
+        id: decision.id || key,
+        status: decision.status || 'active',
+        text: decision.text || '',
+        authority: decision.authority || (String(decision.text || '').toLowerCase().includes('manager') ? 'manager' : 'team'),
+        impact: decision.impact || 'high',
+        taken: [],
+        linked: []
+      });
+    }
+    const bucket = groupedByDecisionKey.get(key);
+    if (decision.isLinked) bucket.linked.push(decision);
+    else bucket.taken.push(decision);
+  }
+
+  for (const bucket of groupedByDecisionKey.values()) {
+    bucket.taken.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    bucket.linked.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    if (bucket.linked.length > 0 && bucket.taken.length > 0) {
+      const canonical = bucket.taken[0];
+      groupedProjectDecs.push({
+        ...canonical,
+        id: bucket.id,
+        status: bucket.status,
+        text: bucket.text,
+        authority: bucket.authority,
+        impact: bucket.impact,
+        linkedNotes: bucket.linked,
+        takenNotes: bucket.taken
+      });
+      continue;
+    }
+    if (bucket.taken.length > 0) {
+      bucket.taken.forEach(item => groupedProjectDecs.push({ ...item, id: bucket.id, authority: bucket.authority, impact: bucket.impact, linkedNotes: [], takenNotes: [item] }));
+      continue;
+    }
+    bucket.linked.forEach(item => groupedProjectDecs.push({ ...item, id: bucket.id, authority: bucket.authority, impact: bucket.impact, linkedNotes: [], takenNotes: [] }));
+  }
+
+  groupedProjectDecs.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  return groupedProjectDecs;
+}
+
+function _buildRegisterNoteWeekGroups(projectNotes, manualAssocList) {
+  if (!projectNotes || projectNotes.length === 0) return [];
+  const sortedNotes = [...projectNotes].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const today = typeof getTodayDateString === 'function' ? getTodayDateString() : new Date().toISOString().slice(0, 10);
+  const currentWeekKey = typeof getNoteWeekKey === 'function' ? getNoteWeekKey(today).key : '';
+  const lastWeekDate = new Date();
+  lastWeekDate.setDate(lastWeekDate.getDate() - 7);
+  const lastWeekStr = lastWeekDate.toISOString().slice(0, 10);
+  const lastWeekKey = typeof getNoteWeekKey === 'function' ? getNoteWeekKey(lastWeekStr).key : '';
+
+  const weekGroupsMap = new Map();
+  sortedNotes.forEach(n => {
+    const weekInfo = (typeof getNoteWeekKey === 'function') ? getNoteWeekKey(n.date) : { key: 'unknown', label: n.date || 'Other' };
+    const wKey = weekInfo.key || 'unknown';
+    if (!weekGroupsMap.has(wKey)) {
+      const label = (typeof getWeekLaneLabel === 'function') ? getWeekLaneLabel(wKey, currentWeekKey, lastWeekKey) : (weekInfo.label || wKey);
+      weekGroupsMap.set(wKey, { key: wKey, label, notes: [] });
+    }
+    let summaryHtml = '';
+    if (n.summary) {
+      summaryHtml = n.summary;
+    } else if (typeof cachedPreviews !== 'undefined' && cachedPreviews[n.path]) {
+      const raw = cachedPreviews[n.path];
+      summaryHtml = (typeof marked !== 'undefined' && typeof marked.parse === 'function') ? marked.parse(raw) : escH(raw);
+    }
+    const isManuallyAssoc = manualAssocList.some(an => {
+      if (!an) return false;
+      const p = typeof an === 'string' ? an : (an.path || an.id);
+      return p && (p === n.path || p === n.id || (n.title && (an.title === n.title || p === n.title)));
+    });
+    weekGroupsMap.get(wKey).notes.push({
+      id: n.id || '',
+      path: n.path || '',
+      title: n.title || 'Untitled Note',
+      date: n.date || '',
+      summaryHtml,
+      isManuallyAssoc,
+      groupTag: n.group_tags?.[0] || '',
+      majorTag: n.major_topic_tags?.[0] || '',
+      topicTag: n.topic_tags?.[0] || '',
+    });
+  });
+  return Array.from(weekGroupsMap.values());
+}
+
+function _buildRegisterViewState(container, prevScrollTop) {
+  refreshDecisionListFromMetadataIfAvailable();
+  const decisionSource = [...pendingDecisionsList, ...decisionsList];
+  const uncategorizedProjectLabel = t('team.uncategorizedDecisions') || 'Uncategorized';
+
+  const registeredWorkstreams = new Set();
+  if (typeof _topicMemoriesIndexCache !== 'undefined' && _topicMemoriesIndexCache && Array.isArray(_topicMemoriesIndexCache.topics)) {
+    _topicMemoriesIndexCache.topics.forEach(tm => {
+      if (tm && tm.status !== 'archived') {
+        const name = tm.topicName || tm.key;
+        if (name) registeredWorkstreams.add(name);
+      }
+    });
+  } else if (typeof localStorage !== 'undefined') {
+    try {
+      const cached = localStorage.getItem('secretary_topic_memories_index_v1');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed?.topics && Array.isArray(parsed.topics)) {
+          parsed.topics.forEach(tm => {
+            if (tm && tm.status !== 'archived') {
+              const name = tm.topicName || tm.key;
+              if (name) registeredWorkstreams.add(name);
+            }
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (typeof getKnownWorkstreamsList === 'function') {
+    try {
+      const allNotesList = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : ((typeof notesManifest !== 'undefined' && Array.isArray(notesManifest)) ? notesManifest : []);
+      const known = getKnownWorkstreamsList(allNotesList);
+      if (Array.isArray(known)) {
+        known.forEach(name => {
+          if (name && typeof name === 'string' && name.trim()) registeredWorkstreams.add(name.trim());
+        });
+      }
+    } catch (_) {}
+  }
+  if (typeof settings !== 'undefined' && Array.isArray(settings?.workstreams)) {
+    settings.workstreams.forEach(ws => {
+      const name = typeof ws === 'string' ? ws : ws?.name;
+      if (name && ws?.status !== 'archived') registeredWorkstreams.add(String(name).trim());
+    });
+  }
+  if (typeof workstreamsList !== 'undefined' && Array.isArray(workstreamsList)) {
+    workstreamsList.forEach(ws => {
+      const name = typeof ws === 'string' ? ws : ws?.name;
+      if (name && ws?.status !== 'archived') registeredWorkstreams.add(String(name).trim());
+    });
+  }
+  for (const dec of decisionSource) {
+    if (dec?.workstream) registeredWorkstreams.add(String(dec.workstream).trim());
+    if (Array.isArray(dec?.major_topic_tags)) {
+      dec.major_topic_tags.forEach(tag => { if (tag) registeredWorkstreams.add(String(tag).trim()); });
+    }
+  }
+
+  if (typeof WorkstreamMemoryEngine !== 'undefined' && typeof WorkstreamMemoryEngine.getTopicMemoriesCatalog === 'function' && (!registeredWorkstreams.size) && !_isFetchingCatalogForRegistry) {
+    _isFetchingCatalogForRegistry = true;
+    WorkstreamMemoryEngine.getTopicMemoriesCatalog().then((catalog) => {
+      _isFetchingCatalogForRegistry = false;
+      if (Array.isArray(catalog) && catalog.length > 0) {
+        const containerEl = document.getElementById('team-panel');
+        if (containerEl && containerEl.style.display !== 'none' && activeCollabView === 'registry') {
+          if (typeof renderTeamPanel === 'function') {
+            renderTeamPanel();
+          } else {
+            renderRegisterView(containerEl);
+          }
+        }
+      }
+    }).catch(() => {
+      _isFetchingCatalogForRegistry = false;
+    });
+  }
+
+  const decisionsByMajor = new Map();
+  decisionsByMajor.set(uncategorizedProjectLabel, []);
+  registeredWorkstreams.forEach(name => decisionsByMajor.set(name, []));
+
+  for (const dec of decisionSource) {
+    const majors = (dec?.major_topic_tags || []).map(x => String(x || '').trim()).filter(Boolean);
+    let matchedAny = false;
+    for (const major of majors) {
+      if (decisionsByMajor.has(major)) {
+        decisionsByMajor.get(major).push(dec);
+        matchedAny = true;
+      }
+    }
+    for (const wsName of registeredWorkstreams) {
+      if (!majors.includes(wsName) && typeof doesItemMatchWorkstream === 'function' && doesItemMatchWorkstream(dec, wsName)) {
+        const list = decisionsByMajor.get(wsName);
+        if (list && !list.includes(dec)) {
+          list.push(dec);
+          matchedAny = true;
+        }
+      }
+    }
+    if (!matchedAny) {
+      decisionsByMajor.get(uncategorizedProjectLabel).push(dec);
+    }
+  }
+
+  const allMajors = Array.from(registeredWorkstreams).sort((a, b) => {
+    const idxA = workstreamCustomOrder.indexOf(a);
+    const idxB = workstreamCustomOrder.indexOf(b);
+    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+    if (idxA !== -1) return -1;
+    if (idxB !== -1) return 1;
+    const isPinnedA = favoriteRegistryProjects.has(a) || (typeof _topicMemoriesIndexCache !== 'undefined' && _topicMemoriesIndexCache?.topics?.find(tm => tm.topicName === a || tm.key === a)?.pinned);
+    const isPinnedB = favoriteRegistryProjects.has(b) || (typeof _topicMemoriesIndexCache !== 'undefined' && _topicMemoriesIndexCache?.topics?.find(tm => tm.topicName === b || tm.key === b)?.pinned);
+    if (isPinnedA && !isPinnedB) return -1;
+    if (!isPinnedA && isPinnedB) return 1;
+    return a.localeCompare(b);
+  });
+
+  if (!selectedRegistryProject || (selectedRegistryProject !== REGISTRY_ALL_PROJECTS_KEY && selectedRegistryProject !== REGISTRY_OTHER_PROJECTS_KEY && !allMajors.includes(selectedRegistryProject))) {
+    selectedRegistryProject = allMajors[0] || REGISTRY_OTHER_PROJECTS_KEY;
+  }
+
+  const isOther = selectedRegistryProject === REGISTRY_OTHER_PROJECTS_KEY;
+  if (isOther && activeWorkstreamSubTab === 'overview') {
+    activeWorkstreamSubTab = 'decisions';
+  }
+
+  let currentWsMemory = (typeof getMajorTopicMemorySync === 'function') ? getMajorTopicMemorySync(selectedRegistryProject) : null;
+  if (!currentWsMemory && typeof _topicMemoriesIndexCache !== 'undefined' && _topicMemoriesIndexCache?.topics) {
+    currentWsMemory = _topicMemoriesIndexCache.topics.find(tm => tm.topicName === selectedRegistryProject || tm.key === selectedRegistryProject);
+  }
+
+  let projectDecisions = [];
+  if (selectedRegistryProject === REGISTRY_OTHER_PROJECTS_KEY) {
+    projectDecisions = decisionsByMajor.get(uncategorizedProjectLabel) || [];
+  } else if (selectedRegistryProject === REGISTRY_ALL_PROJECTS_KEY) {
+    projectDecisions = decisionSource;
+  } else {
+    projectDecisions = decisionSource.filter(d => doesItemMatchWorkstream(d, selectedRegistryProject, currentWsMemory));
+    if (projectDecisions.length === 0) {
+      projectDecisions = decisionsByMajor.get(selectedRegistryProject) || [];
+    }
+  }
+
+  let projectNotes = [];
+  const allNotesList = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : ((typeof notesManifest !== 'undefined' && Array.isArray(notesManifest)) ? notesManifest : []);
+  if (selectedRegistryProject === REGISTRY_OTHER_PROJECTS_KEY) {
+    projectNotes = allNotesList.filter(n => !(n.major_topic_tags || []).some(tag => allMajors.includes(tag)));
+  } else {
+    projectNotes = allNotesList.filter(n => doesItemMatchWorkstream(n, selectedRegistryProject, currentWsMemory));
+  }
+
+  let projectTasks = [];
+  const allTasksList = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) ? todosManifest : ((typeof todosList !== 'undefined' && Array.isArray(todosList)) ? todosList : []);
+  if (selectedRegistryProject === REGISTRY_OTHER_PROJECTS_KEY) {
+    projectTasks = allTasksList.filter(tsk => !(tsk.major_topic_tags || []).some(tag => allMajors.includes(tag)));
+  } else {
+    projectTasks = allTasksList.filter(tsk => doesItemMatchWorkstream(tsk, selectedRegistryProject, currentWsMemory));
+  }
+
+  let projectMeetingsData = { upcoming: [], past: [] };
+  if (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine.getWorkstreamMeetings) {
+    projectMeetingsData = WorkstreamMemoryEngine.getWorkstreamMeetings(selectedRegistryProject, { memory: currentWsMemory });
+  }
+
+  const manualAssocList = Array.isArray(currentWsMemory?.associatedNotes) ? currentWsMemory.associatedNotes : [];
+  const groupedProjectDecs = _buildGroupedRegisterDecisions(projectDecisions);
+
+  return {
+    allMajors: allMajors.map(major => ({
+      name: major,
+      isPinned: Boolean(favoriteRegistryProjects.has(major) || (typeof _topicMemoriesIndexCache !== 'undefined' && _topicMemoriesIndexCache?.topics?.find(tm => tm.topicName === major || tm.key === major)?.pinned)),
+      decisionCount: (decisionsByMajor.get(major) || []).length,
+    })),
+    selectedProject: selectedRegistryProject,
+    isOther,
+    isWorkstreamLoading: Boolean(isWorkstreamLoading),
+    workstreamLoadingName: workstreamLoadingName || '',
+    activeSubTab: activeWorkstreamSubTab || 'overview',
+    prevScrollTop,
+    tasks: projectTasks.map(tItem => ({
+      id: tItem.id || tItem.title || 'chk',
+      title: tItem.title || tItem.text || 'Task',
+      completed: Boolean(tItem.completed),
+      dueDate: tItem.dueDate || '',
+    })),
+    noteCount: projectNotes.length,
+    hasManualNotes: manualAssocList.length > 0,
+    noteWeekGroups: _buildRegisterNoteWeekGroups(projectNotes, manualAssocList),
+    upcomingMeetingsCount: projectMeetingsData.upcoming.length,
+    decisionsTotalCount: projectDecisions.length,
+    rawProjectDecisions: projectDecisions.map(_serializeRegisterDecisionItem),
+    groupedDecisions: groupedProjectDecs.map(_serializeRegisterDecisionItem),
+    searchQuery: registrySearchQuery,
+    statusFilter: registryStatusFilter,
+    authorityFilter: registryAuthorityFilter,
+    impactFilter: registryImpactFilter,
+    viewMode: registryViewMode,
+    onSelectProject: (projectKey) => {
+      selectedRegistryProject = projectKey;
+      renderRegisterView(container);
+    },
+    onReorderWorkstreams: (newOrder) => {
+      saveWorkstreamOrder(newOrder);
+      renderRegisterView(container);
+    },
+    onOpenCreateWorkstream: () => openCreateWorkstreamModal(),
+    onSubTabChange: (tabKey) => {
+      activeWorkstreamSubTab = tabKey;
+    },
+    onSearchQueryChange: (q) => {
+      registrySearchQuery = q;
+    },
+    onStatusFilterChange: (status) => {
+      registryStatusFilter = status;
+    },
+    onAuthorityFilterChange: (authority) => {
+      registryAuthorityFilter = authority;
+    },
+    onViewModeChange: (mode) => {
+      registryViewMode = mode;
+    },
+    onOpenNewProposedDecision: () => openNewProposedDecisionDialog(),
+    onToggleTaskCompleted: (taskId, completed) => {
+      const task = projectTasks.find(tItem => (tItem.id || tItem.title || 'chk') === taskId);
+      if (task) {
+        task.completed = Boolean(completed);
+        if (typeof saveTodos === 'function') saveTodos();
+      }
+    },
+    onDeassociateTask: (taskIdOrTitle) => {
+      deassociateTaskFromWorkstream(selectedRegistryProject, taskIdOrTitle);
+    },
+    onAssociateNote: () => openAssociateNoteModal(selectedRegistryProject),
+    onClearManualNotes: async () => {
+      if (typeof getMajorTopicMemory === 'function' && typeof saveMajorTopicMemory === 'function') {
+        const mem = await getMajorTopicMemory(selectedRegistryProject, { skipAutoArchive: true });
+        if (mem) {
+          await saveMajorTopicMemory(selectedRegistryProject, { ...mem, associatedNotes: [] });
+          toast(`${t('workstream.manualNotesClearedToast') || 'Manual note associations cleared!'}`);
+          const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
+          if (c) renderRegisterView(c);
+        }
+      }
+    },
+    onOpenNote: (notePath) => {
+      if (notePath) openDecisionNoteOverlay(notePath);
+    },
+    onDeassociateNote: (notePathOrId) => {
+      deassociateNoteFromWorkstream(selectedRegistryProject, notePathOrId);
+    },
+    onEditDecision: (rawDecision) => {
+      openEditDecisionModal(rawDecision);
+    },
+    onValidateDecision: (decIdOrText) => {
+      promoteProposedDecisionToActive(decIdOrText);
+    },
+    onCreateTodoFromDecision: (decText) => {
+      createTodoFromDecision(decText);
+    },
+    onCopyDecisionLink: (decIdOrText) => {
+      copyDecisionHashLink(decIdOrText);
+    },
+    onCopyDecisionText: (decText) => {
+      copyDecisionToClipboard(decText);
+    },
+    onDeleteDecision: (rawDecision) => {
+      deleteDecisionItem(rawDecision);
+    },
+    onPersistKanbanStatus: (rawDecision, decIdOrText, newStatus) => {
+      persistKanbanDecisionStatus(rawDecision, decIdOrText, newStatus);
+    },
+    mountWorkstreamHeader: (slotEl, onAfterMount) => {
+      renderWorkstreamHeader(selectedRegistryProject, slotEl, currentWsMemory).then(() => {
+        if (typeof onAfterMount === 'function') onAfterMount();
+      }).catch(() => {});
+    },
+    mountAsyncSubTab: (tabKey, slotEl) => {
+      if (tabKey === 'overview' && !isOther) {
+        renderWorkstreamOverviewTab(selectedRegistryProject, slotEl, currentWsMemory);
+      } else if (tabKey === 'chat') {
+        renderWorkstreamChatTab(selectedRegistryProject, slotEl, currentWsMemory);
+      } else if (tabKey === 'meetings') {
+        renderWorkstreamMeetingsTab(selectedRegistryProject, slotEl, currentWsMemory, projectMeetingsData);
+      }
+    },
+  };
+}
+
 function renderRegisterView(container) {
   let prevScrollTop = 0;
   const existingUnified = container?.querySelector?.('.decision-toolbar-unified') || document.querySelector('.decision-toolbar-unified');
   if (existingUnified) {
     prevScrollTop = existingUnified.scrollTop;
+  }
+
+  if (
+    window.__secretaryCollabBridge &&
+    typeof window.__secretaryCollabBridge.syncRegisterView === 'function' &&
+    container &&
+    container.id === 'collab-team-layout-host'
+  ) {
+    window.__secretaryCollabBridge.syncRegisterView(_buildRegisterViewState(container, prevScrollTop));
+    return;
   }
 
   container.innerHTML = '';

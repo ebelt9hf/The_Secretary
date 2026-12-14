@@ -3,22 +3,25 @@ import { flushSync } from 'react-dom';
 import { PortalSlot } from './PortalSlot';
 import { CollabMeView } from './collab/CollabMeView';
 import { CollabOrgView } from './collab/CollabOrgView';
+import { CollabRegisterView } from './collab/CollabRegisterView';
 import type {
   CollabMeViewState,
   CollabOrgViewState,
+  CollabRegisterViewState,
   CollabViewMode,
 } from '../types/secretary';
 import {
   getCollabStateSnapshot,
   syncCollabMeViewStore,
   syncCollabOrgViewStore,
+  syncCollabRegisterViewStore,
   syncCollabViewStore,
   useCollabState,
 } from '../store/collabStore';
 
 function clearImperativeHostIfTransitioningToReact(): void {
   const prev = getCollabStateSnapshot();
-  if (!prev.meViewState && !prev.orgViewState) {
+  if (!prev.meViewState && !prev.orgViewState && !prev.registerViewState) {
     const host = document.getElementById('collab-team-layout-host');
     if (host) {
       host.innerHTML = '';
@@ -59,10 +62,20 @@ function syncCollabOrgWithFlush(state: CollabOrgViewState): void {
   }
 }
 
+function syncCollabRegisterWithFlush(state: CollabRegisterViewState): void {
+  clearImperativeHostIfTransitioningToReact();
+  try {
+    flushSync(() => {
+      syncCollabRegisterViewStore(state);
+    });
+  } catch {
+    syncCollabRegisterViewStore(state);
+  }
+}
+
 /**
  * React Team, Workstreams & Decisions Panel shell portaling into #team-panel.
- * Renders React Org and Me views when synced via __secretaryCollabBridge, while
- * keeping #collab-team-layout-host childless in Registry mode until renderRegisterView migrates.
+ * Renders React Org, Me, and Registry views when synced via __secretaryCollabBridge.
  */
 export function TeamPanel(): React.ReactElement {
   const collab = useCollabState();
@@ -72,6 +85,7 @@ export function TeamPanel(): React.ReactElement {
       syncView: syncCollabWithFlush,
       syncMeView: syncCollabMeWithFlush,
       syncOrgView: syncCollabOrgWithFlush,
+      syncRegisterView: syncCollabRegisterWithFlush,
     };
 
     return () => {
@@ -118,6 +132,9 @@ export function TeamPanel(): React.ReactElement {
           ) : null}
           {collab.activeView === 'me' && collab.meViewState ? (
             <CollabMeView state={collab.meViewState} />
+          ) : null}
+          {collab.activeView === 'registry' && collab.registerViewState ? (
+            <CollabRegisterView state={collab.registerViewState} />
           ) : null}
         </div>
       </div>

@@ -611,10 +611,124 @@ export interface CollabOrgViewState {
   onContextMenu: (e: React.MouseEvent, label: string) => void;
 }
 
+export type CollabRegisterSubTab =
+  | 'overview'
+  | 'decisions'
+  | 'tasks'
+  | 'notes'
+  | 'meetings'
+  | 'chat'
+  | string;
+
+export type CollabRegisterDecisionViewMode =
+  | 'cards'
+  | 'compact'
+  | 'timeline'
+  | 'kanban'
+  | 'analytics'
+  | string;
+
+export interface CollabRegisterTabItem {
+  name: string;
+  isPinned: boolean;
+  decisionCount: number;
+}
+
+export interface CollabRegisterTaskItem {
+  id: string;
+  title: string;
+  completed: boolean;
+  dueDate: string;
+}
+
+export interface CollabRegisterNoteItem {
+  id: string;
+  path: string;
+  title: string;
+  date: string;
+  summaryHtml: string;
+  isManuallyAssoc: boolean;
+  groupTag: string;
+  majorTag: string;
+  topicTag: string;
+}
+
+export interface CollabRegisterNoteWeekGroup {
+  key: string;
+  label: string;
+  notes: CollabRegisterNoteItem[];
+}
+
+export interface CollabRegisterDecisionNoteRef {
+  noteTitle: string;
+  notePath: string;
+}
+
+export interface CollabRegisterDecisionItem {
+  id: string;
+  text: string;
+  status: 'active' | 'proposed' | 'superseded' | string;
+  authority: 'manager' | 'team' | string;
+  impact: string;
+  date: string;
+  noteTitle?: string;
+  notePath?: string;
+  takenNotes: CollabRegisterDecisionNoteRef[];
+  rawDecision: unknown;
+}
+
+export interface CollabRegisterViewState {
+  allMajors: CollabRegisterTabItem[];
+  selectedProject: string;
+  isOther: boolean;
+  isWorkstreamLoading: boolean;
+  workstreamLoadingName: string;
+  activeSubTab: CollabRegisterSubTab;
+  prevScrollTop: number;
+  tasks: CollabRegisterTaskItem[];
+  noteCount: number;
+  hasManualNotes: boolean;
+  noteWeekGroups: CollabRegisterNoteWeekGroup[];
+  upcomingMeetingsCount: number;
+  decisionsTotalCount: number;
+  rawProjectDecisions: CollabRegisterDecisionItem[];
+  groupedDecisions: CollabRegisterDecisionItem[];
+  searchQuery: string;
+  statusFilter: 'all' | 'active' | 'proposed' | 'superseded' | string;
+  authorityFilter: 'all' | 'manager' | string;
+  impactFilter: string;
+  viewMode: CollabRegisterDecisionViewMode;
+  onSelectProject: (projectKey: string) => void;
+  onReorderWorkstreams: (newOrder: string[]) => void;
+  onOpenCreateWorkstream: () => void;
+  onSubTabChange: (tabKey: CollabRegisterSubTab) => void;
+  onSearchQueryChange: (q: string) => void;
+  onStatusFilterChange: (status: 'all' | 'active' | 'proposed' | 'superseded' | string) => void;
+  onAuthorityFilterChange: (authority: 'all' | 'manager' | string) => void;
+  onViewModeChange: (mode: CollabRegisterDecisionViewMode) => void;
+  onOpenNewProposedDecision: () => void;
+  onToggleTaskCompleted: (taskId: string, completed: boolean) => void;
+  onDeassociateTask: (taskIdOrTitle: string) => void;
+  onAssociateNote: () => void;
+  onClearManualNotes: () => Promise<void> | void;
+  onOpenNote: (notePath: string) => void;
+  onDeassociateNote: (notePathOrId: string) => void;
+  onEditDecision: (rawDecision: unknown) => void;
+  onValidateDecision: (decIdOrText: string) => void;
+  onCreateTodoFromDecision: (decText: string) => void;
+  onCopyDecisionLink: (decIdOrText: string) => void;
+  onCopyDecisionText: (decText: string) => void;
+  onDeleteDecision: (rawDecision: unknown) => void;
+  onPersistKanbanStatus: (rawDecision: unknown, decIdOrText: string, newStatus: string) => void;
+  mountWorkstreamHeader: (slotEl: HTMLElement, onAfterMount: () => void) => void;
+  mountAsyncSubTab: (tabKey: 'overview' | 'meetings' | 'chat', slotEl: HTMLElement) => void;
+}
+
 export interface CollabBridgeApi {
   syncView: (view: CollabViewMode) => HTMLElement | null;
   syncMeView: (state: CollabMeViewState) => void;
   syncOrgView: (state: CollabOrgViewState) => void;
+  syncRegisterView: (state: CollabRegisterViewState) => void;
 }
 
 export interface EditorAutocompleteItem {
