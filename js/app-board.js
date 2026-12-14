@@ -49,7 +49,27 @@ function setupBoardInteractions() {
 function onNoteCardContextMenu(e, path) {
   try {
     e.preventDefault();
-    document.querySelectorAll('.note-card-context-menu, .label-nav-context-menu').forEach(el => el.remove());
+    document.querySelectorAll('.note-card-context-menu, .label-nav-context-menu').forEach(el => {
+      if (el.getAttribute('data-react-board-context-menu') !== 'true') el.remove();
+    });
+    if (window.__secretaryBoardOverlaysBridge && typeof window.__secretaryBoardOverlaysBridge.openContextMenu === 'function') {
+      window.__secretaryBoardOverlaysBridge.openContextMenu({
+        id: 'note-card-context-menu',
+        className: 'note-card-context-menu',
+        pageX: e.pageX,
+        pageY: e.pageY,
+        zIndex: 4000,
+        items: [
+          { id: 'edit', icon: 'edit', label: t('editor.editNote') || 'Edit Note', title: t('editor.editNoteTooltip'), onClick: async () => openNoteOverlayInEditMode(path) },
+          { id: 'open', icon: 'doc', label: t('board.openNote') || 'Open Note', title: t('board.openNoteTooltip'), onClick: async () => openNoteOverlay(path) },
+          { id: 'new-window', icon: 'newWindow', label: t('board.openInNewWindow') || 'Open in New Window', title: t('editor.openInNewWindowTooltip'), onClick: async () => openNoteOverlay(path, null, null, false, null, { openInNewWindow: true }) },
+          { id: 'new-from-this', icon: 'plus', label: t('board.newNoteFromThis') || 'New Note from This', title: t('board.newNoteFromThisTooltip'), onClick: async () => createNewNoteFromNote(path) },
+          { id: 'copy-tags', icon: 'copy', label: t('board.copyTags') || 'Copy Tags', title: t('board.copyTagsTooltip'), onClick: async () => copyNoteTagsToClipboard(path) },
+          { id: 'delete', icon: 'trash', label: t('editor.deleteNote') || 'Delete Note', title: t('editor.deleteNoteTooltip'), danger: true, onClick: async () => deleteNoteFromCard(path) },
+        ],
+      });
+      return;
+    }
     const menu = document.createElement('div');
     menu.id = 'note-card-context-menu';
     menu.className = 'note-card-context-menu';
@@ -99,7 +119,28 @@ function onLabelNavContextMenu(e, type, label) {
   try {
     e.preventDefault();
     if (!label || label === '(Untagged)' || type === 'week') return false;
-    document.querySelectorAll('.note-card-context-menu, .label-nav-context-menu').forEach(el => el.remove());
+    document.querySelectorAll('.note-card-context-menu, .label-nav-context-menu').forEach(el => {
+      if (el.getAttribute('data-react-board-context-menu') !== 'true') el.remove();
+    });
+    if (window.__secretaryBoardOverlaysBridge && typeof window.__secretaryBoardOverlaysBridge.openContextMenu === 'function') {
+      window.__secretaryBoardOverlaysBridge.openContextMenu({
+        id: 'label-nav-context-menu',
+        className: 'note-card-context-menu label-nav-context-menu',
+        pageX: e.pageX,
+        pageY: e.pageY,
+        zIndex: 2000,
+        items: [
+          {
+            id: 'edit-label',
+            icon: 'edit',
+            label: `${t('board.editLabel') || 'Edit Label'}: ${label}`,
+            title: t('board.editLabelTooltip', { value: label }),
+            onClick: async () => openLabelManager(type, label),
+          },
+        ],
+      });
+      return false;
+    }
     const typeTitle = getLabelTypeTitle(type);
     const menu = document.createElement('div');
     menu.id = 'label-nav-context-menu';
@@ -1999,6 +2040,9 @@ function initLabelManagerPickers() {
 
 function closeLabelManager() {
   closeLabelManagerDropdown();
+  if (window.__secretaryBoardOverlaysBridge && typeof window.__secretaryBoardOverlaysBridge.syncLabelManager === 'function') {
+    window.__secretaryBoardOverlaysBridge.syncLabelManager(null);
+  }
   labelManagerState = null;
   closeModal('modal-label-manager');
 }
@@ -2047,6 +2091,56 @@ function renderLabelManager() {
   const usageNotes = getNotesByLabel(type, label);
   const partitionOptions = ['group', 'major', 'topic'];
   const splitBuckets = getSplitBuckets(type, label, partitionType);
+
+  if (window.__secretaryBoardOverlaysBridge && typeof window.__secretaryBoardOverlaysBridge.syncLabelManager === 'function') {
+    const typeBadgeStyle = getLabelManagerBadgeStyle(type, label);
+    window.__secretaryBoardOverlaysBridge.syncLabelManager({
+      type,
+      typeTitle,
+      label,
+      tab,
+      usageCount: usageNotes.length,
+      summaryText: t('editor.labelManagerSummary', { count: usageNotes.length, noteWord: word('note', usageNotes.length) }),
+      badgeBg: typeBadgeStyle.bg,
+      badgeText: typeBadgeStyle.text,
+      promoteType,
+      promoteOptions: partitionOptions.filter(pt => pt !== type).map(pt => ({ value: pt, label: getLabelTypeTitle(pt) })),
+      partitionType,
+      partitionOptions: partitionOptions.map(pt => ({ value: pt, label: getLabelTypeTitle(pt) })),
+      splitBuckets: splitBuckets.map(([bucket, notes]) => ({
+        bucket,
+        count: notes.length,
+        safeId: `lm-bucket-${slugify(bucket || 'untagged')}-${Math.random().toString(36).slice(2, 6)}`,
+      })),
+      getSuggestions: (suggestType, query) => {
+        const q = String(query || '').trim().toLowerCase();
+        const labels = [...new Set(knownTagsForType(suggestType).map(v => String(v || '').trim()).filter(Boolean))];
+        labels.sort((a, b) => {
+          const aq = q && a.toLowerCase().startsWith(q) ? 0 : 1;
+          const bq = q && b.toLowerCase().startsWith(q) ? 0 : 1;
+          if (aq !== bq) return aq - bq;
+          const ae = q && a.toLowerCase() === q ? 0 : 1;
+          const be = q && b.toLowerCase() === q ? 0 : 1;
+          if (ae !== be) return ae - be;
+          return a.localeCompare(b);
+        });
+        const visible = q ? labels.filter(tag => tag.toLowerCase().includes(q)) : labels;
+        return visible.map(tag => {
+          const st = getLabelManagerBadgeStyle(suggestType, tag);
+          return { tag, bg: st.bg, text: st.text };
+        });
+      },
+      onSetTab: (nextTab) => setLabelManagerTab(nextTab),
+      onSetPromoteType: (val) => setLabelManagerPromoteType(val),
+      onSetPartitionType: (val) => setLabelManagerPartitionType(val),
+      onClose: () => closeLabelManager(),
+      onRemove: () => removeLabelFromManager(),
+      onApply: () => applyLabelManagerAction(),
+    });
+    requestAnimationFrame(focusLabelManagerPrimaryInput);
+    return;
+  }
+
   const bucketRows = splitBuckets.length ? splitBuckets.map(([bucket, notes]) => {
     const safeBucket = `lm-bucket-${slugify(bucket || 'untagged')}-${Math.random().toString(36).slice(2, 6)}`;
     return `<div class="lm-split-row">
@@ -2487,12 +2581,24 @@ function showBreadcrumbDropdown(event, levelType) {
   const triggerEl = event.currentTarget;
   if (!triggerEl) return;
 
-  const existingPopover = document.getElementById('breadcrumb-dropdown-popover');
-  if (existingPopover) {
-    existingPopover.remove();
-    if (triggerEl.getAttribute('data-dropdown-open') === 'true') {
+  const boardOverlaysBridge = window.__secretaryBoardOverlaysBridge;
+  if (boardOverlaysBridge && typeof boardOverlaysBridge.openBreadcrumbDropdown === 'function') {
+    const currentlyOpenLevel = typeof boardOverlaysBridge.getOpenBreadcrumbLevel === 'function'
+      ? boardOverlaysBridge.getOpenBreadcrumbLevel()
+      : null;
+    if (currentlyOpenLevel === levelType || triggerEl.getAttribute('data-dropdown-open') === 'true') {
+      boardOverlaysBridge.closeBreadcrumbDropdown?.();
       triggerEl.removeAttribute('data-dropdown-open');
       return;
+    }
+  } else {
+    const existingPopover = document.getElementById('breadcrumb-dropdown-popover');
+    if (existingPopover) {
+      existingPopover.remove();
+      if (triggerEl.getAttribute('data-dropdown-open') === 'true') {
+        triggerEl.removeAttribute('data-dropdown-open');
+        return;
+      }
     }
   }
   triggerEl.setAttribute('data-dropdown-open', 'true');
@@ -2558,6 +2664,21 @@ function showBreadcrumbDropdown(event, levelType) {
     topPos = Math.max(10, rect.top - popoverMaxHeight - 6);
   }
   const leftPos = Math.max(10, Math.min(rect.left, window.innerWidth - popoverWidth - 10));
+  if (boardOverlaysBridge && typeof boardOverlaysBridge.openBreadcrumbDropdown === 'function') {
+    const iconMap = { '📁': 'folder', '🏷️': 'tag', '#': 'hash', '📅': 'calendar', '🚩': 'pin' };
+    boardOverlaysBridge.openBreadcrumbDropdown({
+      levelType,
+      top: topPos,
+      left: leftPos,
+      options: options.map(opt => ({
+        label: opt.label,
+        value: opt.value,
+        icon: iconMap[opt.icon] || 'tag',
+      })),
+      onSelect: (lvl, val) => selectBreadcrumbOption(lvl, val),
+    });
+    return;
+  }
   popover.style.cssText = `
     position: fixed;
     top: ${Math.round(topPos)}px;
@@ -2600,8 +2721,9 @@ function showBreadcrumbDropdown(event, levelType) {
 }
 
 function selectBreadcrumbOption(levelType, value) {
+  window.__secretaryBoardOverlaysBridge?.closeBreadcrumbDropdown?.();
   const popover = document.getElementById('breadcrumb-dropdown-popover');
-  if (popover) popover.remove();
+  if (popover && popover.getAttribute('data-react-breadcrumb-dropdown') !== 'true') popover.remove();
 
   if (levelType === 'group') {
     if (value === 'All') {

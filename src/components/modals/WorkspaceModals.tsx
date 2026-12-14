@@ -23,6 +23,7 @@ import { DialogButton } from '../ui/ConfirmModal';
 import { Modal, ModalFooter } from '../ui/Modal';
 import { AttachContextModal } from './AttachContextModal';
 import { CollabDetailsContent } from '../collab/CollabDetailsContent';
+import { LabelManagerContent } from '../board/LabelManagerContent';
 
 const initActiveShareTab = initActiveClass('prefs-tab-btn');
 const initDeleteWsMsg = initTextOnce('Are you sure you want to delete this workstream?');
@@ -159,7 +160,9 @@ export function WorkspaceModals(): React.ReactElement {
         dataAttrs={{ 'data-react-modal': 'true' }}
       >
         <h2 id="label-manager-title">{t('editor.labelManager', 'Label Manager')}</h2>
-        <div id="label-manager-body" />
+        <div id="label-manager-body">
+          <LabelManagerContent />
+        </div>
       </Modal>
 
       {/* New Todo Modal */}

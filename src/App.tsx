@@ -9,6 +9,7 @@ import { InlineCorrectionMenu } from './components/InlineCorrectionMenu';
 import { PlannerDialogsHost } from './components/PlannerDialogsHost';
 import { PlannerContextMenu } from './components/PlannerContextMenu';
 import { CollabOverlaysHost } from './components/collab/CollabOverlaysHost';
+import { BoardOverlaysHost } from './components/board/BoardOverlaysHost';
 import { QuickStashModal } from './components/QuickStashModal';
 import { KnowledgeGraphModal } from './components/KnowledgeGraphModal';
 import { TrashBinModal } from './components/TrashBinModal';
@@ -81,6 +82,7 @@ export function App(): React.ReactElement {
       <PlannerDialogsHost />
       <PlannerContextMenu />
       <CollabOverlaysHost />
+      <BoardOverlaysHost />
       <QuickStashModal />
       <KnowledgeGraphModal />
       <TrashBinModal />

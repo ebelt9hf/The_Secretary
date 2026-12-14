@@ -926,6 +926,97 @@ export interface CollabDynamicModalState {
   onCleanup?: () => void;
 }
 
+export type BoardContextMenuIcon =
+  | 'edit'
+  | 'doc'
+  | 'newWindow'
+  | 'plus'
+  | 'copy'
+  | 'trash';
+
+export interface BoardContextMenuItem {
+  id: string;
+  icon: BoardContextMenuIcon;
+  label: string;
+  title: string;
+  danger?: boolean;
+  onClick: () => Promise<void> | void;
+}
+
+export interface BoardContextMenuState {
+  id: string;
+  className: string;
+  pageX: number;
+  pageY: number;
+  zIndex?: number;
+  items: BoardContextMenuItem[];
+}
+
+export type BreadcrumbDropdownIcon = 'folder' | 'tag' | 'hash' | 'calendar' | 'pin';
+
+export interface BreadcrumbDropdownOption {
+  label: string;
+  value: string;
+  icon: BreadcrumbDropdownIcon;
+}
+
+export interface BreadcrumbDropdownState {
+  levelType: string;
+  top: number;
+  left: number;
+  options: BreadcrumbDropdownOption[];
+  onSelect: (levelType: string, value: string) => void;
+}
+
+export interface LabelManagerSplitBucket {
+  bucket: string;
+  count: number;
+  safeId: string;
+}
+
+export interface LabelManagerOption {
+  value: string;
+  label: string;
+}
+
+export interface LabelManagerSuggestionItem {
+  tag: string;
+  bg: string;
+  text: string;
+}
+
+export interface LabelManagerState {
+  type: string;
+  typeTitle: string;
+  label: string;
+  tab: 'rename' | 'merge' | 'promote' | 'split';
+  usageCount: number;
+  summaryText: string;
+  badgeBg: string;
+  badgeText: string;
+  promoteType: string;
+  promoteOptions: LabelManagerOption[];
+  partitionType: string;
+  partitionOptions: LabelManagerOption[];
+  splitBuckets: LabelManagerSplitBucket[];
+  getSuggestions: (suggestType: string, query: string) => LabelManagerSuggestionItem[];
+  onSetTab: (tab: 'rename' | 'merge' | 'promote' | 'split') => void;
+  onSetPromoteType: (val: string) => void;
+  onSetPartitionType: (val: string) => void;
+  onClose: () => void;
+  onRemove: () => Promise<void> | void;
+  onApply: () => Promise<void> | void;
+}
+
+export interface BoardOverlaysBridgeApi {
+  openContextMenu: (state: BoardContextMenuState) => void;
+  closeContextMenu: () => void;
+  openBreadcrumbDropdown: (state: BreadcrumbDropdownState) => void;
+  closeBreadcrumbDropdown: () => void;
+  getOpenBreadcrumbLevel: () => string | null;
+  syncLabelManager: (state: LabelManagerState | null) => void;
+}
+
 export interface CollabOverlaysBridgeApi {
   showAutocomplete: (state: EditorAutocompleteState) => void;
   updateAutocompleteSelection: (selectedIndex: number) => void;
@@ -2204,6 +2295,7 @@ declare global {
     __secretaryRefactorModalBridge?: RefactorModalBridgeApi;
     selectAutocompleteItem?: (idx: number) => void;
     __secretaryCollabOverlaysBridge?: CollabOverlaysBridgeApi;
+    __secretaryBoardOverlaysBridge?: BoardOverlaysBridgeApi;
     __secretaryInlineCorrectionMenuBridge?: InlineCorrectionMenuBridgeApi;
   }
 }
