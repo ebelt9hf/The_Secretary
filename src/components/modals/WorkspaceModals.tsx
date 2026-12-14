@@ -24,6 +24,10 @@ import { Modal, ModalFooter } from '../ui/Modal';
 import { AttachContextModal } from './AttachContextModal';
 import { CollabDetailsContent } from '../collab/CollabDetailsContent';
 import { LabelManagerContent } from '../board/LabelManagerContent';
+import {
+  NoteHistoryListContent,
+  TemplatePickerGridContent,
+} from '../note-editor/NoteEditorModalsContent';
 
 const initActiveShareTab = initActiveClass('prefs-tab-btn');
 const initDeleteWsMsg = initTextOnce('Are you sure you want to delete this workstream?');
@@ -907,7 +911,9 @@ export function WorkspaceModals(): React.ReactElement {
             marginBottom: '14px',
             paddingRight: '2px',
           }}
-        />
+        >
+          <TemplatePickerGridContent />
+        </div>
 
         <div
           style={{
@@ -1171,7 +1177,9 @@ export function WorkspaceModals(): React.ReactElement {
             marginBottom: '12px',
             minHeight: '140px',
           }}
-        />
+        >
+          <NoteHistoryListContent />
+        </div>
         <div
           className="modal-actions"
           style={{

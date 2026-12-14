@@ -2463,7 +2463,83 @@ declare global {
     __secretaryBoardOverlaysBridge?: BoardOverlaysBridgeApi;
     __secretaryTodosOverlaysBridge?: TodosOverlaysBridgeApi;
     __secretaryInlineCorrectionMenuBridge?: InlineCorrectionMenuBridgeApi;
+    __secretaryNoteEditorModalsBridge?: NoteEditorModalsBridge;
   }
+}
+
+export interface TemplatePickerItem {
+  id: string;
+  name: string;
+  description: string;
+  headers: string[];
+}
+
+export interface TemplatePickerState {
+  activeLang: string;
+  templates: TemplatePickerItem[];
+  onSelectTemplate: (templateId: string, lang: string, shouldMerge: boolean) => void;
+}
+
+export interface NoteHistorySnapshotItem {
+  id: string;
+  dateStr: string;
+  localizedReason: string;
+  size: number;
+}
+
+export interface NoteHistoryState {
+  snapshots: NoteHistorySnapshotItem[];
+  onRestore: (snapshotId: string) => void | Promise<void>;
+}
+
+export interface RecoveredNoteItem {
+  rowId: string;
+  id: string;
+  path: string;
+  title: string;
+  date: string;
+  sourceLabel: string;
+  duplicateTooltip: string;
+  finalized: boolean;
+  assignedBlocTitle: string;
+}
+
+export interface RecoveredNotesModalState {
+  items: RecoveredNoteItem[];
+  hasAssignableBlocs: boolean;
+  onPreview: (notePath: string) => void;
+  onLinkBloc: (noteId: string, rowId: string) => void;
+  onFinalize: (noteId: string, rowId: string) => void;
+  onFinalizeAll: () => void;
+}
+
+export interface RecoveredBlocPickerItem {
+  id: string;
+  title: string;
+  type: string;
+  typeLabel: string;
+  date: string;
+  timeRange: string;
+  isSameDate: boolean;
+  hasNoteDate: boolean;
+  hasLinked: boolean;
+  linkedText: string;
+}
+
+export interface RecoveredBlocPickerState {
+  noteId: string;
+  noteTitle: string;
+  noteDate: string;
+  rowId: string;
+  items: RecoveredBlocPickerItem[];
+  onAssign: (noteId: string, eventId: string, rowId: string) => void;
+}
+
+export interface NoteEditorModalsBridge {
+  syncTemplatePicker: (state: TemplatePickerState | null) => void;
+  syncNoteHistory: (state: NoteHistoryState | null) => void;
+  syncRecoveredNotes: (state: RecoveredNotesModalState | null) => void;
+  syncRecoveredBlocPicker: (state: RecoveredBlocPickerState | null) => void;
 }
 
 export {};

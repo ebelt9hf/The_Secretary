@@ -2538,6 +2538,43 @@ function _getRecoveredSourceLabel(source) {
   }
 }
 
+function _syncRecoveredNotesToReact() {
+  const bridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorModalsBridge : null;
+  if (!bridge || typeof bridge.syncRecoveredNotes !== 'function') return false;
+
+  const events = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
+  const hasAssignableBlocs = events.some(e => e && e.id && e.type !== 'ooo' && e.type !== 'personal' && e.type !== 'custom');
+
+  const items = (_stagedRecoveredNotes || []).map((item, idx) => {
+    const note = item?.note || item;
+    const sourceLabel = _getRecoveredSourceLabel(item?.source || 'local');
+    const duplicateTooltip = item?.duplicateOf
+      ? (t('recovery.duplicateTooltip', { date: item.duplicateOf.date || '' }) || `A note with the same title on ${item.duplicateOf.date || ''} already exists in your index`)
+      : '';
+    return {
+      rowId: `recovered-note-row-${idx}`,
+      id: note?.id || '',
+      path: note?.path || '',
+      title: note?.title || note?.path || '',
+      date: note?.date || '',
+      sourceLabel,
+      duplicateTooltip,
+      finalized: Boolean(item?.finalized),
+      assignedBlocTitle: item?.assignedBlocTitle || '',
+    };
+  });
+
+  bridge.syncRecoveredNotes({
+    items,
+    hasAssignableBlocs,
+    onPreview: (notePath) => previewRecoveredNoteReadOnly(notePath),
+    onLinkBloc: (noteId, rowId) => openRecoveredBlocPickerModal(noteId, rowId),
+    onFinalize: (noteId, rowId) => finalizeRecoveredNote(noteId, { rowId }),
+    onFinalizeAll: () => finalizeAllNonDuplicateRecoveredNotes(),
+  });
+  return true;
+}
+
 function _ensureRecoveredNotesModalElement() {
   let modal = document.getElementById('recovered-notes-modal');
   if (modal) return modal;
@@ -2636,22 +2673,24 @@ async function finalizeRecoveredNote(noteId, options = {}) {
     if (typeof renderBoard === 'function') renderBoard();
   }
 
-  const resolvedRowId = rowId || (staged ? `recovered-note-row-${_stagedRecoveredNotes.indexOf(staged)}` : '');
-  const rowEl = resolvedRowId ? document.getElementById(resolvedRowId) : null;
-  if (rowEl) {
-    rowEl.classList.add('is-finalized');
-    const badgeEl = rowEl.querySelector('.recovered-note-status');
-    if (badgeEl && badgeEl.style.display === 'none') {
-      badgeEl.textContent = t('recovery.mergedBadge') || 'Restored';
-      badgeEl.style.display = 'inline-flex';
+  if (!_syncRecoveredNotesToReact()) {
+    const resolvedRowId = rowId || (staged ? `recovered-note-row-${_stagedRecoveredNotes.indexOf(staged)}` : '');
+    const rowEl = resolvedRowId ? document.getElementById(resolvedRowId) : null;
+    if (rowEl) {
+      rowEl.classList.add('is-finalized');
+      const badgeEl = rowEl.querySelector('.recovered-note-status');
+      if (badgeEl && badgeEl.style.display === 'none') {
+        badgeEl.textContent = t('recovery.mergedBadge') || 'Restored';
+        badgeEl.style.display = 'inline-flex';
+      }
+      const mergeBtn = rowEl.querySelector('.recovered-note-merge-btn');
+      if (mergeBtn) mergeBtn.disabled = true;
     }
-    const mergeBtn = rowEl.querySelector('.recovered-note-merge-btn');
-    if (mergeBtn) mergeBtn.disabled = true;
-  }
-  const mergeAllBtn = document.getElementById('recovered-notes-merge-all-btn');
-  if (mergeAllBtn) {
-    const hasRemainingNonDup = _stagedRecoveredNotes.some(item => item && !item.finalized && !item.duplicateOf);
-    mergeAllBtn.disabled = !hasRemainingNonDup;
+    const mergeAllBtn = document.getElementById('recovered-notes-merge-all-btn');
+    if (mergeAllBtn) {
+      const hasRemainingNonDup = _stagedRecoveredNotes.some(item => item && !item.finalized && !item.duplicateOf);
+      mergeAllBtn.disabled = !hasRemainingNonDup;
+    }
   }
 
   if (!silent) {
@@ -2719,6 +2758,72 @@ function openRecoveredBlocPickerModal(noteId, rowId = '') {
     || (typeof manifest !== 'undefined' && Array.isArray(manifest) ? manifest.find(n => n && n.id === noteId) : null);
   if (!note) return;
 
+  const events = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
+  const rawNoteDate = _extractRecoveredDate(note);
+  const assignableEvents = events
+    .filter(e => e && e.id && e.type !== 'ooo' && e.type !== 'personal' && e.type !== 'custom')
+    .slice()
+    .sort((a, b) => {
+      const aSame = rawNoteDate && a.date === rawNoteDate ? 1 : 0;
+      const bSame = rawNoteDate && b.date === rawNoteDate ? 1 : 0;
+      if (aSame !== bSame) return bSame - aSame;
+      return `${b.date || ''} ${b.startTime || ''}`.localeCompare(`${a.date || ''} ${a.startTime || ''}`);
+    });
+
+  const modalsBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorModalsBridge : null;
+  if (modalsBridge && typeof modalsBridge.syncRecoveredBlocPicker === 'function') {
+    const items = assignableEvents.map((ev) => {
+      const isSameDate = Boolean(rawNoteDate && ev.date && ev.date === rawNoteDate);
+      const effectiveLinkedId = (typeof getPlannerEventEffectiveNoteId === 'function')
+        ? getPlannerEventEffectiveNoteId(ev)
+        : (ev.noteId || (Array.isArray(ev.linkedNoteIds) && ev.linkedNoteIds[0]) || '');
+      const linkedNoteObj = effectiveLinkedId
+        ? ((typeof getNoteById === 'function' ? getNoteById(effectiveLinkedId) : null)
+          || (typeof manifest !== 'undefined' && Array.isArray(manifest) ? manifest.find(n => n && n.id === effectiveLinkedId) : null))
+        : null;
+      const hasLinked = Boolean(effectiveLinkedId);
+      const linkedText = hasLinked
+        ? (t('recovery.alreadyLinkedNote', { title: linkedNoteObj?.title || effectiveLinkedId }) || `Already linked: ${linkedNoteObj?.title || effectiveLinkedId}`)
+        : '';
+      const typeLabel = ev.type ? ((typeof t === 'function' ? t(`planner.${ev.type}`) : '') || ev.type) : '';
+      const timeRange = [ev.startTime, ev.endTime].filter(Boolean).join('–');
+      return {
+        id: ev.id,
+        title: ev.title || ev.type || '',
+        type: ev.type || '',
+        typeLabel,
+        date: ev.date || '—',
+        timeRange,
+        isSameDate,
+        hasNoteDate: Boolean(rawNoteDate),
+        hasLinked,
+        linkedText,
+      };
+    });
+
+    modalsBridge.syncRecoveredBlocPicker({
+      noteId: note.id,
+      noteTitle: note.title || note.path || '',
+      noteDate: rawNoteDate || '—',
+      rowId,
+      items,
+      onAssign: (nId, eId, rId) => assignRecoveredNoteToBlocById(nId, eId, rId),
+    });
+
+    const modalEl = document.getElementById('recovered-bloc-picker-modal');
+    if (typeof openModal === 'function') {
+      openModal('recovered-bloc-picker-modal');
+    } else if (modalEl) {
+      modalEl.style.display = 'flex';
+      modalEl.classList.add('active');
+    }
+    const searchEl = document.getElementById('recovered-bloc-picker-search');
+    if (searchEl && typeof searchEl.focus === 'function') {
+      setTimeout(() => searchEl.focus(), 20);
+    }
+    return;
+  }
+
   const modal = _ensureRecoveredBlocPickerModalElement();
   const titleEl = document.getElementById('recovered-bloc-picker-title');
   const metaEl = document.getElementById('recovered-bloc-picker-meta');
@@ -2743,18 +2848,6 @@ function openRecoveredBlocPickerModal(noteId, rowId = '') {
     searchEl.placeholder = t('recovery.blocPickerSearchPlaceholder') || 'Filter blocs by title or date...';
     searchEl.title = t('recovery.blocPickerSearchTooltip') || 'Filter calendar blocs by title or date';
   }
-
-  const events = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
-  const rawNoteDate = _extractRecoveredDate(note);
-  const assignableEvents = events
-    .filter(e => e && e.id && e.type !== 'ooo' && e.type !== 'personal' && e.type !== 'custom')
-    .slice()
-    .sort((a, b) => {
-      const aSame = rawNoteDate && a.date === rawNoteDate ? 1 : 0;
-      const bSame = rawNoteDate && b.date === rawNoteDate ? 1 : 0;
-      if (aSame !== bSame) return bSame - aSame;
-      return `${b.date || ''} ${b.startTime || ''}`.localeCompare(`${a.date || ''} ${a.startTime || ''}`);
-    });
 
   const sameDateLabel = t('recovery.sameDateBadge') || 'Same date';
   const diffDateLabel = t('recovery.differentDateBadge') || 'Different date';
@@ -2889,6 +2982,11 @@ async function assignRecoveredNoteToBlocById(noteId, eventId, rowId = '') {
   if (typeof renderBoard === 'function') renderBoard();
   if (typeof renderFilterChips === 'function') renderFilterChips();
 
+  const stagedForBadge = _findStagedRecoveredItem(noteId);
+  if (stagedForBadge) {
+    stagedForBadge.assignedBlocTitle = event.title || '';
+  }
+
   const pickerModal = document.getElementById('recovered-bloc-picker-modal');
   if (pickerModal) {
     if (typeof closeModal === 'function') closeModal('recovered-bloc-picker-modal');
@@ -2898,13 +2996,15 @@ async function assignRecoveredNoteToBlocById(noteId, eventId, rowId = '') {
     }
   }
 
-  const rowEl = rowId ? document.getElementById(rowId) : null;
-  if (rowEl) {
-    rowEl.classList.add('is-finalized');
-    const badgeEl = rowEl.querySelector('.recovered-note-status');
-    if (badgeEl) {
-      badgeEl.textContent = `${t('recovery.assignedBadge') || 'Linked'}: ${event.title || ''}`;
-      badgeEl.style.display = 'inline-flex';
+  if (!_syncRecoveredNotesToReact()) {
+    const rowEl = rowId ? document.getElementById(rowId) : null;
+    if (rowEl) {
+      rowEl.classList.add('is-finalized');
+      const badgeEl = rowEl.querySelector('.recovered-note-status');
+      if (badgeEl) {
+        badgeEl.textContent = `${t('recovery.assignedBadge') || 'Linked'}: ${event.title || ''}`;
+        badgeEl.style.display = 'inline-flex';
+      }
     }
   }
 
@@ -2921,6 +3021,16 @@ async function assignRecoveredNoteToBloc(noteId, selectId, rowId) {
 function openRecoveredNotesModal(recoveredNotes = []) {
   if (!Array.isArray(recoveredNotes) || recoveredNotes.length === 0) return;
   _stagedRecoveredNotes = recoveredNotes;
+  if (_syncRecoveredNotesToReact()) {
+    const modalEl = document.getElementById('recovered-notes-modal');
+    if (typeof openModal === 'function') {
+      openModal('recovered-notes-modal');
+    } else if (modalEl) {
+      modalEl.style.display = 'flex';
+      modalEl.classList.add('active');
+    }
+    return;
+  }
   const modal = _ensureRecoveredNotesModalElement();
   const titleEl = document.getElementById('recovered-notes-modal-title');
   const countEl = document.getElementById('recovered-notes-modal-count');

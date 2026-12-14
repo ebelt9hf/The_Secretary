@@ -1666,8 +1666,27 @@ function renderTemplatePickerGrid(lang) {
   if (!grid || typeof NoteTemplateManager === 'undefined') return;
 
   const activeLang = lang || document.getElementById('template-picker-lang-select')?.value || (typeof getWorkingLanguage === 'function' ? getWorkingLanguage() : 'en');
-  grid.innerHTML = '';
   const templates = NoteTemplateManager.getTemplates(activeLang);
+
+  const modalsBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorModalsBridge : null;
+  if (modalsBridge && typeof modalsBridge.syncTemplatePicker === 'function') {
+    modalsBridge.syncTemplatePicker({
+      activeLang,
+      templates: templates.map((tpl) => ({
+        id: tpl.id,
+        name: tpl.name || '',
+        description: tpl.description || '',
+        headers: Array.isArray(tpl.headers) ? tpl.headers : [],
+      })),
+      onSelectTemplate: (templateId, targetLang, shouldMerge) => {
+        applyTemplateToCurrentNote(templateId, targetLang, { merge: shouldMerge });
+        closeModal('modal-template-picker');
+      },
+    });
+    return;
+  }
+
+  grid.innerHTML = '';
 
   templates.forEach(tpl => {
     const card = document.createElement('div');
@@ -1811,8 +1830,40 @@ async function renderNoteHistoryList() {
   const emptyHint = document.getElementById('note-history-empty-hint');
   if (!container || !currentNote || !currentNote.path) return;
 
-  container.innerHTML = '';
   const snapshots = await StorageAPI.listSnapshots(currentNote.path);
+
+  const modalsBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorModalsBridge : null;
+  if (modalsBridge && typeof modalsBridge.syncNoteHistory === 'function') {
+    if (emptyHint) {
+      emptyHint.style.display = (!snapshots || snapshots.length === 0) ? 'block' : 'none';
+    }
+    const mapped = (snapshots || []).map((snap) => {
+      const dateStr = snap.timestamp ? new Date(snap.timestamp).toLocaleString() : snap.dateStr;
+      let localizedReason = snap.reason || 'snapshot';
+      if (snap.reason === 'conflict-declined-remote') {
+        localizedReason = (typeof t === 'function' ? t('sync.historyDeclinedRemote') : null) || 'Conflict: Declined Remote';
+      } else if (snap.reason === 'conflict-declined-local') {
+        localizedReason = (typeof t === 'function' ? t('sync.historyDeclinedLocal') : null) || 'Conflict: Declined Local';
+      } else if (snap.reason === 'save-error' || snap.reason === 'save-failed') {
+        localizedReason = (typeof t === 'function' ? t('history.reasonSaveError') : null) || 'Automatic backup (Save failed)';
+      }
+      return {
+        id: snap.id,
+        dateStr: String(dateStr || ''),
+        localizedReason: String(localizedReason || ''),
+        size: Number(snap.size || 0),
+      };
+    });
+    modalsBridge.syncNoteHistory({
+      snapshots: mapped,
+      onRestore: async (snapshotId) => {
+        await restoreSnapshotFromUI(snapshotId);
+      },
+    });
+    return;
+  }
+
+  container.innerHTML = '';
 
   if (!snapshots || snapshots.length === 0) {
     if (emptyHint) emptyHint.style.display = 'block';
