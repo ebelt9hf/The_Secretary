@@ -12,6 +12,7 @@ import { CollabOverlaysHost } from './components/collab/CollabOverlaysHost';
 import { BoardOverlaysHost } from './components/board/BoardOverlaysHost';
 import { TodosOverlaysHost } from './components/board/TodosOverlaysHost';
 import { NoteRecoveryModalsHost } from './components/note-editor/NoteEditorModalsContent';
+import { NoteEditorOverlaysHost } from './components/note-editor/NoteEditorOverlaysHost';
 import { QuickStashModal } from './components/QuickStashModal';
 import { KnowledgeGraphModal } from './components/KnowledgeGraphModal';
 import { TrashBinModal } from './components/TrashBinModal';
@@ -87,6 +88,7 @@ export function App(): React.ReactElement {
       <BoardOverlaysHost />
       <TodosOverlaysHost />
       <NoteRecoveryModalsHost />
+      <NoteEditorOverlaysHost />
       <QuickStashModal />
       <KnowledgeGraphModal />
       <TrashBinModal />

@@ -76,6 +76,51 @@ function showNoteDeletionProgress(noteName) {
     return Object.assign(() => {}, { update: () => {} });
   }
 
+  const titleText = typeof t === 'function' ? (t('trash.deletingNote') || 'Deleting note...') : 'Deleting note...';
+  const msgText = noteName ? String(noteName) : '';
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.showProgress === 'function') {
+    const progressId = 'note-deletion-progress-overlay';
+    overlaysBridge.showProgress({
+      id: progressId,
+      className: 'dialog-overlay planner-progress-overlay note-deletion-progress-overlay',
+      zIndex: 99999,
+      title: titleText,
+      message: msgText,
+      percent: 30,
+    });
+    if (window.AppBridge?.setProgressBar) {
+      try { window.AppBridge.setProgressBar(0.3); } catch (e) {}
+    }
+    let isClosed = false;
+    const closeFn = () => {
+      if (isClosed) return;
+      isClosed = true;
+      clearTimeout(watchdogTimer);
+      if (window.AppBridge?.setProgressBar) {
+        try { window.AppBridge.setProgressBar(-1); } catch (e) {}
+      }
+      overlaysBridge.hideProgress(progressId);
+    };
+    const watchdogTimer = setTimeout(() => {
+      if (!isClosed) {
+        console.warn('[showNoteDeletionProgress] Watchdog timer fired: auto-dismissing note deletion progress');
+        closeFn();
+      }
+    }, 8000);
+    closeFn.update = (pct) => {
+      if (typeof pct === 'number') {
+        const clamped = Math.min(100, Math.max(0, pct));
+        overlaysBridge.updateProgress(undefined, clamped);
+        if (window.AppBridge?.setProgressBar) {
+          try { window.AppBridge.setProgressBar(clamped / 100); } catch (e) {}
+        }
+      }
+    };
+    closeFn.close = closeFn;
+    return closeFn;
+  }
+
   const overlay = document.createElement('div');
   overlay.className = 'dialog-overlay planner-progress-overlay note-deletion-progress-overlay';
   overlay.style.zIndex = '99999';
@@ -2569,6 +2614,48 @@ function populateWorkstreamEditor(note = currentNote) {
     note.workstream = activeWorkstreamNames.join(', ');
   }
 
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.syncWorkstreamEditor === 'function') {
+    const chips = workstreamDetails.map((wsDetail) => {
+      const ws = wsDetail.name;
+      const isAuto = !!wsDetail.isSelectionGroupMatch;
+      let tooltip = '';
+      if (isAuto && wsDetail.matchedRule) {
+        const ruleSummary = typeof formatSelectionGroupForTooltip === 'function'
+          ? formatSelectionGroupForTooltip(wsDetail.matchedRule)
+          : (typeof formatTagGroupSummary === 'function' ? formatTagGroupSummary(wsDetail.matchedRule) : '');
+        const template = (typeof t === 'function' && t('editor.workstreamMatchedSelectionGroup'))
+          || 'Matched by selection group: {group} (change tags to modify)';
+        tooltip = template.replace('{group}', ruleSummary || ws);
+      } else if (isAuto) {
+        tooltip = (typeof t === 'function' && t('editor.workstreamDetectedTooltip'))
+          || 'Workstream hit by tag selection';
+      } else {
+        tooltip = (typeof t === 'function' && t('editor.workstreamManualTooltip'))
+          || 'Manually assigned workstream (click ✕ to remove)';
+      }
+      return { name: ws, isAuto, tooltip };
+    });
+
+    const allWorkstreams = (typeof getKnownWorkstreamsList === 'function' ? getKnownWorkstreamsList() : []);
+    overlaysBridge.syncWorkstreamEditor({
+      chips,
+      allWorkstreams,
+      onRemoveWorkstream: (ws) => removeWorkstreamFromNote(ws),
+      onAssignWorkstream: (ws) => assignNoteToWorkstream(ws),
+      onClearAll: () => assignNoteToWorkstream(''),
+      onCreateWorkstream: () => {
+        if (typeof openCreateWorkstreamModal === 'function') openCreateWorkstreamModal();
+      },
+      onAutoMatchedBlockedToast: () => {
+        if (typeof toast === 'function') {
+          toast(t('editor.workstreamAutoMatchedCannotRemoveToast') || 'This workstream is matched by note tags. Change the note tags to remove it.');
+        }
+      },
+    });
+    return;
+  }
+
   container.innerHTML = '';
 
   const chipWrapper = document.createElement('div');
@@ -2903,6 +2990,51 @@ function _renderPlannerBlocksForNote(noteId) {
     }
   });
 
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.syncPlannerBlocks === 'function') {
+    const displayAssociated = plannerReady && typeof _buildPlannerBlockDisplayItems === 'function'
+      ? _buildPlannerBlockDisplayItems(associatedEvents, currentNote?.date || '')
+      : [];
+    overlaysBridge.syncPlannerBlocks({
+      ready: plannerReady,
+      mainBlock: mainBlock
+        ? {
+            id: mainBlock.id,
+            startTime: mainBlock.startTime || '',
+            endTime: mainBlock.endTime || '',
+            title: mainBlock.title || '',
+            isSeries: !!mainBlock.recurrenceId,
+          }
+        : null,
+      associatedBlocks: displayAssociated.map((item) => {
+        const ev = item.primary;
+        return {
+          id: ev.id,
+          type: ev.type || 'work',
+          date: ev.date || '',
+          startTime: ev.startTime || '',
+          endTime: ev.endTime || '',
+          isSeries: !!ev.recurrenceId || item.kind === 'series',
+        };
+      }),
+      onOpenMainBlock: (id, isSeries) => openMainBlockModal(id, isSeries),
+      onEditBlock: (id) => {
+        if (typeof editPlannerEvent === 'function') editPlannerEvent(id);
+      },
+      onJumpToPlanner: () => {
+        if (typeof switchTab === 'function') switchTab('planner');
+      },
+      onUnlinkBlock: (id) => {
+        if (typeof unlinkPlannerBlockFromNote === 'function') unlinkPlannerBlockFromNote(id);
+      },
+      onScheduleBlock: () => {
+        if (typeof scheduleBlockForCurrentNote === 'function') scheduleBlockForCurrentNote();
+      },
+    });
+    _updateMetaTitlePreview();
+    return;
+  }
+
   // Render Main Block (in Row 2 right of Date)
   if (mainBlockContainer) {
     if (!plannerReady) {
@@ -3211,7 +3343,11 @@ let _savedTodoRange = null;
 let _savedTodoText = '';
 
 function showLinkTodoPicker(event) {
-  if (_linkTodoPicker) { closeLinkTodoPicker(); return; } // second click toggles closed
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
+  if (_linkTodoPicker || (overlaysBridge && overlaysBridge.isTodoLinkPickerOpen?.())) {
+    closeLinkTodoPicker();
+    return; // second click toggles closed
+  }
   
   const selection = window.getSelection();
   if (selection && selection.rangeCount > 0) {
@@ -3226,6 +3362,31 @@ function showLinkTodoPicker(event) {
   const rect = (btn && typeof btn.getBoundingClientRect === 'function')
     ? btn.getBoundingClientRect()
     : { bottom: 60, left: 100 };
+
+  if (overlaysBridge && typeof overlaysBridge.openTodoLinkPicker === 'function') {
+    const mappedTodos = (todosManifest || []).map((todo) => {
+      const priority = getTodoEffectivePriority(todo);
+      const isWip = isTodoWip(todo);
+      const quadrant = typeof getTodoQuadrant === 'function' ? getTodoQuadrant(todo) : priority;
+      return {
+        id: todo.id,
+        title: todo.title || '',
+        priority: todo.priority || priority || 'Medium',
+        quadrant: quadrant || priority || 'Medium',
+        isWip,
+        isDone: todo.priority === 'Done',
+        rawTodo: todo,
+      };
+    });
+    overlaysBridge.openTodoLinkPicker({
+      top: (rect.bottom || 60) + 4,
+      left: rect.left || 100,
+      todos: mappedTodos,
+      onSelectTodo: (rawTodo) => insertLinkedTodo(rawTodo),
+      onClose: () => closeLinkTodoPicker(),
+    });
+    return;
+  }
 
   const picker = document.createElement('div');
   picker.className = 'todo-link-picker';
@@ -3325,6 +3486,10 @@ function _escLinkPicker(e) {
   if (e.key === 'Escape') closeLinkTodoPicker();
 }
 function closeLinkTodoPicker() {
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.closeTodoLinkPicker === 'function') {
+    overlaysBridge.closeTodoLinkPicker();
+  }
   if (_linkTodoPicker) { _linkTodoPicker.remove(); _linkTodoPicker = null; }
   document.removeEventListener('click', _dismissLinkPicker);
   document.removeEventListener('keydown', _escLinkPicker);
@@ -3501,6 +3666,52 @@ function dismissReloadBanner() {
 let _noteCloseInProgress = false;
 
 function showNoteCloseProgressDialog(message) {
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.showProgress === 'function') {
+    const progressId = 'note-close-progress-overlay';
+    const titleText = t('editor.closingNoteTitle') || 'Closing note';
+    const initialMsg = message || (t('editor.closingNoteMessage') || 'Please wait while the note is being closed...');
+    overlaysBridge.showProgress({
+      id: progressId,
+      className: 'dialog-overlay planner-progress-overlay',
+      zIndex: 100010,
+      title: titleText,
+      message: initialMsg,
+      percent: 0,
+    });
+
+    let isClosed = false;
+    const watchdogTimer = setTimeout(() => {
+      if (!isClosed) {
+        console.warn('[showNoteCloseProgressDialog] Watchdog timer fired: auto-dismissing note close progress');
+        controller.close();
+      }
+    }, 8000);
+
+    const controller = Object.assign(
+      () => controller.close(),
+      {
+        update(nextMessage, percentage) {
+          overlaysBridge.updateProgress(nextMessage || undefined, percentage);
+          if (typeof percentage === 'number' && typeof window !== 'undefined' && window.AppBridge?.setProgressBar) {
+            try { window.AppBridge.setProgressBar(Math.min(1, Math.max(0, percentage / 100))); } catch (e) {}
+          }
+        },
+        close() {
+          if (isClosed) return;
+          isClosed = true;
+          clearTimeout(watchdogTimer);
+          if (typeof window !== 'undefined' && window.AppBridge?.setProgressBar) {
+            try { window.AppBridge.setProgressBar(-1); } catch (e) {}
+          }
+          overlaysBridge.hideProgress(progressId);
+        }
+      }
+    );
+
+    return controller;
+  }
+
   const existing = document.getElementById('note-close-progress-overlay');
   if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
 

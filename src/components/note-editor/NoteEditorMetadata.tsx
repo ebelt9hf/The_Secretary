@@ -2,7 +2,13 @@ import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { CloseIcon } from '../ui/Icons';
 import { useNoteImageStrip } from '../../store/noteEditorHostStore';
+import { useNoteEditorOverlaysState } from '../../store/noteEditorOverlaysStore';
 import { initCollapsedClass, initHiddenDisplay } from './noteEditorCallbacks';
+import {
+  NoteAssociatedBlocksContent,
+  NoteMainBlockContent,
+  NoteWorkstreamSelectorContent,
+} from './NoteEditorOverlaysHost';
 
 /**
  * Collapsible Note Metadata Section (`#edit-meta-wrap`).
@@ -11,6 +17,7 @@ import { initCollapsedClass, initHiddenDisplay } from './noteEditorCallbacks';
 export function NoteEditorMetadata(): React.ReactElement {
   const { t } = useI18n();
   const imageStrip = useNoteImageStrip();
+  const { plannerBlocks } = useNoteEditorOverlaysState();
 
   return (
     <div ref={initCollapsedClass} className="edit-meta-wrap" id="edit-meta-wrap">
@@ -67,7 +74,9 @@ export function NoteEditorMetadata(): React.ReactElement {
             <span className="field-label" id="label-edit-main-block">
               {t('editor.mainBlockLabel', 'Main Block')}
             </span>
-            <div className="main-block-container" id="editor-main-block-container" />
+            <div className="main-block-container" id="editor-main-block-container">
+              <NoteMainBlockContent />
+            </div>
           </div>
         </div>
 
@@ -83,7 +92,9 @@ export function NoteEditorMetadata(): React.ReactElement {
               {t('editor.workstreamLabel', 'Workstream')}
             </span>
             <div className="workstream-editor-box" id="editor-workstream-box">
-              <div className="workstream-chip-selector" id="workstream-chip-selector" />
+              <div className="workstream-chip-selector" id="workstream-chip-selector">
+                <NoteWorkstreamSelectorContent />
+              </div>
             </div>
           </div>
         </div>
@@ -106,7 +117,18 @@ export function NoteEditorMetadata(): React.ReactElement {
           ref={initHiddenDisplay}
           className="field-row"
           id="overlay-planner-blocks-row"
-          style={{ alignItems: 'flex-start', marginTop: '0.6rem' }}
+          style={{
+            ...(plannerBlocks
+              ? {
+                  display:
+                    !plannerBlocks.ready || plannerBlocks.associatedBlocks.length > 0
+                      ? 'flex'
+                      : 'none',
+                }
+              : {}),
+            alignItems: 'flex-start',
+            marginTop: '0.6rem',
+          }}
         >
           <span className="field-label" id="label-edit-associated-blocks" style={{ marginTop: '4px' }}>
             {t('editor.associatedBlocksLabel', 'Associated Blocks')}
@@ -115,7 +137,9 @@ export function NoteEditorMetadata(): React.ReactElement {
             id="overlay-planner-blocks"
             className="overlay-planner-blocks"
             style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', flex: 1 }}
-          />
+          >
+            <NoteAssociatedBlocksContent />
+          </div>
         </div>
 
         <div

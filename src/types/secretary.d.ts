@@ -2464,7 +2464,126 @@ declare global {
     __secretaryTodosOverlaysBridge?: TodosOverlaysBridgeApi;
     __secretaryInlineCorrectionMenuBridge?: InlineCorrectionMenuBridgeApi;
     __secretaryNoteEditorModalsBridge?: NoteEditorModalsBridge;
+    __secretaryNoteEditorOverlaysBridge?: NoteEditorOverlaysBridge;
   }
+}
+
+export interface NoteEditorProgressState {
+  id: string;
+  className: string;
+  zIndex: number;
+  title: string;
+  message: string;
+  percent: number;
+}
+
+export interface NoteWorkstreamChipItem {
+  name: string;
+  isAuto: boolean;
+  tooltip: string;
+}
+
+export interface NoteWorkstreamEditorState {
+  chips: NoteWorkstreamChipItem[];
+  allWorkstreams: string[];
+  onRemoveWorkstream: (ws: string) => void | Promise<void>;
+  onAssignWorkstream: (ws: string) => void | Promise<void>;
+  onClearAll: () => void | Promise<void>;
+  onCreateWorkstream: () => void;
+  onAutoMatchedBlockedToast: () => void;
+}
+
+export interface NoteMainBlockItem {
+  id: string;
+  startTime: string;
+  endTime: string;
+  title: string;
+  isSeries: boolean;
+}
+
+export interface NoteAssociatedBlockItem {
+  id: string;
+  type: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  isSeries: boolean;
+}
+
+export interface NotePlannerBlocksState {
+  ready: boolean;
+  mainBlock: NoteMainBlockItem | null;
+  associatedBlocks: NoteAssociatedBlockItem[];
+  onOpenMainBlock: (id: string, isSeries: boolean) => void;
+  onEditBlock: (id: string) => void;
+  onJumpToPlanner: () => void;
+  onUnlinkBlock: (id: string) => void;
+  onScheduleBlock: () => void;
+}
+
+export interface TodoLinkPickerItem {
+  id: string;
+  title: string;
+  priority: string;
+  quadrant: string;
+  isWip: boolean;
+  isDone: boolean;
+  rawTodo: unknown;
+}
+
+export interface TodoLinkPickerState {
+  top: number;
+  left: number;
+  todos: TodoLinkPickerItem[];
+  onSelectTodo: (rawTodo: unknown) => void;
+  onClose: () => void;
+}
+
+export interface EditorTableToolbarState {
+  top: number;
+  left: number;
+  onAddRowAbove: () => void;
+  onAddRowBelow: () => void;
+  onDeleteRow: () => void;
+  onAddColLeft: () => void;
+  onAddColRight: () => void;
+  onDeleteCol: () => void;
+  onDeleteTable: () => void | Promise<void>;
+}
+
+export interface EditorImageOverlayState {
+  visible: boolean;
+  overlayTop: number;
+  overlayLeft: number;
+  overlayWidth: number;
+  overlayHeight: number;
+  toolbarTop: number;
+  toolbarLeft: number;
+  widthPx: number;
+  quality: string;
+  hasCaption: boolean;
+  onApplyWidth: (width: number) => void;
+  onPresetPercent: (pct: number) => void;
+  onToggleCaption: () => void;
+  onChangeQuality: (quality: string) => void | Promise<void>;
+  onDelete: () => void;
+  onCornerMouseDown: (corner: 'nw' | 'ne' | 'sw' | 'se', clientX: number, clientY: number) => void;
+}
+
+export interface NoteEditorOverlaysBridge {
+  showProgress: (state: NoteEditorProgressState) => void;
+  updateProgress: (message: string | undefined, percent: number | undefined) => void;
+  hideProgress: (id?: string) => void;
+  syncWorkstreamEditor: (state: NoteWorkstreamEditorState | null) => void;
+  syncPlannerBlocks: (state: NotePlannerBlocksState | null) => void;
+  openTodoLinkPicker: (state: TodoLinkPickerState) => void;
+  closeTodoLinkPicker: () => void;
+  isTodoLinkPickerOpen: () => boolean;
+  showTableToolbar: (state: EditorTableToolbarState) => void;
+  hideTableToolbar: () => void;
+  showImageOverlay: (state: EditorImageOverlayState) => void;
+  updateImageOverlay: (patch: Partial<EditorImageOverlayState>) => void;
+  hideImageOverlay: () => void;
 }
 
 export interface TemplatePickerItem {

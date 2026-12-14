@@ -542,3 +542,9 @@ export const ColumnsIcon = (p: IconProps) => (
     <line x1="15" y1="3" x2="15" y2="21" />
   </SvgIcon>
 );
+
+export const MessageSquareIcon = (p: IconProps) => (
+  <SvgIcon size={13} {...p}>
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+  </SvgIcon>
+);

@@ -479,6 +479,10 @@ function handleImageDrop(e) {
 let _tableToolbar = null;
 
 function hideTableToolbar() {
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.hideTableToolbar === 'function') {
+    overlaysBridge.hideTableToolbar();
+  }
   if (_tableToolbar) {
     _tableToolbar.remove();
     _tableToolbar = null;
@@ -488,6 +492,30 @@ function hideTableToolbar() {
 function showTableContextToolbar(cell, table) {
   // If the toolbar is already present, recreate it to ensure fresh references
   hideTableToolbar();
+
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.showTableToolbar === 'function') {
+    const rect = table && typeof table.getBoundingClientRect === 'function'
+      ? table.getBoundingClientRect()
+      : { top: 80, left: 40 };
+    overlaysBridge.showTableToolbar({
+      top: Math.max(8, Math.round(rect.top - 42)),
+      left: Math.max(8, Math.round(rect.left)),
+      onAddRowAbove: () => tableAddRow(cell, 'above'),
+      onAddRowBelow: () => tableAddRow(cell, 'below'),
+      onDeleteRow: () => tableDeleteRow(cell),
+      onAddColLeft: () => tableAddColumn(cell, 'left'),
+      onAddColRight: () => tableAddColumn(cell, 'right'),
+      onDeleteCol: () => tableDeleteColumn(cell),
+      onDeleteTable: async () => {
+        const promptText = (typeof t === 'function' ? t('editor.confirmDeleteTable') : '') || 'Are you sure you want to delete this table?';
+        if (await showConfirmDialog(promptText, { isDanger: true })) {
+          tableDeleteTable(table);
+        }
+      },
+    });
+    return;
+  }
   
   const toolbar = document.createElement('div');
   toolbar.className = 'table-context-toolbar';
@@ -748,6 +776,10 @@ let _imageOverlayRepositionFn = null;
 let _activeImageResizeObserver = null;
 
 function hideImageActiveOverlay() {
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.hideImageOverlay === 'function') {
+    overlaysBridge.hideImageOverlay();
+  }
   if (_activeImageOverlay) {
     _activeImageOverlay.remove();
     _activeImageOverlay = null;
@@ -757,8 +789,8 @@ function hideImageActiveOverlay() {
     _resizeToolbar = null;
   }
   if (_imageOverlayRepositionFn) {
-    window.removeEventListener('resize', _imageOverlayRepositionFn);
-    document.removeEventListener('scroll', _imageOverlayRepositionFn, true);
+    if (typeof window !== 'undefined') window.removeEventListener('resize', _imageOverlayRepositionFn);
+    if (typeof document !== 'undefined') document.removeEventListener('scroll', _imageOverlayRepositionFn, true);
     _imageOverlayRepositionFn = null;
   }
   if (_activeImageResizeObserver) {
@@ -795,7 +827,224 @@ function selectEditorImage(imgEl, editorEl) {
   }
   
   const targetEditor = editorEl || imgEl.closest('#edit-textarea, #edit-summary, [contenteditable="true"]') || document.getElementById('edit-textarea');
-  
+
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.showImageOverlay === 'function') {
+    const getHasCaption = () => Boolean(
+      imgEl.closest('.note-image-figure')?.querySelector('.note-image-caption')?.textContent?.trim() ||
+      imgEl.nextElementSibling?.classList.contains('note-image-caption')
+    );
+
+    const computeCoords = () => {
+      const rect = imgEl.getBoundingClientRect();
+      const scrollX = window.scrollX || document.documentElement.scrollLeft || 0;
+      const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+      const captionEl = imgEl.closest('.note-image-figure')?.querySelector('.note-image-caption')
+        || (imgEl.nextElementSibling?.classList.contains('note-image-caption') ? imgEl.nextElementSibling : null);
+      let bottomY = rect.bottom;
+      if (captionEl && captionEl.getBoundingClientRect) {
+        const capRect = captionEl.getBoundingClientRect();
+        if (capRect.bottom > bottomY) bottomY = capRect.bottom;
+      }
+      const widthPx = parseInt(imgEl.style.width, 10) || Math.round(rect.width) || 600;
+      return {
+        rect,
+        widthPx,
+        overlayTop: rect.top + scrollY,
+        overlayLeft: rect.left + scrollX,
+        overlayWidth: rect.width,
+        overlayHeight: rect.height,
+        toolbarTop: bottomY + scrollY + 8,
+        toolbarLeft: rect.left + scrollX,
+      };
+    };
+
+    const updateReactOverlayPosition = () => {
+      if (!imgEl || !imgEl.isConnected) {
+        hideImageActiveOverlay();
+        return;
+      }
+      const coords = computeCoords();
+      if (coords.rect.width === 0 || coords.rect.height === 0) {
+        if (typeof window !== 'undefined' && window.getComputedStyle && window.getComputedStyle(imgEl).display === 'none') {
+          hideImageActiveOverlay();
+          return;
+        }
+        overlaysBridge.updateImageOverlay({ visible: false });
+        return;
+      }
+      overlaysBridge.updateImageOverlay({
+        visible: true,
+        overlayTop: coords.overlayTop,
+        overlayLeft: coords.overlayLeft,
+        overlayWidth: coords.overlayWidth,
+        overlayHeight: coords.overlayHeight,
+        toolbarTop: coords.toolbarTop,
+        toolbarLeft: coords.toolbarLeft,
+        widthPx: coords.widthPx,
+        quality: imgEl.dataset.quality || 'standard',
+        hasCaption: getHasCaption(),
+      });
+    };
+
+    const applyWidthReact = (w) => {
+      const clamped = Math.max(60, Math.min(1400, parseInt(w, 10) || 600));
+      imgEl.style.width = `${clamped}px`;
+      imgEl.style.maxWidth = '100%';
+      imgEl.style.height = 'auto';
+      const figure = imgEl.closest('.note-image-figure');
+      if (figure) {
+        figure.style.width = `${clamped}px`;
+        figure.style.maxWidth = '100%';
+      }
+      updateReactOverlayPosition();
+      if (targetEditor) {
+        targetEditor.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    };
+
+    const handleDeleteImage = () => {
+      hideImageActiveOverlay();
+      const figure = imgEl.closest('.note-image-figure');
+      if (figure) {
+        figure.remove();
+      } else {
+        imgEl.remove();
+      }
+      if (targetEditor) {
+        targetEditor.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (typeof syncImageStrip === 'function') syncImageStrip();
+    };
+
+    const initial = computeCoords();
+    const initialHidden = initial.rect.width === 0 || initial.rect.height === 0;
+    overlaysBridge.showImageOverlay({
+      visible: !initialHidden,
+      overlayTop: initial.overlayTop,
+      overlayLeft: initial.overlayLeft,
+      overlayWidth: initial.overlayWidth,
+      overlayHeight: initial.overlayHeight,
+      toolbarTop: initial.toolbarTop,
+      toolbarLeft: initial.toolbarLeft,
+      widthPx: initial.widthPx,
+      quality: imgEl.dataset.quality || 'standard',
+      hasCaption: getHasCaption(),
+      onApplyWidth: applyWidthReact,
+      onPresetPercent: (pct) => {
+        const parentW = targetEditor ? targetEditor.getBoundingClientRect().width : 700;
+        const targetW = Math.round((parentW - 20) * (pct / 100));
+        applyWidthReact(targetW);
+      },
+      onToggleCaption: () => {
+        toggleOrFocusImageCaption(imgEl, targetEditor);
+        updateReactOverlayPosition();
+      },
+      onChangeQuality: async (q) => {
+        imgEl.dataset.quality = q;
+        overlaysBridge.updateImageOverlay({ quality: q });
+        if (typeof window !== 'undefined' && window.ImageOptimizer?.compressImage) {
+          try {
+            const newSrc = await window.ImageOptimizer.compressImage(imgEl, q);
+            if (newSrc && (newSrc.startsWith('data:') || newSrc.startsWith('http') || newSrc.startsWith('blob:'))) {
+              imgEl.src = newSrc;
+              const currentAssetPath = imgEl.dataset.assetPath;
+              if (currentAssetPath) {
+                if (typeof _savedAssetPaths !== 'undefined' && _savedAssetPaths) {
+                  _savedAssetPaths.delete(currentAssetPath);
+                }
+                if (typeof _savedAssetDataUrls !== 'undefined' && _savedAssetDataUrls) {
+                  _savedAssetDataUrls.delete(currentAssetPath);
+                }
+              }
+              if (targetEditor) {
+                targetEditor.dispatchEvent(new Event('input', { bubbles: true }));
+              }
+              updateReactOverlayPosition();
+              if (typeof toast === 'function') {
+                toast((typeof t === 'function' ? t('editor.imageQualityApplied') : 'Image quality updated') + ': ' + q);
+              }
+            }
+          } catch (err) {
+            console.warn('Failed to change image quality:', err);
+          }
+        }
+      },
+      onDelete: handleDeleteImage,
+      onCornerMouseDown: (pos, startX, startY) => {
+        const rect = imgEl.getBoundingClientRect();
+        const startWidth = rect.width;
+        const startHeight = rect.height;
+        const onMouseMove = (moveEvent) => {
+          const dx = moveEvent.clientX - startX;
+          const dy = moveEvent.clientY - startY;
+          let newWidth = startWidth;
+          if (pos === 'se') {
+            const scale = Math.abs(dx) >= Math.abs(dy) ? (startWidth + dx) / startWidth : (startHeight + dy) / startHeight;
+            newWidth = startWidth * scale;
+          } else if (pos === 'sw') {
+            const scale = Math.abs(dx) >= Math.abs(dy) ? (startWidth - dx) / startWidth : (startHeight + dy) / startHeight;
+            newWidth = startWidth * scale;
+          } else if (pos === 'ne') {
+            const scale = Math.abs(dx) >= Math.abs(dy) ? (startWidth + dx) / startWidth : (startHeight - dy) / startHeight;
+            newWidth = startWidth * scale;
+          } else if (pos === 'nw') {
+            const scale = Math.abs(dx) >= Math.abs(dy) ? (startWidth - dx) / startWidth : (startHeight - dy) / startHeight;
+            newWidth = startWidth * scale;
+          }
+          const minW = 60;
+          const maxW = Math.max(minW, (targetEditor ? targetEditor.getBoundingClientRect().width : 1200) - 10);
+          newWidth = Math.max(minW, Math.min(maxW, Math.round(newWidth)));
+          imgEl.style.width = `${newWidth}px`;
+          imgEl.style.maxWidth = '100%';
+          imgEl.style.height = 'auto';
+          const figure = imgEl.closest('.note-image-figure');
+          if (figure) {
+            figure.style.width = `${newWidth}px`;
+            figure.style.maxWidth = '100%';
+          }
+          updateReactOverlayPosition();
+        };
+        const onMouseUp = () => {
+          window.removeEventListener('mousemove', onMouseMove);
+          window.removeEventListener('mouseup', onMouseUp);
+          if (targetEditor) {
+            targetEditor.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          if (typeof syncImageStrip === 'function') syncImageStrip();
+        };
+        window.addEventListener('mousemove', onMouseMove);
+        window.addEventListener('mouseup', onMouseUp);
+      },
+    });
+
+    if (!imgEl.complete || imgEl.naturalWidth === 0) {
+      imgEl.addEventListener('load', () => updateReactOverlayPosition(), { once: true });
+      imgEl.addEventListener('error', () => hideImageActiveOverlay(), { once: true });
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+      if (_activeImageResizeObserver) {
+        _activeImageResizeObserver.disconnect();
+      }
+      _activeImageResizeObserver = new ResizeObserver(() => {
+        updateReactOverlayPosition();
+      });
+      _activeImageResizeObserver.observe(imgEl);
+      if (imgEl.parentElement) {
+        _activeImageResizeObserver.observe(imgEl.parentElement);
+      }
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => updateReactOverlayPosition());
+    }
+    setTimeout(() => updateReactOverlayPosition(), 50);
+    setTimeout(() => updateReactOverlayPosition(), 200);
+    _imageOverlayRepositionFn = () => updateReactOverlayPosition();
+    window.addEventListener('resize', _imageOverlayRepositionFn);
+    document.addEventListener('scroll', _imageOverlayRepositionFn, true);
+    return;
+  }
+
   // Create overlay for 4 corners and delete button
   const overlay = document.createElement('div');
   overlay.className = 'editor-img-active-overlay';
