@@ -675,6 +675,52 @@ export interface CollabDetailsState {
   onDeleteEntirely: () => void;
 }
 
+export interface TeamAssignPreviewInfo {
+  teamName: string;
+  memberCount: number;
+  bossLabel: string;
+  hasBoss: boolean;
+}
+
+export interface TeamAssignModalState {
+  cleanName: string;
+  initials: string;
+  colorBg: string;
+  colorText: string;
+  currentTeamName: string;
+  initialTeamId: string;
+  getPreview: (teamId: string) => TeamAssignPreviewInfo;
+  onMountCombobox: (el: HTMLElement, onTeamSelected: (teamId: string) => void) => (() => void) | void;
+  onSave: (teamId: string) => Promise<boolean | void> | boolean | void;
+  onCancel: () => void;
+}
+
+export interface TeamSettingsLeaderOption {
+  value: string;
+  label: string;
+}
+
+export interface TeamSettingsModalState {
+  teamId: string;
+  initialName: string;
+  initialManagerId: string;
+  leaderOptions: TeamSettingsLeaderOption[];
+  onAddColleague: () => Promise<{ newId: string; leaderOptions: TeamSettingsLeaderOption[] } | null>;
+  onSave: (newName: string, newManagerId: string) => Promise<void> | void;
+}
+
+export interface AssociateNoteCandidate {
+  id?: string;
+  title: string;
+  path: string;
+}
+
+export interface AssociateNoteModalState {
+  topicName: string;
+  notes: AssociateNoteCandidate[];
+  onSelectNote: (note: AssociateNoteCandidate) => Promise<void> | void;
+}
+
 export interface CollabOverlaysBridgeApi {
   showAutocomplete: (state: EditorAutocompleteState) => void;
   updateAutocompleteSelection: (selectedIndex: number) => void;
@@ -687,6 +733,12 @@ export interface CollabOverlaysBridgeApi {
   openContextMenu: (state: CollabContextMenuState) => void;
   closeContextMenu: () => void;
   syncCollabDetails: (state: CollabDetailsState | null) => void;
+  openTeamAssignModal: (state: TeamAssignModalState) => void;
+  closeTeamAssignModal: () => void;
+  openTeamSettingsModal: (state: TeamSettingsModalState) => void;
+  closeTeamSettingsModal: () => void;
+  openAssociateNoteModal: (state: AssociateNoteModalState) => void;
+  closeAssociateNoteModal: () => void;
 }
 
 export type DailyReviewNextMode = 'next' | 'confirmNext' | 'commit' | 'syncing' | 'waiting' | 'closing';

@@ -8,12 +8,18 @@ import type {
   EditorAutocompleteState,
 } from '../../types/secretary';
 import {
+  closeAssociateNoteModalStore,
   closeCollabContextMenuStore,
   closeCollabMergeModalStore,
   closeEditorAutocompleteStore,
+  closeTeamAssignModalStore,
+  closeTeamSettingsModalStore,
   hideCollabProgressStore,
+  openAssociateNoteModalStore,
   openCollabContextMenuStore,
   openCollabMergeModalStore,
+  openTeamAssignModalStore,
+  openTeamSettingsModalStore,
   showCollabProgressStore,
   showEditorAutocompleteStore,
   syncCollabDetailsStore,
@@ -22,6 +28,7 @@ import {
   useCollabOverlaysState,
 } from '../../store/collabOverlaysStore';
 import { CheckIcon } from '../ui/Icons';
+import { AssociateNoteModal, TeamAssignModal, TeamSettingsModal } from './CollabModals';
 
 function withFlush(fn: () => void): void {
   try {
@@ -494,9 +501,18 @@ function CollabContextMenuPopup({
  * - #progress-modal-overlay (colleague batch update progress bar)
  * - #collab-merge-modal (global colleague merge modal)
  * - #collab-card-context-menu (colleague card & team group context menus)
+ * - #collab-team-assign-modal, #collab-team-settings-modal, #modal-associate-note
  */
 export function CollabOverlaysHost(): React.ReactElement | null {
-  const { autocomplete, progress, mergeModal, contextMenu } = useCollabOverlaysState();
+  const {
+    autocomplete,
+    progress,
+    mergeModal,
+    contextMenu,
+    teamAssignModal,
+    teamSettingsModal,
+    associateNoteModal,
+  } = useCollabOverlaysState();
 
   useLayoutEffect(() => {
     window.__secretaryCollabOverlaysBridge = {
@@ -513,6 +529,12 @@ export function CollabOverlaysHost(): React.ReactElement | null {
       openContextMenu: (next) => withFlush(() => openCollabContextMenuStore(next)),
       closeContextMenu: () => withFlush(() => closeCollabContextMenuStore()),
       syncCollabDetails: (next) => withFlush(() => syncCollabDetailsStore(next)),
+      openTeamAssignModal: (next) => withFlush(() => openTeamAssignModalStore(next)),
+      closeTeamAssignModal: () => withFlush(() => closeTeamAssignModalStore()),
+      openTeamSettingsModal: (next) => withFlush(() => openTeamSettingsModalStore(next)),
+      closeTeamSettingsModal: () => withFlush(() => closeTeamSettingsModalStore()),
+      openAssociateNoteModal: (next) => withFlush(() => openAssociateNoteModalStore(next)),
+      closeAssociateNoteModal: () => withFlush(() => closeAssociateNoteModalStore()),
     };
 
     return () => {
@@ -520,7 +542,15 @@ export function CollabOverlaysHost(): React.ReactElement | null {
     };
   }, []);
 
-  if (!autocomplete && !progress && !mergeModal && !contextMenu) {
+  if (
+    !autocomplete &&
+    !progress &&
+    !mergeModal &&
+    !contextMenu &&
+    !teamAssignModal &&
+    !teamSettingsModal &&
+    !associateNoteModal
+  ) {
     return null;
   }
 
@@ -539,6 +569,31 @@ export function CollabOverlaysHost(): React.ReactElement | null {
         <CollabContextMenuPopup
           contextMenu={contextMenu}
           onClose={() => withFlush(() => closeCollabContextMenuStore())}
+        />
+      )}
+      {teamAssignModal && (
+        <TeamAssignModal
+          key={teamAssignModal.cleanName}
+          modal={teamAssignModal}
+          onClose={() => {
+            teamAssignModal.onCancel();
+            withFlush(() => closeTeamAssignModalStore());
+          }}
+          onDismissWithoutCancel={() => withFlush(() => closeTeamAssignModalStore())}
+        />
+      )}
+      {teamSettingsModal && (
+        <TeamSettingsModal
+          key={teamSettingsModal.teamId}
+          modal={teamSettingsModal}
+          onClose={() => withFlush(() => closeTeamSettingsModalStore())}
+        />
+      )}
+      {associateNoteModal && (
+        <AssociateNoteModal
+          key={associateNoteModal.topicName}
+          modal={associateNoteModal}
+          onClose={() => withFlush(() => closeAssociateNoteModalStore())}
         />
       )}
     </>,

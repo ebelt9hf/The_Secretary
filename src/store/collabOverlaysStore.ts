@@ -1,10 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import type {
+  AssociateNoteModalState,
   CollabContextMenuState,
   CollabDetailsState,
   CollabMergeModalState,
   CollabProgressState,
   EditorAutocompleteState,
+  TeamAssignModalState,
+  TeamSettingsModalState,
 } from '../types/secretary';
 
 export interface CollabOverlaysState {
@@ -13,6 +16,9 @@ export interface CollabOverlaysState {
   mergeModal: CollabMergeModalState | null;
   contextMenu: CollabContextMenuState | null;
   collabDetails: CollabDetailsState | null;
+  teamAssignModal: TeamAssignModalState | null;
+  teamSettingsModal: TeamSettingsModalState | null;
+  associateNoteModal: AssociateNoteModalState | null;
 }
 
 const DEFAULT_STATE: CollabOverlaysState = {
@@ -21,6 +27,9 @@ const DEFAULT_STATE: CollabOverlaysState = {
   mergeModal: null,
   contextMenu: null,
   collabDetails: null,
+  teamAssignModal: null,
+  teamSettingsModal: null,
+  associateNoteModal: null,
 };
 
 let state: CollabOverlaysState = { ...DEFAULT_STATE };
@@ -101,6 +110,39 @@ export function closeCollabContextMenuStore(): void {
 
 export function syncCollabDetailsStore(next: CollabDetailsState | null): void {
   state = { ...state, collabDetails: next };
+  notify();
+}
+
+export function openTeamAssignModalStore(next: TeamAssignModalState): void {
+  state = { ...state, teamAssignModal: next };
+  notify();
+}
+
+export function closeTeamAssignModalStore(): void {
+  if (!state.teamAssignModal) return;
+  state = { ...state, teamAssignModal: null };
+  notify();
+}
+
+export function openTeamSettingsModalStore(next: TeamSettingsModalState): void {
+  state = { ...state, teamSettingsModal: next };
+  notify();
+}
+
+export function closeTeamSettingsModalStore(): void {
+  if (!state.teamSettingsModal) return;
+  state = { ...state, teamSettingsModal: null };
+  notify();
+}
+
+export function openAssociateNoteModalStore(next: AssociateNoteModalState): void {
+  state = { ...state, associateNoteModal: next };
+  notify();
+}
+
+export function closeAssociateNoteModalStore(): void {
+  if (!state.associateNoteModal) return;
+  state = { ...state, associateNoteModal: null };
   notify();
 }
 

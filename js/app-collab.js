@@ -1792,6 +1792,62 @@ function createTeamCombobox(options = {}) {
 }
 window.createTeamCombobox = createTeamCombobox;
 
+function _getTeamAssignPreviewInfo(teamId) {
+  const team = colleaguesDb.teams.find(t => t.id === teamId);
+  const teamName = team ? getTeamDisplayName(team) : '';
+  const boss = getTeamBossInfo(team);
+  const memberCount = (teamId === 'team-other-bucket' || !teamId)
+    ? colleaguesDb.colleagues.filter(c => c.teamId === 'team-other-bucket' || !c.teamId).length
+    : (colleaguesDb.colleagues.filter(c => c.teamId === teamId).length + (colleaguesDb.me.teamId === teamId ? 1 : 0));
+  return { teamName, memberCount, bossLabel: boss.label, hasBoss: !!boss.hasBoss };
+}
+
+async function _applyTeamAssignment(targetId, newTeamId) {
+  if (targetId === 'me') {
+    colleaguesDb.me.teamId = newTeamId;
+  } else {
+    const colRecord = colleaguesDb.colleagues.find(c => c.id === targetId);
+    if (colRecord) colRecord.teamId = newTeamId;
+  }
+
+  if (newTeamId === 'team-other-bucket') {
+    colleaguesDb.teams.forEach(t => {
+      if (t.managerId === targetId) t.managerId = '';
+    });
+  }
+
+  await saveColleaguesDb();
+  reindexColleaguesDb();
+  if (typeof renderTeamPanel === 'function') renderTeamPanel();
+  if (typeof renderBoard === 'function') renderBoard();
+}
+
+function _mountTeamAssignCombobox(mountEl, currentTeamId, onTeamSelected) {
+  const combobox = createTeamCombobox({
+    currentTeamId,
+    allowCreate: true,
+    onCreateTeam: async () => {
+      const teamName = await showPromptDialog(t('team.newTeamNamePrompt') || "Nom de la nouvelle équipe / New team name:");
+      if (!teamName || !teamName.trim()) return;
+
+      const newTeam = { id: 'team-' + Date.now(), name: teamName.trim(), managerId: '' };
+      colleaguesDb.teams.push(newTeam);
+      await saveColleaguesDb();
+      reindexColleaguesDb();
+      combobox.setValue(newTeam.id);
+      if (typeof onTeamSelected === 'function') onTeamSelected(newTeam.id);
+    },
+    onSelect: (newId) => {
+      if (typeof onTeamSelected === 'function') onTeamSelected(newId);
+    }
+  });
+  if (mountEl) {
+    mountEl.innerHTML = '';
+    mountEl.appendChild(combobox);
+  }
+  return combobox;
+}
+
 function showTeamAssignDialog(colleagueName) {
   return new Promise(async (resolve) => {
     const cleanName = colleagueName.trim();
@@ -1809,6 +1865,36 @@ function showTeamAssignDialog(colleagueName) {
     const rec = colleaguesById.get(targetId);
     let currentTeamId = rec ? rec.teamId : (targetId === 'me' ? (colleaguesDb.me.teamId || 'team-my-own-team') : 'team-other-bucket');
     const color = colorForGroup(cleanName);
+
+    const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+    if (overlaysBridge && typeof overlaysBridge.openTeamAssignModal === 'function') {
+      let settled = false;
+      const settle = (val) => {
+        if (settled) return;
+        settled = true;
+        resolve(val);
+      };
+      overlaysBridge.openTeamAssignModal({
+        cleanName,
+        initials: cleanName.slice(0, 2).toUpperCase(),
+        colorBg: color.bg,
+        colorText: color.text,
+        currentTeamName: getTeamDisplayName(currentTeamId) || t('team.otherColleagues') || 'Other',
+        initialTeamId: currentTeamId,
+        getPreview: (teamId) => _getTeamAssignPreviewInfo(teamId),
+        onMountCombobox: (el, onTeamSelected) => {
+          const combo = _mountTeamAssignCombobox(el, currentTeamId, onTeamSelected);
+          return () => combo.destroy();
+        },
+        onSave: async (selectedTeamId) => {
+          await _applyTeamAssignment(targetId, selectedTeamId);
+          settle(true);
+          return true;
+        },
+        onCancel: () => settle(false),
+      });
+      return;
+    }
 
     // Modal Body with modern styling
     const body = document.createElement('div');
@@ -1840,13 +1926,7 @@ function showTeamAssignDialog(colleagueName) {
     previewBox.style.cssText = 'padding:10px 14px; background:var(--card-bg); border:1px solid var(--card-border); border-radius:8px; font-size:0.82rem; line-height:1.4; display:flex; flex-direction:column; gap:4px;';
 
     const updatePreview = (teamId) => {
-      const team = colleaguesDb.teams.find(t => t.id === teamId);
-      const teamName = team ? getTeamDisplayName(team) : '';
-      const boss = getTeamBossInfo(team);
-      const memberCount = (teamId === 'team-other-bucket' || !teamId)
-        ? colleaguesDb.colleagues.filter(c => c.teamId === 'team-other-bucket' || !c.teamId).length
-        : (colleaguesDb.colleagues.filter(c => c.teamId === teamId).length + (colleaguesDb.me.teamId === teamId ? 1 : 0));
-      
+      const { teamName, memberCount, bossLabel, hasBoss } = _getTeamAssignPreviewInfo(teamId);
       previewBox.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <span style="font-weight:700; color:var(--text); font-size:0.88rem;">👥 ${escH(teamName)}</span>
@@ -1854,32 +1934,16 @@ function showTeamAssignDialog(colleagueName) {
         </div>
         <div style="font-size:0.78rem; color:var(--text-muted); display:flex; align-items:center; gap:4px;">
           <span>👑 ${escH(t('team.bossPrefix', { name: '' }) || 'Boss: ')}</span>
-          <span style="font-weight:600; color:${boss.hasBoss ? 'var(--text)' : 'var(--text-muted)'};">${escH(boss.hasBoss ? boss.label : (t('team.noLeaderAssigned') || 'No leader assigned'))}</span>
+          <span style="font-weight:600; color:${hasBoss ? 'var(--text)' : 'var(--text-muted)'};">${escH(hasBoss ? bossLabel : (t('team.noLeaderAssigned') || 'No leader assigned'))}</span>
         </div>
       `;
     };
 
     let selectedTeamId = currentTeamId;
 
-    const combobox = createTeamCombobox({
-      currentTeamId,
-      allowCreate: true,
-      onCreateTeam: async () => {
-        const teamName = await showPromptDialog(t('team.newTeamNamePrompt') || "Nom de la nouvelle équipe / New team name:");
-        if (!teamName || !teamName.trim()) return;
-
-        const newTeam = { id: 'team-' + Date.now(), name: teamName.trim(), managerId: '' };
-        colleaguesDb.teams.push(newTeam);
-        await saveColleaguesDb();
-        reindexColleaguesDb();
-        selectedTeamId = newTeam.id;
-        combobox.setValue(newTeam.id);
-        updatePreview(newTeam.id);
-      },
-      onSelect: (newId) => {
-        selectedTeamId = newId;
-        updatePreview(newId);
-      }
+    const combobox = _mountTeamAssignCombobox(null, currentTeamId, (newId) => {
+      selectedTeamId = newId;
+      updatePreview(newId);
     });
 
     body.appendChild(combobox);
@@ -1897,25 +1961,8 @@ function showTeamAssignDialog(colleagueName) {
           title: window.t('common.saveTooltip') || 'Save',
           isPrimary: true,
           onClick: async () => {
-            const newTeamId = selectedTeamId;
-            if (targetId === 'me') {
-              colleaguesDb.me.teamId = newTeamId;
-            } else {
-              const colRecord = colleaguesDb.colleagues.find(c => c.id === targetId);
-              if (colRecord) colRecord.teamId = newTeamId;
-            }
-
-            if (newTeamId === 'team-other-bucket') {
-              colleaguesDb.teams.forEach(t => {
-                if (t.managerId === targetId) t.managerId = '';
-              });
-            }
-
-            await saveColleaguesDb();
-            reindexColleaguesDb();
+            await _applyTeamAssignment(targetId, selectedTeamId);
             combobox.destroy();
-            if (typeof renderTeamPanel === 'function') renderTeamPanel();
-            if (typeof renderBoard === 'function') renderBoard();
             return true;
           }
         }
@@ -3534,9 +3581,75 @@ function getTeamManagedBy(nodeId) {
   return null;
 }
 
+function _getTeamSettingsLeaderOptions() {
+  const meTag = t('team.meTab') || 'Me';
+  const options = [
+    { value: '', label: t('team.notDefined') || 'Not set' },
+    { value: 'me', label: `${colleaguesDb.me.label || meTag} (${meTag})` },
+  ];
+  colleaguesDb.colleagues.forEach(c => {
+    options.push({ value: c.id, label: c.label });
+  });
+  return options;
+}
+
+async function _createColleagueQuickForTeam() {
+  const name = await showPromptDialog(t('team.enterColleagueName') || 'Enter the name of the new colleague:');
+  if (!name) return null;
+  const cleanName = name.trim();
+  if (!cleanName) return null;
+
+  const normName = cleanName.toLowerCase();
+  if (colleaguesByNormLabel && colleaguesByNormLabel.has(normName)) {
+    toast(t('team.colleagueAlreadyExists', { name: cleanName }) || `${cleanName} already exists`, true);
+    return null;
+  }
+
+  const id = resolveColleagueId(cleanName, { allowCreate: true });
+  if (!id) return null;
+  toast(t('team.colleagueCreated', { name: cleanName }) || `Colleague ${cleanName} created!`);
+  return { newId: id, leaderOptions: _getTeamSettingsLeaderOptions() };
+}
+
+async function _saveTeamSettingsChanges(team, newName, newManagerId) {
+  if (newName) {
+    team.name = newName;
+  }
+
+  if (newManagerId !== team.managerId) {
+    if (newManagerId) {
+      colleaguesDb.teams.forEach(t => {
+        if (t.id !== team.id && t.managerId === newManagerId) {
+          t.managerId = '';
+        }
+      });
+    }
+    team.managerId = newManagerId;
+  }
+
+  await saveColleaguesDb();
+  reindexColleaguesDb();
+  renderTeamPanel();
+}
+
 function showTeamSettingsModal(teamId) {
   const team = colleaguesDb.teams.find(t => t.id === teamId);
   if (!team) return;
+
+  const resolvedTeamName = getTeamDisplayName(team);
+
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.openTeamSettingsModal === 'function') {
+    overlaysBridge.openTeamSettingsModal({
+      teamId,
+      initialName: resolvedTeamName,
+      initialManagerId: team.managerId || '',
+      leaderOptions: _getTeamSettingsLeaderOptions(),
+      onAddColleague: () => _createColleagueQuickForTeam(),
+      onSave: (newName, newManagerId) => _saveTeamSettingsChanges(team, newName, newManagerId),
+    });
+    return;
+  }
 
   const overlay = document.createElement('div');
   overlay.className = 'dialog-overlay';
@@ -3550,7 +3663,6 @@ function showTeamSettingsModal(teamId) {
   title.className = 'dialog-message';
   title.style.fontWeight = 'bold';
   title.style.marginBottom = '15px';
-  const resolvedTeamName = getTeamDisplayName(team);
   title.textContent = t('team.settingsTitle', { name: resolvedTeamName }) || `Team Settings: ${resolvedTeamName}`;
   box.appendChild(title);
 
@@ -3586,26 +3698,11 @@ function showTeamSettingsModal(teamId) {
 
   const populateOptions = () => {
     select.innerHTML = '';
-    // Option: None
-    const optNone = document.createElement('option');
-    optNone.value = '';
-    optNone.textContent = t('team.notDefined') || 'Not set';
-    if (!team.managerId) optNone.selected = true;
-    select.appendChild(optNone);
-
-    // Option: Me
-    const optMe = document.createElement('option');
-    optMe.value = 'me';
-    optMe.textContent = (colleaguesDb.me.label || (t('team.meTab') || 'Me')) + ' (' + (t('team.meTab') || 'Me') + ')';
-    if (team.managerId === 'me') optMe.selected = true;
-    select.appendChild(optMe);
-
-    // Options: Colleagues
-    colleaguesDb.colleagues.forEach(c => {
+    _getTeamSettingsLeaderOptions().forEach(optData => {
       const opt = document.createElement('option');
-      opt.value = c.id;
-      opt.textContent = c.label;
-      if (team.managerId === c.id) opt.selected = true;
+      opt.value = optData.value;
+      opt.textContent = optData.label;
+      if ((team.managerId || '') === optData.value) opt.selected = true;
       select.appendChild(opt);
     });
   };
@@ -3619,22 +3716,10 @@ function showTeamSettingsModal(teamId) {
   addColleagueBtn.style.padding = '2px 10px';
   addColleagueBtn.title = t('team.addColleague') || 'Add Colleague';
   addColleagueBtn.onclick = async () => {
-    const name = await showPromptDialog(t('team.enterColleagueName') || 'Enter the name of the new colleague:');
-    if (!name) return;
-    const cleanName = name.trim();
-    if (!cleanName) return;
-    
-    const normName = cleanName.toLowerCase();
-    if (colleaguesByNormLabel && colleaguesByNormLabel.has(normName)) {
-      toast(t('team.colleagueAlreadyExists', { name: cleanName }) || `${cleanName} already exists`, true);
-      return;
-    }
-    
-    const id = resolveColleagueId(cleanName, { allowCreate: true });
-    if (id) {
-      toast(t('team.colleagueCreated', { name: cleanName }) || `Colleague ${cleanName} created!`);
+    const res = await _createColleagueQuickForTeam();
+    if (res) {
       populateOptions();
-      select.value = id;
+      select.value = res.newId;
     }
   };
   selectRow.appendChild(addColleagueBtn);
@@ -3657,28 +3742,8 @@ function showTeamSettingsModal(teamId) {
   saveBtn.textContent = t('todo.save') || 'Save';
   saveBtn.title = t('common.saveTooltip') || 'Save';
   saveBtn.onclick = async () => {
-    const newName = nameInput.value.trim();
-    const newManagerId = select.value;
-
-    if (newName) {
-      team.name = newName;
-    }
-
-    if (newManagerId !== team.managerId) {
-      if (newManagerId) {
-        colleaguesDb.teams.forEach(t => {
-          if (t.id !== team.id && t.managerId === newManagerId) {
-            t.managerId = '';
-          }
-        });
-      }
-      team.managerId = newManagerId;
-    }
-
-    await saveColleaguesDb();
-    reindexColleaguesDb();
     overlay.remove();
-    renderTeamPanel();
+    await _saveTeamSettingsChanges(team, nameInput.value.trim(), select.value);
   };
   actions.appendChild(saveBtn);
   box.appendChild(actions);
@@ -8204,11 +8269,34 @@ async function renderWorkstreamDossierPanel(topicName, parentContainer) {
   return renderWorkstreamHeader(topicName, parentContainer);
 }
 
+async function _associateNoteWithWorkstream(topicName, note) {
+  if (!note || typeof getMajorTopicMemory !== 'function') return;
+  const memory = await getMajorTopicMemory(topicName, { skipAutoArchive: true }) || { topicName, associatedNotes: [] };
+  const currentNotes = Array.isArray(memory.associatedNotes) ? memory.associatedNotes : [];
+  if (!currentNotes.some(x => (typeof x === 'string' ? x : x.path) === note.path)) {
+    currentNotes.push({ id: note.id, title: note.title, path: note.path });
+    await saveMajorTopicMemory(topicName, { ...memory, associatedNotes: currentNotes });
+    toast(`${t('common.saved') || 'Note associated with'} "${topicName}"`);
+    const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
+    if (c) renderRegisterView(c);
+  }
+}
+
 function openAssociateNoteModal(topicName) {
+  const notes = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : ((typeof notesManifest !== 'undefined' && Array.isArray(notesManifest)) ? notesManifest : []);
+
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.openAssociateNoteModal === 'function') {
+    overlaysBridge.openAssociateNoteModal({
+      topicName,
+      notes: notes.map(n => ({ id: n.id, title: n.title || '', path: n.path || '' })),
+      onSelectNote: (note) => _associateNoteWithWorkstream(topicName, note),
+    });
+    return;
+  }
+
   const existingModal = document.getElementById('modal-associate-note');
   if (existingModal) existingModal.remove();
-
-  const notes = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : ((typeof notesManifest !== 'undefined' && Array.isArray(notesManifest)) ? notesManifest : []);
 
   const overlay = document.createElement('div');
   overlay.id = 'modal-associate-note';
@@ -8279,17 +8367,7 @@ function openAssociateNoteModal(topicName) {
       `;
       item.addEventListener('click', async () => {
         close();
-        if (typeof getMajorTopicMemory === 'function') {
-          const memory = await getMajorTopicMemory(topicName, { skipAutoArchive: true }) || { topicName, associatedNotes: [] };
-          const currentNotes = Array.isArray(memory.associatedNotes) ? memory.associatedNotes : [];
-          if (!currentNotes.some(x => (typeof x === 'string' ? x : x.path) === n.path)) {
-            currentNotes.push({ id: n.id, title: n.title, path: n.path });
-            await saveMajorTopicMemory(topicName, { ...memory, associatedNotes: currentNotes });
-            toast(`${t('common.saved') || 'Note associated with'} "${topicName}"`);
-            const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-            if (c) renderRegisterView(c);
-          }
-        }
+        await _associateNoteWithWorkstream(topicName, n);
       });
       listEl.appendChild(item);
     });
