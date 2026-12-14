@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 // Load dependencies
 import '../../js/app-idb.js';
 import '../../js/app-storage.js';
-import '../../js/app-bridge.js';
+import '../../js/app-platform.js';
 import '../../js/app-sync-worker.js';
 import '../../js/app-sync-pipeline.js';
 import '../../js/app-calendar-sync.js';

@@ -144,7 +144,7 @@ describe('Windows 11 Platform Integration & DWM Ergonomics (electron/window-util
       document.documentElement.style.cssText = '';
 
       loadScriptsIntoGlobal([
-        'js/app-bridge.js'
+        'js/app-platform.js'
       ]);
     });
 
@@ -275,7 +275,7 @@ describe('Windows 11 Platform Integration & DWM Ergonomics (electron/window-util
 
       loadScriptsIntoGlobal([
         'js/app-notes.js',
-        'js/app-bridge.js'
+        'js/app-platform.js'
       ]);
       if (typeof syncMetadataIndexes === 'function') {
         syncMetadataIndexes();

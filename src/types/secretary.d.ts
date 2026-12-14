@@ -1879,9 +1879,22 @@ declare global {
     getAppLocale?: (lang?: string) => string;
     AppBridge?: {
       isElectron?: boolean;
+      isMac?: boolean;
+      isWin?: boolean;
+      isLinux?: boolean;
       windowControls?: {
+        minimize?: () => void;
+        maximize?: () => void;
+        unmaximize?: () => void;
+        hide?: () => void;
         toggleMaximize?: () => void;
-        close?: () => void;
+        close?: () => void | Promise<boolean>;
+        isMaximized?: () => Promise<boolean>;
+        onMaximizeChange?: (cb: (isMax: boolean) => void) => (() => void) | void;
+        onFullscreenChange?: (cb: (isFullscreen: boolean) => void) => (() => void) | void;
+        getSystemAccentColor?: () => Promise<string | null>;
+        onSystemAccentColorChanged?: (cb: (color: string) => void) => (() => void) | void;
+        setProgressBar?: (progress: number, options?: unknown) => void;
       };
       notifications?: {
         show: (title: string, opts?: { body?: string }) => void;

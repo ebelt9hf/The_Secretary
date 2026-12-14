@@ -25,7 +25,7 @@ describe('Electron AI Agent Window & Upward Flashing (app-chat.js & app-bridge.j
     `;
 
     loadScriptsIntoGlobal([
-      'js/app-bridge.js',
+      'js/app-platform.js',
       'js/app-chat.js'
     ]);
   });

@@ -13,7 +13,7 @@ describe('App Close Dialog & Sync Progress Engine (app-init.js)', () => {
       'js/app-i18n.js',
       'js/app-utils.js',
       'js/app-state.js',
-      'js/app-bridge.js',
+      'js/app-platform.js',
       'js/app-init.js'
     ]);
   });

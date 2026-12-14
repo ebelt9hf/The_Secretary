@@ -22,7 +22,7 @@ describe('Secretary Agent Window Topbar OS Configuration', () => {
     globalThis.escA = (s) => String(s || '');
 
     loadScriptsIntoGlobal([
-      'js/app-bridge.js',
+      'js/app-platform.js',
       'js/app-chat.js'
     ]);
   });

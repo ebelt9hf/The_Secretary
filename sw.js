@@ -24,7 +24,7 @@ const PRECACHE_ASSETS = [
   './css/app-chat.css',
   './js/translations.js',
   './js/app-utils.js',
-  './js/app-bridge.js',
+  './js/app-platform.js',
   './js/app-pwa.js',
   './js/vendor/turndown.js',
   './js/vendor/turndown-plugin-gfm.js'

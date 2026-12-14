@@ -19,7 +19,7 @@ describe('Secretary Companion Window & Resizable Side Panels', () => {
     `;
 
     loadScriptsIntoGlobal([
-      'js/app-bridge.js',
+      'js/app-platform.js',
       'js/app-chat.js'
     ]);
   });

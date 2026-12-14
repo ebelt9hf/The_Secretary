@@ -9,7 +9,7 @@ describe('AppBridge Notifications & Planner Reminders', () => {
 
     loadScriptsIntoGlobal([
       'js/app-utils.js',
-      'js/app-bridge.js',
+      'js/app-platform.js',
       'js/app-planner.js'
     ]);
   });

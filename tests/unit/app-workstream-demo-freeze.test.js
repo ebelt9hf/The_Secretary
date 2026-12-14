@@ -104,7 +104,7 @@ describe('Workstream / Decisions Tab Freeze & Demo Mode', () => {
         'js/app-utils.js',
         'js/translations.js',
         'js/app-i18n.js',
-        'js/app-bridge.js',
+        'js/app-platform.js',
         'js/app-fs.js',
         'js/app-storage.js',
         'js/app-init.js'

@@ -14,7 +14,7 @@ describe('Progressive Web App (PWA) Implementation (tests/unit/app-pwa.test.js)'
     globalThis.showToast = vi.fn();
 
     loadScriptsIntoGlobal([
-      'js/app-bridge.js',
+      'js/app-platform.js',
       'js/app-pwa.js'
     ]);
   });

@@ -1,4 +1,4 @@
-// ── Secretary: Platform & Application Bridge (Electron + Browser Dual-Mode) ──
+// ── Secretary: Platform & Application Runtime (Electron + Browser Dual-Mode) ──
 
 (function(global) {
   'use strict';
@@ -789,10 +789,15 @@
   try {
     AppBridge.noteWindow.init();
     if (typeof window !== 'undefined') {
+      const initLegacyWindowManager = () => {
+        if (!global.__SECRETARY_REACT_MOUNTED__) {
+          AppBridge.windowManager.init();
+        }
+      };
       if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => AppBridge.windowManager.init());
+        document.addEventListener('DOMContentLoaded', initLegacyWindowManager);
       } else {
-        AppBridge.windowManager.init();
+        initLegacyWindowManager();
       }
 
       const handleUnload = () => {

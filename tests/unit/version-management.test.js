@@ -103,7 +103,7 @@ describe('Version Management and Main Branch Parity', () => {
         'js/app-utils.js',
         'js/app-fs.js',
         'js/app-state.js',
-        'js/app-bridge.js',
+        'js/app-platform.js',
         'js/app-init.js'
       ]);
 

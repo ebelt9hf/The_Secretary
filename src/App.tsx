@@ -1,4 +1,5 @@
 import React from 'react';
+import { useWindowManager } from './hooks/useWindowManager';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastContainer } from './components/ToastContainer';
 import { SystemDialogHost } from './components/SystemDialogHost';
@@ -43,6 +44,8 @@ import { AccountModals } from './components/modals/AccountModals';
  * Root shell for migrated React modules in Secretary.
  */
 export function App(): React.ReactElement {
+  useWindowManager();
+
   return (
     <ErrorBoundary name="AppRoot">
       <ConnectScreen />

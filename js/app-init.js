@@ -1,6 +1,6 @@
 (function initElectronEnvironment() {
   const applyEnv = () => {
-    if (window.AppBridge?.windowManager) {
+    if (!window.__SECRETARY_REACT_MOUNTED__ && window.AppBridge?.windowManager) {
       window.AppBridge.windowManager.init();
     }
   };

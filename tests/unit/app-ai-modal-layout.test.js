@@ -27,7 +27,7 @@ describe('AI Modal Layout & Left Bar Hidden When Not Setup', () => {
       'js/translations.js',
       'js/app-i18n.js',
       'js/app-utils.js',
-      'js/app-bridge.js',
+      'js/app-platform.js',
       'js/app-chat.js'
     ]);
   });

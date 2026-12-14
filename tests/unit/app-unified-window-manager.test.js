@@ -22,7 +22,7 @@ describe('Unified Window Manager and Topbar Across All Windows', () => {
     loadScriptsIntoGlobal([
       'js/translations.js',
       'js/app-i18n.js',
-      'js/app-bridge.js',
+      'js/app-platform.js',
       'js/app-init.js'
     ]);
   });

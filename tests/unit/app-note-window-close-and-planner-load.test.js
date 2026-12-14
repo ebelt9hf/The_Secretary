@@ -22,7 +22,7 @@ describe('Note Window Close Button & Planner Loading State', () => {
       'js/app-fs.js',
       'js/app-state.js',
       'js/app-notes.js',
-      'js/app-bridge.js',
+      'js/app-platform.js',
       'js/app-overlay.js',
       'js/app-planner.js',
       'js/app-init.js'
