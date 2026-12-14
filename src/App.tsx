@@ -10,6 +10,7 @@ import { PlannerDialogsHost } from './components/PlannerDialogsHost';
 import { PlannerContextMenu } from './components/PlannerContextMenu';
 import { CollabOverlaysHost } from './components/collab/CollabOverlaysHost';
 import { BoardOverlaysHost } from './components/board/BoardOverlaysHost';
+import { TodosOverlaysHost } from './components/board/TodosOverlaysHost';
 import { QuickStashModal } from './components/QuickStashModal';
 import { KnowledgeGraphModal } from './components/KnowledgeGraphModal';
 import { TrashBinModal } from './components/TrashBinModal';
@@ -83,6 +84,7 @@ export function App(): React.ReactElement {
       <PlannerContextMenu />
       <CollabOverlaysHost />
       <BoardOverlaysHost />
+      <TodosOverlaysHost />
       <QuickStashModal />
       <KnowledgeGraphModal />
       <TrashBinModal />

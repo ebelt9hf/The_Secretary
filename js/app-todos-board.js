@@ -523,7 +523,7 @@ function renderTodosBoard() {
     `;
   }
 
-  board.innerHTML = `
+  const todosBoardHtml = `
     <div class="eisenhower-container">
       <div class="eisenhower-header-toolbar">
         <div class="eisenhower-toolbar-title" style="font-weight:700;font-size:1.05rem;display:flex;align-items:center;gap:6px;">
@@ -701,6 +701,20 @@ function renderTodosBoard() {
       ${doneLaneHtml}
       ${renderDelegatedTasksGanttHtml()}
     </div>`;
+
+  if (
+    typeof window !== 'undefined' &&
+    window.__secretaryWorkspaceBoardBridge &&
+    typeof window.__secretaryWorkspaceBoardBridge.syncTodosBoard === 'function' &&
+    board.id === 'todos-board-slot'
+  ) {
+    window.__secretaryWorkspaceBoardBridge.syncTodosBoard({
+      html: todosBoardHtml,
+      renderKey: Date.now(),
+    });
+  } else {
+    board.innerHTML = todosBoardHtml;
+  }
 
   const canvasEl = document.getElementById('eisenhower-map-canvas');
   if (canvasEl) {
@@ -954,6 +968,9 @@ window.assignTodoToDirectReport = async function(todoId, directReportId) {
 };
 
 function closeTodoContextMenu() {
+  if (typeof window !== 'undefined') {
+    window.__secretaryTodosOverlaysBridge?.closeContextMenu?.();
+  }
   if (typeof document === 'undefined' || !document) return;
   if (todoContextMenuHandlers?.close) document.removeEventListener('click', todoContextMenuHandlers.close);
   if (todoContextMenuHandlers?.esc) document.removeEventListener('keydown', todoContextMenuHandlers.esc);
@@ -971,6 +988,124 @@ function showTodoCardContextMenu(e, todoId) {
   if (!todo) return false;
 
   closeTodoContextMenu();
+
+  if (window.__secretaryTodosOverlaysBridge && typeof window.__secretaryTodosOverlaysBridge.openContextMenu === 'function') {
+    const directs = typeof getColleagueDirects === 'function' ? getColleagueDirects('me') : [];
+    const isWontDo = todo.status === 'wont_do' || (typeof isTodoWontDo === 'function' && isTodoWontDo(todo));
+    const items = [
+      {
+        id: 'edit',
+        icon: 'edit',
+        text: t('todo.editTodo') || 'Edit Todo',
+        tooltip: t('todo.editTodoTooltip'),
+        onClick: async () => openTodoOverlayInEditMode(todoId),
+      },
+      {
+        id: 'schedule-work',
+        icon: 'calendar',
+        text: t('todo.scheduleWorkSession') || 'Schedule Work Session',
+        tooltip: t('todo.scheduleWorkSession'),
+        onClick: async () => {
+          const cleanTitle = typeof getCleanTaskTitle === 'function' ? getCleanTaskTitle(todo) : (todo.title || todoId);
+          if (typeof quickScheduleTodo === 'function') quickScheduleTodo(todoId, cleanTitle);
+          else if (typeof openPlanEventModal === 'function') openPlanEventModal({ type: 'todo', title: cleanTitle, todoId });
+        },
+      },
+      {
+        id: 'schedule-sync',
+        icon: 'users',
+        text: t('todo.scheduleSyncCall') || 'Schedule Sync / Call',
+        tooltip: t('todo.scheduleSyncCall'),
+        onClick: async () => {
+          const cleanTitle = typeof getCleanTaskTitle === 'function' ? getCleanTaskTitle(todo) : (todo.title || todoId);
+          if (typeof openPlanEventModal === 'function') {
+            openPlanEventModal({
+              type: 'sync',
+              title: `Sync: ${cleanTitle}`,
+              todoId: todo.id,
+              linkedTodoIds: [todo.id],
+              withWhom: todo.askedBy || todo.owner || ''
+            });
+          }
+        },
+      },
+    ];
+    if (directs.length > 0 && todo.priority !== 'Done') {
+      directs.forEach(d => {
+        items.push({
+          id: `assign-${d.id}`,
+          icon: 'user',
+          text: `${t('todo.assignToDirectReport') || 'Assign'}: ${d.label || d.id}`,
+          tooltip: t('todo.assignToDirectReportTooltip') || t('todo.assignToDirectReport'),
+          onClick: async () => assignTodoToDirectReport(todo.id, d.id),
+        });
+      });
+    }
+    items.push({
+      id: 'star',
+      icon: 'star',
+      text: t('todo.starPriority') || 'High Priority Star',
+      tooltip: t('todo.starPriority') || 'High Priority Star',
+      onClick: async () => toggleTodoHighPriority(todoId),
+    });
+    if (todo.assignmentStatus === 'pending_communication') {
+      items.push({
+        id: 'confirm-comm',
+        icon: 'bell',
+        text: t('todo.confirmCommunicated') || 'Confirm Communicated',
+        tooltip: t('todo.confirmCommunicated'),
+        onClick: async () => confirmTodoAssignment(todoId),
+      });
+    }
+    if (todo.priority !== 'Done') {
+      items.push({
+        id: 'wip',
+        icon: 'clock',
+        text: todo.status === 'WIP' ? (t('todo.clearInProgress') || 'Clear In Progress') : (t('todo.markInProgress') || 'Mark In Progress'),
+        tooltip: t('todo.toggleInProgressTooltip'),
+        onClick: async () => toggleTodoWipById(todoId),
+      });
+      items.push({
+        id: 'wont-do',
+        icon: 'ban',
+        text: isWontDo ? (t('todo.clearWontDo') || "Clear Won't Do") : (t('todo.markWontDo') || "Won't Do"),
+        tooltip: t('todo.markWontDoTooltip') || "Mark this task as won't do",
+        onClick: async () => setTodoQuickStatus(todoId, isWontDo ? 'pending' : 'wont_do'),
+      });
+    }
+    if (todo.priority === 'Done') {
+      const quad = getTodoQuadrant(todo);
+      items.push({
+        id: 'reopen',
+        icon: 'undo',
+        text: `${t('todo.reopenAs') || 'Reopen in'} ${quad}`,
+        tooltip: t('todo.reopenAsTooltip'),
+        onClick: async () => reopenTodoById(todoId, todo.originalPriority || 'Medium'),
+      });
+    } else {
+      items.push({
+        id: 'done',
+        icon: 'check',
+        text: t('todo.setDone') || 'Set Done',
+        tooltip: t('todo.setDoneTooltip'),
+        onClick: async () => setTodoDoneById(todoId),
+      });
+    }
+    items.push({
+      id: 'delete',
+      icon: 'trash',
+      text: t('todo.delete') || 'Delete',
+      tooltip: t('todo.deleteTooltip'),
+      danger: true,
+      onClick: async () => deleteTodoById(todoId),
+    });
+    window.__secretaryTodosOverlaysBridge.openContextMenu({
+      pageX: e.pageX,
+      pageY: e.pageY,
+      items,
+    });
+    return false;
+  }
 
   const menu = document.createElement('div');
   menu.className = 'note-card-context-menu todo-card-context-menu';
@@ -3906,6 +4041,9 @@ window.pushTodoTo1on1 = pushTodoTo1on1;
 let _quickUpdatePopoverEl = null;
 
 function closeQuickUpdatePopover() {
+  if (typeof window !== 'undefined') {
+    window.__secretaryTodosOverlaysBridge?.closeQuickUpdate?.();
+  }
   if (_quickUpdatePopoverEl) {
     _quickUpdatePopoverEl.remove();
     _quickUpdatePopoverEl = null;
@@ -3920,6 +4058,16 @@ function openQuickUpdatePopover(todoId, event) {
   if (!todo) return;
 
   const todayStr = new Date().toISOString().slice(0, 10);
+  if (window.__secretaryTodosOverlaysBridge && typeof window.__secretaryTodosOverlaysBridge.openQuickUpdate === 'function') {
+    window.__secretaryTodosOverlaysBridge.openQuickUpdate({
+      todoId: todo.id,
+      defaultDate: todayStr,
+      clientX: event?.clientX ?? 120,
+      clientY: event?.clientY ?? 120,
+      onSave: (id) => saveQuickUpdateFromPopover(id),
+    });
+    return;
+  }
   const popover = document.createElement('div');
   popover.className = 'quick-update-popover';
   popover.style.cssText = `
@@ -5694,6 +5842,24 @@ function openQuadrantDetailOverlay(qKey) {
     return xa - xb;
   });
 
+  let accRank = 1;
+  const cardsHtml = items.map(todo => renderTodoCard(todo, accRank++)).join('');
+
+  if (window.__secretaryTodosOverlaysBridge && typeof window.__secretaryTodosOverlaysBridge.openQuadrantOverlay === 'function') {
+    window.__secretaryTodosOverlaysBridge.openQuadrantOverlay({
+      qKey,
+      color: meta.color,
+      actionTitle: meta.actionTitle,
+      count: items.length,
+      cardsHtml,
+      onCreateInQuadrant: (key) => {
+        closeQuadrantDetailOverlay();
+        showNewTodoInQuadrant(key);
+      },
+    });
+    return;
+  }
+
   let overlay = document.getElementById('eisenhower-quadrant-overlay');
   if (!overlay) {
     overlay = document.createElement('div');
@@ -5704,8 +5870,6 @@ function openQuadrantDetailOverlay(qKey) {
 
   overlay.setAttribute('data-user-opened', 'true');
 
-  let accRank = 1;
-  const cardsHtml = items.map(todo => renderTodoCard(todo, accRank++)).join('');
   const tasksLabel = t('todo.tasks') || 'tâches';
 
   overlay.innerHTML = `
@@ -5743,8 +5907,11 @@ function openQuadrantDetailOverlay(qKey) {
 }
 
 function closeQuadrantDetailOverlay() {
+  if (typeof window !== 'undefined') {
+    window.__secretaryTodosOverlaysBridge?.closeQuadrantOverlay?.();
+  }
   const overlay = document.getElementById('eisenhower-quadrant-overlay');
-  if (overlay) {
+  if (overlay && overlay.getAttribute('data-react-quadrant-overlay') !== 'true') {
     overlay.removeAttribute('data-user-opened');
     overlay.classList.remove('visible');
     overlay.style.display = 'none';

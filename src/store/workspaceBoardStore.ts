@@ -1,14 +1,20 @@
 import { useSyncExternalStore } from 'react';
-import type { NotesBoardViewState, WorkspaceBoardMode } from '../types/secretary';
+import type {
+  NotesBoardViewState,
+  TodosBoardViewState,
+  WorkspaceBoardMode,
+} from '../types/secretary';
 
 export interface WorkspaceBoardStoreState {
   mode: WorkspaceBoardMode;
   notesBoard: NotesBoardViewState | null;
+  todosBoard: TodosBoardViewState | null;
 }
 
 let state: WorkspaceBoardStoreState = {
   mode: 'notes',
   notesBoard: null,
+  todosBoard: null,
 };
 
 const listeners = new Set<() => void>();
@@ -35,10 +41,20 @@ export function syncNotesBoardStore(notesBoard: NotesBoardViewState | null): voi
   notify();
 }
 
+export function syncTodosBoardStore(todosBoard: TodosBoardViewState | null): void {
+  state = {
+    ...state,
+    mode: 'todos',
+    todosBoard,
+  };
+  notify();
+}
+
 export function resetWorkspaceBoardStore(): void {
   state = {
     mode: 'notes',
     notesBoard: null,
+    todosBoard: null,
   };
   notify();
 }

@@ -1319,10 +1319,70 @@ export type NotesBoardViewState =
       html: string;
     };
 
+export interface TodosBoardViewState {
+  html: string;
+  renderKey: number;
+}
+
 export interface WorkspaceBoardBridgeApi {
   setMode: (mode: WorkspaceBoardMode) => HTMLElement | null;
   getHost: (mode: WorkspaceBoardMode) => HTMLElement | null;
   syncNotesBoard: (state: NotesBoardViewState | null) => HTMLElement | null;
+  syncTodosBoard: (state: TodosBoardViewState | null) => HTMLElement | null;
+}
+
+export type TodoContextMenuIcon =
+  | 'edit'
+  | 'calendar'
+  | 'users'
+  | 'user'
+  | 'star'
+  | 'bell'
+  | 'clock'
+  | 'ban'
+  | 'undo'
+  | 'check'
+  | 'trash';
+
+export interface TodoContextMenuItem {
+  id: string;
+  icon: TodoContextMenuIcon;
+  text: string;
+  tooltip: string;
+  danger?: boolean;
+  onClick: () => Promise<void> | void;
+}
+
+export interface TodoContextMenuState {
+  pageX: number;
+  pageY: number;
+  items: TodoContextMenuItem[];
+}
+
+export interface TodoQuickUpdatePopoverState {
+  todoId: string;
+  defaultDate: string;
+  clientX: number;
+  clientY: number;
+  onSave: (todoId: string) => Promise<void> | void;
+}
+
+export interface TodoQuadrantOverlayState {
+  qKey: string;
+  color: string;
+  actionTitle: string;
+  count: number;
+  cardsHtml: string;
+  onCreateInQuadrant: (qKey: string) => void;
+}
+
+export interface TodosOverlaysBridgeApi {
+  openContextMenu: (state: TodoContextMenuState) => void;
+  closeContextMenu: () => void;
+  openQuickUpdate: (state: TodoQuickUpdatePopoverState) => void;
+  closeQuickUpdate: () => void;
+  openQuadrantOverlay: (state: TodoQuadrantOverlayState) => void;
+  closeQuadrantOverlay: () => void;
 }
 
 export type ChatPanelMode = 'onboarding' | 'active';
@@ -2401,6 +2461,7 @@ declare global {
     selectAutocompleteItem?: (idx: number) => void;
     __secretaryCollabOverlaysBridge?: CollabOverlaysBridgeApi;
     __secretaryBoardOverlaysBridge?: BoardOverlaysBridgeApi;
+    __secretaryTodosOverlaysBridge?: TodosOverlaysBridgeApi;
     __secretaryInlineCorrectionMenuBridge?: InlineCorrectionMenuBridgeApi;
   }
 }

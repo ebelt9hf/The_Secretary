@@ -2,10 +2,16 @@ import React, { useLayoutEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { PortalSlot } from './PortalSlot';
 import { NotesBoardView } from './board/NotesBoardView';
-import type { NotesBoardViewState, WorkspaceBoardMode } from '../types/secretary';
+import { TodosBoardView } from './board/TodosBoardView';
+import type {
+  NotesBoardViewState,
+  TodosBoardViewState,
+  WorkspaceBoardMode,
+} from '../types/secretary';
 import {
   setWorkspaceBoardModeStore,
   syncNotesBoardStore,
+  syncTodosBoardStore,
   useWorkspaceBoardState,
 } from '../store/workspaceBoardStore';
 
@@ -40,10 +46,26 @@ function syncNotesBoardWithFlush(next: NotesBoardViewState | null): HTMLElement 
   return getBoardSlotHost('notes');
 }
 
+function syncTodosBoardWithFlush(next: TodosBoardViewState | null): HTMLElement | null {
+  const host = getBoardSlotHost('todos');
+  if (host && host.getAttribute('data-react-todos-populated') !== 'true') {
+    host.innerHTML = '';
+    host.setAttribute('data-react-todos-populated', 'true');
+  }
+  try {
+    flushSync(() => {
+      syncTodosBoardStore(next);
+    });
+  } catch {
+    syncTodosBoardStore(next);
+  }
+  return getBoardSlotHost('todos');
+}
+
 /**
  * React Workspace Board Host portaling into #swimlane-board.
- * Renders React NotesBoardView inside #notes-board-slot while keeping
- * #todos-board-slot as an isolated sibling host until Todos board migrates.
+ * Renders React NotesBoardView inside #notes-board-slot and TodosBoardView
+ * inside #todos-board-slot across isolated sibling slots.
  */
 export function WorkspaceBoardHost(): React.ReactElement {
   const boardState = useWorkspaceBoardState();
@@ -54,6 +76,7 @@ export function WorkspaceBoardHost(): React.ReactElement {
       setMode: setModeWithFlush,
       getHost: getBoardSlotHost,
       syncNotesBoard: syncNotesBoardWithFlush,
+      syncTodosBoard: syncTodosBoardWithFlush,
     };
 
     return () => {
@@ -89,7 +112,9 @@ export function WorkspaceBoardHost(): React.ReactElement {
             gap: '0.6rem',
             width: '100%',
           }}
-        />
+        >
+          {boardState.todosBoard ? <TodosBoardView state={boardState.todosBoard} /> : null}
+        </div>
       </>
     </PortalSlot>
   );
