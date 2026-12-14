@@ -483,3 +483,16 @@ export const GitBranchIcon = (p: IconProps) => (
     <path d="M18 9a9 9 0 0 1-9 9" />
   </SvgIcon>
 );
+
+export const CrownIcon = (p: IconProps) => (
+  <SvgIcon size={14} {...p}>
+    <path d="M2 18h20v2H2z" />
+    <path d="M3 16L2 7l5 4 5-7 5 7 5-4-1 9H3z" />
+  </SvgIcon>
+);
+
+export const StarIcon = (p: IconProps) => (
+  <SvgIcon size={13} {...p}>
+    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+  </SvgIcon>
+);

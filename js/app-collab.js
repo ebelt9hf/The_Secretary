@@ -3243,7 +3243,223 @@ function saveOrgState() {
 let orgSearchQuery = '';
 let orgCollapsedNodes = new Set();
 
+function _buildOrgNodeCardData(nodeId) {
+  const isMe = nodeId === 'me';
+  const isVirtualManager = typeof nodeId === 'string' && nodeId.startsWith('virtual-manager-');
+  if (isVirtualManager) {
+    const teamId = nodeId.substring('virtual-manager-'.length);
+    const team = colleaguesDb.teams.find(t => t.id === teamId);
+    const teamName = getTeamDisplayName(team);
+    return {
+      id: nodeId,
+      isMe: false,
+      isVirtualManager: true,
+      virtualTeamId: teamId,
+      virtualTeamName: teamName,
+      label: teamName,
+      avatarBg: 'var(--card-border)',
+      avatarText: 'var(--text-muted)',
+      tags: [],
+      badgeKind: null,
+      displayTeamName: '',
+    };
+  }
+
+  const rec = colleaguesById.get(nodeId);
+  const label = isMe ? colleaguesDb.me.label : (rec ? rec.label : nodeId);
+  const color = colorForGroup(label);
+  const teamId = isMe ? colleaguesDb.me.teamId : (rec ? rec.teamId : '');
+  const team = colleaguesDb.teams.find(t => t.id === teamId);
+  const displayTeamName = getTeamDisplayName(team);
+  const tags = typeof getCollaboratorLabels === 'function' ? getCollaboratorLabels(label) : [];
+
+  const managerChain = getColleagueManagerChain('me');
+  const chainIndex = managerChain.indexOf(nodeId);
+  const manages = colleaguesDb.teams.filter(t => t.managerId === nodeId);
+  const isTopBoss = manages.length > 0 && getColleagueManagerId(nodeId) === '';
+
+  let badgeKind = null;
+  let directorLevel;
+  if (isTopBoss) {
+    badgeKind = 'topBoss';
+  } else if (chainIndex === 0) {
+    badgeKind = 'manager';
+  } else if (chainIndex > 0) {
+    badgeKind = 'director';
+    directorLevel = chainIndex + 1;
+  } else if (manages.length > 0) {
+    badgeKind = 'otherManager';
+  }
+
+  return {
+    id: nodeId,
+    isMe,
+    isVirtualManager: false,
+    label,
+    avatarBg: color.bg,
+    avatarText: color.text,
+    tags,
+    badgeKind,
+    directorLevel,
+    displayTeamName,
+  };
+}
+
+function _buildOrgTreeNodeData(nodeId, visited = new Set(), globalRendered = null) {
+  if (!nodeId || visited.has(nodeId)) return null;
+  if (globalRendered && globalRendered.has(nodeId)) return null;
+  visited.add(nodeId);
+  if (globalRendered) globalRendered.add(nodeId);
+
+  const isMe = nodeId === 'me';
+  const isVirtualManager = typeof nodeId === 'string' && nodeId.startsWith('virtual-manager-');
+  const rec = colleaguesById.get(nodeId);
+  if (!rec && !isMe && !isVirtualManager) return null;
+
+  const managedTeamRaw = getTeamManagedBy(nodeId);
+  const managedTeam = managedTeamRaw
+    ? {
+        id: managedTeamRaw.id,
+        displayName: getTeamDisplayName(managedTeamRaw),
+        leaderLabel: isMe ? (colleaguesDb.me.label || (t('team.meTab') || 'Me')) : (rec ? rec.label : ''),
+      }
+    : null;
+
+  const directs = getColleagueDirects(nodeId);
+  const isCollapsed = orgCollapsedNodes.has(nodeId);
+  const children = [];
+
+  if (!isCollapsed && directs.length > 0) {
+    directs.forEach(child => {
+      if (visited.has(child.id) || (globalRendered && globalRendered.has(child.id))) return;
+      const childTree = _buildOrgTreeNodeData(child.id, visited, globalRendered);
+      if (childTree) children.push(childTree);
+    });
+  }
+
+  return {
+    nodeId,
+    card: _buildOrgNodeCardData(nodeId),
+    managedTeam,
+    hasDirects: directs.length > 0,
+    isCollapsed,
+    children,
+  };
+}
+
+function _buildOrgViewState(container) {
+  const cleanMeName = (colleaguesDb && colleaguesDb.me) ? (colleaguesDb.me.label || (t('team.meTab') || 'Me')) : (t('team.meTab') || 'Me');
+  const globalRenderedIds = new Set();
+  const mainRootId = getUltimateManagerId('me');
+
+  const allRoots = new Set();
+  if (mainRootId) allRoots.add(mainRootId);
+
+  colleaguesDb.teams.forEach(t => {
+    if (t.id === 'team-other-bucket') return;
+    const managerId = t.managerId || ('virtual-manager-' + t.id);
+    const rootId = getUltimateManagerId(managerId);
+    if (rootId) {
+      allRoots.add(rootId);
+    }
+  });
+
+  const rootList = Array.from(allRoots);
+  rootList.sort((a, b) => {
+    if (a === mainRootId) return -1;
+    if (b === mainRootId) return 1;
+    const aDirects = getColleagueDirects(a).length;
+    const bDirects = getColleagueDirects(b).length;
+    return bDirects - aDirects;
+  });
+
+  const roots = [];
+  rootList.forEach(rootId => {
+    if (globalRenderedIds.has(rootId)) return;
+    const treeNode = _buildOrgTreeNodeData(rootId, new Set(), globalRenderedIds);
+    if (treeNode) roots.push(treeNode);
+  });
+
+  const unassignedColleagues = colleaguesDb.colleagues.filter(c => c.teamId === 'team-other-bucket' || !c.teamId);
+  const unassigned = unassignedColleagues.length > 0
+    ? {
+        count: unassignedColleagues.length,
+        isCollapsed: orgCollapsedNodes.has('__unassigned__'),
+        colleagues: unassignedColleagues.map(c => _buildOrgNodeCardData(c.id)),
+      }
+    : null;
+
+  return {
+    cleanMeName,
+    searchQuery: orgSearchQuery,
+    zoomLevel: orgZoomLevel,
+    scrollLeft: orgScrollLeft,
+    scrollTop: orgScrollTop,
+    hasStoredScrollPosition: orgHasStoredScrollPosition,
+    roots,
+    unassigned,
+    onSearchChange: (q) => {
+      orgSearchQuery = q;
+    },
+    onZoomChange: (nextZoom) => {
+      orgZoomLevel = nextZoom;
+      saveOrgState();
+    },
+    onScrollChange: (left, top) => {
+      orgScrollLeft = left;
+      orgScrollTop = top;
+      orgHasStoredScrollPosition = true;
+      saveOrgState();
+    },
+    onAddColleague: async () => {
+      const name = await showPromptDialog(t('team.enterColleagueName') || 'Enter the name of the new colleague:');
+      if (!name) return;
+      const cleanName = name.trim();
+      if (!cleanName) return;
+
+      const normName = cleanName.toLowerCase();
+      if (colleaguesByNormLabel && colleaguesByNormLabel.has(normName)) {
+        toast(t('team.colleagueAlreadyExists', { name: cleanName }) || `${cleanName} already exists`, true);
+        return;
+      }
+
+      const id = resolveColleagueId(cleanName, { allowCreate: true });
+      if (id) {
+        toast(t('team.colleagueCreated', { name: cleanName }) || `Colleague ${cleanName} created!`);
+        renderTeamPanel();
+      }
+    },
+    onToggleCollapse: (nodeId) => {
+      if (orgCollapsedNodes.has(nodeId)) orgCollapsedNodes.delete(nodeId);
+      else orgCollapsedNodes.add(nodeId);
+      if (nodeId === '__unassigned__') renderOrgView(container);
+      else renderTeamPanel();
+    },
+    onOpenTeamSettings: (teamId) => {
+      showTeamSettingsModal(teamId);
+    },
+    onOpenCollaborator: (modalName) => {
+      showCollaboratorModal(modalName);
+    },
+    onContextMenu: (e, label) => {
+      if (typeof onCollaboratorCardContextMenu === 'function') {
+        onCollaboratorCardContextMenu(e, label);
+      }
+    },
+  };
+}
+
 function renderOrgView(container) {
+  if (
+    window.__secretaryCollabBridge &&
+    typeof window.__secretaryCollabBridge.syncOrgView === 'function' &&
+    container &&
+    container.id === 'collab-team-layout-host'
+  ) {
+    window.__secretaryCollabBridge.syncOrgView(_buildOrgViewState(container));
+    return;
+  }
+
   container.innerHTML = '';
   container.style.display = 'flex';
   container.style.flexDirection = 'column';
@@ -3982,7 +4198,129 @@ function highlightOrgSearchMatches() {
   });
 }
 
+function _buildMeViewState(container) {
+  const cleanName = colleaguesDb.me.label || (t('team.meTab') || 'Me');
+  const color = colorForGroup(cleanName);
+  const currentTeamId = colleaguesDb.me.teamId || 'team-my-own-team';
+  const currentTeam = colleaguesDb.teams.find(t => t.id === currentTeamId);
+  const isManagerOfCurrentTeam = currentTeam ? currentTeam.managerId === 'me' : false;
+  const collabTags = typeof getCollaboratorLabels === 'function' ? getCollaboratorLabels(cleanName) : [];
+
+  const mgrId = getColleagueManagerId('me');
+  let manager = null;
+  if (mgrId && !mgrId.startsWith('virtual-manager-')) {
+    const mgrLabel = mgrId === 'me' ? colleaguesDb.me.label : (colleaguesById.get(mgrId)?.label || mgrId);
+    manager = {
+      id: mgrId,
+      label: mgrLabel,
+      modalName: mgrId === 'me' ? 'me' : mgrLabel,
+      isMe: mgrId === 'me',
+    };
+  }
+
+  const peers = getColleaguePeers('me').map(p => ({
+    id: p.id,
+    label: p.label,
+    modalName: p.id === 'me' ? 'me' : p.label,
+    isMe: p.id === 'me',
+  }));
+
+  const directs = getColleagueDirects('me').map(d => ({
+    id: d.id,
+    label: d.label,
+    modalName: d.id === 'me' ? 'me' : d.label,
+    isMe: d.id === 'me',
+  }));
+
+  return {
+    cleanName,
+    avatarBg: color.bg,
+    avatarText: color.text,
+    currentTeamId,
+    isOtherBucket: currentTeamId === 'team-other-bucket',
+    isManagerOfCurrentTeam,
+    tagsValue: collabTags.join(', '),
+    manager,
+    peers,
+    directs,
+    mountTeamCombobox: (mountEl) => {
+      const teamCombo = createTeamCombobox({
+        currentTeamId,
+        allowCreate: true,
+        onCreateTeam: async () => {
+          const teamName = await showPromptDialog(t('team.newTeamNamePrompt') || "Nom de la nouvelle équipe / New team name:");
+          if (!teamName || !teamName.trim()) return;
+
+          const newTeam = {
+            id: 'team-' + Date.now(),
+            name: teamName.trim(),
+            managerId: ''
+          };
+          colleaguesDb.teams.push(newTeam);
+          colleaguesDb.me.teamId = newTeam.id;
+
+          await saveColleaguesDb();
+          reindexColleaguesDb();
+          if (typeof renderTeamPanel === 'function') renderTeamPanel();
+          if (typeof renderBoard === 'function') renderBoard();
+          renderMeView(container);
+        },
+        onSelect: async (newTeamId) => {
+          colleaguesDb.me.teamId = newTeamId;
+          if (newTeamId === 'team-other-bucket') {
+            const team = colleaguesDb.teams.find(t => t.id === newTeamId);
+            if (team && team.managerId === 'me') team.managerId = '';
+          }
+          await saveColleaguesDb();
+          reindexColleaguesDb();
+          if (typeof renderTeamPanel === 'function') renderTeamPanel();
+          if (typeof renderBoard === 'function') renderBoard();
+          renderMeView(container);
+        }
+      });
+      mountEl.appendChild(teamCombo);
+    },
+    onToggleManager: async (checked) => {
+      const activeTeamId = colleaguesDb.me.teamId;
+      if (!activeTeamId || activeTeamId === 'team-other-bucket') return;
+
+      const team = colleaguesDb.teams.find(t => t.id === activeTeamId);
+      if (team) {
+        if (checked) {
+          team.managerId = 'me';
+        } else if (team.managerId === 'me') {
+          team.managerId = '';
+        }
+      }
+
+      await saveColleaguesDb();
+      reindexColleaguesDb();
+      if (typeof renderTeamPanel === 'function') renderTeamPanel();
+      if (typeof renderBoard === 'function') renderBoard();
+    },
+    onTagsChange: async (rawValue) => {
+      const tags = String(rawValue || '').split(',').map(tag => tag.trim()).filter(Boolean);
+      setCollaboratorLabels(cleanName, tags);
+      if (typeof renderTeamPanel === 'function') renderTeamPanel();
+      if (typeof renderBoard === 'function') renderBoard();
+    },
+    onOpenCollaborator: (modalName) => {
+      showCollaboratorModal(modalName);
+    },
+  };
+}
+
 function renderMeView(container) {
+  if (
+    window.__secretaryCollabBridge &&
+    typeof window.__secretaryCollabBridge.syncMeView === 'function' &&
+    container &&
+    container.id === 'collab-team-layout-host'
+  ) {
+    window.__secretaryCollabBridge.syncMeView(_buildMeViewState(container));
+    return;
+  }
+
   container.innerHTML = '';
   container.style.display = 'flex';
   container.style.flexDirection = 'column';

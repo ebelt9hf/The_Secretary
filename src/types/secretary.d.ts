@@ -536,8 +536,85 @@ export interface PlannerBridgeApi {
 
 export type CollabViewMode = 'org' | 'me' | 'registry' | string;
 
+export interface CollabMePersonRef {
+  id: string;
+  label: string;
+  modalName: string;
+  isMe: boolean;
+}
+
+export interface CollabMeViewState {
+  cleanName: string;
+  avatarBg: string;
+  avatarText: string;
+  currentTeamId: string;
+  isOtherBucket: boolean;
+  isManagerOfCurrentTeam: boolean;
+  tagsValue: string;
+  manager: CollabMePersonRef | null;
+  peers: CollabMePersonRef[];
+  directs: CollabMePersonRef[];
+  mountTeamCombobox: (mountEl: HTMLElement) => void;
+  onToggleManager: (checked: boolean) => Promise<void> | void;
+  onTagsChange: (rawValue: string) => Promise<void> | void;
+  onOpenCollaborator: (modalName: string) => void;
+}
+
+export type CollabOrgBadgeKind = 'topBoss' | 'manager' | 'director' | 'otherManager' | null;
+
+export interface CollabOrgNodeCardData {
+  id: string;
+  isMe: boolean;
+  isVirtualManager: boolean;
+  virtualTeamId?: string;
+  virtualTeamName?: string;
+  label: string;
+  avatarBg: string;
+  avatarText: string;
+  tags: string[];
+  badgeKind: CollabOrgBadgeKind;
+  directorLevel?: number;
+  displayTeamName: string;
+}
+
+export interface CollabOrgTreeNode {
+  nodeId: string;
+  card: CollabOrgNodeCardData;
+  managedTeam: { id: string; displayName: string; leaderLabel: string } | null;
+  hasDirects: boolean;
+  isCollapsed: boolean;
+  children: CollabOrgTreeNode[];
+}
+
+export interface CollabOrgUnassignedData {
+  count: number;
+  isCollapsed: boolean;
+  colleagues: CollabOrgNodeCardData[];
+}
+
+export interface CollabOrgViewState {
+  cleanMeName: string;
+  searchQuery: string;
+  zoomLevel: number;
+  scrollLeft: number;
+  scrollTop: number;
+  hasStoredScrollPosition: boolean;
+  roots: CollabOrgTreeNode[];
+  unassigned: CollabOrgUnassignedData | null;
+  onSearchChange: (query: string) => void;
+  onZoomChange: (zoomLevel: number) => void;
+  onScrollChange: (scrollLeft: number, scrollTop: number) => void;
+  onAddColleague: () => Promise<void> | void;
+  onToggleCollapse: (nodeId: string) => void;
+  onOpenTeamSettings: (teamId: string) => void;
+  onOpenCollaborator: (modalName: string) => void;
+  onContextMenu: (e: React.MouseEvent, label: string) => void;
+}
+
 export interface CollabBridgeApi {
   syncView: (view: CollabViewMode) => HTMLElement | null;
+  syncMeView: (state: CollabMeViewState) => void;
+  syncOrgView: (state: CollabOrgViewState) => void;
 }
 
 export interface EditorAutocompleteItem {
