@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type {
+  CollabContextMenuState,
+  CollabDetailsState,
   CollabMergeModalState,
   CollabProgressState,
   EditorAutocompleteState,
@@ -9,12 +11,16 @@ export interface CollabOverlaysState {
   autocomplete: EditorAutocompleteState | null;
   progress: CollabProgressState | null;
   mergeModal: CollabMergeModalState | null;
+  contextMenu: CollabContextMenuState | null;
+  collabDetails: CollabDetailsState | null;
 }
 
 const DEFAULT_STATE: CollabOverlaysState = {
   autocomplete: null,
   progress: null,
   mergeModal: null,
+  contextMenu: null,
+  collabDetails: null,
 };
 
 let state: CollabOverlaysState = { ...DEFAULT_STATE };
@@ -79,6 +85,22 @@ export function openCollabMergeModalStore(next: CollabMergeModalState): void {
 export function closeCollabMergeModalStore(): void {
   if (!state.mergeModal) return;
   state = { ...state, mergeModal: null };
+  notify();
+}
+
+export function openCollabContextMenuStore(next: CollabContextMenuState): void {
+  state = { ...state, contextMenu: next };
+  notify();
+}
+
+export function closeCollabContextMenuStore(): void {
+  if (!state.contextMenu) return;
+  state = { ...state, contextMenu: null };
+  notify();
+}
+
+export function syncCollabDetailsStore(next: CollabDetailsState | null): void {
+  state = { ...state, collabDetails: next };
   notify();
 }
 

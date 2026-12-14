@@ -1429,7 +1429,54 @@ function onTeamGroupTabContextMenu(e, groupId) {
   const group = getTeamGroupById(groupId);
   if (!group) return;
 
-  document.querySelectorAll('.note-card-context-menu, .label-nav-context-menu, .collab-card-context-menu').forEach(el => el.remove());
+  document.querySelectorAll('.note-card-context-menu, .label-nav-context-menu, .collab-card-context-menu').forEach(el => {
+    if (el.id !== 'collab-card-context-menu') el.remove();
+  });
+
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  if (overlaysBridge && typeof overlaysBridge.openContextMenu === 'function') {
+    overlaysBridge.openContextMenu({
+      anchorX: e.clientX ?? e.pageX ?? 0,
+      anchorY: e.clientY ?? e.pageY ?? 0,
+      items: [
+        {
+          kind: 'action',
+          id: 'group-rename',
+          label: t('team.renameGroup'),
+          tooltip: t('team.renameGroup'),
+          onSelect: () => {
+            teamGroupInputMode = `rename:${group.id}`;
+            teamGroupInputValue = group.name;
+            renderTeamPanel();
+          },
+        },
+        {
+          kind: 'action',
+          id: 'group-hide',
+          label: t('team.hideGroup'),
+          tooltip: t('team.hideGroup'),
+          onSelect: () => {
+            setTeamGroupHidden(group.id, true);
+            renderTeamPanel();
+          },
+        },
+        {
+          kind: 'action',
+          id: 'group-delete',
+          label: t('team.deleteGroup'),
+          tooltip: t('team.confirmDeleteGroup', { name: group.name }) || t('team.deleteGroup'),
+          danger: true,
+          onSelect: async () => {
+            if (!await showConfirmDialog(t('team.confirmDeleteGroup', { name: group.name }), { isDanger: true })) return;
+            deleteTeamGroup(group.id);
+            renderTeamPanel();
+          },
+        },
+      ],
+    });
+    return;
+  }
+
   const menu = document.createElement('div');
   menu.className = 'note-card-context-menu collab-card-context-menu';
   menu.style.position = 'absolute';
@@ -1879,10 +1926,145 @@ function showTeamAssignDialog(colleagueName) {
   });
 }
 
+function _buildCollaboratorCardContextActions(name) {
+  const visibleGroups = getVisibleTeamGroups();
+  const deleteViewOnlyAction = async () => {
+    const targetId = resolveColleagueId(name, { allowCreate: false, allowMe: false });
+    const rec = targetId ? colleaguesById.get(targetId) : null;
+
+    removeCollaboratorFromAllGroups(name);
+    hideCollaborator(name);
+
+    if (rec && rec.teamId && rec.teamId !== 'team-other-bucket') {
+      rec.teamId = 'team-other-bucket';
+      await saveColleaguesDb();
+      reindexColleaguesDb();
+      renderTeamPanel();
+      if (typeof renderBoard === 'function') renderBoard();
+      toast(t('team.removedFromTeamsToast', { name }) || `Removed ${name} from teams.`);
+    } else {
+      await window.deleteColleagueEntirelyGlobal(name);
+    }
+  };
+
+  return { visibleGroups, deleteViewOnlyAction };
+}
+
 function onCollaboratorCardContextMenu(e, name) {
   try {
     e.preventDefault();
-    document.querySelectorAll('.note-card-context-menu, .label-nav-context-menu, .collab-card-context-menu').forEach(el => el.remove());
+    document.querySelectorAll('.note-card-context-menu, .label-nav-context-menu, .collab-card-context-menu').forEach(el => {
+      if (el.id !== 'collab-card-context-menu') el.remove();
+    });
+
+    const { visibleGroups, deleteViewOnlyAction } = _buildCollaboratorCardContextActions(name);
+
+    const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+    if (overlaysBridge && typeof overlaysBridge.openContextMenu === 'function') {
+      const items = [
+        {
+          kind: 'action',
+          id: 'collab-rename',
+          label: t('team.renameCollaborator'),
+          tooltip: t('team.renameCollaboratorPrompt', { name }) || t('team.renameCollaborator'),
+          onSelect: async () => { await window.renameCollaboratorGlobal(name); },
+        },
+        {
+          kind: 'action',
+          id: 'collab-merge',
+          label: t('team.mergeColleague') || 'Merge colleague...',
+          tooltip: t('team.mergeColleagueTooltip') || t('team.mergeColleague') || 'Merge colleague',
+          onSelect: async () => { await window.mergeColleagueGlobal(name); },
+        },
+        {
+          kind: 'action',
+          id: 'collab-assign-team',
+          label: t('team.assignToTeamAction') || 'Assign to team...',
+          tooltip: t('team.assignToTeamTitle', { name }) || t('team.assignToTeamAction') || 'Assign to team',
+          onSelect: async () => { await showTeamAssignDialog(name); },
+        },
+        isCollaboratorHidden(name)
+          ? {
+              kind: 'action',
+              id: 'collab-unhide',
+              label: t('team.unhideCollaborator'),
+              tooltip: t('team.unhideCollaborator'),
+              onSelect: () => {
+                unhideCollaborator(name);
+                renderTeamPanel();
+              },
+            }
+          : {
+              kind: 'action',
+              id: 'collab-hide',
+              label: t('team.hideCollaborator'),
+              tooltip: t('team.hideCollaborator'),
+              onSelect: () => {
+                hideCollaborator(name);
+                toast(t('team.hiddenCollaboratorToast', { name }));
+                renderTeamPanel();
+              },
+            },
+        {
+          kind: 'action',
+          id: 'collab-remove-view',
+          label: t('team.deleteCollaboratorViewOnly'),
+          tooltip: t('team.confirmDeleteCollaboratorsViewOnly') || t('team.deleteCollaboratorViewOnly'),
+          danger: true,
+          onSelect: deleteViewOnlyAction,
+        },
+        {
+          kind: 'action',
+          id: 'collab-delete-entirely',
+          label: t('team.deleteColleagueEntirely') || 'Delete colleague entirely',
+          tooltip: t('team.deleteColleagueEntirelyConfirm', { name }) || t('team.deleteColleagueEntirely'),
+          danger: true,
+          onSelect: async () => {
+            await window.deleteColleagueEntirelyGlobal(name);
+          },
+        },
+      ];
+
+      if (visibleGroups.length > 0) {
+        items.push({ kind: 'separator', id: 'collab-groups-sep' });
+        items.push({ kind: 'label', id: 'collab-groups-label', text: t('team.addToGroup') });
+        visibleGroups.forEach(group => {
+          const inGroup = isCollaboratorInGroup(name, group.id);
+          items.push({
+            kind: 'action',
+            id: `collab-group-${group.id}`,
+            label: group.name,
+            tooltip: t('team.addToGroup'),
+            checked: inGroup,
+            onSelect: () => {
+              if (!inGroup) addCollaboratorToGroup(name, group.id);
+              renderTeamPanel();
+            },
+          });
+        });
+      }
+
+      if (activeTeamGroupTab !== '__all__' && isCollaboratorInGroup(name, activeTeamGroupTab)) {
+        items.push({
+          kind: 'action',
+          id: 'collab-remove-current-group',
+          label: t('team.removeFromCurrentGroup'),
+          tooltip: t('team.removeFromCurrentGroup'),
+          onSelect: () => {
+            removeCollaboratorFromGroup(name, activeTeamGroupTab);
+            renderTeamPanel();
+          },
+        });
+      }
+
+      overlaysBridge.openContextMenu({
+        anchorX: e.clientX ?? e.pageX ?? 0,
+        anchorY: e.clientY ?? e.pageY ?? 0,
+        items,
+      });
+      return;
+    }
+
     const menu = document.createElement('div');
     menu.className = 'note-card-context-menu collab-card-context-menu';
     menu.style.position = 'absolute';
@@ -1903,11 +2085,9 @@ function onCollaboratorCardContextMenu(e, name) {
       return btn;
     };
 
-    const visibleGroups = getVisibleTeamGroups();
-
     menu.appendChild(makeBtn(t('team.renameCollaborator'), async () => { await window.renameCollaboratorGlobal(name); }));
     menu.appendChild(makeBtn(t('team.mergeColleague') || 'Merge colleague...', async () => { await window.mergeColleagueGlobal(name); }));
-    menu.appendChild(makeBtn("Assign to team...", async () => { await showTeamAssignDialog(name); }));
+    menu.appendChild(makeBtn(t('team.assignToTeamAction') || "Assign to team...", async () => { await showTeamAssignDialog(name); }));
     if (isCollaboratorHidden(name)) {
       menu.appendChild(makeBtn(t('team.unhideCollaborator'), async () => {
         unhideCollaborator(name);
@@ -1921,25 +2101,7 @@ function onCollaboratorCardContextMenu(e, name) {
       }));
     }
 
-    menu.appendChild(makeBtn(t('team.deleteCollaboratorViewOnly'), async () => {
-      const targetId = resolveColleagueId(name, { allowCreate: false, allowMe: false });
-      const rec = targetId ? colleaguesById.get(targetId) : null;
-      
-      removeCollaboratorFromAllGroups(name);
-      hideCollaborator(name);
-      
-      if (rec && rec.teamId && rec.teamId !== 'team-other-bucket') {
-        rec.teamId = 'team-other-bucket';
-        await saveColleaguesDb();
-        reindexColleaguesDb();
-        renderTeamPanel();
-        if (typeof renderBoard === 'function') renderBoard();
-        toast(t('team.removedFromTeamsToast', { name }) || `Removed ${name} from teams.`);
-      } else {
-        // Already in other bucket, delete entirely!
-        await window.deleteColleagueEntirelyGlobal(name);
-      }
-    }, true));
+    menu.appendChild(makeBtn(t('team.deleteCollaboratorViewOnly'), deleteViewOnlyAction, true));
 
     menu.appendChild(makeBtn(t('team.deleteColleagueEntirely') || 'Delete colleague entirely', async () => {
       await window.deleteColleagueEntirelyGlobal(name);

@@ -22,6 +22,7 @@ import { ModalHeader } from '../ui/ModalPrimitives';
 import { DialogButton } from '../ui/ConfirmModal';
 import { Modal, ModalFooter } from '../ui/Modal';
 import { AttachContextModal } from './AttachContextModal';
+import { CollabDetailsContent } from '../collab/CollabDetailsContent';
 
 const initActiveShareTab = initActiveClass('prefs-tab-btn');
 const initDeleteWsMsg = initTextOnce('Are you sure you want to delete this workstream?');
@@ -341,7 +342,9 @@ export function WorkspaceModals(): React.ReactElement {
         dataAttrs={{ 'data-react-modal': 'true' }}
         style={{ width: 'min(980px, 98vw)', maxWidth: '98vw', maxHeight: '94vh' }}
       >
-        <div id="collab-details-modal-content" />
+        <div id="collab-details-modal-content">
+          <CollabDetailsContent />
+        </div>
         <div
           className="modal-actions"
           style={{ marginTop: '1.2rem', display: 'flex', justifyContent: 'flex-end' }}

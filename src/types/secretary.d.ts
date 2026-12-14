@@ -569,6 +569,112 @@ export interface CollabMergeModalState {
   onConfirm: (selected: CollabMergeCandidate[]) => Promise<boolean | void> | boolean | void;
 }
 
+export type CollabContextMenuItem =
+  | {
+      kind: 'action';
+      id: string;
+      label: string;
+      tooltip: string;
+      danger?: boolean;
+      checked?: boolean;
+      onSelect: () => Promise<void> | void;
+    }
+  | {
+      kind: 'separator';
+      id: string;
+    }
+  | {
+      kind: 'label';
+      id: string;
+      text: string;
+    };
+
+export interface CollabContextMenuState {
+  anchorX: number;
+  anchorY: number;
+  items: CollabContextMenuItem[];
+}
+
+export interface CollabDetailsPersonRef {
+  id: string;
+  label: string;
+  modalName: string;
+  isMe?: boolean;
+  badge?: string;
+}
+
+export interface CollabDetailsSyncInstance {
+  label: string;
+  linkedPath?: string;
+}
+
+export interface CollabDetailsSyncGroup {
+  key: string;
+  title: string;
+  isSeries: boolean;
+  cadence?: string;
+  nextInstance: CollabDetailsSyncInstance | null;
+  otherInstances: CollabDetailsSyncInstance[];
+}
+
+export interface CollabDetailsMeetingItem {
+  key: string;
+  title: string;
+  when: string;
+  typeLabel: string;
+  linkedPath?: string;
+}
+
+export interface CollabDetailsDelegationItem {
+  key: string;
+  text: string;
+  status: string;
+  statusClass: string;
+  todoId?: string;
+}
+
+export interface CollabDetailsNoteItem {
+  path: string;
+  title: string;
+  date: string;
+}
+
+export interface CollabDetailsState {
+  cleanName: string;
+  dbLabel: string;
+  targetId: string;
+  isMe: boolean;
+  initials: string;
+  colorBg: string;
+  colorText: string;
+  hasUpcomingSync: boolean;
+  currentTeamId: string;
+  isOtherBucket: boolean;
+  isManagerOfCurrentTeam: boolean;
+  tagsValue: string;
+  manager: CollabDetailsPersonRef | null;
+  peers: CollabDetailsPersonRef[];
+  directs: CollabDetailsPersonRef[];
+  delegations: CollabDetailsDelegationItem[];
+  pendingDelegationsCount: number;
+  syncGroups: CollabDetailsSyncGroup[];
+  syncCount: number;
+  meetings: CollabDetailsMeetingItem[];
+  relatedNotes: CollabDetailsNoteItem[];
+  onMountTeamCombobox: (el: HTMLElement) => void;
+  onToggleManager: (checked: boolean) => Promise<void> | void;
+  onSaveTags: (rawTags: string) => Promise<void> | void;
+  onOpenColleague: (modalName: string) => void;
+  onCreateSyncNote: () => void;
+  onOpenNote: (path: string) => void;
+  onOpenTodo: (todoId: string) => void;
+  onAssignTask: () => void;
+  onRename: () => void;
+  onMerge: () => void;
+  onDeleteMentions: () => void;
+  onDeleteEntirely: () => void;
+}
+
 export interface CollabOverlaysBridgeApi {
   showAutocomplete: (state: EditorAutocompleteState) => void;
   updateAutocompleteSelection: (selectedIndex: number) => void;
@@ -578,6 +684,9 @@ export interface CollabOverlaysBridgeApi {
   hideProgress: () => void;
   openMergeModal: (state: CollabMergeModalState) => void;
   closeMergeModal: () => void;
+  openContextMenu: (state: CollabContextMenuState) => void;
+  closeContextMenu: () => void;
+  syncCollabDetails: (state: CollabDetailsState | null) => void;
 }
 
 export type DailyReviewNextMode = 'next' | 'confirmNext' | 'commit' | 'syncing' | 'waiting' | 'closing';

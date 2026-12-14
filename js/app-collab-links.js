@@ -814,14 +814,96 @@ function getCaretCoordinates(element, position) {
   };
 }
 
+function _mountCollabDetailsTeamCombobox(mountEl, { name, targetId, currentTeamId, onAfterTeamSelect }) {
+  if (!mountEl || typeof createTeamCombobox !== 'function') return;
+  const teamCombo = createTeamCombobox({
+    currentTeamId,
+    allowCreate: true,
+    onCreateTeam: async () => {
+      const teamName = await showPromptDialog(t('team.newTeamNamePrompt') || "Nom de la nouvelle équipe / New team name:");
+      if (!teamName || !teamName.trim()) return;
+
+      const newTeam = {
+        id: 'team-' + Date.now(),
+        name: teamName.trim(),
+        managerId: ''
+      };
+      colleaguesDb.teams.push(newTeam);
+
+      if (targetId === 'me') {
+        colleaguesDb.me.teamId = newTeam.id;
+      } else {
+        const colRecord = colleaguesDb.colleagues.find(c => c.id === targetId);
+        if (colRecord) colRecord.teamId = newTeam.id;
+      }
+
+      await saveColleaguesDb();
+      reindexColleaguesDb();
+      if (typeof renderTeamPanel === 'function') renderTeamPanel();
+      if (typeof renderBoard === 'function') renderBoard();
+      showCollaboratorModal(name);
+    },
+    onSelect: async (newTeamId) => {
+      if (targetId === 'me') {
+        colleaguesDb.me.teamId = newTeamId;
+      } else {
+        const colRecord = colleaguesDb.colleagues.find(c => c.id === targetId);
+        if (colRecord) colRecord.teamId = newTeamId;
+      }
+      if (newTeamId === 'team-other-bucket') {
+        const team = colleaguesDb.teams.find(t => t.id === newTeamId);
+        if (team && team.managerId === targetId) team.managerId = '';
+      }
+      if (typeof onAfterTeamSelect === 'function') onAfterTeamSelect(newTeamId);
+
+      await saveColleaguesDb();
+      reindexColleaguesDb();
+      if (typeof renderTeamPanel === 'function') renderTeamPanel();
+      if (typeof renderBoard === 'function') renderBoard();
+      showCollaboratorModal(name);
+    }
+  });
+  mountEl.innerHTML = '';
+  mountEl.appendChild(teamCombo);
+}
+
+async function _handleCollabManagerCheckboxChange(targetId, activeTeamId, checked, name) {
+  if (!activeTeamId || activeTeamId === 'team-other-bucket') return;
+  const team = colleaguesDb.teams.find(t => t.id === activeTeamId);
+  if (team) {
+    if (checked) {
+      colleaguesDb.teams.forEach(t => {
+        if (t.id === activeTeamId) t.managerId = targetId;
+      });
+    } else if (team.managerId === targetId) {
+      team.managerId = '';
+    }
+  }
+  await saveColleaguesDb();
+  reindexColleaguesDb();
+  if (typeof renderTeamPanel === 'function') renderTeamPanel();
+  if (typeof renderBoard === 'function') renderBoard();
+  showCollaboratorModal(name);
+}
+
+function _saveCollabTagsChange(dbLabel, rawTags, name) {
+  const tags = String(rawTags || '').split(',').map(s => s.trim()).filter(Boolean);
+  setCollaboratorLabels(dbLabel, tags);
+  if (typeof renderTeamPanel === 'function') renderTeamPanel();
+  if (typeof renderBoard === 'function') renderBoard();
+  showCollaboratorModal(name);
+}
+
 function showCollaboratorModal(name) {
   if (!name) return;
   const cleanName = name.trim().charAt(0).toUpperCase() + name.trim().slice(1);
   const color = colorForGroup(cleanName);
   const col = collaboratorsMap[cleanName] || { agenda: [], delegations: [] };
 
+  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  const useReactDetails = !!(overlaysBridge && typeof overlaysBridge.syncCollabDetails === 'function');
   const contentDiv = document.getElementById('collab-details-modal-content');
-  if (!contentDiv) return;
+  if (!useReactDetails && !contentDiv) return;
 
   if (!colleaguesDb) {
     colleaguesDb = ensureColleaguesDbShape(null);
@@ -838,50 +920,34 @@ function showCollaboratorModal(name) {
 
   const collabTags = typeof getCollaboratorLabels === 'function' ? getCollaboratorLabels(dbLabel) : [];
 
-  // Manager Html
   const mgrId = getColleagueManagerId(targetId);
-  let managerHtml = '';
+  let managerRef = null;
   if (mgrId && !mgrId.startsWith('virtual-manager-')) {
     const mgrLabel = mgrId === 'me' ? (colleaguesDb.me.label) : (colleaguesById.get(mgrId)?.label || mgrId);
     const mgrNameForModal = mgrId === 'me' ? 'me' : mgrLabel;
-    managerHtml = `👤 <a style="cursor:pointer; text-decoration:underline; color:var(--accent);" onclick="closeModal('modal-collab-details'); showCollaboratorModal('${escA(mgrNameForModal)}')">${escH(mgrLabel)}</a>`;
-
     const userManagerChain = getColleagueManagerChain('me');
     const mgrIndex = userManagerChain.indexOf(mgrId);
-    if (mgrIndex === 0) {
-      managerHtml += ` <span class="sl-badge sl-badge-high" style="font-size:0.6rem; padding:1px 3px; margin-left:4px;">Manager</span>`;
-    } else if (mgrIndex > 0) {
-      managerHtml += ` <span class="sl-badge sl-badge-high" style="font-size:0.6rem; padding:1px 3px; margin-left:4px;">Grand Manager (${mgrIndex + 1}x)</span>`;
-    }
-  } else {
-    managerHtml = `<span style="color:var(--text-muted); font-style:italic;">None (Ultimate) / Non défini</span>`;
+    const badge = mgrIndex === 0
+      ? 'Manager'
+      : (mgrIndex > 0 ? `Grand Manager (${mgrIndex + 1}x)` : undefined);
+    managerRef = { id: mgrId, label: mgrLabel, modalName: mgrNameForModal, isMe: mgrId === 'me', badge };
   }
 
-  // Peers Html
   const peers = getColleaguePeers(targetId);
-  let peersHtml = '';
-  if (peers.length > 0) {
-    peersHtml = peers.map(p => {
-      const pName = p.id === 'me' ? 'me' : p.label;
-      const label = p.id === 'me' ? `${p.label} (Me)` : p.label;
-      return `<div style="display:flex; align-items:center; gap:4px; margin-bottom:4px;">👤 <a style="cursor:pointer; text-decoration:underline; color:var(--accent);" onclick="closeModal('modal-collab-details'); showCollaboratorModal('${escA(pName)}')">${escH(label)}</a></div>`;
-    }).join('');
-  } else {
-    peersHtml = `<span style="color:var(--text-muted); font-style:italic;">No peers</span>`;
-  }
+  const peerRefs = peers.map(p => ({
+    id: p.id,
+    label: p.label,
+    modalName: p.id === 'me' ? 'me' : p.label,
+    isMe: p.id === 'me',
+  }));
 
-  // Directs Html
   const directs = getColleagueDirects(targetId);
-  let directsHtml = '';
-  if (directs.length > 0) {
-    directsHtml = directs.map(d => {
-      const dName = d.id === 'me' ? 'me' : d.label;
-      const label = d.id === 'me' ? `${d.label} (Me)` : d.label;
-      return `<div style="display:flex; align-items:center; gap:4px; margin-bottom:4px;">👤 <a style="cursor:pointer; text-decoration:underline; color:var(--accent);" onclick="closeModal('modal-collab-details'); showCollaboratorModal('${escA(dName)}')">${escH(label)}</a></div>`;
-    }).join('');
-  } else {
-    directsHtml = `<span style="color:var(--text-muted); font-style:italic;">No directs</span>`;
-  }
+  const directRefs = directs.map(d => ({
+    id: d.id,
+    label: d.label,
+    modalName: d.id === 'me' ? 'me' : d.label,
+    isMe: d.id === 'me',
+  }));
 
   const upcomingSyncEvents = getUpcomingCollaboratorPlannerEvents(cleanName, { syncOnly: true });
   const upcomingMeetings = getUpcomingCollaboratorPlannerEvents(cleanName, { syncOnly: false }).slice(0, 10);
@@ -935,6 +1001,193 @@ function showCollaboratorModal(name) {
   const relatedNotes = Array.from(relatedNotesMap.values()).slice(0, 12);
 
   const pendingDelegations = (col.delegations || []).filter(d => (d.status || '').toLowerCase() !== 'done');
+  const syncTop10 = syncEventsForDisplay;
+
+  const startOfWeek = (date) => {
+    const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const day = (d.getDay() + 6) % 7;
+    d.setDate(d.getDate() - day);
+    return d;
+  };
+  const formatInstanceLabel = (event) => {
+    if (!event?.date) return `${event.startTime || ''} - ${event.endTime || ''}`.trim();
+    const target = new Date(`${event.date}T00:00:00`);
+    const now = new Date();
+    const thisWeek = startOfWeek(now);
+    const nextWeek = new Date(thisWeek); nextWeek.setDate(thisWeek.getDate() + 7);
+    const weekAfter = new Date(thisWeek); weekAfter.setDate(thisWeek.getDate() + 14);
+    let prefix = '';
+    if (target >= thisWeek && target < nextWeek) prefix = 'This week';
+    else if (target >= nextWeek && target < weekAfter) prefix = 'Next week';
+    else prefix = event.date;
+    return `${prefix} ${event.date} · ${event.startTime || ''} - ${event.endTime || ''}`.trim();
+  };
+
+  let groupedSyncItems = [];
+  if (syncTop10.length > 0) {
+    const seriesGroups = new Map();
+    syncTop10.forEach(e => {
+      const key = e.recurrenceId || `single:${e.id || e.date || ''}:${e.startTime || ''}`;
+      if (!seriesGroups.has(key)) seriesGroups.set(key, []);
+      seriesGroups.get(key).push(e);
+    });
+    groupedSyncItems = Array.from(seriesGroups.entries())
+      .map(([key, list]) => ({ key, list: list.sort(comparePlannerEventsByStart) }))
+      .sort((a, b) => comparePlannerEventsByStart(a.list[0], b.list[0]));
+  }
+
+  if (useReactDetails) {
+    const syncGroups = groupedSyncItems.map(({ key, list: events }) => {
+      const first = events[0];
+      const title = first?.title || t('team.syncDefaultTitle');
+      const isSeries = !!first?.recurrenceId;
+      const info = isSeries ? getPlannerSeriesInfo(first) : null;
+      const cadence = info && info.cadence ? ` (${info.cadence})` : undefined;
+      const toInstance = (evt) => {
+        const linked = getPlannerEventLinkedNote(evt);
+        return {
+          label: formatInstanceLabel(evt),
+          linkedPath: linked?.path || undefined,
+        };
+      };
+      return {
+        key,
+        title,
+        isSeries,
+        cadence,
+        nextInstance: events[0] ? toInstance(events[0]) : null,
+        otherInstances: events.slice(1, 4).map(toInstance),
+      };
+    });
+
+    const delegationItems = pendingDelegations.slice(0, 10).map((d, idx) => {
+      const rawStatus = String(d.status || 'pending').toLowerCase();
+      const statusClass = rawStatus === 'done'
+        ? 'done'
+        : rawStatus === 'wip'
+          ? 'wip'
+          : rawStatus === 'high'
+            ? 'high'
+            : rawStatus === 'medium'
+              ? 'med'
+              : rawStatus === 'low'
+                ? 'low'
+                : 'pending';
+      return {
+        key: d.todoId || `del-${idx}`,
+        text: d.text || t('todo.newShort'),
+        status: d.status || t('team.pendingStatus'),
+        statusClass,
+        todoId: d.todoId || undefined,
+      };
+    });
+
+    const meetingItems = upcomingNonSyncMeetings.map((e, idx) => {
+      const linked = getPlannerEventLinkedNote(e);
+      return {
+        key: e.id || `mtg-${idx}-${e.date || ''}`,
+        title: e.title || t('team.meetingLabel'),
+        when: `${e.date || ''} · ${e.startTime || ''} - ${e.endTime || ''}`,
+        typeLabel: (e.type || 'meeting').toUpperCase(),
+        linkedPath: linked?.path || undefined,
+      };
+    });
+
+    const noteItems = relatedNotes.map(n => ({
+      path: n.path,
+      title: n.title || n.path || t('board.newNoteShort'),
+      date: n.date || '',
+    }));
+
+    overlaysBridge.syncCollabDetails({
+      cleanName,
+      dbLabel,
+      targetId,
+      isMe: targetId === 'me',
+      initials: cleanName.slice(0, 2).toUpperCase(),
+      colorBg: color.bg,
+      colorText: color.text,
+      hasUpcomingSync,
+      currentTeamId,
+      isOtherBucket: currentTeamId === 'team-other-bucket',
+      isManagerOfCurrentTeam,
+      tagsValue: collabTags.join(', '),
+      manager: managerRef,
+      peers: peerRefs,
+      directs: directRefs,
+      delegations: delegationItems,
+      pendingDelegationsCount: pendingDelegations.length,
+      syncGroups,
+      syncCount: syncTop10.length,
+      meetings: meetingItems,
+      relatedNotes: noteItems,
+      onMountTeamCombobox: (el) => {
+        _mountCollabDetailsTeamCombobox(el, { name, targetId, currentTeamId });
+      },
+      onToggleManager: (checked) =>
+        _handleCollabManagerCheckboxChange(targetId, currentTeamId, checked, name),
+      onSaveTags: (rawTags) => {
+        _saveCollabTagsChange(dbLabel, rawTags, name);
+      },
+      onOpenColleague: (modalName) => {
+        closeModal('modal-collab-details');
+        showCollaboratorModal(modalName);
+      },
+      onCreateSyncNote: () => {
+        closeModal('modal-collab-details');
+        createSyncNoteForCollaborator(cleanName);
+      },
+      onOpenNote: (path) => {
+        closeModal('modal-collab-details');
+        openNoteFromCollaborator(path, dbLabel);
+      },
+      onOpenTodo: (todoId) => {
+        closeModal('modal-collab-details');
+        openTodoOverlay(todoId);
+      },
+      onAssignTask: () => {
+        closeModal('modal-collab-details');
+        assignTaskToCollaborator(dbLabel, { closeModalFirst: true });
+      },
+      onRename: () => renameCollaboratorGlobal(dbLabel),
+      onMerge: () => mergeColleagueGlobal(dbLabel),
+      onDeleteMentions: () => deleteCollaboratorGlobal(dbLabel),
+      onDeleteEntirely: () => deleteColleagueEntirelyGlobal(dbLabel),
+    });
+
+    openModal('modal-collab-details');
+    return;
+  }
+
+  let managerHtml = '';
+  if (managerRef) {
+    managerHtml = `👤 <a style="cursor:pointer; text-decoration:underline; color:var(--accent);" onclick="closeModal('modal-collab-details'); showCollaboratorModal('${escA(managerRef.modalName)}')">${escH(managerRef.label)}</a>`;
+    if (managerRef.badge) {
+      managerHtml += ` <span class="sl-badge sl-badge-high" style="font-size:0.6rem; padding:1px 3px; margin-left:4px;">${escH(managerRef.badge)}</span>`;
+    }
+  } else {
+    managerHtml = `<span style="color:var(--text-muted); font-style:italic;">None (Ultimate) / Non défini</span>`;
+  }
+
+  let peersHtml = '';
+  if (peerRefs.length > 0) {
+    peersHtml = peerRefs.map(p => {
+      const label = p.isMe ? `${p.label} (Me)` : p.label;
+      return `<div style="display:flex; align-items:center; gap:4px; margin-bottom:4px;">👤 <a style="cursor:pointer; text-decoration:underline; color:var(--accent);" onclick="closeModal('modal-collab-details'); showCollaboratorModal('${escA(p.modalName)}')">${escH(label)}</a></div>`;
+    }).join('');
+  } else {
+    peersHtml = `<span style="color:var(--text-muted); font-style:italic;">No peers</span>`;
+  }
+
+  let directsHtml = '';
+  if (directRefs.length > 0) {
+    directsHtml = directRefs.map(d => {
+      const label = d.isMe ? `${d.label} (Me)` : d.label;
+      return `<div style="display:flex; align-items:center; gap:4px; margin-bottom:4px;">👤 <a style="cursor:pointer; text-decoration:underline; color:var(--accent);" onclick="closeModal('modal-collab-details'); showCollaboratorModal('${escA(d.modalName)}')">${escH(label)}</a></div>`;
+    }).join('');
+  } else {
+    directsHtml = `<span style="color:var(--text-muted); font-style:italic;">No directs</span>`;
+  }
 
   const swatchHtml = `<span class="swatch" style="background:${color.bg}; color:${color.text}; width:36px; height:36px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:1rem; margin-right: 0.8rem;">${cleanName.slice(0, 2).toUpperCase()}</span>`;
   const syncButtonHtml = hasUpcomingSync
@@ -942,42 +1195,11 @@ function showCollaboratorModal(name) {
     : `<button class="btn btn-primary" style="font-size:0.8rem; padding:6px 12px;" onclick="closeModal('modal-collab-details'); createSyncNoteForCollaborator('${escA(cleanName)}');">📝 Sync</button>`;
 
   let syncListHtml = '';
-  const syncTop10 = syncEventsForDisplay;
-  if (syncTop10.length === 0) {
+  if (groupedSyncItems.length === 0) {
     syncListHtml = `<div style="font-size:0.85rem; color:var(--text-muted); font-style:italic; margin-bottom:1rem;">No upcoming sync block in planner.</div>`;
   } else {
-    const startOfWeek = (date) => {
-      const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-      const day = (d.getDay() + 6) % 7;
-      d.setDate(d.getDate() - day);
-      return d;
-    };
-    const formatInstanceLabel = (event) => {
-      if (!event?.date) return `${event.startTime || ''} - ${event.endTime || ''}`.trim();
-      const target = new Date(`${event.date}T00:00:00`);
-      const now = new Date();
-      const thisWeek = startOfWeek(now);
-      const nextWeek = new Date(thisWeek); nextWeek.setDate(thisWeek.getDate() + 7);
-      const weekAfter = new Date(thisWeek); weekAfter.setDate(thisWeek.getDate() + 14);
-      let prefix = '';
-      if (target >= thisWeek && target < nextWeek) prefix = 'This week';
-      else if (target >= nextWeek && target < weekAfter) prefix = 'Next week';
-      else prefix = event.date;
-      return `${prefix} ${event.date} · ${event.startTime || ''} - ${event.endTime || ''}`.trim();
-    };
-
-    const seriesGroups = new Map();
-    syncTop10.forEach(e => {
-      const key = e.recurrenceId || `single:${e.id || e.date || ''}:${e.startTime || ''}`;
-      if (!seriesGroups.has(key)) seriesGroups.set(key, []);
-      seriesGroups.get(key).push(e);
-    });
-    const groupedItems = Array.from(seriesGroups.values())
-      .map(list => list.sort(comparePlannerEventsByStart))
-      .sort((a, b) => comparePlannerEventsByStart(a[0], b[0]));
-
     syncListHtml = `<div style="display:flex; flex-direction:column; gap:0.4rem; max-height:260px; overflow-y:auto; margin-bottom:1rem;">`;
-    groupedItems.forEach(events => {
+    groupedSyncItems.forEach(({ list: events }) => {
       const first = events[0];
       const title = first?.title || t('team.syncDefaultTitle');
       const isSeries = !!first?.recurrenceId;
@@ -998,22 +1220,18 @@ function showCollaboratorModal(name) {
 
       let cardHtml = `<div style="font-size:0.83rem; padding:8px; background:var(--card-bg-alt); border-radius:6px; border:1px solid var(--card-border);">`;
       cardHtml += `<div style="font-weight:700; color:var(--text);">${escH(title)}</div>`;
-
       if (nextInstance) {
         cardHtml += `<div style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;"><strong>${escH(t('team.nextInstance'))}:</strong> ${renderInstance(nextInstance)}</div>`;
       }
-
       if (isSeries) {
         cardHtml += `<div style="font-size:0.74rem; color:var(--text-muted); margin-top:3px;">${escH(t('team.seriesLabel'))}${escH(cadence)}</div>`;
       }
-
       if (otherInstances.length > 0) {
         cardHtml += `<div style="font-size:0.75rem; color:var(--text-muted); margin-top:5px;">${escH(t('team.otherInstances'))}:</div>`;
         otherInstances.forEach((evt, idx) => {
           cardHtml += `<div style="font-size:0.75rem; margin-top:2px;">${idx + 1}) ${renderInstance(evt)}</div>`;
         });
       }
-
       cardHtml += `</div>`;
       syncListHtml += cardHtml;
     });
@@ -1159,7 +1377,6 @@ function showCollaboratorModal(name) {
 
   openModal('modal-collab-details');
 
-  // Attach Event Listeners for Colleague Details Panel
   const managerCheckbox = document.getElementById('collab-details-is-manager');
   const tagsInput = document.getElementById('collab-details-tags-input');
 
@@ -1167,43 +1384,12 @@ function showCollaboratorModal(name) {
 
   const collabTeamMount = document.getElementById('collab-details-team-combobox-mount');
   if (collabTeamMount) {
-    const teamCombo = createTeamCombobox({
+    _mountCollabDetailsTeamCombobox(collabTeamMount, {
+      name,
+      targetId,
       currentTeamId,
-      allowCreate: true,
-      onCreateTeam: async () => {
-        const teamName = await showPromptDialog(t('team.newTeamNamePrompt') || "Nom de la nouvelle équipe / New team name:");
-        if (!teamName || !teamName.trim()) return;
-
-        const newTeam = {
-          id: 'team-' + Date.now(),
-          name: teamName.trim(),
-          managerId: ''
-        };
-        colleaguesDb.teams.push(newTeam);
-
-        // Auto-assign the newly created team to this colleague
-        if (targetId === 'me') {
-          colleaguesDb.me.teamId = newTeam.id;
-        } else {
-          const colRecord = colleaguesDb.colleagues.find(c => c.id === targetId);
-          if (colRecord) colRecord.teamId = newTeam.id;
-        }
-
-        await saveColleaguesDb();
-        reindexColleaguesDb();
-        if (typeof renderTeamPanel === 'function') renderTeamPanel();
-        if (typeof renderBoard === 'function') renderBoard();
-        showCollaboratorModal(name);
-      },
-      onSelect: async (newTeamId) => {
+      onAfterTeamSelect: (newTeamId) => {
         activeTeamId = newTeamId;
-        if (targetId === 'me') {
-          colleaguesDb.me.teamId = newTeamId;
-        } else {
-          const colRecord = colleaguesDb.colleagues.find(c => c.id === targetId);
-          if (colRecord) colRecord.teamId = newTeamId;
-        }
-
         if (managerCheckbox) {
           const labelEl = document.getElementById('collab-details-is-manager-label');
           if (newTeamId === 'team-other-bucket') {
@@ -1214,9 +1400,6 @@ function showCollaboratorModal(name) {
               labelEl.style.pointerEvents = 'none';
               labelEl.style.cursor = 'default';
             }
-            // Clear if they were manager
-            const team = colleaguesDb.teams.find(t => t.id === newTeamId);
-            if (team && team.managerId === targetId) team.managerId = '';
           } else {
             managerCheckbox.disabled = false;
             if (labelEl) {
@@ -1228,51 +1411,19 @@ function showCollaboratorModal(name) {
             managerCheckbox.checked = team ? team.managerId === targetId : false;
           }
         }
-
-        await saveColleaguesDb();
-        reindexColleaguesDb();
-        if (typeof renderTeamPanel === 'function') renderTeamPanel();
-        if (typeof renderBoard === 'function') renderBoard();
-        showCollaboratorModal(name);
-      }
+      },
     });
-    collabTeamMount.appendChild(teamCombo);
   }
 
   if (managerCheckbox) {
     managerCheckbox.addEventListener('change', async () => {
-      if (!activeTeamId || activeTeamId === 'team-other-bucket') return;
-
-      const team = colleaguesDb.teams.find(t => t.id === activeTeamId);
-      if (team) {
-        if (managerCheckbox.checked) {
-          colleaguesDb.teams.forEach(t => {
-            if (t.id === activeTeamId) {
-              t.managerId = targetId;
-            }
-          });
-        } else {
-          if (team.managerId === targetId) {
-            team.managerId = '';
-          }
-        }
-      }
-
-      await saveColleaguesDb();
-      reindexColleaguesDb();
-      if (typeof renderTeamPanel === 'function') renderTeamPanel();
-      if (typeof renderBoard === 'function') renderBoard();
-      showCollaboratorModal(name);
+      await _handleCollabManagerCheckboxChange(targetId, activeTeamId, managerCheckbox.checked, name);
     });
   }
 
   if (tagsInput) {
     tagsInput.addEventListener('change', async () => {
-      const tags = tagsInput.value.split(',').map(t => t.trim()).filter(Boolean);
-      setCollaboratorLabels(dbLabel, tags);
-      if (typeof renderTeamPanel === 'function') renderTeamPanel();
-      if (typeof renderBoard === 'function') renderBoard();
-      showCollaboratorModal(name);
+      _saveCollabTagsChange(dbLabel, tagsInput.value, name);
     });
   }
 }
