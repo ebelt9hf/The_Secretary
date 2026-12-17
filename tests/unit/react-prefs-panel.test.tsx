@@ -11,8 +11,8 @@ import { resetPrefsStore } from '../../src/store/prefsStore';
  * 1. Protected Behavior:
  *    - PrefsPanel portals into `#prefs-panel` with `data-react-prefs-panel="true"` and renders `<PrefsTabsNav inline />` inside `#prefs-tabs-bar`.
  *    - Mounts all sections (`Appearance`, `Schedule` with deduplicated `<WatchedFolderCard />`, `General` with `#prefs-sec-user-info` before `#prefs-sec-profile`, `AI` with `<PasswordField id="prefs-ai-key" />`, `System` with `#prefs-sec-about` & `#prefs-about-version`, `#prefs-sec-sync`).
- *    - Keeps `#prefs-language` and `#prefs-ai-language` childless for `syncLanguageSelector()` and initializes hidden sections via `initHiddenDisplay`.
- *    - Invokes mount hydration (`syncLanguageSelector`, `PwaManager.updateInstallUI`, `updateCloudSyncUI`, `populatePrefs`) and wires preference callbacks and tooltips.
+ *    - Renders `<option>` elements declaratively for `#prefs-language`, `#prefs-working-language`, and `#prefs-ai-language`, and initializes hidden sections via `initHiddenDisplay`.
+ *    - Invokes mount hydration (`PwaManager.updateInstallUI`, `updateCloudSyncUI`, `populatePrefs`) and wires preference callbacks and tooltips.
  * 2. Regression Target:
  *    - Fails if any section, tab button, watched folder card, PasswordField, version display, callback, or localized tooltip (`title != textContent`) regresses.
  * 3. Coverage Overlap & Redundancy:
@@ -42,7 +42,6 @@ describe('React PrefsPanel', () => {
     delete window.prefsAiSettingChanged;
     delete window.toast;
     delete window.t;
-    delete window.syncLanguageSelector;
     delete window.PwaManager;
     delete window.updateCloudSyncUI;
     delete window.populatePrefs;
@@ -57,12 +56,10 @@ describe('React PrefsPanel', () => {
   });
 
   it('portals all modular sections, hydrates on mount, and preserves childless imperative containers', () => {
-    const syncLangSpy = vi.fn();
     const pwaUpdateSpy = vi.fn();
     const cloudUpdateSpy = vi.fn();
     const populatePrefsSpy = vi.fn();
 
-    window.syncLanguageSelector = syncLangSpy;
     window.PwaManager = { promptInstall: vi.fn(), updateInstallUI: pwaUpdateSpy };
     window.updateCloudSyncUI = cloudUpdateSpy;
     window.populatePrefs = populatePrefsSpy;
@@ -77,11 +74,21 @@ describe('React PrefsPanel', () => {
     expect(document.getElementById('prefs-watched-folder-badge')).not.toBeNull();
     expect(document.getElementById('prefs-agent-watched-folder-badge')).not.toBeNull();
 
-    // Childless hosts remain empty for legacy DOM populator compatibility
-    expect(document.getElementById('prefs-language')?.children.length).toBe(0);
-    expect(document.getElementById('prefs-ai-language')?.children.length).toBe(0);
-    expect(document.getElementById('prefs-ai-providers-grid')?.children.length).toBe(0);
-    expect(document.getElementById('prefs-calendar-feeds-list')?.children.length).toBe(0);
+    // Language selects, AI providers, and calendar feeds are all declaratively rendered in React
+    const prefsLang = document.getElementById('prefs-language') as HTMLSelectElement | null;
+    const prefsWorkingLang = document.getElementById('prefs-working-language') as HTMLSelectElement | null;
+    const prefsAiLang = document.getElementById('prefs-ai-language') as HTMLSelectElement | null;
+    expect(prefsLang?.options.length).toBe(15);
+    expect(prefsWorkingLang?.options.length).toBe(15);
+    expect(prefsAiLang?.options.length).toBe(16);
+    expect(prefsAiLang?.options[0]?.value).toBe('auto');
+    expect(prefsAiLang?.options[0]?.textContent).toBe('tr:prefs.aiLanguageAuto');
+    expect(
+      document.querySelectorAll('#prefs-ai-providers-grid .setup-wizard-provider-card').length,
+    ).toBe(7);
+    expect(document.getElementById('prefs-calendar-feeds-list')?.textContent).toContain(
+      'tr:prefs.noFeedsConfigured',
+    );
 
     // Hidden-by-default sections & panels
     for (const id of [
@@ -96,7 +103,6 @@ describe('React PrefsPanel', () => {
       expect(document.getElementById(id)?.style.display).toBe('none');
     }
 
-    expect(syncLangSpy).toHaveBeenCalledTimes(1);
     expect(pwaUpdateSpy).toHaveBeenCalledTimes(1);
     expect(cloudUpdateSpy).toHaveBeenCalledTimes(1);
     expect(populatePrefsSpy).toHaveBeenCalledTimes(1);

@@ -54,15 +54,37 @@ describe('Startup Screen UI: Centering, Focus & Smooth Theme Application', () =>
     }
   });
 
-  it('declares color-scheme meta and applies stored theme synchronously in <head> to prevent FOUC', () => {
+  it('declares color-scheme meta and loads js/prepaint-boot.js synchronously in <head> to prevent FOUC', () => {
     const headEnd = appHtml.indexOf('</head>');
     const headHtml = appHtml.slice(0, headEnd);
+    const prepaintJs = fs.readFileSync(path.join(rootDir, 'js/prepaint-boot.js'), 'utf8');
 
     expect(headHtml).toContain('<meta name="color-scheme" content="light dark">');
-    expect(headHtml).toContain("localStorage.getItem('secretaryLocalSettings')");
-    expect(headHtml).toContain("document.documentElement.setAttribute('data-theme'");
+    expect(headHtml).toMatch(/<script\s+src="js\/prepaint-boot\.js\?v=[^"]+"><\/script>/);
+    expect(prepaintJs).toContain("localStorage.getItem('secretaryLocalSettings')");
+    expect(prepaintJs).toContain("docEl.setAttribute('data-theme'");
     expect(appBaseCss).toContain(':root[data-theme=\'dark\']');
     expect(appBaseCss).toContain('meta[name="color-scheme"][content="dark"]');
+
+    // Execute prepaint-boot.js directly to verify theme, accent, and platform class setup
+    const prevTheme = document.documentElement.getAttribute('data-theme');
+    const prevAccent = document.documentElement.style.getPropertyValue('--accent');
+    const prevClasses = document.documentElement.className;
+    const prevStorage = localStorage.getItem('secretaryLocalSettings');
+    try {
+      localStorage.setItem('secretaryLocalSettings', JSON.stringify({ ui: { theme: 'dark', accent: '#ff5500' } }));
+      (0, eval)(prepaintJs);
+      expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+      expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#ff5500');
+    } finally {
+      if (prevTheme === null) document.documentElement.removeAttribute('data-theme');
+      else document.documentElement.setAttribute('data-theme', prevTheme);
+      if (prevAccent) document.documentElement.style.setProperty('--accent', prevAccent);
+      else document.documentElement.style.removeProperty('--accent');
+      document.documentElement.className = prevClasses;
+      if (prevStorage === null) localStorage.removeItem('secretaryLocalSettings');
+      else localStorage.setItem('secretaryLocalSettings', prevStorage);
+    }
   });
 });
 

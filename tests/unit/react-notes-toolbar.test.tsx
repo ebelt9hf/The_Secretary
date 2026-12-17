@@ -24,14 +24,7 @@ import { resetNotesToolbarStore } from '../../src/store/notesToolbarStore';
  */
 describe('React Notes Sub-Row & Filter Bar (NotesSubRow & FilterBar)', () => {
   beforeEach(() => {
-    document.body.innerHTML = `
-      <div class="topbar-row topbar-sub-row" id="topbar-sub-row">
-        <span id="folder-name">My Workspace</span>
-      </div>
-      <div id="filter-bar" class="filter-bar" style="display:none">
-        <div id="filter-bar-chips"></div>
-      </div>
-    `;
+    document.body.innerHTML = '';
     resetNotesToolbarStore();
 
     window.t = (key: string, vars?: Record<string, string | number> | string) => {
@@ -89,14 +82,22 @@ describe('React Notes Sub-Row & Filter Bar (NotesSubRow & FilterBar)', () => {
     document.body.innerHTML = '';
   });
 
-  it('preserves folder name, toggles Map/Reader and search options, and triggers toolbar actions', () => {
-    render(
+  it('preserves imperative folder name across re-renders, toggles Map/Reader and search options, and triggers toolbar actions', () => {
+    const { rerender } = render(
       <>
         <NotesSubRow />
         <FilterBar />
       </>,
     );
 
+    const folderNameEl = document.getElementById('folder-name')!;
+    folderNameEl.textContent = 'My Workspace';
+    rerender(
+      <>
+        <NotesSubRow />
+        <FilterBar />
+      </>,
+    );
     expect(document.getElementById('folder-name')?.textContent).toBe('My Workspace');
     const searchInput = document.getElementById('note-search') as HTMLInputElement;
     expect(searchInput).not.toBeNull();

@@ -1,12 +1,14 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { describe, it, expect, beforeEach, beforeAll, afterAll, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } from 'vitest';
 import React from 'react';
 import { render, cleanup, act } from '@testing-library/react';
 import { NotesChrome } from '../../src/components/NotesChrome';
 import { resetNotesChromeStore } from '../../src/store/notesChromeStore';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountWorkspaceBoardForTest } from '../helpers/mount-workspace-board.tsx';
+import { mountNotesToolbarForTest } from '../helpers/mount-notes-toolbar.tsx';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -382,6 +384,9 @@ describe('Notes Tab Enhancements (Infinite Scroll, Today Button, OOO Exclusion, 
 
   describe('3. Permanent Workstream Bar with Vector SVG', () => {
     it('renders all workstreams with clean vector SVG icons and no emoticons via React NotesChrome', () => {
+      document.getElementById('notes-workstream-bar')?.remove();
+      document.getElementById('notes-breadcrumb-bar')?.remove();
+      document.getElementById('notes-scroll-hud')?.remove();
       try {
         resetNotesChromeStore();
         render(React.createElement(NotesChrome));
@@ -410,19 +415,26 @@ describe('Notes Tab Enhancements (Infinite Scroll, Today Button, OOO Exclusion, 
 
   describe('4. Infinite Scrolling Batch Loading & Today Button', () => {
     it('limits initial milestone render batch and provides sentinel loader', async () => {
-      const board = document.getElementById('swimlane-board');
-      // Create notes spanning 15 distinct months/milestones
-      const items = Array.from({ length: 15 }, (_, i) => ({
-        path: `note-${i}.html`,
-        title: `Note ${i}`,
-        date: `2024-${String((i % 12) + 1).padStart(2, '0')}-15`
-      }));
+      const unmountBoard = mountWorkspaceBoardForTest();
+      try {
+        const board = window.__secretaryWorkspaceBoardBridge.setMode('notes');
+        // Create notes spanning 15 distinct months/milestones
+        const items = Array.from({ length: 15 }, (_, i) => ({
+          path: `note-${i}.html`,
+          title: `Note ${i}`,
+          date: `2024-${String((i % 12) + 1).padStart(2, '0')}-15`
+        }));
 
-      await renderChronologicalMapView(board, items);
-      
-      const sentinel = document.getElementById('map-scroll-sentinel');
-      expect(sentinel).not.toBeNull();
-      expect(sentinel.className).toContain('map-scroll-sentinel');
+        await act(async () => {
+          await renderChronologicalMapView(board, items);
+        });
+
+        const sentinel = document.getElementById('map-scroll-sentinel');
+        expect(sentinel).not.toBeNull();
+        expect(sentinel.className).toContain('map-scroll-sentinel');
+      } finally {
+        unmountBoard();
+      }
     });
 
     it('scrolls to today smoothly using scrollToTodayNotes', () => {
@@ -460,25 +472,34 @@ describe('Notes Tab Enhancements (Infinite Scroll, Today Button, OOO Exclusion, 
     });
 
     it('includes group tags in renderFilterBarChips alongside workstream, major, and topic', () => {
-      globalThis.manifest = [
-        {
-          path: 'n1.html',
-          group_tags: ['Core Team', 'Engineering'],
-          major_topic_tags: ['Infra'],
-          topic_tags: ['Deploy'],
-          workstream: 'Backend'
-        }
-      ];
-      globalThis.activeTab = 'notes';
-      globalThis.boardMode = 'notes';
+      document.getElementById('topbar-sub-row')?.remove();
+      document.getElementById('filter-bar')?.remove();
+      const unmountToolbar = mountNotesToolbarForTest();
+      try {
+        globalThis.manifest = [
+          {
+            path: 'n1.html',
+            group_tags: ['Core Team', 'Engineering'],
+            major_topic_tags: ['Infra'],
+            topic_tags: ['Deploy'],
+            workstream: 'Backend'
+          }
+        ];
+        globalThis.activeTab = 'notes';
+        globalThis.boardMode = 'notes';
 
-      renderFilterBarChips();
-      const chipsEl = document.getElementById('filter-bar-chips');
-      expect(chipsEl.innerHTML).toContain('fb-group');
-      expect(chipsEl.innerHTML).toContain('Core Team');
-      expect(chipsEl.innerHTML).toContain('Engineering');
-      expect(chipsEl.innerHTML).toContain('Infra');
-      expect(chipsEl.innerHTML).toContain('Deploy');
+        act(() => {
+          renderFilterBarChips();
+        });
+        const chipsEl = document.getElementById('filter-bar-chips');
+        expect(chipsEl.innerHTML).toContain('fb-group');
+        expect(chipsEl.innerHTML).toContain('Core Team');
+        expect(chipsEl.innerHTML).toContain('Engineering');
+        expect(chipsEl.innerHTML).toContain('Infra');
+        expect(chipsEl.innerHTML).toContain('Deploy');
+      } finally {
+        unmountToolbar();
+      }
     });
 
     it('toggles group filter correctly and updates activeFilter chip', () => {
@@ -659,37 +680,50 @@ describe('Notes Scrollbar Timeline HUD & Today Indicator', () => {
 
   describe('updateNotesScrollIndicator and scrollToTodayNotes', () => {
     it('updates HUD label, today tag, and visible state', () => {
-      const todayStr = formatLocalDateValue(new Date());
-      const currentWeekKey = getNoteWeekKey(todayStr).key;
+      document.getElementById('notes-scroll-hud')?.remove();
+      document.getElementById('notes-breadcrumb-bar')?.remove();
+      document.getElementById('notes-workstream-bar')?.remove();
+      resetNotesChromeStore();
+      render(React.createElement(NotesChrome));
+      try {
+        const todayStr = formatLocalDateValue(new Date());
+        const currentWeekKey = getNoteWeekKey(todayStr).key;
 
-      const board = document.getElementById('swimlane-board');
-      board.innerHTML = `
-        <div class="map-milestone" data-milestone="${currentWeekKey}">
-          <div class="map-milestone-header"><span>W36 – Sep 2026</span></div>
-          <div class="map-day-section" data-date="${todayStr}" data-is-today="true"></div>
-        </div>
-      `;
+        const board = document.getElementById('swimlane-board');
+        board.innerHTML = `
+          <div class="map-milestone" data-milestone="${currentWeekKey}">
+            <div class="map-milestone-header"><span>W36 – Sep 2026</span></div>
+            <div class="map-day-section" data-date="${todayStr}" data-is-today="true"></div>
+          </div>
+        `;
 
-      const appMain = document.getElementById('app-main');
-      appMain.scrollTop = 100;
-      Object.defineProperty(appMain, 'scrollHeight', { value: 1000, configurable: true });
-      Object.defineProperty(appMain, 'clientHeight', { value: 500, configurable: true });
-      appMain.getBoundingClientRect = () => ({ top: 0, bottom: 500, height: 500 });
+        const appMain = document.getElementById('app-main');
+        appMain.scrollTop = 100;
+        Object.defineProperty(appMain, 'scrollHeight', { value: 1000, configurable: true });
+        Object.defineProperty(appMain, 'clientHeight', { value: 500, configurable: true });
+        appMain.getBoundingClientRect = () => ({ top: 0, bottom: 500, height: 500 });
 
-      const milestone = board.querySelector('.map-milestone');
-      milestone.getBoundingClientRect = () => ({ top: 50, bottom: 300, height: 250 });
-      const daySection = board.querySelector('.map-day-section');
-      daySection.getBoundingClientRect = () => ({ top: 60, bottom: 150, height: 90 });
+        const milestone = board.querySelector('.map-milestone');
+        milestone.getBoundingClientRect = () => ({ top: 50, bottom: 300, height: 250 });
+        const daySection = board.querySelector('.map-day-section');
+        daySection.getBoundingClientRect = () => ({ top: 60, bottom: 150, height: 90 });
 
-      updateNotesScrollIndicator();
+        act(() => {
+          updateNotesScrollIndicator();
+        });
 
-      const hud = document.getElementById('notes-scroll-hud');
-      const label = document.getElementById('notes-scroll-hud-label');
-      const today = document.getElementById('notes-scroll-hud-today');
+        const hud = document.getElementById('notes-scroll-hud');
+        const label = document.getElementById('notes-scroll-hud-label');
+        const today = document.getElementById('notes-scroll-hud-today');
 
-      expect(hud.classList.contains('visible')).toBe(true);
-      expect(label.textContent).toBe(t('notes.thisWeek'));
-      expect(today.style.display).toBe('inline-flex');
+        expect(hud.classList.contains('visible')).toBe(true);
+        expect(label.textContent).toBe(t('notes.thisWeek'));
+        expect(today.style.display).toBe('inline-flex');
+      } finally {
+        cleanup();
+        resetNotesChromeStore();
+        delete window.__secretaryNotesChromeBridge;
+      }
     });
 
     it('scrolls to today element smoothly when scrollToTodayNotes is triggered', () => {
@@ -812,8 +846,21 @@ describe('Notes Search, Timeline Shrinking & Agent Notes Search Pagination', () 
   });
 
   describe('renderChronologicalMapView search & timeline shrinking', () => {
+    let unmountBoard = null;
+
+    beforeEach(() => {
+      unmountBoard = mountWorkspaceBoardForTest();
+    });
+
+    afterEach(() => {
+      if (unmountBoard) {
+        unmountBoard();
+        unmountBoard = null;
+      }
+    });
+
     it('shrinks timeline to only matching milestones and hides non-matching milestones', async () => {
-      const board = document.getElementById('swimlane-board');
+      const board = window.__secretaryWorkspaceBoardBridge.setMode('notes');
       global.manifest = [
         { id: 'n1', title: 'Roadmap Kickoff', date: '2026-08-05', path: 'notes/n1.html' },
         { id: 'n2', title: 'Vacation Plan', date: '2026-09-10', path: 'notes/n2.html' }
@@ -824,7 +871,9 @@ describe('Notes Search, Timeline Shrinking & Agent Notes Search Pagination', () 
       global.searchQuery = 'Roadmap';
       const matchingNotes = [global.manifest[0]];
 
-      await renderChronologicalMapView(board, matchingNotes);
+      await act(async () => {
+        await renderChronologicalMapView(board, matchingNotes);
+      });
 
       // Verify the map milestone for August 2026 is rendered
       const milestoneAugust = board.querySelector('[data-milestone*="2026-W32"]') || board.querySelector('.map-milestone');
@@ -838,7 +887,7 @@ describe('Notes Search, Timeline Shrinking & Agent Notes Search Pagination', () 
     });
 
     it('renders empty filter state when no notes or planned notes match search', async () => {
-      const board = document.getElementById('swimlane-board');
+      const board = window.__secretaryWorkspaceBoardBridge.setMode('notes');
       global.manifest = [
         { id: 'n1', title: 'Roadmap Kickoff', date: '2026-08-05', path: 'notes/n1.html' }
       ];
@@ -847,7 +896,9 @@ describe('Notes Search, Timeline Shrinking & Agent Notes Search Pagination', () 
       ];
       global.searchQuery = 'NonExistentXYZ';
 
-      await renderChronologicalMapView(board, []);
+      await act(async () => {
+        await renderChronologicalMapView(board, []);
+      });
 
       expect(board.innerHTML).toContain(t('board.noNotesMatchFilter'));
     });

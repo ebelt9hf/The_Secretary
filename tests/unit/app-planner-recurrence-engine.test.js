@@ -1,9 +1,15 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { act } from 'react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { fireEvent } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
 import { readScriptWithCompanions } from '../helpers/load-globals.js';
+import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
+import { mountPlannerUIForTest } from '../helpers/mount-planner-ui.tsx';
 
 describe('Planner Recurrence Engine & Comprehensive Series Coverage', () => {
+  let unmountDialogs;
+
   beforeEach(() => {
     document.body.innerHTML = '';
     vi.restoreAllMocks();
@@ -485,49 +491,54 @@ describe('Planner Recurrence Engine & Comprehensive Series Coverage', () => {
     });
 
     it('backdrop click on recurrence overlay applies settings rather than discarding', () => {
-      const { openPlannerRecurrenceOverlay, closePlannerRecurrenceOverlay } = loadPlannerModule();
+      const unmountModalDialogs = mountPlannerDialogsForTest();
+      const { openPlanEventModal, openPlannerRecurrenceOverlay } = loadPlannerModule();
+      window.openPlannerRecurrenceOverlay = openPlannerRecurrenceOverlay;
 
-      document.body.innerHTML = `
-        <div class="modal">
-          <button type="button" id="pe-recurrence-btn">📅 Recurrence</button>
-          <div id="pe-recurrence-overlay" style="display:none;">
-            <input type="checkbox" id="pe-recurrence-enabled">
-            <div id="pe-recurrence-overlay-content">
-              <input type="number" id="pe-recurrence-interval" value="1">
-              <select id="pe-recurrence-unit"><option value="week" selected>week</option></select>
-              <input type="date" id="pe-recurrence-until" value="">
-              <input type="checkbox" id="pe-recurrence-no-end">
-            </div>
-            <button type="button" class="btn btn-save" onclick="closePlannerRecurrenceOverlay(true)">Apply</button>
-            <button type="button" class="btn" onclick="closePlannerRecurrenceOverlay(false)">Cancel</button>
-          </div>
-        </div>
-      `;
+      try {
+        // Open real React event modal & recurrence popover
+        act(() => {
+          openPlanEventModal({ date: '2026-09-14', startTime: '10:00', endTime: '11:00' });
+          openPlannerRecurrenceOverlay();
+        });
 
-      // Open overlay (starts with enabled=false)
-      openPlannerRecurrenceOverlay();
+        const overlay = document.getElementById('pe-recurrence-overlay');
+        const backdrop = document.querySelector('.planner-recurrence-backdrop');
+        expect(overlay).not.toBeNull();
+        expect(overlay.style.display).toBe('flex');
+        expect(backdrop).not.toBeNull();
+        expect(backdrop.style.display).toBe('block');
 
-      const overlay = document.getElementById('pe-recurrence-overlay');
-      const backdrop = document.querySelector('.planner-recurrence-backdrop');
-      expect(overlay.style.display).toBe('flex');
-      expect(backdrop).not.toBeNull();
-      expect(backdrop.style.display).toBe('block');
+        // User checks enabled and changes interval to 3
+        fireEvent.click(document.getElementById('pe-recurrence-enabled'));
+        fireEvent.change(document.getElementById('pe-recurrence-interval'), { target: { value: '3' } });
 
-      // User checks enabled and changes interval to 3
-      document.getElementById('pe-recurrence-enabled').checked = true;
-      document.getElementById('pe-recurrence-interval').value = '3';
+        // User clicks backdrop (clicks outside the popover)
+        fireEvent.click(backdrop);
 
-      // User clicks backdrop (clicks outside the popover)
-      backdrop.onclick();
-
-      // Overlay should close, and enabled=true and interval=3 should be retained
-      expect(overlay.style.display).toBe('none');
-      expect(document.getElementById('pe-recurrence-enabled').checked).toBe(true);
-      expect(document.getElementById('pe-recurrence-interval').value).toBe('3');
+        // Popover closes and re-opening confirms enabled=true and interval=3 were retained
+        expect(document.getElementById('pe-recurrence-overlay')).toBeNull();
+        act(() => {
+          openPlannerRecurrenceOverlay();
+        });
+        expect(document.getElementById('pe-recurrence-enabled').checked).toBe(true);
+        expect(document.getElementById('pe-recurrence-interval').value).toBe('3');
+      } finally {
+        unmountModalDialogs();
+      }
     });
   });
 
   describe('Modal Transitions & Workflow: openPlanEventModal', () => {
+    beforeEach(() => {
+      unmountDialogs = mountPlannerDialogsForTest();
+    });
+
+    afterEach(() => {
+      unmountDialogs?.();
+      unmountDialogs = null;
+    });
+
     it('editing non-recurring event to become recurring creates recurrenceId and precreates future occurrences', async () => {
       const { openPlanEventModal } = loadPlannerModule();
 
@@ -548,15 +559,21 @@ describe('Planner Recurrence Engine & Comprehensive Series Coverage', () => {
       const modal = document.getElementById('planner-dynamic-modal');
       expect(modal).not.toBeNull();
 
-      // Configure recurrence via overlay
-      document.getElementById('pe-recurrence-enabled').checked = true;
-      document.getElementById('pe-recurrence-interval').value = '1';
-      document.getElementById('pe-recurrence-unit').value = 'week';
-      document.getElementById('pe-recurrence-no-end').checked = true;
+      // Open recurrence popover and configure recurrence via React controls
+      fireEvent.click(document.getElementById('pe-recurrence-btn'));
+      fireEvent.click(document.getElementById('pe-recurrence-enabled'));
+      fireEvent.change(document.getElementById('pe-recurrence-interval'), { target: { value: '1' } });
+      fireEvent.change(document.getElementById('pe-recurrence-unit'), { target: { value: 'week' } });
+      fireEvent.click(document.getElementById('pe-recurrence-no-end'));
+      fireEvent.click(document.querySelector('#pe-recurrence-overlay .btn-save'));
 
       // Click Save
       const saveBtn = modal.querySelector('.modal-actions .btn-save');
-      await saveBtn.onclick();
+      await fireEvent.click(saveBtn);
+      await vi.waitFor(() => {
+        const updated = window.plannerEvents.find(e => e.id === existingEvent.id);
+        expect(updated?.recurrenceRule).toBeDefined();
+      }, { timeout: 1500 });
 
       // Event should now have recurrenceRule and recurrenceId
       const updatedEvent = window.plannerEvents.find(e => e.id === existingEvent.id);
@@ -642,11 +659,14 @@ describe('Planner Recurrence Engine & Comprehensive Series Coverage', () => {
 
       // Modify the instance title
       const titleInput = document.getElementById('pe-title');
-      titleInput.value = 'Focus Sprint - Mid-Sprint Checkpoint';
+      fireEvent.change(titleInput, { target: { value: 'Focus Sprint - Mid-Sprint Checkpoint' } });
 
       const modal = document.getElementById('planner-dynamic-modal');
       const saveBtn = modal.querySelector('.modal-actions .btn-save');
-      await saveBtn.onclick();
+      await fireEvent.click(saveBtn);
+      await vi.waitFor(() => {
+        expect(window.plannerEvents.find(e => e.id === 'series-occ-block')?.title).toBe('Focus Sprint - Mid-Sprint Checkpoint');
+      }, { timeout: 1500 });
 
       // Occ event was updated
       const updatedOcc = window.plannerEvents.find(e => e.id === 'series-occ-block');
@@ -661,6 +681,19 @@ describe('Planner Recurrence Engine & Comprehensive Series Coverage', () => {
   });
 
   describe('Context Menu: showPlannerEventContextMenu', () => {
+    let unmountPlannerCtx = null;
+
+    beforeEach(() => {
+      unmountPlannerCtx = mountPlannerUIForTest();
+    });
+
+    afterEach(() => {
+      if (unmountPlannerCtx) {
+        unmountPlannerCtx();
+        unmountPlannerCtx = null;
+      }
+    });
+
     it('displays "Edit Series..." when right clicking recurring event with recurrenceId', () => {
       const { showPlannerEventContextMenu } = loadPlannerModule();
 
@@ -685,16 +718,16 @@ describe('Planner Recurrence Engine & Comprehensive Series Coverage', () => {
         stopPropagation: vi.fn(),
         target: document.createElement('div')
       };
-      showPlannerEventContextMenu(dummyE, 'ctx-rec-1');
+      act(() => {
+        showPlannerEventContextMenu(dummyE, 'ctx-rec-1');
+      });
 
       const menu = document.querySelector('.planner-ctx-menu');
       expect(menu).not.toBeNull();
 
       const btnTexts = Array.from(menu.querySelectorAll('.planner-ctx-btn')).map(b => b.textContent);
-      const hasEditSeries = btnTexts.some(txt => txt.includes('Edit Series'));
+      const hasEditSeries = btnTexts.some(txt => txt.includes('Edit Series') || txt.includes('planner.editSeries'));
       expect(hasEditSeries).toBe(true);
-
-      menu.remove();
     });
 
     it('auto-heals recurrenceId and displays "Edit Series..." when parent has recurrenceRule without recurrenceId', () => {
@@ -721,7 +754,9 @@ describe('Planner Recurrence Engine & Comprehensive Series Coverage', () => {
         stopPropagation: vi.fn(),
         target: document.createElement('div')
       };
-      showPlannerEventContextMenu(dummyE, 'ctx-rec-heal');
+      act(() => {
+        showPlannerEventContextMenu(dummyE, 'ctx-rec-heal');
+      });
 
       expect(parentWithoutRecId.recurrenceId).toBeDefined();
       expect(parentWithoutRecId.recurrenceId.startsWith('rec-')).toBe(true);
@@ -730,10 +765,8 @@ describe('Planner Recurrence Engine & Comprehensive Series Coverage', () => {
       expect(menu).not.toBeNull();
 
       const btnTexts = Array.from(menu.querySelectorAll('.planner-ctx-btn')).map(b => b.textContent);
-      const hasEditSeries = btnTexts.some(txt => txt.includes('Edit Series'));
+      const hasEditSeries = btnTexts.some(txt => txt.includes('Edit Series') || txt.includes('planner.editSeries'));
       expect(hasEditSeries).toBe(true);
-
-      menu.remove();
     });
 
     it('does NOT display "Edit Series..." for non-recurring standalone events', () => {
@@ -758,19 +791,19 @@ describe('Planner Recurrence Engine & Comprehensive Series Coverage', () => {
         stopPropagation: vi.fn(),
         target: document.createElement('div')
       };
-      showPlannerEventContextMenu(dummyE, 'ctx-regular-1');
+      act(() => {
+        showPlannerEventContextMenu(dummyE, 'ctx-regular-1');
+      });
 
       const menu = document.querySelector('.planner-ctx-menu');
       expect(menu).not.toBeNull();
 
       const btnTexts = Array.from(menu.querySelectorAll('.planner-ctx-btn')).map(b => b.textContent);
-      const hasEditSeries = btnTexts.some(txt => txt.includes('Edit Series'));
+      const hasEditSeries = btnTexts.some(txt => txt.includes('Edit Series') || txt.includes('planner.editSeries'));
       expect(hasEditSeries).toBe(false);
 
-      const hasRepeatEvent = btnTexts.some(txt => txt.includes('Repeat') || txt.includes('Wiederholen') || txt.includes('Répéter'));
+      const hasRepeatEvent = btnTexts.some(txt => txt.includes('Repeat') || txt.includes('planner.repeatEvent') || txt.includes('Wiederholen') || txt.includes('Répéter'));
       expect(hasRepeatEvent).toBe(true);
-
-      menu.remove();
     });
 
     it('heals child occurrence missing recurrenceId from recurring parent and displays "Edit Series..."', () => {
@@ -808,7 +841,9 @@ describe('Planner Recurrence Engine & Comprehensive Series Coverage', () => {
         stopPropagation: vi.fn(),
         target: document.createElement('div')
       };
-      showPlannerEventContextMenu(dummyE, 'ctx-occ-unlinked');
+      act(() => {
+        showPlannerEventContextMenu(dummyE, 'ctx-occ-unlinked');
+      });
 
       expect(unlinkedOccurrence.recurrenceId).toBe('rec-series-align');
 
@@ -816,10 +851,8 @@ describe('Planner Recurrence Engine & Comprehensive Series Coverage', () => {
       expect(menu).not.toBeNull();
 
       const btnTexts = Array.from(menu.querySelectorAll('.planner-ctx-btn')).map(b => b.textContent);
-      const hasEditSeries = btnTexts.some(txt => txt.includes('Edit Series'));
+      const hasEditSeries = btnTexts.some(txt => txt.includes('Edit Series') || txt.includes('planner.editSeries'));
       expect(hasEditSeries).toBe(true);
-
-      menu.remove();
     });
 
     it('showPlannerEmptyContextMenu provides Recurrence action when right-clicking empty slot', () => {
@@ -832,7 +865,9 @@ describe('Planner Recurrence Engine & Comprehensive Series Coverage', () => {
         stopPropagation: vi.fn(),
         target: document.createElement('div')
       };
-      showPlannerEmptyContextMenu(dummyE, '2026-09-15', '11:00', '12:00');
+      act(() => {
+        showPlannerEmptyContextMenu(dummyE, '2026-09-15', '11:00', '12:00');
+      });
 
       const menu = document.querySelector('.planner-ctx-menu');
       expect(menu).not.toBeNull();
@@ -842,8 +877,6 @@ describe('Planner Recurrence Engine & Comprehensive Series Coverage', () => {
       expect(recurBtn).toBeDefined();
       expect(recurBtn.title).toBeDefined();
       expect(recurBtn.title.length).toBeGreaterThan(0);
-
-      menu.remove();
     });
   });
 

@@ -1,8 +1,10 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { act } from 'react';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountTeamPanelForTest } from '../helpers/mount-collab-overlays.tsx';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -10,10 +12,11 @@ const __dirname = path.dirname(__filename);
 describe('Workstream / Decisions Tab Freeze & Demo Mode', () => {
   let renderRegisterView;
   let renderTeamPanel;
+  let unmountTeamPanel;
 
   beforeEach(() => {
     document.body.innerHTML = `
-      <div id="team-panel" style="display:flex;"></div>
+      <div id="team-panel" style="display:none;"></div>
     `;
     vi.restoreAllMocks();
 
@@ -55,23 +58,37 @@ describe('Workstream / Decisions Tab Freeze & Demo Mode', () => {
     exports.setActiveCollabView('registry');
     window.renderRegisterView = renderRegisterView;
     window.renderTeamPanel = renderTeamPanel;
+    unmountTeamPanel = mountTeamPanelForTest();
+    const panel = document.getElementById('team-panel');
+    if (panel) panel.style.display = 'flex';
+  });
+
+  afterEach(() => {
+    unmountTeamPanel?.();
+    unmountTeamPanel = null;
+    delete window.settings;
+    delete window.renderRegisterView;
+    delete window.renderTeamPanel;
+    document.body.innerHTML = '';
   });
 
   it('does NOT trigger infinite recursive loop when registered workstreams is 0', async () => {
-    const container = document.getElementById('team-panel');
+    const host = document.getElementById('collab-team-layout-host');
     let renderCount = 0;
 
-    // Spy on renderRegisterView to detect runaway recursion
-    const originalRenderRegisterView = window.renderRegisterView;
-    vi.spyOn(window, 'renderRegisterView').mockImplementation((...args) => {
+    // Spy on syncRegisterView to detect runaway recursion
+    const originalSyncRegisterView = window.__secretaryCollabBridge.syncRegisterView;
+    vi.spyOn(window.__secretaryCollabBridge, 'syncRegisterView').mockImplementation((...args) => {
       renderCount++;
       if (renderCount > 10) {
         throw new Error('Infinite loop detected in renderRegisterView! renderCount exceeded 10');
       }
-      return originalRenderRegisterView(...args);
+      return originalSyncRegisterView(...args);
     });
 
-    renderRegisterView(container);
+    act(() => {
+      renderRegisterView(host);
+    });
 
     // Wait for any microtasks / promises to settle
     await new Promise(r => setTimeout(r, 50));
@@ -88,10 +105,12 @@ describe('Workstream / Decisions Tab Freeze & Demo Mode', () => {
         { id: 'ws-2', name: 'Architecture & Security', status: 'active' }
       ]
     };
-    const container = document.getElementById('team-panel');
-    renderRegisterView(container);
+    const host = document.getElementById('collab-team-layout-host');
+    act(() => {
+      renderRegisterView(host);
+    });
 
-    const tabs = Array.from(container.querySelectorAll('.workstream-tab-label')).map(el => el.textContent.trim());
+    const tabs = Array.from(host.querySelectorAll('.workstream-tab-label')).map(el => el.textContent.trim());
     expect(tabs).toContain('Product Launch');
     expect(tabs).toContain('Architecture & Security');
   });

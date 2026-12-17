@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import type {
   BoardContextMenuIcon,
@@ -16,6 +16,7 @@ import {
   syncLabelManagerStore,
   useBoardOverlaysState,
 } from '../../store/boardOverlaysStore';
+import { ContextMenu, type ContextMenuItem } from '../ui/ContextMenu';
 import {
   CalendarIcon,
   CopyIcon,
@@ -86,92 +87,41 @@ function BoardContextMenuPopup({
 }: {
   menu: BoardContextMenuState;
 }): React.ReactElement {
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  const [coords, setCoords] = useState({ left: menu.pageX, top: menu.pageY });
-
-  useLayoutEffect(() => {
-    const el = menuRef.current;
-    if (!el) {
-      setCoords({ left: menu.pageX, top: menu.pageY });
-      return;
-    }
-    const rect = el.getBoundingClientRect();
-    const clampedX = Math.max(
-      12,
-      Math.min(menu.pageX, window.innerWidth + window.scrollX - rect.width - 12),
-    );
-    const clampedY = Math.max(
-      12,
-      Math.min(menu.pageY, window.innerHeight + window.scrollY - rect.height - 12),
-    );
-    setCoords({ left: clampedX, top: clampedY });
-  }, [menu]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        closeBoardContextMenuStore();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-
-    let clickCloser: ((ev: MouseEvent) => void) | null = null;
-    const timer = window.setTimeout(() => {
-      clickCloser = (ev: MouseEvent) => {
-        if (menuRef.current && !menuRef.current.contains(ev.target as Node)) {
-          closeBoardContextMenuStore();
-        }
-      };
-      document.addEventListener('click', clickCloser);
-    }, 0);
-
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener('keydown', onKeyDown);
-      if (clickCloser) document.removeEventListener('click', clickCloser);
-    };
-  }, [menu]);
+  const items = useMemo<ContextMenuItem[]>(
+    () =>
+      menu.items.map((item) => ({
+        kind: 'action',
+        id: item.id,
+        label: <span>{item.label}</span>,
+        tooltip: item.title,
+        icon: renderContextIcon(item.icon),
+        variant: item.danger ? 'danger' : 'default',
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          gap: '6px',
+          color: item.danger ? 'var(--color-danger, #ef4444)' : undefined,
+        },
+        onSelect: item.onClick,
+      })),
+    [menu.items],
+  );
 
   return (
-    <div
-      ref={menuRef}
+    <ContextMenu
+      isOpen
+      onClose={closeBoardContextMenuStore}
+      anchorX={menu.pageX}
+      anchorY={menu.pageY}
+      positioning="absolute"
+      portal={false}
+      margin={12}
+      zIndex={menu.zIndex ?? 4000}
       id={menu.id}
       className={menu.className}
-      data-react-board-context-menu="true"
-      style={{
-        position: 'absolute',
-        top: `${coords.top}px`,
-        left: `${coords.left}px`,
-        zIndex: menu.zIndex ?? 4000,
-      }}
-    >
-      {menu.items.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          className="ctx-btn"
-          title={item.title}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            color: item.danger ? 'var(--color-danger, #ef4444)' : undefined,
-          }}
-          onClick={async (ev) => {
-            ev.stopPropagation();
-            try {
-              await item.onClick();
-            } catch (err) {
-              console.warn(err);
-            }
-            closeBoardContextMenuStore();
-          }}
-        >
-          {renderContextIcon(item.icon)}
-          <span>{item.label}</span>
-        </button>
-      ))}
-    </div>
+      dataAttrs={{ 'data-react-board-context-menu': 'true' }}
+      items={items}
+    />
   );
 }
 

@@ -1,5 +1,3 @@
-import fs from 'fs';
-import path from 'path';
 import React from 'react';
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
@@ -7,12 +5,7 @@ import { NoteEditorOverlay } from '../../src/components/note-editor/NoteEditorOv
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
-  let templateHtml;
-
   beforeAll(() => {
-    const templatePath = path.resolve(process.cwd(), 'templates/note-editor-overlay.html');
-    templateHtml = fs.readFileSync(templatePath, 'utf-8');
-
     globalThis.t = (k) => k;
     globalThis.escH = (s) => String(s || '');
     globalThis.escA = (s) => String(s || '');
@@ -33,9 +26,7 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
     delete globalThis.window.electronAPI;
 
     document.body.innerHTML = `
-      <div id="screen-main">
-        ${templateHtml}
-      </div>
+      <div id="screen-main"></div>
       <div id="inspector-panel-container"></div>
     `;
 

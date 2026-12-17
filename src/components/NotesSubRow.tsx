@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import { PortalSlot } from './PortalSlot';
 import { useI18n } from '../bridge/useI18n';
 import { openTrashBin } from '../hooks/useSecretaryUI';
 import { initHiddenDisplay } from './ui/imperativeRefs';
@@ -129,7 +128,7 @@ export function NotesSubRow(): React.ReactElement {
   };
 
   return (
-    <PortalSlot targetId="topbar-sub-row" clearOnMount>
+    <div className="topbar-row topbar-sub-row" id="topbar-sub-row">
       <div className="notes-view-tabs" id="notes-view-switcher" data-react-notes-toolbar="true">
         <button
           type="button"
@@ -387,6 +386,6 @@ export function NotesSubRow(): React.ReactElement {
         {t('axis.groups', 'Groups')}
       </span>
       <span ref={initFolderName} className="topbar-folder" id="folder-name" />
-    </PortalSlot>
+    </div>
   );
 }

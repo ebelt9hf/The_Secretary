@@ -1,5 +1,8 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { act } from 'react';
+import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountNoteEditorOverlaysForTest } from '../helpers/mount-note-editor-overlays.tsx';
+import { mountNoteEditorOverlayForTest } from '../helpers/mount-note-editor-overlay.tsx';
 
 describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
   beforeAll(() => {
@@ -767,6 +770,25 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
   });
 
   describe('Paste Deduplication and Inspector Pane Resizing', () => {
+    let unmountEditorOverlays = null;
+
+    beforeEach(() => {
+      unmountEditorOverlays = mountNoteEditorOverlaysForTest();
+    });
+
+    afterEach(() => {
+      if (typeof hideImageActiveOverlay === 'function') {
+        act(() => {
+          hideImageActiveOverlay();
+        });
+      }
+      document.querySelectorAll('#edit-textarea, #note-edit, #note-edit-overlay').forEach((el) => el.remove());
+      if (unmountEditorOverlays) {
+        unmountEditorOverlays();
+        unmountEditorOverlays = null;
+      }
+    });
+
     it('prevents duplicate paste execution for the same paste event object', () => {
       let callCount = 0;
       const fakeEditor = document.createElement('div');
@@ -894,7 +916,9 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
         height: 550
       });
 
-      selectEditorImage(img, editor);
+      act(() => {
+        selectEditorImage(img, editor);
+      });
 
       const overlay = document.querySelector('.editor-img-active-overlay');
       expect(overlay).not.toBeNull();
@@ -925,19 +949,27 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
       // Test corner handle drag aspect ratio preservation
       // Initial aspect ratio = 400 / 200 = 2.0
       const mouseDownEv = new MouseEvent('mousedown', { clientX: 450, clientY: 300, bubbles: true });
-      se.dispatchEvent(mouseDownEv);
+      act(() => {
+        se.dispatchEvent(mouseDownEv);
+      });
 
       // Drag SE corner right by 100px
       const mouseMoveEv = new MouseEvent('mousemove', { clientX: 550, clientY: 350, bubbles: true });
-      window.dispatchEvent(mouseMoveEv);
+      act(() => {
+        window.dispatchEvent(mouseMoveEv);
+      });
 
       expect(parseInt(img.style.width)).toBeGreaterThan(400);
 
       const mouseUpEv = new MouseEvent('mouseup', { bubbles: true });
-      window.dispatchEvent(mouseUpEv);
+      act(() => {
+        window.dispatchEvent(mouseUpEv);
+      });
 
       // Test top-right delete button
-      delBtn.click();
+      act(() => {
+        delBtn.click();
+      });
       expect(editor.querySelector('img')).toBeNull();
       expect(document.querySelector('.editor-img-active-overlay')).toBeNull();
 
@@ -970,14 +1002,18 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
       document.body.appendChild(editor);
 
       try {
-        selectEditorImage(img, editor);
+        act(() => {
+          selectEditorImage(img, editor);
+        });
         expect(document.querySelector('.editor-img-active-overlay')).not.toBeNull();
         expect(document.querySelector('.img-resize-toolbar')).not.toBeNull();
         expect(img.classList.contains('editor-img-selected')).toBe(true);
 
         // Standalone modifier keys (Shift, Meta, Alt, Ctrl) should NOT unselect or hide toolbar
         const shiftEvent = new KeyboardEvent('keydown', { key: 'Shift', bubbles: true, cancelable: true });
-        editor.dispatchEvent(shiftEvent);
+        act(() => {
+          editor.dispatchEvent(shiftEvent);
+        });
         expect(document.querySelector('.editor-img-active-overlay')).not.toBeNull();
         expect(document.querySelector('.img-resize-toolbar')).not.toBeNull();
 
@@ -985,121 +1021,128 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
         const numInput = document.querySelector('.img-resize-toolbar input[type=number]');
         expect(numInput).not.toBeNull();
         const inputKeyEv = new KeyboardEvent('keydown', { key: '5', bubbles: true, cancelable: true });
-        numInput.dispatchEvent(inputKeyEv);
+        act(() => {
+          numInput.dispatchEvent(inputKeyEv);
+        });
         expect(document.querySelector('.editor-img-active-overlay')).not.toBeNull();
         expect(document.querySelector('.img-resize-toolbar')).not.toBeNull();
 
         // Typing in the editor (e.g. keydown 'a') should unselect image and hide resize toolbar
         const keyEvent = new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true });
-        editor.dispatchEvent(keyEvent);
+        act(() => {
+          editor.dispatchEvent(keyEvent);
+        });
 
         expect(document.querySelector('.editor-img-active-overlay')).toBeNull();
         expect(document.querySelector('.img-resize-toolbar')).toBeNull();
         expect(img.classList.contains('editor-img-selected')).toBe(false);
 
         // Re-select and verify beforeinput also unselects
-        selectEditorImage(img, editor);
+        act(() => {
+          selectEditorImage(img, editor);
+        });
         expect(document.querySelector('.editor-img-active-overlay')).not.toBeNull();
         const beforeInputEv = new Event('beforeinput', { bubbles: true, cancelable: true });
-        editor.dispatchEvent(beforeInputEv);
+        act(() => {
+          editor.dispatchEvent(beforeInputEv);
+        });
 
         expect(document.querySelector('.editor-img-active-overlay')).toBeNull();
         expect(document.querySelector('.img-resize-toolbar')).toBeNull();
         expect(img.classList.contains('editor-img-selected')).toBe(false);
       } finally {
-        hideImageActiveOverlay();
+        act(() => {
+          hideImageActiveOverlay();
+        });
         editor.remove();
       }
     });
 
     it('clicking image strip thumbnail scrolls to and selects the image in the note editor', () => {
-      const noteEdit = document.createElement('div');
-      noteEdit.id = 'note-edit';
-      const fields = document.createElement('div');
-      fields.id = 'edit-fields-collapsible';
-      noteEdit.appendChild(fields);
-      document.body.appendChild(noteEdit);
+      const { unmount } = mountNoteEditorOverlayForTest({ withOverlaysHost: false });
+      try {
+        const editor = document.getElementById('edit-textarea');
+        editor.contentEditable = 'true';
+        const testImg = document.createElement('img');
+        testImg.src = 'data:image/png;base64,thumb-test-data';
+        testImg.dataset.id = 'img-thumb-target';
+        testImg.dataset.assetPath = 'notes/_assets/img-thumb-target.png';
+        editor.appendChild(testImg);
 
-      const editor = document.createElement('div');
-      editor.id = 'edit-textarea';
-      editor.contentEditable = 'true';
-      const testImg = document.createElement('img');
-      testImg.src = 'data:image/png;base64,thumb-test-data';
-      testImg.dataset.id = 'img-thumb-target';
-      testImg.dataset.assetPath = 'notes/_assets/img-thumb-target.png';
-      editor.appendChild(testImg);
-      document.body.appendChild(editor);
+        let scrollCalled = false;
+        testImg.scrollIntoView = () => { scrollCalled = true; };
+        testImg.getBoundingClientRect = () => ({
+          top: 200,
+          left: 100,
+          bottom: 400,
+          right: 500,
+          width: 400,
+          height: 200
+        });
 
-      let scrollCalled = false;
-      testImg.scrollIntoView = () => { scrollCalled = true; };
-      testImg.getBoundingClientRect = () => ({
-        top: 200,
-        left: 100,
-        bottom: 400,
-        right: 500,
-        width: 400,
-        height: 200
-      });
+        _lastImageStripSignature = '';
+        act(() => {
+          syncImageStrip();
+        });
 
-      _lastImageStripSignature = '';
-      syncImageStrip();
+        const strip = document.getElementById('overlay-images-strip');
+        expect(strip).not.toBeNull();
+        const thumb = strip.querySelector('.edit-img-thumb');
+        expect(thumb).not.toBeNull();
 
-      const strip = document.getElementById('overlay-images-strip');
-      expect(strip).not.toBeNull();
-      const thumb = strip.querySelector('.edit-img-thumb');
-      expect(thumb).not.toBeNull();
+        // Click the thumbnail
+        act(() => {
+          thumb.click();
+        });
 
-      // Click the thumbnail
-      thumb.click();
+        expect(scrollCalled).toBe(true);
+        const activeOverlay = document.querySelector('.editor-img-active-overlay');
+        expect(activeOverlay).not.toBeNull();
 
-      expect(scrollCalled).toBe(true);
-      const activeOverlay = document.querySelector('.editor-img-active-overlay');
-      expect(activeOverlay).not.toBeNull();
-
-      hideImageActiveOverlay();
-      editor.remove();
-      noteEdit.remove();
+        act(() => {
+          hideImageActiveOverlay();
+        });
+      } finally {
+        unmount();
+      }
     });
 
     it('clicking image strip delete button removes the image from the editor and syncs strip', () => {
-      const noteEdit = document.createElement('div');
-      noteEdit.id = 'note-edit';
-      const fields = document.createElement('div');
-      fields.id = 'edit-fields-collapsible';
-      noteEdit.appendChild(fields);
-      document.body.appendChild(noteEdit);
+      const { unmount } = mountNoteEditorOverlayForTest({ withOverlaysHost: false });
+      try {
+        const editor = document.getElementById('edit-textarea');
+        editor.contentEditable = 'true';
+        const testImg = document.createElement('img');
+        testImg.src = 'data:image/png;base64,thumb-del-data';
+        testImg.dataset.id = 'img-del-target';
+        testImg.dataset.assetPath = 'notes/_assets/img-del-target.png';
+        editor.appendChild(testImg);
 
-      const editor = document.createElement('div');
-      editor.id = 'edit-textarea';
-      editor.contentEditable = 'true';
-      const testImg = document.createElement('img');
-      testImg.src = 'data:image/png;base64,thumb-del-data';
-      testImg.dataset.id = 'img-del-target';
-      testImg.dataset.assetPath = 'notes/_assets/img-del-target.png';
-      editor.appendChild(testImg);
-      document.body.appendChild(editor);
+        let inputDispatched = false;
+        editor.addEventListener('input', () => { inputDispatched = true; });
 
-      let inputDispatched = false;
-      editor.addEventListener('input', () => { inputDispatched = true; });
+        _lastImageStripSignature = '';
+        act(() => {
+          syncImageStrip();
+        });
 
-      _lastImageStripSignature = '';
-      syncImageStrip();
+        const strip = document.getElementById('overlay-images-strip');
+        expect(strip).not.toBeNull();
+        const delBtn = strip.querySelector('.edit-img-thumb-del');
+        expect(delBtn).not.toBeNull();
+        expect(delBtn.title).toBeDefined();
 
-      const strip = document.getElementById('overlay-images-strip');
-      expect(strip).not.toBeNull();
-      const delBtn = strip.querySelector('.edit-img-thumb-del');
-      expect(delBtn).not.toBeNull();
-      expect(delBtn.title).toBeDefined();
+        // Click delete button
+        act(() => {
+          delBtn.click();
+        });
 
-      // Click delete button
-      delBtn.click();
-
-      expect(editor.querySelector('img')).toBeNull();
-      expect(inputDispatched).toBe(true);
-      expect(strip.querySelector('.edit-img-thumb-del')).toBeNull();
-
-      editor.remove();
-      noteEdit.remove();
+        expect(editor.querySelector('img')).toBeNull();
+        expect(inputDispatched).toBe(true);
+        expect(strip.querySelector('.edit-img-thumb-del')).toBeNull();
+      } finally {
+        unmount();
+      }
     });
 
     it('handleImagePaste correctly resolves active editor when paste triggers on note-edit-overlay', async () => {

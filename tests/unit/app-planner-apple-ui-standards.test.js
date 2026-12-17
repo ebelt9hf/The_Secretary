@@ -1,15 +1,19 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { fireEvent } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
+import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
 
 describe('Planner and Block Modal Apple UI Standards', () => {
   let plannerScope;
+  let unmountDialogs;
 
   beforeEach(() => {
     global.document = document;
     global.window = window;
     document.body.innerHTML = '';
     vi.restoreAllMocks();
+    unmountDialogs = mountPlannerDialogsForTest();
 
     const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
 
@@ -107,7 +111,6 @@ describe('Planner and Block Modal Apple UI Standards', () => {
       ${plannerCode}
 
       return {
-        openPlannerModal,
         openPlanEventModal,
         togglePlannerModalFields,
         _selectPlannerSegmentType,
@@ -118,6 +121,10 @@ describe('Planner and Block Modal Apple UI Standards', () => {
 
     const runner = new Function('vi', setupCode);
     plannerScope = runner(vi);
+  });
+
+  afterEach(() => {
+    unmountDialogs?.();
   });
 
   it('renders an Apple Segmented Control for block types with vector icons and labels', () => {
@@ -166,7 +173,7 @@ describe('Planner and Block Modal Apple UI Standards', () => {
     // Click on 'call' segment
     const callSegmentBtn = modal.querySelector('.pe-type-segment-btn[data-type="call"]');
     expect(callSegmentBtn).not.toBeNull();
-    callSegmentBtn.click();
+    fireEvent.click(callSegmentBtn);
 
     // Check that select value is now 'call'
     expect(select.value).toBe('call');
@@ -190,7 +197,8 @@ describe('Planner and Block Modal Apple UI Standards', () => {
     expect(closeBtn.querySelector('svg')).not.toBeNull();
 
     // Click close button and await handler
-    await closeBtn.onclick();
+    await fireEvent.click(closeBtn);
+    await Promise.resolve();
     expect(document.getElementById('planner-dynamic-modal')).toBeNull();
   });
 

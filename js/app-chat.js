@@ -203,32 +203,22 @@ const AIChatController = {
       ? LLMService.isSetup()
       : (typeof LLMService !== 'undefined' && typeof LLMService.isEnabled === 'function' ? LLMService.isEnabled() : false);
 
-    const useReactFloatingBody = Boolean(
-      panel.id === 'floating-chat-body' &&
-      typeof window !== 'undefined' &&
-      window.__secretaryChatPanelBridge &&
-      typeof window.__secretaryChatPanelBridge.syncPanel === 'function'
-    );
+    const bridge = typeof window !== 'undefined' ? window.__secretaryChatPanelBridge : null;
+    if (panel.id !== 'floating-chat-body' || !bridge || typeof bridge.syncPanel !== 'function') {
+      return;
+    }
 
     if (!isAiSetup) {
-      if (useReactFloatingBody) {
-        window.__secretaryChatPanelBridge.syncPanel({
-          mode: 'onboarding',
-          convTitle: '',
-          currentConversationId: '',
-          leftCollapsed: false,
-          rightCollapsed: false,
-          leftWidth: 260,
-          rightWidth: 240,
-          historySearchQuery: '',
-        });
-      } else {
-        panel.innerHTML = this.renderOnboardingHTML();
-        const existingSidebar = document.getElementById('chat-history-sidebar');
-        if (existingSidebar) existingSidebar.style.display = 'none';
-        const existingResizeHandle = document.getElementById('chat-history-resize-handle');
-        if (existingResizeHandle) existingResizeHandle.style.display = 'none';
-      }
+      bridge.syncPanel({
+        mode: 'onboarding',
+        convTitle: '',
+        currentConversationId: '',
+        leftCollapsed: false,
+        rightCollapsed: false,
+        leftWidth: 260,
+        rightWidth: 240,
+        historySearchQuery: '',
+      });
       return;
     }
 
@@ -240,193 +230,16 @@ const AIChatController = {
     const leftWidth = this.leftSidebarWidth || 260;
     const rightWidth = this.rightSidebarWidth || 240;
 
-    if (useReactFloatingBody) {
-      window.__secretaryChatPanelBridge.syncPanel({
-        mode: 'active',
-        convTitle,
-        currentConversationId: String(this.currentConversationId || ''),
-        leftCollapsed: Boolean(leftCollapsed),
-        rightCollapsed: Boolean(rightCollapsed),
-        leftWidth,
-        rightWidth,
-        historySearchQuery: String(this.historySearchQuery || ''),
-      });
-    } else {
-      panel.innerHTML = `
-      <!-- Column 1: Conversations History Left Sidebar -->
-      <div class="chat-history-sidebar collapsible-sidebar ${leftCollapsed ? 'collapsed' : ''}" id="chat-history-sidebar" style="${leftCollapsed ? '' : `width:${leftWidth}px; min-width:180px; max-width:${Math.max(leftWidth, 600)}px;`}" onclick="${leftCollapsed ? 'AIChatController.toggleLeftSidebar(event)' : ''}" title="${escA(leftCollapsed ? (t('common.expandSidebar') || 'Click to expand sidebar') : '')}">
-        <div class="collab-sidebar-toggle-header" onclick="AIChatController.toggleLeftSidebar(event)" title="${escA(leftCollapsed ? (t('common.expandSidebar') || 'Click to expand sidebar') : (t('common.collapseSidebar') || 'Click to collapse sidebar'))}">
-          <span class="collab-sidebar-toggle-label">${escH(t('chat.historySidebarTitle') || 'History')}</span>
-          <span class="collab-sidebar-toggle-chevron">${leftCollapsed ? '›' : '‹'}</span>
-        </div>
-        <div class="chat-sidebar-content" onclick="event.stopPropagation()">
-          <button class="btn btn-primary new-chat-btn" onclick="AIChatController.newConversation()">
-            ➕ ${escH(t('chat.newConversation') || 'New Chat')}
-          </button>
-          <div class="chat-history-search-wrap">
-            <input 
-              type="text" 
-              id="chat-history-search-input" 
-              class="prefs-input chat-history-search-input" 
-              placeholder="${escA(t('chat.searchConversations') || 'Search chats...')}"
-              value="${escA(this.historySearchQuery || '')}"
-              oninput="AIChatController.handleHistorySearch(event)"
-            >
-          </div>
-          <div class="chat-history-list" id="chat-history-list">
-            <!-- Rendered by renderHistoryList() -->
-          </div>
-        </div>
-      </div>
-
-      <!-- Left Resize Handle -->
-      <div class="chat-sidebar-resize-handle history-resize-handle ${leftCollapsed ? 'collapsed-handle' : ''}" id="chat-history-resize-handle" title="${escA(t('chat.resizeHistorySidebarTooltip') || 'Resize conversation history')}"></div>
-
-      <!-- Column 2: Chat Main Workspace -->
-      <div class="chat-main" id="chat-main-workspace">
-        <div class="chat-header">
-          <div class="chat-header-left">
-            <button class="chat-history-toggle-btn btn" onclick="AIChatController.toggleLeftSidebar(event)" title="${escA(t('chat.historySidebarTitle') || 'History')}" style="padding:.2rem .4rem; margin-right:4px;">📜</button>
-            <h2 style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:400px;" title="${escA(convTitle)}">💬 ${escH(convTitle)}</h2>
-            <button class="chat-header-title-edit-btn" onclick="AIChatController.promptRenameConversation('${escA(this.currentConversationId)}')" title="${escA(t('chat.renameChatTooltip') || 'Rename')}">✏️</button>
-          </div>
-          <button class="btn" style="padding:.3rem .7rem; font-size:.78rem;" onclick="AIChatController.clearChat()" title="${escA(t('chat.clearTooltip') || 'Open a new chat (current chat is saved to history)')}">
-            ➕ ${escH(t('chat.newConversation') || 'New Chat')}
-          </button>
-        </div>
-
-        <div class="chat-messages" id="chat-messages-container">
-          <!-- Rendered by renderMessages() -->
-        </div>
-
-        <div class="chat-input-wrap">
-          <div class="chat-autocomplete-popup" id="chat-autocomplete-popup" style="display:none;">
-            <!-- Rendered dynamically -->
-          </div>
-          <div class="chat-questions-popup" id="chat-questions-popup" style="display:none;">
-            <!-- Rendered dynamically -->
-          </div>
-          <div class="chat-input-container">
-            <div class="chat-input-top-bar">
-              <!-- + Context Native Select Dropdown -->
-              <div class="chat-input-context-select-wrap">
-                <span class="chat-context-label">${escH(t('chat.addContext') || 'Context')}</span>
-                <select id="chat-context-select" name="chat-context-select" class="chat-context-select" onchange="AIChatController.handleContextSelectChange(this)" title="${escA(t('chat.addContext') || 'Add context')}">
-                  <option value="" disabled selected>➕ Add</option>
-                  <option value="notes">📝 ${escH(t('chat.attachNote') || 'Attach Note')}</option>
-                  <option value="tasks">📋 ${escH(t('chat.attachTask') || 'Attach Task')}</option>
-                  <option value="events">📅 ${escH(t('chat.attachEvent') || 'Attach Event')}</option>
-                  <option value="decisions">⚖️ ${escH(t('chat.attachDecision') || 'Attach Decision')}</option>
-                </select>
-              </div>
-              <!-- Attached context chips (on the right) -->
-              <div class="chat-input-attachments" id="chat-attachments-container"></div>
-            </div>
-
-            <textarea 
-              id="chat-input-textarea" 
-              class="chat-textarea" 
-              placeholder="${escA(t('chat.placeholder') || 'Ask anything to the AI...')}"
-              oninput="AIChatController.handleInput(event)"
-              onkeydown="AIChatController.handleKeyDown(event)"
-              onblur="setTimeout(() => AIChatController.closeAutocomplete(), 200)"
-            ></textarea>
-
-            <div class="chat-input-bottom-bar">
-              <!-- Effort Native Select on bottom left of bottom row -->
-              <div class="chat-input-effort-select-wrap" id="chat-effort-select-wrap">
-                <span class="chat-effort-label">Effort</span>
-                <select id="chat-thinking-effort-select" class="chat-effort-select" onchange="setPromptThinkingEffort('chat', this.value)"></select>
-              </div>
-
-              <button 
-                id="chat-send-btn" 
-                class="chat-send-btn" 
-                onclick="AIChatController.submitMessage()"
-                title="${escA(t('chat.send') || 'Send')}"
-              >
-                ✈️
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Right Resize Handle -->
-      <div class="chat-sidebar-resize-handle commands-resize-handle ${rightCollapsed ? 'collapsed-handle' : ''}" id="chat-commands-resize-handle" title="${escA(t('chat.resizeCommandsSidebarTooltip') || 'Resize quick commands')}"></div>
-
-      <!-- Column 3: Context Actions Sidebar -->
-      <div class="chat-sidebar collapsible-sidebar ${rightCollapsed ? 'collapsed' : ''}" id="chat-commands-sidebar" style="${rightCollapsed ? '' : `width:${rightWidth}px; min-width:180px; max-width:${Math.max(rightWidth, 600)}px;`}" onclick="${rightCollapsed ? 'AIChatController.toggleRightSidebar(event)' : ''}" title="${escA(rightCollapsed ? (t('common.expandSidebar') || 'Click to expand sidebar') : '')}">
-        <div class="collab-sidebar-toggle-header" onclick="AIChatController.toggleRightSidebar(event)" title="${escA(rightCollapsed ? (t('common.expandSidebar') || 'Click to expand sidebar') : (t('common.collapseSidebar') || 'Click to collapse sidebar'))}">
-          <span class="collab-sidebar-toggle-label">${escH(t('chat.quickCommands') || 'Quick Commands')}</span>
-          <span class="collab-sidebar-toggle-chevron">${rightCollapsed ? '‹' : '›'}</span>
-        </div>
-        <div class="chat-sidebar-content" onclick="event.stopPropagation()">
-          <!-- Section 1: Notes & Decisions -->
-          <div class="chat-sidebar-section">
-            <h3 style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.5px; opacity:0.75; margin-bottom:6px;">📝 ${escH(t('chat.notesTab') || 'Notes')} & ⚖️ ${escH(t('chat.decisionsTab') || 'Decisions')}</h3>
-            <button class="chat-sidebar-btn" data-cmd="search-notes" onclick="AIChatController.triggerQuickCommand('search-notes')" title="${escA(t('chat.cmdSearchNotesTooltip') || 'Search across notes')}">
-              🔍 ${escH(t('chat.cmdSearchNotes') || 'Search Notes')}
-            </button>
-            <button class="chat-sidebar-btn" data-cmd="find-decisions" onclick="AIChatController.triggerQuickCommand('find-decisions')" title="${escA(t('chat.cmdFindDecisionsTooltip') || 'Find decisions')}">
-              ⚖️ ${escH(t('chat.cmdFindDecisions') || 'Find Decisions')}
-            </button>
-            <button class="chat-sidebar-btn" data-cmd="review-notes" onclick="AIChatController.triggerQuickCommand('review-notes')" title="${escA(t('chat.cmdReviewNotesTooltip') || 'Review unreviewed notes')}">
-              📋 ${escH(t('chat.cmdReviewNotes') || 'Review Notes')}
-            </button>
-          </div>
-
-          <!-- Section 2: Tasks & Agenda -->
-          <div class="chat-sidebar-section">
-            <h3 style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.5px; opacity:0.75; margin-bottom:6px;">📋 ${escH(t('chat.tasksTab') || 'Tasks')} & 📅 ${escH(t('chat.eventsTab') || 'Events')}</h3>
-            <button class="chat-sidebar-btn" data-cmd="list-tasks" onclick="AIChatController.triggerQuickCommand('list-tasks')" title="${escA(t('chat.cmdListTasksTooltip') || 'List pending tasks')}">
-              ✅ ${escH(t('chat.cmdListTasks') || 'Pending Tasks')}
-            </button>
-            <button class="chat-sidebar-btn" data-cmd="create-task" onclick="AIChatController.triggerQuickCommand('create-task')" title="${escA(t('chat.cmdCreateTaskTooltip') || 'Create new task')}">
-              ➕ ${escH(t('chat.cmdCreateTask') || 'Create Task')}
-            </button>
-            <button class="chat-sidebar-btn" data-cmd="check-schedule" onclick="AIChatController.triggerQuickCommand('check-schedule')" title="${escA(t('chat.cmdCheckScheduleTooltip') || 'Check schedule')}">
-              📅 ${escH(t('chat.cmdCheckSchedule') || 'Check Schedule')}
-            </button>
-            <button class="chat-sidebar-btn" data-cmd="schedule-meeting" onclick="AIChatController.triggerQuickCommand('schedule-meeting')" title="${escA(t('chat.cmdScheduleMeetingTooltip') || 'Schedule meeting')}">
-              🤝 ${escH(t('chat.cmdScheduleMeeting') || 'Schedule Meeting')}
-            </button>
-          </div>
-
-          <!-- Section 3: Team & Workstreams -->
-          <div class="chat-sidebar-section">
-            <h3 style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.5px; opacity:0.75; margin-bottom:6px;">👥 ${escH(t('chat.cmdSearchColleagues') || 'Team')} & 🌊 ${escH(t('chat.cmdExploreWorkstreams') || 'Workstreams')}</h3>
-            <button class="chat-sidebar-btn" data-cmd="search-colleagues" onclick="AIChatController.triggerQuickCommand('search-colleagues')" title="${escA(t('chat.cmdSearchColleaguesTooltip') || 'Search colleagues and org')}">
-              👥 ${escH(t('chat.cmdSearchColleagues') || 'Colleagues & Org')}
-            </button>
-            <button class="chat-sidebar-btn" data-cmd="explore-workstreams" onclick="AIChatController.triggerQuickCommand('explore-workstreams')" title="${escA(t('chat.cmdExploreWorkstreamsTooltip') || 'Explore active workstreams')}">
-              🌊 ${escH(t('chat.cmdExploreWorkstreams') || 'Explore Workstreams')}
-            </button>
-            <button class="chat-sidebar-btn" data-cmd="synthesize-memory" onclick="AIChatController.triggerQuickCommand('synthesize-memory')" title="${escA(t('chat.cmdSynthesizeMemoryTooltip') || 'Synthesize workstream memory')}">
-              🧠 ${escH(t('chat.cmdSynthesizeMemory') || 'Synthesize Memory')}
-            </button>
-          </div>
-
-          <!-- Section 4: Reports & Summaries -->
-          <div class="chat-sidebar-section">
-            <h3 style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.5px; opacity:0.75; margin-bottom:6px;">📊 ${escH(t('chat.quickCommands') || 'Reports')}</h3>
-            <button class="chat-sidebar-btn" data-cmd="summarize-3" onclick="AIChatController.triggerQuickCommand('summarize-3')" title="${escA(t('chat.cmdSummarize3') || 'Summarize Last 3 Days')}">
-              📅 ${escH(t('chat.cmdSummarize3') || 'Summarize 3 Days')}
-            </button>
-            <button class="chat-sidebar-btn" data-cmd="summarize-7" onclick="AIChatController.triggerQuickCommand('summarize-7')" title="${escA(t('chat.cmdSummarize7') || 'Summarize Last 7 Days')}">
-              📅 ${escH(t('chat.cmdSummarize7') || 'Summarize 7 Days')}
-            </button>
-            <button class="chat-sidebar-btn" data-cmd="prep-call" onclick="AIChatController.triggerQuickCommand('prep-call')" title="${escA(t('chat.cmdPrepCall') || 'Prepare Meeting Call')}">
-              📞 ${escH(t('chat.cmdPrepCall') || 'Prepare Call')}
-            </button>
-            <button class="chat-sidebar-btn" data-cmd="weekly-report" onclick="AIChatController.triggerQuickCommand('weekly-report')" title="${escA(t('chat.cmdWeeklyReport') || 'Draft Weekly Report')}">
-              📊 ${escH(t('chat.cmdWeeklyReport') || 'Weekly Report')}
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
-    }
+    bridge.syncPanel({
+      mode: 'active',
+      convTitle,
+      currentConversationId: String(this.currentConversationId || ''),
+      leftCollapsed: Boolean(leftCollapsed),
+      rightCollapsed: Boolean(rightCollapsed),
+      leftWidth,
+      rightWidth,
+      historySearchQuery: String(this.historySearchQuery || ''),
+    });
 
     this.renderHistoryList();
     this.renderMessages();
@@ -602,44 +415,6 @@ const AIChatController = {
   showAgentGuide() {
     if (typeof window !== 'undefined' && window.__secretaryChatPanelBridge?.toggleAgentGuide) {
       window.__secretaryChatPanelBridge.toggleAgentGuide();
-      return;
-    }
-    let guideModal = document.getElementById('agent-guided-tour-modal');
-    if (guideModal) {
-      guideModal.remove();
-      return;
-    }
-    guideModal = document.createElement('div');
-    guideModal.id = 'agent-guided-tour-modal';
-    guideModal.className = 'agent-guide-card';
-    
-    const title = (typeof t === 'function' && t('tutorial.agentGuide.title')) || '🤖 How to Use Your AI Assistant';
-    const subtitle = (typeof t === 'function' && t('tutorial.agentGuide.subtitle')) || 'Privacy-first intelligence in your workspace';
-    const tipContext = (typeof t === 'function' && t('tutorial.agentGuide.tipContext')) || '📎 Attach Context: Type "@" or click the attachment icon to include notes, tasks, or calendar events.';
-    const tipPrompts = (typeof t === 'function' && t('tutorial.agentGuide.tipPrompts')) || '⚡ Quick Prompts: Click prompt pills to summarize today\'s work, extract decisions, or write meeting notes.';
-    const tipTools = (typeof t === 'function' && t('tutorial.agentGuide.tipTools')) || '🛠️ Agentic Actions: The assistant can search notes, create tasks, and schedule events directly on disk.';
-
-    guideModal.innerHTML = `
-      <div class="agent-guide-header">
-        <div>
-          <h4 class="agent-guide-title">${escH(title)}</h4>
-          <span class="agent-guide-sub">${escH(subtitle)}</span>
-        </div>
-        <button class="agent-guide-close" onclick="document.getElementById('agent-guided-tour-modal')?.remove()" aria-label="Close">✕</button>
-      </div>
-      <div class="agent-guide-body">
-        <div class="agent-guide-tip">${tipContext}</div>
-        <div class="agent-guide-tip">${tipPrompts}</div>
-        <div class="agent-guide-tip">${tipTools}</div>
-      </div>
-      <div class="agent-guide-footer">
-        <button class="btn btn-primary" style="width:100%" onclick="document.getElementById('agent-guided-tour-modal')?.remove(); try { localStorage.setItem('secretary_agent_guided_seen', 'true'); } catch(e){}">Got it!</button>
-      </div>
-    `;
-
-    const chatBody = document.getElementById('floating-chat-body') || document.getElementById('chat-messages-container');
-    if (chatBody) {
-      chatBody.prepend(guideModal);
     }
   },
 
@@ -655,30 +430,19 @@ const AIChatController = {
 
   renderMessages() {
     const bridge = typeof window !== 'undefined' ? window.__secretaryChatPanelBridge : null;
-    const useReactBridge = Boolean(bridge && typeof bridge.syncMessages === 'function');
-    const container = document.getElementById('chat-messages-container');
-    if (!useReactBridge && !container) return;
+    if (!bridge || typeof bridge.syncMessages !== 'function') return;
 
     if (this.messages.length === 0) {
-      if (useReactBridge) {
-        bridge.syncMessages({
-          empty: true,
-          items: [],
-          isThinking: Boolean(this.isThinking),
-          thinkingMessage: String(this.thinkingMessage || ''),
-        });
-        return;
-      }
-      container.innerHTML = `
-        <div style="display:flex; align-items:center; justify-content:center; height:100%; color:var(--text-muted); font-size:var(--font-size-ui);">
-          ${escH(t('chat.noMessagesYet') || 'No messages yet. Ask Secretary anything!')}
-        </div>
-      `;
+      bridge.syncMessages({
+        empty: true,
+        items: [],
+        isThinking: Boolean(this.isThinking),
+        thinkingMessage: String(this.thinkingMessage || ''),
+      });
       return;
     }
 
     const items = [];
-    let html = '';
     this.messages.forEach((msg, idx) => {
       const contentStr = String(msg.content || '');
       if (msg.role === 'system') return; // Hide internal system prompts
@@ -687,117 +451,35 @@ const AIChatController = {
       const isUser = msg.role === 'user';
       const bubbleClass = isUser ? 'user' : 'assistant';
       const senderName = isUser ? (t('chat.you') || 'You') : (t('chat.assistant') || 'Assistant');
-      
+
       let bodyHTML = '';
       if (isUser) {
         bodyHTML = escH(contentStr).replace(/\n/g, '<br>');
       } else {
         // Parse markdown & format tool calls & thinking accordion for assistant replies
         bodyHTML = this.formatToolCallsToHTML(contentStr, msg.thoughtLogs || msg.reasoningText);
-        
+
         // Append execution suggestion cards if available
         if (msg.parsed && Array.isArray(msg.parsed.suggested_actions)) {
           bodyHTML += this.renderSuggestionCardsHTML(msg.parsed.suggested_actions, idx);
         }
       }
 
-      if (useReactBridge) {
-        items.push({
-          idx,
-          role: bubbleClass,
-          senderName,
-          bodyHtml: bodyHTML,
-          date: String(msg.date || ''),
-        });
-        return;
-      }
-
-      let copyButtonHTML = '';
-      if (!isUser) {
-        const copySvg = (typeof AppIcons !== 'undefined' && typeof AppIcons.get === 'function')
-          ? AppIcons.get('copy', { size: 14 })
-          : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
-        copyButtonHTML = `
-          <button class="chat-msg-copy-btn" onclick="AIChatController.copyMessageText(this, ${idx})" title="${escA(t('common.copy') || 'Copy response')}">
-            ${copySvg}
-          </button>
-        `;
-      }
-
-      html += `
-        <div class="chat-message-bubble ${bubbleClass}">
-          <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.75rem; font-weight:600; margin-bottom:6px; opacity:0.8;">
-            <span>${escH(senderName)}</span>
-            ${copyButtonHTML}
-          </div>
-          <div class="chat-message-body">${bodyHTML}</div>
-          <span class="chat-message-time">${escH(msg.date || '')}</span>
-        </div>
-      `;
+      items.push({
+        idx,
+        role: bubbleClass,
+        senderName,
+        bodyHtml: bodyHTML,
+        date: String(msg.date || ''),
+      });
     });
 
-    if (useReactBridge) {
-      bridge.syncMessages({
-        empty: false,
-        items,
-        isThinking: Boolean(this.isThinking),
-        thinkingMessage: String(this.thinkingMessage || ''),
-      });
-      return;
-    }
-
-    if (this.isThinking) {
-      const botSvg = (typeof AppIcons !== 'undefined' && typeof AppIcons.get === 'function')
-        ? AppIcons.get('bot', { size: 14 })
-        : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/></svg>`;
-      html += `
-        <div class="chat-thinking">
-          <div class="chat-thinking-indicator">
-            <span style="display:inline-flex; align-items:center; gap:4px;">${botSvg} ${escH(t('chat.assistant') || 'Assistant')}</span>
-            <div class="chat-thinking-dots">
-              <span>.</span><span>.</span><span>.</span>
-            </div>
-          </div>
-          ${this.thinkingMessage ? `<div class="chat-thinking-subtext">${escH(this.thinkingMessage)}</div>` : ''}
-        </div>
-      `;
-    }
-
-    container.innerHTML = html;
-    container.scrollTop = container.scrollHeight;
-
-    if (!container._chatDelegatedClicksBound) {
-      container._chatDelegatedClicksBound = true;
-      container.addEventListener('click', (e) => {
-        const noteLink = e.target.closest('.chat-note-link');
-        if (noteLink) {
-          e.preventDefault();
-          e.stopPropagation();
-          const notePath = noteLink.getAttribute('data-note-path');
-          const noteTitle = noteLink.getAttribute('data-note-title') || noteLink.textContent;
-          AIChatController.openNoteFromChat(notePath, noteTitle);
-          return;
-        }
-
-        const todoLink = e.target.closest('.chat-todo-link');
-        if (todoLink) {
-          e.preventDefault();
-          e.stopPropagation();
-          const todoId = todoLink.getAttribute('data-todo-id');
-          AIChatController.openTodoFromChat(todoId);
-          return;
-        }
-
-        const decisionChip = e.target.closest('.chat-decision-chip');
-        if (decisionChip) {
-          e.preventDefault();
-          e.stopPropagation();
-          const decisionText = decisionChip.getAttribute('data-decision-text');
-          AIChatController.openDecisionFromChat(decisionText);
-          return;
-        }
-      });
-    }
+    bridge.syncMessages({
+      empty: false,
+      items,
+      isThinking: Boolean(this.isThinking),
+      thinkingMessage: String(this.thinkingMessage || ''),
+    });
   },
 
   formatToolCallsToHTML(text, extraThoughtLogs = '') {
@@ -1314,73 +996,7 @@ const AIChatController = {
         chips.push({ kind: 'event', id: String(suggestedEvent.id), title: suggestedEvent.title || '', suggested: true });
       }
       window.__secretaryChatPanelBridge.syncAttachments(chips);
-      return;
     }
-
-    if (this.attachedNotes.length === 0 && this.attachedTasks.length === 0 && this.attachedEvents.length === 0 && !suggestedNote && !suggestedEvent) {
-      container.innerHTML = '';
-      container.style.display = 'none';
-      return;
-    }
-
-    container.style.display = 'flex';
-    let html = '';
-
-    // Render attached notes
-    this.attachedNotes.forEach(path => {
-      const note = manifest.find(n => n.path === path);
-      const title = note ? note.title : path.split('/').pop();
-      html += `
-        <div class="chat-attachment-chip">
-          <span>📝 ${escH(title)}</span>
-          <button onclick="AIChatController.toggleAttachNote('${escA(path)}', event)">&times;</button>
-        </div>
-      `;
-    });
-
-    // Render attached tasks
-    this.attachedTasks.forEach(id => {
-      const todo = todosManifest.find(t => t.id === id);
-      const title = todo ? todo.title : id;
-      html += `
-        <div class="chat-attachment-chip">
-          <span>📋 ${escH(title)}</span>
-          <button onclick="AIChatController.toggleAttachTask('${escA(id)}', event)">&times;</button>
-        </div>
-      `;
-    });
-
-    // Render attached events
-    this.attachedEvents.forEach(id => {
-      const ev = plannerEvents.find(e => e.id === id);
-      const title = ev ? ev.title : id;
-      html += `
-        <div class="chat-attachment-chip">
-          <span>📅 ${escH(title)}</span>
-          <button onclick="AIChatController.toggleAttachEvent('${escA(id)}', event)">&times;</button>
-        </div>
-      `;
-    });
-
-    // Render suggested note chip
-    if (suggestedNote) {
-      html += `
-        <div class="chat-attachment-chip suggested-chip" onclick="AIChatController.toggleAttachNote('${escA(suggestedNote.path)}', event)" style="border: 1px dashed var(--accent); background: rgba(59, 130, 246, 0.08); color: var(--accent); cursor: pointer; font-weight: 500;" title="Attach current note context">
-          <span>➕ 📝 ${escH(suggestedNote.title)}</span>
-        </div>
-      `;
-    }
-
-    // Render suggested event chip
-    if (suggestedEvent) {
-      html += `
-        <div class="chat-attachment-chip suggested-chip" onclick="AIChatController.toggleAttachEvent('${escA(suggestedEvent.id)}', event)" style="border: 1px dashed var(--accent); background: rgba(59, 130, 246, 0.08); color: var(--accent); cursor: pointer; font-weight: 500;" title="Attach selected block context">
-          <span>➕ 📅 ${escH(suggestedEvent.title)}</span>
-        </div>
-      `;
-    }
-
-    container.innerHTML = html;
   },
 
   renderSuggestionCardsHTML(actions, msgIdx) {
@@ -3080,26 +2696,7 @@ const AIChatController = {
         })),
         activeIndex: Number(this.autocompleteIndex || 0),
       });
-      return;
     }
-
-    const popup = document.getElementById('chat-autocomplete-popup');
-    if (!popup) return;
-
-    popup.style.display = 'block';
-    
-    let html = '';
-    this.autocompleteFilteredNotes.forEach((n, idx) => {
-      const isActive = idx === this.autocompleteIndex;
-      html += `
-        <div class="chat-autocomplete-item ${isActive ? 'active' : ''}" onclick="AIChatController.selectAutocompleteItemIdx(${idx})">
-          <span>📝 ${escH(n.title)}</span>
-          <span class="chat-autocomplete-meta">${escH(n.date || '')}</span>
-        </div>
-      `;
-    });
-    
-    popup.innerHTML = html;
   },
 
   closeAutocomplete() {
@@ -3107,11 +2704,7 @@ const AIChatController = {
     const bridge = typeof window !== 'undefined' ? window.__secretaryChatPanelBridge : null;
     if (bridge && typeof bridge.syncAutocomplete === 'function') {
       bridge.syncAutocomplete({ open: false, items: [], activeIndex: 0 });
-      return;
     }
-
-    const popup = document.getElementById('chat-autocomplete-popup');
-    if (popup) popup.style.display = 'none';
   },
 
   selectAutocompleteItem() {
@@ -4257,43 +3850,7 @@ Directives importantes:
         isActive: conv.id === this.currentConversationId,
       }));
       window.__secretaryChatPanelBridge.syncHistoryList(items);
-      return;
     }
-
-    if (filtered.length === 0) {
-      container.innerHTML = `
-        <div style="text-align:center; color:var(--text-muted); font-size:var(--font-size-caption); padding: var(--space-4);">
-          ${escH(t('chat.noConversationsFound') || 'No conversations found')}
-        </div>
-      `;
-      return;
-    }
-
-    let html = '';
-    filtered.forEach(conv => {
-      const isActive = conv.id === this.currentConversationId;
-      const date = new Date(conv.lastModified || conv.created);
-      const formattedDate = this.formatConversationDate(date);
-
-      html += `
-        <div class="chat-history-item ${isActive ? 'active' : ''}" onclick="AIChatController.selectConversation('${escA(conv.id)}')" title="${escA(t('chat.openChatTooltip') || 'Click to open this conversation')}">
-          <div class="chat-history-item-content">
-            <span class="chat-history-item-title" title="${escA(conv.title)}">${escH(conv.title)}</span>
-            <span class="chat-history-item-meta">${escH(formattedDate)}</span>
-          </div>
-          <div class="chat-history-item-actions">
-            <button class="chat-history-action-btn" onclick="event.stopPropagation(); AIChatController.promptRenameConversation('${escA(conv.id)}')" title="${escA(t('chat.renameChatTooltip') || 'Rename')}">
-              ✏️
-            </button>
-            <button class="chat-history-action-btn" onclick="event.stopPropagation(); AIChatController.deleteConversation('${escA(conv.id)}')" title="${escA(t('chat.deleteChatTooltip') || 'Delete')}">
-              🗑️
-            </button>
-          </div>
-        </div>
-      `;
-    });
-
-    container.innerHTML = html;
   },
 
   formatConversationDate(date) {
@@ -4353,21 +3910,14 @@ Directives importantes:
     const bridge = typeof window !== 'undefined' ? window.__secretaryAttachContextBridge : null;
     if (bridge && typeof bridge.open === 'function') {
       bridge.open(this._getAttachContextPayload());
-      return;
     }
-
-    // Ensure modal exists in DOM and display active
-    openModal('modal-attach-context');
-    this.renderAttachModalContents();
   },
 
   closeAttachModal() {
     const bridge = typeof window !== 'undefined' ? window.__secretaryAttachContextBridge : null;
     if (bridge && typeof bridge.close === 'function') {
       bridge.close();
-      return;
     }
-    closeModal('modal-attach-context');
   },
 
   switchModalTab(tab) {
@@ -4375,9 +3925,7 @@ Directives importantes:
     const bridge = typeof window !== 'undefined' ? window.__secretaryAttachContextBridge : null;
     if (bridge && typeof bridge.update === 'function') {
       bridge.update(this._getAttachContextPayload());
-      return;
     }
-    this.renderAttachModalContents();
   },
 
   handleModalSearchInput(e) {
@@ -4385,191 +3933,21 @@ Directives importantes:
     const bridge = typeof window !== 'undefined' ? window.__secretaryAttachContextBridge : null;
     if (bridge && typeof bridge.update === 'function') {
       bridge.update(this._getAttachContextPayload());
-      return;
     }
-    this.renderModalSearchResults();
   },
 
   renderAttachModalContents() {
     const bridge = typeof window !== 'undefined' ? window.__secretaryAttachContextBridge : null;
     if (bridge && typeof bridge.update === 'function') {
       bridge.update(this._getAttachContextPayload());
-      return;
     }
-
-    const container = document.getElementById('attach-modal-content');
-    if (!container) return;
-
-    const notesActive = this.modalTab === 'notes' ? 'active' : '';
-    const tasksActive = this.modalTab === 'tasks' ? 'active' : '';
-    const eventsActive = this.modalTab === 'events' ? 'active' : '';
-    const decisionsActive = this.modalTab === 'decisions' ? 'active' : '';
-
-    container.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-4);">
-        <h2>${escH(t('chat.modalTitle') || 'Attach Context to Chat')}</h2>
-        <button class="btn" onclick="AIChatController.closeAttachModal()">&times;</button>
-      </div>
-
-      <div class="md-tabs" style="margin-bottom:var(--space-3); display:flex; flex-wrap:wrap; gap:4px;">
-        <button class="md-tab ${notesActive}" onclick="AIChatController.switchModalTab('notes')">
-          📝 ${escH(t('chat.notesTab') || 'Notes')}
-        </button>
-        <button class="md-tab ${tasksActive}" onclick="AIChatController.switchModalTab('tasks')">
-          📋 ${escH(t('chat.tasksTab') || 'Tasks')}
-        </button>
-        <button class="md-tab ${eventsActive}" onclick="AIChatController.switchModalTab('events')">
-          📅 ${escH(t('chat.eventsTab') || 'Events')}
-        </button>
-        <button class="md-tab ${decisionsActive}" onclick="AIChatController.switchModalTab('decisions')">
-          ⚖️ ${escH(t('chat.decisionsTab') || 'Decisions')}
-        </button>
-      </div>
-
-      <div style="margin-bottom:var(--space-3);">
-        <input 
-          type="text" 
-          id="attach-modal-search" 
-          class="prefs-input" 
-          placeholder="${escA(t('chat.searchPlaceholder') || 'Search notes, tasks, events, decisions...')}"
-          value="${escA(this.modalSearchQuery)}"
-          oninput="AIChatController.handleModalSearchInput(event)"
-          style="width:100%; max-width:none;"
-        >
-      </div>
-
-      <div id="attach-modal-results-list" style="max-height:300px; overflow-y:auto; display:flex; flex-direction:column; gap:var(--space-2);">
-        <!-- Results rendered here -->
-      </div>
-    `;
-
-    this.renderModalSearchResults();
-    setTimeout(() => {
-      const inp = document.getElementById('attach-modal-search');
-      if (inp) inp.focus();
-    }, 50);
   },
 
   renderModalSearchResults() {
     const bridge = typeof window !== 'undefined' ? window.__secretaryAttachContextBridge : null;
     if (bridge && typeof bridge.update === 'function') {
       bridge.update(this._getAttachContextPayload());
-      return;
     }
-
-    const container = document.getElementById('attach-modal-results-list');
-    if (!container) return;
-
-    const query = this.modalSearchQuery.toLowerCase().trim();
-    let html = '';
-
-    if (this.modalTab === 'notes') {
-      const filteredNotes = (typeof manifest !== 'undefined' && Array.isArray(manifest) ? manifest : []).filter(n => 
-        (n.title && n.title.toLowerCase().includes(query)) || 
-        (Array.isArray(n.group_tags) && n.group_tags.some(t => t.toLowerCase().includes(query)))
-      );
-
-      if (filteredNotes.length === 0) {
-        html = `<div style="text-align:center; color:var(--text-muted); padding:var(--space-4);">${escH(t('chat.noNotesFound') || 'No notes found')}</div>`;
-      } else {
-        filteredNotes.forEach(note => {
-          const isAttached = this.attachedNotes.includes(note.path);
-          const checked = isAttached ? 'checked' : '';
-          html += `
-            <div style="display:flex; align-items:center; justify-content:space-between; padding:var(--space-2) var(--space-3); background:var(--card-bg-alt); border:1px solid var(--card-border); border-radius:var(--radius-sm); cursor:pointer;" onclick="AIChatController.toggleAttachNote('${escA(note.path)}')">
-              <div>
-                <strong style="font-size:var(--font-size-ui);">${escH(note.title)}</strong>
-                <div style="font-size:var(--font-size-caption); color:var(--text-muted);">${escH(note.date || '')} - ${(note.group_tags || []).join(', ')}</div>
-              </div>
-              <input type="checkbox" id="chat-attach-note-${escA(note.path)}" name="chat-attach-note" ${checked} style="pointer-events:none;" title="${escA(note.title)}">
-            </div>
-          `;
-        });
-      }
-    } else if (this.modalTab === 'tasks') {
-      const filteredTasks = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest) ? todosManifest : []).filter(t => 
-        (t.title && t.title.toLowerCase().includes(query)) || 
-        (t.owner && t.owner.toLowerCase().includes(query))
-      );
-
-      if (filteredTasks.length === 0) {
-        html = `<div style="text-align:center; color:var(--text-muted); padding:var(--space-4);">${escH(t('chat.noTasksFound') || 'No tasks found')}</div>`;
-      } else {
-        filteredTasks.forEach(todo => {
-          const isAttached = this.attachedTasks.includes(todo.id);
-          const checked = isAttached ? 'checked' : '';
-          html += `
-            <div style="display:flex; align-items:center; justify-content:space-between; padding:var(--space-2) var(--space-3); background:var(--card-bg-alt); border:1px solid var(--card-border); border-radius:var(--radius-sm); cursor:pointer;" onclick="AIChatController.toggleAttachTask('${escA(todo.id)}')">
-              <div>
-                <strong style="font-size:var(--font-size-ui);">${escH(todo.title)}</strong>
-                <div style="font-size:var(--font-size-caption); color:var(--text-muted);">${escH(todo.priority)} - ${escH(todo.owner || '')}</div>
-              </div>
-              <input type="checkbox" id="chat-attach-task-${escA(todo.id)}" name="chat-attach-task" ${checked} style="pointer-events:none;" title="${escA(todo.title)}">
-            </div>
-          `;
-        });
-      }
-    } else if (this.modalTab === 'events') {
-      const eventsSource = typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)
-        ? plannerEvents
-        : (Array.isArray(window.plannerEvents) ? window.plannerEvents : []);
-      const filteredEvents = eventsSource.filter(e =>
-        (e.title && e.title.toLowerCase().includes(query)) ||
-        (e.date && e.date.toLowerCase().includes(query)) ||
-        (Array.isArray(e.collaborators) && e.collaborators.some(c => String(c).toLowerCase().includes(query)))
-      );
-
-      if (filteredEvents.length === 0) {
-        html = `<div style="text-align:center; color:var(--text-muted); padding:var(--space-4);">${escH(t('chat.noEventsFound') || 'No events found')}</div>`;
-      } else {
-        filteredEvents.forEach(ev => {
-          const isAttached = (this.attachedEvents || []).includes(ev.id);
-          const checked = isAttached ? 'checked' : '';
-          html += `
-            <div style="display:flex; align-items:center; justify-content:space-between; padding:var(--space-2) var(--space-3); background:var(--card-bg-alt); border:1px solid var(--card-border); border-radius:var(--radius-sm); cursor:pointer;" onclick="AIChatController.toggleAttachEvent('${escA(ev.id)}')">
-              <div>
-                <strong style="font-size:var(--font-size-ui);">${escH(ev.title)}</strong>
-                <div style="font-size:var(--font-size-caption); color:var(--text-muted);">${escH(ev.date || '')} ${escH(ev.startTime || '')} - ${escH(ev.type || 'call')}</div>
-              </div>
-              <input type="checkbox" id="chat-attach-event-${escA(ev.id)}" name="chat-attach-event" ${checked} style="pointer-events:none;" title="${escA(ev.title)}">
-            </div>
-          `;
-        });
-      }
-    } else if (this.modalTab === 'decisions') {
-      const manifestList = (typeof manifest !== 'undefined' && Array.isArray(manifest) ? manifest : []);
-      const decisionItems = [];
-      manifestList.forEach(n => {
-        if (Array.isArray(n.decisions)) {
-          n.decisions.forEach(d => {
-            const decStr = String(d || '').trim();
-            if (decStr && (!query || decStr.toLowerCase().includes(query) || (n.title && n.title.toLowerCase().includes(query)))) {
-              decisionItems.push({ text: decStr, notePath: n.path, noteTitle: n.title });
-            }
-          });
-        }
-      });
-
-      if (decisionItems.length === 0) {
-        html = `<div style="text-align:center; color:var(--text-muted); padding:var(--space-4);">${escH(t('chat.noDecisionsFound') || 'No decisions found')}</div>`;
-      } else {
-        decisionItems.forEach(item => {
-          const isAttached = this.attachedNotes.includes(item.notePath);
-          const checked = isAttached ? 'checked' : '';
-          html += `
-            <div style="display:flex; align-items:center; justify-content:space-between; padding:var(--space-2) var(--space-3); background:var(--card-bg-alt); border:1px solid var(--card-border); border-radius:var(--radius-sm); cursor:pointer;" onclick="AIChatController.toggleAttachNote('${escA(item.notePath)}')">
-              <div>
-                <strong style="font-size:var(--font-size-ui);">⚖️ ${escH(item.text)}</strong>
-                <div style="font-size:var(--font-size-caption); color:var(--text-muted);">📝 ${escH(item.noteTitle || item.notePath)}</div>
-              </div>
-              <input type="checkbox" id="chat-attach-decision-${escA(item.notePath)}" name="chat-attach-decision" ${checked} style="pointer-events:none;" title="${escA(item.text)}">
-            </div>
-          `;
-        });
-      }
-    }
-
-    container.innerHTML = html;
   },
 
   async generateNoteSummaries(notes, onProgress, signal) {
@@ -5241,76 +4619,7 @@ ${noteSection}`;
         })),
         answers: [...this.currentQuestionsState.answers],
       });
-      return;
     }
-
-    const popup = document.getElementById('chat-questions-popup');
-    if (!popup) return;
-
-    let html = `
-      <h4>
-        <span>❓ Clarifications / Questions</span>
-        <button type="button" class="chat-questions-close" onclick="AIChatController.closeQuestionsPopup()">&times;</button>
-      </h4>
-      <div style="display:flex; flex-direction:column; gap:12px; margin-top:8px; max-height:240px; overflow-y:auto; padding-right:4px;">
-    `;
-
-    act.properties.questions.forEach((q, qIdx) => {
-      const qId = q.id || `q_${qIdx}`;
-      const qText = q.text || '';
-      const qOptions = q.options || [];
-      const allowCustom = q.allow_custom !== false;
-      const placeholder = q.placeholder || 'Votre réponse...';
-
-      let optionsHTML = '';
-      if (qOptions.length > 0) {
-        optionsHTML = `<div class="chat-question-options">`;
-        qOptions.forEach(opt => {
-          optionsHTML += `
-            <button type="button" class="chat-question-option-btn" onclick="AIChatController.selectQuestionOption(this, ${qIdx}, '${escA(opt)}')">
-              ${escH(opt)}
-            </button>
-          `;
-        });
-        optionsHTML += `</div>`;
-      }
-
-      let customInputHTML = '';
-      if (allowCustom || qOptions.length === 0) {
-        customInputHTML = `
-          <input 
-            type="text" 
-            class="chat-question-input" 
-            id="chat-q-input-${qIdx}" 
-            placeholder="${escA(placeholder)}"
-            oninput="AIChatController.handleQuestionInput(${qIdx})"
-          >
-        `;
-      }
-
-      html += `
-        <div class="chat-question-item" data-question-id="${escA(qId)}">
-          <div class="chat-question-text">${escH(qText)}</div>
-          ${optionsHTML}
-          ${customInputHTML}
-        </div>
-      `;
-    });
-
-    html += `
-      </div>
-      <button type="button" class="chat-questions-submit-btn" style="margin-top:10px;" onclick="AIChatController.submitQuestions(${msgIdx}, ${actIdx})">
-        Envoyer
-      </button>
-    `;
-
-    popup.innerHTML = html;
-    popup.style.display = 'flex';
-    
-    // Store selected options/values state temporarily on the controller
-    this.currentQuestionsState = {
-      answers: act.properties.questions.map(() => '')
-    };
   },
 
   selectQuestionOption(btn, qIdx, value) {
@@ -5346,13 +4655,6 @@ ${noteSection}`;
         questions: [],
         answers: [],
       });
-      return;
-    }
-
-    const popup = document.getElementById('chat-questions-popup');
-    if (popup) {
-      popup.style.display = 'none';
-      popup.innerHTML = '';
     }
   },
 
@@ -6031,11 +5333,6 @@ window.toggleMaximizeFloatingChat = toggleMaximizeFloatingChat;
 window.openFloatingChatFromOmnibar = openFloatingChatFromOmnibar;
 window.syncFloatingChatContext = syncFloatingChatContext;
 
-window._realToggleFloatingChat = toggleFloatingChat;
-window._realMinimizeFloatingChat = minimizeFloatingChat;
-window._realToggleMaximizeFloatingChat = toggleMaximizeFloatingChat;
-window._realOpenFloatingChatFromOmnibar = openFloatingChatFromOmnibar;
-
 // Listen for Electron IPC events for upward flashing & state sync
 if (typeof window !== 'undefined' && window.electronAPI) {
   if (typeof window.electronAPI.onFlashWindowUpward === 'function') {
@@ -6140,7 +5437,16 @@ function makeResizable(el) {
 window.makeResizable = makeResizable;
 
 try {
-  AIChatController.init();
+  const _runChatInit = (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted === 'function')
+    ? window.__onSecretaryReactMounted
+    : (fn) => fn();
+  _runChatInit(() => {
+    try {
+      AIChatController.init();
+    } catch (e) {
+      console.error("Failed to initialize AIChatController:", e);
+    }
+  });
 } catch (e) {
   console.error("Failed to initialize AIChatController:", e);
 }

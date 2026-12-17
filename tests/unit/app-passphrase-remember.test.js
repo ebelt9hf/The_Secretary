@@ -8,9 +8,6 @@ import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 describe('Passphrase Autofill & Remember Integration', () => {
-  let modalsHtml = '';
-  let appHtml = '';
-
   beforeAll(() => {
     loadScriptsIntoGlobal([
       'js/translations.js',
@@ -22,23 +19,10 @@ describe('Passphrase Autofill & Remember Integration', () => {
       'js/app-overlay.js',
       'js/app-init.js'
     ]);
-
-    const rootDir = process.cwd();
-    modalsHtml = fs.readFileSync(path.join(rootDir, 'templates/modals.html'), 'utf-8');
-    appHtml = fs.readFileSync(path.join(rootDir, 'app.html'), 'utf-8');
   });
 
   beforeEach(() => {
-    let cleanedAppHtml = appHtml;
-    let prevHtml;
-    do {
-      prevHtml = cleanedAppHtml;
-      cleanedAppHtml = cleanedAppHtml.replace(/<script\b[^>]*>[\s\S]*?<\/script[^>]*>/gi, '');
-    } while (cleanedAppHtml !== prevHtml);
-    document.body.innerHTML = `
-      ${modalsHtml}
-      ${cleanedAppHtml}
-    `;
+    document.body.innerHTML = '';
     render(React.createElement(CloudSyncModals));
     render(React.createElement(PrefsPanel));
 

@@ -1,6 +1,43 @@
 import { useCallback } from 'react';
 import { useStateBus } from './stateBus';
 
+export interface SupportedLanguageOption {
+  code: string;
+  label: string;
+}
+
+export const SUPPORTED_LANGUAGES: readonly SupportedLanguageOption[] = [
+  { code: 'en', label: 'English' },
+  { code: 'de', label: 'Deutsch' },
+  { code: 'fr', label: 'Français' },
+  { code: 'es', label: 'Español' },
+  { code: 'it', label: 'Italiano' },
+  { code: 'pt', label: 'Português' },
+  { code: 'nl', label: 'Nederlands' },
+  { code: 'pl', label: 'Polski' },
+  { code: 'ru', label: 'Русский' },
+  { code: 'uk', label: 'Українська' },
+  { code: 'sv', label: 'Svenska' },
+  { code: 'tr', label: 'Türkçe' },
+  { code: 'cs', label: 'Čeština' },
+  { code: 'ro', label: 'Română' },
+  { code: 'hu', label: 'Magyar' },
+] as const;
+
+/**
+ * Returns the 15 supported UI/note languages from `window.getSupportedLanguages`
+ * when available, falling back to `SUPPORTED_LANGUAGES` in isolated tests.
+ */
+export function getSupportedLanguages(): readonly SupportedLanguageOption[] {
+  if (typeof window !== 'undefined' && typeof window.getSupportedLanguages === 'function') {
+    const languages = window.getSupportedLanguages();
+    if (Array.isArray(languages) && languages.length > 0) {
+      return languages;
+    }
+  }
+  return SUPPORTED_LANGUAGES;
+}
+
 /**
  * Translate a key via global Secretary i18n helper `window.t`, falling back cleanly
  * when the translation bundle has not been loaded (e.g., isolated component tests).

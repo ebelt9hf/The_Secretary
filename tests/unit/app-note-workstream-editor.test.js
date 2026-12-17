@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { readScriptWithCompanions } from '../helpers/load-globals.js';
+import { mountNoteEditorOverlayForTest } from '../helpers/mount-note-editor-overlay.tsx';
 
 describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   beforeEach(() => {
@@ -145,47 +146,63 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
 
   it('renders main block chip in row 2 and associated blocks in row 6', () => {
     const appOverlayCode = readScriptWithCompanions('js/app-overlay.js');
-    const renderBlocksMatch = appOverlayCode.match(/function _renderPlannerBlocksForNote\(noteId\)\s*\{([\s\S]*?)\n\}\n\nfunction _renderInspectorBlocAssociatedNotesSection/);
+    const renderBlocksMatch = appOverlayCode.match(/function _renderPlannerBlocksForNote\(noteId\)\s*\{([\s\S]*?)\n\}\n(?=\n*(?:async\s+)?function\s)/);
     expect(renderBlocksMatch).toBeTruthy();
 
-    globalThis.plannerLoadState = 'ready';
-    globalThis.plannerEvents = [
-      { id: 'ev-main', noteId: 'note-123', startTime: '10:00', endTime: '11:00', title: 'Strategy Session', recurrenceId: 'series-999' },
-      { id: 'ev-assoc', noteId: 'note-other', startTime: '14:00', endTime: '15:00', title: 'Review Followup' }
-    ];
-    globalThis.getPlannerEventsForNote = vi.fn((noteId) => globalThis.plannerEvents);
-    globalThis._buildPlannerBlockDisplayItems = vi.fn((events) => events.map(e => ({ primary: e, kind: 'single' })));
+    document.body.innerHTML = '';
+    const { act, unmount } = mountNoteEditorOverlayForTest({ withOverlaysHost: true });
+    try {
+      globalThis.plannerLoadState = 'ready';
+      globalThis.plannerEvents = [
+        { id: 'ev-main', noteId: 'note-123', startTime: '10:00', endTime: '11:00', title: 'Strategy Session', recurrenceId: 'series-999' },
+        { id: 'ev-assoc', noteId: 'note-other', startTime: '14:00', endTime: '15:00', title: 'Review Followup' }
+      ];
+      globalThis.getPlannerEventsForNote = vi.fn(() => globalThis.plannerEvents);
+      globalThis._buildPlannerBlockDisplayItems = vi.fn((events) => events.map(e => ({ primary: e, kind: 'single' })));
 
-    const renderPlannerBlocks = new Function('noteId', renderBlocksMatch[1]);
-    renderPlannerBlocks('note-123');
+      const renderPlannerBlocks = new Function('noteId', renderBlocksMatch[1]);
+      act(() => {
+        renderPlannerBlocks('note-123');
+      });
 
-    const mainContainer = document.getElementById('editor-main-block-container');
-    expect(mainContainer.innerHTML).toContain('10:00–11:00 Strategy Session');
-    expect(mainContainer.innerHTML).toContain('editor.seriesBadge');
+      const mainContainer = document.getElementById('editor-main-block-container');
+      expect(mainContainer.innerHTML).toContain('10:00–11:00 Strategy Session');
+      expect(mainContainer.innerHTML).toContain('Series');
 
-    const assocContainer = document.getElementById('overlay-planner-blocks');
-    const assocRow = document.getElementById('overlay-planner-blocks-row');
-    expect(assocContainer.innerHTML).toContain('14:00–15:00');
-    expect(assocRow.style.display).toBe('flex');
+      const assocContainer = document.getElementById('overlay-planner-blocks');
+      const assocRow = document.getElementById('overlay-planner-blocks-row');
+      expect(assocContainer.innerHTML).toContain('14:00–15:00');
+      expect(assocRow.style.display).toBe('flex');
+    } finally {
+      unmount();
+    }
   });
 
   it('hides associated blocks row when note has no associated blocks', () => {
     const appOverlayCode = readScriptWithCompanions('js/app-overlay.js');
-    const renderBlocksMatch = appOverlayCode.match(/function _renderPlannerBlocksForNote\(noteId\)\s*\{([\s\S]*?)\n\}\n\nfunction _renderInspectorBlocAssociatedNotesSection/);
+    const renderBlocksMatch = appOverlayCode.match(/function _renderPlannerBlocksForNote\(noteId\)\s*\{([\s\S]*?)\n\}\n(?=\n*(?:async\s+)?function\s)/);
     expect(renderBlocksMatch).toBeTruthy();
 
-    globalThis.plannerLoadState = 'ready';
-    globalThis.plannerEvents = [
-      { id: 'ev-main', noteId: 'note-123', startTime: '09:00', endTime: '10:00', title: 'Solo Standup' }
-    ];
-    globalThis.getPlannerEventsForNote = vi.fn(() => globalThis.plannerEvents);
-    globalThis._buildPlannerBlockDisplayItems = vi.fn((events) => events.map(e => ({ primary: e, kind: 'single' })));
+    document.body.innerHTML = '';
+    const { act, unmount } = mountNoteEditorOverlayForTest({ withOverlaysHost: true });
+    try {
+      globalThis.plannerLoadState = 'ready';
+      globalThis.plannerEvents = [
+        { id: 'ev-main', noteId: 'note-123', startTime: '09:00', endTime: '10:00', title: 'Solo Standup' }
+      ];
+      globalThis.getPlannerEventsForNote = vi.fn(() => globalThis.plannerEvents);
+      globalThis._buildPlannerBlockDisplayItems = vi.fn((events) => events.map(e => ({ primary: e, kind: 'single' })));
 
-    const renderPlannerBlocks = new Function('noteId', renderBlocksMatch[1]);
-    renderPlannerBlocks('note-123');
+      const renderPlannerBlocks = new Function('noteId', renderBlocksMatch[1]);
+      act(() => {
+        renderPlannerBlocks('note-123');
+      });
 
-    const assocRow = document.getElementById('overlay-planner-blocks-row');
-    expect(assocRow.style.display).toBe('none');
+      const assocRow = document.getElementById('overlay-planner-blocks-row');
+      expect(assocRow.style.display).toBe('none');
+    } finally {
+      unmount();
+    }
   });
 
   it('assigns note to workstream and auto-fills group, major, topic tags from first selection group', async () => {
@@ -346,53 +363,60 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
     expect(popMatch).toBeTruthy();
     expect(fmtMatch).toBeTruthy();
 
-    globalThis.formatSelectionGroupForTooltip = new Function('rule', fmtMatch[1]);
-    globalThis.t = (k) => {
-      if (k === 'editor.workstreamMatchedSelectionGroup') return 'Matched by selection group: {group} (change tags to modify)';
-      if (k === 'editor.workstreamManualTooltip') return 'Manually assigned workstream (click ✕ to remove)';
-      if (k === 'editor.groupLabel') return 'Group';
-      if (k === 'editor.majorLabel') return 'Major';
-      if (k === 'editor.topicLabel') return 'Topic';
-      return k;
-    };
+    document.body.innerHTML = '';
+    const { act, unmount } = mountNoteEditorOverlayForTest({ withOverlaysHost: true });
+    try {
+      globalThis.formatSelectionGroupForTooltip = new Function('rule', fmtMatch[1]);
+      globalThis.t = (k) => {
+        if (k === 'editor.workstreamMatchedSelectionGroup') return 'Matched by selection group: {group} (change tags to modify)';
+        if (k === 'editor.workstreamManualTooltip') return 'Manually assigned workstream (click ✕ to remove)';
+        if (k === 'editor.groupLabel') return 'Group';
+        if (k === 'editor.majorLabel') return 'Major';
+        if (k === 'editor.topicLabel') return 'Topic';
+        return k;
+      };
 
-    globalThis.detectWorkstreamDetailsForNote = () => [
-      {
-        name: 'Auto Workstream',
-        isSelectionGroupMatch: true,
-        matchedRule: { group: 'Engineering', major: 'Frontend', topic: 'UI' },
-        isManual: false
-      },
-      {
-        name: 'Manual Workstream',
-        isSelectionGroupMatch: false,
-        matchedRule: null,
-        isManual: true
-      }
-    ];
-    globalThis.removeWorkstreamFromNote = vi.fn();
-    globalThis.toggleWorkstreamDropdown = vi.fn();
+      globalThis.detectWorkstreamDetailsForNote = () => [
+        {
+          name: 'Auto Workstream',
+          isSelectionGroupMatch: true,
+          matchedRule: { group: 'Engineering', major: 'Frontend', topic: 'UI' },
+          isManual: false
+        },
+        {
+          name: 'Manual Workstream',
+          isSelectionGroupMatch: false,
+          matchedRule: null,
+          isManual: true
+        }
+      ];
+      globalThis.removeWorkstreamFromNote = vi.fn();
 
-    const populateWorkstreamEditor = new Function('note = currentNote', popMatch[1]);
-    populateWorkstreamEditor(globalThis.currentNote);
+      const populateWorkstreamEditor = new Function('note = currentNote', popMatch[1]);
+      act(() => {
+        populateWorkstreamEditor(globalThis.currentNote);
+      });
 
-    const container = document.getElementById('workstream-chip-selector');
-    const chips = container.querySelectorAll('.active-workstream-chip');
-    expect(chips.length).toBe(2);
+      const container = document.getElementById('workstream-chip-selector');
+      const chips = container.querySelectorAll('.active-workstream-chip');
+      expect(chips.length).toBe(2);
 
-    // Auto-matched chip: has .workstream-chip-auto, NO clear button, tooltip with selection group
-    const autoChip = chips[0];
-    expect(autoChip.classList.contains('workstream-chip-auto')).toBe(true);
-    expect(autoChip.querySelector('.workstream-chip-clear-btn')).toBeNull();
-    expect(autoChip.title).toContain('Matched by selection group:');
-    expect(autoChip.title).toContain('Group: "Engineering", Major: "Frontend", Topic: "UI"');
+      // Auto-matched chip: has .workstream-chip-auto, NO clear button, tooltip with selection group
+      const autoChip = chips[0];
+      expect(autoChip.classList.contains('workstream-chip-auto')).toBe(true);
+      expect(autoChip.querySelector('.workstream-chip-clear-btn')).toBeNull();
+      expect(autoChip.title).toContain('Matched by selection group:');
+      expect(autoChip.title).toContain('Group: "Engineering", Major: "Frontend", Topic: "UI"');
 
-    // Manual chip: has .workstream-chip-manual, HAS clear button, tooltip with manual assignment
-    const manualChip = chips[1];
-    expect(manualChip.classList.contains('workstream-chip-manual')).toBe(true);
-    const clearBtn = manualChip.querySelector('.workstream-chip-clear-btn');
-    expect(clearBtn).not.toBeNull();
-    expect(manualChip.title).toContain('Manually assigned workstream (click ✕ to remove)');
+      // Manual chip: has .workstream-chip-manual, HAS clear button, tooltip with manual assignment
+      const manualChip = chips[1];
+      expect(manualChip.classList.contains('workstream-chip-manual')).toBe(true);
+      const clearBtn = manualChip.querySelector('.workstream-chip-clear-btn');
+      expect(clearBtn).not.toBeNull();
+      expect(manualChip.title).toContain('Manually assigned workstream (click ✕ to remove)');
+    } finally {
+      unmount();
+    }
   });
 
   it('removes workstream from note and updates workstream string in removeWorkstreamFromNote', async () => {

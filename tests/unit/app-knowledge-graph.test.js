@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountKnowledgeGraphModalForTest } from '../helpers/mount-knowledge-graph-modal.tsx';
 
 describe('KnowledgeGraphViewer (Visual Knowledge Graph)', () => {
   beforeAll(() => {
@@ -123,8 +124,17 @@ describe('KnowledgeGraphViewer (Visual Knowledge Graph)', () => {
     expect(hubNode.radius).toBeGreaterThan(leafNode.radius);
   });
 
+  let unmountGraphModal = null;
+
   afterEach(() => {
+    if (unmountGraphModal) {
+      unmountGraphModal();
+      unmountGraphModal = null;
+    }
     vi.restoreAllMocks();
+    delete globalThis.manifest;
+    delete globalThis.noteGraphIndex;
+    delete globalThis.rebuildNoteGraphIndex;
     if (globalThis.KnowledgeGraphViewer) {
       if (globalThis.KnowledgeGraphViewer.animFrameId) {
         cancelAnimationFrame(globalThis.KnowledgeGraphViewer.animFrameId);
@@ -168,18 +178,41 @@ describe('KnowledgeGraphViewer (Visual Knowledge Graph)', () => {
   });
 
   it('resets activeWorkstream to all when openGraphModal is called and hydrates unhydrated noteGraphIndex', async () => {
-    document.body.innerHTML = `
-      <div id="modal-knowledge-graph" class="modal-overlay">
-        <div id="knowledge-graph-ws-pills"></div>
-        <canvas id="knowledge-graph-canvas"></canvas>
-      </div>
-    `;
-    globalThis.openModal = vi.fn();
-    globalThis.closeModal = vi.fn();
     globalThis.manifest = [
       { path: 'notes/n1.html', title: 'One', workstream: 'Eng' },
       { path: 'notes/n2.html', title: 'Two', workstream: 'HR' }
     ];
+    globalThis.noteGraphIndex = {
+      forwardLinks: new Map(),
+      backlinks: new Map(),
+      isHydrated: true,
+      includesDiskScan: true
+    };
+
+    const { act, unmount } = mountKnowledgeGraphModalForTest();
+    unmountGraphModal = unmount;
+
+    const buildSpy = vi.spyOn(KnowledgeGraphViewer, 'buildGraphData');
+    const filterSpy = vi.spyOn(KnowledgeGraphViewer, 'filterGraph');
+
+    // Open once and select 'Eng' workstream filter pill
+    act(() => {
+      KnowledgeGraphViewer.openGraphModal();
+    });
+    const engPill = Array.from(document.querySelectorAll('#knowledge-graph-ws-pills button')).find(
+      (btn) => btn.textContent === 'Eng'
+    );
+    expect(engPill).toBeDefined();
+    act(() => {
+      engPill.click();
+    });
+    expect(engPill.classList.contains('btn-primary')).toBe(true);
+
+    act(() => {
+      KnowledgeGraphViewer.closeGraphModal();
+    });
+
+    // Reopen with unhydrated index: filter must reset to 'all' and trigger disk scan hydration
     globalThis.noteGraphIndex = {
       forwardLinks: new Map(),
       backlinks: new Map(),
@@ -195,18 +228,27 @@ describe('KnowledgeGraphViewer (Visual Knowledge Graph)', () => {
       return globalThis.noteGraphIndex;
     });
 
-    KnowledgeGraphViewer.activeWorkstream = 'Eng';
-    KnowledgeGraphViewer.openGraphModal();
+    buildSpy.mockClear();
+    filterSpy.mockClear();
 
-    expect(KnowledgeGraphViewer.activeWorkstream).toBe('all');
-    expect(KnowledgeGraphViewer.filteredGraphData.nodes.length).toBe(2);
+    act(() => {
+      KnowledgeGraphViewer.openGraphModal();
+    });
+
+    const pills = Array.from(document.querySelectorAll('#knowledge-graph-ws-pills button'));
+    expect(pills.map((btn) => btn.textContent)).toEqual(['All', 'Eng', 'HR']);
+    expect(pills[0].classList.contains('btn-primary')).toBe(true);
+    expect(pills[1].classList.contains('btn-secondary')).toBe(true);
+    expect(filterSpy.mock.results.at(-1).value.nodes.length).toBe(2);
     expect(globalThis.rebuildNoteGraphIndex).toHaveBeenCalledWith({ fetchDisk: true });
 
-    await Promise.resolve();
-    await Promise.resolve();
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
 
-    expect(KnowledgeGraphViewer.activeGraphData.links.length).toBe(1);
-    expect(KnowledgeGraphViewer.filteredGraphData.links.length).toBe(1);
+    expect(buildSpy.mock.results.at(-1).value.links.length).toBe(1);
+    expect(filterSpy.mock.results.at(-1).value.links.length).toBe(1);
   });
 
   it('resolves CSS text color for node labels instead of passing var(--text) to canvas fillStyle', () => {

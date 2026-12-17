@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
-import { PortalSlot } from './PortalSlot';
 import { useI18n } from '../bridge/useI18n';
+import { initHiddenDisplay } from './ui/imperativeRefs';
 import type { FilterBarSnapshot } from '../types/secretary';
 import { useNotesToolbarState } from '../store/notesToolbarStore';
 
@@ -59,8 +59,9 @@ export function FilterBar(): React.ReactElement {
   };
 
   return (
-    <PortalSlot targetId="filter-bar-chips" clearOnMount>
-      <div data-react-filter-bar="true">
+    <div id="filter-bar" className="filter-bar" ref={initHiddenDisplay}>
+      <div id="filter-bar-chips">
+        <div data-react-filter-bar="true">
         {snapshot.workstreams.length > 0 && (
           <div className="filter-bar-row">
             <span className="filter-bar-section">
@@ -169,7 +170,8 @@ export function FilterBar(): React.ReactElement {
         ) : (
           isFiltered && <div className="filter-bar-row">{renderClearButton()}</div>
         )}
+        </div>
       </div>
-    </PortalSlot>
+    </div>
   );
 }

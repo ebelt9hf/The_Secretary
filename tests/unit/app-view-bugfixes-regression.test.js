@@ -1,5 +1,9 @@
+import { act } from 'react';
 import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountCollabOverlaysForTest } from '../helpers/mount-collab-overlays.tsx';
+import { mountTodosOverlaysForTest } from '../helpers/mount-todos-overlays.tsx';
+import { mountPlannerUIForTest } from '../helpers/mount-planner-ui.tsx';
 
 describe('View and Application Architecture Regression & Consistency Fixes', () => {
   beforeAll(() => {
@@ -182,10 +186,8 @@ describe('View and Application Architecture Regression & Consistency Fixes', () 
 
   describe('Popover & Dropdown Coordinate Positioning', () => {
     it('clamps autocomplete dropdown inside viewport and avoids double scrollY subtraction', () => {
-      document.body.innerHTML = `
-        <div id="editor-autocomplete-list" class="editor-autocomplete-dropdown"></div>
-      `;
-      const dropdown = document.getElementById('editor-autocomplete-list');
+      document.body.innerHTML = '';
+      const unmountOverlays = mountCollabOverlaysForTest();
       const textarea = document.createElement('textarea');
       textarea.value = '@Alice';
       document.body.appendChild(textarea);
@@ -196,15 +198,22 @@ describe('View and Application Architecture Regression & Consistency Fixes', () 
       window.innerHeight = 600;
       window.scrollY = 250;
 
-      globalThis.activeAutocompleteTextarea = textarea;
-      globalThis.showAutocompleteSuggestions(textarea, 'mention', 'Alice', 1);
+      try {
+        globalThis.activeAutocompleteTextarea = textarea;
+        globalThis.showAutocompleteSuggestions(textarea, 'mention', 'Alice', 1);
 
-      const leftPx = parseInt(dropdown.style.left, 10);
-      expect(leftPx).toBeLessThanOrEqual(window.innerWidth - 100);
-      expect(leftPx).toBeGreaterThanOrEqual(10);
+        const dropdown = document.getElementById('editor-autocomplete-list');
+        expect(dropdown).not.toBeNull();
+        const leftPx = parseInt(dropdown.style.left, 10);
+        expect(leftPx).toBeLessThanOrEqual(window.innerWidth - 100);
+        expect(leftPx).toBeGreaterThanOrEqual(10);
+      } finally {
+        unmountOverlays();
+      }
     });
 
     it('ensures quick update popover coordinates are clamped to positive viewport space', () => {
+      const unmountTodosOverlays = mountTodosOverlaysForTest();
       const todo = { id: 'td-quick-1', title: 'Quick Update Task' };
       globalThis.getTodoById = () => todo;
       window.innerWidth = 800;
@@ -212,34 +221,47 @@ describe('View and Application Architecture Regression & Consistency Fixes', () 
 
       // Event near negative space
       const mockEvent = { clientX: -20, clientY: -15, stopPropagation: vi.fn() };
-      globalThis.openQuickUpdatePopover('td-quick-1', mockEvent);
+      try {
+        act(() => {
+          globalThis.openQuickUpdatePopover('td-quick-1', mockEvent);
+        });
 
-      const popover = document.querySelector('.quick-update-popover');
-      expect(popover).not.toBeNull();
-      const left = parseInt(popover.style.left, 10);
-      const top = parseInt(popover.style.top, 10);
-      expect(left).toBeGreaterThanOrEqual(10);
-      expect(top).toBeGreaterThanOrEqual(10);
+        const popover = document.querySelector('.quick-update-popover');
+        expect(popover).not.toBeNull();
+        const left = parseInt(popover.style.left, 10);
+        const top = parseInt(popover.style.top, 10);
+        expect(left).toBeGreaterThanOrEqual(10);
+        expect(top).toBeGreaterThanOrEqual(10);
+      } finally {
+        unmountTodosOverlays();
+      }
     });
   });
 
   describe('Planner Event Effective Note Resolution in Inspector and Context Menu', () => {
     it('resolves effective note for prep event linked to meeting with note in inspector panel', () => {
+      globalThis.getAppLocale = () => 'en-US';
+      globalThis.currentPlannerWeekStart = new Date(2026, 9, 5);
       globalThis.plannerEvents = [
         { id: 'meeting-1', title: 'Client Sync', noteId: 'note-meeting-1', date: '2026-10-06' },
         { id: 'prep-1', type: 'prep', title: 'Prep for Sync', prepForEventId: 'meeting-1', date: '2026-10-06' }
       ];
       globalThis.getNoteById = (id) => id === 'note-meeting-1' ? { id: 'note-meeting-1', path: 'notes/meeting-1.html', title: 'Meeting Note', group_tags: ['Client'] } : null;
 
-      document.body.innerHTML = `
-        <div id="planner-right-sidebar-inspector"></div>
-      `;
+      const unmountPlanner = mountPlannerUIForTest();
+      try {
 
-      globalThis.selectedPlannerEventId = 'prep-1';
-      globalThis.renderPlannerInspector();
-      const inspectorHtml = document.getElementById('planner-right-sidebar-inspector')?.innerHTML || '';
-      expect(inspectorHtml).toContain('Meeting Note');
-      expect(inspectorHtml).toContain('Client');
+        globalThis.selectedPlannerEventId = 'prep-1';
+        act(() => {
+          globalThis.renderPlanner();
+          globalThis.renderPlannerInspector();
+        });
+        const inspectorHtml = document.getElementById('planner-right-sidebar-inspector')?.innerHTML || '';
+        expect(inspectorHtml).toContain('Meeting Note');
+        expect(inspectorHtml).toContain('Client');
+      } finally {
+        unmountPlanner();
+      }
     });
   });
 });

@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import { PortalSlot } from './PortalSlot';
 import { useI18n } from '../bridge/useI18n';
 import { navigateTab } from '../hooks/useSecretaryUI';
 import { RetroHoverCard } from './RetroHoverCard';
@@ -7,6 +6,8 @@ import {
   setActiveTabStore,
   useActiveTab,
 } from '../store/navigationStore';
+import { useCloudSyncUiState } from '../store/appChromeStore';
+import { buildCloudSyncVisual } from './cloudSyncDisplay';
 
 const ID_TO_TAB: Record<string, string> = {
   'tab-planner': 'planner',
@@ -49,6 +50,8 @@ function readInitialDomState(): {
 export function TopbarNav(): React.ReactElement {
   const activeTab = useActiveTab();
   const { lang, t } = useI18n();
+  const cloudSync = useCloudSyncUiState();
+  const cloudVisual = buildCloudSyncVisual(cloudSync, t);
 
   const initialSnapshotRef = useRef<ReturnType<typeof readInitialDomState> | null>(null);
   if (initialSnapshotRef.current === null) {
@@ -133,12 +136,15 @@ export function TopbarNav(): React.ReactElement {
   };
 
   return (
-    <PortalSlot targetId="topbar-main-row" clearOnMount>
+    <div
+      className="topbar-row topbar-main-row"
+      id="topbar-main-row"
+      onDoubleClick={handleRowDoubleClick}
+    >
       <div
         className="topbar-title-wrap"
         data-react-topbar="true"
         style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-        onDoubleClick={handleRowDoubleClick}
       >
         <span
           className="topbar-title"
@@ -330,14 +336,13 @@ export function TopbarNav(): React.ReactElement {
         type="button"
         className="topbar-icon-btn"
         id="btn-cloud-sync-status"
+        style={cloudVisual.topbarColor ? { color: cloudVisual.topbarColor } : undefined}
         onClick={() => window.openCloudSyncModalOrPrefs?.()}
-        title={t('sync.statusTooltip', 'Cloud sync and storage status')}
-        aria-label={t('sync.statusTooltip', 'Cloud sync and storage status')}
+        title={cloudVisual.tooltip}
+        aria-label={cloudVisual.tooltip}
       >
         <span id="cloud-sync-icon-wrap" style={{ display: 'inline-flex', alignItems: 'center' }}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
-          </svg>
+          {cloudVisual.renderStatusIcon(15)}
         </span>
       </button>
 
@@ -369,6 +374,6 @@ export function TopbarNav(): React.ReactElement {
           <line x1="21" y1="12" x2="9" y2="12" />
         </svg>
       </button>
-    </PortalSlot>
+    </div>
   );
 }

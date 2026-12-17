@@ -24,7 +24,7 @@ import { resetCollabStore } from '../../src/store/collabStore';
 
 describe('TeamPanel React Module', () => {
   beforeEach(() => {
-    document.body.innerHTML = `<div id="team-panel" class="team-panel" style="display:flex"></div>`;
+    document.body.innerHTML = '';
     resetCollabStore();
   });
 
@@ -43,9 +43,9 @@ describe('TeamPanel React Module', () => {
 
     render(<TeamPanel />);
 
-    expect(renderTeamPanel).toHaveBeenCalledTimes(1);
-
     const panel = document.getElementById('team-panel');
+    expect(panel?.style.display).toBe('none');
+    expect(renderTeamPanel).not.toHaveBeenCalled();
     const shell = panel?.querySelector('[data-react-team-panel="true"]') as HTMLElement | null;
     expect(shell).not.toBeNull();
     expect(shell?.getAttribute('data-collab-view')).toBe('org');

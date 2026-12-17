@@ -1,12 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { useI18n } from '../../bridge/useI18n';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { getSupportedLanguages, useI18n } from '../../bridge/useI18n';
 import { notifyToast } from '../../hooks/useSecretaryUI';
 import {
+  BrainIcon,
   CheckIcon,
   CloseIcon,
+  CloudIcon,
+  CodeIcon,
   CopyIcon,
   ExternalLinkIcon,
   InfoCircleIcon,
+  LayersIcon,
+  MonitorIcon,
+  SparklesIcon,
   ZapIcon,
 } from '../ui/Icons';
 import { PasswordField } from '../ui/ModalPrimitives';
@@ -16,9 +22,31 @@ import {
   clearDiscoveredAiModels,
   setAiConnectionTestState,
   setDiscoveredAiModels,
+  setPrefsAiProvidersStore,
+  setSelectedAiProviderStore,
   useAiConnectionTestState,
   useDiscoveredAiModels,
+  usePrefsAiProviders,
 } from '../../store/prefsStore';
+
+function renderPrefsAiProviderIcon(providerId: string): React.ReactNode {
+  switch (providerId) {
+    case 'lmstudio':
+      return <MonitorIcon size={18} />;
+    case 'ollama':
+      return <CodeIcon size={18} />;
+    case 'openai':
+      return <CloudIcon size={18} />;
+    case 'anthropic':
+      return <BrainIcon size={18} />;
+    case 'google':
+      return <SparklesIcon size={18} />;
+    case 'groq':
+      return <ZapIcon size={18} />;
+    default:
+      return <LayersIcon size={18} />;
+  }
+}
 
 /**
  * Preferences AI Assistant section (`#prefs-sec-ai`):
@@ -29,14 +57,18 @@ export function PrefsAISection(): React.ReactElement {
   const { t } = useI18n();
   const aiTestState = useAiConnectionTestState();
   const discoveredModels = useDiscoveredAiModels();
+  const { providers, selectedProvider } = usePrefsAiProviders();
   const [copiedError, setCopiedError] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     window.__secretaryPrefsAiBridge = {
       setTestState: setAiConnectionTestState,
       setDiscoveredModels: setDiscoveredAiModels,
       clearDiscoveredModels: clearDiscoveredAiModels,
+      setProviders: (nextProviders, nextSelected) =>
+        setPrefsAiProvidersStore(nextProviders, nextSelected),
+      setSelectedProvider: (nextSelected) => setSelectedAiProviderStore(nextSelected),
     };
 
     return () => {
@@ -129,7 +161,61 @@ export function PrefsAISection(): React.ReactElement {
           {t('setupWizard.providerLabel', 'AI Provider')}
         </label>
 
-        <div id="prefs-ai-providers-grid" className="setup-wizard-providers-grid" />
+        <div id="prefs-ai-providers-grid" className="setup-wizard-providers-grid">
+          {providers.map((provider) => {
+            const isSelected = selectedProvider === provider.id;
+            const descText = provider.descKey
+              ? t(provider.descKey, provider.name)
+              : provider.name;
+            const portalBtnText = t('setupWizard.providerLinkBtn', 'Provider Portal');
+            const portalTooltip = t(
+              'setupWizard.providerLinkTooltip',
+              'Open provider website in a new tab',
+            );
+            return (
+              <div
+                key={provider.id}
+                className={`setup-wizard-provider-card${isSelected ? ' selected' : ''}`}
+                data-provider-id={provider.id}
+                onClick={() => {
+                  setSelectedAiProviderStore(provider.id);
+                  window.selectPrefsAiProvider?.(provider.id);
+                }}
+                title={descText}
+              >
+                <div className="setup-wizard-provider-header">
+                  <span className="setup-wizard-provider-icon">
+                    {renderPrefsAiProviderIcon(provider.id)}
+                  </span>
+                  <div className="setup-wizard-provider-info">
+                    <span className="setup-wizard-provider-name">{provider.name}</span>
+                    <span className="setup-wizard-provider-tag">{provider.tag}</span>
+                  </div>
+                  {isSelected ? (
+                    <span className="setup-wizard-provider-check">
+                      <CheckIcon size={12} />
+                    </span>
+                  ) : null}
+                </div>
+                <p className="setup-wizard-provider-desc">{descText}</p>
+                <div className="setup-wizard-provider-footer">
+                  <button
+                    type="button"
+                    className="setup-wizard-provider-link"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      window.openAiProviderLink?.(provider.id);
+                    }}
+                    title={portalTooltip}
+                  >
+                    <span>{portalBtnText}</span>
+                    <ExternalLinkIcon size={11} style={{ marginLeft: '4px', verticalAlign: 'middle' }} />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
 
         <select
           id="prefs-ai-provider"
@@ -409,9 +495,19 @@ export function PrefsAISection(): React.ReactElement {
               id="prefs-ai-language"
               name="prefs-ai-language"
               className="setup-wizard-select"
+              defaultValue="auto"
               onChange={() => window.prefsAiSettingChanged?.()}
               title={t('prefs.aiLanguageHint', 'Choose the language constraint for the local AI agent')}
-            />
+            >
+              <option value="auto">
+                {t('prefs.aiLanguageAuto', 'Auto (Note/Prompt language)')}
+              </option>
+              {getSupportedLanguages().map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </div>
           <div className="setup-wizard-form-group" style={{ flex: 1 }}>
             <label

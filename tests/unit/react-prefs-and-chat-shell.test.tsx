@@ -49,10 +49,9 @@ describe('PrefsTabsNav and FloatingChatHeader React Modules', () => {
     const switchPrefsTab = vi.fn();
     window.switchPrefsTab = switchPrefsTab;
 
-    render(<PrefsTabsNav />);
-
-    const bar = document.getElementById('prefs-tabs-bar');
-    const buttons = bar?.querySelectorAll('[data-react-prefs-tab="true"]');
+    const bar = document.getElementById('prefs-tabs-bar')!;
+    render(<PrefsTabsNav />, { container: bar });
+    const buttons = bar.querySelectorAll('[data-react-prefs-tab="true"]');
     expect(buttons?.length).toBe(6);
 
     const generalBtn = document.getElementById('prefs-tab-general-btn');
@@ -85,10 +84,10 @@ describe('PrefsTabsNav and FloatingChatHeader React Modules', () => {
     window.minimizeFloatingChat = minimizeFloatingChat;
     window.toggleFloatingChat = toggleFloatingChat;
 
-    render(<FloatingChatHeader />);
+    const header = document.getElementById('floating-chat-header')!;
+    render(<FloatingChatHeader />, { container: header });
 
-    const header = document.getElementById('floating-chat-header');
-    expect(header?.querySelector('[data-react-floating-chat-header="true"]')).not.toBeNull();
+    expect(header.querySelector('[data-react-floating-chat-header="true"]')).not.toBeNull();
     expect(header?.children.length).toBe(2);
 
     const guideBtn = document.getElementById('btn-agent-guide') as HTMLButtonElement;

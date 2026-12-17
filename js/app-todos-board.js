@@ -203,55 +203,145 @@ function getQuadrantMeta(qKey) {
   return defaults[qKey] || defaults.Q2;
 }
 
-function renderTodosBoard() {
-  const board = (typeof window !== 'undefined' && window.__secretaryWorkspaceBoardBridge?.setMode?.('todos')) || document.getElementById('swimlane-board');
-  if (!board) return;
-  closeTodoContextMenu();
-  hideDotTooltip(0);
-  if (typeof removeEisenhowerDraftDot === 'function') removeEisenhowerDraftDot();
-  
-  const overlay = document.getElementById('eisenhower-quadrant-overlay');
-  if (overlay && !overlay.hasAttribute('data-user-opened')) {
-    overlay.classList.remove('visible');
-    overlay.style.display = 'none';
+function buildTodoCardData(todo, rank) {
+  const display = getCleanTaskTitle(todo);
+  const priority = todo.priority || 'Medium';
+  const quadrant = getTodoQuadrant(todo);
+  const isDone = priority === 'Done';
+  const isWontDo = typeof isTodoWontDo === 'function' ? isTodoWontDo(todo) : (todo.status === 'wont_do');
+  const isWip = isTodoWip(todo) && !isDone && !isWontDo;
+  const isHighStar = Boolean(todo.isHighPriority);
+  const badgeKind = isDone ? 'done' : isWontDo ? 'wontdo' : isWip ? 'wip' : quadrant === 'Q1' ? 'high' : quadrant === 'Q2' ? 'med' : 'low';
+  const qBadgeMap = {
+    Q1: `⚡ ${getQuadrantMeta('Q1').shortLabel}`,
+    Q2: `☕ ${getQuadrantMeta('Q2').shortLabel}`,
+    Q3: `💬 ${getQuadrantMeta('Q3').shortLabel}`,
+    Q4: `🌱 ${getQuadrantMeta('Q4').shortLabel}`
+  };
+  const badgeText = isDone && todo.originalPriority
+    ? `${(t('todo.done') || 'Done').toUpperCase()} · ${qBadgeMap[quadrant] || quadrant}`
+    : isWontDo
+      ? (t('todo.statusWontDo') || "Won't Do")
+      : isWip
+        ? (t('todo.wip') || 'WIP')
+        : (qBadgeMap[quadrant] || quadrant);
+
+  const linkedNote = todo.noteId && typeof getNoteById === 'function' ? getNoteById(todo.noteId) : null;
+  const dueInfo = typeof getTodoDueDateInfo === 'function' ? getTodoDueDateInfo(todo) : null;
+  const isManagerTask = typeof isAskedByManagerChain === 'function' && isAskedByManagerChain(todo);
+  const plannerAssoc = typeof getTodoPlannerAssociations === 'function' ? getTodoPlannerAssociations(todo.id) : { workSessions: [], meetings: [] };
+  const hasWorkSession = plannerAssoc.workSessions.length > 0;
+  const hasMeeting = plannerAssoc.meetings.length > 0;
+  const hasNextStep = hasWorkSession || hasMeeting;
+
+  const metaParts = [];
+  const ownerLabel = typeof getTodoOwnerLabel === 'function' ? getTodoOwnerLabel(todo) : (todo.owner || '');
+  if (ownerLabel) metaParts.push(`👤 ${ownerLabel}`);
+  const askedByLabel = typeof getTodoAskedByLabel === 'function' ? getTodoAskedByLabel(todo) : '';
+  if (askedByLabel) metaParts.push(`⭐ ${askedByLabel}`);
+  if (dueInfo) metaParts.push(`📅 ${dueInfo.date} ${dueInfo.bracket}`);
+  if (linkedNote?.title) metaParts.push(`↗ ${linkedNote.title}`);
+  else if (todo.noteId) metaParts.push(`↗ ${todo.noteId}`);
+
+  const wsName = (todo.workstream || (Array.isArray(todo.major_topic_tags) && todo.major_topic_tags[0]) || '').trim();
+  const isBlocked = typeof TaskGraphEngine !== 'undefined' && TaskGraphEngine.isBlocked(todo.id);
+  const blockers = isBlocked && !isDone ? TaskGraphEngine.getUnresolvedBlockers(todo.id) : [];
+  const blockerNames = blockers.length > 0 ? blockers.map(b => getCleanTaskTitle(b)).join(', ') : undefined;
+
+  let checklistText;
+  let checklistDone = false;
+  if (Array.isArray(todo.checklist) && todo.checklist.length > 0 && typeof TodoChecklistEngine !== 'undefined') {
+    const chkProgress = TodoChecklistEngine.getProgress(todo);
+    checklistText = chkProgress.text;
+    checklistDone = chkProgress.completed === chkProgress.total;
   }
 
-  let doneLaneHtml = '';
+  let directReportOptions;
+  if (quadrant === 'Q3' && !isDone && (!todo.ownerId || todo.ownerId === 'me' || !todo.owner)) {
+    const directs = typeof getColleagueDirects === 'function' ? getColleagueDirects('me') : [];
+    if (directs.length > 0) {
+      directReportOptions = directs.map(d => ({ id: String(d.id), label: String(d.label || d.id) }));
+    }
+  }
+
+  const askedById = typeof getTodoAskedById === 'function' ? getTodoAskedById(todo) : '';
+  const isImportantManager = Boolean(askedById && typeof isColleagueImportant === 'function' && isColleagueImportant(askedById));
+
+  return {
+    id: String(todo.id),
+    title: display,
+    priority,
+    quadrant,
+    rank: rank || null,
+    isDone,
+    isWontDo,
+    isWip,
+    isHighPriority: isHighStar,
+    isImportantManager,
+    hasNextStep,
+    urgencyClass: dueInfo?.urgencyClass || undefined,
+    badgeKind,
+    badgeText,
+    showPriorityBadge: isWip || isDone || isWontDo,
+    workstreamName: wsName || undefined,
+    blockedByNames: blockerNames,
+    checklistText,
+    checklistDone,
+    recurrenceFreq: todo.recurrence && todo.recurrence.enabled ? String(todo.recurrence.freq || '') : undefined,
+    managerBadgeTooltip: isManagerTask ? (askedByLabel ? `Requested by ${askedByLabel}` : (t('todo.fromManager') || 'Manager Requested')) : undefined,
+    workSessionText: hasWorkSession ? `${plannerAssoc.workSessions[0].date || ''} ${plannerAssoc.workSessions[0].startTime || ''}`.trim() : undefined,
+    meetingTitle: hasMeeting ? (plannerAssoc.meetings[0].title || 'Meeting') : undefined,
+    pendingComm: todo.assignmentStatus === 'pending_communication',
+    directReportOptions,
+    metaText: metaParts.join(' · '),
+    contextText: todo.context ? String(todo.context) : '',
+  };
+}
+
+function buildTodoCardCallbacks() {
+  return {
+    onOpenTodo: (todoId) => {
+      if (typeof openTodoOverlay === 'function') openTodoOverlay(todoId);
+    },
+    onToggleTodoStar: (todoId) => {
+      if (typeof toggleTodoHighPriority === 'function') void toggleTodoHighPriority(todoId);
+    },
+    onTodoContextMenu: (e, todoId) => {
+      const nativeEv = e?.nativeEvent || e;
+      if (typeof showTodoCardContextMenu === 'function') showTodoCardContextMenu(nativeEv, todoId);
+    },
+    onConfirmTodoAssignment: (todoId) => {
+      if (typeof confirmTodoAssignment === 'function') void confirmTodoAssignment(todoId);
+    },
+    onAssignTodoToDirectReport: (todoId, directId) => {
+      if (typeof window.assignTodoToDirectReport === 'function') void window.assignTodoToDirectReport(todoId, directId);
+    },
+  };
+}
+
+function buildTodosBoardViewState() {
+  let doneCards = [];
   if (showDoneTodos) {
     let doneItems = getTodosByPriority('Done').filter(isUserTask);
     if (typeof TodoFilterEngine !== 'undefined' && TodoFilterEngine.currentFilter.query) {
       doneItems = TodoFilterEngine.filterList(doneItems);
     }
-    const isCollapsed = collapsedLanes.has('todo-Done');
-    const doneCards = doneItems.map(todo => renderTodoCard(todo, null)).join('');
-    doneLaneHtml = `
-      <div class="sl-lane todo-board-lane todo-board-lane-done${isCollapsed ? ' collapsed' : ''}" data-lane="todo-Done" data-priority="Done" style="--todo-lane-bg:var(--card-bg-alt);--todo-lane-border:var(--card-border);--todo-lane-accent:var(--text-muted); margin-top:0.75rem;"${isCollapsed ? ' onclick="toggleLane(\'todo-Done\')"' : ''}>
-        <div class="sl-lane-header" onclick="toggleLane('todo-Done')" title="${escA(t('todo.clickToCollapse'))}">
-          <span class="sl-lane-swatch" style="background:var(--text-muted)"></span>
-          <span class="sl-lane-name">${escH(t('todo.doneSectionTitle') || t('todo.done') || 'Completed Tasks')}</span>
-          <span class="sl-lane-count">(${doneItems.length})</span>
-          <span class="sl-lane-toggle-icon${isCollapsed ? ' collapsed' : ''}"></span>
-        </div>
-        ${isCollapsed ? '' : `<div class="sl-cards todo-lane-cards" data-priority="Done">${doneCards || `<span style="color:var(--text-muted);font-size:.78rem;padding:.3rem">${escH(t('todo.empty'))}</span>`}</div>`}
-      </div>`;
+    doneCards = doneItems.map(todo => buildTodoCardData(todo, null));
   }
 
-  let activeTodos = (todosManifest || []).filter(t => t && t.priority !== 'Done' && isUserTask(t));
-
+  let activeTodos = (todosManifest || []).filter(item => item && item.priority !== 'Done' && isUserTask(item));
   if (!showDelegatedTodos) {
-    activeTodos = activeTodos.filter(t => !isTodoDelegated(t));
+    activeTodos = activeTodos.filter(item => !isTodoDelegated(item));
   }
-
   if (eisenhowerWorkstreamFilter) {
-    activeTodos = activeTodos.filter(t => {
-      const ws = (t.workstream || (Array.isArray(t.major_topic_tags) && t.major_topic_tags[0]) || '').trim();
+    activeTodos = activeTodos.filter(item => {
+      const ws = (item.workstream || (Array.isArray(item.major_topic_tags) && item.major_topic_tags[0]) || '').trim();
       if (eisenhowerWorkstreamFilter === 'Other' || eisenhowerWorkstreamFilter === 'Autre') {
         return !ws || ['other', 'autre'].includes(ws.toLowerCase());
       }
       return ws.toLowerCase() === eisenhowerWorkstreamFilter.toLowerCase();
     });
   }
-
   if (typeof TodoFilterEngine !== 'undefined' && TodoFilterEngine.currentFilter.query) {
     activeTodos = TodoFilterEngine.filterList(activeTodos);
   }
@@ -265,9 +355,9 @@ function renderTodosBoard() {
     return xa - xb;
   });
 
-  const scatterItems = activeTodos.map((t, idx) => {
-    const coords = getTodoScatterCoordinates(t, idx, activeTodos.length);
-    return { todo: t, x: coords.x, y: coords.y };
+  const scatterItems = activeTodos.map((item, idx) => {
+    const coords = getTodoScatterCoordinates(item, idx, activeTodos.length);
+    return { todo: item, x: coords.x, y: coords.y };
   });
 
   const todoCoordsMap = new Map();
@@ -280,7 +370,7 @@ function renderTodosBoard() {
   const criticalPathList = (showEisenhowerCriticalPath && typeof TaskGraphEngine !== 'undefined') ? TaskGraphEngine.calculateCriticalPath() : [];
   const criticalPathSet = new Set(criticalPathList.map(String));
 
-  const depVectorsSvg = [];
+  const depVectors = [];
   activeTodos.forEach(depTodo => {
     if (Array.isArray(depTodo.depends_on)) {
       const toCoord = todoCoordsMap.get(String(depTodo.id));
@@ -288,457 +378,331 @@ function renderTodosBoard() {
       depTodo.depends_on.forEach(prereqId => {
         const fromCoord = todoCoordsMap.get(String(prereqId));
         if (!fromCoord) return;
-        const isCritVector = criticalPathSet.has(String(prereqId)) && criticalPathSet.has(String(depTodo.id));
+        const isCritical = criticalPathSet.has(String(prereqId)) && criticalPathSet.has(String(depTodo.id));
         const dx = toCoord.x - fromCoord.x;
         const dy = toCoord.y - fromCoord.y;
         const cx1 = (fromCoord.x + dx * 0.25).toFixed(2);
         const cy1 = (fromCoord.y + dy * 0.1).toFixed(2);
         const cx2 = (fromCoord.x + dx * 0.75).toFixed(2);
         const cy2 = (fromCoord.y + dy * 0.9).toFixed(2);
-
-        depVectorsSvg.push(`
-          <path class="eis-dep-vector${isCritVector ? ' is-critical' : ''}"
-                data-from-id="${escA(prereqId)}"
-                data-to-id="${escA(depTodo.id)}"
-                d="M ${fromCoord.x.toFixed(2)}% ${fromCoord.y.toFixed(2)}% C ${cx1}% ${cy1}%, ${cx2}% ${cy2}%, ${toCoord.x.toFixed(2)}% ${toCoord.y.toFixed(2)}%"
-                fill="none"
-                stroke="${isCritVector ? '#f59e0b' : 'var(--card-border)'}"
-                stroke-width="${isCritVector ? '2.5' : '1.5'}"
-                stroke-dasharray="${isCritVector ? '6 3' : '4 4'}"
-                stroke-opacity="${isCritVector ? '0.95' : '0.45'}"
-                marker-end="url(#eis-arrow${isCritVector ? '-crit' : ''})" />
-        `);
+        depVectors.push({
+          fromId: String(prereqId),
+          toId: String(depTodo.id),
+          pathD: `M ${fromCoord.x.toFixed(2)}% ${fromCoord.y.toFixed(2)}% C ${cx1}% ${cy1}%, ${cx2}% ${cy2}%, ${toCoord.x.toFixed(2)}% ${toCoord.y.toFixed(2)}%`,
+          isCritical,
+        });
       });
     }
   });
 
-  const countQ1 = activeTodos.filter(t => getTodoQuadrant(t) === 'Q1').length;
-  const countQ2 = activeTodos.filter(t => getTodoQuadrant(t) === 'Q2').length;
-  const countQ3 = activeTodos.filter(t => getTodoQuadrant(t) === 'Q3').length;
-  const countQ4 = activeTodos.filter(t => getTodoQuadrant(t) === 'Q4').length;
+  const quadrantCounts = {
+    Q1: activeTodos.filter(item => getTodoQuadrant(item) === 'Q1').length,
+    Q2: activeTodos.filter(item => getTodoQuadrant(item) === 'Q2').length,
+    Q3: activeTodos.filter(item => getTodoQuadrant(item) === 'Q3').length,
+    Q4: activeTodos.filter(item => getTodoQuadrant(item) === 'Q4').length,
+  };
 
-  const clusters = clusterScatterItems(scatterItems, 4.2);
+  const quadrantMeta = {
+    Q1: getQuadrantMeta('Q1'),
+    Q2: getQuadrantMeta('Q2'),
+    Q3: getQuadrantMeta('Q3'),
+    Q4: getQuadrantMeta('Q4'),
+  };
+
+  const toDotData = (item, maxLen) => {
+    const todo = item.todo;
+    const quad = getTodoQuadrant(todo);
+    const meta = quadrantMeta[quad];
+    const isWontDo = typeof isTodoWontDo === 'function' ? isTodoWontDo(todo) : (todo.status === 'wont_do');
+    const isWip = isTodoWip(todo) && !isWontDo;
+    const dueInfo = typeof getTodoDueDateInfo === 'function' ? getTodoDueDateInfo(todo) : null;
+    const fullTitle = getCleanTaskTitle(todo);
+    return {
+      todoId: String(todo.id),
+      x: item.x,
+      y: item.y,
+      quadrant: quad,
+      color: meta.color,
+      fullTitle,
+      displayTitle: truncateTaskText(fullTitle, maxLen),
+      isHighStar: Boolean(todo.isHighPriority),
+      isWip,
+      isWontDo,
+      isOverdue: Boolean(dueInfo && dueInfo.urgencyClass === 'due-overdue'),
+      isBlocked: Boolean(typeof TaskGraphEngine !== 'undefined' && TaskGraphEngine.isBlocked(todo.id)),
+      isCritical: criticalPathSet.has(String(todo.id)),
+    };
+  };
+
+  const rawClusters = clusterScatterItems(scatterItems, 4.2);
   _clusterMap = {};
-  clusters.forEach(cl => { _clusterMap[cl.id] = cl; });
+  rawClusters.forEach(cl => { _clusterMap[cl.id] = cl; });
 
-  const dotsHtml = clusters.map(cluster => {
+  const clusters = rawClusters.map(cluster => {
     if (cluster.items.length === 1) {
-      const item = cluster.items[0];
-      const todo = item.todo;
-      const quad = getTodoQuadrant(todo);
-      const meta = getQuadrantMeta(quad);
-      const isHighStar = Boolean(todo.isHighPriority);
-      const isWontDo = typeof isTodoWontDo === 'function' ? isTodoWontDo(todo) : (todo.status === 'wont_do');
-      const isWip = isTodoWip(todo) && !isWontDo;
-      const isBlocked = typeof TaskGraphEngine !== 'undefined' && TaskGraphEngine.isBlocked(todo.id);
-      const isCrit = criticalPathSet.has(String(todo.id));
-      const dueInfo = typeof getTodoDueDateInfo === 'function' ? getTodoDueDateInfo(todo) : null;
-      const isOverdue = dueInfo && dueInfo.urgencyClass === 'due-overdue';
-
-      const fullTitle = getCleanTaskTitle(todo);
-      const displayTitle = truncateTaskText(fullTitle, 20);
-
-      return `
-        <div class="eisenhower-task-text${isHighStar ? ' is-starred' : ''}${isWip ? ' is-wip' : ''}${isWontDo ? ' is-wontdo' : ''}${isOverdue ? ' is-overdue' : ''}${isBlocked ? ' is-blocked' : ''}${isCrit ? ' is-critical-path' : ''}"
-             role="button"
-             tabindex="0"
-             data-todo-id="${escA(todo.id)}"
-             data-base-x="${item.x.toFixed(2)}"
-             data-base-y="${item.y.toFixed(2)}"
-             style="position:absolute;left:${item.x.toFixed(2)}%;top:${item.y.toFixed(2)}%;--task-accent:${meta.color};color:${meta.color};z-index:10;"
-             onmouseenter="handleScatterDotMouseEnter(event, '${escA(todo.id)}')"
-             onmouseleave="handleScatterDotMouseLeave(event, '${escA(todo.id)}')"
-             oncontextmenu="return showScatterDotContextMenu(event, '${escA(todo.id)}');"
-             ondblclick="event.stopPropagation();openTodoOverlay('${escA(todo.id)}');"
-             onkeydown="handleScatterDotKeyDown(event, '${escA(todo.id)}')">
-          <span class="eisenhower-task-bullet" style="background-color:${meta.color};"></span>
-          ${isBlocked ? '<span class="eisenhower-task-lock-badge" title="' + escA(t('todo.blockedBadgeTitle') || 'Blocked by unresolved prerequisites') + '">🔒</span>' : ''}
-          ${isHighStar ? '<span class="eisenhower-task-star" title="' + escA(t('todo.starPriority') || 'High Priority') + '">⭐</span>' : ''}
-          <span class="eisenhower-task-title-text">${escH(displayTitle)}</span>
-        </div>`;
-    } else {
-      const primaryItem = cluster.items[0];
-      const primaryTodo = primaryItem.todo;
-      const primaryQuad = getTodoQuadrant(primaryTodo);
-      const primaryMeta = getQuadrantMeta(primaryQuad);
-
-      const count = cluster.items.length;
-      const displayItems = cluster.items.slice(0, 3);
-      const remainingCount = Math.max(0, count - 3);
-
-      // Minimum radius so adjacent dots never overlap.
-      // Each dot is ~140px wide × 24px tall — treat as 50px radius for chord calculation.
-      const DOT_HALF = 50;
-      const minFromChord = count < 2 ? 70 : Math.ceil(DOT_HALF / Math.sin(Math.PI / count));
-      const fanoutRadius = Math.max(80, minFromChord);
-
-      const isNearRight = cluster.cx > 82;
-      const isNearLeft = cluster.cx < 18;
-      const isNearBottom = cluster.cy > 82;
-      const isNearTop = cluster.cy < 18;
-
-      let angleOffset = count === 2 ? -Math.PI / 4 : -Math.PI / 2;
-      if (isNearRight) angleOffset = Math.PI;
-      else if (isNearLeft) angleOffset = 0;
-      else if (isNearBottom) angleOffset = count === 2 ? -Math.PI / 4 : -Math.PI / 2;
-      else if (isNearTop) angleOffset = count === 2 ? (3 * Math.PI) / 4 : Math.PI / 2;
-
-      // Precompute angle/offset for each item (shared between radialDots and SVG connectors)
-      const radialPositions = cluster.items.map((item, k) => ({
-        item,
-        angle: (k / count) * 2 * Math.PI + angleOffset,
-        offsetX: Math.cos((k / count) * 2 * Math.PI + angleOffset) * fanoutRadius,
-        offsetY: Math.sin((k / count) * 2 * Math.PI + angleOffset) * fanoutRadius,
-      }));
-
-      const radialDotsHtml = radialPositions.map(({ item, offsetX, offsetY }) => {
-        const todo = item.todo;
-        const quad = getTodoQuadrant(todo);
-        const meta = getQuadrantMeta(quad);
-        const isHighStar = Boolean(todo.isHighPriority);
-        const isWontDo = typeof isTodoWontDo === 'function' ? isTodoWontDo(todo) : (todo.status === 'wont_do');
-        const isBlocked = typeof TaskGraphEngine !== 'undefined' && TaskGraphEngine.isBlocked(todo.id);
-        const isCrit = criticalPathSet.has(String(todo.id));
-        const fullTitle = getCleanTaskTitle(todo);
-        const displayTitle = truncateTaskText(fullTitle, 18);
-
-        return `
-          <div class="eisenhower-task-text eisenhower-radial-dot${isHighStar ? ' is-starred' : ''}${isWontDo ? ' is-wontdo' : ''}${isBlocked ? ' is-blocked' : ''}${isCrit ? ' is-critical-path' : ''}"
-               role="button"
-               tabindex="0"
-               data-todo-id="${escA(todo.id)}"
-               data-base-x="${item.x.toFixed(2)}"
-               data-base-y="${item.y.toFixed(2)}"
-               style="--tx:${offsetX.toFixed(1)}px; --ty:${offsetY.toFixed(1)}px; --task-accent:${meta.color}; color:${meta.color};"
-               onmouseenter="handleScatterDotMouseEnter(event, '${escA(todo.id)}')"
-               onmouseleave="handleScatterDotMouseLeave(event, '${escA(todo.id)}')"
-               oncontextmenu="return showScatterDotContextMenu(event, '${escA(todo.id)}');"
-               ondblclick="event.stopPropagation();openTodoOverlay('${escA(todo.id)}');"
-               onkeydown="handleScatterDotKeyDown(event, '${escA(todo.id)}')">
-            <span class="eisenhower-task-bullet" style="background-color:${meta.color};"></span>
-            ${isBlocked ? '<span class="eisenhower-task-lock-badge" title="' + escA(t('todo.blockedBadgeTitle') || 'Blocked by unresolved prerequisites') + '">🔒</span>' : ''}
-            ${isHighStar ? '<span class="eisenhower-task-star" title="' + escA(t('todo.starPriority') || 'High Priority') + '">⭐</span>' : ''}
-            <span class="eisenhower-task-title-text">${escH(displayTitle)}</span>
-          </div>`;
-      }).join('');
-
-      // SVG overlay: a dashed ring + connector lines from center to each radial dot.
-      // Shown only when cluster is expanded, so membership is immediately obvious.
-      const svgPad = 55;
-      const svgD = (fanoutRadius + svgPad) * 2;
-      const scx = svgD / 2, scy = svgD / 2;
-      const connectorLines = radialPositions.map(({ offsetX, offsetY }) =>
-        `<line x1="${scx.toFixed(1)}" y1="${scy.toFixed(1)}" x2="${(scx + offsetX).toFixed(1)}" y2="${(scy + offsetY).toFixed(1)}" stroke="${primaryMeta.color}" stroke-width="1.5" stroke-dasharray="4 4" stroke-opacity="0.55"/>`
-      ).join('');
-      const clusterRingSvg = `
-        <svg class="eis-cluster-ring" width="${svgD}" height="${svgD}"
-              style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:3;overflow:visible;"
-              xmlns="http://www.w3.org/2000/svg">
-          <circle cx="${scx.toFixed(1)}" cy="${scy.toFixed(1)}" r="${fanoutRadius + 18}"
-                  fill="${primaryMeta.color}" fill-opacity="0.1"
-                  stroke="${primaryMeta.color}" stroke-width="1.2" stroke-dasharray="5 5" stroke-opacity="0.32"/>
-          ${connectorLines}
-        </svg>`;
-
-      const clusterTitlesHtml = displayItems.map(it => {
-        const itemTodo = it.todo;
-        const itemQuad = getTodoQuadrant(itemTodo);
-        const itemMeta = getQuadrantMeta(itemQuad);
-        const itemTitle = truncateTaskText(getCleanTaskTitle(itemTodo), 18);
-        return `
-          <span class="eisenhower-cluster-item-title" title="${escA(getCleanTaskTitle(itemTodo))}">
-            <span class="eisenhower-task-bullet" style="background-color:${itemMeta.color};"></span>
-            <span class="eisenhower-cluster-item-text">${escH(itemTitle)}</span>
-          </span>`;
-      }).join('');
-
-      return `
-        <div class="eisenhower-cluster-group"
-             id="cluster-group-${cluster.id}"
-             data-cluster-id="${cluster.id}"
-             style="position:absolute;left:${cluster.cx.toFixed(2)}%;top:${cluster.cy.toFixed(2)}%;--fanout-radius:${fanoutRadius}px;--dot-accent:${primaryMeta.color};"
-             onmouseenter="handleClusterMouseEnter(this, '${cluster.id}')"
-             onmouseleave="handleClusterMouseLeave(this, '${cluster.id}')">
-          ${clusterRingSvg}
-          <div class="eisenhower-task-text eisenhower-cluster-dot"
-               role="button"
-               tabindex="0"
-               data-cluster-id="${cluster.id}"
-               data-base-x="${cluster.cx.toFixed(2)}"
-               data-base-y="${cluster.cy.toFixed(2)}"
-               title="${escA(t('todo.clusterGroupTooltip', { count }) || `Cluster of ${count} tasks. Click to expand`)}"
-               style="position:absolute;left:50%;top:50%;--task-accent:${primaryMeta.color};color:${primaryMeta.color};z-index:15;"
-               onclick="handleClusterClick(event, '${cluster.id}')"
-               onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleClusterClick(event, '${cluster.id}');}">
-            <div class="eisenhower-cluster-titles-stacked">
-              ${clusterTitlesHtml}
-            </div>
-            ${remainingCount > 0 ? `<span class="eisenhower-cluster-badge" title="${escA(t('todo.clusterMoreTasksTooltip', { count: remainingCount }) || `+${remainingCount} more in cluster`)}">+${remainingCount}</span>` : ''}
-          </div>
-          <div class="eisenhower-radial-fanout">
-            ${radialDotsHtml}
-          </div>
-        </div>`;
+      const dot = toDotData(cluster.items[0], 20);
+      return {
+        id: cluster.id,
+        cx: cluster.cx,
+        cy: cluster.cy,
+        color: dot.color,
+        fanoutRadius: 0,
+        items: [dot],
+        radialPositions: [],
+      };
     }
-  }).join('');
 
-  const q1Meta = getQuadrantMeta('Q1');
-  const q2Meta = getQuadrantMeta('Q2');
-  const q3Meta = getQuadrantMeta('Q3');
-  const q4Meta = getQuadrantMeta('Q4');
+    const count = cluster.items.length;
+    const primaryMeta = quadrantMeta[getTodoQuadrant(cluster.items[0].todo)];
+    const DOT_HALF = 50;
+    const minFromChord = count < 2 ? 70 : Math.ceil(DOT_HALF / Math.sin(Math.PI / count));
+    const fanoutRadius = Math.max(80, minFromChord);
 
-  const bannerHelpText = t('todo.eisenhowerHelpBanner') || 'Priorisez vos actions : L\'urgence augmente de droite à gauche, l\'importance de bas en haut. Glissez les tâches pour ajuster la priorité ou cliquez sur un quadrant pour les détails.';
+    const isNearRight = cluster.cx > 82;
+    const isNearLeft = cluster.cx < 18;
+    const isNearBottom = cluster.cy > 82;
+    const isNearTop = cluster.cy < 18;
+    let angleOffset = count === 2 ? -Math.PI / 4 : -Math.PI / 2;
+    if (isNearRight) angleOffset = Math.PI;
+    else if (isNearLeft) angleOffset = 0;
+    else if (isNearBottom) angleOffset = count === 2 ? -Math.PI / 4 : -Math.PI / 2;
+    else if (isNearTop) angleOffset = count === 2 ? (3 * Math.PI) / 4 : Math.PI / 2;
+
+    return {
+      id: cluster.id,
+      cx: cluster.cx,
+      cy: cluster.cy,
+      color: primaryMeta.color,
+      fanoutRadius,
+      items: cluster.items.map(it => toDotData(it, 18)),
+      radialPositions: cluster.items.map((it, k) => {
+        const angle = (k / count) * 2 * Math.PI + angleOffset;
+        const dot = toDotData(it, 18);
+        return {
+          dot,
+          offsetX: Math.cos(angle) * fanoutRadius,
+          offsetY: Math.sin(angle) * fanoutRadius,
+          displayTitle: dot.displayTitle,
+        };
+      }),
+    };
+  });
 
   const priorityInversions = typeof TaskGraphEngine !== 'undefined' ? TaskGraphEngine.checkPriorityInversions() : [];
-  let inversionBannerHtml = '';
-  if (priorityInversions.length > 0) {
-    const inv = priorityInversions[0];
-    inversionBannerHtml = `
-      <div class="eisenhower-inversion-banner" style="background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.35);border-radius:8px;padding:8px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;font-size:0.85rem;color:var(--text);">
-        <div style="display:flex;align-items:center;gap:8px;">
-          <span style="font-size:1.1rem;">⚠️</span>
-          <span><strong>${escH(t('todo.priorityInversionTitle') || 'Priority Inversion:')}</strong> ${escH(t('todo.priorityInversionDesc', { task: getCleanTaskTitle(inv.task), blocker: getCleanTaskTitle(inv.blocker) }) || `Important task "${getCleanTaskTitle(inv.task)}" is blocked by lower-priority "${getCleanTaskTitle(inv.blocker)}"`)}</span>
-        </div>
-        <button class="btn btn-secondary btn-sm" onclick="changeTodoQuadrant('${escA(inv.blocker.id)}', 'Q1')" title="${escA(t('todo.promoteBlockerTooltip') || 'Promote blocker to Q1')}">⚡ ${escH(t('todo.promoteBlocker') || 'Promote Blocker')}</button>
-      </div>
-    `;
-  }
+  const priorityInversion = priorityInversions.length > 0
+    ? {
+        blockerId: String(priorityInversions[0].blocker.id),
+        taskTitle: getCleanTaskTitle(priorityInversions[0].task),
+        blockerTitle: getCleanTaskTitle(priorityInversions[0].blocker),
+      }
+    : null;
 
-  const definedWorkstreams = getDefinedWorkstreamsList();
-  let workstreamFilterBarHtml = '';
-  if (definedWorkstreams.length > 0) {
-    const wsIcon = (typeof AppIcons !== 'undefined' && AppIcons.get) ? AppIcons.get('workstream', { size: 12 }) : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 9v12"/><path d="M18 9a9 9 0 0 0-9 9"/></svg>';
-    const wsChips = [
-      `<button class="eisenhower-ws-chip${!eisenhowerWorkstreamFilter ? ' active' : ''}" onclick="setEisenhowerWorkstreamFilter(null)" title="${escA(t('todo.filterWorkstreamAllTooltip') || 'Show tasks from all workstreams')}">${escH(t('todo.filterWorkstreamAll') || 'All Workstreams')}</button>`,
-      ...definedWorkstreams.map(ws => `
-        <button class="eisenhower-ws-chip${eisenhowerWorkstreamFilter && eisenhowerWorkstreamFilter.toLowerCase() === ws.toLowerCase() ? ' active' : ''}" onclick="setEisenhowerWorkstreamFilter(${jq(ws)})" title="${escA(t('todo.filterWorkstreamTooltip', { value: ws }) || `Filter tasks by workstream: ${ws}`)}">${wsIcon} <span>${escH(ws)}</span></button>
-      `)
-    ];
+  // Gantt data
+  const filteredGantt = getGanttFilteredTasks(todosManifest, ganttTaskScope, eisenhowerWorkstreamFilter);
+  const now = new Date();
+  const todayStr = now.toISOString().slice(0, 10);
+  const todayTs = now.getTime();
+  const bounds = calculateGanttTimeBounds(filteredGantt, ganttTimeScale, now);
 
-    workstreamFilterBarHtml = `
-      <div class="eisenhower-workstream-filter-bar">
-        <span class="eisenhower-ws-label">${wsIcon} <span>${escH(t('todo.filterWorkstreamLabel') || 'Workstream')}:</span></span>
-        ${wsChips.join('')}
-      </div>
-    `;
-  }
+  let overdueCount = 0;
+  let awaitingFeedbackCount = 0;
+  const wsMap = new Map();
+  filteredGantt.forEach(todo => {
+    const dCreated = todo.created || '';
+    const dDelegated = todo.delegatedDate || todo.created || todayStr;
+    const dDue = todo.dueDate || '';
+    const quad = getTodoQuadrant(todo);
+    const meta = quadrantMeta[quad];
+    const ownerName = todo.owner || (typeof getColleagueLabelById === 'function' ? getColleagueLabelById(todo.ownerId, todo.ownerId) : todo.ownerId) || (isTodoDelegated(todo) ? 'Colleague' : 'Me');
+    const askedByName = todo.askedBy || '';
+    const cleanTitle = getCleanTaskTitle(todo);
 
-  const todosBoardHtml = `
-    <div class="eisenhower-container">
-      <div class="eisenhower-header-toolbar">
-        <div class="eisenhower-toolbar-title" style="font-weight:700;font-size:1.05rem;display:flex;align-items:center;gap:6px;">
-          <span class="ui-icon-wrap" style="color:var(--accent);display:inline-flex;align-items:center;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/><path d="M12 3v18"/></svg></span> <span>${escH(t('todo.quadrant') || 'Quadrant Eisenhower')}</span>
-        </div>
-        <div class="eisenhower-toolbar-actions">
-          <div class="eisenhower-search-box">
-            <span class="eisenhower-search-icon" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
-            <input type="search" id="todos-board-search" class="eisenhower-search-input" placeholder="${escA(t('todo.searchPlaceholder') || 'Search tasks...')}" value="${escA((typeof TodoFilterEngine !== 'undefined' && TodoFilterEngine.currentFilter.query) || '')}" oninput="onTodosSearchInput(this.value)" title="${escA(t('todo.searchTooltip') || 'Search tasks by title, owner, or subtask')}">
-          </div>
-          <button class="eisenhower-toggle-done-btn" onclick="document.querySelector('.delegated-section-container')?.scrollIntoView({ behavior: 'smooth' })" title="${escA(t('todo.delegatedMatrixSubtitle') || 'Jump to Delegated Tasks')}">
-            <span class="ui-icon-wrap"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span> <span>${escH(t('todo.delegatedMatrixTitle') || 'Delegated Tasks')}</span>
-          </button>
-          <button class="eisenhower-toggle-done-btn${showEisenhowerCriticalPath ? ' active' : ''}" onclick="toggleEisenhowerCriticalPath()" title="${escA(t('todo.criticalPathTooltip') || 'Highlight bottleneck dependency chain')}">
-            <span class="ui-icon-wrap"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg></span> <span>${escH(t('todo.criticalPath') || 'Critical Path')}</span>
-          </button>
-          <button class="eisenhower-toggle-done-btn${showDoneTodos ? ' active' : ''}" onclick="toggleShowDone()" title="${escA(showDoneTodos ? (t('board.hideDoneTooltip') || 'Hide completed tasks') : (t('board.showDoneTooltip') || 'Show completed tasks'))}">
-            <span class="ui-icon-wrap"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> <span>${escH(showDoneTodos ? (t('board.hideDone') || t('todo.hideDone') || 'Hide Completed') : (t('board.showDone') || t('todo.showDone') || 'Show Completed'))}</span>
-          </button>
-          <button class="eisenhower-clear-done-btn" onclick="confirmClearDone()" title="${escA(t('subrow.clearDoneTooltip') || 'Delete all done todos')}">
-            <span class="ui-icon-wrap"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> <span>${escH(t('subrow.clearDone') || 'Clear Done')}</span>
-          </button>
-          <button class="eisenhower-add-btn" onclick="openNewTodoDialog()" title="${escA(t('todo.newTodoTooltip') || 'Create a new task')}">+ ${escH(t('todo.newShort') || 'Nouvelle tâche')}</button>
-        </div>
-      </div>
+    const startTs = new Date(dDelegated).getTime();
+    const startPct = !isNaN(startTs) ? bounds.getPercent(startTs) : bounds.todayPct;
+    let endPct = bounds.todayPct;
+    let isBounded = false;
+    let isOverdue = false;
+    let durationDays = 0;
 
-      ${workstreamFilterBarHtml}
+    if (dDue) {
+      const dueTs = new Date(dDue).getTime();
+      if (!isNaN(dueTs)) {
+        endPct = bounds.getPercent(dueTs);
+        isBounded = true;
+        durationDays = Math.ceil((dueTs - startTs) / 86400000);
+        if (dueTs < todayTs) {
+          isOverdue = true;
+          overdueCount++;
+        }
+      }
+    }
 
-      ${inversionBannerHtml}
+    if (Array.isArray(todo.updates) && todo.updates.some(u => u && u.type === 'awaiting_feedback')) {
+      awaitingFeedbackCount++;
+    }
 
-      <div class="eisenhower-help-banner">
-        <span class="ui-icon-wrap" style="color:var(--accent);display:inline-flex;align-items:center;flex-shrink:0;">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="10"/>
-            <line x1="12" y1="16" x2="12" y2="12"/>
-            <line x1="12" y1="8" x2="12.01" y2="8"/>
-          </svg>
-        </span>
-        <span>${escH(bannerHelpText)}</span>
-      </div>
+    const barLeftPct = Math.min(startPct, endPct);
+    const barWidthPct = isBounded
+      ? Math.max(2.5, Math.abs(endPct - startPct))
+      : Math.max(4, Math.abs(bounds.todayPct - startPct));
+    const daysDelegated = !isNaN(startTs) ? Math.max(0, Math.floor((todayTs - startTs) / 86400000)) : 0;
 
-      <div class="eisenhower-map-container">
-        <div class="eisenhower-map-canvas" id="eisenhower-map-canvas"
-             tabindex="0"
-             aria-label="Eisenhower Matrix Interactive Scatterplot"
-             style="position:relative;width:100%;height:min(580px, 65vh);min-height:440px;user-select:none;touch-action:none;">
-
-          <svg class="eisenhower-svg-grid" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"
-               style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;">
-            <defs>
-              <radialGradient id="q1-ambient-grad" cx="25%" cy="25%" r="65%">
-                <stop offset="0%" stop-color="#ef4444" stop-opacity="0.18" />
-                <stop offset="100%" stop-color="#ef4444" stop-opacity="0.02" />
-              </radialGradient>
-              <radialGradient id="q2-ambient-grad" cx="75%" cy="25%" r="65%">
-                <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.18" />
-                <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.02" />
-              </radialGradient>
-              <radialGradient id="q3-ambient-grad" cx="25%" cy="75%" r="65%">
-                <stop offset="0%" stop-color="#6366f1" stop-opacity="0.18" />
-                <stop offset="100%" stop-color="#6366f1" stop-opacity="0.02" />
-              </radialGradient>
-              <radialGradient id="q4-ambient-grad" cx="75%" cy="75%" r="65%">
-                <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.18" />
-                <stop offset="100%" stop-color="#14b8a6" stop-opacity="0.02" />
-              </radialGradient>
-              <marker id="eis-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="var(--text-muted)" opacity="0.6" />
-              </marker>
-              <marker id="eis-arrow-crit" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#f59e0b" />
-              </marker>
-            </defs>
-
-            <rect x="0" y="0" width="50%" height="50%" fill="url(#q1-ambient-grad)" id="rect-q1" />
-            <rect x="50%" y="0" width="50%" height="50%" fill="url(#q2-ambient-grad)" id="rect-q2" />
-            <rect x="0" y="50%" width="50%" height="50%" fill="url(#q3-ambient-grad)" id="rect-q3" />
-            <rect x="50%" y="50%" width="50%" height="50%" fill="url(#q4-ambient-grad)" id="rect-q4" />
-
-            <line x1="50%" y1="0" x2="50%" y2="100%" stroke="var(--card-border)" stroke-width="1.5" opacity="0.6" />
-            <line x1="0" y1="50%" x2="100%" y2="50%" stroke="var(--card-border)" stroke-width="1.5" opacity="0.6" />
-
-            <!-- Dependency Vectors -->
-            ${depVectorsSvg.join('')}
-          </svg>
-
-          <!-- Q1: Top-Left (Urgent & Important) -->
-          <div class="eisenhower-quadrant-bg-title"
-               role="button"
-               tabindex="0"
-               style="position:absolute;top:18px;left:20px;color:${q1Meta.color};"
-               onclick="openQuadrantDetailOverlay('Q1')"
-               onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openQuadrantDetailOverlay('Q1');}"
-               title="${escA(t('todo.clickToOpenQuadrantOverlay', { quadrant: q1Meta.actionTitle }) || `${q1Meta.actionTitle} - ${q1Meta.desc}`)}">
-            <div class="q-title-header">
-              <span class="q-title-action">${escH(q1Meta.actionTitle)}</span>
-              <span class="q-title-count">(${countQ1})</span>
-            </div>
-            <div class="q-title-motto">${escH(q1Meta.motto)}</div>
-          </div>
-
-          <!-- Q2: Top-Right (Pas urgent & Important) -->
-          <div class="eisenhower-quadrant-bg-title"
-               role="button"
-               tabindex="0"
-               style="position:absolute;top:18px;right:20px;text-align:right;color:${q2Meta.color};"
-               onclick="openQuadrantDetailOverlay('Q2')"
-               onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openQuadrantDetailOverlay('Q2');}"
-               title="${escA(t('todo.clickToOpenQuadrantOverlay', { quadrant: q2Meta.actionTitle }) || `${q2Meta.actionTitle} - ${q2Meta.desc}`)}">
-            <div class="q-title-header" style="justify-content:flex-end;">
-              <span class="q-title-action">${escH(q2Meta.actionTitle)}</span>
-              <span class="q-title-count">(${countQ2})</span>
-            </div>
-            <div class="q-title-motto">${escH(q2Meta.motto)}</div>
-          </div>
-
-          <!-- Q3: Bottom-Left (Urgent & Pas important) -->
-          <div class="eisenhower-quadrant-bg-title"
-               role="button"
-               tabindex="0"
-               style="position:absolute;bottom:18px;left:20px;color:${q3Meta.color};"
-               onclick="openQuadrantDetailOverlay('Q3')"
-               onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openQuadrantDetailOverlay('Q3');}"
-               title="${escA(t('todo.clickToOpenQuadrantOverlay', { quadrant: q3Meta.actionTitle }) || `${q3Meta.actionTitle} - ${q3Meta.desc}`)}">
-            <div class="q-title-header">
-              <span class="q-title-action">${escH(q3Meta.actionTitle)}</span>
-              <span class="q-title-count">(${countQ3})</span>
-            </div>
-            <div class="q-title-motto">${escH(q3Meta.motto)}</div>
-          </div>
-
-          <!-- Q4: Bottom-Right (Pas urgent & Pas important) -->
-          <div class="eisenhower-quadrant-bg-title"
-               role="button"
-               tabindex="0"
-               style="position:absolute;bottom:18px;right:20px;text-align:right;color:${q4Meta.color};"
-               onclick="openQuadrantDetailOverlay('Q4')"
-               onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openQuadrantDetailOverlay('Q4');}"
-               title="${escA(t('todo.clickToOpenQuadrantOverlay', { quadrant: q4Meta.actionTitle }) || `${q4Meta.actionTitle} - ${q4Meta.desc}`)}">
-            <div class="q-title-header" style="justify-content:flex-end;">
-              <span class="q-title-action">${escH(q4Meta.actionTitle)}</span>
-              <span class="q-title-count">(${countQ4})</span>
-            </div>
-            <div class="q-title-motto">${escH(q4Meta.motto)}</div>
-          </div>
-
-          <!-- Perpendicular Dotted Axis Crosshair Lines -->
-          <div class="eisenhower-guide-line eisenhower-guide-x" id="eisenhower-guide-x"></div>
-          <div class="eisenhower-guide-line eisenhower-guide-y" id="eisenhower-guide-y"></div>
-
-          <!-- Integrated Translucent Glassmorphic Axis Pills -->
-          <div class="eisenhower-axis-pill-left" id="axis-pill-left">
-            <span>${t('todo.urgentAxis') || '⚡ URGENT ←'}</span>
-            <span class="axis-pill-pct" id="axis-pill-pct-urgent"></span>
-          </div>
-
-          <div class="eisenhower-axis-pill-right" id="axis-pill-right">
-            <span>${t('todo.notUrgentAxis') || 'PAS URGENT →'}</span>
-            <span class="axis-pill-pct" id="axis-pill-pct-not-urgent"></span>
-          </div>
-
-          <div class="eisenhower-axis-pill-top" id="axis-pill-top">
-            <span>${t('todo.importantAxisTop') || '⭐ IMPORTANT ↑'}</span>
-            <span class="axis-pill-pct" id="axis-pill-pct-important"></span>
-          </div>
-
-          <div class="eisenhower-axis-pill-bottom" id="axis-pill-bottom">
-            <span>${t('todo.notImportantAxisBottom') || 'PAS IMPORTANT ↓'}</span>
-            <span class="axis-pill-pct" id="axis-pill-pct-not-important"></span>
-          </div>
-
-          ${dotsHtml}
-        </div>
-      </div>
-      ${doneLaneHtml}
-      ${renderDelegatedTasksGanttHtml()}
-    </div>`;
-
-  if (
-    typeof window !== 'undefined' &&
-    window.__secretaryWorkspaceBoardBridge &&
-    typeof window.__secretaryWorkspaceBoardBridge.syncTodosBoard === 'function' &&
-    board.id === 'todos-board-slot'
-  ) {
-    window.__secretaryWorkspaceBoardBridge.syncTodosBoard({
-      html: todosBoardHtml,
-      renderKey: Date.now(),
-    });
-  } else {
-    board.innerHTML = todosBoardHtml;
-  }
-
-  const canvasEl = document.getElementById('eisenhower-map-canvas');
-  if (canvasEl) {
-    canvasEl.ondblclick = (e) => {
-      if (e.target.closest('.eisenhower-task-text') || e.target.closest('.eisenhower-quadrant-bg-title')) return;
-      const rect = canvasEl.getBoundingClientRect();
-      const pctX = Math.max(6, Math.min(94, ((e.clientX - rect.left) / rect.width) * 100));
-      const pctY = Math.max(6, Math.min(94, ((e.clientY - rect.top) / rect.height) * 100));
-      const quad = (typeof EisenhowerUtils !== 'undefined' && EisenhowerUtils.getQuadrantFromCoords)
-        ? EisenhowerUtils.getQuadrantFromCoords(pctX, pctY)
-        : (pctX < 50 ? (pctY < 50 ? 'Q1' : 'Q3') : (pctY < 50 ? 'Q2' : 'Q4'));
-      const pri = (typeof EisenhowerUtils !== 'undefined' && EisenhowerUtils.getPriorityForQuadrant)
-        ? EisenhowerUtils.getPriorityForQuadrant(quad)
-        : (quad === 'Q1' ? 'High' : quad === 'Q2' ? 'Medium' : 'Low');
-
-      openNewTodoDialog({
-        priority: pri,
-        eisenhowerQuadrant: quad,
-        eisenhowerX: Math.round(pctX * 10) / 10,
-        eisenhowerY: Math.round(pctY * 10) / 10
+    const milestoneFlags = [];
+    if (Array.isArray(todo.updates)) {
+      todo.updates.forEach((u, updateIndex) => {
+        if (!u || !u.date) return;
+        const uTs = new Date(u.date).getTime();
+        if (isNaN(uTs)) return;
+        milestoneFlags.push({
+          updateIndex,
+          date: u.date,
+          type: u.type || 'general_update',
+          text: u.text || '',
+          leftPct: bounds.getPercent(uTs),
+        });
       });
-    };
+    }
+
+    let latestUpdateText = '';
+    if (Array.isArray(todo.updates) && todo.updates.length > 0) {
+      const lastU = todo.updates[todo.updates.length - 1];
+      latestUpdateText = `${lastU.date ? lastU.date + ': ' : ''}${lastU.text || ''}`;
+    }
+
+    const wsName = (todo.workstream || (Array.isArray(todo.major_topic_tags) && todo.major_topic_tags[0]) || t('todo.delegatedWorkstreamOther') || 'General').trim();
+    if (!wsMap.has(wsName)) wsMap.set(wsName, []);
+    wsMap.get(wsName).push({
+      todoId: String(todo.id),
+      quadrant: quad,
+      quadrantColor: meta.color,
+      quadrantActionTitle: meta.actionTitle,
+      cleanTitle,
+      ownerName,
+      askedByName,
+      createdDate: dCreated,
+      delegatedDate: dDelegated,
+      dueDate: dDue,
+      isBounded,
+      isOverdue,
+      daysDelegated,
+      durationDays,
+      barLeftPct,
+      barWidthPct,
+      inlineStatusLeftPct: Math.min(92, Math.max(barLeftPct + barWidthPct + 1, 10)),
+      latestUpdateText,
+      milestoneFlags,
+    });
+  });
+
+  const ganttGroups = [];
+  for (const [workstream, rows] of wsMap.entries()) {
+    ganttGroups.push({ workstream, rows });
   }
 
+  return {
+    renderKey: Date.now(),
+    searchQuery: (typeof TodoFilterEngine !== 'undefined' && TodoFilterEngine.currentFilter.query) || '',
+    definedWorkstreams: getDefinedWorkstreamsList(),
+    activeWorkstreamFilter: eisenhowerWorkstreamFilter,
+    showEisenhowerCriticalPath: Boolean(showEisenhowerCriticalPath),
+    showDoneTodos: Boolean(showDoneTodos),
+    priorityInversion,
+    quadrantCounts,
+    quadrantMeta,
+    depVectors,
+    clusters,
+    doneLane: {
+      visible: Boolean(showDoneTodos),
+      collapsed: collapsedLanes.has('todo-Done'),
+      cards: doneCards,
+    },
+    gantt: {
+      scope: ganttTaskScope,
+      timeScale: ganttTimeScale,
+      metrics: {
+        totalCount: filteredGantt.length,
+        overdueCount,
+        awaitingFeedbackCount,
+      },
+      todayPct: bounds.todayPct,
+      weeks: bounds.weeks.map(w => ({
+        key: w.key,
+        dateLabel: w.dateLabel,
+        startDateStr: w.startDateStr,
+        isCurrentWeek: w.isCurrentWeek,
+      })),
+      collapsedGroups: Array.from(delegatedWorkstreamCollapsed),
+      groups: ganttGroups,
+    },
+    callbacks: {
+      ...buildTodoCardCallbacks(),
+      onSearchInput: (query) => onTodosSearchInput(query),
+      onSelectWorkstreamFilter: (ws) => setEisenhowerWorkstreamFilter(ws),
+      onToggleCriticalPath: () => toggleEisenhowerCriticalPath(),
+      onToggleShowDone: () => {
+        if (typeof toggleShowDone === 'function') toggleShowDone();
+      },
+      onConfirmClearDone: () => {
+        if (typeof confirmClearDone === 'function') confirmClearDone();
+      },
+      onOpenNewTodo: (opts) => {
+        if (typeof openNewTodoDialog === 'function') openNewTodoDialog(opts);
+      },
+      onPromoteBlocker: (todoId) => {
+        if (typeof changeTodoQuadrant === 'function') void changeTodoQuadrant(todoId, 'Q1');
+      },
+      onOpenQuadrantOverlay: (qKey) => openQuadrantDetailOverlay(qKey),
+      onToggleLane: (laneId) => {
+        if (typeof toggleLane === 'function') toggleLane(laneId);
+      },
+      onCanvasDoubleClick: (pctX, pctY) => {
+        const quad = (typeof EisenhowerUtils !== 'undefined' && EisenhowerUtils.getQuadrantFromCoords)
+          ? EisenhowerUtils.getQuadrantFromCoords(pctX, pctY)
+          : (pctX < 50 ? (pctY < 50 ? 'Q1' : 'Q3') : (pctY < 50 ? 'Q2' : 'Q4'));
+        const pri = (typeof EisenhowerUtils !== 'undefined' && EisenhowerUtils.getPriorityForQuadrant)
+          ? EisenhowerUtils.getPriorityForQuadrant(quad)
+          : (quad === 'Q1' ? 'High' : quad === 'Q2' ? 'Medium' : 'Low');
+        openNewTodoDialog({
+          priority: pri,
+          eisenhowerQuadrant: quad,
+          eisenhowerX: Math.round(pctX * 10) / 10,
+          eisenhowerY: Math.round(pctY * 10) / 10,
+        });
+      },
+      onScatterDotMouseEnter: (e, todoId) => handleScatterDotMouseEnter(e?.nativeEvent || e, todoId),
+      onScatterDotMouseLeave: (e, todoId) => handleScatterDotMouseLeave(e?.nativeEvent || e, todoId),
+      onScatterDotContextMenu: (e, todoId) => showScatterDotContextMenu(e?.nativeEvent || e, todoId),
+      onScatterDotKeyDown: (e, todoId) => handleScatterDotKeyDown(e?.nativeEvent || e, todoId),
+      onClusterMouseEnter: (el, clusterId) => handleClusterMouseEnter(el, clusterId),
+      onClusterMouseLeave: (el, clusterId) => handleClusterMouseLeave(el, clusterId),
+      onClusterClick: (e, clusterId) => handleClusterClick(e?.nativeEvent || e, clusterId),
+      onSetGanttScope: (scope) => setGanttTaskScope(scope),
+      onSetGanttTimeScale: (scale) => setGanttTimeScale(scale),
+      onToggleGanttWorkstreamGroup: (wsName) => toggleDelegatedWorkstreamGroup(wsName),
+      onAddQuickTaskToWorkstream: (wsName) => addQuickTaskToWorkstream(wsName),
+      onToggleTodoDoneFromGantt: (todoId) => {
+        void toggleTodoDoneFromGantt(todoId);
+      },
+      onPushTodoTo1on1: (todoId) => {
+        void pushTodoTo1on1(todoId);
+      },
+      onOpenQuickUpdate: (todoId, e) => {
+        if (typeof openQuickUpdatePopover === 'function') openQuickUpdatePopover(todoId, e?.nativeEvent || e);
+      },
+      onSetDelegatedReturnDate: (todoId) => {
+        void setDelegatedReturnDateInline(todoId);
+      },
+      onScheduleTodoAtDateFromGantt: (todoId, dateStr) => {
+        void scheduleTodoAtDateFromGantt(todoId, dateStr);
+      },
+      onGanttHoverEnter: (e, todoId) => showGanttHoverCard(e?.nativeEvent || e, todoId),
+      onGanttHoverLeave: () => hideGanttHoverCard(),
+      onGanttMilestoneHoverEnter: (e, todoId, updateIdx) => showGanttMilestoneHoverCard(e?.nativeEvent || e, todoId, updateIdx),
+    },
+  };
+}
+
+function finalizeTodosBoardInteractions() {
   initScatterplotDragAndDrop();
   if (typeof initGanttDragAndResize === 'function') initGanttDragAndResize();
 
@@ -753,6 +717,20 @@ function renderTodosBoard() {
     } else {
       closeEisenhowerQuickActionPopover(true);
     }
+  }
+}
+
+function renderTodosBoard() {
+  if (typeof window === 'undefined') return;
+  const board = window.__secretaryWorkspaceBoardBridge?.setMode?.('todos');
+  if (!board) return;
+  closeTodoContextMenu();
+  hideDotTooltip(0);
+  if (typeof removeEisenhowerDraftDot === 'function') removeEisenhowerDraftDot();
+
+  if (typeof window.__secretaryWorkspaceBoardBridge?.syncTodosBoard === 'function') {
+    window.__secretaryWorkspaceBoardBridge.syncTodosBoard(buildTodosBoardViewState());
+    finalizeTodosBoardInteractions();
   }
 }
 
@@ -823,135 +801,6 @@ function showNewTodoInQuadrant(quadrant) {
   });
 }
 
-function renderTodoCard(todo, rank) {
-  const display = getCleanTaskTitle(todo);
-  const priority = todo.priority;
-  const quadrant = getTodoQuadrant(todo);
-  const isDone = priority === 'Done';
-  const isWontDo = typeof isTodoWontDo === 'function' ? isTodoWontDo(todo) : (todo.status === 'wont_do');
-  const isWip = isTodoWip(todo) && !isDone && !isWontDo;
-  const isHighStar = Boolean(todo.isHighPriority);
-  const badgeCls = isDone ? 'sl-badge-done' : isWontDo ? 'sl-badge-wontdo' : isWip ? 'sl-badge-wip' : quadrant === 'Q1' ? 'sl-badge-high' : quadrant === 'Q2' ? 'sl-badge-med' : 'sl-badge-low';
-  const qBadgeMap = {
-    Q1: `⚡ ${getQuadrantMeta('Q1').shortLabel}`,
-    Q2: `☕ ${getQuadrantMeta('Q2').shortLabel}`,
-    Q3: `💬 ${getQuadrantMeta('Q3').shortLabel}`,
-    Q4: `🌱 ${getQuadrantMeta('Q4').shortLabel}`
-  };
-  const badgeText = isDone && todo.originalPriority ? `${t('todo.done').toUpperCase()} · ${qBadgeMap[quadrant] || quadrant}` : isWontDo ? (t('todo.statusWontDo') || "Won't Do") : isWip ? t('todo.wip') : (qBadgeMap[quadrant] || quadrant);
-  const badgeHtml = (isWip || isDone || isWontDo) ? `<span class="sl-badge ${badgeCls} todo-priority-badge todo-priority-${(isDone ? 'done' : isWontDo ? 'wontdo' : isWip ? 'wip' : priority).toLowerCase()}" style="margin-left:auto">${escH(badgeText)}</span>` : '';
-
-  const linkedNote = todo.noteId ? getNoteById(todo.noteId) : null;
-  const dueInfo = getTodoDueDateInfo(todo);
-  const isManagerTask = typeof isAskedByManagerChain === 'function' && isAskedByManagerChain(todo);
-
-  const plannerAssoc = typeof getTodoPlannerAssociations === 'function' ? getTodoPlannerAssociations(todo.id) : { workSessions: [], meetings: [] };
-  const hasWorkSession = plannerAssoc.workSessions.length > 0;
-  const hasMeeting = plannerAssoc.meetings.length > 0;
-  const hasNextStep = hasWorkSession || hasMeeting;
-
-  const metaParts = [];
-  const ownerLabel = getTodoOwnerLabel(todo);
-  if (ownerLabel) metaParts.push(`👤 ${ownerLabel}`);
-  const askedByLabel = typeof getTodoAskedByLabel === 'function' ? getTodoAskedByLabel(todo) : '';
-  if (askedByLabel) metaParts.push(`⭐ ${askedByLabel}`);
-  if (dueInfo) metaParts.push(`📅 ${dueInfo.date} ${dueInfo.bracket}`);
-  if (linkedNote?.title) metaParts.push(`↗ ${linkedNote.title}`);
-  else if (todo.noteId) metaParts.push(`↗ ${todo.noteId}`);
-  const meta = metaParts.join(' · ');
-  const context = todo.context ? todo.context : '';
-  const rankHtml = rank ? `<span class="todo-rank-badge">#${rank}</span>` : '';
-
-  let badgesHtml = '';
-  const wsName = todo.workstream || (Array.isArray(todo.major_topic_tags) && todo.major_topic_tags[0]) || '';
-  if (wsName) {
-    const wsIcon = (typeof AppIcons !== 'undefined' && AppIcons.get) ? AppIcons.get('workstream', { size: 11 }) : '';
-    badgesHtml += `<span class="sl-badge todo-badge-workstream" title="${escA((t('todo.workstreamLabel') || 'Workstream') + ': ' + wsName)}">${wsIcon} <span>${escH(wsName)}</span></span> `;
-  }
-  const isBlocked = typeof TaskGraphEngine !== 'undefined' && TaskGraphEngine.isBlocked(todo.id);
-  const blockers = isBlocked ? TaskGraphEngine.getUnresolvedBlockers(todo.id) : [];
-  if (isBlocked && !isDone) {
-    const blockerNames = blockers.map(b => getCleanTaskTitle(b)).join(', ');
-    badgesHtml += `<span class="sl-badge todo-badge-blocked" style="background:rgba(239,68,68,0.15);color:#ef4444;font-weight:600;padding:2px 6px;border-radius:4px;display:inline-flex;align-items:center;gap:3px;" title="${escA((t('todo.blockedBadgeTitle') || 'Blocked by unresolved prerequisites') + ': ' + blockerNames)}">🔒 ${escH(t('todo.blockedBy') || 'Blocked')}</span> `;
-  }
-
-  // Checklist badge
-  if (Array.isArray(todo.checklist) && todo.checklist.length > 0 && typeof TodoChecklistEngine !== 'undefined') {
-    const chkProgress = TodoChecklistEngine.getProgress(todo);
-    const chkDone = chkProgress.completed === chkProgress.total;
-    badgesHtml += `<span class="sl-badge todo-badge-checklist" style="background:${chkDone ? 'rgba(16,185,129,0.15)' : 'var(--card-border)'};color:${chkDone ? '#10b981' : 'var(--text-muted)'};font-weight:600;padding:2px 6px;border-radius:4px;display:inline-flex;align-items:center;gap:3px;" title="${escA((t('todo.checklistProgress') || 'Subtasks') + ': ' + chkProgress.text)}">☑ ${chkProgress.text}</span> `;
-  }
-
-  // Recurrence badge
-  if (todo.recurrence && todo.recurrence.enabled) {
-    badgesHtml += `<span class="sl-badge todo-badge-recurrence" style="background:rgba(99,102,241,0.15);color:var(--accent);font-weight:600;padding:2px 6px;border-radius:4px;display:inline-flex;align-items:center;gap:3px;" title="${escA((t('todo.recurringTask') || 'Recurring Task') + ' (' + todo.recurrence.freq + ')')}">🔄 ${escH(todo.recurrence.freq)}</span> `;
-  }
-
-  if (isManagerTask) {
-    const mgrTooltip = askedByLabel ? `Requested by ${askedByLabel}` : (t('todo.fromManager') || 'Manager Requested');
-    badgesHtml += `<span class="todo-badge-manager" title="${escA(mgrTooltip)}">⭐ ${escH(t('todo.fromManager') || 'Manager')}</span> `;
-  }
-  if (hasWorkSession) {
-    const ws = plannerAssoc.workSessions[0];
-    badgesHtml += `<span class="todo-badge-work-session" title="${escA(t('todo.workSessionScheduled'))}">📅 ${escH(ws.date || '')} ${escH(ws.startTime || '')}</span> `;
-  }
-  if (hasMeeting) {
-    const mt = plannerAssoc.meetings[0];
-    badgesHtml += `<span class="todo-badge-meeting" title="${escA(t('todo.meetingAssociated'))}">🤝 ${escH(mt.title || 'Meeting')}</span> `;
-  }
-
-  if (todo.assignmentStatus === 'pending_communication') {
-    badgesHtml += `
-      <span class="todo-badge-pending-comm" onclick="event.stopPropagation();" title="${escA(t('todo.pendingCommunication'))}">
-        💬 ${escH(t('todo.pendingCommunication'))}
-        <button class="btn-confirm-comm" onclick="event.stopPropagation();confirmTodoAssignment(${jq(todo.id)})" title="${escA(t('todo.confirmCommunicated'))}">✓ ${escH(t('todo.confirmCommunicated') || 'Confirm')}</button>
-      </span>`;
-  }
-
-  let urgeDelegateHtml = '';
-  if (quadrant === 'Q3' && !isDone && (!todo.ownerId || todo.ownerId === 'me' || !todo.owner)) {
-    const directs = typeof getColleagueDirects === 'function' ? getColleagueDirects('me') : [];
-    if (directs.length > 0) {
-      const options = directs.map(d => `<option value="${escA(d.id)}">${escH(d.label || d.id)}</option>`).join('');
-      urgeDelegateHtml = `
-        <div class="todo-urge-delegate-box" onclick="event.stopPropagation();">
-          <span>⚠️ ${escH(t('todo.urgeDelegate') || 'Urged to Delegate')}:</span>
-          <select id="todo-delegate-select-${escA(todo.id)}" name="todo-delegate-select-${escA(todo.id)}" class="todo-delegate-select" onclick="event.stopPropagation();" onmousedown="event.stopPropagation();" onchange="event.stopPropagation();assignTodoToDirectReport(${jq(todo.id)}, this.value)" title="${escA(t('todo.assignToDirectReportTooltip') || 'Select a team member to delegate this task to')}">
-            <option value="">-- ${escH(t('todo.assignToDirectReport') || 'Assign')} --</option>
-            ${options}
-          </select>
-        </div>`;
-    }
-  }
-
-  const starToggleHtml = `
-    <button class="todo-star-toggle${isHighStar ? ' starred' : ''}" onclick="event.stopPropagation();toggleTodoHighPriority(${jq(todo.id)})" aria-label="${escA(t('todo.starPriority') || 'Star priority')}" aria-pressed="${isHighStar}" title="${escA(t('todo.starPriority'))}">
-      ${isHighStar ? '★' : '☆'}
-    </button>`;
-
-  const askedById = typeof getTodoAskedById === 'function' ? getTodoAskedById(todo) : '';
-  const isImportant = askedById && typeof isColleagueImportant === 'function' && isColleagueImportant(askedById);
-
-  return `<div class="sl-card todo-board-card${isHighStar ? ' todo-high-priority' : ''}${hasNextStep ? ' todo-commitment-ring' : ''}${isWip ? ' todo-board-card-wip' : ''}${isWontDo ? ' todo-board-card-wontdo' : ''}${isDone ? ' todo-board-card-done' : ''}${dueInfo ? ` ${dueInfo.urgencyClass}` : ''}${isImportant ? ' todo-board-card-important' : ''}" draggable="true"
-   data-todo-id="${escA(todo.id)}" data-priority="${escA(priority)}" data-quadrant="${escA(quadrant)}"
-   onclick="openTodoOverlay(${jq(todo.id)})"
-   oncontextmenu="return showTodoCardContextMenu(event, ${jq(todo.id)})"
-   title="${escA(t('todo.clickToOpen'))}"
-   >
-   <div class="todo-card-header">
-     <span class="grip-icon">⠿</span>
-     ${starToggleHtml}
-     ${rankHtml}
-     ${badgeHtml}
-   </div>
-   <div class="todo-card-title">${escH(display)}</div>
-   ${badgesHtml ? `<div style="margin-top:0.2rem; display:flex; flex-wrap:wrap; gap:3px;">${badgesHtml}</div>` : ''}
-   ${urgeDelegateHtml}
-   ${meta ? `<div class="todo-card-meta">${escH(meta)}</div>` : '<div class="todo-card-meta empty"></div>'}
-   ${context ? `<div class="todo-card-context">${escH(context)}</div>` : '<div class="todo-card-context empty"></div>'}
-  </div>`;
-}
-
 window.assignTodoToDirectReport = async function(todoId, directReportId) {
   if (!directReportId) return;
   const todo = getTodoById(todoId);
@@ -970,14 +819,6 @@ window.assignTodoToDirectReport = async function(todoId, directReportId) {
 function closeTodoContextMenu() {
   if (typeof window !== 'undefined') {
     window.__secretaryTodosOverlaysBridge?.closeContextMenu?.();
-  }
-  if (typeof document === 'undefined' || !document) return;
-  if (todoContextMenuHandlers?.close) document.removeEventListener('click', todoContextMenuHandlers.close);
-  if (todoContextMenuHandlers?.esc) document.removeEventListener('keydown', todoContextMenuHandlers.esc);
-  todoContextMenuHandlers = null;
-  if (todoContextMenu) {
-   todoContextMenu.remove();
-   todoContextMenu = null;
   }
 }
 
@@ -1106,114 +947,6 @@ function showTodoCardContextMenu(e, todoId) {
     });
     return false;
   }
-
-  const menu = document.createElement('div');
-  menu.className = 'note-card-context-menu todo-card-context-menu';
-  menu.style.position = 'absolute';
-  menu.style.top = `${e.pageY}px`;
-  menu.style.left = `${e.pageX}px`;
-  menu.style.zIndex = 2000;
-
-  const makeBtn = (text, tooltip, fn, extraCls = '') => {
-   const btn = document.createElement('button');
-   btn.className = `ctx-btn${extraCls ? ' ' + extraCls : ''}`;
-   btn.innerHTML = text;
-   btn.title = tooltip;
-   btn.addEventListener('click', async ev => {
-     ev.stopPropagation();
-     try {
-       await fn();
-     } catch (err) {
-       console.warn(err);
-     }
-     closeTodoContextMenu();
-   });
-   return btn;
-  };
-
-  menu.appendChild(makeBtn(btnLabel('✏️', 'todo.editTodo', 'Edit Todo'), t('todo.editTodoTooltip'), async () => openTodoOverlayInEditMode(todoId)));
-  
-  menu.appendChild(makeBtn(btnLabel('📅', 'todo.scheduleWorkSession', 'Schedule Work Session'), t('todo.scheduleWorkSession'), async () => {
-    const cleanTitle = typeof getCleanTaskTitle === 'function' ? getCleanTaskTitle(todo) : (todo.title || todoId);
-    if (typeof quickScheduleTodo === 'function') quickScheduleTodo(todoId, cleanTitle);
-    else if (typeof openPlanEventModal === 'function') openPlanEventModal({ type: 'todo', title: cleanTitle, todoId });
-  }));
-
-  menu.appendChild(makeBtn(btnLabel('🤝', 'todo.scheduleSyncCall', 'Schedule Sync / Call'), t('todo.scheduleSyncCall'), async () => {
-    const cleanTitle = typeof getCleanTaskTitle === 'function' ? getCleanTaskTitle(todo) : (todo.title || todoId);
-    if (typeof openPlanEventModal === 'function') {
-      openPlanEventModal({
-        type: 'sync',
-        title: `Sync: ${cleanTitle}`,
-        todoId: todo.id,
-        linkedTodoIds: [todo.id],
-        withWhom: todo.askedBy || todo.owner || ''
-      });
-    }
-  }));
-
-  const directs = typeof getColleagueDirects === 'function' ? getColleagueDirects('me') : [];
-  if (directs.length > 0 && todo.priority !== 'Done') {
-    directs.forEach(d => {
-      menu.appendChild(makeBtn(btnLabel('👤', null, `${t('todo.assignToDirectReport') || 'Assign'}: ${d.label || d.id}`), `Assign to ${d.label || d.id}`, async () => {
-        await assignTodoToDirectReport(todo.id, d.id);
-      }));
-    });
-  }
-
-  const isStar = Boolean(todo.isHighPriority);
-  menu.appendChild(makeBtn(btnLabel(isStar ? '★' : '☆', null, isStar ? 'Unstar' : 'Star High Priority'), 'Toggle Star Priority', async () => {
-    await toggleTodoHighPriority(todoId);
-  }));
-
-  if (todo.assignmentStatus === 'pending_communication') {
-    menu.appendChild(makeBtn(btnLabel('💬', 'todo.confirmCommunicated', 'Confirm Communicated'), t('todo.confirmCommunicated'), async () => {
-      await confirmTodoAssignment(todoId);
-    }));
-  }
-
-  if (todo.priority !== 'Done') {
-    menu.appendChild(makeBtn(
-      btnLabel('⏳', todo.status === 'WIP' ? 'todo.clearInProgress' : 'todo.markInProgress', todo.status === 'WIP' ? 'Clear In Progress' : 'Mark In Progress'),
-      t('todo.toggleInProgressTooltip'),
-      async () => toggleTodoWipById(todoId)
-    ));
-    menu.appendChild(makeBtn(
-      btnLabel('🚫', (todo.status === 'wont_do' || (typeof isTodoWontDo === 'function' && isTodoWontDo(todo))) ? 'todo.clearWontDo' : 'todo.markWontDo', (todo.status === 'wont_do' || (typeof isTodoWontDo === 'function' && isTodoWontDo(todo))) ? "Clear Won't Do" : "Won't Do"),
-      t('todo.markWontDoTooltip') || "Mark this task as won't do",
-      async () => setTodoQuickStatus(todoId, (todo.status === 'wont_do' || (typeof isTodoWontDo === 'function' && isTodoWontDo(todo))) ? 'pending' : 'wont_do')
-    ));
-  }
-
-  if (todo.priority === 'Done') {
-    const quad = getTodoQuadrant(todo);
-    const lbl = `${t('todo.reopenAs') || 'Reopen in'} ${escH(quad)}`;
-    menu.appendChild(makeBtn(btnLabel('↩', null, lbl), t('todo.reopenAsTooltip'), async () => await reopenTodoById(todoId, todo.originalPriority || 'Medium')));
-  } else {
-    menu.appendChild(makeBtn(btnLabel('✅', 'todo.setDone', 'Set Done'), t('todo.setDoneTooltip'), async () => await setTodoDoneById(todoId)));
-  }
-  menu.appendChild(makeBtn(btnLabel('🗑️', 'todo.delete', 'Delete'), t('todo.deleteTooltip'), async () => deleteTodoById(todoId), 'danger'));
-  document.body.appendChild(menu);
-  todoContextMenu = menu;
-
-  const rect = menu.getBoundingClientRect();
-  const clampedX = Math.max(12, Math.min(e.pageX, window.innerWidth + window.scrollX - rect.width - 12));
-  const clampedY = Math.max(12, Math.min(e.pageY, window.innerHeight + window.scrollY - rect.height - 12));
-  menu.style.left = `${clampedX}px`;
-  menu.style.top = `${clampedY}px`;
-
-  const closeOnOutsideClick = ev => {
-   if (!menu.contains(ev.target)) closeTodoContextMenu();
-  };
-  const closeOnEsc = ev => {
-   if (ev.key === 'Escape') closeTodoContextMenu();
-  };
-  todoContextMenuHandlers = { close: closeOnOutsideClick, esc: closeOnEsc };
-
-  setTimeout(() => {
-    if (todoContextMenu === menu) document.addEventListener('click', closeOnOutsideClick);
-  }, 0);
-  document.addEventListener('keydown', closeOnEsc);
   return false;
 }
 
@@ -4038,15 +3771,9 @@ async function pushTodoTo1on1(todoId) {
 }
 window.pushTodoTo1on1 = pushTodoTo1on1;
 
-let _quickUpdatePopoverEl = null;
-
 function closeQuickUpdatePopover() {
   if (typeof window !== 'undefined') {
     window.__secretaryTodosOverlaysBridge?.closeQuickUpdate?.();
-  }
-  if (_quickUpdatePopoverEl) {
-    _quickUpdatePopoverEl.remove();
-    _quickUpdatePopoverEl = null;
   }
 }
 window.closeQuickUpdatePopover = closeQuickUpdatePopover;
@@ -4066,70 +3793,7 @@ function openQuickUpdatePopover(todoId, event) {
       clientY: event?.clientY ?? 120,
       onSave: (id) => saveQuickUpdateFromPopover(id),
     });
-    return;
   }
-  const popover = document.createElement('div');
-  popover.className = 'quick-update-popover';
-  popover.style.cssText = `
-    position: fixed;
-    z-index: 5000;
-    background: var(--card-bg);
-    border: 1px solid var(--accent);
-    border-radius: 8px;
-    padding: 12px;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.35);
-    width: 300px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  `;
-
-  popover.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <div style="font-weight:700; font-size:0.85rem; color:var(--accent); display:flex; align-items:center; gap:6px;">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-        <span>${escH(t('todo.quickUpdateTitle') || 'Log Checkpoint / Update')}</span>
-      </div>
-      <button type="button" class="btn btn-secondary btn-sm" style="padding:1px 6px; font-size:0.75rem;" onclick="closeQuickUpdatePopover()" title="${escA(t('common.close') || 'Close')}">✕</button>
-    </div>
-    <div style="display:flex; gap:6px;">
-      <input type="date" id="quick-update-date" class="todo-edit-input" value="${todayStr}" style="font-size:0.78rem; padding:2px 6px; width:120px;" title="${escA(t('todo.updateDateTooltip') || 'Update date')}">
-      <select id="quick-update-type" class="todo-edit-input" style="font-size:0.78rem; padding:2px 6px; flex:1;" title="${escA(t('todo.updateTypeTooltip') || 'Update type')}">
-        <option value="general_update">${escH(t('todo.updateTypeGeneral') || 'Progress update')}</option>
-        <option value="feedback_received">${escH(t('todo.updateTypeFeedbackReceived') || 'Feedback received')}</option>
-        <option value="awaiting_feedback">${escH(t('todo.updateTypeAwaitingFeedback') || 'Awaiting feedback')}</option>
-        <option value="sync_meeting">${escH(t('todo.updateTypeSyncMeeting') || '1-on-1 Sync meeting')}</option>
-      </select>
-    </div>
-    <textarea id="quick-update-text" class="todo-edit-input" placeholder="${escA(t('todo.updateTextPlaceholder') || 'What was done or discussed?')}" rows="2" style="font-size:0.8rem; padding:4px 6px; resize:none;" title="${escA(t('todo.updateTextTooltip') || 'Update text')}"></textarea>
-    <div style="display:flex; justify-content:flex-end; gap:6px;">
-      <button type="button" class="btn btn-secondary btn-sm" onclick="closeQuickUpdatePopover()" title="${escA(t('common.cancel') || 'Cancel')}">${escH(t('common.cancel') || 'Cancel')}</button>
-      <button type="button" class="btn btn-save btn-sm" onclick="saveQuickUpdateFromPopover('${escA(todo.id)}')" title="${escA(t('todo.saveUpdateTooltip') || 'Save update')}">${escH(t('todo.saveUpdate') || 'Save Update')}</button>
-    </div>
-  `;
-
-  document.body.appendChild(popover);
-  _quickUpdatePopoverEl = popover;
-
-  const clickX = event.clientX;
-  const clickY = event.clientY;
-  const popRect = popover.getBoundingClientRect();
-  let posX = clickX + 10;
-  let posY = clickY + 10;
-  if (posX + popRect.width > window.innerWidth - 10) posX = window.innerWidth - popRect.width - 15;
-  if (posY + popRect.height > window.innerHeight - 10) posY = window.innerHeight - popRect.height - 15;
-  posX = Math.max(10, posX);
-  posY = Math.max(10, posY);
-
-  popover.style.left = `${posX}px`;
-  popover.style.top = `${posY}px`;
-
-  setTimeout(() => {
-    if (typeof document !== 'undefined') {
-      const txt = document.getElementById('quick-update-text');
-      if (txt) txt.focus();
-    }
-  }, 50);
 }
 window.openQuickUpdatePopover = openQuickUpdatePopover;
 
@@ -4349,37 +4013,6 @@ function requestCloseTodoOverlay() {
   closeTodoOverlay();
 }
 
-// Track whether a mousedown started inside overlay panels to prevent
-// text-selection or drag gestures from accidentally closing overlays on mouseup.
-let _todoOverlayPanelMouseDown = false;
-let _matrixPickerPanelMouseDown = false;
-let _quadrantOverlayPanelMouseDown = false;
-
-document.addEventListener('mousedown', (e) => {
-  const todoPanel = document.querySelector('#todo-edit-overlay .overlay-panel');
-  _todoOverlayPanelMouseDown = !!(todoPanel && todoPanel.contains(e.target));
-
-  const pickerPanel = document.querySelector('#todo-matrix-picker-overlay .overlay-panel');
-  _matrixPickerPanelMouseDown = !!(pickerPanel && pickerPanel.contains(e.target));
-
-  const quadrantPanel = document.querySelector('#eisenhower-quadrant-overlay .overlay-panel');
-  _quadrantOverlayPanelMouseDown = !!(quadrantPanel && quadrantPanel.contains(e.target));
-}, true);
-
-function todoOverlayBackdropClick(event) {
-  if (event.target === event.currentTarget && !_todoOverlayPanelMouseDown) {
-    closeTodoOverlay();
-  }
-  _todoOverlayPanelMouseDown = false;
-}
-
-function todoMatrixPickerBackdropClick(event) {
-  if (event.target === event.currentTarget && !_matrixPickerPanelMouseDown) {
-    closeSingleTodoMatrixPicker();
-  }
-  _matrixPickerPanelMouseDown = false;
-}
-
 function closeTodoOverlay() {
   closeTodoContextMenu();
   setTodoOverlayBusy(false);
@@ -4402,7 +4035,6 @@ window.onTodoModalQuadrantChanged = onTodoModalQuadrantChanged;
 window.openSingleTodoMatrixPicker = openSingleTodoMatrixPicker;
 window.confirmSingleTodoMatrixPicker = confirmSingleTodoMatrixPicker;
 window.closeSingleTodoMatrixPicker = closeSingleTodoMatrixPicker;
-window.todoMatrixPickerBackdropClick = todoMatrixPickerBackdropClick;
 window.markTodoDoneFromOverlay = markTodoDoneFromOverlay;
 window.toggleWipFromOverlay = toggleWipFromOverlay;
 window.reopenTodoFromOverlay = reopenTodoFromOverlay;
@@ -4411,7 +4043,6 @@ window.enterTodoEditMode = enterTodoEditMode;
 window.saveTodoFromOverlay = saveTodoFromOverlay;
 window.requestCloseTodoOverlay = requestCloseTodoOverlay;
 window.closeTodoOverlay = closeTodoOverlay;
-window.todoOverlayBackdropClick = todoOverlayBackdropClick;
 
 /* ═══ Scatterplot Pointer Drag & Drop, Live Percentages & Ghost Dot ═══ */
 
@@ -5842,79 +5473,26 @@ function openQuadrantDetailOverlay(qKey) {
     return xa - xb;
   });
 
-  let accRank = 1;
-  const cardsHtml = items.map(todo => renderTodoCard(todo, accRank++)).join('');
-
   if (window.__secretaryTodosOverlaysBridge && typeof window.__secretaryTodosOverlaysBridge.openQuadrantOverlay === 'function') {
+    let reactRank = 1;
     window.__secretaryTodosOverlaysBridge.openQuadrantOverlay({
       qKey,
       color: meta.color,
       actionTitle: meta.actionTitle,
       count: items.length,
-      cardsHtml,
+      cards: items.map(todo => buildTodoCardData(todo, reactRank++)),
+      callbacks: buildTodoCardCallbacks(),
       onCreateInQuadrant: (key) => {
         closeQuadrantDetailOverlay();
         showNewTodoInQuadrant(key);
       },
     });
-    return;
   }
-
-  let overlay = document.getElementById('eisenhower-quadrant-overlay');
-  if (!overlay) {
-    overlay = document.createElement('div');
-    overlay.id = 'eisenhower-quadrant-overlay';
-    overlay.className = 'eisenhower-quadrant-overlay-backdrop';
-    document.body.appendChild(overlay);
-  }
-
-  overlay.setAttribute('data-user-opened', 'true');
-
-  const tasksLabel = t('todo.tasks') || 'tâches';
-
-  overlay.innerHTML = `
-    <div class="overlay-panel eisenhower-quadrant-panel" onclick="event.stopPropagation()">
-      <div class="overlay-header eisenhower-quadrant-header" style="border-left: 6px solid ${meta.color}">
-        <div class="overlay-title-group" style="display:flex; align-items:center; gap:10px;">
-          <span class="sl-badge" style="background:${meta.color}; color:#ffffff; font-weight:800; font-size:0.82rem; padding:4px 10px; border-radius:6px;">${escH(qKey)}</span>
-          <h2 style="margin:0; font-size:1.2rem; font-weight:700; color:var(--text);">${escH(meta.actionTitle)}</h2>
-          <span class="sl-lane-count" style="font-size:0.9rem; color:var(--text-muted); font-weight:600;">(${items.length} ${escH(tasksLabel)})</span>
-        </div>
-        <div class="overlay-actions" style="display:flex; align-items:center; gap:10px;">
-          <button class="btn btn-sm btn-accent" onclick="closeQuadrantDetailOverlay();showNewTodoInQuadrant(${jq(qKey)})" title="${escA(t('todo.newTodoTooltip') || 'Create a new task')}">+ ${escH(t('todo.newShort') || 'Nouvelle tâche')}</button>
-          <button class="overlay-close-btn" onclick="closeQuadrantDetailOverlay()" title="${escA(t('todo.closeOverlay') || 'Fermer')}" aria-label="Close">✕</button>
-        </div>
-      </div>
-      <div class="overlay-body eisenhower-quadrant-body" id="eisenhower-quadrant-modal-body">
-        ${cardsHtml || `
-          <div class="eisenhower-overlay-empty">
-            <div style="font-size:1rem;font-weight:600;margin-bottom:0.6rem;">${escH(t('todo.empty') || 'Aucune tâche dans ce quadrant')}</div>
-            <button class="btn btn-sm btn-accent" onclick="closeQuadrantDetailOverlay();showNewTodoInQuadrant(${jq(qKey)})" title="${escA(t('todo.newTodoTooltip') || 'Create a new task')}">+ ${escH(t('todo.addFirstTask') || 'Ajouter une tâche')}</button>
-          </div>`}
-      </div>
-    </div>`;
-
-  overlay.onclick = (e) => {
-    if (e.target === overlay && !_quadrantOverlayPanelMouseDown) closeQuadrantDetailOverlay();
-    _quadrantOverlayPanelMouseDown = false;
-  };
-
-  const bodyEl = document.getElementById('eisenhower-quadrant-modal-body');
-  if (bodyEl) bodyEl.scrollTop = 0;
-
-  overlay.style.display = 'flex';
-  overlay.classList.add('visible');
 }
 
 function closeQuadrantDetailOverlay() {
   if (typeof window !== 'undefined') {
     window.__secretaryTodosOverlaysBridge?.closeQuadrantOverlay?.();
-  }
-  const overlay = document.getElementById('eisenhower-quadrant-overlay');
-  if (overlay && overlay.getAttribute('data-react-quadrant-overlay') !== 'true') {
-    overlay.removeAttribute('data-user-opened');
-    overlay.classList.remove('visible');
-    overlay.style.display = 'none';
   }
 }
 

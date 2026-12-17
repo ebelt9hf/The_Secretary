@@ -1,26 +1,37 @@
 import fs from 'fs';
 import path from 'path';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { act } from 'react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { mountPlannerUIForTest } from '../helpers/mount-planner-ui.tsx';
 
 describe('Planner Non-Neighbouring Day Gap Separator', () => {
   let plannerCode;
   let plannerCss;
+  let unmountPlanner;
 
   beforeEach(() => {
     document.body.innerHTML = '';
     vi.restoreAllMocks();
     plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
     plannerCss = fs.readFileSync(path.resolve(__dirname, '../../css/app-planner.css'), 'utf8');
+    unmountPlanner = null;
+  });
+
+  afterEach(() => {
+    if (unmountPlanner) {
+      unmountPlanner();
+      unmountPlanner = null;
+    }
   });
 
   function createPlannerEnvironment(config = {}) {
-    // Create DOM container elements
+    if (unmountPlanner) {
+      unmountPlanner();
+      unmountPlanner = null;
+    }
     const panel = document.createElement('div');
     panel.id = 'planner-panel';
-    panel.innerHTML = `
-      <div id="planner-week-range-title"></div>
-      <div id="planner-grid-body" class="planner-calendar-grid"></div>
-    `;
+    panel.style.display = 'none';
     document.body.appendChild(panel);
 
     const workingDays = config.workingDays || [1, 2, 3, 4, 5];
@@ -69,6 +80,7 @@ describe('Planner Non-Neighbouring Day Gap Separator', () => {
       };
       window.getPlannerUnassignedTodos = function() { return []; };
       window.getPlannerNotDoneTodos = function() { return []; };
+      window.compareTodosByDueDate = function() { return 0; };
       window.getPlannerWeeklyStats = function() { return { totalHours: 0, callHours: 0, workHours: 0, prepHours: 0 }; };
       window._plannerTypeFilter = null;
       window._plannerSidePriorityFilter = 'All';
@@ -115,6 +127,8 @@ describe('Planner Non-Neighbouring Day Gap Separator', () => {
       };
     `)();
 
+    unmountPlanner = mountPlannerUIForTest();
+    panel.style.display = '';
     return env;
   }
 
@@ -161,7 +175,9 @@ describe('Planner Non-Neighbouring Day Gap Separator', () => {
     expect(days).toHaveLength(5);
     expect(days.map(d => d.getDay())).toEqual([3, 4, 5, 1, 2]); // Wed, Thu, Fri, Mon, Tue
 
-    env.renderCalendarGrid();
+    act(() => {
+      env.renderCalendarGrid();
+    });
 
     const headerCells = document.querySelectorAll('.planner-header-cell');
     const dayCols = document.querySelectorAll('.planner-day-col');
@@ -202,7 +218,9 @@ describe('Planner Non-Neighbouring Day Gap Separator', () => {
     expect(days).toHaveLength(5);
     expect(days.map(d => d.getDay())).toEqual([1, 2, 4, 5, 1]);
 
-    env.renderCalendarGrid();
+    act(() => {
+      env.renderCalendarGrid();
+    });
 
     const headerCells = document.querySelectorAll('.planner-header-cell');
     const dayCols = document.querySelectorAll('.planner-day-col');
@@ -240,7 +258,9 @@ describe('Planner Non-Neighbouring Day Gap Separator', () => {
     // Wed, Thu, Fri, Sat, Sun are all consecutive
     expect(days.map(d => d.getDay())).toEqual([3, 4, 5, 6, 0]);
 
-    env.renderCalendarGrid();
+    act(() => {
+      env.renderCalendarGrid();
+    });
 
     const gappedHeaders = document.querySelectorAll('.planner-header-cell.planner-day-gap');
     const gappedCols = document.querySelectorAll('.planner-day-col.planner-day-gap');

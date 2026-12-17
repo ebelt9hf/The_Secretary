@@ -29,6 +29,37 @@ const OmnibarController = {
     index: 0
   },
 
+  _getBridge() {
+    return typeof window !== 'undefined' && window.__secretaryOmnibarBridge
+      ? window.__secretaryOmnibarBridge
+      : null;
+  },
+
+  _getPlaceholderForType(typeId) {
+    const placeholders = {
+      stash: (typeof t === 'function' && t('omnibar.placeholderStash')) || 'Capture quick thought into stash...',
+      block: (typeof t === 'function' && t('omnibar.placeholderBlock')) || 'Event title...',
+      note: (typeof t === 'function' && t('omnibar.placeholderNote')) || 'Note title...',
+      todo: (typeof t === 'function' && t('omnibar.placeholderTask')) || 'What needs to be done?',
+      call: (typeof t === 'function' && t('omnibar.placeholderCall')) || 'Participant or call subject...',
+      dec: (typeof t === 'function' && t('omnibar.placeholderDecision')) || 'Decision summary...',
+      search: (typeof t === 'function' && t('omnibar.inputPlaceholder')) || 'What do you want to do?'
+    };
+    return placeholders[typeId] || placeholders.stash;
+  },
+
+  _getThemeState(typeId = this.segmentedState?.action || this.selectedType, isSegmented = this.segmentedState?.active) {
+    if (!isSegmented) {
+      return { theme: '', urgency: null };
+    }
+    if (typeId === 'dec') return { theme: 'theme-decision', urgency: null };
+    if (typeId === 'todo') return { theme: 'theme-todo', urgency: this.segmentedState?.data?.priority || 'plan' };
+    if (typeId === 'block') return { theme: 'theme-block', urgency: null };
+    if (typeId === 'note') return { theme: 'theme-note', urgency: null };
+    if (typeId === 'call') return { theme: 'theme-call', urgency: null };
+    return { theme: '', urgency: null };
+  },
+
   init() {
     if (this._initialized) return;
     this._initialized = true;
@@ -37,7 +68,7 @@ const OmnibarController = {
     document.addEventListener('keydown', (e) => {
       const isCmdK = (e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K' || e.code === 'KeyK');
       const isOmniShortcut = (e.ctrlKey || e.metaKey) && e.shiftKey && (e.code === 'Space' || e.key === ' ' || e.key === 'Spacebar' || e.keyCode === 32);
-      
+
       const shouldTrigger = isOmniShortcut || (isCmdK && !this.isEditingInsideRichText(e));
       if (shouldTrigger) {
         e.preventDefault();
@@ -55,108 +86,65 @@ const OmnibarController = {
       });
     }
 
-    const overlay = document.getElementById('omnibar-overlay');
-    if (overlay) {
-      overlay.addEventListener('click', (e) => {
-        if (e.target === overlay) {
-          this.close();
-        }
-      });
-    }
-
-    const typeBtn = document.getElementById('omnibar-type-btn');
-    if (typeBtn) {
-      typeBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.toggleTypeMenu();
-      });
-    }
-
     document.addEventListener('click', (e) => {
-      if (this.typeMenuOpen && !e.target.closest('#omnibar-type-selector-wrapper')) {
+      if (this.typeMenuOpen && e.target && typeof e.target.closest === 'function' && !e.target.closest('#omnibar-type-selector-wrapper')) {
         this.toggleTypeMenu(false);
       }
     });
+  },
 
-    const closeBtn = document.getElementById('omnibar-footer-close-btn');
-    if (closeBtn) {
-      closeBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        this.close();
-      });
+  handleInputEvent(val) {
+    const strVal = String(val || '');
+    const isWide = strVal.trim().length > 30 || ['block', 'call'].includes(this.selectedType);
+    this._getBridge()?.syncShell?.({ wide: isWide });
+    this.tabCycle.active = false;
+    this.historyIndex = -1;
+
+    const match = this.matchCommandType(strVal);
+    if (match && ['todo', 'dec', 'block', 'note', 'call', 'stash'].includes(match.type)) {
+      if (this.selectedType !== match.type) {
+        this.setType(match.type);
+      }
     }
 
-    const input = document.getElementById('omnibar-input');
-    const container = document.getElementById('omnibar-container');
-    const ghostLayer = document.getElementById('omnibar-ghost-layer');
+    this.updateGhostSuggestion();
+    if (this.selectedType === 'search') {
+      this.scheduleLiveSearch();
+    } else {
+      this.renderLivePreview();
+    }
+  },
 
-    if (input) {
-      // Sync horizontal scroll between input and ghost overlay layer
-      input.addEventListener('scroll', () => {
-        if (ghostLayer) ghostLayer.scrollLeft = input.scrollLeft;
-      });
+  handleInputKeyDown(e) {
+    const input = e?.target || (typeof document !== 'undefined' ? document.getElementById('omnibar-input') : null);
+    if (!input) return;
 
-      input.addEventListener('input', () => {
-        if (input.value.trim().length > 30) {
-          if (container) container.classList.add('wide');
-        } else {
-          if (container) container.classList.remove('wide');
-        }
-        this.tabCycle.active = false;
-        this.historyIndex = -1;
-
-        const val = input.value;
-        const match = this.matchCommandType(val);
-        if (match && ['todo', 'dec', 'block', 'note', 'call', 'stash'].includes(match.type)) {
-          if (this.selectedType !== match.type) {
-            this.setType(match.type);
-          }
-        }
-
-        this.updateGhostSuggestion();
-        if (this.selectedType === 'search') {
-          this.scheduleLiveSearch();
-        } else {
-          this.renderLivePreview();
-        }
-      });
-
-      // Track cursor position changes (arrow keys, click, selection)
-      ['keyup', 'click', 'selectionchange'].forEach(evt => {
-        input.addEventListener(evt, () => {
-          this.updateParamIndicator();
-        });
-      });
-
-      input.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          this.navigateResults(1);
-        } else if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          if (this.results.length > 0) {
-            this.navigateResults(-1);
-          } else if (input.value === '') {
-            this.navigateHistory();
-          }
-        } else if (e.key === 'Enter') {
-          e.preventDefault();
-          if (this.selectedType === 'search' && this.results.length > 0) {
-            this.executeSelected(e.metaKey || e.ctrlKey);
-          } else {
-            this.submit();
-          }
-        } else if (e.key === 'Tab') {
-          e.preventDefault();
-          this.handleTabCompletion(e.shiftKey);
-        } else if (e.key === 'ArrowRight' && input.selectionStart === input.value.length) {
-          const ghostInfo = this.getGhostSuggestionInfo(input.value);
-          if (ghostInfo && ghostInfo.tabComplete) {
-            e.preventDefault();
-            this.handleTabCompletion(false);
-          }
-        }
-      });
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      this.navigateResults(1);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (this.results.length > 0) {
+        this.navigateResults(-1);
+      } else if (input.value === '') {
+        this.navigateHistory();
+      }
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (this.selectedType === 'search' && this.results.length > 0) {
+        this.executeSelected(e.metaKey || e.ctrlKey);
+      } else {
+        this.submit();
+      }
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      this.handleTabCompletion(e.shiftKey);
+    } else if (e.key === 'ArrowRight' && input.selectionStart === input.value.length) {
+      const ghostInfo = this.getGhostSuggestionInfo(input.value);
+      if (ghostInfo && ghostInfo.tabComplete) {
+        e.preventDefault();
+        this.handleTabCompletion(false);
+      }
     }
   },
 
@@ -177,77 +165,86 @@ const OmnibarController = {
       toast(t('omnibar.openFolderFirst'), true);
       return;
     }
-    const overlay = document.getElementById('omnibar-overlay');
-    const container = document.getElementById('omnibar-container');
-    const results = document.getElementById('omnibar-results');
-    const segmentedBar = document.getElementById('omnibar-segmented-bar');
 
-    if (overlay) {
-      if (overlay._closeTimer) {
-        clearTimeout(overlay._closeTimer);
-        overlay._closeTimer = null;
-      }
-      overlay.classList.remove('closing');
-      overlay.classList.add('active');
-      overlay.style.display = 'flex';
-      if (segmentedBar) segmentedBar.style.display = 'flex';
-
-      this.isOpen = true;
-      this.selectedType = initialType || 'stash';
-      this.renderTypeSelector();
-      this.results = [];
-      this.selectedIndex = 0;
-      this.tabCycle.active = false;
-      this.historyIndex = -1;
-
-      // Prevent background scrolling while modal is open
-      document.body.style.overflow = 'hidden';
-
-      this.initSegmentedMode(this.selectedType);
+    if (this._closeTimer) {
+      clearTimeout(this._closeTimer);
+      this._closeTimer = null;
     }
+    this._isClosing = false;
+
+    this.isOpen = true;
+    this.selectedType = initialType || 'stash';
+    this.results = [];
+    this.selectedIndex = 0;
+    this.tabCycle.active = false;
+    this.historyIndex = -1;
+
+    this._getBridge()?.syncShell?.({
+      isOpen: true,
+      isClosing: false,
+      placeholder: this._getPlaceholderForType(this.selectedType)
+    });
+
+    this.renderTypeSelector();
+
+    // Prevent background scrolling while modal is open
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.style.overflow = 'hidden';
+    }
+
+    this.initSegmentedMode(this.selectedType);
   },
 
   close() {
-    const overlay = document.getElementById('omnibar-overlay');
-    const container = document.getElementById('omnibar-container');
-    const results = document.getElementById('omnibar-results');
-    const input = document.getElementById('omnibar-input');
+    if (this._segmentedFocusTimer) {
+      clearTimeout(this._segmentedFocusTimer);
+      this._segmentedFocusTimer = null;
+    }
+    if (this.searchDebounceTimer) {
+      clearTimeout(this.searchDebounceTimer);
+      this.searchDebounceTimer = null;
+    }
 
     this.closeCombo();
-    if (input) {
-      input.removeAttribute('aria-activedescendant');
+
+    if (this._isClosing) return;
+    if (this._closeTimer) {
+      clearTimeout(this._closeTimer);
+      this._closeTimer = null;
     }
 
-    if (overlay) {
-      if (this.searchDebounceTimer) {
-        clearTimeout(this.searchDebounceTimer);
-        this.searchDebounceTimer = null;
-      }
-      if (overlay.classList.contains('closing')) return;
-      if (overlay._closeTimer) clearTimeout(overlay._closeTimer);
-      overlay.classList.add('closing');
-      overlay._closeTimer = setTimeout(() => {
-        overlay.style.display = 'none';
-        overlay.classList.remove('active', 'closing');
-        overlay._closeTimer = null;
-        if (container) {
-          container.classList.remove('wide', 'segmented-mode', 'theme-decision', 'theme-todo', 'theme-block', 'theme-note', 'theme-call');
-          container.removeAttribute('data-urgency');
-        }
-        if (results) results.style.display = 'none';
-        if (typeof window !== 'undefined' && window.__secretaryOmnibarBridge && typeof window.__secretaryOmnibarBridge.hideResults === 'function') {
-          window.__secretaryOmnibarBridge.hideResults();
-        }
-        this.isOpen = false;
-        document.body.style.overflow = '';
-      }, 150);
-      
+    this._isClosing = true;
+    this.isOpen = false;
+    this.results = [];
+    this.tabCycle.active = false;
+    this.clearGhostSuggestion();
+    this.clearParamIndicator();
+
+    const bridge = this._getBridge();
+    bridge?.hideResults?.();
+    bridge?.syncShell?.({
+      isOpen: false,
+      isClosing: true
+    });
+
+    this._closeTimer = setTimeout(() => {
+      this._closeTimer = null;
+      this._isClosing = false;
       this.isOpen = false;
-      this.results = [];
-      this.tabCycle.active = false;
-      this.clearGhostSuggestion();
-      this.clearParamIndicator();
-    }
+      const b = this._getBridge();
+      b?.hideResults?.();
+      b?.syncShell?.({
+        isOpen: false,
+        isClosing: false,
+        segmentedMode: false,
+        wide: false,
+        theme: '',
+        urgency: null
+      });
+      if (typeof document !== 'undefined' && document.body) {
+        document.body.style.overflow = '';
+      }
+    }, 150);
   },
 
   toggle() {
@@ -271,51 +268,14 @@ const OmnibarController = {
   },
 
   renderTypeSelector() {
-    const btn = document.getElementById('omnibar-type-btn');
-    const menu = document.getElementById('omnibar-type-menu');
-    const labelSpan = document.getElementById('omnibar-type-btn-label');
-    const iconSpan = document.getElementById('omnibar-type-btn-icon');
-    if (!btn || !menu) return;
-
     const types = this.getSupportedTypes();
-    const current = types.find(t => t.id === this.selectedType) || types[0];
-
-    if (labelSpan) labelSpan.textContent = current.label;
-    if (iconSpan) iconSpan.textContent = current.icon;
-    btn.setAttribute('title', (typeof t === 'function' && t('omnibar.typeSelectorTooltip')) || 'Select entry type');
-
-    if (typeof window !== 'undefined' && window.__secretaryOmnibarBridge && typeof window.__secretaryOmnibarBridge.renderTypeMenu === 'function') {
-      window.__secretaryOmnibarBridge.renderTypeMenu(types, this.selectedType);
-      return;
-    }
-
-    let html = '';
-    types.forEach(item => {
-      const isSelected = item.id === this.selectedType;
-      html += `
-        <div class="omnibar-type-item${isSelected ? ' selected' : ''}" role="option" aria-selected="${isSelected}" data-type="${item.id}" onclick="OmnibarController.setType('${item.id}')">
-          <span class="omnibar-type-item-icon">${item.icon}</span>
-          <span class="omnibar-type-item-label">${escH(item.label)}</span>
-          <span class="omnibar-type-item-shortcut">${escH(item.shortcut)}</span>
-        </div>
-      `;
-    });
-    menu.innerHTML = html;
+    this._getBridge()?.renderTypeMenu?.(types, this.selectedType);
   },
 
   toggleTypeMenu(forceState) {
-    const menu = document.getElementById('omnibar-type-menu');
-    const btn = document.getElementById('omnibar-type-btn');
-    if (!menu || !btn) return;
-
     const isOpen = typeof forceState === 'boolean' ? forceState : !this.typeMenuOpen;
     this.typeMenuOpen = isOpen;
-    btn.setAttribute('aria-expanded', String(isOpen));
-    if (typeof window !== 'undefined' && window.__secretaryOmnibarBridge && typeof window.__secretaryOmnibarBridge.setTypeMenuOpen === 'function') {
-      window.__secretaryOmnibarBridge.setTypeMenuOpen(isOpen);
-      return;
-    }
-    menu.style.display = isOpen ? 'flex' : 'none';
+    this._getBridge()?.setTypeMenuOpen?.(isOpen);
   },
 
   setType(typeId) {
@@ -327,26 +287,19 @@ const OmnibarController = {
     this.renderTypeSelector();
     this.applyTheme();
 
-    const input = document.getElementById('omnibar-input');
+    this._getBridge()?.syncShell?.({
+      placeholder: this._getPlaceholderForType(typeId),
+      segmentedMode: typeId !== 'search',
+      wide: typeId === 'search' ? false : ['block', 'call'].includes(typeId)
+    });
+
+    const input = typeof document !== 'undefined' ? document.getElementById('omnibar-input') : null;
     if (input) {
-      const placeholders = {
-        stash: (typeof t === 'function' && t('omnibar.placeholderStash')) || 'Capture quick thought into stash...',
-        block: (typeof t === 'function' && t('omnibar.placeholderBlock')) || 'Event title...',
-        note: (typeof t === 'function' && t('omnibar.placeholderNote')) || 'Note title...',
-        todo: (typeof t === 'function' && t('omnibar.placeholderTask')) || 'What needs to be done?',
-        call: (typeof t === 'function' && t('omnibar.placeholderCall')) || 'Participant or call subject...',
-        dec: (typeof t === 'function' && t('omnibar.placeholderDecision')) || 'Decision summary...',
-        search: (typeof t === 'function' && t('omnibar.inputPlaceholder')) || 'What do you want to do?'
-      };
-      input.placeholder = placeholders[typeId] || placeholders.stash;
       input.focus();
     }
 
     if (typeId === 'search') {
-      const container = document.getElementById('omnibar-container');
-      const segmentedBar = document.getElementById('omnibar-segmented-bar');
-      if (container) container.classList.remove('segmented-mode', 'wide');
-      if (segmentedBar) segmentedBar.style.display = 'none';
+      this.renderSegmentedBar();
       this.performLiveSearch();
     } else {
       this.translateSectionState(typeId);
@@ -458,19 +411,13 @@ const OmnibarController = {
   performLiveSearch() {
     if (typeof document === 'undefined' || !document || typeof document.getElementById !== 'function') return;
     const input = document.getElementById('omnibar-input');
-    const resultsContainer = document.getElementById('omnibar-results');
-    if (!input || !resultsContainer) return;
+    if (!input) return;
 
     const query = input.value.trim();
     this.currentQuery = query;
 
     if (!query) {
-      resultsContainer.style.display = 'none';
-      if (typeof window !== 'undefined' && window.__secretaryOmnibarBridge && typeof window.__secretaryOmnibarBridge.hideResults === 'function') {
-        window.__secretaryOmnibarBridge.hideResults();
-      }
-      input.setAttribute('aria-expanded', 'false');
-      input.removeAttribute('aria-activedescendant');
+      this._getBridge()?.hideResults?.();
       this.results = [];
       this.renderDefaultHints();
       return;
@@ -481,12 +428,8 @@ const OmnibarController = {
     if (cmdMatch && query.length > cmdMatch.cmdLen && /\s/.test(query.slice(0, cmdMatch.cmdLen + 1))) {
       this.renderRawCommandLivePreview(cmdMatch, query);
       return;
-    } else {
-      const container = document.getElementById('omnibar-container');
-      if (container && !this.segmentedState.active) {
-        container.classList.remove('theme-decision', 'theme-todo', 'theme-block', 'theme-note', 'theme-call');
-        container.removeAttribute('data-urgency');
-      }
+    } else if (!this.segmentedState.active) {
+      this._getBridge()?.syncShell?.({ theme: '', urgency: null });
     }
 
     const lower = query.toLowerCase();
@@ -660,90 +603,13 @@ const OmnibarController = {
     this.renderResults(query);
   },
 
-  highlightMatch(text, query) {
-    if (!text || !query) return escH(text || '');
-    const cleanQ = query.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (!cleanQ) return escH(text);
-    const regex = new RegExp(`(${cleanQ})`, 'gi');
-    return escH(text).replace(regex, '<mark>$1</mark>');
-  },
-
   renderResults(query) {
-    const resultsContainer = document.getElementById('omnibar-results');
-    const input = document.getElementById('omnibar-input');
-    if (!resultsContainer || !input) return;
-
-    if (typeof window !== 'undefined' && window.__secretaryOmnibarBridge && typeof window.__secretaryOmnibarBridge.renderResults === 'function') {
-      window.__secretaryOmnibarBridge.renderResults(query, this.results, this.selectedIndex);
-      return;
-    }
-
-    if (this.results.length === 0) {
-      resultsContainer.style.display = 'block';
-      input.setAttribute('aria-expanded', 'true');
-      input.removeAttribute('aria-activedescendant');
-      resultsContainer.innerHTML = `
-        <div class="omnibar-empty-state">
-          <div class="omnibar-empty-state-icon">🔍</div>
-          <div>${escH(t('omnibar.noResults') || 'No matching notes or actions found')}</div>
-        </div>
-      `;
-      return;
-    }
-
-    resultsContainer.style.display = 'block';
-    input.setAttribute('aria-expanded', 'true');
-
-    // Group items by category
-    const categories = {};
-    this.results.forEach((item, index) => {
-      const cat = item.cat || 'Results';
-      if (!categories[cat]) categories[cat] = [];
-      categories[cat].push({ item, index });
-    });
-
-    let html = '';
-    for (const [catName, catItems] of Object.entries(categories)) {
-      html += `<div class="omnibar-section-header">${escH(catName)}</div>`;
-      catItems.forEach(({ item, index }) => {
-        const isSelected = index === this.selectedIndex;
-        const selectedClass = isSelected ? ' selected' : '';
-        const titleHtml = this.highlightMatch(item.title, query);
-        
-        let actionBadge = '<span class="omnibar-result-kbd">↩</span>';
-        if (item.type === 'cmd') {
-          actionBadge = '<span class="omnibar-result-kbd">⇥</span>';
-        }
-
-        html += `
-          <div class="omnibar-result-item${selectedClass}" id="omnibar-item-${index}" data-index="${index}" onclick="OmnibarController.selectResultIndex(${index})" role="option" aria-selected="${isSelected}">
-            <div class="omnibar-result-icon">${item.icon || '📝'}</div>
-            <div class="omnibar-result-content">
-              <div class="omnibar-result-title">${titleHtml}</div>
-              <div class="omnibar-result-meta">${escH(item.meta || '')}</div>
-            </div>
-            <div class="omnibar-result-action">${actionBadge}</div>
-          </div>
-        `;
-      });
-    }
-
-    resultsContainer.innerHTML = html;
-    if (this.results[this.selectedIndex]) {
-      input.setAttribute('aria-activedescendant', `omnibar-item-${this.selectedIndex}`);
-    } else {
-      input.removeAttribute('aria-activedescendant');
-    }
-    this.ensureSelectedVisible();
+    this._getBridge()?.renderResults?.(query, this.results, this.selectedIndex);
   },
 
   navigateResults(delta) {
     if (this.results.length === 0) return;
     this.selectedIndex = (this.selectedIndex + delta + this.results.length) % this.results.length;
-    const input = document.getElementById('omnibar-input');
-    if (input) {
-      input.setAttribute('aria-activedescendant', `omnibar-item-${this.selectedIndex}`);
-    }
     this.renderResults(this.currentQuery);
   },
 
@@ -751,15 +617,6 @@ const OmnibarController = {
     if (index >= 0 && index < this.results.length) {
       this.selectedIndex = index;
       this.executeSelected();
-    }
-  },
-
-  ensureSelectedVisible() {
-    const resultsContainer = document.getElementById('omnibar-results');
-    if (!resultsContainer) return;
-    const selectedEl = resultsContainer.querySelector('.omnibar-result-item.selected');
-    if (selectedEl) {
-      selectedEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   },
 
@@ -1109,9 +966,6 @@ const OmnibarController = {
   },
 
   initSegmentedMode(action = 'stash', initialText = '') {
-    const segmentedBar = document.getElementById('omnibar-segmented-bar');
-    const container = document.getElementById('omnibar-container');
-
     this.selectedType = action;
     this.segmentedState.active = true;
     this.segmentedState.action = action;
@@ -1139,15 +993,11 @@ const OmnibarController = {
       this.segmentedState.data.colleague = 'Team';
     }
 
-    if (segmentedBar) segmentedBar.style.display = 'flex';
-    if (container) {
-      container.classList.add('segmented-mode');
-      if (['block', 'call'].includes(action)) {
-        container.classList.add('wide');
-      } else {
-        container.classList.remove('wide');
-      }
-    }
+    this._getBridge()?.syncShell?.({
+      segmentedMode: true,
+      wide: ['block', 'call'].includes(action),
+      placeholder: this._getPlaceholderForType(action)
+    });
 
     this.applyTheme();
     this.renderSegmentedBar();
@@ -1193,18 +1043,14 @@ const OmnibarController = {
       if (!data.colleague) data.colleague = 'Team';
     }
 
-    const container = document.getElementById('omnibar-container');
-    if (container) {
-      if (['block', 'call'].includes(newAction)) {
-        container.classList.add('wide');
-      } else {
-        container.classList.remove('wide');
-      }
-    }
-
     this.segmentedState.comboOpen = false;
     this.segmentedState.calOpen = false;
     this.segmentedState.activeSectionIndex = 1;
+    this._getBridge()?.syncShell?.({
+      wide: ['block', 'call'].includes(newAction),
+      segmentedMode: true,
+      placeholder: this._getPlaceholderForType(newAction)
+    });
     this.applyTheme();
     this.renderSegmentedBar();
     this.renderLivePreview();
@@ -1216,27 +1062,8 @@ const OmnibarController = {
   },
 
   applyTheme() {
-    const container = document.getElementById('omnibar-container');
-    if (!container) return;
-
-    container.classList.remove('theme-decision', 'theme-todo', 'theme-block', 'theme-note', 'theme-call');
-    container.removeAttribute('data-urgency');
-
-    if (!this.segmentedState.active) return;
-
-    const action = this.segmentedState.action;
-    if (action === 'dec') {
-      container.classList.add('theme-decision');
-    } else if (action === 'todo') {
-      container.classList.add('theme-todo');
-      container.setAttribute('data-urgency', this.segmentedState.data.priority || 'plan');
-    } else if (action === 'block') {
-      container.classList.add('theme-block');
-    } else if (action === 'note') {
-      container.classList.add('theme-note');
-    } else if (action === 'call') {
-      container.classList.add('theme-call');
-    }
+    const themeState = this._getThemeState();
+    this._getBridge()?.syncShell?.(themeState);
   },
 
   getKnownColleagues() {
@@ -1450,147 +1277,19 @@ const OmnibarController = {
   },
 
   renderSegmentedBar() {
-    if (typeof document === 'undefined') return;
-    const segmentedBar = document.getElementById('omnibar-segmented-bar');
-    if (!segmentedBar) return;
-
     const defs = this.getSectionDefinitions();
-    const activeIdx = this.segmentedState.activeSectionIndex;
-
-    let html = '';
-    defs.forEach((sec, idx) => {
-      const isActive = idx === activeIdx;
-      const isComboOpen = this.segmentedState.comboOpen && this.segmentedState.comboSectionIndex === idx;
-
-      if (!sec.isSelective) {
-        // Free-text section
-        html += `
-          <div class="omnibar-section omnibar-section-freetext${isActive ? ' active' : ''}" data-section-index="${idx}" onclick="OmnibarController.onSectionClick(${idx})" role="textbox">
-            <input type="text" class="omnibar-section-input" id="omnibar-segmented-input" value="${escH(sec.value || '')}" placeholder="${escH(sec.placeholder || '')}" autocomplete="off" spellcheck="false" oninput="OmnibarController.onFreeTextInput(this.value)" onkeydown="OmnibarController.onSectionKeyDown(event, ${idx})">
-          </div>
-        `;
-      } else {
-        // Selective combo section
-        let valDisplay = escH(sec.displayValue || sec.value || '');
-        if (sec.badgeClass) {
-          valDisplay = `<span class="${sec.badgeClass}">${valDisplay}</span>`;
-        }
-        if (sec.icon) {
-          valDisplay = `<span style="margin-right:2px;">${sec.icon}</span> ${valDisplay}`;
-        }
-
-        // Dropdown HTML if active
-        let dropdownHtml = '';
-        if (isComboOpen) {
-          if (sec.type === 'datetime') {
-            dropdownHtml = this.renderDateTimePopoverHtml(idx);
-          } else {
-            const items = sec.options || [];
-            dropdownHtml = `
-              <div class="omnibar-section-combo" id="omnibar-combo-${idx}" role="listbox">
-                ${items.map((opt, oIdx) => `
-                  <div class="omnibar-combo-item${oIdx === this.segmentedState.comboSelectedIndex ? ' selected' : ''}" onclick="event.stopPropagation(); OmnibarController.selectComboOption(${idx}, '${escH(opt.id)}')">
-                    <span>${opt.icon || '•'}</span>
-                    <span>${escH(opt.label)}</span>
-                    ${opt.meta ? `<span class="omnibar-combo-item-meta">${escH(opt.meta)}</span>` : ''}
-                  </div>
-                `).join('')}
-              </div>
-            `;
-          }
-        }
-
-        const idAttr = '';
-        const labelIdAttr = '';
-        const titleTooltip = sec.type === 'action' ? (t('omnibar.typeSelectorTooltip') || 'Select entry type') : `${sec.label}: ${sec.displayValue || sec.value || ''}`;
-
-        html += `
-          <div class="omnibar-section${isActive ? ' active' : ''}"${idAttr} data-section-index="${idx}" data-section-type="${sec.type}" onclick="OmnibarController.onSectionClick(${idx})" tabindex="0" onkeydown="OmnibarController.onSectionKeyDown(event, ${idx})" title="${escH(titleTooltip)}" role="button" aria-haspopup="listbox" aria-expanded="${isComboOpen ? 'true' : 'false'}">
-            ${sec.type !== 'action' ? `<span class="omnibar-section-label">${escH(sec.label)}:</span>` : ''}
-            <span class="omnibar-section-value"${labelIdAttr}>${valDisplay}</span>
-            <span class="omnibar-section-arrow">▾</span>
-            ${dropdownHtml}
-          </div>
-        `;
-      }
+    this._getBridge()?.setSegmentedBar?.({
+      visible: Boolean(this.segmentedState.active),
+      sections: defs,
+      activeSectionIndex: this.segmentedState.activeSectionIndex,
+      comboOpen: Boolean(this.segmentedState.comboOpen),
+      comboSectionIndex: this.segmentedState.comboSectionIndex,
+      comboSelectedIndex: this.segmentedState.comboSelectedIndex,
+      date: this.segmentedState.data.date || 'today',
+      time: this.segmentedState.data.time || '15:30',
+      calYear: this.segmentedState.calYear,
+      calMonth: this.segmentedState.calMonth
     });
-
-    segmentedBar.innerHTML = html;
-  },
-
-  renderDateTimePopoverHtml(secIndex) {
-    const data = this.segmentedState.data;
-    const year = this.segmentedState.calYear;
-    const month = this.segmentedState.calMonth;
-    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const firstDay = new Date(year, month, 1).getDay(); // 0 is Sunday
-    const startOffset = (firstDay + 6) % 7; // Convert to Mon=0
-
-    const today = new Date();
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    const tom = new Date();
-    tom.setDate(tom.getDate() + 1);
-    const tomStr = `${tom.getFullYear()}-${String(tom.getMonth() + 1).padStart(2, '0')}-${String(tom.getDate()).padStart(2, '0')}`;
-
-    let cellsHtml = '';
-    for (let i = 0; i < startOffset; i++) {
-      cellsHtml += `<div class="omnibar-cal-day" style="opacity:0.2;"></div>`;
-    }
-    for (let d = 1; d <= daysInMonth; d++) {
-      const dStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      const isToday = dStr === todayStr;
-      const isSelected = (data.date === 'today' && isToday) || (data.date === 'tomorrow' && dStr === tomStr) || data.date === dStr;
-      cellsHtml += `
-        <div class="omnibar-cal-day${isToday ? ' today' : ''}${isSelected ? ' selected' : ''}" onclick="event.stopPropagation(); OmnibarController.setDateTimeDate('${dStr}')">
-          ${d}
-        </div>
-      `;
-    }
-
-    const quickTimes = ['09:00', '10:00', '11:00', '13:00', '14:00', '15:00', '15:30', '16:00', '17:00'];
-
-    return `
-      <div class="omnibar-datetime-popover" id="omnibar-datetime-${secIndex}" onclick="event.stopPropagation()">
-        <div class="omnibar-dt-quick-dates">
-          <button type="button" class="omnibar-dt-chip${data.date === 'today' ? ' active' : ''}" onclick="event.stopPropagation(); OmnibarController.setDateTimeDate('today')">
-            📅 ${escH(t('omnibar.calToday') || 'Today')}
-          </button>
-          <button type="button" class="omnibar-dt-chip${data.date === 'tomorrow' ? ' active' : ''}" onclick="event.stopPropagation(); OmnibarController.setDateTimeDate('tomorrow')">
-            📅 ${escH(t('omnibar.calTomorrow') || 'Tomorrow')}
-          </button>
-        </div>
-
-        <div class="omnibar-dt-time-row">
-          <span class="omnibar-dt-time-label">🕒 ${escH(t('omnibar.sectionTime') || 'Time')}:</span>
-          <input type="time" id="omnibar-time-input" name="omnibar-time-input" class="omnibar-time-input" value="${escH(data.time || '15:30')}" onchange="OmnibarController.setDateTimeTime(this.value)" oninput="OmnibarController.setDateTimeTime(this.value)" title="${escA(t('omnibar.sectionTime') || 'Time')}">
-        </div>
-
-        <div class="omnibar-dt-quick-times">
-          ${quickTimes.map(qt => `
-            <button type="button" class="omnibar-dt-time-pill${data.time === qt ? ' active' : ''}" onclick="event.stopPropagation(); OmnibarController.setDateTimeTime('${qt}')">
-              ${qt}
-            </button>
-          `).join('')}
-        </div>
-
-        <div class="omnibar-cal-header" style="margin-top: 6px;">
-          <button type="button" class="omnibar-cal-btn" onclick="event.stopPropagation(); OmnibarController.changeCalMonth(-1)">‹</button>
-          <span>${monthNames[month]} ${year}</span>
-          <button type="button" class="omnibar-cal-btn" onclick="event.stopPropagation(); OmnibarController.changeCalMonth(1)">›</button>
-        </div>
-        <div class="omnibar-cal-grid">
-          <div class="omnibar-cal-day-label">Mo</div>
-          <div class="omnibar-cal-day-label">Tu</div>
-          <div class="omnibar-cal-day-label">We</div>
-          <div class="omnibar-cal-day-label">Th</div>
-          <div class="omnibar-cal-day-label">Fr</div>
-          <div class="omnibar-cal-day-label">Sa</div>
-          <div class="omnibar-cal-day-label">Su</div>
-          ${cellsHtml}
-        </div>
-      </div>
-    `;
   },
 
   setDateTimeDate(dateStr) {
@@ -1708,6 +1407,7 @@ const OmnibarController = {
 
   onFreeTextInput(value) {
     this.segmentedState.data.title = value;
+    this._getBridge()?.setSegmentedText?.(value);
     this.renderLivePreview();
   },
 
@@ -1773,27 +1473,17 @@ const OmnibarController = {
   },
 
   renderLivePreview() {
-    const resultsContainer = document.getElementById('omnibar-results');
-    const input = document.getElementById('omnibar-input');
-    if (!resultsContainer) return;
-
+    const input = typeof document !== 'undefined' ? document.getElementById('omnibar-input') : null;
     const action = this.selectedType || this.segmentedState.action || 'stash';
     if (action === 'search') {
       const q = (input?.value || '').trim();
       if (!q) {
-        resultsContainer.style.display = 'none';
-        if (typeof window !== 'undefined' && window.__secretaryOmnibarBridge && typeof window.__secretaryOmnibarBridge.hideResults === 'function') {
-          window.__secretaryOmnibarBridge.hideResults();
-        }
-        if (input) input.setAttribute('aria-expanded', 'false');
+        this._getBridge()?.hideResults?.();
       } else {
         this.performLiveSearch();
       }
       return;
     }
-
-    resultsContainer.style.display = 'block';
-    if (input) input.setAttribute('aria-expanded', 'true');
 
     const rawVal = (input ? input.value : '').trim();
     let content = rawVal;
@@ -1803,7 +1493,8 @@ const OmnibarController = {
     }
 
     const data = this.segmentedState.data;
-    let previewHtml = '';
+    const enterHint = t('omnibar.enterToCreate') || 'Press Enter to create';
+    let card = null;
 
     if (action === 'todo') {
       const prioMatch = content.match(/^(now|plan|delegate|del|later|q1|q2|q3|q4|high|medium|med|low)\s+(.+)$/i);
@@ -1831,20 +1522,15 @@ const OmnibarController = {
       const displayTitle = taskTitle || data.title || t('omnibar.placeholderTask') || 'What needs to be done?';
       const ws = data.workstream || 'General';
 
-      previewHtml = `
-        <div class="omnibar-preview-card">
-          <div class="omnibar-preview-header">
-            <span class="omnibar-preview-type">✅ ${escH(t('omnibar.previewTodo') || 'New Task')}</span>
-            <span class="badge-urgency ${qMeta.badge}">${qMeta.text}</span>
-          </div>
-          <div class="omnibar-preview-title">${escH(displayTitle)}</div>
-          <div class="omnibar-preview-meta">
-            <span class="omnibar-preview-tag">📁 ${escH(ws)}</span>
-            <span>${escH(qMeta.label)}</span>
-            <span class="omnibar-preview-kbd"><kbd>↵</kbd> ${escH(t('omnibar.enterToCreate') || 'Press Enter to create')}</span>
-          </div>
-        </div>
-      `;
+      card = {
+        typeIcon: '✅',
+        typeLabel: t('omnibar.previewTodo') || 'New Task',
+        urgencyBadge: { className: qMeta.badge, text: qMeta.text },
+        title: displayTitle,
+        metaTags: [{ icon: '📁', label: ws }],
+        metaTexts: [qMeta.label],
+        enterHint
+      };
     } else if (action === 'dec') {
       const topMatch = content.match(/^\[([^\]]+)\]\s*(.+)$/);
       let ws = data.workstream || 'General';
@@ -1864,23 +1550,16 @@ const OmnibarController = {
 
       const displayTitle = decTitle || data.title || t('omnibar.placeholderDecision') || 'Decision summary...';
       const inheritedTags = this.getMostUsedTagsForWorkstream(ws);
-      const tagsStr = inheritedTags.length > 0 ? inheritedTags.map(tg => `<span class="omnibar-preview-tag">#${escH(tg)}</span>`).join(' ') : '';
 
-      previewHtml = `
-        <div class="omnibar-preview-card">
-          <div class="omnibar-preview-header">
-            <span class="omnibar-preview-type">⚖️ ${escH(t('omnibar.previewDec') || 'Record Decision')}</span>
-            <span class="omnibar-preview-tag">${statusMeta.icon} ${escH(statusMeta.label)}</span>
-          </div>
-          <div class="omnibar-preview-title">${escH(displayTitle)}</div>
-          <div class="omnibar-preview-meta">
-            <span class="omnibar-preview-tag">📁 ${escH(ws)}</span>
-            ${tagsStr}
-            <span>→ ${escH(t('omnibar.calToday') || 'Today')}</span>
-            <span class="omnibar-preview-kbd"><kbd>↵</kbd> ${escH(t('omnibar.enterToCreate') || 'Press Enter to create')}</span>
-          </div>
-        </div>
-      `;
+      card = {
+        typeIcon: '⚖️',
+        typeLabel: t('omnibar.previewDec') || 'Record Decision',
+        headerTag: { icon: statusMeta.icon, label: statusMeta.label },
+        title: displayTitle,
+        metaTags: [{ icon: '📁', label: ws }, ...inheritedTags.map(tg => ({ label: `#${tg}` }))],
+        metaTexts: [`→ ${t('omnibar.calToday') || 'Today'}`],
+        enterHint
+      };
     } else if (action === 'block') {
       this.applyTheme();
       let blockContent = content;
@@ -1911,20 +1590,15 @@ const OmnibarController = {
       const displayTitle = blockContent || data.title || t('omnibar.placeholderBlock') || 'Event title...';
       const typeIcons = { work: '🔷', sync: '🟣', call: '🟢', prep: '🟠', personal: '🟡' };
 
-      previewHtml = `
-        <div class="omnibar-preview-card">
-          <div class="omnibar-preview-header">
-            <span class="omnibar-preview-type">📅 ${escH(t('omnibar.previewBlock') || 'Schedule Block')}</span>
-            <span class="omnibar-preview-tag">${typeIcons[data.type] || '🔷'} ${escH(data.type || 'work')}</span>
-          </div>
-          <div class="omnibar-preview-title">${escH(displayTitle)}</div>
-          <div class="omnibar-preview-meta">
-            <span class="omnibar-preview-tag">📁 ${escH(data.workstream || 'General')}</span>
-            <span>🕒 ${escH(dateStr)} · ${escH(timeStr)} (${escH(durStr)})</span>
-            <span class="omnibar-preview-kbd"><kbd>↵</kbd> ${escH(t('omnibar.enterToCreate') || 'Press Enter to create')}</span>
-          </div>
-        </div>
-      `;
+      card = {
+        typeIcon: '📅',
+        typeLabel: t('omnibar.previewBlock') || 'Schedule Block',
+        headerTag: { icon: typeIcons[data.type] || '🔷', label: data.type || 'work' },
+        title: displayTitle,
+        metaTags: [{ icon: '📁', label: data.workstream || 'General' }],
+        metaTexts: [`🕒 ${dateStr} · ${timeStr} (${durStr})`],
+        enterHint
+      };
     } else if (action === 'note') {
       this.applyTheme();
       const grpMatch = content.match(/^\[([^\]]+)\]\s*(.+)$/);
@@ -1936,82 +1610,55 @@ const OmnibarController = {
       }
       const displayTitle = noteTitle || data.title || t('omnibar.placeholderNote') || 'Note title...';
 
-      previewHtml = `
-        <div class="omnibar-preview-card">
-          <div class="omnibar-preview-header">
-            <span class="omnibar-preview-type">📝 ${escH(t('omnibar.previewNote') || 'Create Note')}</span>
-          </div>
-          <div class="omnibar-preview-title">${escH(displayTitle)}</div>
-          <div class="omnibar-preview-meta">
-            <span class="omnibar-preview-tag">📁 ${escH(data.workstream || group)}</span>
-            <span>→ ${escH(t('omnibar.calToday') || 'Today')}</span>
-            <span class="omnibar-preview-kbd"><kbd>↵</kbd> ${escH(t('omnibar.enterToCreate') || 'Press Enter to create')}</span>
-          </div>
-        </div>
-      `;
+      card = {
+        typeIcon: '📝',
+        typeLabel: t('omnibar.previewNote') || 'Create Note',
+        title: displayTitle,
+        metaTags: [{ icon: '📁', label: data.workstream || group }],
+        metaTexts: [`→ ${t('omnibar.calToday') || 'Today'}`],
+        enterHint
+      };
     } else if (action === 'call') {
       this.applyTheme();
       const timeStr = data.time || this.getSmartDefaultTime();
       const dateStr = data.date === 'today' ? (t('omnibar.calToday') || 'Today') : data.date === 'tomorrow' ? (t('omnibar.calTomorrow') || 'Tomorrow') : data.date;
       const displayTitle = content || data.title || t('omnibar.placeholderCall') || 'Subject or participant...';
-      previewHtml = `
-        <div class="omnibar-preview-card">
-          <div class="omnibar-preview-header">
-            <span class="omnibar-preview-type">📞 ${escH(t('omnibar.previewCall') || 'Call & Note')}</span>
-          </div>
-          <div class="omnibar-preview-title">${escH(displayTitle)}</div>
-          <div class="omnibar-preview-meta">
-            <span class="omnibar-preview-tag">👤 ${escH(data.colleague || 'Team')}</span>
-            <span class="omnibar-preview-tag">📁 ${escH(data.workstream || 'General')}</span>
-            <span>🕒 ${escH(dateStr)} · ${escH(timeStr)}</span>
-            <span class="omnibar-preview-kbd"><kbd>↵</kbd> ${escH(t('omnibar.enterToCreate') || 'Press Enter to create')}</span>
-          </div>
-        </div>
-      `;
+
+      card = {
+        typeIcon: '📞',
+        typeLabel: t('omnibar.previewCall') || 'Call & Note',
+        title: displayTitle,
+        metaTags: [
+          { icon: '👤', label: data.colleague || 'Team' },
+          { icon: '📁', label: data.workstream || 'General' }
+        ],
+        metaTexts: [`🕒 ${dateStr} · ${timeStr}`],
+        enterHint
+      };
     } else {
       // Default: stash
       this.applyTheme();
       const displayTitle = content || data.title || t('omnibar.placeholderStash') || 'Capture quick thought into stash...';
-      previewHtml = `
-        <div class="omnibar-preview-card">
-          <div class="omnibar-preview-header">
-            <span class="omnibar-preview-type">📥 ${escH(t('omnibar.labelStash') || 'Stash')}</span>
-          </div>
-          <div class="omnibar-preview-title">${escH(displayTitle)}</div>
-          <div class="omnibar-preview-meta">
-            <span class="omnibar-preview-kbd"><kbd>↵</kbd> ${escH(t('omnibar.enterToCreate') || 'Press Enter to create')}</span>
-          </div>
-        </div>
-      `;
+      card = {
+        typeIcon: '📥',
+        typeLabel: t('omnibar.labelStash') || 'Stash',
+        title: displayTitle,
+        enterHint
+      };
     }
 
-    this._setResultsPreviewHtml(resultsContainer, previewHtml);
-  },
-
-  _setResultsPreviewHtml(resultsContainer, html) {
-    if (typeof window !== 'undefined' && window.__secretaryOmnibarBridge && typeof window.__secretaryOmnibarBridge.renderPreviewHtml === 'function') {
-      window.__secretaryOmnibarBridge.renderPreviewHtml(html);
-      return;
+    if (card) {
+      this._getBridge()?.renderPreviewCard?.(card);
     }
-    if (resultsContainer) resultsContainer.innerHTML = html;
   },
 
   renderRawCommandLivePreview(cmdMatch, query) {
-    const resultsContainer = document.getElementById('omnibar-results');
-    const input = document.getElementById('omnibar-input');
-    const container = document.getElementById('omnibar-container');
-    if (!resultsContainer || !cmdMatch) return;
+    if (!cmdMatch) return;
 
     const rest = query.substring(cmdMatch.cmdLen).trim();
     const type = cmdMatch.type;
-
-    if (container) {
-      container.classList.remove('theme-decision', 'theme-todo', 'theme-block', 'theme-note', 'theme-call');
-      container.removeAttribute('data-urgency');
-    }
-
-    resultsContainer.style.display = 'block';
-    if (input) input.setAttribute('aria-expanded', 'true');
+    const enterHint = t('omnibar.enterToCreate') || 'Press Enter to create';
+    const bridge = this._getBridge();
 
     if (type === 'todo') {
       const match = rest.match(/^(now|plan|delegate|del|later|q1|q2|q3|q4|high|medium|med|low)\s+(.+)$/i);
@@ -2025,10 +1672,7 @@ const OmnibarController = {
         else if (['later', 'q4'].includes(rawTag)) pKey = 'later';
         taskTitle = match[2].trim();
       }
-      if (container) {
-        container.classList.add('theme-todo');
-        container.setAttribute('data-urgency', pKey);
-      }
+      bridge?.syncShell?.({ theme: 'theme-todo', urgency: pKey });
       const fallbackPlanRaw = { label: t('omnibar.tokenPlan'), badge: 'badge-plan', text: 'PLAN' };
       const qMeta = {
         now: { label: t('omnibar.tokenNow') || 'Do Now (Urgent & Important)', badge: 'badge-now', text: 'NOW' },
@@ -2037,72 +1681,49 @@ const OmnibarController = {
         later: { label: t('omnibar.tokenLater') || 'Later (Low priority)', badge: 'badge-later', text: 'LATER' }
       }[pKey] || fallbackPlanRaw;
 
-      this._setResultsPreviewHtml(resultsContainer, `
-        <div class="omnibar-preview-card">
-          <div class="omnibar-preview-header">
-            <span class="omnibar-preview-type">✅ ${escH(t('omnibar.previewTodo') || 'New Task')}</span>
-            <span class="badge-urgency ${qMeta.badge}">${qMeta.text}</span>
-          </div>
-          <div class="omnibar-preview-title">${escH(taskTitle || t('omnibar.placeholderTask') || 'What needs to be done?')}</div>
-          <div class="omnibar-preview-meta">
-            <span>${escH(qMeta.label)}</span>
-            <span class="omnibar-preview-kbd"><kbd>↵</kbd> ${escH(t('omnibar.enterToCreate') || 'Press Enter to create')}</span>
-          </div>
-        </div>
-      `);
+      bridge?.renderPreviewCard?.({
+        typeIcon: '✅',
+        typeLabel: t('omnibar.previewTodo') || 'New Task',
+        urgencyBadge: { className: qMeta.badge, text: qMeta.text },
+        title: taskTitle || t('omnibar.placeholderTask') || 'What needs to be done?',
+        metaTexts: [qMeta.label],
+        enterHint
+      });
     } else if (type === 'dec') {
-      if (container) container.classList.add('theme-decision');
-      this._setResultsPreviewHtml(resultsContainer, `
-        <div class="omnibar-preview-card">
-          <div class="omnibar-preview-header">
-            <span class="omnibar-preview-type">⚖️ ${escH(t('omnibar.previewDec') || 'Record Decision')}</span>
-          </div>
-          <div class="omnibar-preview-title">${escH(rest || t('omnibar.placeholderDecision') || 'Decision summary...')}</div>
-          <div class="omnibar-preview-meta">
-            <span>→ ${escH(t('omnibar.calToday') || 'Today')}</span>
-            <span class="omnibar-preview-kbd"><kbd>↵</kbd> ${escH(t('omnibar.enterToCreate') || 'Press Enter to create')}</span>
-          </div>
-        </div>
-      `);
+      bridge?.syncShell?.({ theme: 'theme-decision', urgency: null });
+      bridge?.renderPreviewCard?.({
+        typeIcon: '⚖️',
+        typeLabel: t('omnibar.previewDec') || 'Record Decision',
+        title: rest || t('omnibar.placeholderDecision') || 'Decision summary...',
+        metaTexts: [`→ ${t('omnibar.calToday') || 'Today'}`],
+        enterHint
+      });
     } else if (type === 'block') {
-      if (container) container.classList.add('theme-block');
-      this._setResultsPreviewHtml(resultsContainer, `
-        <div class="omnibar-preview-card">
-          <div class="omnibar-preview-header">
-            <span class="omnibar-preview-type">📅 ${escH(t('omnibar.previewBlock') || 'Schedule Block')}</span>
-          </div>
-          <div class="omnibar-preview-title">${escH(rest || t('omnibar.placeholderBlock') || 'Event title...')}</div>
-          <div class="omnibar-preview-meta">
-            <span class="omnibar-preview-kbd"><kbd>↵</kbd> ${escH(t('omnibar.enterToCreate') || 'Press Enter to create')}</span>
-          </div>
-        </div>
-      `);
+      bridge?.syncShell?.({ theme: 'theme-block', urgency: null });
+      bridge?.renderPreviewCard?.({
+        typeIcon: '📅',
+        typeLabel: t('omnibar.previewBlock') || 'Schedule Block',
+        title: rest || t('omnibar.placeholderBlock') || 'Event title...',
+        enterHint
+      });
     } else if (type === 'note') {
-      if (container) container.classList.add('theme-note');
-      this._setResultsPreviewHtml(resultsContainer, `
-        <div class="omnibar-preview-card">
-          <div class="omnibar-preview-header">
-            <span class="omnibar-preview-type">📝 ${escH(t('omnibar.previewNote') || 'Create Note')}</span>
-          </div>
-          <div class="omnibar-preview-title">${escH(rest || t('omnibar.placeholderNote') || 'Note title...')}</div>
-          <div class="omnibar-preview-meta">
-            <span class="omnibar-preview-kbd"><kbd>↵</kbd> ${escH(t('omnibar.enterToCreate') || 'Press Enter to create')}</span>
-          </div>
-        </div>
-      `);
+      bridge?.syncShell?.({ theme: 'theme-note', urgency: null });
+      bridge?.renderPreviewCard?.({
+        typeIcon: '📝',
+        typeLabel: t('omnibar.previewNote') || 'Create Note',
+        title: rest || t('omnibar.placeholderNote') || 'Note title...',
+        enterHint
+      });
     } else if (type === 'call') {
-      if (container) container.classList.add('theme-call');
-      this._setResultsPreviewHtml(resultsContainer, `
-        <div class="omnibar-preview-card">
-          <div class="omnibar-preview-header">
-            <span class="omnibar-preview-type">📞 ${escH(t('omnibar.previewCall') || 'Call & Note')}</span>
-          </div>
-          <div class="omnibar-preview-title">${escH(rest || t('omnibar.placeholderCall') || 'Subject or participant...')}</div>
-          <div class="omnibar-preview-meta">
-            <span class="omnibar-preview-kbd"><kbd>↵</kbd> ${escH(t('omnibar.enterToCreate') || 'Press Enter to create')}</span>
-          </div>
-        </div>
-      `);
+      bridge?.syncShell?.({ theme: 'theme-call', urgency: null });
+      bridge?.renderPreviewCard?.({
+        typeIcon: '📞',
+        typeLabel: t('omnibar.previewCall') || 'Call & Note',
+        title: rest || t('omnibar.placeholderCall') || 'Subject or participant...',
+        enterHint
+      });
+    } else {
+      bridge?.syncShell?.({ theme: '', urgency: null });
     }
   },
 
@@ -2192,9 +1813,8 @@ const OmnibarController = {
   },
 
   updateGhostSuggestion() {
-    const input = document.getElementById('omnibar-input');
-    const ghostLayer = document.getElementById('omnibar-ghost-layer');
-    if (!input || !ghostLayer) return;
+    const input = typeof document !== 'undefined' ? document.getElementById('omnibar-input') : null;
+    if (!input) return;
 
     const val = input.value;
     if (!val) {
@@ -2205,7 +1825,7 @@ const OmnibarController = {
 
     const info = this.getGhostSuggestionInfo(val);
     if (info && info.ghostSuffix) {
-      ghostLayer.innerHTML = `<span class="omnibar-ghost-prefix">${escH(val)}</span><span class="omnibar-ghost-suggestion">${escH(info.ghostSuffix)}</span><span class="omnibar-ghost-tab-hint">Tab ⇥</span>`;
+      this._getBridge()?.setGhost?.({ prefix: val, suffix: info.ghostSuffix });
     } else {
       this.clearGhostSuggestion();
     }
@@ -2215,37 +1835,17 @@ const OmnibarController = {
   },
 
   clearGhostSuggestion() {
-    const ghostLayer = document.getElementById('omnibar-ghost-layer');
-    if (ghostLayer) ghostLayer.innerHTML = '';
+    this._getBridge()?.setGhost?.(null);
     this.clearParamIndicator();
   },
 
-  measureTextWidth(text) {
-    let measurer = this._paramMeasurerEl;
-    if (!measurer) {
-      measurer = document.createElement('span');
-      measurer.className = 'omnibar-param-measure';
-      const area = document.getElementById('omnibar-input-area');
-      if (area) {
-        area.appendChild(measurer);
-      } else {
-        document.body.appendChild(measurer);
-      }
-      this._paramMeasurerEl = measurer;
-    }
-    measurer.textContent = text;
-    return measurer.getBoundingClientRect().width;
-  },
-
   updateParamIndicator() {
-    const input = document.getElementById('omnibar-input');
-    const indicator = document.getElementById('omnibar-param-indicator');
-    if (!input || !indicator) return;
+    const input = typeof document !== 'undefined' ? document.getElementById('omnibar-input') : null;
+    if (!input) return;
 
     const val = input.value;
     if (!val || !val.startsWith('/')) {
-      indicator.innerHTML = '';
-      indicator.classList.remove('active');
+      this._getBridge()?.setParamBadges?.([]);
       return;
     }
 
@@ -2253,31 +1853,22 @@ const OmnibarController = {
     const params = this.getParamBreakdown(val, cursorPos);
 
     if (!params || params.length === 0) {
-      indicator.innerHTML = '';
-      indicator.classList.remove('active');
+      this._getBridge()?.setParamBadges?.([]);
       return;
     }
 
-    indicator.classList.add('active');
-
-    let html = '';
-    params.forEach(p => {
-      const activeClass = p.isActive ? ' is-active' : (p.isFilled ? ' is-filled' : '');
-      const titleText = p.title || p.label || '';
-      const labelText = escH(p.label);
-
-      html += `<span class="omnibar-param-badge${activeClass}" title="${escH(titleText)}">${labelText}</span>`;
-    });
-
-    indicator.innerHTML = html;
+    this._getBridge()?.setParamBadges?.(
+      params.map(p => ({
+        label: String(p.label || ''),
+        title: String(p.title || p.label || ''),
+        isActive: Boolean(p.isActive),
+        isFilled: Boolean(p.isFilled)
+      }))
+    );
   },
 
   clearParamIndicator() {
-    const indicator = document.getElementById('omnibar-param-indicator');
-    if (indicator) {
-      indicator.innerHTML = '';
-      indicator.classList.remove('active');
-    }
+    this._getBridge()?.setParamBadges?.([]);
   },
 
   getParamBreakdown(val, cursorPos) {

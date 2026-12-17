@@ -1474,54 +1474,7 @@ function onTeamGroupTabContextMenu(e, groupId) {
         },
       ],
     });
-    return;
   }
-
-  const menu = document.createElement('div');
-  menu.className = 'note-card-context-menu collab-card-context-menu';
-  menu.style.position = 'absolute';
-  menu.style.top = `${e.pageY}px`;
-  menu.style.left = `${e.pageX}px`;
-  menu.style.zIndex = 2100;
-
-  const makeBtn = (text, fn, danger = false) => {
-    const btn = document.createElement('button');
-    btn.className = `ctx-btn${danger ? ' danger' : ''}`;
-    btn.textContent = text;
-    btn.addEventListener('click', ev => {
-      ev.stopPropagation();
-      try { fn(); } catch (err) { console.warn(err); }
-      menu.remove();
-      registerContextMenuCloser(null);
-    });
-    return btn;
-  };
-
-  menu.appendChild(makeBtn(t('team.renameGroup'), () => {
-    teamGroupInputMode = `rename:${group.id}`;
-    teamGroupInputValue = group.name;
-    renderTeamPanel();
-  }));
-  menu.appendChild(makeBtn(t('team.hideGroup'), () => {
-    setTeamGroupHidden(group.id, true);
-    renderTeamPanel();
-  }));
-  menu.appendChild(makeBtn(t('team.deleteGroup'), async () => {
-    if (!await showConfirmDialog(t('team.confirmDeleteGroup', { name: group.name }), { isDanger: true })) return;
-    deleteTeamGroup(group.id);
-    renderTeamPanel();
-  }, true));
-
-  document.body.appendChild(menu);
-  setTimeout(() => {
-    const closer = ev => {
-      if (!menu.contains(ev.target)) {
-        menu.remove();
-        registerContextMenuCloser(null);
-      }
-    };
-    registerContextMenuCloser(closer);
-  }, 0);
 }
 
 function highlightTextMatch(text, query) {
@@ -1895,81 +1848,7 @@ function showTeamAssignDialog(colleagueName) {
       });
       return;
     }
-
-    // Modal Body with modern styling
-    const body = document.createElement('div');
-    body.style.cssText = 'display:flex; flex-direction:column; gap:16px; padding:4px 0;';
-
-    // Colleague Card Header
-    const colCard = document.createElement('div');
-    colCard.style.cssText = 'display:flex; align-items:center; gap:12px; padding:10px 14px; background:var(--card-bg-alt); border:1px solid var(--card-border); border-radius:8px;';
-    colCard.innerHTML = `
-      <span class="swatch" style="background:${color.bg}; color:${color.text}; width:40px; height:40px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:1.1rem; flex-shrink:0;">${cleanName.slice(0, 2).toUpperCase()}</span>
-      <div style="flex:1; min-width:0;">
-        <div style="font-weight:700; font-size:1rem; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escH(cleanName)}</div>
-        <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">
-          <span>${escH(t('team.teamRole') || 'Team')}: </span>
-          <span style="font-weight:600; color:var(--accent);">${escH(getTeamDisplayName(currentTeamId) || t('team.otherColleagues') || 'Other')}</span>
-        </div>
-      </div>
-    `;
-    body.appendChild(colCard);
-
-    // Team selection label
-    const label = document.createElement('div');
-    label.style.cssText = 'font-size:0.75rem; font-weight:700; text-transform:uppercase; color:var(--text-muted); display:block; margin-bottom:-8px;';
-    label.textContent = t('team.teamRole') || 'Team / Équipe';
-    body.appendChild(label);
-
-    // Selected Team Preview Card
-    const previewBox = document.createElement('div');
-    previewBox.style.cssText = 'padding:10px 14px; background:var(--card-bg); border:1px solid var(--card-border); border-radius:8px; font-size:0.82rem; line-height:1.4; display:flex; flex-direction:column; gap:4px;';
-
-    const updatePreview = (teamId) => {
-      const { teamName, memberCount, bossLabel, hasBoss } = _getTeamAssignPreviewInfo(teamId);
-      previewBox.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-weight:700; color:var(--text); font-size:0.88rem;">👥 ${escH(teamName)}</span>
-          <span style="font-size:0.75rem; color:var(--text-muted); background:var(--card-bg-alt); padding:2px 6px; border-radius:4px;">${memberCount} member${memberCount !== 1 ? 's' : ''}</span>
-        </div>
-        <div style="font-size:0.78rem; color:var(--text-muted); display:flex; align-items:center; gap:4px;">
-          <span>👑 ${escH(t('team.bossPrefix', { name: '' }) || 'Boss: ')}</span>
-          <span style="font-weight:600; color:${hasBoss ? 'var(--text)' : 'var(--text-muted)'};">${escH(hasBoss ? bossLabel : (t('team.noLeaderAssigned') || 'No leader assigned'))}</span>
-        </div>
-      `;
-    };
-
-    let selectedTeamId = currentTeamId;
-
-    const combobox = _mountTeamAssignCombobox(null, currentTeamId, (newId) => {
-      selectedTeamId = newId;
-      updatePreview(newId);
-    });
-
-    body.appendChild(combobox);
-    body.appendChild(previewBox);
-    updatePreview(currentTeamId);
-
-    const modalResult = await showCustomModal({
-      title: t('team.assignToTeamTitle', { name: cleanName }) || `Assign ${cleanName} to a team`,
-      body,
-      width: '380px',
-      actions: [
-        { label: window.t('editor.cancel') || 'Cancel', title: window.t('common.cancelTooltip') || 'Cancel', value: false },
-        {
-          label: window.t('todo.save') || 'Save',
-          title: window.t('common.saveTooltip') || 'Save',
-          isPrimary: true,
-          onClick: async () => {
-            await _applyTeamAssignment(targetId, selectedTeamId);
-            combobox.destroy();
-            return true;
-          }
-        }
-      ]
-    });
-    combobox.destroy();
-    resolve(modalResult);
+    resolve(false);
   });
 }
 
@@ -2004,590 +1883,115 @@ function onCollaboratorCardContextMenu(e, name) {
       if (el.id !== 'collab-card-context-menu') el.remove();
     });
 
+    const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+    if (!overlaysBridge || typeof overlaysBridge.openContextMenu !== 'function') return;
+
     const { visibleGroups, deleteViewOnlyAction } = _buildCollaboratorCardContextActions(name);
 
-    const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
-    if (overlaysBridge && typeof overlaysBridge.openContextMenu === 'function') {
-      const items = [
-        {
-          kind: 'action',
-          id: 'collab-rename',
-          label: t('team.renameCollaborator'),
-          tooltip: t('team.renameCollaboratorPrompt', { name }) || t('team.renameCollaborator'),
-          onSelect: async () => { await window.renameCollaboratorGlobal(name); },
-        },
-        {
-          kind: 'action',
-          id: 'collab-merge',
-          label: t('team.mergeColleague') || 'Merge colleague...',
-          tooltip: t('team.mergeColleagueTooltip') || t('team.mergeColleague') || 'Merge colleague',
-          onSelect: async () => { await window.mergeColleagueGlobal(name); },
-        },
-        {
-          kind: 'action',
-          id: 'collab-assign-team',
-          label: t('team.assignToTeamAction') || 'Assign to team...',
-          tooltip: t('team.assignToTeamTitle', { name }) || t('team.assignToTeamAction') || 'Assign to team',
-          onSelect: async () => { await showTeamAssignDialog(name); },
-        },
-        isCollaboratorHidden(name)
-          ? {
-              kind: 'action',
-              id: 'collab-unhide',
-              label: t('team.unhideCollaborator'),
-              tooltip: t('team.unhideCollaborator'),
-              onSelect: () => {
-                unhideCollaborator(name);
-                renderTeamPanel();
-              },
-            }
-          : {
-              kind: 'action',
-              id: 'collab-hide',
-              label: t('team.hideCollaborator'),
-              tooltip: t('team.hideCollaborator'),
-              onSelect: () => {
-                hideCollaborator(name);
-                toast(t('team.hiddenCollaboratorToast', { name }));
-                renderTeamPanel();
-              },
-            },
-        {
-          kind: 'action',
-          id: 'collab-remove-view',
-          label: t('team.deleteCollaboratorViewOnly'),
-          tooltip: t('team.confirmDeleteCollaboratorsViewOnly') || t('team.deleteCollaboratorViewOnly'),
-          danger: true,
-          onSelect: deleteViewOnlyAction,
-        },
-        {
-          kind: 'action',
-          id: 'collab-delete-entirely',
-          label: t('team.deleteColleagueEntirely') || 'Delete colleague entirely',
-          tooltip: t('team.deleteColleagueEntirelyConfirm', { name }) || t('team.deleteColleagueEntirely'),
-          danger: true,
-          onSelect: async () => {
-            await window.deleteColleagueEntirelyGlobal(name);
-          },
-        },
-      ];
-
-      if (visibleGroups.length > 0) {
-        items.push({ kind: 'separator', id: 'collab-groups-sep' });
-        items.push({ kind: 'label', id: 'collab-groups-label', text: t('team.addToGroup') });
-        visibleGroups.forEach(group => {
-          const inGroup = isCollaboratorInGroup(name, group.id);
-          items.push({
+    const items = [
+      {
+        kind: 'action',
+        id: 'collab-rename',
+        label: t('team.renameCollaborator'),
+        tooltip: t('team.renameCollaboratorPrompt', { name }) || t('team.renameCollaborator'),
+        onSelect: async () => { await window.renameCollaboratorGlobal(name); },
+      },
+      {
+        kind: 'action',
+        id: 'collab-merge',
+        label: t('team.mergeColleague') || 'Merge colleague...',
+        tooltip: t('team.mergeColleagueTooltip') || t('team.mergeColleague') || 'Merge colleague',
+        onSelect: async () => { await window.mergeColleagueGlobal(name); },
+      },
+      {
+        kind: 'action',
+        id: 'collab-assign-team',
+        label: t('team.assignToTeamAction') || 'Assign to team...',
+        tooltip: t('team.assignToTeamTitle', { name }) || t('team.assignToTeamAction') || 'Assign to team',
+        onSelect: async () => { await showTeamAssignDialog(name); },
+      },
+      isCollaboratorHidden(name)
+        ? {
             kind: 'action',
-            id: `collab-group-${group.id}`,
-            label: group.name,
-            tooltip: t('team.addToGroup'),
-            checked: inGroup,
+            id: 'collab-unhide',
+            label: t('team.unhideCollaborator'),
+            tooltip: t('team.unhideCollaborator'),
             onSelect: () => {
-              if (!inGroup) addCollaboratorToGroup(name, group.id);
+              unhideCollaborator(name);
               renderTeamPanel();
             },
-          });
-        });
-      }
+          }
+        : {
+            kind: 'action',
+            id: 'collab-hide',
+            label: t('team.hideCollaborator'),
+            tooltip: t('team.hideCollaborator'),
+            onSelect: () => {
+              hideCollaborator(name);
+              toast(t('team.hiddenCollaboratorToast', { name }));
+              renderTeamPanel();
+            },
+          },
+      {
+        kind: 'action',
+        id: 'collab-remove-view',
+        label: t('team.deleteCollaboratorViewOnly'),
+        tooltip: t('team.confirmDeleteCollaboratorsViewOnly') || t('team.deleteCollaboratorViewOnly'),
+        danger: true,
+        onSelect: deleteViewOnlyAction,
+      },
+      {
+        kind: 'action',
+        id: 'collab-delete-entirely',
+        label: t('team.deleteColleagueEntirely') || 'Delete colleague entirely',
+        tooltip: t('team.deleteColleagueEntirelyConfirm', { name }) || t('team.deleteColleagueEntirely'),
+        danger: true,
+        onSelect: async () => {
+          await window.deleteColleagueEntirelyGlobal(name);
+        },
+      },
+    ];
 
-      if (activeTeamGroupTab !== '__all__' && isCollaboratorInGroup(name, activeTeamGroupTab)) {
+    if (visibleGroups.length > 0) {
+      items.push({ kind: 'separator', id: 'collab-groups-sep' });
+      items.push({ kind: 'label', id: 'collab-groups-label', text: t('team.addToGroup') });
+      visibleGroups.forEach(group => {
+        const inGroup = isCollaboratorInGroup(name, group.id);
         items.push({
           kind: 'action',
-          id: 'collab-remove-current-group',
-          label: t('team.removeFromCurrentGroup'),
-          tooltip: t('team.removeFromCurrentGroup'),
+          id: `collab-group-${group.id}`,
+          label: group.name,
+          tooltip: t('team.addToGroup'),
+          checked: inGroup,
           onSelect: () => {
-            removeCollaboratorFromGroup(name, activeTeamGroupTab);
+            if (!inGroup) addCollaboratorToGroup(name, group.id);
             renderTeamPanel();
           },
         });
-      }
-
-      overlaysBridge.openContextMenu({
-        anchorX: e.clientX ?? e.pageX ?? 0,
-        anchorY: e.clientY ?? e.pageY ?? 0,
-        items,
-      });
-      return;
-    }
-
-    const menu = document.createElement('div');
-    menu.className = 'note-card-context-menu collab-card-context-menu';
-    menu.style.position = 'absolute';
-    menu.style.top = `${e.pageY}px`;
-    menu.style.left = `${e.pageX}px`;
-    menu.style.zIndex = 2100;
-
-    const makeBtn = (text, fn, danger = false) => {
-      const btn = document.createElement('button');
-      btn.className = `ctx-btn${danger ? ' danger' : ''}`;
-      btn.textContent = text;
-      btn.addEventListener('click', async ev => {
-        ev.stopPropagation();
-        try { await fn(); } catch (err) { console.warn(err); }
-        menu.remove();
-        registerContextMenuCloser(null);
-      });
-      return btn;
-    };
-
-    menu.appendChild(makeBtn(t('team.renameCollaborator'), async () => { await window.renameCollaboratorGlobal(name); }));
-    menu.appendChild(makeBtn(t('team.mergeColleague') || 'Merge colleague...', async () => { await window.mergeColleagueGlobal(name); }));
-    menu.appendChild(makeBtn(t('team.assignToTeamAction') || "Assign to team...", async () => { await showTeamAssignDialog(name); }));
-    if (isCollaboratorHidden(name)) {
-      menu.appendChild(makeBtn(t('team.unhideCollaborator'), async () => {
-        unhideCollaborator(name);
-        renderTeamPanel();
-      }));
-    } else {
-      menu.appendChild(makeBtn(t('team.hideCollaborator'), async () => {
-        hideCollaborator(name);
-        toast(t('team.hiddenCollaboratorToast', { name }));
-        renderTeamPanel();
-      }));
-    }
-
-    menu.appendChild(makeBtn(t('team.deleteCollaboratorViewOnly'), deleteViewOnlyAction, true));
-
-    menu.appendChild(makeBtn(t('team.deleteColleagueEntirely') || 'Delete colleague entirely', async () => {
-      await window.deleteColleagueEntirelyGlobal(name);
-    }, true));
-
-    if (visibleGroups.length > 0) {
-      const sep = document.createElement('div');
-      sep.style.cssText = 'height:1px;background:var(--card-border);margin:4px 0;';
-      menu.appendChild(sep);
-
-      const label = document.createElement('div');
-      label.style.cssText = 'font-size:0.7rem;color:var(--text-muted);padding:3px 8px;text-transform:uppercase;letter-spacing:.05em;';
-      label.textContent = t('team.addToGroup');
-      menu.appendChild(label);
-
-      visibleGroups.forEach(group => {
-        const inGroup = isCollaboratorInGroup(name, group.id);
-        menu.appendChild(makeBtn(`${inGroup ? '✓ ' : ''}${group.name}`, async () => {
-          if (!inGroup) addCollaboratorToGroup(name, group.id);
-          renderTeamPanel();
-        }));
       });
     }
 
     if (activeTeamGroupTab !== '__all__' && isCollaboratorInGroup(name, activeTeamGroupTab)) {
-      menu.appendChild(makeBtn(t('team.removeFromCurrentGroup'), async () => {
-        removeCollaboratorFromGroup(name, activeTeamGroupTab);
-        renderTeamPanel();
-      }));
+      items.push({
+        kind: 'action',
+        id: 'collab-remove-current-group',
+        label: t('team.removeFromCurrentGroup'),
+        tooltip: t('team.removeFromCurrentGroup'),
+        onSelect: () => {
+          removeCollaboratorFromGroup(name, activeTeamGroupTab);
+          renderTeamPanel();
+        },
+      });
     }
 
-    document.body.appendChild(menu);
-    setTimeout(() => {
-      const closer = ev => {
-        if (!menu.contains(ev.target)) {
-          menu.remove();
-          registerContextMenuCloser(null);
-        }
-      };
-      registerContextMenuCloser(closer);
-    }, 0);
+    overlaysBridge.openContextMenu({
+      anchorX: e.clientX ?? e.pageX ?? 0,
+      anchorY: e.clientY ?? e.pageY ?? 0,
+      items,
+    });
   } catch (err) {
     console.warn('Collaborator context menu failed', err);
   }
-}
-
-function renderCollaboratorManagerSidebar(parent, allNames, visibleNames, hiddenNames) {
-  const sidebar = document.createElement('aside');
-  sidebar.className = 'collab-manager-sidebar collapsible-sidebar';
-
-  const paneHeader = document.createElement('div');
-  paneHeader.className = 'collab-sidebar-toggle-header';
-  paneHeader.title = teamManagerPaneOpen ? (t('common.collapseSidebar') || 'Click to collapse sidebar') : (t('common.expandSidebar') || 'Click to expand sidebar');
-  paneHeader.addEventListener('click', (e) => {
-    e.stopPropagation();
-    toggleTeamManagerPane();
-  });
-
-  const paneHeaderLabel = document.createElement('span');
-  paneHeaderLabel.className = 'collab-sidebar-toggle-label';
-  paneHeaderLabel.textContent = t('team.optionsPanel');
-
-  const paneHeaderChevron = document.createElement('span');
-  paneHeaderChevron.className = 'collab-sidebar-toggle-chevron';
-  paneHeaderChevron.textContent = teamManagerPaneOpen ? '‹' : '›';
-
-  paneHeader.appendChild(paneHeaderLabel);
-  paneHeader.appendChild(paneHeaderChevron);
-  sidebar.appendChild(paneHeader);
-
-  if (!teamManagerPaneOpen) {
-    sidebar.classList.add('collapsed');
-    sidebar.title = t('common.expandSidebar') || 'Click to expand sidebar';
-    sidebar.addEventListener('click', () => {
-      if (!teamManagerPaneOpen) toggleTeamManagerPane();
-    });
-    parent.appendChild(sidebar);
-    return;
-  }
-
-  const paneTabs = document.createElement('div');
-  paneTabs.className = 'md-tabs planner-pane-tabs dual';
-  paneTabs.style.marginBottom = '0.35rem';
-
-  const collabTabBtn = document.createElement('button');
-  collabTabBtn.className = `md-tab planner-pane-tab-btn${activeTeamManagerTab === 'collaborators' ? ' active' : ''}`;
-  collabTabBtn.textContent = t('team.collaboratorsLabel');
-  collabTabBtn.addEventListener('click', () => {
-    activeTeamManagerTab = 'collaborators';
-    renderTeamPanel();
-  });
-
-  const teamsTabBtn = document.createElement('button');
-  teamsTabBtn.className = `md-tab planner-pane-tab-btn${activeTeamManagerTab === 'teams' ? ' active' : ''}`;
-  teamsTabBtn.textContent = t('team.teamsLabel');
-  teamsTabBtn.addEventListener('click', () => {
-    activeTeamManagerTab = 'teams';
-    renderTeamPanel();
-  });
-
-  paneTabs.appendChild(collabTabBtn);
-  paneTabs.appendChild(teamsTabBtn);
-  sidebar.appendChild(paneTabs);
-
-  if (activeTeamManagerTab === 'teams') {
-    const teamsState = getTeamGroupsState();
-    const title = document.createElement('div');
-    title.className = 'collab-manager-title';
-    title.textContent = t('team.teamsLabel');
-    sidebar.appendChild(title);
-
-    const helper = document.createElement('div');
-    helper.className = 'collab-manager-helper';
-    helper.textContent = t('team.teamManagerHelper');
-    sidebar.appendChild(helper);
-
-    const createRow = document.createElement('div');
-    createRow.className = 'team-group-create-row';
-    const input = document.createElement('input');
-    input.className = 'collab-search-input';
-    input.placeholder = t('team.newGroupPlaceholder');
-    const addBtn = document.createElement('button');
-    addBtn.className = 'btn btn-primary';
-    addBtn.textContent = t('team.addGroup');
-    addBtn.addEventListener('click', () => {
-      const result = createTeamGroup(input.value);
-      if (!result.ok) {
-        toast(result.reason === 'duplicate' ? t('team.groupDuplicate') : t('team.groupNameRequired'), true);
-        return;
-      }
-      renderTeamPanel();
-    });
-    createRow.appendChild(input);
-    createRow.appendChild(addBtn);
-    sidebar.appendChild(createRow);
-
-    const list = document.createElement('div');
-    list.className = 'team-group-manager-list';
-
-    teamsState.groups.forEach(group => {
-      const row = document.createElement('div');
-      row.className = 'team-group-manager-row';
-      row.draggable = true;
-      row.dataset.groupId = group.id;
-      row.addEventListener('dragstart', ev => {
-        teamGroupManagerDragId = group.id;
-        ev.dataTransfer.effectAllowed = 'move';
-        ev.dataTransfer.setData('text/plain', JSON.stringify({ type: 'team-group-order', groupId: group.id }));
-      });
-      row.addEventListener('dragend', () => {
-        teamGroupManagerDragId = null;
-      });
-      row.addEventListener('dragover', ev => {
-        ev.preventDefault();
-      });
-      row.addEventListener('drop', ev => {
-        ev.preventDefault();
-        if (!teamGroupManagerDragId || teamGroupManagerDragId === group.id) return;
-        moveTeamGroupBefore(teamGroupManagerDragId, group.id);
-        renderTeamPanel();
-      });
-
-      const nameEl = document.createElement('span');
-      nameEl.className = 'team-group-manager-name';
-      nameEl.textContent = `${group.name} (${group.members.length})`;
-      row.appendChild(nameEl);
-
-      const actions = document.createElement('div');
-      actions.className = 'team-group-manager-actions';
-
-      const renameBtn = document.createElement('button');
-      renameBtn.className = 'btn';
-      renameBtn.textContent = t('team.renameGroup');
-      renameBtn.addEventListener('click', () => {
-        teamGroupInputMode = `rename:${group.id}`;
-        teamGroupInputValue = group.name;
-        activeTeamGroupTab = group.hidden ? '__all__' : group.id;
-        renderTeamPanel();
-      });
-      actions.appendChild(renameBtn);
-
-      const hideBtn = document.createElement('button');
-      hideBtn.className = 'btn';
-      hideBtn.textContent = group.hidden ? t('team.unhideGroup') : t('team.hideGroup');
-      hideBtn.addEventListener('click', () => {
-        setTeamGroupHidden(group.id, !group.hidden);
-        renderTeamPanel();
-      });
-      actions.appendChild(hideBtn);
-
-      const deleteBtn = document.createElement('button');
-      deleteBtn.className = 'btn btn-danger';
-      deleteBtn.textContent = t('team.deleteGroup');
-      deleteBtn.addEventListener('click', async () => {
-        if (!await showConfirmDialog(t('team.confirmDeleteGroup', { name: group.name }), { isDanger: true })) return;
-        deleteTeamGroup(group.id);
-        renderTeamPanel();
-      });
-      actions.appendChild(deleteBtn);
-
-      row.appendChild(actions);
-      list.appendChild(row);
-    });
-
-    if (teamsState.groups.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'collab-manager-empty';
-      empty.textContent = t('team.noGroupsYet');
-      sidebar.appendChild(empty);
-    } else {
-      sidebar.appendChild(list);
-    }
-
-    parent.appendChild(sidebar);
-    return;
-  }
-
-  const title = document.createElement('div');
-  title.className = 'collab-manager-title';
-  title.style.cssText = 'display:flex; justify-content:space-between; align-items:center;';
-  
-  const titleText = document.createElement('span');
-  titleText.textContent = t('team.collaboratorsLabel');
-  title.appendChild(titleText);
-  
-  const addColleagueBtn = document.createElement('button');
-  addColleagueBtn.className = 'btn btn-primary btn-xs';
-  addColleagueBtn.textContent = '+';
-  addColleagueBtn.title = t('team.addColleague') || 'Add Colleague';
-  addColleagueBtn.style.padding = '1px 6px';
-  addColleagueBtn.style.fontSize = '0.8rem';
-  addColleagueBtn.addEventListener('click', async () => {
-    const name = await showPromptDialog(t('team.enterColleagueName') || 'Enter the name of the new colleague:');
-    if (!name) return;
-    const cleanName = name.trim();
-    if (!cleanName) return;
-    
-    const normName = cleanName.toLowerCase();
-    if (colleaguesByNormLabel && colleaguesByNormLabel.has(normName)) {
-      toast(t('team.colleagueAlreadyExists', { name: cleanName }) || `${cleanName} already exists`, true);
-      return;
-    }
-    
-    const id = resolveColleagueId(cleanName, { allowCreate: true });
-    if (id) {
-      toast(t('team.colleagueCreated', { name: cleanName }) || `Colleague ${cleanName} created!`);
-      renderTeamPanel();
-    }
-  });
-  title.appendChild(addColleagueBtn);
-  sidebar.appendChild(title);
-
-  const helper = document.createElement('div');
-  helper.className = 'collab-manager-helper';
-  helper.textContent = t('team.collabManagerHelper');
-  sidebar.appendChild(helper);
-
-  const renderSection = (sectionTitle, names, sectionKey) => {
-    const section = document.createElement('section');
-    section.className = 'collab-manager-section';
-
-    const header = document.createElement('div');
-    header.className = 'collab-manager-section-title';
-    header.textContent = `${sectionTitle} (${names.length})`;
-    section.appendChild(header);
-
-    if (names.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'collab-manager-empty';
-      empty.textContent = sectionKey === 'hidden' ? t('team.noHiddenCollaborators') : t('team.noVisibleCollaborators');
-      section.appendChild(empty);
-      return section;
-    }
-
-    const list = document.createElement('div');
-    list.className = 'collab-manager-list';
-
-    names.forEach(name => {
-      const key = normalizeCollaboratorKey(name);
-      const row = document.createElement('div');
-      row.className = 'collab-manager-row';
-
-      const head = document.createElement('div');
-      head.className = 'collab-manager-row-head';
-
-      const checkbox = document.createElement('input');
-      checkbox.type = 'checkbox';
-      checkbox.checked = collabManagerSelection.has(key);
-      checkbox.addEventListener('change', () => {
-        if (checkbox.checked) collabManagerSelection.add(key);
-        else collabManagerSelection.delete(key);
-      });
-
-      const color = colorForGroup(name);
-      const swatch = document.createElement('span');
-      swatch.className = 'swatch';
-      swatch.style.cssText = `background:${color.bg}; color:${color.text}; width:22px; height:22px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:0.68rem;`;
-      swatch.textContent = name.slice(0, 2).toUpperCase();
-
-      const text = document.createElement('span');
-      text.className = 'collab-manager-name';
-      text.textContent = name;
-
-      head.appendChild(checkbox);
-      head.appendChild(swatch);
-      head.appendChild(text);
-      row.appendChild(head);
-
-      const labelsWrap = document.createElement('div');
-      labelsWrap.className = 'tags-editor collab-labels-editor';
-      labelsWrap.title = t('team.collaboratorLabelsTitle') || 'Collaborator labels';
-
-      const labels = getCollaboratorLabels(name);
-      labels.forEach(label => {
-        const chip = document.createElement('span');
-        chip.className = 'tag-pill';
-        chip.style.cursor = 'pointer';
-        chip.textContent = label;
-        chip.title = t('team.renameLabelHint') || 'Rename label';
-        chip.addEventListener('click', async ev => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          const next = await showPromptDialog(
-            t('team.renameLabelPrompt', { value: label }) || `Rename label "${label}"`,
-            label,
-            { okLabel: t('common.rename') || 'Rename', cancelLabel: t('editor.cancel') || 'Cancel' }
-          );
-          if (!next || !next.trim() || next.trim() === label) return;
-          renameCollaboratorLabel(name, label, next.trim());
-          renderTeamPanel();
-        });
-
-        const rm = document.createElement('button');
-        rm.className = 'rm';
-        rm.type = 'button';
-        rm.textContent = '×';
-        rm.title = t('common.remove') || 'Remove';
-        rm.addEventListener('click', ev => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          removeCollaboratorLabel(name, label);
-          renderTeamPanel();
-        });
-        chip.appendChild(rm);
-        labelsWrap.appendChild(chip);
-      });
-
-      const addInput = document.createElement('input');
-      addInput.className = 'tag-add';
-      addInput.type = 'text';
-      addInput.placeholder = t('team.addLabelPlaceholder') || 'Add label';
-      addInput.addEventListener('click', ev => {
-        ev.stopPropagation();
-      });
-      addInput.addEventListener('keydown', ev => {
-        if (ev.key !== 'Enter' && ev.key !== ',') return;
-        ev.preventDefault();
-        ev.stopPropagation();
-        const value = addInput.value.trim();
-        if (!value) return;
-        addCollaboratorLabel(name, value);
-        renderTeamPanel();
-      });
-      labelsWrap.appendChild(addInput);
-      row.appendChild(labelsWrap);
-
-      list.appendChild(row);
-    });
-
-    section.appendChild(list);
-    return section;
-  };
-
-  sidebar.appendChild(renderSection(t('team.visibleCollaborators'), visibleNames, 'visible'));
-
-  const actions = document.createElement('div');
-  actions.className = 'collab-manager-actions';
-
-  const selectedVisible = visibleNames.filter(name => collabManagerSelection.has(normalizeCollaboratorKey(name)));
-  const selectedHidden = hiddenNames.filter(name => collabManagerSelection.has(normalizeCollaboratorKey(name)));
-
-  const hideBtn = document.createElement('button');
-  hideBtn.className = 'btn';
-  hideBtn.textContent = selectedVisible.length > 0 ? t('team.hideSelectedCount', { count: selectedVisible.length }) : t('team.hideSelected');
-  hideBtn.disabled = selectedVisible.length === 0;
-  hideBtn.addEventListener('click', () => {
-    if (selectedVisible.length === 0) return;
-    setCollaboratorsHidden(selectedVisible, true);
-    selectedVisible.forEach(name => collabManagerSelection.delete(normalizeCollaboratorKey(name)));
-    renderTeamPanel();
-  });
-  actions.appendChild(hideBtn);
-
-  const showBtn = document.createElement('button');
-  showBtn.className = 'btn';
-  showBtn.textContent = selectedHidden.length > 0 ? t('team.showSelectedCount', { count: selectedHidden.length }) : t('team.showSelectedHidden');
-  showBtn.disabled = selectedHidden.length === 0;
-  showBtn.addEventListener('click', () => {
-    if (selectedHidden.length === 0) return;
-    setCollaboratorsHidden(selectedHidden, false);
-    selectedHidden.forEach(name => collabManagerSelection.delete(normalizeCollaboratorKey(name)));
-    renderTeamPanel();
-  });
-  actions.appendChild(showBtn);
-
-  const showAllBtn = document.createElement('button');
-  showAllBtn.className = 'btn btn-secondary';
-  showAllBtn.textContent = t('team.showAllHiddenCount', { count: hiddenNames.length });
-  showAllBtn.disabled = hiddenNames.length === 0;
-  showAllBtn.addEventListener('click', () => {
-    setCollaboratorsHidden(hiddenNames, false);
-    hiddenNames.forEach(name => collabManagerSelection.delete(normalizeCollaboratorKey(name)));
-    renderTeamPanel();
-  });
-  actions.appendChild(showAllBtn);
-
-  const allSelected = [...visibleNames, ...hiddenNames].filter(name => collabManagerSelection.has(normalizeCollaboratorKey(name)));
-  const deleteBtn = document.createElement('button');
-  deleteBtn.className = 'btn btn-danger';
-  deleteBtn.style.cssText = 'margin-top:0.5rem;background:var(--danger,#ef4444);color:#fff;border-color:var(--danger,#ef4444);';
-  deleteBtn.textContent = allSelected.length > 0 ? t('team.deleteSelectedCount', { count: allSelected.length }) : t('team.deleteSelected');
-  deleteBtn.disabled = allSelected.length === 0;
-  deleteBtn.addEventListener('click', async () => {
-    if (allSelected.length === 0) return;
-    const names = allSelected.join(', ');
-    if (!await showConfirmDialog(t('team.confirmDeleteCollaboratorsViewOnly', { names }), { isDanger: true })) return;
-    for (const name of allSelected) {
-      collabManagerSelection.delete(normalizeCollaboratorKey(name));
-      removeCollaboratorFromAllGroups(name);
-      hideCollaborator(name);
-    }
-    renderTeamPanel();
-  });
-  actions.appendChild(deleteBtn);
-
-  sidebar.appendChild(actions);
-  sidebar.appendChild(renderSection(t('team.hiddenCollaborators'), hiddenNames, 'hidden'));
-
-  parent.appendChild(sidebar);
 }
 
 // Re-index all notes when mounting a folder, using cached results where possible
@@ -3186,29 +2590,8 @@ function renderTeamPanel() {
       } else {
         renderRegisterView(container);
       }
-      return;
     }
   }
-
-  // Clear the panel first
-  panel.innerHTML = '';
-  
-  const fragment = document.createDocumentFragment();
-
-  const container = document.createElement('div');
-  container.style.cssText = 'flex:1; display:flex; flex-direction:column; min-height:0; overflow:hidden; width:100%;';
-  container.className = 'collab-team-layout';
-  fragment.appendChild(container);
-  
-  if (activeCollabView === 'org') {
-    renderOrgView(container);
-  } else if (activeCollabView === 'me') {
-    renderMeView(container);
-  } else {
-    renderRegisterView(container);
-  }
-
-  panel.appendChild(fragment);
 }
 window.renderTeamPanel = renderTeamPanel;
 
@@ -3457,328 +2840,6 @@ function renderOrgView(container) {
     container.id === 'collab-team-layout-host'
   ) {
     window.__secretaryCollabBridge.syncOrgView(_buildOrgViewState(container));
-    return;
-  }
-
-  container.innerHTML = '';
-  container.style.display = 'flex';
-  container.style.flexDirection = 'column';
-  container.style.alignItems = 'stretch';
-  container.style.width = '100%';
-  container.style.height = '100%';
-  container.style.position = 'relative';
-  container.style.overflow = 'hidden';
-
-  // 1. Create top bar with Search Input and Controls
-  const topBar = document.createElement('div');
-  topBar.className = 'org-topbar';
-  topBar.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:10px 16px; border-bottom:1px solid var(--card-border); background:var(--card-bg-alt); gap:1rem; flex-wrap:wrap;';
-
-  // Search input
-  const searchWrap = document.createElement('div');
-  searchWrap.style.cssText = 'display:flex; align-items:center; gap:8px; flex:1; max-width:400px; position:relative;';
-  
-  const cleanMeName = (colleaguesDb && colleaguesDb.me) ? (colleaguesDb.me.label || (t('team.meTab') || 'Me')) : (t('team.meTab') || 'Me');
-
-  const searchInput = document.createElement('input');
-  searchInput.type = 'search';
-  searchInput.className = 'topbar-search';
-  searchInput.placeholder = '🔍 ' + (t('team.searchPlaceholder') || 'Search colleague or tag...');
-  searchInput.value = orgSearchQuery;
-  searchInput.style.cssText = 'width:100%; padding:6px 12px; font-size:0.85rem; border:1px solid var(--card-border); border-radius:4px; background:var(--card-bg); color:var(--text);';
-  
-  searchInput.addEventListener('input', () => {
-    orgSearchQuery = searchInput.value.trim().toLowerCase();
-    highlightOrgSearchMatches();
-  });
-  searchWrap.appendChild(searchInput);
-  topBar.appendChild(searchWrap);
-
-  // Floating controls panel
-  const controlsWrap = document.createElement('div');
-  controlsWrap.style.cssText = 'display:flex; align-items:center; gap:8px;';
-
-  const zoomInBtn = document.createElement('button');
-  zoomInBtn.className = 'btn btn-secondary';
-  zoomInBtn.textContent = t('team.zoomIn') || 'Zoom +';
-  zoomInBtn.addEventListener('click', () => {
-    orgZoomLevel = Math.min(1.5, orgZoomLevel + 0.1);
-    applyOrgZoom();
-    saveOrgState();
-  });
-  
-  const zoomOutBtn = document.createElement('button');
-  zoomOutBtn.className = 'btn btn-secondary';
-  zoomOutBtn.textContent = t('team.zoomOut') || 'Zoom -';
-  zoomOutBtn.addEventListener('click', () => {
-    orgZoomLevel = Math.max(0.4, orgZoomLevel - 0.1);
-    applyOrgZoom();
-    saveOrgState();
-  });
-
-  const fitAllBtn = document.createElement('button');
-  fitAllBtn.className = 'btn btn-secondary';
-  fitAllBtn.textContent = t('team.fitAll') || 'Fit All';
-  fitAllBtn.title = t('team.zoomOutTrees') || 'Zoom out to see all trees';
-  fitAllBtn.addEventListener('click', () => {
-    orgZoomLevel = 0.5;
-    applyOrgZoom();
-    saveOrgState();
-  });
-
-  const centerMeBtn = document.createElement('button');
-  centerMeBtn.className = 'btn btn-primary';
-  centerMeBtn.textContent = t('team.centerMyTeam') || 'My Team';
-  centerMeBtn.title = t('team.centerMyTeamTooltip', { name: cleanMeName }) || `Center view on ${cleanMeName} (me)`;
-  centerMeBtn.addEventListener('click', () => {
-    orgZoomLevel = 1.0;
-    applyOrgZoom();
-    saveOrgState();
-    const meNode = document.querySelector('.org-node-me');
-    if (meNode) {
-      setTimeout(() => centerOnOrgNode(meNode), 100);
-    }
-  });
-
-  const addColleagueBtn = document.createElement('button');
-  addColleagueBtn.className = 'btn btn-primary';
-  addColleagueBtn.innerHTML = '➕ ' + (t('team.addColleague') || 'Add Colleague');
-  addColleagueBtn.addEventListener('click', async () => {
-    const name = await showPromptDialog(t('team.enterColleagueName') || 'Enter the name of the new colleague:');
-    if (!name) return;
-    const cleanName = name.trim();
-    if (!cleanName) return;
-    
-    const normName = cleanName.toLowerCase();
-    if (colleaguesByNormLabel && colleaguesByNormLabel.has(normName)) {
-      toast(t('team.colleagueAlreadyExists', { name: cleanName }) || `${cleanName} already exists`, true);
-      return;
-    }
-    
-    const id = resolveColleagueId(cleanName, { allowCreate: true });
-    if (id) {
-      toast(t('team.colleagueCreated', { name: cleanName }) || `Colleague ${cleanName} created!`);
-      renderTeamPanel();
-    }
-  });
-
-  const fragment = document.createDocumentFragment();
-
-  controlsWrap.appendChild(zoomInBtn);
-  controlsWrap.appendChild(zoomOutBtn);
-  controlsWrap.appendChild(fitAllBtn);
-  controlsWrap.appendChild(centerMeBtn);
-  controlsWrap.appendChild(addColleagueBtn);
-  topBar.appendChild(controlsWrap);
-  fragment.appendChild(topBar);
-
-  // 2. Create pan-viewport (holds draggable canvas)
-  const viewport = document.createElement('div');
-  viewport.className = 'org-pan-viewport';
-  viewport.style.cssText = 'flex:1; width:100%; overflow:auto; position:relative; cursor:grab; background:var(--bg); user-select:none;';
-  
-  viewport.addEventListener('scroll', () => {
-    if (!isRestoringScroll) {
-      orgScrollLeft = viewport.scrollLeft;
-      orgScrollTop = viewport.scrollTop;
-      orgHasStoredScrollPosition = true;
-      saveOrgState();
-    }
-  });
-  
-  const contentWrapper = document.createElement('div');
-  contentWrapper.className = 'org-zoom-content';
-  contentWrapper.style.cssText = 'transform-origin: 0 0; display:inline-block; padding:40px; min-width:100%; min-height:100%; box-sizing:border-box; transition:transform 0.15s ease-out;';
-  
-  const treesWrapper = document.createElement('div');
-  treesWrapper.className = 'org-trees-wrapper';
-  treesWrapper.style.cssText = 'display:flex; flex-direction:row; align-items:flex-start; gap:80px; justify-content:center;';
-
-  contentWrapper.appendChild(treesWrapper);
-  viewport.appendChild(contentWrapper);
-  fragment.appendChild(viewport);
-
-  // Drag-to-pan events
-  let isDown = false;
-  let startX, startY;
-  let scrollLeft, scrollTop;
-
-  viewport.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.org-node') || e.target.closest('button') || e.target.closest('input')) return;
-    isDown = true;
-    viewport.style.cursor = 'grabbing';
-    startX = e.pageX - viewport.offsetLeft;
-    startY = e.pageY - viewport.offsetTop;
-    scrollLeft = viewport.scrollLeft;
-    scrollTop = viewport.scrollTop;
-  });
-
-  viewport.addEventListener('pointerleave', () => {
-    isDown = false;
-    viewport.style.cursor = 'grab';
-  });
-
-  viewport.addEventListener('pointerup', () => {
-    isDown = false;
-    viewport.style.cursor = 'grab';
-  });
-
-  viewport.addEventListener('pointermove', (e) => {
-    if (!isDown) return;
-    e.preventDefault();
-    const x = e.pageX - viewport.offsetLeft;
-    const y = e.pageY - viewport.offsetTop;
-    const walkX = (x - startX) * 1.5;
-    const walkY = (y - startY) * 1.5;
-    viewport.scrollLeft = scrollLeft - walkX;
-    viewport.scrollTop = scrollTop - walkY;
-  });
-
-  // Apply active zoom
-  function applyOrgZoom() {
-    contentWrapper.style.transform = `scale(${orgZoomLevel})`;
-  }
-  applyOrgZoom();
-
-  // Helper to center on a node
-  function centerOnOrgNode(nodeEl) {
-    const vpRect = viewport.getBoundingClientRect();
-    const nodeRect = nodeEl.getBoundingClientRect();
-    
-    // Position of node relative to content wrapper
-    const wrapperRect = contentWrapper.getBoundingClientRect();
-    const nodeWrapperLeft = nodeEl.getBoundingClientRect().left - wrapperRect.left;
-    const nodeWrapperTop = nodeEl.getBoundingClientRect().top - wrapperRect.top;
-    
-    const scaledX = nodeWrapperLeft * orgZoomLevel;
-    const scaledY = nodeWrapperTop * orgZoomLevel;
-
-    viewport.scrollTo({
-      left: scaledX - (vpRect.width / 2) + (nodeRect.width / 2),
-      top: scaledY - (vpRect.height / 2) + (nodeRect.height / 2),
-      behavior: 'smooth'
-    });
-  }
-
-  // 3. Render trees
-  const globalRenderedIds = new Set();
-  const mainRootId = getUltimateManagerId('me');
-  
-  const allRoots = new Set();
-  if (mainRootId) allRoots.add(mainRootId);
-  
-  colleaguesDb.teams.forEach(t => {
-    if (t.id === 'team-other-bucket') return;
-    const managerId = t.managerId || ('virtual-manager-' + t.id);
-    const rootId = getUltimateManagerId(managerId);
-    if (rootId) {
-      allRoots.add(rootId);
-    }
-  });
-
-  // Sort roots to place primary root first, followed by largest trees
-  const rootList = Array.from(allRoots);
-  rootList.sort((a, b) => {
-    if (a === mainRootId) return -1;
-    if (b === mainRootId) return 1;
-    const aDirects = getColleagueDirects(a).length;
-    const bDirects = getColleagueDirects(b).length;
-    return bDirects - aDirects;
-  });
-
-  rootList.forEach(rootId => {
-    if (globalRenderedIds.has(rootId)) return;
-    const treeEl = renderNodeTree(rootId, new Set(), globalRenderedIds);
-    if (treeEl) treesWrapper.appendChild(treeEl);
-  });
-
-  // Render "Other Bucket" / Unassigned Colleagues
-  const unassignedColleagues = colleaguesDb.colleagues.filter(c => c.teamId === 'team-other-bucket' || !c.teamId);
-  if (unassignedColleagues.length > 0) {
-    const unassignedTree = document.createElement('div');
-    unassignedTree.className = 'org-tree org-tree-unassigned';
-    unassignedTree.style.cssText = 'display:flex; flex-direction:column; align-items:center;';
-    
-    const virtualNodeWrapper = document.createElement('div');
-    virtualNodeWrapper.className = 'org-node-wrapper';
-    virtualNodeWrapper.style.cssText = 'display:flex; flex-direction:column; align-items:center; position:relative;';
-    
-    const nodeEl = document.createElement('div');
-    nodeEl.className = 'org-node org-node-virtual';
-    nodeEl.style.cssText = 'border: 2px dashed var(--card-border); cursor:pointer; min-width:180px; padding:10px; border-radius:8px; background:var(--card-bg-alt); position:relative; text-align:center; display:flex; flex-direction:column; align-items:center;';
-    
-    const unassignedCountText = unassignedColleagues.length === 1 
-      ? (t('team.colleagueCountSingle') || '1 colleague') 
-      : (t('team.colleagueCount', { count: unassignedColleagues.length }) || `${unassignedColleagues.length} colleagues`);
-
-    nodeEl.innerHTML = `
-      <div class="org-node-avatar" style="background:var(--card-border); color:var(--text-muted); width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; margin-bottom:6px;">❔</div>
-      <div class="org-node-name" style="font-weight:700; font-size:0.9rem; color:var(--text);">${escH(t('team.otherColleagues') || 'Other colleagues')}</div>
-      <div class="org-node-title" style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">${escH(unassignedCountText)}</div>
-    `;
-    
-    const isCollapsed = orgCollapsedNodes.has('__unassigned__');
-    
-    const toggleBtn = document.createElement('button');
-    toggleBtn.className = 'org-node-expand-btn';
-    toggleBtn.style.cssText = 'position:absolute; bottom:-12px; left:50%; transform:translateX(-50%); width:20px; height:20px; border-radius:50%; border:1px solid var(--card-border); background:var(--card-bg); color:var(--text); display:flex; align-items:center; justify-content:center; font-size:0.8rem; font-weight:bold; cursor:pointer; line-height:1; padding:0; z-index:10;';
-    toggleBtn.textContent = isCollapsed ? '+' : '−';
-    toggleBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (isCollapsed) orgCollapsedNodes.delete('__unassigned__');
-      else orgCollapsedNodes.add('__unassigned__');
-      renderOrgView(container);
-    });
-    nodeEl.appendChild(toggleBtn);
-    
-    virtualNodeWrapper.appendChild(nodeEl);
-
-    if (!isCollapsed) {
-      const childrenContainer = document.createElement('div');
-      childrenContainer.className = 'org-children';
-      childrenContainer.style.cssText = 'display:flex; flex-direction:row; align-items:flex-start; gap:40px; margin-top:30px; position:relative;';
-      
-      unassignedColleagues.forEach(colleague => {
-        const childWrapper = document.createElement('div');
-        childWrapper.className = 'org-node-wrapper';
-        childWrapper.style.cssText = 'display:flex; flex-direction:column; align-items:center; position:relative;';
-        
-        // Vertical line linking to virtual node
-        const line = document.createElement('div');
-        line.className = 'org-node-line-down';
-        line.style.cssText = 'position:absolute; top:-30px; left:50%; width:2px; height:30px; background:var(--card-border);';
-        childWrapper.appendChild(line);
-        
-        const childEl = renderCompactNodeCard(colleague.id);
-        childWrapper.appendChild(childEl);
-        childrenContainer.appendChild(childWrapper);
-      });
-      virtualNodeWrapper.appendChild(childrenContainer);
-    }
-
-    unassignedTree.appendChild(virtualNodeWrapper);
-    treesWrapper.appendChild(unassignedTree);
-  }
-
-  container.appendChild(fragment);
-
-  // Initial highlight and centering
-  highlightOrgSearchMatches();
-  
-  if (orgHasStoredScrollPosition) {
-    isRestoringScroll = true;
-    viewport.scrollLeft = orgScrollLeft;
-    viewport.scrollTop = orgScrollTop;
-    setTimeout(() => {
-      viewport.scrollLeft = orgScrollLeft;
-      viewport.scrollTop = orgScrollTop;
-      isRestoringScroll = false;
-    }, 150);
-  } else {
-    const meNode = document.querySelector('.org-node-me');
-    if (meNode) {
-      setTimeout(() => centerOnOrgNode(meNode), 200);
-    }
   }
 }
 
@@ -3864,338 +2925,7 @@ function showTeamSettingsModal(teamId) {
       onAddColleague: () => _createColleagueQuickForTeam(),
       onSave: (newName, newManagerId) => _saveTeamSettingsChanges(team, newName, newManagerId),
     });
-    return;
   }
-
-  const overlay = document.createElement('div');
-  overlay.className = 'dialog-overlay';
-  overlay.style.zIndex = 3000;
-
-  const box = document.createElement('div');
-  box.className = 'dialog-box';
-  box.style.width = '350px';
-
-  const title = document.createElement('div');
-  title.className = 'dialog-message';
-  title.style.fontWeight = 'bold';
-  title.style.marginBottom = '15px';
-  title.textContent = t('team.settingsTitle', { name: resolvedTeamName }) || `Team Settings: ${resolvedTeamName}`;
-  box.appendChild(title);
-
-  // Rename Section
-  const renameLabel = document.createElement('label');
-  renameLabel.htmlFor = 'team-settings-name-input';
-  renameLabel.style.cssText = 'font-size:0.75rem; font-weight:700; text-transform:uppercase; color:var(--text-muted); display:block; margin-bottom:4px;';
-  renameLabel.textContent = t('team.renameLabel') || 'Team Name';
-  box.appendChild(renameLabel);
-
-  const nameInput = document.createElement('input');
-  nameInput.type = 'text';
-  nameInput.id = 'team-settings-name-input';
-  nameInput.className = 'dialog-input';
-  nameInput.style.cssText = 'width:100%; padding:8px; box-sizing:border-box; margin-bottom:15px; background:var(--card-bg); color:var(--text); border:1px solid var(--card-border); border-radius:4px;';
-  nameInput.value = resolvedTeamName;
-  box.appendChild(nameInput);
-
-  // Leader / Manager Section
-  const leaderLabel = document.createElement('label');
-  leaderLabel.htmlFor = 'team-settings-leader-select';
-  leaderLabel.style.cssText = 'font-size:0.75rem; font-weight:700; text-transform:uppercase; color:var(--text-muted); display:block; margin-bottom:4px;';
-  leaderLabel.textContent = t('team.leaderLabel') || 'Team Leader / Manager';
-  box.appendChild(leaderLabel);
-
-  const selectRow = document.createElement('div');
-  selectRow.style.cssText = 'display:flex; gap:6px; margin-bottom:20px;';
-
-  const select = document.createElement('select');
-  select.id = 'team-settings-leader-select';
-  select.className = 'dialog-input';
-  select.style.cssText = 'flex:1; padding:8px; box-sizing:border-box; background:var(--card-bg); color:var(--text); border:1px solid var(--card-border); border-radius:4px;';
-
-  const populateOptions = () => {
-    select.innerHTML = '';
-    _getTeamSettingsLeaderOptions().forEach(optData => {
-      const opt = document.createElement('option');
-      opt.value = optData.value;
-      opt.textContent = optData.label;
-      if ((team.managerId || '') === optData.value) opt.selected = true;
-      select.appendChild(opt);
-    });
-  };
-  populateOptions();
-  selectRow.appendChild(select);
-
-  // Add Colleague Quick Button
-  const addColleagueBtn = document.createElement('button');
-  addColleagueBtn.className = 'btn btn-secondary';
-  addColleagueBtn.textContent = '+';
-  addColleagueBtn.style.padding = '2px 10px';
-  addColleagueBtn.title = t('team.addColleague') || 'Add Colleague';
-  addColleagueBtn.onclick = async () => {
-    const res = await _createColleagueQuickForTeam();
-    if (res) {
-      populateOptions();
-      select.value = res.newId;
-    }
-  };
-  selectRow.appendChild(addColleagueBtn);
-  box.appendChild(selectRow);
-
-  const actions = document.createElement('div');
-  actions.className = 'dialog-actions';
-
-  const cancelBtn = document.createElement('button');
-  cancelBtn.className = 'btn';
-  cancelBtn.textContent = t('editor.cancel') || 'Cancel';
-  cancelBtn.title = t('common.cancelTooltip') || 'Cancel';
-  cancelBtn.onclick = () => {
-    overlay.remove();
-  };
-  actions.appendChild(cancelBtn);
-
-  const saveBtn = document.createElement('button');
-  saveBtn.className = 'btn btn-save';
-  saveBtn.textContent = t('todo.save') || 'Save';
-  saveBtn.title = t('common.saveTooltip') || 'Save';
-  saveBtn.onclick = async () => {
-    overlay.remove();
-    await _saveTeamSettingsChanges(team, nameInput.value.trim(), select.value);
-  };
-  actions.appendChild(saveBtn);
-  box.appendChild(actions);
-
-  overlay.appendChild(box);
-  document.body.appendChild(overlay);
-}
-
-function renderNodeTree(nodeId, visited = new Set(), globalRendered = null) {
-  if (!nodeId || visited.has(nodeId)) return null;
-  if (globalRendered && globalRendered.has(nodeId)) return null;
-  visited.add(nodeId);
-  if (globalRendered) globalRendered.add(nodeId);
-
-  const isMe = nodeId === 'me';
-  const isVirtualManager = typeof nodeId === 'string' && nodeId.startsWith('virtual-manager-');
-  const rec = colleaguesById.get(nodeId);
-  if (!rec && !isMe && !isVirtualManager) return null;
-
-  const managedTeam = getTeamManagedBy(nodeId);
-
-  const treeEl = document.createElement('div');
-  treeEl.className = 'org-tree';
-  treeEl.style.cssText = 'display:flex; flex-direction:column; align-items:center;';
-  
-  const teamBox = document.createElement('div');
-  if (managedTeam) {
-    teamBox.className = 'org-team-box';
-    teamBox.style.cssText = 'border: 2px dashed var(--card-border); border-radius: 12px; padding: 24px; background: var(--card-bg-alt); display: flex; flex-direction: column; align-items: center; gap: 20px; position: relative; margin: 15px; transition: border-color 0.2s;';
-    
-    const teamLabel = document.createElement('div');
-    teamLabel.style.cssText = 'position:absolute; top:-10px; left:20px; background:var(--bg); padding:2px 8px; font-size:0.75rem; font-weight:bold; color:var(--text-muted); border:1px solid var(--card-border); border-radius:4px; cursor:pointer; user-select:none; display:flex; align-items:center; gap:6px;';
-    const displayTeamName = getTeamDisplayName(managedTeam);
-    const leaderLabel = isMe ? (colleaguesDb.me.label || 'Me') : (rec ? rec.label : '');
-    teamLabel.innerHTML = `<span>👥 ${escH(displayTeamName)}</span>${leaderLabel ? `<span style="font-size:0.68rem; font-weight:normal; opacity:0.85;">• 👑 ${escH(leaderLabel)}</span>` : ''}`;
-    teamLabel.title = `${displayTeamName}${leaderLabel ? ' (' + (t('team.leaderLabel') || 'Leader') + ': ' + leaderLabel + ')' : ''}`;
-    
-    teamLabel.addEventListener('click', (e) => {
-      e.stopPropagation();
-      showTeamSettingsModal(managedTeam.id);
-    });
-    teamBox.appendChild(teamLabel);
-
-    teamBox.addEventListener('click', (e) => {
-      if (e.target === teamBox || (e.target.closest('.org-team-box') === teamBox && !e.target.closest('.org-node') && !e.target.closest('button'))) {
-        showTeamSettingsModal(managedTeam.id);
-      }
-    });
-  } else {
-    teamBox.style.cssText = 'display:flex; flex-direction:column; align-items:center;';
-  }
-
-  const rootWrapper = document.createElement('div');
-  rootWrapper.className = 'org-node-wrapper';
-  rootWrapper.style.cssText = 'display:flex; flex-direction:column; align-items:center; position:relative;';
-  
-  const nodeEl = renderCompactNodeCard(nodeId);
-  rootWrapper.appendChild(nodeEl);
-  
-  const directs = getColleagueDirects(nodeId);
-  const isCollapsed = orgCollapsedNodes.has(nodeId);
-
-  if (directs.length > 0) {
-    const toggleBtn = document.createElement('button');
-    toggleBtn.className = 'org-node-expand-btn';
-    toggleBtn.style.cssText = 'position:absolute; bottom:-12px; left:50%; transform:translateX(-50%); width:20px; height:20px; border-radius:50%; border:1px solid var(--card-border); background:var(--card-bg); color:var(--text); display:flex; align-items:center; justify-content:center; font-size:0.8rem; font-weight:bold; cursor:pointer; line-height:1; padding:0; z-index:10;';
-    toggleBtn.textContent = isCollapsed ? '+' : '−';
-    toggleBtn.title = isCollapsed ? (t('common.expand') || 'Expand') : (t('common.collapse') || 'Collapse');
-    toggleBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (isCollapsed) orgCollapsedNodes.delete(nodeId);
-      else orgCollapsedNodes.add(nodeId);
-      renderTeamPanel();
-    });
-    nodeEl.appendChild(toggleBtn);
-  }
-
-  teamBox.appendChild(rootWrapper);
-
-  if (!isCollapsed && directs.length > 0) {
-    const childrenContainer = document.createElement('div');
-    childrenContainer.className = 'org-children';
-    const cols = Math.min(5, directs.length);
-    childrenContainer.style.cssText = `display:grid; grid-template-columns: repeat(${cols}, auto); gap:40px; margin-top:20px; position:relative; justify-content:center; align-items:start;`;
-    
-    directs.forEach(child => {
-      if (visited.has(child.id) || (globalRendered && globalRendered.has(child.id))) return;
-      const childTree = renderNodeTree(child.id, visited, globalRendered);
-      if (childTree) {
-        const childWrapper = document.createElement('div');
-        childWrapper.className = 'org-node-wrapper';
-        childWrapper.style.cssText = 'display:flex; flex-direction:column; align-items:center; position:relative;';
-        
-        while (childTree.firstChild) {
-          childWrapper.appendChild(childTree.firstChild);
-        }
-        childrenContainer.appendChild(childWrapper);
-      }
-    });
-    teamBox.appendChild(childrenContainer);
-  }
-  
-  treeEl.appendChild(teamBox);
-  return treeEl;
-}
-
-function renderCompactNodeCard(nodeId) {
-  const isMe = nodeId === 'me';
-  const isVirtualManager = typeof nodeId === 'string' && nodeId.startsWith('virtual-manager-');
-  if (isVirtualManager) {
-    const teamId = nodeId.substring('virtual-manager-'.length);
-    const team = colleaguesDb.teams.find(t => t.id === teamId);
-    const teamName = getTeamDisplayName(team);
-    
-    const nodeEl = document.createElement('div');
-    nodeEl.className = 'org-node org-node-virtual-manager';
-    nodeEl.style.cssText = 'border: 2px dashed var(--card-border); cursor:pointer; min-width:180px; padding:10px; border-radius:8px; background:var(--card-bg-alt); position:relative; text-align:center; display:flex; flex-direction:column; align-items:center; box-sizing:border-box; transition: transform 0.15s ease, box-shadow 0.15s ease;';
-    nodeEl.innerHTML = `
-      <div class="org-node-avatar" style="background:var(--card-border); color:var(--text-muted); width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; margin-bottom:6px;">👑</div>
-      <div class="org-node-name" style="font-weight:700; font-size:0.9rem; color:var(--text);">${escH(t('team.virtualManagerTitle', { teamName }) || `Manager (${teamName})`)}</div>
-      <div class="org-node-title" style="font-size:0.75rem; color:var(--accent); font-weight:bold; margin-top:2px;">${escH(t('team.notDefined') || 'Not set')}</div>
-    `;
-    nodeEl.addEventListener('click', () => {
-      showTeamSettingsModal(teamId);
-    });
-    return nodeEl;
-  }
-
-  const rec = colleaguesById.get(nodeId);
-  const label = isMe ? colleaguesDb.me.label : (rec ? rec.label : nodeId);
-  const color = colorForGroup(label);
-  const teamId = isMe ? colleaguesDb.me.teamId : (rec ? rec.teamId : '');
-  const team = colleaguesDb.teams.find(t => t.id === teamId);
-  const displayTeamName = getTeamDisplayName(team);
-
-  const nodeEl = document.createElement('div');
-  nodeEl.className = 'org-node' + (isMe ? ' org-node-me' : '');
-  nodeEl.style.cssText = 'border: 1px solid var(--card-border); cursor:pointer; min-width:180px; padding:10px; border-radius:8px; background:var(--card-bg); position:relative; text-align:center; display:flex; flex-direction:column; align-items:center; box-sizing:border-box; transition: transform 0.15s ease, box-shadow 0.15s ease;';
-  
-  nodeEl.dataset.colleagueId = nodeId;
-  nodeEl.dataset.colleagueLabel = label;
-  
-  const tags = typeof getCollaboratorLabels === 'function' ? getCollaboratorLabels(label) : [];
-  nodeEl.dataset.tags = tags.join(',');
-  
-  nodeEl.addEventListener('click', () => {
-    showCollaboratorModal(isMe ? 'me' : label);
-  });
-
-  nodeEl.addEventListener('contextmenu', (e) => {
-    if (isMe) return;
-    e.preventDefault();
-    if (typeof onCollaboratorCardContextMenu === 'function') {
-      onCollaboratorCardContextMenu(e, label);
-    }
-  });
-
-  const avatar = document.createElement('div');
-  avatar.className = 'org-node-avatar';
-  avatar.style.cssText = `background:${color.bg}; color:${color.text}; width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; margin-bottom:6px;`;
-  avatar.textContent = label.slice(0, 2).toUpperCase();
-  nodeEl.appendChild(avatar);
-
-  const nameEl = document.createElement('div');
-  nameEl.className = 'org-node-name';
-  nameEl.style.cssText = 'font-weight:700; font-size:0.9rem; color:var(--text);';
-  nameEl.textContent = label + (isMe ? ' (Me)' : '');
-  nodeEl.appendChild(nameEl);
-
-  const managerChain = getColleagueManagerChain('me');
-  const chainIndex = managerChain.indexOf(nodeId);
-  const manages = colleaguesDb.teams.filter(t => t.managerId === nodeId);
-  const isTopBoss = manages.length > 0 && getColleagueManagerId(nodeId) === '';
-  
-  if (isTopBoss) {
-    const titleEl = document.createElement('div');
-    titleEl.className = 'org-node-title org-node-top-boss';
-    titleEl.style.cssText = 'font-size:0.75rem; color:var(--accent, #3b82f6); font-weight:800; margin-top:2px; display:flex; align-items:center; justify-content:center; gap:4px;';
-    titleEl.textContent = `👑 ${t('team.topBossBadge') || 'Top Leader'}`;
-    nodeEl.appendChild(titleEl);
-  } else if (chainIndex === 0) {
-    const titleEl = document.createElement('div');
-    titleEl.className = 'org-node-title';
-    titleEl.style.cssText = 'font-size:0.75rem; color:var(--accent); font-weight:bold; margin-top:2px;';
-    titleEl.textContent = `⭐ ${t('team.managerBadge') || 'Manager'}`;
-    nodeEl.appendChild(titleEl);
-  } else if (chainIndex > 0) {
-    const titleEl = document.createElement('div');
-    titleEl.className = 'org-node-title';
-    titleEl.style.cssText = 'font-size:0.75rem; color:var(--accent); font-weight:bold; margin-top:2px;';
-    titleEl.textContent = `⭐ Director (${chainIndex + 1}x)`;
-    nodeEl.appendChild(titleEl);
-  } else {
-    if (manages.length > 0) {
-      const titleEl = document.createElement('div');
-      titleEl.className = 'org-node-title';
-      titleEl.style.cssText = 'font-size:0.75rem; color:var(--text-muted); font-weight:600; margin-top:2px;';
-      titleEl.textContent = `⭐ ${t('team.managerBadge') || 'Manager'}`;
-      nodeEl.appendChild(titleEl);
-    }
-  }
-
-  if (displayTeamName) {
-    const teamEl = document.createElement('div');
-    teamEl.className = 'org-node-team';
-    teamEl.style.cssText = 'font-size:0.75rem; color:var(--text-muted); font-style:italic; margin-top:4px;';
-    teamEl.textContent = displayTeamName;
-    nodeEl.appendChild(teamEl);
-  }
-
-  return nodeEl;
-}
-
-function highlightOrgSearchMatches() {
-  const nodes = document.querySelectorAll('.org-node');
-  nodes.forEach(node => {
-    node.classList.remove('org-node-match');
-    node.style.borderColor = 'var(--card-border)';
-    node.style.transform = 'none';
-  });
-
-  if (!orgSearchQuery) return;
-
-  nodes.forEach(node => {
-    const label = (node.dataset.colleagueLabel || '').toLowerCase();
-    const tags = (node.dataset.tags || '').toLowerCase().split(',');
-    
-    const matchesLabel = label.includes(orgSearchQuery);
-    const matchesTag = tags.some(t => t.includes(orgSearchQuery));
-    
-    if (matchesLabel || matchesTag) {
-      node.classList.add('org-node-match');
-      node.style.borderColor = 'var(--accent)';
-      node.style.transform = 'scale(1.05)';
-    }
-  });
 }
 
 function _buildMeViewState(container) {
@@ -4318,908 +3048,7 @@ function renderMeView(container) {
     container.id === 'collab-team-layout-host'
   ) {
     window.__secretaryCollabBridge.syncMeView(_buildMeViewState(container));
-    return;
   }
-
-  container.innerHTML = '';
-  container.style.display = 'flex';
-  container.style.flexDirection = 'column';
-  container.style.width = '100%';
-  container.style.height = '100%';
-  container.style.overflowY = 'auto';
-  container.style.padding = '20px';
-  container.style.boxSizing = 'border-box';
-  container.style.gap = '1.5rem';
-
-  const cleanName = colleaguesDb.me.label || (t('team.meTab') || 'Me');
-  const color = colorForGroup(cleanName);
-  const targetId = 'me';
-  const currentTeamId = colleaguesDb.me.teamId || 'team-my-own-team';
-  const currentTeam = colleaguesDb.teams.find(t => t.id === currentTeamId);
-  const isManagerOfCurrentTeam = currentTeam ? currentTeam.managerId === 'me' : false;
-  const collabTags = typeof getCollaboratorLabels === 'function' ? getCollaboratorLabels(cleanName) : [];
-
-  // Manager Html
-  const mgrId = getColleagueManagerId('me');
-  let managerHtml = '';
-  if (mgrId && !mgrId.startsWith('virtual-manager-')) {
-    const mgrLabel = mgrId === 'me' ? (colleaguesDb.me.label) : (colleaguesById.get(mgrId)?.label || mgrId);
-    const mgrNameForModal = mgrId === 'me' ? 'me' : mgrLabel;
-    managerHtml = `👤 <a style="cursor:pointer; text-decoration:underline; color:var(--accent);" onclick="showCollaboratorModal('${escA(mgrNameForModal)}')">${escH(mgrLabel)}</a>`;
-  } else {
-    managerHtml = `<span style="color:var(--text-muted); font-style:italic;">None (Ultimate) / Non défini</span>`;
-  }
-
-  // Peers Html
-  const peers = getColleaguePeers('me');
-  let peersHtml = '';
-  if (peers.length > 0) {
-    peersHtml = peers.map(p => {
-      const pName = p.id === 'me' ? 'me' : p.label;
-      const label = p.id === 'me' ? `${p.label} (Me)` : p.label;
-      return `<div style="display:flex; align-items:center; gap:4px; margin-bottom:4px;">👤 <a style="cursor:pointer; text-decoration:underline; color:var(--accent);" onclick="showCollaboratorModal('${escA(pName)}')">${escH(label)}</a></div>`;
-    }).join('');
-  } else {
-    peersHtml = `<span style="color:var(--text-muted); font-style:italic;">No peers</span>`;
-  }
-
-  // Directs Html
-  const directs = getColleagueDirects('me');
-  let directsHtml = '';
-  if (directs.length > 0) {
-    directsHtml = directs.map(d => {
-      const dName = d.id === 'me' ? 'me' : d.label;
-      const label = d.id === 'me' ? `${d.label} (Me)` : d.label;
-      return `<div style="display:flex; align-items:center; gap:4px; margin-bottom:4px;">👤 <a style="cursor:pointer; text-decoration:underline; color:var(--accent);" onclick="showCollaboratorModal('${escA(dName)}')">${escH(label)}</a></div>`;
-    }).join('');
-  } else {
-    directsHtml = `<span style="color:var(--text-muted); font-style:italic;">No directs</span>`;
-  }
-
-  const cardHtml = `
-    <div style="display:flex; align-items:center; border-bottom:1px solid var(--card-border); padding-bottom:1rem;">
-      <span class="swatch" style="background:${color.bg}; color:${color.text}; width:48px; height:48px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:1.3rem; margin-right: 1rem;">${cleanName.slice(0, 2).toUpperCase()}</span>
-      <div>
-        <h2 style="margin:0; font-size:1.6rem; color:var(--text);">${escH(cleanName)} <span style="font-size:1.1rem; color:var(--text-muted); font-weight:normal;">(Moi)</span></h2>
-      </div>
-    </div>
-
-    <!-- Team & Role Settings -->
-    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:1.5rem; border-bottom:1px solid var(--card-border); padding-bottom:1.5rem;">
-      <div>
-        <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:var(--text-muted); display:block; margin-bottom:6px;">${escH(t('team.teamRole') || 'Team / Équipe')}</div>
-        <div id="me-team-combobox-mount" style="position:relative;"></div>
-      </div>
-      <div>
-        <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:var(--text-muted); display:block; margin-bottom:6px;">${escH(t('team.role') || 'Role / Rôle')}</div>
-        <label id="me-is-manager-label" style="display:flex; align-items:center; gap:8px; cursor:${currentTeamId === 'team-other-bucket' ? 'default' : 'pointer'}; margin-top:10px; font-size:0.9rem; color:var(--text); opacity:${currentTeamId === 'team-other-bucket' ? 0.5 : 1}; pointer-events:${currentTeamId === 'team-other-bucket' ? 'none' : 'auto'};">
-          <input type="checkbox" id="me-is-manager" ${isManagerOfCurrentTeam ? 'checked' : ''} ${currentTeamId === 'team-other-bucket' ? 'disabled' : ''} style="width:18px; height:18px;" title="${escA(t('team.managerLabel') || 'Manager')}">
-          <span>${escH(t('team.managerLabel') || 'Manager')}</span>
-        </label>
-      </div>
-    </div>
-
-    <!-- Tags Editor -->
-    <div style="border-bottom:1px solid var(--card-border); padding-bottom:1.5rem;">
-      <label for="me-tags-input" style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:var(--text-muted); display:block; margin-bottom:6px;">Tags (VIP, Important, Vite...)</label>
-      <input type="text" id="me-tags-input" value="${escA(collabTags.join(', '))}" placeholder="Enter tags separated by commas..." style="width:100%; box-sizing:border-box; padding:8px; border:1px solid var(--card-border); border-radius:4px; background:var(--card-bg); color:var(--text); font-size:0.9rem;" title="Tags">
-    </div>
-
-    <!-- Reporting Hierarchy -->
-    <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:1.5rem; border-bottom:1px solid var(--card-border); padding-bottom:1.5rem;">
-      <div>
-        <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:var(--text-muted); display:block; margin-bottom:6px;">Reports to / Manager</div>
-        <div style="font-size:0.9rem; color:var(--text); margin-top:6px;">
-          ${managerHtml}
-        </div>
-      </div>
-      <div>
-        <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:var(--text-muted); display:block; margin-bottom:6px;">Peers / Pairs (My Peers)</div>
-        <div style="font-size:0.9rem; color:var(--text); margin-top:6px; max-height: 120px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;">
-          ${peersHtml}
-        </div>
-      </div>
-      <div>
-        <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:var(--text-muted); display:block; margin-bottom:6px;">Direct Reports / Directs (My Directs)</div>
-        <div style="font-size:0.9rem; color:var(--text); margin-top:6px; max-height: 120px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;">
-          ${directsHtml}
-        </div>
-      </div>
-    </div>
-  `;
-
-  const div = document.createElement('div');
-  div.style.cssText = 'max-width:800px; width:100%; margin:0 auto; display:flex; flex-direction:column; gap:1.5rem;';
-  div.innerHTML = cardHtml;
-  container.appendChild(div);
-
-  // Attach Event Listeners
-  const managerCheckbox = document.getElementById('me-is-manager');
-  const tagsInput = document.getElementById('me-tags-input');
-
-  const meTeamMount = document.getElementById('me-team-combobox-mount');
-  if (meTeamMount) {
-    const teamCombo = createTeamCombobox({
-      currentTeamId,
-      allowCreate: true,
-      onCreateTeam: async () => {
-        const teamName = await showPromptDialog(t('team.newTeamNamePrompt') || "Nom de la nouvelle équipe / New team name:");
-        if (!teamName || !teamName.trim()) return;
-
-        const newTeam = {
-          id: 'team-' + Date.now(),
-          name: teamName.trim(),
-          managerId: ''
-        };
-        colleaguesDb.teams.push(newTeam);
-        colleaguesDb.me.teamId = newTeam.id;
-
-        await saveColleaguesDb();
-        reindexColleaguesDb();
-        if (typeof renderTeamPanel === 'function') renderTeamPanel();
-        if (typeof renderBoard === 'function') renderBoard();
-        renderMeView(container);
-      },
-      onSelect: async (newTeamId) => {
-        colleaguesDb.me.teamId = newTeamId;
-
-        if (managerCheckbox) {
-          const labelEl = document.getElementById('me-is-manager-label');
-          if (newTeamId === 'team-other-bucket') {
-            managerCheckbox.checked = false;
-            managerCheckbox.disabled = true;
-            if (labelEl) {
-              labelEl.style.opacity = '0.5';
-              labelEl.style.pointerEvents = 'none';
-              labelEl.style.cursor = 'default';
-            }
-            const team = colleaguesDb.teams.find(t => t.id === newTeamId);
-            if (team && team.managerId === 'me') team.managerId = '';
-          } else {
-            managerCheckbox.disabled = false;
-            if (labelEl) {
-              labelEl.style.opacity = '1';
-              labelEl.style.pointerEvents = 'auto';
-              labelEl.style.cursor = 'pointer';
-            }
-            const team = colleaguesDb.teams.find(t => t.id === newTeamId);
-            managerCheckbox.checked = team ? team.managerId === 'me' : false;
-          }
-        }
-
-        await saveColleaguesDb();
-        reindexColleaguesDb();
-        if (typeof renderTeamPanel === 'function') renderTeamPanel();
-        if (typeof renderBoard === 'function') renderBoard();
-        renderMeView(container);
-      }
-    });
-    meTeamMount.appendChild(teamCombo);
-  }
-
-  if (managerCheckbox) {
-    managerCheckbox.addEventListener('change', async () => {
-      const activeTeamId = colleaguesDb.me.teamId;
-      if (!activeTeamId || activeTeamId === 'team-other-bucket') return;
-
-      const team = colleaguesDb.teams.find(t => t.id === activeTeamId);
-      if (team) {
-        if (managerCheckbox.checked) {
-          team.managerId = 'me';
-        } else {
-          if (team.managerId === 'me') {
-            team.managerId = '';
-          }
-        }
-      }
-
-      await saveColleaguesDb();
-      reindexColleaguesDb();
-      if (typeof renderTeamPanel === 'function') renderTeamPanel();
-      if (typeof renderBoard === 'function') renderBoard();
-    });
-  }
-
-  if (tagsInput) {
-    tagsInput.addEventListener('change', async () => {
-      const tags = tagsInput.value.split(',').map(t => t.trim()).filter(Boolean);
-      setCollaboratorLabels(cleanName, tags);
-      if (typeof renderTeamPanel === 'function') renderTeamPanel();
-      if (typeof renderBoard === 'function') renderBoard();
-    });
-  }
-}
-
-function renderTeamView(container) {
-  const todosHydrating = isTodoDataStillHydrating();
-  normalizeTeamGroupsUiState();
-  const visibleGroups = getVisibleTeamGroups();
-  const allCollabs = getAllKnownCollaboratorNames();
-  const sortedCollabs = allCollabs.filter(name => !isCollaboratorHidden(name));
-  const hiddenCollabs = allCollabs.filter(name => isCollaboratorHidden(name));
-  const filteredCollabs = getCollaboratorsForActiveTeamGroup(sortedCollabs);
-
-  container.innerHTML = '';
-  container.style.display = 'flex';
-  container.style.alignItems = 'stretch';
-  container.style.gap = '1rem';
-  container.style.minHeight = '0';
-
-  const mainArea = document.createElement('div');
-  mainArea.className = 'collab-team-main';
-
-  const groupTabs = document.createElement('div');
-  groupTabs.className = 'collab-team-groups-tabs';
-
-  const allTab = document.createElement('button');
-  allTab.className = `md-tab${activeTeamGroupTab === '__all__' ? ' active' : ''}`;
-  allTab.textContent = t('team.allColleaguesTab');
-  allTab.addEventListener('click', () => {
-    activeTeamGroupTab = '__all__';
-    teamGroupInputMode = null;
-    renderTeamPanel();
-  });
-  groupTabs.appendChild(allTab);
-
-  visibleGroups.forEach(group => {
-    const renameKey = `rename:${group.id}`;
-    if (teamGroupInputMode === renameKey) {
-      const input = document.createElement('input');
-      input.className = 'collab-team-group-input';
-      input.value = teamGroupInputValue || group.name;
-      input.addEventListener('input', () => { teamGroupInputValue = input.value; });
-      input.addEventListener('keydown', ev => {
-        if (ev.key === 'Enter') {
-          const result = renameTeamGroup(group.id, input.value);
-          if (!result.ok) {
-            toast(result.reason === 'duplicate' ? t('team.groupDuplicate') : t('team.groupNameRequired'), true);
-            return;
-          }
-          teamGroupInputMode = null;
-          teamGroupInputValue = '';
-          renderTeamPanel();
-        } else if (ev.key === 'Escape') {
-          teamGroupInputMode = null;
-          teamGroupInputValue = '';
-          renderTeamPanel();
-        }
-      });
-      input.addEventListener('blur', () => {
-        teamGroupInputMode = null;
-        teamGroupInputValue = '';
-        renderTeamPanel();
-      });
-      groupTabs.appendChild(input);
-      setTimeout(() => input.focus(), 0);
-      return;
-    }
-
-    const tab = document.createElement('button');
-    tab.className = `md-tab collab-team-group-tab${activeTeamGroupTab === group.id ? ' active' : ''}`;
-    tab.textContent = group.name;
-    tab.draggable = true;
-    tab.dataset.groupId = group.id;
-    tab.addEventListener('click', () => {
-      activeTeamGroupTab = group.id;
-      teamGroupInputMode = null;
-      renderTeamPanel();
-    });
-    tab.addEventListener('contextmenu', ev => onTeamGroupTabContextMenu(ev, group.id));
-    tab.addEventListener('dragstart', ev => {
-      teamTabDragGroupId = group.id;
-      ev.dataTransfer.effectAllowed = 'move';
-      ev.dataTransfer.setData('text/plain', JSON.stringify({ type: 'team-group-order', groupId: group.id }));
-    });
-    tab.addEventListener('dragend', () => {
-      teamTabDragGroupId = null;
-      document.querySelectorAll('.collab-team-group-tab.drag-over').forEach(el => el.classList.remove('drag-over'));
-    });
-    tab.addEventListener('dragover', ev => {
-      ev.preventDefault();
-      tab.classList.add('drag-over');
-    });
-    tab.addEventListener('dragleave', () => tab.classList.remove('drag-over'));
-    tab.addEventListener('drop', ev => {
-      ev.preventDefault();
-      tab.classList.remove('drag-over');
-
-      let payload = null;
-      try { payload = JSON.parse(ev.dataTransfer.getData('text/plain') || '{}'); } catch (err) {}
-      if (payload?.type === 'collaborator-card' && payload?.name) {
-        addCollaboratorToGroup(payload.name, group.id);
-        renderTeamPanel();
-        return;
-      }
-      if (teamTabDragGroupId && teamTabDragGroupId !== group.id) {
-        moveTeamGroupBefore(teamTabDragGroupId, group.id);
-        renderTeamPanel();
-      }
-    });
-
-    groupTabs.appendChild(tab);
-  });
-
-  if (teamGroupInputMode === 'create') {
-    const createInput = document.createElement('input');
-    createInput.className = 'collab-team-group-input';
-    createInput.placeholder = t('team.newGroupPlaceholder');
-    createInput.value = teamGroupInputValue;
-    createInput.addEventListener('input', () => { teamGroupInputValue = createInput.value; });
-    createInput.addEventListener('keydown', ev => {
-      if (ev.key === 'Enter') {
-        const result = createTeamGroup(createInput.value);
-        if (!result.ok) {
-          toast(result.reason === 'duplicate' ? t('team.groupDuplicate') : t('team.groupNameRequired'), true);
-          return;
-        }
-        teamGroupInputMode = null;
-        teamGroupInputValue = '';
-        renderTeamPanel();
-      } else if (ev.key === 'Escape') {
-        teamGroupInputMode = null;
-        teamGroupInputValue = '';
-        renderTeamPanel();
-      }
-    });
-    createInput.addEventListener('blur', () => {
-      teamGroupInputMode = null;
-      teamGroupInputValue = '';
-      renderTeamPanel();
-    });
-    groupTabs.appendChild(createInput);
-    setTimeout(() => createInput.focus(), 0);
-  }
-
-  const addTab = document.createElement('button');
-  addTab.className = 'md-tab collab-team-add-tab';
-  addTab.textContent = '+';
-  addTab.title = t('team.addGroup');
-  addTab.addEventListener('click', () => {
-    teamGroupInputMode = 'create';
-    teamGroupInputValue = '';
-    renderTeamPanel();
-  });
-  groupTabs.appendChild(addTab);
-
-  mainArea.appendChild(groupTabs);
-
-  const searchRow = document.createElement('div');
-  searchRow.style.cssText = 'position:relative; margin:0.7rem 0 1rem 0;';
-
-  const searchInput = document.createElement('input');
-  searchInput.className = 'tag-add';
-  searchInput.placeholder = t('team.searchOrCreateCollaborator') || 'Type to filter or create a colleague';
-  searchInput.title = t('team.searchOrCreateCollaborator') || 'Type to filter or create a colleague';
-  searchInput.value = collabSearchQuery || '';
-
-  let searchDropdown = null;
-  const closeSearchDropdown = () => {
-    if (searchDropdown) {
-      searchDropdown.remove();
-      searchDropdown = null;
-    }
-  };
-
-  const renderSearchDropdown = (filterRaw = '') => {
-    const filter = String(filterRaw || '').trim().toLowerCase();
-    const records = getAllKnownCollaboratorNames();
-    const matches = !filter ? records : records.filter(name => name.toLowerCase().includes(filter));
-
-    if (!searchDropdown) {
-      searchDropdown = document.createElement('div');
-      searchDropdown.className = 'tag-suggest-dropdown';
-      document.body.appendChild(searchDropdown);
-    }
-    searchDropdown.innerHTML = '';
-
-    const header = document.createElement('div');
-    header.className = 'tag-suggest-section';
-    header.textContent = t('team.collaboratorsLabel') || 'Collaborators';
-    searchDropdown.appendChild(header);
-
-    if (filter && !records.some(name => name.toLowerCase() === filter)) {
-      const createBtn = document.createElement('button');
-      createBtn.type = 'button';
-      createBtn.className = 'tag-suggest-chip suggestion';
-      createBtn.textContent = `+ ${filterRaw.trim()}`;
-      createBtn.title = t('common.pressEnterToAdd', { value: filterRaw.trim() }) || `Create ${filterRaw.trim()}`;
-      createBtn.addEventListener('mousedown', ev => {
-        ev.preventDefault();
-        if (addCollaboratorsToRegistry([filterRaw.trim()])) {
-          collabSearchQuery = filterRaw.trim();
-        }
-        closeSearchDropdown();
-        renderTeamPanel();
-      });
-      const createRow = document.createElement('div');
-      createRow.className = 'tag-suggest-chips';
-      createRow.appendChild(createBtn);
-      searchDropdown.appendChild(createRow);
-    }
-
-    const chips = document.createElement('div');
-    chips.className = 'tag-suggest-chips';
-    matches.forEach(name => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'tag-suggest-chip';
-      btn.textContent = name;
-      btn.addEventListener('mousedown', ev => {
-        ev.preventDefault();
-        collabSearchQuery = name;
-        closeSearchDropdown();
-        renderTeamPanel();
-      });
-      chips.appendChild(btn);
-    });
-
-    if (chips.childElementCount > 0) {
-      searchDropdown.appendChild(chips);
-    } else {
-      const empty = document.createElement('div');
-      empty.className = 'tag-suggest-empty';
-      empty.textContent = filter
-        ? (t('common.pressEnterToAdd', { value: filterRaw.trim() }) || `Press Enter to add "${filterRaw.trim()}"`)
-        : (t('team.noKnownCollaborators') || 'No known collaborators.');
-      searchDropdown.appendChild(empty);
-    }
-
-    const rect = searchRow.getBoundingClientRect();
-    searchDropdown.style.top = `${rect.bottom + 4}px`;
-    searchDropdown.style.left = `${rect.left}px`;
-    searchDropdown.style.minWidth = `${Math.max(320, rect.width)}px`;
-  };
-
-  searchInput.addEventListener('focus', () => renderSearchDropdown(searchInput.value));
-  searchInput.addEventListener('input', () => {
-    collabSearchQuery = searchInput.value;
-    applySearchFilter();
-    renderSearchDropdown(searchInput.value);
-  });
-  searchInput.addEventListener('keydown', ev => {
-    if (ev.key === 'Escape') {
-      closeSearchDropdown();
-      searchInput.blur();
-      return;
-    }
-    if (ev.key !== 'Enter') return;
-    ev.preventDefault();
-    const typed = searchInput.value.trim();
-    if (!typed) return;
-    const existing = getAllKnownCollaboratorNames().find(name => name.toLowerCase() === typed.toLowerCase());
-    if (existing) {
-      collabSearchQuery = existing;
-    } else if (addCollaboratorsToRegistry([typed])) {
-      collabSearchQuery = typed;
-    }
-    closeSearchDropdown();
-    renderTeamPanel();
-  });
-  searchInput.addEventListener('blur', () => {
-    setTimeout(() => closeSearchDropdown(), 140);
-  });
-
-  searchRow.appendChild(searchInput);
-  mainArea.appendChild(searchRow);
-
-  if (todosHydrating) {
-    const loading = document.createElement('div');
-    loading.style.cssText = 'margin:0 0 0.8rem 0; color:var(--text-muted); font-size:0.82rem; font-style:italic;';
-    loading.innerHTML = `${escH(t('common.loading'))} ${escH(t('team.delegatedTasks').toLowerCase())}<span class="opb-loading-dots" aria-hidden="true"></span>`;
-    mainArea.appendChild(loading);
-  }
-
-  const grid = document.createElement('div');
-  grid.style.cssText = 'display:grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap:1.5rem; width:100%; padding-bottom:2rem;';
-
-  const applySearchFilter = () => {
-    const query = String(collabSearchQuery || '').trim().toLowerCase();
-    [...grid.querySelectorAll('.collab-item-card[data-collaborator]')].forEach(card => {
-      const name = String(card.dataset.collaborator || '').toLowerCase();
-      card.style.display = !query || name.includes(query) ? '' : 'none';
-    });
-  };
-  
-  filteredCollabs.forEach(name => {
-    const col = collaboratorsMap[name] || { agenda: [], delegations: [] };
-    const card = document.createElement('div');
-    card.className = 'collab-item-card';
-    card.draggable = true;
-    card.dataset.collaborator = name;
-    card.style.cssText = 'padding:1.2rem; display:flex; flex-direction:column; gap:0.8rem;';
-    card.title = t('team.openCollaboratorDetailsTitle');
-    card.addEventListener('dragstart', ev => {
-      ev.dataTransfer.effectAllowed = 'copy';
-      ev.dataTransfer.setData('text/plain', JSON.stringify({ type: 'collaborator-card', name }));
-      card.classList.add('dragging');
-    });
-    card.addEventListener('dragend', () => card.classList.remove('dragging'));
-    card.addEventListener('contextmenu', e => onCollaboratorCardContextMenu(e, name));
-    card.addEventListener('dblclick', () => showCollaboratorModal(name));
-    
-    const headerRow = document.createElement('div');
-    headerRow.style.cssText = 'display:flex; justify-content:space-between; align-items:center;';
-    
-    const nameWrap = document.createElement('div');
-    nameWrap.style.cssText = 'display:flex; align-items:center; gap:0.6rem;';
-    
-    const color = colorForGroup(name);
-    const swatch = document.createElement('span');
-    swatch.className = 'swatch';
-    swatch.style.cssText = `background:${color.bg}; color:${color.text}; width:28px; height:28px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:0.8rem;`;
-    swatch.textContent = name.slice(0, 2).toUpperCase();
-    
-    const nameEl = document.createElement('strong');
-    nameEl.style.cssText = 'font-size:1.1rem; color:var(--text); text-transform:capitalize;';
-    nameEl.textContent = name;
-    
-    nameWrap.appendChild(swatch);
-    nameWrap.appendChild(nameEl);
-    
-    const upcomingSyncEvents = getUpcomingCollaboratorPlannerEvents(name, { syncOnly: true });
-    const hasUpcomingSync = upcomingSyncEvents.length > 0;
-    const nextSyncEvent = hasUpcomingSync ? upcomingSyncEvents[0] : null;
-    const nextSyncSeries = nextSyncEvent ? getPlannerSeriesInfo(nextSyncEvent) : null;
-
-    const actionsWrap = document.createElement('div');
-    actionsWrap.style.cssText = 'display:flex; align-items:center; gap:0.4rem;';
-    if (!hasUpcomingSync) {
-      const syncBtn = document.createElement('button');
-      syncBtn.className = 'btn team-action-btn';
-      syncBtn.textContent = t('team.syncButton');
-      syncBtn.title = t('team.syncButtonTitle');
-      syncBtn.addEventListener('click', () => {
-        createSyncNoteForCollaborator(name);
-      });
-      actionsWrap.appendChild(syncBtn);
-    }
-    
-    headerRow.appendChild(nameWrap);
-    headerRow.appendChild(actionsWrap);
-    card.appendChild(headerRow);
-    
-    const syncMeta = document.createElement('div');
-    syncMeta.style.cssText = 'font-size:0.8rem; color:var(--text-muted); display:flex; flex-direction:column; gap:0.2rem;';
-    if (nextSyncEvent) {
-      const nextSyncNote = getPlannerEventLinkedNote(nextSyncEvent);
-      const cadence = nextSyncSeries && nextSyncSeries.cadence ? `, ${nextSyncSeries.cadence}` : '';
-      const seriesText = nextSyncSeries
-        ? t('team.instanceInSeries', { count: nextSyncSeries.upcomingCount, cadence })
-        : t('team.singleBlock');
-      if (nextSyncNote && nextSyncNote.path) {
-        syncMeta.innerHTML = `
-          <div><strong>${escH(t('team.nextSync'))}:</strong> <a style="cursor:pointer; text-decoration:underline; font-weight:600; color:var(--accent);" onclick="openNoteOverlay('${escA(nextSyncNote.path)}')">${escH(nextSyncEvent.date)} · ${escH(nextSyncEvent.startTime)} - ${escH(nextSyncEvent.endTime)}</a></div>
-          <div style="font-size:0.75rem; color:var(--text-muted);">${escH(seriesText)}</div>
-        `;
-      } else {
-        syncMeta.innerHTML = `
-          <div><strong>${escH(t('team.nextSync'))}:</strong> ${escH(nextSyncEvent.date)} · ${escH(nextSyncEvent.startTime)} - ${escH(nextSyncEvent.endTime)}</div>
-          <div style="font-size:0.75rem; color:var(--text-muted);">${escH(seriesText)}</div>
-        `;
-      }
-    } else {
-      syncMeta.textContent = t('team.nextSyncNonePlanned');
-    }
-    card.appendChild(syncMeta);
-
-    const delegatedTasks = (col.delegations || []).filter(d => (d.status || '').toLowerCase() !== 'done');
-
-    const taskHeader = document.createElement('div');
-    taskHeader.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:0.4rem; border-top:1px solid var(--card-border); padding-top:0.6rem; margin-top:0.4rem;';
-    const taskHeaderTitle = document.createElement('div');
-    taskHeaderTitle.style.cssText = 'font-size:0.82rem; font-weight:700; text-transform:uppercase; color:var(--text-muted);';
-    taskHeaderTitle.textContent = `${t('team.delegatedTasks')} (${delegatedTasks.length})`;
-    taskHeader.appendChild(taskHeaderTitle);
-    card.appendChild(taskHeader);
-
-    const assignTaskBtn = document.createElement('button');
-    assignTaskBtn.className = 'btn team-action-btn team-assign-task-btn';
-    assignTaskBtn.textContent = t('team.assignTask');
-    assignTaskBtn.title = t('team.assignTaskTooltip');
-    assignTaskBtn.addEventListener('click', () => assignTaskToCollaborator(name));
-
-    if (delegatedTasks.length === 0) {
-      if (todosHydrating) {
-        const loadingTasks = document.createElement('div');
-        loadingTasks.style.cssText = 'font-size:0.8rem; color:var(--text-muted); font-style:italic; margin:0.1rem 0 0.35rem 0;';
-        loadingTasks.innerHTML = `${escH(t('common.loading'))}<span class="opb-loading-dots" aria-hidden="true"></span>`;
-        card.appendChild(loadingTasks);
-      }
-      card.appendChild(assignTaskBtn);
-    } else {
-      const taskList = document.createElement('div');
-      taskList.style.cssText = 'display:flex; flex-direction:column; gap:0.4rem; max-height:120px; overflow-y:auto;';
-      delegatedTasks.slice(0, 5).forEach(d => {
-        const item = document.createElement('div');
-        item.style.cssText = 'display:flex; justify-content:space-between; align-items:center; font-size:0.82rem; padding:4px 6px; background:var(--card-bg-alt); border-radius:4px; border:1px solid var(--card-border);';
-        if (d.todoId) {
-          item.style.cursor = 'pointer';
-          item.addEventListener('click', () => openTodoOverlay(d.todoId));
-        }
-        
-        const titleSpan = document.createElement('span');
-        titleSpan.style.cssText = 'overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; margin-right:0.5rem;';
-        titleSpan.textContent = d.text || t('todo.newShort');
-        
-        const badgeSpan = document.createElement('span');
-        const rawStatus = String(d.status || 'pending').toLowerCase();
-        const statusClass = rawStatus === 'done'
-          ? 'done'
-          : rawStatus === 'wip'
-            ? 'wip'
-            : rawStatus === 'high'
-              ? 'high'
-              : rawStatus === 'medium'
-                ? 'med'
-                : rawStatus === 'low'
-                  ? 'low'
-                  : 'pending';
-        const status = d.status || t('team.pendingStatus');
-        badgeSpan.className = `sl-badge sl-badge-${statusClass}`;
-        badgeSpan.style.cssText = 'font-size:0.65rem; padding:1px 4px;';
-        badgeSpan.textContent = status;
-        
-        item.appendChild(titleSpan);
-        item.appendChild(badgeSpan);
-        taskList.appendChild(item);
-      });
-      if (delegatedTasks.length > 5) {
-        const more = document.createElement('div');
-        more.style.cssText = 'font-size:0.75rem; color:var(--text-muted); text-align:right;';
-        more.textContent = t('team.moreTasks', { value: delegatedTasks.length - 5 });
-        taskList.appendChild(more);
-      }
-      if (todosHydrating) {
-        const loadingTail = document.createElement('div');
-        loadingTail.style.cssText = 'font-size:0.72rem; color:var(--text-muted); text-align:right; font-style:italic;';
-        loadingTail.innerHTML = `${escH(t('common.loading'))}<span class="opb-loading-dots" aria-hidden="true"></span>`;
-        taskList.appendChild(loadingTail);
-      }
-      card.appendChild(taskList);
-      card.appendChild(assignTaskBtn);
-    }
-
-    const isExpanded = false;
-
-    if (isExpanded) {
-      const detailsDiv = document.createElement('div');
-      detailsDiv.className = 'collab-card-details';
-      detailsDiv.style.cssText = 'display:flex; flex-direction:column; gap:0.8rem; border-top:1px solid var(--card-border); padding-top:0.8rem; margin-top:0.4rem;';
-
-      // Query sync meetings explicitly (where group tag is Sync and topic tag matches name)
-      const syncMeetings = manifest.filter(n => {
-        const isSyncGroup = (n.group_tags || []).some(g => g.toLowerCase() === 'sync');
-        const hasTopic = (n.topic_tags || []).some(t => t.toLowerCase() === name.toLowerCase());
-        return isSyncGroup && hasTopic;
-      });
-      syncMeetings.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-
-      // Query other meetings where colleague is tagged or mentioned
-      const taggedNotes = manifest.filter(n => {
-        if (syncMeetings.some(sm => sm.id === n.id)) return false;
-        const hasTopic = (n.topic_tags || []).some(t => t.toLowerCase() === name.toLowerCase());
-        const cached = collaborativeDataCache[n.path];
-        const hasMention = cached && (
-          (cached.mentions || []).some(m => m.collaborator.toLowerCase() === name.toLowerCase()) ||
-          (cached.delegations || []).some(d => d.collaborator.toLowerCase() === name.toLowerCase())
-        );
-        return hasTopic || hasMention;
-      });
-      taggedNotes.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-
-      // Query future planned blocs
-      const todayStr = formatLocalDateValue(new Date());
-      const nextBlocs = (typeof plannerEvents !== 'undefined')
-        ? plannerEvents.filter(e => {
-            const isCollab = extractPlannerCollaborators(e).some(c => normalizeCollaboratorKey(c) === normalizeCollaboratorKey(name));
-            return isCollab && e.date >= todayStr;
-          })
-        : [];
-      nextBlocs.sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
-
-      // Render Next Blocs
-      const blocsHeader = document.createElement('div');
-      blocsHeader.style.cssText = 'font-size:0.75rem; font-weight:700; text-transform:uppercase; color:var(--text-muted); margin-bottom:-0.2rem;';
-      blocsHeader.textContent = t('team.nextPlannedBlocks');
-      detailsDiv.appendChild(blocsHeader);
-
-      if (nextBlocs.length === 0) {
-        const empty = document.createElement('div');
-        empty.style.cssText = 'font-size:0.78rem; color:var(--text-muted); font-style:italic;';
-        empty.textContent = t('team.noUpcomingPlannedBlocks');
-        detailsDiv.appendChild(empty);
-      } else {
-        const list = document.createElement('div');
-        list.style.cssText = 'display:flex; flex-direction:column; gap:0.3rem; max-height:120px; overflow-y:auto;';
-        nextBlocs.forEach(b => {
-          const item = document.createElement('div');
-          item.style.cssText = 'font-size:0.82rem; padding:4px 6px; background:var(--card-bg-alt); border-radius:4px; border:1px solid var(--card-border);';
-          item.innerHTML = `<strong>${escH(b.title || t('team.blockLabel'))}</strong> <span style="font-size:0.7rem; color:var(--text-muted);">(${escH(b.date)} · ${escH(b.startTime)} - ${escH(b.endTime)})</span>`;
-          list.appendChild(item);
-        });
-        detailsDiv.appendChild(list);
-      }
-
-      // Render Sync Meetings
-      const syncHeader = document.createElement('div');
-      syncHeader.style.cssText = 'font-size:0.75rem; font-weight:700; text-transform:uppercase; color:var(--text-muted); margin-bottom:-0.2rem;';
-      syncHeader.textContent = t('team.syncMeetingsLabel');
-      detailsDiv.appendChild(syncHeader);
-
-      if (syncMeetings.length === 0) {
-        const empty = document.createElement('div');
-        empty.style.cssText = 'font-size:0.78rem; color:var(--text-muted); font-style:italic;';
-        empty.textContent = t('team.noSyncMeetings');
-        detailsDiv.appendChild(empty);
-      } else {
-        const list = document.createElement('div');
-        list.style.cssText = 'display:flex; flex-direction:column; gap:0.3rem; max-height:120px; overflow-y:auto;';
-        syncMeetings.forEach(n => {
-          const item = document.createElement('div');
-          item.style.cssText = 'font-size:0.82rem; padding:4px 6px; background:var(--card-bg-alt); border-radius:4px; border:1px solid var(--card-border);';
-          item.innerHTML = `<a style="cursor:pointer; text-decoration:underline; font-weight:600; color:var(--accent);" onclick="openNoteOverlay('${escA(n.path)}')">${escH(n.title)}</a> <span style="font-size:0.7rem; color:var(--text-muted);">(${escH(n.date)})</span>`;
-          list.appendChild(item);
-        });
-        detailsDiv.appendChild(list);
-      }
-
-      // Render Tagged Meetings
-      const taggedHeader = document.createElement('div');
-      taggedHeader.style.cssText = 'font-size:0.75rem; font-weight:700; text-transform:uppercase; color:var(--text-muted); margin-bottom:-0.2rem;';
-      taggedHeader.textContent = t('team.taggedMeetingsMentions');
-      detailsDiv.appendChild(taggedHeader);
-
-      if (taggedNotes.length === 0) {
-        const empty = document.createElement('div');
-        empty.style.cssText = 'font-size:0.78rem; color:var(--text-muted); font-style:italic;';
-        empty.textContent = t('team.noTagsOrMentions');
-        detailsDiv.appendChild(empty);
-      } else {
-        const list = document.createElement('div');
-        list.style.cssText = 'display:flex; flex-direction:column; gap:0.3rem; max-height:120px; overflow-y:auto;';
-        taggedNotes.forEach(n => {
-          const item = document.createElement('div');
-          item.style.cssText = 'font-size:0.82rem; padding:4px 6px; background:var(--card-bg-alt); border-radius:4px; border:1px solid var(--card-border);';
-          item.innerHTML = `<a style="cursor:pointer; text-decoration:underline; font-weight:600; color:var(--accent);" onclick="openNoteOverlay('${escA(n.path)}')">${escH(n.title)}</a> <span style="font-size:0.7rem; color:var(--text-muted);">(${escH(n.date)})</span>`;
-          list.appendChild(item);
-        });
-        detailsDiv.appendChild(list);
-      }
-
-      card.appendChild(detailsDiv);
-    }
-    
-    grid.appendChild(card);
-  });
-
-  if (filteredCollabs.length === 0) {
-    const empty = document.createElement('div');
-    empty.style.cssText = 'text-align:center; color:var(--text-muted); padding:3rem; width:100%;';
-    if (activeTeamGroupTab !== '__all__') {
-      empty.textContent = t('team.noCollaboratorsInGroup');
-    } else {
-      empty.textContent = hiddenCollabs.length > 0
-        ? t('team.allCollaboratorsHidden')
-        : t('team.noCollaborators');
-    }
-    mainArea.appendChild(empty);
-  } else {
-    mainArea.appendChild(grid);
-  }
-
-  applySearchFilter();
-
-  container.appendChild(mainArea);
-  renderCollaboratorManagerSidebar(container, allCollabs, sortedCollabs, hiddenCollabs);
-}
-
-function getTeamPlannerEventsForCollaborators(names) {
-  const normalized = new Set((Array.isArray(names) ? names : [])
-    .map(n => normalizeCollaboratorKey(n))
-    .filter(Boolean));
-  const today = formatLocalDateValue(new Date());
-  if (!normalized.size || !Array.isArray(plannerEvents)) return [];
-
-  return plannerEvents
-    .filter(event => {
-      if (!event || !event.date || event.date < today) return false;
-      const collaborators = extractPlannerCollaborators(event).map(n => normalizeCollaboratorKey(n));
-      return collaborators.some(n => normalized.has(n));
-    })
-    .sort((a, b) => {
-      const byDate = String(a.date || '').localeCompare(String(b.date || ''));
-      if (byDate !== 0) return byDate;
-      const byTime = String(a.startTime || '').localeCompare(String(b.startTime || ''));
-      if (byTime !== 0) return byTime;
-      return String(a.title || '').localeCompare(String(b.title || ''));
-    });
-}
-
-function openPlannerFromTeamEvent(eventId, date) {
-  if (date) plannerInitialFocusDate = date;
-  if (eventId) selectedPlannerEventId = eventId;
-  switchTab('planner');
-}
-
-function renderTeamPlannerSidebar(parent, visibleCollaborators) {
-  const sidebar = document.createElement('aside');
-  sidebar.className = 'team-planner-sidebar collapsible-sidebar';
-
-  const header = document.createElement('div');
-  header.className = 'collab-sidebar-toggle-header';
-  header.title = teamPlannerPaneOpen ? (t('common.collapseSidebar') || 'Click to collapse sidebar') : (t('common.expandSidebar') || 'Click to expand sidebar');
-  header.addEventListener('click', (e) => {
-    e.stopPropagation();
-    toggleTeamPlannerPane();
-  });
-
-  const label = document.createElement('span');
-  label.className = 'collab-sidebar-toggle-label';
-  const plannerPanelLabel = t('planner.panel');
-  label.textContent = (!plannerPanelLabel || plannerPanelLabel === 'planner.panel') ? 'Planner' : plannerPanelLabel;
-
-  const chevron = document.createElement('span');
-  chevron.className = 'collab-sidebar-toggle-chevron';
-  chevron.textContent = teamPlannerPaneOpen ? '›' : '‹';
-
-  header.appendChild(label);
-  header.appendChild(chevron);
-  sidebar.appendChild(header);
-
-  if (!teamPlannerPaneOpen) {
-    sidebar.classList.add('collapsed');
-    sidebar.title = t('common.expandSidebar') || 'Click to expand sidebar';
-    sidebar.addEventListener('click', () => {
-      if (!teamPlannerPaneOpen) toggleTeamPlannerPane();
-    });
-    parent.appendChild(sidebar);
-    return;
-  }
-
-  const body = document.createElement('div');
-  body.className = 'team-planner-sidebar-body';
-
-  const events = getTeamPlannerEventsForCollaborators(visibleCollaborators).slice(0, 25);
-  if (!events.length) {
-    const empty = document.createElement('div');
-    empty.className = 'collab-manager-empty';
-    empty.textContent = t('team.noUpcomingPlannedBlocks') || 'No upcoming planned blocks.';
-    body.appendChild(empty);
-    sidebar.appendChild(body);
-    parent.appendChild(sidebar);
-    return;
-  }
-
-  events.forEach(event => {
-    const item = document.createElement('button');
-    item.type = 'button';
-    item.className = 'team-planner-event-item';
-    item.title = t('planner.openOnPlannerTooltip') || 'Open in planner';
-    item.addEventListener('click', () => openPlannerFromTeamEvent(event.id, event.date));
-
-    const title = document.createElement('div');
-    title.className = 'team-planner-event-title';
-    title.textContent = event.title || t('team.blockLabel');
-
-    const meta = document.createElement('div');
-    meta.className = 'team-planner-event-meta';
-    const typeLabel = event.type || 'work';
-    meta.textContent = `${event.date || ''} · ${event.startTime || ''}-${event.endTime || ''} · ${typeLabel}`;
-
-    item.appendChild(title);
-    item.appendChild(meta);
-    body.appendChild(item);
-  });
-
-  const openPlannerBtn = document.createElement('button');
-  openPlannerBtn.type = 'button';
-  openPlannerBtn.className = 'btn team-action-btn team-action-btn-secondary';
-  openPlannerBtn.textContent = t('planner.tab') || 'Open Planner';
-  openPlannerBtn.addEventListener('click', () => switchTab('planner'));
-  body.appendChild(openPlannerBtn);
-
-  sidebar.appendChild(body);
-  parent.appendChild(sidebar);
 }
 
 let registrySearchQuery = '';
@@ -5938,436 +3767,203 @@ let isWorkstreamLoading = false;
 let workstreamLoadingName = '';
 const REGISTRY_OTHER_PROJECTS_KEY = '__OTHER_WORKSTREAM__';
 
-function _openCollabDynamicBackdropModal({ id, innerHtml, onCleanup }) {
-  let cleanedUp = false;
-  const runCleanupOnce = () => {
-    if (cleanedUp) return;
-    cleanedUp = true;
-    if (typeof onCleanup === 'function') onCleanup();
-  };
+function _getCollabOverlaysBridge() {
+  return typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge || null : null;
+}
 
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
-  if (overlaysBridge && typeof overlaysBridge.openDynamicModal === 'function') {
-    const staleEl = document.getElementById(id);
-    if (staleEl && !staleEl.dataset?.reactCollabDynamicModal) staleEl.remove();
-    const overlay = overlaysBridge.openDynamicModal({
-      id,
-      innerHtml,
-      onCleanup: runCleanupOnce,
-    });
-    const close = () => {
-      runCleanupOnce();
-      overlaysBridge.closeDynamicModal(id);
-    };
-    return { overlay, close };
+function _stripWorkstreamHtml(raw) {
+  return String(raw || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function _getWorkstreamNotesSource() {
+  if (typeof manifest !== 'undefined' && Array.isArray(manifest)) return manifest;
+  if (typeof notesManifest !== 'undefined' && Array.isArray(notesManifest)) return notesManifest;
+  if (typeof window !== 'undefined' && Array.isArray(window.manifest)) return window.manifest;
+  if (typeof window !== 'undefined' && Array.isArray(window.notesManifest)) return window.notesManifest;
+  return [];
+}
+
+function _toWorkstreamNotePreview(n) {
+  let summaryText = '';
+  if (n.summary) {
+    summaryText = _stripWorkstreamHtml(n.summary);
+  } else if (typeof cachedPreviews !== 'undefined' && cachedPreviews[n.path]) {
+    summaryText = _stripWorkstreamHtml(cachedPreviews[n.path]);
   }
-
-  const existing = document.getElementById(id);
-  if (existing) existing.remove();
-
-  const overlay = document.createElement('div');
-  overlay.id = id;
-  overlay.className = 'modal-backdrop';
-  overlay.style.cssText = 'position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;';
-  overlay.innerHTML = innerHtml;
-  document.body.appendChild(overlay);
-
-  const onKeyDown = (e) => {
-    if (e.key === 'Escape') close();
+  return {
+    path: n.path,
+    title: n.title || 'Untitled Note',
+    date: n.date || '',
+    summaryText: summaryText.slice(0, 150),
+    groupTag: n.group_tags?.[0] || '',
+    majorTag: n.major_topic_tags?.[0] || '',
+    topicTag: n.topic_tags?.[0] || ''
   };
-  const close = () => {
-    document.removeEventListener('keydown', onKeyDown);
-    runCleanupOnce();
-    overlay.remove();
-  };
-  document.addEventListener('keydown', onKeyDown);
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) close();
+}
+
+function _buildWorkstreamHierarchyNotice(rule, workstreamName) {
+  const relations = detectTagGroupHierarchy(rule, workstreamName);
+  if (!relations || relations.length === 0) return null;
+  const primary = relations[0];
+  const tagsFormatted = formatTagGroupSummary(primary.otherRule);
+  const params = { workstream: primary.workstream, tags: tagsFormatted };
+  let msg;
+  let type;
+  if (primary.type === 'part_of') {
+    type = 'part_of';
+    msg = (typeof t === 'function' && t('workstream.partOfWorkstream', params)) || `Part of workstream: ${primary.workstream}: ${tagsFormatted}`;
+  } else if (primary.type === 'contains') {
+    type = 'contains';
+    msg = (typeof t === 'function' && t('workstream.includesWorkstream', params)) || `Includes workstream: ${primary.workstream}: ${tagsFormatted}`;
+  } else {
+    type = 'matches';
+    msg = (typeof t === 'function' && t('workstream.matchesWorkstream', params)) || `Matches workstream: ${primary.workstream}: ${tagsFormatted}`;
+  }
+  return { type, msg };
+}
+
+function _suggestWorkstreamTags(type, query, context) {
+  const fl = String(query || '').trim().toLowerCase();
+  const known = getKnownWorkstreamTags(type).filter(tag => !fl || tag.toLowerCase().includes(fl));
+  const ctx = context || {};
+  const otherG = (type !== 'group' && ctx.group && ctx.group !== '*') ? ctx.group.toLowerCase() : null;
+  const otherM = (type !== 'major' && ctx.major && ctx.major !== '*') ? ctx.major.toLowerCase() : null;
+  const otherT = (type !== 'topic' && ctx.topic && ctx.topic !== '*') ? ctx.topic.toLowerCase() : null;
+  const hasContext = !!(otherG || otherM || otherT);
+  const notes = hasContext ? _getWorkstreamNotesSource() : [];
+  return known.map(tag => {
+    let isCoOccurring = false;
+    if (hasContext && tag !== '*') {
+      const lowerTag = String(tag).toLowerCase();
+      isCoOccurring = notes.some(n => {
+        const itemGs = (n.group_tags || []).map(v => String(v || '').toLowerCase());
+        const itemMs = (n.major_topic_tags || []).map(v => String(v || '').toLowerCase());
+        const itemTs = (n.topic_tags || []).map(v => String(v || '').toLowerCase());
+        const hasThis = type === 'group' ? itemGs.includes(lowerTag) : type === 'major' ? itemMs.includes(lowerTag) : itemTs.includes(lowerTag);
+        if (!hasThis) return false;
+        if (otherG && !itemGs.includes(otherG)) return false;
+        if (otherM && !itemMs.includes(otherM)) return false;
+        if (otherT && !itemTs.includes(otherT)) return false;
+        return true;
+      });
+    }
+    return { tag, isCoOccurring };
   });
+}
 
-  return { overlay, close };
+function _refreshTeamPanelRegisterView() {
+  const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
+  if (c && typeof renderRegisterView === 'function') renderRegisterView(c);
 }
 
 function openCreateWorkstreamModal(initialData = {}) {
-  const modalHtml = `
-    <div class="modal-card" style="background:var(--card-bg); color:var(--text); border:1px solid var(--card-border); border-radius:14px; width:100%; max-width:760px; max-height:88vh; box-shadow:var(--shadow-lg); opacity:1; display:flex; flex-direction:column; overflow:hidden;">
-      <!-- Fixed Header -->
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:18px 22px 14px 22px; border-bottom:1px solid var(--card-border); flex-shrink:0;">
-        <h3 style="margin:0; font-size:1.1rem; font-weight:700; color:var(--text); display:flex; align-items:center; gap:8px;">
-          <span>${getWsIcon('workstream', 18)}</span> <span>${escH(t('workstream.createModalTitle') || 'Create New Workstream')}</span>
-        </h3>
-        <button type="button" class="btn-icon" id="close-ws-modal" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:1.2rem;" title="${escA(t('common.close') || 'Close')}">✕</button>
-      </div>
+  const bridge = _getCollabOverlaysBridge();
+  if (!bridge) return;
 
-      <!-- Scrollable Content Body -->
-      <div style="flex:1; overflow-y:auto; padding:18px 22px; display:flex; flex-direction:column; gap:16px;">
-        <div style="display:flex; flex-direction:column; gap:6px;">
-          <label for="ws-modal-topic-name" style="font-size:0.82rem; font-weight:600; color:var(--text-muted);">${escH(t('workstream.topicNameLabel') || 'Workstream / Topic Name:')} <span style="color:#ef4444;">*</span></label>
-          <input type="text" id="ws-modal-topic-name" class="field-input" style="width:100%; padding:8px 10px; font-size:0.9rem; border-radius:6px; border:1px solid var(--field-border); background:var(--field-bg); color:var(--field-text);" placeholder="${escA(t('workstream.topicNamePlaceholder') || 'e.g. Q3 Marketing Launch, API V2 Migration...')}" title="${escA(t('workstream.topicNameTooltip') || 'Enter unique name for this workstream')}">
-        </div>
+  const evaluateSelection = (tags, currentWsName) => {
+    const groupVal = (tags.group || '').trim().toLowerCase();
+    const majorVal = (tags.major || '').trim().toLowerCase();
+    const topicVal = (tags.topic || '').trim().toLowerCase();
+    const notes = _getWorkstreamNotesSource();
 
-        <div style="display:flex; flex-direction:column; gap:6px;">
-          <label for="ws-modal-prompt" style="font-size:0.82rem; font-weight:600; color:var(--text-muted);">${escH(t('workstream.promptLabel') || 'Initial Context / Focus Instructions (Optional):')}</label>
-          <textarea id="ws-modal-prompt" class="field-input" style="width:100%; min-height:54px; padding:8px 10px; font-size:0.85rem; border-radius:6px; border:1px solid var(--field-border); background:var(--field-bg); color:var(--field-text); line-height:1.4;" placeholder="${escA(t('workstream.promptPlaceholder') || 'Describe goals, key focus areas, or instructions for Secretary AI agent...')}" title="${escA(t('workstream.promptTooltip') || 'Optional prompt to guide Secretary AI synthesis')}"></textarea>
-        </div>
-
-        <!-- Tag Selection Group Definition (Required Wizard Step) -->
-        <div style="display:flex; flex-direction:column; gap:8px;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <div style="font-size:0.82rem; font-weight:700; color:var(--accent); display:flex; align-items:center; gap:6px;">
-              <span>${getWsIcon('tag', 15)}</span> <span>${escH(t('workstream.addSelectionGroup') || 'Define Tag Selection Group')} <span style="color:#ef4444;">*</span></span>
-            </div>
-            <span style="font-size:0.75rem; color:var(--text-muted);">${escH(t('workstream.assignTagDesc') || 'Route matching decisions, tasks, and notes into this workstream.')}</span>
-          </div>
-
-          <div class="edit-fields" style="display:flex; flex-direction:column; gap:0.6rem; background:var(--card-bg-alt); border:1px solid var(--card-border); border-radius:8px; padding:12px;">
-            <div class="field-row" style="display:flex; align-items:center; gap:0.8rem;">
-              <span class="field-label" style="font-size:0.75rem; color:var(--text-muted); width:110px; flex-shrink:0; font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">${escH(t('workstream.groupFieldLabel') || 'Group:')}</span>
-              <div class="tags-editor" id="ws-create-tag-group" data-type="group" title="${escA(t('workstream.groupFieldLabel') || 'Group')}"></div>
-            </div>
-
-            <div class="field-row" style="display:flex; align-items:center; gap:0.8rem;">
-              <span class="field-label" style="font-size:0.75rem; color:var(--text-muted); width:110px; flex-shrink:0; font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">${escH(t('workstream.majorFieldLabel') || 'Major Topic:')}</span>
-              <div class="tags-editor" id="ws-create-tag-major" data-type="major" title="${escA(t('workstream.majorFieldLabel') || 'Major Topic')}"></div>
-            </div>
-
-            <div class="field-row" style="display:flex; align-items:center; gap:0.8rem;">
-              <span class="field-label" style="font-size:0.75rem; color:var(--text-muted); width:110px; flex-shrink:0; font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">${escH(t('workstream.topicFieldLabel') || 'Topic:')}</span>
-              <div class="tags-editor" id="ws-create-tag-topic" data-type="topic" title="${escA(t('workstream.topicFieldLabel') || 'Topic')}"></div>
-            </div>
-          </div>
-          <!-- Tag Selection Group Hierarchy / Overlap Awareness Box -->
-          <div id="ws-create-tag-hierarchy-box" style="display:none; border-radius:8px; padding:8px 12px; font-size:0.8rem; line-height:1.4; align-items:center; gap:8px;"></div>
-        </div>
-
-        <!-- Live Matching Notes Preview (Last 10 Notes) -->
-        <div style="display:flex; flex-direction:column; gap:6px;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-size:0.8rem; font-weight:700; color:var(--accent); display:flex; align-items:center; gap:6px;">
-              <span>${getWsIcon('fileText', 15)}</span> <span>${escH(t('workstream.matchingNotesPreviewTitle') || 'Matching Notes Preview (Last 10 notes):')}</span>
-            </span>
-            <span id="ws-create-matching-badge" style="font-size:0.75rem; background:rgba(var(--accent-rgb, 99, 102, 241), 0.15); color:var(--accent); padding:2px 8px; border-radius:10px; font-weight:600;">${escH(t('workstream.notesCount', { count: 0 }) || '0 notes')}</span>
-          </div>
-
-          <div id="ws-create-matching-notes-list" style="display:flex; flex-direction:column; gap:8px; max-height:220px; overflow-y:auto; padding:6px; border:1px solid var(--card-border); border-radius:8px; background:var(--card-bg-alt);">
-            <!-- Live Note Blocs populated by updateCreateMatchingNotes() -->
-          </div>
-        </div>
-      </div>
-
-      <!-- Fixed Footer -->
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:14px 22px; border-top:1px solid var(--card-border); flex-shrink:0; background:var(--card-bg); flex-wrap:wrap; gap:8px;">
-        <button type="button" class="btn btn-secondary" id="btn-ws-cancel" style="font-size:0.82rem; padding:6px 14px;" title="${escA(t('common.cancel') || 'Cancel')}">${escH(t('common.cancel') || 'Cancel')}</button>
-        <div style="display:flex; gap:8px; align-items:center;">
-          <button type="button" class="btn btn-secondary" id="btn-ws-create-empty" style="font-size:0.82rem; padding:6px 14px;" title="${escA(t('workstream.createEmptyTooltip') || 'Create empty workstream memory dossier')}">${getWsIcon('fileText', 14)} ${escH(t('workstream.createEmpty') || 'Create Empty')}</button>
-          <button type="button" class="btn btn-primary" id="btn-ws-create-ai" style="font-size:0.82rem; padding:6px 16px;" title="${escA(t('workstream.createAndFillTooltip') || 'Define scope and synthesize memory dossier with Secretary AI Agent')}">${getWsIcon('sparkles', 14)} ${escH(t('workstream.wizardNextToSynthesis') || 'Next: AI Synthesis & Scope →')}</button>
-        </div>
-      </div>
-    </div>
-  `;
-
-  let groupEditor, majorEditor, topicEditor;
-  const { overlay, close } = _openCollabDynamicBackdropModal({
-    id: 'modal-create-workstream',
-    innerHtml: modalHtml,
-    onCleanup: () => {
-      groupEditor?.closeDropdown();
-      majorEditor?.closeDropdown();
-      topicEditor?.closeDropdown();
-      document.querySelectorAll('.tag-suggest-dropdown').forEach(d => d.remove());
-    },
-  });
-  if (!overlay) return;
-
-  const closeBtn = overlay.querySelector('#close-ws-modal');
-  const cancelBtn = overlay.querySelector('#btn-ws-cancel');
-  const emptyBtn = overlay.querySelector('#btn-ws-create-empty');
-  const aiBtn = overlay.querySelector('#btn-ws-create-ai');
-  const inputEl = overlay.querySelector('#ws-modal-topic-name');
-  const promptEl = overlay.querySelector('#ws-modal-prompt');
-
-  const groupContainer = overlay.querySelector('#ws-create-tag-group');
-  const majorContainer = overlay.querySelector('#ws-create-tag-major');
-  const topicContainer = overlay.querySelector('#ws-create-tag-topic');
-
-  const getContextValues = () => ({
-    group: groupEditor?.getValue() || '',
-    major: majorEditor?.getValue() || '',
-    topic: topicEditor?.getValue() || ''
-  });
-
-  const updateCreateMatchingNotes = () => {
-    const groupVal = (groupEditor?.getValue() || '').trim().toLowerCase();
-    const majorVal = (majorEditor?.getValue() || '').trim().toLowerCase();
-    const topicVal = (topicEditor?.getValue() || '').trim().toLowerCase();
-
-    const notes = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : ((typeof notesManifest !== 'undefined' && Array.isArray(notesManifest)) ? notesManifest : []);
-    
-    let matchingNotes = [];
+    let matchingNotes;
     if (!groupVal && !majorVal && !topicVal) {
       matchingNotes = notes.slice(0, 10);
     } else {
       matchingNotes = notes.filter(n => {
         if (!n) return false;
-        const itemGs = (n.group_tags || []).map(t => String(t || '').trim().toLowerCase());
-        const itemMs = (n.major_topic_tags || []).map(t => String(t || '').trim().toLowerCase());
-        const itemTs = (n.topic_tags || []).map(t => String(t || '').trim().toLowerCase());
-
+        const itemGs = (n.group_tags || []).map(v => String(v || '').trim().toLowerCase());
+        const itemMs = (n.major_topic_tags || []).map(v => String(v || '').trim().toLowerCase());
+        const itemTs = (n.topic_tags || []).map(v => String(v || '').trim().toLowerCase());
         const matchG = !groupVal || groupVal === '*' || itemGs.includes(groupVal);
         const matchM = !majorVal || majorVal === '*' || itemMs.includes(majorVal);
         const matchT = !topicVal || topicVal === '*' || itemTs.includes(topicVal);
-
         return matchG && matchM && matchT;
       });
     }
 
-    const badgeEl = overlay.querySelector('#ws-create-matching-badge');
-    if (badgeEl) badgeEl.textContent = t('workstream.notesCount', { count: matchingNotes.length }) || `${matchingNotes.length} notes`;
-
-    // Evaluate tag selection hierarchy & containment
-    const hierarchyBox = overlay.querySelector('#ws-create-tag-hierarchy-box');
-    if (hierarchyBox) {
-      const currentRule = { group: groupEditor?.getValue() || '', major: majorEditor?.getValue() || '', topic: topicEditor?.getValue() || '' };
-      const currentWsName = inputEl?.value.trim() || '';
-      const relations = detectTagGroupHierarchy(currentRule, currentWsName);
-      if (relations.length > 0) {
-        const primary = relations[0];
-        let msg = '';
-        let bg = 'rgba(99, 102, 241, 0.1)';
-        let border = 'rgba(99, 102, 241, 0.3)';
-        let color = 'var(--accent)';
-        const tagsFormatted = formatTagGroupSummary(primary.otherRule);
-
-        if (primary.type === 'part_of') {
-          msg = (typeof t === 'function' && t('workstream.partOfWorkstream', { workstream: primary.workstream, tags: tagsFormatted })) || `Part of workstream: ${primary.workstream}: ${tagsFormatted}`;
-          bg = 'rgba(59, 130, 246, 0.1)';
-          border = 'rgba(59, 130, 246, 0.3)';
-          color = '#2563eb';
-        } else if (primary.type === 'contains') {
-          msg = (typeof t === 'function' && t('workstream.includesWorkstream', { workstream: primary.workstream, tags: tagsFormatted })) || `Includes workstream: ${primary.workstream}: ${tagsFormatted}`;
-          bg = 'rgba(245, 158, 11, 0.1)';
-          border = 'rgba(245, 158, 11, 0.3)';
-          color = '#d97706';
-        } else {
-          msg = (typeof t === 'function' && t('workstream.matchesWorkstream', { workstream: primary.workstream, tags: tagsFormatted })) || `Matches workstream: ${primary.workstream}: ${tagsFormatted}`;
-          bg = 'rgba(16, 185, 129, 0.1)';
-          border = 'rgba(16, 185, 129, 0.3)';
-          color = '#059669';
-        }
-
-        hierarchyBox.style.display = 'flex';
-        hierarchyBox.style.background = bg;
-        hierarchyBox.style.border = `1px solid ${border}`;
-        hierarchyBox.style.color = color;
-        hierarchyBox.innerHTML = `<span>ℹ️</span> <span>${escH(msg)}</span>`;
-      } else {
-        hierarchyBox.style.display = 'none';
-      }
-    }
-
-    const notesListEl = overlay.querySelector('#ws-create-matching-notes-list');
-    if (notesListEl) {
-      notesListEl.innerHTML = '';
-      const displayNotes = matchingNotes.slice(0, 10);
-      if (displayNotes.length === 0) {
-        notesListEl.innerHTML = `<div style="color:var(--text-muted); font-size:0.8rem; text-align:center; padding:16px; font-style:italic;">${escH(t('workstream.noMatchingNotes') || 'No matching notes found for current selection.')}</div>`;
-      } else {
-        displayNotes.forEach(n => {
-          const card = document.createElement('div');
-          card.className = 'workstream-note-card';
-          card.style.cssText = 'padding:8px 10px; cursor:pointer; background:var(--card-bg);';
-          card.title = t('workstream.doubleClickToOpenNote') || 'Click or double-click to open note';
-
-          let summaryText = '';
-          if (n.summary) {
-            summaryText = String(n.summary);
-          } else if (typeof cachedPreviews !== 'undefined' && cachedPreviews[n.path]) {
-            summaryText = String(cachedPreviews[n.path]);
-          }
-
-          const groupTag = n.group_tags?.[0] || '';
-          const majorTag = n.major_topic_tags?.[0] || '';
-          const topicTag = n.topic_tags?.[0] || '';
-
-          card.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-              <span style="font-weight:700; font-size:0.85rem; color:var(--text); line-height:1.3; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical;">${getWsIcon('fileText', 14)} ${escH(n.title || 'Untitled Note')}</span>
-              <span style="font-size:0.7rem; color:var(--text-muted); flex-shrink:0;">${escH(n.date || '')}</span>
-            </div>
-            ${summaryText ? `<div class="workstream-note-summary" style="max-height:44px; overflow:hidden; font-size:0.75rem; color:var(--text-muted); margin:4px 0;">${escH(summaryText.slice(0, 150))}</div>` : ''}
-            <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:2px;">
-              ${groupTag ? `<span class="tag-pill group-tag" style="font-size:0.65rem; padding:1px 5px;">${getWsIcon('users', 11)} ${escH(groupTag)}</span>` : ''}
-              ${majorTag ? `<span class="tag-pill major-tag" style="font-size:0.65rem; padding:1px 5px;">${getWsIcon('brain', 11)} ${escH(majorTag)}</span>` : ''}
-              ${topicTag ? `<span class="tag-pill topic-tag" style="font-size:0.65rem; padding:1px 5px;">${getWsIcon('tag', 11)} ${escH(topicTag)}</span>` : ''}
-            </div>
-          `;
-          card.addEventListener('dblclick', () => {
-            if (n.path) openDecisionNoteOverlay(n.path);
-          });
-          card.addEventListener('click', (e) => {
-            if (e.detail === 1 && n.path) {
-              // Smooth single click preview option
-            }
-          });
-          notesListEl.appendChild(card);
-        });
-
-        if (matchingNotes.length > 10) {
-          const moreNotice = document.createElement('div');
-          moreNotice.style.cssText = 'text-align:center; font-size:0.72rem; color:var(--text-muted); padding:4px 0; font-style:italic;';
-          moreNotice.textContent = t('workstream.moreNotesOmitted', { count: matchingNotes.length - 10 }) || `(and ${matchingNotes.length - 10} more notes omitted from preview)`;
-          notesListEl.appendChild(moreNotice);
-        }
-      }
-    }
-  };
-
-  const initTopicName = initialData?.topicName || '';
-  const initScope = initialData?.scope || initialData?.prompt || '';
-  const initTags = initialData?.tags || {};
-
-  groupEditor = setupWorkstreamSelectionTagEditor(groupContainer, initTags.group || '', 'group', () => updateCreateMatchingNotes(), getContextValues);
-  majorEditor = setupWorkstreamSelectionTagEditor(majorContainer, initTags.major || '', 'major', () => updateCreateMatchingNotes(), getContextValues);
-  topicEditor = setupWorkstreamSelectionTagEditor(topicContainer, initTags.topic || '', 'topic', () => updateCreateMatchingNotes(), getContextValues);
-
-  if (initTopicName && inputEl) {
-    inputEl.value = initTopicName;
-  }
-  if (initScope && promptEl) {
-    promptEl.value = initScope;
-  }
-
-  inputEl?.addEventListener('input', () => {
-    updateCreateMatchingNotes();
-  });
-
-  updateCreateMatchingNotes();
-  if (initTopicName) {
-    promptEl?.focus();
-  } else {
-    inputEl?.focus();
-  }
-
-  closeBtn?.addEventListener('click', close);
-  cancelBtn?.addEventListener('click', close);
-
-  const validateAndGetTagGroup = (name) => {
-    const groupVal = (groupEditor?.getValue() || '').trim();
-    const majorVal = (majorEditor?.getValue() || '').trim();
-    const topicVal = (topicEditor?.getValue() || '').trim();
-
-    if (!groupVal && !majorVal && !topicVal) {
-      toast(t('workstream.tagGroupRequiredError') || 'Please configure at least one tag field to define this workstream');
-      return null;
-    }
-
     return {
-      id: `rule_${Date.now()}`,
-      group: groupVal,
-      major: majorVal,
-      topic: topicVal
+      hierarchy: _buildWorkstreamHierarchyNotice({ group: tags.group || '', major: tags.major || '', topic: tags.topic || '' }, currentWsName || ''),
+      matchingNotes: matchingNotes.slice(0, 10).map(_toWorkstreamNotePreview),
+      totalMatchedNotes: matchingNotes.length
     };
   };
 
-  emptyBtn?.addEventListener('click', async () => {
-    const name = inputEl?.value.trim();
+  const finishCreation = async ({ name, prompt, tags }, withSynthesis) => {
     if (!name) {
       toast(t('workstream.nameRequired') || 'Workstream name required!');
-      inputEl?.focus();
-      return;
+      return 'focus-name';
     }
-    const rule = validateAndGetTagGroup(name);
-    if (!rule) return;
+    const groupVal = (tags.group || '').trim();
+    const majorVal = (tags.major || '').trim();
+    const topicVal = (tags.topic || '').trim();
+    if (!groupVal && !majorVal && !topicVal) {
+      toast(t('workstream.tagGroupRequiredError') || 'Please configure at least one tag field to define this workstream');
+      return 'stay';
+    }
+    const rule = { id: `rule_${Date.now()}`, group: groupVal, major: majorVal, topic: topicVal };
 
-    const existing = typeof getMajorTopicMemory === 'function' ? await getMajorTopicMemory(name, { skipAutoArchive: true }) : null;
-    if (existing) {
-      const wantOpen = confirm(t('workstream.existsConfirm', { name }) || `A workstream named "${name}" already exists. Would you like to open it instead of overwriting?`);
-      if (wantOpen) {
-        close();
-        selectedRegistryProject = name;
-        const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-        if (c) renderRegisterView(c);
-        if (typeof initialData?.onCreated === 'function') {
-          try { initialData.onCreated(name); } catch (e) { console.error('Error in onCreated callback:', e); }
-        }
-        window.dispatchEvent(new CustomEvent('workstream-created', { detail: { name } }));
-        return;
-      }
-    }
-    const initialPrompt = promptEl?.value.trim() || '';
-    close();
-    if (typeof WorkstreamMemoryEngine !== 'undefined') {
-      await WorkstreamMemoryEngine.saveMajorTopicMemory(name, {
-        summary: initialPrompt || `Workstream memory dossier for ${name}.`,
-        mappedTags: {
-          major_topic_tags: [rule.major].filter(Boolean),
-          group_tags: [rule.group].filter(Boolean),
-          topic_tags: [rule.topic].filter(Boolean),
-          tagGroups: [rule]
-        }
-      });
-      selectedRegistryProject = name;
-      toast(`${t('workstream.createdToast') || 'Workstream memory created'}: "${name}"`);
-      const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-      if (c) renderRegisterView(c);
+    const notifyCreated = () => {
       if (typeof initialData?.onCreated === 'function') {
         try { initialData.onCreated(name); } catch (e) { console.error('Error in onCreated callback:', e); }
       }
       window.dispatchEvent(new CustomEvent('workstream-created', { detail: { name } }));
-    }
-  });
-
-  aiBtn?.addEventListener('click', async () => {
-    const name = inputEl?.value.trim();
-    if (!name) {
-      toast(t('workstream.nameRequired') || 'Workstream name required!');
-      inputEl?.focus();
-      return;
-    }
-    const rule = validateAndGetTagGroup(name);
-    if (!rule) return;
+    };
 
     const existing = typeof getMajorTopicMemory === 'function' ? await getMajorTopicMemory(name, { skipAutoArchive: true }) : null;
     if (existing) {
       const wantOpen = confirm(t('workstream.existsConfirm', { name }) || `A workstream named "${name}" already exists. Would you like to open it instead of overwriting?`);
       if (wantOpen) {
-        close();
+        bridge.closeCreateWorkstreamModal();
         selectedRegistryProject = name;
-        const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-        if (c) renderRegisterView(c);
-        if (typeof initialData?.onCreated === 'function') {
-          try { initialData.onCreated(name); } catch (e) { console.error('Error in onCreated callback:', e); }
-        }
-        window.dispatchEvent(new CustomEvent('workstream-created', { detail: { name } }));
-        return;
+        _refreshTeamPanelRegisterView();
+        notifyCreated();
+        return 'stay';
       }
     }
-    const initialPrompt = promptEl?.value.trim() || '';
-    close();
 
-    // Save initial structure with tag rule
+    bridge.closeCreateWorkstreamModal();
+    const payload = {
+      summary: prompt || `Workstream memory dossier for ${name}.`,
+      mappedTags: {
+        major_topic_tags: [rule.major].filter(Boolean),
+        group_tags: [rule.group].filter(Boolean),
+        topic_tags: [rule.topic].filter(Boolean),
+        tagGroups: [rule]
+      }
+    };
+
+    if (withSynthesis) {
+      if (typeof WorkstreamMemoryEngine !== 'undefined') {
+        await WorkstreamMemoryEngine.saveMajorTopicMemory(name, payload);
+      }
+      selectedRegistryProject = name;
+      _refreshTeamPanelRegisterView();
+      notifyCreated();
+      openWorkstreamSynthesisModal(name, { prompt });
+      return 'stay';
+    }
+
     if (typeof WorkstreamMemoryEngine !== 'undefined') {
-      await WorkstreamMemoryEngine.saveMajorTopicMemory(name, {
-        summary: initialPrompt || `Workstream memory dossier for ${name}.`,
-        mappedTags: {
-          major_topic_tags: [rule.major].filter(Boolean),
-          group_tags: [rule.group].filter(Boolean),
-          topic_tags: [rule.topic].filter(Boolean),
-          tagGroups: [rule]
-        }
-      });
+      await WorkstreamMemoryEngine.saveMajorTopicMemory(name, payload);
+      selectedRegistryProject = name;
+      toast(`${t('workstream.createdToast') || 'Workstream memory created'}: "${name}"`);
+      _refreshTeamPanelRegisterView();
+      notifyCreated();
     }
+    return 'stay';
+  };
 
-    selectedRegistryProject = name;
-    const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-    if (c) renderRegisterView(c);
-    if (typeof initialData?.onCreated === 'function') {
-      try { initialData.onCreated(name); } catch (e) { console.error('Error in onCreated callback:', e); }
-    }
-    window.dispatchEvent(new CustomEvent('workstream-created', { detail: { name } }));
-
-    // Launch Interactive AI Synthesis Modal
-    openWorkstreamSynthesisModal(name, { prompt: initialPrompt });
+  const initTags = initialData?.tags || {};
+  bridge.openCreateWorkstreamModal({
+    initialTopicName: initialData?.topicName || '',
+    initialPrompt: initialData?.scope || initialData?.prompt || '',
+    initialTags: { group: initTags.group || '', major: initTags.major || '', topic: initTags.topic || '' },
+    getKnownTags: _suggestWorkstreamTags,
+    evaluateSelection,
+    onOpenNote: (path) => { if (path) openDecisionNoteOverlay(path); },
+    onCreateEmpty: (params) => finishCreation(params, false),
+    onCreateAndSynthesize: (params) => finishCreation(params, true)
   });
 }
 window.openCreateWorkstreamModal = openCreateWorkstreamModal;
@@ -6386,178 +3982,125 @@ window.openWorkstreamDossier = (topicName) => {
  */
 async function openWorkstreamSynthesisModal(topicName, options = {}) {
   if (!topicName) return;
+  const bridge = _getCollabOverlaysBridge();
+  if (!bridge) return;
 
-  const modalHtml = `
-    <div class="modal-card" style="background:var(--card-bg); color:var(--text); border:1px solid var(--card-border); border-radius:14px; width:100%; max-width:820px; max-height:90vh; box-shadow:var(--shadow-lg); opacity:1; display:flex; flex-direction:column; overflow:hidden;" role="dialog" aria-modal="true" aria-labelledby="ws-synth-modal-title">
-      
-      <!-- Fixed Header with fixed Title -->
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:18px 22px 14px 22px; border-bottom:1px solid var(--card-border); flex-shrink:0;">
-        <h3 id="ws-synth-modal-title" style="margin:0; font-size:1.15rem; font-weight:700; color:var(--text); display:flex; align-items:center; gap:8px;">
-          <span>${getWsIcon('workstream', 18)}</span> <span>${escH(t('workstream.synthesisModalTitle') || 'Workstream AI Synthesis')}: <strong style="color:var(--accent);">"${escH(topicName)}"</strong></span>
-        </h3>
-        <button type="button" class="btn-icon" id="close-ws-synthesis-modal" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:1.2rem;" title="${escA(t('workstream.closeTooltip') || 'Close this dialog')}">✕</button>
-      </div>
-
-      <!-- Stepper Status Bar -->
-      <div style="padding:14px 22px 0 22px; flex-shrink:0;">
-        <div class="ws-synthesis-stepper" role="tablist">
-          <div class="ws-synthesis-step active" id="ws-step-1" title="${escA(t('workstream.synthesisStepScanning') || '1. Scanning Notes')}">
-            <span class="ws-synthesis-step-dot" aria-current="step">1</span>
-            <span>${escH(t('workstream.synthesisStepScanning') || '1. Scanning Notes')}</span>
-          </div>
-          <span style="color:var(--text-muted); opacity:0.4;">→</span>
-          <div class="ws-synthesis-step" id="ws-step-2" title="${escA(t('workstream.synthesisStepQuestions') || '2. Scope Clarifications')}">
-            <span class="ws-synthesis-step-dot">2</span>
-            <span>${escH(t('workstream.synthesisStepQuestions') || '2. Scope Clarifications')}</span>
-          </div>
-          <span style="color:var(--text-muted); opacity:0.4;">→</span>
-          <div class="ws-synthesis-step" id="ws-step-3" title="${escA(t('workstream.synthesisStepSynthesizing') || '3. Deep Synthesis')}">
-            <span class="ws-synthesis-step-dot">3</span>
-            <span>${escH(t('workstream.synthesisStepSynthesizing') || '3. Deep Synthesis')}</span>
-          </div>
-          <span style="color:var(--text-muted); opacity:0.4;">→</span>
-          <div class="ws-synthesis-step" id="ws-step-4" title="${escA(t('workstream.synthesisStepComplete') || '4. Memory Ready')}">
-            <span class="ws-synthesis-step-dot">4</span>
-            <span>${escH(t('workstream.synthesisStepComplete') || '4. Memory Ready')}</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Scrollable Main Body -->
-      <div style="flex:1; overflow-y:auto; padding:8px 22px 18px 22px; display:flex; flex-direction:column; gap:14px;" id="ws-synthesis-body">
-        <!-- Dynamic Content Slot (Scanning in Step 1, Form in Step 2, Progress bar + Console log in Step 3, Summary in Step 4) -->
-        <div id="ws-synthesis-dynamic-slot" style="display:flex; flex-direction:column; gap:12px;">
-          <!-- Populated by step controller -->
-        </div>
-      </div>
-
-      <!-- Fixed Action Footer -->
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:14px 22px; border-top:1px solid var(--card-border); flex-shrink:0; background:var(--card-bg);" id="ws-synthesis-footer">
-        <button type="button" class="btn btn-secondary" id="btn-synthesis-cancel" style="font-size:0.82rem; padding:6px 14px;" title="${escA(t('common.cancel') || 'Cancel')}">${escH(t('common.cancel') || 'Cancel')}</button>
-        <div style="display:flex; gap:8px; align-items:center;" id="ws-synthesis-footer-actions">
-          <button type="button" class="btn btn-secondary" id="btn-synthesis-quick" style="font-size:0.82rem; padding:6px 14px;" title="${escA(t('workstream.synthesisQuickBtn') || 'Quick Synthesize')}">${getWsIcon('bolt', 14)} ${escH(t('workstream.synthesisQuickBtn') || 'Quick Synthesize')}</button>
-          <button type="button" class="btn btn-primary" id="btn-synthesis-submit" style="font-size:0.82rem; padding:6px 18px;" title="${escA(t('workstream.synthesisConfirmBtn') || 'Synthesize Workstream')}">${getWsIcon('sparkles', 14)} ${escH(t('workstream.synthesisConfirmBtn') || 'Synthesize Workstream')}</button>
-        </div>
-      </div>
-
-    </div>
-  `;
-
-  const { overlay, close } = _openCollabDynamicBackdropModal({
-    id: 'modal-workstream-synthesis',
-    innerHtml: modalHtml,
-  });
-  if (!overlay) return;
-
-  const dynamicSlot = overlay.querySelector('#ws-synthesis-dynamic-slot');
-  const footerActions = overlay.querySelector('#ws-synthesis-footer-actions');
-  const cancelBtn = overlay.querySelector('#btn-synthesis-cancel');
-  const closeBtn = overlay.querySelector('#close-ws-synthesis-modal');
-
-  const setStep = (stepNum) => {
-    for (let i = 1; i <= 4; i++) {
-      const el = overlay.querySelector(`#ws-step-${i}`);
-      if (!el) continue;
-      el.classList.remove('active', 'done');
-      const dot = el.querySelector('.ws-synthesis-step-dot');
-      if (i < stepNum) {
-        el.classList.add('done');
-        if (dot) dot.removeAttribute('aria-current');
-      } else if (i === stepNum) {
-        el.classList.add('active');
-        if (dot) dot.setAttribute('aria-current', 'step');
-      } else {
-        if (dot) dot.removeAttribute('aria-current');
-      }
-    }
-  };
-
-  const formatTimestamp = () => {
+  let logSeq = 0;
+  const stamp = () => {
     const d = new Date();
     const pad = (n) => String(n).padStart(2, '0');
     return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   };
-
-  closeBtn?.addEventListener('click', close);
-  cancelBtn?.addEventListener('click', close);
-
-  // Helper to render active processing screen with progress bar & console log below
-  const renderProcessingScreen = (initialPercent = 15, initialLabel = 'Scanning notes manifest...', initialLog = '') => {
-    const safePercent = Math.min(100, Math.max(0, parseInt(initialPercent, 10) || 0));
-    dynamicSlot.innerHTML = `
-      <div style="display:flex; flex-direction:column; gap:14px; width:100%;">
-        <div class="ws-synthesis-progress-container" role="progressbar" aria-valuenow="${safePercent}" aria-valuemin="0" aria-valuemax="100">
-          <div class="ws-synthesis-progress-header">
-            <div class="ws-synthesis-progress-label">
-              <span class="ws-synthesis-spinner" aria-hidden="true"></span>
-              <span id="ws-progress-stage-label">${escH(initialLabel)}</span>
-            </div>
-            <span class="ws-synthesis-progress-percent" id="ws-progress-percent">${safePercent}%</span>
-          </div>
-          <div class="ws-synthesis-progress-track">
-            <div class="ws-synthesis-progress-fill" id="ws-progress-bar-fill" style="width:${safePercent}%;"></div>
-          </div>
-        </div>
-
-        <div style="display:flex; flex-direction:column; gap:6px;">
-          <div style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; display:flex; align-items:center; gap:6px;">
-            <span>${getWsIcon('terminal', 14)}</span> <span>${escH(t('workstream.consoleLogTitle') || 'Console Activity Log')}</span>
-          </div>
-          <div class="ws-synthesis-console-box" id="ws-synthesis-console-stream">
-            ${initialLog ? `<div class="ws-console-line active"><span class="ws-console-time">[${formatTimestamp()}]</span> <span class="ws-console-text">${escH(initialLog)}</span></div>` : ''}
-          </div>
-        </div>
-      </div>
-    `;
-  };
-
-  const addConsoleLog = (text, type = 'info') => {
-    const consoleStream = overlay.querySelector('#ws-synthesis-console-stream');
-    if (!consoleStream) return;
-    const line = document.createElement('div');
-    line.className = `ws-console-line ${type}`;
-    if (type === 'thinking') {
-      const formattedThinking = escH(text).replace(/\n/g, '<br>');
-      line.innerHTML = `<span class="ws-console-time">[${formatTimestamp()}]</span> <span class="ws-console-text ws-thinking-text" style="color:var(--accent); font-style:italic;">🧠 ${formattedThinking}</span>`;
-    } else {
-      line.innerHTML = `<span class="ws-console-time">[${formatTimestamp()}]</span> <span class="ws-console-text">${escH(text)}</span>`;
-    }
-    consoleStream.appendChild(line);
-    requestAnimationFrame(() => {
-      consoleStream.scrollTop = consoleStream.scrollHeight;
-    });
-  };
-
-  const updateProgress = (percent, stageLabel, logMessage, logType = 'active') => {
+  const makeLog = (text, type) => ({ id: `ws-log-${++logSeq}`, timestamp: stamp(), text, type });
+  const patch = (partial) => bridge.updateWorkstreamSynthesisModal((prev) => ({ ...prev, ...partial }));
+  const addLog = (text, type = 'info') => bridge.updateWorkstreamSynthesisModal((prev) => ({
+    ...prev,
+    consoleLogs: [...prev.consoleLogs, makeLog(text, type)]
+  }));
+  const progress = (percent, label, logMessage, logType = 'active') => {
     const safePercent = Math.min(100, Math.max(0, parseInt(percent, 10) || 0));
-    const fillEl = overlay.querySelector('#ws-progress-bar-fill');
-    const percentEl = overlay.querySelector('#ws-progress-percent');
-    const labelEl = overlay.querySelector('#ws-progress-stage-label');
-    const containerEl = overlay.querySelector('.ws-synthesis-progress-container');
-    if (containerEl) containerEl.setAttribute('aria-valuenow', String(safePercent));
-    if (fillEl) fillEl.style.width = `${safePercent}%`;
-    if (percentEl) percentEl.textContent = `${safePercent}%`;
-    if (labelEl && stageLabel) labelEl.textContent = stageLabel;
-    if (logMessage) addConsoleLog(logMessage, logType);
+    bridge.updateWorkstreamSynthesisModal((prev) => ({
+      ...prev,
+      progressPercent: safePercent,
+      progressStageLabel: label || prev.progressStageLabel,
+      consoleLogs: logMessage ? [...prev.consoleLogs, makeLog(logMessage, logType)] : prev.consoleLogs
+    }));
   };
 
-  // Step 1: Initialize Scan
-  setStep(1);
-  renderProcessingScreen(15, 'Scanning notes manifest & rules...', `Initializing candidate scan for "${topicName}"...`);
+  let lastParams = null;
+
+  const runSynthesisExecution = async (customAnswers, selectedMode) => {
+    const isReset = selectedMode === 'reset';
+    patch({
+      step: 3,
+      errorMessage: null,
+      progressPercent: 20,
+      progressStageLabel: isReset ? 'Secretary AI is rebuilding workstream memory from scratch (0)...' : 'Secretary AI is synthesizing & updating workstream memory...',
+      consoleLogs: [makeLog(isReset ? 'Deep synthesis triggered (Start from 0). Rebuilding memory clean from notes...' : 'Deep synthesis triggered (Incremental baseline). Merging updates with current state...', 'active')]
+    });
+
+    try {
+      progress(35, 'Analyzing candidate notes & context...', 'Parsing excerpts from top candidate notes...');
+
+      let result = null;
+      if (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine.synthesizeWorkstreamMemoryWithAI) {
+        result = await WorkstreamMemoryEngine.synthesizeWorkstreamMemoryWithAI(topicName, {
+          prompt: options.prompt || '',
+          userScopeAnswers: customAnswers,
+          synthesisMode: selectedMode,
+          onProgress: (stage, data) => {
+            if (stage === 'thinking' && data?.thinkingText) {
+              addLog(data.thinkingText, 'thinking');
+            } else if (stage === 'synthesizing') {
+              progress(70, 'Running neural LLM synthesis on deep contexts...', `Running LLM neural synthesis on ${data?.topNotesCount || 10} candidate notes...`);
+              if (data?.thinkingText) addLog(data.thinkingText, 'thinking');
+            }
+          }
+        });
+      }
+
+      progress(90, 'Formatting Scope & Agent Memory...', 'Writing structured Scope, key facts, milestones, and agent memory dossier...');
+      await new Promise(r => setTimeout(r, 400));
+      progress(100, 'Memory ready!', 'Synthesis complete! Scope and memory dossier saved.', 'success');
+
+      patch({
+        step: 4,
+        metrics: {
+          keyFactsCount: Array.isArray(result?.keyFacts) ? result.keyFacts.length : 0,
+          milestonesCount: Array.isArray(result?.activeMilestones) ? result.activeMilestones.length : 0,
+          decisionsCount: Array.isArray(result?.decisions) ? result.decisions.length : 0,
+          linkedNotesCount: Array.isArray(result?.associatedNotes) ? result.associatedNotes.length : 0
+        }
+      });
+      _refreshTeamPanelRegisterView();
+    } catch (err) {
+      console.error('Synthesis failed:', err);
+      progress(100, 'Synthesis failed', `Error: ${err.message || err}`, 'error');
+      patch({ errorMessage: `Failed to synthesize workstream: ${err.message || String(err)}` });
+    }
+  };
+
+  bridge.openWorkstreamSynthesisModal({
+    topicName,
+    step: 1,
+    progressPercent: 15,
+    progressStageLabel: 'Scanning notes manifest & rules...',
+    consoleLogs: [makeLog(`Initializing candidate scan for "${topicName}"...`, 'active')],
+    hasExistingMemory: false,
+    isQuestionsFromAi: false,
+    scopingQuestions: [],
+    initialPrompt: options.prompt || '',
+    metrics: null,
+    errorMessage: null,
+    onSynthesize: ({ focusDimensions, userInstructions, selectedMode, quick }) => {
+      const answers = quick
+        ? { quick: true, instructions: userInstructions || options.prompt || '' }
+        : { focusDimensions, userInstructions };
+      lastParams = { answers, selectedMode };
+      return runSynthesisExecution(answers, selectedMode);
+    },
+    onRetry: () => (lastParams ? runSynthesisExecution(lastParams.answers, lastParams.selectedMode) : undefined),
+    onViewWorkstream: () => {
+      selectedRegistryProject = topicName;
+      const navBtn = document.getElementById('tab-decisions');
+      if (navBtn && typeof switchTab === 'function') switchTab('decisions');
+      _refreshTeamPanelRegisterView();
+    }
+  });
 
   const memory = (typeof getMajorTopicMemory === 'function') ? await getMajorTopicMemory(topicName, { skipAutoArchive: true }) : null;
   const mapped = memory?.mappedTags || { major_topic_tags: [topicName], topic_tags: [], group_tags: [], tagGroups: [] };
-  const allNotesList = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : ((typeof notesManifest !== 'undefined' && Array.isArray(notesManifest)) ? notesManifest : []);
-  
-  const assignedMajors = Array.from(new Set([topicName, ...(mapped.major_topic_tags || [])])).map(t => String(t).toLowerCase());
-  const assignedGroups = (mapped.group_tags || []).map(t => String(t).toLowerCase());
-  const assignedTopics = (mapped.topic_tags || []).map(t => String(t).toLowerCase());
+  const allNotesList = _getWorkstreamNotesSource();
+
+  const assignedMajors = Array.from(new Set([topicName, ...(mapped.major_topic_tags || [])])).map(v => String(v).toLowerCase());
+  const assignedGroups = (mapped.group_tags || []).map(v => String(v).toLowerCase());
+  const assignedTopics = (mapped.topic_tags || []).map(v => String(v).toLowerCase());
 
   const candidateNotes = allNotesList.filter(n => {
     if (!n) return false;
-    const noteMajors = (n.major_topic_tags || []).map(t => String(t).toLowerCase());
-    const noteGroups = (n.group_tags || []).map(t => String(t).toLowerCase());
-    const noteTopics = (n.topic_tags || []).map(t => String(t).toLowerCase());
+    const noteMajors = (n.major_topic_tags || []).map(v => String(v).toLowerCase());
+    const noteGroups = (n.group_tags || []).map(v => String(v).toLowerCase());
+    const noteTopics = (n.topic_tags || []).map(v => String(v).toLowerCase());
     const noteTitle = String(n.title || '').toLowerCase();
 
     const matchRes = (typeof matchTagsToWorkstreamSelectionGroups === 'function')
@@ -6567,30 +4110,29 @@ async function openWorkstreamSynthesisModal(topicName, options = {}) {
       if (!tg) return false;
       const g = (tg.group || '').trim().toLowerCase();
       const m = (tg.major || '').trim().toLowerCase();
-      const t = (tg.topic || '').trim().toLowerCase();
-      if (!g && !m && !t) return false;
+      const tp = (tg.topic || '').trim().toLowerCase();
+      if (!g && !m && !tp) return false;
       const matchG = !g || g === '*' || noteGroups.includes(g);
       const matchM = !m || m === '*' || noteMajors.includes(m);
-      const matchT = !t || t === '*' || noteTopics.includes(t);
+      const matchT = !tp || tp === '*' || noteTopics.includes(tp);
       return matchG && matchM && matchT;
     });
 
-    return hasTagGroupMatch || noteMajors.some(m => assignedMajors.includes(m)) || noteGroups.some(g => assignedGroups.includes(g)) || noteTopics.some(t => assignedTopics.includes(t)) || noteTitle.includes(topicName.toLowerCase());
+    return hasTagGroupMatch || noteMajors.some(m => assignedMajors.includes(m)) || noteGroups.some(g => assignedGroups.includes(g)) || noteTopics.some(tp => assignedTopics.includes(tp)) || noteTitle.includes(topicName.toLowerCase());
   });
 
-  updateProgress(45, 'Evaluating candidate notes & decisions...', `Found ${candidateNotes.length} matching candidate notes across configured tag rules.`);
+  progress(45, 'Evaluating candidate notes & decisions...', `Found ${candidateNotes.length} matching candidate notes across configured tag rules.`);
 
   const allDec = (typeof getAllMetadataDecisionEntries === 'function') ? getAllMetadataDecisionEntries() : (typeof decisionsList !== 'undefined' ? decisionsList : []);
   const activeDecisions = allDec.filter(d => {
     if (!d) return false;
-    const mTags = (d.major_topic_tags || []).map(t => String(t).toLowerCase());
-    const gTags = (d.group_tags || []).map(t => String(t).toLowerCase());
+    const mTags = (d.major_topic_tags || []).map(v => String(v).toLowerCase());
+    const gTags = (d.group_tags || []).map(v => String(v).toLowerCase());
     return mTags.some(m => assignedMajors.includes(m)) || gTags.some(g => assignedGroups.includes(g)) || String(d.text || '').toLowerCase().includes(topicName.toLowerCase());
   });
 
-  updateProgress(75, 'Formulating scoping questions with Secretary AI...', `Identified ${activeDecisions.length} decisions associated with this workstream.`);
+  progress(75, 'Formulating scoping questions with Secretary AI...', `Identified ${activeDecisions.length} decisions associated with this workstream.`);
 
-  // Generate Scoping Questions (Step 2)
   let scopingQuestionsRes = null;
   let isQuestionsFromAi = false;
   try {
@@ -6614,234 +4156,34 @@ async function openWorkstreamSynthesisModal(topicName, options = {}) {
 
   if (!Array.isArray(scopingQuestions) || scopingQuestions.length === 0) {
     isQuestionsFromAi = false;
+    const tr = (key, fallback) => (typeof t === 'function' ? (t(key) || fallback) : fallback);
     scopingQuestions = [
       {
         id: 'scope_focus',
-        question: typeof t === 'function' ? (t('workstream.scopeQuestionFocus') || `Which core dimensions should define the scope of "${topicName}"?`) : `Which core dimensions should define the scope of "${topicName}"?`,
+        question: tr('workstream.scopeQuestionFocus', `Which core dimensions should define the scope of "${topicName}"?`),
         multiSelect: true,
         options: [
-          { id: 'deliverables', label: typeof t === 'function' ? (t('workstream.optDeliverables') || 'Key deliverables, milestones & active deadlines') : 'Key deliverables, milestones & active deadlines', selectedByDefault: true },
-          { id: 'decisions_impact', label: typeof t === 'function' ? (t('workstream.optDecisions') || 'Strategic decisions taken & direct impacts') : 'Strategic decisions taken & direct impacts', selectedByDefault: true },
-          { id: 'dependencies', label: typeof t === 'function' ? (t('workstream.optDependencies') || 'Cross-workstream dependencies & external blockers') : 'Cross-workstream dependencies & external blockers', selectedByDefault: true },
-          { id: 'stakeholders', label: typeof t === 'function' ? (t('workstream.optStakeholders') || 'Key stakeholders, ownership & team governance') : 'Key stakeholders, ownership & team governance', selectedByDefault: false }
+          { id: 'deliverables', label: tr('workstream.optDeliverables', 'Key deliverables, milestones & active deadlines'), selectedByDefault: true },
+          { id: 'decisions_impact', label: tr('workstream.optDecisions', 'Strategic decisions taken & direct impacts'), selectedByDefault: true },
+          { id: 'dependencies', label: tr('workstream.optDependencies', 'Cross-workstream dependencies & external blockers'), selectedByDefault: true },
+          { id: 'stakeholders', label: tr('workstream.optStakeholders', 'Key stakeholders, ownership & team governance'), selectedByDefault: false }
         ]
       },
       {
         id: 'scope_boundaries',
-        question: typeof t === 'function' ? (t('workstream.scopeQuestionBoundaries') || 'How should historical context and boundaries be recorded?') : 'How should historical context and boundaries be recorded?',
+        question: tr('workstream.scopeQuestionBoundaries', 'How should historical context and boundaries be recorded?'),
         multiSelect: true,
         options: [
-          { id: 'explicit_non_goals', label: typeof t === 'function' ? (t('workstream.optNonGoals') || 'Define explicit Out-of-Scope / Non-Goals to avoid scope creep') : 'Define explicit Out-of-Scope / Non-Goals to avoid scope creep', selectedByDefault: true },
-          { id: 'include_escalations', label: typeof t === 'function' ? (t('workstream.optEscalations') || 'Document past escalations, critical incidents & resolved conflicts') : 'Document past escalations, critical incidents & resolved conflicts', selectedByDefault: true },
-          { id: 'strict_recent', label: typeof t === 'function' ? (t('workstream.optRecentOnly') || 'Focus primarily on recent notes from the last 30 days') : 'Focus primarily on recent notes from the last 30 days', selectedByDefault: false }
+          { id: 'explicit_non_goals', label: tr('workstream.optNonGoals', 'Define explicit Out-of-Scope / Non-Goals to avoid scope creep'), selectedByDefault: true },
+          { id: 'include_escalations', label: tr('workstream.optEscalations', 'Document past escalations, critical incidents & resolved conflicts'), selectedByDefault: true },
+          { id: 'strict_recent', label: tr('workstream.optRecentOnly', 'Focus primarily on recent notes from the last 30 days'), selectedByDefault: false }
         ]
       }
     ];
   }
 
-  // Render Step 2: Scoping Questions Form
-  setStep(2);
-
   const hasExistingMemory = !!(memory && (memory.summary || memory.scratchpad || (memory.keyFacts && memory.keyFacts.length > 0)));
-
-  dynamicSlot.innerHTML = `
-    <div style="display:flex; flex-direction:column; gap:12px;">
-      <!-- Regeneration & Synthesis Strategy Selection Card -->
-      <div class="ws-scope-question-card" style="border:1px solid var(--accent); background:rgba(99, 102, 241, 0.04); padding:12px 14px; border-radius:10px;">
-        <div style="font-weight:700; font-size:0.88rem; color:var(--text); display:flex; align-items:center; justify-content:space-between;">
-          <span style="display:flex; align-items:center; gap:6px;">
-            ${getWsIcon('refresh', 16)} <strong>${escH(t('workstream.regenStrategyTitle') || 'Regeneration & Synthesis Mode')}</strong>
-          </span>
-          <span class="badge" style="font-size:0.7rem; background:var(--card-bg); border:1px solid var(--card-border); padding:2px 8px;">
-            ${escH(hasExistingMemory ? (t('workstream.statusActive') || 'Active Memory Baseline') : (t('workstream.statusNew') || 'New Workstream'))}
-          </span>
-        </div>
-        <div style="font-size:0.8rem; color:var(--text-muted); margin-top:3px;">
-          ${escH(t('workstream.regenStrategySubtitle') || 'How should the AI agent proceed when regenerating workstream memory?')}
-        </div>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:10px; margin-top:10px;">
-          <label class="ws-scope-radio-card selected" id="ws-mode-card-incremental" title="${escA(t('workstream.regenModeIncrementalTooltip') || 'Keep existing memory as baseline and review against new notes')}">
-            <div style="display:flex; align-items:center; gap:8px; font-weight:700; font-size:0.84rem; color:var(--text);">
-              <input type="radio" name="ws_synthesis_mode" value="incremental" checked style="accent-color:var(--accent);">
-              <span>🔄 ${escH(t('workstream.regenModeIncrementalLabel') || 'Use current state as base & review against notes')}</span>
-            </div>
-            <div style="font-size:0.76rem; color:var(--text-muted); line-height:1.4; padding-left:24px;">
-              ${escH(t('workstream.regenModeIncrementalDesc') || 'The agent preserves existing facts & decisions, updating and merging new insights from notes.')}
-            </div>
-          </label>
-          <label class="ws-scope-radio-card" id="ws-mode-card-reset" title="${escA(t('workstream.regenModeResetTooltip') || 'Clear existing memory and generate clean from 0 using notes')}">
-            <div style="display:flex; align-items:center; gap:8px; font-weight:700; font-size:0.84rem; color:var(--text);">
-              <input type="radio" name="ws_synthesis_mode" value="reset" style="accent-color:var(--accent);">
-              <span>🧹 ${escH(t('workstream.regenModeResetLabel') || 'Start from 0 (Rebuild clean from scratch)')}</span>
-            </div>
-            <div style="font-size:0.76rem; color:var(--text-muted); line-height:1.4; padding-left:24px;">
-              ${escH(t('workstream.regenModeResetDesc') || 'The agent clears previous memory state and generates a fresh dossier solely from candidate notes and decisions.')}
-            </div>
-          </label>
-        </div>
-      </div>
-
-      <!-- AI Question Source Banner -->
-      <div class="ws-ai-source-banner ${isQuestionsFromAi ? 'ai-generated' : 'default-template'}" title="${escA(isQuestionsFromAi ? 'Questions tailored dynamically by AI' : 'Standard questions from template')}">
-        <span style="display:flex; align-items:center; gap:6px;">
-          ${isQuestionsFromAi ? getWsIcon('sparkles', 14) : getWsIcon('fileText', 14)}
-          <strong>${escH(isQuestionsFromAi ? (t('workstream.questionsSourceAi') || 'Clarifying Questions generated by Secretary AI Agent') : (t('workstream.questionsSourceDefault') || 'Standard Scoping Template (AI Offline / Default Template)'))}</strong>
-        </span>
-        <span style="font-size:0.72rem; opacity:0.8;">${isQuestionsFromAi ? 'Tailored to candidate notes' : 'Default framework'}</span>
-      </div>
-
-      ${scopingQuestions.map((q, qIdx) => `
-        <div class="ws-scope-question-card">
-          <div style="font-weight:700; font-size:0.88rem; color:var(--text); display:flex; align-items:center; gap:6px;">
-            <span>${getWsIcon('helpCircle', 14)}</span> <span>${escH(q.question)}</span>
-          </div>
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:8px; margin-top:4px;">
-            ${(q.options || []).map((opt, optIdx) => `
-              <label class="ws-scope-checkbox-label" title="${escA(opt.label)}">
-                <input type="checkbox" name="ws_q_${qIdx}" value="${escA(opt.id || opt.label)}" data-label="${escA(opt.label)}" ${opt.selectedByDefault ? 'checked' : ''}>
-                <span>${escH(opt.label)}</span>
-              </label>
-            `).join('')}
-          </div>
-        </div>
-      `).join('')}
-
-      <div style="display:flex; flex-direction:column; gap:6px; margin-top:4px;">
-        <label for="ws-synthesis-freetext" style="font-size:0.82rem; font-weight:700; color:var(--text-muted);">${escH(t('workstream.synthesisFreeTextLabel') || 'Additional Scope Refinements & Instructions (Free text):')}</label>
-        <textarea id="ws-synthesis-freetext" class="field-input" style="width:100%; min-height:70px; padding:10px; font-size:0.85rem; border-radius:8px; border:1px solid var(--card-border); background:var(--field-bg); color:var(--field-text); line-height:1.45;" placeholder="${escA(t('workstream.synthesisFreeTextPlaceholder') || 'Specify what is strictly in scope, non-goals, past incidents, or key priorities...')}" title="${escA(t('workstream.synthesisFreeTextLabel') || 'Scope instructions')}">${escH(options.prompt || '')}</textarea>
-      </div>
-    </div>
-  `;
-
-  // Handle strategy card radio selections
-  overlay.querySelectorAll('input[name="ws_synthesis_mode"]').forEach(radio => {
-    radio.addEventListener('change', () => {
-      overlay.querySelectorAll('.ws-scope-radio-card').forEach(card => card.classList.remove('selected'));
-      const activeCard = radio.closest('.ws-scope-radio-card');
-      if (activeCard) activeCard.classList.add('selected');
-    });
-  });
-
-  // Step 3 Execution
-  const runSynthesisExecution = async (customAnswers, selectedMode = 'incremental') => {
-    setStep(3);
-    
-    // Render only progress bar + console log below
-    const isReset = selectedMode === 'reset';
-    const initialLabel = isReset ? 'Secretary AI is rebuilding workstream memory from scratch (0)...' : 'Secretary AI is synthesizing & updating workstream memory...';
-    const initialLog = isReset ? 'Deep synthesis triggered (Start from 0). Rebuilding memory clean from notes...' : 'Deep synthesis triggered (Incremental baseline). Merging updates with current state...';
-    renderProcessingScreen(20, initialLabel, initialLog);
-
-    if (footerActions) footerActions.innerHTML = `<span style="font-size:0.8rem; color:var(--text-muted); font-style:italic;">Synthesizing... please wait</span>`;
-
-    try {
-      updateProgress(35, 'Analyzing candidate notes & context...', 'Parsing excerpts from top candidate notes...');
-
-      let result = null;
-      if (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine.synthesizeWorkstreamMemoryWithAI) {
-        result = await WorkstreamMemoryEngine.synthesizeWorkstreamMemoryWithAI(topicName, {
-          prompt: options.prompt || '',
-          userScopeAnswers: customAnswers,
-          synthesisMode: selectedMode,
-          onProgress: (stage, data) => {
-            if (stage === 'thinking' && data?.thinkingText) {
-              addConsoleLog(data.thinkingText, 'thinking');
-            } else if (stage === 'synthesizing') {
-              updateProgress(70, 'Running neural LLM synthesis on deep contexts...', `Running LLM neural synthesis on ${data?.topNotesCount || 10} candidate notes...`);
-              if (data?.thinkingText) {
-                addConsoleLog(data.thinkingText, 'thinking');
-              }
-            }
-          }
-        });
-      }
-
-      updateProgress(90, 'Formatting Scope & Agent Memory...', 'Writing structured Scope, key facts, milestones, and agent memory dossier...');
-
-      await new Promise(r => setTimeout(r, 400));
-      updateProgress(100, 'Memory ready!', 'Synthesis complete! Scope and memory dossier saved.', 'success');
-
-      setStep(4);
-
-      const keyFactsCount = Array.isArray(result?.keyFacts) ? result.keyFacts.length : 0;
-      const milestonesCount = Array.isArray(result?.activeMilestones) ? result.activeMilestones.length : 0;
-      const decisionsCount = Array.isArray(result?.decisions) ? result.decisions.length : 0;
-      const linkedNotesCount = Array.isArray(result?.associatedNotes) ? result.associatedNotes.length : 0;
-
-      // Render Completion Screen
-      dynamicSlot.innerHTML = `
-        <div style="display:flex; flex-direction:column; gap:14px; padding:16px; background:rgba(16, 185, 129, 0.08); border:1px solid rgba(16, 185, 129, 0.3); border-radius:12px;">
-          <div style="font-weight:700; font-size:1.1rem; color:#10b981; display:flex; align-items:center; gap:8px;">
-            <span>${getWsIcon('checkCircle', 18)}</span> <span>${escH(t('workstream.generatedToast') || 'Workstream memory synthesized successfully!')}</span>
-          </div>
-          <div style="font-size:0.85rem; color:var(--text); line-height:1.45;">
-            ${escH(t('workstream.synthesisSuccessDesc') || 'Memory dossier, key facts, milestones, decisions and deep scratchpad updated successfully.')}
-          </div>
-          <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:4px;">
-            <span class="badge" style="background:var(--card-bg); border:1px solid var(--card-border); padding:4px 10px; font-size:0.8rem; font-weight:600;">${getWsIcon('pin', 13)} ${keyFactsCount} ${escH(t('workstream.keyFactsMetric') || 'Key Facts')}</span>
-            <span class="badge" style="background:var(--card-bg); border:1px solid var(--card-border); padding:4px 10px; font-size:0.8rem; font-weight:600;">${getWsIcon('flag', 13)} ${milestonesCount} ${escH(t('workstream.milestonesMetric') || 'Milestones')}</span>
-            <span class="badge" style="background:var(--card-bg); border:1px solid var(--card-border); padding:4px 10px; font-size:0.8rem; font-weight:600;">${getWsIcon('decision', 13)} ${decisionsCount} ${escH(t('workstream.decisionsMetric') || 'Decisions')}</span>
-            <span class="badge" style="background:var(--card-bg); border:1px solid var(--card-border); padding:4px 10px; font-size:0.8rem; font-weight:600;">${getWsIcon('fileText', 13)} ${linkedNotesCount} ${escH(t('workstream.linkedNotesMetric') || 'Linked Notes')}</span>
-          </div>
-        </div>
-      `;
-
-      if (footerActions) {
-        footerActions.innerHTML = `
-          <button type="button" class="btn btn-primary" id="btn-synthesis-view" style="font-size:0.85rem; padding:8px 22px; font-weight:700;" title="${escA(t('workstream.synthesisViewBtn') || 'Open Workstream')}">${getWsIcon('arrowRight', 14)} ${escH(t('workstream.synthesisViewBtn') || 'Open Workstream')}</button>
-        `;
-        overlay.querySelector('#btn-synthesis-view')?.addEventListener('click', () => {
-          close();
-          selectedRegistryProject = topicName;
-          const navBtn = document.getElementById('tab-decisions');
-          if (navBtn && typeof switchTab === 'function') switchTab('decisions');
-          const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-          if (c) renderRegisterView(c);
-        });
-      }
-
-      // Refresh background view if active
-      const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-      if (c) renderRegisterView(c);
-
-    } catch (err) {
-      console.error('Synthesis failed:', err);
-      updateProgress(100, 'Synthesis failed', `Error: ${err.message || err}`, 'error');
-      dynamicSlot.innerHTML = `<div style="color:#ef4444; font-size:0.85rem; padding:16px; background:rgba(239,68,68,0.08); border-radius:8px; border:1px solid rgba(239,68,68,0.2);">Failed to synthesize workstream: ${escH(err.message || String(err))}</div>`;
-      if (footerActions) {
-        footerActions.innerHTML = `
-          <button type="button" class="btn btn-secondary" id="btn-synthesis-retry" style="font-size:0.82rem; padding:6px 14px;" title="${escA(t('workstream.retryTooltip') || 'Rerun synthesis with AI agent')}">${getWsIcon('refresh', 14)} ${escH(t('workstream.retryBtn') || 'Retry')}</button>
-        `;
-        overlay.querySelector('#btn-synthesis-retry')?.addEventListener('click', () => {
-          runSynthesisExecution(customAnswers, selectedMode);
-        });
-      }
-    }
-  };
-
-  const submitBtn = overlay.querySelector('#btn-synthesis-submit');
-  const quickBtn = overlay.querySelector('#btn-synthesis-quick');
-
-  submitBtn?.addEventListener('click', () => {
-    const selectedOptions = [];
-    overlay.querySelectorAll('input[type="checkbox"]:checked').forEach(cb => {
-      selectedOptions.push(cb.getAttribute('data-label') || cb.value);
-    });
-    const freetext = overlay.querySelector('#ws-synthesis-freetext')?.value.trim() || '';
-    const selectedMode = overlay.querySelector('input[name="ws_synthesis_mode"]:checked')?.value || 'incremental';
-
-    const customScope = {
-      focusDimensions: selectedOptions.length > 0 ? selectedOptions : ['Key deliverables', 'Strategic decisions', 'Cross-workstream dependencies'],
-      userInstructions: freetext
-    };
-    runSynthesisExecution(customScope, selectedMode);
-  });
-
-  quickBtn?.addEventListener('click', () => {
-    const freetext = overlay.querySelector('#ws-synthesis-freetext')?.value.trim() || options.prompt || '';
-    const selectedMode = overlay.querySelector('input[name="ws_synthesis_mode"]:checked')?.value || 'incremental';
-    runSynthesisExecution({ quick: true, instructions: freetext }, selectedMode);
-  });
+  patch({ step: 2, hasExistingMemory, isQuestionsFromAi, scopingQuestions });
 }
 window.openWorkstreamSynthesisModal = openWorkstreamSynthesisModal;
 
@@ -6881,151 +4223,7 @@ function openEditScratchpadModal(topicName, memory) {
       },
       onSave: (finalContent) => _saveWorkstreamScratchpad(topicName, memory, finalContent),
     });
-    return;
   }
-
-  const existingModal = document.getElementById('modal-edit-scratchpad');
-  if (existingModal) existingModal.remove();
-
-  const overlay = document.createElement('div');
-  overlay.id = 'modal-edit-scratchpad';
-  overlay.className = 'modal-backdrop';
-  overlay.style.cssText = 'position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;';
-
-  let currentMode = 'visual'; // 'visual' or 'code'
-
-  overlay.innerHTML = `
-    <div class="modal-card" style="background:var(--card-bg); color:var(--text); border:1px solid var(--card-border); border-radius:14px; width:100%; max-width:960px; max-height:90vh; padding:0; box-shadow:var(--shadow-lg); opacity:1; display:flex; flex-direction:column; overflow:hidden;" role="dialog" aria-modal="true" aria-labelledby="ws-scratchpad-title">
-      
-      <!-- Fixed Header with Mode Switcher -->
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 24px 12px 24px; border-bottom:1px solid var(--card-border); flex-shrink:0;">
-        <div style="display:flex; align-items:center; gap:12px;">
-          <h3 id="ws-scratchpad-title" style="margin:0; font-size:1.15rem; font-weight:700; color:var(--text); display:flex; align-items:center; gap:8px;">
-            <span>${getWsIcon('fileText', 16)}</span> <span>${escH(t('workstream.scratchpadTitle') || 'Agent Scratchpad Memory')}: <strong style="color:var(--accent);">"${escH(topicName)}"</strong></span>
-          </h3>
-          <div style="display:flex; align-items:center; background:var(--card-bg-alt); border:1px solid var(--card-border); border-radius:6px; padding:2px; gap:2px;">
-            <button type="button" class="btn btn-secondary active" id="btn-scratchpad-mode-visual" style="font-size:0.75rem; padding:3px 10px; height:24px; font-weight:600; line-height:1; border-radius:4px;" title="${escA(t('workstream.toggleEditorMode') || 'Switch between visual and HTML source editing modes')}">${getWsIcon('eye', 13)} ${escH(t('workstream.visualEditor') || 'Visual')}</button>
-            <button type="button" class="btn btn-secondary" id="btn-scratchpad-mode-code" style="font-size:0.75rem; padding:3px 10px; height:24px; font-weight:600; line-height:1; border-radius:4px;" title="${escA(t('workstream.toggleEditorMode') || 'Switch between visual and HTML source editing modes')}">&lt;/&gt; ${escH(t('workstream.codeEditor') || 'HTML Source')}</button>
-          </div>
-        </div>
-        <button type="button" class="btn-icon" id="close-scratchpad-modal" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:1.2rem;" title="${escA(t('workstream.closeTooltip') || 'Close this dialog')}">✕</button>
-      </div>
-
-      <!-- Scrollable Content Body -->
-      <div style="flex:1; overflow-y:auto; padding:16px 24px; display:flex; flex-direction:column; gap:12px;">
-        <div style="font-size:0.83rem; color:var(--text-muted); line-height:1.45;">
-          ${escH(t('workstream.editScratchpadDesc') || 'This scratchpad stores persistent contextual notes and instructions utilized by the Secretary AI Agent when scanning and synthesizing this workstream.')}
-        </div>
-
-        <div style="display:flex; flex-direction:column; gap:6px; flex:1;">
-          <!-- Visual WYSIWYG Editor Pane -->
-          <div id="scratchpad-visual-container" class="workstream-scratchpad-container" style="min-height:480px; height:500px; padding:16px; border:1px solid var(--card-border); border-radius:8px; background:#ffffff !important; color:#1e293b !important; overflow-y:auto;">
-            <div id="scratchpad-modal-editor" class="workstream-scratchpad-html-body" contenteditable="true" style="outline:none; min-height:450px;"></div>
-          </div>
-
-          <!-- HTML Code Editor Pane (Initially hidden) -->
-          <div id="scratchpad-code-container" style="display:none; flex-direction:column; flex:1;">
-            <textarea id="scratchpad-modal-content" class="field-input" style="width:100%; height:500px; min-height:480px; font-size:0.88rem; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace; padding:14px; border-radius:8px; border:1px solid var(--card-border); background:var(--field-bg); color:var(--field-text); line-height:1.55; box-shadow:inset 0 1px 2px rgba(0,0,0,0.06); resize:vertical;" placeholder="${escA(t('workstream.scratchpadPlaceholder') || 'Enter persistent agent memory HTML or scratchpad instructions for this workstream...')}" title="${escA(t('workstream.editScratchpadTooltip') || 'Agent memory scratchpad content')}"></textarea>
-          </div>
-        </div>
-      </div>
-
-      <!-- Fixed Footer -->
-      <div style="display:flex; justify-content:flex-end; gap:8px; padding:14px 24px; border-top:1px solid var(--card-border); flex-shrink:0; background:var(--card-bg);">
-        <button type="button" class="btn btn-secondary" id="btn-scratchpad-cancel" style="font-size:0.82rem; padding:6px 16px;" title="${escA(t('common.cancel') || 'Cancel')}">${escH(t('common.cancel') || 'Cancel')}</button>
-        <button type="button" class="btn btn-primary" id="btn-scratchpad-save" style="font-size:0.82rem; padding:6px 20px;" title="${escA(t('workstream.saveScratchpadTooltip') || 'Save changes to agent scratchpad memory')}">${getWsIcon('check', 14)} ${escH(t('common.save') || 'Save Scratchpad')}</button>
-      </div>
-    </div>
-  `;
-
-  document.body.appendChild(overlay);
-
-  const closeBtn = overlay.querySelector('#close-scratchpad-modal');
-  const cancelBtn = overlay.querySelector('#btn-scratchpad-cancel');
-  const saveBtn = overlay.querySelector('#btn-scratchpad-save');
-  const visualBtn = overlay.querySelector('#btn-scratchpad-mode-visual');
-  const codeBtn = overlay.querySelector('#btn-scratchpad-mode-code');
-  const visualContainer = overlay.querySelector('#scratchpad-visual-container');
-  const codeContainer = overlay.querySelector('#scratchpad-code-container');
-  const visualEditor = overlay.querySelector('#scratchpad-modal-editor');
-  const textareaEl = overlay.querySelector('#scratchpad-modal-content');
-
-  if (visualEditor) visualEditor.innerHTML = sanitizeHTML(initialHtml || '');
-  if (textareaEl) textareaEl.value = initialHtml;
-
-  const setMode = (mode) => {
-    currentMode = mode;
-    if (mode === 'visual') {
-      visualEditor.innerHTML = sanitizeHTML(textareaEl.value || '');
-      visualContainer.style.display = 'block';
-      codeContainer.style.display = 'none';
-      visualBtn.classList.add('active');
-      visualBtn.style.background = 'var(--accent)';
-      visualBtn.style.color = '#ffffff';
-      codeBtn.classList.remove('active');
-      codeBtn.style.background = 'none';
-      codeBtn.style.color = 'var(--text)';
-      visualEditor.focus();
-    } else {
-      textareaEl.value = visualEditor.innerHTML;
-      visualContainer.style.display = 'none';
-      codeContainer.style.display = 'flex';
-      codeBtn.classList.add('active');
-      codeBtn.style.background = 'var(--accent)';
-      codeBtn.style.color = '#ffffff';
-      visualBtn.classList.remove('active');
-      visualBtn.style.background = 'none';
-      visualBtn.style.color = 'var(--text)';
-      textareaEl.focus();
-    }
-  };
-
-  // Default to visual active style
-  visualBtn.style.background = 'var(--accent)';
-  visualBtn.style.color = '#ffffff';
-  codeBtn.style.background = 'none';
-  codeBtn.style.color = 'var(--text)';
-
-  if (typeof attachRichTextShortcutsAndToolbar === 'function' && visualEditor) {
-    attachRichTextShortcutsAndToolbar(visualEditor);
-  }
-
-  visualBtn?.addEventListener('click', () => setMode('visual'));
-  codeBtn?.addEventListener('click', () => setMode('code'));
-
-  // Tab key indentation support in code view
-  textareaEl?.addEventListener('keydown', (e) => {
-    if (e.key === 'Tab') {
-      e.preventDefault();
-      const start = textareaEl.selectionStart;
-      const end = textareaEl.selectionEnd;
-      const val = textareaEl.value;
-      textareaEl.value = val.substring(0, start) + '  ' + val.substring(end);
-      textareaEl.selectionStart = textareaEl.selectionEnd = start + 2;
-    }
-  });
-
-  const close = () => {
-    document.removeEventListener('keydown', onKeyDown);
-    overlay.remove();
-  };
-  const onKeyDown = (e) => {
-    if (e.key === 'Escape') close();
-  };
-  document.addEventListener('keydown', onKeyDown);
-
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) close();
-  });
-
-  closeBtn?.addEventListener('click', close);
-  cancelBtn?.addEventListener('click', close);
-
-  saveBtn?.addEventListener('click', async () => {
-    const finalContent = currentMode === 'visual' ? visualEditor.innerHTML : textareaEl.value;
-    close();
-    await _saveWorkstreamScratchpad(topicName, memory, finalContent);
-  });
 }
 window.openEditScratchpadModal = openEditScratchpadModal;
 
@@ -7346,440 +4544,128 @@ function setupWorkstreamSelectionTagEditor(containerEl, initialVal, type, onTagS
 }
 
 function openAssignTagModal(topicName, memory, editGroupIndex = -1) {
+  const bridge = _getCollabOverlaysBridge();
+  if (!bridge) return;
+
   const currentMapped = memory?.mappedTags || { major_topic_tags: [], topic_tags: [], group_tags: [], tagGroups: [] };
   const currentTagGroups = Array.isArray(currentMapped.tagGroups) ? [...currentMapped.tagGroups] : [];
 
   const existingRule = (editGroupIndex >= 0 && currentTagGroups[editGroupIndex]) ? currentTagGroups[editGroupIndex] : null;
-  const initialGroupVal = existingRule ? (existingRule.group || '') : '';
-  const initialMajorVal = existingRule ? (existingRule.major || '') : '';
-  const initialTopicVal = existingRule ? (existingRule.topic || '') : '';
-
   const isEditMode = editGroupIndex >= 0 && !!existingRule;
 
-  const modalHtml = `
-    <div class="modal-card" style="background:var(--card-bg); color:var(--text); border:1px solid var(--card-border); border-radius:14px; width:100%; max-width:760px; max-height:88vh; box-shadow:var(--shadow-lg); opacity:1; display:flex; flex-direction:column; overflow:hidden;">
-      
-      <!-- Fixed Header -->
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:18px 22px 14px 22px; border-bottom:1px solid var(--card-border); flex-shrink:0;">
-        <h3 style="margin:0; font-size:1.1rem; font-weight:700; color:var(--text); display:flex; align-items:center; gap:8px;">
-          <span>🏷️</span> <span>${escH(isEditMode ? (t('workstream.editSelectionGroup') || 'Edit Selection Group') : (t('workstream.addSelectionGroup') || '+ New Selection Group'))}</span>
-        </h3>
-        <button type="button" class="btn-icon" id="close-assign-tag-modal" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:1.2rem;" title="${escA(t('common.close') || 'Close')}">✕</button>
-      </div>
+  const pickList = (primary, winKey) => {
+    if (Array.isArray(primary) && primary.length > 0) return primary;
+    if (typeof window !== 'undefined' && Array.isArray(window[winKey])) return window[winKey];
+    return Array.isArray(primary) ? primary : [];
+  };
 
-      <!-- Scrollable Body (Title stays fixed on top, remaining elements scroll) -->
-      <div style="flex:1; overflow-y:auto; padding:18px 22px; display:flex; flex-direction:column; gap:14px;">
-        <div style="font-size:0.83rem; color:var(--text-muted); line-height:1.4;">
-          ${escH(t('workstream.selectionGroupsDesc') || 'Selection groups define which notes, tasks, and decisions belong to this workstream based on combinations of tags.')}
-        </div>
-
-        <!-- Note-Editor Style Tag Field Boxes (Groupe, Sujet Majeur, Sujet) -->
-        <div class="edit-fields" style="display:flex; flex-direction:column; gap:0.6rem; background:var(--card-bg-alt); border:1px solid var(--card-border); border-radius:8px; padding:12px;">
-          <!-- Field 1: Groupe -->
-          <div class="field-row" style="display:flex; align-items:center; gap:0.8rem;">
-            <span class="field-label" style="font-size:0.75rem; color:var(--text-muted); width:110px; flex-shrink:0; font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">${escH(t('workstream.groupFieldLabel') || 'Group:')}</span>
-            <div class="tags-editor" id="ws-tag-group" data-type="group" title="${escA(t('workstream.groupFieldLabel') || 'Group')}"></div>
-          </div>
-
-          <!-- Field 2: Sujet Majeur -->
-          <div class="field-row" style="display:flex; align-items:center; gap:0.8rem;">
-            <span class="field-label" style="font-size:0.75rem; color:var(--text-muted); width:110px; flex-shrink:0; font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">${escH(t('workstream.majorFieldLabel') || 'Major Topic:')}</span>
-            <div class="tags-editor" id="ws-tag-major" data-type="major" title="${escA(t('workstream.majorFieldLabel') || 'Major Topic')}"></div>
-          </div>
-
-          <!-- Field 3: Sujet -->
-          <div class="field-row" style="display:flex; align-items:center; gap:0.8rem;">
-            <span class="field-label" style="font-size:0.75rem; color:var(--text-muted); width:110px; flex-shrink:0; font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">${escH(t('workstream.topicFieldLabel') || 'Topic:')}</span>
-            <div class="tags-editor" id="ws-tag-topic" data-type="topic" title="${escA(t('workstream.topicFieldLabel') || 'Topic')}"></div>
-          </div>
-        </div>
-
-        <!-- Tag Selection Group Hierarchy / Overlap Awareness Box -->
-        <div id="ws-assign-tag-hierarchy-box" style="display:none; border-radius:8px; padding:8px 12px; font-size:0.8rem; line-height:1.4; align-items:center; gap:8px;"></div>
-
-        <!-- Wildcard Warning Box (dynamically displayed when all fields are empty or wildcard) -->
-        <div id="ws-wildcard-warning-box" style="display:none; background:rgba(245, 158, 11, 0.12); border:1px solid #f59e0b; border-radius:8px; padding:10px 12px; font-size:0.82rem; color:#d97706; line-height:1.4; align-items:center; gap:8px;">
-          <span style="font-size:1.1rem; flex-shrink:0;">⚠️</span>
-          <span id="ws-wildcard-warning-text">${escH(t('workstream.wildcardWarning') || 'Warning: This wildcard rule matches all notes, decisions, and tasks across your entire workspace.')}</span>
-        </div>
-
-        <!-- Live Matching Multi-Entity Preview (Notes, Decisions, Tasks) -->
-        <div style="display:flex; flex-direction:column; gap:8px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-            <div class="ws-preview-segmented-tabs" id="ws-preview-segmented-tabs">
-              <button type="button" class="ws-preview-segmented-tab active" data-tab="notes" title="${escA(t('workstream.matchingNotes') || 'Notes')}">
-                <span>📄</span> <span>${escH(t('workstream.matchingNotes') || 'Notes')}</span>
-                <span class="badge" id="ws-assign-notes-badge" style="font-size:0.7rem; padding:1px 6px; border-radius:10px; background:rgba(99,102,241,0.12); color:var(--accent);">0</span>
-              </button>
-              <button type="button" class="ws-preview-segmented-tab" data-tab="decisions" title="${escA(t('workstream.matchingDecisions') || 'Decisions')}">
-                <span>⚖️</span> <span>${escH(t('workstream.matchingDecisions') || 'Decisions')}</span>
-                <span class="badge" id="ws-assign-decisions-badge" style="font-size:0.7rem; padding:1px 6px; border-radius:10px; background:rgba(16,185,129,0.12); color:#10b981;">0</span>
-              </button>
-              <button type="button" class="ws-preview-segmented-tab" data-tab="tasks" title="${escA(t('workstream.matchingTasks') || 'Tasks')}">
-                <span>☑️</span> <span>${escH(t('workstream.matchingTasks') || 'Tasks')}</span>
-                <span class="badge" id="ws-assign-tasks-badge" style="font-size:0.7rem; padding:1px 6px; border-radius:10px; background:rgba(245,158,11,0.12); color:#f59e0b;">0</span>
-              </button>
-            </div>
-            <span id="ws-assign-matching-badge" style="font-size:0.75rem; background:rgba(var(--accent-rgb, 99, 102, 241), 0.12); color:var(--accent); padding:2px 8px; border-radius:10px; font-weight:600;">${escH(t('workstream.coveredCount', { count: 0 }) || '0 covered')}</span>
-          </div>
-
-          <div id="ws-assign-matching-content-list" style="display:flex; flex-direction:column; gap:8px; max-height:220px; overflow-y:auto; padding:6px; border:1px solid var(--card-border); border-radius:8px; background:var(--card-bg-alt);">
-            <!-- Live Blocs -->
-          </div>
-        </div>
-      </div>
-
-      <!-- Fixed Action Buttons Row -->
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:14px 22px; border-top:1px solid var(--card-border); flex-shrink:0; background:var(--card-bg); flex-wrap:wrap; gap:8px;">
-        <div style="display:flex; align-items:center; gap:8px;">
-          ${isEditMode ? `
-            <button type="button" class="btn btn-secondary" id="btn-delete-selection-group" style="font-size:0.82rem; padding:6px 14px; color:#ef4444;" title="${escA(t('workstream.deleteSelectionGroup') || 'Delete selection')}">🗑️ ${escH(t('workstream.deleteSelectionGroup') || 'Delete')}</button>
-          ` : ''}
-          <div id="ws-modal-matching-count" style="font-size:0.8rem; color:var(--text-muted); display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <span>📄 <strong id="ws-matching-notes-num" style="color:var(--accent);">0</strong></span>
-            <span>⚖️ <strong id="ws-matching-decisions-num" style="color:#10b981;">0</strong></span>
-            <span>☑️ <strong id="ws-matching-tasks-num" style="color:#f59e0b;">0</strong></span>
-          </div>
-        </div>
-
-        <div style="display:flex; gap:8px; align-items:center;">
-          <button type="button" class="btn btn-secondary" id="btn-assign-tag-close" style="font-size:0.82rem; padding:6px 14px;" title="${escA(t('common.cancel') || 'Cancel')}">${escH(t('common.cancel') || 'Cancel')}</button>
-          <button type="button" class="btn btn-primary" id="btn-assign-group-submit" style="font-size:0.82rem; padding:6px 18px;" title="${escA(t('workstream.saveSelectionGroup') || 'Save Selection')}">✓ ${escH(t('workstream.saveSelectionGroup') || 'Save Selection')}</button>
-        </div>
-      </div>
-    </div>
-  `;
-
-  let groupEditor, majorEditor, topicEditor;
-  const { overlay, close } = _openCollabDynamicBackdropModal({
-    id: 'modal-assign-tag',
-    innerHtml: modalHtml,
-    onCleanup: () => {
-      groupEditor?.closeDropdown();
-      majorEditor?.closeDropdown();
-      topicEditor?.closeDropdown();
-      document.querySelectorAll('.tag-suggest-dropdown').forEach(d => d.remove());
-    },
-  });
-  if (!overlay) return;
-
-  const groupContainer = overlay.querySelector('#ws-tag-group');
-  const majorContainer = overlay.querySelector('#ws-tag-major');
-  const topicContainer = overlay.querySelector('#ws-tag-topic');
-
-  let currentActivePreviewTab = 'notes';
-
-  const getContextValues = () => ({
-    group: groupEditor?.getValue() || '',
-    major: majorEditor?.getValue() || '',
-    topic: topicEditor?.getValue() || ''
-  });
-
-  const updateMatchingCount = () => {
-    const groupVal = (groupEditor?.getValue() || '').trim().toLowerCase();
-    const majorVal = (majorEditor?.getValue() || '').trim().toLowerCase();
-    const topicVal = (topicEditor?.getValue() || '').trim().toLowerCase();
+  const evaluateSelection = (tags) => {
+    const groupVal = (tags.group || '').trim().toLowerCase();
+    const majorVal = (tags.major || '').trim().toLowerCase();
+    const topicVal = (tags.topic || '').trim().toLowerCase();
 
     const isAllEmpty = !groupVal && !majorVal && !topicVal;
     const isWildcardAll = (!groupVal || groupVal === '*') && (!majorVal || majorVal === '*') && (!topicVal || topicVal === '*');
 
-    // Dynamic wildcard warning visibility and button state
-    const warnBox = overlay.querySelector('#ws-wildcard-warning-box');
-    if (warnBox) {
-      warnBox.style.display = isWildcardAll ? 'flex' : 'none';
-    }
-
-    const submitBtn = overlay.querySelector('#btn-assign-group-submit');
-    if (submitBtn) {
-      if (isWildcardAll) {
-        submitBtn.innerHTML = `⚠️ ${escH(t('workstream.saveWildcardSelection') || 'Match All Content (Wildcard)')}`;
-        submitBtn.title = escA(t('workstream.saveWildcardSelectionTooltip') || 'Save selection group that matches all notes across workspace');
-        submitBtn.style.background = '#d97706';
-        submitBtn.style.borderColor = '#d97706';
-        submitBtn.style.color = '#ffffff';
-      } else {
-        submitBtn.innerHTML = `✓ ${escH(t('workstream.saveSelectionGroup') || 'Save Selection')}`;
-        submitBtn.title = escA(t('workstream.saveSelectionGroup') || 'Save Selection');
-        submitBtn.style.background = 'var(--accent)';
-        submitBtn.style.borderColor = 'var(--accent)';
-        submitBtn.style.color = 'var(--btn-text, #ffffff)';
-      }
-    }
-
     const matchEntity = (item) => {
       if (!item) return false;
       if (isAllEmpty || isWildcardAll) return true;
-
-      const itemGs = (item.group_tags || (item.group ? [item.group] : [])).map(t => String(t || '').trim().toLowerCase());
-      const itemMs = (item.major_topic_tags || (item.major ? [item.major] : (item.workstream ? [item.workstream] : []))).map(t => String(t || '').trim().toLowerCase());
-      const itemTs = (item.topic_tags || (item.topic ? [item.topic] : [])).map(t => String(t || '').trim().toLowerCase());
-
+      const itemGs = (item.group_tags || (item.group ? [item.group] : [])).map(v => String(v || '').trim().toLowerCase());
+      const itemMs = (item.major_topic_tags || (item.major ? [item.major] : (item.workstream ? [item.workstream] : []))).map(v => String(v || '').trim().toLowerCase());
+      const itemTs = (item.topic_tags || (item.topic ? [item.topic] : [])).map(v => String(v || '').trim().toLowerCase());
       const matchG = !groupVal || groupVal === '*' || itemGs.includes(groupVal);
       const matchM = !majorVal || majorVal === '*' || itemMs.includes(majorVal);
       const matchT = !topicVal || topicVal === '*' || itemTs.includes(topicVal);
-
       return matchG && matchM && matchT;
     };
 
-    const notes = (typeof manifest !== 'undefined' && Array.isArray(manifest))
-      ? manifest
-      : ((typeof notesManifest !== 'undefined' && Array.isArray(notesManifest))
-          ? notesManifest
-          : ((typeof window !== 'undefined' && Array.isArray(window.manifest))
-              ? window.manifest
-              : ((typeof window !== 'undefined' && Array.isArray(window.notesManifest)) ? window.notesManifest : [])));
+    const notes = _getWorkstreamNotesSource();
     const matchingNotes = isAllEmpty ? notes : notes.filter(matchEntity);
 
-    const decListSource = (typeof decisionsList !== 'undefined' && Array.isArray(decisionsList) && decisionsList.length > 0)
-      ? decisionsList
-      : ((typeof window !== 'undefined' && Array.isArray(window.decisionsList))
-          ? window.decisionsList
-          : ((typeof decisionsList !== 'undefined' && Array.isArray(decisionsList)) ? decisionsList : []));
-    const pendingListSource = (typeof pendingDecisionsList !== 'undefined' && Array.isArray(pendingDecisionsList) && pendingDecisionsList.length > 0)
-      ? pendingDecisionsList
-      : ((typeof window !== 'undefined' && Array.isArray(window.pendingDecisionsList))
-          ? window.pendingDecisionsList
-          : ((typeof pendingDecisionsList !== 'undefined' && Array.isArray(pendingDecisionsList)) ? pendingDecisionsList : []));
+    const decListSource = pickList(typeof decisionsList !== 'undefined' ? decisionsList : null, 'decisionsList');
+    const pendingListSource = pickList(typeof pendingDecisionsList !== 'undefined' ? pendingDecisionsList : null, 'pendingDecisionsList');
     const allDecisions = [...pendingListSource, ...decListSource];
     const matchingDecisions = isAllEmpty ? allDecisions : allDecisions.filter(matchEntity);
 
-    const allTasks = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest) && todosManifest.length > 0)
-      ? todosManifest
-      : ((typeof todosList !== 'undefined' && Array.isArray(todosList) && todosList.length > 0)
-          ? todosList
-          : ((typeof window !== 'undefined' && Array.isArray(window.todosManifest))
-              ? window.todosManifest
-              : ((typeof window !== 'undefined' && Array.isArray(window.todosList))
-                  ? window.todosList
-                  : ((typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) ? todosManifest : []))));
+    let allTasks = [];
+    if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest) && todosManifest.length > 0) allTasks = todosManifest;
+    else if (typeof todosList !== 'undefined' && Array.isArray(todosList) && todosList.length > 0) allTasks = todosList;
+    else if (typeof window !== 'undefined' && Array.isArray(window.todosManifest)) allTasks = window.todosManifest;
+    else if (typeof window !== 'undefined' && Array.isArray(window.todosList)) allTasks = window.todosList;
     const matchingTasks = isAllEmpty ? allTasks : allTasks.filter(matchEntity);
 
-    // Update badges
-    const noteBadge = overlay.querySelector('#ws-assign-notes-badge');
-    if (noteBadge) noteBadge.textContent = String(matchingNotes.length);
-    const decBadge = overlay.querySelector('#ws-assign-decisions-badge');
-    if (decBadge) decBadge.textContent = String(matchingDecisions.length);
-    const taskBadge = overlay.querySelector('#ws-assign-tasks-badge');
-    if (taskBadge) taskBadge.textContent = String(matchingTasks.length);
+    return {
+      isAllEmpty,
+      isWildcardAll,
+      hierarchy: _buildWorkstreamHierarchyNotice({ group: groupVal, major: majorVal, topic: topicVal }, topicName),
+      notesCount: matchingNotes.length,
+      decisionsCount: matchingDecisions.length,
+      tasksCount: matchingTasks.length,
+      totalCovered: matchingNotes.length + matchingDecisions.length + matchingTasks.length,
+      previewNotes: matchingNotes.slice(0, 10).map(_toWorkstreamNotePreview),
+      previewDecisions: matchingDecisions.slice(0, 10).map(d => ({
+        text: d.text || d.title || 'Decision',
+        status: d.status || 'Active',
+        groupTag: d.group_tags?.[0] || d.group || '',
+        majorTag: d.major_topic_tags?.[0] || d.major || '',
+        topicTag: d.topic_tags?.[0] || d.topic || ''
+      })),
+      previewTasks: matchingTasks.slice(0, 10).map(tItem => ({
+        title: tItem.title || tItem.text || 'Task',
+        dueDate: tItem.dueDate || '',
+        isDone: Boolean(tItem.priority === 'Done' || tItem.status === 'completed' || tItem.completed === true || tItem.done === true),
+        groupTag: tItem.group_tags?.[0] || tItem.group || '',
+        majorTag: tItem.major_topic_tags?.[0] || tItem.major || tItem.workstream || '',
+        topicTag: tItem.topic_tags?.[0] || tItem.topic || ''
+      }))
+    };
+  };
 
-    const totalCovered = matchingNotes.length + matchingDecisions.length + matchingTasks.length;
-    const topBadge = overlay.querySelector('#ws-assign-matching-badge');
-    if (topBadge) topBadge.textContent = t('workstream.coveredCount', { count: totalCovered }) || `${totalCovered} covered`;
+  bridge.openAssignTagGroupModal({
+    topicName,
+    isEditMode,
+    initialTags: {
+      group: existingRule ? (existingRule.group || '') : '',
+      major: existingRule ? (existingRule.major || '') : '',
+      topic: existingRule ? (existingRule.topic || '') : ''
+    },
+    getKnownTags: _suggestWorkstreamTags,
+    evaluateSelection,
+    onOpenNote: (path) => { if (path) openDecisionNoteOverlay(path); },
+    onSave: async (tags) => {
+      const groupVal = (tags.group || '').trim();
+      const majorVal = (tags.major || '').trim();
+      const topicVal = (tags.topic || '').trim();
+      const isWildcardAll = (!groupVal || groupVal === '*') && (!majorVal || majorVal === '*') && (!topicVal || topicVal === '*');
+      if (isWildcardAll) {
+        const confirmed = confirm(t('workstream.wildcardConfirm') || 'This selection group will match ALL notes, decisions, and tasks in your workspace. Are you sure you want to save this wildcard selection?');
+        if (!confirmed) return false;
+      }
 
-    // Evaluate tag selection hierarchy & containment
-    const hierarchyBox = overlay.querySelector('#ws-assign-tag-hierarchy-box');
-    if (hierarchyBox) {
-      const currentRule = { group: groupVal, major: majorVal, topic: topicVal };
-      const relations = detectTagGroupHierarchy(currentRule, topicName);
-      if (relations.length > 0) {
-        const primary = relations[0];
-        let msg = '';
-        let bg = 'rgba(99, 102, 241, 0.1)';
-        let border = 'rgba(99, 102, 241, 0.3)';
-        let color = 'var(--accent)';
-        const tagsFormatted = formatTagGroupSummary(primary.otherRule);
-
-        if (primary.type === 'part_of') {
-          msg = (typeof t === 'function' && t('workstream.partOfWorkstream', { workstream: primary.workstream, tags: tagsFormatted })) || `Part of workstream: ${primary.workstream}: ${tagsFormatted}`;
-          bg = 'rgba(59, 130, 246, 0.1)';
-          border = 'rgba(59, 130, 246, 0.3)';
-          color = '#2563eb';
-        } else if (primary.type === 'contains') {
-          msg = (typeof t === 'function' && t('workstream.includesWorkstream', { workstream: primary.workstream, tags: tagsFormatted })) || `Includes workstream: ${primary.workstream}: ${tagsFormatted}`;
-          bg = 'rgba(245, 158, 11, 0.1)';
-          border = 'rgba(245, 158, 11, 0.3)';
-          color = '#d97706';
+      if (typeof saveMajorTopicMemory === 'function') {
+        const mapped = memory.mappedTags || { major_topic_tags: [], topic_tags: [], group_tags: [], tagGroups: [] };
+        const tagGroups = Array.isArray(mapped.tagGroups) ? [...mapped.tagGroups] : [];
+        const newRule = {
+          id: existingRule?.id || `rule_${Date.now()}`,
+          group: groupVal,
+          major: majorVal,
+          topic: topicVal
+        };
+        if (isEditMode && editGroupIndex >= 0 && editGroupIndex < tagGroups.length) {
+          tagGroups[editGroupIndex] = newRule;
         } else {
-          msg = (typeof t === 'function' && t('workstream.matchesWorkstream', { workstream: primary.workstream, tags: tagsFormatted })) || `Matches workstream: ${primary.workstream}: ${tagsFormatted}`;
-          bg = 'rgba(16, 185, 129, 0.1)';
-          border = 'rgba(16, 185, 129, 0.3)';
-          color = '#059669';
+          tagGroups.push(newRule);
         }
+        mapped.tagGroups = tagGroups;
 
-        hierarchyBox.style.display = 'flex';
-        hierarchyBox.style.background = bg;
-        hierarchyBox.style.border = `1px solid ${border}`;
-        hierarchyBox.style.color = color;
-        hierarchyBox.innerHTML = `<span>ℹ️</span> <span>${escH(msg)}</span>`;
-      } else {
-        hierarchyBox.style.display = 'none';
+        await saveMajorTopicMemory(topicName, { ...memory, mappedTags: mapped });
+        toast(`${t('common.saved') || 'Tag selection saved!'}`);
+        _refreshTeamPanelRegisterView();
       }
-    }
-
-    const notesNumEl = overlay.querySelector('#ws-matching-notes-num');
-    if (notesNumEl) notesNumEl.textContent = String(matchingNotes.length);
-    const decNumEl = overlay.querySelector('#ws-matching-decisions-num');
-    if (decNumEl) decNumEl.textContent = String(matchingDecisions.length);
-    const taskNumEl = overlay.querySelector('#ws-matching-tasks-num');
-    if (taskNumEl) taskNumEl.textContent = String(matchingTasks.length);
-
-    const contentListEl = overlay.querySelector('#ws-assign-matching-content-list');
-    if (!contentListEl) return;
-    contentListEl.innerHTML = '';
-
-    if (currentActivePreviewTab === 'notes') {
-      const displayNotes = matchingNotes.slice(0, 10);
-      if (displayNotes.length === 0) {
-        contentListEl.innerHTML = `<div style="color:var(--text-muted); font-size:0.8rem; text-align:center; padding:16px; font-style:italic;">${escH(t('workstream.noMatchingNotes') || 'No matching notes found for current selection.')}</div>`;
-      } else {
-        displayNotes.forEach(n => {
-          const card = document.createElement('div');
-          card.className = 'workstream-note-card';
-          card.style.cssText = 'padding:8px 10px; cursor:pointer; background:var(--card-bg);';
-          card.title = t('workstream.doubleClickToOpenNote') || 'Double-click to open note';
-
-          let summaryHtml = '';
-          if (n.summary) {
-            summaryHtml = n.summary;
-          } else if (typeof cachedPreviews !== 'undefined' && cachedPreviews[n.path]) {
-            const raw = cachedPreviews[n.path];
-            summaryHtml = (typeof marked !== 'undefined' && typeof marked.parse === 'function') ? marked.parse(raw) : escH(raw);
-          }
-
-          const groupTag = n.group_tags?.[0] || '';
-          const majorTag = n.major_topic_tags?.[0] || '';
-          const topicTag = n.topic_tags?.[0] || '';
-
-          card.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-              <span style="font-weight:700; font-size:0.85rem; color:var(--text); line-height:1.3; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical;">${getWsIcon('fileText', 14)} ${escH(n.title || 'Untitled Note')}</span>
-              <span style="font-size:0.7rem; color:var(--text-muted); flex-shrink:0;">${escH(n.date || '')}</span>
-            </div>
-            ${summaryHtml ? `<div class="workstream-note-summary" style="max-height:44px; overflow:hidden; font-size:0.75rem; color:var(--text-muted); margin:4px 0;">${summaryHtml}</div>` : ''}
-            <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:2px;">
-              ${groupTag ? `<span class="tag-pill group-tag" style="font-size:0.65rem; padding:1px 5px;">${getWsIcon('users', 11)} ${escH(groupTag)}</span>` : ''}
-              ${majorTag ? `<span class="tag-pill major-tag" style="font-size:0.65rem; padding:1px 5px;">${getWsIcon('brain', 11)} ${escH(majorTag)}</span>` : ''}
-              ${topicTag ? `<span class="tag-pill topic-tag" style="font-size:0.65rem; padding:1px 5px;">${getWsIcon('tag', 11)} ${escH(topicTag)}</span>` : ''}
-            </div>
-          `;
-          card.addEventListener('dblclick', () => {
-            if (n.path) openDecisionNoteOverlay(n.path);
-          });
-          contentListEl.appendChild(card);
-        });
-      }
-    } else if (currentActivePreviewTab === 'decisions') {
-      const displayDecisions = matchingDecisions.slice(0, 10);
-      if (displayDecisions.length === 0) {
-        contentListEl.innerHTML = `<div style="color:var(--text-muted); font-size:0.8rem; text-align:center; padding:16px; font-style:italic;">${escH(t('workstream.noMatchingDecisions') || 'No matching decisions found for current selection.')}</div>`;
-      } else {
-        displayDecisions.forEach(d => {
-          const card = document.createElement('div');
-          card.className = 'workstream-note-card';
-          card.style.cssText = 'padding:8px 10px; background:var(--card-bg);';
-
-          const groupTag = d.group_tags?.[0] || d.group || '';
-          const majorTag = d.major_topic_tags?.[0] || d.major || '';
-          const topicTag = d.topic_tags?.[0] || d.topic || '';
-
-          card.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-              <span style="font-weight:600; font-size:0.84rem; color:var(--text); line-height:1.3; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">⚖️ ${escH(d.text || d.title || 'Decision')}</span>
-              <span class="badge" style="font-size:0.68rem; padding:1px 6px; border-radius:10px; background:rgba(16,185,129,0.12); color:#10b981; flex-shrink:0;">${escH(d.status || 'Active')}</span>
-            </div>
-            <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:4px;">
-              ${groupTag ? `<span class="tag-pill group-tag" style="font-size:0.65rem; padding:1px 5px;">${getWsIcon('users', 11)} ${escH(groupTag)}</span>` : ''}
-              ${majorTag ? `<span class="tag-pill major-tag" style="font-size:0.65rem; padding:1px 5px;">${getWsIcon('brain', 11)} ${escH(majorTag)}</span>` : ''}
-              ${topicTag ? `<span class="tag-pill topic-tag" style="font-size:0.65rem; padding:1px 5px;">${getWsIcon('tag', 11)} ${escH(topicTag)}</span>` : ''}
-            </div>
-          `;
-          contentListEl.appendChild(card);
-        });
-      }
-    } else if (currentActivePreviewTab === 'tasks') {
-      const displayTasks = matchingTasks.slice(0, 10);
-      if (displayTasks.length === 0) {
-        contentListEl.innerHTML = `<div style="color:var(--text-muted); font-size:0.8rem; text-align:center; padding:16px; font-style:italic;">${escH(t('workstream.noMatchingTasks') || 'No matching tasks found for current selection.')}</div>`;
-      } else {
-        displayTasks.forEach(tItem => {
-          const card = document.createElement('div');
-          card.className = 'workstream-note-card';
-          card.style.cssText = 'padding:8px 10px; background:var(--card-bg);';
-
-          const groupTag = tItem.group_tags?.[0] || tItem.group || '';
-          const majorTag = tItem.major_topic_tags?.[0] || tItem.major || tItem.workstream || '';
-          const topicTag = tItem.topic_tags?.[0] || tItem.topic || '';
-          const isDone = Boolean(tItem.priority === 'Done' || tItem.status === 'completed' || tItem.completed === true || tItem.done === true);
-
-          card.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-              <span style="font-weight:600; font-size:0.84rem; color:var(--text); line-height:1.3; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; ${isDone ? 'text-decoration:line-through; opacity:0.7;' : ''}">☑️ ${escH(tItem.title || tItem.text || 'Task')}</span>
-              <span style="font-size:0.7rem; color:var(--text-muted); flex-shrink:0;">${escH(tItem.dueDate || '')}</span>
-            </div>
-            <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:4px;">
-              ${groupTag ? `<span class="tag-pill group-tag" style="font-size:0.65rem; padding:1px 5px;">${getWsIcon('users', 11)} ${escH(groupTag)}</span>` : ''}
-              ${majorTag ? `<span class="tag-pill major-tag" style="font-size:0.65rem; padding:1px 5px;">${getWsIcon('brain', 11)} ${escH(majorTag)}</span>` : ''}
-              ${topicTag ? `<span class="tag-pill topic-tag" style="font-size:0.65rem; padding:1px 5px;">${getWsIcon('tag', 11)} ${escH(topicTag)}</span>` : ''}
-            </div>
-          `;
-          contentListEl.appendChild(card);
-        });
-      }
-    }
-  };
-
-  // Preview tab switcher listeners
-  overlay.querySelectorAll('.ws-preview-segmented-tab').forEach(tabBtn => {
-    tabBtn.addEventListener('click', () => {
-      overlay.querySelectorAll('.ws-preview-segmented-tab').forEach(b => b.classList.remove('active'));
-      tabBtn.classList.add('active');
-      currentActivePreviewTab = tabBtn.getAttribute('data-tab') || 'notes';
-      updateMatchingCount();
-    });
-  });
-
-  groupEditor = setupWorkstreamSelectionTagEditor(groupContainer, initialGroupVal, 'group', () => updateMatchingCount(), getContextValues);
-  majorEditor = setupWorkstreamSelectionTagEditor(majorContainer, initialMajorVal, 'major', () => updateMatchingCount(), getContextValues);
-  topicEditor = setupWorkstreamSelectionTagEditor(topicContainer, initialTopicVal, 'topic', () => updateMatchingCount(), getContextValues);
-
-  updateMatchingCount();
-
-  overlay.querySelector('#close-assign-tag-modal')?.addEventListener('click', close);
-  overlay.querySelector('#btn-assign-tag-close')?.addEventListener('click', close);
-
-  const saveSelectionRule = async () => {
-    const groupVal = (groupEditor?.getValue() || '').trim();
-    const majorVal = (majorEditor?.getValue() || '').trim();
-    const topicVal = (topicEditor?.getValue() || '').trim();
-
-    const isWildcardAll = (!groupVal || groupVal === '*') && (!majorVal || majorVal === '*') && (!topicVal || topicVal === '*');
-    if (isWildcardAll) {
-      const confirmed = confirm(t('workstream.wildcardConfirm') || 'This selection group will match ALL notes, decisions, and tasks in your workspace. Are you sure you want to save this wildcard selection?');
-      if (!confirmed) return;
-    }
-
-    close();
-    if (typeof saveMajorTopicMemory === 'function') {
-      const mapped = memory.mappedTags || { major_topic_tags: [], topic_tags: [], group_tags: [], tagGroups: [] };
-      const tagGroups = Array.isArray(mapped.tagGroups) ? [...mapped.tagGroups] : [];
-
-      const newRule = {
-        id: existingRule?.id || `rule_${Date.now()}`,
-        group: groupVal,
-        major: majorVal,
-        topic: topicVal
-      };
-
-      if (isEditMode && editGroupIndex >= 0 && editGroupIndex < tagGroups.length) {
-        tagGroups[editGroupIndex] = newRule;
-      } else {
-        tagGroups.push(newRule);
-      }
-
-      mapped.tagGroups = tagGroups;
-
-      await saveMajorTopicMemory(topicName, { ...memory, mappedTags: mapped });
-      toast(`✨ ${t('common.saved') || 'Tag selection saved!'}`);
-      const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-      if (c) renderRegisterView(c);
-    }
-  };
-
-  overlay.querySelector('#btn-assign-group-submit')?.addEventListener('click', saveSelectionRule);
-
-  overlay.querySelector('#btn-delete-selection-group')?.addEventListener('click', async () => {
-    if (confirm(t('workstream.deleteSelectionConfirm') || 'Delete this selection group?')) {
-      close();
+      return true;
+    },
+    onDelete: isEditMode ? async () => {
+      if (!confirm(t('workstream.deleteSelectionConfirm') || 'Delete this selection group?')) return false;
       if (typeof saveMajorTopicMemory === 'function') {
         const mapped = memory.mappedTags || { major_topic_tags: [], topic_tags: [], group_tags: [], tagGroups: [] };
         const tagGroups = Array.isArray(mapped.tagGroups) ? [...mapped.tagGroups] : [];
@@ -7789,10 +4675,10 @@ function openAssignTagModal(topicName, memory, editGroupIndex = -1) {
         mapped.tagGroups = tagGroups;
         await saveMajorTopicMemory(topicName, { ...memory, mappedTags: mapped });
         toast(`${t('common.saved') || 'Selection group removed'}`);
-        const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-        if (c) renderRegisterView(c);
+        _refreshTeamPanelRegisterView();
       }
-    }
+      return true;
+    } : undefined
   });
 }
 
@@ -8652,89 +5538,7 @@ function openAssociateNoteModal(topicName) {
       notes: notes.map(n => ({ id: n.id, title: n.title || '', path: n.path || '' })),
       onSelectNote: (note) => _associateNoteWithWorkstream(topicName, note),
     });
-    return;
   }
-
-  const existingModal = document.getElementById('modal-associate-note');
-  if (existingModal) existingModal.remove();
-
-  const overlay = document.createElement('div');
-  overlay.id = 'modal-associate-note';
-  overlay.className = 'modal-backdrop';
-  overlay.style.cssText = 'position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;';
-
-  overlay.innerHTML = `
-    <div class="modal-card" style="background:var(--card-bg); color:var(--text); border:1px solid var(--card-border); border-radius:12px; width:100%; max-width:560px; padding:20px; box-shadow:var(--shadow-lg); display:flex; flex-direction:column; gap:12px; max-height:85vh;">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h3 style="margin:0; font-size:1.1rem; font-weight:700; color:var(--text);">
-          <span>${getWsIcon('fileText', 16)}</span> <span>${escH(t('workstream.associateNote') || '+ Associate Note')}: "${escH(topicName)}"</span>
-        </h3>
-        <button type="button" class="btn-icon" id="close-assoc-note-modal" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:1.2rem;" title="${escA(t('common.close') || 'Close')}">✕</button>
-      </div>
-
-      <input type="search" id="search-assoc-note-input" class="field-input" placeholder="Search note title..." title="Search notes by title" style="width:100%; padding:8px 12px; font-size:0.85rem; border-radius:6px; border:1px solid var(--field-border); background:var(--field-bg); color:var(--field-text);">
-
-      <div id="assoc-notes-picker-list" style="display:flex; flex-direction:column; gap:6px; overflow-y:auto; flex:1; min-height:160px; max-height:340px;">
-      </div>
-
-      <div style="display:flex; justify-content:flex-end;">
-        <button type="button" class="btn btn-secondary" id="btn-assoc-note-close" style="font-size:0.82rem; padding:6px 14px;" title="${escA(t('common.close') || 'Close')}">${escH(t('common.close') || 'Close')}</button>
-      </div>
-    </div>
-  `;
-
-  document.body.appendChild(overlay);
-
-  const close = () => {
-    document.removeEventListener('keydown', onKeyDown);
-    overlay.remove();
-  };
-  const onKeyDown = (e) => {
-    if (e.key === 'Escape') close();
-  };
-  document.addEventListener('keydown', onKeyDown);
-
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) close();
-  });
-
-  overlay.querySelector('#close-assoc-note-modal')?.addEventListener('click', close);
-  overlay.querySelector('#btn-assoc-note-close')?.addEventListener('click', close);
-
-  const listEl = overlay.querySelector('#assoc-notes-picker-list');
-  const searchInput = overlay.querySelector('#search-assoc-note-input');
-
-  const renderPicker = (query = '') => {
-    if (!listEl) return;
-    listEl.innerHTML = '';
-    const q = query.toLowerCase().trim();
-    const filtered = notes.filter(n => (n.title || '').toLowerCase().includes(q) || (n.path || '').toLowerCase().includes(q));
-
-    if (filtered.length === 0) {
-      listEl.innerHTML = `<div style="text-align:center; color:var(--text-muted); padding:2rem; font-style:italic;">No matching notes found</div>`;
-      return;
-    }
-
-    filtered.forEach(n => {
-      const item = document.createElement('div');
-      item.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border:1px solid var(--card-border); border-radius:6px; background:var(--card-bg); cursor:pointer; transition:background 0.15s ease;';
-      item.innerHTML = `
-        <div style="display:flex; flex-direction:column; gap:2px; min-width:0; flex:1;">
-          <span style="font-weight:600; font-size:0.85rem; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${getWsIcon('fileText', 14)} ${escH(n.title || 'Untitled Note')}</span>
-          <span style="font-size:0.72rem; color:var(--text-muted);">${escH(n.path || '')}</span>
-        </div>
-        <button type="button" class="btn btn-primary" style="font-size:0.75rem; padding:3px 10px; flex-shrink:0;">+ Add</button>
-      `;
-      item.addEventListener('click', async () => {
-        close();
-        await _associateNoteWithWorkstream(topicName, n);
-      });
-      listEl.appendChild(item);
-    });
-  };
-
-  searchInput?.addEventListener('input', (e) => renderPicker(e.target.value));
-  renderPicker('');
 }
 
 async function deassociateNoteFromWorkstream(topicName, notePathOrId) {
@@ -9271,1144 +6075,7 @@ function renderRegisterView(container) {
     container.id === 'collab-team-layout-host'
   ) {
     window.__secretaryCollabBridge.syncRegisterView(_buildRegisterViewState(container, prevScrollTop));
-    return;
   }
-
-  container.innerHTML = '';
-  container.style.cssText = 'display:flex; flex-direction:column; gap:0; width:100%; height:100%; min-height:0; overflow:hidden;';
-  
-  refreshDecisionListFromMetadataIfAvailable();
-  const decisionSource = [...pendingDecisionsList, ...decisionsList];
-  const uncategorizedProjectLabel = t('team.uncategorizedDecisions') || 'Uncategorized';
-
-  const registeredWorkstreams = new Set();
-  if (typeof _topicMemoriesIndexCache !== 'undefined' && _topicMemoriesIndexCache && Array.isArray(_topicMemoriesIndexCache.topics)) {
-    _topicMemoriesIndexCache.topics.forEach(tm => {
-      if (tm && tm.status !== 'archived') {
-        const name = tm.topicName || tm.key;
-        if (name) registeredWorkstreams.add(name);
-      }
-    });
-  } else if (typeof localStorage !== 'undefined') {
-    try {
-      const cached = localStorage.getItem('secretary_topic_memories_index_v1');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (parsed?.topics && Array.isArray(parsed.topics)) {
-          parsed.topics.forEach(tm => {
-            if (tm && tm.status !== 'archived') {
-              const name = tm.topicName || tm.key;
-              if (name) registeredWorkstreams.add(name);
-            }
-          });
-        }
-      }
-    } catch (_) {}
-  }
-
-  // Also collect known workstreams from settings, board, notes, and decisions
-  if (typeof getKnownWorkstreamsList === 'function') {
-    try {
-      const allNotesList = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : ((typeof notesManifest !== 'undefined' && Array.isArray(notesManifest)) ? notesManifest : []);
-      const known = getKnownWorkstreamsList(allNotesList);
-      if (Array.isArray(known)) {
-        known.forEach(name => {
-          if (name && typeof name === 'string' && name.trim()) registeredWorkstreams.add(name.trim());
-        });
-      }
-    } catch (_) {}
-  }
-  if (typeof settings !== 'undefined' && Array.isArray(settings?.workstreams)) {
-    settings.workstreams.forEach(ws => {
-      const name = typeof ws === 'string' ? ws : ws?.name;
-      if (name && ws?.status !== 'archived') registeredWorkstreams.add(String(name).trim());
-    });
-  }
-  if (typeof workstreamsList !== 'undefined' && Array.isArray(workstreamsList)) {
-    workstreamsList.forEach(ws => {
-      const name = typeof ws === 'string' ? ws : ws?.name;
-      if (name && ws?.status !== 'archived') registeredWorkstreams.add(String(name).trim());
-    });
-  }
-  for (const dec of decisionSource) {
-    if (dec?.workstream) registeredWorkstreams.add(String(dec.workstream).trim());
-    if (Array.isArray(dec?.major_topic_tags)) {
-      dec.major_topic_tags.forEach(t => { if (t) registeredWorkstreams.add(String(t).trim()); });
-    }
-  }
-
-  if (typeof WorkstreamMemoryEngine !== 'undefined' && typeof WorkstreamMemoryEngine.getTopicMemoriesCatalog === 'function' && (!registeredWorkstreams.size) && !_isFetchingCatalogForRegistry) {
-    _isFetchingCatalogForRegistry = true;
-    WorkstreamMemoryEngine.getTopicMemoriesCatalog().then((catalog) => {
-      _isFetchingCatalogForRegistry = false;
-      if (Array.isArray(catalog) && catalog.length > 0) {
-        const containerEl = document.getElementById('team-panel');
-        if (containerEl && containerEl.style.display !== 'none' && activeCollabView === 'registry') {
-          if (typeof renderTeamPanel === 'function') {
-            renderTeamPanel();
-          } else {
-            renderRegisterView(containerEl);
-          }
-        }
-      }
-    }).catch(() => {
-      _isFetchingCatalogForRegistry = false;
-    });
-  }
-
-  const decisionsByMajor = new Map();
-  decisionsByMajor.set(uncategorizedProjectLabel, []);
-  registeredWorkstreams.forEach(name => decisionsByMajor.set(name, []));
-
-  for (const dec of decisionSource) {
-    const majors = (dec?.major_topic_tags || []).map(x => String(x || '').trim()).filter(Boolean);
-    let matchedAny = false;
-    for (const major of majors) {
-      if (decisionsByMajor.has(major)) {
-        decisionsByMajor.get(major).push(dec);
-        matchedAny = true;
-      }
-    }
-    for (const wsName of registeredWorkstreams) {
-      if (!majors.includes(wsName) && typeof doesItemMatchWorkstream === 'function' && doesItemMatchWorkstream(dec, wsName)) {
-        const list = decisionsByMajor.get(wsName);
-        if (list && !list.includes(dec)) {
-          list.push(dec);
-          matchedAny = true;
-        }
-      }
-    }
-    if (!matchedAny) {
-      decisionsByMajor.get(uncategorizedProjectLabel).push(dec);
-    }
-  }
-
-  const allMajors = Array.from(registeredWorkstreams).sort((a, b) => {
-    const idxA = workstreamCustomOrder.indexOf(a);
-    const idxB = workstreamCustomOrder.indexOf(b);
-    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
-    if (idxA !== -1) return -1;
-    if (idxB !== -1) return 1;
-    const isPinnedA = favoriteRegistryProjects.has(a) || (typeof _topicMemoriesIndexCache !== 'undefined' && _topicMemoriesIndexCache?.topics?.find(t => t.topicName === a || t.key === a)?.pinned);
-    const isPinnedB = favoriteRegistryProjects.has(b) || (typeof _topicMemoriesIndexCache !== 'undefined' && _topicMemoriesIndexCache?.topics?.find(t => t.topicName === b || t.key === b)?.pinned);
-    if (isPinnedA && !isPinnedB) return -1;
-    if (!isPinnedA && isPinnedB) return 1;
-    return a.localeCompare(b);
-  });
-
-  if (!selectedRegistryProject || (selectedRegistryProject !== REGISTRY_ALL_PROJECTS_KEY && selectedRegistryProject !== REGISTRY_OTHER_PROJECTS_KEY && !allMajors.includes(selectedRegistryProject))) {
-    selectedRegistryProject = allMajors[0] || REGISTRY_OTHER_PROJECTS_KEY;
-  }
-
-  const decisionsPerMajor = new Map();
-  for (const major of allMajors) {
-    const count = (decisionsByMajor.get(major) || []).length;
-    decisionsPerMajor.set(major, count);
-  }
-  const otherDecisionsCount = (decisionsByMajor.get(uncategorizedProjectLabel) || []).length;
-  decisionsPerMajor.set(uncategorizedProjectLabel, otherDecisionsCount);
-
-  // 1. Sleek Top Horizontal Workstream Tabs Strip (.workstream-tabs-strip)
-  const tabsStrip = document.createElement('div');
-  tabsStrip.className = 'workstream-tabs-strip';
-  tabsStrip.setAttribute('role', 'tablist');
-
-  // Default "Other" Tab - always fixed on the left
-  const otherTabBtn = document.createElement('div');
-  otherTabBtn.className = `workstream-tab workstream-tab-other${selectedRegistryProject === REGISTRY_OTHER_PROJECTS_KEY ? ' active' : ''}`;
-  otherTabBtn.setAttribute('role', 'tab');
-  otherTabBtn.setAttribute('aria-selected', selectedRegistryProject === REGISTRY_OTHER_PROJECTS_KEY ? 'true' : 'false');
-  otherTabBtn.title = t('workstream.otherTabTooltip') || 'View non-categorized decisions, tasks, and remaining work';
-  otherTabBtn.innerHTML = `<span class="workstream-tab-label">${escH(t('workstream.otherTab') || 'Other')}</span>`;
-  otherTabBtn.addEventListener('click', () => {
-    selectedRegistryProject = REGISTRY_OTHER_PROJECTS_KEY;
-    renderRegisterView(container);
-  });
-  otherTabBtn.addEventListener('dragover', (ev) => {
-    if (_draggedWorkstreamTab) {
-      ev.preventDefault();
-      ev.dataTransfer.dropEffect = 'move';
-      otherTabBtn.classList.add('drag-over-right');
-    }
-  });
-  otherTabBtn.addEventListener('dragleave', () => {
-    otherTabBtn.classList.remove('drag-over-right');
-  });
-  otherTabBtn.addEventListener('drop', (ev) => {
-    ev.preventDefault();
-    otherTabBtn.classList.remove('drag-over-right');
-    if (_draggedWorkstreamTab) {
-      const order = [...allMajors];
-      const fromIdx = order.indexOf(_draggedWorkstreamTab);
-      if (fromIdx !== -1) order.splice(fromIdx, 1);
-      order.unshift(_draggedWorkstreamTab);
-      saveWorkstreamOrder(order);
-      renderRegisterView(container);
-    }
-  });
-  tabsStrip.appendChild(otherTabBtn);
-
-  // Workstream Tabs (draggable and reorderable)
-  allMajors.forEach(major => {
-    const isMajorPinned = favoriteRegistryProjects.has(major) || (typeof _topicMemoriesIndexCache !== 'undefined' && _topicMemoriesIndexCache?.topics?.find(t => t.topicName === major || t.key === major)?.pinned);
-    const tabBtn = document.createElement('div');
-    tabBtn.className = `workstream-tab${selectedRegistryProject === major ? ' active' : ''}${isMajorPinned ? ' pinned' : ''}`;
-    tabBtn.setAttribute('role', 'tab');
-    tabBtn.setAttribute('aria-selected', selectedRegistryProject === major ? 'true' : 'false');
-    tabBtn.draggable = true;
-    tabBtn.title = t('collab.filterByProjectTooltip', { value: major });
-    tabBtn.innerHTML = `<span class="workstream-tab-label">${escH(major)}</span>`;
-    tabBtn.addEventListener('click', () => {
-      selectedRegistryProject = major;
-      renderRegisterView(container);
-    });
-
-    tabBtn.addEventListener('dragstart', (ev) => {
-      _draggedWorkstreamTab = major;
-      ev.dataTransfer.effectAllowed = 'move';
-      ev.dataTransfer.setData('text/plain', JSON.stringify({ type: 'workstream-tab-order', name: major }));
-      tabBtn.classList.add('dragging');
-    });
-
-    tabBtn.addEventListener('dragend', () => {
-      _draggedWorkstreamTab = null;
-      document.querySelectorAll('.workstream-tab').forEach(el => {
-        el.classList.remove('dragging', 'drag-over', 'drag-over-left', 'drag-over-right');
-      });
-    });
-
-    tabBtn.addEventListener('dragover', (ev) => {
-      if (!_draggedWorkstreamTab || _draggedWorkstreamTab === major) return;
-      ev.preventDefault();
-      ev.dataTransfer.dropEffect = 'move';
-      const rect = tabBtn.getBoundingClientRect();
-      const midX = rect.left + rect.width / 2;
-      if (ev.clientX < midX) {
-        tabBtn.classList.add('drag-over-left');
-        tabBtn.classList.remove('drag-over-right');
-      } else {
-        tabBtn.classList.add('drag-over-right');
-        tabBtn.classList.remove('drag-over-left');
-      }
-    });
-
-    tabBtn.addEventListener('dragleave', () => {
-      tabBtn.classList.remove('drag-over-left', 'drag-over-right');
-    });
-
-    tabBtn.addEventListener('drop', (ev) => {
-      ev.preventDefault();
-      const wasDropRight = tabBtn.classList.contains('drag-over-right');
-      tabBtn.classList.remove('drag-over-left', 'drag-over-right');
-      if (!_draggedWorkstreamTab || _draggedWorkstreamTab === major) return;
-
-      const order = [...allMajors];
-      const fromIdx = order.indexOf(_draggedWorkstreamTab);
-      if (fromIdx !== -1) {
-        order.splice(fromIdx, 1);
-      }
-      let targetIdx = order.indexOf(major);
-      if (targetIdx !== -1) {
-        if (wasDropRight) targetIdx++;
-        order.splice(targetIdx, 0, _draggedWorkstreamTab);
-      } else {
-        order.push(_draggedWorkstreamTab);
-      }
-      saveWorkstreamOrder(order);
-      renderRegisterView(container);
-    });
-
-    tabsStrip.appendChild(tabBtn);
-  });
-
-  // Sleek "+ New" tab displayed right after the last workstream tab
-  const addTabBtn = document.createElement('div');
-  addTabBtn.className = 'workstream-tab workstream-tab-add';
-  addTabBtn.setAttribute('role', 'tab');
-  addTabBtn.title = t('workstream.createTooltip') || 'Create new workstream memory dossier';
-  addTabBtn.innerHTML = `<span class="workstream-tab-label" style="font-weight:700; font-size:1.05rem; line-height:1; display:inline-flex; align-items:center; justify-content:center;">+</span>`;
-  addTabBtn.addEventListener('click', () => openCreateWorkstreamModal());
-  tabsStrip.appendChild(addTabBtn);
-
-  tabsStrip.addEventListener('dragover', (ev) => {
-    if (_draggedWorkstreamTab) {
-      ev.preventDefault();
-      ev.dataTransfer.dropEffect = 'move';
-    }
-  });
-
-  tabsStrip.addEventListener('drop', (ev) => {
-    if (ev.target === tabsStrip && _draggedWorkstreamTab) {
-      ev.preventDefault();
-      const order = [...allMajors];
-      const fromIdx = order.indexOf(_draggedWorkstreamTab);
-      if (fromIdx !== -1) order.splice(fromIdx, 1);
-      order.push(_draggedWorkstreamTab);
-      saveWorkstreamOrder(order);
-      renderRegisterView(container);
-    }
-  });
-
-  tabsStrip.addEventListener('wheel', (e) => {
-    if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && !e.shiftKey) {
-      const maxScrollLeft = tabsStrip.scrollWidth - tabsStrip.clientWidth;
-      if (maxScrollLeft > 0) {
-        tabsStrip.scrollLeft += e.deltaY;
-        e.preventDefault();
-      }
-    }
-  }, { passive: false });
-
-  container.appendChild(tabsStrip);
-
-  // 2. Main Container for Workstream Dossier Card + Sub-Tabs Content (Seamlessly connected to active tab)
-  const unifiedContainer = document.createElement('div');
-  unifiedContainer.className = 'decision-toolbar-unified';
-  unifiedContainer.style.cssText = 'flex:1; display:flex; flex-direction:column; overflow-y:auto; overflow-x:hidden; background:var(--card-bg); border:1px solid var(--card-border); border-top:none; border-radius:0 0 10px 10px; padding:10px; gap:8px;';
-
-  const restoreScrollPosition = () => {
-    if (prevScrollTop > 0 && unifiedContainer) {
-      unifiedContainer.scrollTop = prevScrollTop;
-    }
-  };
-
-  // If Workstream is currently being created/synthesized in background, render pulsing loading card
-  if (isWorkstreamLoading) {
-    const loadingCard = document.createElement('div');
-    loadingCard.style.cssText = 'padding: 2.5rem 1.5rem; border: 1px solid var(--accent); background: rgba(var(--accent-rgb), 0.08); border-radius: 12px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; margin: 16px auto; max-width: 480px; animation: decisionGlowPulse 1.5s infinite ease-in-out;';
-    loadingCard.innerHTML = `
-      <div class="ws-loading-spinner" aria-hidden="true"></div>
-      <div style="font-weight: 700; font-size: 1.05rem; color: var(--accent); display:flex; align-items:center; gap:8px; justify-content:center;">${getWsIcon('bot', 20)} Secretary AI is synthesizing workstream "${escH(workstreamLoadingName)}"...</div>
-      <div style="font-size: 0.85rem; color: var(--text-muted);">Scanning notes, extracting key facts, milestones, and decisions in the background.</div>
-    `;
-    unifiedContainer.appendChild(loadingCard);
-    container.appendChild(unifiedContainer);
-    return;
-  }
-
-  // Dedicated Top Slot for Workstream Header Panel (guarantees it stays at the TOP above sub-tabs)
-  const headerSlot = document.createElement('div');
-  headerSlot.className = 'workstream-header-slot';
-  unifiedContainer.appendChild(headerSlot);
-
-  // Read current active workstream memory synchronously from in-memory cache or index cache
-  let currentWsMemory = (typeof getMajorTopicMemorySync === 'function') ? getMajorTopicMemorySync(selectedRegistryProject) : null;
-  if (!currentWsMemory && typeof _topicMemoriesIndexCache !== 'undefined' && _topicMemoriesIndexCache?.topics) {
-    currentWsMemory = _topicMemoriesIndexCache.topics.find(t => t.topicName === selectedRegistryProject || t.key === selectedRegistryProject);
-  }
-
-  const isOther = selectedRegistryProject === REGISTRY_OTHER_PROJECTS_KEY;
-  if (selectedRegistryProject && selectedRegistryProject !== REGISTRY_ALL_PROJECTS_KEY && !isOther) {
-    renderWorkstreamHeader(selectedRegistryProject, headerSlot, currentWsMemory).then(mem => {
-      if (mem) currentWsMemory = mem;
-      restoreScrollPosition();
-    }).catch(() => {});
-  }
-
-  // If viewing "Other" and active tab is "overview", default to "decisions"
-  if (isOther && activeWorkstreamSubTab === 'overview') {
-    activeWorkstreamSubTab = 'decisions';
-  }
-
-  // Gather Workstream Sub-Tab items
-  let projectDecisions = [];
-  if (selectedRegistryProject === REGISTRY_OTHER_PROJECTS_KEY) {
-    projectDecisions = decisionsByMajor.get(uncategorizedProjectLabel) || [];
-  } else if (selectedRegistryProject === REGISTRY_ALL_PROJECTS_KEY) {
-    projectDecisions = decisionSource;
-  } else {
-    projectDecisions = decisionSource.filter(d => doesItemMatchWorkstream(d, selectedRegistryProject, currentWsMemory));
-    if (projectDecisions.length === 0) {
-      projectDecisions = decisionsByMajor.get(selectedRegistryProject) || [];
-    }
-  }
-
-  let projectNotes = [];
-  const allNotesList = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : ((typeof notesManifest !== 'undefined' && Array.isArray(notesManifest)) ? notesManifest : []);
-  if (selectedRegistryProject === REGISTRY_OTHER_PROJECTS_KEY) {
-    projectNotes = allNotesList.filter(n => !(n.major_topic_tags || []).some(t => allMajors.includes(t)));
-  } else {
-    projectNotes = allNotesList.filter(n => doesItemMatchWorkstream(n, selectedRegistryProject, currentWsMemory));
-  }
-
-  let projectTasks = [];
-  const allTasksList = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) ? todosManifest : ((typeof todosList !== 'undefined' && Array.isArray(todosList)) ? todosList : []);
-  if (selectedRegistryProject === REGISTRY_OTHER_PROJECTS_KEY) {
-    projectTasks = allTasksList.filter(t => !(t.major_topic_tags || []).some(tag => allMajors.includes(tag)));
-  } else {
-    projectTasks = allTasksList.filter(t => doesItemMatchWorkstream(t, selectedRegistryProject, currentWsMemory));
-  }
-
-  // Sub-Tabs Bar (.workstream-subtabs-strip with sticky top positioned right below header)
-  const subTabsStrip = document.createElement('div');
-  subTabsStrip.className = 'workstream-subtabs-strip';
-  subTabsStrip.style.cssText = 'position:sticky; top:-10px; z-index:10; background:var(--card-bg); margin:0 0 6px 0; padding:6px 0; border-bottom:1px solid var(--card-border);';
-
-  let projectMeetingsData = { upcoming: [], past: [] };
-  if (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine.getWorkstreamMeetings) {
-    projectMeetingsData = WorkstreamMemoryEngine.getWorkstreamMeetings(selectedRegistryProject, { memory: currentWsMemory });
-  }
-
-  const toolbarBody = document.createElement('div');
-  toolbarBody.className = 'decision-toolbar-body';
-  toolbarBody.style.cssText = 'flex:1; min-height:540px; overflow:visible; padding:0.2rem 0;';
-
-  // Helper to render Tasks Sub-tab view
-  const renderTasksTabContent = () => {
-    const tasksView = document.createElement('div');
-    tasksView.className = 'workstream-tasks-view';
-    tasksView.style.cssText = 'display:flex; flex-direction:column; gap:8px; width:100%; min-height:540px;';
-
-    const tasksHeader = document.createElement('div');
-    tasksHeader.style.cssText = 'display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;';
-    tasksHeader.innerHTML = `
-      <div style="font-weight:700; font-size:0.9rem; color:var(--text); display:flex; align-items:center; gap:6px;">${getWsIcon('checkSquare', 16)} ${escH(t('workstream.subtabTasks') || 'Tasks')} (${projectTasks.length})</div>
-    `;
-    tasksView.appendChild(tasksHeader);
-
-    if (projectTasks.length === 0) {
-      const empty = document.createElement('div');
-      empty.style.cssText = 'color:var(--text-muted); font-style:italic; font-size:0.85rem; padding:3rem 1rem; text-align:center; background:rgba(255,255,255,0.02); border-radius:8px; border:1px dashed var(--card-border); min-height:460px; display:flex; align-items:center; justify-content:center;';
-      empty.textContent = t('workstream.noTasks') || 'No tasks associated with this workstream.';
-      tasksView.appendChild(empty);
-    } else {
-      const list = document.createElement('div');
-      list.style.cssText = 'display:flex; flex-direction:column; gap:6px;';
-
-      projectTasks.forEach(tItem => {
-        const item = document.createElement('div');
-        item.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:var(--card-bg); border:1px solid var(--card-border); border-radius:8px; font-size:0.85rem; gap:10px; transition:background 0.15s ease;';
-        const isComp = !!tItem.completed;
-        const chkTooltip = isComp ? (t('tasks.markIncomplete') || 'Mark task as incomplete') : (t('tasks.markComplete') || 'Mark task as completed');
-        item.innerHTML = `
-          <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:0;">
-            <input type="checkbox" id="workstream-task-${escA(tItem.id || 'chk')}" name="workstream-task-${escA(tItem.id || 'chk')}" ${isComp ? 'checked' : ''} class="workstream-task-checkbox" style="cursor:pointer;" title="${escA(chkTooltip)}">
-            <span class="workstream-task-title" style="font-weight:600; color:var(--text); ${isComp ? 'text-decoration:line-through; opacity:0.7;' : ''}">${escH(tItem.title || tItem.text || 'Task')}</span>
-          </div>
-          <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-            <span style="font-size:0.72rem; color:var(--text-muted);">${escH(tItem.dueDate || '')}</span>
-            <button type="button" class="btn-icon btn-deassoc-task" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:0.85rem; padding:2px;" title="${escA(t('workstream.deassociateTooltip') || 'De-associate item from this workstream')}">✕</button>
-          </div>
-        `;
-
-        const chk = item.querySelector('.workstream-task-checkbox');
-        const titleSpan = item.querySelector('.workstream-task-title');
-        chk?.addEventListener('change', () => {
-          tItem.completed = chk.checked;
-          if (titleSpan) {
-            titleSpan.style.textDecoration = tItem.completed ? 'line-through' : 'none';
-            titleSpan.style.opacity = tItem.completed ? '0.7' : '1';
-          }
-          chk.title = tItem.completed ? (t('tasks.markIncomplete') || 'Mark task as incomplete') : (t('tasks.markComplete') || 'Mark task as completed');
-          if (typeof saveTodos === 'function') {
-            saveTodos();
-          }
-        });
-
-        item.querySelector('.btn-deassoc-task')?.addEventListener('click', () => {
-          deassociateTaskFromWorkstream(selectedRegistryProject, tItem.id || tItem.title);
-        });
-        list.appendChild(item);
-      });
-      tasksView.appendChild(list);
-    }
-    toolbarBody.appendChild(tasksView);
-  };
-
-  // Helper to render Notes Sub-tab view
-  const renderNotesTabContent = () => {
-    const notesView = document.createElement('div');
-    notesView.className = 'workstream-notes-view';
-    notesView.style.cssText = 'display:flex; flex-direction:column; gap:10px; width:100%; min-height:540px;';
-
-    const manualAssocList = Array.isArray(currentWsMemory?.associatedNotes) ? currentWsMemory.associatedNotes : [];
-    const hasManualNotes = manualAssocList.length > 0;
-
-    const notesHeader = document.createElement('div');
-    notesHeader.style.cssText = 'display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; flex-wrap:wrap; gap:6px;';
-    notesHeader.innerHTML = `
-      <div style="font-weight:700; font-size:0.9rem; color:var(--text); display:flex; align-items:center; gap:6px;">${getWsIcon('fileText', 16)} ${escH(t('workstream.subtabNotes') || 'Notes')} (${projectNotes.length})</div>
-      <div style="display:flex; align-items:center; gap:6px;">
-        ${hasManualNotes ? `
-          <button type="button" class="btn btn-secondary" id="btn-clear-manual-notes" style="font-size:0.75rem; padding:3px 8px; color:var(--text-muted);" title="${escA(t('workstream.clearManualNotesTooltip') || 'Remove all manually associated notes to show only notes matching the tags')}">
-            ${getWsIcon('broom', 13)} ${escH(t('workstream.clearManualNotes') || 'Clear Manual Notes')}
-          </button>
-        ` : ''}
-        <button type="button" class="btn btn-secondary" id="btn-associate-note" style="font-size:0.75rem; padding:3px 10px; font-weight:600;" title="${escA(t('workstream.associateNote') || '+ Associate Note')}">
-          ${escH(t('workstream.associateNote') || '+ Associate Note')}
-        </button>
-      </div>
-    `;
-    notesView.appendChild(notesHeader);
-
-    notesHeader.querySelector('#btn-associate-note')?.addEventListener('click', () => openAssociateNoteModal(selectedRegistryProject));
-
-    notesHeader.querySelector('#btn-clear-manual-notes')?.addEventListener('click', async () => {
-      if (typeof getMajorTopicMemory === 'function' && typeof saveMajorTopicMemory === 'function') {
-        const mem = await getMajorTopicMemory(selectedRegistryProject, { skipAutoArchive: true });
-        if (mem) {
-          await saveMajorTopicMemory(selectedRegistryProject, { ...mem, associatedNotes: [] });
-          toast(`${t('workstream.manualNotesClearedToast') || 'Manual note associations cleared!'}`);
-          const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-          if (c) renderRegisterView(c);
-        }
-      }
-    });
-
-    if (projectNotes.length === 0) {
-      const empty = document.createElement('div');
-      empty.style.cssText = 'color:var(--text-muted); font-style:italic; font-size:0.85rem; padding:3rem 1rem; text-align:center; background:rgba(255,255,255,0.02); border-radius:8px; border:1px dashed var(--card-border); min-height:460px; display:flex; align-items:center; justify-content:center;';
-      empty.textContent = t('workstream.noNotes') || 'No associated notes found for this workstream.';
-      notesView.appendChild(empty);
-    } else {
-      // 1. Sort notes chronologically by date (newest first)
-      const sortedNotes = [...projectNotes].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-
-      // 2. Group notes by ISO week
-      const today = typeof getTodayDateString === 'function' ? getTodayDateString() : new Date().toISOString().slice(0, 10);
-      const currentWeekKey = typeof getNoteWeekKey === 'function' ? getNoteWeekKey(today).key : '';
-      const lastWeekDate = new Date();
-      lastWeekDate.setDate(lastWeekDate.getDate() - 7);
-      const lastWeekStr = lastWeekDate.toISOString().slice(0, 10);
-      const lastWeekKey = typeof getNoteWeekKey === 'function' ? getNoteWeekKey(lastWeekStr).key : '';
-
-      const weekGroups = new Map();
-      sortedNotes.forEach(n => {
-        const weekInfo = (typeof getNoteWeekKey === 'function') ? getNoteWeekKey(n.date) : { key: 'unknown', label: n.date || 'Other' };
-        const wKey = weekInfo.key || 'unknown';
-        if (!weekGroups.has(wKey)) {
-          const label = (typeof getWeekLaneLabel === 'function') ? getWeekLaneLabel(wKey, currentWeekKey, lastWeekKey) : (weekInfo.label || wKey);
-          weekGroups.set(wKey, { key: wKey, label, notes: [] });
-        }
-        weekGroups.get(wKey).notes.push(n);
-      });
-
-      // 3. Render each week section
-      weekGroups.forEach(wg => {
-        const section = document.createElement('div');
-        section.className = 'workstream-week-section';
-
-        const sectionHeader = document.createElement('div');
-        sectionHeader.className = 'workstream-week-header';
-        sectionHeader.innerHTML = `
-          <div class="workstream-week-title">
-            <span>${getWsIcon('calendar', 14)}</span> <span>${escH(wg.label)}</span>
-          </div>
-          <span class="workstream-week-badge">${wg.notes.length}</span>
-          <div class="workstream-week-divider"></div>
-        `;
-        section.appendChild(sectionHeader);
-
-        const grid = document.createElement('div');
-        grid.style.cssText = 'display:grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap:12px; width:100%;';
-
-        wg.notes.forEach(n => {
-          const card = document.createElement('div');
-          card.className = 'workstream-note-card';
-          card.setAttribute('role', 'article');
-          card.setAttribute('tabindex', '0');
-          card.title = t('workstream.doubleClickToOpenNote') || 'Double-click to open note';
-
-          let summaryHtml = '';
-          if (n.summary) {
-            summaryHtml = n.summary;
-          } else if (typeof cachedPreviews !== 'undefined' && cachedPreviews[n.path]) {
-            const raw = cachedPreviews[n.path];
-            summaryHtml = (typeof marked !== 'undefined' && typeof marked.parse === 'function') ? marked.parse(raw) : escH(raw);
-          }
-
-          const groupTag = n.group_tags?.[0] || '';
-          const majorTag = n.major_topic_tags?.[0] || '';
-          const topicTag = n.topic_tags?.[0] || '';
-
-          const isManuallyAssoc = manualAssocList.some(an => {
-            if (!an) return false;
-            const p = typeof an === 'string' ? an : (an.path || an.id);
-            return p && (p === n.path || p === n.id || (n.title && (an.title === n.title || p === n.title)));
-          });
-
-          card.innerHTML = `
-            <div style="display:flex; flex-direction:column; gap:6px;">
-              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-                <span style="font-weight:700; font-size:0.92rem; color:var(--text); line-height:1.3; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">${getWsIcon('fileText', 14)} ${escH(n.title || 'Untitled Note')}</span>
-                <button type="button" class="btn-icon btn-deassoc-note" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:0.9rem; padding:2px; flex-shrink:0; line-height:1;" title="${escA(t('workstream.deassociateTooltip') || 'De-associate item from this workstream')}">✕</button>
-              </div>
-              <div style="font-size:0.73rem; color:var(--text-muted);">${escH(n.date || '')}</div>
-            </div>
-
-            ${summaryHtml ? `
-              <div class="workstream-note-summary">
-                ${summaryHtml}
-              </div>
-            ` : ''}
-
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-top:4px;">
-              <div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;">
-                ${isManuallyAssoc ? `
-                  <span class="manual-assoc-badge btn-clear-single-manual" title="${escA(t('workstream.manualAssocBadgeTooltip') || 'Manually associated note. Click to remove manual association.')}">
-                    <span>${getWsIcon('pin', 11)} ${escH(t('workstream.manualLabel') || 'Manual')}</span>
-                    <span style="font-size:0.75rem; opacity:0.8; line-height:1;">✕</span>
-                  </span>
-                ` : ''}
-                ${groupTag ? `<span class="tag-pill group-tag" style="font-size:0.68rem; padding:1px 6px;">${getWsIcon('users', 11)} ${escH(groupTag)}</span>` : ''}
-                ${majorTag ? `<span class="tag-pill major-tag" style="font-size:0.68rem; padding:1px 6px;">${getWsIcon('brain', 11)} ${escH(majorTag)}</span>` : ''}
-                ${topicTag ? `<span class="tag-pill topic-tag" style="font-size:0.68rem; padding:1px 6px;">${getWsIcon('tag', 11)} ${escH(topicTag)}</span>` : ''}
-              </div>
-            </div>
-          `;
-
-          card.addEventListener('dblclick', (e) => {
-            if (e.target.closest('.btn-deassoc-note') || e.target.closest('.btn-clear-single-manual')) return;
-            if (n.path) openDecisionNoteOverlay(n.path);
-          });
-
-          card.querySelector('.btn-clear-single-manual')?.addEventListener('click', (e) => {
-            e.stopPropagation();
-            deassociateNoteFromWorkstream(selectedRegistryProject, n.path || n.id || n.title);
-          });
-
-          card.querySelector('.btn-deassoc-note')?.addEventListener('click', (e) => {
-            e.stopPropagation();
-            deassociateNoteFromWorkstream(selectedRegistryProject, n.path || n.id);
-          });
-
-          grid.appendChild(card);
-        });
-
-        section.appendChild(grid);
-        notesView.appendChild(section);
-      });
-    }
-    toolbarBody.appendChild(notesView);
-  };
-
-  // Helper to render Decisions Sub-tab view
-  const renderDecisionsTabContent = () => {
-    const toolbarHeader = document.createElement('div');
-    toolbarHeader.className = 'decision-toolbar-header';
-    toolbarHeader.style.cssText = 'display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.6rem; padding:0.4rem 0.6rem; border-bottom:1px solid var(--card-border); margin-bottom:8px;';
-
-    // Left group: Search Input
-    const leftGroup = document.createElement('div');
-    leftGroup.style.cssText = 'display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap;';
-
-    const searchInput = document.createElement('input');
-    searchInput.type = 'search';
-    searchInput.className = 'topbar-search decision-search-input';
-    searchInput.placeholder = t('team.searchDecisionsPlaceholder') || 'Search decisions...';
-    searchInput.title = t('team.searchDecisionsTitle') || 'Filter decisions';
-    searchInput.value = registrySearchQuery;
-    searchInput.style.cssText = 'min-width:160px; max-width:220px; padding:0.28rem 0.6rem; font-size:0.8rem; border-radius:6px;';
-    searchInput.addEventListener('input', (e) => {
-      registrySearchQuery = e.target.value;
-      renderSubTabContent('decisions');
-    });
-    leftGroup.appendChild(searchInput);
-    toolbarHeader.appendChild(leftGroup);
-
-    // Center group: Status Filter & Manager Toggle
-    const centerGroup = document.createElement('div');
-    centerGroup.style.cssText = 'display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;';
-
-    const statusPills = document.createElement('div');
-    statusPills.className = 'axis-pills decision-filter-pills';
-    statusPills.style.cssText = 'display:inline-flex; gap:2px; background:rgba(0,0,0,0.15); padding:2px; border-radius:6px;';
-
-    const createStatusPill = (key, labelDefault, tooltip = '') => {
-      const btn = document.createElement('button');
-      btn.className = `axis-pill${registryStatusFilter === key ? ' active' : ''}`;
-      btn.style.cssText = 'padding:2px 8px; font-size:0.75rem; border-radius:4px; border:none; cursor:pointer; display:inline-flex; align-items:center; gap:4px;';
-      btn.innerHTML = labelDefault;
-      if (tooltip) btn.title = tooltip;
-      btn.addEventListener('click', () => {
-        registryStatusFilter = key;
-        renderSubTabContent('decisions');
-      });
-      return btn;
-    };
-
-    statusPills.appendChild(createStatusPill('all', escH(t('team.filterAll') || 'Toutes'), t('team.filterAllTooltip') || 'Show all decisions'));
-    statusPills.appendChild(createStatusPill('active', escH(t('team.filterActive') || 'Actives'), t('team.filterActiveTooltip') || 'Show active decisions only'));
-    statusPills.appendChild(createStatusPill('proposed', `${getWsIcon('clock', 12)} <span>${escH(t('team.filterProposed') || 'Proposées')}</span>`, t('team.filterProposedTooltip') || 'Show proposed decisions only'));
-    statusPills.appendChild(createStatusPill('superseded', escH(t('team.filterSuperseded') || 'Remplacées'), t('team.filterSupersededTooltip') || 'Show superseded decisions only'));
-    centerGroup.appendChild(statusPills);
-
-    const mgrToggleBtn = document.createElement('button');
-    mgrToggleBtn.className = `axis-pill${registryAuthorityFilter === 'manager' ? ' active' : ''}`;
-    mgrToggleBtn.style.cssText = 'padding:2px 8px; font-size:0.75rem; border-radius:4px; border:none; cursor:pointer;';
-    mgrToggleBtn.innerHTML = `${getWsIcon('briefcase', 12)} ${t('team.filterManager') || 'Manager'}`;
-    mgrToggleBtn.title = t('team.filterManagerTooltip') || 'Filter management decisions';
-    mgrToggleBtn.addEventListener('click', () => {
-      registryAuthorityFilter = registryAuthorityFilter === 'manager' ? 'all' : 'manager';
-      renderSubTabContent('decisions');
-    });
-    centerGroup.appendChild(mgrToggleBtn);
-    toolbarHeader.appendChild(centerGroup);
-
-    // Right group: View Switcher & Actions
-    const rightGroup = document.createElement('div');
-    rightGroup.style.cssText = 'display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;';
-
-    const viewSwitcher = document.createElement('div');
-    viewSwitcher.className = 'decision-view-switcher';
-    viewSwitcher.style.cssText = 'display:inline-flex; gap:2px; background:rgba(0,0,0,0.15); padding:2px; border-radius:6px;';
-
-    const createViewBtn = (modeKey, icon, labelDefault) => {
-      const btn = document.createElement('button');
-      btn.className = `decision-view-btn${registryViewMode === modeKey ? ' active' : ''}`;
-      btn.style.cssText = 'padding:3px 8px; font-size:0.75rem; font-weight:600; border-radius:4px; cursor:pointer; border:none; background:transparent; color:var(--text-muted); transition:all 0.15s ease;';
-      if (registryViewMode === modeKey) {
-        btn.style.background = 'var(--accent)';
-        btn.style.color = 'var(--text-on-accent)';
-      }
-      btn.innerHTML = `<span>${icon}</span> <span>${escH(labelDefault)}</span>`;
-      btn.title = t('collab.switchViewTooltip', { value: labelDefault });
-      btn.addEventListener('click', () => {
-        registryViewMode = modeKey;
-        renderSubTabContent('decisions');
-      });
-      return btn;
-    };
-
-    viewSwitcher.appendChild(createViewBtn('cards', getWsIcon('cards', 13), t('team.viewCards') || 'Cartes'));
-    viewSwitcher.appendChild(createViewBtn('compact', getWsIcon('compact', 13), t('team.viewCompact') || 'Compact'));
-    viewSwitcher.appendChild(createViewBtn('timeline', getWsIcon('timeline', 13), t('team.viewTimeline') || 'Frise'));
-    viewSwitcher.appendChild(createViewBtn('kanban', getWsIcon('kanban', 13), t('team.viewKanban') || 'Kanban'));
-    viewSwitcher.appendChild(createViewBtn('analytics', getWsIcon('analytics', 13), t('team.viewAnalytics') || 'Analytics'));
-    rightGroup.appendChild(viewSwitcher);
-
-    const newProposedBtn = document.createElement('button');
-    newProposedBtn.className = 'decision-toolbar-btn-primary';
-    newProposedBtn.style.cssText = 'padding:0.28rem 0.65rem; font-size:0.75rem; font-weight:600; border-radius:6px; cursor:pointer;';
-    newProposedBtn.innerHTML = `<span>${getWsIcon('plus', 13)}</span> <span>${escH(t('team.proposeDecisionBtn') || 'Décision')}</span>`;
-    newProposedBtn.title = t('team.proposeDecisionTooltip') || 'Ajouter une décision à prendre';
-    newProposedBtn.addEventListener('click', () => openNewProposedDecisionDialog());
-    rightGroup.appendChild(newProposedBtn);
-
-    toolbarHeader.appendChild(rightGroup);
-    toolbarBody.appendChild(toolbarHeader);
-
-    const filterDecisions = (decs) => {
-      return decs.filter(d => {
-        if (registryStatusFilter === 'active' && d.status !== 'active') return false;
-        if (registryStatusFilter === 'proposed' && d.status !== 'proposed') return false;
-        if (registryStatusFilter === 'superseded' && d.status !== 'superseded') return false;
-        if (registryAuthorityFilter === 'manager' && d.authority !== 'manager') return false;
-        if (registryImpactFilter && registryImpactFilter !== 'all' && d.impact !== registryImpactFilter) return false;
-        if (registrySearchQuery.trim()) {
-          const q = registrySearchQuery.trim().toLowerCase();
-          const textMatch = (d.text || '').toLowerCase().includes(q);
-          const dateMatch = (d.date || '').toLowerCase().includes(q);
-          const noteMatch = (d.takenNotes || []).some(n => (n.noteTitle || '').toLowerCase().includes(q));
-          if (!textMatch && !dateMatch && !noteMatch) return false;
-        }
-        return true;
-      });
-    };
-
-    const buildGroupedDecisions = (projectDecs) => {
-      const groupedProjectDecs = [];
-      const groupedByDecisionKey = new Map();
-      for (const decision of projectDecs) {
-        const key = `${decision.status || 'active'}::${(decision.text || '').trim().toLowerCase()}`;
-        if (!groupedByDecisionKey.has(key)) {
-          groupedByDecisionKey.set(key, {
-            id: decision.id || key,
-            status: decision.status || 'active',
-            text: decision.text || '',
-            authority: decision.authority || (decision.text.toLowerCase().includes('manager') ? 'manager' : 'team'),
-            impact: decision.impact || 'high',
-            taken: [],
-            linked: []
-          });
-        }
-        const bucket = groupedByDecisionKey.get(key);
-        if (decision.isLinked) bucket.linked.push(decision);
-        else bucket.taken.push(decision);
-      }
-
-      for (const bucket of groupedByDecisionKey.values()) {
-        bucket.taken.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-        bucket.linked.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-        if (bucket.linked.length > 0 && bucket.taken.length > 0) {
-          const canonical = bucket.taken[0];
-          groupedProjectDecs.push({
-            ...canonical,
-            id: bucket.id,
-            status: bucket.status,
-            text: bucket.text,
-            authority: bucket.authority,
-            impact: bucket.impact,
-            linkedNotes: bucket.linked,
-            takenNotes: bucket.taken
-          });
-          continue;
-        }
-        if (bucket.taken.length > 0) {
-          bucket.taken.forEach(item => groupedProjectDecs.push({ ...item, id: bucket.id, authority: bucket.authority, impact: bucket.impact, linkedNotes: [], takenNotes: [item] }));
-          continue;
-        }
-        bucket.linked.forEach(item => groupedProjectDecs.push({ ...item, id: bucket.id, authority: bucket.authority, impact: bucket.impact, linkedNotes: [], takenNotes: [] }));
-      }
-
-      groupedProjectDecs.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-      return filterDecisions(groupedProjectDecs);
-    };
-
-    const groupedDecisions = buildGroupedDecisions(projectDecisions);
-
-    if (registryViewMode === 'analytics') {
-      renderDecisionAnalyticsView(toolbarBody, projectDecisions);
-    } else if (registryViewMode === 'kanban') {
-      renderDecisionKanbanView(toolbarBody, groupedDecisions);
-    } else if (registryViewMode === 'timeline') {
-      renderDecisionTimelineView(toolbarBody, groupedDecisions);
-    } else if (registryViewMode === 'compact') {
-      renderDecisionCompactView(toolbarBody, groupedDecisions);
-    } else {
-      renderDecisionCardsList(toolbarBody, groupedDecisions);
-    }
-  };
-
-  const renderSubTabContent = (tabKey) => {
-    toolbarBody.innerHTML = '';
-    if (!isOther && tabKey === 'overview') {
-      renderWorkstreamOverviewTab(selectedRegistryProject, toolbarBody, currentWsMemory);
-    } else if (tabKey === 'chat') {
-      renderWorkstreamChatTab(selectedRegistryProject, toolbarBody, currentWsMemory);
-    } else if (tabKey === 'meetings') {
-      renderWorkstreamMeetingsTab(selectedRegistryProject, toolbarBody, currentWsMemory, projectMeetingsData);
-    } else if (tabKey === 'tasks') {
-      renderTasksTabContent();
-    } else if (tabKey === 'notes') {
-      renderNotesTabContent();
-    } else {
-      renderDecisionsTabContent();
-    }
-  };
-
-  const switchWorkstreamSubTab = (tabKey) => {
-    activeWorkstreamSubTab = tabKey;
-    subTabsStrip.querySelectorAll('.workstream-subtab-btn').forEach(btn => {
-      const k = btn.getAttribute('data-tab-key');
-      const isActive = k === tabKey;
-      btn.classList.toggle('active', isActive);
-      btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
-    });
-    renderSubTabContent(tabKey);
-    if (tabKey === 'chat') {
-      setTimeout(() => {
-        subTabsStrip.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        const chatInput = container.querySelector('#ws-chat-input');
-        if (chatInput) chatInput.focus();
-      }, 40);
-    }
-  };
-
-  const createSubTabBtn = (tabKey, icon, labelText, count, tooltip = '') => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `workstream-subtab-btn${activeWorkstreamSubTab === tabKey ? ' active' : ''}`;
-    btn.setAttribute('data-tab-key', tabKey);
-    btn.setAttribute('role', 'tab');
-    btn.setAttribute('aria-selected', activeWorkstreamSubTab === tabKey ? 'true' : 'false');
-    if (tooltip) btn.title = tooltip;
-    const countBadge = (count !== '' && count !== undefined && count !== null) ? `<span style="font-size:0.72rem; opacity:0.85; background:rgba(0,0,0,0.2); padding:1px 6px; border-radius:8px;">${count}</span>` : '';
-    btn.innerHTML = `<span>${icon}</span> <span>${escH(labelText)}</span> ${countBadge}`;
-    btn.addEventListener('click', () => {
-      if (activeWorkstreamSubTab === tabKey) return;
-      switchWorkstreamSubTab(tabKey);
-    });
-    return btn;
-  };
-
-  if (!isOther) {
-    subTabsStrip.appendChild(createSubTabBtn('overview', getWsIcon('fileText', 14), t('workstream.subtabOverview') || 'Dossier', '', t('workstream.subtabOverviewTooltip') || 'View workstream executive summary and context'));
-  }
-  subTabsStrip.appendChild(createSubTabBtn('decisions', getWsIcon('decision', 14), t('workstream.subtabDecisions') || 'Decisions', projectDecisions.length, t('workstream.subtabDecisionsTooltip') || 'View decisions for this workstream'));
-  subTabsStrip.appendChild(createSubTabBtn('tasks', getWsIcon('checkSquare', 14), t('workstream.subtabTasks') || 'Tasks', projectTasks.length, t('workstream.subtabTasksTooltip') || 'View tasks for this workstream'));
-  subTabsStrip.appendChild(createSubTabBtn('notes', getWsIcon('fileText', 14), t('workstream.subtabNotes') || 'Notes', projectNotes.length, t('workstream.subtabNotesTooltip') || 'View notes for this workstream'));
-  subTabsStrip.appendChild(createSubTabBtn('meetings', getWsIcon('calendar', 14), t('workstream.subtabMeetings') || 'Meetings', projectMeetingsData.upcoming.length, t('workstream.subtabMeetingsTooltip') || 'View meetings for this workstream'));
-  subTabsStrip.appendChild(createSubTabBtn('chat', getWsIcon('bot', 14), t('workstream.subtabCopilot') || 'Copilote IA', '', t('workstream.subtabCopilotTooltip') || 'Open AI Copilot for this workstream'));
-
-  unifiedContainer.appendChild(subTabsStrip);
-
-  // Initial render of the active subtab content
-  renderSubTabContent(activeWorkstreamSubTab);
-
-  unifiedContainer.appendChild(toolbarBody);
-  container.appendChild(unifiedContainer);
-
-  restoreScrollPosition();
-  requestAnimationFrame(restoreScrollPosition);
-  setTimeout(restoreScrollPosition, 60);
-}
-
-function renderDecisionCardsList(target, groupedProjectDecs) {
-  if (groupedProjectDecs.length === 0) {
-    const empty = document.createElement('div');
-    empty.style.cssText = 'color:var(--text-muted); font-style:italic; font-size:0.9rem; padding:3rem 1rem; text-align:center; background:rgba(255,255,255,0.02); border-radius:8px; border:1px dashed var(--card-border); min-height:460px; display:flex; align-items:center; justify-content:center;';
-    empty.textContent = t('team.noDecisionsProject') || 'Aucune décision ne correspond aux critères.';
-    target.appendChild(empty);
-    return;
-  }
-
-  const cascade = document.createElement('div');
-  cascade.style.cssText = 'display:flex; flex-direction:column; gap:0.9rem; min-height:460px;';
-
-  groupedProjectDecs.forEach(d => {
-    const card = document.createElement('div');
-    card.className = `collab-item-card decision-card-modern${d.status === 'proposed' ? ' decision-card-proposed' : ''}`;
-    card.setAttribute('role', 'article');
-    card.setAttribute('tabindex', '0');
-    
-    let borderStyle = 'border-left: 4px solid #10b981; background:var(--card-bg);';
-    if (d.status === 'proposed') borderStyle = 'border-left: 4px solid #f59e0b; background:color-mix(in srgb, #f59e0b 8%, var(--card-bg));';
-    else if (d.status === 'superseded') borderStyle = 'opacity:0.75; border-left: 4px solid var(--text-muted); background:var(--card-bg-alt);';
-
-    card.style.cssText = `border-radius:12px; padding:1rem 1.1rem; transition:all 0.2s cubic-bezier(0.16,1,0.3,1); position:relative; ${borderStyle}`;
-
-    card.addEventListener('dblclick', (e) => {
-      e.stopPropagation();
-      openEditDecisionModal(d);
-    });
-
-    const topRow = document.createElement('div');
-    topRow.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap;';
-
-    const badgeGroup = document.createElement('div');
-    badgeGroup.style.cssText = 'display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;';
-
-    const badgeSpan = document.createElement('span');
-    badgeSpan.className = d.status === 'proposed' ? 'pill-decision pill-decision-proposed' : d.status === 'superseded' ? 'pill-decision pill-decision-superseded' : 'pill-decision pill-decision-active';
-    badgeSpan.style.cssText = 'margin:0; font-size:0.75rem; font-weight:600; padding:2px 8px; border-radius:6px; display:inline-flex; align-items:center; gap:4px;';
-    badgeSpan.innerHTML = d.status === 'proposed' ? `${getWsIcon('clock', 12)} ${t('team.statusProposed') || 'À prendre / Proposée'}` : d.status === 'superseded' ? `${getWsIcon('undo', 12)} ${t('team.statusSuperseded') || 'Remplacée'}` : `${getWsIcon('check', 12)} ${t('team.statusActive') || 'Active'}`;
-    badgeGroup.appendChild(badgeSpan);
-
-    if (d.authority === 'manager') {
-      const mgrBadge = document.createElement('span');
-      mgrBadge.className = 'pill-authority-manager';
-      mgrBadge.style.cssText = 'font-size:0.75rem; font-weight:600; padding:2px 8px; border-radius:6px;';
-      mgrBadge.innerHTML = `${getWsIcon('briefcase', 12)} ${t('team.managerBadge') || 'Manager'}`;
-      mgrBadge.title = t('team.authorityManagerTooltip') || 'Décision validée par la direction / management';
-      badgeGroup.appendChild(mgrBadge);
-    }
-
-    if (d.impact === 'high') {
-      const impBadge = document.createElement('span');
-      impBadge.className = 'pill-impact-high';
-      impBadge.style.cssText = 'font-size:0.75rem; font-weight:600; padding:2px 8px; border-radius:6px;';
-      impBadge.innerHTML = `<span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#ef4444;"></span> ${t('team.impactHigh') || 'Impact Élevé'}`;
-      badgeGroup.appendChild(impBadge);
-    }
-
-    topRow.appendChild(badgeGroup);
-
-    const rightHeader = document.createElement('div');
-    rightHeader.className = 'decision-card-actions';
-    rightHeader.style.cssText = 'display:flex; align-items:center; gap:0.35rem;';
-
-    if (d.status === 'proposed') {
-      const valBtn = document.createElement('button');
-      valBtn.className = 'decision-action-btn';
-      valBtn.innerHTML = `<span>${getWsIcon('check', 13)}</span> <span>${escH(t('team.validateDecision') || 'Valider')}</span>`;
-      valBtn.title = t('team.validateDecisionTooltip') || 'Valider et activer cette décision';
-      valBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        promoteProposedDecisionToActive(d.id || d.text);
-      });
-      rightHeader.appendChild(valBtn);
-    }
-
-    const editBtn = document.createElement('button');
-    editBtn.className = 'decision-action-btn';
-    editBtn.innerHTML = `<span>${getWsIcon('pencil', 13)}</span> <span>${escH(t('common.edit') || 'Modifier')}</span>`;
-    editBtn.title = t('team.editDecisionTitle') || 'Modifier cette décision';
-    editBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      openEditDecisionModal(d);
-    });
-    rightHeader.appendChild(editBtn);
-
-    const todoBtn = document.createElement('button');
-    todoBtn.className = 'decision-action-btn';
-    todoBtn.innerHTML = `<span>${getWsIcon('checkSquare', 13)}</span> <span>${escH(t('team.createTodo') || 'Tâche')}</span>`;
-    todoBtn.title = t('team.createTodoFromDecisionTooltip') || 'Créer une tâche issue de cette décision';
-    todoBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      createTodoFromDecision(d.text);
-    });
-    rightHeader.appendChild(todoBtn);
-
-    const linkBtn = document.createElement('button');
-    linkBtn.className = 'decision-action-btn';
-    linkBtn.innerHTML = `<span>${getWsIcon('link', 13)}</span> <span>${escH(t('team.copyLink') || 'Lien')}</span>`;
-    linkBtn.title = t('team.copyLinkTooltip') || 'Copier le lien direct vers cette décision';
-    linkBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      copyDecisionHashLink(d.id || d.text);
-    });
-    rightHeader.appendChild(linkBtn);
-
-    const deleteBtn = document.createElement('button');
-    deleteBtn.className = 'decision-action-btn decision-action-btn--danger';
-    deleteBtn.innerHTML = `<span>${getWsIcon('trash', 13)}</span> <span>${escH(t('common.delete') || 'Supprimer')}</span>`;
-    deleteBtn.title = t('team.deleteDecisionTooltip') || 'Supprimer cette décision';
-    deleteBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      deleteDecisionItem(d);
-    });
-    rightHeader.appendChild(deleteBtn);
-
-    const dateEl = document.createElement('span');
-    dateEl.style.cssText = 'font-size:0.75rem; color:var(--text-muted); font-weight:600; margin-left:0.3rem;';
-    dateEl.textContent = d.date || '';
-    rightHeader.appendChild(dateEl);
-
-    topRow.appendChild(rightHeader);
-    card.appendChild(topRow);
-
-    const textEl = document.createElement('div');
-    textEl.style.cssText = 'font-size:0.95rem; font-weight:600; color:var(--text); margin-top:0.45rem; line-height:1.45;';
-    if (d.status === 'superseded') textEl.style.textDecoration = 'line-through';
-    textEl.textContent = d.text;
-    card.appendChild(textEl);
-
-    if (d.noteTitle) {
-      const refRow = document.createElement('div');
-      refRow.style.cssText = 'font-size:0.78rem; color:var(--text-muted); margin-top:0.35rem; display:flex; align-items:center; flex-wrap:wrap; gap:0.3rem;';
-      const takenSources = (d.takenNotes && d.takenNotes.length > 0) ? d.takenNotes : [d];
-      
-      const takenLabel = document.createElement('span');
-      takenLabel.textContent = `${t('team.takenDuringMeeting') || 'Consignée pendant :'}`;
-      refRow.appendChild(takenLabel);
-
-      takenSources.forEach((note, idx) => {
-        if (idx > 0) {
-          const sep = document.createElement('span');
-          sep.textContent = ',';
-          refRow.appendChild(sep);
-        }
-        const link = document.createElement('a');
-        link.style.cssText = 'cursor:pointer; text-decoration:underline; color:var(--accent); font-weight:500;';
-        link.textContent = note.noteTitle || 'Note';
-        link.title = t('editor.openNoteTitleTooltip', { title: note.noteTitle || '' });
-        link.addEventListener('click', (e) => {
-          e.preventDefault();
-          openDecisionNoteOverlay(note.notePath);
-        });
-        refRow.appendChild(link);
-      });
-      card.appendChild(refRow);
-    }
-
-    cascade.appendChild(card);
-  });
-  target.appendChild(cascade);
-}
-
-function renderDecisionCompactView(target, groupedProjectDecs) {
-  if (groupedProjectDecs.length === 0) {
-    target.innerHTML = `<div style="color:var(--text-muted); font-style:italic; font-size:0.9rem; padding:3rem 1rem; text-align:center; background:rgba(255,255,255,0.02); border-radius:8px; border:1px dashed var(--card-border); min-height:460px; display:flex; align-items:center; justify-content:center;">${t('team.noDecisionsProject') || 'Aucune décision ne correspond aux critères.'}</div>`;
-    return;
-  }
-
-  const table = document.createElement('table');
-  table.className = 'decision-compact-table';
-  table.style.cssText = 'width:100%; border-collapse:collapse; font-size:0.85rem; min-height:460px;';
-
-  const thead = document.createElement('thead');
-  thead.innerHTML = `
-    <tr style="border-bottom:2px solid var(--card-border); text-align:left; color:var(--text-muted);">
-      <th style="padding:8px;">${escH(t('common.status') || 'Statut')}</th>
-      <th style="padding:8px;">${escH(t('team.tabDecisions') || 'Décision')}</th>
-      <th style="padding:8px;">${escH(t('team.authority') || 'Autorité')}</th>
-      <th style="padding:8px;">${escH(t('planner.date') || 'Date')}</th>
-      <th style="padding:8px;">${escH(t('team.actions') || 'Actions')}</th>
-    </tr>
-  `;
-  table.appendChild(thead);
-
-  const tbody = document.createElement('tbody');
-  groupedProjectDecs.forEach(d => {
-    const tr = document.createElement('tr');
-    tr.className = 'decision-compact-row';
-    tr.style.cssText = 'border-bottom:1px solid var(--card-border); cursor:pointer; transition:background 0.15s ease;';
-    tr.setAttribute('title', t('team.dblClickToEditDecision') || 'Double-cliquer pour modifier la décision');
-    tr.addEventListener('dblclick', (e) => {
-      e.stopPropagation();
-      openEditDecisionModal(d);
-    });
-
-    const statusIconHtml = d.status === 'proposed'
-      ? `${getWsIcon('clock', 12)} ${t('team.statusProposed') || 'Proposée'}`
-      : d.status === 'superseded'
-      ? `${getWsIcon('undo', 12)} ${t('team.statusSuperseded') || 'Remplacée'}`
-      : `${getWsIcon('check', 12)} ${t('team.statusActive') || 'Active'}`;
-
-    tr.innerHTML = `
-      <td style="padding:8px;">
-        <span class="${d.status === 'proposed' ? 'pill-decision pill-decision-proposed' : d.status === 'superseded' ? 'pill-decision pill-decision-superseded' : 'pill-decision pill-decision-active'}" style="font-size:0.72rem; padding:2px 6px; border-radius:4px;">
-          ${statusIconHtml}
-        </span>
-      </td>
-      <td style="padding:8px; font-weight:600; color:var(--text); ${d.status === 'superseded' ? 'text-decoration:line-through;' : ''}">
-        ${escH(d.text)}
-      </td>
-      <td style="padding:8px;">
-        ${d.authority === 'manager' ? `<span class="pill-authority-manager" style="font-size:0.72rem; padding:2px 6px; border-radius:4px; display:inline-flex; align-items:center; gap:3px;">${getWsIcon('briefcase', 11)} ${escH(t('team.managerBadge') || 'Manager')}</span>` : escH(t('team.teamRole') || 'Team')}
-      </td>
-      <td style="padding:8px; color:var(--text-muted); font-size:0.78rem;">${escH(d.date || '')}</td>
-      <td style="padding:8px;">
-        <button class="topbar-srch-btn" onclick="event.stopPropagation(); copyDecisionToClipboard('${escA(d.text)}')" title="${escA(t('team.copy') || 'Copier')}" style="padding:2px 5px; font-size:0.7rem;">${getWsIcon('copy', 12)}</button>
-      </td>
-    `;
-    tbody.appendChild(tr);
-  });
-
-  table.appendChild(tbody);
-  target.appendChild(table);
-}
-
-function renderDecisionTimelineView(target, groupedProjectDecs) {
-  if (groupedProjectDecs.length === 0) {
-    target.innerHTML = `<div style="color:var(--text-muted); font-style:italic; font-size:0.9rem; padding:3rem 1rem; text-align:center; background:rgba(255,255,255,0.02); border-radius:8px; border:1px dashed var(--card-border); min-height:460px; display:flex; align-items:center; justify-content:center;">${t('team.noDecisionsProject') || 'Aucune décision ne correspond aux critères.'}</div>`;
-    return;
-  }
-
-  const container = document.createElement('div');
-  container.className = 'decision-timeline-container';
-  container.style.cssText = 'position:relative; padding-left:2rem; border-left:2px solid var(--card-border); display:flex; flex-direction:column; gap:1.2rem; margin-top:0.5rem;';
-
-  groupedProjectDecs.forEach(d => {
-    const node = document.createElement('div');
-    node.className = 'decision-timeline-node';
-    node.style.cssText = 'position:relative; background:var(--card-bg); border:1px solid var(--card-border); border-radius:10px; padding:0.85rem 1rem; cursor:pointer; transition:transform 0.15s ease, border-color 0.15s ease;';
-    node.setAttribute('title', t('team.dblClickToEditDecision') || 'Double-cliquer pour modifier la décision');
-    node.addEventListener('dblclick', (e) => {
-      e.stopPropagation();
-      openEditDecisionModal(d);
-    });
-
-    const dot = document.createElement('div');
-    dot.className = 'timeline-node-dot';
-    dot.style.cssText = `position:absolute; left:-2.45rem; top:1.1rem; width:12px; height:12px; border-radius:50%; background:${d.status === 'proposed' ? '#f59e0b' : d.status === 'superseded' ? 'var(--text-muted)' : '#10b981'}; border:2px solid var(--card-bg);`;
-    node.appendChild(dot);
-
-    const body = document.createElement('div');
-    body.innerHTML = `
-      <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--text-muted); font-weight:600; margin-bottom:0.25rem;">
-        <span style="display:inline-flex; align-items:center; gap:4px;">${getWsIcon('calendar', 12)} ${escH(d.date || 'N/A')}</span>
-        <span style="display:inline-flex; align-items:center; gap:4px;">${d.authority === 'manager' ? getWsIcon('briefcase', 12) + ' Manager' : 'Team'}</span>
-      </div>
-      <div style="font-size:0.92rem; font-weight:600; color:var(--text); ${d.status === 'superseded' ? 'text-decoration:line-through;' : ''}">${escH(d.text)}</div>
-    `;
-    node.appendChild(body);
-
-    container.appendChild(node);
-  });
-
-  target.appendChild(container);
 }
 
 // ── Workstream AI Copilot Tab View ──
@@ -11517,176 +7184,70 @@ async function renderWorkstreamMeetingsTab(topicName, parentContainer, currentWs
 // ── Meeting Prep & Agenda Briefing Modal ──
 
 async function openMeetingPrepBriefingModal(meetingEvent, topicName) {
-  const modalHtml = `
-    <div class="modal-card" style="background:var(--card-bg); color:var(--text); border:1px solid var(--card-border); border-radius:14px; width:100%; max-width:680px; max-height:88vh; box-shadow:var(--shadow-lg); display:flex; flex-direction:column; overflow:hidden;">
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid var(--card-border); flex-shrink:0;">
-        <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--text); display:flex; align-items:center; gap:8px;">
-          <span>${getWsIcon('sparkles', 16)}</span> <span>${escH(t('workstream.agendaModalTitle') || 'Préparation de Réunion & Ordre du Jour (IA)')}</span>
-        </h3>
-        <button type="button" class="btn-icon" id="close-prep-briefing-modal" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:1.2rem;" title="${escA(t('common.close') || 'Close')}">✕</button>
-      </div>
+  const bridge = _getCollabOverlaysBridge();
+  if (!bridge) return;
 
-      <div style="flex:1; overflow-y:auto; padding:18px 20px; display:flex; flex-direction:column; gap:12px;" id="prep-briefing-body">
-        <div style="font-size:0.85rem; color:var(--text-muted); font-style:italic; display:flex; align-items:center; gap:8px;">
-          <span class="spin">⚙️</span>
-          <span>${escH(t('workstream.loadingSuggestions') || 'Analyse des participants et génération de l\'ordre du jour...')}</span>
-        </div>
-      </div>
+  let rawBriefing = null;
+  const persistPlanner = async () => {
+    if (typeof savePlanner === 'function') await savePlanner();
+    else if (typeof StorageAPI !== 'undefined' && StorageAPI.writePlanner) await StorageAPI.writePlanner({ events: plannerEvents });
+  };
 
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 20px; border-top:1px solid var(--card-border); background:var(--card-bg-alt); flex-shrink:0; flex-wrap:wrap; gap:8px;" id="prep-briefing-footer">
-        <button type="button" class="btn btn-secondary" id="btn-copy-agenda" style="font-size:0.8rem; padding:6px 12px;" title="${escA(t('workstream.copyAgenda') || 'Copy Agenda')}">
-          ${getWsIcon('copy', 13)} ${escH(t('workstream.copyAgenda') || 'Copier')}
-        </button>
-        <div style="display:flex; gap:8px;">
-          <button type="button" class="btn btn-secondary" id="btn-inject-planner-desc" style="font-size:0.8rem; padding:6px 12px;" title="${escA(t('workstream.injectPlannerDesc') || 'Inject into Planner Description')}">
-            ${getWsIcon('calendar', 13)} ${escH(t('workstream.injectPlannerDesc') || 'Description Planner')}
-          </button>
-          <button type="button" class="btn btn-primary" id="btn-inject-prep-note" style="font-size:0.8rem; padding:6px 14px; font-weight:600;" title="${escA(t('workstream.injectPrepNote') || 'Inject into Prep Note')}">
-            ${getWsIcon('fileText', 13)} ${escH(t('workstream.injectPrepNote') || 'Créer / Mettre à jour Note de Prep')}
-          </button>
-        </div>
-      </div>
-    </div>
-  `;
-
-  const { overlay, close: closeModal } = _openCollabDynamicBackdropModal({
-    id: 'modal-meeting-prep-briefing',
-    innerHtml: modalHtml,
-  });
-  if (!overlay) return;
-
-  overlay.querySelector('#close-prep-briefing-modal')?.addEventListener('click', closeModal);
-
-  const bodyEl = overlay.querySelector('#prep-briefing-body');
-
-  let briefingData = null;
-  try {
-    if (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine.generateMeetingAgendaWithAI) {
-      briefingData = await WorkstreamMemoryEngine.generateMeetingAgendaWithAI(topicName, meetingEvent);
-    }
-  } catch (e) {
-    console.error('Error generating agenda briefing:', e);
-  }
-
-  if (!briefingData || !bodyEl) {
-    if (bodyEl) bodyEl.innerHTML = `<div style="color:#ef4444; font-size:0.85rem;">Impossible de générer le briefing de réunion.</div>`;
-    return;
-  }
-
-  bodyEl.innerHTML = `
-    <div style="background:var(--card-bg-alt); border:1px solid var(--card-border); border-radius:10px; padding:12px 14px; display:flex; flex-direction:column; gap:6px;">
-      <div style="font-weight:700; font-size:0.95rem; color:var(--text); display:flex; align-items:center; gap:6px;">${getWsIcon('calendar', 14)} ${escH(meetingEvent.title || briefingData.title)}</div>
-      <div style="font-size:0.78rem; color:var(--text-muted);">
-        <span>${escH(meetingEvent.date || briefingData.date)} (${escH(meetingEvent.startTime || '')} - ${escH(meetingEvent.endTime || '')})</span> ·
-        <span>Participants: <strong>${(briefingData.participants || []).join(', ') || 'Équipe'}</strong></span>
-      </div>
-    </div>
-
-    <!-- Objective -->
-    <div style="display:flex; flex-direction:column; gap:4px;">
-      <div style="font-size:0.78rem; font-weight:700; color:var(--accent); display:flex; align-items:center; gap:5px;">${getWsIcon('target', 14)} Objectif de la réunion :</div>
-      <div style="font-size:0.86rem; color:var(--text); background:rgba(99,102,241,0.06); padding:8px 12px; border-radius:6px; border:1px solid rgba(99,102,241,0.2);">
-        ${escH(briefingData.objective || 'Alignement stratégique')}
-      </div>
-    </div>
-
-    <!-- Talking Points -->
-    <div style="display:flex; flex-direction:column; gap:6px;">
-      <div style="font-size:0.78rem; font-weight:700; color:var(--text); display:flex; align-items:center; gap:5px;">${getWsIcon('list', 14)} Ordre du jour & Points à aborder :</div>
-      <div style="display:flex; flex-direction:column; gap:4px;">
-        ${(briefingData.talkingPoints || []).map(p => `
-          <div style="display:flex; align-items:flex-start; gap:8px; font-size:0.84rem; color:var(--text); line-height:1.4;">
-            <span style="color:var(--accent); font-weight:700;">•</span>
-            <span>${escH(p)}</span>
-          </div>
-        `).join('')}
-      </div>
-    </div>
-
-    <!-- Decisions to Validate -->
-    ${Array.isArray(briefingData.decisionsToValidate) && briefingData.decisionsToValidate.length > 0 ? `
-      <div style="display:flex; flex-direction:column; gap:6px; margin-top:4px;">
-        <div style="font-size:0.78rem; font-weight:700; color:#10b981; display:flex; align-items:center; gap:5px;">${getWsIcon('decision', 14)} Décisions & Arbitrages à trancher :</div>
-        <div style="display:flex; flex-direction:column; gap:4px;">
-          ${briefingData.decisionsToValidate.map(d => `
-            <div style="display:flex; align-items:flex-start; gap:8px; font-size:0.84rem; color:var(--text); line-height:1.4;">
-              <span style="color:#10b981; font-weight:700;">✓</span>
-              <span>${escH(d)}</span>
-            </div>
-          `).join('')}
-        </div>
-      </div>
-    ` : ''}
-
-    <!-- Risks & Blockers -->
-    ${Array.isArray(briefingData.criticalTasksOrRisks) && briefingData.criticalTasksOrRisks.length > 0 ? `
-      <div style="display:flex; flex-direction:column; gap:6px; margin-top:4px;">
-        <div style="font-size:0.78rem; font-weight:700; color:#f59e0b; display:flex; align-items:center; gap:5px;">${getWsIcon('alertTriangle', 14)} Points de vigilance & Risques :</div>
-        <div style="display:flex; flex-direction:column; gap:4px;">
-          ${briefingData.criticalTasksOrRisks.map(r => `
-            <div style="display:flex; align-items:flex-start; gap:8px; font-size:0.84rem; color:var(--text); line-height:1.4;">
-              <span style="color:#f59e0b; font-weight:700;">!</span>
-              <span>${escH(r)}</span>
-            </div>
-          `).join('')}
-        </div>
-      </div>
-    ` : ''}
-  `;
-
-  // Action: Copy Agenda
-  overlay.querySelector('#btn-copy-agenda')?.addEventListener('click', () => {
+  const onCopyAgenda = () => {
+    const b = rawBriefing;
+    if (!b) return;
     const agendaText = `Ordre du Jour : ${meetingEvent.title || 'Réunion'}
-Objectif : ${briefingData.objective}
+Objectif : ${b.objective}
 
 Points à aborder :
-${(briefingData.talkingPoints || []).map((p, i) => `${i+1}. ${p}`).join('\n')}
+${(b.talkingPoints || []).map((p, i) => `${i + 1}. ${p}`).join('\n')}
 
 Décisions à trancher :
-${(briefingData.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
+${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
 `;
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(agendaText);
       toast(t('common.copied') || 'Ordre du jour copié !');
     }
-  });
+  };
 
-  // Action: Inject into Planner Description
-  overlay.querySelector('#btn-inject-planner-desc')?.addEventListener('click', async () => {
-    const agendaDesc = `🎯 Objectif : ${briefingData.objective}\n\n📋 Ordre du jour :\n${(briefingData.talkingPoints || []).map((p, i) => `${i+1}. ${p}`).join('\n')}`;
+  const onInjectPlannerDesc = async () => {
+    const b = rawBriefing;
+    if (!b) return;
+    const agendaDesc = `Objectif : ${b.objective}\n\nOrdre du jour :\n${(b.talkingPoints || []).map((p, i) => `${i + 1}. ${p}`).join('\n')}`;
     meetingEvent.description = (meetingEvent.description ? meetingEvent.description + '\n\n' : '') + agendaDesc;
-    if (typeof savePlanner === 'function') await savePlanner();
-    else if (typeof StorageAPI !== 'undefined' && StorageAPI.writePlanner) await StorageAPI.writePlanner({ events: plannerEvents });
+    await persistPlanner();
     toast(t('workstream.agendaInjectedToast') || 'Description du Planner mise à jour !');
-    closeModal();
-  });
+    bridge.closeMeetingPrepBriefingModal();
+  };
 
-  // Action: Inject into Prep Note
-  overlay.querySelector('#btn-inject-prep-note')?.addEventListener('click', async () => {
+  const onInjectPrepNote = async () => {
+    const b = rawBriefing;
+    if (!b) return;
     const prepNoteHtml = `<h1>Prep : ${escH(meetingEvent.title || 'Réunion')}</h1>
 <p><strong>Workstream :</strong> ${escH(topicName)}</p>
 <p><strong>Date & Heure :</strong> ${escH(meetingEvent.date || '')} (${escH(meetingEvent.startTime || '')} - ${escH(meetingEvent.endTime || '')})</p>
-<p><strong>Participants :</strong> ${escH((briefingData.participants || []).join(', ') || 'Équipe')}</p>
+<p><strong>Participants :</strong> ${escH((b.participants || []).join(', ') || 'Équipe')}</p>
 
-<h2>🎯 Objectif Principal</h2>
-<p>${escH(briefingData.objective)}</p>
+<h2>Objectif Principal</h2>
+<p>${escH(b.objective)}</p>
 
-<h2>📋 Ordre du Jour & Sujets à aborder</h2>
+<h2>Ordre du Jour & Sujets à aborder</h2>
 <ul>
-  ${(briefingData.talkingPoints || []).map(p => `<li>${escH(p)}</li>`).join('\n  ')}
+  ${(b.talkingPoints || []).map(p => `<li>${escH(p)}</li>`).join('\n  ')}
 </ul>
 
-<h2>⚖️ Décisions & Arbitrages à valider</h2>
+<h2>Décisions & Arbitrages à valider</h2>
 <ul>
-  ${(briefingData.decisionsToValidate || []).map(d => `<li>${escH(d)}</li>`).join('\n  ')}
+  ${(b.decisionsToValidate || []).map(d => `<li>${escH(d)}</li>`).join('\n  ')}
 </ul>
 
-<h2>⚠️ Points de vigilance</h2>
+<h2>Points de vigilance</h2>
 <ul>
-  ${(briefingData.criticalTasksOrRisks || []).map(r => `<li>${escH(r)}</li>`).join('\n  ')}
+  ${(b.criticalTasksOrRisks || []).map(r => `<li>${escH(r)}</li>`).join('\n  ')}
 </ul>
 
-<h2>📝 Notes de séance & Conclusions</h2>
+<h2>Notes de séance & Conclusions</h2>
 <p><em>Prise de notes en direct...</em></p>
 `;
 
@@ -11701,7 +7262,7 @@ ${(briefingData.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
       group_tags: [],
       major_topic_tags: [topicName],
       topic_tags: ['Prep', 'Réunion'],
-      summary: `<p>Préparation de réunion : ${briefingData.objective}</p>`,
+      summary: `<p>Préparation de réunion : ${escH(b.objective)}</p>`,
       mainHTML: prepNoteHtml,
       modified: new Date().toISOString()
     };
@@ -11717,21 +7278,54 @@ ${(briefingData.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
         }
       }
 
-      // Link to planner event
       meetingEvent.noteId = noteId;
       meetingEvent.linkedNoteIds = [noteId];
-      if (typeof savePlanner === 'function') await savePlanner();
-      else if (typeof StorageAPI !== 'undefined' && StorageAPI.writePlanner) await StorageAPI.writePlanner({ events: plannerEvents });
+      await persistPlanner();
 
       toast(t('workstream.agendaInjectedToast') || 'Note de préparation créée et liée à la réunion !');
-      closeModal();
+      bridge.closeMeetingPrepBriefingModal();
 
-      // Open note overlay
       if (typeof openNoteOverlay === 'function') {
         openNoteOverlay(notePath);
       }
     } catch (err) {
       toast(`Erreur création note : ${err.message || err}`, true);
+    }
+  };
+
+  bridge.openMeetingPrepBriefingModal({
+    status: 'loading',
+    briefing: null,
+    onCopyAgenda,
+    onInjectPlannerDesc,
+    onInjectPrepNote
+  });
+
+  try {
+    if (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine.generateMeetingAgendaWithAI) {
+      rawBriefing = await WorkstreamMemoryEngine.generateMeetingAgendaWithAI(topicName, meetingEvent);
+    }
+  } catch (e) {
+    console.error('Error generating agenda briefing:', e);
+  }
+
+  if (!rawBriefing) {
+    bridge.updateMeetingPrepBriefingModal({ status: 'error', errorMessage: 'Impossible de générer le briefing de réunion.' });
+    return;
+  }
+
+  bridge.updateMeetingPrepBriefingModal({
+    status: 'ready',
+    briefing: {
+      title: meetingEvent.title || rawBriefing.title || '',
+      date: meetingEvent.date || rawBriefing.date || '',
+      startTime: meetingEvent.startTime || '',
+      endTime: meetingEvent.endTime || '',
+      participants: rawBriefing.participants || [],
+      objective: rawBriefing.objective || '',
+      talkingPoints: rawBriefing.talkingPoints || [],
+      decisionsToValidate: Array.isArray(rawBriefing.decisionsToValidate) ? rawBriefing.decisionsToValidate : [],
+      criticalTasksOrRisks: Array.isArray(rawBriefing.criticalTasksOrRisks) ? rawBriefing.criticalTasksOrRisks : []
     }
   });
 }
@@ -11739,6 +7333,9 @@ ${(briefingData.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
 // ── Schedule Meeting Modal ──
 
 async function openScheduleMeetingModal(suggestion, topicName) {
+  const bridge = _getCollabOverlaysBridge();
+  if (!bridge) return;
+
   const toMins = (tStr) => {
     if (typeof timeToMinutes === 'function') return timeToMinutes(tStr);
     const parts = String(tStr || '').split(':').map(Number);
@@ -11771,637 +7368,178 @@ async function openScheduleMeetingModal(suggestion, topicName) {
 
   const todayStr = today.toISOString().slice(0, 10);
   const tomorrowStr = tomorrow.toISOString().slice(0, 10);
-  let currentDateStr = tomorrowStr;
 
-  let durationMins = parseInt(suggestion?.durationMinutes, 10) || 30;
-  let currentStartMins = 600; // 10:00 default
-  let hasPrep = false;
-  let prepDurationMins = 30;
+  const durationMins = parseInt(suggestion?.durationMinutes, 10) || 30;
+  let initialStartMins = 600;
 
-  // Try finding an initial free slot
   if (typeof PlannerEngine !== 'undefined' && typeof PlannerEngine.findAvailableGaps === 'function') {
-    const gaps = PlannerEngine.findAvailableGaps(currentDateStr);
+    const gaps = PlannerEngine.findAvailableGaps(tomorrowStr);
     if (gaps && gaps.length > 0) {
-      currentStartMins = toMins(gaps[0].startTime || '10:00');
+      initialStartMins = toMins(gaps[0].startTime || '10:00');
     }
   }
 
-  const modalHtml = `
-    <div class="modal-card" style="background:var(--card-bg); color:var(--text); border:1px solid var(--card-border); border-radius:14px; width:100%; max-width:880px; max-height:92vh; box-shadow:var(--shadow-lg); display:flex; flex-direction:column; overflow:hidden;">
-      <!-- Header -->
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:14px 20px; border-bottom:1px solid var(--card-border); flex-shrink:0;">
-        <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--text); display:flex; align-items:center; gap:8px;">
-          <span>${getWsIcon('calendar', 16)}</span> <span>${escH(t('workstream.scheduleInPlanner') || 'Planifier dans le Planner')}</span>
-        </h3>
-        <button type="button" class="btn-icon" id="close-schedule-modal" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:1.2rem; padding:4px 8px;" title="${escA(t('common.close') || 'Fermer')}">✕</button>
-      </div>
+  bridge.openScheduleMeetingModal({
+    topicName,
+    todayStr,
+    tomorrowStr,
+    initialTitle: suggestion?.title || `Point : ${topicName}`,
+    initialDate: tomorrowStr,
+    initialStartMins,
+    initialDurationMins: durationMins,
+    initialParticipants: (suggestion?.targetParticipants || []).join(', '),
+    initialAgenda: Array.isArray(suggestion?.agenda) ? suggestion.agenda.join('\n') : (suggestion?.reason || ''),
+    getDayEvents: (dateStr) => {
+      const rawEvents = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
+      return rawEvents
+        .filter(e => e && e.date === dateStr && !(e.type === 'ooo' && e.allDay))
+        .map((e, idx) => ({
+          id: String(e.id || `evt-${idx}`),
+          title: e.title || '',
+          startTime: e.startTime || '09:00',
+          endTime: e.endTime || toTimeStr(toMins(e.startTime || '09:00') + 30)
+        }));
+    },
+    formatDisplayDate,
+    onConfirm: async ({ title, dateStr, startTime, durationMins: dur, hasPrep, prepDurationMins, participantsRaw, agendaRaw }) => {
+      const parts = String(participantsRaw || '').split(',').map(s => s.trim()).filter(Boolean);
+      const agendaText = String(agendaRaw || '').trim();
+      const startMins = toMins(startTime);
+      const endTime = toTimeStr(startMins + dur);
 
-      <!-- Body: 2 Columns (Form & Calendar Visualizer) -->
-      <div style="flex:1; overflow-y:auto; padding:18px 20px; display:grid; grid-template-columns: 1.15fr 1fr; gap:18px;">
-        
-        <!-- Left: Form Controls -->
-        <div style="display:flex; flex-direction:column; gap:12px;">
-          
-          <!-- Title -->
-          <div style="display:flex; flex-direction:column; gap:4px;">
-            <label for="sch-title" style="font-size:0.78rem; font-weight:600; color:var(--text-muted);">${escH(t('editor.title') || 'Titre de la réunion')} :</label>
-            <input type="text" id="sch-title" class="field-input" style="width:100%; padding:8px 10px; font-size:0.85rem; border-radius:6px; border:1px solid var(--card-border);" value="${escA(suggestion?.title || `Point : ${topicName}`)}">
-          </div>
-
-          <!-- Date Navigation -->
-          <div style="display:flex; flex-direction:column; gap:4px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <label for="sch-date" style="font-size:0.78rem; font-weight:600; color:var(--text-muted);">${escH(t('editor.date') || 'Date')} :</label>
-              <div style="display:flex; gap:4px;">
-                <button type="button" class="btn btn-secondary btn-quick-date" data-date="${todayStr}" style="font-size:0.72rem; padding:2px 7px;" title="${escA(t('planner.todayTooltip') || 'Aujourd\'hui')}">${escH(t('planner.today') || 'Aujourd\'hui')}</button>
-                <button type="button" class="btn btn-secondary btn-quick-date" data-date="${tomorrowStr}" style="font-size:0.72rem; padding:2px 7px;" title="${escA(t('planner.tomorrowTooltip') || 'Demain')}">${escH(t('planner.tomorrow') || 'Demain')}</button>
-              </div>
-            </div>
-            <div style="display:flex; align-items:center; gap:6px;">
-              <button type="button" class="btn btn-secondary" id="btn-date-prev" style="padding:7px 10px; font-size:0.85rem;" title="${escA(t('planner.prevDayTooltip') || 'Précédent')}">◀</button>
-              <input type="date" id="sch-date" class="field-input" style="flex:1; padding:7px 10px; font-size:0.85rem; border-radius:6px; border:1px solid var(--card-border);" value="${escA(currentDateStr)}">
-              <button type="button" class="btn btn-secondary" id="btn-date-next" style="padding:7px 10px; font-size:0.85rem;" title="${escA(t('planner.nextDayTooltip') || 'Suivant')}">▶</button>
-            </div>
-          </div>
-
-          <!-- Time & Duration -->
-          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
-            <div style="display:flex; flex-direction:column; gap:4px;">
-              <label for="sch-time" style="font-size:0.78rem; font-weight:600; color:var(--text-muted);">${escH(t('planner.startTime') || 'Heure de début')} :</label>
-              <input type="time" id="sch-time" class="field-input" style="padding:7px 10px; font-size:0.85rem; border-radius:6px; border:1px solid var(--card-border);" value="${toTimeStr(currentStartMins)}">
-            </div>
-            <div style="display:flex; flex-direction:column; gap:4px;">
-              <label for="sch-duration" style="font-size:0.78rem; font-weight:600; color:var(--text-muted);">${escH(t('planner.durationLabel') || 'Durée')} :</label>
-              <select id="sch-duration" class="field-input" style="padding:7px 10px; font-size:0.85rem; border-radius:6px; border:1px solid var(--card-border);">
-                <option value="15" ${durationMins === 15 ? 'selected' : ''}>15 min</option>
-                <option value="30" ${durationMins === 30 ? 'selected' : ''}>30 min</option>
-                <option value="45" ${durationMins === 45 ? 'selected' : ''}>45 min</option>
-                <option value="60" ${durationMins === 60 ? 'selected' : ''}>1h (60 min)</option>
-                <option value="90" ${durationMins === 90 ? 'selected' : ''}>1h30 (90 min)</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- Add Preparation Session Option -->
-          <div style="background:var(--card-bg-alt); border:1px solid var(--card-border); border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
-            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.84rem; font-weight:600; color:var(--text); margin:0;">
-              <input type="checkbox" id="sch-prep-toggle" style="accent-color:var(--accent); cursor:pointer; width:15px; height:15px;">
-              <span style="display:inline-flex; align-items:center; gap:5px;">
-                ${getWsIcon('sparkles', 13)}
-                <span>${escH(t('workstream.addPrepBefore') || 'Ajouter une préparation avant')}</span>
-              </span>
-            </label>
-            <div id="sch-prep-options" style="display:none; align-items:center; justify-content:space-between; gap:8px; padding-top:4px; border-top:1px dashed var(--card-border); font-size:0.78rem;">
-              <span style="color:var(--text-muted);">${escH(t('workstream.prepDuration') || 'Durée de préparation')} :</span>
-              <div style="display:flex; gap:4px;">
-                <button type="button" class="btn btn-secondary btn-prep-dur ${prepDurationMins === 15 ? 'btn-primary' : ''}" data-mins="15" style="padding:2px 8px; font-size:0.75rem;" title="${escA(t('planner.duration15m') || '15 min')}">15 min</button>
-                <button type="button" class="btn btn-secondary btn-prep-dur ${prepDurationMins === 30 ? 'btn-primary' : ''}" data-mins="30" style="padding:2px 8px; font-size:0.75rem;" title="${escA(t('planner.duration30m') || '30 min')}">30 min</button>
-                <button type="button" class="btn btn-secondary btn-prep-dur ${prepDurationMins === 45 ? 'btn-primary' : ''}" data-mins="45" style="padding:2px 8px; font-size:0.75rem;" title="${escA(t('planner.duration45m') || '45 min')}">45 min</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Suggested Available Slots -->
-          <div style="display:flex; flex-direction:column; gap:4px;">
-            <div style="font-size:0.75rem; font-weight:600; color:var(--text-muted);">${escH(t('workstream.freeSlots') || 'Créneaux libres suggérés')} :</div>
-            <div id="sch-free-slots-chips" style="display:flex; flex-wrap:wrap; gap:6px; min-height:26px;"></div>
-          </div>
-
-          <!-- Participants -->
-          <div style="display:flex; flex-direction:column; gap:4px;">
-            <label for="sch-participants" style="font-size:0.78rem; font-weight:600; color:var(--text-muted);">${escH(t('planner.withWhom') || 'Participants')} :</label>
-            <input type="text" id="sch-participants" class="field-input" style="width:100%; padding:7px 10px; font-size:0.82rem; border-radius:6px; border:1px solid var(--card-border);" value="${escA((suggestion?.targetParticipants || []).join(', '))}" placeholder="Ex: Alice, Bob">
-          </div>
-
-          <!-- Agenda / Notes -->
-          <div style="display:flex; flex-direction:column; gap:4px;">
-            <label for="sch-agenda" style="font-size:0.78rem; font-weight:600; color:var(--text-muted);">${escH(t('todo.description') || 'Ordre du jour proposé')} :</label>
-            <textarea id="sch-agenda" class="field-input" style="width:100%; min-height:64px; padding:7px 10px; font-size:0.8rem; border-radius:6px; border:1px solid var(--card-border); line-height:1.4;">${escH(Array.isArray(suggestion?.agenda) ? suggestion.agenda.join('\n') : (suggestion?.reason || ''))}</textarea>
-          </div>
-        </div>
-
-        <!-- Right: Day Calendar Visualizer & Drag-Drop Timeline -->
-        <div style="display:flex; flex-direction:column; gap:6px; background:var(--card-bg-alt); border:1px solid var(--card-border); border-radius:10px; padding:12px; min-height:420px; overflow:hidden;">
-          
-          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--card-border); padding-bottom:8px;">
-            <div style="font-weight:700; font-size:0.86rem; color:var(--text); display:flex; align-items:center; gap:6px;">
-              <span>${getWsIcon('calendar', 14)}</span>
-              <span id="sch-visualizer-date-title">${escH(formatDisplayDate(currentDateStr))}</span>
-            </div>
-            <span style="font-size:0.72rem; color:var(--text-muted); font-style:italic;">${escH(t('workstream.dragDropHint') || 'Glissez pour déplacer')}</span>
-          </div>
-
-          <!-- Collision Warning Indicator -->
-          <div id="sch-collision-warning" style="display:none; padding:4px 8px; border-radius:6px; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.3); color:#ef4444; font-size:0.75rem; font-weight:600; align-items:center; gap:6px;">
-            <span>⚠️</span> <span id="sch-collision-text">${escH(t('workstream.timeConflictWarning') || 'Chevauchement avec un événement')}</span>
-          </div>
-
-          <!-- Timeline Container (08:00 to 19:30) -->
-          <div id="sch-timeline-wrapper" style="flex:1; position:relative; overflow-y:auto; max-height:430px; user-select:none; border-radius:6px; background:var(--card-bg); border:1px solid var(--card-border);">
-            <div id="sch-timeline-canvas" style="position:relative; width:100%; height:550px; min-height:550px;">
-              <!-- Grid lines & hours will be dynamically drawn -->
-              <div id="sch-grid-lines" style="position:absolute; top:0; left:0; right:0; bottom:0; pointer-events:none;"></div>
-              
-              <!-- Existing events container -->
-              <div id="sch-existing-events" style="position:absolute; top:0; left:52px; right:6px; bottom:0; pointer-events:none;"></div>
-
-              <!-- Proposed Prep Block -->
-              <div id="sch-proposed-prep" style="display:none; position:absolute; left:56px; right:10px; background:rgba(245,158,11,0.18); border:1.5px dashed #f59e0b; border-radius:6px; color:#f59e0b; padding:4px 8px; font-size:0.75rem; font-weight:700; z-index:5; box-sizing:border-box; transition:top 0.05s linear, height 0.05s linear; pointer-events:none;">
-                <div style="display:flex; align-items:center; gap:4px;">
-                  <span>${getWsIcon('sparkles', 12)}</span>
-                  <span>Prep (<span id="sch-prep-time-badge"></span>)</span>
-                </div>
-              </div>
-
-              <!-- Proposed Meeting Block (Draggable) -->
-              <div id="sch-proposed-meeting" style="position:absolute; left:54px; right:8px; background:color-mix(in srgb, var(--accent) 22%, var(--card-bg)); border:2px solid var(--accent); border-radius:8px; color:var(--text); padding:6px 10px; font-size:0.8rem; z-index:10; box-shadow:var(--shadow-md); cursor:grab; box-sizing:border-box; touch-action:none;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                  <span id="sch-meeting-title-badge" style="font-weight:700; color:var(--accent); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:5px;">
-                    ${getWsIcon('calendar', 13)} <span class="badge-text"></span>
-                  </span>
-                  <span id="sch-meeting-time-badge" class="badge" style="font-size:0.7rem; padding:1px 6px; background:var(--accent); color:#fff; font-weight:600; flex-shrink:0;"></span>
-                </div>
-                <div style="font-size:0.7rem; color:var(--text-muted); margin-top:2px; display:flex; align-items:center; gap:4px;">
-                  <span>⇅ ${escH(t('workstream.dragDropHint') || 'Glisser pour déplacer')}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-        </div>
-      </div>
-
-      <!-- Footer -->
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 20px; border-top:1px solid var(--card-border); background:var(--card-bg-alt); flex-shrink:0;">
-        <div style="font-size:0.78rem; color:var(--text-muted);" id="sch-summary-hint">
-          <span id="sch-summary-time"></span>
-        </div>
-        <div style="display:flex; gap:8px;">
-          <button type="button" class="btn btn-secondary" id="btn-cancel-schedule" style="font-size:0.8rem; padding:6px 14px;" title="${escA(t('common.cancel') || 'Cancel')}">${escH(t('common.cancel') || 'Cancel')}</button>
-          <button type="button" class="btn btn-primary" id="btn-confirm-schedule" style="font-size:0.8rem; padding:6px 18px; font-weight:600;" title="${escA(t('workstream.scheduleInPlanner') || 'Schedule in Planner')}">
-            ${getWsIcon('calendar', 13)} ${escH(t('workstream.scheduleInPlanner') || 'Planifier dans le Planner')}
-          </button>
-        </div>
-      </div>
-    </div>
-  `;
-
-  const { overlay, close: closeModal } = _openCollabDynamicBackdropModal({
-    id: 'modal-schedule-ws-meeting',
-    innerHtml: modalHtml,
-  });
-  if (!overlay) return;
-
-  // Timeline configuration: 08:00 (480) to 20:00 (1200) = 720 minutes
-  const TIMELINE_START_MINS = 480; // 08:00
-  const TIMELINE_END_MINS = 1200;  // 20:00
-  const TIMELINE_TOTAL_MINS = TIMELINE_END_MINS - TIMELINE_START_MINS;
-  const CANVAS_HEIGHT = 550;
-
-  const minToY = (mins) => {
-    const clamped = Math.max(TIMELINE_START_MINS, Math.min(TIMELINE_END_MINS, mins));
-    return ((clamped - TIMELINE_START_MINS) / TIMELINE_TOTAL_MINS) * CANVAS_HEIGHT;
-  };
-
-  const yToMins = (y) => {
-    const ratio = Math.max(0, Math.min(1, y / CANVAS_HEIGHT));
-    const raw = TIMELINE_START_MINS + ratio * TIMELINE_TOTAL_MINS;
-    // Snap to 15 minutes
-    return Math.round(raw / 15) * 15;
-  };
-
-  // Draw background grid lines (every 60 min and 30 min)
-  const gridLinesEl = overlay.querySelector('#sch-grid-lines');
-  if (gridLinesEl) {
-    gridLinesEl.innerHTML = '';
-    for (let m = TIMELINE_START_MINS; m <= TIMELINE_END_MINS; m += 30) {
-      const y = minToY(m);
-      const isHour = m % 60 === 0;
-      const row = document.createElement('div');
-      row.style.cssText = `position:absolute; top:${y}px; left:0; right:0; height:1px; background:${isHour ? 'var(--card-border)' : 'rgba(255,255,255,0.04)'}; display:flex; align-items:center;`;
-      if (isHour) {
-        row.innerHTML = `<span style="position:absolute; left:6px; top:-8px; font-size:0.68rem; font-weight:600; color:var(--text-muted); font-variant-numeric:tabular-nums;">${toTimeStr(m)}</span>`;
-      }
-      gridLinesEl.appendChild(row);
-    }
-  }
-
-  // DOM Elements
-  const dateInput = overlay.querySelector('#sch-date');
-  const timeInput = overlay.querySelector('#sch-time');
-  const durationSelect = overlay.querySelector('#sch-duration');
-  const prepToggle = overlay.querySelector('#sch-prep-toggle');
-  const prepOptionsWrap = overlay.querySelector('#sch-prep-options');
-  const titleInput = overlay.querySelector('#sch-title');
-  const freeChipsContainer = overlay.querySelector('#sch-free-slots-chips');
-  const existingEventsEl = overlay.querySelector('#sch-existing-events');
-  const proposedMeetingEl = overlay.querySelector('#sch-proposed-meeting');
-  const proposedPrepEl = overlay.querySelector('#sch-proposed-prep');
-  const collisionWarningEl = overlay.querySelector('#sch-collision-warning');
-  const collisionTextEl = overlay.querySelector('#sch-collision-text');
-  const summaryTimeEl = overlay.querySelector('#sch-summary-time');
-  const visualizerDateTitle = overlay.querySelector('#sch-visualizer-date-title');
-  const canvasEl = overlay.querySelector('#sch-timeline-canvas');
-  const timelineWrapper = overlay.querySelector('#sch-timeline-wrapper');
-
-  // Render & Sync function
-  const updateVisualizerAndState = () => {
-    currentDateStr = dateInput?.value || currentDateStr;
-    const timeVal = timeInput?.value || '10:00';
-    currentStartMins = toMins(timeVal);
-    durationMins = parseInt(durationSelect?.value, 10) || 30;
-    hasPrep = !!prepToggle?.checked;
-
-    if (visualizerDateTitle) {
-      visualizerDateTitle.textContent = formatDisplayDate(currentDateStr);
-    }
-
-    // Existing events for this day
-    const rawEvents = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
-    const dayEvts = rawEvents.filter(e => e && e.date === currentDateStr && !(e.type === 'ooo' && e.allDay));
-
-    if (existingEventsEl) {
-      existingEventsEl.innerHTML = '';
-      dayEvts.forEach(evt => {
-        const evStart = toMins(evt.startTime || '09:00');
-        const evEnd = toMins(evt.endTime || toTimeStr(evStart + 30));
-        if (evEnd <= TIMELINE_START_MINS || evStart >= TIMELINE_END_MINS) return;
-
-        const topY = minToY(evStart);
-        const botY = minToY(evEnd);
-        const height = Math.max(18, botY - topY);
-
-        const evBox = document.createElement('div');
-        evBox.style.cssText = `position:absolute; top:${topY}px; height:${height}px; left:0; right:0; background:rgba(255,255,255,0.06); border:1px solid var(--card-border); border-radius:6px; padding:2px 8px; font-size:0.72rem; color:var(--text-muted); overflow:hidden; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; opacity:0.85;`;
-        evBox.innerHTML = `
-          <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600;">${escH(evt.title || 'Événement')}</span>
-          <span style="font-size:0.65rem; font-variant-numeric:tabular-nums; flex-shrink:0; opacity:0.8;">${escH(evt.startTime || '')} - ${escH(evt.endTime || '')}</span>
-        `;
-        existingEventsEl.appendChild(evBox);
-      });
-    }
-
-    // Position Proposed Meeting Block
-    const meetingEndMins = currentStartMins + durationMins;
-    const meetingTopY = minToY(currentStartMins);
-    const meetingBotY = minToY(meetingEndMins);
-    const meetingHeight = Math.max(26, meetingBotY - meetingTopY);
-
-    if (proposedMeetingEl) {
-      proposedMeetingEl.style.top = `${meetingTopY}px`;
-      proposedMeetingEl.style.height = `${meetingHeight}px`;
-      
-      const badgeText = proposedMeetingEl.querySelector('.badge-text');
-      if (badgeText) badgeText.textContent = titleInput?.value || `Point : ${topicName}`;
-      
-      const timeBadge = proposedMeetingEl.querySelector('#sch-meeting-time-badge');
-      if (timeBadge) timeBadge.textContent = `${toTimeStr(currentStartMins)} - ${toTimeStr(meetingEndMins)}`;
-    }
-
-    // Position Proposed Prep Block
-    if (hasPrep && proposedPrepEl) {
-      const prepStartMins = currentStartMins - prepDurationMins;
-      const prepTopY = minToY(prepStartMins);
-      const prepBotY = minToY(currentStartMins);
-      const prepHeight = Math.max(20, prepBotY - prepTopY);
-
-      proposedPrepEl.style.display = 'block';
-      proposedPrepEl.style.top = `${prepTopY}px`;
-      proposedPrepEl.style.height = `${prepHeight}px`;
-
-      const prepBadge = proposedPrepEl.querySelector('#sch-prep-time-badge');
-      if (prepBadge) prepBadge.textContent = `${toTimeStr(prepStartMins)} - ${toTimeStr(currentStartMins)}`;
-    } else if (proposedPrepEl) {
-      proposedPrepEl.style.display = 'none';
-    }
-
-    // Check Collisions
-    const totalSlotStart = hasPrep ? (currentStartMins - prepDurationMins) : currentStartMins;
-    const totalSlotEnd = meetingEndMins;
-
-    const collidingEvt = dayEvts.find(ev => {
-      const s = toMins(ev.startTime);
-      const e = toMins(ev.endTime);
-      return totalSlotStart < e && totalSlotEnd > s;
-    });
-
-    if (collidingEvt && collisionWarningEl) {
-      collisionWarningEl.style.display = 'flex';
-      if (collisionTextEl) {
-        collisionTextEl.textContent = `${t('workstream.timeConflictWarning') || 'Chevauchement avec'} : "${collidingEvt.title || 'Événement'}" (${collidingEvt.startTime} - ${collidingEvt.endTime})`;
-      }
-      if (proposedMeetingEl) proposedMeetingEl.style.borderColor = '#ef4444';
-    } else {
-      if (collisionWarningEl) collisionWarningEl.style.display = 'none';
-      if (proposedMeetingEl) proposedMeetingEl.style.borderColor = 'var(--accent)';
-    }
-
-    // Summary hint
-    if (summaryTimeEl) {
-      if (hasPrep) {
-        summaryTimeEl.innerHTML = `✨ <strong>Prep :</strong> ${toTimeStr(totalSlotStart)} - ${toTimeStr(currentStartMins)} (${prepDurationMins} min) &nbsp;|&nbsp; 📅 <strong>Réunion :</strong> ${toTimeStr(currentStartMins)} - ${toTimeStr(meetingEndMins)} (${durationMins} min)`;
-      } else {
-        summaryTimeEl.innerHTML = `📅 <strong>Réunion :</strong> ${toTimeStr(currentStartMins)} - ${toTimeStr(meetingEndMins)} (${durationMins} min)`;
-      }
-    }
-
-    // Render Free Slots Chips
-    if (freeChipsContainer) {
-      freeChipsContainer.innerHTML = '';
-      const neededSpan = durationMins + (hasPrep ? prepDurationMins : 0);
-      const freeSlots = [];
-      
-      for (let s = 540; s + neededSpan <= 1110 && freeSlots.length < 5; s += 30) {
-        const e = s + neededSpan;
-        const overlap = dayEvts.some(ev => {
-          const evS = toMins(ev.startTime);
-          const evE = toMins(ev.endTime);
-          return s < evE && e > evS;
-        });
-        if (!overlap) {
-          const meetingStart = hasPrep ? s + prepDurationMins : s;
-          freeSlots.push(meetingStart);
-        }
-      }
-
-      if (freeSlots.length > 0) {
-        freeSlots.forEach(sMins => {
-          const chip = document.createElement('button');
-          chip.type = 'button';
-          chip.className = 'btn btn-secondary';
-          chip.style.cssText = 'font-size:0.72rem; padding:2px 8px; font-weight:600;';
-          chip.title = `${t('planner.suggestionTimeTooltip') || 'Choisir ce créneau'}: ${toTimeStr(sMins)}`;
-          chip.textContent = toTimeStr(sMins);
-          chip.addEventListener('click', () => {
-            timeInput.value = toTimeStr(sMins);
-            updateVisualizerAndState();
-          });
-          freeChipsContainer.appendChild(chip);
-        });
-      } else {
-        freeChipsContainer.innerHTML = `<span style="font-size:0.72rem; color:var(--text-muted); font-style:italic;">${escH(t('workstream.noFreeSlotsFound') || 'Aucun créneau libre évident trouvé')}</span>`;
-      }
-    }
-  };
-
-  // Drag and Drop Logic on Proposed Meeting
-  let isDragging = false;
-  let dragStartY = 0;
-  let dragStartMins = 0;
-
-  const onPointerDown = (e) => {
-    if (e.button !== 0) return;
-    isDragging = true;
-    dragStartY = e.clientY;
-    dragStartMins = currentStartMins;
-    if (proposedMeetingEl) {
-      proposedMeetingEl.setPointerCapture(e.pointerId);
-      proposedMeetingEl.style.cursor = 'grabbing';
-      proposedMeetingEl.style.opacity = '0.92';
-    }
-    e.preventDefault();
-  };
-
-  const onPointerMove = (e) => {
-    if (!isDragging) return;
-    const deltaY = e.clientY - dragStartY;
-    const deltaMins = (deltaY / CANVAS_HEIGHT) * TIMELINE_TOTAL_MINS;
-    let newStartMins = Math.round((dragStartMins + deltaMins) / 15) * 15;
-
-    // Bounds check
-    const minBound = hasPrep ? (TIMELINE_START_MINS + prepDurationMins) : TIMELINE_START_MINS;
-    const maxBound = TIMELINE_END_MINS - durationMins;
-    newStartMins = Math.max(minBound, Math.min(maxBound, newStartMins));
-
-    if (newStartMins !== currentStartMins) {
-      currentStartMins = newStartMins;
-      if (timeInput) timeInput.value = toTimeStr(currentStartMins);
-      updateVisualizerAndState();
-    }
-  };
-
-  const onPointerUp = (e) => {
-    if (!isDragging) return;
-    isDragging = false;
-    if (proposedMeetingEl) {
-      try { proposedMeetingEl.releasePointerCapture(e.pointerId); } catch (_e) {}
-      proposedMeetingEl.style.cursor = 'grab';
-      proposedMeetingEl.style.opacity = '1';
-    }
-    updateVisualizerAndState();
-  };
-
-  proposedMeetingEl?.addEventListener('pointerdown', onPointerDown);
-  proposedMeetingEl?.addEventListener('pointermove', onPointerMove);
-  proposedMeetingEl?.addEventListener('pointerup', onPointerUp);
-  proposedMeetingEl?.addEventListener('pointercancel', onPointerUp);
-
-  // Click on empty space in canvas to move meeting
-  canvasEl?.addEventListener('click', (e) => {
-    if (isDragging) return;
-    if (e.target.closest('#sch-proposed-meeting')) return;
-    const rect = canvasEl.getBoundingClientRect();
-    const clickY = e.clientY - rect.top;
-    let clickedMins = yToMins(clickY);
-
-    const minBound = hasPrep ? (TIMELINE_START_MINS + prepDurationMins) : TIMELINE_START_MINS;
-    const maxBound = TIMELINE_END_MINS - durationMins;
-    clickedMins = Math.max(minBound, Math.min(maxBound, clickedMins));
-
-    if (timeInput) timeInput.value = toTimeStr(clickedMins);
-    updateVisualizerAndState();
-  });
-
-  // Event Listeners for inputs
-  dateInput?.addEventListener('change', updateVisualizerAndState);
-  timeInput?.addEventListener('input', updateVisualizerAndState);
-  durationSelect?.addEventListener('change', updateVisualizerAndState);
-  titleInput?.addEventListener('input', () => {
-    const badgeText = proposedMeetingEl?.querySelector('.badge-text');
-    if (badgeText) badgeText.textContent = titleInput?.value || `Point : ${topicName}`;
-  });
-
-  prepToggle?.addEventListener('change', () => {
-    if (prepOptionsWrap) {
-      prepOptionsWrap.style.display = prepToggle.checked ? 'flex' : 'none';
-    }
-    updateVisualizerAndState();
-  });
-
-  overlay.querySelectorAll('.btn-prep-dur').forEach(btn => {
-    btn.addEventListener('click', () => {
-      overlay.querySelectorAll('.btn-prep-dur').forEach(b => {
-        b.classList.remove('btn-primary');
-        b.classList.add('btn-secondary');
-      });
-      btn.classList.add('btn-primary');
-      btn.classList.remove('btn-secondary');
-      prepDurationMins = parseInt(btn.getAttribute('data-mins'), 10) || 30;
-      updateVisualizerAndState();
-    });
-  });
-
-  // Quick Date Buttons
-  overlay.querySelectorAll('.btn-quick-date').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const d = btn.getAttribute('data-date');
-      if (d && dateInput) {
-        dateInput.value = d;
-        updateVisualizerAndState();
-      }
-    });
-  });
-
-  overlay.querySelector('#btn-date-prev')?.addEventListener('click', () => {
-    if (!dateInput) return;
-    const d = new Date(dateInput.value + 'T00:00:00');
-    d.setDate(d.getDate() - 1);
-    dateInput.value = d.toISOString().slice(0, 10);
-    updateVisualizerAndState();
-  });
-
-  overlay.querySelector('#btn-date-next')?.addEventListener('click', () => {
-    if (!dateInput) return;
-    const d = new Date(dateInput.value + 'T00:00:00');
-    d.setDate(d.getDate() + 1);
-    dateInput.value = d.toISOString().slice(0, 10);
-    updateVisualizerAndState();
-  });
-
-  overlay.querySelector('#close-schedule-modal')?.addEventListener('click', closeModal);
-  overlay.querySelector('#btn-cancel-schedule')?.addEventListener('click', closeModal);
-
-  // Initial draw & scroll timeline to active slot
-  updateVisualizerAndState();
-  setTimeout(() => {
-    if (timelineWrapper && proposedMeetingEl) {
-      const topOffset = proposedMeetingEl.offsetTop - 80;
-      timelineWrapper.scrollTop = Math.max(0, topOffset);
-    }
-  }, 60);
-
-  // Confirm and save to Planner
-  overlay.querySelector('#btn-confirm-schedule')?.addEventListener('click', async () => {
-    const title = titleInput?.value?.trim() || `Point : ${topicName}`;
-    const dateStr = dateInput?.value?.trim() || currentDateStr;
-    const startTime = timeInput?.value?.trim() || toTimeStr(currentStartMins);
-    const partsRaw = overlay.querySelector('#sch-participants')?.value?.trim() || '';
-    const agendaRaw = overlay.querySelector('#sch-agenda')?.value?.trim() || '';
-
-    const parts = partsRaw.split(',').map(s => s.trim()).filter(Boolean);
-    const startMins = toMins(startTime);
-    const endTime = toTimeStr(startMins + durationMins);
-
-    const newMeetingEvt = {
-      id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-      type: 'call',
-      title: title,
-      date: dateStr,
-      startTime: startTime,
-      endTime: endTime,
-      duration: durationMins,
-      description: agendaRaw,
-      workstream: topicName,
-      major_topic_tags: [topicName],
-      collaborators: parts,
-      collaboratorIds: parts
-    };
-
-    if (typeof plannerEvents === 'undefined') window.plannerEvents = [];
-
-    // If Prep session enabled, create linked prep event
-    if (hasPrep) {
-      const prepStartMins = startMins - prepDurationMins;
-      const prepStartTime = toTimeStr(Math.max(0, prepStartMins));
-      const prepEndTime = startTime;
-      const prepEvt = {
-        id: 'evt-' + Date.now() + '-prep-' + Math.random().toString(36).slice(2, 6),
-        type: 'prep',
-        title: `Prep : ${title}`,
+      const newMeetingEvt = {
+        id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        type: 'call',
+        title,
         date: dateStr,
-        startTime: prepStartTime,
-        endTime: prepEndTime,
-        duration: prepDurationMins,
-        description: `Session de préparation pour : ${title}\nOrdre du jour :\n${agendaRaw}`,
+        startTime,
+        endTime,
+        duration: dur,
+        description: agendaText,
         workstream: topicName,
         major_topic_tags: [topicName],
-        prepForEventId: newMeetingEvt.id,
         collaborators: parts,
         collaboratorIds: parts
       };
 
-      newMeetingEvt.linkedPrepEventId = prepEvt.id;
-      plannerEvents.push(prepEvt);
+      if (typeof plannerEvents === 'undefined') window.plannerEvents = [];
+
+      if (hasPrep) {
+        const prepStartTime = toTimeStr(Math.max(0, startMins - prepDurationMins));
+        const prepEvt = {
+          id: 'evt-' + Date.now() + '-prep-' + Math.random().toString(36).slice(2, 6),
+          type: 'prep',
+          title: `Prep : ${title}`,
+          date: dateStr,
+          startTime: prepStartTime,
+          endTime: startTime,
+          duration: prepDurationMins,
+          description: `Session de préparation pour : ${title}\nOrdre du jour :\n${agendaText}`,
+          workstream: topicName,
+          major_topic_tags: [topicName],
+          prepForEventId: newMeetingEvt.id,
+          collaborators: parts,
+          collaboratorIds: parts
+        };
+        newMeetingEvt.linkedPrepEventId = prepEvt.id;
+        plannerEvents.push(prepEvt);
+      }
+
+      plannerEvents.push(newMeetingEvt);
+
+      if (typeof savePlanner === 'function') await savePlanner();
+      else if (typeof StorageAPI !== 'undefined' && StorageAPI.writePlanner) await StorageAPI.writePlanner({ events: plannerEvents });
+      if (typeof renderPlanner === 'function') renderPlanner();
+
+      if (suggestion && topicName && typeof getMajorTopicMemory === 'function' && typeof saveMajorTopicMemory === 'function') {
+        try {
+          const mem = await getMajorTopicMemory(topicName, { skipAutoArchive: true });
+          if (mem && Array.isArray(mem.suggestedMeetings) && mem.suggestedMeetings.length > 0) {
+            const updatedSug = mem.suggestedMeetings.filter(s => s && s.title !== suggestion.title);
+            await saveMajorTopicMemory(topicName, { ...mem, suggestedMeetings: updatedSug });
+          }
+        } catch (_e) {}
+      }
+
+      toast(t('workstream.meetingScheduledToast') || 'Réunion planifiée avec succès dans le Planner !');
+      bridge.closeScheduleMeetingModal();
+      _refreshTeamPanelRegisterView();
     }
-
-    plannerEvents.push(newMeetingEvt);
-
-    if (typeof savePlanner === 'function') await savePlanner();
-    else if (typeof StorageAPI !== 'undefined' && StorageAPI.writePlanner) await StorageAPI.writePlanner({ events: plannerEvents });
-    if (typeof renderPlanner === 'function') renderPlanner();
-
-    // If scheduling a suggested meeting, remove it from saved suggestions
-    if (suggestion && topicName && typeof getMajorTopicMemory === 'function' && typeof saveMajorTopicMemory === 'function') {
-      try {
-        const mem = await getMajorTopicMemory(topicName, { skipAutoArchive: true });
-        if (mem && Array.isArray(mem.suggestedMeetings) && mem.suggestedMeetings.length > 0) {
-          const updatedSug = mem.suggestedMeetings.filter(s => s && s.title !== suggestion.title);
-          await saveMajorTopicMemory(topicName, { ...mem, suggestedMeetings: updatedSug });
-        }
-      } catch (_e) {}
-    }
-
-    toast(t('workstream.meetingScheduledToast') || 'Réunion planifiée avec succès dans le Planner !');
-    closeModal();
-
-    const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-    if (c && typeof renderRegisterView === 'function') renderRegisterView(c);
   });
 }
 
 // ── Post-Meeting Sync Modal ──
 
 async function openPostMeetingSyncModal(meetingEvent, topicName) {
+  const bridge = _getCollabOverlaysBridge();
+  if (!bridge) return;
+
   const rawPlanner = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
   const liveEvt = rawPlanner.find(e => e && e.id === meetingEvent?.id) || meetingEvent || {};
 
-  const modalHtml = `
-    <div class="modal-card" style="background:var(--card-bg); color:var(--text); border:1px solid var(--card-border); border-radius:14px; width:100%; max-width:640px; max-height:88vh; box-shadow:var(--shadow-lg); display:flex; flex-direction:column; overflow:hidden;">
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid var(--card-border);">
-        <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--text); display:flex; align-items:center; gap:8px;">
-          <span>${getWsIcon('download', 16)}</span> <span>${escH(t('workstream.postMeetingSyncTitle') || 'Synchronisation Post-Réunion & Mémoire (IA)')}</span>
-        </h3>
-        <button type="button" class="btn-icon" id="close-post-sync-modal" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:1.2rem;" title="${escA(t('common.close') || 'Close')}">✕</button>
-      </div>
+  let resThreads = [];
+  let valDecisions = [];
+  let newFacts = [];
+  let newTasks = [];
 
-      <div style="flex:1; overflow-y:auto; padding:18px 20px; display:flex; flex-direction:column; gap:12px;" id="post-sync-body">
-        <div style="font-size:0.85rem; color:var(--text-muted); font-style:italic; display:flex; align-items:center; gap:8px;">
-          <span class="spin">⚙️</span>
-          <span>Lecture des notes de réunion et extraction des arbitrages...</span>
-        </div>
-      </div>
+  const onApply = async (selected) => {
+    try {
+      const memory = (typeof getMajorTopicMemory === 'function') ? await getMajorTopicMemory(topicName, { skipAutoArchive: true }) : null;
+      if (!memory) return;
 
-      <div style="display:flex; justify-content:flex-end; gap:8px; padding:12px 20px; border-top:1px solid var(--card-border); background:var(--card-bg-alt);">
-        <button type="button" class="btn btn-secondary" id="btn-cancel-post-sync" style="font-size:0.8rem; padding:6px 12px;" title="${escA(t('common.cancel') || 'Cancel')}">${escH(t('common.cancel') || 'Cancel')}</button>
-        <button type="button" class="btn btn-primary" id="btn-apply-post-sync" style="font-size:0.8rem; padding:6px 16px; font-weight:600;" title="${escA(t('workstream.applySyncUpdates') || 'Appliquer les mises à jour')}">${getWsIcon('download', 13)} ${escH(t('workstream.applySyncUpdates') || 'Appliquer les mises à jour')}</button>
-      </div>
-    </div>
-  `;
+      const checkedThreads = selected.resolvedThreadIndices.map(i => resThreads[i]);
+      if (checkedThreads.length > 0 && Array.isArray(memory.openThreads)) {
+        memory.openThreads = memory.openThreads.filter(th => !checkedThreads.some(ct => String(th).toLowerCase().includes(String(ct).toLowerCase()) || String(ct).toLowerCase().includes(String(th).toLowerCase())));
+      }
 
-  const { overlay, close: closeModal } = _openCollabDynamicBackdropModal({
-    id: 'modal-post-meeting-sync',
-    innerHtml: modalHtml,
-  });
-  if (!overlay) return;
+      const checkedDecisions = selected.validatedDecisionIndices.map(i => valDecisions[i]);
+      if (checkedDecisions.length > 0 && Array.isArray(memory.decisions)) {
+        memory.decisions = memory.decisions.map(d => {
+          if (checkedDecisions.some(cd => String(d.text).toLowerCase().includes(String(cd).toLowerCase()))) {
+            return { ...d, status: 'active' };
+          }
+          return d;
+        });
+      }
 
-  overlay.querySelector('#close-post-sync-modal')?.addEventListener('click', closeModal);
-  overlay.querySelector('#btn-cancel-post-sync')?.addEventListener('click', closeModal);
+      const checkedFacts = selected.newFactIndices.map(i => newFacts[i]);
+      if (checkedFacts.length > 0) {
+        memory.keyFacts = [...(memory.keyFacts || []), ...checkedFacts];
+      }
 
-  const bodyEl = overlay.querySelector('#post-sync-body');
+      if (typeof saveMajorTopicMemory === 'function') {
+        await saveMajorTopicMemory(topicName, memory);
+      }
 
-  // Read note content with robust multi-source resolution
+      const checkedTasks = selected.newTaskIndices.map(i => newTasks[i]);
+      if (checkedTasks.length > 0 && typeof todosManifest !== 'undefined') {
+        checkedTasks.forEach(taskObj => {
+          const taskTitle = typeof taskObj === 'string' ? taskObj : taskObj.title;
+          todosManifest.push({
+            id: 'todo-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            title: taskTitle,
+            completed: false,
+            workstream: topicName,
+            major_topic_tags: [topicName],
+            owner: taskObj.assignee || '',
+            dueDate: taskObj.dueDate || ''
+          });
+        });
+        if (typeof saveTodos === 'function') saveTodos();
+      }
+
+      toast(t('workstream.syncSuccessToast') || 'Mémoire du workstream mise à jour avec succès !');
+      bridge.closePostMeetingSyncModal();
+      _refreshTeamPanelRegisterView();
+    } catch (e) {
+      toast(`Erreur synchronisation : ${e.message || e}`, true);
+    }
+  };
+
+  bridge.openPostMeetingSyncModal({ status: 'loading', data: null, onApply });
+
   const linkedData = await getMeetingLinkedNotes(liveEvt, topicName);
-  let noteText = linkedData.combinedText || liveEvt.description || liveEvt.title || '';
+  const noteText = linkedData.combinedText || liveEvt.description || liveEvt.title || '';
 
   let syncResult = null;
   try {
@@ -12412,136 +7550,25 @@ async function openPostMeetingSyncModal(meetingEvent, topicName) {
     console.error('Post meeting sync error:', e);
   }
 
-  if (!syncResult || !bodyEl) {
-    if (bodyEl) bodyEl.innerHTML = `<div style="color:#ef4444; font-size:0.85rem;">Aucune note exploitable trouvée pour cette réunion.</div>`;
+  if (!syncResult) {
+    bridge.updatePostMeetingSyncModal({ status: 'error', errorMessage: 'Aucune note exploitable trouvée pour cette réunion.' });
     return;
   }
 
-  const resThreads = Array.isArray(syncResult.resolvedThreads) ? syncResult.resolvedThreads : [];
-  const valDecisions = Array.isArray(syncResult.validatedDecisions) ? syncResult.validatedDecisions : [];
-  const newFacts = Array.isArray(syncResult.newFacts) ? syncResult.newFacts : [];
-  const newTasks = Array.isArray(syncResult.newTasks) ? syncResult.newTasks : [];
+  resThreads = Array.isArray(syncResult.resolvedThreads) ? syncResult.resolvedThreads : [];
+  valDecisions = Array.isArray(syncResult.validatedDecisions) ? syncResult.validatedDecisions : [];
+  newFacts = Array.isArray(syncResult.newFacts) ? syncResult.newFacts : [];
+  newTasks = Array.isArray(syncResult.newTasks) ? syncResult.newTasks : [];
 
-  const notesListHtml = linkedData.notes.length > 0
-    ? `<div style="font-size:0.75rem; color:var(--text-muted); display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
-        <span style="font-weight:600;">${escH(t('workstream.linkedNotesLabel') || 'Notes liées')} :</span>
-        ${linkedData.notes.map(n => `<span style="color:var(--accent); font-weight:500; display:inline-flex; align-items:center; gap:3px;">${getWsIcon('link', 11)} ${escH(n.title || n.path)}</span>`).join(', ')}
-      </div>`
-    : '';
-
-  bodyEl.innerHTML = `
-    <div style="font-size:0.83rem; color:var(--text-muted); line-height:1.4;">
-      Voici les ajustements proposés par l'IA d'après les notes de la réunion <strong>"${escH(liveEvt.title || 'Réunion')}"</strong> :
-    </div>
-    ${notesListHtml}
-
-    ${resThreads.length > 0 ? `
-      <div style="display:flex; flex-direction:column; gap:4px; margin-top:4px;">
-        <div style="font-size:0.78rem; font-weight:700; color:#10b981; display:flex; align-items:center; gap:5px;">${getWsIcon('checkSquare', 14)} Clôturer les questions résolues :</div>
-        ${resThreads.map((t, idx) => `
-          <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; color:var(--text); cursor:pointer;">
-            <input type="checkbox" id="chk-sync-thread-${idx}" name="chk-sync-thread-${idx}" checked class="chk-sync-thread" data-index="${idx}" title="${escA(t)}">
-            <span>${escH(t)}</span>
-          </label>
-        `).join('')}
-      </div>
-    ` : ''}
-
-    ${valDecisions.length > 0 ? `
-      <div style="display:flex; flex-direction:column; gap:4px; margin-top:4px;">
-        <div style="font-size:0.78rem; font-weight:700; color:var(--accent); display:flex; align-items:center; gap:5px;">${getWsIcon('decision', 14)} Valider les décisions actées (Passer en active) :</div>
-        ${valDecisions.map((d, idx) => `
-          <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; color:var(--text); cursor:pointer;">
-            <input type="checkbox" id="chk-sync-decision-${idx}" name="chk-sync-decision-${idx}" checked class="chk-sync-decision" data-index="${idx}" title="${escA(d)}">
-            <span>${escH(d)}</span>
-          </label>
-        `).join('')}
-      </div>
-    ` : ''}
-
-    ${newFacts.length > 0 ? `
-      <div style="display:flex; flex-direction:column; gap:4px; margin-top:4px;">
-        <div style="font-size:0.78rem; font-weight:700; color:var(--text); display:flex; align-items:center; gap:5px;">${getWsIcon('pin', 14)} Nouveaux faits marquants à ajouter :</div>
-        ${newFacts.map((f, idx) => `
-          <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; color:var(--text); cursor:pointer;">
-            <input type="checkbox" id="chk-sync-fact-${idx}" name="chk-sync-fact-${idx}" checked class="chk-sync-fact" data-index="${idx}" title="${escA(f)}">
-            <span>${escH(f)}</span>
-          </label>
-        `).join('')}
-      </div>
-    ` : ''}
-
-    ${newTasks.length > 0 ? `
-      <div style="display:flex; flex-direction:column; gap:4px; margin-top:4px;">
-        <div style="font-size:0.78rem; font-weight:700; color:#f59e0b; display:flex; align-items:center; gap:5px;">${getWsIcon('checkSquare', 14)} Nouvelles tâches à créer :</div>
-        ${newTasks.map((t, idx) => `
-          <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; color:var(--text); cursor:pointer;">
-            <input type="checkbox" id="chk-sync-task-${idx}" name="chk-sync-task-${idx}" checked class="chk-sync-task" data-index="${idx}" title="${escA(typeof t === 'string' ? t : t.title)}">
-            <span>${escH(typeof t === 'string' ? t : t.title)} ${t.assignee ? `(${escH(t.assignee)})` : ''}</span>
-          </label>
-        `).join('')}
-      </div>
-    ` : ''}
-  `;
-
-  overlay.querySelector('#btn-apply-post-sync')?.addEventListener('click', async () => {
-    try {
-      const memory = (typeof getMajorTopicMemory === 'function') ? await getMajorTopicMemory(topicName, { skipAutoArchive: true }) : null;
-      if (memory) {
-        // Apply checked threads removal
-        const checkedThreads = Array.from(overlay.querySelectorAll('.chk-sync-thread:checked')).map(el => resThreads[parseInt(el.getAttribute('data-index'), 10)]);
-        if (checkedThreads.length > 0 && Array.isArray(memory.openThreads)) {
-          memory.openThreads = memory.openThreads.filter(t => !checkedThreads.some(ct => String(t).toLowerCase().includes(String(ct).toLowerCase()) || String(ct).toLowerCase().includes(String(t).toLowerCase())));
-        }
-
-        // Apply checked decisions promotion
-        const checkedDecisions = Array.from(overlay.querySelectorAll('.chk-sync-decision:checked')).map(el => valDecisions[parseInt(el.getAttribute('data-index'), 10)]);
-        if (checkedDecisions.length > 0 && Array.isArray(memory.decisions)) {
-          memory.decisions = memory.decisions.map(d => {
-            if (checkedDecisions.some(cd => String(d.text).toLowerCase().includes(String(cd).toLowerCase()))) {
-              return { ...d, status: 'active' };
-            }
-            return d;
-          });
-        }
-
-        // Apply new facts
-        const checkedFacts = Array.from(overlay.querySelectorAll('.chk-sync-fact:checked')).map(el => newFacts[parseInt(el.getAttribute('data-index'), 10)]);
-        if (checkedFacts.length > 0) {
-          memory.keyFacts = [...(memory.keyFacts || []), ...checkedFacts];
-        }
-
-        if (typeof saveMajorTopicMemory === 'function') {
-          await saveMajorTopicMemory(topicName, memory);
-        }
-
-        // Apply new tasks to todosManifest
-        const checkedTasks = Array.from(overlay.querySelectorAll('.chk-sync-task:checked')).map(el => newTasks[parseInt(el.getAttribute('data-index'), 10)]);
-        if (checkedTasks.length > 0 && typeof todosManifest !== 'undefined') {
-          checkedTasks.forEach(taskObj => {
-            const taskTitle = typeof taskObj === 'string' ? taskObj : taskObj.title;
-            const newTodo = {
-              id: 'todo-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-              title: taskTitle,
-              completed: false,
-              workstream: topicName,
-              major_topic_tags: [topicName],
-              owner: taskObj.assignee || '',
-              dueDate: taskObj.dueDate || ''
-            };
-            todosManifest.push(newTodo);
-          });
-          if (typeof saveTodos === 'function') saveTodos();
-        }
-
-        toast(t('workstream.syncSuccessToast') || 'Mémoire du workstream mise à jour avec succès !');
-        closeModal();
-
-        const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-        if (c) renderRegisterView(c);
-      }
-    } catch (e) {
-      toast(`Erreur synchronisation : ${e.message || e}`, true);
+  bridge.updatePostMeetingSyncModal({
+    status: 'ready',
+    data: {
+      meetingTitle: liveEvt.title || 'Réunion',
+      linkedNotes: (linkedData.notes || []).map(n => ({ title: n.title || n.path, path: n.path })),
+      resolvedThreads: resThreads,
+      validatedDecisions: valDecisions,
+      newFacts,
+      newTasks: newTasks.map(tk => (typeof tk === 'string' ? { title: tk } : { title: tk.title, assignee: tk.assignee, dueDate: tk.dueDate }))
     }
   });
 }
@@ -12618,148 +7645,6 @@ async function persistKanbanDecisionStatus(dec, decIdOrText, newStatus) {
   }
 }
 window.persistKanbanDecisionStatus = persistKanbanDecisionStatus;
-
-function renderDecisionKanbanView(target, groupedProjectDecs) {
-  const board = document.createElement('div');
-  board.className = 'decision-kanban-board';
-  board.style.cssText = 'display:flex; gap:1rem; overflow-x:auto; padding-bottom:0.5rem; width:100%; height:100%; min-height:0;';
-
-  const columns = [
-    { key: 'proposed', title: `${getWsIcon('clock', 13)} ${t('team.statusProposed') || 'Proposées / À prendre'}`, items: groupedProjectDecs.filter(d => d.status === 'proposed'), color: '#f59e0b' },
-    { key: 'active', title: `${getWsIcon('check', 13)} ${t('team.statusActive') || 'Actives'}`, items: groupedProjectDecs.filter(d => d.status === 'active'), color: '#10b981' },
-    { key: 'superseded', title: `${getWsIcon('undo', 13)} ${t('team.statusSuperseded') || 'Remplacées'}`, items: groupedProjectDecs.filter(d => d.status === 'superseded'), color: 'var(--text-muted)' }
-  ];
-
-  columns.forEach(col => {
-    const colEl = document.createElement('div');
-    colEl.className = 'decision-kanban-column';
-    colEl.style.cssText = 'flex:1; min-width:260px; background:rgba(0,0,0,0.12); border-radius:10px; padding:0.75rem; border:1px solid var(--card-border); display:flex; flex-direction:column; gap:0.75rem; transition:all 0.2s ease;';
-
-    const header = document.createElement('div');
-    header.style.cssText = 'font-weight:700; font-size:0.9rem; color:var(--text); display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--card-border); padding-bottom:0.4rem; flex-shrink:0;';
-    header.innerHTML = `<span style="display:inline-flex; align-items:center; gap:5px;">${col.title}</span> <span style="font-size:0.75rem; opacity:0.8; background:rgba(255,255,255,0.1); padding:1px 6px; border-radius:10px;">${col.items.length}</span>`;
-    colEl.appendChild(header);
-
-    const cardsContainer = document.createElement('div');
-    cardsContainer.className = 'decision-kanban-dropzone';
-    cardsContainer.style.cssText = 'display:flex; flex-direction:column; gap:0.6rem; flex:1; overflow-y:auto; min-height:100px; padding:2px;';
-
-    cardsContainer.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'move';
-      colEl.classList.add('drag-over');
-    });
-
-    cardsContainer.addEventListener('dragleave', (e) => {
-      if (!colEl.contains(e.relatedTarget)) {
-        colEl.classList.remove('drag-over');
-      }
-    });
-
-    cardsContainer.addEventListener('drop', (e) => {
-      e.preventDefault();
-      colEl.classList.remove('drag-over');
-      const decIdOrText = e.dataTransfer.getData('text/plain');
-      if (decIdOrText) {
-        const dec = groupedProjectDecs.find(d => (d.id && d.id === decIdOrText) || d.text === decIdOrText);
-        persistKanbanDecisionStatus(dec, decIdOrText, col.key);
-      }
-    });
-
-    if (col.items.length === 0) {
-      cardsContainer.innerHTML = `<div style="font-size:0.8rem; color:var(--text-muted); font-style:italic; padding:1.5rem 0; text-align:center;">${escH(t('team.noDecisionsProject') || 'Aucune décision')}</div>`;
-    } else {
-      col.items.forEach(d => {
-        const itemCard = document.createElement('div');
-        itemCard.className = 'decision-kanban-card';
-        itemCard.draggable = true;
-        itemCard.style.cssText = `background:var(--card-bg); border-radius:8px; padding:0.75rem; border-left:4px solid ${col.color}; font-size:0.85rem; font-weight:600; color:var(--text); cursor:grab; ${d.status === 'superseded' ? 'text-decoration:line-through; opacity:0.8;' : ''}`;
-        itemCard.setAttribute('title', t('team.dragToChangeStatus') || 'Glisser-déposer pour changer le statut, double-cliquer pour modifier');
-        
-        itemCard.addEventListener('dragstart', (e) => {
-          e.dataTransfer.setData('text/plain', d.id || d.text);
-          e.dataTransfer.effectAllowed = 'move';
-          itemCard.style.opacity = '0.4';
-        });
-
-        itemCard.addEventListener('dragend', () => {
-          itemCard.style.opacity = '1';
-        });
-
-        itemCard.addEventListener('dblclick', (e) => {
-          e.stopPropagation();
-          openEditDecisionModal(d);
-        });
-
-        const noteDisplay = d.noteTitle ? `<span style="color:var(--accent); font-weight:500; cursor:pointer; display:inline-flex; align-items:center; gap:3px;" onclick="event.stopPropagation(); if (typeof openDecisionNoteOverlay==='function') openDecisionNoteOverlay('${escA(d.notePath)}'); else if (typeof openNoteOverlay==='function') openNoteOverlay('${escA(d.notePath)}');" title="${escA(t('editor.openNoteTitleTooltip', { title: d.noteTitle }))}">${getWsIcon('link', 12)} ${escH(d.noteTitle)}</span>` : '';
-        const impactBadge = d.impact === 'high' ? `<span class="pill-impact-high" style="font-size:0.68rem; padding:1px 5px; border-radius:4px; display:inline-flex; align-items:center; gap:3px;"><span style="width:5px; height:5px; border-radius:50%; background:#ef4444;"></span> High</span>` : '';
-        const mgrBadge = d.authority === 'manager' ? `<span class="pill-authority-manager" style="font-size:0.68rem; padding:1px 5px; border-radius:4px; display:inline-flex; align-items:center; gap:3px;">${getWsIcon('briefcase', 11)} Manager</span>` : '';
-
-        itemCard.innerHTML = `
-          <div>${escH(d.text)}</div>
-          <div style="font-size:0.72rem; color:var(--text-muted); margin-top:0.35rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;">
-            <span style="display:inline-flex; align-items:center; gap:3px;">${getWsIcon('calendar', 11)} ${escH(d.date || '')}</span>
-            <div style="display:flex; align-items:center; gap:4px;">
-              ${impactBadge}
-              ${mgrBadge}
-            </div>
-          </div>
-          ${noteDisplay ? `<div style="font-size:0.72rem; margin-top:0.3rem;">${noteDisplay}</div>` : ''}
-        `;
-        cardsContainer.appendChild(itemCard);
-      });
-    }
-
-    colEl.appendChild(cardsContainer);
-    board.appendChild(colEl);
-  });
-
-  target.appendChild(board);
-}
-
-function renderDecisionAnalyticsView(target, decisionSource) {
-  const activeCount = decisionSource.filter(d => d.status === 'active').length;
-  const proposedCount = decisionSource.filter(d => d.status === 'proposed').length;
-  const supersededCount = decisionSource.filter(d => d.status === 'superseded').length;
-  const managerCount = decisionSource.filter(d => d.authority === 'manager').length;
-
-  const dashboard = document.createElement('div');
-  dashboard.style.cssText = 'display:flex; flex-direction:column; gap:1.25rem; width:100%;';
-
-  const grid = document.createElement('div');
-  grid.className = 'decision-analytics-grid';
-  grid.style.cssText = 'display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:1rem;';
-
-  const createKpiCard = (icon, title, value, color) => `
-    <div class="analytics-kpi-card" style="background:var(--card-bg); border:1px solid var(--card-border); border-radius:12px; padding:1.1rem; text-align:center;">
-      <div style="font-size:1.8rem; margin-bottom:0.2rem;">${icon}</div>
-      <div style="font-size:1.6rem; font-weight:800; color:${color};">${value}</div>
-      <div style="font-size:0.8rem; color:var(--text-muted); font-weight:600; margin-top:0.2rem;">${escH(title)}</div>
-    </div>
-  `;
-
-  grid.innerHTML = `
-    ${createKpiCard(getWsIcon('check', 24), t('team.kpiActiveDecisions') || 'Active Decisions', activeCount, '#10b981')}
-    ${createKpiCard(getWsIcon('clock', 24), t('team.kpiProposedDecisions') || 'To Decide / Proposed', proposedCount, '#f59e0b')}
-    ${createKpiCard(getWsIcon('undo', 24), t('team.kpiSupersededDecisions') || 'Superseded Decisions', supersededCount, 'var(--text-muted)')}
-    ${createKpiCard(getWsIcon('briefcase', 24), t('team.kpiManagementDecisions') || 'Management Decisions', managerCount, '#818cf8')}
-  `;
-
-  dashboard.appendChild(grid);
-
-  const infoSection = document.createElement('div');
-  infoSection.style.cssText = 'background:var(--card-bg); border:1px solid var(--card-border); border-radius:12px; padding:1.25rem; display:flex; flex-direction:column; gap:0.75rem;';
-  infoSection.innerHTML = `
-    <h4 style="margin:0; font-size:1.05rem; color:var(--text); font-weight:700; display:flex; align-items:center; gap:6px;">${getWsIcon('analytics', 16)} ${escH(t('team.registryHealthIndicators') || 'Registry Health Indicators')}</h4>
-    <div style="font-size:0.88rem; color:var(--text-muted); line-height:1.5;">
-      • <strong>${escH(t('team.stabilityRate') || 'Stability Rate')} :</strong> ${activeCount + supersededCount > 0 ? Math.round((activeCount / (activeCount + supersededCount)) * 100) : 100}% ${escH(t('team.stabilityRateDesc') || 'of recorded decisions remain active.')}<br>
-      • <strong>${escH(t('team.managementCoverage') || 'Management Coverage')} :</strong> ${decisionSource.length > 0 ? Math.round((managerCount / decisionSource.length) * 100) : 0}% ${escH(t('team.managementCoverageDesc') || 'of decisions carry the Management validation badge.')}
-    </div>
-  `;
-  dashboard.appendChild(infoSection);
-
-  target.appendChild(dashboard);
-}
 
 async function createSyncNoteForCollaborator(name) {
   const col = collaboratorsMap[name] || { agenda: [], delegations: [] };

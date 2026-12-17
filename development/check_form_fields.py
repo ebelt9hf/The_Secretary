@@ -17,7 +17,6 @@ def check_form_fields(base_dir=None):
     files_to_check = []
     patterns = [
         os.path.join(base_dir, '*.html'),
-        os.path.join(base_dir, 'templates', '*.html'),
         os.path.join(base_dir, 'js', '*.js'),
         os.path.join(base_dir, 'src', '**', '*.tsx'),
     ]

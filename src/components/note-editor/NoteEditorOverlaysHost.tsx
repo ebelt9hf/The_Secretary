@@ -36,6 +36,8 @@ import {
   PlusIcon,
   TrashIcon,
 } from '../ui/Icons';
+import { ProgressModal } from '../ui/ProgressModal';
+import { SearchableCombobox } from '../ui/SearchableCombobox';
 
 function flushSyncCall(fn: () => void): void {
   try {
@@ -471,68 +473,72 @@ function TodoLinkPickerPopup({
       className="todo-link-picker"
       style={{ top: `${picker.top}px`, left: `${picker.left}px` }}
     >
-      <div className="todo-link-picker-filter">
-        <input
-          ref={searchInputRef}
-          id="todo-link-picker-search"
-          name="todo-link-picker-search"
-          type="search"
-          value={filterText}
-          onChange={(e) => setFilterText(e.target.value)}
-          placeholder={t('common.searchTodosPlaceholder', 'Search tasks...')}
-          title={t('common.filterTodoList', 'Filter todo list')}
-        />
-        <label
-          className="todo-link-picker-include"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-          title={t('todo.includeDone', 'Include completed tasks')}
-        >
-          <input
-            type="checkbox"
-            id="todo-link-include-done"
-            name="todo-link-include-done"
-            checked={includeDone}
-            onChange={(e) => setIncludeDone(e.target.checked)}
+      <SearchableCombobox
+        items={filteredTodos}
+        getItemKey={(todo) => todo.id}
+        query={filterText}
+        onQueryChange={setFilterText}
+        inputId="todo-link-picker-search"
+        inputName="todo-link-picker-search"
+        inputType="search"
+        inputRef={searchInputRef}
+        placeholder={t('common.searchTodosPlaceholder', 'Search tasks...')}
+        inputTitle={t('common.filterTodoList', 'Filter todo list')}
+        filterWrapClassName="todo-link-picker-filter"
+        headerExtra={
+          <label
+            className="todo-link-picker-include"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             title={t('todo.includeDone', 'Include completed tasks')}
-          />
-          <span>{t('todo.includeDone', 'Include Done')}</span>
-        </label>
-      </div>
-      <div className="todo-link-picker-list">
-        {filteredTodos.length === 0 ? (
-          <div className="todo-link-picker-empty">
-            {query
-              ? t('common.noMatchingTodos', 'No matching todos')
-              : t('common.noActiveTodosYet', 'No active todos yet')}
-          </div>
-        ) : (
-          filteredTodos.map((todo) => {
-            const displayTitle = (todo.title || t('common.untitled', 'Untitled')).slice(0, 90);
-            const badgeClass = `note-todo-badge p-${(todo.isWip ? 'wip' : todo.priority || 'medium').toLowerCase()}`;
-            return (
-              <div
-                key={todo.id}
-                role="button"
-                tabIndex={0}
-                className="todo-link-picker-item"
-                title={t('common.clickToLinkTodo', `Link todo: ${todo.title || 'Untitled'}`, {
-                  title: todo.title || t('common.untitled', 'Untitled'),
-                })}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  picker.onSelectTodo(todo.rawTodo);
-                  picker.onClose();
-                }}
-              >
-                <span className={badgeClass}>
-                  {todo.isWip ? t('todo.wip', 'WIP') : todo.quadrant}
-                </span>
-                <span className="todo-link-picker-item-text">{displayTitle}</span>
-              </div>
-            );
-          })
-        )}
-      </div>
+          >
+            <input
+              type="checkbox"
+              id="todo-link-include-done"
+              name="todo-link-include-done"
+              checked={includeDone}
+              onChange={(e) => setIncludeDone(e.target.checked)}
+              title={t('todo.includeDone', 'Include completed tasks')}
+            />
+            <span>{t('todo.includeDone', 'Include Done')}</span>
+          </label>
+        }
+        listClassName="todo-link-picker-list"
+        emptyClassName="todo-link-picker-empty"
+        emptyMessage={
+          query
+            ? t('common.noMatchingTodos', 'No matching todos')
+            : t('common.noActiveTodosYet', 'No active todos yet')
+        }
+        onEscape={picker.onClose}
+        onSelect={(todo) => {
+          picker.onSelectTodo(todo.rawTodo);
+          picker.onClose();
+        }}
+        renderItem={(todo, { isActive }) => {
+          const displayTitle = (todo.title || t('common.untitled', 'Untitled')).slice(0, 90);
+          const badgeClass = `note-todo-badge p-${(todo.isWip ? 'wip' : todo.priority || 'medium').toLowerCase()}`;
+          return (
+            <div
+              role="button"
+              tabIndex={0}
+              className={`todo-link-picker-item${isActive ? ' active' : ''}`}
+              title={t('common.clickToLinkTodo', `Link todo: ${todo.title || 'Untitled'}`, {
+                title: todo.title || t('common.untitled', 'Untitled'),
+              })}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                picker.onSelectTodo(todo.rawTodo);
+                picker.onClose();
+              }}
+            >
+              <span className={badgeClass}>
+                {todo.isWip ? t('todo.wip', 'WIP') : todo.quadrant}
+              </span>
+              <span className="todo-link-picker-item-text">{displayTitle}</span>
+            </div>
+          );
+        }}
+      />
     </div>
   );
 }
@@ -880,25 +886,17 @@ export function NoteEditorOverlaysHost(): React.ReactElement {
   return (
     <>
       {progress ? (
-        <div
-          id={progress.id || undefined}
-          className={progress.className}
-          style={{ zIndex: progress.zIndex }}
-        >
-          <div className="dialog-box planner-progress-dialog">
-            <div className="planner-progress-spinner" aria-hidden="true" />
-            <div className="planner-progress-title">{progress.title}</div>
-            {progress.message ? (
-              <div className="planner-progress-message">{progress.message}</div>
-            ) : null}
-            <div className="planner-progress-bar-container">
-              <div
-                className="planner-progress-bar-fill"
-                style={{ width: `${progress.percent}%` }}
-              />
-            </div>
-          </div>
-        </div>
+        <ProgressModal
+          isOpen
+          overlayId={progress.id || undefined}
+          overlayClassName={progress.className}
+          zIndex={progress.zIndex}
+          title={progress.title}
+          message={progress.message}
+          percent={progress.percent}
+          showSpinner
+          showPercent={false}
+        />
       ) : null}
 
       {todoLinkPicker ? <TodoLinkPickerPopup picker={todoLinkPicker} /> : null}

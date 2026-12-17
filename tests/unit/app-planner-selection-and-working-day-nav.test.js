@@ -1,7 +1,11 @@
-import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
+import { act } from 'react';
+import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountPlannerUIForTest } from '../helpers/mount-planner-ui.tsx';
 
 describe('Planner Block Selection, Sidebar State, Working Day Navigation & Past Proposals', () => {
+  let unmountPlanner = null;
+
   beforeAll(() => {
     globalThis.t = (k) => {
       if (k === 'planner.yesterday') return 'Hier';
@@ -38,6 +42,15 @@ describe('Planner Block Selection, Sidebar State, Working Day Navigation & Past 
     globalThis.plannerDisplayDateOverride = null;
     globalThis.showPlannerProposals = false;
     globalThis.setPlannerProposals([]);
+    unmountPlanner = mountPlannerUIForTest();
+  });
+
+  afterEach(() => {
+    if (unmountPlanner) {
+      unmountPlanner();
+      unmountPlanner = null;
+    }
+    vi.useRealTimers();
   });
 
   describe('1. Right Sidebar Collapse State during Block Click/Unclick', () => {
@@ -114,16 +127,17 @@ describe('Planner Block Selection, Sidebar State, Working Day Navigation & Past 
       vi.useFakeTimers();
       vi.setSystemTime(monday);
 
-      globalThis.renderPlanner();
+      act(() => {
+        globalThis.renderPlanner();
+      });
 
       const prevBtn = document.querySelector('.planner-nav-prev-btn');
       expect(prevBtn).toBeTruthy();
       expect(prevBtn.textContent).toContain('Hier');
 
-      const onclickAttr = prevBtn.getAttribute('onclick');
-      expect(onclickAttr).toContain('navigatePlannerWeek(-3)');
-
-      globalThis.navigatePlannerWeek(-3);
+      act(() => {
+        prevBtn.click();
+      });
 
       expect(globalThis.currentPlannerWeekStart.getDay()).toBe(5); // Friday
       expect(globalThis.currentPlannerWeekStart.getDate()).toBe(6);
@@ -176,7 +190,9 @@ describe('Planner Block Selection, Sidebar State, Working Day Navigation & Past 
       globalThis.showPlannerProposals = true;
       globalThis.plannerEvents = [];
 
-      globalThis.renderPlanner();
+      act(() => {
+        globalThis.renderPlanner();
+      });
 
       // The badge count should only count the 1 future proposal, ignoring the past one
       const badge = document.querySelector('.planner-proposals-badge-count');
@@ -215,7 +231,9 @@ describe('Planner Block Selection, Sidebar State, Working Day Navigation & Past 
 
   describe('5. Form Field Accessibility & Form Audit Attributes (id & name)', () => {
     it('ensures planner-view-select has valid id and name attributes', () => {
-      globalThis.renderPlanner();
+      act(() => {
+        globalThis.renderPlanner();
+      });
       const select = document.querySelector('.planner-view-select');
       expect(select).toBeTruthy();
       expect(select.id).toBe('planner-view-select');

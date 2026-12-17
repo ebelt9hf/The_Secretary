@@ -23,11 +23,7 @@ import { resetNotesChromeStore } from '../../src/store/notesChromeStore';
 
 describe('NotesChrome React Module', () => {
   beforeEach(() => {
-    document.body.innerHTML = `
-      <div id="notes-workstream-bar"><div id="notes-workstream-bar-inner"></div></div>
-      <div id="notes-breadcrumb-bar"></div>
-      <div id="notes-scroll-hud" class="notes-scroll-hud" style="display:none"></div>
-    `;
+    document.body.innerHTML = '';
     resetNotesChromeStore();
     window.t = (key: string, varsOrFallback?: Record<string, string | number> | string) => {
       if (typeof varsOrFallback === 'string') return varsOrFallback;
@@ -48,6 +44,7 @@ describe('NotesChrome React Module', () => {
     delete window.showBreadcrumbDropdown;
     delete window.renderNotesWorkstreamBar;
     delete window.renderNotesBreadcrumbBar;
+    delete window.scrollToTodayNotes;
     delete window.t;
     document.body.innerHTML = '';
   });
@@ -85,7 +82,9 @@ describe('NotesChrome React Module', () => {
 
   it('renders Breadcrumb items and Scroll HUD state via bridge', () => {
     const showBreadcrumbDropdown = vi.fn();
+    const scrollToTodayNotes = vi.fn();
     window.showBreadcrumbDropdown = showBreadcrumbDropdown;
+    window.scrollToTodayNotes = scrollToTodayNotes;
 
     render(<NotesChrome />);
 
@@ -120,10 +119,17 @@ describe('NotesChrome React Module', () => {
     );
 
     const hud = document.getElementById('notes-scroll-hud');
+    const hudBtn = hud?.querySelector('button.notes-scroll-hud-btn') as HTMLButtonElement | null;
     expect(hud?.classList.contains('visible')).toBe(true);
     expect(hud?.style.display).toBe('inline-flex');
     expect(hud?.style.top).toBe('142px');
+    expect(hudBtn).not.toBeNull();
+    expect(hudBtn?.title).toBe('Current timeline position. Click to jump to today.');
+    expect(hudBtn?.title).not.toBe(hudBtn?.textContent?.trim());
     expect(document.getElementById('notes-scroll-hud-label')?.textContent).toBe('Dec 2026');
     expect(document.getElementById('notes-scroll-hud-today')?.style.display).toBe('inline-flex');
+
+    fireEvent.click(hudBtn!);
+    expect(scrollToTodayNotes).toHaveBeenCalledTimes(1);
   });
 });

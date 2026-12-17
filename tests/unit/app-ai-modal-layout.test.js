@@ -1,13 +1,17 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
+import { act } from 'react';
+import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountChatPanelForTest } from '../helpers/mount-chat-panel.tsx';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 describe('AI Modal Layout & Left Bar Hidden When Not Setup', () => {
+  let unmountChatPanel = null;
+
   beforeAll(() => {
     globalThis.t = (key) => key;
     globalThis.escH = (s) => String(s || '');
@@ -46,6 +50,14 @@ describe('AI Modal Layout & Left Bar Hidden When Not Setup', () => {
     window.AppBridge = { isElectron: false };
     window.innerWidth = 1440;
     window.innerHeight = 900;
+    unmountChatPanel = mountChatPanelForTest();
+  });
+
+  afterEach(() => {
+    if (unmountChatPanel) {
+      unmountChatPanel();
+      unmountChatPanel = null;
+    }
   });
 
   it('hides left history sidebar when AI is not setup and renders onboarding notice', () => {
@@ -54,7 +66,9 @@ describe('AI Modal Layout & Left Bar Hidden When Not Setup', () => {
       isSetup: () => false
     };
 
-    toggleFloatingChat();
+    act(() => {
+      toggleFloatingChat();
+    });
 
     const el = document.getElementById('floating-secretary-chat');
     expect(el.classList.contains('is-open')).toBe(true);
@@ -71,7 +85,9 @@ describe('AI Modal Layout & Left Bar Hidden When Not Setup', () => {
       isSetup: () => true
     };
 
-    toggleFloatingChat();
+    act(() => {
+      toggleFloatingChat();
+    });
 
     const el = document.getElementById('floating-secretary-chat');
     expect(el.classList.contains('is-open')).toBe(true);
@@ -93,7 +109,9 @@ describe('AI Modal Layout & Left Bar Hidden When Not Setup', () => {
     el.style.width = '';
     el.style.height = '';
 
-    toggleFloatingChat();
+    act(() => {
+      toggleFloatingChat();
+    });
 
     const w = parseInt(el.style.width, 10);
     const h = parseInt(el.style.height, 10);

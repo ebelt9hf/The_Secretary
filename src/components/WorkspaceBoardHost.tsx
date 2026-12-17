@@ -1,6 +1,5 @@
-import React, { useLayoutEffect } from 'react';
+import React, { useCallback, useLayoutEffect } from 'react';
 import { flushSync } from 'react-dom';
-import { PortalSlot } from './PortalSlot';
 import { NotesBoardView } from './board/NotesBoardView';
 import { TodosBoardView } from './board/TodosBoardView';
 import type {
@@ -84,11 +83,20 @@ export function WorkspaceBoardHost(): React.ReactElement {
     };
   }, []);
 
+  const initBoardHost = useCallback((el: HTMLDivElement | null) => {
+    if (!el || el.dataset.reactBoardHostInit) return;
+    el.dataset.reactBoardHostInit = '1';
+    el.style.display = 'flex';
+    el.style.flexDirection = 'column';
+    el.style.gap = '.6rem';
+    el.style.padding = '1rem';
+    el.style.width = '100%';
+  }, []);
+
   return (
-    <PortalSlot targetId="swimlane-board" clearOnMount>
-      <>
-        <div
-          id="notes-board-slot"
+    <div id="swimlane-board" ref={initBoardHost}>
+      <div
+        id="notes-board-slot"
           data-react-workspace-board="true"
           data-board-slot="notes"
           data-active={mode === 'notes' ? 'true' : 'false'}
@@ -113,9 +121,8 @@ export function WorkspaceBoardHost(): React.ReactElement {
             width: '100%',
           }}
         >
-          {boardState.todosBoard ? <TodosBoardView state={boardState.todosBoard} /> : null}
-        </div>
-      </>
-    </PortalSlot>
+        {boardState.todosBoard ? <TodosBoardView state={boardState.todosBoard} /> : null}
+      </div>
+    </div>
   );
 }

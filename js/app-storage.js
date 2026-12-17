@@ -51,15 +51,27 @@ const StorageAPI = {
     };
   },
 
+  _emitEvent(eventName, payload) {
+    const bus =
+      (typeof window !== 'undefined' && window.__secretaryEventBus) ||
+      (typeof globalThis !== 'undefined' && globalThis.__secretaryEventBus);
+    if (bus && typeof bus.emit === 'function') {
+      bus.emit(eventName, payload);
+      return true;
+    }
+    return false;
+  },
+
   setConnectorStatus(status, error = null) {
     this._connectorStatus.status = status;
     this._connectorStatus.error = error;
     if (status === 'synced') {
       this._connectorStatus.lastSyncTime = Date.now();
     }
-    if (typeof window !== 'undefined' && typeof window.updateCloudSyncUI === 'function') {
-      window.updateCloudSyncUI(this.getConnectorStatus());
-    }
+    this._emitEvent('sync:status', {
+      status: this.getConnectorStatus(),
+      source: 'storage'
+    });
   },
 
   classifyConnectorError(err) {
@@ -100,9 +112,12 @@ const StorageAPI = {
       const msg = typeof t === 'function'
         ? t('sync.criticalLocalStorageError')
         : 'CRITICAL STORAGE ERROR: Browser local storage (IndexedDB) failed. Your changes cannot be preserved locally and will be lost!';
-      if (typeof window.toast === 'function') {
-        window.toast(msg, 12000, 'error');
-      } else if (typeof alert === 'function') {
+      const emitted = this._emitEvent('app:toast', {
+        message: msg,
+        type: 'error',
+        duration: 12000
+      });
+      if (!emitted && typeof alert === 'function') {
         alert(msg);
       }
     }
@@ -124,9 +139,11 @@ const StorageAPI = {
       userMsg = typeof t === 'function' ? t('sync.errorConnectorGeneric') : 'Storage Connector Error: Failed to write changes to storage connector. Changes remain safe in local IndexedDB.';
     }
 
-    if (typeof window !== 'undefined' && typeof window.toast === 'function') {
-      window.toast(userMsg, 8000, type === 'network' ? 'info' : 'error');
-    }
+    this._emitEvent('app:toast', {
+      message: userMsg,
+      type: type === 'network' ? 'info' : 'error',
+      duration: 8000
+    });
   },
 
   // ── Tier 1 (RAM & IndexedDB) Persistence ──
@@ -2435,22 +2452,15 @@ const StorageAPI = {
       }
     }
 
-    // 8. Reset UI to welcome screen
-    if (typeof window !== 'undefined') {
-      const sm = document.getElementById('screen-main');
-      if (sm) sm.classList.remove('active');
-      const sc = document.getElementById('screen-connect');
-      if (sc) {
-        sc.style.display = '';
-        sc.classList.remove('loading');
-      }
-      if (typeof showLandingStep === 'function') {
-        showLandingStep('welcome');
-      }
-      if (typeof updateCloudSyncUI === 'function') {
-        updateCloudSyncUI();
-      }
-    }
+    // 8. Notify UI/lifecycle subscribers to reset to welcome screen
+    this._emitEvent('app:lifecycle', {
+      action: 'workspace-wiped',
+      source: 'storage'
+    });
+    this._emitEvent('sync:status', {
+      status: null,
+      source: 'wipe'
+    });
 
     return true;
   }

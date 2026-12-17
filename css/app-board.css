@@ -1239,8 +1239,7 @@ body[data-theme='dark'] .sl-card-planner-chip-todo {
   z-index: 95;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
+  padding: 0;
   background: color-mix(in srgb, var(--card-bg) 85%, transparent);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -1256,6 +1255,20 @@ body[data-theme='dark'] .sl-card-planner-chip-todo {
   transform: translateX(6px) scale(0.96);
   transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), top 0.08s ease-out;
   user-select: none;
+  cursor: pointer;
+}
+
+.notes-scroll-hud-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  background: transparent;
+  border: none;
+  border-radius: inherit;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
   cursor: pointer;
 }
 

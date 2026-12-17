@@ -27,7 +27,6 @@ import { resetNoteEditorHostStore } from '../../src/store/noteEditorHostStore';
 describe('NoteEditorOverlay React Module', () => {
   beforeEach(() => {
     document.body.innerHTML = `
-      <div id="note-edit-overlay" style="display:none"></div>
       <div id="dr-note-review-editor-container"></div>
       <div id="dr-step5-editor-container"></div>
     `;
@@ -45,6 +44,7 @@ describe('NoteEditorOverlay React Module', () => {
     delete window.bindNoteEditorDomEvents;
     delete window._setupEditorToolbarFocusListeners;
     delete window.closeNoteOverlay;
+    delete window.overlayBackdropClick;
     delete window.toggleMetadataCollapse;
     delete window.enterOverlayEditMode;
     delete window.deleteCurrentNote;
@@ -511,5 +511,40 @@ describe('NoteEditorOverlay React Module', () => {
     });
     expect(row.style.display).toBe('none');
     expect(strip.children.length).toBe(0);
+  });
+
+  it('portals #note-edit-overlay directly to document.body, preserves imperative classes/display across i18n updates, and delegates backdrop clicks', () => {
+    const overlayBackdropClick = vi.fn();
+    window.overlayBackdropClick = overlayBackdropClick;
+
+    render(<NoteEditorOverlay />);
+
+    const backdrop = document.getElementById('note-edit-overlay') as HTMLDivElement;
+    expect(backdrop.parentElement).toBe(document.body);
+    expect(backdrop.getAttribute('role')).toBe('dialog');
+    expect(backdrop.getAttribute('aria-modal')).toBe('true');
+    expect(backdrop.getAttribute('aria-labelledby')).toBe('edit-title');
+    expect(backdrop.style.display).toBe('none');
+    expect(backdrop.classList.contains('note-edit-overlay')).toBe(true);
+
+    // Imperative open state must survive React re-renders
+    backdrop.style.display = 'flex';
+    backdrop.classList.add('active', 'view-mode');
+    act(() => {
+      window.StateBus?.emit?.('i18n:change', { lang: 'fr' });
+    });
+    expect(backdrop.style.display).toBe('flex');
+    expect(backdrop.classList.contains('active')).toBe(true);
+    expect(backdrop.classList.contains('view-mode')).toBe(true);
+
+    // Clicking inside panel does not bubble to backdrop
+    const panel = backdrop.querySelector('.overlay-panel') as HTMLElement;
+    fireEvent.click(panel);
+    expect(overlayBackdropClick).not.toHaveBeenCalled();
+
+    // Clicking directly on backdrop delegates to window.overlayBackdropClick with nativeEvent
+    fireEvent.click(backdrop);
+    expect(overlayBackdropClick).toHaveBeenCalledTimes(1);
+    expect(overlayBackdropClick.mock.calls[0][0]).toBeInstanceOf(MouseEvent);
   });
 });

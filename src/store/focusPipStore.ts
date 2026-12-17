@@ -65,6 +65,15 @@ export function tickFocusPip(): void {
   emit();
 }
 
+export function triggerFocusPipCelebration(): void {
+  state = {
+    ...state,
+    isRunning: false,
+    celebrating: true,
+  };
+  emit();
+}
+
 export function clearFocusPipCelebration(): void {
   if (!state.celebrating) return;
   state = {

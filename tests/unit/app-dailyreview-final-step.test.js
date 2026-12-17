@@ -1,64 +1,34 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { mountDailyReviewForTest } from '../helpers/mount-dailyreview.tsx';
 
+/**
+ * 4-Point Audit:
+ * 1. Protected Behavior:
+ *    - Step 5 autosave never bleeds a Step 4 meeting note title into the daily summary manifest entry.
+ *    - refreshStep5SummariesList() populates todayNotes & React #dr-ai-meeting-summaries-list / #dr-step5-notes-count
+ *      even when Step 4 was skipped, while excluding the daily summary note itself.
+ *    - generateAISummary() does not overwrite a meeting note's mainHTML, and generateNoteSummaries()
+ *      summarizes notes lacking summaries.
+ * 2. Regression Target:
+ *    - Fails if summary title sanitization, todayNotes exclusion, React meeting summary sync,
+ *      or AI note summarization breaks.
+ * 3. Coverage Overlap & Redundancy:
+ *    - Covers Step 5 summary note lifecycle & meeting summaries list; distinct from manual-mode & AI-summary prompt tests.
+ * 4. Production Code Footprint:
+ *    - Zero test-only flags; mounts real React DailyReviewOverlay + NoteEditorOverlay and cleans up in afterEach.
+ */
 describe('Daily Review Final Step (Step 5) Note Editor & Summaries', () => {
   let DailyReviewController;
   let mockLLMService;
   let mockStorageAPI;
   let writtenFiles;
+  let unmountDailyReview;
+  let act;
 
   beforeEach(() => {
     writtenFiles = {};
-    document.body.innerHTML = `
-      <div id="daily-review-overlay" style="display:none;">
-        <div id="dr-header-desc"></div>
-        <div id="dr-step-date-select" style="display:none;"></div>
-        <div id="dr-step-1" style="display:none;"></div>
-        <div id="dr-step-2" style="display:none;"></div>
-        <div id="dr-step-3" style="display:none;">
-          <div id="dr-note-review-editor-container"></div>
-          <div id="dr-note-review-list"></div>
-        </div>
-        <div id="dr-step-ai" style="display:none;">
-          <div id="dr-ai-loading" style="display:none;">
-            <div id="dr-ai-loading-title"></div>
-            <div id="dr-ai-loading-details"></div>
-          </div>
-          <div id="dr-ai-editor">
-            <input type="text" id="dr-ai-summary-title" style="display:none;" />
-            <div id="dr-ai-summary-content"></div>
-            <div id="dr-ai-suggestions-list"></div>
-            <div id="dr-step5-editor-container"></div>
-            <div id="dr-step5-tab-note"></div>
-            <div id="dr-step5-tab-list">
-              <div id="dr-ai-meeting-summaries-list"></div>
-              <span id="dr-step5-notes-count">0</span>
-            </div>
-            <div id="dr-step5-tab-workstreams"></div>
-          </div>
-        </div>
-        <button id="btn-dr-prev"></button>
-        <button id="btn-dr-next"></button>
-      </div>
-      <div id="note-edit-overlay" style="display:none;">
-        <div class="overlay-panel">
-          <div class="overlay-header-container">
-            <span id="edit-meta-title-preview"></span>
-            <button id="overlay-validate-note-btn"></button>
-          </div>
-          <div class="overlay-main-layout">
-            <div id="note-edit">
-              <div id="edit-meta-wrap">
-                <input id="edit-title" />
-              </div>
-              <div id="edit-textarea" contenteditable="true"></div>
-            </div>
-            <div id="overlay-right-panel" class="collapsed"></div>
-          </div>
-        </div>
-      </div>
-    `;
 
     global.t = (key, params) => {
       if (key === 'notes.dailySummary') return 'Résumé quotidien';
@@ -88,6 +58,10 @@ describe('Daily Review Final Step (Step 5) Note Editor & Summaries', () => {
         summary: ''
       };
     };
+
+    const mounted = mountDailyReviewForTest({ withNoteEditor: true });
+    act = mounted.act;
+    unmountDailyReview = mounted.unmount;
 
     global.manifest = [
       {
@@ -172,8 +146,37 @@ describe('Daily Review Final Step (Step 5) Note Editor & Summaries', () => {
     );
   });
 
+  afterEach(() => {
+    unmountDailyReview?.();
+    unmountDailyReview = null;
+    vi.restoreAllMocks();
+    delete global.DailyReviewController;
+    delete global.currentNote;
+    delete global.AIChatController;
+    delete global.openNoteOverlay;
+    delete global.t;
+    delete global.toast;
+    delete global.mdToPreviewHTML;
+    delete global.escH;
+    delete global.escA;
+    delete global.jq;
+    delete global.settings;
+    delete global.getAppLanguage;
+    delete global.getAppLocale;
+    delete global.saveManifest;
+    delete global.rebuildIndexHTML;
+    delete global.normalizeLanguageCode;
+    delete global.formatLocalDateValue;
+    delete global.parseLocalDateValue;
+    delete global.getDefaultNoteTemplateHTML;
+    delete global.parseNoteHTML;
+    delete global.manifest;
+    delete global.plannerEvents;
+    delete global.StorageAPI;
+    delete global.LLMService;
+  });
+
   it('does NOT save meeting title as daily summary title when autosaveAISummaryNote runs with currentNote being a meeting', async () => {
-    // Current note is Meeting 2 from Step 4
     global.currentNote = {
       id: 'note-meeting-2',
       path: 'notes/meeting-2.html',
@@ -186,7 +189,7 @@ describe('Daily Review Final Step (Step 5) Note Editor & Summaries', () => {
     DailyReviewController.todayNotes = global.manifest.slice();
 
     const titleInput = document.getElementById('dr-ai-summary-title');
-    titleInput.value = ''; // cleared on start
+    titleInput.value = '';
 
     const editArea = document.getElementById('edit-textarea');
     editArea.innerHTML = '<p>Daily summary content</p>';
@@ -195,33 +198,34 @@ describe('Daily Review Final Step (Step 5) Note Editor & Summaries', () => {
 
     const summaryPath = 'notes/daily-summary-2026-09-07.html';
     const summaryManifest = global.manifest.find(m => m.path === summaryPath);
-    expect(summaryManifest).toBeDefined();
-    // Must NOT be the meeting title!
+    expect(summaryManifest).not.toBeUndefined();
     expect(summaryManifest.title).not.toBe('1:1 with Alice');
     expect(summaryManifest.title).toContain('Résumé quotidien');
   });
 
-  it('populates todayNotes in Step 5 even if Step 4 was skipped or empty', async () => {
+  it('populates todayNotes and renders React meeting summary cards in Step 5 even if Step 4 was skipped', async () => {
     DailyReviewController.reviewDateValue = '2026-09-07';
     DailyReviewController.reviewDate = new Date('2026-09-07T00:00:00');
-    DailyReviewController.todayNotes = []; // Step 4 not loaded
+    DailyReviewController.todayNotes = [];
 
-    // Should collect today's notes via collectTodayNotes
     const collected = DailyReviewController.collectTodayNotes('2026-09-07');
     expect(collected.length).toBe(2);
     expect(collected.map(n => n.id)).toEqual(['note-meeting-1', 'note-meeting-2']);
 
-    // When refreshing meeting summaries list in Step 5:
-    await DailyReviewController.refreshStep5SummariesList();
+    await act(async () => {
+      await DailyReviewController.refreshStep5SummariesList();
+    });
+
     const countBadge = document.getElementById('dr-step5-notes-count');
     expect(countBadge.textContent).toBe('2');
 
     const cards = document.querySelectorAll('.dr-meeting-summary-card');
     expect(cards.length).toBe(2);
+    expect(cards[0].textContent).toContain('Morning Standup');
+    expect(cards[1].textContent).toContain('1:1 with Alice');
   });
 
-  it('does not include the daily summary note itself in todayNotes or meeting summaries list', async () => {
-    // Add daily summary note to manifest
+  it('does not include the daily summary note itself in todayNotes or meeting summaries list', () => {
     global.manifest.push({
       id: 'summary-2026-09-07',
       path: 'notes/daily-summary-2026-09-07.html',
@@ -252,11 +256,11 @@ describe('Daily Review Final Step (Step 5) Note Editor & Summaries', () => {
       { id: 'note-meeting-2', title: 'Meeting 2', summary: '<p>Summary 2</p>' }
     ];
 
-    await DailyReviewController.generateAISummary();
+    await act(async () => {
+      await DailyReviewController.generateAISummary();
+    });
 
-    // Meeting note object should NOT have been overwritten with the AI summary
     expect(meetingNote.mainHTML).toBe('<p>Original meeting content</p>');
-    // And currentNote should now be pointing to the daily summary note
     expect(global.currentNote.id).toBe('summary-2026-09-07');
   });
 
@@ -264,7 +268,6 @@ describe('Daily Review Final Step (Step 5) Note Editor & Summaries', () => {
     DailyReviewController.reviewDateValue = '2026-09-07';
     DailyReviewController.reviewDate = new Date('2026-09-07T00:00:00');
 
-    // Two notes without AI summaries
     const notes = [
       { id: 'n1', path: 'notes/n1.html', title: 'N1', summary: '' },
       { id: 'n2', path: 'notes/n2.html', title: 'N2', summary: '' }
@@ -281,7 +284,7 @@ describe('Daily Review Final Step (Step 5) Note Editor & Summaries', () => {
 
     await DailyReviewController.generateNoteSummaries();
 
-    expect(global.AIChatController.generateNoteSummaries).toHaveBeenCalled();
+    expect(global.AIChatController.generateNoteSummaries).toHaveBeenCalledTimes(1);
     const passedNotes = global.AIChatController.generateNoteSummaries.mock.calls[0][0];
     expect(passedNotes.length).toBe(2);
     expect(notes[0].summary).toBe('<p>AI Summary for N1</p>');

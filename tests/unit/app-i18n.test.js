@@ -1,9 +1,33 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
+/**
+ * Unit Tests: Internationalization Engine (js/app-i18n.js)
+ *
+ * 4-Point Audit:
+ * 1. Protected Behavior:
+ *    - Translates keys (`t`), pluralizes nouns (`word`), normalizes language codes, and exposes all 15 supported languages via `getSupportedLanguages()`.
+ *    - `applyLocalizedUI()` sets `document.documentElement.lang` and emits `'i18n:change'` (StateBus) and `'settings:changed'` (eventBus) without DOM-rewriting helpers.
+ *    - `setAppLanguage()` normalizes the target language, updates settings/appLanguage, and triggers `applyLocalizedUI()`.
+ * 2. Regression Target:
+ *    - Fails if translation lookup, language list metadata, `document.documentElement.lang` sync, or StateBus/eventBus notifications break, or if removed DOM-mutators (`setElementHTML`, `syncLanguageSelector`, `initLocalizedHoverObserver`) reappear.
+ * 3. Coverage Overlap & Redundancy:
+ *    - Covers the classic engine contract in `js/app-i18n.js`; React `useI18n()` / `StateBus` subscription is covered in `react-bridge.test.tsx`.
+ * 4. Production Code Footprint:
+ *    - Zero test-only helpers or flags in production code; restores globals/mocks in `afterEach`.
+ */
 describe('Internationalization Engine (app-i18n.js)', () => {
   beforeAll(() => {
     loadScriptsIntoGlobal(['js/app-utils.js', 'js/translations.js', 'js/app-i18n.js']);
+  });
+
+  afterEach(() => {
+    delete window.StateBus;
+    delete window.__secretaryEventBus;
+    delete globalThis.settings;
+    delete globalThis.appLanguage;
+    document.documentElement.removeAttribute('lang');
+    vi.restoreAllMocks();
   });
 
   describe('setNestedValue & getNestedValue', () => {
@@ -48,8 +72,7 @@ describe('Internationalization Engine (app-i18n.js)', () => {
 
   describe('t() translation lookup', () => {
     it('translates known keys in English', () => {
-      expect(t('common.save')).toBeTruthy();
-      expect(typeof t('common.save')).toBe('string');
+      expect(t('common.save')).toBe('Save');
     });
 
     it('supports fallback parameter', () => {
@@ -65,10 +88,40 @@ describe('Internationalization Engine (app-i18n.js)', () => {
 
   describe('word() noun pluralization', () => {
     it('pluralizes nouns based on count', () => {
-      const singular = word('task', 1);
-      const plural = word('task', 2);
-      expect(singular).toBeDefined();
-      expect(plural).toBeDefined();
+      expect(word('task', 1)).toBe('task');
+      expect(word('task', 2)).toBe('tasks');
+    });
+  });
+
+  describe('getSupportedLanguages() & reactive applyLocalizedUI()', () => {
+    it('returns all 15 supported languages with native labels', () => {
+      const languages = window.getSupportedLanguages();
+      expect(languages).toHaveLength(15);
+      expect(languages.map(l => l.code)).toEqual([
+        'en', 'de', 'fr', 'es', 'it', 'pt', 'nl', 'pl', 'ru', 'uk', 'sv', 'tr', 'cs', 'ro', 'hu',
+      ]);
+      expect(languages.find(l => l.code === 'fr')).toEqual({ code: 'fr', label: 'Français' });
+    });
+
+    it('sets document.documentElement.lang and emits StateBus and eventBus events in setAppLanguage()', () => {
+      const stateEmitSpy = vi.fn();
+      const eventEmitSpy = vi.fn();
+      window.StateBus = { on: vi.fn(), emit: stateEmitSpy };
+      window.__secretaryEventBus = { emit: eventEmitSpy };
+      globalThis.settings = { language: 'en' };
+
+      const normalized = setAppLanguage('FR-ca', { persist: false });
+      expect(normalized).toBe('fr');
+      expect(globalThis.settings.language).toBe('fr');
+      expect(document.documentElement.lang).toBe('fr');
+      expect(stateEmitSpy).toHaveBeenCalledWith('i18n:change', { lang: 'fr' });
+      expect(eventEmitSpy).toHaveBeenCalledWith('settings:changed', { key: 'language', value: 'fr' });
+    });
+
+    it('omits legacy DOM-rewriting helpers from app-i18n global exports', () => {
+      expect(typeof globalThis.setElementHTML).toBe('undefined');
+      expect(typeof globalThis.syncLanguageSelector).toBe('undefined');
+      expect(typeof globalThis.initLocalizedHoverObserver).toBe('undefined');
     });
   });
 });

@@ -1,12 +1,18 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { fireEvent } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
 import { readScriptWithCompanions } from '../helpers/load-globals.js';
+import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
+import { mountCollabOverlaysForTest } from '../helpers/mount-collab-overlays.tsx';
 
 describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
+  let unmountDialogs;
+
   beforeEach(() => {
     document.body.innerHTML = '';
     vi.restoreAllMocks();
+    unmountDialogs = mountPlannerDialogsForTest();
 
     window.t = (key, params) => {
       if (params && params.count !== undefined) {
@@ -132,6 +138,11 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
     return exports;
   }
 
+  afterEach(() => {
+    unmountDialogs?.();
+    unmountDialogs = null;
+  });
+
   it('verifies single bloc edit preserves recurrenceId and synchronizes note tags without scope dialog', () => {
     const { syncPlannerEventTagsToLinkedNote } = loadPlannerModule();
 
@@ -244,19 +255,19 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
 
     // Verify badges in evt-drift-schedule card
     const scheduleCard = modal.querySelector('.planner-series-session-card[data-event-id="evt-drift-schedule"]');
-    expect(scheduleCard.querySelector('.planner-drift-badge--override').textContent).toContain('planner.statusRescheduled');
+    expect(scheduleCard.querySelector('.planner-drift-badge--override').textContent).toContain('Rescheduled');
 
     // Verify badges in evt-drift-duration card
     const durationCard = modal.querySelector('.planner-series-session-card[data-event-id="evt-drift-duration"]');
-    expect(durationCard.querySelector('.planner-drift-badge--override').textContent).toContain('planner.statusDurationCustom');
+    expect(durationCard.querySelector('.planner-drift-badge--override').textContent).toContain('Modified duration');
 
     // Verify badges in evt-drift-tags card
     const tagsCard = modal.querySelector('.planner-series-session-card[data-event-id="evt-drift-tags"]');
-    expect(tagsCard.querySelector('.planner-drift-badge--override').textContent).toContain('planner.statusTagsCustom');
+    expect(tagsCard.querySelector('.planner-drift-badge--override').textContent).toContain('Different tags');
 
     // Verify badges in evt-drift-collabs card
     const collabsCard = modal.querySelector('.planner-series-session-card[data-event-id="evt-drift-collabs"]');
-    expect(collabsCard.querySelector('.planner-drift-badge--override').textContent).toContain('planner.statusCollabsCustom');
+    expect(collabsCard.querySelector('.planner-drift-badge--override').textContent).toContain('Modified participants');
 
     closePlannerSeriesModal();
     expect(document.getElementById('planner-series-modal')).toBeNull();
@@ -887,6 +898,7 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
     window.escA = s => String(s || '');
     window.toast = vi.fn();
     window.WorkstreamMemoryEngine = { saveMajorTopicMemory: vi.fn() };
+    const unmountCollab = mountCollabOverlaysForTest();
 
     collab.openCreateWorkstreamModal({
       topicName: 'AI Platform',
@@ -905,7 +917,11 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
     expect(promptInput).not.toBeNull();
     expect(promptInput.value).toBe('Build out ML pipeline infrastructure');
 
-    overlay.remove();
+    const groupInput = overlay.querySelector('#ws-create-tag-group input');
+    expect(groupInput).not.toBeNull();
+    expect(overlay.querySelector('#ws-create-tag-group .tag-pill')?.textContent).toContain('Engineering');
+
+    unmountCollab();
   });
 
   it('reproduces bug: saving recurring event correctly persists recurrenceRule, recurrenceId, and precreates occurrences', async () => {
@@ -926,22 +942,27 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
     const modal = document.getElementById('planner-dynamic-modal');
     expect(modal).not.toBeNull();
 
-    // Enable recurrence via the popover checkbox
+    // Open recurrence popover and enable recurrence
+    fireEvent.click(document.getElementById('pe-recurrence-btn'));
     const recCheckbox = document.getElementById('pe-recurrence-enabled');
     expect(recCheckbox).not.toBeNull();
-    recCheckbox.checked = true;
+    fireEvent.click(recCheckbox);
 
     const intervalInput = document.getElementById('pe-recurrence-interval');
-    if (intervalInput) intervalInput.value = '1';
+    if (intervalInput) fireEvent.change(intervalInput, { target: { value: '1' } });
     const unitSelect = document.getElementById('pe-recurrence-unit');
-    if (unitSelect) unitSelect.value = 'week';
+    if (unitSelect) fireEvent.change(unitSelect, { target: { value: 'week' } });
     const noEndCheckbox = document.getElementById('pe-recurrence-no-end');
-    if (noEndCheckbox) noEndCheckbox.checked = true;
+    if (noEndCheckbox) fireEvent.click(noEndCheckbox);
+    fireEvent.click(document.querySelector('#pe-recurrence-overlay .btn-save'));
 
     // Trigger Save
     const saveBtn = modal.querySelector('.modal-actions .btn-save');
     expect(saveBtn).not.toBeNull();
-    await saveBtn.onclick();
+    await fireEvent.click(saveBtn);
+    await vi.waitFor(() => {
+      expect(window.plannerEvents.find(e => e.title === 'Weekly Standup' && e.date === '2026-09-14')).toBeDefined();
+    }, { timeout: 1500 });
 
     // Verify parent event was saved with recurrenceRule & recurrenceId
     const savedEvent = window.plannerEvents.find(e => e.title === 'Weekly Standup' && e.date === '2026-09-14');
@@ -1418,8 +1439,6 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
     const prepGroup = document.getElementById('pe-call-options-group');
     expect(prepGroup).not.toBeNull();
     expect(scheduleCard.contains(prepGroup)).toBe(true);
-
-    document.getElementById('planner-dynamic-modal')?.remove();
   });
 
   it('correctly updates and saves changes when editing an existing bloc (including proposal-originated events)', async () => {
@@ -1449,18 +1468,20 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
 
     // Edit fields in modal
     const titleInput = document.getElementById('pe-title');
-    titleInput.value = 'Updated Deep Work Session';
+    fireEvent.change(titleInput, { target: { value: 'Updated Deep Work Session' } });
 
     const startTimeInput = document.getElementById('pe-start-time');
-    startTimeInput.value = '09:30';
+    fireEvent.change(startTimeInput, { target: { value: '09:30' } });
 
+    const durSelect = document.getElementById('pe-duration');
+    fireEvent.change(durSelect, { target: { value: 'custom' } });
     const endTimeInput = document.getElementById('pe-end-time');
-    endTimeInput.value = '11:00';
+    fireEvent.change(endTimeInput, { target: { value: '11:00' } });
 
     // Click save button in modal
     const saveBtn = document.querySelector('#planner-dynamic-modal .modal-actions .btn-save');
     expect(saveBtn).not.toBeNull();
-    saveBtn.click();
+    await fireEvent.click(saveBtn);
     await vi.waitFor(() => {
       expect(window.StorageAPI.writePlanner).toHaveBeenCalled();
     }, { timeout: 2000 });

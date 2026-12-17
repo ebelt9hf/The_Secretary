@@ -72,7 +72,7 @@ describe('Daily Review Combined Checklist & Summaries (app-retro.js + RetroPanel
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(fixedDate);
-      document.body.innerHTML = `<div id="retro-panel" class="retro-panel"></div>`;
+      document.body.innerHTML = '';
       resetRetroStore(fixedDate);
 
       global.selectedRetroDate = new Date(fixedDate);

@@ -834,7 +834,7 @@ body.focused-note-mode #screen-main.active {
   width: 100vw !important;
   overflow: hidden !important;
 }
-body.focused-note-mode #screen-main.active #note-edit-overlay,
+body.focused-note-mode:has(#screen-main.active) #note-edit-overlay,
 body.is-electron.focused-note-mode #note-edit-overlay {
   display: flex !important;
   position: fixed !important;

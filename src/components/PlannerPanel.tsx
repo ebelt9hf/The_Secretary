@@ -1,6 +1,5 @@
-import React, { useEffect, useLayoutEffect } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect } from 'react';
 import { flushSync } from 'react-dom';
-import { PortalSlot } from './PortalSlot';
 import { useI18n } from '../bridge/useI18n';
 import type {
   PlannerGridState,
@@ -153,10 +152,18 @@ export function PlannerPanel(): React.ReactElement {
     window._plannerOnSideSearchInput?.(val);
   };
 
+  const initPlannerHost = useCallback((el: HTMLDivElement | null) => {
+    if (!el || el.dataset.reactPlannerHostInit) return;
+    el.dataset.reactPlannerHostInit = '1';
+    el.style.display = 'none';
+    el.style.padding = '1rem';
+    el.style.flex = '1';
+    el.style.overflow = 'hidden';
+  }, []);
+
   return (
-    <PortalSlot targetId="planner-panel" clearOnMount>
-      <>
-        <div className="planner-main-content" data-react-planner-panel="true">
+    <div id="planner-panel" className="planner-panel" ref={initPlannerHost}>
+      <div className="planner-main-content" data-react-planner-panel="true">
           <div className="planner-header">
             <div className="planner-header-left">
               <div className="planner-week-title" id="planner-week-range-title">
@@ -680,7 +687,6 @@ export function PlannerPanel(): React.ReactElement {
             )}
           </div>
         </div>
-      </>
-    </PortalSlot>
+    </div>
   );
 }

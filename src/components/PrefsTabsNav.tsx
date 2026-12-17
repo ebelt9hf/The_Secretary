@@ -1,8 +1,8 @@
 import React, { useEffect } from 'react';
-import { PortalSlot } from './PortalSlot';
 import { useI18n } from '../bridge/useI18n';
 import type { PrefsTabId } from '../types/secretary';
 import { setActivePrefsTabStore, useActivePrefsTab } from '../store/prefsStore';
+import { TabBar } from './ui/TabBar';
 
 interface PrefsTabDef {
   id: PrefsTabId;
@@ -107,11 +107,10 @@ const PREFS_TABS: PrefsTabDef[] = [
 ];
 
 /**
- * React Preferences Tab Navigation.
- * Portals into #prefs-tabs-bar unless `inline` is true (when rendered directly inside PrefsPanel).
+ * React Preferences Tab Navigation rendered inside `#prefs-tabs-bar`.
  */
 export function PrefsTabsNav({
-  inline = false,
+  inline: _inline,
 }: {
   inline?: boolean;
 } = {}): React.ReactElement {
@@ -128,37 +127,21 @@ export function PrefsTabsNav({
     };
   }, []);
 
-  const content = (
-    <>
-      {PREFS_TABS.map((tab) => {
-        const isCurrent = tab.id === activeTab;
-        return (
-          <button
-            key={tab.id}
-            type="button"
-            className={`prefs-tab-btn${isCurrent ? ' active' : ''}`}
-            id={tab.btnId}
-            data-tab={tab.id}
-            data-react-prefs-tab="true"
-            role="tab"
-            aria-selected={isCurrent}
-            title={t(tab.tooltipKey, tab.defaultTooltip)}
-            onClick={() => window.switchPrefsTab?.(tab.id)}
-          >
-            {tab.icon} <span>{t(tab.labelKey, tab.defaultLabel)}</span>
-          </button>
-        );
-      })}
-    </>
-  );
-
-  if (inline) {
-    return content;
-  }
-
   return (
-    <PortalSlot targetId="prefs-tabs-bar" clearOnMount>
-      {content}
-    </PortalSlot>
+    <TabBar
+      inlineOnly
+      tabs={PREFS_TABS.map((tab) => ({
+        id: tab.id,
+        btnId: tab.btnId,
+        dataTab: tab.id,
+        label: t(tab.labelKey, tab.defaultLabel),
+        tooltip: t(tab.tooltipKey, tab.defaultTooltip),
+        icon: tab.icon,
+        dataAttrs: { 'data-react-prefs-tab': 'true' },
+      }))}
+      activeTab={activeTab}
+      onSelect={(tabId) => window.switchPrefsTab?.(tabId)}
+      tabClassName="prefs-tab-btn"
+    />
   );
 }

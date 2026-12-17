@@ -1,4 +1,14 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+
+export type WindowSurfaceTone = 'dark' | 'light';
+
+export interface WindowManagerState {
+  isMaximized: boolean;
+  surfaceTone: WindowSurfaceTone;
+  minimize: () => void;
+  toggleMaximize: () => void;
+  close: () => void;
+}
 
 export function hasDarkHeaderSurface(): boolean {
   if (typeof document === 'undefined' || !document.body) return false;
@@ -34,30 +44,40 @@ export function hasDarkHeaderSurface(): boolean {
   return false;
 }
 
-export function updateWindowControlsContrast(): void {
-  if (typeof document === 'undefined') return;
-  const winControls = document.getElementById('win-controls');
-  if (!winControls) return;
-  const isDark = hasDarkHeaderSurface();
-  winControls.classList.toggle('on-dark-header', isDark);
-  winControls.classList.toggle('on-light-surface', !isDark);
-}
-
 /**
- * React hook managing platform environment classes, Electron window controls
- * (#win-min, #win-max, #win-close), titlebar double-click maximize,
- * Windows system accent color sync, and dark/light header contrast observation.
+ * React hook managing platform environment classes, Electron window maximize/fullscreen
+ * state synchronization, titlebar double-click maximize, Windows system accent color sync,
+ * and reactive dark/light header contrast observation.
  */
-export function useWindowManager(): void {
+export function useWindowManager(): WindowManagerState {
+  const [isMaximized, setIsMaximized] = useState(false);
+  const [surfaceTone, setSurfaceTone] = useState<WindowSurfaceTone>(() =>
+    hasDarkHeaderSurface() ? 'dark' : 'light',
+  );
+
+  const minimize = useCallback(() => {
+    window.AppBridge?.windowControls?.minimize?.();
+  }, []);
+
+  const toggleMaximize = useCallback(() => {
+    window.AppBridge?.windowControls?.toggleMaximize?.();
+  }, []);
+
+  const close = useCallback(() => {
+    void window.AppBridge?.windowControls?.close?.();
+  }, []);
+
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     const bridge = window.AppBridge;
-    if (!bridge) return;
 
     const cleanups: Array<() => void> = [];
+    const syncSurfaceTone = () => {
+      setSurfaceTone(hasDarkHeaderSurface() ? 'dark' : 'light');
+    };
 
     // 1. Apply environment classes on <html> and <body>
-    if (bridge.isElectron) {
+    if (bridge?.isElectron) {
       document.documentElement?.classList.add('is-electron');
       document.body?.classList.add('is-electron');
       if (bridge.isMac) {
@@ -72,7 +92,7 @@ export function useWindowManager(): void {
       }
     }
 
-    const controls = bridge.windowControls;
+    const controls = bridge?.windowControls;
 
     // 2. Fullscreen body class & contrast sync
     if (controls?.onFullscreenChange) {
@@ -82,73 +102,39 @@ export function useWindowManager(): void {
         } else {
           document.body?.classList.remove('is-fullscreen');
         }
-        updateWindowControlsContrast();
+        syncSurfaceTone();
       });
       if (typeof unlistenFs === 'function') {
         cleanups.push(unlistenFs);
       }
     }
 
-    // 3. Windows / Linux custom titlebar buttons & maximize state
-    if ((bridge.isWin || bridge.isLinux) && bridge.isElectron && controls) {
-      const winControls = document.getElementById('win-controls');
-      const minBtn = document.getElementById('win-min');
-      const maxBtn = document.getElementById('win-max');
-      const closeBtn = document.getElementById('win-close');
-
-      const onMinClick = (e: MouseEvent) => {
-        e.preventDefault();
-        e.stopPropagation();
-        controls.minimize?.();
-      };
-      const onMaxClick = (e: MouseEvent) => {
-        e.preventDefault();
-        e.stopPropagation();
-        controls.toggleMaximize?.();
-      };
-      const onCloseClick = (e: MouseEvent) => {
-        e.preventDefault();
-        e.stopPropagation();
-        void controls.close?.();
-      };
-
-      if (minBtn) {
-        minBtn.addEventListener('click', onMinClick);
-        cleanups.push(() => minBtn.removeEventListener('click', onMinClick));
-      }
-      if (maxBtn) {
-        maxBtn.addEventListener('click', onMaxClick);
-        cleanups.push(() => maxBtn.removeEventListener('click', onMaxClick));
-      }
-      if (closeBtn) {
-        closeBtn.addEventListener('click', onCloseClick);
-        cleanups.push(() => closeBtn.removeEventListener('click', onCloseClick));
-      }
-
-      const setMaxState = (isMaximized: boolean) => {
-        if (winControls) winControls.classList.toggle('is-maximized', !!isMaximized);
-        if (maxBtn) {
-          const key = isMaximized ? 'window.restore' : 'window.maximize';
-          const translated = typeof window.t === 'function' ? window.t(key) : '';
-          const label = translated || (isMaximized ? 'Restore window' : 'Maximize window');
-          maxBtn.title = label;
-          maxBtn.setAttribute('data-i18n-title', key);
-          maxBtn.setAttribute('aria-label', label);
+    // 3. Windows / Linux Electron maximize state sync
+    if ((bridge?.isWin || bridge?.isLinux) && bridge?.isElectron && controls) {
+      let cancelled = false;
+      const unlistenMax = controls.onMaximizeChange?.((nextMaximized) => {
+        if (!cancelled) {
+          setIsMaximized(Boolean(nextMaximized));
         }
-      };
-
-      const unlistenMax = controls.onMaximizeChange?.(setMaxState);
+      });
       if (typeof unlistenMax === 'function') {
         cleanups.push(unlistenMax);
       }
       controls
         .isMaximized?.()
-        .then(setMaxState)
+        .then((nextMaximized) => {
+          if (!cancelled) {
+            setIsMaximized(Boolean(nextMaximized));
+          }
+        })
         .catch(() => {});
+      cleanups.push(() => {
+        cancelled = true;
+      });
     }
 
     // 4. Windows system accent color sync
-    if (bridge.isWin && bridge.isElectron && controls?.getSystemAccentColor) {
+    if (bridge?.isWin && bridge?.isElectron && controls?.getSystemAccentColor) {
       controls
         .getSystemAccentColor()
         .then((color) => {
@@ -183,8 +169,9 @@ export function useWindowManager(): void {
       ) {
         return;
       }
-      if (bridge.isElectron && controls?.toggleMaximize) {
-        controls.toggleMaximize();
+      const currentBridge = window.AppBridge;
+      if (currentBridge?.isElectron && currentBridge.windowControls?.toggleMaximize) {
+        currentBridge.windowControls.toggleMaximize();
       }
     };
     document.addEventListener('dblclick', onDblClick);
@@ -193,7 +180,7 @@ export function useWindowManager(): void {
     // 6. Header contrast observer
     if (document.body && typeof MutationObserver !== 'undefined') {
       const observer = new MutationObserver(() => {
-        updateWindowControlsContrast();
+        syncSurfaceTone();
       });
       try {
         observer.observe(document.body, {
@@ -201,19 +188,17 @@ export function useWindowManager(): void {
           attributeFilter: ['class', 'style'],
           subtree: false,
         });
-        const screenMain = document.getElementById('screen-main');
-        if (screenMain) {
-          observer.observe(screenMain, { attributes: true, attributeFilter: ['class', 'style'] });
-        }
-        const noteOverlay = document.getElementById('note-edit-overlay');
-        if (noteOverlay) {
-          observer.observe(noteOverlay, { attributes: true, attributeFilter: ['class', 'style'] });
+        for (const id of ['screen-main', 'note-edit-overlay', 'todo-edit-overlay']) {
+          const el = document.getElementById(id);
+          if (el) {
+            observer.observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
+          }
         }
         cleanups.push(() => observer.disconnect());
       } catch {}
     }
 
-    updateWindowControlsContrast();
+    syncSurfaceTone();
 
     return () => {
       for (const cleanupFn of cleanups) {
@@ -223,4 +208,12 @@ export function useWindowManager(): void {
       }
     };
   }, []);
+
+  return {
+    isMaximized,
+    surfaceTone,
+    minimize,
+    toggleMaximize,
+    close,
+  };
 }

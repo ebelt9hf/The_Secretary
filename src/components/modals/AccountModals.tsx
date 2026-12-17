@@ -50,6 +50,10 @@ export function AccountModals(): React.ReactElement {
       <ConfirmModal
         slotId="modal-cloud-exit-confirm"
         className="cloud-exit-modal"
+        overlayStyle={{ display: 'none', zIndex: '10007' }}
+        overlayRole="dialog"
+        overlayAriaModal
+        overlayAriaLabelledBy="cloud-exit-title"
         width={560}
         header={{
           icon: <CloudIcon size={18} />,
@@ -128,6 +132,10 @@ export function AccountModals(): React.ReactElement {
       {/* Local Storage Log Off Warning Modal */}
       <ConfirmModal
         slotId="modal-logoff-local-warning"
+        overlayStyle={{ display: 'none', zIndex: '10008' }}
+        overlayRole="dialog"
+        overlayAriaModal
+        overlayAriaLabelledBy="logoff-local-warning-title"
         header={{
           icon: <InfoCircleIcon size={18} />,
           iconVariant: 'danger',
@@ -181,6 +189,10 @@ export function AccountModals(): React.ReactElement {
       {/* Unified Log Off Confirmation Modal */}
       <ConfirmModal
         slotId="modal-logoff-confirm"
+        overlayStyle={{ display: 'none', zIndex: '10008' }}
+        overlayRole="dialog"
+        overlayAriaModal
+        overlayAriaLabelledBy="logoff-confirm-title"
         header={{
           icon: <LogOutIcon size={18} />,
           iconVariant: 'danger',
@@ -259,6 +271,10 @@ export function AccountModals(): React.ReactElement {
       {/* Delete User Account & Data Confirmation Modal */}
       <ConfirmModal
         slotId="modal-delete-user-confirm"
+        overlayStyle={{ display: 'none', zIndex: '10009' }}
+        overlayRole="dialog"
+        overlayAriaModal
+        overlayAriaLabelledBy="delete-user-confirm-title"
         width={540}
         style={{
           border: '1px solid color-mix(in srgb, var(--color-danger, #ef4444) 40%, transparent)',

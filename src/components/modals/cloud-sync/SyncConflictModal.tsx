@@ -18,6 +18,10 @@ export function SyncConflictModal(): React.ReactElement {
     <Modal
       slotId="modal-sync-conflict"
       className="sync-conflict-modal"
+      overlayStyle={{ display: 'none', zIndex: '10006' }}
+      overlayRole="dialog"
+      overlayAriaModal
+      overlayAriaLabelledBy="sync-conflict-title"
       dataAttrs={{ 'data-react-modal': 'true' }}
       style={{
           width: 'min(960px, 94vw)',

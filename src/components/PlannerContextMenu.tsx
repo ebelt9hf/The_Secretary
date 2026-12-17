@@ -1,5 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useLayoutEffect, useMemo } from 'react';
 import { useI18n } from '../bridge/useI18n';
 import type {
   PlannerContextMenuIcon,
@@ -10,6 +9,7 @@ import {
   openPlannerContextMenuStore,
   usePlannerContextMenuState,
 } from '../store/plannerContextMenuStore';
+import { ContextMenu, type ContextMenuItem } from './ui/ContextMenu';
 import {
   ChecklistIcon,
   ClockIcon,
@@ -125,7 +125,6 @@ function renderContextMenuIcon(icon?: PlannerContextMenuIcon): React.ReactElemen
 export function PlannerContextMenu(): React.ReactElement | null {
   const { menu, revision } = usePlannerContextMenuState();
   const { t } = useI18n();
-  const menuRef = useRef<HTMLDivElement | null>(null);
 
   useLayoutEffect(() => {
     window.__secretaryPlannerContextMenuBridge = {
@@ -138,212 +137,98 @@ export function PlannerContextMenu(): React.ReactElement | null {
     };
   }, []);
 
-  useLayoutEffect(() => {
-    const el = menuRef.current;
-    if (!el || !menu || typeof window === 'undefined') return;
-
-    const viewport = window.visualViewport;
-    const viewportLeft = viewport?.offsetLeft || 0;
-    const viewportTop = viewport?.offsetTop || 0;
-    const viewportWidth = Math.max(
-      0,
-      viewport?.width || window.innerWidth || document.documentElement.clientWidth || 0,
-    );
-    const viewportHeight = Math.max(
-      0,
-      viewport?.height || window.innerHeight || document.documentElement.clientHeight || 0,
-    );
-    const margin = 8;
-
-    el.style.position = 'fixed';
-    el.style.left = '0px';
-    el.style.top = '0px';
-    el.style.visibility = 'hidden';
-    el.style.maxWidth = `calc(100vw - ${margin * 2}px)`;
-    el.style.maxHeight = `calc(100vh - ${margin * 2}px)`;
-    el.style.overflowY = 'auto';
-
-    const rect = el.getBoundingClientRect();
-    const availableRight = viewportLeft + viewportWidth - margin;
-    const availableBottom = viewportTop + viewportHeight - margin;
-
-    let left = menu.anchorX + viewportLeft;
-    let top = menu.anchorY + viewportTop;
-
-    if (left + rect.width > availableRight) {
-      left = Math.max(viewportLeft + margin, availableRight - rect.width);
-    }
-    if (top + rect.height > availableBottom) {
-      top = Math.max(viewportTop + margin, menu.anchorY + viewportTop - rect.height);
-    }
-
-    left = Math.min(
-      Math.max(left, viewportLeft + margin),
-      Math.max(viewportLeft + margin, availableRight - rect.width),
-    );
-    top = Math.min(
-      Math.max(top, viewportTop + margin),
-      Math.max(viewportTop + margin, availableBottom - rect.height),
-    );
-
-    el.style.left = `${Math.round(left)}px`;
-    el.style.top = `${Math.round(top)}px`;
-    el.style.visibility = 'visible';
-    el.style.transformOrigin = top > menu.anchorY + viewportTop ? 'bottom left' : 'top left';
-  }, [menu, revision]);
-
-  useEffect(() => {
-    if (!menu || typeof document === 'undefined') return undefined;
-
-    const el = menuRef.current;
-    const ctxButtons = el
-      ? Array.from(el.querySelectorAll<HTMLButtonElement>('.planner-ctx-btn, .planner-ctx-pill-btn'))
-      : [];
-    let activeIndex = 0;
-
-    if (menu.enableArrowNav && ctxButtons[0]) {
-      ctxButtons[0].focus();
-    }
-
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        closePlannerContextMenuStore();
-        return;
-      }
-      if (!menu.enableArrowNav || ctxButtons.length === 0) return;
-
-      if (event.key === 'ArrowDown') {
-        event.preventDefault();
-        const focusedIdx = ctxButtons.indexOf(document.activeElement as HTMLButtonElement);
-        activeIndex = focusedIdx >= 0 ? (focusedIdx + 1) % ctxButtons.length : (activeIndex + 1) % ctxButtons.length;
-        ctxButtons[activeIndex]?.focus();
-      } else if (event.key === 'ArrowUp') {
-        event.preventDefault();
-        const focusedIdx = ctxButtons.indexOf(document.activeElement as HTMLButtonElement);
-        activeIndex =
-          focusedIdx >= 0
-            ? (focusedIdx - 1 + ctxButtons.length) % ctxButtons.length
-            : (activeIndex - 1 + ctxButtons.length) % ctxButtons.length;
-        ctxButtons[activeIndex]?.focus();
-      }
-    };
-
-    const handleOutsideClick = (event: MouseEvent): void => {
-      if (menuRef.current && event.target instanceof Node && !menuRef.current.contains(event.target)) {
-        closePlannerContextMenuStore();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    const clickTimer = window.setTimeout(() => {
-      document.addEventListener('click', handleOutsideClick);
-    }, 0);
-
-    return () => {
-      window.clearTimeout(clickTimer);
-      document.removeEventListener('keydown', handleKeyDown);
-      document.removeEventListener('click', handleOutsideClick);
-    };
-  }, [menu, revision]);
-
-  if (!menu || typeof document === 'undefined' || !document.body) {
-    return null;
-  }
-
-  const renderItem = (item: PlannerContextMenuItem): React.ReactNode => {
-    if (item.kind === 'separator') {
-      return (
-        <div
-          key={item.id}
-          role="separator"
-          style={{
+  const contextItems = useMemo<ContextMenuItem[]>(() => {
+    if (!menu) return [];
+    return menu.items.map((item: PlannerContextMenuItem): ContextMenuItem => {
+      if (item.kind === 'separator') {
+        return {
+          kind: 'separator',
+          id: item.id,
+          style: {
             height: '1px',
             background: 'var(--card-border)',
             margin: '2px 6px',
-          }}
-        />
-      );
-    }
-
-    if (item.kind === 'duration-row') {
-      return (
-        <React.Fragment key={item.id}>
-          <div className="planner-ctx-group-title">{item.title}</div>
-          <div className="planner-ctx-pill-row">
-            {item.durations.map((mins) => {
-              const tooltip = item.tooltipTemplate
-                ? item.tooltipTemplate.replace('{minutes}', String(mins))
-                : t(
-                    'planner.setDurationMinutesTooltip',
-                    'Set block duration to {minutes} minutes',
-                    { minutes: mins },
+          },
+        };
+      }
+      if (item.kind === 'duration-row') {
+        return {
+          kind: 'custom',
+          id: item.id,
+          render: (close) => (
+            <>
+              <div className="planner-ctx-group-title">{item.title}</div>
+              <div className="planner-ctx-pill-row">
+                {item.durations.map((mins) => {
+                  const tooltip = item.tooltipTemplate
+                    ? item.tooltipTemplate.replace('{minutes}', String(mins))
+                    : t(
+                        'planner.setDurationMinutesTooltip',
+                        'Set block duration to {minutes} minutes',
+                        { minutes: mins },
+                      );
+                  return (
+                    <button
+                      key={`${item.id}-${mins}`}
+                      type="button"
+                      className="planner-ctx-pill-btn"
+                      title={tooltip}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        try {
+                          item.onSelectDuration(mins);
+                        } catch (err) {
+                          console.warn(err);
+                        }
+                        close();
+                      }}
+                    >
+                      {mins}m
+                    </button>
                   );
-              return (
-                <button
-                  key={`${item.id}-${mins}`}
-                  type="button"
-                  className="planner-ctx-pill-btn"
-                  title={tooltip}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    try {
-                      item.onSelectDuration(mins);
-                    } catch (err) {
-                      console.warn(err);
-                    }
-                    closePlannerContextMenuStore();
-                  }}
-                >
-                  {mins}m
-                </button>
-              );
-            })}
-          </div>
-        </React.Fragment>
-      );
-    }
+                })}
+              </div>
+            </>
+          ),
+        };
+      }
+      return {
+        kind: 'action',
+        id: item.id,
+        label: <span className="planner-ctx-text">{item.label}</span>,
+        tooltip: item.tooltip,
+        icon: renderContextMenuIcon(item.icon),
+        shortcut: item.shortcut,
+        variant: item.variant === 'danger' ? 'danger' : 'default',
+        className: item.variant === 'video' ? 'planner-ctx-video-btn' : undefined,
+        onSelect: item.onSelect,
+      };
+    });
+  }, [menu, t]);
 
-    const extraCls =
-      item.variant === 'danger'
-        ? ' danger'
-        : item.variant === 'video'
-          ? ' planner-ctx-video-btn'
-          : '';
-    const iconEl = renderContextMenuIcon(item.icon);
+  if (!menu) {
+    return null;
+  }
 
-    return (
-      <button
-        key={item.id}
-        type="button"
-        role="menuitem"
-        className={`planner-ctx-btn${extraCls}`}
-        title={item.tooltip}
-        onClick={async (event) => {
-          event.stopPropagation();
-          try {
-            await item.onSelect();
-          } catch (err) {
-            console.warn(err);
-          }
-          closePlannerContextMenuStore();
-        }}
-      >
-        {iconEl}
-        <span className="planner-ctx-text">{item.label}</span>
-        {item.shortcut ? <span className="planner-ctx-shortcut">{item.shortcut}</span> : null}
-      </button>
-    );
-  };
-
-  return createPortal(
-    <div
-      ref={menuRef}
+  return (
+    <ContextMenu
+      isOpen={Boolean(menu)}
+      onClose={closePlannerContextMenuStore}
+      anchorX={menu.anchorX}
+      anchorY={menu.anchorY}
+      positioning="fixed"
+      portal
+      flipY
+      margin={8}
       className="planner-ctx-menu"
-      role="menu"
-      data-react-planner-context-menu="true"
-    >
-      {menu.items.map(renderItem)}
-    </div>,
-    document.body,
+      itemClassName="planner-ctx-btn"
+      shortcutClassName="planner-ctx-shortcut"
+      enableArrowNav={Boolean(menu.enableArrowNav)}
+      autoFocusFirst={Boolean(menu.enableArrowNav)}
+      focusableSelector=".planner-ctx-btn, .planner-ctx-pill-btn"
+      revision={revision}
+      dataAttrs={{ 'data-react-planner-context-menu': 'true' }}
+      items={contextItems}
+    />
   );
 }

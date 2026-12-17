@@ -1,6 +1,5 @@
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
-import { flushSync } from 'react-dom';
-import { PortalSlot } from '../PortalSlot';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal, flushSync } from 'react-dom';
 import { useI18n } from '../../bridge/useI18n';
 import { CalendarIcon } from '../ui/Icons';
 import {
@@ -20,7 +19,17 @@ import { NoteEditorBanners } from './NoteEditorBanners';
 import { NoteEditorToolbar } from './NoteEditorToolbar';
 import { NoteEditorBody } from './NoteEditorBody';
 import { NoteInspectorPanel } from './NoteInspectorPanel';
-import { OverlayPanel } from '../ui/OverlayPrimitives';
+import { OverlayBackdrop, OverlayPanel } from '../ui/OverlayPrimitives';
+
+const NOTE_OVERLAY_INITIAL_STYLE: Partial<CSSStyleDeclaration> = {
+  display: 'none',
+  position: 'fixed',
+  inset: '0',
+  zIndex: '1000',
+  background: 'rgba(0,0,0,.45)',
+  alignItems: 'stretch',
+  justifyContent: 'center',
+};
 
 const HOST_TARGET_IDS: Record<NoteEditorHost, string> = {
   overlay: 'note-edit-overlay',
@@ -229,11 +238,33 @@ export function NoteEditorOverlay(): React.ReactElement {
     };
   }, []);
 
-  const targetId = HOST_TARGET_IDS[host] || 'note-edit-overlay';
+  const targetId = host !== 'overlay' ? (HOST_TARGET_IDS[host] || 'dr-note-review-editor-container') : null;
+  const [, forceHostSync] = useState(0);
+  const embeddedTarget =
+    targetId && typeof document !== 'undefined' ? document.getElementById(targetId) : null;
+
+  useLayoutEffect(() => {
+    if (!targetId || typeof document === 'undefined') return;
+    const el = document.getElementById(targetId);
+    if (el && el !== embeddedTarget) {
+      forceHostSync((n) => n + 1);
+    }
+  }, [targetId, embeddedTarget]);
+
+  const content = <NoteEditorContent key={host} isEmbedded={host !== 'overlay'} />;
 
   return (
-    <PortalSlot targetId={targetId} clearOnMount>
-      <NoteEditorContent key={host} isEmbedded={host !== 'overlay'} />
-    </PortalSlot>
+    <>
+      <OverlayBackdrop
+        id="note-edit-overlay"
+        initialClassName="note-edit-overlay"
+        initialStyle={NOTE_OVERLAY_INITIAL_STYLE}
+        ariaLabelledBy="edit-title"
+        onClick={(e) => window.overlayBackdropClick?.(e.nativeEvent)}
+      >
+        {host === 'overlay' ? content : null}
+      </OverlayBackdrop>
+      {host !== 'overlay' && embeddedTarget ? createPortal(content, embeddedTarget) : null}
+    </>
   );
 }

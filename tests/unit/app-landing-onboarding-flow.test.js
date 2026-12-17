@@ -1,8 +1,9 @@
-import { describe, it, expect, beforeEach, beforeAll } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import React from 'react';
-import { render, cleanup } from '@testing-library/react';
+import { render, act, cleanup } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { ConnectScreen } from '../../src/components/ConnectScreen';
+import { PrefsGeneralSection } from '../../src/components/prefs/PrefsGeneralSection';
 
 describe('Landing Screen Onboarding & Language Flow', () => {
   beforeAll(() => {
@@ -80,6 +81,11 @@ describe('Landing Screen Onboarding & Language Flow', () => {
     localStorage.clear();
   });
 
+  afterEach(() => {
+    cleanup();
+    setAppLanguage('en', { persist: false });
+  });
+
   describe('Default Language & Localization', () => {
     it('defaults appLanguage to browser language or "en", not hardcoded "fr"', () => {
       expect(typeof getBrowserLanguageCode).toBe('function');
@@ -91,11 +97,12 @@ describe('Landing Screen Onboarding & Language Flow', () => {
     });
 
     it('populates landing language selector with all 15 supported languages', () => {
-      syncLanguageSelector();
+      document.body.innerHTML = '';
+      render(React.createElement(ConnectScreen));
       const select = document.getElementById('landing-language-select');
       expect(select).toBeTruthy();
       expect(select.options.length).toBe(15);
-      
+
       const optionCodes = Array.from(select.options).map(o => o.value);
       expect(optionCodes).toContain('en');
       expect(optionCodes).toContain('fr');
@@ -106,18 +113,32 @@ describe('Landing Screen Onboarding & Language Flow', () => {
     });
 
     it('changes language immediately upon selecting another language and applies to UI', () => {
-      syncLanguageSelector();
-      changeLandingLanguage('de');
+      document.body.innerHTML = '';
+      render(React.createElement(ConnectScreen));
+      act(() => {
+        changeLandingLanguage('de');
+      });
       expect(getAppLanguage()).toBe('de');
       expect(settings.language).toBe('de');
-      
+
       const welcomeBtn = document.querySelector('#btn-landing-setup span');
       expect(welcomeBtn.textContent).toBe(t('landing.getStarted', { lang: 'de' }));
       expect(welcomeBtn.textContent).not.toBe('Set Up Workspace'); // Should be German: 'Arbeitsbereich einrichten'
     });
 
     it('syncs both landing and prefs language selectors simultaneously', () => {
-      changeLandingLanguage('es');
+      document.body.innerHTML = '';
+      render(
+        React.createElement(
+          React.Fragment,
+          null,
+          React.createElement(ConnectScreen),
+          React.createElement(PrefsGeneralSection),
+        ),
+      );
+      act(() => {
+        changeLandingLanguage('es');
+      });
       const landingSelect = document.getElementById('landing-language-select');
       const prefsSelect = document.getElementById('prefs-language');
       expect(landingSelect.value).toBe('es');
@@ -181,10 +202,14 @@ describe('Landing Screen Onboarding & Language Flow', () => {
     });
 
     it('localizes all storage option card titles and descriptions across languages', () => {
-      changeLandingLanguage('fr');
+      document.body.innerHTML = '';
+      render(React.createElement(ConnectScreen));
+      act(() => {
+        changeLandingLanguage('fr');
+      });
       const setupTitle = document.querySelector('.landing-setup-title');
       const localBtn = document.getElementById('btn-open-folder-text');
-      
+
       expect(setupTitle.textContent).toBe('Choisir le stockage de l\'espace de travail');
       expect(localBtn.textContent).toBe('Ouvrir un dossier local');
     });
@@ -352,6 +377,116 @@ describe('Landing Screen Onboarding & Language Flow', () => {
       window.location.hash = '';
     });
 
+    it('aborts in-flight checkSavedFolder without clobbering active demo workspace when IDB returns no saved handle or a stale handle', async () => {
+      const origLoadHandleIDB = globalThis.loadHandleIDB;
+      const origSwitchTab = globalThis.switchTab;
+      const origLoadManifest = globalThis.loadManifest;
+      const origLoadTodosManifest = globalThis.loadTodosManifest;
+      const origLoadPlanner = globalThis.loadPlanner;
+      const origToast = globalThis.toast;
+      const origShowToast = window.showToast;
+      const origRootHandle = globalThis.rootHandle;
+      const origRemembered = globalThis.rememberedFolderHandle;
+      const origStartupState = globalThis.startupState;
+      const origIsMounting = globalThis._isMountingFolder;
+      const origStorageLast = globalThis.settings?.folder?.last;
+
+      try {
+        globalThis.switchTab = async () => {};
+        globalThis.loadManifest = async () => [];
+        globalThis.loadTodosManifest = async () => [];
+        globalThis.loadPlanner = async () => {};
+        globalThis.toast = () => {};
+        window.showToast = () => {};
+
+        // Reset workspace state as on initial cold startup
+        globalThis.rootHandle = null;
+        globalThis.rememberedFolderHandle = null;
+        globalThis.startupState = 'BOOT_MINIMAL';
+        globalThis._isMountingFolder = false;
+
+        // Case 1: IDB probe resolves with null while demo workspace is already active
+        let resolveNoHandle;
+        const idbNoHandleCalled = new Promise(r => {
+          globalThis.loadHandleIDB = () => {
+            r();
+            return new Promise(resolve => { resolveNoHandle = resolve; });
+          };
+        });
+        window.loadHandleIDB = globalThis.loadHandleIDB;
+
+        const probeNoHandle = checkSavedFolder();
+        await idbNoHandleCalled;
+
+        await startDemoWorkspaceFromLanding();
+
+        expect(document.getElementById('screen-main').classList.contains('active')).toBe(true);
+        expect(document.getElementById('screen-connect').style.display).toBe('none');
+        expect(globalThis.rootHandle.isDemo).toBe(true);
+
+        resolveNoHandle(null);
+        await probeNoHandle;
+
+        expect(document.getElementById('screen-main').classList.contains('active')).toBe(true);
+        expect(document.getElementById('screen-connect').style.display).toBe('none');
+        expect(document.getElementById('landing-resume-wrap').style.display).toBe('none');
+        expect(globalThis.rootHandle.isDemo).toBe(true);
+
+        // Case 2: IDB probe resolves with a previously saved handle while demo workspace becomes active mid-flight
+        globalThis.rootHandle = null;
+        globalThis.rememberedFolderHandle = null;
+        globalThis.startupState = 'BOOT_MINIMAL';
+        globalThis._isMountingFolder = false;
+        document.getElementById('screen-main').classList.remove('active');
+        document.getElementById('screen-connect').style.display = '';
+
+        let resolveStaleHandle;
+        const idbStaleHandleCalled = new Promise(r => {
+          globalThis.loadHandleIDB = () => {
+            r();
+            return new Promise(resolve => { resolveStaleHandle = resolve; });
+          };
+        });
+        window.loadHandleIDB = globalThis.loadHandleIDB;
+
+        const probeStaleHandle = checkSavedFolder();
+        await idbStaleHandleCalled;
+
+        await startDemoWorkspaceFromLanding();
+
+        const staleHandle = {
+          name: 'Stale Old Workspace',
+          queryPermission: vi.fn().mockResolvedValue('prompt')
+        };
+        resolveStaleHandle(staleHandle);
+        await probeStaleHandle;
+
+        expect(staleHandle.queryPermission).not.toHaveBeenCalled();
+        expect(document.getElementById('screen-main').classList.contains('active')).toBe(true);
+        expect(document.getElementById('screen-connect').style.display).toBe('none');
+        expect(document.getElementById('landing-resume-wrap').style.display).toBe('none');
+        expect(globalThis.rootHandle.isDemo).toBe(true);
+        expect(globalThis.rememberedFolderHandle.name).toBe('Demo Workspace (Sandbox)');
+      } finally {
+        globalThis.loadHandleIDB = origLoadHandleIDB;
+        window.loadHandleIDB = origLoadHandleIDB;
+        globalThis.switchTab = origSwitchTab;
+        globalThis.loadManifest = origLoadManifest;
+        globalThis.loadTodosManifest = origLoadTodosManifest;
+        globalThis.loadPlanner = origLoadPlanner;
+        globalThis.toast = origToast;
+        window.showToast = origShowToast;
+        globalThis.rootHandle = origRootHandle;
+        globalThis.rememberedFolderHandle = origRemembered;
+        globalThis.startupState = origStartupState;
+        globalThis._isMountingFolder = origIsMounting;
+        if (globalThis.settings?.folder) {
+          globalThis.settings.folder.last = origStorageLast;
+        }
+        vi.restoreAllMocks();
+      }
+    });
+
     it('verifies app.html and ConnectScreen contain LCP optimizations for landing logo icon.svg', () => {
       const fs = require('fs');
       const html = fs.readFileSync('app.html', 'utf8');
@@ -359,8 +494,9 @@ describe('Landing Screen Onboarding & Language Flow', () => {
       // Preload link in <head> for LCP discovery
       expect(html).toMatch(/<link\s+rel="preload"\s+href="icon\.svg"\s+as="image"\s+type="image\/svg\+xml"\s+fetchpriority="high">/);
 
-      // katex.min.css is non-blocking on initial paint
-      expect(html).toMatch(/media="print"\s+onload="this\.media='all'"/);
+      // katex.min.css is loaded cleanly without inline onload handlers
+      expect(html).toMatch(/<link\s+rel="stylesheet"\s+href="css\/vendor\/katex\.min\.css\?v=[^"]+">/);
+      expect(html).not.toMatch(/\son[a-z]+=/i);
 
       // landing-logo <img> rendered by ConnectScreen has explicit width/height and fetchpriority="high"
       document.body.innerHTML = '<div id="screen-connect"></div>';

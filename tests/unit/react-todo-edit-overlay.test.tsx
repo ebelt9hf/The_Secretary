@@ -27,10 +27,7 @@ import '../../src/bridge/stateBus';
 
 describe('TodoEditOverlay & TodoMatrixPickerModal React Modules', () => {
   beforeEach(() => {
-    document.body.innerHTML = `
-      <div id="todo-edit-overlay"></div>
-      <div id="todo-matrix-picker-overlay"></div>
-    `;
+    document.body.innerHTML = '';
     window.t = (key: string, fallback?: Record<string, string | number> | string) =>
       typeof fallback === 'string' ? fallback : key;
   });
@@ -43,6 +40,7 @@ describe('TodoEditOverlay & TodoMatrixPickerModal React Modules', () => {
     delete window.closeTodoMergePanel;
     delete window.confirmExecuteTodoMerge;
     delete window.requestCloseTodoOverlay;
+    delete window.closeTodoOverlay;
     delete window.saveTodoFromOverlay;
     delete window.enableTodoModalTitleEdit;
     delete window.finishTodoModalTitleEdit;
@@ -162,5 +160,73 @@ describe('TodoEditOverlay & TodoMatrixPickerModal React Modules', () => {
 
     expect(closeSingleTodoMatrixPicker).toHaveBeenCalledTimes(2);
     expect(confirmSingleTodoMatrixPicker).toHaveBeenCalledTimes(1);
+  });
+
+  it('portals #todo-edit-overlay and #todo-matrix-picker-overlay to document.body, preserves imperative classes across re-renders, and handles backdrop clicks safely', () => {
+    const closeTodoOverlay = vi.fn();
+    const closeSingleTodoMatrixPicker = vi.fn();
+    window.closeTodoOverlay = closeTodoOverlay;
+    window.closeSingleTodoMatrixPicker = closeSingleTodoMatrixPicker;
+
+    render(
+      <>
+        <TodoEditOverlay />
+        <TodoMatrixPickerModal />
+      </>,
+    );
+
+    const todoBackdrop = document.getElementById('todo-edit-overlay') as HTMLDivElement;
+    const matrixBackdrop = document.getElementById('todo-matrix-picker-overlay') as HTMLDivElement;
+
+    expect(todoBackdrop.parentElement).toBe(document.body);
+    expect(todoBackdrop.getAttribute('role')).toBe('dialog');
+    expect(todoBackdrop.getAttribute('aria-modal')).toBe('true');
+    expect(todoBackdrop.getAttribute('aria-labelledby')).toBe('todo-edit-title');
+    expect(todoBackdrop.style.display).toBe('none');
+
+    expect(matrixBackdrop.parentElement).toBe(document.body);
+    expect(matrixBackdrop.getAttribute('role')).toBe('dialog');
+    expect(matrixBackdrop.getAttribute('aria-modal')).toBe('true');
+    expect(matrixBackdrop.getAttribute('aria-labelledby')).toBe('todo-matrix-picker-title');
+    expect(matrixBackdrop.classList.contains('eisenhower-quadrant-overlay-backdrop')).toBe(true);
+    expect(matrixBackdrop.style.display).toBe('none');
+
+    // Simulate imperative mutations from app-todos-board.js
+    todoBackdrop.style.display = 'flex';
+    todoBackdrop.style.zIndex = '4050';
+    todoBackdrop.classList.add('active');
+    matrixBackdrop.style.display = 'flex';
+    matrixBackdrop.classList.add('visible');
+
+    act(() => {
+      window.StateBus?.emit?.('i18n:change', { lang: 'de' });
+    });
+
+    expect(todoBackdrop.style.display).toBe('flex');
+    expect(todoBackdrop.style.zIndex).toBe('4050');
+    expect(todoBackdrop.classList.contains('active')).toBe(true);
+    expect(matrixBackdrop.style.display).toBe('flex');
+    expect(matrixBackdrop.classList.contains('visible')).toBe(true);
+
+    // Drag-out guard: mousedown inside panel followed by click on backdrop must NOT close
+    const todoPanel = todoBackdrop.querySelector('.overlay-panel') as HTMLElement;
+    fireEvent.mouseDown(todoPanel);
+    fireEvent.click(todoBackdrop);
+    expect(closeTodoOverlay).not.toHaveBeenCalled();
+
+    // Direct backdrop click closes
+    fireEvent.mouseDown(todoBackdrop);
+    fireEvent.click(todoBackdrop);
+    expect(closeTodoOverlay).toHaveBeenCalledTimes(1);
+
+    // Same for matrix picker backdrop
+    const matrixPanel = matrixBackdrop.querySelector('.overlay-panel') as HTMLElement;
+    fireEvent.mouseDown(matrixPanel);
+    fireEvent.click(matrixBackdrop);
+    expect(closeSingleTodoMatrixPicker).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(matrixBackdrop);
+    fireEvent.click(matrixBackdrop);
+    expect(closeSingleTodoMatrixPicker).toHaveBeenCalledTimes(1);
   });
 });

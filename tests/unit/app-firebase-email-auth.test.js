@@ -1,10 +1,13 @@
 import { describe, it, expect, beforeEach, beforeAll, afterEach, vi } from 'vitest';
+import { act } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountCloudSyncChromeForTest } from '../helpers/mount-app-chrome.tsx';
 
 describe('Firebase Email & Password Authentication and Account UI', () => {
   let mockBridge;
   let originalSyncService;
   let originalUpdateCloudSyncUI;
+  let unmountChrome;
 
   beforeAll(() => {
     globalThis.window = globalThis.window || {};
@@ -67,26 +70,10 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
         <button id="btn-submit-password-reset"></button>
       </div>
 
-      <div id="prefs-sec-sync">
-        <div id="prefs-sync-account-row">
-          <span id="prefs-sync-account-email">Not Signed In</span>
-          <div id="prefs-sync-account-actions">
-            <button id="btn-prefs-sync-signin">Sign In / Switch User</button>
-            <button id="btn-prefs-sync-reset-pass" style="display:none;">Reset Password</button>
-            <button id="btn-prefs-sync-signout" style="display:none;">Sign Out</button>
-          </div>
-        </div>
-        <span id="prefs-sync-status-text"></span>
-        <span id="prefs-sync-count-text"></span>
-        <select id="prefs-storage-engine-select">
-          <option value="filesystem">Local</option>
-          <option value="firebase">Firebase</option>
-        </select>
-        <div id="prefs-sync-code-row" style="display:none;">
-          <input id="prefs-sync-code-input">
-        </div>
-      </div>
+      <div id="prefs-panel"></div>
     `;
+
+    unmountChrome = mountCloudSyncChromeForTest();
 
     mockBridge = {
       app: {},
@@ -202,6 +189,11 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     expect(document.getElementById('sync-setup-username').disabled).toBe(false);
   });
 
+  afterEach(() => {
+    unmountChrome?.();
+    unmountChrome = null;
+  });
+
   it('updateCloudSyncUI updates preferences account display and buttons for signed-in, guest, and logged-out states', () => {
     const emailEl = document.getElementById('prefs-sync-account-email');
     const btnSignIn = document.getElementById('btn-prefs-sync-signin');
@@ -215,22 +207,28 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
       getSyncCode: () => 'SEC-ABCD-1234'
     };
 
-    globalThis.updateCloudSyncUI();
+    act(() => {
+      globalThis.updateCloudSyncUI();
+    });
     expect(emailEl.textContent).toContain('user@vault.com');
     expect(btnSignOut.style.display).toBe('inline-flex');
     expect(btnResetPass.style.display).toBe('inline-flex');
 
     // 2. Anonymous / Guest Session
     window.FirebaseSyncService.getAuthUser = () => ({ uid: 'anon-1', email: null, isAnonymous: true });
-    globalThis.updateCloudSyncUI();
-    expect(emailEl.textContent).toBe('sync.accountGuestSession');
+    act(() => {
+      globalThis.updateCloudSyncUI();
+    });
+    expect(emailEl.textContent).toBe('Guest / Anonymous Session');
     expect(btnSignOut.style.display).toBe('inline-flex');
     expect(btnResetPass.style.display).toBe('none');
 
     // 3. Not signed in / local
     window.FirebaseSyncService.getAuthUser = () => ({ uid: null, email: null, isAnonymous: false });
-    globalThis.updateCloudSyncUI();
-    expect(emailEl.textContent).toBe('sync.accountNotSignedIn');
+    act(() => {
+      globalThis.updateCloudSyncUI();
+    });
+    expect(emailEl.textContent).toBe('Not Signed In');
     expect(btnSignOut.style.display).toBe('none');
     expect(btnResetPass.style.display).toBe('none');
   });
@@ -552,10 +550,8 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     });
 
     it('updateCloudSyncUI displays user info section when engine is firebase and hides when filesystem', () => {
-      const userInfoSection = document.createElement('div');
-      userInfoSection.id = 'prefs-sec-user-info';
-      userInfoSection.style.display = 'none';
-      document.body.appendChild(userInfoSection);
+      const userInfoSection = document.getElementById('prefs-sec-user-info');
+      expect(userInfoSection).not.toBeNull();
 
       window.FirebaseSyncService.getAuthUser = vi.fn().mockReturnValue({
         uid: 'user-abc',
@@ -569,11 +565,15 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
       }
 
       // Firebase mode
-      globalThis.updateCloudSyncUI({ engine: 'firebase', status: 'connected' });
+      act(() => {
+        globalThis.updateCloudSyncUI({ engine: 'firebase', status: 'connected' });
+      });
       expect(userInfoSection.style.display).toBe('block');
 
       // Local filesystem mode
-      globalThis.updateCloudSyncUI({ engine: 'filesystem', status: 'idle' });
+      act(() => {
+        globalThis.updateCloudSyncUI({ engine: 'filesystem', status: 'idle' });
+      });
       expect(userInfoSection.style.display).toBe('none');
     });
   });

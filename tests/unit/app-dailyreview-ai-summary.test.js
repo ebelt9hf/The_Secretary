@@ -1,26 +1,29 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { mountDailyReviewForTest } from '../helpers/mount-dailyreview.tsx';
 
+/**
+ * 4-Point Audit:
+ * 1. Protected Behavior:
+ *    - DailyReviewController.generateAISummary() builds previous-summary context across languages (EN/DE/FR),
+ *      handles missing summaries, parses array/object suggestions & workstream suggestions, handles
+ *      final_step/final_step aliases, and syncs React Step 5 suggestions via __secretaryDailyReviewBridge.
+ * 2. Regression Target:
+ *    - Fails if AI prompt context, response parsing, React suggestion card rendering, or alias dispatch breaks.
+ * 3. Coverage Overlap & Redundancy:
+ *    - Distinct from core dedup tests and manual-mode tests; focuses on AI summary generation & parsing paths.
+ * 4. Production Code Footprint:
+ *    - Zero test-only flags; mounts real React DailyReviewOverlay + NoteEditorOverlay and cleans up in afterEach.
+ */
 describe('Daily Review AI Summary Generation', () => {
   let DailyReviewController;
   let mockLLMService;
   let mockStorageAPI;
+  let unmountDailyReview;
+  let act;
 
   beforeEach(() => {
-    document.body.innerHTML = `
-      <div id="daily-review-overlay" style="display:none;">
-        <div id="dr-ai-loading" style="display:none;">
-          <div id="dr-ai-loading-details"></div>
-        </div>
-        <div id="dr-ai-editor">
-          <div id="dr-ai-summary-content"></div>
-          <div id="dr-ai-suggestions-list"></div>
-        </div>
-        <div id="edit-textarea"></div>
-      </div>
-    `;
-
     global.t = (key) => key;
     global.toast = vi.fn();
     global.mdToPreviewHTML = (md) => `<p>${md}</p>`;
@@ -36,6 +39,10 @@ describe('Daily Review AI Summary Generation', () => {
     global.parseLocalDateValue = (s) => new Date(s);
     global.parseNoteHTML = (h) => ({ mainHTML: h });
     global.plannerEvents = [];
+
+    const mounted = mountDailyReviewForTest({ withNoteEditor: true });
+    act = mounted.act;
+    unmountDailyReview = mounted.unmount;
 
     global.manifest = [
       {
@@ -57,18 +64,16 @@ describe('Daily Review AI Summary Generation', () => {
 
     mockLLMService = {
       isEnabled: () => true,
-      chat: vi.fn().mockImplementation(async () => {
-        return {
-          parsed: {
-            action: 'finalize_summary',
-            properties: {
-              final_summary: '### Summary of the Day\nGreat progress today.',
-              final_suggestions: '- Follow up with QA (Duration: 30 min, Priority: High)',
-              workstream_updates: []
-            }
+      chat: vi.fn().mockImplementation(async () => ({
+        parsed: {
+          action: 'finalize_summary',
+          properties: {
+            final_summary: '### Summary of the Day\nGreat progress today.',
+            final_suggestions: '- Follow up with QA (Duration: 30 min, Priority: High)',
+            workstream_updates: []
           }
-        };
-      }),
+        }
+      })),
       extractJsonPayloadFromText: () => ({ parsed: null }),
       renderThinkingAccordionHTML: (txt) => `<details>${txt}</details>`
     };
@@ -91,43 +96,72 @@ describe('Daily Review AI Summary Generation', () => {
     ];
   });
 
-  it('generates AI summary successfully without ReferenceError for prevSummariesContext (EN)', async () => {
-    global.settings = { ai: { language: 'en' } };
-    await DailyReviewController.generateAISummary();
+  afterEach(() => {
+    unmountDailyReview?.();
+    unmountDailyReview = null;
+    vi.restoreAllMocks();
+    delete global.DailyReviewController;
+    delete global.t;
+    delete global.toast;
+    delete global.mdToPreviewHTML;
+    delete global.escH;
+    delete global.escA;
+    delete global.jq;
+    delete global.settings;
+    delete global.getAppLanguage;
+    delete global.getAppLocale;
+    delete global.saveManifest;
+    delete global.normalizeLanguageCode;
+    delete global.formatLocalDateValue;
+    delete global.parseLocalDateValue;
+    delete global.parseNoteHTML;
+    delete global.plannerEvents;
+    delete global.manifest;
+    delete global.StorageAPI;
+    delete global.LLMService;
+  });
 
-    expect(mockLLMService.chat).toHaveBeenCalled();
+  it('generates AI summary with previous summaries context in English and updates summary content', async () => {
+    global.settings = { ai: { language: 'en' } };
+    await act(async () => {
+      await DailyReviewController.generateAISummary();
+    });
+
+    expect(mockLLMService.chat).toHaveBeenCalledTimes(1);
     const chatCall = mockLLMService.chat.mock.calls[0];
     const userPrompt = chatCall[0][1].content;
-    
-    // User prompt should include previous summaries context
+
     expect(userPrompt).toContain('Previous daily summaries');
     expect(userPrompt).toContain('Yesterday we completed the release preparation');
-    
-    // Content should be rendered in UI
+
     const contentTextarea = document.getElementById('dr-ai-summary-content');
     expect(contentTextarea.innerHTML).toContain('Great progress today');
   });
 
-  it('generates AI summary successfully in German and French without error', async () => {
-    // Test DE
+  it('generates AI summary cleanly in German and French', async () => {
     global.settings = { ai: { language: 'de' } };
-    await DailyReviewController.generateAISummary();
-    expect(mockLLMService.chat).toHaveBeenCalled();
+    await act(async () => {
+      await DailyReviewController.generateAISummary();
+    });
+    expect(mockLLMService.chat).toHaveBeenCalledTimes(1);
 
-    // Test FR
     global.settings = { ai: { language: 'fr' } };
-    await DailyReviewController.generateAISummary();
-    expect(mockLLMService.chat).toHaveBeenCalled();
+    await act(async () => {
+      await DailyReviewController.generateAISummary();
+    });
+    expect(mockLLMService.chat).toHaveBeenCalledTimes(2);
   });
 
   it('generates AI summary cleanly when there are no previous daily summaries', async () => {
     global.manifest = [];
     global.settings = { ai: { language: 'en' } };
-    await DailyReviewController.generateAISummary();
-    expect(mockLLMService.chat).toHaveBeenCalled();
+    await act(async () => {
+      await DailyReviewController.generateAISummary();
+    });
+    expect(mockLLMService.chat).toHaveBeenCalledTimes(1);
   });
 
-  it('parses and renders suggested workstreams for growing topics in Step 5', async () => {
+  it('parses and renders suggested workstreams in React Step 5 suggestions list', async () => {
     mockLLMService.chat = vi.fn().mockResolvedValue({
       parsed: {
         action: 'finalize_summary',
@@ -147,16 +181,18 @@ describe('Daily Review AI Summary Generation', () => {
       }
     });
 
-    await DailyReviewController.generateAISummary();
+    await act(async () => {
+      await DailyReviewController.generateAISummary();
+    });
 
     expect(DailyReviewController.suggestedWorkstreams.length).toBe(1);
     expect(DailyReviewController.suggestedWorkstreams[0].topic_name).toBe('Performance Optimization');
 
     const sugList = document.getElementById('dr-ai-suggestions-list');
-    expect(sugList.innerHTML).toContain('Performance Optimization');
-    expect(sugList.innerHTML).toContain('Multiple performance bottlenecks discussed today');
-    expect(sugList.innerHTML).toContain('Optimize queries and UI bundle');
-    expect(sugList.innerHTML).toContain('Performance');
+    expect(sugList.textContent).toContain('Performance Optimization');
+    expect(sugList.textContent).toContain('Multiple performance bottlenecks discussed today');
+    expect(sugList.textContent).toContain('Optimize queries and UI bundle');
+    expect(sugList.textContent).toContain('Engineering / Performance / Core');
   });
 
   it('handles final_suggestions as an array without throwing ".trim is not a function"', async () => {
@@ -174,7 +210,9 @@ describe('Daily Review AI Summary Generation', () => {
       }
     });
 
-    await DailyReviewController.generateAISummary();
+    await act(async () => {
+      await DailyReviewController.generateAISummary();
+    });
 
     expect(global.toast).not.toHaveBeenCalledWith(expect.stringContaining('is not a function'), true);
     const contentTextarea = document.getElementById('dr-ai-summary-content');
@@ -183,13 +221,11 @@ describe('Daily Review AI Summary Generation', () => {
     expect(DailyReviewController.currentSuggestions[0].title).toBe('Prepare deployment checklist');
   });
 
-  it('handles action "final_step" and "finalstep" in Step 5 mandatory finalization turn', async () => {
-    // Force multi-turn loop to hit mandatory finalization turn (Step 5 / 5)
+  it('handles action "final_step" in Step 5 mandatory finalization turn', async () => {
     let callCount = 0;
     mockLLMService.chat = vi.fn().mockImplementation(async () => {
       callCount++;
       if (callCount < 5) {
-        // Research turns: update scratchpad
         return {
           parsed: {
             action: 'update_scratchpad',
@@ -200,7 +236,6 @@ describe('Daily Review AI Summary Generation', () => {
           }
         };
       }
-      // Mandatory final turn (Step 5 / 5): agent returns "final_step" or "finalstep"
       return {
         parsed: {
           action: 'final_step',
@@ -213,7 +248,9 @@ describe('Daily Review AI Summary Generation', () => {
       };
     });
 
-    await DailyReviewController.generateAISummary();
+    await act(async () => {
+      await DailyReviewController.generateAISummary();
+    });
 
     expect(global.toast).not.toHaveBeenCalledWith(expect.stringContaining('is not a function'), true);
     const contentTextarea = document.getElementById('dr-ai-summary-content');
@@ -237,7 +274,9 @@ describe('Daily Review AI Summary Generation', () => {
       }
     });
 
-    await DailyReviewController.generateAISummary();
+    await act(async () => {
+      await DailyReviewController.generateAISummary();
+    });
 
     expect(global.toast).not.toHaveBeenCalledWith(expect.stringContaining('is not a function'), true);
     const contentTextarea = document.getElementById('dr-ai-summary-content');
@@ -248,7 +287,7 @@ describe('Daily Review AI Summary Generation', () => {
     expect(DailyReviewController.currentSuggestions[0].priority).toBe('High');
   });
 
-  it('exposes finalStep, finalstep, and finalizeStep as defined functions on DailyReviewController', async () => {
+  it('exposes finalStep, finalstep, finalizeStep, and finalizeSummary aliases delegating to generateAISummary', async () => {
     expect(typeof DailyReviewController.finalStep).toBe('function');
     expect(typeof DailyReviewController.finalstep).toBe('function');
     expect(typeof DailyReviewController.finalizeStep).toBe('function');
@@ -260,6 +299,5 @@ describe('Daily Review AI Summary Generation', () => {
 
     await DailyReviewController.finalstep({ test2: true });
     expect(spy).toHaveBeenCalledWith({ test2: true });
-    spy.mockRestore();
   });
 });

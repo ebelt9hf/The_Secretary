@@ -1,8 +1,9 @@
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import React from 'react';
-import { render, fireEvent, cleanup } from '@testing-library/react';
+import { render, fireEvent, cleanup, act } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
+import { mountCloudSyncChromeForTest } from '../helpers/mount-app-chrome.tsx';
 
 /**
  * Regression: in local filesystem mode (e.g. after reverting from Firebase),
@@ -10,6 +11,12 @@ import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
  * its "Change Passphrase" button failed with "Vault must be unlocked to rotate passphrase".
  */
 describe('Master passphrase UI in local filesystem mode', () => {
+  let unmountChrome;
+
+  afterEach(() => {
+    unmountChrome?.();
+    unmountChrome = null;
+  });
   beforeAll(() => {
     globalThis.window = globalThis.window || {};
     globalThis.normalizeLanguageCode = (c) => c || 'en';
@@ -24,12 +31,7 @@ describe('Master passphrase UI in local filesystem mode', () => {
 
   beforeEach(() => {
     document.body.innerHTML = `
-      <div id="prefs-sec-user-info">
-        <div id="auth-method-row-passphrase">
-          <span id="auth-method-passphrase-badge">Active</span>
-        </div>
-      </div>
-      <div id="prefs-sync-pass-row" style="display:flex;"><input id="prefs-sync-pass-input"></div>
+      <div id="prefs-panel"></div>
       <div id="sync-rotate-error" style="display:none;"></div>
       <input id="sync-rotate-current-pass" value="old-passphrase-123">
       <input id="sync-rotate-new-pass" value="new-passphrase-456">
@@ -39,6 +41,7 @@ describe('Master passphrase UI in local filesystem mode', () => {
     globalThis.openModal = vi.fn();
     globalThis.closeModal = vi.fn();
     globalThis.showToast = vi.fn();
+    unmountChrome = mountCloudSyncChromeForTest();
   });
 
   it('hides the master passphrase rows when the local filesystem engine is active', () => {
@@ -49,7 +52,9 @@ describe('Master passphrase UI in local filesystem mode', () => {
       getSyncCode: () => null,
       getActivePassphrase: () => Promise.resolve(null)
     };
-    updateCloudSyncUI();
+    act(() => {
+      updateCloudSyncUI();
+    });
     expect(document.getElementById('auth-method-row-passphrase').style.display).toBe('none');
     expect(document.getElementById('prefs-sync-pass-row').style.display).toBe('none');
   });
@@ -62,7 +67,9 @@ describe('Master passphrase UI in local filesystem mode', () => {
       getSyncCode: () => 'SEC-1234',
       getActivePassphrase: () => Promise.resolve(null)
     };
-    updateCloudSyncUI();
+    act(() => {
+      updateCloudSyncUI();
+    });
     expect(document.getElementById('auth-method-row-passphrase').style.display).not.toBe('none');
     expect(document.getElementById('auth-method-passphrase-badge').textContent).toBe(t('sync.statusLocked'));
   });

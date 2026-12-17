@@ -54,7 +54,6 @@ if (typeof window !== 'undefined') {
 async function scanLocalModelsFromUI() {
   const endpoint = (document.getElementById('prefs-ai-endpoint')?.value || '').trim();
   const apiKey = (document.getElementById('prefs-ai-key')?.value || '').trim();
-  const listEl = document.getElementById('prefs-ai-model-list');
   const btn = document.getElementById('btn-scan-models');
 
   if (!endpoint) {
@@ -70,28 +69,6 @@ async function scanLocalModelsFromUI() {
     if (res.models && res.models.length > 0) {
       if (aiBridge && typeof aiBridge.setDiscoveredModels === 'function') {
         aiBridge.setDiscoveredModels(res.models);
-      } else if (listEl) {
-        listEl.innerHTML = '';
-        listEl.style.display = 'block';
-        res.models.forEach(modelName => {
-          const item = document.createElement('div');
-          item.style.padding = '3px 6px';
-          item.style.cursor = 'pointer';
-          item.style.fontSize = '0.78rem';
-          item.style.borderRadius = '3px';
-          item.textContent = modelName;
-          item.onmouseover = () => item.style.background = 'var(--card-bg-hover, rgba(255,255,255,0.08))';
-          item.onmouseout = () => item.style.background = 'transparent';
-          item.onclick = () => {
-            const input = document.getElementById('prefs-ai-model');
-            if (input) {
-              input.value = modelName;
-              if (typeof prefsAiSettingChanged === 'function') prefsAiSettingChanged();
-            }
-            listEl.style.display = 'none';
-          };
-          listEl.appendChild(item);
-        });
       }
       if (typeof toast === 'function') toast((t('setupWizard.modelsDiscovered') || 'Discovered {n} models.').replace('{n}', res.models.length));
     }
@@ -5278,173 +5255,6 @@ function syncAiEditorButtonState() {
     if (cancelRefactorBtn && enabled) {
       cancelRefactorBtn.style.display = 'none';
     }
-    return;
-  }
-
-  const btn = document.getElementById('btn-ai-analyze');
-  const refactorBtn = document.getElementById('btn-ai-refactor');
-  const summaryBtn = document.getElementById('btn-generate-summary-ai');
-
-  const sparkIconSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>`;
-
-  if (!enabled) {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = `${checkIconSvg} ${llmText('llm.enableButton', 'Enable AI')}`;
-      btn.title = llmText('llm.enableButtonTitle', 'Enable local LLM first');
-      btn.style.opacity = '0.9';
-      btn.style.cursor = '';
-      btn.onclick = async () => {
-        if (typeof toggleAiFeatureEnabled === 'function') {
-          await toggleAiFeatureEnabled();
-          syncAiEditorButtonState();
-          updateLLMToolbarVisibility();
-          return;
-        }
-        toast(llmText('llm.enableInPreferencesFirst', 'Enable Local LLM in Preferences first.'), true);
-      };
-    }
-    if (fbtn) {
-      fbtn.disabled = false;
-      fbtn.innerHTML = `${checkIconSvg} ${t('editor.aiCheck') || 'AI Check'}`;
-      fbtn.title = llmText('llm.enableButtonTitle', 'Enable local LLM first');
-    }
-    if (refactorBtn) {
-      refactorBtn.style.display = 'none';
-    }
-    if (summaryBtn) {
-      summaryBtn.style.display = 'none';
-    }
-    return;
-  }
-
-  // Local AI is enabled
-  if (currentAiActionState === 'analyzing') {
-    if (btn) {
-      btn.disabled = true;
-      btn.innerHTML = `<span class="spinner" style="display:inline-block; width:12px; height:12px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin 0.8s linear infinite; margin-right:4px;"></span> ${llmText('llm.analyzingButton', 'Analyzing...')}`;
-      btn.title = t('editor.aiCheckInProgressTooltip') || 'AI note verification in progress...';
-      btn.style.opacity = '0.85';
-      btn.style.cursor = 'wait';
-    }
-    if (fbtn) {
-      fbtn.disabled = true;
-      fbtn.innerHTML = `<span class="spinner" style="display:inline-block; width:12px; height:12px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin 0.8s linear infinite; margin-right:4px;"></span> ${llmText('llm.analyzingButton', 'Analyzing...')}`;
-      fbtn.title = t('editor.aiCheckInProgressTooltip') || 'AI note verification in progress...';
-    }
-    if (refactorBtn) {
-      refactorBtn.disabled = true;
-      refactorBtn.innerHTML = `${sparkIconSvg} ${t('editor.aiRefactorNote') || 'Perfect Note'}`;
-      refactorBtn.title = t('editor.aiRefactorDisabledDuringCheck') || 'Disabled during note verification';
-      refactorBtn.style.opacity = '0.5';
-      refactorBtn.style.cursor = 'not-allowed';
-    }
-    if (cancelRefactorBtn) {
-      cancelRefactorBtn.style.display = 'none';
-    }
-    if (summaryBtn) {
-      summaryBtn.disabled = true;
-      summaryBtn.innerHTML = `<span class="spinner" style="display:inline-block; width:12px; height:12px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin 0.8s linear infinite; margin-right:4px;"></span> ${t('editor.aiSummaryQueued') || 'Queued...'}`;
-      summaryBtn.title = t('editor.aiSummaryQueuedTooltip') || 'Summary will automatically generate after verification completes';
-      summaryBtn.style.opacity = '0.7';
-      summaryBtn.style.cursor = 'wait';
-    }
-  } else if (currentAiActionState === 'summarizing') {
-    if (btn) {
-      btn.disabled = true;
-      btn.innerHTML = `${checkIconSvg} ${t('editor.aiCheck') || 'AI Check'}`;
-      btn.title = t('editor.aiAnalyzeDisabledDuringSummary') || 'Disabled during summary generation';
-      btn.style.opacity = '0.5';
-      btn.style.cursor = 'not-allowed';
-    }
-    if (fbtn) {
-      fbtn.disabled = true;
-      fbtn.innerHTML = `${checkIconSvg} ${t('editor.aiCheck') || 'AI Check'}`;
-      fbtn.title = t('editor.aiAnalyzeDisabledDuringSummary') || 'Disabled during summary generation';
-    }
-    if (refactorBtn) {
-      refactorBtn.disabled = true;
-      refactorBtn.innerHTML = `${sparkIconSvg} ${t('editor.aiRefactorNote') || 'Perfect Note'}`;
-      refactorBtn.title = t('editor.aiRefactorDisabledDuringSummary') || 'Disabled during summary generation';
-      refactorBtn.style.opacity = '0.5';
-      refactorBtn.style.cursor = 'not-allowed';
-    }
-    if (cancelRefactorBtn) {
-      cancelRefactorBtn.style.display = 'none';
-    }
-    if (summaryBtn) {
-      summaryBtn.disabled = true;
-      summaryBtn.innerHTML = `<span class="spinner" style="display:inline-block; width:12px; height:12px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin 0.8s linear infinite; margin-right:4px;"></span> ${t('editor.aiSummaryGenerating') || 'Generating...'}`;
-      summaryBtn.title = t('editor.aiSummaryGeneratingTooltip') || 'Generating meeting summary with AI...';
-      summaryBtn.style.opacity = '0.85';
-      summaryBtn.style.cursor = 'wait';
-    }
-  } else if (currentAiActionState === 'refactoring') {
-    if (btn) {
-      btn.disabled = true;
-      btn.innerHTML = `${checkIconSvg} ${t('editor.aiCheck') || 'AI Check'}`;
-      btn.title = t('editor.aiAnalyzeDisabledDuringRefactor') || 'Disabled during note refactoring';
-      btn.style.opacity = '0.5';
-      btn.style.cursor = 'not-allowed';
-    }
-    if (fbtn) {
-      fbtn.disabled = true;
-      fbtn.innerHTML = `${checkIconSvg} ${t('editor.aiCheck') || 'AI Check'}`;
-      fbtn.title = t('editor.aiAnalyzeDisabledDuringRefactor') || 'Disabled during note refactoring';
-    }
-    if (refactorBtn) {
-      refactorBtn.disabled = true;
-      refactorBtn.innerHTML = `<span class="spinner" style="display:inline-block; width:12px; height:12px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin 0.8s linear infinite; margin-right:4px;"></span> ${t('refactor.refactoringInProgress') || 'Refactoring...'}`;
-      refactorBtn.title = t('refactor.refactoringInProgressTooltip') || 'Refactoring note with AI...';
-      refactorBtn.style.opacity = '0.85';
-      refactorBtn.style.cursor = 'wait';
-    }
-    if (cancelRefactorBtn) {
-      cancelRefactorBtn.style.display = 'none';
-    }
-    if (summaryBtn) {
-      summaryBtn.disabled = true;
-      summaryBtn.innerHTML = `${sparkIconSvg} ${t('editor.aiSummaryShort') || 'AI'}`;
-      summaryBtn.title = t('editor.aiSummaryDisabledDuringRefactor') || 'Disabled during note refactoring';
-      summaryBtn.style.opacity = '0.5';
-      summaryBtn.style.cursor = 'not-allowed';
-    }
-  } else {
-    // idle state
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = `${checkIconSvg} ${t('editor.aiCheck') || 'AI Check'}`;
-      btn.title = t('editor.aiCheckTooltip') || 'Check grammar, typos, and extract tasks & decisions without altering the note structure';
-      btn.style.opacity = '1';
-      btn.style.cursor = '';
-      btn.onclick = analyzeCurrentNoteWithLLM;
-    }
-    if (fbtn) {
-      fbtn.disabled = false;
-      fbtn.innerHTML = `${checkIconSvg} ${t('editor.aiCheck') || 'AI Check'}`;
-      fbtn.title = t('editor.aiFloatingBtnTooltip') || 'Open Secretary AI floating assistant';
-    }
-    if (refactorBtn) {
-      refactorBtn.disabled = false;
-      refactorBtn.innerHTML = `${sparkIconSvg} ${t('editor.aiRefactorNote') || 'Perfect Note'}`;
-      refactorBtn.title = t('editor.aiRefactorTooltip') || 'Refactor into a perfectly structured note with A/B proposals, rich formatting, and clarification questions';
-      refactorBtn.style.opacity = '1';
-      refactorBtn.style.cursor = '';
-      refactorBtn.onclick = refactorCurrentNoteWithLLM;
-    }
-    if (cancelRefactorBtn) {
-      cancelRefactorBtn.style.display = 'none';
-    }
-    if (summaryBtn) {
-      summaryBtn.disabled = false;
-      summaryBtn.innerHTML = `${sparkIconSvg} ${t('editor.aiSummaryShort') || 'AI'}`;
-      summaryBtn.title = t('editor.aiSummaryTooltip') || 'Generate summary with AI';
-      summaryBtn.style.opacity = '1';
-      summaryBtn.style.cursor = '';
-      summaryBtn.onclick = () => {
-        if (typeof generateNoteSummaryWithAI === 'function') generateNoteSummaryWithAI();
-      };
-    }
   }
 }
 
@@ -5477,10 +5287,6 @@ function updateLLMToolbarVisibility() {
       showRefactor: shouldShow && isAiEnabled,
       showSummary: shouldShow && isAiEnabled,
     });
-  } else {
-    if (btn) btn.style.display = shouldShow ? 'inline-flex' : 'none';
-    if (refactorBtn) refactorBtn.style.display = (shouldShow && isAiEnabled) ? 'inline-flex' : 'none';
-    if (summaryBtn) summaryBtn.style.display = (shouldShow && isAiEnabled) ? 'inline-flex' : 'none';
   }
 
   // Toggle editor preview tabs based on whether LLM service is enabled
@@ -5875,32 +5681,15 @@ async function analyzeCurrentNoteWithLLM() {
 
 async function testLocalLLMConnection() {
   const aiBridge = typeof window !== 'undefined' ? window.__secretaryPrefsAiBridge : null;
-  const hasBridge = !!(aiBridge && typeof aiBridge.setTestState === 'function');
-  const btn = hasBridge ? null : document.getElementById('btn-test-ai-connection');
-  const statusEl = hasBridge ? null : document.getElementById('prefs-ai-test-status');
-  const resultContainer = hasBridge ? null : document.getElementById('prefs-ai-test-result');
 
-  if (hasBridge) {
+  if (aiBridge && typeof aiBridge.setTestState === 'function') {
     aiBridge.setTestState({ status: 'testing' });
-  } else {
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = '⏳ ' + (t('llm.testStatusTesting') || 'Testing...');
-    }
-    if (statusEl) {
-      statusEl.className = 'prefs-ai-status-badge prefs-ai-status-badge--testing';
-      statusEl.textContent = '⏳ ' + (t('llm.testStatusTesting') || 'Testing...');
-    }
-    if (resultContainer) {
-      resultContainer.style.display = 'none';
-      resultContainer.innerHTML = '';
-    }
   }
 
   try {
     const result = await LLMService.testConnection();
 
-    if (hasBridge) {
+    if (aiBridge && typeof aiBridge.setTestState === 'function') {
       aiBridge.setTestState({
         status: 'success',
         elapsedMs: result.elapsedMs,
@@ -5909,44 +5698,6 @@ async function testLocalLLMConnection() {
         provider: result.provider || '-',
         reply: result.reply || '',
       });
-    } else {
-      if (statusEl) {
-        statusEl.className = 'prefs-ai-status-badge prefs-ai-status-badge--success';
-        statusEl.textContent = '✓ ' + (t('llm.connectionOkMs') || 'OK in {ms} ms').replace('{ms}', String(result.elapsedMs));
-      }
-
-      if (resultContainer) {
-        resultContainer.style.display = 'block';
-        const successTitle = escH(t('llm.testSuccessTitle') || 'Connection Successful');
-        const endpointLabel = escH(t('llm.testEndpoint') || 'Endpoint');
-        const modelLabel = escH(t('llm.testModel') || 'Model');
-        const providerLabel = escH(t('llm.testProvider') || 'Provider');
-        const replyLabel = escH(t('llm.testReply') || 'Response');
-
-        resultContainer.innerHTML = `
-          <div class="prefs-ai-test-card prefs-ai-test-card--success">
-            <div class="prefs-ai-test-card-header">
-              <div class="prefs-ai-test-card-title">
-                <span>✓</span>
-                <span>${successTitle}</span>
-              </div>
-              <span class="prefs-ai-test-card-badge">${result.elapsedMs} ms</span>
-            </div>
-            <div class="prefs-ai-test-card-grid">
-              <span class="grid-label">${endpointLabel}:</span>
-              <span class="grid-value">${escH(result.endpoint || '-')}</span>
-              <span class="grid-label">${modelLabel}:</span>
-              <span class="grid-value">${escH(result.model || '-')}</span>
-              <span class="grid-label">${providerLabel}:</span>
-              <span class="grid-value">${escH(result.provider || '-')}</span>
-              ${result.reply ? `
-              <span class="grid-label">${replyLabel}:</span>
-              <span class="grid-value">"${escH(result.reply.slice(0, 150))}"</span>
-              ` : ''}
-            </div>
-          </div>
-        `;
-      }
     }
 
     toast(llmText('llm.localReachableMs', 'Local LLM reachable ({ms} ms).').replace('{ms}', String(result.elapsedMs)));
@@ -5968,7 +5719,7 @@ async function testLocalLLMConnection() {
 
     const errorDetails = `Error: ${errorMsg}\nEndpoint: ${err?.endpoint || '-'}\nModel: ${err?.model || '-'}\nProvider: ${err?.provider || '-'}\nRequest URL: ${err?.requestUrl || '-'}`;
 
-    if (hasBridge) {
+    if (aiBridge && typeof aiBridge.setTestState === 'function') {
       aiBridge.setTestState({
         status: 'error',
         errorMsg,
@@ -5979,61 +5730,9 @@ async function testLocalLLMConnection() {
         suggestionText,
         errorDetails,
       });
-    } else {
-      if (statusEl) {
-        statusEl.className = 'prefs-ai-status-badge prefs-ai-status-badge--error';
-        statusEl.textContent = '✕ ' + (t('llm.testStatusFailed') || 'Connection failed');
-      }
-
-      if (resultContainer) {
-        resultContainer.style.display = 'block';
-        const failedTitle = escH(t('llm.testFailedTitle') || 'Connection Error');
-        const endpointLabel = escH(t('llm.testEndpoint') || 'Endpoint');
-        const modelLabel = escH(t('llm.testModel') || 'Model');
-        const suggestionLabel = escH(t('llm.suggestion') || 'Suggestion');
-        const copyBtnText = escH(t('llm.copyError') || 'Copy error details');
-        const copyBtnTooltip = escH(t('llm.copyErrorTooltip') || 'Copy error message and details to clipboard');
-
-        resultContainer.innerHTML = `
-          <div class="prefs-ai-test-card prefs-ai-test-card--error">
-            <div class="prefs-ai-test-card-header">
-              <div class="prefs-ai-test-card-title">
-                <span>✕</span>
-                <span>${failedTitle}</span>
-              </div>
-              ${err?.status ? `<span class="prefs-ai-test-card-badge">HTTP ${escH(String(err.status))}</span>` : ''}
-            </div>
-            <div class="prefs-ai-test-error-box">${escH(errorMsg)}</div>
-            <div class="prefs-ai-test-card-grid">
-              <span class="grid-label">${endpointLabel}:</span>
-              <span class="grid-value">${escH(err?.endpoint || '-')}</span>
-              <span class="grid-label">${modelLabel}:</span>
-              <span class="grid-value">${escH(err?.model || '-')}</span>
-            </div>
-            ${suggestionText ? `
-            <div class="prefs-ai-test-suggestion">
-              <span>💡</span>
-              <div><strong>${suggestionLabel}:</strong> ${escH(suggestionText)}</div>
-            </div>
-            ` : ''}
-            <div class="prefs-ai-test-card-actions">
-              <button class="btn" id="btn-copy-ai-test-error" onclick="copyAiTestError(this)" title="${copyBtnTooltip}" style="padding:.25rem .6rem;font-size:.74rem;">
-                📋 ${copyBtnText}
-              </button>
-            </div>
-          </div>
-        `;
-        // Store full error on element for copying
-        resultContainer._lastErrorDetails = errorDetails;
-      }
     }
 
     toast(llmText('llm.localTestFailedMessage', 'Local LLM test failed: {message}').replace('{message}', errorMsg), true);
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = '🧪 ' + (t('llm.testConnection') || 'Test connection');
-    }
   }
 }
 
@@ -6467,28 +6166,10 @@ function renderInlineAdditionsHTML(note = currentNote) {
 }
 
 
-let _activeInlineCorrectionMenu = null;
-
 function closeInlineCorrectionMenu() {
   if (typeof window !== 'undefined' && window.__secretaryInlineCorrectionMenuBridge?.close) {
     window.__secretaryInlineCorrectionMenuBridge.close();
   }
-  if (_activeInlineCorrectionMenu) {
-    _activeInlineCorrectionMenu.remove();
-    _activeInlineCorrectionMenu = null;
-  }
-  document.removeEventListener('click', _dismissInlineCorrectionMenu);
-  document.removeEventListener('keydown', _escInlineCorrectionMenu);
-}
-
-function _dismissInlineCorrectionMenu(e) {
-  if (_activeInlineCorrectionMenu && !_activeInlineCorrectionMenu.contains(e.target)) {
-    closeInlineCorrectionMenu();
-  }
-}
-
-function _escInlineCorrectionMenu(e) {
-  if (e.key === 'Escape') closeInlineCorrectionMenu();
 }
 
 function showInlineCorrectionMenu(element, event) {
@@ -6518,37 +6199,7 @@ function showInlineCorrectionMenu(element, event) {
       top,
       left,
     });
-    return;
   }
-
-  const menu = document.createElement('div');
-  menu.className = 'inline-correction-popup-menu';
-  menu.style.position = 'absolute';
-  menu.style.zIndex = 3000;
-  menu.style.top = top + 'px';
-  menu.style.left = left + 'px';
-
-  menu.innerHTML = `
-    <div class="inline-correction-popup-content">
-      ${annotation ? `<div class="inline-correction-popup-annotation">💡 ${escH(annotation)}</div>` : ''}
-      <div class="inline-correction-popup-actions">
-        <button class="inline-correction-btn inline-correction-accept" onclick="event.stopPropagation(); window.applyInlineCorrectionFromMenu(${cardIdx})">
-          ✓ Accept
-        </button>
-        <button class="inline-correction-btn inline-correction-reject" onclick="event.stopPropagation(); window.rejectInlineCorrectionFromMenu(${cardIdx})">
-          ✕ Reject
-        </button>
-      </div>
-    </div>
-  `;
-
-  document.body.appendChild(menu);
-  _activeInlineCorrectionMenu = menu;
-
-  setTimeout(() => {
-    document.addEventListener('click', _dismissInlineCorrectionMenu);
-    document.addEventListener('keydown', _escInlineCorrectionMenu);
-  }, 0);
 }
 
 function applyInlineCorrectionFromMenu(index) {
@@ -7545,7 +7196,6 @@ window.updateLLMToolbarVisibility = updateLLMToolbarVisibility;
 window.mountAiConversationLaneInInspector = mountAiConversationLaneInInspector;
 window.unmountAiLane = unmountAiLane;
 window.analyzeCurrentNoteWithLLM = analyzeCurrentNoteWithLLM;
-window._realAnalyzeCurrentNoteWithLLM = analyzeCurrentNoteWithLLM;
 window.insertAiSuggestionIntoNote = insertAiSuggestionIntoNote;
 window.applyAiSuggestion = applyAiSuggestion;
 window.updateAiSuggestionReplacement = updateAiSuggestionReplacement;

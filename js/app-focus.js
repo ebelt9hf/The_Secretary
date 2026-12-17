@@ -270,6 +270,48 @@ function initFocusTreeEvents() {
   });
 }
 
+function buildFocusNotesTreeData(laneNotes) {
+  if (!laneNotes || !laneNotes.length) return [];
+  const groups = {};
+  for (const n of laneNotes) {
+    const g = ((n.group_tags || [])[0]) || '(Untagged)';
+    const m = ((n.major_topic_tags || [])[0]) || '(Untagged)';
+    const tt = ((n.topic_tags || [])[0]) || '(Untagged)';
+    if (!groups[g]) groups[g] = {};
+    if (!groups[g][m]) groups[g][m] = {};
+    if (!groups[g][m][tt]) groups[g][m][tt] = [];
+    groups[g][m][tt].push(n);
+  }
+  return Object.keys(groups).sort((a, b) => a.localeCompare(b)).map((g) => {
+    const groupNotesArr = Object.values(groups[g]).flatMap(m => Object.values(m).flat());
+    const majors = Object.keys(groups[g]).sort((a, b) => a.localeCompare(b)).map((m) => {
+      const majorNotesArr = Object.values(groups[g][m]).flatMap(arr => arr);
+      const topics = Object.keys(groups[g][m]).sort((a, b) => a.localeCompare(b)).map((tt) => ({
+        name: tt,
+        isOpen: focusTreeOpenNodes.has('topic::' + tt),
+        notes: groups[g][m][tt].map(n => ({
+          path: n.path,
+          title: n.title || n.path.split('/').pop(),
+          date: n.date || '',
+          checked: focusSelectedPaths ? focusSelectedPaths.has(n.path) : true,
+        })),
+      }));
+      return {
+        name: m,
+        isOpen: focusTreeOpenNodes.has('major::' + m),
+        notesCount: majorNotesArr.length,
+        topics,
+      };
+    });
+    return {
+      name: g,
+      isOpen: focusTreeOpenNodes.has('group::' + g),
+      notesCount: groupNotesArr.length,
+      majors,
+    };
+  });
+}
+
 async function renderExpandedLaneView() {
   const board = (typeof window !== 'undefined' && window.__secretaryWorkspaceBoardBridge?.setMode?.('notes')) || document.getElementById('swimlane-board');
   if (!board) return;
@@ -301,148 +343,100 @@ async function renderExpandedLaneView() {
     focusSelectedPaths = new Set(laneNotesFiltered.map(n => n.path));
   }
 
-  // ── Left panel: note list (flat and tree modes) built from full set
-  const flatNoteListHTML = laneNotesAll.map(n => {
-    const checked = focusSelectedPaths.has(n.path);
-    return `<div class="fl-note-item${checked ? ' checked' : ''}" onclick="focusNoteToggle(${jq(n.path)})" title="${escA(t('focus.expandNotes'))}">
-      <span class="fl-check">${checked ? '☑' : '☐'}</span>
-      <span class="fl-note-item-title">${escH(n.title || n.path.split('/').pop())}</span>
-      <span class="fl-note-item-date">${escH(n.date || '')}</span>
-    </div>`;
-  }).join('') || `<span style="color:#aaa;font-size:.8rem;padding:.3rem .4rem">${escH(t('focus.noNotesInLane'))}</span>`;
-
-  const treeNoteListHTML = buildFocusNotesTreeHTML(laneNotesAll);
-  const noteListHTML = (focusNotesTreeEnabled ? treeNoteListHTML : flatNoteListHTML);
-
-  // ── Tag bank (right pane)
   const allGroups = [...new Set(manifest.flatMap(n => n.group_tags || []))].sort();
   const allMajors = [...new Set(manifest.flatMap(n => n.major_topic_tags || []))].sort();
   const allTopics = [...new Set(manifest.flatMap(n => n.topic_tags || []))].sort();
-  const mkSection = (label, tags, type) => !tags.length ? '' :
-    `<div class="fl-tagbank-section">
-      <div class="fl-tagbank-label">${escH(label)}</div>
-      <div class="fl-tagbank-chips">${tags.map(t =>
-        `<span class="fl-tagbank-chip fl-tagbank-${type}" draggable="true" data-tag="${escA(t)}" data-tag-type="${escA(type)}">${escH(t)}</span>`
-      ).join('')}</div>
-    </div>`;
-  const tagBankHTML = mkSection(t('week.group'), allGroups, 'group')
-    + mkSection(t('week.major'), allMajors, 'major')
-    + mkSection(t('week.topic'), allTopics, 'topic');
-  const tagBankDrawerHTML = `<div class="fl-tagbank">${tagBankHTML || `<span style="color:#aaa;font-size:.8rem">${escH(t('board.noTagsYet'))}</span>`}</div>`;
-
-  // Right notes panel HTML (moved to right)
   const sidePaneMode = getFocusSidePaneMode();
-  const sidePaneHTML = sidePaneMode ? `<aside class="fl-sidepane">
-      <div class="fl-sidepane-header">
-        <div class="fl-sidepane-tabs" role="tablist" aria-label="${escA(t('focus.sidePane') || 'Side pane')}">
-          <button class="fl-sidepane-tab${sidePaneMode === 'notes' ? ' active' : ''}" onclick="openFocusSidePane('notes')" title="${escA(t('focus.notes'))}" aria-selected="${sidePaneMode === 'notes' ? 'true' : 'false'}">🗂 ${escH(t('focus.notes'))} <span class="fl-notes-toggle-count">${laneNotesAll.length}</span></button>
-          <button class="fl-sidepane-tab${sidePaneMode === 'tags' ? ' active' : ''}" onclick="openFocusSidePane('tags')" title="${escA(t('focus.tagBank'))}" aria-selected="${sidePaneMode === 'tags' ? 'true' : 'false'}">🏷️ ${escH(t('focus.tagBank'))}</button>
-        </div>
-        <button class="fl-toolbar-btn fl-pane-close" onclick="closeFocusSidePane()" aria-label="${escA(t('common.close'))}" title="${escA(t('common.close'))}">✕</button>
-      </div>
-      <div class="fl-sidepane-body mode-${sidePaneMode}">
-        ${sidePaneMode === 'notes'
-          ? `<div class="fl-note-list-shell"><div class="fl-note-list">${noteListHTML}</div></div>`
-          : tagBankDrawerHTML}
-      </div>
-    </aside>` : '';
-
-  // ── Note cards (filtered visible set)
   const visibleNotes = laneNotesFiltered.filter(n => focusSelectedPaths.has(n.path));
-  const noteCardsHTML = visibleNotes.map(n => {
-    const isCollapsed = focusCollapsedNotes.has(n.path);
-    const groupTagSpans = (n.group_tags || []).map(t => `<span class="fl-note-tag fl-nt-group">${escH(t)}</span>`).join('');
-    const majorTagSpans = (n.major_topic_tags || []).map(t => `<span class="fl-note-tag fl-nt-major">${escH(t)}</span>`).join('');
-    const topicTagSpans = (n.topic_tags || []).map(t => {
-      const tc = colorForGroup(t);
-      return `<span class="fl-note-tag" style="background:${tc.bg};color:${tc.text}">${escH(t)}</span>`;
-    }).join('');
-    const tid = pathToId(n.path);
-    const tagsHTML = [groupTagSpans, majorTagSpans, topicTagSpans].filter(Boolean).join('');
 
-    // Get scheduled planner blocks
-    const linkedBlocks = (typeof getPlannerEventsForNote === 'function' && n.id)
-      ? getPlannerEventsForNote(n.id)
-      : [];
+  if (
+    typeof window !== 'undefined' &&
+    window.__secretaryWorkspaceBoardBridge &&
+    typeof window.__secretaryWorkspaceBoardBridge.syncNotesBoard === 'function' &&
+    board.id === 'notes-board-slot'
+  ) {
+    window.__secretaryWorkspaceBoardBridge.syncNotesBoard({
+      kind: 'focus',
+      laneVal,
+      laneTitle: getFocusLaneTitle(laneVal),
+      totalNotesCount: laneNotesAll.length,
+      isFullScreen: Boolean(focusModeFullScreen),
+      sidePaneMode: sidePaneMode || null,
+      notesTreeEnabled: Boolean(focusNotesTreeEnabled),
+      flatNotes: laneNotesAll.map(n => ({
+        path: n.path,
+        title: n.title || n.path.split('/').pop(),
+        date: n.date || '',
+        checked: focusSelectedPaths.has(n.path),
+      })),
+      treeGroups: buildFocusNotesTreeData(laneNotesAll),
+      tagBank: { groups: allGroups, majors: allMajors, topics: allTopics },
+      visibleCards: visibleNotes.map((n) => {
+        const linkedBlocks = (typeof getPlannerEventsForNote === 'function' && n.id)
+          ? getPlannerEventsForNote(n.id)
+          : [];
+        const tags = [
+          ...(n.group_tags || []).map(lbl => ({ label: lbl, kind: 'group' })),
+          ...(n.major_topic_tags || []).map(lbl => ({ label: lbl, kind: 'major' })),
+          ...(n.topic_tags || []).map((lbl) => {
+            const tc = colorForGroup(lbl);
+            return { label: lbl, kind: 'topic', bg: tc.bg, text: tc.text };
+          }),
+        ];
+        return {
+          path: n.path,
+          title: n.title || n.path.split('/').pop(),
+          date: n.date || '',
+          previewDomId: `${pathToId(n.path)}-preview`,
+          isCollapsed: focusCollapsedNotes.has(n.path),
+          tags,
+          plannerBlocks: linkedBlocks.map(ev => ({
+            type: ev.type || '',
+            date: ev.date || '',
+            startTime: ev.startTime || '',
+            endTime: ev.endTime || '',
+            isPrep: ev.type === 'prep',
+            isSeries: Boolean(ev.recurrenceId),
+          })),
+        };
+      }),
+      callbacks: {
+        onBackToBoard: () => closeLaneFocus(),
+        onToggleNotesList: () => toggleFocusNotesList(),
+        onToggleTagsDrawer: () => toggleFocusDrawer('tags'),
+        onOpenSidePane: (mode) => openFocusSidePane(mode),
+        onCloseSidePane: () => closeFocusSidePane(),
+        onOpenPip: () => openFocusPipMode(),
+        onToggleFullScreen: () => toggleFocusFullScreen(),
+        onToggleNoteSelection: (path) => focusNoteToggle(path),
+        onToggleTreeNode: (nodeType, value) => void focusToggleTreeNode(nodeType, value),
+        onLabelContextMenu: (e, nodeType, value) => onLabelNavContextMenu(e?.nativeEvent || e, nodeType, value),
+        onToggleCardCollapse: (e, path) => toggleFocusNoteCard(e?.nativeEvent || e, path),
+        onEditNote: (path) => openNoteOverlayInEditMode(path),
+        onOpenNoteFromBloc: (path) => openNoteOverlay(path, null, null, false, null, { collapseMetadata: true, fromBloc: true }),
+        onCardContextMenu: (e, path) => onNoteCardContextMenu(e?.nativeEvent || e, path),
+      },
+    });
 
-    let blocksHTML = '';
-    if (linkedBlocks.length > 0) {
-      blocksHTML = `
-        <div class="fl-note-planner-blocks" onclick="event.stopPropagation(); openNoteOverlay(${jq(n.path)}, null, null, false, null, { collapseMetadata: true, fromBloc: true })">
-          ${linkedBlocks.map(ev => `
-            <span class="sl-card-planner-chip sl-card-planner-chip-${ev.type}" title="${escA(ev.date)} ${ev.startTime}–${ev.endTime}">
-              📅 ${ev.date} ${ev.startTime}${ev.type === 'prep' ? ' (prep)' : ''}${ev.recurrenceId ? ' (part of series)' : ''}
-            </span>
-          `).join('')}
-        </div>
-      `;
-    }
-
-    return `<div class="fl-note-card" data-path="${escA(n.path)}" oncontextmenu="onNoteCardContextMenu(event, ${jq(n.path)})">
-      <div class="fl-note-header" onclick="toggleFocusNoteCard(event,${jq(n.path)})" ondblclick="event.stopPropagation();openNoteOverlayInEditMode(${jq(n.path)})" title="${escA(t('focus.clickToCollapseOrEdit'))}">
-        <div class="fl-note-header-left">
-          <div class="fl-note-title">${escH(n.title || n.path.split('/').pop())}</div>
-          <div class="fl-note-date">${escH(n.date || '')}</div>
-          ${blocksHTML}
-        </div>
-        ${tagsHTML ? `<div class="fl-note-tags-display fl-note-tags-area" data-path="${escA(n.path)}" onclick="event.stopPropagation()">${tagsHTML}</div>` : ''}
-        <button class="fl-topbar-btn fl-note-open-btn" onclick="event.stopPropagation();openNoteOverlayInEditMode(${jq(n.path)})" title="${escA(t('focus.openInEditor'))}">${escH(t('editor.editNote'))}</button>
-        <span class="fl-note-toggle-icon${isCollapsed ? ' collapsed' : ''}"></span>
-      </div>
-      <div class="fl-note-card-body"${isCollapsed ? ' style="display:none"' : ''} ondblclick="event.stopPropagation();openNoteOverlayInEditMode(${jq(n.path)})" title="${escA(t('focus.doubleClickToEdit'))}">
-        <div class="fl-note-preview" id="${tid}-preview" data-path="${escA(n.path)}">
-          <em style="color:#aaa;font-size:.8rem">${escH(t('focus.loading'))}</em>
-        </div>
-      </div>
-    </div>`;
-  }).join('') || `<div style="color:#9ca3af;padding:2rem;text-align:center;font-size:.85rem">${escH(t('focus.noNotesSelected'))}</div>`;
-
-  const containerClass = `fl-container${focusModeFullScreen ? ' fl-fullscreen' : ''}${sidePaneMode ? ' pane-open' : ''}${sidePaneMode === 'tags' ? ' tags-open' : ''}${sidePaneMode === 'notes' ? ' notes-open' : ''}`;
-
-  board.innerHTML = `
-    <div class="${containerClass}">
-      <div class="fl-topbar">
-        <button class="fl-topbar-btn" onclick="closeLaneFocus()" title="${escA(t('focus.backToBoard'))}">${escH(t('focus.backToBoard'))}</button>
-        <span class="fl-lane-name">📖 ${escH(getFocusLaneTitle(laneVal))}</span>
-        <span class="fl-note-count-badge">${laneNotesAll.length} note${laneNotesAll.length !== 1 ? 's' : ''}</span>
-        <span style="flex:1"></span>
-        <button class="fl-topbar-btn" onclick="toggleFocusNotesList()" data-target="notes" title="${escA(t('focus.notes'))}">🗂 ${escH(t('focus.notes'))}</button>
-        <button class="fl-topbar-btn" onclick="toggleFocusDrawer('tags')" data-target="tags" title="${escA(t('focus.tagBank'))}">🏷️ ${escH(t('focus.tagBank'))}</button>
-        <button class="fl-topbar-btn fl-pip-btn" onclick="openFocusPipMode()" title="${escA(t('focus.popoutTooltip'))}">🪟 ${escH(t('focus.miniHud'))}</button>
-        <button class="fl-topbar-btn fl-fs-btn" data-fs="1" onclick="toggleFocusFullScreen()" title="${focusModeFullScreen ? escA(t('focus.exitFullScreen')) : escA(t('focus.fullScreen'))}">${focusModeFullScreen ? '⤫' : '⤢'}</button>
-      </div>
-      <div class="fl-body">
-        <div class="fl-right-main">
-          <div class="fl-right">
-            ${noteCardsHTML}
-          </div>
-        </div>
-        ${sidePaneHTML}
-      </div>
-    </div>`;
-
-  wireFocusPreviewTodoClicks();
-  initFocusTreeEvents();
-
-  // Wire up drag events
-  board.querySelectorAll('.fl-tagbank-chip').forEach(chip => {
-    chip.addEventListener('dragstart', focusTagDragStart);
-  });
-  board.querySelectorAll('.fl-note-tags-area').forEach(zone => {
-    zone.addEventListener('dragover',  focusTagDropOver);
-    zone.addEventListener('dragleave', focusTagDropLeave);
-    zone.addEventListener('drop',      focusTagDrop);
-  });
-  // Extend drop region to full note card so users can drop tags anywhere on a card
-  board.querySelectorAll('.fl-note-card').forEach(card => {
-    card.addEventListener('dragover',  focusTagDropOver);
-    card.addEventListener('dragleave', focusTagDropLeave);
-    card.addEventListener('drop',      focusTagDrop);
-  });
-
-  // Load note content async
-  await loadFocusNoteContents(visibleNotes);
-  setTimeout(adjustTagButtonAnimation, 60);
+    wireFocusPreviewTodoClicks();
+    initFocusTreeEvents();
+    board.querySelectorAll('.fl-tagbank-chip').forEach(chip => {
+      chip.addEventListener('dragstart', focusTagDragStart);
+    });
+    board.querySelectorAll('.fl-note-tags-area').forEach(zone => {
+      zone.addEventListener('dragover',  focusTagDropOver);
+      zone.addEventListener('dragleave', focusTagDropLeave);
+      zone.addEventListener('drop',      focusTagDrop);
+    });
+    board.querySelectorAll('.fl-note-card').forEach(card => {
+      card.addEventListener('dragover',  focusTagDropOver);
+      card.addEventListener('dragleave', focusTagDropLeave);
+      card.addEventListener('drop',      focusTagDrop);
+    });
+    await loadFocusNoteContents(visibleNotes);
+    setTimeout(adjustTagButtonAnimation, 60);
+    return;
+  }
 }
 
 async function loadFocusNoteContents(notes) {
@@ -997,10 +991,6 @@ async function focusApplyTagToNode(targetType, targetValue, tagValue, tagType) {
 }
 
 // ── Focus Mode Mini PiP HUD Window Controller ──
-let _pipTimerInterval = null;
-let _pipSecondsRemaining = 25 * 60;
-let _pipIsRunning = false;
-
 function openFocusPipMode() {
   if (window.AppBridge?.focusWindow) {
     window.AppBridge.focusWindow.openPip();
@@ -1035,25 +1025,8 @@ function closeFocusPipWindow() {
 }
 
 function _triggerFocusCelebration() {
-  const digitsEl = document.getElementById('focus-pip-digits');
-  if (digitsEl) {
-    digitsEl.style.color = '#10b981';
-  }
-
-  if (window.AppBridge?.notifications?.show) {
-    window.AppBridge.notifications.show('Secretary', {
-      body: typeof t === 'function' ? (t('focus.completedNotification') || 'Focus session complete! Take a break.') : 'Focus session complete! Take a break.'
-    });
-  }
-
-  const hud = document.getElementById('focus-pip-hud');
-  if (hud) {
-    const burst = document.createElement('div');
-    burst.className = 'focus-celebration-burst';
-    const celebrationText = (typeof t === 'function' ? t('focus.cycleComplete') : null) || 'Cycle Complete!';
-    burst.innerHTML = `🎉 <span style="font-weight:bold;margin-left:4px;">${escH(celebrationText)}</span>`;
-    hud.appendChild(burst);
-    setTimeout(() => burst.remove(), 2000);
+  if (typeof window !== 'undefined' && window.__secretaryFocusPipBridge && typeof window.__secretaryFocusPipBridge.triggerCelebration === 'function') {
+    window.__secretaryFocusPipBridge.triggerCelebration();
   }
 }
 

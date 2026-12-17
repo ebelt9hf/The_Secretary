@@ -77,6 +77,10 @@ export function RefactorModals(): React.ReactElement {
       <Modal
         slotId="modal-refactor-clarifications"
         className="refactor-clarification-modal"
+        overlayStyle={{ display: 'none', zIndex: '10005' }}
+        overlayRole="dialog"
+        overlayAriaModal
+        overlayAriaLabelledBy="refactor-clarification-title"
         dataAttrs={{ 'data-react-modal': 'true' }}
         style={{
             width: 'min(680px, 96vw)',
@@ -233,6 +237,10 @@ export function RefactorModals(): React.ReactElement {
       <Modal
         slotId="modal-refactor-proposals"
         className="refactor-proposals-modal"
+        overlayStyle={{ display: 'none', zIndex: '10005' }}
+        overlayRole="dialog"
+        overlayAriaModal
+        overlayAriaLabelledBy="refactor-proposals-title"
         dataAttrs={{ 'data-react-modal': 'true' }}
         style={{
             width: 'min(1080px, 94vw)',

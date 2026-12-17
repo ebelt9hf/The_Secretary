@@ -7,322 +7,80 @@
 <title>Secretary</title>
 <meta name="secretary-version" content="4.0.105">
 <meta name="color-scheme" content="light dark">
-<script>
-  (function() {
-    try {
-      document.documentElement.classList.add('theme-no-transition');
-      var raw = localStorage.getItem('secretaryLocalSettings');
-      var parsed = raw ? JSON.parse(raw) : null;
-      var theme = (parsed && parsed.ui && parsed.ui.theme) || 'system';
-      var meta = document.querySelector('meta[name="color-scheme"]');
-      if (meta) {
-        meta.content = (theme === 'dark' || theme === 'light') ? theme : 'light dark';
-      }
-      var resolved = theme === 'dark'
-        ? 'dark'
-        : (theme === 'light'
-          ? 'light'
-          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
-      document.documentElement.setAttribute('data-theme', resolved);
-      var themeMeta = document.querySelector('meta[name="theme-color"]');
-      if (themeMeta) {
-        themeMeta.content = resolved === 'dark' ? '#090e18' : '#1e1b4b';
-      }
-      if (typeof navigator !== 'undefined' && !/Electron/i.test(navigator.userAgent) && navigator.windowControlsOverlay && navigator.windowControlsOverlay.visible) {
-        document.documentElement.classList.add('is-pwa-wco');
-      }
-      if (parsed && parsed.ui && parsed.ui.accent) {
-        document.documentElement.style.setProperty('--accent', parsed.ui.accent);
-      }
-      var releaseTransitionLock = function() {
-        requestAnimationFrame(function() {
-          requestAnimationFrame(function() {
-            document.documentElement.classList.remove('theme-no-transition');
-          });
-        });
-      };
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function() {
-          if (document.body) document.body.setAttribute('data-theme', resolved);
-          releaseTransitionLock();
-        }, { once: true });
-      } else {
-        if (document.body) document.body.setAttribute('data-theme', resolved);
-        releaseTransitionLock();
-      }
-    } catch (e) {
-      document.documentElement.classList.remove('theme-no-transition');
-    }
-  })();
-</script>
+<script src="js/prepaint-boot.js?v=4.0.105"></script>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="preload" href="icon.svg" as="image" type="image/svg+xml" fetchpriority="high">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1e1b4b">
 <link rel="apple-touch-icon" href="icon-192.png">
-<include src="templates/head-styles.html" />
-<link rel="stylesheet" href="css/vendor/katex.min.css?v=4.0.105" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="css/vendor/katex.min.css?v=4.0.105"></noscript>
-<script>
-  (function() {
-    try {
-      var isEl = !!(window.electronAPI?.isElectron || /Electron/i.test(navigator.userAgent));
-      if (isEl) {
-        var p = window.electronAPI?.platform || ((/Mac/i.test(navigator.userAgent) && !/iPhone|iPad/i.test(navigator.userAgent)) ? 'darwin' : (/Win/i.test(navigator.userAgent) || /Win/i.test(navigator.platform) ? 'win32' : 'linux'));
-        document.documentElement.classList.add('is-electron', p === 'darwin' ? 'is-electron-mac' : (p === 'win32' ? 'is-electron-win' : 'is-electron-linux'));
-      }
-    } catch (e) {}
-  })();
-</script>
-<script>
-  // Stubs for functions called from HTML inline event handlers before full scripts load
-  function toggleFloatingChat() {
-    if (typeof window._realToggleFloatingChat === 'function') {
-      window._realToggleFloatingChat.apply(this, arguments);
-    } else {
-      const chat = document.getElementById('floating-secretary-chat');
-      const btn = document.getElementById('btn-topbar-ai');
-      if (chat) {
-        const isOpen = chat.classList.contains('is-open');
-        if (isOpen) {
-          chat.classList.remove('is-open');
-          chat.style.removeProperty('display');
-          if (btn) btn.classList.remove('active');
-        } else {
-          chat.classList.add('is-open');
-          chat.style.removeProperty('display');
-          if (btn) btn.classList.add('active');
-        }
-      }
-    }
-  }
-  function minimizeFloatingChat() {
-    if (typeof window._realMinimizeFloatingChat === 'function') {
-      window._realMinimizeFloatingChat.apply(this, arguments);
-    } else {
-      const el = document.getElementById('floating-secretary-chat');
-      if (el) {
-        const isMinimized = el.classList.toggle('minimized');
-        const body = document.getElementById('floating-chat-body');
-        if (isMinimized) {
-          el.dataset.prevHeight = el.style.height || '680px';
-          el.style.height = '40px';
-          el.style.minHeight = '40px';
-          if (body) body.style.display = 'none';
-        } else {
-          el.style.height = el.dataset.prevHeight || '680px';
-          el.style.minHeight = '440px';
-          if (body) body.style.display = 'flex';
-        }
-      }
-    }
-  }
-  function openFloatingChatFromOmnibar() {
-    if (typeof window._realOpenFloatingChatFromOmnibar === 'function') {
-      window._realOpenFloatingChatFromOmnibar.apply(this, arguments);
-    } else {
-      const omnibarOverlay = document.getElementById('omnibar-overlay');
-      if (omnibarOverlay) {
-        omnibarOverlay.style.display = 'none';
-      }
-      const el = document.getElementById('floating-secretary-chat');
-      if (el && el.style.display === 'none') {
-        toggleFloatingChat();
-      }
-    }
-  }
-  function analyzeCurrentNoteWithLLM() {
-    if (typeof window._realAnalyzeCurrentNoteWithLLM === 'function') {
-      window._realAnalyzeCurrentNoteWithLLM.apply(this, arguments);
-    }
-  }
-  function refactorCurrentNoteWithLLM() {
-    if (typeof window._realRefactorCurrentNoteWithLLM === 'function') {
-      window._realRefactorCurrentNoteWithLLM.apply(this, arguments);
-    } else if (typeof window.refactorCurrentNoteWithLLM === 'function') {
-      window.refactorCurrentNoteWithLLM.apply(this, arguments);
-    }
-  }
-  function generateNoteSummaryWithAI() {
-    if (typeof window._realGenerateNoteSummaryWithAI === 'function') {
-      window._realGenerateNoteSummaryWithAI.apply(this, arguments);
-    }
-  }
-  function openNote() {
-    if (typeof window.openNoteOverlay === 'function') {
-      return window.openNoteOverlay.apply(this, arguments);
-    }
-  }
-  function closeNoteOverlay() {
-    if (typeof window._realCloseNoteOverlay === 'function') {
-      return window._realCloseNoteOverlay.apply(this, arguments);
-    }
-  }
-</script>
+<link rel="stylesheet" href="css/app-base.css?v=4.0.105">
+<link rel="stylesheet" href="css/app-board.css?v=4.0.105">
+<link rel="stylesheet" href="css/app-focus.css?v=4.0.105">
+<link rel="stylesheet" href="css/app-todos.css?v=4.0.105">
+<link rel="stylesheet" href="css/app-editor.css?v=4.0.105">
+<link rel="stylesheet" href="css/app-misc.css?v=4.0.105">
+<link rel="stylesheet" href="css/app-planner.css?v=4.0.105">
+<link rel="stylesheet" href="css/app-collab.css?v=4.0.105">
+<link rel="stylesheet" href="css/app-omnibar.css?v=4.0.105">
+<link rel="stylesheet" href="css/app-dailyreview.css?v=4.0.105">
+<link rel="stylesheet" href="css/app-tutorial.css?v=4.0.105">
+<link rel="stylesheet" href="css/app-chat.css?v=4.0.105">
+<link rel="stylesheet" href="css/vendor/katex.min.css?v=4.0.105">
 </head>
 <body>
+<div id="react-root" data-app-mode="main"></div>
 
-<include src="templates/win-controls.html" />
-
-<!-- ── Landing (rendered by React ConnectScreen) ── -->
-<div id="screen-connect" class="loading"></div>
-
-<!-- ── Main App ── -->
-<div id="screen-main">
-
-  <!-- Top bar (two rows) -->
-  <div class="topbar">
-    <!-- Row 1: main tabs + prefs icon -->
-    <div class="topbar-row topbar-main-row" id="topbar-main-row" ondblclick="if(window.AppBridge?.isElectron && !event.target.closest('button, input, select, textarea, a, .tab-item, [role=\'button\']')) { window.AppBridge.windowControls.toggleMaximize(); }">
-      <div class="topbar-title-wrap" style="display:flex; align-items:center; gap:6px">
-        <span class="topbar-title" onclick="OmnibarController.open()" style="cursor: pointer;" title="Open Omnibar (Ctrl+Shift+Space)"><img class="topbar-logo" src="icon.svg" alt="">Secretary</span>
-        <button id="btn-topbar-ai" class="topbar-ai-btn" onclick="toggleFloatingChat()" title="Ouvrir l'assistant local Secretary en mode flottant" data-i18n-title="editor.aiFloatingBtnTooltip">AI</button>
-      </div>
-      <button class="tab-btn" id="tab-planner" onclick="switchTab('planner')" title="Plan your week, calls, and tasks"><span class="tab-btn-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span><span class="tab-btn-label">Planneur</span></button>
-      <button class="tab-btn" id="tab-todos-mode" onclick="switchTab('todos')" title="Switch to the todos board"><span class="tab-btn-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span><span class="tab-btn-label">Tâches</span></button>
-      <div class="retro-tab-wrapper" id="tab-retro-wrapper">
-        <button class="tab-btn" id="tab-retro" onclick="switchTab('retro')" title="Retrospective and data analysis"><span class="tab-btn-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span><span class="tab-btn-label">Rétrospective</span></button>
-        <div class="retro-hover-card" id="retro-hover-card" style="display:none;" role="tooltip" aria-live="polite"></div>
-      </div>
-      <button class="tab-btn active" id="tab-notes" onclick="switchTab('notes')" title="Switch to the notes board"><span class="tab-btn-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span><span class="tab-btn-label">Notes</span></button>
-      <button class="tab-btn" id="tab-decisions" onclick="switchTab('decisions')" title="Consulter et gérer les axes de travail, sujets et décisions stratégiques" data-i18n="topbar.workstreams" data-i18n-title="topbar.workstreamsTooltip"><span class="tab-btn-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 9v12"/><path d="M18 9a9 9 0 0 0-9 9"/></svg></span><span class="tab-btn-label">Axes de travail</span></button>
-      <button class="tab-btn" id="tab-team" onclick="switchTab('team')" title="Manage your team and view collaborators"><span class="tab-btn-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span class="tab-btn-label">Équipe</span></button>
-      <button class="tab-btn" id="tab-daily-review-btn" onclick="startDailyReview()" title="Lancer la Daily Review (Nettoyage de fin de journée)" style="display: none;"><span class="tab-btn-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></span><span class="tab-btn-label">Daily Review</span></button>
-      <span class="spacer"></span>
-      <button class="topbar-icon-btn" id="btn-tutorial-icon" onclick="startTutorial()" title="Tutorial"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></button>
-      <button class="topbar-icon-btn" id="btn-install-app" onclick="window.PwaManager?.promptInstall()" title="Install Secretary as a standalone desktop application" data-i18n-title="pwa.installTooltip" style="display:none;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
-      <button class="topbar-icon-btn" id="btn-cloud-sync-status" onclick="openCloudSyncModalOrPrefs()" title="Cloud Sync & Storage Status" data-i18n-title="sync.statusTooltip"><span id="cloud-sync-icon-wrap" style="display:inline-flex; align-items:center;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></span></button>
-      <button class="topbar-icon-btn" id="btn-prefs-icon" onclick="switchTab('prefs')" title="Preferences"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="3" r="1"/><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
-      <button class="topbar-icon-btn" id="btn-topbar-logoff" onclick="handleLogOffUI()" title="Log off from current session" data-i18n-title="sync.logOffTooltip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
-    </div>
-    <!-- Row 2: context controls (notes view mode switcher / timeline zoom / search) -->
-    <div class="topbar-row topbar-sub-row" id="topbar-sub-row">
-      <!-- Notes Tab View Mode Switcher (Segmented Tab Bar) -->
-      <div class="notes-view-tabs" id="notes-view-switcher">
-        <button class="notes-view-tab active" id="btn-notes-view-map" onclick="setNotesViewMode('map')" title="Switch to chronological map view" data-i18n-title="notes.mapViewTooltip"><svg class="app-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg> <span data-i18n="notes.mapView">Map</span></button>
-        <button class="notes-view-tab" id="btn-notes-view-reader" onclick="setNotesViewMode('reader')" title="Switch to integrated reader & review mode" data-i18n-title="notes.readerViewTooltip"><svg class="app-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg> <span data-i18n="notes.readerView">Reader</span></button>
-      </div>
-
-      <!-- Notes Tab Today Jump Button -->
-      <button class="topbar-btn notes-today-btn" id="btn-notes-today" onclick="scrollToTodayNotes()" title="Jump to today in notes timeline" data-i18n-title="notes.todayBtnTooltip">
-        <svg class="app-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><circle cx="12" cy="15" r="1.5" fill="currentColor"/></svg>
-        <span data-i18n="planner.today">Today</span>
-      </button>
-
-      <!-- Hidden legacy axis pills for backward compatibility -->
-      <div class="axis-pills" id="axis-pills" style="display:none">
-        <button class="axis-pill active" id="axis-pill-group" onclick="setLaneAxis('group')" title="Show lanes by group">Groups</button>
-        <button class="axis-pill" id="axis-pill-major" onclick="setLaneAxis('major')" title="Show lanes by major topic">Topics</button>
-        <button class="axis-pill" id="axis-pill-week"  onclick="setLaneAxis('week')" title="Show lanes by week">Weeks</button>
-      </div>
-      <div class="week-subgroup-ctrl" id="week-subgroup-ctrl" style="display:none">
-        <span>by:</span>
-        <select id="week-subgroup-select" onchange="setWeekSubGrouping(this.value)" title="Choose how notes are grouped inside each week lane">
-          <option value="day">Day</option>
-          <option value="group">Group</option>
-          <option value="major">Major Topic</option>
-          <option value="topic">Topic</option>
-        </select>
-      </div>
-      
-      <span class="spacer"></span>
-      
-      <!-- Relocated Search Group -->
-      <div class="topbar-search-group" id="notes-search-group">
-        <span id="search-match-count" class="search-match-count" style="display:none"></span>
-        <input type="search" id="note-search" placeholder="Search…" oninput="filterNotes()" class="topbar-search" title="Search notes by title, tags, or content" data-i18n-placeholder="board.searchPlaceholder">
-        <button class="topbar-srch-btn on" id="search-content-toggle" title="Search in content" onclick="toggleSearchOption('content')">C</button>
-        <button class="topbar-srch-btn" id="search-case-toggle" title="Case sensitive" onclick="toggleSearchOption('case')">aa</button>
-        <button class="topbar-srch-btn" id="search-regex-toggle" title="Regex" onclick="toggleSearchOption('regex')">.*</button>
-      </div>
-      
-      <button class="topbar-btn" id="btn-filter-bar" onclick="toggleFilterBar()" title="Show or hide the filter bar"><svg class="app-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg> <span data-i18n="board.filter">Filter</span></button>
-      <button class="topbar-btn" id="btn-trash-bin" onclick="openTrashBinModal()" title="View and restore trashed notes" data-i18n-title="trash.openTrashTooltip"><svg class="app-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg> <span data-i18n="trash.title">Trash</span></button>
-      <button class="topbar-btn" id="btn-knowledge-graph" onclick="KnowledgeGraphViewer.openGraphModal()" title="View interactive knowledge graph" data-i18n-title="graph.openGraphTooltip"><svg class="app-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> <span data-i18n="graph.title">Graph</span></button>
-      <span id="active-filter-chip-container"></span>
-      <!-- hidden label kept for backward compat with JS that may read it -->
-      <span id="lane-axis-label" style="display:none">Groups</span>
-      <span class="topbar-folder" id="folder-name"></span>
-    </div>
-    <!-- Workstream Filter Bar for Notes Tab (Placed in topbar below mode & today controls) -->
-    <div id="notes-workstream-bar" class="notes-workstream-bar" style="display:none">
-      <div id="notes-workstream-bar-inner" class="notes-workstream-bar-inner"></div>
-    </div>
-  </div>
-  <!-- Application Version Status Banner -->
-  <div id="app-version-banner" class="app-version-banner" style="display:none;" role="status"></div>
-  <div id="filter-bar" class="filter-bar" style="display:none">
-    <div id="filter-bar-chips"></div>
-  </div>
-
-  <div class="app-body" id="app-body">
-
-    <!-- Main content -->
-    <div class="app-main" id="app-main" style="width:100%">
-
-    <!-- Breadcrumb Scrubber Bar for Notes Tab -->
-    <div id="notes-breadcrumb-bar" class="notes-breadcrumb-bar" style="display:none;margin:0.5rem 1rem 0.75rem;padding:0.55rem 1rem;background:color-mix(in srgb, var(--card-bg) 96%, transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--border-color);border-radius:var(--radius-md, 8px);box-shadow:var(--shadow-sm);font-size:0.82rem;font-weight:600;color:var(--text-muted)"></div>
-
-    <!-- Floating Timeline Scroll HUD & Today Indicator for Notes -->
-    <div id="notes-scroll-hud" class="notes-scroll-hud" style="display:none" onclick="scrollToTodayNotes()" title="Current timeline position. Click to jump to today." data-i18n-title="notes.scrollIndicatorTooltip">
-      <span class="notes-scroll-hud-label" id="notes-scroll-hud-label"></span>
-      <span class="notes-scroll-hud-today" id="notes-scroll-hud-today" style="display:none" data-i18n="planner.today">Today</span>
-    </div>
-
-    <!-- Swimlane board (Notes tab) -->
-    <div id="swimlane-board" style="display:flex;flex-direction:column;gap:.6rem;padding:1rem;width:100%">
-      <!-- lanes rendered by renderBoard() -->
-    </div>
-
-
-    <!-- Planner panel -->
-    <div id="planner-panel" class="planner-panel" style="display:none;padding:1rem;flex:1;overflow:hidden">
-    </div>
-
-
-    <!-- Preferences panel -->
-    <!-- Preferences panel (rendered by React PrefsPanel) -->
-    <div id="prefs-panel" class="prefs-panel" style="display:none;padding:1rem;flex:1;overflow-y:auto"></div>
-
-    <!-- Team & Decisions panel -->
-    <div id="team-panel" class="team-panel" style="display:none;padding:1rem;flex:1;overflow:hidden">
-    </div>
-
-    <!-- Retrospective panel -->
-    <div id="retro-panel" class="retro-panel" style="display:none;padding:1rem;flex:1;overflow-y:auto">
-    </div>
-
-    <!-- ── Daily Review Wizard ── -->
-    <!-- Daily Review Wizard Overlay (rendered by React DailyReviewOverlay) -->
-    <div class="daily-review-overlay" id="daily-review-overlay"></div>
-  </div><!-- /app-main -->
-</div><!-- /app-body -->
-
-
-  <!-- Note edit overlay -->
-  <include src="templates/note-editor-overlay.html" />
-
-  <!-- Todo view/edit overlay -->
-  <include src="templates/todo-edit-overlay.html" />
-</div><!-- /screen-main -->
-
-<!-- Focus Mode Mini HUD (rendered by React FocusPipHud) -->
-<div id="focus-pip-hud"></div>
-
-<include src="templates/floating-chat.html" />
-<include src="templates/modals.html" />
-<include src="templates/omnibar.html" />
-
-
-<!-- ── Toast ── -->
-<div class="toast" id="toast"></div>
-
-<include src="templates/vendor-scripts.html" />
+<!-- Vendor Markdown & LaTeX libraries -->
+<script src="js/vendor/katex.min.js?v=4.0.105"></script>
+<script src="js/vendor/katex-auto-render.min.js?v=4.0.105"></script>
+<script src="js/vendor/dompurify.min.js?v=4.0.105"></script>
+<script src="js/vendor/marked.min.js?v=4.0.105"></script>
+<script src="js/vendor/turndown.js?v=4.0.105"></script>
+<script src="js/vendor/turndown-plugin-gfm.js?v=4.0.105"></script>
 
 <script src="js/app-pwa.js?v=4.0.105"></script>
 <script src="js/app-calendar-sync.js?v=4.0.105"></script>
-<include src="templates/app-scripts.html" />
-<div id="react-root"></div>
+<script src="js/app-state.js?v=4.0.105"></script>
+<script src="js/app-utils.js?v=4.0.105"></script>
+<script src="js/app-icons.js?v=4.0.105"></script>
+<script src="js/app-popover-manager.js?v=4.0.105"></script>
+<script src="js/translations.js?v=4.0.105"></script>
+<script src="js/app-i18n.js?v=4.0.105"></script>
+<script src="js/app-platform.js?v=4.0.105"></script>
+<script src="js/app-fs.js?v=4.0.105"></script>
+<script src="js/firebase-bundle.js?v=4.0.105"></script>
+<script src="js/firebase-config.js?v=4.0.105"></script>
+<script src="js/app-crypto.js?v=4.0.105"></script>
+<script src="js/app-image-optimizer.js?v=4.0.105"></script>
+<script src="js/app-idb.js?v=4.0.105"></script>
+<script src="js/app-firebase-sync.js?v=4.0.105"></script>
+<script src="js/app-sync-pipeline.js?v=4.0.105"></script>
+<script src="js/app-storage.js?v=4.0.105"></script>
+<script src="js/storage-migration.js?v=4.0.105"></script>
+<script src="js/app-stash-service.js?v=4.0.105"></script>
+<script src="js/app-omnibar.js?v=4.0.105"></script>
+<script src="js/app-topic-memory.js?v=4.0.105"></script>
+<script src="js/app-prompts.js?v=4.0.105"></script>
+<script src="js/app-llm.js?v=4.0.105"></script>
+<script src="js/app-llm-refactor.js?v=4.0.105"></script>
+<script src="js/app-dailyreview.js?v=4.0.105"></script>
+<script src="js/app-notes.js?v=4.0.105"></script>
+<script src="js/app-todos-board.js?v=4.0.105"></script>
+<script src="js/app-board.js?v=4.0.105"></script>
+<script src="js/app-focus.js?v=4.0.105"></script>
+<script src="js/app-overlay.js?v=4.0.105"></script>
+<script src="js/app-overlay-media.js?v=4.0.105"></script>
+<script src="js/app-overlay-modals.js?v=4.0.105"></script>
+<script src="js/app-planner.js?v=4.0.105"></script>
+<script src="js/app-planner-autobalance.js?v=4.0.105"></script>
+<script src="js/app-planner-proposals.js?v=4.0.105"></script>
+<script src="js/app-collab.js?v=4.0.105"></script>
+<script src="js/app-collab-links.js?v=4.0.105"></script>
+<script src="js/app-retro.js?v=4.0.105"></script>
+<script src="js/app-tutorial.js?v=4.0.105"></script>
+<script src="js/app-graph-view.js?v=4.0.105"></script>
+<script src="js/app-chat.js?v=4.0.105"></script>
+<script src="js/app-init.js?v=4.0.105"></script>
 <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

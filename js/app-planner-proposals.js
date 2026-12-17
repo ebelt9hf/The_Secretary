@@ -449,38 +449,53 @@ function setPlannerProposals(list) {
   }
 }
 
+function _emitPlannerProposalEvent(eventName, payload) {
+  const bus =
+    (typeof window !== 'undefined' && window.__secretaryEventBus) ||
+    (typeof globalThis !== 'undefined' && globalThis.__secretaryEventBus);
+  if (bus && typeof bus.emit === 'function') {
+    bus.emit(eventName, payload);
+    return true;
+  }
+  return false;
+}
+
 function togglePlannerProposalsView() {
   showPlannerProposals = !showPlannerProposals;
   if (typeof window !== 'undefined') {
     window.showPlannerProposals = showPlannerProposals;
   }
-  if (typeof renderPlanner === 'function') {
-    renderPlanner();
-  }
+  _emitPlannerProposalEvent('planner:changed', {
+    reason: 'toggle-proposals',
+    source: 'planner-proposals'
+  });
 }
 
 function openPlanEventModalFromProposal(proposalId) {
   const proposal = getPlannerProposals().find(p => p.id === proposalId);
   if (!proposal) return;
-  openPlanEventModal({
-    title: proposal.title,
-    date: proposal.date,
-    startTime: proposal.startTime,
-    endTime: proposal.endTime,
-    type: proposal.type,
-    context: proposal.context || proposal.description,
-    collaborators: proposal.collaborators,
-    collaboratorIds: proposal.collaboratorIds || [],
-    todoId: proposal.todoId || '',
-    prepForEventId: proposal.prepForEventId || '',
-    noteId: proposal.noteId || '',
-    linkedNoteIds: proposal.linkedNoteIds || [],
-    group_tags: proposal.group_tags || [],
-    major_topic_tags: proposal.major_topic_tags || [],
-    topic_tags: proposal.topic_tags || [],
-    _proposalId: proposal.id,
-    _proposalSource: proposal.source,
-    _isDraft: Boolean(proposal.isDraft || proposal.source === 'Draft')
+  _emitPlannerProposalEvent('planner:open-event-modal', {
+    proposalId: proposal.id,
+    prefill: {
+      title: proposal.title,
+      date: proposal.date,
+      startTime: proposal.startTime,
+      endTime: proposal.endTime,
+      type: proposal.type,
+      context: proposal.context || proposal.description,
+      collaborators: proposal.collaborators,
+      collaboratorIds: proposal.collaboratorIds || [],
+      todoId: proposal.todoId || '',
+      prepForEventId: proposal.prepForEventId || '',
+      noteId: proposal.noteId || '',
+      linkedNoteIds: proposal.linkedNoteIds || [],
+      group_tags: proposal.group_tags || [],
+      major_topic_tags: proposal.major_topic_tags || [],
+      topic_tags: proposal.topic_tags || [],
+      _proposalId: proposal.id,
+      _proposalSource: proposal.source,
+      _isDraft: Boolean(proposal.isDraft || proposal.source === 'Draft')
+    }
   });
 }
 
@@ -517,10 +532,15 @@ async function quickAcceptPlannerProposal(proposalId) {
   }
   await savePlanner();
   await markPlannerProposalAccepted(proposal.id);
-  if (typeof renderPlanner === 'function') {
-    renderPlanner();
-  }
-  toast(t('planner.proposalAccepted'));
+  _emitPlannerProposalEvent('planner:changed', {
+    reason: 'proposal-accepted',
+    eventId: newEvent.id,
+    source: 'planner-proposals'
+  });
+  _emitPlannerProposalEvent('app:toast', {
+    message: t('planner.proposalAccepted'),
+    type: 'success'
+  });
 }
 
 async function dismissPlannerProposal(proposalId) {
@@ -533,15 +553,22 @@ async function dismissPlannerProposal(proposalId) {
     if (idx >= 0) proposals.splice(idx, 1);
     setPlannerProposals(proposals);
     await persistPlannerProposals();
-    toast(t('planner.draftDiscarded') || 'Draft discarded');
+    _emitPlannerProposalEvent('app:toast', {
+      message: t('planner.draftDiscarded') || 'Draft discarded',
+      type: 'info'
+    });
   } else {
     proposal.status = 'dismissed';
     await persistPlannerProposals();
-    toast(t('planner.proposalDismissed') || 'Proposal dismissed');
+    _emitPlannerProposalEvent('app:toast', {
+      message: t('planner.proposalDismissed') || 'Proposal dismissed',
+      type: 'info'
+    });
   }
-  if (typeof renderPlanner === 'function') {
-    renderPlanner();
-  }
+  _emitPlannerProposalEvent('planner:changed', {
+    reason: isDraft ? 'draft-discarded' : 'proposal-dismissed',
+    source: 'planner-proposals'
+  });
 }
 
 async function markPlannerProposalAccepted(proposalId) {

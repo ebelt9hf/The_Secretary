@@ -1,35 +1,30 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { mountDailyReviewForTest } from '../helpers/mount-dailyreview.tsx';
 
+/**
+ * 4-Point Audit:
+ * 1. Protected Behavior:
+ *    - Step 5 Workstreams tab switching, React workstream update list rendering & count badge,
+ *      background workstream sync progress banner & cancellation, suggestion-to-todo/planner chip
+ *      creation and single-click modal dispatch, Step 5 footer sync/wait/close transitions,
+ *      suggest-workstreams toggle, and workstream creation confirmation chip + summary append.
+ * 2. Regression Target:
+ *    - Fails if React bridge syncs for Step 5 workstreams/suggestions/footer, background abort handling,
+ *      todo deduplication/creation, planner scheduling, or onWorkstreamCreatedFromSuggestion break.
+ * 3. Coverage Overlap & Redundancy:
+ *    - Covers Step 5 workstream & action chip workflows; distinct from core dedup & manual-mode tests.
+ * 4. Production Code Footprint:
+ *    - Zero test-only flags; mounts real React DailyReviewOverlay and cleans up in afterEach.
+ */
 describe('Daily Review Workstream Agent Integration', () => {
   let DailyReviewController;
   let mockEngine;
+  let unmountDailyReview;
+  let act;
 
   beforeEach(() => {
-    document.body.innerHTML = `
-      <div id="daily-review-overlay" style="display:none;">
-        <div id="dr-step-ai">
-          <div id="dr-workstream-sync-banner" class="dr-ws-sync-banner" style="display:none;">
-            <div id="dr-ws-sync-status-text"></div>
-            <div id="dr-ws-sync-progress-bar" style="width: 0%;"></div>
-            <span id="dr-ws-sync-spinner"></span>
-          </div>
-          <div class="dr-step5-tab-bar">
-            <button id="dr-tab-summary-note" class="dr-step5-tab-btn active">Note</button>
-            <button id="dr-tab-summaries-list" class="dr-step5-tab-btn">List</button>
-            <button id="dr-tab-workstream-updates" class="dr-step5-tab-btn">Workstreams</button>
-          </div>
-          <div id="dr-step5-tab-note" class="dr-step5-tab-content" style="display:flex;"></div>
-          <div id="dr-step5-tab-list" class="dr-step5-tab-content" style="display:none;"></div>
-          <div id="dr-step5-tab-workstreams" class="dr-step5-tab-content" style="display:none;">
-            <div id="dr-ai-workstream-updates-list"></div>
-            <span id="dr-step5-ws-count">0</span>
-          </div>
-        </div>
-      </div>
-    `;
-
     global.t = (key) => key;
     global.escH = (str) => String(str || '');
     global.escA = (str) => String(str || '');
@@ -48,6 +43,10 @@ describe('Daily Review Workstream Agent Integration', () => {
       { id: 'note-1', title: 'Untagged Meeting Note', summary: 'Discussed Release 2.9 milestones.', date: '2026-08-28' }
     ];
 
+    const mounted = mountDailyReviewForTest();
+    act = mounted.act;
+    unmountDailyReview = mounted.unmount;
+
     mockEngine = {
       getTopicMemoriesCatalog: async () => [{ topicName: 'Release 2.9', key: 'release_2_9' }],
       getMajorTopicMemory: async () => ({ topicName: 'Release 2.9', oneSentenceSummary: 'Release 2.9 features' }),
@@ -56,7 +55,6 @@ describe('Daily Review Workstream Agent Integration', () => {
     global.WorkstreamMemoryEngine = mockEngine;
     window.WorkstreamMemoryEngine = mockEngine;
 
-    // Load DailyReviewController code cleanly
     const code = fs.readFileSync(path.resolve(__dirname, '../../js/app-dailyreview.js'), 'utf8');
     const fn = new Function('window', 'document', 'StorageAPI', 'StashService', 'LLMService', 'WorkstreamMemoryEngine', code + '\nreturn DailyReviewController;');
     DailyReviewController = fn(
@@ -69,8 +67,40 @@ describe('Daily Review Workstream Agent Integration', () => {
     );
   });
 
+  afterEach(() => {
+    unmountDailyReview?.();
+    unmountDailyReview = null;
+    document.getElementById('prefs-ai-suggest-workstreams')?.remove();
+    vi.restoreAllMocks();
+    delete global.DailyReviewController;
+    delete global.WorkstreamMemoryEngine;
+    delete global.t;
+    delete global.escH;
+    delete global.escA;
+    delete global.jq;
+    delete global.formatLocalDateValue;
+    delete global.parseLocalDateValue;
+    delete global.formatMinutesToHHMM;
+    delete global.getAppLanguage;
+    delete global.getAppLocale;
+    delete global.plannerEvents;
+    delete global.manifest;
+    delete global.todosManifest;
+    delete global.saveTodosManifest;
+    delete global.refreshTodoViews;
+    delete global.toast;
+    delete global.savePlanner;
+    delete global.renderPlanner;
+    delete global.openPlanEventModal;
+    delete global.openTodoOverlay;
+    delete global.openCreateWorkstreamModal;
+    delete global.settings;
+  });
+
   it('switches to the workstreams tab correctly', () => {
-    DailyReviewController.switchStep5Tab('workstreams');
+    act(() => {
+      DailyReviewController.switchStep5Tab('workstreams');
+    });
 
     expect(document.getElementById('dr-tab-workstream-updates').classList.contains('active')).toBe(true);
     expect(document.getElementById('dr-tab-summary-note').classList.contains('active')).toBe(false);
@@ -78,7 +108,7 @@ describe('Daily Review Workstream Agent Integration', () => {
     expect(document.getElementById('dr-step5-tab-note').style.display).toBe('none');
   });
 
-  it('renders extracted workstream updates list with badges', () => {
+  it('renders extracted workstream updates list with React badges and count', () => {
     DailyReviewController.workstreamUpdateStatuses = [
       {
         workstream: 'Release 2.9',
@@ -88,11 +118,13 @@ describe('Daily Review Workstream Agent Integration', () => {
       }
     ];
 
-    DailyReviewController.renderStep5WorkstreamUpdatesList();
+    act(() => {
+      DailyReviewController.renderStep5WorkstreamUpdatesList();
+    });
 
     const listEl = document.getElementById('dr-ai-workstream-updates-list');
-    expect(listEl.innerHTML).toContain('Release 2.9');
-    expect(listEl.innerHTML).toContain('Extracted milestone progress');
+    expect(listEl.textContent).toContain('Release 2.9');
+    expect(listEl.textContent).toContain('Extracted milestone progress');
     expect(document.getElementById('dr-step5-ws-count').textContent).toBe('1');
   });
 
@@ -103,19 +135,19 @@ describe('Daily Review Workstream Agent Integration', () => {
     }));
     mockEngine.synthesizeWorkstreamMemoryWithAI = mockSynthesize;
 
-    DailyReviewController.processWorkstreamUpdatesInBackground([
-      { workstream: 'Release 2.9', updates: 'Backend update', is_untagged_source: false }
-    ]);
+    act(() => {
+      DailyReviewController.processWorkstreamUpdatesInBackground([
+        { workstream: 'Release 2.9', updates: 'Backend update', is_untagged_source: false }
+      ]);
+    });
 
     expect(DailyReviewController.workstreamUpdateStatuses[0].status).toBe('syncing');
     const banner = document.getElementById('dr-workstream-sync-banner');
     const progressBar = document.getElementById('dr-ws-sync-progress-bar');
-    const statusText = document.getElementById('dr-ws-sync-status-text');
 
     expect(banner.style.display).toBe('flex');
     expect(progressBar.style.width).toBe('0%');
 
-    // Allow promise microtask queue to process
     await new Promise(r => setTimeout(r, 20));
 
     expect(mockSynthesize).toHaveBeenCalledWith('Release 2.9', expect.objectContaining({
@@ -123,9 +155,10 @@ describe('Daily Review Workstream Agent Integration', () => {
       mode: 'incremental'
     }));
 
-    // Resolve synthesis
-    resolveSynthesis({ topicName: 'Release 2.9' });
-    await new Promise(r => setTimeout(r, 20));
+    await act(async () => {
+      resolveSynthesis({ topicName: 'Release 2.9' });
+      await new Promise(r => setTimeout(r, 20));
+    });
 
     expect(DailyReviewController.workstreamUpdateStatuses[0].status).toBe('synced');
     expect(progressBar.style.width).toBe('100%');
@@ -145,13 +178,17 @@ describe('Daily Review Workstream Agent Integration', () => {
 
     mockEngine.synthesizeWorkstreamMemoryWithAI = mockSynthesize;
 
-    DailyReviewController.processWorkstreamUpdatesInBackground([
-      { workstream: 'Release 2.9', updates: 'Ongoing update', is_untagged_source: true }
-    ]);
+    act(() => {
+      DailyReviewController.processWorkstreamUpdatesInBackground([
+        { workstream: 'Release 2.9', updates: 'Ongoing update', is_untagged_source: true }
+      ]);
+    });
 
-    expect(DailyReviewController.workstreamUpdatesAbortController).toBeDefined();
+    expect(DailyReviewController.workstreamUpdatesAbortController).toBeInstanceOf(AbortController);
 
-    DailyReviewController.cancelWorkstreamUpdates();
+    act(() => {
+      DailyReviewController.cancelWorkstreamUpdates();
+    });
 
     expect(abortSignalObserved?.aborted).toBe(true);
     expect(DailyReviewController.workstreamUpdateStatuses[0].status).toBe('cancelled');
@@ -180,15 +217,15 @@ describe('Daily Review Workstream Agent Integration', () => {
       }
     ];
 
-    document.body.innerHTML += '<div id="btn-dr-ai-actions-0"></div>';
-
-    await DailyReviewController.createTodoFromSuggestion(0);
+    await act(async () => {
+      await DailyReviewController.createTodoFromSuggestion(0);
+    });
 
     expect(global.todosManifest.length).toBe(1);
     expect(existingTodo.priority).toBe('High');
     expect(existingTodo.eisenhowerQuadrant).toBe('Q1');
     expect(existingTodo.eisenhowerY).toBeLessThanOrEqual(25);
-    expect(global.saveTodosManifest).toHaveBeenCalled();
+    expect(global.saveTodosManifest).toHaveBeenCalledTimes(1);
   });
 
   it('creates new todo if suggestion does not match any existing open todo', async () => {
@@ -210,16 +247,16 @@ describe('Daily Review Workstream Agent Integration', () => {
       }
     ];
 
-    document.body.innerHTML += '<div id="btn-dr-ai-actions-0"></div>';
-
-    await DailyReviewController.createTodoFromSuggestion(0);
+    await act(async () => {
+      await DailyReviewController.createTodoFromSuggestion(0);
+    });
 
     expect(global.todosManifest.length).toBe(2);
     expect(global.todosManifest[1].title).toBe('Completely Brand New Task');
-    expect(global.saveTodosManifest).toHaveBeenCalled();
+    expect(global.saveTodosManifest).toHaveBeenCalledTimes(1);
   });
 
-  it('planTimeFromSuggestion creates planned event, records item.eventId, renders clickable chip, and openPlanEventFromSuggestion opens modal', async () => {
+  it('planTimeFromSuggestion creates planned event, renders clickable React chip, and clicking chip opens modal', async () => {
     global.plannerEvents = [];
     global.savePlanner = vi.fn().mockResolvedValue(true);
     global.renderPlanner = vi.fn();
@@ -234,31 +271,31 @@ describe('Daily Review Workstream Agent Integration', () => {
       }
     ];
 
-    document.body.innerHTML += '<div id="btn-dr-ai-actions-0"></div>';
-
-    await DailyReviewController.planTimeFromSuggestion(0);
+    await act(async () => {
+      await DailyReviewController.planTimeFromSuggestion(0);
+    });
 
     const item = DailyReviewController.currentSuggestions[0];
-    expect(item.eventId).toBeDefined();
+    expect(typeof item.eventId).toBe('string');
     expect(item.eventId.startsWith('evt-')).toBe(true);
     expect(global.plannerEvents.length).toBe(1);
     expect(global.plannerEvents[0].id).toBe(item.eventId);
-    expect(global.savePlanner).toHaveBeenCalled();
+    expect(global.savePlanner).toHaveBeenCalledTimes(1);
 
     const actionsRow = document.getElementById('btn-dr-ai-actions-0');
-    expect(actionsRow.innerHTML).toContain('openPlanEventFromSuggestion');
-    expect(actionsRow.innerHTML).toContain(item.eventId);
-    expect(actionsRow.innerHTML).not.toContain('ondblclick');
+    const chip = actionsRow.querySelector('[role="button"]');
+    expect(chip).not.toBeNull();
+    expect(chip.textContent).toContain('Plan Strategy Session');
 
-    // Test openPlanEventFromSuggestion triggers openPlanEventModal
-    DailyReviewController.openPlanEventFromSuggestion(item.eventId, item.todoId, 0);
+    chip.click();
     expect(global.openPlanEventModal).toHaveBeenCalledWith(expect.objectContaining({ id: item.eventId }));
   });
 
-  it('createTodoFromSuggestion chip uses single-click onclick', async () => {
+  it('createTodoFromSuggestion renders clickable React chip that opens todo overlay on single click', async () => {
     global.todosManifest = [];
     global.saveTodosManifest = vi.fn().mockResolvedValue(true);
     global.refreshTodoViews = vi.fn();
+    global.openTodoOverlay = vi.fn();
     global.toast = vi.fn();
 
     DailyReviewController.currentSuggestions = [
@@ -269,45 +306,52 @@ describe('Daily Review Workstream Agent Integration', () => {
       }
     ];
 
-    document.body.innerHTML += '<div id="btn-dr-ai-actions-0"></div>';
-
-    await DailyReviewController.createTodoFromSuggestion(0);
+    await act(async () => {
+      await DailyReviewController.createTodoFromSuggestion(0);
+    });
 
     const actionsRow = document.getElementById('btn-dr-ai-actions-0');
-    expect(actionsRow.innerHTML).toContain('onclick="if(typeof openTodoOverlay === \'function\') openTodoOverlay');
-    expect(actionsRow.innerHTML).not.toContain('ondblclick');
+    const chip = actionsRow.querySelector('[role="button"]');
+    expect(chip).not.toBeNull();
+    expect(chip.textContent).toContain('Call Supplier');
+
+    chip.click();
+    expect(global.openTodoOverlay).toHaveBeenCalledWith(DailyReviewController.currentSuggestions[0].todoId);
   });
 
-  it('updateStep5SyncBanner updates nextBtn label and tooltip while syncing and when synced', () => {
-    document.body.innerHTML += '<button id="btn-dr-next">Next</button>';
-    const nextBtn = document.getElementById('btn-dr-next');
+  it('updateStep5SyncBanner updates React nextBtn label and tooltip while syncing and when synced', () => {
+    act(() => {
+      window.__secretaryDailyReviewBridge.setStep(5);
+    });
     DailyReviewController.currentStep = 5;
+    const nextBtn = document.getElementById('btn-dr-next');
 
-    // While syncing
     DailyReviewController.workstreamUpdateStatuses = [
       { workstream: 'Project Apollo', updates: 'Update 1', status: 'syncing' }
     ];
-    DailyReviewController.updateStep5SyncBanner();
+    act(() => {
+      DailyReviewController.updateStep5SyncBanner();
+    });
 
-    expect(nextBtn.innerHTML).toContain('spinner');
-    expect(nextBtn.innerHTML).toContain('dailyreview.workstreamSyncingBtn');
-    expect(nextBtn.title).toBe('dailyreview.workstreamSyncingTooltip');
+    expect(nextBtn.querySelector('.spinner')).not.toBeNull();
+    expect(nextBtn.textContent).toContain('Updating folders...');
+    expect(nextBtn.title).toBe('Topic folders are updating in the background. Click to finalize and close the day.');
 
-    // When all synced
     DailyReviewController.workstreamUpdateStatuses = [
       { workstream: 'Project Apollo', updates: 'Update 1', status: 'synced' }
     ];
-    DailyReviewController.updateStep5SyncBanner({ complete: true });
+    act(() => {
+      DailyReviewController.updateStep5SyncBanner({ complete: true });
+    });
 
-    expect(nextBtn.innerHTML).toContain('dailyreview.commitBtn');
-    expect(nextBtn.title).toBe('dailyreview.commitBtnTooltip');
+    expect(nextBtn.textContent).toBe('✓ Close Day');
+    expect(nextBtn.title).toBe('Save daily summary and close day');
   });
 
-  it('navigateStep(1) in Step 5 safely waits for background workstream sync, displays closing state, and commits', async () => {
-    document.body.innerHTML += `
-      <button id="btn-dr-next">Next</button>
-      <button id="btn-dr-prev">Prev</button>
-    `;
+  it('navigateStep(1) in Step 5 waits for background workstream sync, displays waiting state, and commits', async () => {
+    act(() => {
+      window.__secretaryDailyReviewBridge.setStep(5);
+    });
     const nextBtn = document.getElementById('btn-dr-next');
     const prevBtn = document.getElementById('btn-dr-prev');
 
@@ -324,43 +368,58 @@ describe('Daily Review Workstream Agent Integration', () => {
       { workstream: 'Dossier Marketing', updates: 'Some notes', status: 'syncing' }
     ];
 
-    const navPromise = DailyReviewController.navigateStep(1);
+    let navPromise;
+    act(() => {
+      navPromise = DailyReviewController.navigateStep(1);
+    });
 
-    // Buttons should be disabled during closing
     expect(nextBtn.disabled).toBe(true);
     expect(prevBtn.disabled).toBe(true);
-    expect(nextBtn.innerHTML).toContain('dailyreview.workstreamWaitingBtn');
+    expect(nextBtn.textContent).toContain('Finalizing workstreams...');
 
-    // Resolve background workstream sync
-    resolveSync();
-    await navPromise;
+    await act(async () => {
+      resolveSync();
+      await navPromise;
+    });
 
-    expect(DailyReviewController.saveAISummaryNote).toHaveBeenCalled();
-    expect(DailyReviewController.commitFinal).toHaveBeenCalled();
+    expect(DailyReviewController.saveAISummaryNote).toHaveBeenCalledTimes(1);
+    expect(DailyReviewController.commitFinal).toHaveBeenCalledTimes(1);
   });
 
-  it('toggleSuggestWorkstreams updates settings, toggles and dom visibility', () => {
-    document.body.innerHTML += `
-      <input type="checkbox" id="prefs-ai-suggest-workstreams" checked>
-      <input type="checkbox" id="dr-toggle-suggest-ws" checked>
-      <input type="checkbox" id="dr-ai-regen-suggest-workstreams" checked>
-      <div class="dr-suggested-workstreams-section" style="display:flex;"></div>
-    `;
+  it('toggleSuggestWorkstreams updates settings, React checkboxes, and suggested workstreams section visibility', () => {
+    const prefsCb = document.createElement('input');
+    prefsCb.type = 'checkbox';
+    prefsCb.id = 'prefs-ai-suggest-workstreams';
+    prefsCb.checked = true;
+    document.body.appendChild(prefsCb);
 
     global.settings = { ai: { suggestWorkstreams: true } };
+    DailyReviewController.suggestedWorkstreams = [
+      { topic_name: 'Platform Security', scope: 'Auth hardening' }
+    ];
+    DailyReviewController.currentSuggestions = [
+      { title: 'Review IAM policies', duration: 30, priority: 'Medium' }
+    ];
+    act(() => {
+      DailyReviewController.renderAISuggestionsList();
+    });
 
-    DailyReviewController.toggleSuggestWorkstreams(false);
+    act(() => {
+      DailyReviewController.toggleSuggestWorkstreams(false);
+    });
 
     expect(global.settings.ai.suggestWorkstreams).toBe(false);
-    expect(document.getElementById('prefs-ai-suggest-workstreams').checked).toBe(false);
+    expect(prefsCb.checked).toBe(false);
     expect(document.getElementById('dr-toggle-suggest-ws').checked).toBe(false);
     expect(document.getElementById('dr-ai-regen-suggest-workstreams').checked).toBe(false);
     expect(document.querySelector('.dr-suggested-workstreams-section').style.display).toBe('none');
 
-    DailyReviewController.toggleSuggestWorkstreams(true);
+    act(() => {
+      DailyReviewController.toggleSuggestWorkstreams(true);
+    });
 
     expect(global.settings.ai.suggestWorkstreams).toBe(true);
-    expect(document.getElementById('prefs-ai-suggest-workstreams').checked).toBe(true);
+    expect(prefsCb.checked).toBe(true);
     expect(document.getElementById('dr-toggle-suggest-ws').checked).toBe(true);
     expect(document.getElementById('dr-ai-regen-suggest-workstreams').checked).toBe(true);
     expect(document.querySelector('.dr-suggested-workstreams-section').style.display).toBe('flex');
@@ -386,16 +445,9 @@ describe('Daily Review Workstream Agent Integration', () => {
     }));
   });
 
-  it('onWorkstreamCreatedFromSuggestion updates suggestion card to confirmation chip and refreshes tab', () => {
-    document.body.innerHTML += `
-      <div id="dr-suggested-ws-0">
-        <button id="btn-dr-create-ws-0">Create Workstream</button>
-      </div>
-      <div id="dr-ai-summary-content">
-        <h3>Pending/New Topics to Tackle</h3>
-        <ul></ul>
-      </div>
-    `;
+  it('onWorkstreamCreatedFromSuggestion updates React card to confirmation chip, refreshes tab, and appends summary', () => {
+    const summaryEl = document.getElementById('dr-ai-summary-content');
+    summaryEl.innerHTML = '<h3>Pending/New Topics to Tackle</h3><ul></ul>';
 
     DailyReviewController.suggestedWorkstreams = [
       {
@@ -405,25 +457,40 @@ describe('Daily Review Workstream Agent Integration', () => {
     ];
     DailyReviewController.workstreamUpdateStatuses = [];
 
-    DailyReviewController.onWorkstreamCreatedFromSuggestion(0, 'Quantum Engine');
+    act(() => {
+      DailyReviewController.renderAISuggestionsList();
+    });
+
+    const dossierSpy = vi.spyOn(DailyReviewController, 'openWorkstreamDossier').mockImplementation(() => {});
+    const todoSpy = vi.spyOn(DailyReviewController, 'createTodoForWorkstream').mockResolvedValue();
+    const planSpy = vi.spyOn(DailyReviewController, 'planEventForWorkstream').mockResolvedValue();
+
+    act(() => {
+      DailyReviewController.onWorkstreamCreatedFromSuggestion(0, 'Quantum Engine');
+    });
 
     expect(DailyReviewController.suggestedWorkstreams[0].created).toBe(true);
     expect(DailyReviewController.suggestedWorkstreams[0].createdName).toBe('Quantum Engine');
 
     const card = document.getElementById('dr-suggested-ws-0');
-    expect(card.innerHTML).toContain('Quantum Engine');
-    expect(card.innerHTML).toContain('dailyreview.workstreamCreatedBadge');
-    expect(card.innerHTML).toContain('DailyReviewController.openWorkstreamDossier');
-    expect(card.innerHTML).toContain('DailyReviewController.createTodoForWorkstream');
-    expect(card.innerHTML).toContain('DailyReviewController.planEventForWorkstream');
+    expect(card.textContent).toContain('Quantum Engine');
+    expect(card.textContent).toContain('Workstream Created');
 
-    // Workstreams tab list and badge count refreshed
+    const clickableTitle = card.querySelector('[title="Click to open this workstream dossier"]');
+    expect(clickableTitle).not.toBeNull();
+    clickableTitle.click();
+    expect(dossierSpy).toHaveBeenCalledWith('Quantum Engine');
+
+    const buttons = card.querySelectorAll('button');
+    expect(buttons.length).toBe(2);
+    buttons[0].click();
+    expect(todoSpy).toHaveBeenCalledWith('Quantum Engine');
+    buttons[1].click();
+    expect(planSpy).toHaveBeenCalledWith('Quantum Engine');
+
     expect(DailyReviewController.workstreamUpdateStatuses.length).toBe(1);
     expect(DailyReviewController.workstreamUpdateStatuses[0].workstream).toBe('Quantum Engine');
     expect(document.getElementById('dr-step5-ws-count').textContent).toBe('1');
-
-    // Summary note content updated
-    const summaryEl = document.getElementById('dr-ai-summary-content');
     expect(summaryEl.innerHTML).toContain('Quantum Engine');
   });
 
@@ -439,8 +506,8 @@ describe('Daily Review Workstream Agent Integration', () => {
     expect(global.todosManifest.length).toBe(1);
     expect(global.todosManifest[0].title).toBe('Project Genesis: Follow-up');
     expect(global.todosManifest[0].context).toBe('Workstream: Project Genesis');
-    expect(global.saveTodosManifest).toHaveBeenCalled();
-    expect(global.refreshTodoViews).toHaveBeenCalled();
+    expect(global.saveTodosManifest).toHaveBeenCalledTimes(1);
+    expect(global.refreshTodoViews).toHaveBeenCalledTimes(1);
     expect(global.openTodoOverlay).toHaveBeenCalledWith(global.todosManifest[0].id);
   });
 });

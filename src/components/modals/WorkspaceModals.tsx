@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { PortalSlot } from '../PortalSlot';
+import React, { useCallback, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useI18n } from '../../bridge/useI18n';
 import {
   initActiveClass,
@@ -39,6 +39,13 @@ const initDeleteWsMsg = initTextOnce('Are you sure you want to delete this works
  */
 export function WorkspaceModals(): React.ReactElement {
   const { t } = useI18n();
+
+  const initLightboxHost = useCallback((el: HTMLDialogElement | null) => {
+    if (el && !el.dataset.reactLightboxInit) {
+      el.dataset.reactLightboxInit = '1';
+      el.setAttribute('closedby', 'any');
+    }
+  }, []);
 
   useEffect(() => {
     window.bindNoteEditorDomEvents?.();
@@ -620,6 +627,8 @@ export function WorkspaceModals(): React.ReactElement {
       {/* Export Decisions Modal */}
       <Modal
         slotId="modal-export-decisions"
+        overlayRole="dialog"
+        overlayAriaLabelledBy="export-dialog-title"
         dataAttrs={{ 'data-react-modal': 'true' }}
         style={{
             width: 'min(520px, 98vw)',
@@ -1275,29 +1284,39 @@ export function WorkspaceModals(): React.ReactElement {
       </Modal>
 
       {/* Note Image Lightbox Modal */}
-      <PortalSlot targetId="note-image-lightbox" clearOnMount>
-        <div
-          className="note-image-lightbox-container"
-          data-react-modal="true"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            type="button"
-            className="note-image-lightbox-close"
-            onClick={() => window.closeNoteImageLightbox?.()}
-            title={t('common.close', 'Close (ESC)')}
-            data-i18n-title="common.close"
-          >
-            <CloseIcon size={18} strokeWidth={2.5} />
-          </button>
-          <img
-            id="note-image-lightbox-img"
-            className="note-image-lightbox-img"
-            alt="Full preview"
-            onClick={(e) => e.stopPropagation()}
-          />
-        </div>
-      </PortalSlot>
+      {typeof document !== 'undefined' && document.body
+        ? createPortal(
+            <dialog
+              id="note-image-lightbox"
+              ref={initLightboxHost}
+              className="note-image-lightbox"
+              aria-label="Image Preview"
+            >
+              <div
+                className="note-image-lightbox-container"
+                data-react-modal="true"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  className="note-image-lightbox-close"
+                  onClick={() => window.closeNoteImageLightbox?.()}
+                  title={t('common.close', 'Close (ESC)')}
+                  data-i18n-title="common.close"
+                >
+                  <CloseIcon size={18} strokeWidth={2.5} />
+                </button>
+                <img
+                  id="note-image-lightbox-img"
+                  className="note-image-lightbox-img"
+                  alt="Full preview"
+                  onClick={(e) => e.stopPropagation()}
+                />
+              </div>
+            </dialog>,
+            document.body,
+          )
+        : null}
     </>
   );
 }

@@ -1,15 +1,20 @@
 import { useSyncExternalStore } from 'react';
 import type {
+  AssignTagGroupModalState,
   AssociateNoteModalState,
   CollabContextMenuState,
   CollabDetailsState,
-  CollabDynamicModalState,
   CollabMergeModalState,
   CollabProgressState,
+  CreateWorkstreamModalState,
   EditorAutocompleteState,
+  MeetingPrepBriefingModalState,
+  PostMeetingSyncModalState,
+  ScheduleMeetingModalState,
   TeamAssignModalState,
   TeamSettingsModalState,
   WorkstreamScratchpadModalState,
+  WorkstreamSynthesisModalState,
 } from '../types/secretary';
 
 export interface CollabOverlaysState {
@@ -22,7 +27,12 @@ export interface CollabOverlaysState {
   teamSettingsModal: TeamSettingsModalState | null;
   associateNoteModal: AssociateNoteModalState | null;
   scratchpadModal: WorkstreamScratchpadModalState | null;
-  dynamicModal: CollabDynamicModalState | null;
+  createWorkstreamModal: CreateWorkstreamModalState | null;
+  assignTagGroupModal: AssignTagGroupModalState | null;
+  workstreamSynthesisModal: WorkstreamSynthesisModalState | null;
+  meetingPrepBriefingModal: MeetingPrepBriefingModalState | null;
+  scheduleMeetingModal: ScheduleMeetingModalState | null;
+  postMeetingSyncModal: PostMeetingSyncModalState | null;
 }
 
 const DEFAULT_STATE: CollabOverlaysState = {
@@ -35,7 +45,12 @@ const DEFAULT_STATE: CollabOverlaysState = {
   teamSettingsModal: null,
   associateNoteModal: null,
   scratchpadModal: null,
-  dynamicModal: null,
+  createWorkstreamModal: null,
+  assignTagGroupModal: null,
+  workstreamSynthesisModal: null,
+  meetingPrepBriefingModal: null,
+  scheduleMeetingModal: null,
+  postMeetingSyncModal: null,
 };
 
 let state: CollabOverlaysState = { ...DEFAULT_STATE };
@@ -163,15 +178,105 @@ export function closeWorkstreamScratchpadModalStore(): void {
   notify();
 }
 
-export function openCollabDynamicModalStore(next: CollabDynamicModalState): void {
-  state = { ...state, dynamicModal: next };
+export function openCreateWorkstreamModalStore(next: CreateWorkstreamModalState): void {
+  state = { ...state, createWorkstreamModal: next };
   notify();
 }
 
-export function closeCollabDynamicModalStore(id?: string): void {
-  if (!state.dynamicModal) return;
-  if (id && state.dynamicModal.id !== id) return;
-  state = { ...state, dynamicModal: null };
+export function closeCreateWorkstreamModalStore(): void {
+  if (!state.createWorkstreamModal) return;
+  state = { ...state, createWorkstreamModal: null };
+  notify();
+}
+
+export function openAssignTagGroupModalStore(next: AssignTagGroupModalState): void {
+  state = { ...state, assignTagGroupModal: next };
+  notify();
+}
+
+export function closeAssignTagGroupModalStore(): void {
+  if (!state.assignTagGroupModal) return;
+  state = { ...state, assignTagGroupModal: null };
+  notify();
+}
+
+export function openWorkstreamSynthesisModalStore(next: WorkstreamSynthesisModalState): void {
+  state = { ...state, workstreamSynthesisModal: next };
+  notify();
+}
+
+export function updateWorkstreamSynthesisModalStore(
+  updater:
+    | Partial<WorkstreamSynthesisModalState>
+    | ((prev: WorkstreamSynthesisModalState) => WorkstreamSynthesisModalState),
+): void {
+  if (!state.workstreamSynthesisModal) return;
+  const next =
+    typeof updater === 'function'
+      ? updater(state.workstreamSynthesisModal)
+      : { ...state.workstreamSynthesisModal, ...updater };
+  state = { ...state, workstreamSynthesisModal: next };
+  notify();
+}
+
+export function closeWorkstreamSynthesisModalStore(): void {
+  if (!state.workstreamSynthesisModal) return;
+  state = { ...state, workstreamSynthesisModal: null };
+  notify();
+}
+
+export function openMeetingPrepBriefingModalStore(next: MeetingPrepBriefingModalState): void {
+  state = { ...state, meetingPrepBriefingModal: next };
+  notify();
+}
+
+export function updateMeetingPrepBriefingModalStore(
+  next: Partial<MeetingPrepBriefingModalState>,
+): void {
+  if (!state.meetingPrepBriefingModal) return;
+  state = {
+    ...state,
+    meetingPrepBriefingModal: { ...state.meetingPrepBriefingModal, ...next },
+  };
+  notify();
+}
+
+export function closeMeetingPrepBriefingModalStore(): void {
+  if (!state.meetingPrepBriefingModal) return;
+  state = { ...state, meetingPrepBriefingModal: null };
+  notify();
+}
+
+export function openScheduleMeetingModalStore(next: ScheduleMeetingModalState): void {
+  state = { ...state, scheduleMeetingModal: next };
+  notify();
+}
+
+export function closeScheduleMeetingModalStore(): void {
+  if (!state.scheduleMeetingModal) return;
+  state = { ...state, scheduleMeetingModal: null };
+  notify();
+}
+
+export function openPostMeetingSyncModalStore(next: PostMeetingSyncModalState): void {
+  state = { ...state, postMeetingSyncModal: next };
+  notify();
+}
+
+export function updatePostMeetingSyncModalStore(
+  next: Partial<PostMeetingSyncModalState>,
+): void {
+  if (!state.postMeetingSyncModal) return;
+  state = {
+    ...state,
+    postMeetingSyncModal: { ...state.postMeetingSyncModal, ...next },
+  };
+  notify();
+}
+
+export function closePostMeetingSyncModalStore(): void {
+  if (!state.postMeetingSyncModal) return;
+  state = { ...state, postMeetingSyncModal: null };
   notify();
 }
 

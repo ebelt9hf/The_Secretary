@@ -282,7 +282,7 @@ describe('Calendar Synchronization Engine (WebCal & Local Helper)', () => {
   });
 
   describe('Setup Wizard Calendar Integration', () => {
-    it('renders dedicated Calendar Sync in Step 3 of SetupWizardController with provider guides and test button', () => {
+    it('exposes Calendar Sync state in Step 3 of SetupWizardController and opens Outlook portal', () => {
       const tutorialCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-tutorial.js'), 'utf8');
       const mockWindow = {
         settings: { ui: { colors: { accent: '#4f46e5' } }, ai: {} },
@@ -298,20 +298,14 @@ describe('Calendar Synchronization Engine (WebCal & Local Helper)', () => {
       const wizard = fn(mockWindow, document, mockWindow.settings, mockWindow.t, mockWindow.escH);
 
       expect(wizard).toBeDefined();
-      wizard.currentStep = 2; // Step 3 (Calendar Sync)
-      const html = wizard.renderStepCalendar();
+      wizard.open();
+      wizard.goToStep(2); // Step 3 (Calendar Sync)
+      const view = wizard.getViewState();
+      expect(view.currentStep).toBe(2);
+      expect(view.state.activeCalendarGuideTab).toBe('outlook');
 
-      // Check input and test button
-      expect(html).toContain('wizard-calendar-feed-input');
-      expect(html).toContain('SetupWizardController.testCalendarFeed()');
-      expect(html).toContain('setupWizard.stepCalendarDesc');
-
-      // Check provider tabs and deep link buttons
-      expect(html).toContain('SetupWizardController.selectCalendarGuide(\'outlook\')');
-      expect(html).toContain('SetupWizardController.selectCalendarGuide(\'google\')');
-      expect(html).toContain('SetupWizardController.selectCalendarGuide(\'apple\')');
-      expect(html).toContain('SetupWizardController.selectCalendarGuide(\'corporate\')');
-      expect(html).toContain('SetupWizardController.openCalendarProviderPortal(\'outlook\')');
+      wizard.selectCalendarGuide('google');
+      expect(wizard.getViewState().state.activeCalendarGuideTab).toBe('google');
 
       // Check portal opener
       wizard.openCalendarProviderPortal('outlook');
@@ -322,7 +316,7 @@ describe('Calendar Synchronization Engine (WebCal & Local Helper)', () => {
       );
     });
 
-    it('renders corporate local sync controls (download script, folder, file, path input, platform buttons) when corporate guide is selected', () => {
+    it('provides corporate local sync view-model state reflecting watched folder and custom overrides', () => {
       const tutorialCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-tutorial.js'), 'utf8');
       const mockWindow = {
         settings: { ui: { colors: { accent: '#4f46e5' } }, ai: {} },
@@ -331,55 +325,34 @@ describe('Calendar Synchronization Engine (WebCal & Local Helper)', () => {
         localStorage: { getItem: vi.fn(), setItem: vi.fn() },
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
-        open: vi.fn()
+        open: vi.fn(),
+        CalendarSyncService
       };
 
-      const fn = new Function('window', 'document', 'settings', 't', 'escH', `${tutorialCode}; return window.SetupWizardController;`);
-      const wizard = fn(mockWindow, document, mockWindow.settings, mockWindow.t, mockWindow.escH);
+      const fn = new Function('window', 'document', 'settings', 't', 'escH', 'CalendarSyncService', `${tutorialCode}; return window.SetupWizardController;`);
+      const wizard = fn(mockWindow, document, mockWindow.settings, mockWindow.t, mockWindow.escH, CalendarSyncService);
 
-      wizard.currentStep = 2;
-      wizard.state.activeCalendarGuideTab = 'corporate';
-      const html = wizard.renderStepCalendar();
+      wizard.open();
+      wizard.goToStep(2);
+      wizard.selectCalendarGuide('corporate');
+      const defaultCorp = wizard.getViewState().corporateCalendar;
+      expect(defaultCorp.watchedType).toBe('notes');
+      expect(defaultCorp.badgeText).toBe('prefs.externalZeroProposals');
 
-      // Download, place script, folder link, and file select
-      expect(html).toContain('wizard-btn-download-sync-script');
-      expect(html).toContain('SetupWizardController.downloadSyncScript()');
-      expect(html).toContain('SetupWizardController.placeSyncScriptInWatchedFolder()');
-      expect(html).toContain('wizard-btn-connect-agent-folder');
-      expect(html).toContain('SetupWizardController.connectCorporateFolder()');
-      expect(html).toContain('wizard-btn-select-agent-file');
-      expect(html).toContain('SetupWizardController.selectCorporateFile()');
-
-      // Watched folder status card & absolute path input
-      expect(html).toContain('wizard-watched-folder-name');
-      expect(html).toContain('wizard-watched-folder-badge');
-      expect(html).toContain('wizard-watched-folder-path-input');
-      expect(html).toContain('SetupWizardController.handleCustomFolderPathInput(this.value)');
-
-      // Platform selection buttons and absolute command
-      expect(html).toContain('wizard-btn-cmd-platform-win');
-      expect(html).toContain('wizard-btn-cmd-platform-mac');
-      expect(html).toContain('SetupWizardController.setPlatformOverride(\'win\')');
-      expect(html).toContain('SetupWizardController.setPlatformOverride(\'mac\')');
-      expect(html).toContain('wizard-local-sync-cmd');
-      expect(html).toContain('wizard-btn-copy-cmd');
-      expect(html).toContain('wizard-local-proposals-status');
-      expect(html).toContain('wizard-external-agent-linked-box');
-
-      // Reset button appears when custom folder is configured
       const spyInfo = vi.spyOn(CalendarSyncService, 'getWatchedFolderInfo').mockReturnValue({
         type: 'custom',
         name: 'My Custom Folder',
         isDefault: false,
         mode: 'local'
       });
-      const customHtml = wizard.renderStepCalendar();
-      expect(customHtml).toContain('wizard-btn-reset-watched-folder');
-      expect(customHtml).toContain('SetupWizardController.resetWatchedFolderToDefault()');
+      const customCorp = wizard.getViewState().corporateCalendar;
+      expect(customCorp.watchedType).toBe('custom');
+      expect(customCorp.watchedName).toBe('My Custom Folder');
+      expect(customCorp.watchedMode).toBe('local');
       spyInfo.mockRestore();
     });
 
-    it('renders external AI agent guidelines prompt and copy button when agent guide is selected in wizard', () => {
+    it('provides external AI agent guidelines view-model state when agent guide is selected in wizard', () => {
       const tutorialCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-tutorial.js'), 'utf8');
       const mockWindow = {
         settings: { ui: { colors: { accent: '#4f46e5' } }, ai: {} },
@@ -388,19 +361,19 @@ describe('Calendar Synchronization Engine (WebCal & Local Helper)', () => {
         localStorage: { getItem: vi.fn(), setItem: vi.fn() },
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
-        open: vi.fn()
+        open: vi.fn(),
+        CalendarSyncService
       };
 
-      const fn = new Function('window', 'document', 'settings', 't', 'escH', `${tutorialCode}; return window.SetupWizardController;`);
-      const wizard = fn(mockWindow, document, mockWindow.settings, mockWindow.t, mockWindow.escH);
+      const fn = new Function('window', 'document', 'settings', 't', 'escH', 'CalendarSyncService', `${tutorialCode}; return window.SetupWizardController;`);
+      const wizard = fn(mockWindow, document, mockWindow.settings, mockWindow.t, mockWindow.escH, CalendarSyncService);
 
-      wizard.currentStep = 2;
-      wizard.state.activeCalendarGuideTab = 'agent';
-      const html = wizard.renderStepCalendar();
-
-      expect(html).toContain('wizard-external-agent-prompt');
-      expect(html).toContain('wizard-btn-copy-agent-prompt');
-      expect(html).toContain('SetupWizardController.copyAgentPrompt()');
+      wizard.open();
+      wizard.goToStep(2);
+      wizard.selectCalendarGuide('agent');
+      const view = wizard.getViewState();
+      expect(view.state.activeCalendarGuideTab).toBe('agent');
+      expect(view.externalAgentNotice).toBe('prefs.agentWatchedFolderNotice');
     });
 
     it('provides returning user sign-in entrypoint in modal header and opens cloud sync setup in signin tab', () => {

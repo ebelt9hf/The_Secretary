@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import { PortalSlot } from '../PortalSlot';
+import React, { useCallback, useEffect, useState } from 'react';
 import { PrefsTabsNav } from '../PrefsTabsNav';
 import { useI18n } from '../../bridge/useI18n';
 import { SettingsIcon } from '../ui/Icons';
@@ -29,14 +28,22 @@ export function PrefsPanel(): React.ReactElement {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    window.syncLanguageSelector?.();
     window.PwaManager?.updateInstallUI?.();
     window.updateCloudSyncUI?.();
     window.populatePrefs?.();
   }, []);
 
+  const initPrefsHost = useCallback((el: HTMLDivElement | null) => {
+    if (!el || el.dataset.reactPrefsHostInit) return;
+    el.dataset.reactPrefsHostInit = '1';
+    el.style.display = 'none';
+    el.style.padding = '1rem';
+    el.style.flex = '1';
+    el.style.overflowY = 'auto';
+  }, []);
+
   return (
-    <PortalSlot targetId="prefs-panel" clearOnMount>
+    <div id="prefs-panel" className="prefs-panel" ref={initPrefsHost}>
       <div data-react-prefs-panel="true">
         <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <SettingsIcon size={20} className="app-icon" />
@@ -76,6 +83,6 @@ export function PrefsPanel(): React.ReactElement {
           </button>
         </div>
       </div>
-    </PortalSlot>
+    </div>
   );
 }

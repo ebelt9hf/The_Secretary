@@ -1,35 +1,34 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, fireEvent, cleanup, waitFor } from '@testing-library/react';
-import {
-  updateWindowControlsContrast,
-  useWindowManager,
-} from '../../src/hooks/useWindowManager';
+import { act, render, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { WindowControls } from '../../src/components/WindowControls';
+import App from '../../src/App';
 
 /**
  * 4-Point Audit:
  * 1. Protected Behavior:
- *    - `useWindowManager()` applies Electron platform classes (`is-electron`, `is-electron-win`), binds
- *      `#win-min`/`#win-max`/`#win-close` click handlers, synchronizes maximize state attributes and contrast
- *      classes (`on-dark-header` vs `on-light-surface`) via `MutationObserver`, handles titlebar double-click
- *      maximization while ignoring interactive controls, and tears down all listeners cleanly on unmount.
+ *    - `<WindowControls />` portals `#win-controls` directly into `document.body`, applies Electron
+ *      platform classes (`is-electron`, `is-electron-win`), renders `#win-min`, `#win-max` (with
+ *      `.icon-max` / `.icon-restore` SVGs), and `#win-close` with localized `title`, `aria-label`,
+ *      and `data-i18n-title` via `useI18n()`, wires click handlers to `AppBridge.windowControls`,
+ *      synchronizes maximize state and Windows accent color, reacts to `MutationObserver` on `body`,
+ *      `#screen-main`, `#note-edit-overlay`, and `#todo-edit-overlay` as well as `onFullscreenChange`
+ *      and `i18n:change`, maximizes on titlebar double-click outside interactive controls, and
+ *      cleans up all listeners on unmount.
  * 2. Regression Target:
- *    - Fails if platform classes are omitted, window control buttons stop invoking `AppBridge.windowControls`,
- *      contrast classes fail to flip on dark/light surfaces, interactive elements trigger double-click maximize,
- *      or unmount leaves dangling `dblclick` / IPC listeners.
+ *    - Fails if `#win-controls` is not portaled to `document.body`, platform classes are omitted,
+ *      control buttons stop invoking `AppBridge.windowControls`, maximize or i18n labels desync,
+ *      contrast classes fail to flip for `#screen-main` / `#todo-edit-overlay` / `body`, interactive
+ *      elements trigger double-click maximize, or unmount leaves dangling `dblclick` / IPC listeners.
  * 3. Coverage Overlap & Redundancy:
- *    - Sole happy-dom unit suite for `src/hooks/useWindowManager.ts`.
+ *    - Sole happy-dom unit suite for `src/components/WindowControls.tsx` and `src/hooks/useWindowManager.ts`.
  * 4. Production Code Footprint:
- *    - Zero test-only production flags; restores `document.documentElement.className`, `document.body.className`,
- *      `window.AppBridge`, `window.t`, DOM, and spies in `afterEach`.
+ *    - Zero test-only production flags; restores `document.documentElement.className`,
+ *      `document.body.className`, `window.AppBridge`, `window.StateBus`, `window.t`,
+ *      `window.getAppLanguage`, DOM, and spies in `afterEach`.
  */
 
-function WindowManagerHarness(): React.ReactElement {
-  useWindowManager();
-  return null as unknown as React.ReactElement;
-}
-
-describe('useWindowManager React Hook', () => {
+describe('WindowControls & useWindowManager', () => {
   beforeEach(() => {
     document.documentElement.className = '';
     document.body.className = '';
@@ -43,25 +42,50 @@ describe('useWindowManager React Hook', () => {
     document.body.className = '';
     document.documentElement.style.removeProperty('--win-system-accent');
     delete window.AppBridge;
+    delete window.StateBus;
     delete window.t;
+    delete window.getAppLanguage;
     document.body.innerHTML = '';
   });
 
-  it('applies Electron Windows classes and wires #win-min, #win-max, #win-close, and maximize state', async () => {
-    document.body.innerHTML = `
-      <div id="win-controls">
-        <button id="win-min" type="button" title="Min"></button>
-        <button id="win-max" type="button" title="Max"></button>
-        <button id="win-close" type="button" title="Close"></button>
-      </div>
-    `;
-
+  it('portals #win-controls to document.body, wires actions, syncs maximize state, accent color, and i18n', async () => {
     const minimize = vi.fn();
     const toggleMaximize = vi.fn();
     const close = vi.fn();
     let maxChangeCb: ((isMax: boolean) => void) | undefined;
+    let currentLang = 'en';
+    const i18nListeners = new Set<() => void>();
 
-    window.t = (k) => (k === 'window.restore' ? 'Restore Window Tr' : 'Maximize Window Tr');
+    window.StateBus = {
+      on: (topic: string, cb: () => void) => {
+        if (topic === 'i18n:change') {
+          i18nListeners.add(cb);
+        }
+        return () => i18nListeners.delete(cb);
+      },
+      emit: (topic: string) => {
+        if (topic === 'i18n:change') {
+          for (const cb of i18nListeners) cb();
+        }
+      },
+    };
+    window.getAppLanguage = () => currentLang;
+    window.t = (key: string) => {
+      const en: Record<string, string> = {
+        'window.minimize': 'Minimize window Tr',
+        'window.maximize': 'Maximize window Tr',
+        'window.restore': 'Restore window Tr',
+        'window.close': 'Close window Tr',
+      };
+      const fr: Record<string, string> = {
+        'window.minimize': 'Réduire la fenêtre',
+        'window.maximize': 'Agrandir la fenêtre',
+        'window.restore': 'Restaurer la fenêtre',
+        'window.close': 'Fermer la fenêtre',
+      };
+      return (currentLang === 'fr' ? fr[key] : en[key]) || key;
+    };
+
     window.AppBridge = {
       isElectron: true,
       isWin: true,
@@ -82,63 +106,112 @@ describe('useWindowManager React Hook', () => {
       },
     };
 
-    render(<WindowManagerHarness />);
+    const { container } = render(<WindowControls />);
+    expect(container.firstChild).toBeNull();
 
+    const winControls = document.getElementById('win-controls')!;
+    expect(winControls).not.toBeNull();
+    expect(winControls.parentElement).toBe(document.body);
     expect(document.documentElement.classList.contains('is-electron')).toBe(true);
     expect(document.documentElement.classList.contains('is-electron-win')).toBe(true);
 
-    fireEvent.click(document.getElementById('win-min')!);
-    fireEvent.click(document.getElementById('win-max')!);
-    fireEvent.click(document.getElementById('win-close')!);
+    const minBtn = document.getElementById('win-min')!;
+    const maxBtn = document.getElementById('win-max')!;
+    const closeBtn = document.getElementById('win-close')!;
+
+    expect(maxBtn.querySelector('.icon-max')).not.toBeNull();
+    expect(maxBtn.querySelector('.icon-restore')).not.toBeNull();
+    expect(minBtn.getAttribute('title')).toBe('Minimize window Tr');
+    expect(minBtn.getAttribute('aria-label')).toBe('Minimize window Tr');
+    expect(closeBtn.getAttribute('title')).toBe('Close window Tr');
+    expect(closeBtn.getAttribute('aria-label')).toBe('Close window Tr');
+
+    fireEvent.click(minBtn);
+    fireEvent.click(maxBtn);
+    fireEvent.click(closeBtn);
 
     expect(minimize).toHaveBeenCalledTimes(1);
     expect(toggleMaximize).toHaveBeenCalledTimes(1);
     expect(close).toHaveBeenCalledTimes(1);
 
     await waitFor(() => {
-      const winControls = document.getElementById('win-controls')!;
-      const maxBtn = document.getElementById('win-max')!;
       expect(winControls.classList.contains('is-maximized')).toBe(true);
       expect(maxBtn.getAttribute('data-i18n-title')).toBe('window.restore');
-      expect(maxBtn.getAttribute('aria-label')).toBe('Restore Window Tr');
+      expect(maxBtn.getAttribute('title')).toBe('Restore window Tr');
+      expect(maxBtn.getAttribute('aria-label')).toBe('Restore window Tr');
       expect(document.documentElement.style.getPropertyValue('--win-system-accent')).toBe('#2563eb');
     });
 
-    maxChangeCb?.(false);
-    expect(document.getElementById('win-controls')!.classList.contains('is-maximized')).toBe(false);
-    expect(document.getElementById('win-max')!.getAttribute('data-i18n-title')).toBe('window.maximize');
+    act(() => {
+      currentLang = 'fr';
+      window.StateBus?.emit('i18n:change', 'fr');
+    });
+    expect(minBtn.getAttribute('title')).toBe('Réduire la fenêtre');
+    expect(maxBtn.getAttribute('title')).toBe('Restaurer la fenêtre');
+    expect(closeBtn.getAttribute('aria-label')).toBe('Fermer la fenêtre');
+
+    act(() => {
+      maxChangeCb?.(false);
+    });
+    expect(winControls.classList.contains('is-maximized')).toBe(false);
+    expect(maxBtn.getAttribute('data-i18n-title')).toBe('window.maximize');
+    expect(maxBtn.getAttribute('title')).toBe('Agrandir la fenêtre');
   });
 
-  it('toggles #win-controls contrast classes based on dark header state and MutationObserver', async () => {
+  it('toggles contrast classes reactively for #screen-main, #todo-edit-overlay, and fullscreen changes', async () => {
     document.body.innerHTML = `
-      <div id="win-controls"></div>
       <div id="screen-main"></div>
+      <div id="todo-edit-overlay" style="display:none;"></div>
     `;
 
+    let fullscreenCb: ((isFullscreen: boolean) => void) | undefined;
     window.AppBridge = {
       isElectron: true,
       isMac: true,
       windowControls: {
-        onFullscreenChange: vi.fn(() => vi.fn()),
+        onFullscreenChange: vi.fn((cb) => {
+          fullscreenCb = cb;
+          return vi.fn();
+        }),
       },
     };
 
-    render(<WindowManagerHarness />);
+    render(<WindowControls />);
 
     const winControls = document.getElementById('win-controls')!;
     expect(winControls.classList.contains('on-light-surface')).toBe(true);
     expect(winControls.classList.contains('on-dark-header')).toBe(false);
 
     document.getElementById('screen-main')!.classList.add('active');
-    updateWindowControlsContrast();
-
-    expect(winControls.classList.contains('on-dark-header')).toBe(true);
-    expect(winControls.classList.contains('on-light-surface')).toBe(false);
+    await waitFor(() => {
+      expect(winControls.classList.contains('on-dark-header')).toBe(true);
+      expect(winControls.classList.contains('on-light-surface')).toBe(false);
+    });
 
     document.getElementById('screen-main')!.classList.remove('active');
     await waitFor(() => {
       expect(winControls.classList.contains('on-light-surface')).toBe(true);
     });
+
+    document.getElementById('todo-edit-overlay')!.classList.add('active');
+    await waitFor(() => {
+      expect(winControls.classList.contains('on-dark-header')).toBe(true);
+    });
+
+    document.getElementById('todo-edit-overlay')!.classList.remove('active');
+    await waitFor(() => {
+      expect(winControls.classList.contains('on-light-surface')).toBe(true);
+    });
+
+    act(() => {
+      fullscreenCb?.(true);
+    });
+    expect(document.body.classList.contains('is-fullscreen')).toBe(true);
+
+    act(() => {
+      fullscreenCb?.(false);
+    });
+    expect(document.body.classList.contains('is-fullscreen')).toBe(false);
   });
 
   it('maximizes on titlebar double-click outside buttons and cleans up listeners on unmount', () => {
@@ -151,19 +224,28 @@ describe('useWindowManager React Hook', () => {
 
     const toggleMaximize = vi.fn();
     const unlistenFs = vi.fn();
+    const unlistenMax = vi.fn();
+    const unlistenAccent = vi.fn();
 
     window.AppBridge = {
       isElectron: true,
-      isMac: true,
+      isWin: true,
       windowControls: {
         toggleMaximize,
+        isMaximized: vi.fn().mockResolvedValue(false),
+        onMaximizeChange: vi.fn(() => unlistenMax),
         onFullscreenChange: vi.fn(() => unlistenFs),
+        getSystemAccentColor: vi.fn().mockResolvedValue(null),
+        onSystemAccentColorChanged: vi.fn(() => unlistenAccent),
       },
     };
 
-    const { unmount } = render(<WindowManagerHarness />);
+    const { unmount } = render(<WindowControls />);
 
     fireEvent.dblClick(document.getElementById('tb-btn')!);
+    expect(toggleMaximize).not.toHaveBeenCalled();
+
+    fireEvent.dblClick(document.getElementById('win-min')!);
     expect(toggleMaximize).not.toHaveBeenCalled();
 
     fireEvent.dblClick(document.getElementById('tb-title')!);
@@ -171,8 +253,31 @@ describe('useWindowManager React Hook', () => {
 
     unmount();
     expect(unlistenFs).toHaveBeenCalledTimes(1);
+    expect(unlistenMax).toHaveBeenCalledTimes(1);
+    expect(unlistenAccent).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('win-controls')).toBeNull();
 
     fireEvent.dblClick(document.getElementById('tb-title')!);
     expect(toggleMaximize).toHaveBeenCalledTimes(1);
+  });
+
+  it('applies standalone window body classes declaratively when App mounts with appMode', () => {
+    const noteMount = render(<App appMode="note-window" />);
+    expect(document.body.classList.contains('focused-note-mode')).toBe(true);
+    expect(document.body.classList.contains('note-window-standalone')).toBe(true);
+    expect(document.getElementById('screen-main')?.classList.contains('active')).toBe(true);
+    expect(document.getElementById('screen-connect')).toBeNull();
+    noteMount.unmount();
+    cleanup();
+
+    document.body.className = '';
+    document.body.innerHTML = '';
+
+    const secretaryMount = render(<App appMode="secretary-window" />);
+    expect(document.body.classList.contains('is-electron')).toBe(true);
+    expect(document.body.classList.contains('chat-window-mode')).toBe(true);
+    expect(document.body.classList.contains('secretary-window-standalone')).toBe(true);
+    expect(document.getElementById('floating-secretary-chat')?.classList.contains('is-open')).toBe(true);
+    secretaryMount.unmount();
   });
 });

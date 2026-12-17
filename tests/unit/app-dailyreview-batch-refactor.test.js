@@ -1,67 +1,47 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountDailyReviewForTest } from '../helpers/mount-dailyreview.tsx';
 
+/**
+ * 4-Point Audit:
+ * 1. Protected Behavior:
+ *    - Batch Perfect Notes converts unreviewed notes sequentially, handles individual note errors,
+ *      supports early cancellation, and syncs React Step 3 note badges via __secretaryDailyReviewBridge.
+ *    - Integrated Proposal Review switches tabs (A/B/C/original/scratchpad), renders questions & tags,
+ *      formats proposals, generates Option C, unrolls uncertainty spans on apply, and clears badges.
+ * 2. Regression Target:
+ *    - Fails if batch filtering/cancellation, React Step 3 badge sync, integrated tab/editor state,
+ *      or proposal application/discarding breaks.
+ * 3. Coverage Overlap & Redundancy:
+ *    - Covers Step 3/4 batch Perfect Notes & integrated review; distinct from standalone RefactorModal tests.
+ * 4. Production Code Footprint:
+ *    - Zero test-only flags; mounts real React DailyReviewOverlay + NoteEditorOverlay and cleans up in afterEach.
+ */
 describe('Daily Review Batch Perfect Notes & Integrated Proposal Review (app-dailyreview.js)', () => {
   let DailyReviewController;
+  let unmountDailyReview;
+  let act;
 
   beforeEach(() => {
-    document.body.innerHTML = `
-      <div id="daily-review-overlay" style="display:none;">
-        <div id="dr-step-3">
-          <button id="btn-dr-batch-perfect"></button>
-          <div id="dr-batch-progress-container" style="display:none;">
-            <span id="dr-batch-progress-status"></span>
-            <div id="dr-batch-progress-bar" style="width:0%;"></div>
-            <button id="btn-dr-cancel-batch"></button>
-          </div>
-          <div id="dr-notes-to-review-list"></div>
-          <div id="dr-note-review-editor-container">
-            <textarea id="edit-textarea"></textarea>
-          </div>
-          <div id="dr-integrated-proposal-container" style="display:none;">
-            <div id="dr-integrated-tags-container" style="display:none;"></div>
-            <div id="dr-integrated-questions-container" style="display:none;"></div>
-            <div id="dr-integrated-tab-desc"></div>
-            <button id="dr-tab-proposal-a"></button>
-            <button id="dr-tab-proposal-b"></button>
-            <button id="dr-tab-proposal-c" style="display:none;"></button>
-            <button id="dr-tab-original"></button>
-            <button id="dr-tab-scratchpad"></button>
-            <div id="dr-integrated-toolbar" style="display:flex;"></div>
-            <div id="dr-integrated-preview-pane">
-              <div id="dr-integrated-proposal-html"></div>
-              <div id="dr-integrated-actions-container" style="display:none;"></div>
-            </div>
-            <div id="dr-integrated-scratchpad-pane" style="display:none;">
-              <div id="dr-integrated-scratchpad-content"></div>
-            </div>
-            <button id="btn-dr-integrated-apply"></button>
-            <button id="btn-dr-integrated-keep-orig"></button>
-            <button id="btn-dr-integrated-decline"></button>
-            <button id="btn-dr-integrated-copy"></button>
-            <button id="btn-dr-switch-raw-editor"></button>
-            <div id="dr-integrated-feedback-drawer" style="display:none;">
-              <input id="dr-integrated-feedback-input" />
-              <button id="btn-dr-integrated-gen-c"></button>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-
-    loadScriptsIntoGlobal(['js/app-utils.js', 'js/app-llm.js', 'js/app-dailyreview.js']);
-    DailyReviewController = global.DailyReviewController;
-
     global.t = (key) => key;
     global.escH = (s) => String(s || '');
     global.escA = (s) => String(s || '').replace(/"/g, '&quot;');
     global.toast = vi.fn();
+
+    const mounted = mountDailyReviewForTest({ withNoteEditor: true });
+    act = mounted.act;
+    unmountDailyReview = mounted.unmount;
+
+    loadScriptsIntoGlobal(['js/app-utils.js', 'js/app-llm.js', 'js/app-dailyreview.js']);
+    DailyReviewController = global.DailyReviewController;
+
     global.cleanProposalHtml = (html) => String(html || '');
     global.restoreOriginalImagesToProposal = (orig, prop) => prop;
     global.cleanMeetingSummaryHtml = (s) => String(s || '');
     global.extractProposedActionsFromProposal = () => ({ decisions: [], todos: [], colleagues: [], notes: [] });
     global.formatLocalDateValue = () => '2026-09-13';
     global.parseLocalDateValue = () => new Date();
+    global.plannerEvents = [];
     global.assignNoteToWorkstream = vi.fn().mockResolvedValue(true);
     global.populateTagEditor = vi.fn();
     global.setupUncertaintyHoverCards = vi.fn();
@@ -100,22 +80,30 @@ describe('Daily Review Batch Perfect Notes & Integrated Proposal Review (app-dai
     DailyReviewController.activeNotePath = 'notes/1.html';
   });
 
-  describe('Batch Perfect Notes Execution', () => {
-    it('initializes batch progress and processes notes sequentially', async () => {
-      const listEl = document.getElementById('dr-notes-to-review-list');
-      listEl.innerHTML = `
-        <button class="dr-note-item-btn" data-note-path="notes/1.html"><span class="dr-note-checkbox-indicator"></span></button>
-        <button class="dr-note-item-btn" data-note-path="notes/2.html"><span class="dr-note-checkbox-indicator"></span></button>
-      `;
+  afterEach(() => {
+    unmountDailyReview?.();
+    unmountDailyReview = null;
+    vi.restoreAllMocks();
+    delete global.formatRichTextInEditor;
+    delete global.plannerEvents;
+  });
 
-      await DailyReviewController.startBatchPerfectNotes();
+  describe('Batch Perfect Notes Execution', () => {
+    it('initializes batch progress and processes notes sequentially with React badges', async () => {
+      act(() => {
+        DailyReviewController._syncStep3NotesListToReact();
+      });
+
+      await act(async () => {
+        await DailyReviewController.startBatchPerfectNotes();
+      });
 
       expect(global.LLMService.runRefactorAgentLoop).toHaveBeenCalledTimes(2);
       expect(DailyReviewController.noteProposals['notes/1.html']?.status).toBe('ready');
       expect(DailyReviewController.noteProposals['notes/2.html']?.status).toBe('ready');
       expect(DailyReviewController.batchState.active).toBe(false);
 
-      // Check badges
+      const listEl = document.getElementById('dr-notes-to-review-list');
       const badges = listEl.querySelectorAll('.dr-batch-badge.status-ready');
       expect(badges.length).toBe(2);
     });
@@ -131,22 +119,21 @@ describe('Daily Review Batch Perfect Notes & Integrated Proposal Review (app-dai
         'notes/2.html': { status: 'queued' }
       };
 
-      DailyReviewController.cancelBatchPerfectNotes();
+      act(() => {
+        DailyReviewController.cancelBatchPerfectNotes();
+      });
 
       expect(DailyReviewController.batchState.active).toBe(false);
       expect(DailyReviewController.batchState.cancelled).toBe(true);
       expect(DailyReviewController.noteProposals['notes/2.html']).toBeUndefined();
-      expect(DailyReviewController.noteProposals['notes/1.html']).toBeDefined();
+      expect(DailyReviewController.noteProposals['notes/1.html']).toEqual({ status: 'ready' });
     });
 
     it('continues processing batch when an individual note refactoring fails', async () => {
-      const listEl = document.getElementById('dr-notes-to-review-list');
-      listEl.innerHTML = `
-        <button class="dr-note-item-btn" data-note-path="notes/1.html"><span class="dr-note-checkbox-indicator"></span></button>
-        <button class="dr-note-item-btn" data-note-path="notes/2.html"><span class="dr-note-checkbox-indicator"></span></button>
-      `;
+      act(() => {
+        DailyReviewController._syncStep3NotesListToReact();
+      });
 
-      // Note 1 fails, Note 2 succeeds
       global.LLMService.runRefactorAgentLoop
         .mockRejectedValueOnce(new Error('Network error on note 1'))
         .mockResolvedValueOnce({
@@ -156,7 +143,9 @@ describe('Daily Review Batch Perfect Notes & Integrated Proposal Review (app-dai
           meetingSummary: 'Summary 2'
         });
 
-      await DailyReviewController.startBatchPerfectNotes();
+      await act(async () => {
+        await DailyReviewController.startBatchPerfectNotes();
+      });
 
       expect(DailyReviewController.noteProposals['notes/1.html']?.status).toBe('error');
       expect(DailyReviewController.noteProposals['notes/2.html']?.status).toBe('ready');
@@ -165,7 +154,6 @@ describe('Daily Review Batch Perfect Notes & Integrated Proposal Review (app-dai
     });
 
     it('does not reconvert notes that are already reviewed', async () => {
-      // Note 1 is already reviewed, Note 2 is unreviewed
       DailyReviewController.todayNotes = [
         { path: 'notes/1.html', id: 'note1', title: 'Note 1 (Reviewed)', reviewed: true },
         { path: 'notes/2.html', id: 'note2', title: 'Note 2 (Pending)', reviewed: false }
@@ -174,16 +162,16 @@ describe('Daily Review Batch Perfect Notes & Integrated Proposal Review (app-dai
         { path: 'notes/1.html', id: 'note1', title: 'Note 1 (Reviewed)', reviewed: true },
         { path: 'notes/2.html', id: 'note2', title: 'Note 2 (Pending)', reviewed: false }
       ];
+      window.manifest = global.manifest;
 
-      const listEl = document.getElementById('dr-notes-to-review-list');
-      listEl.innerHTML = `
-        <button class="dr-note-item-btn reviewed" data-note-path="notes/1.html"><span class="dr-note-checkbox-indicator"></span></button>
-        <button class="dr-note-item-btn" data-note-path="notes/2.html"><span class="dr-note-checkbox-indicator"></span></button>
-      `;
+      act(() => {
+        DailyReviewController._syncStep3NotesListToReact();
+      });
 
-      await DailyReviewController.startBatchPerfectNotes();
+      await act(async () => {
+        await DailyReviewController.startBatchPerfectNotes();
+      });
 
-      // Only Note 2 should have been converted
       expect(global.LLMService.runRefactorAgentLoop).toHaveBeenCalledTimes(1);
       expect(global.LLMService.runRefactorAgentLoop).toHaveBeenCalledWith(
         expect.objectContaining({ path: 'notes/2.html' }),
@@ -203,6 +191,7 @@ describe('Daily Review Batch Perfect Notes & Integrated Proposal Review (app-dai
         { path: 'notes/1.html', id: 'note1', title: 'Note 1', reviewed: true },
         { path: 'notes/2.html', id: 'note2', title: 'Note 2', reviewed: true }
       ];
+      window.manifest = global.manifest;
 
       await DailyReviewController.startBatchPerfectNotes();
 
@@ -215,6 +204,7 @@ describe('Daily Review Batch Perfect Notes & Integrated Proposal Review (app-dai
         { path: 'notes/1.html', id: 'note1', reviewed: true },
         { path: 'notes/2.html', id: 'note2', reviewed: false }
       ];
+      window.manifest = global.manifest;
 
       expect(DailyReviewController.isNoteReviewed({ path: 'notes/1.html', reviewed: true })).toBe(true);
       expect(DailyReviewController.isNoteReviewed({ path: 'notes/1.html' })).toBe(true);
@@ -246,33 +236,34 @@ describe('Daily Review Batch Perfect Notes & Integrated Proposal Review (app-dai
       };
     });
 
-    it('renders integrated container instead of raw editor when proposals are ready', async () => {
-      await DailyReviewController.renderIntegratedProposalView('notes/1.html');
+    it('renders integrated container, tags banner, React clarification questions, and preview pane', async () => {
+      await act(async () => {
+        await DailyReviewController.renderIntegratedProposalView('notes/1.html');
+      });
 
       const rawEditor = document.getElementById('dr-note-review-editor-container');
       const integratedContainer = document.getElementById('dr-integrated-proposal-container');
       expect(rawEditor.style.display).toBe('none');
       expect(integratedContainer.style.display).toBe('flex');
 
-      // Tags container is populated
       const tagsContainer = document.getElementById('dr-integrated-tags-container');
       expect(tagsContainer.style.display).toBe('block');
       expect(tagsContainer.innerHTML).toContain('Engineering');
       expect(tagsContainer.innerHTML).toContain('Dev');
 
-      // Questions banner is populated
       const questionsContainer = document.getElementById('dr-integrated-questions-container');
       expect(questionsContainer.style.display).toBe('block');
-      expect(questionsContainer.innerHTML).toContain('Clarify SLA?');
+      expect(questionsContainer.textContent).toContain('Clarify SLA?');
 
-      // Preview pane rendered and uncertainty hover attached
       const previewHtml = document.getElementById('dr-integrated-proposal-html');
       expect(previewHtml.innerHTML).toBe('<h2>Executive A</h2><p>Action items here</p>');
-      expect(global.setupUncertaintyHoverCards).toHaveBeenCalled();
+      expect(global.setupUncertaintyHoverCards).toHaveBeenCalledTimes(1);
     });
 
-    it('allows switching tabs between A, B, original, and scratchpad', () => {
-      DailyReviewController.renderIntegratedProposalView('notes/1.html');
+    it('allows switching tabs between A, B, original, and scratchpad', async () => {
+      await act(async () => {
+        await DailyReviewController.renderIntegratedProposalView('notes/1.html');
+      });
 
       DailyReviewController.switchIntegratedTab('B');
       const previewHtml = document.getElementById('dr-integrated-proposal-html');
@@ -285,8 +276,10 @@ describe('Daily Review Batch Perfect Notes & Integrated Proposal Review (app-dai
       expect(previewPane.style.display).toBe('none');
     });
 
-    it('toggles workstream & tag acceptance in integrated view', () => {
-      DailyReviewController.renderIntegratedProposalView('notes/1.html');
+    it('toggles workstream and tag acceptance in integrated view', async () => {
+      await act(async () => {
+        await DailyReviewController.renderIntegratedProposalView('notes/1.html');
+      });
       const btn = document.createElement('button');
 
       DailyReviewController.toggleIntegratedAcceptTags(btn);
@@ -296,8 +289,10 @@ describe('Daily Review Batch Perfect Notes & Integrated Proposal Review (app-dai
       expect(DailyReviewController.noteProposals['notes/1.html'].acceptedTagChanges).toBe(false);
     });
 
-    it('applies proposal, unrolls uncertainty spans, saves note and advances to next note', async () => {
-      DailyReviewController.renderIntegratedProposalView('notes/1.html');
+    it('applies proposal, unrolls uncertainty spans, saves note, and advances to next note', async () => {
+      await act(async () => {
+        await DailyReviewController.renderIntegratedProposalView('notes/1.html');
+      });
       DailyReviewController.noteProposals['notes/1.html'].acceptedTagChanges = true;
 
       const previewHtml = document.getElementById('dr-integrated-proposal-html');
@@ -306,9 +301,10 @@ describe('Daily Review Batch Perfect Notes & Integrated Proposal Review (app-dai
       DailyReviewController.toggleNoteReviewed = vi.fn().mockResolvedValue(true);
       DailyReviewController.selectNoteForReview = vi.fn().mockResolvedValue(true);
 
-      await DailyReviewController.applyIntegratedProposal();
+      await act(async () => {
+        await DailyReviewController.applyIntegratedProposal();
+      });
 
-      // Uncertainty span unrolled cleanly before saving
       expect(global.StorageAPI.writeNoteContent).toHaveBeenCalledWith(
         'notes/1.html',
         expect.not.stringContaining('inline-uncertain-text')
@@ -318,16 +314,15 @@ describe('Daily Review Batch Perfect Notes & Integrated Proposal Review (app-dai
         expect.stringContaining('Q4 launch')
       );
 
-      // Workstream committed
       expect(global.assignNoteToWorkstream).toHaveBeenCalledWith('Engineering');
       expect(DailyReviewController.toggleNoteReviewed).toHaveBeenCalledWith('notes/1.html', true);
-
-      // Advanced to note 2
       expect(DailyReviewController.selectNoteForReview).toHaveBeenCalledWith('notes/2.html');
     });
 
-    it('switching to raw editor shows editor and adds a toggle banner', () => {
-      DailyReviewController.renderIntegratedProposalView('notes/1.html');
+    it('switching to raw editor shows editor and adds a toggle banner', async () => {
+      await act(async () => {
+        await DailyReviewController.renderIntegratedProposalView('notes/1.html');
+      });
       DailyReviewController.switchToRawEditor();
 
       const rawEditor = document.getElementById('dr-note-review-editor-container');
@@ -344,15 +339,16 @@ describe('Daily Review Batch Perfect Notes & Integrated Proposal Review (app-dai
       DailyReviewController.toggleNoteReviewed = vi.fn().mockResolvedValue(true);
       const advanceSpy = vi.spyOn(DailyReviewController, 'advanceToNextNote').mockResolvedValue();
 
-      await DailyReviewController.keepOriginalNote();
+      await act(async () => {
+        await DailyReviewController.keepOriginalNote();
+      });
 
       expect(DailyReviewController.toggleNoteReviewed).toHaveBeenCalledWith('notes/1.html', true);
       expect(global.toast).toHaveBeenCalledWith('refactor.keptOriginal');
-      expect(advanceSpy).toHaveBeenCalled();
-      advanceSpy.mockRestore();
+      expect(advanceSpy).toHaveBeenCalledTimes(1);
     });
 
-    it('advanceToNextNote selects next unreviewed note or updates button state if done', async () => {
+    it('advanceToNextNote selects next unreviewed note or updates button state when all are reviewed', async () => {
       DailyReviewController.selectNoteForReview = vi.fn().mockResolvedValue(true);
       DailyReviewController.updateMarkReviewedButtonState = vi.fn();
       DailyReviewController.todayNotes = [
@@ -360,38 +356,36 @@ describe('Daily Review Batch Perfect Notes & Integrated Proposal Review (app-dai
         { path: 'notes/2.html', id: 'note2', title: 'Note 2', reviewed: false }
       ];
 
-      // When note 2 is unreviewed
-      manifest = [
+      global.manifest = [
         { path: 'notes/1.html', reviewed: true },
         { path: 'notes/2.html', reviewed: false }
       ];
-      window.manifest = manifest;
+      window.manifest = global.manifest;
       DailyReviewController.activeNotePath = 'notes/1.html';
       await DailyReviewController.advanceToNextNote();
       expect(DailyReviewController.selectNoteForReview).toHaveBeenCalledWith('notes/2.html');
 
-      // When note 2 is already reviewed
       DailyReviewController.selectNoteForReview.mockClear();
-      manifest = [
+      global.manifest = [
         { path: 'notes/1.html', reviewed: true },
         { path: 'notes/2.html', reviewed: true }
       ];
-      window.manifest = manifest;
+      window.manifest = global.manifest;
       await DailyReviewController.advanceToNextNote();
       expect(DailyReviewController.selectNoteForReview).not.toHaveBeenCalled();
-      expect(DailyReviewController.updateMarkReviewedButtonState).toHaveBeenCalled();
+      expect(DailyReviewController.updateMarkReviewedButtonState).toHaveBeenCalledTimes(1);
     });
 
     it('generateIntegratedOptionC prompts for feedback if empty and calls refineAmendedProposal when provided', async () => {
-      await DailyReviewController.renderIntegratedProposalView('notes/1.html');
+      await act(async () => {
+        await DailyReviewController.renderIntegratedProposalView('notes/1.html');
+      });
       const input = document.getElementById('dr-integrated-feedback-input');
 
-      // Empty feedback
       input.value = '   ';
       await DailyReviewController.generateIntegratedOptionC();
       expect(global.toast).toHaveBeenCalledWith('refactor.enterFeedbackPrompt', true);
 
-      // Valid feedback
       input.value = 'Focus more on architecture and next steps';
       global.LLMService.refineAmendedProposal = vi.fn().mockResolvedValue({
         proposalC: '<h2>Option C</h2><p>Synthesized architecture</p>',
@@ -402,9 +396,11 @@ describe('Daily Review Batch Perfect Notes & Integrated Proposal Review (app-dai
         proposedNotes: []
       });
 
-      await DailyReviewController.generateIntegratedOptionC();
+      await act(async () => {
+        await DailyReviewController.generateIntegratedOptionC();
+      });
 
-      expect(global.LLMService.refineAmendedProposal).toHaveBeenCalled();
+      expect(global.LLMService.refineAmendedProposal).toHaveBeenCalledTimes(1);
       expect(DailyReviewController.noteProposals['notes/1.html'].proposalC).toContain('Synthesized architecture');
       const tabC = document.getElementById('dr-tab-proposal-c');
       expect(tabC.style.display).toBe('inline-flex');
@@ -431,15 +427,16 @@ describe('Daily Review Batch Perfect Notes & Integrated Proposal Review (app-dai
       const previewPane = document.getElementById('dr-integrated-preview-pane');
 
       DailyReviewController.formatProposal('bold');
-
       expect(global.formatRichTextInEditor).toHaveBeenCalledWith(previewPane, 'bold');
 
       DailyReviewController.formatProposal('h1set');
       expect(global.formatRichTextInEditor).toHaveBeenCalledWith(previewPane, 'h1set');
     });
 
-    it('switchIntegratedTab toggles formatting toolbar visibility', () => {
-      DailyReviewController.renderIntegratedProposalView('notes/1.html');
+    it('switchIntegratedTab toggles formatting toolbar visibility', async () => {
+      await act(async () => {
+        await DailyReviewController.renderIntegratedProposalView('notes/1.html');
+      });
       const toolbar = document.getElementById('dr-integrated-toolbar');
 
       DailyReviewController.switchIntegratedTab('scratchpad');
@@ -449,50 +446,46 @@ describe('Daily Review Batch Perfect Notes & Integrated Proposal Review (app-dai
       expect(toolbar.style.display).toBe('flex');
     });
 
-    it('removes ready proposal and clears ready badge from DOM when applied', async () => {
+    it('removes ready proposal and clears ready badge from React list when applied', async () => {
+      act(() => {
+        DailyReviewController._syncStep3NotesListToReact();
+      });
       const listEl = document.getElementById('dr-notes-to-review-list');
-      listEl.innerHTML = `
-        <button class="dr-note-item-btn active" data-note-path="notes/1.html">
-          <span class="dr-batch-badge status-ready">✨ Ready</span>
-          <span class="dr-note-checkbox-indicator"></span>
-        </button>
-      `;
+      expect(listEl.querySelectorAll('.dr-batch-badge.status-ready').length).toBe(1);
 
-      DailyReviewController.renderIntegratedProposalView('notes/1.html');
+      await act(async () => {
+        await DailyReviewController.renderIntegratedProposalView('notes/1.html');
+      });
       DailyReviewController.toggleNoteReviewed = vi.fn().mockResolvedValue(true);
       DailyReviewController.advanceToNextNote = vi.fn();
 
-      await DailyReviewController.applyIntegratedProposal();
+      await act(async () => {
+        await DailyReviewController.applyIntegratedProposal();
+      });
 
-      // Proposal state should be removed
       expect(DailyReviewController.noteProposals['notes/1.html']).toBeUndefined();
-
-      // Badge should be removed from DOM
-      const badge = listEl.querySelector('.dr-batch-badge');
-      expect(badge).toBeNull();
+      expect(listEl.querySelector('.dr-batch-badge')).toBeNull();
     });
 
-    it('removes ready proposal and clears ready badge from DOM when keeping original', async () => {
+    it('removes ready proposal and clears ready badge from React list when keeping original', async () => {
+      act(() => {
+        DailyReviewController._syncStep3NotesListToReact();
+      });
       const listEl = document.getElementById('dr-notes-to-review-list');
-      listEl.innerHTML = `
-        <button class="dr-note-item-btn active" data-note-path="notes/1.html">
-          <span class="dr-batch-badge status-ready">✨ Ready</span>
-          <span class="dr-note-checkbox-indicator"></span>
-        </button>
-      `;
+      expect(listEl.querySelectorAll('.dr-batch-badge.status-ready').length).toBe(1);
 
-      DailyReviewController.renderIntegratedProposalView('notes/1.html');
+      await act(async () => {
+        await DailyReviewController.renderIntegratedProposalView('notes/1.html');
+      });
       DailyReviewController.toggleNoteReviewed = vi.fn().mockResolvedValue(true);
       DailyReviewController.advanceToNextNote = vi.fn();
 
-      await DailyReviewController.keepOriginalNote();
+      await act(async () => {
+        await DailyReviewController.keepOriginalNote();
+      });
 
-      // Proposal state should be removed
       expect(DailyReviewController.noteProposals['notes/1.html']).toBeUndefined();
-
-      // Badge should be removed from DOM
-      const badge = listEl.querySelector('.dr-batch-badge');
-      expect(badge).toBeNull();
+      expect(listEl.querySelector('.dr-batch-badge')).toBeNull();
     });
   });
 });

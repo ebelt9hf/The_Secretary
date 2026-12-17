@@ -1,83 +1,32 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { mountDailyReviewForTest } from '../helpers/mount-dailyreview.tsx';
 
+/**
+ * 4-Point Audit:
+ * 1. Protected Behavior:
+ *    - When AI is disabled, Step 5 renders manual summary titles/descriptions, hides AI suggestions,
+ *      regenerate wrapper, and workstreams tab while expanding the left panel.
+ *    - compileManualDailySummary() compiles structured sections/notes/time spent, mountStep5NoteEditor()
+ *      preserves existing user-written summary content, and React meeting cards allow inserting notes.
+ * 2. Regression Target:
+ *    - Fails if manual-mode Step 5 layout toggling, template compilation, existing summary preservation,
+ *      or React meeting card tooltips/insertion actions regress.
+ * 3. Coverage Overlap & Redundancy:
+ *    - Sole suite covering Daily Review Step 5 behavior when LLMService.isEnabled() === false.
+ * 4. Production Code Footprint:
+ *    - Zero test-only flags; mounts real React DailyReviewOverlay + NoteEditorOverlay and cleans up in afterEach.
+ */
 describe('Daily Review Manual Mode (When AI is disabled)', () => {
   let DailyReviewController;
   let mockStorageAPI;
   let writtenFiles;
+  let unmountDailyReview;
+  let act;
 
   beforeEach(() => {
     writtenFiles = {};
-    document.body.innerHTML = `
-      <div id="daily-review-overlay" style="display:none;">
-        <div id="dr-header-desc"></div>
-        <div id="dr-step-title"></div>
-        <div id="dr-step-date-select" style="display:none;"></div>
-        <div id="dr-step-1" style="display:none;"></div>
-        <div id="dr-step-2" style="display:none;"></div>
-        <div id="dr-step-3" style="display:none;">
-          <div id="dr-note-review-editor-container"></div>
-          <div id="dr-note-review-list"></div>
-        </div>
-        <div id="dr-step-ai" style="display:none;">
-          <div id="dr-ai-left-panel" style="flex: 1.8;">
-            <h3 id="dr-step5-title"></h3>
-            <p id="dr-step5-desc"></p>
-            <div id="dr-ai-loading" style="display:none;">
-              <div id="dr-ai-loading-title"></div>
-              <div id="dr-ai-loading-details"></div>
-              <button id="btn-dr-ai-cancel"><span>Annuler</span></button>
-            </div>
-            <div id="dr-ai-editor">
-              <input type="text" id="dr-ai-summary-title" style="display:none;" />
-              <div id="dr-ai-summary-content" style="display:none;"></div>
-              <div class="dr-step5-tab-bar">
-                <button type="button" id="dr-tab-summary-note" class="active"><span id="dr-tab-summary-note-label">Résumé</span></button>
-                <button type="button" id="dr-tab-summaries-list"><span id="dr-tab-summaries-list-label">Notes</span></button>
-                <button type="button" id="dr-tab-workstream-updates"><span id="dr-tab-workstream-updates-label">Workstreams</span></button>
-              </div>
-              <div id="dr-step5-tab-note">
-                <div id="dr-step5-editor-container"></div>
-              </div>
-              <div id="dr-step5-tab-list" style="display:none;">
-                <div id="dr-ai-meeting-summaries-list"></div>
-                <span id="dr-step5-notes-count">0</span>
-              </div>
-              <div id="dr-step5-tab-workstreams" style="display:none;">
-                <div id="dr-ai-workstream-updates-list"></div>
-                <span id="dr-step5-ws-count">0</span>
-              </div>
-            </div>
-          </div>
-          <div id="dr-ai-suggestions-panel" style="display:flex;">
-            <div id="dr-ai-suggestions-list"></div>
-          </div>
-        </div>
-        <div id="dr-ai-regenerate-wrap" style="display:none;">
-          <button id="btn-dr-ai-regenerate"></button>
-        </div>
-        <button id="btn-dr-prev"></button>
-        <button id="btn-dr-next"></button>
-      </div>
-      <div id="note-edit-overlay" style="display:none;">
-        <div class="overlay-panel">
-          <div class="overlay-header-container">
-            <span id="edit-meta-title-preview"></span>
-            <button id="overlay-validate-note-btn"></button>
-          </div>
-          <div class="overlay-main-layout">
-            <div id="note-edit">
-              <div id="edit-meta-wrap">
-                <input id="edit-title" />
-              </div>
-              <div id="edit-textarea" contenteditable="true"></div>
-            </div>
-            <div id="overlay-right-panel" class="collapsed"></div>
-          </div>
-        </div>
-      </div>
-    `;
 
     global.manifest = [
       {
@@ -131,7 +80,6 @@ describe('Daily Review Manual Mode (When AI is disabled)', () => {
     };
     global.StorageAPI = mockStorageAPI;
 
-    // AI is strictly DISABLED
     global.LLMService = {
       isEnabled: () => false
     };
@@ -187,6 +135,10 @@ describe('Daily Review Manual Mode (When AI is disabled)', () => {
       summary: ''
     });
 
+    const mounted = mountDailyReviewForTest({ withNoteEditor: true });
+    act = mounted.act;
+    unmountDailyReview = mounted.unmount;
+
     global.openNoteOverlay = vi.fn().mockImplementation(async (path) => {
       const raw = await mockStorageAPI.readNoteContent(path);
       const parsed = global.parseNoteHTML(raw);
@@ -214,6 +166,31 @@ describe('Daily Review Manual Mode (When AI is disabled)', () => {
     );
   });
 
+  afterEach(() => {
+    unmountDailyReview?.();
+    unmountDailyReview = null;
+    vi.restoreAllMocks();
+    delete global.DailyReviewController;
+    delete global.currentNote;
+    delete global.openNoteOverlay;
+    delete global.manifest;
+    delete global.plannerEvents;
+    delete global.StorageAPI;
+    delete global.LLMService;
+    delete global.settings;
+    delete global.parseLocalDateValue;
+    delete global.formatLocalDateValue;
+    delete global.escH;
+    delete global.escA;
+    delete global.t;
+    delete global.getAppLanguage;
+    delete global.getAppLocale;
+    delete global.toast;
+    delete global.saveManifest;
+    delete global.rebuildIndexHTML;
+    delete global.parseNoteHTML;
+  });
+
   it('sets step title and description to manual summary strings when AI is disabled', async () => {
     DailyReviewController.reviewDateValue = '2026-09-07';
     DailyReviewController.reviewDate = new Date('2026-09-07T00:00:00');
@@ -222,7 +199,10 @@ describe('Daily Review Manual Mode (When AI is disabled)', () => {
     const titleEl = document.getElementById('dr-step-title');
     expect(titleEl.textContent).toBe('Résumé quotidien');
 
-    await DailyReviewController.loadStep(5);
+    await act(async () => {
+      await DailyReviewController.loadStep(5);
+    });
+
     const headerDesc = document.getElementById('dr-header-desc');
     expect(headerDesc.textContent).toContain('Rédigez un résumé de votre journée');
 
@@ -233,11 +213,13 @@ describe('Daily Review Manual Mode (When AI is disabled)', () => {
     expect(step5Desc.textContent).toContain('Rédigez un résumé de votre journée');
   });
 
-  it('hides AI suggestions panel, regenerate wrap, and workstream tab, and expands left panel', async () => {
+  it('hides AI suggestions panel, regenerate wrap, and workstream tab, and expands left panel when AI is disabled', async () => {
     DailyReviewController.reviewDateValue = '2026-09-07';
     DailyReviewController.reviewDate = new Date('2026-09-07T00:00:00');
 
-    await DailyReviewController.renderAISummaryStep();
+    await act(async () => {
+      await DailyReviewController.renderAISummaryStep();
+    });
 
     const sugPanel = document.getElementById('dr-ai-suggestions-panel');
     expect(sugPanel.style.display).toBe('none');
@@ -259,7 +241,6 @@ describe('Daily Review Manual Mode (When AI is disabled)', () => {
 
     const summaryHTML = await DailyReviewController.compileManualDailySummary();
 
-    // Check headings
     expect(summaryHTML).toContain('Résumé quotidien');
     expect(summaryHTML).toContain('Résumé de la journée');
     expect(summaryHTML).toContain('Progrès par projet');
@@ -269,7 +250,7 @@ describe('Daily Review Manual Mode (When AI is disabled)', () => {
     expect(summaryHTML).toContain('Design Review');
     expect(summaryHTML).toContain('Temps passé par sujet');
     expect(summaryHTML).toContain('Focus Sprint');
-    expect(summaryHTML).toContain('bloc de temps important'); // 120min >= 90min
+    expect(summaryHTML).toContain('bloc de temps important');
   });
 
   it('does not overwrite existing user summary content when mountStep5NoteEditor runs in manual mode', async () => {
@@ -277,27 +258,31 @@ describe('Daily Review Manual Mode (When AI is disabled)', () => {
     DailyReviewController.reviewDate = new Date('2026-09-07T00:00:00');
     DailyReviewController.todayNotes = global.manifest.slice();
 
-    // User already wrote something
     const userWrittenContent = '<p>Mon résumé personnalisé que j\'ai rédigé manuellement.</p>';
     writtenFiles['notes/daily-summary-2026-09-07.html'] = `<main>${userWrittenContent}</main>`;
 
-    await DailyReviewController.mountStep5NoteEditor();
+    await act(async () => {
+      await DailyReviewController.mountStep5NoteEditor();
+    });
 
     const editArea = document.getElementById('edit-textarea');
     expect(editArea.innerHTML).toContain('Mon résumé personnalisé');
     expect(editArea.innerHTML).not.toContain('Progrès par projet');
   });
 
-  it('renders interactive meeting cards with localized hover tooltips and allows inserting note into summary', async () => {
+  it('renders React meeting cards with localized hover tooltips and inserts note into summary on click', async () => {
     DailyReviewController.reviewDateValue = '2026-09-07';
     DailyReviewController.reviewDate = new Date('2026-09-07T00:00:00');
     DailyReviewController.todayNotes = global.manifest.slice();
 
-    await DailyReviewController.refreshStep5SummariesList();
+    await act(async () => {
+      await DailyReviewController.mountStep5NoteEditor();
+      await DailyReviewController.refreshStep5SummariesList();
+    });
 
     const cardTitle = document.querySelector('.dr-card-title');
     expect(cardTitle).not.toBeNull();
-    expect(cardTitle.title).toBeTruthy();
+    expect(cardTitle.title).toBe('Ouvrir cette note en mode lecture');
 
     const readBtn = document.querySelector('.dr-open-note-btn');
     expect(readBtn).not.toBeNull();
@@ -307,7 +292,6 @@ describe('Daily Review Manual Mode (When AI is disabled)', () => {
     expect(insertBtn).not.toBeNull();
     expect(insertBtn.title).toBe('Insérer le titre et le résumé de cette note dans votre note journalière');
 
-    // Mount editor first
     const editArea = document.getElementById('edit-textarea');
     editArea.innerHTML = '<h3>Notes et activités révisées</h3><ul></ul>';
     global.currentNote = {
@@ -317,15 +301,16 @@ describe('Daily Review Manual Mode (When AI is disabled)', () => {
       mainHTML: editArea.innerHTML
     };
 
-    // Click insert on meeting 1
-    await DailyReviewController.insertNoteIntoSummary('notes/meeting-1.html');
+    await act(async () => {
+      insertBtn.click();
+    });
 
     expect(editArea.innerHTML).toContain('Project Kickoff');
     expect(editArea.innerHTML).toContain('Discussed roadmap and milestones.');
     expect(global.toast).toHaveBeenCalledWith('Note insérée dans le résumé');
   });
 
-  it('localizes Step 5 header, cancel button, and tab buttons with hover tooltips in localizeUI()', () => {
+  it('localizes Step 5 header, cancel button, and tab buttons with hover tooltips across React and controller', () => {
     DailyReviewController.localizeUI();
 
     const titleEl = document.getElementById('dr-step5-title');

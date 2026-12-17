@@ -136,6 +136,8 @@ export interface PasswordFieldProps {
   i18nTitle?: string;
   className?: string;
   inputStyle?: React.CSSProperties;
+  value?: string;
+  readOnly?: boolean;
   required?: boolean;
   minLength?: number;
   toggleButtonId?: string;
@@ -159,6 +161,8 @@ export function PasswordField({
   i18nTitle,
   className = 'prefs-input',
   inputStyle,
+  value,
+  readOnly,
   required,
   minLength,
   toggleButtonId,
@@ -185,6 +189,8 @@ export function PasswordField({
         placeholder={placeholder}
         className={className}
         style={inputStyle}
+        value={value}
+        readOnly={readOnly}
         required={required}
         minLength={minLength}
         title={title}

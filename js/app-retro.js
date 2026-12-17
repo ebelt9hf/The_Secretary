@@ -166,18 +166,7 @@ window.getRetroRuntimeSnapshot = function() {
 
 window.renderRetroPanel = renderRetroPanel;
 window.navigateRetroWeek = function(offset) {
-  if (typeof window !== 'undefined' && window.__secretaryRetroBridge && typeof window.__secretaryRetroBridge.navigateRetroWeek === 'function') {
-    window.__secretaryRetroBridge.navigateRetroWeek(offset);
-    return;
-  }
-  if (offset === 0) {
-    selectedRetroDate = new Date();
-  } else {
-    const nextDate = new Date(selectedRetroDate);
-    nextDate.setDate(selectedRetroDate.getDate() + offset);
-    selectedRetroDate = nextDate;
-  }
-  renderRetroPanel({ isWeekNavigation: true });
+  window.__secretaryRetroBridge?.navigateRetroWeek?.(offset);
 };
 
 window.freezeRetroAction = async function(year, week, startStr, endStr, sundayDateStr) {
@@ -559,7 +548,6 @@ let _retroHoverCardHideTimer = null;
 
 window.updateRetroFlashAndHoverState = function() {
   const tabBtn = document.getElementById('tab-retro');
-  const hoverCard = document.getElementById('retro-hover-card');
   if (!tabBtn) return;
 
   const inWindow = window.isEndOfDayReviewWindow();
@@ -568,11 +556,7 @@ window.updateRetroFlashAndHoverState = function() {
     tabBtn.classList.add('retro-flash-active');
   } else {
     tabBtn.classList.remove('retro-flash-active');
-    if (window.__secretaryRetroHoverBridge?.hide) {
-      window.__secretaryRetroHoverBridge.hide();
-    } else if (hoverCard && hoverCard.style.display !== 'none') {
-      hoverCard.style.display = 'none';
-    }
+    window.__secretaryRetroHoverBridge?.hide?.();
   }
 };
 
@@ -583,15 +567,10 @@ window.showRetroHoverCard = function() {
   }
 
   const tabBtn = document.getElementById('tab-retro');
-  const hoverCard = document.getElementById('retro-hover-card');
-  if (!tabBtn || !hoverCard) return;
+  if (!tabBtn) return;
 
   if (!window.isEndOfDayReviewWindow()) {
-    if (window.__secretaryRetroHoverBridge?.hide) {
-      window.__secretaryRetroHoverBridge.hide();
-    } else {
-      hoverCard.style.display = 'none';
-    }
+    window.__secretaryRetroHoverBridge?.hide?.();
     return;
   }
 
@@ -606,65 +585,25 @@ window.showRetroHoverCard = function() {
   const unreviewedNotes = todayNotes.filter(n => !n.reviewed);
   const estimate = window.DailyReviewTimeTracker.getEstimate(unreviewedNotes.length);
 
+  const hoverCard = document.getElementById('retro-hover-card');
   const rect = tabBtn.getBoundingClientRect();
-  const cardWidth = hoverCard.offsetWidth || 300;
+  const cardWidth = hoverCard?.offsetWidth || 300;
   const clampedLeft = Math.max(10, Math.min(window.innerWidth - cardWidth - 10, Math.round(rect.left)));
   const top = Math.round(rect.bottom + 8);
 
-  if (window.__secretaryRetroHoverBridge?.show) {
-    window.__secretaryRetroHoverBridge.show({
-      top,
-      left: clampedLeft,
-      todayStr,
-      unreviewedCount: unreviewedNotes.length,
-      estimateMinutes: estimate && typeof estimate.minutes === 'number' ? estimate.minutes : null,
-    });
-    return;
-  }
-
-  const titleText = t('retro.reviewTodayHoverTitle') || 'Review Today';
-  const descText = t('retro.reviewTodayHoverDesc') || 'Complete your end-of-day walkthrough & organize thoughts';
-  const notesText = unreviewedNotes.length > 0
-    ? (t('retro.notesToReviewCount', { count: unreviewedNotes.length }) || `${unreviewedNotes.length} note(s) to review today`)
-    : (t('retro.noNotesToReview') || 'No notes to review today');
-  const ctaText = t('retro.startDailyReviewBtn') || 'Review Today';
-  const ctaTooltip = t('retro.startDailyReviewBtnTooltip') || 'Launch the end-of-day Daily Review wizard for today';
-
-  let estimateHtml = '';
-  if (estimate && typeof estimate.minutes === 'number' && estimate.minutes <= 30) {
-    const estText = t('retro.estimatedTimeMin', { count: estimate.minutes }) || `⏱️ ~${estimate.minutes} min`;
-    estimateHtml = `<span class="retro-hover-badge estimate-badge" title="${escA(estText)}">${escH(estText)}</span>`;
-  }
-
-  hoverCard.innerHTML = `
-    <div class="retro-hover-header">
-      <div class="retro-hover-title"><span>🌙</span><span>${escH(titleText)}</span></div>
-      ${estimateHtml}
-    </div>
-    <div class="retro-hover-desc">${escH(descText)}</div>
-    <div class="retro-hover-meta">
-      <span class="retro-hover-badge" title="${escA(notesText)}">📝 ${escH(notesText)}</span>
-    </div>
-    <button class="retro-hover-cta-btn" onclick="event.stopPropagation(); window.startDailyReview('${todayStr}');" title="${escA(ctaTooltip)}">
-      <span>${escH(ctaText)}</span>
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-    </button>
-  `;
-
-  hoverCard.style.top = top + 'px';
-  hoverCard.style.left = clampedLeft + 'px';
-  hoverCard.style.display = 'flex';
+  window.__secretaryRetroHoverBridge?.show?.({
+    top,
+    left: clampedLeft,
+    todayStr,
+    unreviewedCount: unreviewedNotes.length,
+    estimateMinutes: estimate && typeof estimate.minutes === 'number' ? estimate.minutes : null,
+  });
 };
 
 window.hideRetroHoverCard = function() {
   if (_retroHoverCardHideTimer) clearTimeout(_retroHoverCardHideTimer);
   _retroHoverCardHideTimer = setTimeout(() => {
-    if (window.__secretaryRetroHoverBridge?.hide) {
-      window.__secretaryRetroHoverBridge.hide();
-      return;
-    }
-    const hoverCard = document.getElementById('retro-hover-card');
-    if (hoverCard) hoverCard.style.display = 'none';
+    window.__secretaryRetroHoverBridge?.hide?.();
   }, 220);
 };
 

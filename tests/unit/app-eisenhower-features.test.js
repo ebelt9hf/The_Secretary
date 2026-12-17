@@ -1,7 +1,19 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { act } from 'react';
+import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountWorkspaceBoardForTest } from '../helpers/mount-workspace-board.tsx';
 
 describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegated Filters, Popover Positioning', () => {
+  let unmountWorkspaceBoard = null;
+
+  function remountWorkspaceBoard() {
+    if (unmountWorkspaceBoard) {
+      unmountWorkspaceBoard();
+      unmountWorkspaceBoard = null;
+    }
+    unmountWorkspaceBoard = mountWorkspaceBoardForTest({ withTodosOverlays: true });
+  }
+
   beforeAll(() => {
     loadScriptsIntoGlobal([
       'js/translations.js',
@@ -20,6 +32,14 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
     global._topicMemoriesIndexCache = null;
     global.setEisenhowerWorkstreamFilter(null);
     global.showDelegatedTodos = false;
+  });
+
+  afterEach(() => {
+    if (typeof removeEisenhowerDraftDot === 'function') removeEisenhowerDraftDot();
+    if (unmountWorkspaceBoard) {
+      unmountWorkspaceBoard();
+      unmountWorkspaceBoard = null;
+    }
   });
 
   describe('Delegated Task Detection (isTodoDelegated)', () => {
@@ -120,7 +140,8 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
 
   describe('Eisenhower Board Filtering Logic', () => {
     it('filters out delegated tasks from scatter canvas by default', () => {
-      document.body.innerHTML = '<div id="swimlane-board"></div>';
+      document.body.innerHTML = '';
+      remountWorkspaceBoard();
 
       global.todosManifest = [
         { id: 't1', title: 'Active Task 1', ownerId: 'me', priority: 'High', eisenhowerQuadrant: 'Q1', eisenhowerX: 20, eisenhowerY: 20 },
@@ -128,7 +149,9 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
       ];
 
       global.showDelegatedTodos = false;
-      renderTodosBoard();
+      act(() => {
+        renderTodosBoard();
+      });
 
       const canvasHtml = document.getElementById('eisenhower-map-canvas')?.innerHTML || '';
       expect(canvasHtml).toContain('Active Task 1');
@@ -136,7 +159,8 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
     });
 
     it('includes delegated tasks when showDelegatedTodos is toggled to true', () => {
-      document.body.innerHTML = '<div id="swimlane-board"></div>';
+      document.body.innerHTML = '';
+      remountWorkspaceBoard();
 
       global.todosManifest = [
         { id: 't1', title: 'Active Task 1', ownerId: 'me', priority: 'High', eisenhowerQuadrant: 'Q1', eisenhowerX: 20, eisenhowerY: 20 },
@@ -144,7 +168,9 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
       ];
 
       global.showDelegatedTodos = true;
-      renderTodosBoard();
+      act(() => {
+        renderTodosBoard();
+      });
 
       const boardHtml = document.getElementById('swimlane-board').innerHTML;
       expect(boardHtml).toContain('Active Task 1');
@@ -152,7 +178,8 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
     });
 
     it('renders top workstream filter bar and filters by selected workstream', () => {
-      document.body.innerHTML = '<div id="swimlane-board"></div>';
+      document.body.innerHTML = '';
+      remountWorkspaceBoard();
 
       global._topicMemoriesIndexCache = {
         topics: [
@@ -166,7 +193,9 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
         { id: 't2', title: 'Mkt Task', workstream: 'Marketing', ownerId: 'me', priority: 'High', eisenhowerQuadrant: 'Q1', eisenhowerX: 25, eisenhowerY: 25 }
       ];
 
-      renderTodosBoard();
+      act(() => {
+        renderTodosBoard();
+      });
       let boardHtml = document.getElementById('swimlane-board').innerHTML;
       expect(boardHtml).toContain('eisenhower-workstream-filter-bar');
       expect(boardHtml).toContain('Engineering');
@@ -175,7 +204,9 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
       expect(boardHtml).toContain('Mkt Task');
 
       // Filter by Engineering
-      setEisenhowerWorkstreamFilter('Engineering');
+      act(() => {
+        setEisenhowerWorkstreamFilter('Engineering');
+      });
       boardHtml = document.getElementById('swimlane-board').innerHTML;
       expect(boardHtml).toContain('Eng Task');
       expect(boardHtml).not.toContain('Mkt Task');
@@ -184,7 +215,8 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
 
   describe('Multi-Todo Cluster Preview Display (3 Todos)', () => {
     it('renders up to 3 todo titles in overlapping cluster dot', () => {
-      document.body.innerHTML = '<div id="swimlane-board"></div>';
+      document.body.innerHTML = '';
+      remountWorkspaceBoard();
 
       // 4 todos with identical coordinates to guarantee clustering
       global.todosManifest = [
@@ -194,7 +226,9 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
         { id: 'c4', title: 'Delta Todo', ownerId: 'me', priority: 'High', eisenhowerQuadrant: 'Q1', eisenhowerX: 30, eisenhowerY: 30 }
       ];
 
-      renderTodosBoard();
+      act(() => {
+        renderTodosBoard();
+      });
 
       const clusterDot = document.querySelector('.eisenhower-cluster-dot');
       expect(clusterDot).not.toBeNull();
@@ -267,6 +301,7 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
 
   describe('Quadrant Detail Overlay Filtering & Sorting', () => {
     it('filters and sorts tasks by coordinates in quadrant detail overlay', () => {
+      remountWorkspaceBoard();
       global.todosManifest = [
         { id: 't1', title: 'Q1 Delegated', priority: 'High', ownerId: 'me', eisenhowerQuadrant: 'Q1', delegatedTo: 'Alice', eisenhowerX: 20, eisenhowerY: 20 },
         { id: 't2', title: 'Q1 Engineering Task', priority: 'High', ownerId: 'me', eisenhowerQuadrant: 'Q1', workstream: 'Engineering', eisenhowerX: 40, eisenhowerY: 10 },
@@ -277,7 +312,9 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
       global.showDelegatedTodos = false;
       global.setEisenhowerWorkstreamFilter(null);
 
-      openQuadrantDetailOverlay('Q1');
+      act(() => {
+        openQuadrantDetailOverlay('Q1');
+      });
       const overlay = document.getElementById('eisenhower-quadrant-overlay');
       expect(overlay).not.toBeNull();
       expect(overlay.classList.contains('visible')).toBe(true);
@@ -286,14 +323,19 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
       expect(titleGroup.textContent).toContain('2'); // t2 and t3
 
       // 2. With workstream filter 'Engineering'
-      global.setEisenhowerWorkstreamFilter('Engineering');
-      openQuadrantDetailOverlay('Q1');
-      const filteredCount = overlay.querySelector('.sl-lane-count');
+      act(() => {
+        global.setEisenhowerWorkstreamFilter('Engineering');
+        openQuadrantDetailOverlay('Q1');
+      });
+      const filteredOverlay = document.getElementById('eisenhower-quadrant-overlay');
+      const filteredCount = filteredOverlay.querySelector('.sl-lane-count');
       expect(filteredCount.textContent).toContain('1'); // only t2
 
       // 3. Close overlay
-      closeQuadrantDetailOverlay();
-      expect(overlay.classList.contains('visible')).toBe(false);
+      act(() => {
+        closeQuadrantDetailOverlay();
+      });
+      expect(document.getElementById('eisenhower-quadrant-overlay')).toBeNull();
     });
   });
 
@@ -523,7 +565,8 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
 
   describe('Eisenhower Matrix UI Tooltips & Keyboard Accessibility', () => {
     it('provides localized tooltips on task stars, lock badges, cluster badges and direct report select', () => {
-      document.body.innerHTML = '<div id="swimlane-board"></div>';
+      document.body.innerHTML = '';
+      remountWorkspaceBoard();
 
       global.todosManifest = [
         { id: 'p1', title: 'Prereq Blocked', priority: 'High', eisenhowerQuadrant: 'Q1', eisenhowerX: 10, eisenhowerY: 10 },
@@ -534,7 +577,9 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
 
       global.getColleagueDirects = () => [{ id: 'colleague1', label: 'Bob' }];
 
-      renderTodosBoard();
+      act(() => {
+        renderTodosBoard();
+      });
 
       const starEl = document.querySelector('.eisenhower-task-star');
       expect(starEl).not.toBeNull();
@@ -545,7 +590,9 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
       expect(lockBadge.getAttribute('title')).toBeTruthy();
 
       // Open quadrant overlay to test card select
-      openQuadrantDetailOverlay('Q3');
+      act(() => {
+        openQuadrantDetailOverlay('Q3');
+      });
       const selectEl = document.querySelector('.todo-delegate-select');
       if (selectEl) {
         expect(selectEl.getAttribute('title')).toBeTruthy();
@@ -553,18 +600,22 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
     });
 
     it('enables keyboard activation and proper role/aria on quadrant background titles', () => {
-      document.body.innerHTML = '<div id="swimlane-board"></div>';
+      document.body.innerHTML = '';
+      remountWorkspaceBoard();
       global.todosManifest = [];
-      renderTodosBoard();
+      act(() => {
+        renderTodosBoard();
+      });
 
       const q1Title = document.querySelector('.eisenhower-quadrant-bg-title');
       expect(q1Title).not.toBeNull();
       expect(q1Title.getAttribute('role')).toBe('button');
       expect(q1Title.getAttribute('tabindex')).toBe('0');
       expect(q1Title.getAttribute('title')).toBeTruthy();
-      expect(q1Title.getAttribute('onkeydown')).toContain('openQuadrantDetailOverlay');
 
-      openQuadrantDetailOverlay('Q1');
+      act(() => {
+        q1Title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      });
       const overlay = document.getElementById('eisenhower-quadrant-overlay');
       expect(overlay).not.toBeNull();
       expect(overlay.classList.contains('visible')).toBe(true);
@@ -576,9 +627,12 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
     });
 
     it('renders Eisenhower search box and input aligned to toolbar buttons (34px height)', () => {
-      document.body.innerHTML = '<div id="swimlane-board"></div>';
+      document.body.innerHTML = '';
+      remountWorkspaceBoard();
       global.todosManifest = [];
-      renderTodosBoard();
+      act(() => {
+        renderTodosBoard();
+      });
 
       const searchBox = document.querySelector('.eisenhower-search-box');
       expect(searchBox).not.toBeNull();

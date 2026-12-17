@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
@@ -6,10 +6,36 @@ import { render, cleanup } from '@testing-library/react';
 import { Window } from 'happy-dom';
 import { AccountModals } from '../../src/components/modals/AccountModals';
 import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
+import { eventBus, installGlobalEventBus } from '../../src/services/eventBus';
+import { initEventBusSubscriptions } from '../../src/services/eventBusSubscriptions';
+import { resetAppChromeStore } from '../../src/store/appChromeStore';
+import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-user-and-data.test.js)', () => {
+  let cleanupBusSubs = null;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    eventBus.clear();
+    resetAppChromeStore();
+    installGlobalEventBus();
+  });
+
+  afterEach(() => {
+    if (cleanupBusSubs) {
+      cleanupBusSubs();
+      cleanupBusSubs = null;
+    }
+    eventBus.clear();
+    resetAppChromeStore();
+    cleanup();
+    document.body.innerHTML = '';
+    localStorage.clear();
+    sessionStorage.clear();
+    delete window.showLandingStep;
+    delete window.updateCloudSyncUI;
+    vi.restoreAllMocks();
+    installGlobalEventBus();
   });
 
   it('contains all required translations for delete user & red logoff wipe across all 15 languages', () => {
@@ -113,9 +139,7 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
   });
 
   it('includes proper modals and danger zone card in rendered AccountModals and PrefsPanel', () => {
-    const modalsHtml = fs.readFileSync(path.join(process.cwd(), 'templates/modals.html'), 'utf-8');
-
-    document.body.innerHTML = `${modalsHtml}<div id="prefs-panel"></div>`;
+    document.body.innerHTML = '';
     const accountMount = render(React.createElement(AccountModals));
     const prefsMount = render(React.createElement(PrefsPanel));
     try {
@@ -137,62 +161,76 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
     }
   });
 
-  it('executes StorageAPI.wipeAllLocalData correctly', async () => {
-    const window = new Window();
-    globalThis.window = window;
-    globalThis.document = window.document;
-    globalThis.localStorage = window.localStorage;
-    globalThis.sessionStorage = window.sessionStorage;
+  it('executes StorageAPI.wipeAllLocalData correctly and emits workspace-wiped lifecycle events', async () => {
+    const prevVaultIDB = globalThis.VaultIDBStorage;
+    const prevManifest = globalThis.manifest;
+    const prevTodosManifest = globalThis.todosManifest;
+    const prevPlannerEvents = globalThis.plannerEvents;
+    const prevRootHandle = globalThis.rootHandle;
 
-    window.localStorage.setItem('secretaryLocalSettings', '{"theme":"dark"}');
-    window.localStorage.setItem('secretary_conv_123', '[]');
-    window.localStorage.setItem('unrelated_key', 'keep_me');
-    window.sessionStorage.setItem('temp_token', 'xyz');
+    try {
+      localStorage.setItem('secretaryLocalSettings', '{"theme":"dark"}');
+      localStorage.setItem('secretary_conv_123', '[]');
+      localStorage.setItem('unrelated_key', 'keep_me');
+      sessionStorage.setItem('temp_token', 'xyz');
 
-    globalThis.manifest = [{ id: 'note1' }];
-    globalThis.todosManifest = [{ id: 'todo1' }];
-    globalThis.plannerEvents = [{ id: 'event1' }];
-    globalThis.rootHandle = { name: 'my-folder' };
+      globalThis.manifest = [{ id: 'note1' }];
+      globalThis.todosManifest = [{ id: 'todo1' }];
+      globalThis.plannerEvents = [{ id: 'event1' }];
+      globalThis.rootHandle = { name: 'my-folder' };
 
-    const deleteDBCalls = [];
-    globalThis.VaultIDBStorage = {
-      deleteDatabase: vi.fn(async () => {
-        deleteDBCalls.push('SecretaryFirebaseVaultDB');
-        return true;
-      })
-    };
+      const deleteDBCalls = [];
+      globalThis.VaultIDBStorage = {
+        deleteDatabase: vi.fn(async () => {
+          deleteDBCalls.push('SecretaryFirebaseVaultDB');
+          return true;
+        })
+      };
 
-    globalThis.showLandingStep = vi.fn();
-    globalThis.updateCloudSyncUI = vi.fn();
+      window.showLandingStep = vi.fn();
+      window.updateCloudSyncUI = vi.fn();
 
-    const screenMain = window.document.createElement('div');
-    screenMain.id = 'screen-main';
-    screenMain.classList.add('active');
-    window.document.body.appendChild(screenMain);
+      const screenMain = document.createElement('div');
+      screenMain.id = 'screen-main';
+      screenMain.classList.add('active');
+      document.body.appendChild(screenMain);
 
-    const screenConnect = window.document.createElement('div');
-    screenConnect.id = 'screen-connect';
-    screenConnect.style.display = 'none';
-    window.document.body.appendChild(screenConnect);
+      const screenConnect = document.createElement('div');
+      screenConnect.id = 'screen-connect';
+      screenConnect.style.display = 'none';
+      document.body.appendChild(screenConnect);
 
-    // Extract StorageAPI definition from app-storage.js
-    const storageCode = fs.readFileSync(path.join(process.cwd(), 'js/app-storage.js'), 'utf-8');
-    const match = storageCode.match(/async wipeAllLocalData\(options = \{\}\)\s*\{[\s\S]*?\n  \}/);
-    expect(match).not.toBeNull();
+      loadScriptsIntoGlobal(['js/app-storage.js']);
+      cleanupBusSubs = initEventBusSubscriptions();
 
-    const evalFn = new Function('VaultIDBStorage', 'const obj = {' + match[0] + '}; return obj.wipeAllLocalData;');
-    const wipeAllLocalData = evalFn(globalThis.VaultIDBStorage);
+      const lifecycleEvents = [];
+      const syncStatusEvents = [];
+      const unsubLifecycle = eventBus.on('app:lifecycle', (payload) => lifecycleEvents.push(payload));
+      const unsubStatus = eventBus.on('sync:status', (payload) => syncStatusEvents.push(payload));
 
-    await wipeAllLocalData({ clearEntireLocalStorage: true });
+      await globalThis.StorageAPI.wipeAllLocalData({ clearEntireLocalStorage: true });
 
-    expect(globalThis.VaultIDBStorage.deleteDatabase).toHaveBeenCalled();
-    expect(globalThis.manifest).toEqual([]);
-    expect(globalThis.todosManifest).toEqual([]);
-    expect(globalThis.plannerEvents).toEqual([]);
-    expect(globalThis.rootHandle).toBeNull();
-    expect(screenMain.classList.contains('active')).toBe(false);
-    expect(screenConnect.style.display).toBe('');
-    expect(globalThis.showLandingStep).toHaveBeenCalledWith('welcome');
+      unsubLifecycle();
+      unsubStatus();
+
+      expect(globalThis.VaultIDBStorage.deleteDatabase).toHaveBeenCalled();
+      expect(globalThis.manifest).toEqual([]);
+      expect(globalThis.todosManifest).toEqual([]);
+      expect(globalThis.plannerEvents).toEqual([]);
+      expect(globalThis.rootHandle).toBeNull();
+      expect(lifecycleEvents).toEqual([{ action: 'workspace-wiped', source: 'storage' }]);
+      expect(syncStatusEvents).toEqual([{ status: null, source: 'wipe' }]);
+      expect(screenMain.classList.contains('active')).toBe(false);
+      expect(screenConnect.style.display).toBe('');
+      expect(window.showLandingStep).toHaveBeenCalledWith('welcome');
+      expect(window.updateCloudSyncUI).toHaveBeenCalled();
+    } finally {
+      globalThis.VaultIDBStorage = prevVaultIDB;
+      globalThis.manifest = prevManifest;
+      globalThis.todosManifest = prevTodosManifest;
+      globalThis.plannerEvents = prevPlannerEvents;
+      globalThis.rootHandle = prevRootHandle;
+    }
   });
 
   it('handles confirmLogOffWithLocalWipeUI by signing out and wiping local data', async () => {

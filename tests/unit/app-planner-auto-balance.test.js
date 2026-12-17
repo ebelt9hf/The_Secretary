@@ -1,15 +1,19 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { act } from 'react';
 import fs from 'fs';
 import path from 'path';
 import { readScriptWithCompanions } from '../helpers/load-globals.js';
+import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
 
 describe('PlannerScheduler Future Slot and Auto-Balance', () => {
   let PlannerScheduler;
   let timeToMinutes;
   let minutesToTime;
   let formatLocalDateValue;
+  let unmountPlannerDialogs;
 
   beforeEach(() => {
+    unmountPlannerDialogs = mountPlannerDialogsForTest();
     const plannerCode = readScriptWithCompanions('js/app-planner.js');
 
     const fn = new Function(`
@@ -244,7 +248,9 @@ describe('PlannerScheduler Future Slot and Auto-Balance', () => {
 
     // Close modal via close button
     const closeBtn = modal.querySelector('#autobalance-modal-close');
-    closeBtn.click();
+    act(() => {
+      closeBtn.click();
+    });
     expect(document.getElementById('planner-autobalance-modal')).toBeNull();
   });
 
@@ -267,5 +273,12 @@ describe('PlannerScheduler Future Slot and Auto-Balance', () => {
     expect(items[0].textContent).toContain('Draft roadmap');
 
     modal.querySelector('#autobalance-modal-close').click();
+  });
+
+  afterEach(() => {
+    if (typeof unmountPlannerDialogs === 'function') {
+      unmountPlannerDialogs();
+      unmountPlannerDialogs = null;
+    }
   });
 });

@@ -1,6 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { PortalSlot } from './PortalSlot';
 import { useI18n } from '../bridge/useI18n';
 import { navigateTab } from '../hooks/useSecretaryUI';
 import type { ChatPanelState } from '../types/secretary';
@@ -162,13 +161,17 @@ function syncChatWithFlush(next: ChatPanelState): void {
   }
 }
 
+export interface AIChatPanelProps {
+  inline?: boolean;
+}
+
 /**
- * React Floating AI Chat Panel Body portaling into #floating-chat-body.
+ * React Floating AI Chat Panel Body rendered inside `#floating-chat-body`.
  * Renders onboarding guidance when local LLM is unconfigured or the 3-column
  * AI workspace while keeping message/history/attachment/select containers as clean
  * childless hosts for AIChatController.
  */
-export function AIChatPanel(): React.ReactElement {
+export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
   const state = useChatPanelState();
   const agentGuideOpen = useAgentGuideOpen();
   const historyItems = useChatHistoryItems();
@@ -236,83 +239,81 @@ export function AIChatPanel(): React.ReactElement {
 
   if (state.mode === 'onboarding') {
     return (
-      <PortalSlot targetId="floating-chat-body" clearOnMount>
-        <div
-          className="chat-onboarding"
-          data-react-chat-body="true"
-          data-chat-mode="onboarding"
-        >
-          {agentGuideOpen && (
-            <AgentGuideCard onClose={() => setAgentGuideOpenStore(false)} />
+      <div
+        className="chat-onboarding"
+        data-react-chat-body="true"
+        data-chat-mode="onboarding"
+      >
+        {agentGuideOpen && (
+          <AgentGuideCard onClose={() => setAgentGuideOpenStore(false)} />
+        )}
+        <h2>
+          <span aria-hidden="true">💬</span> {t('chat.tabTitle', 'AI Chat')}
+        </h2>
+        <p>
+          {t(
+            'chat.onboardingIntro',
+            'Local LLM features are currently disabled. You can easily enable a local LLM from the settings panel to chat, fetch contexts, and orchestrate planner events.',
           )}
-          <h2>
-            <span aria-hidden="true">💬</span> {t('chat.tabTitle', 'AI Chat')}
-          </h2>
-          <p>
-            {t(
-              'chat.onboardingIntro',
-              'Local LLM features are currently disabled. You can easily enable a local LLM from the settings panel to chat, fetch contexts, and orchestrate planner events.',
-            )}
-          </p>
+        </p>
 
-          <div className="chat-onboarding-steps">
-            <h3>
-              <span aria-hidden="true">🛠️</span>{' '}
-              {t('chat.onboardingStepsTitle', 'How to setup your local AI Agent')}
-            </h3>
-            <ol>
-              <li>
-                <strong>LM Studio</strong>:
-                <ul>
-                  <li>Download and open LM Studio.</li>
-                  <li>
-                    Download a model (e.g. <code>qwen2.5-coder-7b-instruct</code>).
-                  </li>
-                  <li>
-                    Go to the Local Server tab and click &quot;Start Server&quot; (runs on{' '}
-                    <code>http://localhost:1234/v1</code>).
-                  </li>
-                </ul>
-              </li>
-              <li>
-                <strong>Ollama</strong>:
-                <ul>
-                  <li>
-                    Install Ollama and run <code>ollama run qwen2.5-coder:7b</code> in your
-                    terminal.
-                  </li>
-                  <li>
-                    Ollama exposes an OpenAI-compatible endpoint at{' '}
-                    <code>http://localhost:11434/v1</code>.
-                  </li>
-                </ul>
-              </li>
-              <li>
-                <strong>Jan</strong>:
-                <ul>
-                  <li>
-                    Open Jan, download a model, and click &quot;Start Server&quot; on the Local API
-                    page (runs on <code>http://localhost:1337/v1</code>).
-                  </li>
-                </ul>
-              </li>
-            </ol>
-          </div>
-
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => {
-              navigateTab('prefs');
-              window.switchPrefsTab?.('ai');
-            }}
-            title={t('chat.goToPreferencesTooltip', 'Open AI configuration settings')}
-            style={{ marginTop: '1rem', padding: 'var(--space-3) var(--space-6)' }}
-          >
-            <span aria-hidden="true">⚙️</span> {t('chat.goToPreferences', 'Go to Preferences')}
-          </button>
+        <div className="chat-onboarding-steps">
+          <h3>
+            <span aria-hidden="true">🛠️</span>{' '}
+            {t('chat.onboardingStepsTitle', 'How to setup your local AI Agent')}
+          </h3>
+          <ol>
+            <li>
+              <strong>LM Studio</strong>:
+              <ul>
+                <li>Download and open LM Studio.</li>
+                <li>
+                  Download a model (e.g. <code>qwen2.5-coder-7b-instruct</code>).
+                </li>
+                <li>
+                  Go to the Local Server tab and click &quot;Start Server&quot; (runs on{' '}
+                  <code>http://localhost:1234/v1</code>).
+                </li>
+              </ul>
+            </li>
+            <li>
+              <strong>Ollama</strong>:
+              <ul>
+                <li>
+                  Install Ollama and run <code>ollama run qwen2.5-coder:7b</code> in your
+                  terminal.
+                </li>
+                <li>
+                  Ollama exposes an OpenAI-compatible endpoint at{' '}
+                  <code>http://localhost:11434/v1</code>.
+                </li>
+              </ul>
+            </li>
+            <li>
+              <strong>Jan</strong>:
+              <ul>
+                <li>
+                  Open Jan, download a model, and click &quot;Start Server&quot; on the Local API
+                  page (runs on <code>http://localhost:1337/v1</code>).
+                </li>
+              </ul>
+            </li>
+          </ol>
         </div>
-      </PortalSlot>
+
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => {
+            navigateTab('prefs');
+            window.switchPrefsTab?.('ai');
+          }}
+          title={t('chat.goToPreferencesTooltip', 'Open AI configuration settings')}
+          style={{ marginTop: '1rem', padding: 'var(--space-3) var(--space-6)' }}
+        >
+          <span aria-hidden="true">⚙️</span> {t('chat.goToPreferences', 'Go to Preferences')}
+        </button>
+      </div>
     );
   }
 
@@ -324,10 +325,9 @@ export function AIChatPanel(): React.ReactElement {
     : t('common.collapseSidebar', 'Click to collapse sidebar');
 
   return (
-    <PortalSlot targetId="floating-chat-body" clearOnMount>
-      <>
-        <div
-          className={`chat-history-sidebar collapsible-sidebar ${
+    <>
+      <div
+        className={`chat-history-sidebar collapsible-sidebar ${
             state.leftCollapsed ? 'collapsed' : ''
           }`}
           id="chat-history-sidebar"
@@ -1077,7 +1077,6 @@ export function AIChatPanel(): React.ReactElement {
             </div>
           </div>
         </div>
-      </>
-    </PortalSlot>
+    </>
   );
 }

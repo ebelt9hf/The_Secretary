@@ -1,5 +1,12 @@
-import React from 'react';
+import React, { useLayoutEffect, useMemo } from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import type { CalendarGuideTabId } from '../../types/secretary';
+import {
+  setCalendarGuideOpenStore,
+  setCalendarGuideTabStore,
+  syncCalendarFeedsStore,
+  useCalendarSyncPrefsState,
+} from '../../store/prefsStore';
 import {
   AlertTriangleIcon,
   CalendarIcon,
@@ -7,13 +14,22 @@ import {
   CopyIcon,
   DocIcon,
   DownloadIcon,
+  ExternalLinkIcon,
   FolderIcon,
   InfoCircleIcon,
   MailIcon,
   PlayIcon,
+  RefreshIcon,
 } from '../ui/Icons';
+import { TabBar, type TabBarItem } from '../ui/TabBar';
 import { initHiddenDisplay, initReadOnly, initTextOnce } from '../ui/imperativeRefs';
 import { PrefsSection, SettingRow } from '../ui/PrefsPrimitives';
+
+const GUIDE_PORTAL_URLS: Record<CalendarGuideTabId, string> = {
+  outlook: 'https://outlook.office.com/mail/options/calendar/SharedCalendars',
+  google: 'https://calendar.google.com/calendar/r/settings',
+  apple: 'https://www.icloud.com/calendar/',
+};
 
 const WORKING_DAY_OPTIONS = [
   { day: 1, key: 'setupWizard.dayMon', fallback: 'Mon', fullKey: 'setupWizard.dayMonFull' },
@@ -326,6 +342,55 @@ function WatchedFolderCard({
  */
 export function PrefsScheduleSection(): React.ReactElement {
   const { t } = useI18n();
+  const { feeds, guideOpen, guideTab } = useCalendarSyncPrefsState();
+
+  useLayoutEffect(() => {
+    window.__secretaryPrefsScheduleBridge = {
+      syncCalendarFeeds: (nextFeeds, pendingCount) =>
+        syncCalendarFeedsStore(nextFeeds, pendingCount),
+      setGuideOpen: (isOpen) => setCalendarGuideOpenStore(isOpen),
+      setGuideTab: (tab) => setCalendarGuideTabStore(tab),
+    };
+
+    return () => {
+      delete window.__secretaryPrefsScheduleBridge;
+    };
+  }, []);
+
+  const guideTabs: TabBarItem<CalendarGuideTabId>[] = useMemo(
+    () => [
+      {
+        id: 'outlook',
+        btnId: 'prefs-guide-tab-outlook',
+        icon: <MailIcon size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />,
+        label: t('setupWizard.guideTabOutlook', 'Outlook'),
+        tooltip: t('setupWizard.guideTabOutlookTooltip', 'Outlook Web instructions'),
+      },
+      {
+        id: 'google',
+        btnId: 'prefs-guide-tab-google',
+        icon: <CalendarIcon size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />,
+        label: t('setupWizard.guideTabGoogle', 'Google Calendar'),
+        tooltip: t('setupWizard.guideTabGoogleTooltip', 'Google Calendar instructions'),
+      },
+      {
+        id: 'apple',
+        btnId: 'prefs-guide-tab-apple',
+        icon: <CalendarIcon size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />,
+        label: t('setupWizard.guideTabApple', 'Apple Calendar'),
+        tooltip: t('setupWizard.guideTabAppleTooltip', 'Apple Calendar instructions'),
+      },
+    ],
+    [t],
+  );
+
+  const openGuidePortal = (provider: CalendarGuideTabId): void => {
+    if (typeof window.openCalendarProviderPortal === 'function') {
+      window.openCalendarProviderPortal(provider);
+      return;
+    }
+    window.open(GUIDE_PORTAL_URLS[provider] || GUIDE_PORTAL_URLS.outlook, '_blank', 'noopener,noreferrer');
+  };
 
   return (
     <PrefsSection id="prefs-sec-schedule" title={t('prefs.workSchedule', 'Work Schedule')}>
@@ -530,7 +595,123 @@ export function PrefsScheduleSection(): React.ReactElement {
           <div
             id="prefs-calendar-feeds-list"
             style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '12px' }}
-          />
+          >
+            {feeds.length === 0 ? (
+              <div
+                style={{
+                  fontSize: '0.8rem',
+                  color: 'var(--text-muted)',
+                  fontStyle: 'italic',
+                  padding: '6px 0',
+                }}
+              >
+                {t('prefs.noFeedsConfigured', 'No subscribed calendar feeds configured yet.')}
+              </div>
+            ) : (
+              feeds.map((feed) => {
+                const syncTimeStr = feed.lastSynced
+                  ? new Date(feed.lastSynced).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })
+                  : t('prefs.feedNeverSynced', 'Never synced');
+                const lastSyncLabel = t('prefs.feedLastSynced', `Last synced: ${syncTimeStr}`, {
+                  time: syncTimeStr,
+                });
+                const toggleTooltip = t('prefs.toggleFeedTooltip', 'Toggle auto-sync for this feed');
+                const syncTooltip = t('prefs.syncNowTooltip', 'Sync this calendar feed now');
+                const removeTooltip = t('prefs.removeFeedTooltip', 'Remove this calendar feed');
+
+                return (
+                  <div
+                    key={feed.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      background: 'var(--card-bg-alt)',
+                      border: '1px solid var(--card-border)',
+                      borderRadius: '6px',
+                      padding: '8px 12px',
+                      gap: '8px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
+                      <input
+                        type="checkbox"
+                        id={`cal-feed-toggle-${feed.id}`}
+                        name={`cal-feed-toggle-${feed.id}`}
+                        checked={Boolean(feed.enabled)}
+                        onChange={(e) => window.toggleCalendarFeedFromPrefs?.(feed.id, e.target.checked)}
+                        title={toggleTooltip}
+                        style={{ cursor: 'pointer' }}
+                      />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div
+                          style={{
+                            fontWeight: 600,
+                            fontSize: '0.83rem',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {feed.name}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: '0.73rem',
+                            color: 'var(--text-muted)',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          <span>{lastSyncLabel}</span> · <span>{feed.eventCount || 0} events</span>
+                          {feed.lastError ? (
+                            <span
+                              style={{
+                                color: 'var(--danger)',
+                                marginLeft: '6px',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '3px',
+                              }}
+                            >
+                              <AlertTriangleIcon size={11} />
+                              <span>{feed.lastError}</span>
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => window.syncCalendarFeedFromPrefs?.(feed.id)}
+                        title={syncTooltip}
+                        aria-label={syncTooltip}
+                        style={{ padding: '3px 8px', fontSize: '0.75rem' }}
+                      >
+                        <RefreshIcon size={12} style={{ verticalAlign: 'middle' }} />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => window.removeCalendarFeedFromPrefs?.(feed.id)}
+                        title={removeTooltip}
+                        aria-label={removeTooltip}
+                        style={{ padding: '3px 8px', fontSize: '0.75rem', color: 'var(--danger)' }}
+                      >
+                        <CloseIcon size={12} style={{ verticalAlign: 'middle' }} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
           <div
             style={{
               background: 'var(--card-bg-alt)',
@@ -603,7 +784,11 @@ export function PrefsScheduleSection(): React.ReactElement {
                 type="button"
                 className="btn btn-subtle"
                 id="btn-toggle-calendar-guide"
-                onClick={() => window.toggleCalendarGuidePrefs?.()}
+                onClick={() => {
+                  const next = !guideOpen;
+                  setCalendarGuideOpenStore(next);
+                  window.toggleCalendarGuidePrefs?.();
+                }}
                 style={{ fontSize: '0.75rem', padding: '2px 8px' }}
                 title={t(
                   'prefs.howToFindLinkTooltip',
@@ -611,65 +796,257 @@ export function PrefsScheduleSection(): React.ReactElement {
                 )}
                 data-i18n-title="prefs.howToFindLinkTooltip"
               >
-                <InfoCircleIcon size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
-                <span data-i18n="prefs.howToFindLinkBtn">
-                  {t('prefs.howToFindLinkBtn', 'How to find your calendar link?')}
-                </span>
+                {guideOpen ? (
+                  <>
+                    <CloseIcon size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
+                    <span data-i18n="prefs.closeGuideBtn">{t('prefs.closeGuideBtn', 'Close Guide')}</span>
+                  </>
+                ) : (
+                  <>
+                    <InfoCircleIcon size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
+                    <span data-i18n="prefs.howToFindLinkBtn">
+                      {t('prefs.howToFindLinkBtn', 'How to find your calendar link?')}
+                    </span>
+                  </>
+                )}
               </button>
             </div>
 
             {/* Collapsible Calendar Link Guide */}
             <div
               id="prefs-calendar-guide-container"
-              ref={initHiddenDisplay}
               style={{
+                display: guideOpen ? 'block' : 'none',
                 marginTop: '8px',
                 borderTop: '1px solid var(--card-border)',
                 paddingTop: '8px',
               }}
             >
-              <div style={{ display: 'flex', gap: '6px', marginBottom: '8px', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="setup-wizard-tab-btn active"
-                  id="prefs-guide-tab-outlook"
-                  onClick={() => window.switchPrefsCalendarGuide?.('outlook')}
-                  title={t('setupWizard.guideTabOutlookTooltip', 'Outlook Web instructions')}
-                  data-i18n-title="setupWizard.guideTabOutlookTooltip"
-                >
-                  <MailIcon size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
-                  <span data-i18n="setupWizard.guideTabOutlook">
-                    {t('setupWizard.guideTabOutlook', 'Outlook')}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="setup-wizard-tab-btn"
-                  id="prefs-guide-tab-google"
-                  onClick={() => window.switchPrefsCalendarGuide?.('google')}
-                  title={t('setupWizard.guideTabGoogleTooltip', 'Google Calendar instructions')}
-                  data-i18n-title="setupWizard.guideTabGoogleTooltip"
-                >
-                  <CalendarIcon size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
-                  <span data-i18n="setupWizard.guideTabGoogle">
-                    {t('setupWizard.guideTabGoogle', 'Google Calendar')}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="setup-wizard-tab-btn"
-                  id="prefs-guide-tab-apple"
-                  onClick={() => window.switchPrefsCalendarGuide?.('apple')}
-                  title={t('setupWizard.guideTabAppleTooltip', 'Apple Calendar instructions')}
-                  data-i18n-title="setupWizard.guideTabAppleTooltip"
-                >
-                  <CalendarIcon size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
-                  <span data-i18n="setupWizard.guideTabApple">
-                    {t('setupWizard.guideTabApple', 'Apple Calendar')}
-                  </span>
-                </button>
+              <TabBar
+                tabs={guideTabs}
+                activeTab={guideTab}
+                onSelect={(tabId) => {
+                  setCalendarGuideTabStore(tabId);
+                  window.switchPrefsCalendarGuide?.(tabId);
+                }}
+                className="prefs-cal-guide-tabs"
+                tabClassName="setup-wizard-tab-btn"
+                activeClassName="active"
+                ariaLabel={t('prefs.howToFindLinkBtn', 'Calendar link setup guide')}
+                style={{ display: 'flex', gap: '6px', marginBottom: '8px', flexWrap: 'wrap' }}
+              />
+              <div id="prefs-calendar-guide-content" className="setup-wizard-guide-box">
+                {guideTab === 'outlook' ? (
+                  <>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        marginBottom: '0.75rem',
+                        gap: '10px',
+                      }}
+                    >
+                      <p style={{ margin: 0, fontSize: '0.82rem', lineHeight: 1.45, color: 'var(--text-normal)' }}>
+                        {t(
+                          'setupWizard.outlookGuideIntro',
+                          'Outlook Web allows publishing an ICS link that Secretary can sync automatically:',
+                        )}
+                      </p>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        style={{
+                          fontSize: '0.75rem',
+                          padding: '4px 10px',
+                          whiteSpace: 'nowrap',
+                          flexShrink: 0,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                        }}
+                        onClick={() => openGuidePortal('outlook')}
+                        title={t(
+                          'setupWizard.openOutlookSettingsTooltip',
+                          'Open Microsoft Outlook Calendar Settings in a new tab',
+                        )}
+                      >
+                        <span>{t('setupWizard.openOutlookSettingsBtn', 'Open Outlook Settings')}</span>
+                        <ExternalLinkIcon size={11} />
+                      </button>
+                    </div>
+                    <ol className="setup-wizard-guide-steps">
+                      <li>
+                        {t(
+                          'setupWizard.outlookStep1',
+                          'Log in to Outlook on the web at outlook.office.com or outlook.live.com.',
+                        )}
+                      </li>
+                      <li>
+                        {t(
+                          'setupWizard.outlookStep2',
+                          'Go to Settings > Calendar > Shared calendars > Publish a calendar.',
+                        )}
+                      </li>
+                      <li>
+                        {t(
+                          'setupWizard.outlookStep3',
+                          "Select your calendar, choose 'Can view all details', and click 'Publish'.",
+                        )}
+                      </li>
+                      <li>
+                        {t(
+                          'setupWizard.outlookStep4',
+                          'Copy the ICS link, paste it in the feed URL field above, and click Add & Sync.',
+                        )}
+                      </li>
+                    </ol>
+                    <div
+                      style={{
+                        marginTop: '0.75rem',
+                        padding: '0.5rem 0.75rem',
+                        background: 'var(--bg-secondary)',
+                        borderRadius: '6px',
+                        fontSize: '0.75rem',
+                        color: 'var(--text-muted)',
+                        borderLeft: '3px solid var(--accent-color)',
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '6px',
+                      }}
+                    >
+                      <InfoCircleIcon size={13} style={{ flexShrink: 0, marginTop: '2px' }} />
+                      <span>
+                        {t(
+                          'setupWizard.outlookCorporateNote',
+                          "If your IT organization disabled 'Publish a calendar', use the Local macOS / Corporate Outlook Helper below.",
+                        )}
+                      </span>
+                    </div>
+                  </>
+                ) : guideTab === 'google' ? (
+                  <>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        marginBottom: '0.75rem',
+                        gap: '10px',
+                      }}
+                    >
+                      <p style={{ margin: 0, fontSize: '0.82rem', lineHeight: 1.45, color: 'var(--text-normal)' }}>
+                        {t(
+                          'setupWizard.googleGuideIntro',
+                          'Connect Google Calendar using your private secret iCal address:',
+                        )}
+                      </p>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        style={{
+                          fontSize: '0.75rem',
+                          padding: '4px 10px',
+                          whiteSpace: 'nowrap',
+                          flexShrink: 0,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                        }}
+                        onClick={() => openGuidePortal('google')}
+                        title={t(
+                          'setupWizard.openGoogleSettingsTooltip',
+                          'Open Google Calendar Settings in a new tab',
+                        )}
+                      >
+                        <span>{t('setupWizard.openGoogleSettingsBtn', 'Open Google Calendar Settings')}</span>
+                        <ExternalLinkIcon size={11} />
+                      </button>
+                    </div>
+                    <ol className="setup-wizard-guide-steps">
+                      <li>{t('setupWizard.googleStep1', 'Open Google Calendar on desktop and click Settings.')}</li>
+                      <li>
+                        {t(
+                          'setupWizard.googleStep2',
+                          "In the left sidebar, click on your calendar under 'Settings for my calendars'.",
+                        )}
+                      </li>
+                      <li>
+                        {t(
+                          'setupWizard.googleStep3',
+                          "Scroll down to 'Integrate calendar' and find 'Secret address in iCal format'.",
+                        )}
+                      </li>
+                      <li>
+                        {t(
+                          'setupWizard.googleStep4',
+                          'Copy that secret URL, paste it above, and click Add & Sync.',
+                        )}
+                      </li>
+                    </ol>
+                  </>
+                ) : (
+                  <>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        marginBottom: '0.75rem',
+                        gap: '10px',
+                      }}
+                    >
+                      <p style={{ margin: 0, fontSize: '0.82rem', lineHeight: 1.45, color: 'var(--text-normal)' }}>
+                        {t(
+                          'setupWizard.appleGuideIntro',
+                          'Subscribe to your iCloud Calendar with WebCal:',
+                        )}
+                      </p>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        style={{
+                          fontSize: '0.75rem',
+                          padding: '4px 10px',
+                          whiteSpace: 'nowrap',
+                          flexShrink: 0,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                        }}
+                        onClick={() => openGuidePortal('apple')}
+                        title={t(
+                          'setupWizard.openAppleSettingsTooltip',
+                          'Open iCloud Calendar in a new tab',
+                        )}
+                      >
+                        <span>{t('setupWizard.openAppleCalendarBtn', 'Open iCloud Calendar')}</span>
+                        <ExternalLinkIcon size={11} />
+                      </button>
+                    </div>
+                    <ol className="setup-wizard-guide-steps">
+                      <li>
+                        {t(
+                          'setupWizard.appleStep1',
+                          'In Apple Calendar on Mac or iCloud.com, click the share icon next to your calendar.',
+                        )}
+                      </li>
+                      <li>
+                        {t(
+                          'setupWizard.appleStep2',
+                          "Check 'Public Calendar' to generate an iCal subscription URL.",
+                        )}
+                      </li>
+                      <li>
+                        {t(
+                          'setupWizard.appleStep3',
+                          'Copy the webcal:// link, paste it into the field above, and click Add & Sync.',
+                        )}
+                      </li>
+                    </ol>
+                  </>
+                )}
               </div>
-              <div id="prefs-calendar-guide-content" className="setup-wizard-guide-box" />
             </div>
           </div>
         </div>

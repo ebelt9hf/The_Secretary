@@ -49,10 +49,10 @@ describe('DailyReviewFooter React Module', () => {
     const navigateStep = vi.fn();
     window.navigateDailyReviewStep = navigateStep;
 
-    render(<DailyReviewFooter />);
+    const bar = document.getElementById('dr-footer-bar')!;
+    render(<DailyReviewFooter />, { container: bar });
 
-    const bar = document.getElementById('dr-footer-bar');
-    expect(bar?.querySelector('[data-react-dr-footer="true"]')).not.toBeNull();
+    expect(bar.querySelector('[data-react-dr-footer="true"]')).not.toBeNull();
 
     const prevBtn = document.getElementById('btn-dr-prev') as HTMLButtonElement;
     const nextBtn = document.getElementById('btn-dr-next') as HTMLButtonElement;
@@ -100,7 +100,7 @@ describe('DailyReviewFooter React Module', () => {
       toggleSuggestWorkstreams,
     };
 
-    render(<DailyReviewFooter />);
+    render(<DailyReviewFooter />, { container: document.getElementById('dr-footer-bar')! });
 
     act(() => {
       window.__secretaryDailyReviewBridge?.setStep(5);

@@ -94,4 +94,24 @@ describe('React Focus Mode Mini PiP HUD (src/components/FocusPipHud.tsx)', () =>
     fireEvent.click(screen.getByRole('button', { name: 'Close Mini HUD' }));
     expect(window.AppBridge?.windowControls?.close).toHaveBeenCalledTimes(1);
   });
+
+  it('triggers celebration burst declaratively via __secretaryFocusPipBridge.triggerCelebration', () => {
+    render(<FocusPipHud />);
+    act(() => {
+      window.__secretaryFocusPipBridge?.renderFocusPipHud('Deep Work');
+    });
+    expect(document.querySelector('.focus-celebration-burst')).toBeNull();
+
+    act(() => {
+      window.__secretaryFocusPipBridge?.triggerCelebration?.();
+    });
+    expect(document.querySelector('.focus-celebration-burst')?.textContent).toContain(
+      'Cycle Complete!',
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(document.querySelector('.focus-celebration-burst')).toBeNull();
+  });
 });

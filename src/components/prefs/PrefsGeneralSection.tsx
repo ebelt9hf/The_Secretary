@@ -1,27 +1,10 @@
-import React from 'react';
-import { useI18n } from '../../bridge/useI18n';
+import React, { useLayoutEffect } from 'react';
+import { getSupportedLanguages, useI18n } from '../../bridge/useI18n';
+import { useCloudSyncUiState } from '../../store/appChromeStore';
 import { openAppModal } from '../../store/modalStore';
 import { LinkIcon, MailIcon, ShieldIcon, TrashIcon, UserIcon } from '../ui/Icons';
-import { initHiddenDisplay, initTextOnce } from '../ui/imperativeRefs';
+import { initHiddenDisplay } from '../ui/imperativeRefs';
 import { PrefsSection, SettingRow } from '../ui/PrefsPrimitives';
-
-const WORKING_LANGUAGE_OPTIONS = [
-  { code: 'en', label: 'English' },
-  { code: 'de', label: 'Deutsch' },
-  { code: 'fr', label: 'Français' },
-  { code: 'cs', label: 'Čeština' },
-  { code: 'es', label: 'Español' },
-  { code: 'hu', label: 'Magyar' },
-  { code: 'it', label: 'Italiano' },
-  { code: 'nl', label: 'Nederlands' },
-  { code: 'pl', label: 'Polski' },
-  { code: 'pt', label: 'Português' },
-  { code: 'ro', label: 'Română' },
-  { code: 'ru', label: 'Русский' },
-  { code: 'sv', label: 'Svenska' },
-  { code: 'tr', label: 'Türkçe' },
-  { code: 'uk', label: 'Українська' },
-] as const;
 
 /**
  * Preferences General / User Settings sections:
@@ -29,7 +12,85 @@ const WORKING_LANGUAGE_OPTIONS = [
  * `#prefs-sec-profile`, and `#prefs-sec-language`.
  */
 export function PrefsGeneralSection(): React.ReactElement {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+  const supportedLanguages = getSupportedLanguages();
+  const cloudSync = useCloudSyncUiState();
+  const isFirebase = cloudSync?.engine === 'firebase';
+  const user = cloudSync?.user || null;
+  const linkedProviders = user?.linkedProviders || [];
+  const hasGoogle = linkedProviders.some((p) => p.providerId === 'google.com');
+  const hasPassword =
+    linkedProviders.some((p) => p.providerId === 'password') ||
+    (Boolean(user?.email) && !user?.isAnonymous && !hasGoogle);
+
+  useLayoutEffect(() => {
+    if (!cloudSync || typeof document === 'undefined') return;
+    const sec = document.getElementById('prefs-sec-user-info');
+    if (!sec) return;
+    const activeTab = cloudSync.activePrefsTab || 'general';
+    sec.style.display = activeTab === 'general' || (activeTab === 'sync' && isFirebase) ? 'block' : 'none';
+  }, [cloudSync, isFirebase]);
+
+  const avatarText = cloudSync
+    ? isFirebase
+      ? user?.email
+        ? user.email.charAt(0).toUpperCase()
+        : user?.isAnonymous
+          ? 'G'
+          : 'P'
+      : cloudSync.username
+        ? cloudSync.username.charAt(0).toUpperCase()
+        : 'L'
+    : 'U';
+
+  const displayName = cloudSync
+    ? isFirebase
+      ? user?.email
+        ? user.email.split('@')[0]
+        : user?.isAnonymous
+          ? t('sync.accountGuestSession', 'Guest Session')
+          : t('sync.authMethodPassphraseTitle', 'Passphrase Vault')
+      : cloudSync.username || t('sync.engineOptionFs', 'Local Filesystem User')
+    : 'User Account';
+
+  const sessionBadge = cloudSync
+    ? isFirebase
+      ? user?.isAnonymous
+        ? t('sync.accountGuestSession', 'Guest Session')
+        : user?.email
+          ? t('sync.authStatusLinked', 'Linked')
+          : t('sync.authStatusActive', 'Active')
+      : t('sync.activeStorageLocalFolder', 'Local Storage Active')
+    : 'Cloud Connected';
+
+  const emailText = cloudSync
+    ? isFirebase
+      ? user?.email
+        ? user.email
+        : user?.isAnonymous
+          ? t('sync.accountGuestSession', 'Guest / Anonymous')
+          : t('sync.authStatusNotLinked', 'Not Linked')
+      : t('sync.folderStoringDesc', 'Notes and tasks stored locally')
+    : 'user@example.com';
+
+  const uidText = cloudSync
+    ? isFirebase && user?.uid
+      ? `UID: ${user.uid}`
+      : ''
+    : 'UID: user-123456';
+
+  const passphraseRowDisplay = cloudSync ? (isFirebase ? 'flex' : 'none') : 'flex';
+  const passphraseBadgeText = cloudSync
+    ? cloudSync.vaultUnlocked
+      ? t('sync.authStatusActive', 'Active')
+      : t('sync.statusLocked', 'Vault Locked')
+    : 'Active';
+  const passphraseBadgeBg =
+    cloudSync && !cloudSync.vaultUnlocked ? 'rgba(239,68,68,0.12)' : 'rgba(16,185,129,0.15)';
+  const passphraseBadgeColor =
+    cloudSync && !cloudSync.vaultUnlocked ? '#ef4444' : '#10b981';
+  const passphraseBadgeBorder =
+    cloudSync && !cloudSync.vaultUnlocked ? 'rgba(239,68,68,0.3)' : 'rgba(16,185,129,0.3)';
 
   return (
     <>
@@ -84,18 +145,19 @@ export function PrefsGeneralSection(): React.ReactElement {
                     fontSize: '1.1rem',
                   }}
                   id="prefs-user-avatar"
-                  ref={initTextOnce('U')}
-                />
+                >
+                  {avatarText}
+                </div>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <span
                       id="prefs-user-display-name"
-                      ref={initTextOnce('User Account')}
                       style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text)' }}
-                    />
+                    >
+                      {displayName}
+                    </span>
                     <span
                       id="prefs-user-session-badge"
-                      ref={initTextOnce('Cloud Connected')}
                       style={{
                         fontSize: '0.7rem',
                         padding: '2px 8px',
@@ -105,23 +167,27 @@ export function PrefsGeneralSection(): React.ReactElement {
                         color: 'var(--accent)',
                         border: '1px solid rgba(99,102,241,0.3)',
                       }}
-                    />
+                    >
+                      {sessionBadge}
+                    </span>
                   </div>
                   <div
                     id="prefs-user-email-text"
-                    ref={initTextOnce('user@example.com')}
                     style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}
-                  />
+                  >
+                    {emailText}
+                  </div>
                   <div
                     id="prefs-user-uid-text"
-                    ref={initTextOnce('UID: user-123456')}
                     style={{
                       fontSize: '0.72rem',
                       fontFamily: 'monospace',
                       color: 'var(--text-muted)',
                       marginTop: '2px',
                     }}
-                  />
+                  >
+                    {uidText}
+                  </div>
                 </div>
               </div>
               <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
@@ -140,7 +206,9 @@ export function PrefsGeneralSection(): React.ReactElement {
                   data-i18n-title="sync.accountSignInTooltip"
                   data-i18n="sync.accountSignInBtn"
                 >
-                  {t('sync.accountSignInBtn', 'Switch User')}
+                  {cloudSync && !isFirebase
+                    ? t('sync.accountSignInBtn', 'Sign In / Connect Cloud')
+                    : t('sync.accountSignInBtn', 'Switch User')}
                 </button>
                 <button
                   type="button"
@@ -150,6 +218,7 @@ export function PrefsGeneralSection(): React.ReactElement {
                   title={t('sync.accountSignOutTooltip', 'Sign out from your cloud account on this device')}
                   data-i18n-title="sync.accountSignOutTooltip"
                   data-i18n="sync.accountSignOutBtn"
+                  style={cloudSync && !isFirebase ? { display: 'none' } : undefined}
                 >
                   {t('sync.accountSignOutBtn', 'Sign Out')}
                 </button>
@@ -170,7 +239,7 @@ export function PrefsGeneralSection(): React.ReactElement {
             <div
               id="auth-method-row-passphrase"
               style={{
-                display: 'flex',
+                display: passphraseRowDisplay,
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 width: '100%',
@@ -218,17 +287,18 @@ export function PrefsGeneralSection(): React.ReactElement {
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span
                   id="auth-method-passphrase-badge"
-                  ref={initTextOnce('Active')}
                   style={{
                     fontSize: '0.72rem',
                     padding: '2px 8px',
                     borderRadius: '10px',
                     fontWeight: 600,
-                    background: 'rgba(16,185,129,0.15)',
-                    color: '#10b981',
-                    border: '1px solid rgba(16,185,129,0.3)',
+                    background: passphraseBadgeBg,
+                    color: passphraseBadgeColor,
+                    border: `1px solid ${passphraseBadgeBorder}`,
                   }}
-                />
+                >
+                  {passphraseBadgeText}
+                </span>
                 <button
                   type="button"
                   className="btn btn-secondary"
@@ -300,31 +370,33 @@ export function PrefsGeneralSection(): React.ReactElement {
                   </div>
                   <small
                     id="auth-method-google-desc"
-                    ref={initTextOnce(
-                      t(
-                        'sync.authMethodGoogleDesc',
-                        'Sign in with one click using your Google account.',
-                      ),
-                    )}
                     style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}
                     data-i18n="sync.authMethodGoogleDesc"
-                  />
+                  >
+                    {t(
+                      'sync.authMethodGoogleDesc',
+                      'Sign in with one click using your Google account.',
+                    )}
+                  </small>
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }} id="auth-method-google-action-wrap">
                 <span
                   id="badge-auth-google"
-                  ref={initTextOnce(t('sync.authStatusNotLinked', 'Not Linked'))}
                   style={{
                     fontSize: '0.72rem',
                     padding: '2px 8px',
                     borderRadius: '10px',
                     fontWeight: 600,
-                    background: 'rgba(255,255,255,0.08)',
-                    color: 'var(--text-muted)',
+                    background: hasGoogle ? 'rgba(16,185,129,0.15)' : 'rgba(255,255,255,0.08)',
+                    color: hasGoogle ? '#10b981' : 'var(--text-muted)',
                   }}
                   data-i18n="sync.authStatusNotLinked"
-                />
+                >
+                  {hasGoogle
+                    ? t('sync.authStatusLinked', 'Linked')
+                    : t('sync.authStatusNotLinked', 'Not Linked')}
+                </span>
                 <button
                   type="button"
                   className="btn btn-secondary"
@@ -333,7 +405,11 @@ export function PrefsGeneralSection(): React.ReactElement {
                   title={t('sync.linkGoogleTooltip', 'Link your Google account to this vault')}
                   data-i18n-title="sync.linkGoogleTooltip"
                   data-i18n="sync.linkGoogleBtn"
-                  style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+                  style={{
+                    padding: '4px 10px',
+                    fontSize: '0.78rem',
+                    display: hasGoogle ? 'none' : 'inline-flex',
+                  }}
                 >
                   {t('sync.linkGoogleBtn', 'Link Google')}
                 </button>
@@ -380,31 +456,33 @@ export function PrefsGeneralSection(): React.ReactElement {
                   </div>
                   <small
                     id="auth-method-email-desc"
-                    ref={initTextOnce(
-                      t(
-                        'sync.authMethodEmailDesc',
-                        'Authenticate with standard email address and password.',
-                      ),
-                    )}
                     style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}
                     data-i18n="sync.authMethodEmailDesc"
-                  />
+                  >
+                    {t(
+                      'sync.authMethodEmailDesc',
+                      'Authenticate with standard email address and password.',
+                    )}
+                  </small>
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }} id="auth-method-email-action-wrap">
                 <span
                   id="badge-auth-email"
-                  ref={initTextOnce(t('sync.authStatusNotLinked', 'Not Linked'))}
                   style={{
                     fontSize: '0.72rem',
                     padding: '2px 8px',
                     borderRadius: '10px',
                     fontWeight: 600,
-                    background: 'rgba(255,255,255,0.08)',
-                    color: 'var(--text-muted)',
+                    background: hasPassword ? 'rgba(16,185,129,0.15)' : 'rgba(255,255,255,0.08)',
+                    color: hasPassword ? '#10b981' : 'var(--text-muted)',
                   }}
                   data-i18n="sync.authStatusNotLinked"
-                />
+                >
+                  {hasPassword
+                    ? t('sync.authStatusLinked', 'Linked')
+                    : t('sync.authStatusNotLinked', 'Not Linked')}
+                </span>
                 <button
                   type="button"
                   className="btn btn-secondary"
@@ -413,7 +491,11 @@ export function PrefsGeneralSection(): React.ReactElement {
                   title={t('sync.linkEmailTooltip', 'Link an email address and password to this vault')}
                   data-i18n-title="sync.linkEmailTooltip"
                   data-i18n="sync.linkEmailBtn"
-                  style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+                  style={{
+                    padding: '4px 10px',
+                    fontSize: '0.78rem',
+                    display: hasPassword ? 'none' : 'inline-flex',
+                  }}
                 >
                   {t('sync.linkEmailBtn', 'Link Email')}
                 </button>
@@ -421,12 +503,15 @@ export function PrefsGeneralSection(): React.ReactElement {
                   type="button"
                   className="btn btn-secondary"
                   id="btn-user-reset-pass"
-                  ref={initHiddenDisplay}
                   onClick={() => window.openPasswordResetModalUI?.()}
                   title={t('sync.accountResetPassTooltip', 'Send password reset link to your email')}
                   data-i18n-title="sync.accountResetPassTooltip"
                   data-i18n="sync.accountResetPassBtn"
-                  style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+                  style={{
+                    padding: '4px 10px',
+                    fontSize: '0.78rem',
+                    display: isFirebase && hasPassword && user?.email ? 'inline-flex' : 'none',
+                  }}
                 >
                   {t('sync.accountResetPassBtn', 'Reset Password')}
                 </button>
@@ -434,12 +519,15 @@ export function PrefsGeneralSection(): React.ReactElement {
                   type="button"
                   className="btn btn-secondary"
                   id="btn-unlink-auth-email"
-                  ref={initHiddenDisplay}
                   onClick={() => window.unlinkEmailAccountUI?.()}
                   title={t('sync.unlinkEmailTooltip', 'Unlink this email address from your account')}
                   data-i18n-title="sync.unlinkEmailTooltip"
                   data-i18n="sync.unlinkEmailBtn"
-                  style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+                  style={{
+                    padding: '4px 10px',
+                    fontSize: '0.78rem',
+                    display: isFirebase && hasPassword && user?.email ? 'inline-flex' : 'none',
+                  }}
                 >
                   {t('sync.unlinkEmailBtn', 'Unlink Email')}
                 </button>
@@ -507,7 +595,11 @@ export function PrefsGeneralSection(): React.ReactElement {
                   )}
                   data-i18n-title="sync.sendMagicLinkTooltip"
                   data-i18n="sync.sendMagicLinkBtn"
-                  style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+                  style={{
+                    padding: '4px 10px',
+                    fontSize: '0.78rem',
+                    display: !cloudSync || (user?.email && !user.isAnonymous) ? 'inline-flex' : 'none',
+                  }}
                 >
                   {t('sync.sendMagicLinkBtn', 'Send Link')}
                 </button>
@@ -637,10 +729,17 @@ export function PrefsGeneralSection(): React.ReactElement {
             id="prefs-language"
             name="prefs-language"
             className="prefs-input"
+            value={lang}
             onChange={(e) => window.prefsLanguageChanged?.(e.target.value)}
             title={t('prefs.chooseLanguage', 'Choose the app interface language')}
             data-i18n-title="prefs.appLanguageTooltip"
-          />
+          >
+            {supportedLanguages.map((opt) => (
+              <option key={opt.code} value={opt.code}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
         </SettingRow>
         <SettingRow
           label={t('prefs.workingLanguage', 'Working Language')}
@@ -664,7 +763,7 @@ export function PrefsGeneralSection(): React.ReactElement {
             )}
             data-i18n-title="prefs.workingLanguageTooltip"
           >
-            {WORKING_LANGUAGE_OPTIONS.map((opt) => (
+            {supportedLanguages.map((opt) => (
               <option key={opt.code} value={opt.code}>
                 {opt.label}
               </option>

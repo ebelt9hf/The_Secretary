@@ -1,10 +1,12 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { useCloudSyncUiState } from '../../store/appChromeStore';
 import { openAppModal } from '../../store/modalStore';
-import { FolderIcon, RefreshIcon, UserIcon } from '../ui/Icons';
+import { CloudCheckIcon, FolderIcon, RefreshIcon, UserIcon } from '../ui/Icons';
 import { PasswordField } from '../ui/ModalPrimitives';
-import { initHiddenDisplay, initReadOnly, initTextOnce } from '../ui/imperativeRefs';
+import { initHiddenDisplay, initTextOnce } from '../ui/imperativeRefs';
 import { PrefsSection, SettingRow } from '../ui/PrefsPrimitives';
+import { buildCloudSyncVisual } from '../cloudSyncDisplay';
 
 /**
  * Preferences System & Cloud Sync sections:
@@ -17,6 +19,41 @@ export function PrefsSystemSection({
   appVersion: string;
 }): React.ReactElement {
   const { t } = useI18n();
+  const cloudSync = useCloudSyncUiState();
+  const cloudVisual = buildCloudSyncVisual(cloudSync, t);
+  const isFirebase = Boolean(cloudSync && cloudSync.engine === 'firebase');
+  const folderName = cloudSync?.folderName || 'Local Folder';
+  const user = cloudSync?.user || null;
+
+  const accountEmailText = cloudSync
+    ? user?.email
+      ? `${t('sync.accountSignedInAs', 'Signed in as')}: ${user.email}`
+      : user?.isAnonymous
+        ? t('sync.accountGuestSession', 'Guest / Anonymous Session')
+        : t('sync.accountNotSignedIn', 'Not Signed In')
+    : 'Not Signed In';
+
+  const accountSignInBtnText = user?.email
+    ? t('sync.accountSignInBtn', 'Switch User')
+    : user?.isAnonymous
+      ? t('sync.accountSignInBtn', 'Sign In / Create Account')
+      : t('sync.accountSignInBtn', 'Sign In / Switch User');
+
+  const countText = cloudSync
+    ? [
+        `${cloudSync.notesCount} ${isFirebase ? t('sync.notesCached', 'notes cached') : t('sync.notesInLocalFolder', 'notes in local folder')}`,
+        ...(cloudSync.todosCount > 0
+          ? [`${cloudSync.todosCount} ${t('sync.todosCached', 'tasks')}`]
+          : []),
+        ...(cloudSync.plannerCount > 0
+          ? [`${cloudSync.plannerCount} ${t('sync.eventsCached', 'events')}`]
+          : []),
+      ].join(' · ')
+    : '0 notes cached';
+
+  const syncCodeValue = cloudSync
+    ? cloudSync.syncCode || t('sync.syncCodeNotSet', 'Not Generated Yet')
+    : '';
 
   return (
     <>
@@ -255,52 +292,76 @@ export function PrefsSystemSection({
                   width: '38px',
                   height: '38px',
                   borderRadius: '8px',
-                  background: 'rgba(16,185,129,0.15)',
-                  color: '#10b981',
+                  background: isFirebase ? 'rgba(99,102,241,0.15)' : 'rgba(16,185,129,0.15)',
+                  color: isFirebase ? 'var(--accent)' : '#10b981',
                   flexShrink: 0,
                 }}
               >
-                <FolderIcon size={20} />
+                {isFirebase ? <CloudCheckIcon size={20} /> : <FolderIcon size={20} />}
               </span>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   <span
                     id="prefs-storage-banner-title"
-                    ref={initTextOnce(
-                      t('sync.activeStorageLocalFolder', 'Local Folder Storage Active'),
-                    )}
                     style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text)' }}
-                    data-i18n="sync.activeStorageLocalFolder"
-                  />
+                    data-i18n={isFirebase ? 'sync.activeStorageCloud' : 'sync.activeStorageLocalFolder'}
+                  >
+                    {isFirebase
+                      ? t('sync.activeStorageCloud', 'Firebase Cloud Vault Active')
+                      : t('sync.activeStorageLocalFolder', 'Local Folder Storage Active')}
+                  </span>
                   <span
                     id="prefs-storage-banner-badge"
-                    ref={initTextOnce('Filesystem Mode')}
                     style={{
                       fontSize: '0.72rem',
                       padding: '2px 8px',
                       borderRadius: '10px',
                       fontWeight: 600,
-                      background: 'rgba(16,185,129,0.15)',
-                      color: '#10b981',
-                      border: '1px solid rgba(16,185,129,0.3)',
+                      background: isFirebase ? 'rgba(99,102,241,0.15)' : 'rgba(16,185,129,0.15)',
+                      color: isFirebase ? 'var(--accent)' : '#10b981',
+                      border: `1px solid ${isFirebase ? 'rgba(99,102,241,0.3)' : 'rgba(16,185,129,0.3)'}`,
                     }}
-                  />
+                  >
+                    {cloudSync
+                      ? isFirebase
+                        ? t('landing.cloudBadge', 'E2EE Cloud')
+                        : t('sync.localFolderStorage', 'Local Folder')
+                      : 'Filesystem Mode'}
+                  </span>
                 </div>
                 <div
                   id="prefs-storage-banner-desc"
                   style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '3px' }}
                 >
-                  <span data-i18n="sync.folderStoringDesc">
-                    {t(
-                      'sync.folderStoringDesc',
-                      'Notes, tasks, and files are saved directly in your local folder:',
-                    )}
-                  </span>{' '}
-                  <strong
-                    id="prefs-storage-folder-path"
-                    ref={initTextOnce('Local Folder')}
-                    style={{ color: 'var(--text)', fontFamily: 'var(--font-mono, monospace)' }}
-                  />
+                  {isFirebase ? (
+                    <>
+                      <span>
+                        {t(
+                          'sync.cloudStoringDesc',
+                          'Notes are synchronized securely with client-side encryption',
+                        )}
+                      </span>
+                      {': '}
+                      <strong id="prefs-storage-folder-path" style={{ color: 'var(--text)' }}>
+                        {cloudSync?.syncCode || 'SEC-PAIRING'}
+                      </strong>
+                    </>
+                  ) : (
+                    <>
+                      <span data-i18n="sync.folderStoringDesc">
+                        {t(
+                          'sync.folderStoringDesc',
+                          'Notes, tasks, and files are saved directly in your local folder:',
+                        )}
+                      </span>{' '}
+                      <strong
+                        id="prefs-storage-folder-path"
+                        style={{ color: 'var(--text)', fontFamily: 'var(--font-mono, monospace)' }}
+                      >
+                        {folderName}
+                      </strong>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -364,9 +425,10 @@ export function PrefsSystemSection({
               </span>
               <span
                 id="prefs-sync-account-email"
-                ref={initTextOnce('Not Signed In')}
                 style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text)' }}
-              />
+              >
+                {accountEmailText}
+              </span>
             </div>
             <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }} id="prefs-sync-account-actions">
               <button
@@ -381,13 +443,13 @@ export function PrefsSystemSection({
                 data-i18n-title="sync.accountSignInTooltip"
                 data-i18n="sync.accountSignInBtn"
               >
-                {t('sync.accountSignInBtn', 'Sign In / Switch User')}
+                {accountSignInBtnText}
               </button>
               <button
                 type="button"
                 className="btn btn-secondary"
                 id="btn-prefs-sync-reset-pass"
-                ref={initHiddenDisplay}
+                style={{ display: cloudSync && user?.email && !user.isAnonymous ? 'inline-flex' : 'none' }}
                 onClick={() => window.openPasswordResetModalUI?.()}
                 title={t('sync.accountResetPassTooltip', 'Send password reset link')}
                 data-i18n-title="sync.accountResetPassTooltip"
@@ -399,6 +461,7 @@ export function PrefsSystemSection({
                 type="button"
                 className="btn btn-secondary"
                 id="btn-prefs-sync-signout"
+                style={cloudSync ? { display: user && (user.email || user.isAnonymous) ? 'inline-flex' : 'none' } : undefined}
                 onClick={() => window.handleLogOffUI?.()}
                 title={t('sync.accountSignOutTooltip', 'Sign out from your cloud account on this device')}
                 data-i18n-title="sync.accountSignOutTooltip"
@@ -448,6 +511,7 @@ export function PrefsSystemSection({
               name="prefs-storage-engine-select"
               className="prefs-input"
               style={{ flex: 1, minWidth: '260px', maxWidth: '420px' }}
+              value={cloudSync?.engine || 'filesystem'}
               onChange={(e) => window.changeStorageEngineUI?.(e.target.value)}
               title={t(
                 'sync.selectStorageBackendTooltip',
@@ -492,14 +556,28 @@ export function PrefsSystemSection({
           >
             <span
               id="prefs-sync-status-text"
-              ref={initTextOnce('Status: Disconnected')}
               style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text)' }}
-            />
+            >
+              {t('sync.status', 'Status')}:{' '}
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  color: cloudVisual.textColor,
+                }}
+                title={cloudVisual.tooltip}
+              >
+                {cloudVisual.renderStatusIcon(14)}
+                <span>{cloudVisual.label}</span>
+              </span>
+            </span>
             <span
               id="prefs-sync-count-text"
-              ref={initTextOnce('0 notes cached')}
               style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}
-            />
+            >
+              {countText}
+            </span>
             <span style={{ flex: 1 }} />
             <button
               type="button"
@@ -518,6 +596,7 @@ export function PrefsSystemSection({
         <SettingRow
           id="prefs-sync-code-row"
           style={{
+            display: cloudSync ? 'flex' : undefined,
             flexDirection: 'column',
             alignItems: 'flex-start',
             gap: '8px',
@@ -568,7 +647,8 @@ export function PrefsSystemSection({
               name="prefs-sync-code-input"
               type="text"
               className="prefs-input"
-              ref={initReadOnly}
+              readOnly
+              value={syncCodeValue}
               style={{
                 flex: 1,
                 fontFamily: 'monospace',
@@ -597,6 +677,7 @@ export function PrefsSystemSection({
         <SettingRow
           id="prefs-sync-pass-row"
           style={{
+            display: cloudSync ? (isFirebase ? 'flex' : 'none') : undefined,
             flexDirection: 'column',
             alignItems: 'flex-start',
             gap: '8px',
@@ -646,7 +727,8 @@ export function PrefsSystemSection({
             <PasswordField
               id="prefs-sync-pass-input"
               name="prefs-sync-pass-input"
-              inputRef={initReadOnly}
+              readOnly
+              value={cloudSync?.passphraseValue ?? ''}
               wrapperStyle={{ flex: 1 }}
               className="prefs-input"
               inputStyle={{
@@ -657,7 +739,7 @@ export function PrefsSystemSection({
                 letterSpacing: '1px',
                 background: 'var(--card-bg-alt)',
               }}
-              placeholder="••••••••••••"
+              placeholder={cloudSync?.passphrasePlaceholder || '••••••••••••'}
               title={t(
                 'sync.passphrasePlaceholder',
                 'Your client-side master encryption passphrase',
@@ -764,6 +846,7 @@ export function PrefsSystemSection({
               type="button"
               className="btn"
               id="btn-prefs-migrate-firebase"
+              style={cloudSync && isFirebase ? { display: 'none' } : undefined}
               onClick={() => openAppModal('modal-cloud-sync-setup')}
               title={t(
                 'sync.migrateToFirebaseTooltip',
@@ -795,6 +878,7 @@ export function PrefsSystemSection({
               type="button"
               className="btn"
               id="btn-prefs-reconcile-backup"
+              style={cloudSync && !isFirebase ? { display: 'none' } : undefined}
               onClick={() => window.reconcileMigrationBackupUI?.()}
               title={t(
                 'sync.reconcileBackupTooltip',
@@ -809,6 +893,7 @@ export function PrefsSystemSection({
               type="button"
               className="btn"
               id="btn-prefs-revert-fs"
+              style={cloudSync && !isFirebase ? { display: 'none' } : undefined}
               onClick={() => window.revertToFilesystemUI?.()}
               title={t(
                 'sync.revertToFilesystemTooltip',
@@ -823,6 +908,7 @@ export function PrefsSystemSection({
               type="button"
               className="btn"
               id="btn-prefs-rotate-pass"
+              style={cloudSync && !isFirebase ? { display: 'none' } : undefined}
               onClick={() => window.openPassphraseRotateUI?.()}
               title={t(
                 'sync.rotatePassTooltip',

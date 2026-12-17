@@ -1,0 +1,91 @@
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
+import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { initMarkdownService, getTurndownService } from '../../src/services/markdownService';
+
+/**
+ * 4-Point Audit:
+ * 1. Protected Behavior:
+ *    - `initMarkdownService()` configures `window.marked.setOptions` with safe GFM/smartLists flags
+ *      (never `sanitize: false`) and creates `window.turndownService` with GFM plugin support,
+ *      `<mark>` preservation, and `mathInline` / `mathBlock` conversion rules.
+ *    - `getTurndownService()` returns the shared `window.turndownService` instance and lazily
+ *      initializes it when missing.
+ * 2. Regression Target:
+ *    - Fails if `marked` options drift or omit `headerIds: false`/`mangle: false`, if `<mark>` tags
+ *      are stripped, if inline `$...$` or block `$$\n...\n$$` math rules fail to extract `data-latex`,
+ *      or if `window.turndownService` is not assigned.
+ * 3. Coverage Overlap & Redundancy:
+ *    - Sole unit suite covering `src/services/markdownService.ts` and the vendor markdown/turndown
+ *      configuration migrated from `templates/vendor-scripts.html`.
+ * 4. Production Code Footprint:
+ *    - Zero test-only production flags; loads authentic vendor scripts (`marked.min.js`,
+ *      `turndown.js`, `turndown-plugin-gfm.js`) and restores `window.turndownService` and spies
+ *      in `beforeEach` / `afterEach`.
+ */
+describe('markdownService', () => {
+  beforeAll(() => {
+    loadScriptsIntoGlobal([
+      'js/vendor/marked.min.js',
+      'js/vendor/turndown.js',
+      'js/vendor/turndown-plugin-gfm.js',
+    ]);
+  });
+
+  beforeEach(() => {
+    delete window.turndownService;
+  });
+
+  afterEach(() => {
+    delete window.turndownService;
+    vi.restoreAllMocks();
+  });
+
+  it('configures marked.setOptions with secure GFM defaults and assigns window.turndownService', () => {
+    const setOptionsSpy = vi.spyOn(window.marked!, 'setOptions');
+
+    const service = initMarkdownService();
+
+    expect(setOptionsSpy).toHaveBeenCalledTimes(1);
+    expect(setOptionsSpy).toHaveBeenCalledWith({
+      gfm: true,
+      breaks: false,
+      headerIds: false,
+      mangle: false,
+      smartLists: true,
+    });
+    expect(service).not.toBeNull();
+    expect(window.turndownService).toBe(service);
+    expect(getTurndownService()).toBe(service);
+  });
+
+  it('preserves <mark> tags and converts GFM tables, mathInline, and mathBlock nodes accurately', () => {
+    const service = getTurndownService()!;
+    expect(service).not.toBeNull();
+
+    expect(service.turndown('<p>Hello <mark>important</mark> world</p>')).toBe(
+      'Hello <mark>important</mark> world',
+    );
+
+    expect(
+      service.turndown('<p>Energy is <span class="note-math" data-latex="E=mc^2">E=mc^2</span>.</p>'),
+    ).toBe('Energy is $E=mc^2$.');
+
+    expect(
+      service.turndown(
+        '<div class="note-math-block" data-latex="\\int_0^1 x^2 dx">rendered</div>',
+      ),
+    ).toBe('$$\n\\int_0^1 x^2 dx\n$$');
+
+    expect(
+      service.turndown(
+        '<span class="note-math" data-math-mode="block" data-latex="a^2 + b^2 = c^2">rendered</span>',
+      ),
+    ).toBe('$$\na^2 + b^2 = c^2\n$$');
+
+    const gfmTableMd = service.turndown(
+      '<table><thead><tr><th>Col A</th><th>Col B</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table>',
+    );
+    expect(gfmTableMd).toContain('| Col A | Col B |');
+    expect(gfmTableMd).toContain('| 1 | 2 |');
+  });
+});

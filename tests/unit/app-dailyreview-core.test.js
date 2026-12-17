@@ -1,11 +1,28 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
-import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { mountDailyReviewForTest } from '../helpers/mount-dailyreview.tsx';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+/**
+ * 4-Point Audit:
+ * 1. Protected Behavior:
+ *    - CSS rules prevent harsh drop-shadows on Daily Review date input and reviewable cells.
+ *    - DailyReviewController.startGuidedTour() drives the React DailyReviewGuidedTourModal through
+ *      localized steps, sets localStorage on finish, and React + localizeUI() keep UI localized.
+ *    - OOO auto-review helpers and DailyReviewController.start()/startForSelectedDate() block OOO days.
+ *    - AI Final Agent deduplicates tasks, elevates priority/dependencies safely (no cycles),
+ *      and renders React Step 5 update suggestion cards via __secretaryDailyReviewBridge.
+ * 2. Regression Target:
+ *    - Fails if CSS shadow rules, React guided tour bridge, OOO prevention, or task dedup/cycle checks regress.
+ * 3. Coverage Overlap & Redundancy:
+ *    - Distinct non-overlapping groups for CSS, guided tour, OOO prevention, and task dedup.
+ * 4. Production Code Footprint:
+ *    - Zero test-only flags; mounts real React DailyReviewOverlay (+ NoteEditorOverlay) and cleans up in afterEach.
+ */
 
 // ═══════════════════════════════════════════════════
 // Sourced from: app-dailyreview-date-shadow.test.js
@@ -14,42 +31,39 @@ describe('Daily Review Date Drop Shadow Refinement', () => {
   const dailyReviewCssPath = path.resolve(__dirname, '../../css/app-dailyreview.css');
   const dailyReviewCss = fs.readFileSync(dailyReviewCssPath, 'utf8');
 
-  it('dr-review-date-input should not have inset drop-shadow and should have box-shadow: none by default', () => {
-    // Extract .dr-review-date-input block
+  it('dr-review-date-input disables inset drop-shadow and sets box-shadow: none by default', () => {
     const match = dailyReviewCss.match(/\.dr-review-date-input\s*\{([^}]+)\}/);
-    expect(match).toBeTruthy();
+    expect(match).not.toBeNull();
     const block = match[1];
 
-    // Should NOT have the harsh skeuomorphic inset shadow
     expect(block).not.toContain('inset 0 1px 0 rgba(255, 255, 255, 0.3)');
     expect(block).toContain('box-shadow: none;');
   });
 
-  it('dr-step-date should explicitly disable box-shadow, filter, and text-shadow to prevent harsh drop-shadows', () => {
+  it('dr-step-date disables box-shadow, filter, and text-shadow', () => {
     const match = dailyReviewCss.match(/(?:^|\n)[^{]*\.dr-step-date[^{]*\{([^}]+)\}/);
-    expect(match).toBeTruthy();
+    expect(match).not.toBeNull();
     const block = match[1];
 
     expect(block).toMatch(/box-shadow:\s*none/);
     expect(block).toMatch(/filter:\s*none/);
   });
 
-  it('dr-start-card should use subtle shadow instead of heavy default shadow', () => {
+  it('dr-start-card uses var(--shadow-sm) instead of heavy var(--shadow)', () => {
     const match = dailyReviewCss.match(/\.dr-start-card\s*\{([^}]+)\}/);
-    expect(match).toBeTruthy();
+    expect(match).not.toBeNull();
     const block = match[1];
 
-    // Must not use heavy var(--shadow)
     expect(block).not.toContain('box-shadow: var(--shadow);');
     expect(block).toMatch(/box-shadow:\s*var\(--shadow-sm\)/);
   });
 
-  it('retro-day-cell reviewable hover should not use harsh 12px purple drop-shadow', () => {
+  it('retro-day-cell reviewable hover omits harsh purple drop-shadow', () => {
     const baseCssPath = path.resolve(__dirname, '../../css/app-base.css');
     const baseCss = fs.readFileSync(baseCssPath, 'utf8');
 
     const match = baseCss.match(/\.retro-day-cell\.reviewable:hover\s*\{([^}]+)\}/);
-    expect(match).toBeTruthy();
+    expect(match).not.toBeNull();
     const block = match[1];
 
     expect(block).not.toContain('rgba(124, 58, 237, 0.15)');
@@ -61,15 +75,11 @@ describe('Daily Review Date Drop Shadow Refinement', () => {
 // ═══════════════════════════════════════════════════
 describe('Daily Review Guide Tour and UI Localization', () => {
   let DailyReviewController;
+  let unmountDailyReview;
+  let act;
 
   beforeEach(() => {
-    document.body.innerHTML = `
-      <div id="daily-review-overlay" style="display:none;">
-        <div class="dr-header-actions">
-          <button class="btn" id="btn-dr-guide" title="Lancer le guide interactif de la Daily Review"><span id="btn-dr-guide-text">Guide</span></button>
-        </div>
-      </div>
-    `;
+    localStorage.clear();
 
     const dict = {
       'tutorial.dailyReviewGuide.badge': 'Tagesrückblick-Leitfaden',
@@ -90,6 +100,10 @@ describe('Daily Review Guide Tour and UI Localization', () => {
       'tutorial.dailyReviewGuide.step4Text': 'Top-Prioritäten für morgen bestätigen.',
       'dailyreview.prevBtn': 'Zurück',
       'dailyreview.nextBtn': 'Weiter',
+      'dailyreview.stepManualSummaryTitle': 'Tageszusammenfassung',
+      'dailyreview.stepManualSummaryDesc': 'Zusammenfassung schreiben.',
+      'dailyreview.noteTitlePlaceholder': 'Notiztitel...',
+      'dailyreview.markdownContentPlaceholder': 'Inhalt...',
       'common.close': 'Schließen'
     };
 
@@ -98,8 +112,14 @@ describe('Daily Review Guide Tour and UI Localization', () => {
     global.escA = (s) => String(s || '').replace(/"/g, '&quot;');
     global.showConfirmDialog = vi.fn().mockResolvedValue(true);
     global.toast = vi.fn();
+    global.formatLocalDateValue = (d) => (d instanceof Date ? d.toISOString().split('T')[0] : String(d));
+    global.parseLocalDateValue = (s) => (s ? new Date(s + 'T00:00:00') : new Date());
+    global.getAppLocale = () => 'de-DE';
 
-    // Load DailyReviewController
+    const mounted = mountDailyReviewForTest();
+    act = mounted.act;
+    unmountDailyReview = mounted.unmount;
+
     const drCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-dailyreview.js'), 'utf8');
     const runner = new Function(`
       ${drCode}
@@ -108,67 +128,79 @@ describe('Daily Review Guide Tour and UI Localization', () => {
     DailyReviewController = runner();
   });
 
-  it('renders interactive 4-step guided tour with localized badge, steps, buttons, and tooltips', () => {
-    DailyReviewController.startGuidedTour();
+  afterEach(() => {
+    unmountDailyReview?.();
+    unmountDailyReview = null;
+    localStorage.clear();
+    vi.restoreAllMocks();
+    delete global.t;
+    delete global.escH;
+    delete global.escA;
+    delete global.showConfirmDialog;
+    delete global.toast;
+    delete global.formatLocalDateValue;
+    delete global.parseLocalDateValue;
+    delete global.getAppLocale;
+  });
+
+  it('renders interactive 4-step React guided tour via bridge with localized badge, steps, buttons, and tooltips', () => {
+    act(() => {
+      DailyReviewController.startGuidedTour();
+    });
 
     const modal = document.getElementById('dr-guided-tour-modal');
     expect(modal).not.toBeNull();
+    expect(modal.getAttribute('data-react-dr-tour')).toBe('true');
 
-    // Badge renders SVG icon and pure text
     const badge = modal.querySelector('.dr-tour-badge');
     expect(badge).not.toBeNull();
     expect(badge.querySelector('svg')).not.toBeNull();
     expect(badge.textContent).toBe('Tagesrückblick-Leitfaden');
 
-    // Close button
     const closeBtn = modal.querySelector('.dr-tour-close');
     expect(closeBtn).not.toBeNull();
     expect(closeBtn.getAttribute('title')).toBe('Leitfaden schließen');
     expect(closeBtn.getAttribute('aria-label')).toBe('Leitfaden schließen');
 
-    // Step 1 title and text
-    const title = modal.querySelector('.dr-tour-title');
-    expect(title.textContent).toBe('1/4 Posteingang & Stash leeren');
-    const text = modal.querySelector('.dr-tour-text');
-    expect(text.textContent).toBe('Ungelesene Notizen verarbeiten.');
-
-    // Buttons on Step 1: No prev button, Next button translated
-    const prevBtn = modal.querySelector('#dr-tour-prev');
-    expect(prevBtn).toBeNull();
+    expect(modal.querySelector('.dr-tour-title').textContent).toBe('1/4 Posteingang & Stash leeren');
+    expect(modal.querySelector('.dr-tour-text').textContent).toBe('Ungelesene Notizen verarbeiten.');
+    expect(modal.querySelector('#dr-tour-prev')).toBeNull();
 
     const nextBtn = modal.querySelector('#dr-tour-next');
     expect(nextBtn).not.toBeNull();
     expect(nextBtn.textContent).toBe('Weiter');
     expect(nextBtn.getAttribute('title')).toBe('Nächster Schritt');
 
-    // Click Next -> Step 2
-    nextBtn.click();
+    act(() => {
+      nextBtn.click();
+    });
     expect(modal.querySelector('.dr-tour-title').textContent).toBe('2/4 Kalender & Zeitplan abgleichen');
     const prevBtnStep2 = modal.querySelector('#dr-tour-prev');
     expect(prevBtnStep2).not.toBeNull();
     expect(prevBtnStep2.textContent).toBe('Zurück');
     expect(prevBtnStep2.getAttribute('title')).toBe('Vorheriger Schritt');
 
-    // Step 3
-    modal.querySelector('#dr-tour-next').click();
+    act(() => {
+      modal.querySelector('#dr-tour-next').click();
+    });
     expect(modal.querySelector('.dr-tour-title').textContent).toBe('3/4 KI-Notizen & Entscheidungen extrahieren');
 
-    // Step 4 (Final Step): Next button becomes Start Review with localized label and tooltip
-    modal.querySelector('#dr-tour-next').click();
+    act(() => {
+      modal.querySelector('#dr-tour-next').click();
+    });
     expect(modal.querySelector('.dr-tour-title').textContent).toBe('4/4 Tagesabschluss & Freier Kopf');
     const startReviewBtn = modal.querySelector('#dr-tour-next');
     expect(startReviewBtn.textContent).toBe('Review starten');
     expect(startReviewBtn.getAttribute('title')).toBe('Leitfaden beenden und Review starten');
 
-    // Click finish -> sets localStorage seen flag and closes modal
-    startReviewBtn.click();
+    act(() => {
+      startReviewBtn.click();
+    });
     expect(document.getElementById('dr-guided-tour-modal')).toBeNull();
     expect(localStorage.getItem('secretary_daily_review_guided_seen')).toBe('true');
   });
 
-  it('localizes btn-dr-guide text and tooltip in localizeUI()', () => {
-    DailyReviewController.localizeUI();
-
+  it('localizes guide button via React i18n and updates Step 5 headings and placeholders in localizeUI()', () => {
     const guideBtn = document.getElementById('btn-dr-guide');
     expect(guideBtn).not.toBeNull();
     expect(guideBtn.getAttribute('title')).toBe('Interaktiven Leitfaden für den Tagesrückblick starten');
@@ -176,17 +208,21 @@ describe('Daily Review Guide Tour and UI Localization', () => {
     const guideText = document.getElementById('btn-dr-guide-text');
     expect(guideText).not.toBeNull();
     expect(guideText.textContent).toBe('Leitfaden');
+
+    DailyReviewController.localizeUI();
+    expect(document.getElementById('dr-step5-title').textContent).toBe('Tageszusammenfassung');
+    expect(document.getElementById('dr-step5-desc').textContent).toBe('Zusammenfassung schreiben.');
+    expect(document.getElementById('dr-ai-summary-title').placeholder).toBe('Notiztitel...');
+    expect(document.getElementById('dr-ai-summary-content').getAttribute('data-placeholder')).toBe('Inhalt...');
   });
 
   it('verifies planner-header-reviewed CSS rules for unfilled unreviewed and filled green reviewed states', () => {
     const css = fs.readFileSync(path.resolve(__dirname, '../../css/app-planner.css'), 'utf8');
 
-    // Unreviewed rule: transparent background, dashed border
     expect(css).toContain('.planner-header-cell.reviewable:not(.reviewed) .planner-header-reviewed');
     expect(css).toContain('border: 1.5px dashed');
     expect(css).toContain('background: transparent');
 
-    // Reviewed rule: filled var(--color-low)
     expect(css).toContain('.planner-header-cell.reviewed .planner-header-reviewed');
     expect(css).toContain('background: var(--color-low)');
   });
@@ -200,18 +236,9 @@ describe('OOO Auto-Review & Wizard Prevention (app-utils.js & app-dailyreview.js
   let getCoveringOooEvent;
   let isDailyReviewDateReviewed;
   let DailyReviewController;
+  let unmountDailyReview;
 
   beforeEach(() => {
-    document.body.innerHTML = `
-      <div id="daily-review-overlay" style="display:none;"></div>
-      <div id="dr-target-date-wrap">
-        <input id="dr-target-date" value="2026-09-04" />
-      </div>
-      <div id="dr-review-date-wrap">
-        <input id="dr-review-date" value="2026-09-04" />
-      </div>
-    `;
-
     global.toast = vi.fn();
     global.switchTab = vi.fn();
     global.t = (key, params) => {
@@ -231,7 +258,12 @@ describe('OOO Auto-Review & Wizard Prevention (app-utils.js & app-dailyreview.js
     global.manifest = [];
     global.plannerEvents = [];
 
-    // Load app-utils.js
+    const mounted = mountDailyReviewForTest();
+    unmountDailyReview = mounted.unmount;
+
+    const dateInput = document.getElementById('dr-target-date');
+    dateInput.value = '2026-09-04';
+
     const utilsCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-utils.js'), 'utf8');
     const utilsRunner = new Function(`
       ${utilsCode}
@@ -246,13 +278,28 @@ describe('OOO Auto-Review & Wizard Prevention (app-utils.js & app-dailyreview.js
     global.getCoveringOooEvent = getCoveringOooEvent;
     global.isDailyReviewDateReviewed = isDailyReviewDateReviewed;
 
-    // Load DailyReviewController
     const drCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-dailyreview.js'), 'utf8');
     const drRunner = new Function(`
       ${drCode}
       return DailyReviewController;
     `);
     DailyReviewController = drRunner();
+  });
+
+  afterEach(() => {
+    unmountDailyReview?.();
+    unmountDailyReview = null;
+    vi.restoreAllMocks();
+    delete global.toast;
+    delete global.switchTab;
+    delete global.t;
+    delete global.formatLocalDateValue;
+    delete global.settings;
+    delete global.manifest;
+    delete global.plannerEvents;
+    delete global.isDateCoveredByOoo;
+    delete global.getCoveringOooEvent;
+    delete global.isDailyReviewDateReviewed;
   });
 
   describe('isDateCoveredByOoo & getCoveringOooEvent', () => {
@@ -299,7 +346,6 @@ describe('OOO Auto-Review & Wizard Prevention (app-utils.js & app-dailyreview.js
       global.plannerEvents = [
         { id: 'ooo-1', type: 'ooo', allDay: true, date: '2026-09-04', endDate: '2026-09-04', title: 'Off' }
       ];
-      // Even if manifest has unreviewed notes or is empty, OOO is automatically reviewed
       expect(isDailyReviewDateReviewed('2026-09-04')).toBe(true);
       expect(isDailyReviewDateReviewed('2026-09-05')).toBe(false);
     });
@@ -314,7 +360,7 @@ describe('OOO Auto-Review & Wizard Prevention (app-utils.js & app-dailyreview.js
       await DailyReviewController.start('2026-09-04');
 
       expect(global.toast).toHaveBeenCalledWith(
-        expect.stringContaining('Holiday: This day is marked as Out of Office and is already automatically reviewed.')
+        'Holiday: This day is marked as Out of Office and is already automatically reviewed.'
       );
       expect(global.switchTab).not.toHaveBeenCalled();
       expect(DailyReviewController.currentStep).toBe(0);
@@ -329,7 +375,7 @@ describe('OOO Auto-Review & Wizard Prevention (app-utils.js & app-dailyreview.js
       await DailyReviewController.startForSelectedDate();
 
       expect(global.toast).toHaveBeenCalledWith(
-        expect.stringContaining('Congé: This day is marked as Out of Office and is already automatically reviewed.')
+        'Congé: This day is marked as Out of Office and is already automatically reviewed.'
       );
       expect(DailyReviewController.loadStep).not.toHaveBeenCalled();
     });
@@ -344,24 +390,10 @@ describe('Daily Review Final Agent - Task Deduplication and Updates', () => {
   let mockLLMService;
   let mockStorageAPI;
   let mockTaskGraphEngine;
+  let unmountDailyReview;
+  let act;
 
   beforeEach(() => {
-    document.body.innerHTML = `
-      <div id="daily-review-overlay" style="display:none;">
-        <div id="dr-ai-loading" style="display:none;">
-          <div id="dr-ai-loading-details"></div>
-        </div>
-        <div id="dr-ai-editor">
-          <div id="dr-ai-summary-content"></div>
-          <div id="dr-ai-suggestions-list"></div>
-        </div>
-        <div id="edit-textarea"></div>
-        <div id="dr-step5-tab-note"></div>
-        <div id="dr-step5-tab-list"></div>
-        <div id="dr-step5-tab-workstreams"></div>
-      </div>
-    `;
-
     global.t = (key) => key;
     global.toast = vi.fn();
     global.mdToPreviewHTML = (md) => `<p>${md}</p>`;
@@ -380,6 +412,10 @@ describe('Daily Review Final Agent - Task Deduplication and Updates', () => {
     global.parseLocalDateValue = (s) => new Date(s);
     global.parseNoteHTML = (h) => ({ mainHTML: h });
     global.plannerEvents = [];
+
+    const mounted = mountDailyReviewForTest({ withNoteEditor: true });
+    act = mounted.act;
+    unmountDailyReview = mounted.unmount;
 
     global.todosManifest = [
       {
@@ -406,7 +442,6 @@ describe('Daily Review Final Agent - Task Deduplication and Updates', () => {
 
     mockTaskGraphEngine = {
       validateNoCircularDependency: vi.fn((targetId, candidatePrereqId) => {
-        // Mock cycle if candidate is todo-existing-2 and target is todo-existing-1
         if (targetId === 'todo-existing-1' && candidatePrereqId === 'todo-existing-2') {
           return { valid: false, reason: 'Circular dependency detected' };
         }
@@ -448,6 +483,35 @@ describe('Daily Review Final Agent - Task Deduplication and Updates', () => {
     ];
   });
 
+  afterEach(() => {
+    unmountDailyReview?.();
+    unmountDailyReview = null;
+    vi.restoreAllMocks();
+    delete global.t;
+    delete global.toast;
+    delete global.mdToPreviewHTML;
+    delete global.escH;
+    delete global.escA;
+    delete global.jq;
+    delete global.settings;
+    delete global.getAppLanguage;
+    delete global.getAppLocale;
+    delete global.saveManifest;
+    delete global.saveTodosManifest;
+    delete global.refreshTodoViews;
+    delete global.notifyDailyReviewNoteChanged;
+    delete global.normalizeLanguageCode;
+    delete global.formatLocalDateValue;
+    delete global.parseLocalDateValue;
+    delete global.parseNoteHTML;
+    delete global.plannerEvents;
+    delete global.todosManifest;
+    delete global.manifest;
+    delete global.TaskGraphEngine;
+    delete global.StorageAPI;
+    delete global.LLMService;
+  });
+
   it('includes existing active tasks in the user prompt for deduplication and update context', async () => {
     mockLLMService.chat.mockResolvedValueOnce({
       parsed: {
@@ -460,9 +524,11 @@ describe('Daily Review Final Agent - Task Deduplication and Updates', () => {
       }
     });
 
-    await DailyReviewController.generateAISummary();
+    await act(async () => {
+      await DailyReviewController.generateAISummary();
+    });
 
-    expect(mockLLMService.chat).toHaveBeenCalled();
+    expect(mockLLMService.chat).toHaveBeenCalledTimes(1);
     const chatCall = mockLLMService.chat.mock.calls[0];
     const userPrompt = chatCall[0][1].content;
 
@@ -484,7 +550,9 @@ describe('Daily Review Final Agent - Task Deduplication and Updates', () => {
       }
     });
 
-    await DailyReviewController.generateAISummary();
+    await act(async () => {
+      await DailyReviewController.generateAISummary();
+    });
 
     expect(DailyReviewController.currentSuggestions.length).toBe(1);
     const s = DailyReviewController.currentSuggestions[0];
@@ -509,7 +577,9 @@ describe('Daily Review Final Agent - Task Deduplication and Updates', () => {
       }
     });
 
-    await DailyReviewController.generateAISummary();
+    await act(async () => {
+      await DailyReviewController.generateAISummary();
+    });
 
     expect(DailyReviewController.currentSuggestions.length).toBe(1);
     const s = DailyReviewController.currentSuggestions[0];
@@ -519,7 +589,7 @@ describe('Daily Review Final Agent - Task Deduplication and Updates', () => {
     expect(s.priority).toBe('High');
   });
 
-  it('renders suggestion cards with Update Task badge, dependencies, and Update button', () => {
+  it('renders React suggestion cards with Update Task badge, dependencies, and Update button', () => {
     DailyReviewController.currentSuggestions = [
       {
         title: 'Fix production database latency',
@@ -532,13 +602,18 @@ describe('Daily Review Final Agent - Task Deduplication and Updates', () => {
       }
     ];
 
-    DailyReviewController.renderAISuggestionsList();
+    act(() => {
+      DailyReviewController.renderAISuggestionsList();
+    });
 
     const container = document.getElementById('dr-ai-suggestions-list');
-    expect(container.innerHTML).toContain('dailyreview.updateTask');
-    expect(container.innerHTML).toContain('dailyreview.dependsOnLabel');
-    expect(container.innerHTML).toContain('todo-existing-3');
-    expect(container.innerHTML).toContain('dailyreview.updateTaskBtn');
+    const card = document.getElementById('dr-ai-suggestion-card-0');
+    expect(card).not.toBeNull();
+    expect(card.classList.contains('is-update')).toBe(true);
+    expect(container.textContent).toContain('Update Task');
+    expect(container.textContent).toContain('Depends on:');
+    expect(container.textContent).toContain('todo-existing-3');
+    expect(document.getElementById('btn-dr-ai-todo-0').textContent).toBe('Update Task');
   });
 
   it('updates existing task priority and quadrant, appends non-circular dependency, and dispatches note changed event', async () => {
@@ -559,14 +634,16 @@ describe('Daily Review Final Agent - Task Deduplication and Updates', () => {
     expect(targetTodo.eisenhowerQuadrant).toBe('Q4');
     expect(targetTodo.depends_on).toEqual([]);
 
-    await DailyReviewController.createTodoFromSuggestion(0);
+    await act(async () => {
+      await DailyReviewController.createTodoFromSuggestion(0);
+    });
 
     expect(targetTodo.priority).toBe('High');
     expect(targetTodo.eisenhowerQuadrant).toBe('Q1');
     expect(targetTodo.depends_on).toContain('todo-existing-3');
-    expect(global.todosManifest.length).toBe(2); // No duplicate created
-    expect(global.saveTodosManifest).toHaveBeenCalled();
-    expect(global.refreshTodoViews).toHaveBeenCalled();
+    expect(global.todosManifest.length).toBe(2);
+    expect(global.saveTodosManifest).toHaveBeenCalledTimes(1);
+    expect(global.refreshTodoViews).toHaveBeenCalledTimes(1);
     expect(global.notifyDailyReviewNoteChanged).toHaveBeenCalledWith(
       'notes/daily-summary-2026-09-02.html',
       expect.objectContaining({ todoId: 'todo-existing-1', date: '2026-09-02' })
@@ -581,13 +658,15 @@ describe('Daily Review Final Agent - Task Deduplication and Updates', () => {
         priority: 'High',
         isUpdate: true,
         targetTodoId: 'todo-existing-1',
-        dependsOn: 'todo-existing-2', // will cause cycle according to mock
+        dependsOn: 'todo-existing-2',
         reason: 'circular attempt'
       }
     ];
 
     const targetTodo = global.todosManifest.find(t => t.id === 'todo-existing-1');
-    await DailyReviewController.createTodoFromSuggestion(0);
+    await act(async () => {
+      await DailyReviewController.createTodoFromSuggestion(0);
+    });
 
     expect(mockTaskGraphEngine.validateNoCircularDependency).toHaveBeenCalledWith('todo-existing-1', 'todo-existing-2');
     expect(targetTodo.depends_on).not.toContain('todo-existing-2');

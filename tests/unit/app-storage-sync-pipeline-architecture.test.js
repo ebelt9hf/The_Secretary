@@ -1,15 +1,46 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { renderHook, act } from '@testing-library/react';
+import { eventBus, installGlobalEventBus } from '../../src/services/eventBus';
+import { initEventBusSubscriptions } from '../../src/services/eventBusSubscriptions';
+import { resetToastStore, useToastState } from '../../src/store/toastStore';
+import { resetAppChromeStore, useCloudSyncUiState } from '../../src/store/appChromeStore';
 
 // Load app-idb.js and app-storage.js
 import '../../js/app-idb.js';
 import '../../js/app-storage.js';
 
 describe('Two-Tier Storage Pipeline Architecture (RAM + IndexedDB -> Connector)', () => {
+  let cleanupBusSubs = null;
+  let prevAlert;
+
   beforeEach(() => {
+    prevAlert = globalThis.alert;
     vi.restoreAllMocks();
+    eventBus.clear();
+    resetToastStore();
+    resetAppChromeStore();
+    installGlobalEventBus();
     StorageAPI.clearNoteCache();
     StorageAPI.setStorageEngine('filesystem');
     StorageAPI.setConnectorStatus('synced', null);
+  });
+
+  afterEach(() => {
+    if (cleanupBusSubs) {
+      cleanupBusSubs();
+      cleanupBusSubs = null;
+    }
+    eventBus.clear();
+    resetToastStore();
+    resetAppChromeStore();
+    delete window.updateCloudSyncUI;
+    if (prevAlert === undefined) {
+      delete globalThis.alert;
+    } else {
+      globalThis.alert = prevAlert;
+    }
+    vi.restoreAllMocks();
+    installGlobalEventBus();
   });
 
   describe('Tier 1 Local Persistence (RAM + IndexedDB First)', () => {
@@ -436,6 +467,89 @@ describe('Two-Tier Storage Pipeline Architecture (RAM + IndexedDB -> Connector)'
       expect(StorageAPI._syncRetryTimer).toBeNull();
 
       vi.useRealTimers();
+    });
+  });
+
+  describe('Domain EventBus Emissions (Slice 3.2a)', () => {
+    /**
+     * 1. Protected Behavior: StorageAPI.setConnectorStatus emits `sync:status` with current connector status and updates appChromeStore when subscribed.
+     * 2. Regression Target: Direct `window.updateCloudSyncUI` coupling or stale connector status in React chrome store.
+     * 3. Coverage Overlap / Redundancy: None; verifies StorageAPI -> eventBus -> appChromeStore flow.
+     * 4. Production Code Footprint: None; tests authentic StorageAPI.setConnectorStatus and initEventBusSubscriptions().
+     */
+    it('emits sync:status on setConnectorStatus and routes into appChromeStore via initEventBusSubscriptions', () => {
+      cleanupBusSubs = initEventBusSubscriptions();
+      const { result } = renderHook(() => useCloudSyncUiState());
+      const emitted = [];
+      const unsub = eventBus.on('sync:status', (payload) => emitted.push(payload));
+
+      const errInfo = { type: 'permission', message: 'Access revoked', engine: 'filesystem' };
+      act(() => {
+        StorageAPI.setConnectorStatus('error', errInfo);
+      });
+      unsub();
+
+      expect(emitted).toHaveLength(1);
+      expect(emitted[0].source).toBe('storage');
+      expect(emitted[0].status).toMatchObject({
+        engine: 'filesystem',
+        status: 'error',
+        error: errInfo
+      });
+      expect(result.current).toMatchObject({
+        engine: 'filesystem',
+        status: 'error',
+        error: errInfo
+      });
+    });
+
+    /**
+     * 1. Protected Behavior: StorageAPI.notifyCriticalLocalFailure and notifyConnectorError emit typed `app:toast` events instead of calling `window.toast`.
+     * 2. Regression Target: Dropping error notifications or calling `alert()` when eventBus is active.
+     * 3. Coverage Overlap / Redundancy: None; verifies StorageAPI error notification -> eventBus -> toastStore flow.
+     * 4. Production Code Footprint: None; exercises authentic notification methods with an `alert` stub cleaned up in `afterEach`.
+     */
+    it('emits app:toast for notifyCriticalLocalFailure and notifyConnectorError and updates toastStore', () => {
+      cleanupBusSubs = initEventBusSubscriptions();
+      const { result } = renderHook(() => useToastState());
+      const alertMock = vi.fn();
+      globalThis.alert = alertMock;
+      const emitted = [];
+      const unsub = eventBus.on('app:toast', (payload) => emitted.push(payload));
+
+      act(() => {
+        StorageAPI.notifyCriticalLocalFailure(new Error('IDB Quota'), 'note', 'n-1');
+      });
+      expect(alertMock).not.toHaveBeenCalled();
+      expect(emitted[0]).toEqual({
+        message: 'CRITICAL STORAGE ERROR: Browser local storage (IndexedDB) failed. Your changes cannot be preserved locally and will be lost!',
+        type: 'error',
+        duration: 12000
+      });
+      expect(result.current.visible).toBe(true);
+      expect(result.current.isError).toBe(true);
+
+      act(() => {
+        StorageAPI.notifyConnectorError({ type: 'network' });
+      });
+      expect(emitted[1]).toEqual({
+        message: 'Network Offline: Changes are safely stored locally in IndexedDB and will sync when online.',
+        type: 'info',
+        duration: 8000
+      });
+      expect(result.current.isError).toBe(false);
+
+      act(() => {
+        StorageAPI.notifyConnectorError({ type: 'permission' });
+      });
+      expect(emitted[2]).toEqual({
+        message: 'Disk Permission Issue: Folder access was denied or expired. Click the sync icon to re-grant permission.',
+        type: 'error',
+        duration: 8000
+      });
+      expect(result.current.isError).toBe(true);
+
+      unsub();
     });
   });
 });

@@ -1,3 +1,5 @@
+import type { eventBus } from '../services/eventBus';
+
 export interface StateBusApi {
   on: (topic: string, cb: (payload?: unknown, topic?: string) => void) => () => void;
   emit: (topic: string, payload?: unknown) => void;
@@ -266,6 +268,7 @@ export interface FocusPipBridgeApi {
   renderFocusPipHud: (taskLabel?: string) => void;
   toggleFocusPipTimer: () => void;
   closeFocusPipWindow: () => void;
+  triggerCelebration?: () => void;
 }
 
 export interface FilterBarSnapshot {
@@ -306,12 +309,101 @@ export interface OmnibarResultItem {
   type?: string;
 }
 
+export type OmnibarThemeClass =
+  | ''
+  | 'theme-decision'
+  | 'theme-todo'
+  | 'theme-block'
+  | 'theme-note'
+  | 'theme-call';
+
+export interface OmnibarShellState {
+  isOpen: boolean;
+  isClosing: boolean;
+  segmentedMode: boolean;
+  wide: boolean;
+  theme: OmnibarThemeClass;
+  urgency: string | null;
+  placeholder: string;
+}
+
+export interface OmnibarGhostState {
+  prefix: string;
+  suffix: string;
+}
+
+export interface OmnibarParamBadge {
+  label: string;
+  title: string;
+  isActive: boolean;
+  isFilled: boolean;
+}
+
+export interface OmnibarSectionOption {
+  id: string;
+  label: string;
+  meta?: string;
+  icon?: string;
+}
+
+export interface OmnibarSectionDef {
+  type: string;
+  label: string;
+  value: string;
+  displayValue?: string;
+  placeholder?: string;
+  icon?: string;
+  badgeClass?: string;
+  isSelective: boolean;
+  options?: OmnibarSectionOption[];
+}
+
+export interface OmnibarSegmentedBarState {
+  visible: boolean;
+  sections: OmnibarSectionDef[];
+  activeSectionIndex: number;
+  comboOpen: boolean;
+  comboSectionIndex: number;
+  comboSelectedIndex: number;
+  date: string;
+  time: string;
+  calYear: number;
+  calMonth: number;
+}
+
+export interface OmnibarPreviewTag {
+  icon?: string;
+  label: string;
+}
+
+export interface OmnibarPreviewCard {
+  typeIcon: string;
+  typeLabel: string;
+  urgencyBadge?: {
+    className: string;
+    text: string;
+  };
+  headerTag?: {
+    icon?: string;
+    label: string;
+  };
+  title: string;
+  metaTags?: OmnibarPreviewTag[];
+  metaTexts?: string[];
+  enterHint: string;
+}
+
 export interface OmnibarBridgeApi {
+  syncShell: (patch: Partial<OmnibarShellState>) => void;
   renderResults: (query: string, results: OmnibarResultItem[], selectedIndex: number) => void;
-  renderPreviewHtml: (html: string) => void;
+  renderPreviewCard: (card: OmnibarPreviewCard) => void;
   hideResults: () => void;
   renderTypeMenu: (types: OmnibarTypeItem[], selectedType: string) => void;
   setTypeMenuOpen: (isOpen: boolean) => void;
+  setGhost: (ghost: OmnibarGhostState | null) => void;
+  setParamBadges: (badges: OmnibarParamBadge[]) => void;
+  setSegmentedBar: (segmented: OmnibarSegmentedBarState) => void;
+  setSegmentedText: (value: string) => void;
 }
 
 export type PrefsTabId = 'general' | 'appearance' | 'schedule' | 'ai' | 'sync' | 'system';
@@ -333,10 +425,85 @@ export interface AiConnectionTestState {
   errorDetails?: string;
 }
 
+export interface AppVersionBannerStatus {
+  status: 'up_to_date' | 'unknown' | 'declined' | 'deprecated' | 'update_available' | string;
+  currentVersion?: string;
+  minVersion?: string;
+  latestVersion?: string;
+  downloadUrl?: string;
+}
+
+export interface CloudSyncLinkedProvider {
+  providerId: string;
+}
+
+export interface CloudSyncUserSnapshot {
+  uid?: string | null;
+  email?: string | null;
+  isAnonymous?: boolean;
+  linkedProviders?: CloudSyncLinkedProvider[];
+}
+
+export interface CloudSyncUiSnapshot {
+  engine: 'filesystem' | 'firebase' | string;
+  status: string;
+  error?: { type?: string; message?: string } | null;
+  folderName: string;
+  syncCode: string | null;
+  notesCount: number;
+  todosCount: number;
+  plannerCount: number;
+  vaultUnlocked: boolean;
+  passphraseValue?: string | null;
+  passphrasePlaceholder?: string;
+  user: CloudSyncUserSnapshot | null;
+  username?: string;
+  activePrefsTab?: PrefsTabId | string;
+}
+
+export interface AppChromeBridgeApi {
+  setVersionBanner: (status: AppVersionBannerStatus | null) => void;
+  dismissVersionBanner: () => void;
+  setBrowserCompatVisible: (visible: boolean) => void;
+  syncCloudSyncUi: (snapshot: CloudSyncUiSnapshot | null) => void;
+  patchCloudPassphrase: (passphraseValue: string | null, passphrasePlaceholder?: string) => void;
+}
+
+export interface PrefsAiProviderItem {
+  id: string;
+  name: string;
+  tag: string;
+  descKey?: string;
+  linkUrl?: string;
+  endpoint?: string;
+  model?: string;
+  apiKey?: string;
+  icon?: string;
+}
+
+export interface CalendarFeedViewItem {
+  id: string;
+  name: string;
+  enabled: boolean;
+  lastSynced?: string | number | null;
+  eventCount?: number;
+  lastError?: string | null;
+}
+
+export type CalendarGuideTabId = 'outlook' | 'google' | 'apple';
+
+export interface PrefsScheduleBridgeApi {
+  syncCalendarFeeds: (feeds: CalendarFeedViewItem[], pendingProposalsCount?: number) => void;
+  setGuideOpen: (isOpen: boolean) => void;
+  setGuideTab: (tab: CalendarGuideTabId) => void;
+}
+
 export interface PrefsAiBridgeApi {
   setTestState: (next: AiConnectionTestState) => void;
   setDiscoveredModels: (models: string[] | null) => void;
   clearDiscoveredModels: () => void;
+  setProviders: (providers: PrefsAiProviderItem[], selectedProvider: string) => void;
+  setSelectedProvider: (selectedProvider: string) => void;
 }
 
 export interface NotesWorkstreamBarState {
@@ -920,10 +1087,233 @@ export interface WorkstreamScratchpadModalState {
   onSave: (finalHtml: string) => Promise<void> | void;
 }
 
-export interface CollabDynamicModalState {
+export interface WorkstreamTagRuleValue {
+  group: string;
+  major: string;
+  topic: string;
+}
+
+export interface WorkstreamTagSuggestionOption {
+  tag: string;
+  isCoOccurring?: boolean;
+}
+
+export interface WorkstreamHierarchyNotice {
+  type: 'part_of' | 'contains' | 'matches';
+  msg: string;
+}
+
+export interface WorkstreamMatchedNoteItem {
+  path?: string;
+  title: string;
+  date?: string;
+  summaryText?: string;
+  groupTag?: string;
+  majorTag?: string;
+  topicTag?: string;
+}
+
+export interface WorkstreamMatchedDecisionItem {
+  text: string;
+  status: string;
+  groupTag?: string;
+  majorTag?: string;
+  topicTag?: string;
+}
+
+export interface WorkstreamMatchedTaskItem {
+  title: string;
+  dueDate?: string;
+  isDone: boolean;
+  groupTag?: string;
+  majorTag?: string;
+  topicTag?: string;
+}
+
+export interface CreateWorkstreamEvaluation {
+  hierarchy: WorkstreamHierarchyNotice | null;
+  matchingNotes: WorkstreamMatchedNoteItem[];
+  totalMatchedNotes: number;
+}
+
+export interface CreateWorkstreamModalState {
+  initialTopicName: string;
+  initialPrompt: string;
+  initialTags: WorkstreamTagRuleValue;
+  getKnownTags: (
+    type: 'group' | 'major' | 'topic',
+    query: string,
+    context: WorkstreamTagRuleValue,
+  ) => WorkstreamTagSuggestionOption[];
+  evaluateSelection: (
+    tags: WorkstreamTagRuleValue,
+    topicName: string,
+  ) => CreateWorkstreamEvaluation;
+  onOpenNote?: (path: string) => void;
+  onCreateEmpty: (params: {
+    name: string;
+    prompt: string;
+    tags: WorkstreamTagRuleValue;
+  }) => Promise<'close' | 'focus-name' | 'stay'> | 'close' | 'focus-name' | 'stay';
+  onCreateAndSynthesize: (params: {
+    name: string;
+    prompt: string;
+    tags: WorkstreamTagRuleValue;
+  }) => Promise<'close' | 'focus-name' | 'stay'> | 'close' | 'focus-name' | 'stay';
+}
+
+export interface AssignTagGroupEvaluation {
+  isAllEmpty: boolean;
+  isWildcardAll: boolean;
+  hierarchy: WorkstreamHierarchyNotice | null;
+  notesCount: number;
+  decisionsCount: number;
+  tasksCount: number;
+  totalCovered: number;
+  previewNotes: WorkstreamMatchedNoteItem[];
+  previewDecisions: WorkstreamMatchedDecisionItem[];
+  previewTasks: WorkstreamMatchedTaskItem[];
+}
+
+export interface AssignTagGroupModalState {
+  topicName: string;
+  isEditMode: boolean;
+  initialTags: WorkstreamTagRuleValue;
+  getKnownTags: (
+    type: 'group' | 'major' | 'topic',
+    query: string,
+    context: WorkstreamTagRuleValue,
+  ) => WorkstreamTagSuggestionOption[];
+  evaluateSelection: (tags: WorkstreamTagRuleValue) => AssignTagGroupEvaluation;
+  onOpenNote?: (path: string) => void;
+  onSave: (tags: WorkstreamTagRuleValue) => Promise<boolean> | boolean;
+  onDelete?: () => Promise<boolean> | boolean;
+}
+
+export interface WorkstreamSynthesisQuestionOption {
   id: string;
-  innerHtml: string;
-  onCleanup?: () => void;
+  label: string;
+  selectedByDefault?: boolean;
+}
+
+export interface WorkstreamSynthesisQuestion {
+  id: string;
+  question: string;
+  multiSelect?: boolean;
+  options: WorkstreamSynthesisQuestionOption[];
+}
+
+export interface WorkstreamSynthesisConsoleEntry {
+  id: string;
+  timestamp: string;
+  text: string;
+  type: 'info' | 'active' | 'thinking' | 'success' | 'error';
+}
+
+export interface WorkstreamSynthesisModalState {
+  topicName: string;
+  step: 1 | 2 | 3 | 4;
+  progressPercent: number;
+  progressStageLabel: string;
+  consoleLogs: WorkstreamSynthesisConsoleEntry[];
+  hasExistingMemory: boolean;
+  isQuestionsFromAi: boolean;
+  scopingQuestions: WorkstreamSynthesisQuestion[];
+  initialPrompt: string;
+  metrics?: {
+    keyFactsCount: number;
+    milestonesCount: number;
+    decisionsCount: number;
+    linkedNotesCount: number;
+  } | null;
+  errorMessage?: string | null;
+  onSynthesize: (params: {
+    focusDimensions: string[];
+    userInstructions: string;
+    selectedMode: 'incremental' | 'reset';
+    quick: boolean;
+  }) => Promise<void> | void;
+  onRetry?: () => Promise<void> | void;
+  onViewWorkstream?: () => void;
+}
+
+export interface MeetingPrepBriefingData {
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  participants: string[];
+  objective: string;
+  talkingPoints: string[];
+  decisionsToValidate: string[];
+  criticalTasksOrRisks: string[];
+}
+
+export interface MeetingPrepBriefingModalState {
+  status: 'loading' | 'ready' | 'error';
+  errorMessage?: string;
+  briefing: MeetingPrepBriefingData | null;
+  onCopyAgenda: (briefing: MeetingPrepBriefingData) => void;
+  onInjectPlannerDesc: (briefing: MeetingPrepBriefingData) => Promise<void> | void;
+  onInjectPrepNote: (briefing: MeetingPrepBriefingData) => Promise<void> | void;
+}
+
+export interface ScheduleMeetingExistingEvent {
+  id: string;
+  title: string;
+  startTime: string;
+  endTime: string;
+}
+
+export interface ScheduleMeetingModalState {
+  topicName: string;
+  todayStr: string;
+  tomorrowStr: string;
+  initialTitle: string;
+  initialDate: string;
+  initialStartMins: number;
+  initialDurationMins: number;
+  initialParticipants: string;
+  initialAgenda: string;
+  getDayEvents: (dateStr: string) => ScheduleMeetingExistingEvent[];
+  formatDisplayDate: (dateStr: string) => string;
+  onConfirm: (params: {
+    title: string;
+    dateStr: string;
+    startTime: string;
+    durationMins: number;
+    hasPrep: boolean;
+    prepDurationMins: number;
+    participantsRaw: string;
+    agendaRaw: string;
+  }) => Promise<void> | void;
+}
+
+export interface PostMeetingSyncTaskItem {
+  title: string;
+  assignee?: string;
+  dueDate?: string;
+}
+
+export interface PostMeetingSyncData {
+  meetingTitle: string;
+  linkedNotes: Array<{ title: string; path?: string }>;
+  resolvedThreads: string[];
+  validatedDecisions: string[];
+  newFacts: string[];
+  newTasks: PostMeetingSyncTaskItem[];
+}
+
+export interface PostMeetingSyncModalState {
+  status: 'loading' | 'ready' | 'error';
+  errorMessage?: string;
+  data: PostMeetingSyncData | null;
+  onApply: (selected: {
+    resolvedThreadIndices: number[];
+    validatedDecisionIndices: number[];
+    newFactIndices: number[];
+    newTaskIndices: number[];
+  }) => Promise<void> | void;
 }
 
 export type BoardContextMenuIcon =
@@ -1037,8 +1427,25 @@ export interface CollabOverlaysBridgeApi {
   closeAssociateNoteModal: () => void;
   openScratchpadModal: (state: WorkstreamScratchpadModalState) => void;
   closeScratchpadModal: () => void;
-  openDynamicModal: (state: CollabDynamicModalState) => HTMLElement | null;
-  closeDynamicModal: (id?: string) => void;
+  openCreateWorkstreamModal: (state: CreateWorkstreamModalState) => void;
+  closeCreateWorkstreamModal: () => void;
+  openAssignTagGroupModal: (state: AssignTagGroupModalState) => void;
+  closeAssignTagGroupModal: () => void;
+  openWorkstreamSynthesisModal: (state: WorkstreamSynthesisModalState) => void;
+  updateWorkstreamSynthesisModal: (
+    updater:
+      | Partial<WorkstreamSynthesisModalState>
+      | ((prev: WorkstreamSynthesisModalState) => WorkstreamSynthesisModalState),
+  ) => void;
+  closeWorkstreamSynthesisModal: () => void;
+  openMeetingPrepBriefingModal: (state: MeetingPrepBriefingModalState) => void;
+  updateMeetingPrepBriefingModal: (next: Partial<MeetingPrepBriefingModalState>) => void;
+  closeMeetingPrepBriefingModal: () => void;
+  openScheduleMeetingModal: (state: ScheduleMeetingModalState) => void;
+  closeScheduleMeetingModal: () => void;
+  openPostMeetingSyncModal: (state: PostMeetingSyncModalState) => void;
+  updatePostMeetingSyncModal: (next: Partial<PostMeetingSyncModalState>) => void;
+  closePostMeetingSyncModal: () => void;
 }
 
 export type DailyReviewNextMode = 'next' | 'confirmNext' | 'commit' | 'syncing' | 'waiting' | 'closing';
@@ -1301,6 +1708,143 @@ export interface NotesBoardLanesCallbacks {
   onCardPlannerClick: (e: React.MouseEvent, card: NotesBoardCardData) => void;
 }
 
+export interface NotesBoardMapDayData {
+  dateStr: string;
+  label: string;
+  isToday: boolean;
+  isFuture: boolean;
+  futureIntensity: number;
+  notesCount: number;
+  dailySummaryPath?: string;
+  cards: Array<{ timeLabel: string; card: NotesBoardCardData }>;
+}
+
+export interface NotesBoardMapMilestoneData {
+  key: string;
+  label: string;
+  isFuture: boolean;
+  futureIntensity: number;
+  notesCount: number;
+  days: NotesBoardMapDayData[];
+}
+
+export interface NotesBoardMapCallbacks extends NotesBoardLanesCallbacks {
+  onReviewNode: (nodeType: 'milestone' | 'group' | 'major' | 'topic', value: string) => void;
+  onLoadMoreMilestones: () => void;
+  onOpenDailySummary: (path: string) => void;
+}
+
+export interface NotesBoardTreeTopicData {
+  topicName: string;
+  isUntagged: boolean;
+  notesCount: number;
+  cards: NotesBoardCardData[];
+}
+
+export interface NotesBoardTreeMajorData {
+  majorName: string;
+  isUntagged: boolean;
+  notesCount: number;
+  topics: NotesBoardTreeTopicData[];
+}
+
+export interface NotesBoardTreeGroupData {
+  groupName: string;
+  isUntagged: boolean;
+  colorText: string;
+  borderAlphaColor: string;
+  headerBorderAlphaColor: string;
+  notesCount: number;
+  majors: NotesBoardTreeMajorData[];
+}
+
+export interface NotesBoardTreeCallbacks extends NotesBoardLanesCallbacks {
+  onReviewNode: (nodeType: 'group' | 'major' | 'topic', value: string) => void;
+}
+
+export interface NotesBoardReaderNoteItem {
+  path: string;
+  title: string;
+  date?: string;
+  isDaily: boolean;
+}
+
+export interface FocusLaneNoteCardData {
+  path: string;
+  title: string;
+  date: string;
+  previewDomId: string;
+  isCollapsed: boolean;
+  tags: Array<{
+    label: string;
+    kind: 'group' | 'major' | 'topic';
+    bg?: string;
+    text?: string;
+  }>;
+  plannerBlocks: Array<{
+    type: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    isPrep: boolean;
+    isSeries: boolean;
+  }>;
+}
+
+export interface FocusLaneTreeTopicNode {
+  name: string;
+  isOpen: boolean;
+  notes: Array<{ path: string; title: string; date: string; checked: boolean }>;
+}
+
+export interface FocusLaneTreeMajorNode {
+  name: string;
+  isOpen: boolean;
+  notesCount: number;
+  topics: FocusLaneTreeTopicNode[];
+}
+
+export interface FocusLaneTreeGroupNode {
+  name: string;
+  isOpen: boolean;
+  notesCount: number;
+  majors: FocusLaneTreeMajorNode[];
+}
+
+export interface FocusLaneViewState {
+  kind: 'focus';
+  laneVal: string;
+  laneTitle: string;
+  totalNotesCount: number;
+  isFullScreen: boolean;
+  sidePaneMode: 'notes' | 'tags' | null;
+  notesTreeEnabled: boolean;
+  flatNotes: Array<{ path: string; title: string; date: string; checked: boolean }>;
+  treeGroups: FocusLaneTreeGroupNode[];
+  tagBank: {
+    groups: string[];
+    majors: string[];
+    topics: string[];
+  };
+  visibleCards: FocusLaneNoteCardData[];
+  callbacks: {
+    onBackToBoard: () => void;
+    onToggleNotesList: () => void;
+    onToggleTagsDrawer: () => void;
+    onOpenSidePane: (mode: 'notes' | 'tags') => void;
+    onCloseSidePane: () => void;
+    onOpenPip: () => void;
+    onToggleFullScreen: () => void;
+    onToggleNoteSelection: (path: string) => void;
+    onToggleTreeNode: (nodeType: 'group' | 'major' | 'topic', value: string) => void;
+    onLabelContextMenu: (e: React.MouseEvent, nodeType: 'group' | 'major' | 'topic', value: string) => void;
+    onToggleCardCollapse: (e: React.MouseEvent, path: string) => void;
+    onEditNote: (path: string) => void;
+    onOpenNoteFromBloc: (path: string) => void;
+    onCardContextMenu: (e: React.MouseEvent, path: string) => void;
+  };
+}
+
 export type NotesBoardViewState =
   | {
       kind: 'empty';
@@ -1314,14 +1858,202 @@ export type NotesBoardViewState =
       callbacks: NotesBoardLanesCallbacks;
     }
   | {
-      kind: 'html';
-      viewKind: 'map' | 'tree' | 'reader';
-      html: string;
-    };
+      kind: 'map';
+      hasFutureNotes: boolean;
+      milestones: NotesBoardMapMilestoneData[];
+      remainingMilestones: number;
+      olderMilestone: NotesBoardMapMilestoneData | null;
+      callbacks: NotesBoardMapCallbacks;
+    }
+  | {
+      kind: 'tree';
+      groups: NotesBoardTreeGroupData[];
+      callbacks: NotesBoardTreeCallbacks;
+    }
+  | {
+      kind: 'reader';
+      targetTitle: string;
+      hasFilterTarget: boolean;
+      notes: NotesBoardReaderNoteItem[];
+      onScrollToNote: (idx: number) => void;
+      onEditNote: (path: string) => void;
+      onClearFilter: () => void;
+    }
+  | FocusLaneViewState;
+
+export type TodoQuadrantId = 'Q1' | 'Q2' | 'Q3' | 'Q4';
+
+export interface TodoCardData {
+  id: string;
+  title: string;
+  priority: string;
+  quadrant: TodoQuadrantId;
+  rank?: number | null;
+  isDone: boolean;
+  isWontDo: boolean;
+  isWip: boolean;
+  isHighPriority: boolean;
+  isImportantManager: boolean;
+  hasNextStep: boolean;
+  urgencyClass?: string;
+  badgeKind: 'done' | 'wontdo' | 'wip' | 'high' | 'med' | 'low';
+  badgeText: string;
+  showPriorityBadge: boolean;
+  workstreamName?: string;
+  blockedByNames?: string;
+  checklistText?: string;
+  checklistDone?: boolean;
+  recurrenceFreq?: string;
+  managerBadgeTooltip?: string;
+  workSessionText?: string;
+  meetingTitle?: string;
+  pendingComm?: boolean;
+  directReportOptions?: Array<{ id: string; label: string }>;
+  metaText: string;
+  contextText: string;
+}
+
+export interface TodoScatterDotData {
+  todoId: string;
+  x: number;
+  y: number;
+  quadrant: TodoQuadrantId;
+  color: string;
+  fullTitle: string;
+  displayTitle: string;
+  isHighStar: boolean;
+  isWip: boolean;
+  isWontDo: boolean;
+  isOverdue: boolean;
+  isBlocked: boolean;
+  isCritical: boolean;
+}
+
+export interface TodoScatterClusterData {
+  id: string;
+  cx: number;
+  cy: number;
+  color: string;
+  fanoutRadius: number;
+  items: TodoScatterDotData[];
+  radialPositions: Array<{
+    dot: TodoScatterDotData;
+    offsetX: number;
+    offsetY: number;
+    displayTitle: string;
+  }>;
+}
+
+export interface TodoGanttRowViewData {
+  todoId: string;
+  quadrant: TodoQuadrantId;
+  quadrantColor: string;
+  quadrantActionTitle: string;
+  cleanTitle: string;
+  ownerName: string;
+  askedByName: string;
+  createdDate: string;
+  delegatedDate: string;
+  dueDate: string;
+  isBounded: boolean;
+  isOverdue: boolean;
+  daysDelegated: number;
+  durationDays: number;
+  barLeftPct: number;
+  barWidthPct: number;
+  inlineStatusLeftPct: number;
+  latestUpdateText: string;
+  milestoneFlags: Array<{
+    updateIndex: number;
+    date: string;
+    type: string;
+    text: string;
+    leftPct: number;
+  }>;
+}
+
+export interface TodoCardCallbacks {
+  onOpenTodo: (todoId: string) => void;
+  onToggleTodoStar: (todoId: string) => void;
+  onTodoContextMenu: (e: React.MouseEvent, todoId: string) => void;
+  onConfirmTodoAssignment: (todoId: string) => void;
+  onAssignTodoToDirectReport: (todoId: string, directId: string) => void;
+}
+
+export interface TodosBoardCallbacks extends TodoCardCallbacks {
+  onSearchInput: (query: string) => void;
+  onSelectWorkstreamFilter: (ws: string | null) => void;
+  onToggleCriticalPath: () => void;
+  onToggleShowDone: () => void;
+  onConfirmClearDone: () => void;
+  onOpenNewTodo: (opts?: Record<string, unknown>) => void;
+  onPromoteBlocker: (todoId: string) => void;
+  onOpenQuadrantOverlay: (qKey: TodoQuadrantId) => void;
+  onToggleLane: (laneId: string) => void;
+  onCanvasDoubleClick: (pctX: number, pctY: number) => void;
+  onScatterDotMouseEnter: (e: React.MouseEvent, todoId: string) => void;
+  onScatterDotMouseLeave: (e: React.MouseEvent, todoId: string) => void;
+  onScatterDotContextMenu: (e: React.MouseEvent, todoId: string) => void;
+  onScatterDotKeyDown: (e: React.KeyboardEvent, todoId: string) => void;
+  onClusterMouseEnter: (el: HTMLElement, clusterId: string) => void;
+  onClusterMouseLeave: (el: HTMLElement, clusterId: string) => void;
+  onClusterClick: (e: React.MouseEvent, clusterId: string) => void;
+  onSetGanttScope: (scope: 'delegated' | 'all') => void;
+  onSetGanttTimeScale: (scale: '4w' | '8w' | '12w' | 'fit') => void;
+  onToggleGanttWorkstreamGroup: (wsName: string) => void;
+  onAddQuickTaskToWorkstream: (wsName: string) => void;
+  onToggleTodoDoneFromGantt: (todoId: string) => void;
+  onPushTodoTo1on1: (todoId: string) => void;
+  onOpenQuickUpdate: (todoId: string, e: React.MouseEvent) => void;
+  onSetDelegatedReturnDate: (todoId: string) => void;
+  onScheduleTodoAtDateFromGantt: (todoId: string, dateStr: string) => void;
+  onGanttHoverEnter: (e: React.MouseEvent, todoId: string) => void;
+  onGanttHoverLeave: () => void;
+  onGanttMilestoneHoverEnter: (e: React.MouseEvent, todoId: string, updateIdx: number) => void;
+}
 
 export interface TodosBoardViewState {
-  html: string;
   renderKey: number;
+  searchQuery: string;
+  definedWorkstreams: string[];
+  activeWorkstreamFilter: string | null;
+  showEisenhowerCriticalPath: boolean;
+  showDoneTodos: boolean;
+  priorityInversion: { blockerId: string; taskTitle: string; blockerTitle: string } | null;
+  quadrantCounts: Record<TodoQuadrantId, number>;
+  quadrantMeta: Record<
+    TodoQuadrantId,
+    { actionTitle: string; desc: string; motto: string; color: string }
+  >;
+  depVectors: Array<{ fromId: string; toId: string; pathD: string; isCritical: boolean }>;
+  clusters: TodoScatterClusterData[];
+  doneLane: {
+    visible: boolean;
+    collapsed: boolean;
+    cards: TodoCardData[];
+  };
+  gantt: {
+    scope: 'delegated' | 'all';
+    timeScale: '4w' | '8w' | '12w' | 'fit';
+    metrics: {
+      totalCount: number;
+      overdueCount: number;
+      awaitingFeedbackCount: number;
+    };
+    todayPct: number;
+    weeks: Array<{
+      key: string;
+      dateLabel: string;
+      startDateStr: string;
+      isCurrentWeek: boolean;
+    }>;
+    collapsedGroups: string[];
+    groups: Array<{
+      workstream: string;
+      rows: TodoGanttRowViewData[];
+    }>;
+  };
+  callbacks: TodosBoardCallbacks;
 }
 
 export interface WorkspaceBoardBridgeApi {
@@ -1372,7 +2104,8 @@ export interface TodoQuadrantOverlayState {
   color: string;
   actionTitle: string;
   count: number;
-  cardsHtml: string;
+  cards: TodoCardData[];
+  callbacks: TodoCardCallbacks;
   onCreateInQuadrant: (qKey: string) => void;
 }
 
@@ -1762,13 +2495,141 @@ export interface PlannerSeriesModalPayload {
   onMount?: (overlayEl: HTMLElement) => (() => void) | void;
 }
 
-export interface PlannerDynamicModalPayload {
-  titleHtml: string;
-  bodyHtml: string;
+export interface PlannerRecurrenceDraft {
+  enabled: boolean;
+  interval: number;
+  unit: 'day' | 'week' | 'month' | 'year';
+  workdaysOnly: boolean;
+  weekdays: number[];
+  monthlyType: 'day_of_month' | 'nth_workday' | 'nth_weekday';
+  monthlyDay: number;
+  monthlyWorkdayNth: number;
+  monthlyWeekdayNth: number;
+  monthlyWeekday: number;
+  until: string;
+  noEnd: boolean;
+}
+
+export interface PlannerEventFormValues {
+  eventId: string;
+  type: string;
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  allDay: boolean;
+  endDate: string;
+  createPrep: boolean;
+  context: string;
+  prepForEventId: string;
+  todoId: string;
+  noteId: string;
+  linkedNoteIds: string[];
+  linkedTodoIds: string[];
+  recurrence: PlannerRecurrenceDraft;
+  collaboratorIds: string[];
+  groupTags: string[];
+  majorTags: string[];
+  topicTags: string[];
+}
+
+export interface PlannerEventCallOption {
+  id: string;
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+}
+
+export interface PlannerEventNoteOption {
+  id: string;
+  title: string;
+  date: string;
+  path: string;
+  ownerEventId?: string;
+  ownerEventTitle?: string;
+  ownerEventDate?: string;
+  groupTags: string[];
+  majorTags: string[];
+  topicTags: string[];
+}
+
+export interface PlannerEventTodoOption {
+  id: string;
+  title: string;
+  priority: string;
+  originalPriority?: string;
+  quadrant: 'Q1' | 'Q2' | 'Q3' | 'Q4';
+  isHighPriority: boolean;
+  isDone: boolean;
+  isWip: boolean;
+  groupTags: string[];
+  majorTags: string[];
+  topicTags: string[];
+}
+
+export interface PlannerEventPrepSessionItem {
+  id: string;
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+}
+
+export interface PlannerEventModalPayload {
+  eventId: string;
+  isEdit: boolean;
+  isDraft: boolean;
+  isProposal: boolean;
+  proposalSource?: string;
+  recurrenceId?: string;
+  hasRecurrenceParent?: boolean;
+  openRecurrenceOnMount?: boolean;
   zIndex?: number;
-  onSave?: () => Promise<boolean | void> | boolean | void;
+  defaultDuration?: number;
+  initialValues: PlannerEventFormValues;
+  defaultUntil: string;
+  callOptions: PlannerEventCallOption[];
+  noteOptions: PlannerEventNoteOption[];
+  openTodoOptions: PlannerEventTodoOption[];
+  allTodoOptions: PlannerEventTodoOption[];
+  prepSessions: PlannerEventPrepSessionItem[];
+  onGetSuggestions?: (
+    date: string,
+    startTime: string,
+    durationMins: number,
+    eventId: string,
+  ) => Array<{ time: string; booked: boolean }>;
+  onOpenSeries?: (recurrenceId: string, eventId: string) => void;
+  onConfirmNoteTransfer?: (note: PlannerEventNoteOption) => Promise<boolean> | boolean;
+  onOpenOrCreateNote?: (
+    noteId: string,
+    values: PlannerEventFormValues,
+  ) => Promise<PlannerEventNoteOption | void> | PlannerEventNoteOption | void;
+  onConfirmCreateNoteNow?: () => Promise<boolean> | boolean;
+  onOpenNoteOverlay?: (notePath: string) => void;
+  onOpenTodoOverlay?: (todoId: string) => void;
+  onCreatePrepSession?: (eventId: string) => PlannerEventPrepSessionItem[] | void;
+  onRemovePrepSession?: (
+    eventId: string,
+  ) => Promise<PlannerEventPrepSessionItem[] | void> | PlannerEventPrepSessionItem[] | void;
+  onMountTagWidgets?: (
+    overlayEl: HTMLElement,
+    initialValues: PlannerEventFormValues,
+    callbacks: {
+      onGroupTagsChange: (tags: string[]) => void;
+      onMajorTagsChange: (tags: string[]) => void;
+      onTopicTagsChange: (tags: string[]) => void;
+      onCollaboratorIdsChange: (ids: string[]) => void;
+    },
+  ) => (() => void) | void;
+  onSyncNoteTagsToWidgets?: (note: PlannerEventNoteOption, currentValues: PlannerEventFormValues) => void;
+  onSyncTodoTagsToWidgets?: (todo: PlannerEventTodoOption, currentValues: PlannerEventFormValues) => void;
+  onChangePreview?: (values: PlannerEventFormValues) => void;
+  onSave: (values: PlannerEventFormValues) => Promise<boolean | void> | boolean | void;
   onCancel?: () => Promise<void> | void;
-  onBackdropClick?: () => Promise<boolean | void> | boolean | void;
+  onBackdropClick?: (values: PlannerEventFormValues) => Promise<boolean | void> | boolean | void;
+  onDelete?: () => Promise<boolean | void> | boolean | void;
   onCleanup?: (overlayEl: HTMLElement | null) => void;
 }
 
@@ -1795,8 +2656,9 @@ export interface PlannerDialogsBridgeApi {
   closeContinueWork: () => void;
   openSeriesModal: (payload: PlannerSeriesModalPayload) => void;
   closeSeriesModal: () => void;
-  openDynamicModal: (payload: PlannerDynamicModalPayload) => void;
-  closeDynamicModal: () => void;
+  openEventModal: (payload: PlannerEventModalPayload) => void;
+  closeEventModal: () => void;
+  openRecurrencePopover?: () => void;
 }
 
 export type PlannerContextMenuIcon =
@@ -1905,7 +2767,18 @@ declare global {
       close: () => void;
       toggle: () => void;
       setType?: (typeId: string) => void;
+      toggleTypeMenu?: (forceState?: boolean) => void;
       selectResultIndex?: (index: number) => void;
+      handleInputEvent?: (value: string) => void;
+      handleInputKeyDown?: (e: KeyboardEvent) => void;
+      updateParamIndicator?: () => void;
+      onSectionClick?: (index: number) => void;
+      onSectionKeyDown?: (e: KeyboardEvent, sectionIndex: number) => void;
+      onFreeTextInput?: (value: string) => void;
+      selectComboOption?: (sectionIndex: number, value: string) => void;
+      setDateTimeDate?: (dateStr: string) => void;
+      setDateTimeTime?: (timeStr: string) => void;
+      changeCalMonth?: (delta: number) => void;
     };
     PwaManager?: {
       promptInstall: () => void;
@@ -2014,6 +2887,7 @@ declare global {
     updateActiveFilterChip?: () => void;
     renderNotesWorkstreamBar?: () => void;
     renderNotesBreadcrumbBar?: () => void;
+    renderBoard?: () => Promise<void> | void;
     renderPlanner?: () => void;
     renderTeamPanel?: () => void;
     setPlannerViewMode?: (mode: 'today' | '3days' | '5days' | 'week' | string) => void;
@@ -2145,6 +3019,7 @@ declare global {
     openTodoOverlay?: (id: string) => void;
     openNoteOverlay?: (path: string) => void;
     closeNoteOverlay?: (force?: boolean) => void;
+    overlayBackdropClick?: (e: MouseEvent) => void;
     toggleMetadataCollapse?: () => void;
     enterOverlayEditMode?: () => void;
     deleteCurrentNote?: () => void;
@@ -2157,6 +3032,7 @@ declare global {
     reloadNoteFromDisk?: () => void;
     dismissReloadBanner?: () => void;
     ConflictResolverController?: {
+      onConflictDetected?: (conflict: unknown) => void;
       openModalForCurrentNote?: () => void;
       dismissBanner?: () => void;
       resolve?: (strategy: string) => Promise<void> | void;
@@ -2184,7 +3060,15 @@ declare global {
     closeModal?: (id: string) => void;
     // Preferences Panel global bridges & callbacks
     populatePrefs?: () => void;
-    updateCloudSyncUI?: () => void;
+    updateCloudSyncUI?: (statusObj?: unknown) => void;
+    dismissAppVersionBanner?: () => void;
+    copyWebAppUrl?: (btn?: HTMLElement | null) => void;
+    selectPrefsAiProvider?: (providerId: string) => void;
+    openAiProviderLink?: (providerId: string) => void;
+    openCalendarProviderPortal?: (provider: 'outlook' | 'google' | 'apple' | string) => void;
+    toggleCalendarFeedFromPrefs?: (feedId: string, enabled: boolean) => void;
+    syncCalendarFeedFromPrefs?: (feedId: string) => void;
+    removeCalendarFeedFromPrefs?: (feedId: string) => void;
     prefsThemeChanged?: (val: string) => void;
     prefsAccentChanged?: (val: string) => void;
     prefsLaneSortChanged?: (val: string) => void;
@@ -2230,9 +3114,6 @@ declare global {
     runBulkAISummaries?: () => void;
     cancelBulkAISummaries?: () => void;
     rebuildAll?: () => void;
-    SetupWizardController?: {
-      open?: () => void;
-    };
     startTutorial?: () => void;
     changeFolderFromPrefs?: () => void;
     clearSavedFolder?: () => void;
@@ -2356,6 +3237,7 @@ declare global {
     filterTodoMergeCandidates?: (query: string) => void;
     confirmExecuteTodoMerge?: () => void;
     requestCloseTodoOverlay?: () => void;
+    closeTodoOverlay?: () => void;
     saveTodoFromOverlay?: () => void;
     enableTodoModalTitleEdit?: () => void;
     finishTodoModalTitleEdit?: () => void;
@@ -2417,7 +3299,7 @@ declare global {
     changeLandingLanguage?: (langCode: string) => void;
     startDemoWorkspaceFromLanding?: () => Promise<void> | void;
     openManagedFirebaseSetupFromLanding?: () => void;
-    syncLanguageSelector?: () => void;
+    getSupportedLanguages?: () => Array<{ code: string; label: string }>;
     updateLandingVersionBanner?: () => void;
     isLocalFolderOptionAvailable?: () => boolean;
     renderBrowserCompatibilityOptions?: () => void;
@@ -2426,6 +3308,7 @@ declare global {
     revertInlineUncertainty?: (target: unknown) => void;
     applyInlineCorrectionFromMenu?: (index: number) => void;
     rejectInlineCorrectionFromMenu?: (index: number) => void;
+    openPlanEventModal?: (prefill?: Record<string, unknown>) => void;
     openPlanEventModalById?: (eventId: string) => void;
     _startPlannerEventResize?: (e: unknown, eventId: string, edge: 'top' | 'bottom') => void;
     handlePlannerEmptyMouseDown?: (e: unknown, dateStr: string, slotStartMins: number) => void;
@@ -2442,7 +3325,15 @@ declare global {
     deletePlannerEventWithDissolve?: (eventId: string) => void;
     closePlannerDynamicModal?: () => void;
     _activeUncertainSpan?: HTMLElement | null;
+    marked?: MarkedApi;
+    TurndownService?: TurndownServiceConstructor;
+    turndownPluginGfm?: TurndownPluginGfmApi;
+    turndownService?: TurndownServiceInstance;
     __SECRETARY_REACT_MOUNTED__?: boolean;
+    __SECRETARY_APP_VERSION__?: string;
+    __secretaryReactMountQueue?: Array<() => void>;
+    __onSecretaryReactMounted?: (fn: () => void) => void;
+    __secretaryEventBus?: typeof eventBus;
     __secretaryToastBridge?: ToastBridgeApi;
     __secretaryDialogBridge?: DialogBridgeApi;
     __secretaryMigrationProgressBridge?: MigrationProgressBridgeApi;
@@ -2455,9 +3346,11 @@ declare global {
     __secretaryTopbarBridge?: TopbarBridgeApi;
     __secretaryFocusPipBridge?: FocusPipBridgeApi;
     __secretaryNotesToolbarBridge?: NotesToolbarBridgeApi;
+    __secretaryAppChromeBridge?: AppChromeBridgeApi;
     __secretaryOmnibarBridge?: OmnibarBridgeApi;
     __secretaryPrefsBridge?: PrefsBridgeApi;
     __secretaryPrefsAiBridge?: PrefsAiBridgeApi;
+    __secretaryPrefsScheduleBridge?: PrefsScheduleBridgeApi;
     __secretaryNotesChromeBridge?: NotesChromeBridgeApi;
     __secretaryPlannerBridge?: PlannerBridgeApi;
     __secretaryCollabBridge?: CollabBridgeApi;
@@ -2478,7 +3371,134 @@ declare global {
     __secretaryInlineCorrectionMenuBridge?: InlineCorrectionMenuBridgeApi;
     __secretaryNoteEditorModalsBridge?: NoteEditorModalsBridge;
     __secretaryNoteEditorOverlaysBridge?: NoteEditorOverlaysBridge;
+    __secretaryTutorialBridge?: TutorialBridgeApi;
+    TutorialController?: {
+      start?: () => void;
+      stop?: () => void;
+      skip?: () => void;
+      next?: () => void;
+      prev?: () => void;
+      goToStep?: (index: number) => void | Promise<void>;
+      scheduleIntroBlock?: () => void | Promise<void>;
+      openIntroBlock?: () => void | Promise<void>;
+    };
+    SetupWizardController?: {
+      open?: () => void;
+      close?: () => void;
+      skip?: () => void;
+      next?: () => void;
+      prev?: () => void;
+      goToStep?: (index: number) => void;
+      finish?: (startTour?: boolean) => void;
+      updateField?: (field: string, value: unknown) => void;
+      onLanguageChange?: (newLang: string) => void;
+      onThemeChange?: (newTheme: string) => void;
+      onAccentChange?: (newColor: string) => void;
+      toggleWorkingDay?: (day: number) => void;
+      toggleAi?: (enabled: boolean) => void;
+      selectProvider?: (providerId: string) => void;
+      openProviderLink?: (providerId: string) => void;
+      testConnection?: () => void | Promise<void>;
+      selectCalendarGuide?: (tabId: string) => void;
+      openCalendarProviderPortal?: (providerId: string) => void;
+      testCalendarFeed?: () => void | Promise<void>;
+      openCloudSignIn?: () => void;
+      downloadSyncScript?: () => void;
+      placeSyncScriptInWatchedFolder?: () => void | Promise<void>;
+      resetWatchedFolderToDefault?: () => void;
+      setPlatformOverride?: (platform: string) => void;
+      handleCustomFolderPathInput?: (val: string) => void;
+      connectCorporateFolder?: () => void | Promise<void>;
+      selectCorporateFile?: () => void;
+      handleCorporateFileInput?: (event: unknown) => void | Promise<void>;
+      disconnectCorporateFolder?: () => void;
+      copyCorporateCmd?: () => void;
+      copyAgentPrompt?: () => void;
+    };
   }
+}
+
+export interface TutorialStepDescriptor {
+  id: string;
+  titleKey: string;
+  textKey: string;
+  selector: string | null;
+  tab: string | null;
+}
+
+export interface TutorialOverlayState {
+  isActive: boolean;
+  currentStep: number;
+  positionTick: number;
+  steps: TutorialStepDescriptor[];
+}
+
+export interface SetupWizardProviderOption {
+  id: string;
+  name: string;
+  tag: string;
+  descKey: string;
+  linkUrl: string;
+  endpoint: string;
+  model: string;
+  apiKey: string;
+  icon: string;
+}
+
+export interface SetupWizardCorporateCalendarState {
+  watchedName: string;
+  watchedType: 'notes' | 'custom' | string;
+  watchedMode: string;
+  watchedPath: string;
+  isWin: boolean;
+  localCmd: string;
+  linkedDisplay: 'flex' | 'none';
+  linkedText: string;
+  badgeText: string;
+  badgeBg: string;
+  badgeColor: string;
+}
+
+export interface SetupWizardFormState {
+  username: string;
+  language: string;
+  theme: 'system' | 'light' | 'dark' | string;
+  accent: string;
+  workStartTime: string;
+  workEndTime: string;
+  workingDays: number[];
+  defaultDuration: number;
+  calendarFeedUrl: string;
+  activeCalendarGuideTab: 'outlook' | 'google' | 'apple' | 'corporate' | 'agent' | string;
+  aiEnabled: boolean;
+  aiProvider: string;
+  aiEndpoint: string;
+  aiApiKey: string;
+  aiModel: string;
+}
+
+export interface SetupWizardViewState {
+  isOpen: boolean;
+  currentStep: number;
+  stepTransitionKey: number;
+  isTestingConnection: boolean;
+  testStatusMessage: string;
+  testStatusType: 'success' | 'error' | 'testing' | '';
+  isTestingCalendar: boolean;
+  calendarTestMessage: string;
+  calendarTestType: 'success' | 'error' | 'testing' | '';
+  languageOptions: Array<{ code: string; name: string; flag: string }>;
+  accentPresets: Array<{ color: string; name: string }>;
+  providers: SetupWizardProviderOption[];
+  corporateCalendar: SetupWizardCorporateCalendarState;
+  externalAgentNotice: string;
+  externalAgentPrompt: string;
+  state: SetupWizardFormState;
+}
+
+export interface TutorialBridgeApi {
+  syncTutorial: (nextState: TutorialOverlayState | null) => void;
+  syncSetupWizard: (nextState: SetupWizardViewState | null) => void;
 }
 
 export interface NoteEditorProgressState {
@@ -2672,6 +3692,40 @@ export interface NoteEditorModalsBridge {
   syncNoteHistory: (state: NoteHistoryState | null) => void;
   syncRecoveredNotes: (state: RecoveredNotesModalState | null) => void;
   syncRecoveredBlocPicker: (state: RecoveredBlocPickerState | null) => void;
+}
+
+export interface MarkedOptions {
+  gfm?: boolean;
+  breaks?: boolean;
+  headerIds?: boolean;
+  mangle?: boolean;
+  smartLists?: boolean;
+}
+
+export interface MarkedApi {
+  parse: (src: string, options?: MarkedOptions) => string;
+  setOptions?: (options: MarkedOptions) => void;
+  defaults?: MarkedOptions;
+}
+
+export interface TurndownRule {
+  filter: string | string[] | ((node: HTMLElement) => boolean);
+  replacement: (content: string, node: HTMLElement, options?: unknown) => string;
+}
+
+export interface TurndownServiceInstance {
+  use: (plugin: unknown) => TurndownServiceInstance;
+  keep: (tags: string | string[]) => TurndownServiceInstance;
+  addRule: (key: string, rule: TurndownRule) => TurndownServiceInstance;
+  turndown: (input: string | HTMLElement) => string;
+}
+
+export interface TurndownServiceConstructor {
+  new (options?: { codeBlockStyle?: string; bulletListMarker?: string }): TurndownServiceInstance;
+}
+
+export interface TurndownPluginGfmApi {
+  gfm?: unknown;
 }
 
 export {};

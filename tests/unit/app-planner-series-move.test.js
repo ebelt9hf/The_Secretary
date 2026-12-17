@@ -1,12 +1,17 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { fireEvent } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
 import { readScriptWithCompanions } from '../helpers/load-globals.js';
+import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
 
 describe('Planner Series Instance Moving & Exception Tracking', () => {
+  let unmountDialogs;
+
   beforeEach(() => {
     document.body.innerHTML = '';
     vi.restoreAllMocks();
+    unmountDialogs = mountPlannerDialogsForTest();
 
     window.t = (key, params) => {
       if (params && params.count !== undefined) {
@@ -103,6 +108,11 @@ describe('Planner Series Instance Moving & Exception Tracking', () => {
     global.populateTagEditor = window.populateTagEditor;
     global.plannerEvents = window.plannerEvents;
     window._lastPlannerDropTs = 0;
+  });
+
+  afterEach(() => {
+    unmountDialogs?.();
+    unmountDialogs = null;
   });
 
   function loadPlannerModule() {
@@ -393,12 +403,13 @@ describe('Planner Series Instance Moving & Exception Tracking', () => {
 
     // Change date field to 2026-09-22
     const dateInput = document.getElementById('pe-date');
-    if (dateInput) dateInput.value = '2026-09-22';
+    if (dateInput) fireEvent.change(dateInput, { target: { value: '2026-09-22' } });
 
     // Click Save
     const saveBtn = modal.querySelector('.modal-actions .btn-save');
     expect(saveBtn).not.toBeNull();
-    await saveBtn.onclick();
+    await fireEvent.click(saveBtn);
+    await new Promise(r => setTimeout(r, 30));
 
     const updatedParent = window.plannerEvents.find(e => e.id === 'p-series-5');
     expect(updatedParent).toBeDefined();

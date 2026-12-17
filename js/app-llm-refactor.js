@@ -16,12 +16,8 @@ window.acceptInlineUncertainty = function(target) {
   parent.replaceChild(textNode, span);
   parent.dispatchEvent(new Event('input', { bubbles: true }));
 
-  const bridgeHide = typeof window !== 'undefined' ? window.__secretaryUncertaintyPopoverBridge : null;
-  if (bridgeHide && typeof bridgeHide.hide === 'function') {
-    bridgeHide.hide();
-  } else {
-    const popover = document.getElementById('uncertainty-hover-popover');
-    if (popover) popover.style.display = 'none';
+  if (typeof window !== 'undefined' && window.__secretaryUncertaintyPopoverBridge && typeof window.__secretaryUncertaintyPopoverBridge.hide === 'function') {
+    window.__secretaryUncertaintyPopoverBridge.hide();
   }
 
   if (typeof toast === 'function') {
@@ -49,12 +45,8 @@ window.revertInlineUncertainty = function(target) {
   }
   parent.dispatchEvent(new Event('input', { bubbles: true }));
 
-  const bridgeHide = typeof window !== 'undefined' ? window.__secretaryUncertaintyPopoverBridge : null;
-  if (bridgeHide && typeof bridgeHide.hide === 'function') {
-    bridgeHide.hide();
-  } else {
-    const popover = document.getElementById('uncertainty-hover-popover');
-    if (popover) popover.style.display = 'none';
+  if (typeof window !== 'undefined' && window.__secretaryUncertaintyPopoverBridge && typeof window.__secretaryUncertaintyPopoverBridge.hide === 'function') {
+    window.__secretaryUncertaintyPopoverBridge.hide();
   }
 
   if (typeof toast === 'function') {
@@ -64,29 +56,6 @@ window.revertInlineUncertainty = function(target) {
 
 window.setupUncertaintyHoverCards = function(containerEl) {
   if (!containerEl || typeof document === 'undefined') return;
-
-  const bridge = typeof window !== 'undefined' ? window.__secretaryUncertaintyPopoverBridge : null;
-  const useReactBridge = Boolean(bridge && typeof bridge.show === 'function');
-
-  let popover = useReactBridge ? document.getElementById('uncertainty-hover-popover') : document.getElementById('uncertainty-hover-popover');
-  if (!useReactBridge && !popover && document.body) {
-    popover = document.createElement('div');
-    popover.id = 'uncertainty-hover-popover';
-    popover.className = 'uncertainty-hover-card';
-    popover.style.display = 'none';
-    document.body.appendChild(popover);
-  }
-
-  let hideTimeout = null;
-
-  if (!useReactBridge && popover) {
-    popover.onmouseenter = () => {
-      if (hideTimeout) clearTimeout(hideTimeout);
-    };
-    popover.onmouseleave = () => {
-      popover.style.display = 'none';
-    };
-  }
 
   const spans = containerEl.querySelectorAll('.inline-uncertain-text');
   spans.forEach(span => {
@@ -123,45 +92,14 @@ window.setupUncertaintyHoverCards = function(containerEl) {
       if (activeBridge && typeof activeBridge.show === 'function') {
         activeBridge.cancelHide?.();
         activeBridge.show({ reason, originalText: orig, top, left });
-        return;
       }
-
-      if (hideTimeout) clearTimeout(hideTimeout);
-      if (!popover) return;
-
-      const acceptLabel = (typeof t === 'function' && t('dailyreview.acceptInference')) || 'Accepter';
-      const revertLabel = (typeof t === 'function' && t('dailyreview.revertInference')) || 'Rétablir';
-      const titleLabel = (typeof t === 'function' && t('dailyreview.uncertainDetail')) || 'Point incertain / Inférence';
-
-      popover.innerHTML = `
-        <div class="uncertainty-hover-header">
-          <span class="uncertainty-hover-icon">⚠️</span>
-          <span class="uncertainty-hover-title">${escH(titleLabel)}</span>
-        </div>
-        <div class="uncertainty-hover-body">
-          <div class="uncertainty-hover-reason">${escH(reason)}</div>
-          ${orig && orig !== 'omitted' && orig !== 'null' ? `<div class="uncertainty-hover-orig"><strong>Note brute :</strong> <em>"${escH(orig)}"</em></div>` : ''}
-        </div>
-        <div class="uncertainty-hover-actions">
-          <button type="button" class="btn btn-secondary btn-uncertain-revert" onclick="event.stopPropagation(); window.revertInlineUncertainty(window._activeUncertainSpan);" title="${escA(revertLabel)}">✕ ${escH(revertLabel)}</button>
-          <button type="button" class="btn btn-primary btn-uncertain-accept" onclick="event.stopPropagation(); window.acceptInlineUncertainty(window._activeUncertainSpan);" title="${escA(acceptLabel)}">✓ ${escH(acceptLabel)}</button>
-        </div>
-      `;
-
-      popover.style.display = 'flex';
-      popover.style.top = `${Math.round(top)}px`;
-      popover.style.left = `${Math.round(left)}px`;
     });
 
     span.addEventListener('mouseleave', () => {
       const activeBridge = typeof window !== 'undefined' ? window.__secretaryUncertaintyPopoverBridge : null;
       if (activeBridge && typeof activeBridge.scheduleHide === 'function') {
         activeBridge.scheduleHide(250);
-        return;
       }
-      hideTimeout = setTimeout(() => {
-        if (popover) popover.style.display = 'none';
-      }, 250);
     });
   });
 };
@@ -198,18 +136,11 @@ const RefactorModalController = {
   currentAbortController: null,
   _boundKeyHandler: null,
 
-  toggleAcceptTags(btn) {
+  toggleAcceptTags() {
     this.acceptedTagChanges = !this.acceptedTagChanges;
     const bridge = typeof window !== 'undefined' ? window.__secretaryRefactorModalBridge : null;
     if (bridge && typeof bridge.setTagsAccepted === 'function') {
       bridge.setTagsAccepted(this.acceptedTagChanges);
-    }
-    if (btn) {
-      btn.textContent = this.acceptedTagChanges
-        ? '✓ ' + ((typeof t === 'function' && t('common.accepted')) || 'Accepted')
-        : '+ ' + ((typeof t === 'function' && t('dailyreview.acceptTagSuggestions')) || 'Accept Suggestions');
-      btn.classList.toggle('btn-primary', this.acceptedTagChanges);
-      btn.classList.toggle('btn-secondary', !this.acceptedTagChanges);
     }
     if (this.acceptedTagChanges) {
       toast(typeof t === 'function' ? (t('dailyreview.tagsAcceptedToast') || 'Suggestions de dossiers et tags sélectionnées pour validation') : 'Workstream & tag suggestions selected');
@@ -235,21 +166,23 @@ const RefactorModalController = {
     const currentGroup = note?.group || (Array.isArray(note?.group_tags) && note.group_tags.length ? note.group_tags.join(', ') : '') || '';
     const currentTopic = note?.topic || (Array.isArray(note?.topic_tags) && note.topic_tags.length ? note.topic_tags.join(', ') : '') || '';
 
-    const bridge = typeof window !== 'undefined' ? window.__secretaryRefactorModalBridge : null;
-    if (container.id === 'refactor-tags-container' && bridge && typeof bridge.syncTagsBanner === 'function') {
-      if (proposedWorkstreams.length === 0 && !proposedGroup && !proposedTopic) {
-        bridge.syncTagsBanner(null);
-      } else {
-        bridge.syncTagsBanner({
-          currentWorkstreams: Array.isArray(currentWorkstreams) ? [...currentWorkstreams] : [],
-          currentGroup,
-          currentTopic,
-          proposedWorkstreams: [...proposedWorkstreams],
-          proposedGroup,
-          proposedTopic,
-          tagChangeReason,
-          accepted: isAccepted,
-        });
+    if (container.id === 'refactor-tags-container') {
+      const bridge = typeof window !== 'undefined' ? window.__secretaryRefactorModalBridge : null;
+      if (bridge && typeof bridge.syncTagsBanner === 'function') {
+        if (proposedWorkstreams.length === 0 && !proposedGroup && !proposedTopic) {
+          bridge.syncTagsBanner(null);
+        } else {
+          bridge.syncTagsBanner({
+            currentWorkstreams: Array.isArray(currentWorkstreams) ? [...currentWorkstreams] : [],
+            currentGroup,
+            currentTopic,
+            proposedWorkstreams: [...proposedWorkstreams],
+            proposedGroup,
+            proposedTopic,
+            tagChangeReason,
+            accepted: isAccepted,
+          });
+        }
       }
       return;
     }
@@ -718,7 +651,6 @@ const RefactorModalController = {
   showClarificationsModal(questions) {
     this.clarificationQuestions = Array.isArray(questions) ? questions : [];
     const bridge = typeof window !== 'undefined' ? window.__secretaryRefactorModalBridge : null;
-    const listContainer = document.getElementById('refactor-questions-list');
 
     if (bridge && typeof bridge.syncClarificationQuestions === 'function') {
       bridge.syncClarificationQuestions(
@@ -730,35 +662,6 @@ const RefactorModalController = {
             context: q.context || '',
           })),
       );
-    } else {
-      if (!listContainer) return;
-
-      listContainer.innerHTML = '';
-      this.clarificationQuestions.forEach((q, idx) => {
-        if (!q) return;
-        const card = document.createElement('div');
-        card.className = 'refactor-question-card';
-        const qId = q.id || `q_${idx}`;
-
-        card.innerHTML = `
-          <div class="refactor-question-title">
-            <span style="color:var(--accent); font-weight:700;">#${idx + 1}</span>
-            <span>${escH(q.question || '')}</span>
-          </div>
-          ${q.context ? `<div class="refactor-question-context">"${escH(q.context)}"</div>` : ''}
-          <input type="text" class="refactor-question-input" data-question-id="${escA(qId)}" placeholder="${escA(t('refactor.answerPlaceholder') || 'Type clarification details or answer...')}" title="${escA(t('refactor.answerTooltip') || 'Enter additional context or clarification for this point')}" />
-        `;
-        const inputEl = card.querySelector('input');
-        if (inputEl) {
-          inputEl.addEventListener('keydown', (ev) => {
-            if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {
-              ev.preventDefault();
-              RefactorModalController.submitClarifications();
-            }
-          });
-        }
-        listContainer.appendChild(card);
-      });
     }
 
     const titleEl = document.getElementById('refactor-clarifications-title-text');
@@ -925,20 +828,6 @@ const RefactorModalController = {
           ? this.topicMemories.map(m => m.topicName || m.majorTopic).join(', ')
           : null,
       );
-    } else {
-      const badge = document.getElementById('refactor-topic-memory-badge');
-      if (badge) {
-        if (this.topicMemories && this.topicMemories.length > 0) {
-          const brainIcon = typeof AppIcons !== 'undefined' ? AppIcons.get('brain', { size: 13 }) : '';
-          badge.style.display = 'inline-flex';
-          badge.style.alignItems = 'center';
-          badge.style.gap = '4px';
-          badge.innerHTML = `${brainIcon} ${escH(this.topicMemories.map(m => m.topicName || m.majorTopic).join(', '))}`;
-          badge.title = t('refactor.topicMemoryTooltip') || 'Loaded persistent topic memory from prior notes in this topic';
-        } else {
-          badge.style.display = 'none';
-        }
-      }
     }
 
     // Render Proposed Workstream & Tags Recommendations Banner
@@ -965,32 +854,6 @@ const RefactorModalController = {
               }))
           : null,
       );
-    } else {
-      const bannerWrap = document.getElementById('refactor-topic-split-container');
-      if (bannerWrap) {
-        bannerWrap.innerHTML = '';
-        if (this.proposedTopicSplits && this.proposedTopicSplits.length > 0) {
-          bannerWrap.style.display = 'block';
-          const lightbulbIcon = typeof AppIcons !== 'undefined' ? AppIcons.get('lightbulb', { size: 14 }) : '';
-          this.proposedTopicSplits.forEach(split => {
-            if (!split || !split.topicName) return;
-            const card = document.createElement('div');
-            card.style.cssText = 'background:rgba(99,102,241,0.08); border:1px solid rgba(99,102,241,0.3); border-radius:8px; padding:8px 12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.83rem;';
-            card.innerHTML = `
-              <div style="display:flex; align-items:center; gap:6px;">
-                <span style="font-weight:700; color:var(--accent); display:inline-flex; align-items:center; gap:4px;">${lightbulbIcon} ${t('refactor.newTopicDetected') || 'New Major Workstream Detected'}:</span>
-                <span>"${escH(split.topicName)}" — ${escH(split.reason || split.initialSummary || '')}</span>
-              </div>
-              <button type="button" class="btn btn-secondary" style="font-size:0.75rem; padding:3px 10px; white-space:nowrap;" onclick="RefactorModalController.confirmCreateTopicSplit('${escA(split.topicName)}', '${escA(split.initialSummary || '')}')" title="${escA(t('refactor.confirmTopicSplitTooltip') || 'Split this out into a separate Workstream Memory file upon applying')}">
-                ✓ ${t('refactor.createTopicMemory') || 'Create Workstream Memory'}
-              </button>
-            `;
-            bannerWrap.appendChild(card);
-          });
-        } else {
-          bannerWrap.style.display = 'none';
-        }
-      }
     }
 
     // Set labels & localized tooltips
@@ -1627,61 +1490,7 @@ const RefactorModalController = {
         logs,
         rawScratchpad: this.scratchpad || '',
       });
-      return;
     }
-
-    const container = document.getElementById('refactor-scratchpad-content');
-    if (!container) return;
-
-    let markup = '';
-
-    if (this.scratchpad) {
-      markup += LLMService.renderThinkingAccordionHTML(this.scratchpad, { isOpen: true, title: t('chat.thinkingProcess') || 'Thought Process' });
-    }
-
-    if (this.topicMemories && this.topicMemories.length > 0) {
-      const brainIcon = typeof AppIcons !== 'undefined' ? AppIcons.get('brain', { size: 14 }) : '';
-      this.topicMemories.forEach(tm => {
-        if (!tm) return;
-        const facts = Array.isArray(tm.keyFacts) ? tm.keyFacts : [];
-        markup += `
-          <div class="scratchpad-topic-memory-box">
-            <div style="font-weight:700; color:var(--accent); margin-bottom:4px; font-size:0.9rem; display:flex; align-items:center; gap:6px;">${brainIcon} Persistent Major Topic Memory: "${escH(tm.majorTopic || '')}"</div>
-            <div style="margin-bottom:4px; font-size:0.84rem;"><strong>Summary:</strong> ${escH(tm.summary || 'No summary recorded')}</div>
-            ${facts.length ? `<div style="font-size:0.8rem; color:var(--text-muted);"><strong>Key Facts:</strong> ${escH(facts.map(f => typeof f === 'string' ? f : JSON.stringify(f)).join(' • '))}</div>` : ''}
-          </div>
-        `;
-      });
-    }
-
-    if (Array.isArray(this.scratchpadLog) && this.scratchpadLog.length > 0) {
-      this.scratchpadLog.forEach(log => {
-        if (!log) return;
-        markup += `
-          <div class="scratchpad-log-entry">
-            <div class="scratchpad-log-header">
-              <span>Step ${log.step}: ${escH(log.title || '')}</span>
-            </div>
-            <div style="color:var(--text); font-size:0.83rem; white-space:pre-wrap;">${escH(typeof log.content === 'string' ? log.content : JSON.stringify(log.content, null, 2))}</div>
-          </div>
-        `;
-      });
-    }
-
-    if (this.scratchpad) {
-      const copyIcon = typeof AppIcons !== 'undefined' ? AppIcons.get('copy', { size: 12 }) : '';
-      markup += `
-        <div style="margin-top:12px; padding:10px; background:var(--card-bg); border-radius:6px; border:1px solid var(--card-border);">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <span style="font-weight:700; font-size:0.82rem; color:var(--text-muted);">Current Agent Scratchpad Buffer:</span>
-            <button type="button" class="btn" style="padding:2px 8px; font-size:0.75rem; display:inline-flex; align-items:center; gap:4px;" onclick="RefactorModalController.copyScratchpadBuffer()" title="${escA(t('refactor.copyScratchpad') || 'Copy Scratchpad to Clipboard')}">${copyIcon} Copy</button>
-          </div>
-          <pre id="scratchpad-raw-buffer" style="margin:0; font-size:0.8rem; white-space:pre-wrap; color:var(--text); font-family:monospace; max-height:220px; overflow-y:auto;">${escH(this.scratchpad)}</pre>
-        </div>
-      `;
-    }
-
-    container.innerHTML = markup;
   },
 
   copyScratchpadBuffer() {
@@ -2212,4 +2021,3 @@ async function refactorCurrentNoteWithLLM() {
   await RefactorModalController.startRefactor(currentNote);
 }
 window.refactorCurrentNoteWithLLM = refactorCurrentNoteWithLLM;
-window._realRefactorCurrentNoteWithLLM = refactorCurrentNoteWithLLM;

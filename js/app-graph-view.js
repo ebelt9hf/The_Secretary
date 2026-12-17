@@ -302,50 +302,12 @@ const KnowledgeGraphViewer = {
   openGraphModal() {
     if (typeof window !== 'undefined' && window.__secretaryKnowledgeGraphBridge && typeof window.__secretaryKnowledgeGraphBridge.openGraphModal === 'function') {
       window.__secretaryKnowledgeGraphBridge.openGraphModal();
-      return;
-    }
-    this.activeWorkstream = 'all';
-    this.hoveredNodeId = null;
-    this.zoom = 1;
-    this.panX = 0;
-    this.panY = 0;
-    this.simAlpha = 0.35;
-
-    this.activeGraphData = this.buildGraphData();
-    this.filteredGraphData = this.filterGraph(this.activeGraphData, 'all');
-
-    if (typeof openModal === 'function') {
-      openModal('modal-knowledge-graph');
-    }
-
-    const needsIndexHydration = typeof noteGraphIndex !== 'undefined' &&
-      (!noteGraphIndex.isHydrated || !noteGraphIndex.includesDiskScan);
-    if (needsIndexHydration && typeof rebuildNoteGraphIndex === 'function' && !this._isHydrating) {
-      this._isHydrating = true;
-      Promise.resolve(rebuildNoteGraphIndex({ fetchDisk: true }))
-        .then(() => {
-          this._isHydrating = false;
-          this.activeGraphData = this.buildGraphData();
-          this.filteredGraphData = this.filterGraph(this.activeGraphData, this.activeWorkstream);
-          this.simAlpha = Math.max(this.simAlpha, 0.35);
-        })
-        .catch(() => {
-          this._isHydrating = false;
-        });
     }
   },
 
   closeGraphModal() {
     if (typeof window !== 'undefined' && window.__secretaryKnowledgeGraphBridge && typeof window.__secretaryKnowledgeGraphBridge.closeGraphModal === 'function') {
       window.__secretaryKnowledgeGraphBridge.closeGraphModal();
-      return;
-    }
-    if (this.animFrameId) {
-      cancelAnimationFrame(this.animFrameId);
-      this.animFrameId = null;
-    }
-    if (typeof closeModal === 'function') {
-      closeModal('modal-knowledge-graph');
     }
   },
 

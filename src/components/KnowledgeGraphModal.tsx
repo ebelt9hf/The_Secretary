@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { PortalSlot } from './PortalSlot';
+import { createPortal } from 'react-dom';
 import { ModalCloseButton } from './ui/ModalPrimitives';
 import { useOverlayLifecycle } from '../hooks/useOverlayLifecycle';
 import { useI18n } from '../bridge/useI18n';
@@ -171,7 +171,7 @@ function findHitNode(sim: GraphSimState, sx: number, sy: number): KnowledgeGraph
  * Delegates pure graph construction, filtering, and force simulation math to
  * `window.KnowledgeGraphViewer` while managing lifecycle, canvas loop, and pills declaratively.
  */
-export function KnowledgeGraphModal(): React.ReactElement {
+export function KnowledgeGraphModal(): React.ReactPortal | null {
   const { isOpen, openCount } = useKnowledgeGraphState();
   const { t } = useI18n();
   const [graphData, setGraphData] = useState<KnowledgeGraphData>(EMPTY_GRAPH);
@@ -455,8 +455,19 @@ export function KnowledgeGraphModal(): React.ReactElement {
 
   const workstreamPills = ['all', ...graphData.workstreams];
 
-  return (
-    <PortalSlot targetId="modal-knowledge-graph" clearOnMount>
+  const initOverlayHost = useCallback((el: HTMLDivElement | null) => {
+    if (el && !el.dataset.reactModalOverlayInit) {
+      el.dataset.reactModalOverlayInit = '1';
+      el.className = 'modal-overlay';
+    }
+  }, []);
+
+  if (typeof document === 'undefined' || !document.body) {
+    return null;
+  }
+
+  return createPortal(
+    <div id="modal-knowledge-graph" ref={initOverlayHost}>
       <div
         className="modal"
         style={{
@@ -552,6 +563,7 @@ export function KnowledgeGraphModal(): React.ReactElement {
           </div>
         </div>
       </div>
-    </PortalSlot>
+    </div>,
+    document.body,
   );
 }

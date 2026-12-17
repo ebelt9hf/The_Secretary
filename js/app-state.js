@@ -1,5 +1,26 @@
 'use strict';
 
+if (typeof window !== 'undefined' && !window.__SECRETARY_APP_VERSION__ && typeof document !== 'undefined') {
+  const metaVer = document.querySelector('meta[name="secretary-version"]')?.getAttribute('content')?.trim();
+  if (metaVer) {
+    window.__SECRETARY_APP_VERSION__ = metaVer;
+  }
+}
+
+if (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted !== 'function') {
+  window.__onSecretaryReactMounted = function(fn) {
+    if (typeof fn !== 'function') return;
+    if (
+      window.__SECRETARY_REACT_MOUNTED__ ||
+      (typeof document !== 'undefined' && !document.getElementById('react-root'))
+    ) {
+      fn();
+    } else {
+      (window.__secretaryReactMountQueue = window.__secretaryReactMountQueue || []).push(fn);
+    }
+  };
+}
+
 // ── Secretary: State ──
 // ═══ State ═══
 let rootHandle  = null;
@@ -120,7 +141,10 @@ let notePreviewCache = {};     // path → { text, highlights }
 let cardClickTimers  = {};     // path → timeout for single/double-click detection
 
 // Multi-window support
-let _isFocusedMode = false;        // true when app loaded with #note=<id> in URL
+let _isFocusedMode = typeof document !== 'undefined' && Boolean(
+  document.getElementById('react-root')?.dataset?.appMode === 'note-window' ||
+  document.body?.classList?.contains('note-window-standalone')
+);        // true when app loaded in standalone note window or with #note=<id> in URL
 let _isMountingFolder = false;     // true while mountFolder is executing
 let _windowId = 'w-' + Date.now() + '-' + Math.random().toString(36).slice(2);
 let _syncChannel = null;           // BroadcastChannel, created in mountFolder

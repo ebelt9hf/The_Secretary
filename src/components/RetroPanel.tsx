@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import { PortalSlot } from './PortalSlot';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useI18n } from '../bridge/useI18n';
 import type {
   RetroNoteEntry,
@@ -556,8 +555,17 @@ export function RetroPanel(): React.ReactElement {
     );
   };
 
+  const initRetroHost = useCallback((el: HTMLDivElement | null) => {
+    if (!el || el.dataset.reactRetroHostInit) return;
+    el.dataset.reactRetroHostInit = '1';
+    el.style.display = 'none';
+    el.style.padding = '1rem';
+    el.style.flex = '1';
+    el.style.overflowY = 'auto';
+  }, []);
+
   return (
-    <PortalSlot targetId="retro-panel" clearOnMount>
+    <div id="retro-panel" className="retro-panel" ref={initRetroHost}>
       <div data-react-retro="true">
         <div className="retro-header">
           <div className="retro-title-row">
@@ -973,6 +981,6 @@ export function RetroPanel(): React.ReactElement {
           </div>
         </div>
       </div>
-    </PortalSlot>
+    </div>
   );
 }

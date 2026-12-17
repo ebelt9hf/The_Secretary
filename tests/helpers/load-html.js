@@ -2,21 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * Reads an HTML file and recursively expands `<include src="..." />` partials
- * using the same syntax as Vite's `htmlPartialsPlugin`.
+ * Reads an HTML file relative to the repository root.
  */
-export function readExpandedHtml(relPath, visited = new Set()) {
-  const rootDir = process.cwd();
-  const absPath = path.resolve(rootDir, relPath);
-  if (!fs.existsSync(absPath) || visited.has(absPath)) {
+export function readExpandedHtml(relPath) {
+  const absPath = path.resolve(process.cwd(), relPath);
+  if (!fs.existsSync(absPath)) {
     return '';
   }
-  const nextVisited = new Set(visited);
-  nextVisited.add(absPath);
-  const raw = fs.readFileSync(absPath, 'utf-8');
-  return raw.replace(/<include\s+src=["']([^"']+)["']\s*(?:\/>|><\/include>)/g, (match, src) => {
-    const cleanSrc = src.replace(/^\//, '');
-    const included = readExpandedHtml(cleanSrc, nextVisited);
-    return included || match;
-  });
+  return fs.readFileSync(absPath, 'utf-8');
 }

@@ -1,5 +1,4 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
-import { PortalSlot } from './PortalSlot';
 import { useI18n } from '../bridge/useI18n';
 import {
   closeDrGuidedTourStore,
@@ -36,11 +35,10 @@ const SPINNER_STYLE: React.CSSProperties = {
 };
 
 /**
- * React Daily Review wizard footer & step tracker.
- * Portals into #dr-footer-bar unless `inline` is true (when rendered directly inside DailyReviewOverlay).
+ * React Daily Review wizard footer & step tracker rendered inside #dr-footer-bar.
  */
 export function DailyReviewFooter({
-  inline = false,
+  inline: _inline,
 }: {
   inline?: boolean;
 } = {}): React.ReactElement {
@@ -133,7 +131,7 @@ export function DailyReviewFooter({
     }
   };
 
-  const content = (
+  return (
     <>
         <div className="dr-footer-left">
           <button
@@ -324,15 +322,5 @@ export function DailyReviewFooter({
           </button>
         </div>
     </>
-  );
-
-  if (inline) {
-    return content;
-  }
-
-  return (
-    <PortalSlot targetId="dr-footer-bar" clearOnMount>
-      {content}
-    </PortalSlot>
   );
 }

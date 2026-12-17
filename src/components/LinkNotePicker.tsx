@@ -6,6 +6,7 @@ import {
   useLinkNotePickerState,
 } from '../store/linkNotePickerStore';
 import type { RetroNoteEntry } from '../types/secretary';
+import { SearchableCombobox } from './ui/SearchableCombobox';
 
 /**
  * React floating picker for linking notes (replacing imperative DOM construction in
@@ -117,55 +118,56 @@ export function LinkNotePicker(): React.ReactElement | null {
         zIndex: 10050,
       }}
     >
-      <div className="todo-link-picker-filter">
-        <input
-          ref={inputRef}
-          id="link-note-picker-filter"
-          name="link-note-picker-filter"
-          type="text"
-          className="todo-link-picker-input"
-          value={filterText}
-          placeholder={placeholderText}
-          title={placeholderText}
-          onChange={(e) => setFilterText(e.target.value)}
-        />
-      </div>
-      <div className="todo-link-picker-list">
-        {filteredNotes.length === 0 ? (
-          <div className="todo-link-picker-empty">{emptyText}</div>
-        ) : (
-          filteredNotes.map((note, idx) => {
-            const noteTitle = note.title || untitledText;
-            const tooltip = t('overlay.linkNoteTitleTooltip', 'Link note "{title}"', {
-              title: noteTitle,
-            });
-            const displayTitle = `${note.title || 'Untitled'} (${note.date || ''})`.slice(0, 90);
-            return (
-              <div
-                key={note.id || note.path || `${idx}`}
-                className="todo-link-picker-item"
-                title={tooltip}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  void handleSelectNote(note);
+      <SearchableCombobox
+        items={filteredNotes}
+        getItemKey={(note, idx) => note.id || note.path || `${idx}`}
+        query={filterText}
+        onQueryChange={setFilterText}
+        inputId="link-note-picker-filter"
+        inputName="link-note-picker-filter"
+        inputType="text"
+        inputClassName="todo-link-picker-input"
+        inputRef={inputRef}
+        placeholder={placeholderText}
+        inputTitle={placeholderText}
+        filterWrapClassName="todo-link-picker-filter"
+        listClassName="todo-link-picker-list"
+        emptyClassName="todo-link-picker-empty"
+        emptyMessage={emptyText}
+        onEscape={closeLinkNotePickerStore}
+        onSelect={(note) => {
+          void handleSelectNote(note);
+        }}
+        renderItem={(note, { isActive }) => {
+          const noteTitle = note.title || untitledText;
+          const tooltip = t('overlay.linkNoteTitleTooltip', 'Link note "{title}"', {
+            title: noteTitle,
+          });
+          const displayTitle = `${note.title || 'Untitled'} (${note.date || ''})`.slice(0, 90);
+          return (
+            <div
+              className={`todo-link-picker-item${isActive ? ' active' : ''}`}
+              title={tooltip}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                void handleSelectNote(note);
+              }}
+            >
+              <span
+                className="note-todo-badge"
+                style={{
+                  background: 'var(--card-bg-alt)',
+                  color: 'var(--text-muted)',
+                  border: '1px solid var(--card-border)',
                 }}
               >
-                <span
-                  className="note-todo-badge"
-                  style={{
-                    background: 'var(--card-bg-alt)',
-                    color: 'var(--text-muted)',
-                    border: '1px solid var(--card-border)',
-                  }}
-                >
-                  NOTE
-                </span>
-                <span className="todo-link-picker-item-text">{displayTitle}</span>
-              </div>
-            );
-          })
-        )}
-      </div>
+                NOTE
+              </span>
+              <span className="todo-link-picker-item-text">{displayTitle}</span>
+            </div>
+          );
+        }}
+      />
     </div>
   );
 }

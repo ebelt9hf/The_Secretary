@@ -24,6 +24,17 @@ if (typeof VaultIDBStorage === 'undefined' && (typeof globalThis === 'undefined'
 /**
  * Inter-Window & Cross-Tab Instant Sync Bus via BroadcastChannel
  */
+function _emitFirebaseSyncEvent(eventName, payload) {
+  const bus =
+    (typeof window !== 'undefined' && window.__secretaryEventBus) ||
+    (typeof globalThis !== 'undefined' && globalThis.__secretaryEventBus);
+  if (bus && typeof bus.emit === 'function') {
+    bus.emit(eventName, payload);
+    return true;
+  }
+  return false;
+}
+
 const SyncBroadcastBus = {
   _channel: null,
   tabId: 'tab_' + Math.random().toString(36).slice(2, 9),
@@ -76,9 +87,11 @@ const SyncBroadcastBus = {
           syncService._updateManifestCache(msg.cleanId, msg.metaPayload);
         }
         syncService._notifyStatus('Local tab update received');
-        if (typeof window !== 'undefined' && typeof window.renderBoard === 'function') {
-          window.renderBoard();
-        }
+        _emitFirebaseSyncEvent('notes:changed', {
+          reason: 'broadcast-note-updated',
+          noteId: msg.cleanId,
+          source: 'firebase-sync'
+        });
       }
     } else if (msg.type === 'DOC_UPDATED') {
       if (msg.docKey && msg.docRecord) {
@@ -94,9 +107,11 @@ const SyncBroadcastBus = {
       if (msg.cleanId) {
         syncService.state.localCache.delete(msg.cleanId);
         if (syncService.state.manifestCache) syncService.state.manifestCache.delete(msg.cleanId);
-        if (typeof window !== 'undefined' && typeof window.renderBoard === 'function') {
-          window.renderBoard();
-        }
+        _emitFirebaseSyncEvent('notes:changed', {
+          reason: 'broadcast-note-deleted',
+          noteId: msg.cleanId,
+          source: 'firebase-sync'
+        });
       }
     }
   }
@@ -1336,9 +1351,10 @@ const FirebaseSyncService = {
         }
         if (hasChanges) {
           this._notifyStatus('Remote changes applied');
-          if (typeof window !== 'undefined' && typeof window.renderBoard === 'function') {
-            window.renderBoard();
-          }
+          _emitFirebaseSyncEvent('notes:changed', {
+            reason: 'remote-changes-applied',
+            source: 'firebase-sync'
+          });
         }
   },
 
@@ -1398,11 +1414,12 @@ const FirebaseSyncService = {
 
   // ── Version Compatibility & Autodetection ──
   getCurrentVersion() {
-    if (typeof document !== 'undefined') {
-      const hintEl = document.getElementById('connect-version-hint');
-      if (hintEl && hintEl.getAttribute('data-version')) {
-        return hintEl.getAttribute('data-version').trim();
-      }
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.__SECRETARY_APP_VERSION__ === 'string' &&
+      window.__SECRETARY_APP_VERSION__.trim()
+    ) {
+      return window.__SECRETARY_APP_VERSION__.trim();
     }
     return '4.0.0';
   },
@@ -4390,9 +4407,7 @@ const FirebaseSyncService = {
       };
       this.state.conflicts.set(normalizedId, conflict);
       this._notifyStatus(`Conflict detected on note ${normalizedId}`);
-      if (typeof window !== 'undefined' && window.ConflictResolverController) {
-        window.ConflictResolverController.onConflictDetected(conflict);
-      }
+      _emitFirebaseSyncEvent('sync:conflict', { conflict });
       return conflict;
     }
 

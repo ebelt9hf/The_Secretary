@@ -22,6 +22,10 @@ export interface ConfirmModalProps {
   className?: string;
   /** Extra panel styles, e.g. a danger border. */
   style?: React.CSSProperties;
+  overlayStyle?: Partial<CSSStyleDeclaration>;
+  overlayRole?: string;
+  overlayAriaModal?: boolean;
+  overlayAriaLabelledBy?: string;
   header: ModalHeaderProps;
   /** Dialog content between the header and the action row. */
   children?: React.ReactNode;
@@ -39,6 +43,10 @@ export function ConfirmModal({
   width = 520,
   className,
   style,
+  overlayStyle,
+  overlayRole,
+  overlayAriaModal,
+  overlayAriaLabelledBy,
   header,
   children,
   actions,
@@ -49,6 +57,10 @@ export function ConfirmModal({
       slotId={slotId}
       className={className}
       dataAttrs={{ 'data-react-modal': 'true' }}
+      overlayStyle={overlayStyle}
+      overlayRole={overlayRole}
+      overlayAriaModal={overlayAriaModal}
+      overlayAriaLabelledBy={overlayAriaLabelledBy}
       style={{ ...DIALOG_STYLE, width: `min(${width}px, 92vw)`, ...style }}
     >
       <ModalHeader {...header} />

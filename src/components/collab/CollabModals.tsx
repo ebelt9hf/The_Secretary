@@ -3,13 +3,13 @@ import { useI18n } from '../../bridge/useI18n';
 import type {
   AssociateNoteCandidate,
   AssociateNoteModalState,
-  CollabDynamicModalState,
   TeamAssignModalState,
   TeamSettingsLeaderOption,
   TeamSettingsModalState,
   WorkstreamScratchpadModalState,
 } from '../../types/secretary';
 import { CheckIcon, CloseIcon, CodeIcon, DocIcon, EyeIcon, PlusIcon, UserIcon, UsersIcon } from '../ui/Icons';
+import { SearchableCombobox } from '../ui/SearchableCombobox';
 
 export function TeamAssignModal({
   modal,
@@ -542,16 +542,18 @@ export function AssociateNoteModal({
           </button>
         </div>
 
-        <input
-          type="search"
-          id="search-assoc-note-input"
-          name="search-assoc-note-input"
-          className="field-input"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
+        <SearchableCombobox
+          items={filteredNotes}
+          getItemKey={(note, idx) => note.path || note.id || String(idx)}
+          query={query}
+          onQueryChange={setQuery}
+          inputId="search-assoc-note-input"
+          inputName="search-assoc-note-input"
+          inputType="search"
+          inputClassName="field-input"
           placeholder={searchPlaceholder}
-          title={searchPlaceholder}
-          style={{
+          inputTitle={searchPlaceholder}
+          inputStyle={{
             width: '100%',
             padding: '8px 12px',
             fontSize: '0.85rem',
@@ -560,11 +562,15 @@ export function AssociateNoteModal({
             background: 'var(--field-bg)',
             color: 'var(--field-text)',
           }}
-        />
-
-        <div
-          id="assoc-notes-picker-list"
-          style={{
+          containerStyle={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+            minHeight: 0,
+            flex: 1,
+          }}
+          listId="assoc-notes-picker-list"
+          listStyle={{
             display: 'flex',
             flexDirection: 'column',
             gap: '6px',
@@ -573,80 +579,76 @@ export function AssociateNoteModal({
             minHeight: '160px',
             maxHeight: '340px',
           }}
-        >
-          {filteredNotes.length === 0 ? (
+          emptyMessage={t('workstream.noMatchingNotes', 'No matching notes found')}
+          emptyStyle={{
+            textAlign: 'center',
+            color: 'var(--text-muted)',
+            padding: '2rem',
+            fontStyle: 'italic',
+          }}
+          onEscape={onClose}
+          onSelect={(note) => {
+            void handleSelect(note);
+          }}
+          renderItem={(note) => (
             <div
+              className="assoc-note-picker-item"
               style={{
-                textAlign: 'center',
-                color: 'var(--text-muted)',
-                padding: '2rem',
-                fontStyle: 'italic',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '8px 10px',
+                border: '1px solid var(--card-border)',
+                borderRadius: '6px',
+                background: 'var(--card-bg)',
+                cursor: 'pointer',
               }}
+              onClick={() => handleSelect(note)}
             >
-              {t('workstream.noMatchingNotes', 'No matching notes found')}
-            </div>
-          ) : (
-            filteredNotes.map((note) => (
               <div
-                key={note.path || note.id}
-                className="assoc-note-picker-item"
                 style={{
                   display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '8px 10px',
-                  border: '1px solid var(--card-border)',
-                  borderRadius: '6px',
-                  background: 'var(--card-bg)',
-                  cursor: 'pointer',
+                  flexDirection: 'column',
+                  gap: '2px',
+                  minWidth: 0,
+                  flex: 1,
                 }}
-                onClick={() => handleSelect(note)}
               >
-                <div
+                <span
                   style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '2px',
-                    minWidth: 0,
-                    flex: 1,
+                    fontWeight: 600,
+                    fontSize: '0.85rem',
+                    color: 'var(--text)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
                   }}
                 >
-                  <span
-                    style={{
-                      fontWeight: 600,
-                      fontSize: '0.85rem',
-                      color: 'var(--text)',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                    }}
-                  >
-                    <DocIcon size={14} />
-                    <span>{note.title || t('board.newNoteShort', 'Untitled Note')}</span>
-                  </span>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                    {note.path}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  style={{ fontSize: '0.75rem', padding: '3px 10px', flexShrink: 0 }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleSelect(note);
-                  }}
-                  title={addTooltip}
-                >
-                  + {t('todo.addChecklistBtn', 'Add')}
-                </button>
+                  <DocIcon size={14} />
+                  <span>{note.title || t('board.newNoteShort', 'Untitled Note')}</span>
+                </span>
+                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                  {note.path}
+                </span>
               </div>
-            ))
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ fontSize: '0.75rem', padding: '3px 10px', flexShrink: 0 }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleSelect(note);
+                }}
+                title={addTooltip}
+              >
+                + {t('todo.addChecklistBtn', 'Add')}
+              </button>
+            </div>
           )}
-        </div>
+        />
 
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button
@@ -1045,52 +1047,41 @@ export function WorkstreamScratchpadModal({
   );
 }
 
-/**
- * Synchronous React portal backdrop shell backing imperative multi-step workstream modals
- * in js/app-collab.js via __secretaryCollabOverlaysBridge.openDynamicModal.
- */
-export function CollabDynamicModal({
-  modal,
-  onClose,
-}: {
-  modal: CollabDynamicModalState;
+export interface CollabModalBackdropProps {
+  id: string;
   onClose: () => void;
-}): React.ReactElement {
-  const overlayRef = useRef<HTMLDivElement | null>(null);
-  const cleanedUpRef = useRef(false);
+  maxWidth?: string;
+  maxHeight?: string;
+  ariaLabelledBy?: string;
+  children: React.ReactNode;
+}
 
-  const handleClose = useCallback(() => {
-    if (!cleanedUpRef.current) {
-      cleanedUpRef.current = true;
-      modal.onCleanup?.();
-    }
-    onClose();
-  }, [modal, onClose]);
-
-  useLayoutEffect(() => {
-    cleanedUpRef.current = false;
-    const el = overlayRef.current;
-    if (el) {
-      el.innerHTML = modal.innerHtml;
-    }
-  }, [modal]);
-
+/**
+ * Shared synchronous React portal backdrop shell backing workstream and team dialog cards.
+ */
+export function CollabModalBackdrop({
+  id,
+  onClose,
+  maxWidth = '760px',
+  maxHeight = '88vh',
+  ariaLabelledBy,
+  children,
+}: CollabModalBackdropProps): React.ReactElement {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        handleClose();
+        onClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleClose]);
+  }, [onClose]);
 
   return (
     <div
-      ref={overlayRef}
-      id={modal.id}
-      data-react-collab-dynamic-modal="true"
+      id={id}
+      data-react-collab-modal="true"
       className="modal-backdrop"
       style={{
         position: 'fixed',
@@ -1108,8 +1099,31 @@ export function CollabDynamicModal({
         padding: '16px',
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) handleClose();
+        if (e.target === e.currentTarget) onClose();
       }}
-    />
+    >
+      <div
+        className="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={ariaLabelledBy}
+        style={{
+          background: 'var(--card-bg)',
+          color: 'var(--text)',
+          border: '1px solid var(--card-border)',
+          borderRadius: '14px',
+          width: '100%',
+          maxWidth,
+          maxHeight,
+          boxShadow: 'var(--shadow-lg)',
+          opacity: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+        }}
+      >
+        {children}
+      </div>
+    </div>
   );
 }

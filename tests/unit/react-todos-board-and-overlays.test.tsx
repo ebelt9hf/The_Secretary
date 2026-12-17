@@ -5,6 +5,109 @@ import { WorkspaceBoardHost } from '../../src/components/WorkspaceBoardHost';
 import { TodosOverlaysHost } from '../../src/components/board/TodosOverlaysHost';
 import { resetWorkspaceBoardStore } from '../../src/store/workspaceBoardStore';
 import { resetTodosOverlaysStore } from '../../src/store/todosOverlaysStore';
+import type {
+  TodoCardCallbacks,
+  TodoCardData,
+  TodosBoardViewState,
+} from '../../src/types/secretary';
+
+function createCardCallbacks(overrides: Partial<TodoCardCallbacks> = {}): TodoCardCallbacks {
+  return {
+    onOpenTodo: vi.fn(),
+    onToggleTodoStar: vi.fn(),
+    onTodoContextMenu: vi.fn(),
+    onConfirmTodoAssignment: vi.fn(),
+    onAssignTodoToDirectReport: vi.fn(),
+    ...overrides,
+  };
+}
+
+function createSampleCard(overrides: Partial<TodoCardData> = {}): TodoCardData {
+  return {
+    id: 'todo-1',
+    title: 'Ship React migration',
+    priority: 'High',
+    quadrant: 'Q1',
+    rank: 1,
+    isDone: false,
+    isWontDo: false,
+    isWip: false,
+    isHighPriority: true,
+    isImportantManager: false,
+    hasNextStep: false,
+    badgeKind: 'high',
+    badgeText: 'Do First',
+    showPriorityBadge: false,
+    metaText: 'Alice',
+    contextText: '',
+    ...overrides,
+  };
+}
+
+function createTodosBoardState(overrides: Partial<TodosBoardViewState> = {}): TodosBoardViewState {
+  const cardCallbacks = createCardCallbacks();
+  return {
+    renderKey: 42,
+    searchQuery: '',
+    definedWorkstreams: ['Platform'],
+    activeWorkstreamFilter: null,
+    showEisenhowerCriticalPath: false,
+    showDoneTodos: false,
+    priorityInversion: null,
+    quadrantCounts: { Q1: 1, Q2: 0, Q3: 0, Q4: 0 },
+    quadrantMeta: {
+      Q1: { actionTitle: 'Do First', desc: 'Urgent & Important', motto: 'Now', color: '#ef4444' },
+      Q2: { actionTitle: 'Schedule', desc: 'Important', motto: 'Plan', color: '#f59e0b' },
+      Q3: { actionTitle: 'Delegate', desc: 'Urgent', motto: 'Delegate', color: '#6366f1' },
+      Q4: { actionTitle: 'Eliminate', desc: 'Neither', motto: 'Later', color: '#14b8a6' },
+    },
+    depVectors: [],
+    clusters: [],
+    doneLane: { visible: false, collapsed: false, cards: [] },
+    gantt: {
+      scope: 'delegated',
+      timeScale: '4w',
+      metrics: { totalCount: 0, overdueCount: 0, awaitingFeedbackCount: 0 },
+      todayPct: 50,
+      weeks: [{ key: 'W50', dateLabel: '14–20 Dec', startDateStr: '2026-12-14', isCurrentWeek: true }],
+      collapsedGroups: [],
+      groups: [],
+    },
+    callbacks: {
+      ...cardCallbacks,
+      onSearchInput: vi.fn(),
+      onSelectWorkstreamFilter: vi.fn(),
+      onToggleCriticalPath: vi.fn(),
+      onToggleShowDone: vi.fn(),
+      onConfirmClearDone: vi.fn(),
+      onOpenNewTodo: vi.fn(),
+      onPromoteBlocker: vi.fn(),
+      onOpenQuadrantOverlay: vi.fn(),
+      onToggleLane: vi.fn(),
+      onCanvasDoubleClick: vi.fn(),
+      onScatterDotMouseEnter: vi.fn(),
+      onScatterDotMouseLeave: vi.fn(),
+      onScatterDotContextMenu: vi.fn(),
+      onScatterDotKeyDown: vi.fn(),
+      onClusterMouseEnter: vi.fn(),
+      onClusterMouseLeave: vi.fn(),
+      onClusterClick: vi.fn(),
+      onSetGanttScope: vi.fn(),
+      onSetGanttTimeScale: vi.fn(),
+      onToggleGanttWorkstreamGroup: vi.fn(),
+      onAddQuickTaskToWorkstream: vi.fn(),
+      onToggleTodoDoneFromGantt: vi.fn(),
+      onPushTodoTo1on1: vi.fn(),
+      onOpenQuickUpdate: vi.fn(),
+      onSetDelegatedReturnDate: vi.fn(),
+      onScheduleTodoAtDateFromGantt: vi.fn(),
+      onGanttHoverEnter: vi.fn(),
+      onGanttHoverLeave: vi.fn(),
+      onGanttMilestoneHoverEnter: vi.fn(),
+    },
+    ...overrides,
+  };
+}
 
 /**
  * 4-Point Audit:
@@ -50,17 +153,18 @@ describe('TodosBoardView & TodosOverlaysHost React Modules', () => {
     });
 
     act(() => {
-      bridge.syncTodosBoard({
-        html: '<div class="eisenhower-container"><div class="eisenhower-header-toolbar">Matrix</div></div>',
-        renderKey: 42,
-      });
+      bridge.syncTodosBoard(createTodosBoardState());
     });
 
     const notesSlot = document.getElementById('notes-board-slot')!;
     const todosSlot = document.getElementById('todos-board-slot')!;
     expect(todosSlot.dataset.active).toBe('true');
     expect(notesSlot.dataset.active).toBe('false');
-    expect(todosSlot.querySelector('[data-react-todos-board="true"]')?.textContent).toContain('Matrix');
+    expect(todosSlot.querySelector('[data-react-todos-board="true"]')?.textContent).toContain(
+      'Eisenhower Matrix',
+    );
+    expect(todosSlot.querySelector('#eisenhower-map-canvas')).not.toBeNull();
+    expect(todosSlot.querySelector('#delegated-tasks-gantt-section')).not.toBeNull();
     expect(notesSlot.querySelector('[data-react-notes-board="empty"]')?.textContent).toBe(
       'Notes stay here',
     );
@@ -166,10 +270,12 @@ describe('TodosBoardView & TodosOverlaysHost React Modules', () => {
     expect(document.querySelector('[data-react-quick-update-popover="true"]')).toBeNull();
   });
 
-  it('renders Eisenhower quadrant detail overlay with cards/empty state and create/close handlers', () => {
+  it('renders Eisenhower quadrant detail overlay with TodoCard items/empty state and create/close handlers', () => {
     render(<TodosOverlaysHost />);
     const bridge = window.__secretaryTodosOverlaysBridge!;
     const onCreateInQuadrant = vi.fn();
+    const onOpenTodo = vi.fn();
+    const onToggleTodoStar = vi.fn();
 
     act(() => {
       bridge.openQuadrantOverlay({
@@ -177,7 +283,8 @@ describe('TodosBoardView & TodosOverlaysHost React Modules', () => {
         color: '#ef4444',
         actionTitle: 'Do First',
         count: 1,
-        cardsHtml: '<div class="todo-card">Ship React migration</div>',
+        cards: [createSampleCard()],
+        callbacks: createCardCallbacks({ onOpenTodo, onToggleTodoStar }),
         onCreateInQuadrant,
       });
     });
@@ -185,9 +292,15 @@ describe('TodosBoardView & TodosOverlaysHost React Modules', () => {
     const overlay = document.getElementById('eisenhower-quadrant-overlay')!;
     expect(overlay).not.toBeNull();
     expect(overlay.getAttribute('data-user-opened')).toBe('true');
-    expect(document.getElementById('eisenhower-quadrant-modal-body')?.textContent).toContain(
-      'Ship React migration',
-    );
+    const body = document.getElementById('eisenhower-quadrant-modal-body')!;
+    expect(body.textContent).toContain('Ship React migration');
+
+    fireEvent.click(body.querySelector('.todo-star-toggle') as HTMLElement);
+    expect(onToggleTodoStar).toHaveBeenCalledWith('todo-1');
+    expect(onOpenTodo).not.toHaveBeenCalled();
+
+    fireEvent.click(body.querySelector('.todo-board-card') as HTMLElement);
+    expect(onOpenTodo).toHaveBeenCalledWith('todo-1');
 
     fireEvent.click(overlay.querySelector('.btn-accent') as HTMLElement);
     expect(onCreateInQuadrant).toHaveBeenCalledWith('Q1');
@@ -199,7 +312,8 @@ describe('TodosBoardView & TodosOverlaysHost React Modules', () => {
         color: '#6b7280',
         actionTitle: 'Delegate / Drop',
         count: 0,
-        cardsHtml: '',
+        cards: [],
+        callbacks: createCardCallbacks(),
         onCreateInQuadrant,
       });
     });

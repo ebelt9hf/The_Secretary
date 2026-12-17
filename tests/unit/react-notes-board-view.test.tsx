@@ -122,14 +122,104 @@ describe('NotesBoardView & WorkspaceBoardHost React Board Rendering', () => {
 
     act(() => {
       bridge.syncNotesBoard({
-        kind: 'html',
-        viewKind: 'map',
-        html: '<div class="notes-map-view">Map Content</div>',
+        kind: 'map',
+        hasFutureNotes: false,
+        milestones: [
+          {
+            key: '2026-12',
+            label: 'December 2026',
+            isFuture: false,
+            futureIntensity: 0,
+            notesCount: 1,
+            days: [
+              {
+                dateStr: '2026-12-15',
+                label: 'Tue - Dec 15',
+                isToday: true,
+                isFuture: false,
+                futureIntensity: 0,
+                notesCount: 1,
+                cards: [{ timeLabel: '10:00', card: createSampleLanes()[0].groups[0].cards[0] }],
+              },
+            ],
+          },
+        ],
+        remainingMilestones: 0,
+        olderMilestone: null,
+        callbacks: {
+          ...createCallbacks(),
+          onReviewNode: vi.fn(),
+          onLoadMoreMilestones: vi.fn(),
+          onOpenDailySummary: vi.fn(),
+        },
       });
     });
-    const htmlHost = notesSlot.querySelector('[data-react-notes-board="html"]');
-    expect(htmlHost?.getAttribute('data-notes-view-kind')).toBe('map');
-    expect(htmlHost?.querySelector('.notes-map-view')?.textContent).toBe('Map Content');
+    const mapHost = notesSlot.querySelector('[data-react-notes-board="map"]');
+    expect(mapHost).not.toBeNull();
+    expect(mapHost?.querySelector('.map-milestone[data-milestone="2026-12"]')).not.toBeNull();
+    expect(mapHost?.querySelector('.sl-card[data-path="notes/arch.md"]')).not.toBeNull();
+
+    const onReviewNode = vi.fn();
+    act(() => {
+      bridge.syncNotesBoard({
+        kind: 'tree',
+        groups: [
+          {
+            groupName: 'Engineering',
+            isUntagged: false,
+            colorText: '#2563eb',
+            borderAlphaColor: 'rgba(37, 99, 235, 0.15)',
+            headerBorderAlphaColor: 'rgba(37, 99, 235, 0.35)',
+            notesCount: 1,
+            majors: [
+              {
+                majorName: 'Platform',
+                isUntagged: false,
+                notesCount: 1,
+                topics: [
+                  {
+                    topicName: 'React',
+                    isUntagged: false,
+                    notesCount: 1,
+                    cards: [createSampleLanes()[0].groups[0].cards[0]],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        callbacks: {
+          ...createCallbacks(),
+          onReviewNode,
+        },
+      });
+    });
+    const treeHost = notesSlot.querySelector('[data-react-notes-board="tree"]');
+    expect(treeHost?.querySelector('.tree-group-section')).not.toBeNull();
+    fireEvent.click(treeHost!.querySelector('.tree-group-header .notes-action-btn') as HTMLElement);
+    expect(onReviewNode).toHaveBeenCalledWith('group', 'Engineering');
+
+    const onScrollToNote = vi.fn();
+    const onEditNote = vi.fn();
+    const onClearFilter = vi.fn();
+    act(() => {
+      bridge.syncNotesBoard({
+        kind: 'reader',
+        targetTitle: 'Group: Engineering',
+        hasFilterTarget: true,
+        notes: [{ path: 'notes/arch.md', title: 'Architecture Review', date: '2026-12-15', isDaily: true }],
+        onScrollToNote,
+        onEditNote,
+        onClearFilter,
+      });
+    });
+    const readerHost = notesSlot.querySelector('[data-react-notes-board="reader"]');
+    expect(readerHost?.querySelector('#reader-toc-item-0')).not.toBeNull();
+    expect(readerHost?.querySelector('#reader-content-0')).not.toBeNull();
+    fireEvent.click(readerHost!.querySelector('#reader-toc-item-0') as HTMLElement);
+    expect(onScrollToNote).toHaveBeenCalledWith(0);
+    fireEvent.click(readerHost!.querySelector('.reader-note-header .notes-action-btn') as HTMLElement);
+    expect(onEditNote).toHaveBeenCalledWith('notes/arch.md');
   });
 
   it('renders swimlanes, cards, workstream pills, planner chips, and triggers lane/card callbacks', () => {

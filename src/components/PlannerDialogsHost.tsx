@@ -5,10 +5,11 @@ import { InfoCircleIcon, TrashIcon } from './ui/Icons';
 import { DialogButton } from './ui/ConfirmModal';
 import { ModalHeader } from './ui/ModalPrimitives';
 import { ModalBody, ModalFooter } from './ui/Modal';
+import { ProgressModal } from './ui/ProgressModal';
 import {
   closePlannerAutoBalanceStore,
   closePlannerContinueWorkStore,
-  closePlannerDynamicModalStore,
+  closePlannerEventModalStore,
   closePlannerMoreDropdownStore,
   closePlannerSeriesModalStore,
   closePlannerShortcutsModalStore,
@@ -16,7 +17,8 @@ import {
   openPlannerAutoBalanceStore,
   openPlannerContinueWorkStore,
   openPlannerDeleteConfirmStore,
-  openPlannerDynamicModalStore,
+  openPlannerEventModalStore,
+  openPlannerRecurrencePopoverStore,
   openPlannerScopePromptStore,
   openPlannerSeriesModalStore,
   openPlannerShortcutsModalStore,
@@ -31,10 +33,10 @@ import {
 } from '../store/plannerDialogsStore';
 import { PlannerAutoBalanceModal } from './planner/PlannerAutoBalanceModal';
 import { PlannerContinueWorkModal } from './planner/PlannerContinueWorkModal';
-import { PlannerDynamicModal } from './planner/PlannerDynamicModal';
+import { PlannerEventModal } from './planner/PlannerEventModal';
 import { PlannerMoreDropdown } from './planner/PlannerMoreDropdown';
 import { PlannerSeriesModal } from './planner/PlannerSeriesModal';
-import type { PlannerDynamicModalPayload, PlannerScopeChoice } from '../types/secretary';
+import type { PlannerEventModalPayload, PlannerScopeChoice } from '../types/secretary';
 
 function ScopePromptDialog({ req }: { req: PlannerScopePromptRequest }): React.ReactElement {
   const { t } = useI18n();
@@ -319,44 +321,37 @@ export function PlannerDialogsHost(): React.ReactElement | null {
   const state = usePlannerDialogsState();
 
   useEffect(() => {
-    const openDynamicWithFlush = (payload: PlannerDynamicModalPayload): void => {
-      try {
-        flushSync(() => {
-          openPlannerDynamicModalStore(payload);
-        });
-      } catch {
-        openPlannerDynamicModalStore(payload);
-      }
-    };
-
-    const closeDynamicWithFlush = (): void => {
-      try {
-        flushSync(() => {
-          closePlannerDynamicModalStore();
-        });
-      } catch {
-        closePlannerDynamicModalStore();
-      }
+    const withFlush = <T extends unknown[]>(fn: (...args: T) => void) => {
+      return (...args: T): void => {
+        try {
+          flushSync(() => {
+            fn(...args);
+          });
+        } catch {
+          fn(...args);
+        }
+      };
     };
 
     window.__secretaryPlannerDialogsBridge = {
-      showProgress: showPlannerProgressDialogStore,
-      updateProgress: updatePlannerProgressDialogStore,
-      hideProgress: hidePlannerProgressDialogStore,
+      showProgress: withFlush(showPlannerProgressDialogStore),
+      updateProgress: withFlush(updatePlannerProgressDialogStore),
+      hideProgress: withFlush(hidePlannerProgressDialogStore),
       openScopePrompt: openPlannerScopePromptStore,
       openDeleteConfirm: openPlannerDeleteConfirmStore,
-      openShortcuts: openPlannerShortcutsModalStore,
-      closeShortcuts: closePlannerShortcutsModalStore,
-      openAutoBalance: openPlannerAutoBalanceStore,
-      closeAutoBalance: closePlannerAutoBalanceStore,
-      toggleMoreDropdown: togglePlannerMoreDropdownStore,
-      closeMoreDropdown: closePlannerMoreDropdownStore,
-      openContinueWork: openPlannerContinueWorkStore,
-      closeContinueWork: closePlannerContinueWorkStore,
-      openSeriesModal: openPlannerSeriesModalStore,
-      closeSeriesModal: closePlannerSeriesModalStore,
-      openDynamicModal: openDynamicWithFlush,
-      closeDynamicModal: closeDynamicWithFlush,
+      openShortcuts: withFlush(openPlannerShortcutsModalStore),
+      closeShortcuts: withFlush(closePlannerShortcutsModalStore),
+      openAutoBalance: withFlush(openPlannerAutoBalanceStore),
+      closeAutoBalance: withFlush(closePlannerAutoBalanceStore),
+      toggleMoreDropdown: withFlush(togglePlannerMoreDropdownStore),
+      closeMoreDropdown: withFlush(closePlannerMoreDropdownStore),
+      openContinueWork: withFlush(openPlannerContinueWorkStore),
+      closeContinueWork: withFlush(closePlannerContinueWorkStore),
+      openSeriesModal: withFlush(openPlannerSeriesModalStore),
+      closeSeriesModal: withFlush(closePlannerSeriesModalStore),
+      openEventModal: withFlush(openPlannerEventModalStore),
+      closeEventModal: withFlush(closePlannerEventModalStore),
+      openRecurrencePopover: withFlush(openPlannerRecurrencePopoverStore),
     };
 
     return () => {
@@ -377,7 +372,7 @@ export function PlannerDialogsHost(): React.ReactElement | null {
     Boolean(state.moreDropdown) ||
     Boolean(state.continueWork) ||
     Boolean(state.seriesModal) ||
-    Boolean(state.dynamicModal);
+    Boolean(state.eventModal);
 
   if (!hasAny) {
     return null;
@@ -386,41 +381,25 @@ export function PlannerDialogsHost(): React.ReactElement | null {
   return createPortal(
     <>
       {state.progress.visible ? (
-        <div
-          className="dialog-overlay planner-progress-overlay"
-          data-react-planner-progress="true"
-          style={{ zIndex: 99999 }}
-        >
-          <div className="dialog-box planner-progress-dialog" role="dialog" aria-modal="true">
-            <div className="planner-progress-spinner" aria-hidden="true" />
-            <div className="planner-progress-title">{state.progress.title}</div>
-            <div className="planner-progress-message">{state.progress.message}</div>
-            <div className="planner-progress-bar-container">
-              <div
-                className="planner-progress-bar-fill"
-                style={{ width: `${state.progress.percentage}%` }}
-              />
-            </div>
-            <div
-              className="planner-progress-percent"
-              style={{
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                color: 'var(--accent, #4f46e5)',
-                textAlign: 'right',
-                marginTop: '2px',
-              }}
-            >
-              {state.progress.percentage}%
-            </div>
-            <div
-              className="planner-progress-detail"
-              style={{ display: state.progress.detail ? 'block' : 'none' }}
-            >
-              {state.progress.detail}
-            </div>
-          </div>
-        </div>
+        <ProgressModal
+          isOpen
+          title={state.progress.title}
+          message={state.progress.message}
+          detail={state.progress.detail}
+          percent={state.progress.percentage}
+          showSpinner
+          showPercent
+          renderDetailPlaceholder
+          zIndex={99999}
+          dataAttrs={{ 'data-react-planner-progress': 'true' }}
+          percentStyle={{
+            fontSize: '0.75rem',
+            fontWeight: 600,
+            color: 'var(--accent, #4f46e5)',
+            textAlign: 'right',
+            marginTop: '2px',
+          }}
+        />
       ) : null}
       {state.scopePrompt ? (
         <ScopePromptDialog key={state.scopePrompt.id} req={state.scopePrompt} />
@@ -458,11 +437,12 @@ export function PlannerDialogsHost(): React.ReactElement | null {
           onClose={closePlannerSeriesModalStore}
         />
       ) : null}
-      {state.dynamicModal ? (
-        <PlannerDynamicModal
-          key={state.dynamicModal.requestId}
-          payload={state.dynamicModal}
-          onClose={closePlannerDynamicModalStore}
+      {state.eventModal ? (
+        <PlannerEventModal
+          key={state.eventModal.requestId}
+          payload={state.eventModal}
+          recurrenceOpenTick={state.recurrencePopoverOpenTick}
+          onClose={closePlannerEventModalStore}
         />
       ) : null}
     </>,

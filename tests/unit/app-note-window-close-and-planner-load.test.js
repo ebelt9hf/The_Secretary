@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountNoteEditorOverlayForTest } from '../helpers/mount-note-editor-overlay.tsx';
 import fs from 'fs';
 import path from 'path';
 
@@ -106,21 +107,35 @@ describe('Note Window Close Button & Planner Loading State', () => {
     expect(renderInspectorSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('does not show loadingPlannedBlocks when plannerLoadState is error', () => {
-    globalThis.plannerLoadState = 'error';
-    globalThis.plannerEvents = [];
+  it('does not show loadingPlannedBlocks when plannerLoadState is error', async () => {
+    const prevRelatedNotesOpen = globalThis.relatedNotesOpen;
+    const prevActiveInspectorTab = globalThis.activeInspectorTab;
+    document.body.innerHTML = '';
+    const { act, unmount } = mountNoteEditorOverlayForTest({ withOverlaysHost: true });
+    try {
+      globalThis.plannerLoadState = 'error';
+      globalThis.plannerEvents = [];
+      globalThis.relatedNotesOpen = true;
+      globalThis.activeInspectorTab = 'A';
 
-    globalThis._renderPlannerBlocksForNote('note-1');
+      await act(async () => {
+        globalThis._renderPlannerBlocksForNote('note-1');
+        await globalThis.renderInspectorPanel();
+      });
 
-    const loadingText = globalThis.t('editor.loadingPlannedBlocks');
-    const mainBlockContainer = document.getElementById('editor-main-block-container');
-    const assocRow = document.getElementById('overlay-planner-blocks-row');
-    expect(mainBlockContainer.textContent).not.toContain(loadingText);
-    expect(assocRow.style.display).toBe('none');
+      const loadingText = globalThis.t('editor.loadingPlannedBlocks');
+      const mainBlockContainer = document.getElementById('editor-main-block-container');
+      const assocRow = document.getElementById('overlay-planner-blocks-row');
+      expect(mainBlockContainer.textContent).not.toContain(loadingText);
+      expect(assocRow.style.display).toBe('none');
 
-    const inspectorContainer = document.createElement('div');
-    globalThis._renderInspectorBlocAssociatedNotesSection(inspectorContainer);
-    expect(inspectorContainer.textContent).not.toContain(loadingText);
-    expect(inspectorContainer.textContent).toContain(globalThis.t('editor.inspectorBlocAssociationsNone'));
+      const inspectorPanel = document.getElementById('overlay-right-panel');
+      expect(inspectorPanel.textContent).not.toContain(loadingText);
+      expect(inspectorPanel.textContent).toContain(globalThis.t('editor.inspectorBlocAssociationsNone'));
+    } finally {
+      unmount();
+      globalThis.relatedNotesOpen = prevRelatedNotesOpen;
+      globalThis.activeInspectorTab = prevActiveInspectorTab;
+    }
   });
 });

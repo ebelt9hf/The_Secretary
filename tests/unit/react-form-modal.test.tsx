@@ -20,17 +20,9 @@ import { FormModal } from '../../src/components/ui/FormModal';
  */
 
 describe('FormModal', () => {
-  let host: HTMLElement;
-
-  beforeEach(() => {
-    host = document.createElement('div');
-    host.id = 'form-modal-host';
-    document.body.appendChild(host);
-  });
-
   afterEach(() => {
     cleanup();
-    host.remove();
+    document.body.innerHTML = '';
   });
 
   it('portals ModalHeader, optional description, form fields, and footer actions with requested width', () => {
@@ -53,6 +45,7 @@ describe('FormModal', () => {
       </FormModal>,
     );
 
+    const host = document.getElementById('form-modal-host') as HTMLElement;
     const panel = host.querySelector('.modal') as HTMLElement;
     expect(panel).not.toBeNull();
     expect(panel.getAttribute('data-react-modal')).toBe('true');
@@ -88,6 +81,7 @@ describe('FormModal', () => {
       </FormModal>,
     );
 
+    const host = document.getElementById('form-modal-host') as HTMLElement;
     const form = host.querySelector('form#submit-form') as HTMLFormElement;
     const submitEvent = new Event('submit', { bubbles: true, cancelable: true });
     form.dispatchEvent(submitEvent);

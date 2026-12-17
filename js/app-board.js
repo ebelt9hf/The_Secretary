@@ -49,52 +49,21 @@ function setupBoardInteractions() {
 function onNoteCardContextMenu(e, path) {
   try {
     e.preventDefault();
-    document.querySelectorAll('.note-card-context-menu, .label-nav-context-menu').forEach(el => {
-      if (el.getAttribute('data-react-board-context-menu') !== 'true') el.remove();
+    window.__secretaryBoardOverlaysBridge?.openContextMenu?.({
+      id: 'note-card-context-menu',
+      className: 'note-card-context-menu',
+      pageX: e.pageX,
+      pageY: e.pageY,
+      zIndex: 4000,
+      items: [
+        { id: 'edit', icon: 'edit', label: t('editor.editNote') || 'Edit Note', title: t('editor.editNoteTooltip'), onClick: async () => openNoteOverlayInEditMode(path) },
+        { id: 'open', icon: 'doc', label: t('board.openNote') || 'Open Note', title: t('board.openNoteTooltip'), onClick: async () => openNoteOverlay(path) },
+        { id: 'new-window', icon: 'newWindow', label: t('board.openInNewWindow') || 'Open in New Window', title: t('editor.openInNewWindowTooltip'), onClick: async () => openNoteOverlay(path, null, null, false, null, { openInNewWindow: true }) },
+        { id: 'new-from-this', icon: 'plus', label: t('board.newNoteFromThis') || 'New Note from This', title: t('board.newNoteFromThisTooltip'), onClick: async () => createNewNoteFromNote(path) },
+        { id: 'copy-tags', icon: 'copy', label: t('board.copyTags') || 'Copy Tags', title: t('board.copyTagsTooltip'), onClick: async () => copyNoteTagsToClipboard(path) },
+        { id: 'delete', icon: 'trash', label: t('editor.deleteNote') || 'Delete Note', title: t('editor.deleteNoteTooltip'), danger: true, onClick: async () => deleteNoteFromCard(path) },
+      ],
     });
-    if (window.__secretaryBoardOverlaysBridge && typeof window.__secretaryBoardOverlaysBridge.openContextMenu === 'function') {
-      window.__secretaryBoardOverlaysBridge.openContextMenu({
-        id: 'note-card-context-menu',
-        className: 'note-card-context-menu',
-        pageX: e.pageX,
-        pageY: e.pageY,
-        zIndex: 4000,
-        items: [
-          { id: 'edit', icon: 'edit', label: t('editor.editNote') || 'Edit Note', title: t('editor.editNoteTooltip'), onClick: async () => openNoteOverlayInEditMode(path) },
-          { id: 'open', icon: 'doc', label: t('board.openNote') || 'Open Note', title: t('board.openNoteTooltip'), onClick: async () => openNoteOverlay(path) },
-          { id: 'new-window', icon: 'newWindow', label: t('board.openInNewWindow') || 'Open in New Window', title: t('editor.openInNewWindowTooltip'), onClick: async () => openNoteOverlay(path, null, null, false, null, { openInNewWindow: true }) },
-          { id: 'new-from-this', icon: 'plus', label: t('board.newNoteFromThis') || 'New Note from This', title: t('board.newNoteFromThisTooltip'), onClick: async () => createNewNoteFromNote(path) },
-          { id: 'copy-tags', icon: 'copy', label: t('board.copyTags') || 'Copy Tags', title: t('board.copyTagsTooltip'), onClick: async () => copyNoteTagsToClipboard(path) },
-          { id: 'delete', icon: 'trash', label: t('editor.deleteNote') || 'Delete Note', title: t('editor.deleteNoteTooltip'), danger: true, onClick: async () => deleteNoteFromCard(path) },
-        ],
-      });
-      return;
-    }
-    const menu = document.createElement('div');
-    menu.id = 'note-card-context-menu';
-    menu.className = 'note-card-context-menu';
-    menu.style.position = 'absolute';
-    menu.style.top = (e.pageY) + 'px';
-    menu.style.left = (e.pageX) + 'px';
-    menu.style.zIndex = 4000;
-    document.body.appendChild(menu);
-    const rect = menu.getBoundingClientRect();
-    const clampedX = Math.max(12, Math.min(e.pageX, window.innerWidth + window.scrollX - rect.width - 12));
-    const clampedY = Math.max(12, Math.min(e.pageY, window.innerHeight + window.scrollY - rect.height - 12));
-    menu.style.left = `${clampedX}px`;
-    menu.style.top = `${clampedY}px`;
-    // Build buttons with listeners so path is captured safely
-    const makeBtn = (text, tooltip, fn) => { const b = document.createElement('button'); b.className = 'ctx-btn'; b.innerHTML = text; b.title = tooltip; b.addEventListener('click', async (ev) => { ev.stopPropagation(); try { await fn(); } catch(err) { console.warn(err); } menu.remove(); }); return b; };
-    menu.appendChild(makeBtn(btnLabel('✏️', 'editor.editNote', 'Edit Note'), t('editor.editNoteTooltip'), async () => openNoteOverlayInEditMode(path)));
-    menu.appendChild(makeBtn(btnLabel('📝', 'board.openNote', 'Open Note'), t('board.openNoteTooltip'), async () => openNoteOverlay(path)));
-    menu.appendChild(makeBtn(btnLabel('⧉', 'board.openInNewWindow', 'Open in New Window'), t('editor.openInNewWindowTooltip'), async () => openNoteOverlay(path, null, null, false, null, { openInNewWindow: true })));
-    menu.appendChild(makeBtn(btnLabel('📝', 'board.newNoteFromThis', 'New Note from This'), t('board.newNoteFromThisTooltip'), async () => createNewNoteFromNote(path)));
-    menu.appendChild(makeBtn(btnLabel('📋', 'board.copyTags', 'Copy Tags'), t('board.copyTagsTooltip'), async () => copyNoteTagsToClipboard(path)));
-    menu.appendChild(makeBtn(btnLabel('🗑️', 'editor.deleteNote', 'Delete Note'), t('editor.deleteNoteTooltip'), async () => deleteNoteFromCard(path)));
-    setTimeout(() => {
-      const closer = (ev) => { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('click', closer); } };
-      document.addEventListener('click', closer);
-    }, 0);
   } catch (e) { console.warn('Context menu failed', e); }
 }
 
@@ -119,54 +88,22 @@ function onLabelNavContextMenu(e, type, label) {
   try {
     e.preventDefault();
     if (!label || label === '(Untagged)' || type === 'week') return false;
-    document.querySelectorAll('.note-card-context-menu, .label-nav-context-menu').forEach(el => {
-      if (el.getAttribute('data-react-board-context-menu') !== 'true') el.remove();
+    window.__secretaryBoardOverlaysBridge?.openContextMenu?.({
+      id: 'label-nav-context-menu',
+      className: 'note-card-context-menu label-nav-context-menu',
+      pageX: e.pageX,
+      pageY: e.pageY,
+      zIndex: 2000,
+      items: [
+        {
+          id: 'edit-label',
+          icon: 'edit',
+          label: `${t('board.editLabel') || 'Edit Label'}: ${label}`,
+          title: t('board.editLabelTooltip', { value: label }),
+          onClick: async () => openLabelManager(type, label),
+        },
+      ],
     });
-    if (window.__secretaryBoardOverlaysBridge && typeof window.__secretaryBoardOverlaysBridge.openContextMenu === 'function') {
-      window.__secretaryBoardOverlaysBridge.openContextMenu({
-        id: 'label-nav-context-menu',
-        className: 'note-card-context-menu label-nav-context-menu',
-        pageX: e.pageX,
-        pageY: e.pageY,
-        zIndex: 2000,
-        items: [
-          {
-            id: 'edit-label',
-            icon: 'edit',
-            label: `${t('board.editLabel') || 'Edit Label'}: ${label}`,
-            title: t('board.editLabelTooltip', { value: label }),
-            onClick: async () => openLabelManager(type, label),
-          },
-        ],
-      });
-      return false;
-    }
-    const typeTitle = getLabelTypeTitle(type);
-    const menu = document.createElement('div');
-    menu.id = 'label-nav-context-menu';
-    menu.className = 'note-card-context-menu label-nav-context-menu';
-    menu.style.position = 'absolute';
-    menu.style.top = (e.pageY) + 'px';
-    menu.style.left = (e.pageX) + 'px';
-    menu.style.zIndex = 2000;
-    const makeBtn = (text, tooltip, fn) => {
-      const b = document.createElement('button');
-      b.className = 'ctx-btn';
-      b.innerHTML = text;
-      b.title = tooltip;
-      b.addEventListener('click', async (ev) => {
-        ev.stopPropagation();
-        try { await fn(); } catch (err) { console.warn(err); }
-        menu.remove();
-      });
-      return b;
-    };
-    menu.appendChild(makeBtn(`${btnLabel('✏️', 'board.editLabel', 'Edit Label')}: ${escH(label)}`, t('board.editLabelTooltip', { value: label }), async () => openLabelManager(type, label)));
-    document.body.appendChild(menu);
-    setTimeout(() => {
-      const closer = (ev) => { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('click', closer); } };
-      document.addEventListener('click', closer);
-    }, 0);
     return false;
   } catch (err) {
     console.warn('Label context menu failed', err);
@@ -518,84 +455,6 @@ function getNoteSubGroupLabel(key) {
 }
 
 // ─── Week-axis lane rendering ─────────────────────────────────────────────────
-function renderWeekLaneHTML(laneKey, laneLabel, laneNotes, color) {
-  const isCollapsed = collapsedLanes.has(laneKey);
-  const isMax       = maximizedLanes.has(laneKey);
-
-  // Sub-group notes by the selected weekSubGrouping
-  const subGroupMap   = new Map();
-  const subGroupOrder = [];
-  const sorted = laneNotes.slice().sort((a, b) => (b.date || '') > (a.date || '') ? 1 : -1);
-  const currentLimit = laneLimits[laneKey] || 30;
-  const sliced = sorted.slice(0, currentLimit);
-  for (const n of sliced) {
-    const subKey = getNoteSubGroupKey(n);
-    if (!subGroupMap.has(subKey)) { subGroupMap.set(subKey, []); subGroupOrder.push(subKey); }
-    subGroupMap.get(subKey).push(n);
-  }
-  if (weekSubGrouping === 'day') {
-    subGroupOrder.sort((a, b) => parseInt(a) - parseInt(b));
-  } else {
-    subGroupOrder.sort((a, b) => {
-      if (a === '(Untagged)') return 1;
-      if (b === '(Untagged)') return -1;
-      return a.localeCompare(b);
-    });
-  }
-
-  // Build horizontal strip: [sub-group] [sep] [sub-group] …
-  const subParts = [];
-  for (const subKey of subGroupOrder) {
-    if (subParts.length) subParts.push('<div class="sl-week-sep"></div>');
-    const subLabel   = getNoteSubGroupLabel(subKey);
-    const groupCards = subGroupMap.get(subKey)
-      .map(n => renderNoteCard(n, laneKey, { showDragHandle: false, showContextTags: true }))
-      .join('');
-    subParts.push(
-      `<div class="sl-week-group">` +
-      `<div class="sl-week-lbl">${escH(subLabel)}</div>` +
-      `<div class="sl-week-cards">${groupCards}</div>` +
-      `</div>`
-    );
-  }
-  if (sorted.length > currentLimit) {
-    const remaining = sorted.length - currentLimit;
-    if (subParts.length) subParts.push('<div class="sl-week-sep"></div>');
-    subParts.push(
-      `<div class="sl-week-group sl-load-more-group">` +
-      `<div class="sl-week-lbl" style="visibility:hidden">&nbsp;</div>` +
-      `<div class="sl-week-cards">` +
-      `<div class="sl-card load-more-card sl-lane-loading-sentinel" data-lane-load-sentinel="${escA(laneKey)}" onclick="loadMoreNotesInLane(${jq(laneKey)})" title="${escA(t('board.loadMoreTooltip'))}">` +
-      `<div class="load-more-content">` +
-      `<span class="load-more-icon">📥</span>` +
-      `<span class="load-more-text">${escH(t('board.loadMore'))}</span>` +
-      `<span class="load-more-remaining">(${remaining} ${escH(t('board.remaining'))})</span>` +
-      `</div>` +
-      `</div>` +
-      `</div>` +
-      `</div>`
-    );
-  }
-  const cards        = subParts.join('');
-  const swatchStyle  = `background:${color.text};`;
-
-  return `
-    <div class="sl-lane${isMax ? ' maximized' : ''}" data-lane="${escA(laneKey)}" style="--lane-color:${color.text};--lane-surface:${hslWithAlpha(color.text, 0.08)};--lane-surface-hover:${hslWithAlpha(color.text, 0.13)};">
-      <div class="sl-lane-header" onclick="toggleLane(${jq(laneKey)})" title="${escA(t('board.collapseHint'))}">
-        <span class="sl-lane-swatch" style="${swatchStyle}"></span>
-        <span class="sl-lane-name" style="color:${color.text}" title="${escA(laneLabel)}">${escH(laneLabel)}</span>
-        <span class="sl-lane-count">(${laneNotes.length})</span>
-        <button class="sl-lane-focus-btn" onclick="event.stopPropagation();openLaneFocus(${jq(laneKey)})" title="${escA(t('board.openFocus'))}">📖</button>
-        <div class="sl-lane-actions" onclick="event.stopPropagation()">
-          <button class="sl-lane-action-btn sl-lane-max-btn${isMax ? ' active' : ''}" onclick="event.stopPropagation();toggleMaximizedLane(${jq(laneKey)})" title="${escA(t('board.maximize'))}" aria-label="${escA(t('board.maximize'))}">▢</button>
-          <button class="sl-lane-action-btn sl-lane-min-btn${!isMax ? ' active' : ''}" onclick="event.stopPropagation();restoreDefaultLaneHeight(${jq(laneKey)})" title="${escA(t('board.restore'))}" aria-label="${escA(t('board.restore'))}">—</button>
-        </div>
-      </div>
-      ${isCollapsed ? '' : `<div class="sl-cards" data-lane-val="${escA(laneKey)}">${cards || `<span style="color:#aaa;font-size:.78rem;padding:.3rem">${escH(t('board.noNotesInLane'))}</span>`}</div>`}
-    </div>
-  `;
-}
-
 async function renderWeekAxisBoard(board, items) {
   const today       = getStartOfDay();
   const cutoffDate  = addDays(today, -weekCutoffWeeks * 7);
@@ -615,34 +474,6 @@ async function renderWeekAxisBoard(board, items) {
 
   const weekKeys   = [...weekMap.keys()].sort((a, b) => b.localeCompare(a)); // newest first
   const total      = weekKeys.length;
-  const html_parts = [];
-
-
-  weekKeys.forEach((weekKey, index) => {
-    const label = getWeekLaneLabel(weekKey, currentWeekKey, lastWeekKey);
-    const color = getWeekLaneColor(index, total);
-    html_parts.push(renderWeekLaneHTML(weekKey, label, weekMap.get(weekKey), color));
-  });
-
-  if (olderNotes.length > 0) {
-    const olderColor = { bg: 'hsl(220, 14%, 96%)', text: 'hsl(215, 16%, 47%)' };
-    html_parts.push(renderWeekLaneHTML('__older__', t('board.olderNotesLane'), olderNotes, olderColor));
-  }
-
-  if (!html_parts.length) {
-    if (!_syncNotesBoardIfReact(board, { kind: 'empty', message: t('board.noNotesMatchFilter') })) {
-      board.innerHTML = `<div style="color:#9ca3af;padding:2rem;text-align:center">${escH(t('board.noNotesMatchFilter'))}</div>`;
-    }
-    renderGroupNav();
-    return;
-  }
-
-  // Preserve horizontal scroll positions across renders
-  const savedScrollPositions = new Map();
-  board.querySelectorAll('.sl-cards[data-lane-val]').forEach(el => {
-    const laneVal = el.getAttribute('data-lane-val');
-    if (laneVal != null) savedScrollPositions.set(laneVal, el.scrollLeft);
-  });
 
   const weekLanesData = weekKeys.map((weekKey, index) => {
     const label = getWeekLaneLabel(weekKey, currentWeekKey, lastWeekKey);
@@ -654,9 +485,20 @@ async function renderWeekAxisBoard(board, items) {
     weekLanesData.push(_buildWeekLaneData('__older__', t('board.olderNotesLane'), olderNotes, olderColor));
   }
 
-  if (!_syncNotesBoardIfReact(board, { kind: 'lanes', lanes: weekLanesData, callbacks: _buildNotesBoardCallbacks() })) {
-    board.innerHTML = html_parts.join('');
+  if (!weekLanesData.length) {
+    _syncNotesBoardIfReact(board, { kind: 'empty', message: t('board.noNotesMatchFilter') });
+    renderGroupNav();
+    return;
   }
+
+  // Preserve horizontal scroll positions across renders
+  const savedScrollPositions = new Map();
+  board.querySelectorAll('.sl-cards[data-lane-val]').forEach(el => {
+    const laneVal = el.getAttribute('data-lane-val');
+    if (laneVal != null) savedScrollPositions.set(laneVal, el.scrollLeft);
+  });
+
+  _syncNotesBoardIfReact(board, { kind: 'lanes', lanes: weekLanesData, callbacks: _buildNotesBoardCallbacks() });
 
   savedScrollPositions.forEach((scrollLeft, laneVal) => {
     const el = board.querySelector(`.sl-cards[data-lane-val="${CSS.escape(laneVal)}"]`);
@@ -1262,14 +1104,18 @@ function getKnownWorkstreamsList(notes = []) {
 }
 window.getKnownWorkstreamsList = getKnownWorkstreamsList;
 
-function _syncNotesBoardIfReact(board, state) {
-  if (
+function _isReactNotesBoardActive(board) {
+  return Boolean(
     typeof window !== 'undefined' &&
     window.__secretaryWorkspaceBoardBridge &&
     typeof window.__secretaryWorkspaceBoardBridge.syncNotesBoard === 'function' &&
     board &&
     board.id === 'notes-board-slot'
-  ) {
+  );
+}
+
+function _syncNotesBoardIfReact(board, state) {
+  if (_isReactNotesBoardActive(board)) {
     window.__secretaryWorkspaceBoardBridge.syncNotesBoard(state);
     return true;
   }
@@ -1658,7 +1504,6 @@ async function renderBoard() {
 
   const laneValues = getOrderedLaneValues(items, laneAxis);
 
-  const html_parts = [];
   const lanesData = [];
 
   for (const laneVal of laneValues) {
@@ -1692,14 +1537,6 @@ async function renderBoard() {
           return { value: v, active: activeSubCol === v, title: subtabTitle, colorText: sc.text };
         })
       : [];
-
-    const subtabs = subVals.length > 1 ? `<div class="sl-subtabs">${subVals.map(v => {
-      if (v === 'All') return `<button class="sl-subtab${activeSubCol===v?' active':''}" onclick="setLaneSubcol(${jq(laneVal)},${jq(v)})" title="${escA(t('board.showAllNotes'))}">${escH(v)}</button>`;
-      const sc = colorForGroup(v);
-      const activeStyle = activeSubCol === v ? `background:${sc.text};color:#fff;border-color:${sc.text}` : `color:${sc.text};border-color:${sc.text}`;
-      const subtabTitle = v === '—' ? t('board.showNotesForUnassigned') : t('board.showNotesFor', { value: v });
-      return `<button class="sl-subtab${activeSubCol===v?' active':''}" style="${activeStyle}" onclick="setLaneSubcol(${jq(laneVal)},${jq(v)})" title="${escA(subtabTitle)}">${escH(v)}</button>`;
-    }).join('')}</div>` : '';
 
     // Group notes by ISO week, newest week first
     const sorted = visibleNotes.slice().sort((a,b) => (b.date||'') > (a.date||'') ? 1 : -1);
@@ -1739,63 +1576,10 @@ async function renderBoard() {
       groups: groupsData,
       remainingCount: Math.max(0, sorted.length - currentLimit),
     });
-
-    // Build horizontal strip: [week-group] [sep] [week-group] ...
-    const weekParts = [];
-    for (const [, { label, notes }] of weekGroups) {
-      if (weekParts.length) weekParts.push('<div class="sl-week-sep"></div>');
-      const weekCards = notes.map(n => renderNoteCard(n, laneVal)).join('');
-      weekParts.push(
-        `<div class="sl-week-group">` +
-        `<div class="sl-week-lbl">${escH(label)}</div>` +
-        `<div class="sl-week-cards">${weekCards}</div>` +
-        `</div>`
-      );
-    }
-    if (sorted.length > currentLimit) {
-      const remaining = sorted.length - currentLimit;
-      if (weekParts.length) weekParts.push('<div class="sl-week-sep"></div>');
-      weekParts.push(
-        `<div class="sl-week-group sl-load-more-group">` +
-        `<div class="sl-week-lbl" style="visibility:hidden">&nbsp;</div>` +
-        `<div class="sl-week-cards">` +
-        `<div class="sl-card load-more-card sl-lane-loading-sentinel" data-lane-load-sentinel="${escA(laneVal)}" onclick="loadMoreNotesInLane(${jq(laneVal)})" title="${escA(t('board.loadMoreTooltip'))}">` +
-        `<div class="load-more-content">` +
-        `<span class="load-more-icon">📥</span>` +
-        `<span class="load-more-text">${escH(t('board.loadMore'))}</span>` +
-        `<span class="load-more-remaining">(${remaining} ${escH(t('board.remaining'))})</span>` +
-        `</div>` +
-        `</div>` +
-        `</div>` +
-        `</div>`
-      );
-    }
-    const cards = weekParts.join('');
-
-    const swatchStyle = `background:${color.text};`;
-    html_parts.push(`
-      <div class="sl-lane${isMax ? ' maximized' : ''}${isSelectedLane ? ' selected-lane' : ''}" data-lane="${escA(laneVal)}" style="--lane-color:${color.text};--lane-surface:${laneSurface};--lane-surface-hover:${laneSurfaceHover};">
-        <div class="sl-lane-header" onclick="toggleLane(${jq(laneVal)})" oncontextmenu="${canEditLane ? `return onLabelNavContextMenu(event, ${jq(laneAxis)}, ${jq(laneVal)});` : 'return false;'}" title="${escA(t('board.collapseHint'))}">
-          <span class="sl-lane-swatch" style="${swatchStyle}"></span>
-          <span class="sl-lane-name" style="color:${color.text};cursor:pointer" onclick="event.stopPropagation();setFilter(${jq(laneAxis === 'group' ? 'group' : 'major')},${jq(laneVal)})" title="${escA(t('board.filterLane', { value: laneVal }))}">${escH(laneVal)}</span>
-          <button class="sl-lane-add" onclick="event.stopPropagation();newNoteInLane(${jq(laneVal)})" title="${escA(t('board.createNote'))}">+ ${escH(t('board.newNoteShort'))}</button>
-          <span class="sl-lane-count">(${laneNotes.length})</span>
-          <button class="sl-lane-focus-btn" onclick="event.stopPropagation();openLaneFocus(${jq(laneVal)})" title="${escA(t('board.openFocus'))}">📖</button>
-          <div class="sl-lane-actions" onclick="event.stopPropagation()">
-            ${canEditLane ? `<button class="sl-lane-action-btn sl-lane-edit-btn" onclick="event.stopPropagation();openLabelManager(${jq(laneAxis)}, ${jq(laneVal)})" title="${escA(t('board.editLabel'))}" aria-label="${escA(t('board.editLabel'))}">✎</button>` : ''}
-            <button class="sl-lane-action-btn sl-lane-max-btn${isMax ? ' active' : ''}" onclick="event.stopPropagation();toggleMaximizedLane(${jq(laneVal)})" title="${escA(t('board.maximize'))}" aria-label="${escA(t('board.maximize'))}">▢</button>
-            <button class="sl-lane-action-btn sl-lane-min-btn${!isMax ? ' active' : ''}" onclick="event.stopPropagation();restoreDefaultLaneHeight(${jq(laneVal)})" title="${escA(t('board.restore'))}" aria-label="${escA(t('board.restore'))}">—</button>
-          </div>
-        </div>
-        ${isCollapsed ? '' : subtabs + `<div class="sl-cards" data-lane-val="${escA(laneVal)}">${cards || `<span style="color:#aaa;font-size:.78rem;padding:.3rem">${escH(t('board.noNotesInLane'))}</span>`}</div>`}
-      </div>
-    `);
   }
 
   if (!laneValues.length) {
-    if (!_syncNotesBoardIfReact(board, { kind: 'empty', message: t('board.noNotesMatchFilter') })) {
-      board.innerHTML = `<div style="color:#9ca3af;padding:2rem;text-align:center">${escH(t('board.noNotesMatchFilter'))}</div>`;
-    }
+    _syncNotesBoardIfReact(board, { kind: 'empty', message: t('board.noNotesMatchFilter') });
     renderGroupNav();
     return;
   }
@@ -1807,9 +1591,7 @@ async function renderBoard() {
     if (laneVal != null) savedScrollPositions.set(laneVal, el.scrollLeft);
   });
 
-  if (!_syncNotesBoardIfReact(board, { kind: 'lanes', lanes: lanesData, callbacks: _buildNotesBoardCallbacks() })) {
-    board.innerHTML = html_parts.join('');
-  }
+  _syncNotesBoardIfReact(board, { kind: 'lanes', lanes: lanesData, callbacks: _buildNotesBoardCallbacks() });
 
   savedScrollPositions.forEach((scrollLeft, laneVal) => {
     const el = board.querySelector(`.sl-cards[data-lane-val="${CSS.escape(laneVal)}"]`);
@@ -1945,17 +1727,7 @@ function toggleFilterBar() {
   const isNotes = (typeof activeTab === 'undefined' || activeTab === 'notes')
     && (typeof boardMode === 'undefined' || boardMode === 'notes');
   if (!isNotes) return;
-  if (typeof window !== 'undefined' && window.__secretaryNotesToolbarBridge && typeof window.__secretaryNotesToolbarBridge.toggleFilterBar === 'function') {
-    window.__secretaryNotesToolbarBridge.toggleFilterBar();
-    return;
-  }
-  const bar = document.getElementById('filter-bar');
-  if (!bar) return;
-  const isOpen = bar.style.display !== 'none' && bar.style.display !== '';
-  bar.style.display = isOpen ? 'none' : 'block';
-  const btn = document.getElementById('btn-filter-bar');
-  if (btn) btn.title = isOpen ? t('board.showFilterBarTooltip') : t('board.hideFilterBarTooltip');
-  if (!isOpen) renderFilterBarChips();
+  window.__secretaryNotesToolbarBridge?.toggleFilterBar?.();
 }
 
 function getFilterBarSnapshot() {
@@ -1974,52 +1746,7 @@ function getFilterBarSnapshot() {
 if (typeof window !== 'undefined') window.getFilterBarSnapshot = getFilterBarSnapshot;
 
 function renderFilterBarChips() {
-  if (typeof window !== 'undefined' && window.__secretaryNotesToolbarBridge && typeof window.__secretaryNotesToolbarBridge.refreshFilterBar === 'function') {
-    window.__secretaryNotesToolbarBridge.refreshFilterBar();
-    return;
-  }
-  const isNotes = (typeof activeTab === 'undefined' || activeTab === 'notes')
-    && (typeof boardMode === 'undefined' || boardMode === 'notes');
-  const bar = document.getElementById('filter-bar');
-  if (bar && !isNotes) {
-    bar.style.display = 'none';
-    return;
-  }
-  const groups = getOrderedTagsFromNotes(manifest, n => n.group_tags || []);
-  const workstreams = getKnownWorkstreamsList(manifest);
-  const majors = getOrderedTagsFromNotes(manifest, n => n.major_topic_tags || []);
-  const topics = getOrderedTagsFromNotes(manifest, n => n.topic_tags || []);
-  const el = document.getElementById('filter-bar-chips');
-  if (!el) return;
-  const isFiltered = activeFilter || (activeGroup && activeGroup !== 'All');
-  const clearBtn = isFiltered
-    ? `<button class="filter-bar-chip" style="background:#fee2e2;color:#b91c1c" onclick="clearFilter()" title="${escA(t('board.clearFilterTooltip'))}">${escH(t('board.clearFilter'))}</button>` : '';
-  
-  const workstreamIcon = (typeof AppIcons !== 'undefined' && AppIcons.get)
-    ? AppIcons.get('workstream', { size: 12 })
-    : '<svg class="app-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 9v12"/><path d="M18 9a9 9 0 0 0-9 9"/></svg>';
-
-  const workstreamRow = workstreams.length ? `<div class="filter-bar-row">
-    <span class="filter-bar-section">${escH(t('board.filterWorkstream') || 'Workstream')}</span>
-    ${workstreams.map(ws => `<button class="filter-bar-chip fb-workstream${activeFilter?.type==='workstream'&&activeFilter?.value===ws?' active':''}" onclick="setFilter('workstream',${jq(ws)})" title="${escA(t('board.filterLane', { value: ws }))}">${workstreamIcon} <span>${escH(ws)}</span></button>`).join('')}
-  </div>` : '';
-
-  const groupRow = groups.length ? `<div class="filter-bar-row">
-    <span class="filter-bar-section">${escH(t('axis.groups') || 'Groups')}</span>
-    ${groups.map(g => `<button class="filter-bar-chip fb-group${(activeFilter?.type==='group'&&activeFilter?.value===g)||(activeGroup===g&&!activeFilter)?' active':''}" onclick="setFilter('group',${jq(g)})" title="${escA(t('board.filterLane', { value: g }))}">${escH(g)}</button>`).join('')}
-  </div>` : '';
-
-  const majorRow = majors.length ? `<div class="filter-bar-row">
-    <span class="filter-bar-section">${escH(t('week.major'))}</span>
-    ${majors.map(m => `<button class="filter-bar-chip fb-major${activeFilter?.type==='major'&&activeFilter?.value===m?' active':''}" onclick="setFilter('major',${jq(m)})" title="${escA(t('board.filterLane', { value: m }))}">${escH(m)}</button>`).join('')}
-  </div>` : '';
-  
-  const topicRow = topics.length ? `<div class="filter-bar-row">
-    <span class="filter-bar-section">${escH(t('week.topic'))}</span>
-    ${topics.map(tg => `<button class="filter-bar-chip fb-topic${activeFilter?.type==='topic'&&activeFilter?.value===tg?' active':''}" onclick="setFilter('topic',${jq(tg)})" title="${escA(t('board.filterLane', { value: tg }))}">${escH(tg)}</button>`).join('')}
-    ${clearBtn}
-  </div>` : clearBtn ? `<div class="filter-bar-row">${clearBtn}</div>` : '';
-  el.innerHTML = workstreamRow + groupRow + majorRow + topicRow;
+  window.__secretaryNotesToolbarBridge?.refreshFilterBar?.();
 }
 
 function getNotesNavFiltersOpen() {
@@ -2189,104 +1916,6 @@ function getLabelManagerSuggestionType(input) {
   return labelManagerState?.type || 'topic';
 }
 
-function renderLabelManagerDropdown(input) {
-  if (!input || !labelManagerState) return;
-  closeLabelManagerDropdown();
-
-  const suggestType = getLabelManagerSuggestionType(input);
-  const isDirty = input.dataset.lmDirty === '1';
-  const query = isDirty ? String(input.value || '').trim().toLowerCase() : '';
-
-  let labels = [...new Set(knownTagsForType(suggestType).map(v => String(v || '').trim()).filter(Boolean))];
-
-  labels.sort((a, b) => {
-    const aq = query && a.toLowerCase().startsWith(query) ? 0 : 1;
-    const bq = query && b.toLowerCase().startsWith(query) ? 0 : 1;
-    if (aq !== bq) return aq - bq;
-    const ae = query && a.toLowerCase() === query ? 0 : 1;
-    const be = query && b.toLowerCase() === query ? 0 : 1;
-    if (ae !== be) return ae - be;
-    return a.localeCompare(b);
-  });
-
-  const visible = query ? labels.filter(t => t.toLowerCase().includes(query)) : labels;
-  const dropdown = document.createElement('div');
-  dropdown.id = 'lm-label-picker-dropdown';
-  dropdown.className = 'tag-suggest-dropdown lm-label-picker-dropdown';
-  dropdown.style.position = 'fixed';
-  const rect = input.getBoundingClientRect();
-  dropdown.style.top = (rect.bottom + 4) + 'px';
-  dropdown.style.left = rect.left + 'px';
-  dropdown.style.minWidth = Math.max(260, Math.round(rect.width)) + 'px';
-  dropdown.style.maxWidth = Math.min(420, Math.max(260, window.innerWidth - rect.left - 16)) + 'px';
-
-  const title = document.createElement('div');
-  title.className = 'tag-suggest-section';
-  title.textContent = t('common.existingLabels', { type: getLabelTypeTitle(suggestType) });
-  dropdown.appendChild(title);
-
-  if (visible.length) {
-    const chips = document.createElement('div');
-    chips.className = 'tag-suggest-chips';
-    visible.forEach(tag => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'tag-suggest-chip' + (tag === input.value.trim() ? ' assigned' : '');
-      const style = getLabelManagerBadgeStyle(suggestType, tag);
-      btn.style.background = style.bg;
-      btn.style.color = style.text;
-      btn.textContent = tag;
-      btn.title = t('common.clickToFillFieldWith', { tag });
-      btn.addEventListener('mousedown', e => labelManagerPickSuggestion(e, tag, input.id));
-      chips.appendChild(btn);
-    });
-    dropdown.appendChild(chips);
-  } else {
-    const empty = document.createElement('div');
-    empty.className = 'tag-suggest-empty';
-    empty.textContent = query
-      ? t('common.noLabelsMatch', { type: getLabelTypeTitle(suggestType), value: input.value.trim() })
-      : t('common.noLabelsYet', { type: getLabelTypeTitle(suggestType) });
-    dropdown.appendChild(empty);
-    const hint = document.createElement('div');
-    hint.className = 'tag-suggest-empty';
-    hint.textContent = t('common.pressEnterKeep');
-    dropdown.appendChild(hint);
-  }
-
-  document.body.appendChild(dropdown);
-}
-
-function initLabelManagerPickers() {
-  const modal = document.getElementById('modal-label-manager');
-  if (!modal) return;
-  modal.querySelectorAll('.lm-picker-input, .lm-split-target').forEach(input => {
-    if (input.dataset.lmPickerBound === '1') return;
-    input.dataset.lmPickerBound = '1';
-    input.dataset.lmDirty = '0';
-    const refresh = () => renderLabelManagerDropdown(input);
-    input.addEventListener('focus', refresh);
-    input.addEventListener('click', refresh);
-    input.addEventListener('input', () => {
-      input.dataset.lmDirty = '1';
-      renderLabelManagerDropdown(input);
-    });
-    input.addEventListener('keydown', e => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        closeLabelManagerDropdown();
-      }
-    });
-    input.addEventListener('blur', () => {
-      setTimeout(() => {
-        const active = document.activeElement;
-        if (active && modal.contains(active) && (active.classList.contains('lm-picker-input') || active.classList.contains('lm-split-target'))) return;
-        closeLabelManagerDropdown();
-      }, 120);
-    });
-  });
-}
-
 function closeLabelManager() {
   closeLabelManagerDropdown();
   if (window.__secretaryBoardOverlaysBridge && typeof window.__secretaryBoardOverlaysBridge.syncLabelManager === 'function') {
@@ -2328,9 +1957,7 @@ function setLabelManagerPromoteType(val) {
 }
 
 function renderLabelManager() {
-  const body = document.getElementById('label-manager-body');
-  const titleEl = document.getElementById('label-manager-title');
-  if (!body || !labelManagerState) return;
+  if (!labelManagerState) return;
   closeLabelManagerDropdown();
 
   const { type, label, tab, partitionType } = labelManagerState;
@@ -2387,96 +2014,7 @@ function renderLabelManager() {
       onApply: () => applyLabelManagerAction(),
     });
     requestAnimationFrame(focusLabelManagerPrimaryInput);
-    return;
   }
-
-  const bucketRows = splitBuckets.length ? splitBuckets.map(([bucket, notes]) => {
-    const safeBucket = `lm-bucket-${slugify(bucket || 'untagged')}-${Math.random().toString(36).slice(2, 6)}`;
-    return `<div class="lm-split-row">
-      <div class="lm-split-bucket">
-        <div class="lm-split-bucket-name">${escH(bucket)}</div>
-        <div class="lm-split-bucket-count">${notes.length} note${notes.length !== 1 ? 's' : ''}</div>
-      </div>
-      <input class="lm-input lm-picker-input lm-split-target" id="${safeBucket}" data-bucket="${escA(bucket)}" data-suggest-type="${escA(type)}" type="text" value="${escA(label)}" placeholder="${escA(t('common.typeOrClickSuggestion'))}" title="${escA(t('common.typeOrClickSuggestion'))}" autocomplete="off" spellcheck="false" autocapitalize="off">
-    </div>`;
-  }).join('') : '<div class="lm-empty">No notes match this label.</div>';
-
-  const typeBadgeStyle = getLabelManagerBadgeStyle(type, label);
-  const typeBadgeHTML = `<span class="lm-type-chip" style="background:${typeBadgeStyle.bg};color:${typeBadgeStyle.text}">${escH(typeTitle)}</span>`;
-
-  if (titleEl) titleEl.textContent = `${typeTitle}: ${label}`;
-  body.innerHTML = `
-    <div class="lm-shell">
-      <div class="lm-main">
-        <div class="lm-hero">
-          <div>
-            <div class="lm-kicker">${escH(t('editor.labelManager'))}</div>
-            <div class="lm-title-row">${typeBadgeHTML}<span class="lm-current-label">${escH(label)}</span></div>
-            <div class="lm-summary">${escH(t('editor.labelManagerSummary', { count: usageNotes.length, noteWord: word('note', usageNotes.length) }))}</div>
-          </div>
-          <div class="lm-hero-tip">${escH(t('editor.labelManagerHeroTip'))}</div>
-        </div>
-        <div class="lm-tabs">
-          <button class="pane-btn lm-tab${tab === 'rename' ? ' on' : ''}" onclick="setLabelManagerTab('rename')" title="${escA(t('editor.labelManagerRename'))}">${escH(t('editor.labelManagerRename'))}</button>
-          <button class="pane-btn lm-tab${tab === 'merge' ? ' on' : ''}" onclick="setLabelManagerTab('merge')" title="${escA(t('editor.labelManagerMerge'))}">${escH(t('editor.labelManagerMerge'))}</button>
-          <button class="pane-btn lm-tab${tab === 'promote' ? ' on' : ''}" onclick="setLabelManagerTab('promote')" title="${escA(t('editor.labelManagerPromote'))}">${escH(t('editor.labelManagerPromote'))}</button>
-          <button class="pane-btn lm-tab${tab === 'split' ? ' on' : ''}" onclick="setLabelManagerTab('split')" title="${escA(t('editor.labelManagerSplitTooltip'))}">${escH(t('editor.labelManagerSplit'))}</button>
-        </div>
-        <div class="lm-panel">
-          ${tab === 'rename' ? `
-            <div class="lm-field-card">
-              <label class="lm-field-label" for="lm-rename-target">${escH(t('editor.labelManagerRenameTo'))}</label>
-              <input class="lm-input lm-picker-input" id="lm-rename-target" data-suggest-type="${escA(type)}" data-lm-role="rename" type="text" value="${escA(label)}" placeholder="${escA(t('common.typeOrClickSuggestion'))}" title="${escA(t('common.typeOrClickSuggestion'))}" autocomplete="off" spellcheck="false" autocapitalize="off">
-              <div class="lm-field-hint">${escH(t('editor.labelManagerRenameHint', { type: typeTitle.toLowerCase() }))}</div>
-            </div>
-          ` : ''}
-          ${tab === 'merge' ? `
-            <div class="lm-field-card">
-              <label class="lm-field-label" for="lm-merge-target">${escH(t('editor.labelManagerMergeInto'))}</label>
-              <input class="lm-input lm-picker-input" id="lm-merge-target" data-suggest-type="${escA(type)}" data-lm-role="merge" type="text" placeholder="${escA(t('common.typeOrClickSuggestion'))}" title="${escA(t('common.typeOrClickSuggestion'))}" autocomplete="off" spellcheck="false" autocapitalize="off">
-              <div class="lm-field-hint">${escH(t('editor.labelManagerMergeHint'))}</div>
-            </div>
-          ` : ''}
-          ${tab === 'promote' ? `
-            <div class="lm-field-card">
-              <label class="lm-field-label" for="lm-promote-type">${escH(t('editor.labelManagerPromoteToType'))}</label>
-              <select class="lm-input" id="lm-promote-type" onchange="setLabelManagerPromoteType(this.value)" title="${escA(t('editor.labelManagerPromoteToType'))}">
-                ${partitionOptions.filter(t => t !== type).map(t => `<option value="${t}"${t === promoteType ? ' selected' : ''}>${getLabelTypeTitle(t)}</option>`).join('')}
-              </select>
-              <div class="lm-field-hint">${escH(t('editor.labelManagerPromoteHint'))}</div>
-            </div>
-            <div class="lm-field-card">
-              <label class="lm-field-label" for="lm-promote-label">${escH(t('editor.labelManagerTargetLabel'))}</label>
-              <input class="lm-input lm-picker-input" id="lm-promote-label" data-suggest-type="${escA(promoteType)}" data-lm-role="promote" type="text" value="${escA(label)}" placeholder="${escA(t('common.typeOrClickSuggestion'))}" title="${escA(t('common.typeOrClickSuggestion'))}" autocomplete="off" spellcheck="false" autocapitalize="off">
-              <div class="lm-field-hint">${escH(t('editor.labelManagerPromoteSuggestions'))}</div>
-            </div>
-          ` : ''}
-          ${tab === 'split' ? `
-            <div class="lm-field-card">
-              <label class="lm-field-label" for="lm-split-partition">${escH(t('editor.labelManagerSplitBy'))}</label>
-              <select class="lm-input" id="lm-split-partition" onchange="setLabelManagerPartitionType(this.value)" title="${escA(t('editor.labelManagerSplitBy'))}">
-                ${partitionOptions.map(t => `<option value="${t}"${t === partitionType ? ' selected' : ''}>${getLabelTypeTitle(t)}</option>`).join('')}
-              </select>
-              <div class="lm-field-hint">${escH(t('editor.labelManagerSplitHint', { type: typeTitle.toLowerCase() }))}</div>
-            </div>
-            <div class="lm-split-table">${bucketRows}</div>
-          ` : ''}
-        </div>
-        <div class="modal-actions">
-          <button class="btn" onclick="closeLabelManager()" title="${escA(t('board.cancel'))}">${escH(t('board.cancel'))}</button>
-          <button class="btn btn-danger" onclick="removeLabelFromManager()" title="${escA(t('editor.labelManagerRemove'))}">${escH(t('editor.labelManagerRemove'))}</button>
-          <button class="btn btn-save" onclick="applyLabelManagerAction()" title="${tab === 'rename' ? escA(t('editor.labelManagerRenameHint', { type: typeTitle.toLowerCase() })) : tab === 'merge' ? escA(t('editor.labelManagerMergeHint')) : tab === 'promote' ? escA(t('editor.labelManagerPromoteHint')) : escA(t('editor.labelManagerSplitHint', { type: typeTitle.toLowerCase() }))}">${tab === 'rename' ? escH(t('editor.labelManagerRename')) : tab === 'merge' ? escH(t('editor.labelManagerMerge')) : tab === 'promote' ? escH(t('editor.labelManagerPromote')) : escH(t('editor.labelManagerApplySplit'))}</button>
-        </div>
-      </div>
-      <div class="lm-side">
-        <div class="lm-side-title">${escH(t('editor.labelManagerHowItWorks'))}</div>
-        <p class="lm-side-copy">${escH(t('editor.labelManagerHint1'))}</p>
-        <p class="lm-side-copy">${escH(t('editor.labelManagerHint2'))}</p>
-      </div>
-    </div>
-  `;
-  initLabelManagerPickers();
-  requestAnimationFrame(focusLabelManagerPrimaryInput);
 }
 
 async function applyLabelManagerAction() {
@@ -2840,15 +2378,6 @@ function showBreadcrumbDropdown(event, levelType) {
       triggerEl.removeAttribute('data-dropdown-open');
       return;
     }
-  } else {
-    const existingPopover = document.getElementById('breadcrumb-dropdown-popover');
-    if (existingPopover) {
-      existingPopover.remove();
-      if (triggerEl.getAttribute('data-dropdown-open') === 'true') {
-        triggerEl.removeAttribute('data-dropdown-open');
-        return;
-      }
-    }
   }
   triggerEl.setAttribute('data-dropdown-open', 'true');
 
@@ -2902,9 +2431,6 @@ function showBreadcrumbDropdown(event, levelType) {
   if (!options.length) return;
 
   const rect = triggerEl.getBoundingClientRect();
-  const popover = document.createElement('div');
-  popover.id = 'breadcrumb-dropdown-popover';
-  popover.className = 'breadcrumb-dropdown-popover';
   const popoverMaxHeight = 280;
   const popoverWidth = 240;
   const spaceBelow = window.innerHeight - rect.bottom;
@@ -2926,53 +2452,11 @@ function showBreadcrumbDropdown(event, levelType) {
       })),
       onSelect: (lvl, val) => selectBreadcrumbOption(lvl, val),
     });
-    return;
   }
-  popover.style.cssText = `
-    position: fixed;
-    top: ${Math.round(topPos)}px;
-    left: ${Math.round(leftPos)}px;
-    z-index: 9999;
-    min-width: 180px;
-    max-width: 260px;
-    max-height: 280px;
-    overflow-y: auto;
-    background: var(--card-bg);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md, 8px);
-    box-shadow: var(--shadow-lg, 0 10px 25px rgba(0,0,0,0.2));
-    padding: 6px;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  `;
-
-  popover.innerHTML = options.map(opt => `
-    <button type="button" class="breadcrumb-dropdown-item" style="padding:6px 10px;font-size:0.82rem;font-weight:600;color:var(--text);border-radius:4px;cursor:pointer;display:flex;align-items:center;gap:8px;transition:background 0.15s ease;background:transparent;border:none;width:100%;text-align:left;font-family:inherit"
-      title="${escA(opt.label)}"
-      onclick="selectBreadcrumbOption(${jq(levelType)}, ${jq(opt.value)})"
-      onmouseover="this.style.background='var(--card-bg-alt)';this.style.color='var(--accent)'"
-      onmouseout="this.style.background='transparent';this.style.color='var(--text)'">
-      <span>${opt.icon}</span> <span>${escH(opt.label)}</span>
-    </button>
-  `).join('');
-
-  document.body.appendChild(popover);
-
-  const closeHandler = (e) => {
-    if (!popover.contains(e.target) && !triggerEl.contains(e.target)) {
-      popover.remove();
-      triggerEl.removeAttribute('data-dropdown-open');
-      window.removeEventListener('click', closeHandler);
-    }
-  };
-  setTimeout(() => window.addEventListener('click', closeHandler), 5);
 }
 
 function selectBreadcrumbOption(levelType, value) {
   window.__secretaryBoardOverlaysBridge?.closeBreadcrumbDropdown?.();
-  const popover = document.getElementById('breadcrumb-dropdown-popover');
-  if (popover && popover.getAttribute('data-react-breadcrumb-dropdown') !== 'true') popover.remove();
 
   if (levelType === 'group') {
     if (value === 'All') {
@@ -3235,9 +2719,7 @@ async function renderChronologicalMapView(board, items) {
   if (typeof renderNotesWorkstreamBar === 'function') renderNotesWorkstreamBar();
 
   if (!allItems.length) {
-    if (!_syncNotesBoardIfReact(board, { kind: 'empty', message: t('board.noNotesMatchFilter'), padding: '3rem 2rem', fontSize: '0.9rem' })) {
-      board.innerHTML = `<div style="color:#9ca3af;padding:3rem 2rem;text-align:center;font-size:0.9rem">${escH(t('board.noNotesMatchFilter'))}</div>`;
-    }
+    _syncNotesBoardIfReact(board, { kind: 'empty', message: t('board.noNotesMatchFilter'), padding: '3rem 2rem', fontSize: '0.9rem' });
     renderNotesBreadcrumbBar();
     if (typeof updateNotesScrollIndicator === 'function') updateNotesScrollIndicator();
     return;
@@ -3258,8 +2740,6 @@ async function renderChronologicalMapView(board, items) {
   }
 
   const milestoneKeys = [...milestoneMap.keys()].sort((a, b) => b.localeCompare(a));
-  const html_parts = [];
-
   const todayStr = formatLocalDateValue(new Date());
 
   // Ensure mapMilestonesLimit is at least large enough to include today
@@ -3269,41 +2749,35 @@ async function renderChronologicalMapView(board, items) {
   }
 
   const visibleKeys = milestoneKeys.slice(0, mapMilestonesLimit);
-
-  for (const key of visibleKeys) {
-    const { label, notes } = milestoneMap.get(key);
-    // Milestone is only marked as future if ALL notes inside it have dates strictly > today
-    const isFutureKey = notes.length > 0 && notes.every(n => n.date && n.date > todayStr);
-    html_parts.push(renderMapMilestoneHTML(key, label, notes, { isFuture: isFutureKey }));
-  }
-
-  if (milestoneKeys.length > mapMilestonesLimit) {
-    const remaining = milestoneKeys.length - mapMilestonesLimit;
-    html_parts.push(`
-      <div id="map-scroll-sentinel" class="map-scroll-sentinel" onclick="loadMoreMapMilestones()" title="${escA(t('board.loadMoreTooltip'))}">
-        <span>📥 ${escH(t('board.loadMore'))} (${remaining} ${escH(t('board.remaining'))})</span>
-      </div>
-    `);
-  } else if (olderNotes.length > 0) {
-    html_parts.push(renderMapMilestoneHTML('__older__', t('board.olderNotesLane') || 'Older Notes', olderNotes));
-  }
-
   const hasFutureNotes = plannedNotes.some(n => n.date && n.date > todayStr);
-  const spineClass = `map-timeline-spine${hasFutureNotes ? ' map-timeline-spine-future' : ''}`;
 
   const appMain = document.getElementById('app-main');
   const isSearchActive = !!(typeof searchQuery !== 'undefined' && searchQuery && searchQuery.trim());
   const prevScrollTop = (!isSearchActive && appMain) ? appMain.scrollTop : null;
 
-  const mapHtml = `
-    <div class="notes-map-view" style="display:flex;flex-direction:column;gap:1.5rem;position:relative;padding:0.5rem 0">
-      <div class="${spineClass}"></div>
-      ${html_parts.join('')}
-    </div>
-  `;
-  if (!_syncNotesBoardIfReact(board, { kind: 'html', viewKind: 'map', html: mapHtml })) {
-    board.innerHTML = mapHtml;
-  }
+  const mapMilestones = visibleKeys.map((key) => {
+    const { label, notes } = milestoneMap.get(key);
+    const isFutureKey = notes.length > 0 && notes.every(n => n.date && n.date > todayStr);
+    return _buildMapMilestoneData(key, label, notes, { isFuture: isFutureKey });
+  });
+  const remainingMilestones = Math.max(0, milestoneKeys.length - mapMilestonesLimit);
+  const olderMilestone = (remainingMilestones === 0 && olderNotes.length > 0)
+    ? _buildMapMilestoneData('__older__', t('board.olderNotesLane') || 'Older Notes', olderNotes)
+    : null;
+
+  _syncNotesBoardIfReact(board, {
+    kind: 'map',
+    hasFutureNotes,
+    milestones: mapMilestones,
+    remainingMilestones,
+    olderMilestone,
+    callbacks: {
+      ..._buildNotesBoardCallbacks(),
+      onReviewNode: (nodeType, val) => reviewTreeNode(nodeType, val),
+      onLoadMoreMilestones: () => loadMoreMapMilestones(),
+      onOpenDailySummary: (path) => openNoteOverlay(path),
+    },
+  });
 
   setupBoardInteractions();
   if (typeof initCardPreviews === 'function') initCardPreviews();
@@ -3375,6 +2849,86 @@ function getItemTimeInfo(n) {
     timeStr = '0' + timeStr;
   }
   return timeStr;
+}
+
+function _buildMapMilestoneData(milestoneKey, milestoneLabel, notes, opts = {}) {
+  const isFuture = !!opts.isFuture;
+  const todayStr = formatLocalDateValue(new Date());
+  const dayGroups = new Map();
+  for (const n of notes) {
+    const dStr = n.date || 'no-date';
+    if (!dayGroups.has(dStr)) dayGroups.set(dStr, []);
+    dayGroups.get(dStr).push(n);
+  }
+
+  const sortedDates = [...dayGroups.keys()].sort((a, b) => b.localeCompare(a));
+  let firstFutureDiff = 0;
+  if (isFuture && sortedDates.length > 0 && sortedDates[0] > todayStr) {
+    const ts0 = parseFlexibleTimestamp ? parseFlexibleTimestamp(sortedDates[0]) : Date.parse(sortedDates[0]);
+    const tsToday = parseFlexibleTimestamp ? parseFlexibleTimestamp(todayStr) : Date.parse(todayStr);
+    if (ts0 && tsToday) {
+      firstFutureDiff = Math.max(1, Math.round((ts0 - tsToday) / 86400000));
+    }
+  }
+
+  const days = sortedDates.map((dStr) => {
+    const dayNotes = dayGroups.get(dStr);
+    const dailySummaryIndex = dayNotes.findIndex(isDailySummaryNote);
+    const dailySummaryNote = dailySummaryIndex >= 0 ? dayNotes[dailySummaryIndex] : null;
+    const displayDayNotes = dailySummaryNote ? dayNotes.filter((_, idx) => idx !== dailySummaryIndex) : dayNotes;
+
+    const sortedDayNotes = displayDayNotes.slice().sort((a, b) => {
+      const timeA = getItemTimeInfo(a) || '99:99';
+      const timeB = getItemTimeInfo(b) || '99:99';
+      if (timeA !== timeB) return timeA.localeCompare(timeB);
+      return (a.title || '').localeCompare(b.title || '');
+    });
+
+    const cards = sortedDayNotes.map((n) => {
+      const groupName = (n.group_tags && n.group_tags[0]) || '(Untagged)';
+      const color = groupName === '(Untagged)' ? null : colorForGroup(groupName);
+      return {
+        timeLabel: getItemTimeInfo(n) || '—',
+        card: _serializeNoteCardData(n, milestoneKey, {
+          showDragHandle: false,
+          showContextTags: true,
+          showCardDate: false,
+          hideTimeBadge: true,
+          tintColor: color ? color.text : null,
+        }),
+      };
+    });
+
+    const isDayFuture = dStr > todayStr;
+    const isToday = dStr === todayStr;
+    let futureIntensity = 0;
+    if (isDayFuture) {
+      const tsDay = parseFlexibleTimestamp ? parseFlexibleTimestamp(dStr) : Date.parse(dStr);
+      const tsToday = parseFlexibleTimestamp ? parseFlexibleTimestamp(todayStr) : Date.parse(todayStr);
+      const dayDiff = (tsDay && tsToday) ? Math.max(1, Math.round((tsDay - tsToday) / 86400000)) : 1;
+      futureIntensity = Math.min(22, 5 + Math.round(Math.min(dayDiff, 60) * 0.28));
+    }
+
+    return {
+      dateStr: dStr,
+      label: formatMapDayLabel(dStr),
+      isToday,
+      isFuture: isDayFuture,
+      futureIntensity,
+      notesCount: dayNotes.length,
+      dailySummaryPath: dailySummaryNote ? dailySummaryNote.path : undefined,
+      cards,
+    };
+  });
+
+  return {
+    key: milestoneKey,
+    label: milestoneLabel,
+    isFuture,
+    futureIntensity: isFuture ? Math.min(22, 5 + Math.round(Math.min(firstFutureDiff, 60) * 0.28)) : 0,
+    notesCount: notes.length,
+    days,
+  };
 }
 
 function renderMapMilestoneHTML(milestoneKey, milestoneLabel, notes, opts = {}) {
@@ -3515,15 +3069,10 @@ function renderMapMilestoneHTML(milestoneKey, milestoneLabel, notes, opts = {}) 
 // ── Modern Apple Photos-Style Visual Tree View Renderer ────────────────────
 async function renderNotesTreeView(board, items) {
   if (!items || !items.length) {
-    if (!_syncNotesBoardIfReact(board, { kind: 'empty', message: t('board.noNotesMatchFilter'), padding: '3rem 2rem', fontSize: '0.9rem' })) {
-      board.innerHTML = `<div style="color:#9ca3af;padding:3rem 2rem;text-align:center;font-size:0.9rem">${escH(t('board.noNotesMatchFilter'))}</div>`;
-    }
+    _syncNotesBoardIfReact(board, { kind: 'empty', message: t('board.noNotesMatchFilter'), padding: '3rem 2rem', fontSize: '0.9rem' });
     renderNotesBreadcrumbBar();
     return;
   }
-
-  const iconRead   = (typeof AppIcons !== 'undefined' && AppIcons.get) ? AppIcons.get('bookOpen', { size: 13 }) : '';
-  const iconFolder = (typeof AppIcons !== 'undefined' && AppIcons.get) ? AppIcons.get('folder', { size: 13 }) : '';
 
   const groups = {};
   for (const n of items) {
@@ -3536,93 +3085,51 @@ async function renderNotesTreeView(board, items) {
     groups[g][m][tt].push(n);
   }
 
-  let treeHTML = '<div class="notes-tree-canvas" style="display:flex;flex-direction:column;gap:1.2rem">';
   const sortedGroups = Object.keys(groups).sort((a, b) => a === '(Untagged)' ? 1 : b === '(Untagged)' ? -1 : a.localeCompare(b));
 
-  for (const g of sortedGroups) {
+  const treeGroups = sortedGroups.map((g) => {
     const groupNotesArr = Object.values(groups[g]).flatMap(m => Object.values(m).flat());
     const gKey = 'group::' + g;
     const color = g === '(Untagged)' ? { text: 'var(--text-muted)' } : colorForGroup(g);
-
-    let majorHTML = '';
     const sortedMajors = Object.keys(groups[g]).sort((a, b) => a === '(Untagged)' ? 1 : b === '(Untagged)' ? -1 : a.localeCompare(b));
-
-    for (const m of sortedMajors) {
+    const majors = sortedMajors.map((m) => {
       const majorNotesArr = Object.values(groups[g][m]).flatMap(arr => arr);
-
-      let topicHTML = '';
       const sortedTopics = Object.keys(groups[g][m]).sort((a, b) => a === '(Untagged)' ? 1 : b === '(Untagged)' ? -1 : a.localeCompare(b));
-
-      for (const tt of sortedTopics) {
+      const topics = sortedTopics.map((tt) => {
         const topicNotes = groups[g][m][tt];
-        // In Tree View: display card date and tags cleanly
-        const cardsHTML = topicNotes.map(n => renderNoteCard(n, gKey, { showDragHandle: false, showContextTags: false, showCardDate: true, hideTags: false })).join('');
+        return {
+          topicName: tt,
+          isUntagged: tt === '(Untagged)',
+          notesCount: topicNotes.length,
+          cards: topicNotes.map(n => _serializeNoteCardData(n, gKey, { showDragHandle: false, showContextTags: false, showCardDate: true, hideTags: false })),
+        };
+      });
+      return {
+        majorName: m,
+        isUntagged: m === '(Untagged)',
+        notesCount: majorNotesArr.length,
+        topics,
+      };
+    });
+    return {
+      groupName: g,
+      isUntagged: g === '(Untagged)',
+      colorText: color.text,
+      borderAlphaColor: hslWithAlpha(color.text, 0.15),
+      headerBorderAlphaColor: hslWithAlpha(color.text, 0.35),
+      notesCount: groupNotesArr.length,
+      majors,
+    };
+  });
 
-        topicHTML += `
-          <div class="tree-topic-section" style="margin-bottom:1rem">
-            ${tt !== '(Untagged)' ? `
-              <div class="tree-topic-header" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.5rem">
-                <div style="display:flex;align-items:center;gap:6px">
-                  <span style="font-size:0.82rem;font-weight:700;color:var(--text-muted)"># ${escH(tt)}</span>
-                  <span style="font-size:0.75rem;color:var(--text-muted);background:var(--card-bg-alt);padding:1px 7px;border-radius:10px;font-weight:600">(${topicNotes.length})</span>
-                </div>
-                <button class="notes-action-btn" onclick="event.stopPropagation();reviewTreeNode('topic', ${jq(tt)})" title="${escA(t('notes.reviewBranchTooltip'))}">
-                  ${iconRead} <span>${escH(t('notes.readerView'))}</span>
-                </button>
-              </div>
-            ` : ''}
-            <div class="sl-week-cards" style="display:flex;flex-wrap:wrap;gap:0.75rem">${cardsHTML}</div>
-          </div>
-        `;
-      }
-
-      majorHTML += `
-        <div class="tree-major-section" style="margin-bottom:1.2rem">
-          ${m !== '(Untagged)' ? `
-            <div class="tree-major-header" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.6rem;padding-bottom:0.3rem;border-bottom:1px solid ${hslWithAlpha(color.text, 0.15)}">
-              <div style="display:flex;align-items:center;gap:6px">
-                <span style="font-size:0.9rem;font-weight:700;color:${color.text}">${iconFolder} ${escH(m)}</span>
-                <span style="font-size:0.75rem;color:var(--text-muted);background:var(--card-bg-alt);padding:1px 7px;border-radius:10px;font-weight:600">(${majorNotesArr.length})</span>
-              </div>
-              <button class="notes-action-btn" onclick="event.stopPropagation();reviewTreeNode('major', ${jq(m)})" title="${escA(t('notes.reviewBranchTooltip'))}">
-                ${iconRead} <span>${escH(t('notes.readerView'))}</span>
-              </button>
-            </div>
-          ` : ''}
-          ${topicHTML}
-        </div>
-      `;
-    }
-
-    treeHTML += `
-      <div class="tree-group-section" style="background:var(--card-bg);border:1px solid var(--border-color);border-left:5px solid ${color.text};border-radius:var(--radius-md,10px);padding:1rem 1.2rem;box-shadow:var(--shadow-sm)">
-        <!-- Apple Photos Style Sticky Group Banner -->
-        <div class="tree-group-header" style="display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10;background:color-mix(in srgb, var(--card-bg) 95%, transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:0.6rem 0.85rem;margin:-0.5rem -0.75rem 0.85rem -0.75rem;border-radius:var(--radius-sm);border-bottom:2px solid ${hslWithAlpha(color.text, 0.35)};box-shadow:0 4px 14px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.05)">
-          <div style="display:flex;align-items:center;gap:10px">
-            <span style="width:12px;height:12px;border-radius:50%;background:${color.text};display:inline-block"></span>
-            <span style="font-size:1.05rem;font-weight:800;color:${color.text}">${escH(g)}</span>
-            <span style="font-size:0.8rem;background:var(--card-bg-alt);padding:2px 8px;border-radius:12px;color:var(--text-muted);font-weight:600">(${groupNotesArr.length})</span>
-          </div>
-          <button class="notes-action-btn" onclick="event.stopPropagation();reviewTreeNode('group', ${jq(g)})" title="${escA(t('notes.reviewBranchTooltip'))}">
-            ${iconRead} <span>${escH(t('notes.readerView'))}</span>
-          </button>
-        </div>
-        <div class="tree-group-content">
-          ${majorHTML}
-        </div>
-      </div>
-    `;
-  }
-  treeHTML += '</div>';
-
-  const treeViewHtml = `
-    <div class="notes-tree-view" style="padding:0.5rem 0">
-      ${treeHTML}
-    </div>
-  `;
-  if (!_syncNotesBoardIfReact(board, { kind: 'html', viewKind: 'tree', html: treeViewHtml })) {
-    board.innerHTML = treeViewHtml;
-  }
+  _syncNotesBoardIfReact(board, {
+    kind: 'tree',
+    groups: treeGroups,
+    callbacks: {
+      ..._buildNotesBoardCallbacks(),
+      onReviewNode: (nodeType, val) => reviewTreeNode(nodeType, val),
+    },
+  });
 
   setupBoardInteractions();
   initCardPreviews();
@@ -3762,57 +3269,20 @@ async function renderIntegratedReaderView(board, items) {
   }
 
   if (!targetItems.length) {
-    const emptyReaderHtml = `
-      <div style="padding:3rem;text-align:center;color:var(--text-muted)">
-        <p style="font-size:0.95rem">${escH(t('notes.noNotesInNode'))}</p>
-        ${notesReaderTarget ? `<button class="notes-action-btn" onclick="clearNotesReaderTarget()" style="margin-top:0.75rem">${escH(t('notes.showAllNotes'))}</button>` : ''}
-      </div>
-    `;
-    if (!_syncNotesBoardIfReact(board, { kind: 'html', viewKind: 'reader', html: emptyReaderHtml })) {
-      board.innerHTML = emptyReaderHtml;
-    }
+    _syncNotesBoardIfReact(board, {
+      kind: 'reader',
+      targetTitle: '',
+      hasFilterTarget: Boolean(notesReaderTarget),
+      notes: [],
+      onScrollToNote: () => {},
+      onEditNote: () => {},
+      onClearFilter: () => clearNotesReaderTarget(),
+    });
     renderNotesBreadcrumbBar();
     return;
   }
 
   const sortedNotes = targetItems.sort((a, b) => (b.date || '') > (a.date || '') ? 1 : -1);
-  const iconEdit = (typeof AppIcons !== 'undefined' && AppIcons.get) ? AppIcons.get('edit', { size: 13 }) : '✏️';
-
-  // Aligned Table of Contents (Inhaltsverzeichnis)
-  const tocListHTML = sortedNotes.map((n, idx) => {
-    const num = String(idx + 1).padStart(2, '0');
-    const isDaily = isDailySummaryNote(n);
-    return `
-      <button id="reader-toc-item-${idx}" type="button" class="reader-toc-item${idx === 0 ? ' active' : ''}${isDaily ? ' reader-toc-daily-summary' : ''}" onclick="scrollToReaderNote(${idx})" title="${escA(n.title || t('common.untitledNote'))}">
-        <span class="reader-toc-num">${num}</span>
-        <span class="reader-toc-title">${isDaily ? '🌙 ' : ''}${escH(n.title || t('common.untitledNote'))}</span>
-      </button>
-    `;
-  }).join('');
-
-  // Reader Stream with Sticky Note Title Banners
-  const streamHTML = sortedNotes.map((n, idx) => {
-    const isDaily = isDailySummaryNote(n);
-    return `
-    <div id="reader-note-${idx}" class="reader-note-card${isDaily ? ' reader-note-daily-summary' : ''}" style="background:var(--card-bg);border:1px solid var(--border-color);border-radius:var(--radius-md,10px);box-shadow:var(--shadow-sm);margin-bottom:1.5rem;position:relative">
-      <!-- Sticky Note Title Banner -->
-      <div class="reader-note-header">
-        <div style="display:flex;align-items:center;gap:10px;overflow:hidden">
-          <span style="font-size:0.75rem;font-weight:800;background:var(--accent);color:#ffffff;padding:2px 8px;border-radius:12px;flex-shrink:0">${String(idx + 1).padStart(2, '0')}</span>
-          ${isDaily ? `<span class="reader-daily-summary-pill"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg> <span>${escH(t('notes.dailySummary') || 'Daily Summary')}</span></span>` : ''}
-          <span style="font-weight:800;font-size:1.1rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escH(n.title || t('common.untitledNote'))}</span>
-          ${n.date ? `<span style="font-size:0.75rem;color:var(--text-muted);background:var(--card-bg-alt);padding:2px 8px;border-radius:10px;font-weight:600;flex-shrink:0">${escH(n.date.slice(0,10))}</span>` : ''}
-        </div>
-        <button class="notes-action-btn" onclick="openNoteOverlayInEditMode(${jq(n.path)})" title="${escA(t('notes.editNoteTooltip'))}">
-          ${iconEdit} <span>${escH(t('editor.editNote'))}</span>
-        </button>
-      </div>
-      <div id="reader-content-${idx}" class="reader-note-body" style="padding:1.4rem;font-size:0.92rem;line-height:1.65;color:var(--text)">
-        <em style="color:var(--text-muted)">Loading note content...</em>
-      </div>
-    </div>
-  `;
-  }).join('');
 
   let targetTypeLabel = '';
   if (notesReaderTarget && notesReaderTarget.type) {
@@ -3830,32 +3300,20 @@ async function renderIntegratedReaderView(board, items) {
     ? `${targetTypeLabel}: ${notesReaderTarget.value}`
     : t('notes.readerHeader');
 
-  const readerViewHtml = `
-    <div class="notes-reader-container" style="display:flex;gap:1.5rem;width:100%;position:relative;align-items:flex-start">
-      <!-- Left Sticky Aligned TOC Sidebar -->
-      <div class="reader-toc-sidebar">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem;padding-bottom:0.5rem;border-bottom:1px solid var(--border-color)">
-          <span style="font-size:0.8rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em">${escH(t('notes.readerToc'))}</span>
-          <span style="font-size:0.75rem;color:var(--text-muted);font-weight:600">(${sortedNotes.length})</span>
-        </div>
-        <div class="reader-toc-list">
-          ${tocListHTML}
-        </div>
-        ${notesReaderTarget ? `<button class="notes-action-btn" onclick="clearNotesReaderTarget()" style="margin-top:0.75rem;width:100%;justify-content:center;font-size:0.78rem">✕ ${escH(t('notes.clearFilter'))}</button>` : ''}
-      </div>
-
-      <!-- Main Reader Stream -->
-      <div class="notes-reader-stream" style="flex:1;min-width:0">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.2rem">
-          <h3 style="font-size:1.15rem;font-weight:800;color:var(--text);margin:0">${escH(targetTitle)}</h3>
-        </div>
-        ${streamHTML}
-      </div>
-    </div>
-  `;
-  if (!_syncNotesBoardIfReact(board, { kind: 'html', viewKind: 'reader', html: readerViewHtml })) {
-    board.innerHTML = readerViewHtml;
-  }
+  _syncNotesBoardIfReact(board, {
+    kind: 'reader',
+    targetTitle,
+    hasFilterTarget: Boolean(notesReaderTarget),
+    notes: sortedNotes.map(n => ({
+      path: n.path,
+      title: n.title || t('common.untitledNote'),
+      date: n.date || '',
+      isDaily: isDailySummaryNote(n),
+    })),
+    onScrollToNote: (idx) => scrollToReaderNote(idx),
+    onEditNote: (path) => openNoteOverlayInEditMode(path),
+    onClearFilter: () => clearNotesReaderTarget(),
+  });
 
   const loadContentForIdx = async (idx) => {
     const n = sortedNotes[idx];
@@ -4126,66 +3584,42 @@ function updateNotesScrollIndicator() {
   const appMain = document.getElementById('app-main');
   if (!appMain) return;
 
-  let hud = document.getElementById('notes-scroll-hud');
-  if (!hud) {
-    hud = document.createElement('div');
-    hud.id = 'notes-scroll-hud';
-    hud.className = 'notes-scroll-hud';
-    hud.onclick = scrollToTodayNotes;
-    const tooltip = (typeof t === 'function') ? t('notes.scrollIndicatorTooltip') : 'Current timeline position. Click to jump to today.';
-    hud.title = tooltip;
-    hud.setAttribute('data-i18n-title', 'notes.scrollIndicatorTooltip');
-    hud.innerHTML = `
-      <span class="notes-scroll-hud-label" id="notes-scroll-hud-label"></span>
-      <span class="notes-scroll-hud-today" id="notes-scroll-hud-today" style="display:none" data-i18n="planner.today">${(typeof t === 'function' && t('planner.today')) ? t('planner.today') : 'Today'}</span>
-    `;
-    appMain.parentElement ? appMain.parentElement.appendChild(hud) : document.body.appendChild(hud);
-  }
+  const syncScrollHud = (
+    typeof window !== 'undefined' &&
+    window.__secretaryNotesChromeBridge &&
+    typeof window.__secretaryNotesChromeBridge.syncScrollHud === 'function'
+  ) ? window.__secretaryNotesChromeBridge.syncScrollHud : null;
+  if (!syncScrollHud) return;
 
   const isNotes = (typeof activeTab === 'undefined' || activeTab === 'notes')
     && (typeof boardMode === 'undefined' || boardMode === 'notes');
 
-  const hasNotesScrollBridge = Boolean(
-    typeof window !== 'undefined' &&
-    window.__secretaryNotesChromeBridge &&
-    typeof window.__secretaryNotesChromeBridge.syncScrollHud === 'function'
-  );
-
   if (!isNotes) {
-    if (hasNotesScrollBridge) {
-      window.__secretaryNotesChromeBridge.syncScrollHud({
-        visible: false,
-        active: false,
-        label: '',
-        isToday: false,
-        topPos: null,
-      });
-    } else {
-      hud.classList.remove('visible');
-      hud.style.display = 'none';
-    }
+    syncScrollHud({
+      visible: false,
+      active: false,
+      label: '',
+      isToday: false,
+      topPos: null,
+    });
     return;
   }
-  hud.style.display = 'inline-flex';
 
   const scrollableHeight = appMain.scrollHeight - appMain.clientHeight;
   if (scrollableHeight <= 10) {
-    if (hasNotesScrollBridge) {
-      window.__secretaryNotesChromeBridge.syncScrollHud({
-        visible: false,
-        active: true,
-        label: '',
-        isToday: false,
-        topPos: null,
-      });
-    } else {
-      hud.classList.remove('visible');
-    }
+    syncScrollHud({
+      visible: false,
+      active: true,
+      label: '',
+      isToday: false,
+      topPos: null,
+    });
     return;
   }
 
   const scrollRatio = Math.max(0, Math.min(1, appMain.scrollTop / scrollableHeight));
-  const hudHeight = hud.offsetHeight || 30;
+  const hud = document.getElementById('notes-scroll-hud');
+  const hudHeight = (hud && hud.offsetHeight) || 30;
   const topOffset = 70;
   const bottomOffset = 40;
   const availableHeight = Math.max(50, appMain.clientHeight - topOffset - bottomOffset - hudHeight);
@@ -4193,58 +3627,33 @@ function updateNotesScrollIndicator() {
 
   const info = getNotesScrollTimelineInfo();
   if (!info || !info.label) {
-    if (hasNotesScrollBridge) {
-      window.__secretaryNotesChromeBridge.syncScrollHud({
-        visible: false,
-        active: true,
-        label: '',
-        isToday: false,
-        topPos,
-      });
-    } else {
-      hud.style.top = `${Math.round(topPos)}px`;
-      hud.classList.remove('visible');
-    }
+    syncScrollHud({
+      visible: false,
+      active: true,
+      label: '',
+      isToday: false,
+      topPos,
+    });
     return;
   }
 
-  if (hasNotesScrollBridge) {
-    window.__secretaryNotesChromeBridge.syncScrollHud({
-      visible: true,
+  syncScrollHud({
+    visible: true,
+    active: true,
+    label: info.label,
+    isToday: Boolean(info.isToday),
+    topPos,
+  });
+
+  if (_notesScrollHudTimer) clearTimeout(_notesScrollHudTimer);
+  _notesScrollHudTimer = setTimeout(() => {
+    window.__secretaryNotesChromeBridge?.syncScrollHud({
+      visible: false,
       active: true,
       label: info.label,
       isToday: Boolean(info.isToday),
       topPos,
     });
-  } else {
-    hud.style.top = `${Math.round(topPos)}px`;
-
-    const labelEl = document.getElementById('notes-scroll-hud-label');
-    if (labelEl && labelEl.textContent !== info.label) {
-      labelEl.textContent = info.label;
-    }
-
-    const todayEl = document.getElementById('notes-scroll-hud-today');
-    if (todayEl) {
-      todayEl.style.display = info.isToday ? 'inline-flex' : 'none';
-    }
-
-    hud.classList.add('visible');
-  }
-
-  if (_notesScrollHudTimer) clearTimeout(_notesScrollHudTimer);
-  _notesScrollHudTimer = setTimeout(() => {
-    if (hasNotesScrollBridge) {
-      window.__secretaryNotesChromeBridge?.syncScrollHud({
-        visible: false,
-        active: true,
-        label: info.label,
-        isToday: Boolean(info.isToday),
-        topPos,
-      });
-    } else if (hud) {
-      hud.classList.remove('visible');
-    }
   }, 1200);
 }
 

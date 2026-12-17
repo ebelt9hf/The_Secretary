@@ -73,7 +73,7 @@ describe('AttachContextModal & attachContextStore', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     resetAttachContextStore();
-    document.body.innerHTML = '<div id="modal-attach-context" class="modal-backdrop"></div>';
+    document.body.innerHTML = '';
     window.t = (key: string, fallback?: Record<string, string | number> | string) =>
       typeof fallback === 'string' ? fallback : key;
   });

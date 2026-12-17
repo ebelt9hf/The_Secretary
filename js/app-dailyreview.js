@@ -43,18 +43,11 @@ const DailyReviewController = {
   integratedActiveTab: 'A',
   viewingIntegratedProposal: false,
   
-  // Keep track of original parents to restore on quit/finish
-  editorOriginalParent: null,
-  editorMetaOriginalParent: null,
-  overlayHeaderOriginalParent: null,
+  // Keep track of original planner parent to restore on quit/finish
   plannerOriginalParent: null,
   originalPlannerViewMode: null,
   originalPlannerWeekStart: null,
   originalRelatedNotesOpen: null,
-  overlayMainOriginalParent: null,
-  overlayHeaderOriginalNextSibling: null,
-  editorMetaOriginalNextSibling: null,
-  overlayMainOriginalNextSibling: null,
   
   // Store original globals to restore when review finishes
   originalCreateNewTodo: null,
@@ -98,14 +91,10 @@ const DailyReviewController = {
       : (this.originalTab && this.originalTab !== 'daily-review' ? this.originalTab : 'retro');
     this.reviewSessionStartTime = Date.now();
 
-    // Save original DOM parents if not saved yet
+    // Save original planner DOM parent if not saved yet
     const planner = document.getElementById('planner-panel');
     if (planner && !this.plannerOriginalParent) {
       this.plannerOriginalParent = planner.parentElement;
-    }
-    const overlayMain = document.querySelector('.overlay-main-layout');
-    if (overlayMain && !this.overlayMainOriginalParent) {
-      this.overlayMainOriginalParent = overlayMain.parentElement;
     }
     
     // Save original planner view mode and start date
@@ -132,12 +121,9 @@ const DailyReviewController = {
     this.isGeneratingSummaries = false;
     this.todayNotes = [];
 
-    const bridgeInit = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
-    if (bridgeInit && typeof bridgeInit.syncStep5Suggestions === 'function') {
-      bridgeInit.syncStep5Suggestions(null);
+    if (typeof window !== 'undefined') {
+      window.__secretaryDailyReviewBridge?.syncStep5Suggestions?.(null);
     }
-    const sugListInit = document.getElementById('dr-ai-suggestions-list');
-    if (sugListInit && !(bridgeInit && typeof bridgeInit.syncStep5Suggestions === 'function')) sugListInit.innerHTML = '';
     const contentTextareaInit = document.getElementById('dr-ai-summary-content');
     if (contentTextareaInit) contentTextareaInit.innerHTML = '';
     const titleInputInit = document.getElementById('dr-ai-summary-title');
@@ -202,83 +188,11 @@ const DailyReviewController = {
     ];
 
     const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
-    if (bridge && typeof bridge.openGuidedTour === 'function') {
-      bridge.openGuidedTour(steps, () => {
-        try {
-          localStorage.setItem('secretary_daily_review_guided_seen', 'true');
-        } catch (e) {}
-      });
-      return;
-    }
-
-    let tourIndex = 0;
-    const renderTourModal = () => {
-      let modalEl = document.getElementById('dr-guided-tour-modal');
-      if (!modalEl) {
-        modalEl = document.createElement('div');
-        modalEl.id = 'dr-guided-tour-modal';
-        modalEl.className = 'dr-tour-modal';
-        document.body.appendChild(modalEl);
-      }
-      const st = steps[tourIndex];
-      const badgeText = (typeof t === 'function' && t('tutorial.dailyReviewGuide.badge')) || 'Daily Review Guide';
-      const closeLabel = (typeof t === 'function' && (t('tutorial.dailyReviewGuide.closeTooltip') || t('common.close'))) || 'Close';
-      const prevLabel = (typeof t === 'function' && t('dailyreview.prevBtn')) || 'Previous';
-      const prevTooltip = (typeof t === 'function' && t('tutorial.dailyReviewGuide.prevTooltip')) || prevLabel;
-      const isLast = tourIndex === steps.length - 1;
-      const nextLabel = isLast
-        ? ((typeof t === 'function' && t('tutorial.dailyReviewGuide.startReviewBtn')) || 'Start Review')
-        : ((typeof t === 'function' && t('dailyreview.nextBtn')) || 'Next');
-      const nextTooltip = isLast
-        ? ((typeof t === 'function' && t('tutorial.dailyReviewGuide.startReviewTooltip')) || nextLabel)
-        : ((typeof t === 'function' && t('tutorial.dailyReviewGuide.nextTooltip')) || nextLabel);
-
-      const escHFn = typeof escH === 'function' ? escH : (s => String(s || ''));
-      const escAFn = typeof escA === 'function' ? escA : (s => String(s || '').replace(/"/g, '&quot;'));
-
-      modalEl.innerHTML = `
-        <div class="dr-tour-modal-card">
-          <div class="dr-tour-header">
-            <span class="dr-tour-badge"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -1px; margin-right: 5px;"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>${escHFn(badgeText)}</span>
-            <button class="dr-tour-close" onclick="document.getElementById('dr-guided-tour-modal')?.remove()" aria-label="${escAFn(closeLabel)}" title="${escAFn(closeLabel)}">✕</button>
-          </div>
-          <h3 class="dr-tour-title">${escHFn(st.title)}</h3>
-          <p class="dr-tour-text">${escHFn(st.text)}</p>
-          <div class="dr-tour-footer">
-            <div class="dr-tour-dots">
-              ${steps.map((_, i) => `<span class="dr-tour-dot ${i === tourIndex ? 'active' : ''}"></span>`).join('')}
-            </div>
-            <div class="dr-tour-actions">
-              ${tourIndex > 0 ? `<button class="btn" id="dr-tour-prev" title="${escAFn(prevTooltip)}">${escHFn(prevLabel)}</button>` : ''}
-              <button class="btn btn-primary" id="dr-tour-next" title="${escAFn(nextTooltip)}">${escHFn(nextLabel)}</button>
-            </div>
-          </div>
-        </div>
-      `;
-      
-      const prevBtn = modalEl.querySelector('#dr-tour-prev');
-      const nextBtn = modalEl.querySelector('#dr-tour-next');
-      if (prevBtn) {
-        prevBtn.onclick = () => {
-          if (tourIndex > 0) {
-            tourIndex--;
-            renderTourModal();
-          }
-        };
-      }
-      if (nextBtn) {
-        nextBtn.onclick = () => {
-          if (tourIndex < steps.length - 1) {
-            tourIndex++;
-            renderTourModal();
-          } else {
-            modalEl.remove();
-            try { localStorage.setItem('secretary_daily_review_guided_seen', 'true'); } catch(e){}
-          }
-        };
-      }
-    };
-    renderTourModal();
+    bridge?.openGuidedTour?.(steps, () => {
+      try {
+        localStorage.setItem('secretary_daily_review_guided_seen', 'true');
+      } catch (e) {}
+    });
   },
 
   /**
@@ -412,111 +326,35 @@ const DailyReviewController = {
 
   mountStep3NoteEditor() {
     const editorContainer = document.getElementById('dr-note-review-editor-container');
-    const inspectorPanel = document.getElementById('overlay-right-panel');
     if (!editorContainer) return;
-
-    if (typeof window !== 'undefined' && window.__secretaryNoteEditorBridge) {
-      editorContainer.style.display = 'flex';
-      editorContainer.style.flexDirection = 'column';
-      editorContainer.style.minHeight = '0';
-      editorContainer.style.gap = '0';
-
-      if (window.__secretaryNoteEditorBridge.getHost() !== 'daily-review-step3') {
-        editorContainer.innerHTML = '';
-        delete editorContainer.dataset.reactSlotCleared;
-        window.__secretaryNoteEditorBridge.setHost('daily-review-step3');
-      }
-
-      if (typeof relatedNotesOpen !== 'undefined') {
-        relatedNotesOpen = false;
-      }
-      document.getElementById('overlay-right-panel')?.classList.add('collapsed');
-      this.setStep3OverlayActionMode(true);
-      this.hideStep3NotePreviewPane();
-      if (typeof updateLLMToolbarVisibility === 'function') updateLLMToolbarVisibility();
-      return;
-    }
-
-    const headerContainer = document.querySelector('.overlay-header-container');
-    const metaWrap = document.getElementById('edit-meta-wrap');
-    const overlayMain = document.querySelector('.overlay-main-layout');
-    if (!metaWrap || !overlayMain || !inspectorPanel) return;
-
-    if (headerContainer && !this.overlayHeaderOriginalParent) {
-      this.overlayHeaderOriginalParent = headerContainer.parentElement;
-      this.overlayHeaderOriginalNextSibling = headerContainer.nextSibling;
-    }
-    if (!this.editorMetaOriginalParent) {
-      this.editorMetaOriginalParent = metaWrap.parentElement;
-      this.editorMetaOriginalNextSibling = metaWrap.nextSibling;
-    }
-    if (!this.overlayMainOriginalParent) {
-      this.overlayMainOriginalParent = overlayMain.parentElement;
-      this.overlayMainOriginalNextSibling = overlayMain.nextSibling;
-    }
 
     editorContainer.style.display = 'flex';
     editorContainer.style.flexDirection = 'column';
     editorContainer.style.minHeight = '0';
     editorContainer.style.gap = '0';
-    editorContainer.innerHTML = '';
 
-    if (headerContainer) {
-      headerContainer.style.display = 'block';
-      headerContainer.style.width = '100%';
-      editorContainer.appendChild(headerContainer);
+    const noteEditorBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorBridge : null;
+    if (noteEditorBridge && noteEditorBridge.getHost() !== 'daily-review-step3') {
+      editorContainer.innerHTML = '';
+      delete editorContainer.dataset.reactSlotCleared;
+      noteEditorBridge.setHost('daily-review-step3');
     }
-    metaWrap.style.display = '';
-    metaWrap.style.width = '100%';
-    editorContainer.appendChild(metaWrap);
-
-    overlayMain.style.display = 'flex';
-    overlayMain.style.flex = '1 1 auto';
-    overlayMain.style.minHeight = '0';
-    overlayMain.style.width = '100%';
-    editorContainer.appendChild(overlayMain);
 
     if (typeof relatedNotesOpen !== 'undefined') {
       relatedNotesOpen = false;
     }
-    inspectorPanel.classList.add('collapsed');
+    document.getElementById('overlay-right-panel')?.classList.add('collapsed');
     this.setStep3OverlayActionMode(true);
     this.hideStep3NotePreviewPane();
     if (typeof updateLLMToolbarVisibility === 'function') updateLLMToolbarVisibility();
   },
 
   restoreStep3NoteEditor() {
-    if (typeof window !== 'undefined' && window.__secretaryNoteEditorBridge) {
-      if (window.__secretaryNoteEditorBridge.getHost() !== 'overlay') {
-        window.__secretaryNoteEditorBridge.setHost('overlay');
-      }
-      if (typeof updateLLMToolbarVisibility === 'function') updateLLMToolbarVisibility();
-      this.updateNoteEditorLockState(null);
-      this.setStep3OverlayActionMode(false);
-      return;
+    const noteEditorBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorBridge : null;
+    if (noteEditorBridge && noteEditorBridge.getHost() !== 'overlay') {
+      noteEditorBridge.setHost('overlay');
     }
-
-    const headerContainer = document.querySelector('.overlay-header-container');
-    const metaWrap = document.getElementById('edit-meta-wrap');
-    const overlayMain = document.querySelector('.overlay-main-layout');
-    const overlayPanel = document.querySelector('#note-edit-overlay .overlay-panel');
-    const noteEdit = document.getElementById('note-edit');
-
-    if (headerContainer) headerContainer.style.display = '';
-    if (metaWrap) metaWrap.style.display = '';
-    if (overlayMain) overlayMain.style.display = '';
     if (typeof updateLLMToolbarVisibility === 'function') updateLLMToolbarVisibility();
-
-    if (headerContainer && overlayPanel && headerContainer.parentElement !== overlayPanel) {
-      overlayPanel.insertBefore(headerContainer, overlayPanel.firstChild);
-    }
-    if (overlayMain && overlayPanel && overlayMain.parentElement !== overlayPanel) {
-      overlayPanel.appendChild(overlayMain);
-    }
-    if (metaWrap && noteEdit && metaWrap.parentElement !== noteEdit) {
-      noteEdit.insertBefore(metaWrap, noteEdit.firstChild);
-    }
-
     this.updateNoteEditorLockState(null);
     this.setStep3OverlayActionMode(false);
   },
@@ -543,39 +381,11 @@ const DailyReviewController = {
   },
 
   updateStep3NotesListBadges() {
-    if (this._syncStep3NotesListToReact()) return;
-
-    const listContainer = document.getElementById('dr-notes-to-review-list');
-    if (!listContainer) return;
-    listContainer.querySelectorAll('.dr-note-item-btn').forEach(btn => {
-      const path = btn.dataset.notePath;
-      const note = (this.todayNotes || []).find(n => n.path === path) || (typeof manifest !== 'undefined' ? manifest.find(n => n.path === path) : null);
-      const isOpen = window.AppBridge?.noteWindow ? window.AppBridge.noteWindow.isNoteOpen(note?.id, path) : false;
-      btn.classList.toggle('has-open-window', isOpen);
-      let badge = btn.querySelector('.dr-note-open-window-badge');
-      if (isOpen) {
-        if (!badge) {
-          badge = document.createElement('span');
-          badge.className = 'dr-note-open-window-badge';
-          badge.title = (typeof t === 'function' && t('dailyreview.noteOpenInWindowBadgeTooltip')) || 'Cette note est ouverte dans une fenêtre dédiée';
-          badge.textContent = `🪟 ${(typeof t === 'function' && t('dailyreview.noteOpenInWindowBadge')) || 'Ouverte en fenêtre'}`;
-          const cb = btn.querySelector('.dr-note-checkbox-indicator');
-          if (cb) {
-            btn.insertBefore(badge, cb);
-          } else {
-            btn.appendChild(badge);
-          }
-        }
-      } else if (badge) {
-        badge.remove();
-      }
-    });
+    this._syncStep3NotesListToReact();
   },
 
   updateNoteSummaryBadge(notePath, summaryText = '') {
     if (!notePath) return;
-    const cleanText = _stripHtml(summaryText).trim();
-    const hasSummary = cleanText.length > 0;
 
     if (Array.isArray(this.todayNotes)) {
       const targetNote = this.todayNotes.find(n => n.path === notePath || n.id === notePath);
@@ -584,29 +394,7 @@ const DailyReviewController = {
       }
     }
 
-    if (this._syncStep3NotesListToReact()) return;
-
-    const noteBtn = document.querySelector(`.dr-note-item-btn[data-note-path="${notePath}"]`);
-    if (!noteBtn) return;
-
-    let summaryBadge = noteBtn.querySelector('.dr-note-has-summary-badge');
-    if (hasSummary) {
-      noteBtn.classList.remove('no-summary');
-      if (!summaryBadge) {
-        summaryBadge = document.createElement('span');
-        summaryBadge.className = 'dr-note-has-summary-badge';
-        summaryBadge.textContent = `📝 ${typeof t === 'function' ? (t('dailyreview.hasSummaryBadge') || 'Summary') : 'Summary'}`;
-        summaryBadge.title = typeof t === 'function' ? (t('dailyreview.hasSummaryTooltip') || 'This note has a summary') : 'This note has a summary';
-        const cb = noteBtn.querySelector('.dr-note-checkbox-indicator');
-        if (cb) {
-          noteBtn.insertBefore(summaryBadge, cb);
-        } else {
-          noteBtn.appendChild(summaryBadge);
-        }
-      }
-    } else if (summaryBadge) {
-      summaryBadge.remove();
-    }
+    this._syncStep3NotesListToReact();
   },
 
   updateNoteEditorLockState(notePath, targetContainerId = 'dr-note-review-editor-container') {
@@ -939,71 +727,23 @@ const DailyReviewController = {
     const editorContainer = document.getElementById('dr-step5-editor-container');
     if (!editorContainer) return;
 
-    if (typeof window !== 'undefined' && window.__secretaryNoteEditorBridge) {
-      editorContainer.style.display = 'flex';
-      editorContainer.style.flexDirection = 'column';
-      editorContainer.style.minHeight = '0';
-      editorContainer.style.gap = '0';
+    editorContainer.style.display = 'flex';
+    editorContainer.style.flexDirection = 'column';
+    editorContainer.style.minHeight = '0';
+    editorContainer.style.gap = '0';
 
-      if (window.__secretaryNoteEditorBridge.getHost() !== 'daily-review-step5') {
-        editorContainer.innerHTML = '';
-        delete editorContainer.dataset.reactSlotCleared;
-        window.__secretaryNoteEditorBridge.setHost('daily-review-step5');
-      }
-
-      if (typeof relatedNotesOpen !== 'undefined') {
-        relatedNotesOpen = false;
-      }
-      document.getElementById('overlay-right-panel')?.classList.add('collapsed');
-      this.setStep3OverlayActionMode(false);
-    } else {
-      const headerContainer = document.querySelector('.overlay-header-container');
-      const metaWrap = document.getElementById('edit-meta-wrap');
-      const overlayMain = document.querySelector('.overlay-main-layout');
-      const inspectorPanel = document.getElementById('overlay-right-panel');
-      if (!metaWrap || !overlayMain || !inspectorPanel) return;
-
-      if (headerContainer && !this.overlayHeaderOriginalParent) {
-        this.overlayHeaderOriginalParent = headerContainer.parentElement;
-        this.overlayHeaderOriginalNextSibling = headerContainer.nextSibling;
-      }
-      if (!this.editorMetaOriginalParent) {
-        this.editorMetaOriginalParent = metaWrap.parentElement;
-        this.editorMetaOriginalNextSibling = metaWrap.nextSibling;
-      }
-      if (!this.overlayMainOriginalParent) {
-        this.overlayMainOriginalParent = overlayMain.parentElement;
-        this.overlayMainOriginalNextSibling = overlayMain.nextSibling;
-      }
-
-      editorContainer.style.display = 'flex';
-      editorContainer.style.flexDirection = 'column';
-      editorContainer.style.minHeight = '0';
-      editorContainer.style.gap = '0';
+    const noteEditorBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorBridge : null;
+    if (noteEditorBridge && noteEditorBridge.getHost() !== 'daily-review-step5') {
       editorContainer.innerHTML = '';
-
-      if (headerContainer) {
-        headerContainer.style.display = 'none';
-        headerContainer.style.width = '100%';
-        editorContainer.appendChild(headerContainer);
-      }
-      // Hide metadata bar in Step 5 so metadata is auto-filled behind the scenes
-      metaWrap.style.display = 'none';
-      metaWrap.style.width = '100%';
-      editorContainer.appendChild(metaWrap);
-
-      overlayMain.style.display = 'flex';
-      overlayMain.style.flex = '1 1 auto';
-      overlayMain.style.minHeight = '0';
-      overlayMain.style.width = '100%';
-      editorContainer.appendChild(overlayMain);
-
-      if (typeof relatedNotesOpen !== 'undefined') {
-        relatedNotesOpen = false;
-      }
-      inspectorPanel.classList.add('collapsed');
-      this.setStep3OverlayActionMode(false);
+      delete editorContainer.dataset.reactSlotCleared;
+      noteEditorBridge.setHost('daily-review-step5');
     }
+
+    if (typeof relatedNotesOpen !== 'undefined') {
+      relatedNotesOpen = false;
+    }
+    document.getElementById('overlay-right-panel')?.classList.add('collapsed');
+    this.setStep3OverlayActionMode(false);
 
     // Hide validate note button specifically in Step 5
     const validateBtn = document.getElementById('overlay-validate-note-btn');
@@ -1170,74 +910,14 @@ const DailyReviewController = {
   renderStep5WorkstreamUpdatesList() {
     const list = this.workstreamUpdateStatuses || [];
     const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
-    if (bridge && typeof bridge.syncStep5WorkstreamUpdates === 'function') {
-      bridge.syncStep5WorkstreamUpdates(
-        list.map((item) => ({
-          workstream: item.workstream || '',
-          updates: item.updates || '',
-          status: item.status || 'syncing',
-          isUntaggedSource: Boolean(item.is_untagged_source),
-        })),
-      );
-      return;
-    }
-
-    const container = document.getElementById('dr-ai-workstream-updates-list');
-    const countBadge = document.getElementById('dr-step5-ws-count');
-    if (!container) return;
-
-    container.innerHTML = '';
-    if (countBadge) countBadge.textContent = list.length;
-
-    if (list.length === 0) {
-      container.innerHTML = `<div style="font-size:0.82rem; color:var(--text-muted); text-align:center; padding:1.5rem;">${t('dailyreview.noWorkstreamUpdates') || 'No workstream updates extracted from today\'s notes.'}</div>`;
-      return;
-    }
-
-    list.forEach((item) => {
-      const card = document.createElement('div');
-      card.className = 'retro-item-card';
-      card.style.padding = '0.9rem';
-      card.style.display = 'flex';
-      card.style.flexDirection = 'column';
-      card.style.gap = '0.5rem';
-      card.style.border = '1px solid var(--card-border)';
-      card.style.borderRadius = 'var(--radius-sm)';
-      card.style.background = 'var(--card-bg-alt)';
-
-      const wsIcon = (typeof AppIcons !== 'undefined' && AppIcons.get)
-        ? AppIcons.get('workstream', { size: 12 })
-        : '<svg class="app-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 9v12"/><path d="M18 9a9 9 0 0 0-9 9"/></svg>';
-      const isUntaggedTag = item.is_untagged_source ? `<span style="font-size:0.7rem; background:color-mix(in srgb, var(--accent) 15%, transparent); color:var(--accent); padding:2px 6px; border-radius:4px; font-weight:600; display:inline-flex; align-items:center; gap:4px;" title="${escA(t('dailyreview.workstreamExtractedFromUntagged') || 'Extracted from non-workstream tagged note')}">${wsIcon} <span>${escH(t('dailyreview.workstreamExtractedFromUntagged') || 'Extracted from non-workstream tagged note')}</span></span>` : '';
-
-      let statusHTML = '';
-      if (item.status === 'syncing') {
-        statusHTML = `<span style="font-size:0.75rem; color:var(--text-muted); display:flex; align-items:center; gap:4px;"><span class="spinner" style="width:12px; height:12px; border-width:2px;"></span> ${escH(t('dailyreview.workstreamAgentSyncing') || 'Updating Workstream Agent in background...')}</span>`;
-      } else if (item.status === 'synced') {
-        statusHTML = `<span style="font-size:0.75rem; color:var(--color-low, #10b981); font-weight:600;">✓ ${escH(t('dailyreview.workstreamAgentSynced') || 'Synced with Workstream Agent')}</span>`;
-      } else if (item.status === 'cancelled') {
-        statusHTML = `<span style="font-size:0.75rem; color:var(--text-muted);">🚫 ${escH(t('dailyreview.workstreamAgentCancelled') || 'Sync cancelled')}</span>`;
-      } else {
-        statusHTML = `<span style="font-size:0.75rem; color:var(--color-high, #ef4444);">⚠️ Sync error</span>`;
-      }
-
-      card.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <div style="font-size:0.9rem; font-weight:700; color:var(--text); display:flex; align-items:center; gap:6px;">
-            <span>⚖️ ${escH(item.workstream)}</span>
-          </div>
-          ${isUntaggedTag}
-        </div>
-        <div style="font-size:0.83rem; color:var(--text-secondary); line-height:1.4; white-space:pre-wrap;">${escH(item.updates)}</div>
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:0.3rem;">
-          ${statusHTML}
-          <button class="btn btn-secondary" onclick="DailyReviewController.openWorkstreamDossier(${jq(item.workstream)})" style="padding:3px 8px; font-size:0.73rem;" title="${escA(t('dailyreview.openWorkstreamDossier') || 'Open Workstream')}">
-            ${escH(t('dailyreview.openWorkstreamDossier') || 'Open Workstream')}
-          </button>
-        </div>
-      `;
-      container.appendChild(card);
-    });
+    bridge?.syncStep5WorkstreamUpdates?.(
+      list.map((item) => ({
+        workstream: item.workstream || '',
+        updates: item.updates || '',
+        status: item.status || 'syncing',
+        isUntaggedSource: Boolean(item.is_untagged_source),
+      })),
+    );
   },
 
   updateStep5SyncBanner(options = {}) {
@@ -1283,27 +963,8 @@ const DailyReviewController = {
     }
 
     const drBridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
-    if (this.currentStep === 5 && !this.isClosingDay) {
-      if (!isFinished && !options.hide) {
-        if (drBridge) {
-          drBridge.setNextMode('syncing');
-        } else {
-          const nextBtn = document.getElementById('btn-dr-next');
-          if (nextBtn) {
-            nextBtn.innerHTML = '<span class="spinner" style="width:13px;height:13px;display:inline-block;vertical-align:middle;margin-right:6px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin 0.8s linear infinite;"></span>' + escH(t('dailyreview.workstreamSyncingBtn') || 'Mise à jour des dossiers...');
-            nextBtn.title = t('dailyreview.workstreamSyncingTooltip') || 'Les dossiers thématiques sont en cours d\'actualisation en arrière-plan. Cliquez pour finaliser et clôturer la journée.';
-          }
-        }
-      } else if (drBridge) {
-        drBridge.setNextMode('commit');
-      } else {
-        const nextBtn = document.getElementById('btn-dr-next');
-        if (nextBtn) {
-          const lang = (typeof getAppLanguage === 'function') ? getAppLanguage() : 'fr';
-          nextBtn.innerHTML = '✓ ' + escH(t('dailyreview.commitBtn') || (lang === 'fr' ? 'Clôturer la journée' : (lang === 'de' ? 'Tag abschließen' : 'Close Day')));
-          nextBtn.title = t('dailyreview.commitBtnTooltip') || (lang === 'fr' ? 'Enregistrer le bilan quotidien et clôturer la journée' : 'Save daily summary and close day');
-        }
-      }
+    if (this.currentStep === 5 && !this.isClosingDay && drBridge) {
+      drBridge.setNextMode(!isFinished && !options.hide ? 'syncing' : 'commit');
     }
   },
 
@@ -1418,125 +1079,31 @@ const DailyReviewController = {
 
   async refreshStep5SummariesList() {
     const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
-    const useReactBridge = Boolean(bridge && typeof bridge.syncStep5MeetingSummaries === 'function');
-    const refList = document.getElementById('dr-ai-meeting-summaries-list');
-    const countBadge = document.getElementById('dr-step5-notes-count');
-    if (!useReactBridge && !refList) return;
-
-    if (refList && !useReactBridge) refList.innerHTML = '';
-    const activeLang = (typeof getAppLanguage === 'function') ? getAppLanguage() : 'fr';
+    if (!bridge || typeof bridge.syncStep5MeetingSummaries !== 'function') return;
 
     const dateStr = this.getReviewDateValue();
     const targetNotes = this.collectTodayNotes(dateStr);
     this.todayNotes = targetNotes;
 
-    if (useReactBridge) {
-      const items = [];
-      for (const n of targetNotes) {
-        let summaryText = n.summary || '';
-        if (!summaryText && n.path && typeof StorageAPI !== 'undefined' && typeof StorageAPI.readNoteContent === 'function') {
-          try {
-            const rawHtml = await StorageAPI.readNoteContent(n.path);
-            const parsed = (typeof parseNoteHTML === 'function') ? parseNoteHTML(rawHtml) : null;
-            if (parsed && parsed.summaryHTML) summaryText = parsed.summaryHTML;
-            else if (parsed && parsed.previewText) summaryText = parsed.previewText;
-          } catch (err) {}
-        }
-        items.push({
-          path: n.path,
-          title: n.title || (typeof t === 'function' ? t('common.untitled') : 'Sans titre'),
-          group: n.group || undefined,
-          summaryHtml: summaryText,
-        });
+    const items = [];
+    for (const n of targetNotes) {
+      let summaryText = n.summary || '';
+      if (!summaryText && n.path && typeof StorageAPI !== 'undefined' && typeof StorageAPI.readNoteContent === 'function') {
+        try {
+          const rawHtml = await StorageAPI.readNoteContent(n.path);
+          const parsed = (typeof parseNoteHTML === 'function') ? parseNoteHTML(rawHtml) : null;
+          if (parsed && parsed.summaryHTML) summaryText = parsed.summaryHTML;
+          else if (parsed && parsed.previewText) summaryText = parsed.previewText;
+        } catch (err) {}
       }
-      bridge.syncStep5MeetingSummaries(items);
-      return;
+      items.push({
+        path: n.path,
+        title: n.title || (typeof t === 'function' ? t('common.untitled') : 'Sans titre'),
+        group: n.group || undefined,
+        summaryHtml: summaryText,
+      });
     }
-
-    if (countBadge) countBadge.textContent = targetNotes.length;
-
-    if (targetNotes.length > 0) {
-      for (const n of targetNotes) {
-        const card = document.createElement('div');
-        card.className = 'dr-meeting-summary-card';
-        
-        const header = document.createElement('div');
-        header.className = 'dr-card-header';
-        
-        const titleLink = document.createElement('a');
-        titleLink.className = 'dr-card-title';
-        titleLink.href = '#';
-        titleLink.textContent = n.title || (typeof t === 'function' ? t('common.untitled') : 'Sans titre');
-        titleLink.title = (typeof t === 'function' ? t('editor.openNoteTooltip') : null) || 'Ouvrir cette note en mode lecture';
-        titleLink.onclick = (e) => {
-          e.preventDefault();
-          this.openStandaloneNoteReader(n.path);
-        };
-        header.appendChild(titleLink);
-
-        if (n.group) {
-          const badge = document.createElement('span');
-          badge.className = 'dr-card-group-tag';
-          badge.textContent = n.group;
-          header.appendChild(badge);
-        }
-
-        card.appendChild(header);
-
-        let summaryText = n.summary || '';
-        if (!summaryText && n.path && typeof StorageAPI !== 'undefined' && typeof StorageAPI.readNoteContent === 'function') {
-          try {
-            const rawHtml = await StorageAPI.readNoteContent(n.path);
-            const parsed = (typeof parseNoteHTML === 'function') ? parseNoteHTML(rawHtml) : null;
-            if (parsed && parsed.summaryHTML) summaryText = parsed.summaryHTML;
-            else if (parsed && parsed.previewText) summaryText = parsed.previewText;
-          } catch(err) {}
-        }
-
-        const body = document.createElement('div');
-        body.className = 'dr-card-body';
-        if (summaryText) {
-          body.innerHTML = summaryText;
-        } else {
-          body.innerHTML = `<p><em>${escH((typeof t === 'function' ? t('dailyreview.noSummaryAvailable') : null) || 'Aucun résumé disponible.')}</em></p>`;
-        }
-        card.appendChild(body);
-
-        const footer = document.createElement('div');
-        footer.className = 'dr-card-footer';
-        footer.style.display = 'flex';
-        footer.style.gap = '0.5rem';
-
-        const openBtn = document.createElement('button');
-        openBtn.type = 'button';
-        openBtn.className = 'btn btn-secondary btn-sm dr-open-note-btn';
-        openBtn.innerHTML = `📖 ${escH((typeof t === 'function' ? t('dailyreview.readNoteBtn') : null) || 'Lire la note')}`;
-        openBtn.title = (typeof t === 'function' ? t('dailyreview.readNoteBtnTooltip') : null) || 'Ouvrir cette note en mode lecture dans une fenêtre séparée';
-        openBtn.onclick = (e) => {
-          e.preventDefault();
-          this.openStandaloneNoteReader(n.path);
-        };
-        footer.appendChild(openBtn);
-
-        const insertBtn = document.createElement('button');
-        insertBtn.type = 'button';
-        insertBtn.className = 'btn btn-secondary btn-sm dr-insert-note-btn';
-        insertBtn.innerHTML = `+ 📝 ${escH((typeof t === 'function' ? t('dailyreview.insertIntoSummaryBtn') : null) || 'Insérer dans le résumé')}`;
-        insertBtn.title = (typeof t === 'function' ? t('dailyreview.insertIntoSummaryTooltip') : null) || 'Insérer le titre et le résumé de cette note dans votre note journalière';
-        insertBtn.onclick = async (e) => {
-          e.preventDefault();
-          await this.insertNoteIntoSummary(n.path);
-        };
-        footer.appendChild(insertBtn);
-
-        card.appendChild(footer);
-
-        refList.appendChild(card);
-      }
-    } else {
-      const noNotesText = (typeof t === 'function' ? t('dailyreview.noNotesReviewedToday') : null) || 'Aucune note créée ou révisée aujourd\'hui.';
-      refList.innerHTML = `<div style="padding:16px; text-align:center; color:var(--text-muted); font-style:italic;">${escH(noNotesText)}</div>`;
-    }
+    bridge.syncStep5MeetingSummaries(items);
   },
 
   setStep3OverlayActionMode(reviewMode) {
@@ -1847,12 +1414,7 @@ const DailyReviewController = {
       this.isGeneratingSummaries = false;
 
       const bridgeReset = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
-      if (bridgeReset && typeof bridgeReset.syncStep5Suggestions === 'function') {
-        bridgeReset.syncStep5Suggestions(null);
-      } else {
-        const sugList = document.getElementById('dr-ai-suggestions-list');
-        if (sugList) sugList.innerHTML = '';
-      }
+      bridgeReset?.syncStep5Suggestions?.(null);
       const contentTextarea = document.getElementById('dr-ai-summary-content');
       if (contentTextarea) contentTextarea.innerHTML = '';
       const titleInput = document.getElementById('dr-ai-summary-title');
@@ -1962,48 +1524,6 @@ const DailyReviewController = {
       };
     }
 
-    // Wrap openPlannerModal callback
-    if (window.openPlannerModal) {
-      this.originalOpenPlannerModal = window.openPlannerModal;
-      window.openPlannerModal = (titleText, htmlContent, onSave) => {
-        const wrappedOnSave = async (...saveArgs) => {
-          const res = await onSave.apply(this, saveArgs);
-          if (this.activeRoutingStashId) {
-            await this.onRoutingSuccess();
-          }
-          return res;
-        };
-        return this.originalOpenPlannerModal.call(window, titleText, htmlContent, wrappedOnSave);
-      };
-    }
-
-    // Wrap openPlanEventModal to auto-delete routed stash item on block save
-    if (window.openPlanEventModal) {
-      this.originalOpenPlanEventModal = window.openPlanEventModal;
-      window.openPlanEventModal = (...args) => {
-        const res = this.originalOpenPlanEventModal.apply(window, args);
-        setTimeout(() => {
-          const modal = document.getElementById('planner-dynamic-modal');
-          if (modal) {
-            const saveBtn = modal.querySelector('.btn-save');
-            if (saveBtn && !saveBtn.dataset.drHooked) {
-              saveBtn.dataset.drHooked = 'true';
-              const origOnClick = saveBtn.onclick;
-              saveBtn.onclick = async (e) => {
-                let saveRes;
-                if (origOnClick) saveRes = await origOnClick.call(saveBtn, e);
-                if (this.activeRoutingStashId && (!modal || modal.style.display === 'none')) {
-                  await this.onRoutingSuccess();
-                }
-                return saveRes;
-              };
-            }
-          }
-        }, 50);
-        return res;
-      };
-    }
-
     this.interceptorsHooked = true;
   },
 
@@ -2011,8 +1531,6 @@ const DailyReviewController = {
     if (!this.interceptorsHooked) return;
     if (this.originalCreateNewTodo) window.createNewTodo = this.originalCreateNewTodo;
     if (this.originalCreateNewNote) window.createNewNote = this.originalCreateNewNote;
-    if (this.originalOpenPlannerModal) window.openPlannerModal = this.originalOpenPlannerModal;
-    if (this.originalOpenPlanEventModal) window.openPlanEventModal = this.originalOpenPlanEventModal;
     this.interceptorsHooked = false;
   },
 
@@ -2039,57 +1557,27 @@ const DailyReviewController = {
       if (this.isClosingDay) return;
       this.isClosingDay = true;
       const drBridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
-      const nextBtn = document.getElementById('btn-dr-next');
-      const prevBtn = document.getElementById('btn-dr-prev');
-      if (drBridge) {
-        drBridge.setButtonsDisabled(true, true);
-      } else {
-        if (nextBtn) nextBtn.disabled = true;
-        if (prevBtn) prevBtn.disabled = true;
-      }
-
-      const lang = (typeof getAppLanguage === 'function') ? getAppLanguage() : 'fr';
-      const commitFallback = lang === 'fr' ? 'Clôturer la journée' : (lang === 'de' ? 'Tag abschließen' : 'Close Day');
-      const commitTooltipFallback = lang === 'fr' ? 'Enregistrer le bilan quotidien et clôturer la journée' : 'Save daily summary and close day';
+      drBridge?.setButtonsDisabled?.(true, true);
 
       try {
         // If workstreams are still syncing in the background, wait for them to finish (with a safety timeout)
         const isSyncing = Array.isArray(this.workstreamUpdateStatuses) && this.workstreamUpdateStatuses.some(u => u.status === 'syncing');
         if (isSyncing && this.workstreamSyncPromise) {
-          if (drBridge) {
-            drBridge.setNextMode('waiting');
-          } else if (nextBtn) {
-            nextBtn.innerHTML = '<span class="spinner" style="width:13px;height:13px;display:inline-block;vertical-align:middle;margin-right:6px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin 0.8s linear infinite;"></span>' + escH(t('dailyreview.workstreamWaitingBtn') || 'Finalisation des dossiers thématiques...');
-            nextBtn.title = t('dailyreview.workstreamWaitingBtn') || 'Finalisation des dossiers thématiques...';
-          }
+          drBridge?.setNextMode?.('waiting');
           await Promise.race([
             this.workstreamSyncPromise,
             new Promise(resolve => setTimeout(resolve, 20000))
           ]);
         }
 
-        if (drBridge) {
-          drBridge.setNextMode('closing');
-        } else if (nextBtn) {
-          nextBtn.innerHTML = '<span class="spinner" style="width:13px;height:13px;display:inline-block;vertical-align:middle;margin-right:6px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin 0.8s linear infinite;"></span>' + escH(t('dailyreview.closingDay') || 'Clôture de la journée...');
-          nextBtn.title = t('dailyreview.closingDay') || 'Clôture de la journée...';
-        }
+        drBridge?.setNextMode?.('closing');
 
         // Step 5 -> Finish: save daily summary and commit
         const saved = await this.saveAISummaryNote();
         if (!saved) {
           this.isClosingDay = false;
-          if (drBridge) {
-            drBridge.setButtonsDisabled(false, false);
-            drBridge.setNextMode('commit');
-          } else {
-            if (nextBtn) {
-              nextBtn.disabled = false;
-              nextBtn.innerHTML = '✓ ' + escH(t('dailyreview.commitBtn') || commitFallback);
-              nextBtn.title = t('dailyreview.commitBtnTooltip') || commitTooltipFallback;
-            }
-            if (prevBtn) prevBtn.disabled = false;
-          }
+          drBridge?.setButtonsDisabled?.(false, false);
+          drBridge?.setNextMode?.('commit');
           return; // Stop navigation if saving failed
         }
         await this.commitFinal();
@@ -2097,17 +1585,8 @@ const DailyReviewController = {
         console.error('Error closing daily review:', err);
         toast(err.message, true);
         this.isClosingDay = false;
-        if (drBridge) {
-          drBridge.setButtonsDisabled(false, false);
-          drBridge.setNextMode('commit');
-        } else {
-          if (nextBtn) {
-            nextBtn.disabled = false;
-            nextBtn.innerHTML = '✓ ' + escH(t('dailyreview.commitBtn') || commitFallback);
-            nextBtn.title = t('dailyreview.commitBtnTooltip') || commitTooltipFallback;
-          }
-          if (prevBtn) prevBtn.disabled = false;
-        }
+        drBridge?.setButtonsDisabled?.(false, false);
+        drBridge?.setNextMode?.('commit');
       }
       return; // Close overlay and finish review
     }
@@ -2222,55 +1701,6 @@ const DailyReviewController = {
         drBridge.setNextMode('next');
         drBridge.setRegenVisibility(false);
       }
-    } else {
-      for (let i = 1; i <= 5; i++) {
-        const dot = document.getElementById(`dr-dot-${i}`);
-        if (dot) {
-          dot.classList.toggle('active', i === stepNum);
-          dot.classList.toggle('completed', i < stepNum);
-        }
-      }
-
-      // Step indicators & footer buttons
-      const indicatorText = document.getElementById('dr-step-indicator-text');
-      if (indicatorText) {
-        indicatorText.textContent = t('dailyreview.stepIndicator', { current: stepNum, total: 5 }) || `Étape ${stepNum} sur 5`;
-      }
-
-      const prevBtn = document.getElementById('btn-dr-prev');
-      if (prevBtn) {
-        prevBtn.style.display = (stepNum === 1) ? 'none' : '';
-        prevBtn.disabled = (stepNum === 1);
-      }
-      const nextBtn = document.getElementById('btn-dr-next');
-      if (nextBtn) {
-        nextBtn.style.display = (stepNum === 1) ? 'none' : '';
-        nextBtn.disabled = false; // Ensure button is not left disabled from async transitions
-        const lang = (typeof getAppLanguage === 'function') ? getAppLanguage() : 'fr';
-        const confirmNextFallback = lang === 'fr' ? 'Confirmer & Suivant' : (lang === 'de' ? 'Bestätigen & Weiter' : 'Confirm & Next');
-        const nextFallback = lang === 'fr' ? 'Suivant' : (lang === 'de' ? 'Weiter' : 'Next');
-
-        if (stepNum === 5) {
-          const isSyncing = Array.isArray(this.workstreamUpdateStatuses) && this.workstreamUpdateStatuses.some(u => u.status === 'syncing');
-          if (isSyncing) {
-            nextBtn.innerHTML = '<span class="spinner" style="width:13px;height:13px;display:inline-block;vertical-align:middle;margin-right:6px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin 0.8s linear infinite;"></span>' + escH(t('dailyreview.workstreamSyncingBtn') || 'Mise à jour des dossiers...');
-            nextBtn.title = t('dailyreview.workstreamSyncingTooltip') || 'Les dossiers thématiques sont en cours d\'actualisation en arrière-plan. Cliquez pour finaliser et clôturer la journée.';
-          } else {
-            nextBtn.innerHTML = '✓ ' + escH(t('dailyreview.commitBtn') || (lang === 'fr' ? 'Clôturer la journée' : (lang === 'de' ? 'Tag abschließen' : 'Close Day')));
-            nextBtn.title = t('dailyreview.commitBtnTooltip') || (lang === 'fr' ? 'Enregistrer le bilan quotidien et clôturer la journée' : 'Save daily summary and close day');
-          }
-        } else if (stepNum === 4) {
-          nextBtn.textContent = t('dailyreview.confirmNextBtn') || confirmNextFallback;
-          nextBtn.title = t('dailyreview.confirmNextBtn') || confirmNextFallback;
-        } else {
-          nextBtn.textContent = t('dailyreview.nextBtn') || nextFallback;
-          nextBtn.title = t('dailyreview.nextBtn') || nextFallback;
-        }
-      }
-      const regenWrap = document.getElementById('dr-ai-regenerate-wrap');
-      if (regenWrap && stepNum !== 5) {
-        regenWrap.style.display = 'none';
-      }
     }
 
     // Run step specific render action
@@ -2313,70 +1743,21 @@ const DailyReviewController = {
    */
   async renderStep1() {
     const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
-    const useReactBridge = Boolean(bridge && typeof bridge.syncStep1StashItems === 'function');
-    const grid = document.getElementById('stash-routing-grid');
-    if (!useReactBridge && !grid) return;
-    if (grid && !useReactBridge) grid.innerHTML = '';
 
     this.stashItems = await StashService.list();
 
     if (this.stashItems.length === 0) {
-      if (useReactBridge) bridge.syncStep1StashItems([]);
+      bridge?.syncStep1StashItems?.([]);
       await this.loadStep(3);
       return;
     }
 
-    if (useReactBridge) {
-      bridge.syncStep1StashItems(
-        this.stashItems.map((item) => ({
-          id: item.id,
-          text: item.text || '',
-        })),
-      );
-      return;
-    }
-
-    this.stashItems.forEach(item => {
-      const card = document.createElement('div');
-      card.className = 'stash-routing-card';
-      
-      const textDiv = document.createElement('div');
-      textDiv.className = 'stash-routing-text';
-      textDiv.textContent = item.text;
-      card.appendChild(textDiv);
-
-      const actionsDiv = document.createElement('div');
-      actionsDiv.className = 'stash-routing-actions';
-
-      // Discard button
-      const discardBtn = document.createElement('button');
-      discardBtn.className = 'discard';
-      discardBtn.textContent = t('dailyreview.discardBtn');
-      discardBtn.onclick = () => this.discardStashItem(item.id);
-      
-      // -> Todo button
-      const todoBtn = document.createElement('button');
-      todoBtn.textContent = t('dailyreview.toTodoBtn');
-      todoBtn.onclick = () => this.routeStashToTodo(item.id, item.text);
-
-      // -> Note button
-      const noteBtn = document.createElement('button');
-      noteBtn.textContent = t('dailyreview.toNoteBtn');
-      noteBtn.onclick = () => this.routeStashToNote(item.id, item.text);
-
-      // -> Block button
-      const blocBtn = document.createElement('button');
-      blocBtn.textContent = t('dailyreview.toBlocBtn');
-      blocBtn.onclick = () => this.routeStashToBloc(item.id, item.text);
-
-      actionsDiv.appendChild(todoBtn);
-      actionsDiv.appendChild(noteBtn);
-      actionsDiv.appendChild(blocBtn);
-      actionsDiv.appendChild(discardBtn);
-      card.appendChild(actionsDiv);
-
-      grid.appendChild(card);
-    });
+    bridge?.syncStep1StashItems?.(
+      this.stashItems.map((item) => ({
+        id: item.id,
+        text: item.text || '',
+      })),
+    );
   },
 
   /**
@@ -2969,11 +2350,6 @@ const DailyReviewController = {
    * Render Step 4: Split-screen note normalizer
    */
   async renderStep3() {
-    const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
-    const useReactBridge = Boolean(bridge && typeof bridge.syncStep3NotesList === 'function');
-    const listContainer = document.getElementById('dr-notes-to-review-list');
-    if (!useReactBridge && !listContainer) return;
-    if (listContainer && !useReactBridge) listContainer.innerHTML = '';
     this.bindStep3ResizeHandle();
     this.toggleStep3EditorPane(this.step3NotePaneVisible !== false);
 
@@ -2986,41 +2362,8 @@ const DailyReviewController = {
     if (this.todayNotes.length === 0 && unassociatedEvents.length === 0) {
       this.ensureStep3EditorPaneVisible();
       this.restoreStep3NoteEditor();
-      if (!this._syncStep3NotesListToReact(unassociatedEvents) && listContainer) {
-        listContainer.innerHTML = `
-          <div style="padding: 24px; text-align: center; color: var(--text-muted);">
-            ${t('dailyreview.noNotesToReview')}
-          </div>
-        `;
-      }
+      this._syncStep3NotesListToReact(unassociatedEvents);
       const editorContainer = document.getElementById('dr-note-review-editor-container');
-      const overlayMain = document.querySelector('.overlay-main-layout');
-      const headerContainer = document.querySelector('.overlay-header-container');
-      const metaWrap = document.getElementById('edit-meta-wrap');
-      if (headerContainer && this.overlayHeaderOriginalParent && editorContainer && editorContainer.contains(headerContainer)) {
-        const next = this.overlayHeaderOriginalNextSibling;
-        if (next && next.parentNode === this.overlayHeaderOriginalParent) {
-          this.overlayHeaderOriginalParent.insertBefore(headerContainer, next);
-        } else {
-          this.overlayHeaderOriginalParent.appendChild(headerContainer);
-        }
-      }
-      if (metaWrap && this.editorMetaOriginalParent && editorContainer && editorContainer.contains(metaWrap)) {
-        const next = this.editorMetaOriginalNextSibling;
-        if (next && next.parentNode === this.editorMetaOriginalParent) {
-          this.editorMetaOriginalParent.insertBefore(metaWrap, next);
-        } else {
-          this.editorMetaOriginalParent.appendChild(metaWrap);
-        }
-      }
-      if (overlayMain && this.overlayMainOriginalParent && editorContainer && editorContainer.contains(overlayMain)) {
-        const next = this.overlayMainOriginalNextSibling;
-        if (next && next.parentNode === this.overlayMainOriginalParent) {
-          this.overlayMainOriginalParent.insertBefore(overlayMain, next);
-        } else {
-          this.overlayMainOriginalParent.appendChild(overlayMain);
-        }
-      }
       if (editorContainer) {
         editorContainer.innerHTML = `
           <div style="display:flex; flex:1; align-items:center; justify-content:center; color:var(--text-muted); font-size:1.1rem; padding: 24px; text-align: center;">
@@ -3038,91 +2381,7 @@ const DailyReviewController = {
 
     if (this.todayNotes.length > 0) {
       this.mountStep3NoteEditor();
-
-      if (!useReactBridge) {
-        this.todayNotes.forEach(note => {
-        const summaryText = _stripHtml(note.summary).trim();
-        const hasSummary = summaryText.length > 0;
-
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.dataset.notePath = note.path;
-        btn.className = `dr-note-item-btn${this.activeNotePath === note.path ? ' active' : ''}${note.reviewed ? ' reviewed' : ''}`;
-        
-        const titleSpan = document.createElement('span');
-        titleSpan.style.overflow = 'hidden';
-        titleSpan.style.textOverflow = 'ellipsis';
-        titleSpan.style.whiteSpace = 'nowrap';
-        titleSpan.style.flex = '1';
-        const noteId = note.id || (note.path ? note.path.replace(/^notes\//i, '').replace(/\.html$/i, '') : '');
-        const isDummy = (t, id) => !t || t === id || t === 'Untitled' || t === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(t) || /^note[-_]/.test(t);
-        let displayTitle = note.title;
-        if (isDummy(displayTitle, noteId)) {
-          const cachedHtml = (typeof StorageAPI !== 'undefined' && StorageAPI.getNoteFromCache) ? StorageAPI.getNoteFromCache(note.path || noteId) : null;
-          if (cachedHtml && typeof parseNoteHTML === 'function') {
-            const parsed = parseNoteHTML(cachedHtml);
-            if (parsed.title && !isDummy(parsed.title, noteId)) {
-              displayTitle = parsed.title;
-            }
-          }
-        }
-        titleSpan.textContent = displayTitle || note.title || t('common.untitledNote');
-        btn.appendChild(titleSpan);
-
-        if (hasSummary) {
-          const summaryBadge = document.createElement('span');
-          summaryBadge.className = 'dr-note-has-summary-badge';
-          summaryBadge.textContent = `📝 ${t('dailyreview.hasSummaryBadge') || 'Summary'}`;
-          summaryBadge.title = t('dailyreview.hasSummaryTooltip') || 'This note has a summary';
-          btn.appendChild(summaryBadge);
-        }
-
-        const isOpenInWindow = window.AppBridge?.noteWindow ? window.AppBridge.noteWindow.isNoteOpen(note.id, note.path) : false;
-        if (isOpenInWindow) {
-          btn.classList.add('has-open-window');
-          const openBadge = document.createElement('span');
-          openBadge.className = 'dr-note-open-window-badge';
-          openBadge.title = (typeof t === 'function' && t('dailyreview.noteOpenInWindowBadgeTooltip')) || 'Cette note est ouverte dans une fenêtre dédiée';
-          openBadge.textContent = `🪟 ${(typeof t === 'function' && t('dailyreview.noteOpenInWindowBadge')) || 'Ouverte en fenêtre'}`;
-          btn.appendChild(openBadge);
-        }
-
-        const prop = this.noteProposals && this.noteProposals[note.path];
-        if (prop && prop.status && prop.status !== 'idle') {
-          const propBadge = document.createElement('span');
-          propBadge.className = `dr-batch-badge status-${prop.status}`;
-          if (prop.status === 'queued') {
-            propBadge.textContent = t('dailyreview.statusQueued') || 'Queued';
-            propBadge.title = t('dailyreview.statusQueued') || 'In queue';
-          } else if (prop.status === 'processing') {
-            propBadge.innerHTML = `<span class="spinner" style="display:inline-block; width:10px; height:10px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin 0.8s linear infinite; margin-right:3px;"></span> ${t('dailyreview.statusProcessing') || 'Processing...'}`;
-            propBadge.title = t('dailyreview.statusProcessing') || 'Processing';
-          } else if (prop.status === 'ready') {
-            propBadge.textContent = `✨ ${t('dailyreview.statusReady') || 'Ready'}`;
-            propBadge.title = t('dailyreview.viewProposalTooltip') || 'Perfect Note ready';
-          } else if (prop.status === 'error') {
-            propBadge.textContent = `⚠️ Error`;
-            propBadge.title = (typeof t === 'function' && t('dailyreview.aiConversionFailedTooltip')) || 'AI conversion failed';
-          }
-          btn.appendChild(propBadge);
-        }
-
-        const cb = document.createElement('span');
-        cb.className = 'dr-note-checkbox-indicator';
-        cb.title = note.reviewed ? (t('dailyreview.reviewedState') || 'Note revue') : (t('dailyreview.markReviewed') || 'Marquer comme revue');
-        btn.appendChild(cb);
-
-        cb.onclick = (e) => {
-          e.stopPropagation();
-          this.toggleNoteReviewed(note.path, !note.reviewed);
-        };
-
-        btn.onclick = () => this.selectNoteForReview(note.path);
-        listContainer.appendChild(btn);
-      });
-      } else {
-        this._syncStep3NotesListToReact(unassociatedEvents);
-      }
+      this._syncStep3NotesListToReact(unassociatedEvents);
 
       // Auto-select first note if none active
       if (this.todayNotes.length > 0 && !this.activeNotePath) {
@@ -3139,15 +2398,7 @@ const DailyReviewController = {
     } else {
       // If there are no today's notes but we have unassociated blocks
       this.restoreStep3NoteEditor();
-      if (useReactBridge) {
-        this._syncStep3NotesListToReact(unassociatedEvents);
-      } else {
-        listContainer.innerHTML = `
-          <div style="padding: 16px 8px; text-align: center; color: var(--text-muted); font-size: 0.85rem;">
-            ${t('dailyreview.noNotesToReview')}
-          </div>
-        `;
-      }
+      this._syncStep3NotesListToReact(unassociatedEvents);
       const editorContainer = document.getElementById('dr-note-review-editor-container');
       if (editorContainer) {
         editorContainer.innerHTML = `
@@ -3156,118 +2407,6 @@ const DailyReviewController = {
           </div>
         `;
       }
-    }
-
-    // Append unassociated calendar blocks section at the bottom of the list container
-    if (!useReactBridge && unassociatedEvents.length > 0) {
-      const heading = document.createElement('h4');
-      heading.className = 'dr-unassociated-blocks-heading';
-      heading.style.margin = '16px 0 8px 0';
-      heading.style.padding = '0 8px';
-      heading.style.fontSize = '0.85rem';
-      heading.style.fontWeight = '600';
-      heading.style.color = 'var(--text-muted)';
-      heading.textContent = t('dailyreview.unassociatedBlocksTitle') || 'Blocs sans notes';
-      listContainer.appendChild(heading);
-
-      unassociatedEvents.forEach(ev => {
-        const card = document.createElement('div');
-        card.className = 'dr-unassociated-block-card';
-        
-        const isAssociated = !!ev.noteId;
-        const isIgnored = this.ignoredBlockIds.has(ev.id);
-        const isResolved = isAssociated || isIgnored;
-        
-        card.classList.toggle('resolved', isResolved);
-        card.classList.toggle('ignored', isIgnored);
-        card.classList.toggle('associated', isAssociated);
-
-        const headerDiv = document.createElement('div');
-        headerDiv.className = 'dr-unassociated-card-header';
-        
-        const titleDiv = document.createElement('div');
-        titleDiv.className = 'dr-unassociated-card-title';
-        
-        const textSpan = document.createElement('span');
-        textSpan.textContent = `${ev.title || 'Untitled Session'} (${ev.startTime || ''} - ${ev.endTime || ''})`;
-        titleDiv.appendChild(textSpan);
-        if (ev.context) {
-          const ctxDiv = document.createElement('div');
-          ctxDiv.style.cssText = 'font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; line-height: 1.3; font-weight: normal;';
-          ctxDiv.textContent = `🎯 ${ev.context}`;
-          titleDiv.appendChild(ctxDiv);
-        }
-        headerDiv.appendChild(titleDiv);
-
-        // Checkbox status indicator on the right side of header (positioned like dr-note-checkbox-indicator)
-        const cbIcon = document.createElement('span');
-        cbIcon.className = `dr-block-checkbox-indicator ${isResolved ? 'checked' : ''} ${isIgnored ? 'ignored' : ''}`;
-        cbIcon.title = isIgnored ? (t('dailyreview.blockIgnoredLabel') || 'Ignored (No note needed)') : (t('dailyreview.assocModalIgnoreBtn') || 'Ignore');
-        cbIcon.onclick = (e) => {
-          e.stopPropagation();
-          this.toggleBlockIgnored(ev.id);
-        };
-        headerDiv.appendChild(cbIcon);
-        card.appendChild(headerDiv);
-
-        const detailsDiv = document.createElement('div');
-        detailsDiv.className = 'dr-unassociated-card-actions';
-
-        if (isAssociated) {
-          const note = (typeof manifest !== 'undefined' ? manifest : []).find(n => n.id === ev.noteId);
-          const linkSpan = document.createElement('span');
-          linkSpan.style.cssText = 'font-size:0.75rem; color:var(--accent); text-decoration:underline; cursor:pointer; font-weight: 500; flex:1;';
-          linkSpan.textContent = `🔗 ${note ? note.title : (t('planner.noteLinked') || 'Note linked')}`;
-          linkSpan.onclick = async () => {
-            if (note && note.path) {
-              if (typeof syncTagsBetweenBlocAndNote === 'function') {
-                await syncTagsBetweenBlocAndNote(ev, note);
-              }
-              openNoteOverlay(note.path, null, null, false, null, { collapseMetadata: true, fromBloc: true, sourceEvent: ev, sameWindow: true });
-            }
-          };
-          detailsDiv.appendChild(linkSpan);
-
-          const unlinkBtn = document.createElement('button');
-          unlinkBtn.type = 'button';
-          unlinkBtn.className = 'btn btn-secondary';
-          unlinkBtn.style.cssText = 'padding:2px 8px; font-size:0.7rem; margin-left: 8px;';
-          unlinkBtn.textContent = '×';
-          unlinkBtn.title = t('planner.unlinkNote') || 'Unlink note';
-          unlinkBtn.onclick = () => this.associateNoteToBlock(ev.id, '');
-          detailsDiv.appendChild(unlinkBtn);
-        } else if (isIgnored) {
-          const ignoredSpan = document.createElement('span');
-          ignoredSpan.style.cssText = 'font-size:0.75rem; color:var(--text-muted); font-style:italic; flex:1;';
-          ignoredSpan.textContent = t('dailyreview.blockIgnoredLabel') || 'Ignored (No note needed)';
-          detailsDiv.appendChild(ignoredSpan);
-
-          const changeBtn = document.createElement('button');
-          changeBtn.type = 'button';
-          changeBtn.className = 'btn btn-secondary';
-          changeBtn.style.cssText = 'padding:2px 8px; font-size:0.7rem;';
-          changeBtn.textContent = t('dailyreview.changeBtn') || 'Change';
-          changeBtn.onclick = () => this.toggleBlockIgnored(ev.id);
-          detailsDiv.appendChild(changeBtn);
-        } else {
-          const actionBtn = document.createElement('button');
-          actionBtn.type = 'button';
-          actionBtn.className = 'btn btn-primary';
-          actionBtn.style.cssText = 'padding:4px 10px; font-size:0.75rem; font-weight:600; flex:1;';
-          actionBtn.textContent = t('dailyreview.linkOrCreateNoteBtn') || 'Link / Create Note';
-          actionBtn.onclick = () => this.openBlockAssociationModal(ev.id);
-          detailsDiv.appendChild(actionBtn);
-
-          const ignoreBtn = document.createElement('button');
-          ignoreBtn.type = 'button';
-          ignoreBtn.className = 'btn btn-secondary btn-dr-direct-ignore';
-          ignoreBtn.textContent = t('dailyreview.ignoreBtn') || 'Ignorer';
-          ignoreBtn.onclick = () => this.toggleBlockIgnored(ev.id);
-          detailsDiv.appendChild(ignoreBtn);
-        }
-        card.appendChild(detailsDiv);
-        listContainer.appendChild(card);
-      });
     }
 
     this.updateStep3DeleteButtonState();
@@ -3323,11 +2462,7 @@ const DailyReviewController = {
     this.activeNotePath = path;
 
     // Update active highlight classes
-    if (!this._syncStep3NotesListToReact()) {
-      document.querySelectorAll('.dr-note-item-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.notePath === path);
-      });
-    }
+    this._syncStep3NotesListToReact();
 
     // Mount embedded Step 4 editor before populating it so React portal DOM exists synchronously
     this.mountStep3NoteEditor();
@@ -3377,25 +2512,7 @@ const DailyReviewController = {
       const target = this.todayNotes.find(n => n && n.path === notePath);
       if (target) target.reviewed = Boolean(reviewed);
     }
-    if (this._syncStep3NotesListToReact()) return;
-
-    let noteBtn = null;
-    document.querySelectorAll('.dr-note-item-btn').forEach(btn => {
-      if (btn.dataset.notePath === notePath) noteBtn = btn;
-    });
-    if (!noteBtn) return;
-
-    if (finalizing) {
-      noteBtn.classList.add('finalizing');
-    } else {
-      noteBtn.classList.remove('finalizing');
-    }
-
-    if (reviewed === true) {
-      noteBtn.classList.add('reviewed');
-    } else if (reviewed === false) {
-      noteBtn.classList.remove('reviewed');
-    }
+    this._syncStep3NotesListToReact();
   },
 
   isNoteReviewed(note) {
@@ -3769,42 +2886,7 @@ const DailyReviewController = {
   },
 
   renderStep3ListBadges() {
-    if (this._syncStep3NotesListToReact()) return;
-
-    document.querySelectorAll('.dr-note-item-btn').forEach(btn => {
-      const path = btn.dataset.notePath;
-      if (!path) return;
-      let badge = btn.querySelector('.dr-batch-badge');
-      const prop = this.noteProposals && this.noteProposals[path];
-
-      if (!prop || !prop.status || prop.status === 'idle') {
-        if (badge) badge.remove();
-        return;
-      }
-
-      if (!badge) {
-        badge = document.createElement('span');
-        badge.className = 'dr-batch-badge';
-        const cb = btn.querySelector('.dr-note-checkbox-indicator');
-        if (cb) btn.insertBefore(badge, cb);
-        else btn.appendChild(badge);
-      }
-
-      badge.className = `dr-batch-badge status-${prop.status}`;
-      if (prop.status === 'queued') {
-        badge.textContent = (typeof t === 'function' && t('dailyreview.statusQueued')) || 'Queued';
-        badge.title = (typeof t === 'function' && t('dailyreview.statusQueued')) || 'In queue';
-      } else if (prop.status === 'processing') {
-        badge.innerHTML = `<span class="spinner" style="display:inline-block; width:10px; height:10px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin 0.8s linear infinite; margin-right:3px;"></span> ${(typeof t === 'function' && t('dailyreview.statusProcessing')) || 'Processing...'}`;
-        badge.title = (typeof t === 'function' && t('dailyreview.statusProcessing')) || 'Processing';
-      } else if (prop.status === 'ready') {
-        badge.textContent = `✨ ${(typeof t === 'function' && t('dailyreview.statusReady')) || 'Ready'}`;
-        badge.title = (typeof t === 'function' && t('dailyreview.viewProposalTooltip')) || 'Perfect Note ready';
-      } else if (prop.status === 'error') {
-        badge.textContent = `⚠️ Error`;
-        badge.title = (typeof t === 'function' && t('dailyreview.aiConversionFailedTooltip')) || 'AI conversion failed';
-      }
-    });
+    this._syncStep3NotesListToReact();
   },
 
   async renderIntegratedProposalView(notePath) {
@@ -3840,31 +2922,14 @@ const DailyReviewController = {
 
     // Clarification Questions banner (if agent raised questions)
     const bridgeQ = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
-    if (bridgeQ && typeof bridgeQ.syncStep3IntegratedQuestions === 'function') {
-      bridgeQ.syncStep3IntegratedQuestions(
-        Array.isArray(proposal.questions) && proposal.questions.length > 0
-          ? proposal.questions.map(q => ({
-              question: q.question || '',
-              context: q.context || '',
-            }))
-          : [],
-      );
-    } else {
-      const questionsContainer = document.getElementById('dr-integrated-questions-container');
-      if (questionsContainer) {
-        if (Array.isArray(proposal.questions) && proposal.questions.length > 0) {
-          questionsContainer.style.display = 'block';
-          questionsContainer.innerHTML = `
-            <div style="font-weight:700; color:#b45309; font-size:0.85rem; margin-bottom:4px;">⚠️ Points of Clarification:</div>
-            <ul style="margin:0; padding-left:18px; font-size:0.82rem; color:var(--text);">
-              ${proposal.questions.map(q => `<li><strong>${escH(q.question || '')}</strong>${q.context ? ` <em style="color:var(--text-muted);">("${escH(q.context)}")</em>` : ''}</li>`).join('')}
-            </ul>
-          `;
-        } else {
-          questionsContainer.style.display = 'none';
-        }
-      }
-    }
+    bridgeQ?.syncStep3IntegratedQuestions?.(
+      Array.isArray(proposal.questions) && proposal.questions.length > 0
+        ? proposal.questions.map(q => ({
+            question: q.question || '',
+            context: q.context || '',
+          }))
+        : [],
+    );
 
     const previewPane = document.getElementById('dr-integrated-preview-pane');
     if (previewPane && typeof attachRichTextShortcutsAndToolbar === 'function') {
@@ -4029,17 +3094,10 @@ const DailyReviewController = {
 
   renderIntegratedActionsReviewPanel(proposal, tabKey) {
     const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
-    const useReactBridge = Boolean(bridge && typeof bridge.syncStep3IntegratedActions === 'function');
-    const container = document.getElementById('dr-integrated-actions-container');
-    if (!useReactBridge && !container) return;
+    if (!bridge || typeof bridge.syncStep3IntegratedActions !== 'function') return;
 
     if (tabKey === 'original') {
-      if (useReactBridge) {
-        bridge.syncStep3IntegratedActions(null);
-      } else {
-        container.style.display = 'none';
-        container.innerHTML = '';
-      }
+      bridge.syncStep3IntegratedActions(null);
       return;
     }
 
@@ -4058,70 +3116,15 @@ const DailyReviewController = {
 
     const { decisions = [], todos = [] } = actions || {};
 
-    if (useReactBridge) {
-      if (decisions.length === 0 && todos.length === 0) {
-        bridge.syncStep3IntegratedActions(null);
-      } else {
-        bridge.syncStep3IntegratedActions({
-          tabKey,
-          decisions: decisions.map(d => ({ text: d.text || '' })),
-          todos: todos.map(todo => ({ title: todo.title || '' })),
-        });
-      }
-      return;
-    }
-
     if (decisions.length === 0 && todos.length === 0) {
-      container.style.display = 'none';
-      container.innerHTML = '';
-      return;
-    }
-
-    container.style.display = 'block';
-    let markup = `
-      <div class="refactor-actions-review-panel" contenteditable="false" style="background:var(--card-bg-alt); border:1px solid var(--card-border); border-radius:10px; padding:12px 14px;">
-        <div style="font-weight:700; font-size:0.88rem; color:var(--accent); margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;" contenteditable="false">
-          <span contenteditable="false">⚡ ${(typeof t === 'function' && t('refactor.proposedActionsHeader')) || 'Proposed Actions & Decisions'}</span>
-        </div>
-    `;
-
-    if (decisions.length > 0) {
-      markup += `
-        <div style="margin-bottom:10px;" contenteditable="false">
-          <div style="font-weight:700; font-size:0.8rem; color:var(--text); margin-bottom:6px;" contenteditable="false">🎯 ${(typeof t === 'function' && t('refactor.proposedDecisions')) || 'Decisions'} (${decisions.length})</div>
-          <div style="display:flex; flex-direction:column; gap:6px;" contenteditable="false">
-      `;
-      decisions.forEach((dec, idx) => {
-        markup += `
-          <div style="display:flex; align-items:center; gap:8px; background:var(--card-bg); border:1px solid var(--card-border); border-radius:6px; padding:6px 10px;" contenteditable="false">
-            <input type="checkbox" class="dr-int-check-dec" data-idx="${idx}" checked id="dr-int-dec-${tabKey}-${idx}" style="cursor:pointer;" />
-            <span class="note-decision-badge" contenteditable="false" style="font-size:0.68rem;">🎯 Decision</span>
-            <input type="text" id="dr-int-dec-input-${tabKey}-${idx}" name="dr-int-dec-input-${tabKey}-${idx}" class="dr-int-dec-input field-input" data-idx="${idx}" value="${escA(dec.text || '')}" style="flex:1; font-size:0.82rem; padding:2px 6px; border:1px solid var(--card-border); border-radius:4px; background:var(--card-bg-alt); color:var(--text);" title="${escA(dec.text || 'Decision')}" />
-          </div>
-        `;
+      bridge.syncStep3IntegratedActions(null);
+    } else {
+      bridge.syncStep3IntegratedActions({
+        tabKey,
+        decisions: decisions.map(d => ({ text: d.text || '' })),
+        todos: todos.map(todo => ({ title: todo.title || '' })),
       });
-      markup += `</div></div>`;
     }
-
-    if (todos.length > 0) {
-      markup += `
-        <div style="margin-bottom:10px;" contenteditable="false">
-          <div style="font-weight:700; font-size:0.8rem; color:var(--text); margin-bottom:6px;" contenteditable="false">📋 ${(typeof t === 'function' && t('refactor.proposedTodos')) || 'Todos & Tasks'} (${todos.length})</div>
-          <div style="display:flex; flex-direction:column; gap:6px;" contenteditable="false">
-      `;
-      todos.forEach((todo, idx) => {
-        markup += `
-          <div style="display:flex; align-items:center; gap:8px; background:var(--card-bg); border:1px solid var(--card-border); border-radius:6px; padding:6px 10px;" contenteditable="false">
-            <input type="checkbox" class="dr-int-check-todo" data-idx="${idx}" checked id="dr-int-todo-${tabKey}-${idx}" style="cursor:pointer;" />
-            <input type="text" id="dr-int-todo-title-${tabKey}-${idx}" name="dr-int-todo-title-${tabKey}-${idx}" class="dr-int-todo-title field-input" data-idx="${idx}" value="${escA(todo.title || '')}" style="flex:1; font-size:0.82rem; padding:2px 6px; border:1px solid var(--card-border); border-radius:4px; background:var(--card-bg-alt); color:var(--text);" title="${escA(todo.title || 'Task')}" />
-          </div>
-        `;
-      });
-      markup += `</div></div>`;
-    }
-
-    markup += `</div>`;
-    container.innerHTML = markup;
   },
 
   switchToRawEditor() {
@@ -4411,88 +3414,6 @@ const DailyReviewController = {
    * Translate all dynamic daily review fields using the i18n t() system
    */
   localizeUI() {
-    const elementsToLocalize = [
-      { id: 'dr-start-title', key: 'dailyreview.startTitle' },
-      { id: 'dr-start-desc', key: 'dailyreview.startDesc' },
-      { id: 'dr-start-date-label', key: 'dailyreview.startDateLabel' },
-      { id: 'btn-dr-start', key: 'dailyreview.startBtn' },
-      { id: 'btn-dr-start-review', key: 'dailyreview.startBtn' },
-      { selector: 'button[onclick="confirmQuitDailyReview()"]', key: 'dailyreview.quitBtn' },
-      { id: 'dr-step-1-desc', key: 'dailyreview.step1Desc' },
-      { id: 'dr-step-2-desc', key: 'dailyreview.step2Desc' },
-      { id: 'dr-step-3-desc', key: 'dailyreview.step3Desc' },
-      { id: 'btn-dr-prev', key: 'dailyreview.prevBtn' },
-      { id: 'btn-dr-ai-regenerate', key: 'dailyreview.regenerateBtn' },
-      { id: 'dr-ai-loading-text', key: 'dailyreview.aiLoadingText' },
-      { id: 'dr-ai-loading-title', key: 'dailyreview.aiLoadingText' },
-      { id: 'dr-ai-meeting-summaries-label', key: 'dailyreview.meetingSummariesLabel' },
-      { id: 'dr-ai-suggestions-title', key: 'dailyreview.aiSuggestionsTitle' },
-      { id: 'dr-ai-suggestions-desc', key: 'dailyreview.aiSuggestionsDesc' }
-    ];
-
-    const hasReactDrShell = Boolean(document.querySelector('#daily-review-overlay [data-react-daily-review="true"]'));
-    const reactOwnedStaticIds = new Set([
-      'dr-start-title',
-      'dr-start-desc',
-      'dr-start-date-label',
-      'btn-dr-start',
-      'btn-dr-start-review',
-      'dr-ai-loading-title',
-      'dr-ai-meeting-summaries-label',
-      'dr-ai-suggestions-title',
-      'dr-ai-suggestions-desc',
-    ]);
-
-    elementsToLocalize.forEach(item => {
-      if ((item.id === 'btn-dr-prev' || item.id === 'btn-dr-ai-regenerate') && window.__secretaryDailyReviewBridge) {
-        return;
-      }
-      if (hasReactDrShell && ((item.id && reactOwnedStaticIds.has(item.id)) || item.selector === 'button[onclick="confirmQuitDailyReview()"]')) {
-        return;
-      }
-      let el = null;
-      if (item.id) {
-        el = document.getElementById(item.id);
-      } else if (item.selector) {
-        el = document.querySelector(item.selector);
-      }
-
-      if (el) {
-        let txt = t(item.key);
-        el.textContent = txt;
-      }
-    });
-
-    const deleteBtn = document.getElementById('btn-dr-delete-note');
-    if (deleteBtn) {
-      deleteBtn.title = t('editor.deleteNoteTooltip') || deleteBtn.title;
-    }
-
-    if (!hasReactDrShell) {
-      const guideBtn = document.getElementById('btn-dr-guide');
-      if (guideBtn) {
-        guideBtn.title = t('tutorial.dailyReviewGuide.guideBtnTooltip') || 'Launch interactive Daily Review guide';
-        const guideText = document.getElementById('btn-dr-guide-text') || guideBtn.querySelector('span');
-        if (guideText) {
-          guideText.textContent = t('tutorial.dailyReviewGuide.guideBtn') || 'Guide';
-        }
-      }
-
-      const quitBtn = document.querySelector('button[onclick="confirmQuitDailyReview()"]');
-      if (quitBtn) quitBtn.title = t('dailyreview.quitTooltip') || t('dailyreview.quitTitle');
-    }
-
-    const dateInput = document.getElementById('dr-target-date') || document.getElementById('dr-review-date');
-    if (dateInput) {
-      dateInput.title = t('dailyreview.reviewDateTitle') || 'Choose the date to review';
-      dateInput.setAttribute('aria-label', t('dailyreview.reviewDateAria') || 'Choose the date to review');
-    }
-
-    const startBtn = document.getElementById('btn-dr-start') || document.getElementById('btn-dr-start-review');
-    if (startBtn) {
-      startBtn.title = t('dailyreview.startBtnTooltip') || 'Démarrer la Daily Review pour la date sélectionnée';
-    }
-
     const titleInput = document.getElementById('dr-ai-summary-title');
     if (titleInput) {
       titleInput.placeholder = t('dailyreview.noteTitlePlaceholder') || 'Titre de la note...';
@@ -4503,19 +3424,6 @@ const DailyReviewController = {
       contentTextarea.setAttribute('data-placeholder', placeholderText);
     }
 
-    const drBridgeFooter = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
-    if (!drBridgeFooter) {
-      const popoverLabel = document.getElementById('dr-ai-regenerate-label');
-      if (popoverLabel) {
-        popoverLabel.textContent = t('dailyreview.regeneratePopoverLabel') || 'Ajouter des instructions de style / contexte :';
-      }
-
-      const popoverTextarea = document.getElementById('dr-ai-regenerate-context');
-      if (popoverTextarea) {
-        popoverTextarea.placeholder = t('dailyreview.regeneratePopoverPlaceholder') || 'Ex : Rendre plus formel, insister sur le budget...';
-      }
-    }
-
     const isAIEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
     const titleEl = document.getElementById('dr-step5-title') || document.getElementById('dr-ai-title');
     if (titleEl) {
@@ -4524,40 +3432,6 @@ const DailyReviewController = {
     const descEl = document.getElementById('dr-step5-desc');
     if (descEl) {
       descEl.textContent = isAIEnabled ? (t('dailyreview.stepAIDesc') || "L'IA a agrégé les notes de toutes vos réunions du jour dans une note journalière structurée.") : (t('dailyreview.stepManualSummaryDesc') || "Rédigez un résumé de votre journée. Les résumés de réunions sont affichés dans l'onglet dédié.");
-    }
-
-    if (!hasReactDrShell) {
-      const cancelBtn = document.getElementById('btn-dr-ai-cancel');
-      if (cancelBtn) {
-        cancelBtn.title = t('dailyreview.cancelAISummaryTooltip') || 'Annuler la génération du résumé quotidien';
-        const cancelSpan = cancelBtn.querySelector('span');
-        if (cancelSpan) {
-          cancelSpan.textContent = t('dailyreview.cancelAISummaryBtn') || 'Annuler';
-        } else {
-          cancelBtn.textContent = t('dailyreview.cancelAISummaryBtn') || 'Annuler';
-        }
-      }
-
-      const tabNoteBtn = document.getElementById('dr-tab-summary-note');
-      if (tabNoteBtn) {
-        tabNoteBtn.title = t('dailyreview.summaryNoteTooltip') || 'Éditer le résumé quotidien';
-        const label = document.getElementById('dr-tab-summary-note-label') || tabNoteBtn.querySelector('span');
-        if (label) label.textContent = t('dailyreview.summaryNoteTab') || 'Résumé quotidien';
-      }
-
-      const tabListBtn = document.getElementById('dr-tab-summaries-list');
-      if (tabListBtn) {
-        tabListBtn.title = t('dailyreview.summariesListTooltip') || 'Afficher la liste des synthèses de notes';
-        const label = document.getElementById('dr-tab-summaries-list-label');
-        if (label) label.textContent = t('dailyreview.summariesListTab') || 'Résumés des notes';
-      }
-
-      const tabWsBtn = document.getElementById('dr-tab-workstream-updates');
-      if (tabWsBtn) {
-        tabWsBtn.title = t('dailyreview.workstreamUpdatesTabTooltip') || 'Mises à jour des Workstreams extraites des notes';
-        const label = document.getElementById('dr-tab-workstream-updates-label');
-        if (label) label.textContent = t('dailyreview.workstreamUpdatesTab') || 'Workstreams';
-      }
     }
 
     this.syncReviewDateUI();
@@ -4660,24 +3534,17 @@ const DailyReviewController = {
       descEl.textContent = isAIEnabled ? (t('dailyreview.stepAIDesc') || "L'IA a agrégé les notes de toutes vos réunions du jour dans une note journalière structurée.") : (t('dailyreview.stepManualSummaryDesc') || "Rédigez un résumé de votre journée. Les résumés de réunions sont affichés dans l'onglet dédié.");
     }
 
+    // Check if we have an existing daily summary note
+    const summaryPath = `notes/daily-summary-${reviewDateStr}.html`;
+    let existingNote = (typeof manifest !== 'undefined' ? manifest : []).find(n => n.path === summaryPath || n.id === `summary-${reviewDateStr}`);
+
     const drBridge5 = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
-    if (drBridge5) {
-      drBridge5.setRegenVisibility(isAIEnabled && (Boolean(existingNote) || Boolean(this.summaryJustGenerated)), isAIEnabled);
-    } else {
-      const regenerateBtn = document.getElementById('btn-dr-ai-regenerate');
-      if (regenerateBtn) {
-        regenerateBtn.style.display = isAIEnabled ? '' : 'none';
-      }
-    }
+    drBridge5?.setRegenVisibility?.(isAIEnabled && (Boolean(existingNote) || Boolean(this.summaryJustGenerated)), isAIEnabled);
 
     const suggestionsPanel = document.getElementById('dr-ai-suggestions-panel');
     if (suggestionsPanel) {
       suggestionsPanel.style.display = isAIEnabled ? 'flex' : 'none';
     }
-
-    // Check if we have an existing daily summary note
-    const summaryPath = `notes/daily-summary-${reviewDateStr}.html`;
-    let existingNote = (typeof manifest !== 'undefined' ? manifest : []).find(n => n.path === summaryPath || n.id === `summary-${reviewDateStr}`);
 
     const titleInput = document.getElementById('dr-ai-summary-title');
     const contentTextarea = document.getElementById('dr-ai-summary-content');
@@ -4692,15 +3559,8 @@ const DailyReviewController = {
       // Mount Step 5 Note Editor immediately so currentNote is switched to the daily summary note
       await this.mountStep5NoteEditor();
 
-      const prevBtn = document.getElementById('btn-dr-prev');
-      const nextBtn = document.getElementById('btn-dr-next');
-      if (drBridge5) {
-        drBridge5.setButtonsDisabled(true, true);
-        drBridge5.setRegenVisibility(false, isAIEnabled);
-      } else {
-        if (prevBtn) prevBtn.disabled = true;
-        if (nextBtn) nextBtn.disabled = true;
-      }
+      drBridge5?.setButtonsDisabled?.(true, true);
+      drBridge5?.setRegenVisibility?.(false, isAIEnabled);
 
       if (loading) {
         loading.style.display = 'flex';
@@ -4708,10 +3568,6 @@ const DailyReviewController = {
         if (progressBar) progressBar.style.width = '0%';
         const details = document.getElementById('dr-ai-loading-details');
         if (details) details.textContent = '';
-      }
-      if (!drBridge5) {
-        const regenWrap = document.getElementById('dr-ai-regenerate-wrap');
-        if (regenWrap) regenWrap.style.display = 'none';
       }
       if (editor) editor.style.display = 'none';
       if (suggestionsPanel) suggestionsPanel.style.display = 'none';
@@ -4764,12 +3620,7 @@ const DailyReviewController = {
           }
           const suggestionsPanel2 = document.getElementById('dr-ai-suggestions-panel');
           if (suggestionsPanel2) suggestionsPanel2.style.display = 'flex';
-          if (drBridge5) {
-            drBridge5.setRegenVisibility(true, isAIEnabled);
-          } else {
-            const regenWrap2 = document.getElementById('dr-ai-regenerate-wrap');
-            if (regenWrap2) regenWrap2.style.display = 'block';
-          }
+          drBridge5?.setRegenVisibility?.(true, isAIEnabled);
 
           // Mount Note Editor in Step 5 and refresh meeting summaries list
           await this.mountStep5NoteEditor();
@@ -4793,12 +3644,7 @@ const DailyReviewController = {
           await this.refreshStep5SummariesList();
         } finally {
           this.aiAbortController = null;
-          if (drBridge5) {
-            drBridge5.setButtonsDisabled(false, false);
-          } else {
-            if (prevBtn) prevBtn.disabled = false;
-            if (nextBtn) nextBtn.disabled = false;
-          }
+          drBridge5?.setButtonsDisabled?.(false, false);
         }
       };
 
@@ -4808,11 +3654,6 @@ const DailyReviewController = {
 
     // Default view setup when compilation is finished/disabled
     if (loading) loading.style.display = 'none';
-    if (!drBridge5) {
-      const regenWrap = document.getElementById('dr-ai-regenerate-wrap');
-      // Show regenerate only when AI is enabled AND there's an existing summary or it was just generated
-      if (regenWrap) regenWrap.style.display = (isAIEnabled && (existingNote || this.summaryJustGenerated)) ? 'block' : 'none';
-    }
     if (editor) {
       editor.style.display = 'flex';
       editor.style.opacity = '1';
@@ -4847,11 +3688,7 @@ const DailyReviewController = {
       } else {
         // Render prompt to regenerate suggestions
         if (!this.currentSuggestions || this.currentSuggestions.length === 0) {
-          if (this._syncStep5SuggestionsToReact('regenerate-prompt')) return;
-          const sugList = document.getElementById('dr-ai-suggestions-list');
-          if (sugList) {
-            sugList.innerHTML = `<div style="font-size:0.82rem; color:var(--text-muted); text-align:center; padding:1rem;">${escH(t('dailyreview.regeneratePrompt') || 'Click Regenerate to refresh action suggestions.')}</div>`;
-          }
+          this._syncStep5SuggestionsToReact('regenerate-prompt');
         }
       }
     }
@@ -4864,7 +3701,6 @@ const DailyReviewController = {
     const loading = document.getElementById('dr-ai-loading');
     const editor = document.getElementById('dr-ai-editor');
     const contentTextarea = document.getElementById('dr-ai-summary-content');
-    const sugList = document.getElementById('dr-ai-suggestions-list');
     
     if (loading) loading.style.display = 'flex';
     if (editor) editor.style.opacity = '0.3';
@@ -4876,8 +3712,9 @@ const DailyReviewController = {
 
       const headerToggle = document.getElementById('dr-toggle-suggest-ws');
       if (headerToggle) headerToggle.checked = suggestWorkstreams;
-      const popoverToggle = document.getElementById('dr-ai-regen-suggest-workstreams');
-      if (popoverToggle) popoverToggle.checked = suggestWorkstreams;
+      if (typeof window !== 'undefined') {
+        window.__secretaryDailyReviewBridge?.setRegenSuggestWorkstreams?.(suggestWorkstreams);
+      }
 
       const reviewDateStr = this.getReviewDateValue();
       const reviewDateDisplay = this.getReviewDateDisplay();
@@ -5785,99 +4622,7 @@ Réponds UNIQUEMENT avec :
         const headerToggle = document.getElementById('dr-toggle-suggest-ws');
         if (headerToggle) headerToggle.checked = isWsSuggestEnabled;
 
-        if (!this._syncStep5SuggestionsToReact('list') && sugList) {
-          sugList.innerHTML = '';
-
-          // Render suggested workstreams for growing topics first
-
-          if (Array.isArray(this.suggestedWorkstreams) && this.suggestedWorkstreams.length > 0) {
-            const wsSection = document.createElement('div');
-            wsSection.className = 'dr-suggested-workstreams-section';
-            wsSection.style.display = isWsSuggestEnabled ? 'flex' : 'none';
-            wsSection.style.flexDirection = 'column';
-            wsSection.style.gap = '0.5rem';
-            wsSection.style.marginBottom = '0.8rem';
-            wsSection.style.paddingBottom = '0.8rem';
-            wsSection.style.borderBottom = '1px dashed var(--card-border)';
-
-            const secTitle = document.createElement('div');
-            secTitle.style.fontSize = '0.8rem';
-            secTitle.style.fontWeight = '700';
-            secTitle.style.color = 'var(--accent)';
-            secTitle.style.display = 'flex';
-            secTitle.style.alignItems = 'center';
-            secTitle.style.gap = '0.4rem';
-            secTitle.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> <span>${escH(t('dailyreview.suggestedWorkstreamsTitle') || 'Suggested New Workstreams (Growing Topics)')}</span>`;
-            wsSection.appendChild(secTitle);
-
-            this.suggestedWorkstreams.forEach((wsItem, wsIdx) => {
-              const card = document.createElement('div');
-              card.className = 'retro-item-card dr-suggested-ws-card';
-              card.id = `dr-suggested-ws-${wsIdx}`;
-              card.style.padding = '0.8rem';
-              card.style.display = 'flex';
-              card.style.flexDirection = 'column';
-              card.style.gap = '0.5rem';
-              card.style.border = '1px solid var(--accent, #6366f1)';
-              card.style.borderRadius = 'var(--radius-sm)';
-              card.style.background = 'var(--card-bg-alt)';
-
-              const topicName = wsItem.createdName || wsItem.topic_name || wsItem.workstream || wsItem.title || 'Workstream';
-              const reason = wsItem.reason || '';
-              const scope = wsItem.scope || '';
-              const tags = wsItem.tags || {};
-              const tagDisplay = [tags.group, tags.major, tags.topic].filter(Boolean).join(' / ');
-
-              if (wsItem.created) {
-                const createdBadge = t('dailyreview.workstreamCreatedBadge') || 'Workstream Created';
-                const openTooltip = t('dailyreview.openCreatedWorkstreamTooltip') || 'Click to open this workstream dossier';
-                const taskTooltip = t('dailyreview.createTaskForWorkstreamTooltip') || 'Create a task linked to this workstream';
-                const planTooltip = t('dailyreview.planEventForWorkstreamTooltip') || 'Plan a time block in the planner for this workstream';
-
-                card.innerHTML = `
-                  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.4rem;">
-                    <div style="font-size:0.85rem; font-weight:700; color:var(--text); line-height:1.3; cursor:pointer;" 
-                         onclick="DailyReviewController.openWorkstreamDossier(${JSON.stringify(topicName)})"
-                         title="${escA(openTooltip)}">
-                      <span style="color:var(--accent);">📂</span> ${escH(topicName)}
-                    </div>
-                    <span class="badge" style="font-size:0.65rem; background:rgba(34, 197, 94, 0.15); color:#22c55e; border:1px solid rgba(34, 197, 94, 0.4); padding:2px 6px; border-radius:3px; font-weight:600; white-space:nowrap;">
-                      ✓ ${escH(createdBadge)}
-                    </span>
-                  </div>
-                  ${scope ? `<div style="font-size:0.75rem; color:var(--text-muted); line-height:1.3;">${escH(scope)}</div>` : ''}
-                  <div style="display:flex; align-items:center; justify-content:flex-end; gap:0.4rem; margin-top:0.2rem;">
-                    <button class="btn btn-secondary" onclick="DailyReviewController.createTodoForWorkstream(${JSON.stringify(topicName)})" style="padding:3px 8px; font-size:0.72rem; display:flex; align-items:center; gap:0.25rem;" title="${escA(taskTooltip)}">
-                      + 📋 ${escH(t('dailyreview.aiSuggestionBoardBtn') || 'Task')}
-                    </button>
-                    <button class="btn btn-secondary" onclick="DailyReviewController.planEventForWorkstream(${JSON.stringify(topicName)})" style="padding:3px 8px; font-size:0.72rem; display:flex; align-items:center; gap:0.25rem;" title="${escA(planTooltip)}">
-                      + 📅 ${escH(t('dailyreview.aiSuggestionPlannerBtn') || 'Plan')}
-                    </button>
-                  </div>
-                `;
-              } else {
-                card.innerHTML = `
-                  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.4rem;">
-                    <div style="font-size:0.85rem; font-weight:700; color:var(--text); line-height:1.3;">${escH(topicName)}</div>
-                    <span class="badge" style="font-size:0.65rem; background:rgba(245, 158, 11, 0.15); color:#f59e0b; border:1px solid rgba(245, 158, 11, 0.4); padding:2px 6px; border-radius:3px; text-transform:uppercase; font-weight:600; white-space:nowrap;">${escH(t('dailyreview.growingTopicBadge') || 'Growing Topic')}</span>
-                  </div>
-                  ${reason ? `<div style="font-size:0.75rem; color:var(--text-muted); font-style:italic; line-height:1.3;">${escH(reason)}</div>` : ''}
-                  ${scope ? `<div style="font-size:0.75rem; color:var(--text); line-height:1.3; background:var(--card-bg); padding:4px 6px; border-radius:4px; border:1px solid var(--card-border);"><strong>Scope:</strong> ${escH(scope)}</div>` : ''}
-                  ${tagDisplay ? `<div style="font-size:0.7rem; color:var(--accent); font-weight:600;">🏷️ ${escH(tagDisplay)}</div>` : ''}
-                  <div style="display:flex; justify-content:flex-end; margin-top:0.2rem;">
-                    <button class="btn btn-primary" onclick="DailyReviewController.openCreateWorkstreamFromSuggestion(${wsIdx})" id="btn-dr-create-ws-${wsIdx}" style="padding:4px 10px; font-size:0.75rem; display:flex; align-items:center; gap:0.3rem;" title="${escA(t('dailyreview.createWorkstreamTooltip') || 'Create a dedicated workstream for this growing topic with pre-filled scope and tags')}">
-                      + ${escH(t('dailyreview.createWorkstreamBtn') || 'Create Workstream')}
-                    </button>
-                  </div>
-                `;
-              }
-              wsSection.appendChild(card);
-            });
-            sugList.appendChild(wsSection);
-          }
-
-          this.renderAISuggestionsList();
-        }
+        this._syncStep5SuggestionsToReact('list');
       }
     } catch (e) {
       console.error('Failed to generate daily summary AI', e);
@@ -5952,74 +4697,7 @@ Réponds UNIQUEMENT avec :
   },
 
   renderAISuggestionsList() {
-    if (this._syncStep5SuggestionsToReact('list')) return;
-
-    const sugList = document.getElementById('dr-ai-suggestions-list');
-    if (!sugList) return;
-
-    // Check if workstream suggestions exist
-    const isWsSuggestEnabled = window.settings?.ai?.workstreamSuggestions !== false;
-    const hasWsSuggestions = isWsSuggestEnabled && Array.isArray(this.suggestedWorkstreams) && this.suggestedWorkstreams.length > 0;
-
-    if (!Array.isArray(this.currentSuggestions) || this.currentSuggestions.length === 0) {
-      if (!hasWsSuggestions) {
-        sugList.innerHTML = `<div style="font-size:0.82rem; color:var(--text-muted); text-align:center; padding:1rem;">${t('dailyreview.noAISuggestions') || 'No action suggestions generated by AI.'}</div>`;
-      }
-      return;
-    }
-
-    this.currentSuggestions.forEach((item, index) => {
-      const card = document.createElement('div');
-      card.className = 'retro-item-card' + (item.isUpdate ? ' is-update' : '');
-      card.id = `dr-ai-suggestion-card-${index}`;
-      card.style.padding = '0.8rem';
-      card.style.display = 'flex';
-      card.style.flexDirection = 'column';
-      card.style.gap = '0.6rem';
-      card.style.border = item.isUpdate ? '1px solid var(--accent, #6366f1)' : '1px solid var(--card-border)';
-      card.style.borderRadius = 'var(--radius-sm)';
-      card.style.background = item.isUpdate ? 'var(--card-bg, #fff)' : 'var(--card-bg-alt)';
-      
-      const priorityBadgeColor = item.priority === 'High' ? 'var(--color-high, #ef4444)' : (item.priority === 'Low' ? 'var(--color-low, #10b981)' : 'var(--color-medium, #f59e0b)');
-      
-      const updateBadgeHtml = item.isUpdate
-        ? `<span class="badge" style="font-size:0.65rem; background:rgba(99, 102, 241, 0.15); color:var(--accent, #6366f1); border:1px solid rgba(99, 102, 241, 0.35); padding:2px 6px; border-radius:3px; text-transform:uppercase; font-weight:700; white-space:nowrap;">${escH(t('dailyreview.updateTask') || 'Update Task')}</span>`
-        : '';
-      const depHtml = item.dependsOn
-        ? `<div style="font-size:0.72rem; color:var(--text-muted);">${escH(t('dailyreview.dependsOnLabel') || 'Depends on:')} <code>${escH(item.dependsOn)}</code></div>`
-        : '';
-      const reasonHtml = item.reason
-        ? `<div style="font-size:0.72rem; color:var(--text-muted); font-style:italic;">${escH(item.reason)}</div>`
-        : '';
-      const btnLabel = item.isUpdate
-        ? (t('dailyreview.updateTaskBtn') || 'Update Task')
-        : (t('dailyreview.aiSuggestionBoardBtn') || '📋 Board');
-      const btnTooltip = item.isUpdate
-        ? (t('dailyreview.updateTaskTooltip') || 'Update existing task on the board with elevated priority and dependencies')
-        : (t('dailyreview.aiSuggestionBoardBtn') || '📋 Board');
-
-      card.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem;">
-          <div style="font-size:0.85rem; font-weight:600; color:var(--text); line-height:1.3; flex:1;">${escH(item.title)}</div>
-          ${updateBadgeHtml}
-        </div>
-        ${depHtml}
-        ${reasonHtml}
-        <div style="font-size:0.75rem; color:var(--text-muted); display:flex; justify-content:space-between; align-items:center;">
-          <span>⏱ ${item.duration} min</span>
-          <span style="color:${priorityBadgeColor}; font-weight:bold; font-size:0.7rem; border:1px solid ${priorityBadgeColor}; padding:2px 6px; border-radius:3px; text-transform:uppercase;">${escH(item.priority)}</span>
-        </div>
-        <div id="btn-dr-ai-actions-${index}" style="display:flex; gap:0.5rem; margin-top:0.2rem;">
-          <button class="btn ${item.isUpdate ? 'btn-primary' : 'btn-secondary'}" onclick="DailyReviewController.createTodoFromSuggestion(${index})" id="btn-dr-ai-todo-${index}" style="padding:4px 8px; font-size:0.72rem; flex:1; display:flex; align-items:center; justify-content:center; gap:0.2rem;" title="${escA(btnTooltip)}">
-            ${escH(btnLabel)}
-          </button>
-          <button class="btn btn-secondary" onclick="DailyReviewController.planTimeFromSuggestion(${index})" id="btn-dr-ai-plan-${index}" style="padding:4px 8px; font-size:0.72rem; flex:1; display:flex; align-items:center; justify-content:center; gap:0.2rem;" title="${escA(t('dailyreview.aiSuggestionPlannerBtn') || '📅 Planner')}">
-            ${escH(t('dailyreview.aiSuggestionPlannerBtn') || '📅 Planner')}
-          </button>
-        </div>
-      `;
-      sugList.appendChild(card);
-    });
+    this._syncStep5SuggestionsToReact('list');
   },
 
   appendSuggestionToSummaryText(title, type) {
@@ -6197,24 +4875,8 @@ Réponds UNIQUEMENT avec :
     const drBridgeRegen = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
     if (hasSummary) {
       const suggestWs = window.settings?.ai?.suggestWorkstreams !== false;
-      if (drBridgeRegen) {
-        drBridgeRegen.setRegenSuggestWorkstreams(suggestWs);
-        drBridgeRegen.setRegenPopoverOpen(true, true);
-      } else {
-        const popover = document.getElementById('dr-ai-regenerate-popover');
-        if (popover) {
-          popover.style.display = 'flex';
-          const textarea = document.getElementById('dr-ai-regenerate-context');
-          if (textarea) {
-            textarea.value = '';
-            textarea.focus();
-          }
-          const wsCb = document.getElementById('dr-ai-regen-suggest-workstreams');
-          if (wsCb) {
-            wsCb.checked = suggestWs;
-          }
-        }
-      }
+      drBridgeRegen?.setRegenSuggestWorkstreams?.(suggestWs);
+      drBridgeRegen?.setRegenPopoverOpen?.(true, true);
     } else {
       this.generateAISummary({ force: true });
     }
@@ -6222,25 +4884,16 @@ Réponds UNIQUEMENT avec :
   
   hideRegeneratePopover() {
     const drBridgeRegen = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
-    if (drBridgeRegen) {
-      drBridgeRegen.setRegenPopoverOpen(false);
-      return;
-    }
-    const popover = document.getElementById('dr-ai-regenerate-popover');
-    if (popover) {
-      popover.style.display = 'none';
-    }
+    drBridgeRegen?.setRegenPopoverOpen?.(false);
   },
   
   async submitRegenerateWithContext() {
     this.cancelWorkstreamUpdates();
     const drBridgeRegen = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
-    const textarea = document.getElementById('dr-ai-regenerate-context');
-    const context = drBridgeRegen ? drBridgeRegen.getRegenContext() : (textarea ? textarea.value.trim() : '');
-    const wsCb = document.getElementById('dr-ai-regen-suggest-workstreams');
+    const context = drBridgeRegen ? drBridgeRegen.getRegenContext() : '';
     const suggestWs = drBridgeRegen
       ? drBridgeRegen.getRegenSuggestWorkstreams()
-      : (wsCb ? wsCb.checked : (window.settings?.ai?.suggestWorkstreams !== false));
+      : (window.settings?.ai?.suggestWorkstreams !== false);
     this.hideRegeneratePopover();
     await this.generateAISummary({ force: true, context: context, suggestWorkstreams: suggestWs });
   },
@@ -6394,23 +5047,7 @@ Réponds UNIQUEMENT avec :
         displayText: existingTodo.title || item.title || '',
         todoId: existingTodo.id,
       };
-      if (!this._syncStep5SuggestionsToReact('list')) {
-        const actionsRow = document.getElementById(`btn-dr-ai-actions-${index}`);
-        if (actionsRow) {
-          const openLabel = t('dailyreview.aiSuggestionOpenTask') || 'Click to open task';
-          actionsRow.innerHTML = `
-            <div style="display:flex; align-items:center; gap:0.5rem; width:100%; background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius-sm); padding:5px 8px; cursor:pointer; font-size:0.78rem;" 
-                 title="${escA(openLabel)}"
-                 role="button"
-                 tabindex="0"
-                 onclick="if(typeof openTodoOverlay === 'function') openTodoOverlay(${JSON.stringify(existingTodo.id)})">
-              <span style="color:var(--color-high, #ef4444); font-weight:700;">${escH(elevatedLabel)}</span>
-              <span style="color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">⭐ 📋 ${escH(existingTodo.title)}</span>
-              <span style="font-size:0.65rem; color:var(--text-muted); flex-shrink:0;">${escH(openLabel)}</span>
-            </div>
-          `;
-        }
-      }
+      this._syncStep5SuggestionsToReact('list');
       toast(t('dailyreview.aiSuggestionUpdatedToast', { title: existingTodo.title }) || `Importance & priority elevated for: ${existingTodo.title}`);
       this.appendSuggestionToSummaryText(existingTodo.title, 'todo');
       return;
@@ -6496,23 +5133,7 @@ Réponds UNIQUEMENT avec :
         displayText: item.title || '',
         todoId: item.todoId,
       };
-      if (!this._syncStep5SuggestionsToReact('list')) {
-        const actionsRow = document.getElementById(`btn-dr-ai-actions-${index}`);
-        if (actionsRow) {
-          const openLabel = t('dailyreview.aiSuggestionOpenTask') || 'Click to open task';
-          actionsRow.innerHTML = `
-            <div style="display:flex; align-items:center; gap:0.5rem; width:100%; background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius-sm); padding:5px 8px; cursor:pointer; font-size:0.78rem;" 
-                 title="${escA(openLabel)}"
-                 role="button"
-                 tabindex="0"
-                 onclick="if(typeof openTodoOverlay === 'function') openTodoOverlay(${JSON.stringify(item.todoId)})">
-              <span style="color:var(--accent); font-weight:600;">${escH(createdLabel)}</span>
-              <span style="color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">📋 ${escH(item.title)}</span>
-              <span style="font-size:0.65rem; color:var(--text-muted); flex-shrink:0;">${escH(openLabel)}</span>
-            </div>
-          `;
-        }
-      }
+      this._syncStep5SuggestionsToReact('list');
       toast(t('dailyreview.aiSuggestionBoardBtn') ? (t('dailyreview.aiSuggestionCreated') + ' — ' + item.title).slice(0, 80) : '✓ Task added to Board');
       this.appendSuggestionToSummaryText(item.title, 'todo');
     } catch (e) {
@@ -6663,23 +5284,7 @@ Réponds UNIQUEMENT avec :
         eventId: newEvent.id,
         todoId: item.todoId || '',
       };
-      if (!this._syncStep5SuggestionsToReact('list')) {
-        const actionsRow = document.getElementById(`btn-dr-ai-actions-${index}`);
-        if (actionsRow) {
-          const openBlockTooltip = t('dailyreview.aiSuggestionOpenBlock') || 'Click to edit planned block';
-          actionsRow.innerHTML = `
-            <div style="display:flex; align-items:center; gap:0.5rem; width:100%; background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius-sm); padding:5px 8px; cursor:pointer; font-size:0.78rem;"
-                 title="${escA(openBlockTooltip)}"
-                 role="button"
-                 tabindex="0"
-                 onclick="DailyReviewController.openPlanEventFromSuggestion(${JSON.stringify(newEvent.id)}, ${JSON.stringify(item.todoId || '')}, ${index})">
-              <span style="color:var(--accent); font-weight:600;">${escH(createdLabel)}</span>
-              <span id="dr-ai-planned-text-${index}" style="color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">📅 ${escH(startTime)}–${escH(endTime)}: ${escH(item.title)}</span>
-              <span style="font-size:0.75rem; color:var(--text-muted); flex-shrink:0;">✏️</span>
-            </div>
-          `;
-        }
-      }
+      this._syncStep5SuggestionsToReact('list');
       const activeLang = (typeof getAppLanguage === 'function') ? getAppLanguage() : 'fr';
       const toastPlanText = activeLang === 'fr'
         ? `Planifié le ${dateStr} de ${startTime} à ${endTime}`
@@ -6716,12 +5321,7 @@ Réponds UNIQUEMENT avec :
               if (this.currentSuggestions?.[index]?._actionState) {
                 this.currentSuggestions[index]._actionState.displayText = `${timing}${updatedEv.title || ''}`;
               }
-              if (!this._syncStep5SuggestionsToReact('list')) {
-                const chipTextEl = document.getElementById(`dr-ai-planned-text-${index}`);
-                if (chipTextEl) {
-                  chipTextEl.textContent = `📅 ${timing}${updatedEv.title || ''}`;
-                }
-              }
+              this._syncStep5SuggestionsToReact('list');
             }
           }
         }, 400);
@@ -6757,36 +5357,7 @@ Réponds UNIQUEMENT avec :
     item.createdName = finalName;
 
     // 1. Refresh suggestion card to interactive confirmation chip
-    if (this._syncStep5SuggestionsToReact('list')) return;
-    const cardEl = document.getElementById(`dr-suggested-ws-${index}`);
-    if (cardEl) {
-      const createdBadge = t('dailyreview.workstreamCreatedBadge') || 'Workstream Created';
-      const openTooltip = t('dailyreview.openCreatedWorkstreamTooltip') || 'Click to open this workstream dossier';
-      const taskTooltip = t('dailyreview.createTaskForWorkstreamTooltip') || 'Create a task linked to this workstream';
-      const planTooltip = t('dailyreview.planEventForWorkstreamTooltip') || 'Plan a time block in the planner for this workstream';
-
-      cardEl.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.4rem;">
-          <div style="font-size:0.85rem; font-weight:700; color:var(--text); line-height:1.3; cursor:pointer;" 
-               onclick="DailyReviewController.openWorkstreamDossier(${JSON.stringify(finalName)})"
-               title="${escA(openTooltip)}">
-            <span style="color:var(--accent);">📂</span> ${escH(finalName)}
-          </div>
-          <span class="badge" style="font-size:0.65rem; background:rgba(34, 197, 94, 0.15); color:#22c55e; border:1px solid rgba(34, 197, 94, 0.4); padding:2px 6px; border-radius:3px; font-weight:600; white-space:nowrap;">
-            ✓ ${escH(createdBadge)}
-          </span>
-        </div>
-        ${item.scope ? `<div style="font-size:0.75rem; color:var(--text-muted); line-height:1.3;">${escH(item.scope)}</div>` : ''}
-        <div style="display:flex; align-items:center; justify-content:flex-end; gap:0.4rem; margin-top:0.2rem;">
-          <button class="btn btn-secondary" onclick="DailyReviewController.createTodoForWorkstream(${JSON.stringify(finalName)})" style="padding:3px 8px; font-size:0.72rem; display:flex; align-items:center; gap:0.25rem;" title="${escA(taskTooltip)}">
-            + 📋 ${escH(t('dailyreview.aiSuggestionBoardBtn') || 'Task')}
-          </button>
-          <button class="btn btn-secondary" onclick="DailyReviewController.planEventForWorkstream(${JSON.stringify(finalName)})" style="padding:3px 8px; font-size:0.72rem; display:flex; align-items:center; gap:0.25rem;" title="${escA(planTooltip)}">
-            + 📅 ${escH(t('dailyreview.aiSuggestionPlannerBtn') || 'Plan')}
-          </button>
-        </div>
-      `;
-    }
+    this._syncStep5SuggestionsToReact('list');
 
     // 2. Append to daily review summary text
     this.appendSuggestionToSummaryText(finalName, 'workstream');
@@ -6869,21 +5440,13 @@ Réponds UNIQUEMENT avec :
     if (headerCb) headerCb.checked = !!enabled;
 
     const drBridgeWs = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
-    if (drBridgeWs) {
-      drBridgeWs.setRegenSuggestWorkstreams(!!enabled);
-    } else {
-      const regenCb = document.getElementById('dr-ai-regen-suggest-workstreams');
-      if (regenCb) regenCb.checked = !!enabled;
-    }
+    drBridgeWs?.setRegenSuggestWorkstreams?.(!!enabled);
 
     const hasStep5Content =
       (Array.isArray(this.suggestedWorkstreams) && this.suggestedWorkstreams.length > 0) ||
       (Array.isArray(this.currentSuggestions) && this.currentSuggestions.length > 0);
-    if (!hasStep5Content || !this._syncStep5SuggestionsToReact('list')) {
-      const wsSection = document.querySelector('.dr-suggested-workstreams-section');
-      if (wsSection) {
-        wsSection.style.display = enabled ? 'flex' : 'none';
-      }
+    if (hasStep5Content) {
+      this._syncStep5SuggestionsToReact('list');
     }
 
     if (typeof saveLocalSettings === 'function') saveLocalSettings();

@@ -1,7 +1,11 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { act } from 'react';
+import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountNoteEditorOverlaysForTest } from '../helpers/mount-note-editor-overlays.tsx';
 
 describe('Note Image Captions & AI Perfect Note Integration', () => {
+  let unmountEditorOverlays = null;
+
   beforeAll(() => {
     loadScriptsIntoGlobal([
       'js/app-utils.js',
@@ -21,6 +25,19 @@ describe('Note Image Captions & AI Perfect Note Integration', () => {
         </div>
       </div>
     `;
+    unmountEditorOverlays = mountNoteEditorOverlaysForTest();
+  });
+
+  afterEach(() => {
+    if (typeof hideImageActiveOverlay === 'function') {
+      act(() => {
+        hideImageActiveOverlay();
+      });
+    }
+    if (unmountEditorOverlays) {
+      unmountEditorOverlays();
+      unmountEditorOverlays = null;
+    }
   });
 
   describe('Editor UI Caption Management (toggleOrFocusImageCaption)', () => {
@@ -102,8 +119,11 @@ describe('Note Image Captions & AI Perfect Note Integration', () => {
       const editor = document.getElementById('edit-textarea');
       editor.innerHTML = '<img id="test-img-5" src="test5.png">';
       const img = document.getElementById('test-img-5');
+      img.getBoundingClientRect = () => ({ width: 300, height: 200, top: 40, left: 40, right: 340, bottom: 240 });
 
-      selectEditorImage(img, editor);
+      act(() => {
+        selectEditorImage(img, editor);
+      });
 
       const toolbar = document.querySelector('.img-resize-toolbar');
       expect(toolbar).not.toBeNull();
@@ -114,7 +134,9 @@ describe('Note Image Captions & AI Perfect Note Integration', () => {
       expect(captionBtn.title).toBe('Add or edit image caption');
       expect(captionBtn.title).not.toBe(captionBtn.textContent.trim());
 
-      hideImageActiveOverlay();
+      act(() => {
+        hideImageActiveOverlay();
+      });
     });
 
     it('removes entire figure when delete button is clicked on selected image', () => {
@@ -126,12 +148,17 @@ describe('Note Image Captions & AI Perfect Note Integration', () => {
         </figure>
       `;
       const img = document.getElementById('test-img-6');
+      img.getBoundingClientRect = () => ({ width: 300, height: 200, top: 40, left: 40, right: 340, bottom: 240 });
 
-      selectEditorImage(img, editor);
+      act(() => {
+        selectEditorImage(img, editor);
+      });
 
       const delBtn = document.querySelector('.editor-img-delete-btn');
       expect(delBtn).not.toBeNull();
-      delBtn.click();
+      act(() => {
+        delBtn.click();
+      });
 
       expect(editor.querySelector('.note-image-figure')).toBeNull();
       expect(editor.querySelector('img')).toBeNull();

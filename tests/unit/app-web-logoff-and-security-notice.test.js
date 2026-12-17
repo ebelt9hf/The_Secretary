@@ -7,6 +7,7 @@ import { Window } from 'happy-dom';
 import { CloudSyncModals } from '../../src/components/modals/CloudSyncModals';
 import { AccountModals } from '../../src/components/modals/AccountModals';
 import { ConnectScreen } from '../../src/components/ConnectScreen';
+import { TopbarNav } from '../../src/components/TopbarNav';
 
 describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-and-security-notice.test.js)', () => {
   beforeEach(() => {
@@ -39,13 +40,11 @@ describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-a
   });
 
   it('includes cloud login security notice in modal-cloud-sync-setup and landing setup screen', () => {
-    const modalsHtml = fs.readFileSync(path.join(process.cwd(), 'templates/modals.html'), 'utf-8');
-    const appHtml = fs.readFileSync(path.join(process.cwd(), 'app.html'), 'utf-8');
-
-    document.body.innerHTML = `${modalsHtml}<div id="screen-connect"></div>`;
+    document.body.innerHTML = '';
     const cloudMount = render(React.createElement(CloudSyncModals));
     const accountMount = render(React.createElement(AccountModals));
     const connectMount = render(React.createElement(ConnectScreen));
+    const topbarMount = render(React.createElement(TopbarNav));
     try {
       // Cloud setup modal & logoff warning modal should display the security notice via React
       expect(
@@ -58,16 +57,16 @@ describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-a
       expect(
         document.querySelector('#screen-connect [data-i18n="sync.localEnvMachineWarning"]'),
       ).not.toBeNull();
+      // Topbar should have logoff button
+      expect(document.getElementById('btn-topbar-logoff')).not.toBeNull();
     } finally {
+      topbarMount.unmount();
       connectMount.unmount();
       cloudMount.unmount();
       accountMount.unmount();
       cleanup();
       document.body.innerHTML = '';
     }
-
-    // Topbar should have logoff button
-    expect(appHtml).toContain('id="btn-topbar-logoff"');
   });
 
   it('prevents log off when data is saved locally and warns user with modal and toast', async () => {

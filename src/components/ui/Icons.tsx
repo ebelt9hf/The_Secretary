@@ -548,3 +548,32 @@ export const MessageSquareIcon = (p: IconProps) => (
     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
   </SvgIcon>
 );
+
+export const AlertCircleIcon = (p: IconProps) => (
+  <SvgIcon size={15} {...p}>
+    <circle cx="12" cy="12" r="10" />
+    <line x1="12" y1="8" x2="12" y2="12" />
+    <line x1="12" y1="16" x2="12.01" y2="16" />
+  </SvgIcon>
+);
+
+export const CloudCheckIcon = (p: IconProps) => (
+  <SvgIcon size={15} {...p}>
+    <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
+    <polyline points="9 15 12 18 17 13" />
+  </SvgIcon>
+);
+
+export const CloudOffIcon = (p: IconProps) => (
+  <SvgIcon size={15} {...p}>
+    <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
+    <line x1="1" y1="1" x2="23" y2="23" />
+  </SvgIcon>
+);
+
+export const SlashCircleIcon = (p: IconProps) => (
+  <SvgIcon size={15} {...p}>
+    <circle cx="12" cy="12" r="10" />
+    <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
+  </SvgIcon>
+);

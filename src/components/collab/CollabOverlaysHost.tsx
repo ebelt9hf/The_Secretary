@@ -8,37 +8,57 @@ import type {
   EditorAutocompleteState,
 } from '../../types/secretary';
 import {
+  closeAssignTagGroupModalStore,
   closeAssociateNoteModalStore,
   closeCollabContextMenuStore,
-  closeCollabDynamicModalStore,
   closeCollabMergeModalStore,
+  closeCreateWorkstreamModalStore,
   closeEditorAutocompleteStore,
+  closeMeetingPrepBriefingModalStore,
+  closePostMeetingSyncModalStore,
+  closeScheduleMeetingModalStore,
   closeTeamAssignModalStore,
   closeTeamSettingsModalStore,
   closeWorkstreamScratchpadModalStore,
+  closeWorkstreamSynthesisModalStore,
   hideCollabProgressStore,
+  openAssignTagGroupModalStore,
   openAssociateNoteModalStore,
   openCollabContextMenuStore,
-  openCollabDynamicModalStore,
   openCollabMergeModalStore,
+  openCreateWorkstreamModalStore,
+  openMeetingPrepBriefingModalStore,
+  openPostMeetingSyncModalStore,
+  openScheduleMeetingModalStore,
   openTeamAssignModalStore,
   openTeamSettingsModalStore,
   openWorkstreamScratchpadModalStore,
+  openWorkstreamSynthesisModalStore,
   showCollabProgressStore,
   showEditorAutocompleteStore,
   syncCollabDetailsStore,
   updateCollabProgressStore,
   updateEditorAutocompleteSelectionStore,
+  updateMeetingPrepBriefingModalStore,
+  updatePostMeetingSyncModalStore,
+  updateWorkstreamSynthesisModalStore,
   useCollabOverlaysState,
 } from '../../store/collabOverlaysStore';
-import { CheckIcon } from '../ui/Icons';
+import { ContextMenu, type ContextMenuItem } from '../ui/ContextMenu';
+import { ProgressModal } from '../ui/ProgressModal';
 import {
   AssociateNoteModal,
-  CollabDynamicModal,
   TeamAssignModal,
   TeamSettingsModal,
   WorkstreamScratchpadModal,
 } from './CollabModals';
+import { AssignTagGroupModal, CreateWorkstreamModal } from './WorkstreamCreateAndTagModals';
+import {
+  MeetingPrepBriefingModal,
+  PostMeetingSyncModal,
+  ScheduleMeetingModal,
+  WorkstreamSynthesisModal,
+} from './WorkstreamMeetingAndSynthesisModals';
 
 function withFlush(fn: () => void): void {
   try {
@@ -114,43 +134,41 @@ function EditorAutocompleteDropdown({
 }
 
 function CollabProgressModal({ progress }: { progress: CollabProgressState }): React.ReactElement {
-  const clampedPct = Math.max(0, Math.min(100, Number(progress.percent) || 0));
   return (
-    <div id="progress-modal-overlay" className="dialog-overlay" style={{ zIndex: 4000 }}>
-      <div className="dialog-box" style={{ width: '350px' }}>
-        <div
-          id="progress-modal-title"
-          style={{ fontWeight: 'bold', fontSize: '1.1rem' }}
-        >
-          {progress.title}
-        </div>
-        <div
-          id="progress-modal-status"
-          style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}
-        >
-          {progress.status}
-        </div>
-        <div
-          style={{
-            width: '100%',
-            height: '8px',
-            background: 'var(--card-border)',
-            borderRadius: '4px',
-            overflow: 'hidden',
-          }}
-        >
-          <div
-            id="progress-modal-bar"
-            style={{
-              width: `${clampedPct}%`,
-              height: '100%',
-              background: 'var(--accent)',
-              transition: 'width 0.1s ease-out',
-            }}
-          />
-        </div>
-      </div>
-    </div>
+    <ProgressModal
+      isOpen
+      title={progress.title}
+      message={progress.status}
+      percent={progress.percent}
+      showSpinner={false}
+      showPercent={false}
+      zIndex={4000}
+      overlayId="progress-modal-overlay"
+      overlayClassName="dialog-overlay"
+      dialogClassName="dialog-box"
+      dialogStyle={{ width: '350px' }}
+      titleId="progress-modal-title"
+      titleClassName=""
+      titleStyle={{ fontWeight: 'bold', fontSize: '1.1rem' }}
+      messageId="progress-modal-status"
+      messageClassName=""
+      messageStyle={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}
+      barContainerClassName=""
+      barContainerStyle={{
+        width: '100%',
+        height: '8px',
+        background: 'var(--card-border)',
+        borderRadius: '4px',
+        overflow: 'hidden',
+      }}
+      barFillId="progress-modal-bar"
+      barFillClassName=""
+      barFillStyle={{
+        height: '100%',
+        background: 'var(--accent)',
+        transition: 'width 0.1s ease-out',
+      }}
+    />
   );
 }
 
@@ -373,135 +391,44 @@ function CollabContextMenuPopup({
   contextMenu: CollabContextMenuState;
   onClose: () => void;
 }): React.ReactElement {
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  const [pos, setPos] = useState<{ left: number; top: number }>({
-    left: Math.round(contextMenu.anchorX),
-    top: Math.round(contextMenu.anchorY),
-  });
-
-  useLayoutEffect(() => {
-    const el = menuRef.current;
-    if (!el) return;
-    const width = el.offsetWidth || 200;
-    const height = el.offsetHeight || 220;
-    const vw = window.innerWidth || 1024;
-    const vh = window.innerHeight || 768;
-    const clampedLeft = Math.max(8, Math.min(vw - width - 8, Math.round(contextMenu.anchorX)));
-    const clampedTop = Math.max(8, Math.min(vh - height - 8, Math.round(contextMenu.anchorY)));
-    setPos({ left: clampedLeft, top: clampedTop });
-  }, [contextMenu.anchorX, contextMenu.anchorY, contextMenu.items.length]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-        return;
-      }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        const el = menuRef.current;
-        if (!el) return;
-        const buttons = Array.from(el.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
-        if (!buttons.length) return;
-        e.preventDefault();
-        const activeIdx = buttons.findIndex((b) => b === document.activeElement);
-        const delta = e.key === 'ArrowDown' ? 1 : -1;
-        const nextIdx =
-          activeIdx < 0
-            ? delta > 0
-              ? 0
-              : buttons.length - 1
-            : (activeIdx + delta + buttons.length) % buttons.length;
-        buttons[nextIdx]?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-
-    let onDocClick: ((ev: MouseEvent) => void) | null = null;
-    const timer = window.setTimeout(() => {
-      onDocClick = (ev: MouseEvent) => {
-        if (menuRef.current && !menuRef.current.contains(ev.target as Node)) {
-          onClose();
-        }
-      };
-      document.addEventListener('click', onDocClick);
-    }, 0);
-
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.clearTimeout(timer);
-      if (onDocClick) {
-        document.removeEventListener('click', onDocClick);
-      }
-    };
-  }, [onClose]);
-
-  return (
-    <div
-      ref={menuRef}
-      id="collab-card-context-menu"
-      className="note-card-context-menu collab-card-context-menu"
-      role="menu"
-      style={{
-        position: 'fixed',
-        top: `${pos.top}px`,
-        left: `${pos.left}px`,
-        zIndex: 2100,
-      }}
-    >
-      {contextMenu.items.map((item) => {
+  const items = useMemo<ContextMenuItem[]>(
+    () =>
+      contextMenu.items.map((item): ContextMenuItem => {
         if (item.kind === 'separator') {
-          return (
-            <div
-              key={item.id}
-              style={{ height: '1px', background: 'var(--card-border)', margin: '4px 0' }}
-            />
-          );
+          return { kind: 'separator', id: item.id };
         }
         if (item.kind === 'label') {
-          return (
-            <div
-              key={item.id}
-              style={{
-                fontSize: '0.7rem',
-                color: 'var(--text-muted)',
-                padding: '3px 8px',
-                textTransform: 'uppercase',
-                letterSpacing: '.05em',
-              }}
-            >
-              {item.text}
-            </div>
-          );
+          return { kind: 'label', id: item.id, text: item.text };
         }
-        return (
-          <button
-            key={item.id}
-            type="button"
-            role="menuitem"
-            className={`ctx-btn${item.danger ? ' danger' : ''}`}
-            title={item.tooltip}
-            onClick={(e) => {
-              e.stopPropagation();
-              onClose();
-              Promise.resolve(item.onSelect()).catch((err) => {
-                console.warn('Collab context menu action failed:', err);
-              });
-            }}
-          >
-            {item.checked ? (
-              <>
-                <CheckIcon size={12} style={{ marginRight: '4px', verticalAlign: '-1px' }} />
-                {item.label}
-              </>
-            ) : (
-              item.label
-            )}
-          </button>
-        );
-      })}
-    </div>
+        return {
+          kind: 'action',
+          id: item.id,
+          label: item.label,
+          tooltip: item.tooltip,
+          variant: item.danger ? 'danger' : 'default',
+          checked: item.checked,
+          closeBeforeSelect: true,
+          onSelect: item.onSelect,
+        };
+      }),
+    [contextMenu.items],
+  );
+
+  return (
+    <ContextMenu
+      isOpen
+      onClose={onClose}
+      anchorX={contextMenu.anchorX}
+      anchorY={contextMenu.anchorY}
+      positioning="fixed"
+      portal={false}
+      margin={8}
+      zIndex={2100}
+      useVisualViewport={false}
+      id="collab-card-context-menu"
+      className="note-card-context-menu collab-card-context-menu"
+      items={items}
+    />
   );
 }
 
@@ -523,7 +450,12 @@ export function CollabOverlaysHost(): React.ReactElement | null {
     teamSettingsModal,
     associateNoteModal,
     scratchpadModal,
-    dynamicModal,
+    createWorkstreamModal,
+    assignTagGroupModal,
+    workstreamSynthesisModal,
+    meetingPrepBriefingModal,
+    scheduleMeetingModal,
+    postMeetingSyncModal,
   } = useCollabOverlaysState();
 
   useLayoutEffect(() => {
@@ -549,11 +481,30 @@ export function CollabOverlaysHost(): React.ReactElement | null {
       closeAssociateNoteModal: () => withFlush(() => closeAssociateNoteModalStore()),
       openScratchpadModal: (next) => withFlush(() => openWorkstreamScratchpadModalStore(next)),
       closeScratchpadModal: () => withFlush(() => closeWorkstreamScratchpadModalStore()),
-      openDynamicModal: (next) => {
-        withFlush(() => openCollabDynamicModalStore(next));
-        return document.getElementById(next.id);
-      },
-      closeDynamicModal: (id) => withFlush(() => closeCollabDynamicModalStore(id)),
+      openCreateWorkstreamModal: (next) => withFlush(() => openCreateWorkstreamModalStore(next)),
+      closeCreateWorkstreamModal: () => withFlush(() => closeCreateWorkstreamModalStore()),
+      openAssignTagGroupModal: (next) => withFlush(() => openAssignTagGroupModalStore(next)),
+      closeAssignTagGroupModal: () => withFlush(() => closeAssignTagGroupModalStore()),
+      openWorkstreamSynthesisModal: (next) =>
+        withFlush(() => openWorkstreamSynthesisModalStore(next)),
+      updateWorkstreamSynthesisModal: (updater) =>
+        withFlush(() => updateWorkstreamSynthesisModalStore(updater)),
+      closeWorkstreamSynthesisModal: () =>
+        withFlush(() => closeWorkstreamSynthesisModalStore()),
+      openMeetingPrepBriefingModal: (next) =>
+        withFlush(() => openMeetingPrepBriefingModalStore(next)),
+      updateMeetingPrepBriefingModal: (next) =>
+        withFlush(() => updateMeetingPrepBriefingModalStore(next)),
+      closeMeetingPrepBriefingModal: () =>
+        withFlush(() => closeMeetingPrepBriefingModalStore()),
+      openScheduleMeetingModal: (next) =>
+        withFlush(() => openScheduleMeetingModalStore(next)),
+      closeScheduleMeetingModal: () => withFlush(() => closeScheduleMeetingModalStore()),
+      openPostMeetingSyncModal: (next) =>
+        withFlush(() => openPostMeetingSyncModalStore(next)),
+      updatePostMeetingSyncModal: (next) =>
+        withFlush(() => updatePostMeetingSyncModalStore(next)),
+      closePostMeetingSyncModal: () => withFlush(() => closePostMeetingSyncModalStore()),
     };
 
     return () => {
@@ -570,7 +521,12 @@ export function CollabOverlaysHost(): React.ReactElement | null {
     !teamSettingsModal &&
     !associateNoteModal &&
     !scratchpadModal &&
-    !dynamicModal
+    !createWorkstreamModal &&
+    !assignTagGroupModal &&
+    !workstreamSynthesisModal &&
+    !meetingPrepBriefingModal &&
+    !scheduleMeetingModal &&
+    !postMeetingSyncModal
   ) {
     return null;
   }
@@ -624,11 +580,40 @@ export function CollabOverlaysHost(): React.ReactElement | null {
           onClose={() => withFlush(() => closeWorkstreamScratchpadModalStore())}
         />
       )}
-      {dynamicModal && (
-        <CollabDynamicModal
-          key={dynamicModal.id}
-          modal={dynamicModal}
-          onClose={() => withFlush(() => closeCollabDynamicModalStore(dynamicModal.id))}
+      {createWorkstreamModal && (
+        <CreateWorkstreamModal
+          modal={createWorkstreamModal}
+          onClose={() => withFlush(() => closeCreateWorkstreamModalStore())}
+        />
+      )}
+      {assignTagGroupModal && (
+        <AssignTagGroupModal
+          modal={assignTagGroupModal}
+          onClose={() => withFlush(() => closeAssignTagGroupModalStore())}
+        />
+      )}
+      {workstreamSynthesisModal && (
+        <WorkstreamSynthesisModal
+          modal={workstreamSynthesisModal}
+          onClose={() => withFlush(() => closeWorkstreamSynthesisModalStore())}
+        />
+      )}
+      {meetingPrepBriefingModal && (
+        <MeetingPrepBriefingModal
+          modal={meetingPrepBriefingModal}
+          onClose={() => withFlush(() => closeMeetingPrepBriefingModalStore())}
+        />
+      )}
+      {scheduleMeetingModal && (
+        <ScheduleMeetingModal
+          modal={scheduleMeetingModal}
+          onClose={() => withFlush(() => closeScheduleMeetingModalStore())}
+        />
+      )}
+      {postMeetingSyncModal && (
+        <PostMeetingSyncModal
+          modal={postMeetingSyncModal}
+          onClose={() => withFlush(() => closePostMeetingSyncModalStore())}
         />
       )}
     </>,

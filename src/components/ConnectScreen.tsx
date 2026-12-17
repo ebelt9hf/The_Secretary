@@ -1,13 +1,17 @@
-import React, { useEffect, useState } from 'react';
-import { PortalSlot } from './PortalSlot';
-import { useI18n } from '../bridge/useI18n';
+import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { getSupportedLanguages, useI18n } from '../bridge/useI18n';
+import { useBrowserCompatVisible } from '../store/appChromeStore';
+import { AppVersionBanner } from './AppVersionBanner';
 import { initHiddenDisplay } from './ui/imperativeRefs';
 import {
+  AlertCircleIcon,
   ChevronLeftIcon,
   CloudIcon,
+  CopyIcon,
   DownloadIcon,
   FolderIcon,
   LayersIcon,
+  MonitorIcon,
   PlayIcon,
   ShieldIcon,
 } from './ui/Icons';
@@ -23,12 +27,21 @@ function readMetaVersion(): string {
  * startup folder probing, PWA install detection, and non-Chromium compatibility fallback.
  */
 export function ConnectScreen(): React.ReactElement {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+  const supportedLanguages = getSupportedLanguages();
   const [appVersion] = useState<string>(() => readMetaVersion());
+  const showBrowserCompat = useBrowserCompatVisible();
+
+  useLayoutEffect(() => {
+    if (!showBrowserCompat || typeof document === 'undefined') return;
+    for (const id of ['btn-open-folder', 'btn-resume-folder', 'landing-divider']) {
+      const el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    }
+  }, [showBrowserCompat]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    window.syncLanguageSelector?.();
     window.PwaManager?.updateInstallUI?.();
     window.updateLandingVersionBanner?.();
 
@@ -43,21 +56,34 @@ export function ConnectScreen(): React.ReactElement {
     if (
       typeof window.isLocalFolderOptionAvailable === 'function' &&
       !window.isLocalFolderOptionAvailable() &&
-      !document.getElementById('browser-compat-options') &&
+      !document.getElementById('browser-compatibility-options') &&
       typeof window.renderBrowserCompatibilityOptions === 'function'
     ) {
-      window.renderBrowserCompatibilityOptions();
+      queueMicrotask(() => {
+        window.renderBrowserCompatibilityOptions?.();
+      });
     }
   }, [t]);
+
+  const initConnectHost = useCallback((el: HTMLDivElement | null) => {
+    if (el && !el.dataset.reactConnectHostInit) {
+      el.dataset.reactConnectHostInit = '1';
+      el.className = 'loading';
+    }
+  }, []);
 
   const versionHintText = appVersion
     ? t('landing.versionHint', 'Version {version}', { version: appVersion })
     : t('landing.versionHint', 'Version {version}', { version: '' }).trim();
 
   return (
-    <PortalSlot targetId="screen-connect" clearOnMount>
+    <div id="screen-connect" ref={initConnectHost}>
       <div className="landing-drag-strip" />
-      <div id="screen-connect-card" data-react-connect-screen="true">
+      <div
+        id="screen-connect-card"
+        data-react-connect-screen="true"
+        className={showBrowserCompat ? 'has-browser-options' : undefined}
+      >
         {/* Landing Top Navigation & Language Selector Bar */}
         <div className="landing-topbar" id="landing-topbar">
           <button
@@ -91,11 +117,18 @@ export function ConnectScreen(): React.ReactElement {
               id="landing-language-select"
               name="landingLanguage"
               className="landing-lang-select"
+              value={lang}
               onChange={(e) => window.changeLandingLanguage?.(e.target.value)}
               title={t('landing.langSelectTooltip')}
               data-i18n-title="landing.langSelectTooltip"
               aria-label={t('landing.langSelectTooltip')}
-            />
+            >
+              {supportedLanguages.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
@@ -115,12 +148,7 @@ export function ConnectScreen(): React.ReactElement {
           <p className="landing-desc" data-i18n="landing.description">
             {t('landing.description')}
           </p>
-          <div
-            id="landing-version-banner"
-            ref={initHiddenDisplay}
-            className="app-version-banner landing-version-banner"
-            role="status"
-          />
+          <AppVersionBanner variant="landing" />
 
           <p className="connect-note-hint" />
           <p className="connect-status-hint" id="connect-status-hint" aria-live="polite" />
@@ -167,6 +195,160 @@ export function ConnectScreen(): React.ReactElement {
               </span>
             </div>
           </div>
+
+          {showBrowserCompat ? (
+            <div id="browser-compatibility-options" className="browser-compat-card">
+              <div className="browser-compat-header">
+                <div className="browser-compat-icon">
+                  <AlertCircleIcon size={22} />
+                </div>
+                <div>
+                  <h3 className="browser-compat-title">
+                    {t('landing.browserCompatTitle', 'Choose Your Storage Option')}
+                  </h3>
+                  <p className="browser-compat-desc">
+                    {t(
+                      'landing.browserCompatDesc',
+                      'Your browser does not support the File System Access API for local folder access. Choose one of the 3 options below to get started with Secretary:',
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div className="browser-options-grid">
+                <div className="browser-option-item" id="landing-option-chrome">
+                  <div className="browser-option-header">
+                    <h4 className="browser-option-heading">
+                      <MonitorIcon size={17} />
+                      <span>A) {t('landing.optionChromeTitle', 'Google Chrome / Desktop App')}</span>
+                    </h4>
+                    <span className="browser-option-badge badge-free">
+                      {t('landing.badgeFree', 'Free')} · Local Disk
+                    </span>
+                  </div>
+                  <p className="browser-option-text">
+                    {t(
+                      'landing.optionChromeDesc',
+                      'Free local-first disk storage. Run Secretary in Chrome, Edge, Brave, or the Desktop App for direct folder reading & writing with 100% privacy.',
+                    )}
+                  </p>
+                  <div className="browser-option-action">
+                    <button
+                      type="button"
+                      className="landing-card-btn landing-card-btn-primary"
+                      id="btn-copy-chrome-url"
+                      onClick={(e) => window.copyWebAppUrl?.(e.currentTarget)}
+                      title={t(
+                        'landing.optionChromeDesc',
+                        'Copy the web app link to clipboard to open in Chrome',
+                      )}
+                    >
+                      <CopyIcon size={13} />
+                      <span>{t('landing.optionChromeBtn', 'Copy Web App Link')}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="browser-option-item" id="landing-option-own-firebase">
+                  <div className="browser-option-header">
+                    <h4 className="browser-option-heading">
+                      <ShieldIcon size={17} style={{ color: '#10b981' }} />
+                      <span>B) {t('landing.optionOwnFirebaseTitle', 'Connect Own Firebase')}</span>
+                    </h4>
+                    <span className="browser-option-badge badge-free">
+                      {t('landing.badgeFree', 'Free')} · BYO Firebase · E2EE
+                    </span>
+                  </div>
+                  <p className="browser-option-text">
+                    {t(
+                      'landing.optionOwnFirebaseDesc',
+                      "100% Free on Google's Spark tier. Bring your own Firebase project with client-side AES-256-GCM Zero-Knowledge encryption.",
+                    )}
+                  </p>
+                  <div className="browser-option-action">
+                    <button
+                      type="button"
+                      className="landing-card-btn landing-card-btn-own-firebase"
+                      id="btn-landing-own-firebase"
+                      onClick={() => window.openCustomFirebaseSetupFromLanding?.()}
+                      title={t('sync.customFirebaseTooltip', 'Connect your own free Google Firebase project')}
+                    >
+                      <LayersIcon size={13} />
+                      <span>{t('landing.optionOwnFirebaseBtn', 'Connect Own Firebase')}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="browser-option-item" id="landing-option-managed-firebase">
+                  <div className="browser-option-header">
+                    <h4 className="browser-option-heading">
+                      <CloudIcon size={17} style={{ color: '#f59e0b' }} />
+                      <span>
+                        C) {t('landing.optionManagedFirebaseTitle', "Etienne's Managed Cloud Vault")}
+                      </span>
+                    </h4>
+                    <span className="browser-option-badge badge-paid">
+                      {t('landing.badgeFreePreview', 'Free Preview')}
+                    </span>
+                  </div>
+                  <p className="browser-option-text">
+                    {t(
+                      'landing.optionManagedFirebaseDesc',
+                      'Turnkey managed cloud infrastructure with Zero-Knowledge E2EE encryption, automated sync & backups (Paid subscription service).',
+                    )}
+                  </p>
+                  <div className="browser-option-action">
+                    <button
+                      type="button"
+                      className="landing-card-btn landing-card-btn-cloud"
+                      id="btn-landing-managed-firebase"
+                      onClick={() => window.openManagedFirebaseSetupFromLanding?.()}
+                      title={t(
+                        'landing.cloudOptionTooltip',
+                        "Start using Etienne's managed cloud vault with end-to-end encryption",
+                      )}
+                    >
+                      <svg
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        aria-hidden="true"
+                      >
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                      </svg>
+                      <span>{t('landing.optionManagedFirebaseBtn', 'Connect Cloud Vault')}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  marginTop: '12px',
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  background: 'rgba(245, 158, 11, 0.08)',
+                  border: '1px solid rgba(245, 158, 11, 0.25)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  fontSize: '0.75rem',
+                  color: 'var(--text)',
+                }}
+              >
+                <ShieldIcon size={14} style={{ color: '#f59e0b', flexShrink: 0 }} />
+                <span>
+                  {t(
+                    'sync.localEnvMachineWarning',
+                    'The local environment should only be used on machines that you know and trust.',
+                  )}
+                </span>
+              </div>
+            </div>
+          ) : null}
 
           {/* Action buttons container */}
           <div className="landing-actions-container">
@@ -432,6 +614,6 @@ export function ConnectScreen(): React.ReactElement {
           </div>
         </div>
       </div>
-    </PortalSlot>
+    </div>
   );
 }

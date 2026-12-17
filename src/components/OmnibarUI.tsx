@@ -1,15 +1,41 @@
-import React, { useEffect, useMemo } from 'react';
-import { PortalSlot } from './PortalSlot';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { createPortal, flushSync } from 'react-dom';
 import { useI18n } from '../bridge/useI18n';
-import type { OmnibarResultItem } from '../types/secretary';
+import type {
+  OmnibarPreviewCard,
+  OmnibarResultItem,
+  OmnibarSectionDef,
+  OmnibarSegmentedBarState,
+} from '../types/secretary';
 import {
   hideOmnibarResultsStore,
-  setOmnibarPreviewHtmlStore,
+  setOmnibarGhostStore,
+  setOmnibarParamBadgesStore,
+  setOmnibarPreviewCardStore,
   setOmnibarResultsStore,
+  setOmnibarSegmentedBarStore,
+  setOmnibarSegmentedTextStore,
   setOmnibarTypeMenuItemsStore,
   setOmnibarTypeMenuOpenStore,
+  syncOmnibarShellStore,
   useOmnibarState,
 } from '../store/omnibarStore';
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+const WEEKDAY_LABELS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] as const;
+const QUICK_TIMES = ['09:00', '10:00', '11:00', '13:00', '14:00', '15:00', '15:30', '16:00', '17:00'] as const;
+
+function runWithFlush(fn: () => void): void {
+  try {
+    flushSync(fn);
+  } catch {
+    fn();
+  }
+}
+
+function formatIsoDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 function renderHighlightedTitle(text: string, query: string): React.ReactNode {
   const safeText = String(text || '');
@@ -24,34 +50,325 @@ function renderHighlightedTitle(text: string, query: string): React.ReactNode {
   );
 }
 
-function sanitizePreviewHtml(html: string): string {
-  if (typeof window !== 'undefined') {
-    if (typeof window.sanitizeHTML === 'function') {
-      return window.sanitizeHTML(html);
-    }
-    if (window.DOMPurify?.sanitize) {
-      return window.DOMPurify.sanitize(html);
-    }
+function OmnibarDateTimePopover({
+  secIndex,
+  segmented,
+}: {
+  secIndex: number;
+  segmented: OmnibarSegmentedBarState;
+}): React.ReactElement {
+  const { t } = useI18n();
+  const year = segmented.calYear;
+  const month = segmented.calMonth;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const firstDay = new Date(year, month, 1).getDay();
+  const startOffset = (firstDay + 6) % 7;
+
+  const today = new Date();
+  const todayStr = formatIsoDate(today);
+  const tom = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  const tomStr = formatIsoDate(tom);
+
+  const todayLabel = t('omnibar.calToday', 'Today');
+  const tomorrowLabel = t('omnibar.calTomorrow', 'Tomorrow');
+
+  const leadingBlanks = Array.from({ length: startOffset }, (_, i) => (
+    <div key={`blank-${i}`} className="omnibar-cal-day" style={{ opacity: 0.2 }} />
+  ));
+
+  const dayCells = Array.from({ length: daysInMonth }, (_, i) => {
+    const dayNum = i + 1;
+    const dStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+    const isToday = dStr === todayStr;
+    const isSelected =
+      (segmented.date === 'today' && isToday) ||
+      (segmented.date === 'tomorrow' && dStr === tomStr) ||
+      segmented.date === dStr;
+
+    return (
+      <div
+        key={dStr}
+        className={`omnibar-cal-day${isToday ? ' today' : ''}${isSelected ? ' selected' : ''}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          window.OmnibarController?.setDateTimeDate?.(dStr);
+        }}
+      >
+        {dayNum}
+      </div>
+    );
+  });
+
+  return (
+    <div
+      className="omnibar-datetime-popover"
+      id={`omnibar-datetime-${secIndex}`}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="omnibar-dt-quick-dates">
+        <button
+          type="button"
+          className={`omnibar-dt-chip${segmented.date === 'today' ? ' active' : ''}`}
+          title={t('omnibar.selectDateTooltip', 'Set date to {date}').replace('{date}', todayLabel)}
+          onClick={(e) => {
+            e.stopPropagation();
+            window.OmnibarController?.setDateTimeDate?.('today');
+          }}
+        >
+          <span aria-hidden="true">📅</span> {todayLabel}
+        </button>
+        <button
+          type="button"
+          className={`omnibar-dt-chip${segmented.date === 'tomorrow' ? ' active' : ''}`}
+          title={t('omnibar.selectDateTooltip', 'Set date to {date}').replace('{date}', tomorrowLabel)}
+          onClick={(e) => {
+            e.stopPropagation();
+            window.OmnibarController?.setDateTimeDate?.('tomorrow');
+          }}
+        >
+          <span aria-hidden="true">📅</span> {tomorrowLabel}
+        </button>
+      </div>
+
+      <div className="omnibar-dt-time-row">
+        <span className="omnibar-dt-time-label">
+          <span aria-hidden="true">🕒</span> {t('omnibar.sectionTime', 'Time')}:
+        </span>
+        <input
+          type="time"
+          id="omnibar-time-input"
+          name="omnibar-time-input"
+          className="omnibar-time-input"
+          value={segmented.time || '15:30'}
+          title={t('omnibar.sectionTime', 'Time')}
+          onChange={(e) => window.OmnibarController?.setDateTimeTime?.(e.target.value)}
+        />
+      </div>
+
+      <div className="omnibar-dt-quick-times">
+        {QUICK_TIMES.map((qt) => (
+          <button
+            key={qt}
+            type="button"
+            className={`omnibar-dt-time-pill${segmented.time === qt ? ' active' : ''}`}
+            title={t('omnibar.selectTimeTooltip', 'Set time to {time}').replace('{time}', qt)}
+            onClick={(e) => {
+              e.stopPropagation();
+              window.OmnibarController?.setDateTimeTime?.(qt);
+            }}
+          >
+            {qt}
+          </button>
+        ))}
+      </div>
+
+      <div className="omnibar-cal-header" style={{ marginTop: '6px' }}>
+        <button
+          type="button"
+          className="omnibar-cal-btn"
+          title={t('omnibar.prevMonthTooltip', 'Previous month')}
+          onClick={(e) => {
+            e.stopPropagation();
+            window.OmnibarController?.changeCalMonth?.(-1);
+          }}
+        >
+          ‹
+        </button>
+        <span>
+          {MONTH_NAMES[month] || MONTH_NAMES[0]} {year}
+        </span>
+        <button
+          type="button"
+          className="omnibar-cal-btn"
+          title={t('omnibar.nextMonthTooltip', 'Next month')}
+          onClick={(e) => {
+            e.stopPropagation();
+            window.OmnibarController?.changeCalMonth?.(1);
+          }}
+        >
+          ›
+        </button>
+      </div>
+
+      <div className="omnibar-cal-grid">
+        {WEEKDAY_LABELS.map((day) => (
+          <div key={day} className="omnibar-cal-day-label">
+            {day}
+          </div>
+        ))}
+        {leadingBlanks}
+        {dayCells}
+      </div>
+    </div>
+  );
+}
+
+function OmnibarSegmentedSection({
+  sec,
+  idx,
+  segmented,
+}: {
+  sec: OmnibarSectionDef;
+  idx: number;
+  segmented: OmnibarSegmentedBarState;
+}): React.ReactElement {
+  const { t } = useI18n();
+  const isActive = idx === segmented.activeSectionIndex;
+  const isComboOpen = segmented.comboOpen && segmented.comboSectionIndex === idx;
+
+  if (!sec.isSelective) {
+    return (
+      <div
+        className={`omnibar-section omnibar-section-freetext${isActive ? ' active' : ''}`}
+        data-section-index={idx}
+        onClick={() => window.OmnibarController?.onSectionClick?.(idx)}
+        role="textbox"
+      >
+        <input
+          type="text"
+          className="omnibar-section-input"
+          id="omnibar-segmented-input"
+          name="omnibar-segmented-input"
+          value={sec.value || ''}
+          placeholder={sec.placeholder || ''}
+          autoComplete="off"
+          spellCheck={false}
+          onChange={(e) => window.OmnibarController?.onFreeTextInput?.(e.target.value)}
+          onKeyDown={(e) => window.OmnibarController?.onSectionKeyDown?.(e.nativeEvent, idx)}
+        />
+      </div>
+    );
   }
-  return html;
+
+  const displayText = sec.displayValue || sec.value || '';
+  const titleTooltip =
+    sec.type === 'action'
+      ? t('omnibar.typeSelectorTooltip', 'Select entry type')
+      : `${sec.label}: ${displayText}`;
+  const items = sec.options || [];
+
+  return (
+    <div
+      className={`omnibar-section${isActive ? ' active' : ''}`}
+      data-section-index={idx}
+      data-section-type={sec.type}
+      onClick={() => window.OmnibarController?.onSectionClick?.(idx)}
+      tabIndex={0}
+      onKeyDown={(e) => window.OmnibarController?.onSectionKeyDown?.(e.nativeEvent, idx)}
+      title={titleTooltip}
+      role="button"
+      aria-haspopup="listbox"
+      aria-expanded={isComboOpen}
+    >
+      {sec.type !== 'action' ? <span className="omnibar-section-label">{sec.label}:</span> : null}
+      <span className="omnibar-section-value">
+        {sec.icon ? (
+          <>
+            <span style={{ marginRight: '2px' }} aria-hidden="true">
+              {sec.icon}
+            </span>{' '}
+          </>
+        ) : null}
+        {sec.badgeClass ? (
+          <span className={sec.badgeClass}>{displayText}</span>
+        ) : (
+          displayText
+        )}
+      </span>
+      <span className="omnibar-section-arrow" aria-hidden="true">
+        ▾
+      </span>
+      {isComboOpen ? (
+        sec.type === 'datetime' ? (
+          <OmnibarDateTimePopover secIndex={idx} segmented={segmented} />
+        ) : (
+          <div className="omnibar-section-combo" id={`omnibar-combo-${idx}`} role="listbox">
+            {items.map((opt, oIdx) => (
+              <div
+                key={opt.id}
+                className={`omnibar-combo-item${oIdx === segmented.comboSelectedIndex ? ' selected' : ''}`}
+                role="option"
+                aria-selected={oIdx === segmented.comboSelectedIndex}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  window.OmnibarController?.selectComboOption?.(idx, opt.id);
+                }}
+              >
+                <span aria-hidden="true">{opt.icon || '•'}</span>
+                <span>{opt.label}</span>
+                {opt.meta ? <span className="omnibar-combo-item-meta">{opt.meta}</span> : null}
+              </div>
+            ))}
+          </div>
+        )
+      ) : null}
+    </div>
+  );
+}
+
+function OmnibarPreviewCardView({ card }: { card: OmnibarPreviewCard }): React.ReactElement {
+  return (
+    <div className="omnibar-preview-card" data-react-omnibar-preview="true">
+      <div className="omnibar-preview-header">
+        <span className="omnibar-preview-type">
+          <span aria-hidden="true">{card.typeIcon}</span> {card.typeLabel}
+        </span>
+        {card.urgencyBadge ? (
+          <span className={`badge-urgency ${card.urgencyBadge.className}`}>
+            {card.urgencyBadge.text}
+          </span>
+        ) : null}
+        {card.headerTag ? (
+          <span className="omnibar-preview-tag">
+            {card.headerTag.icon ? `${card.headerTag.icon} ` : ''}
+            {card.headerTag.label}
+          </span>
+        ) : null}
+      </div>
+      <div className="omnibar-preview-title">{card.title}</div>
+      <div className="omnibar-preview-meta">
+        {card.metaTags?.map((tag, idx) => (
+          <span key={`tag-${idx}-${tag.label}`} className="omnibar-preview-tag">
+            {tag.icon ? `${tag.icon} ` : ''}
+            {tag.label}
+          </span>
+        ))}
+        {card.metaTexts?.map((text, idx) => (
+          <span key={`txt-${idx}`}>{text}</span>
+        ))}
+        <span className="omnibar-preview-kbd">
+          <kbd>↵</kbd> {card.enterHint}
+        </span>
+      </div>
+    </div>
+  );
 }
 
 /**
- * React Omnibar Command Palette UI portaling into #omnibar-type-menu,
- * #omnibar-results, and #omnibar-footer while preserving OmnibarController's
- * keyboard/segmented parser engine.
+ * Full React Omnibar Command Palette modal owning the backdrop, dialog container,
+ * type selector, command/search input, ghost completion overlay, segmented bar,
+ * parameter indicator badges, categorized search results, and structured preview cards.
  */
-export function OmnibarUI(): React.ReactElement {
+export function OmnibarModal(): React.ReactPortal | null {
   const state = useOmnibarState();
   const { t } = useI18n();
+  const ghostLayerRef = useRef<HTMLDivElement | null>(null);
+  const resultsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     window.__secretaryOmnibarBridge = {
-      renderResults: setOmnibarResultsStore,
-      renderPreviewHtml: setOmnibarPreviewHtmlStore,
-      hideResults: hideOmnibarResultsStore,
-      renderTypeMenu: setOmnibarTypeMenuItemsStore,
-      setTypeMenuOpen: setOmnibarTypeMenuOpenStore,
+      syncShell: (patch) => runWithFlush(() => syncOmnibarShellStore(patch)),
+      renderResults: (query, results, selectedIndex) =>
+        runWithFlush(() => setOmnibarResultsStore(query, results, selectedIndex)),
+      renderPreviewCard: (card) => runWithFlush(() => setOmnibarPreviewCardStore(card)),
+      hideResults: () => runWithFlush(() => hideOmnibarResultsStore()),
+      renderTypeMenu: (types, selectedType) =>
+        runWithFlush(() => setOmnibarTypeMenuItemsStore(types, selectedType)),
+      setTypeMenuOpen: (isOpen) => runWithFlush(() => setOmnibarTypeMenuOpenStore(isOpen)),
+      setGhost: (ghost) => runWithFlush(() => setOmnibarGhostStore(ghost)),
+      setParamBadges: (badges) => runWithFlush(() => setOmnibarParamBadgesStore(badges)),
+      setSegmentedBar: (segmented) => runWithFlush(() => setOmnibarSegmentedBarStore(segmented)),
+      setSegmentedText: (value) => runWithFlush(() => setOmnibarSegmentedTextStore(value)),
     };
 
     return () => {
@@ -60,45 +377,10 @@ export function OmnibarUI(): React.ReactElement {
   }, []);
 
   useEffect(() => {
-    const menu = document.getElementById('omnibar-type-menu');
-    const btn = document.getElementById('omnibar-type-btn');
-    if (menu) {
-      menu.style.display = state.typeMenuOpen ? 'flex' : 'none';
-    }
-    if (btn) {
-      btn.setAttribute('aria-expanded', String(state.typeMenuOpen));
-    }
-  }, [state.typeMenuOpen]);
-
-  useEffect(() => {
-    const resultsContainer = document.getElementById('omnibar-results');
-    const input = document.getElementById('omnibar-input');
-    if (!resultsContainer) return;
-
-    if (state.mode === 'hidden') {
-      resultsContainer.style.display = 'none';
-      if (input) {
-        input.setAttribute('aria-expanded', 'false');
-        input.removeAttribute('aria-activedescendant');
-      }
-      return;
-    }
-
-    resultsContainer.style.display = 'block';
-    if (input) {
-      input.setAttribute('aria-expanded', 'true');
-      if (state.mode === 'results' && state.results[state.selectedIndex]) {
-        input.setAttribute('aria-activedescendant', `omnibar-item-${state.selectedIndex}`);
-      } else {
-        input.removeAttribute('aria-activedescendant');
-      }
-    }
-
-    if (state.mode === 'results') {
-      const selectedEl = resultsContainer.querySelector('.omnibar-result-item.selected');
-      if (selectedEl && typeof selectedEl.scrollIntoView === 'function') {
-        selectedEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      }
+    if (state.mode !== 'results' || !resultsRef.current) return;
+    const selectedEl = resultsRef.current.querySelector('.omnibar-result-item.selected');
+    if (selectedEl && typeof selectedEl.scrollIntoView === 'function') {
+      selectedEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   }, [state.mode, state.results, state.selectedIndex]);
 
@@ -112,112 +394,288 @@ export function OmnibarUI(): React.ReactElement {
     return Array.from(map.entries());
   }, [state.results]);
 
-  const sanitizedPreview = useMemo(
-    () => (state.mode === 'html' ? sanitizePreviewHtml(state.previewHtml) : ''),
-    [state.mode, state.previewHtml],
-  );
+  const currentTypeMeta = useMemo(() => {
+    return (
+      state.supportedTypes.find((item) => item.id === state.selectedType) ||
+      state.supportedTypes[0] || {
+        id: 'stash',
+        icon: '📥',
+        label: t('omnibar.labelStash', 'Stash'),
+        shortcut: '/stash',
+        preview: t('omnibar.previewStash', 'Stash'),
+      }
+    );
+  }, [state.supportedTypes, state.selectedType, t]);
 
-  return (
-    <>
-      <PortalSlot targetId="omnibar-type-menu" clearOnMount>
-        <div
-          data-react-omnibar-type-menu="true"
-          style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}
-        >
-          {state.supportedTypes.map((item) => {
-            const isSelected = item.id === state.selectedType;
-            return (
+  const { shell, ghost, paramBadges, segmented } = state;
+
+  const overlayClass = [
+    'omnibar-overlay',
+    shell.isOpen ? 'active' : '',
+    shell.isClosing ? 'closing' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const containerClass = [
+    'omnibar-container',
+    shell.segmentedMode ? 'segmented-mode' : '',
+    shell.wide ? 'wide' : '',
+    shell.theme || '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const activeDescendant =
+    state.mode === 'results' && state.results[state.selectedIndex]
+      ? `omnibar-item-${state.selectedIndex}`
+      : undefined;
+
+  const modalContent = (
+    <div
+      className={overlayClass}
+      id="omnibar-overlay"
+      style={{ display: shell.isOpen || shell.isClosing ? 'flex' : 'none' }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          window.OmnibarController?.close();
+        }
+      }}
+    >
+      <div
+        className={containerClass}
+        id="omnibar-container"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('omnibar.dialogLabel', 'Omnibar Command Palette')}
+        data-urgency={shell.urgency || undefined}
+      >
+        <div className="omnibar-input-wrapper">
+          <img
+            className="omnibar-icon"
+            src="icon.svg"
+            alt=""
+            style={{ width: '20px', height: '20px', marginRight: '10px', objectFit: 'contain' }}
+          />
+          <div className="omnibar-type-selector-wrapper" id="omnibar-type-selector-wrapper">
+            <button
+              type="button"
+              className="omnibar-type-btn"
+              id="omnibar-type-btn"
+              aria-haspopup="listbox"
+              aria-expanded={state.typeMenuOpen}
+              title={t('omnibar.typeSelectorTooltip', 'Select entry type')}
+              onClick={(e) => {
+                e.stopPropagation();
+                window.OmnibarController?.toggleTypeMenu?.();
+              }}
+            >
+              <span className="omnibar-type-btn-icon" id="omnibar-type-btn-icon" aria-hidden="true">
+                {currentTypeMeta.icon}
+              </span>
+              <span className="omnibar-type-btn-label" id="omnibar-type-btn-label">
+                {currentTypeMeta.label}
+              </span>
+              <span className="omnibar-type-btn-arrow" aria-hidden="true">
+                ▾
+              </span>
+            </button>
+            <div
+              className="omnibar-type-menu"
+              id="omnibar-type-menu"
+              role="listbox"
+              style={{ display: state.typeMenuOpen ? 'flex' : 'none' }}
+            >
               <div
-                key={item.id}
-                className={`omnibar-type-item${isSelected ? ' selected' : ''}`}
-                role="option"
-                aria-selected={isSelected}
-                data-type={item.id}
-                onClick={() => window.OmnibarController?.setType?.(item.id)}
+                data-react-omnibar-type-menu="true"
+                style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}
               >
-                <span className="omnibar-type-item-icon">{item.icon}</span>
-                <span className="omnibar-type-item-label">{item.label}</span>
-                <span className="omnibar-type-item-shortcut">{item.shortcut}</span>
-              </div>
-            );
-          })}
-        </div>
-      </PortalSlot>
-
-      <PortalSlot targetId="omnibar-results" clearOnMount>
-        <div data-react-omnibar-results="true">
-          {state.mode === 'html' ? (
-            <div dangerouslySetInnerHTML={{ __html: sanitizedPreview }} />
-          ) : state.mode === 'results' && state.results.length === 0 ? (
-            <div className="omnibar-empty-state">
-              <div className="omnibar-empty-state-icon" aria-hidden="true">🔍</div>
-              <div>{t('omnibar.noResults', 'No matching notes or actions found')}</div>
-            </div>
-          ) : state.mode === 'results' ? (
-            groupedCategories.map(([catName, catItems]) => (
-              <React.Fragment key={catName}>
-                <div className="omnibar-section-header">{catName}</div>
-                {catItems.map(({ item, index }) => {
-                  const isSelected = index === state.selectedIndex;
+                {state.supportedTypes.map((item) => {
+                  const isSelected = item.id === state.selectedType;
                   return (
                     <div
-                      key={`${catName}-${index}-${item.title}`}
-                      className={`omnibar-result-item${isSelected ? ' selected' : ''}`}
-                      id={`omnibar-item-${index}`}
-                      data-index={index}
+                      key={item.id}
+                      className={`omnibar-type-item${isSelected ? ' selected' : ''}`}
                       role="option"
                       aria-selected={isSelected}
-                      onClick={() => window.OmnibarController?.selectResultIndex?.(index)}
+                      data-type={item.id}
+                      onClick={() => window.OmnibarController?.setType?.(item.id)}
                     >
-                      <div className="omnibar-result-icon" aria-hidden="true">
-                        {item.icon || '📝'}
-                      </div>
-                      <div className="omnibar-result-content">
-                        <div className="omnibar-result-title">
-                          {renderHighlightedTitle(item.title, state.query)}
-                        </div>
-                        <div className="omnibar-result-meta">{item.meta || ''}</div>
-                      </div>
-                      <div className="omnibar-result-action">
-                        <span className="omnibar-result-kbd">
-                          {item.type === 'cmd' ? '⇥' : '↩'}
-                        </span>
-                      </div>
+                      <span className="omnibar-type-item-icon" aria-hidden="true">
+                        {item.icon}
+                      </span>
+                      <span className="omnibar-type-item-label">{item.label}</span>
+                      <span className="omnibar-type-item-shortcut">{item.shortcut}</span>
                     </div>
                   );
                 })}
-              </React.Fragment>
-            ))
-          ) : null}
-        </div>
-      </PortalSlot>
+              </div>
+            </div>
+          </div>
 
-      <PortalSlot targetId="omnibar-footer" clearOnMount>
-        <div className="omnibar-footer-shortcuts" data-react-omnibar-footer="true">
-          <span className="omnibar-footer-item">
-            <kbd>↩</kbd>{' '}
-            <span id="omnibar-lbl-select">{t('omnibar.footerSelect', 'Select')}</span>
-          </span>
-          <span className="omnibar-footer-item">
-            <kbd>↑↓</kbd>{' '}
-            <span id="omnibar-lbl-nav">{t('omnibar.footerNavigate', 'Navigate')}</span>
-          </span>
-          <span className="omnibar-footer-item">
-            <kbd>⇥</kbd>{' '}
-            <span id="omnibar-lbl-auto">{t('omnibar.footerAutocomplete', 'Autocomplete')}</span>
+          <div className="omnibar-input-area" id="omnibar-input-area">
+            <div className="omnibar-ghost-layer" id="omnibar-ghost-layer" aria-hidden="true" ref={ghostLayerRef}>
+              {ghost && ghost.suffix ? (
+                <>
+                  <span className="omnibar-ghost-prefix">{ghost.prefix}</span>
+                  <span className="omnibar-ghost-suggestion">{ghost.suffix}</span>
+                  <span className="omnibar-ghost-tab-hint">Tab ⇥</span>
+                </>
+              ) : null}
+            </div>
+            <input
+              type="text"
+              className="omnibar-input"
+              id="omnibar-input"
+              name="omnibar-input"
+              placeholder={
+                shell.placeholder || t('omnibar.placeholderStash', 'Capture quick thought into stash...')
+              }
+              autoComplete="off"
+              spellCheck={false}
+              role="combobox"
+              aria-expanded={state.mode !== 'hidden'}
+              aria-autocomplete="list"
+              aria-controls="omnibar-results"
+              aria-activedescendant={activeDescendant}
+              onScroll={(e) => {
+                if (ghostLayerRef.current) {
+                  ghostLayerRef.current.scrollLeft = e.currentTarget.scrollLeft;
+                }
+              }}
+              onChange={(e) => window.OmnibarController?.handleInputEvent?.(e.target.value)}
+              onKeyDown={(e) => window.OmnibarController?.handleInputKeyDown?.(e.nativeEvent)}
+              onKeyUp={() => window.OmnibarController?.updateParamIndicator?.()}
+              onClick={() => window.OmnibarController?.updateParamIndicator?.()}
+              onSelect={() => window.OmnibarController?.updateParamIndicator?.()}
+            />
+            <div
+              className="omnibar-segmented-bar"
+              id="omnibar-segmented-bar"
+              style={{ display: segmented.visible ? 'flex' : 'none' }}
+            >
+              {segmented.sections.map((sec, idx) => (
+                <OmnibarSegmentedSection
+                  key={`${idx}-${sec.type}`}
+                  sec={sec}
+                  idx={idx}
+                  segmented={segmented}
+                />
+              ))}
+            </div>
+          </div>
+          <span className="omnibar-esc-tip" aria-hidden="true">
+            ⎋
           </span>
         </div>
-        <button
-          type="button"
-          className="omnibar-footer-item omnibar-footer-close-btn"
-          id="omnibar-footer-close-btn"
-          onClick={() => window.OmnibarController?.close()}
-          title={t('omnibar.closeTooltip', 'Close command palette (Esc)')}
+
+        <div
+          className={`omnibar-param-indicator${paramBadges.length > 0 ? ' active' : ''}`}
+          id="omnibar-param-indicator"
         >
-          <kbd>⎋</kbd>{' '}
-          <span id="omnibar-lbl-close">{t('omnibar.footerClose', 'Close')}</span>
-        </button>
-      </PortalSlot>
-    </>
+          {paramBadges.map((badge, idx) => (
+            <span
+              key={`${idx}-${badge.label}`}
+              className={`omnibar-param-badge${badge.isActive ? ' is-active' : badge.isFilled ? ' is-filled' : ''}`}
+              title={badge.title}
+            >
+              {badge.label}
+            </span>
+          ))}
+        </div>
+
+        <div
+          className="omnibar-results-container"
+          id="omnibar-results"
+          role="region"
+          aria-live="polite"
+          ref={resultsRef}
+          style={{ display: state.mode === 'hidden' ? 'none' : 'block' }}
+        >
+          <div data-react-omnibar-results="true">
+            {state.mode === 'preview' && state.previewCard ? (
+              <OmnibarPreviewCardView card={state.previewCard} />
+            ) : state.mode === 'results' && state.results.length === 0 ? (
+              <div className="omnibar-empty-state">
+                <div className="omnibar-empty-state-icon" aria-hidden="true">
+                  🔍
+                </div>
+                <div>{t('omnibar.noResults', 'No matching notes or actions found')}</div>
+              </div>
+            ) : state.mode === 'results' ? (
+              groupedCategories.map(([catName, catItems]) => (
+                <React.Fragment key={catName}>
+                  <div className="omnibar-section-header">{catName}</div>
+                  {catItems.map(({ item, index }) => {
+                    const isSelected = index === state.selectedIndex;
+                    return (
+                      <div
+                        key={`${catName}-${index}-${item.title}`}
+                        className={`omnibar-result-item${isSelected ? ' selected' : ''}`}
+                        id={`omnibar-item-${index}`}
+                        data-index={index}
+                        role="option"
+                        aria-selected={isSelected}
+                        onClick={() => window.OmnibarController?.selectResultIndex?.(index)}
+                      >
+                        <div className="omnibar-result-icon" aria-hidden="true">
+                          {item.icon || '📝'}
+                        </div>
+                        <div className="omnibar-result-content">
+                          <div className="omnibar-result-title">
+                            {renderHighlightedTitle(item.title, state.query)}
+                          </div>
+                          <div className="omnibar-result-meta">{item.meta || ''}</div>
+                        </div>
+                        <div className="omnibar-result-action">
+                          <span className="omnibar-result-kbd" aria-hidden="true">
+                            {item.type === 'cmd' ? '⇥' : '↩'}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </React.Fragment>
+              ))
+            ) : null}
+          </div>
+        </div>
+
+        <div className="omnibar-footer" id="omnibar-footer">
+          <div className="omnibar-footer-shortcuts" data-react-omnibar-footer="true">
+            <span className="omnibar-footer-item">
+              <kbd>↩</kbd>{' '}
+              <span id="omnibar-lbl-select">{t('omnibar.footerSelect', 'Select')}</span>
+            </span>
+            <span className="omnibar-footer-item">
+              <kbd>↑↓</kbd>{' '}
+              <span id="omnibar-lbl-nav">{t('omnibar.footerNavigate', 'Navigate')}</span>
+            </span>
+            <span className="omnibar-footer-item">
+              <kbd>⇥</kbd>{' '}
+              <span id="omnibar-lbl-auto">{t('omnibar.footerAutocomplete', 'Autocomplete')}</span>
+            </span>
+          </div>
+          <button
+            type="button"
+            className="omnibar-footer-item omnibar-footer-close-btn"
+            id="omnibar-footer-close-btn"
+            onClick={() => window.OmnibarController?.close()}
+            title={t('omnibar.closeTooltip', 'Close command palette (Esc)')}
+          >
+            <kbd>⎋</kbd>{' '}
+            <span id="omnibar-lbl-close">{t('omnibar.footerClose', 'Close')}</span>
+          </button>
+        </div>
+      </div>
+    </div>
   );
+
+  if (typeof document === 'undefined' || !document.body) {
+    return null;
+  }
+
+  return createPortal(modalContent, document.body);
 }
+
+export const OmnibarUI = OmnibarModal;

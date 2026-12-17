@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, vi, afterEach } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountNoteEditorModalsForTest } from '../helpers/mount-note-editor-modals.tsx';
 
 describe('Note Save Error Retry & Auto-History Snapshot Engine', () => {
   beforeAll(() => {
@@ -116,21 +117,28 @@ describe('Note Save Error Retry & Auto-History Snapshot Engine', () => {
   });
 
   it('displays the localized reason for save-error in renderNoteHistoryList', async () => {
-    globalThis.StorageAPI.listSnapshots.mockResolvedValue([
-      {
-        id: 'rev-failed-1',
-        timestamp: Date.now(),
-        reason: 'save-error',
-        size: 1024
-      }
-    ]);
+    const { act, unmount } = mountNoteEditorModalsForTest();
+    try {
+      globalThis.StorageAPI.listSnapshots.mockResolvedValue([
+        {
+          id: 'rev-failed-1',
+          timestamp: Date.now(),
+          reason: 'save-error',
+          size: 1024
+        }
+      ]);
 
-    await renderNoteHistoryList();
+      await act(async () => {
+        await renderNoteHistoryList();
+      });
 
-    const list = document.getElementById('note-history-list');
-    expect(list.children.length).toBe(1);
-    const itemText = list.children[0].textContent;
-    expect(itemText).toContain(t('history.reasonSaveError'));
+      const list = document.getElementById('note-history-list');
+      expect(list.children.length).toBe(1);
+      const itemText = list.children[0].textContent;
+      expect(itemText).toContain(t('history.reasonSaveError'));
+    } finally {
+      unmount();
+    }
   });
 
   it('categorizes network connectivity issue vs file issue and informs the user', async () => {

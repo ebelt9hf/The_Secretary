@@ -4,20 +4,18 @@ import { render, screen, act, cleanup } from '@testing-library/react';
 import { useStateBus } from '../../src/bridge/stateBus';
 import { useI18n } from '../../src/bridge/useI18n';
 import { ErrorBoundary } from '../../src/components/ErrorBoundary';
-import { PortalSlot } from '../../src/components/PortalSlot';
 
 /**
- * Unit Tests: React Strangler-Fig Bridge (StateBus, i18n, ErrorBoundary, PortalSlot)
+ * Unit Tests: React Strangler-Fig Bridge (StateBus, i18n, ErrorBoundary)
  *
  * 4-Point Audit:
  * 1. Protected Behavior:
  *    - useStateBus subscribes to window.StateBus topics, re-renders on emit, and unsubscribes on unmount.
  *    - useI18n reacts to 'i18n:change' emissions and resolves translations via window.t with fallback.
  *    - ErrorBoundary catches render exceptions in React islands and renders its fallback without throwing.
- *    - PortalSlot clears static placeholder HTML once when clearOnMount=true and portals React children into targetId.
  * 2. Regression Target:
  *    - Fails if StateBus subscriptions leak or miss updates, if language changes stop updating React UI,
- *      if a widget crash propagates past ErrorBoundary, or if PortalSlot leaves duplicate placeholder DOM nodes.
+ *      or if a widget crash propagates past ErrorBoundary.
  * 3. Coverage Overlap & Redundancy:
  *    - Covers the new React bridge layer in src/bridge/* and src/components/* (distinct from js/app-i18n.test.js).
  * 4. Production Code Footprint:
@@ -139,22 +137,5 @@ describe('React Bridge & Infrastructure (src/bridge, src/components)', () => {
 
     expect(screen.getByTestId('eb-fallback').textContent).toBe('Recovered');
     expect(consoleSpy).toHaveBeenCalled();
-  });
-
-  it('clears static placeholder children once and portals React content into targetId', () => {
-    const host = document.createElement('div');
-    host.id = 'portal-host';
-    host.innerHTML = '<span id="legacy-placeholder">Legacy HTML</span>';
-    document.body.appendChild(host);
-
-    render(
-      <PortalSlot targetId="portal-host" clearOnMount>
-        <div data-testid="react-child">React Content</div>
-      </PortalSlot>,
-    );
-
-    expect(document.getElementById('legacy-placeholder')).toBeNull();
-    expect(host.querySelector('[data-testid="react-child"]')?.textContent).toBe('React Content');
-    expect(host.dataset.reactSlotCleared).toBe('true');
   });
 });

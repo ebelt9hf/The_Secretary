@@ -121,80 +121,10 @@ function showNoteDeletionProgress(noteName) {
     return closeFn;
   }
 
-  const overlay = document.createElement('div');
-  overlay.className = 'dialog-overlay planner-progress-overlay note-deletion-progress-overlay';
-  overlay.style.zIndex = '99999';
-
-  const box = document.createElement('div');
-  box.className = 'dialog-box planner-progress-dialog';
-
-  const spinner = document.createElement('div');
-  spinner.className = 'planner-progress-spinner';
-  spinner.setAttribute('aria-hidden', 'true');
-
-  const title = document.createElement('div');
-  title.className = 'planner-progress-title';
-  title.textContent = typeof t === 'function' ? (t('trash.deletingNote') || 'Deleting note...') : 'Deleting note...';
-
-  const body = document.createElement('div');
-  body.className = 'planner-progress-message';
-  body.textContent = noteName ? String(noteName) : '';
-
-  const barContainer = document.createElement('div');
-  barContainer.className = 'planner-progress-bar-container';
-
-  const barFill = document.createElement('div');
-  barFill.className = 'planner-progress-bar-fill';
-  barFill.style.width = '30%';
-
-  barContainer.appendChild(barFill);
-
-  box.appendChild(spinner);
-  box.appendChild(title);
-  if (noteName) box.appendChild(body);
-  box.appendChild(barContainer);
-  overlay.appendChild(box);
-  if (document.body) {
-    document.body.appendChild(overlay);
-  }
-
-  if (window.AppBridge?.setProgressBar) {
-    try { window.AppBridge.setProgressBar(0.3); } catch (e) {}
-  }
-
-  let isClosed = false;
-  const watchdogTimer = setTimeout(() => {
-    if (!isClosed) {
-      console.warn('[showNoteDeletionProgress] Watchdog timer fired: auto-dismissing note deletion progress');
-      closeFn();
-    }
-  }, 8000);
-
-  const closeFn = () => {
-    if (isClosed) return;
-    isClosed = true;
-    clearTimeout(watchdogTimer);
-    if (window.AppBridge?.setProgressBar) {
-      try { window.AppBridge.setProgressBar(-1); } catch (e) {}
-    }
-    if (overlay && overlay.parentNode) {
-      overlay.parentNode.removeChild(overlay);
-    }
-  };
-
-  closeFn.update = (pct) => {
-    if (barFill && typeof pct === 'number') {
-      const clamped = Math.min(100, Math.max(0, pct));
-      barFill.style.width = clamped + '%';
-      if (window.AppBridge?.setProgressBar) {
-        try { window.AppBridge.setProgressBar(clamped / 100); } catch (e) {}
-      }
-    }
-  };
-
-  closeFn.close = closeFn;
-
-  return closeFn;
+  const noop = () => {};
+  noop.update = () => {};
+  noop.close = noop;
+  return noop;
 }
 if (typeof window !== 'undefined') window.showNoteDeletionProgress = showNoteDeletionProgress;
 if (typeof globalThis !== 'undefined') globalThis.showNoteDeletionProgress = showNoteDeletionProgress;
@@ -1707,8 +1637,7 @@ function onTemplatePickerLanguageChange(val) {
 window.onTemplatePickerLanguageChange = onTemplatePickerLanguageChange;
 
 function renderTemplatePickerGrid(lang) {
-  const grid = document.getElementById('template-picker-grid');
-  if (!grid || typeof NoteTemplateManager === 'undefined') return;
+  if (typeof NoteTemplateManager === 'undefined') return;
 
   const activeLang = lang || document.getElementById('template-picker-lang-select')?.value || (typeof getWorkingLanguage === 'function' ? getWorkingLanguage() : 'en');
   const templates = NoteTemplateManager.getTemplates(activeLang);
@@ -1728,101 +1657,7 @@ function renderTemplatePickerGrid(lang) {
         closeModal('modal-template-picker');
       },
     });
-    return;
   }
-
-  grid.innerHTML = '';
-
-  templates.forEach(tpl => {
-    const card = document.createElement('div');
-    card.style.display = 'flex';
-    card.style.flexDirection = 'column';
-    card.style.gap = '6px';
-    card.style.padding = '12px 14px';
-    card.style.borderRadius = '8px';
-    card.style.background = 'var(--card-bg-alt)';
-    card.style.border = '1px solid var(--card-border)';
-    card.style.cursor = 'pointer';
-    card.style.transition = 'all 0.15s ease';
-
-    card.onmouseenter = () => {
-      card.style.borderColor = 'var(--accent)';
-      card.style.transform = 'translateY(-1px)';
-    };
-    card.onmouseleave = () => {
-      card.style.borderColor = 'var(--card-border)';
-      card.style.transform = 'none';
-    };
-
-    const top = document.createElement('div');
-    top.style.display = 'flex';
-    top.style.alignItems = 'center';
-    top.style.gap = '8px';
-
-    const icon = document.createElement('span');
-    icon.style.fontSize = '1.2rem';
-    icon.textContent = tpl.icon || '📝';
-
-    const name = document.createElement('span');
-    name.style.fontWeight = '600';
-    name.style.fontSize = '0.92rem';
-    name.style.color = 'var(--text)';
-    name.textContent = tpl.name;
-
-    top.appendChild(icon);
-    top.appendChild(name);
-
-    const desc = document.createElement('div');
-    desc.style.fontSize = '0.78rem';
-    desc.style.color = 'var(--text-muted)';
-    desc.style.lineHeight = '1.4';
-    desc.textContent = tpl.description;
-
-    card.appendChild(top);
-    card.appendChild(desc);
-
-    // Render Headers Preview
-    if (Array.isArray(tpl.headers) && tpl.headers.length > 0) {
-      const headersContainer = document.createElement('div');
-      headersContainer.style.display = 'flex';
-      headersContainer.style.flexWrap = 'wrap';
-      headersContainer.style.alignItems = 'center';
-      headersContainer.style.gap = '4px';
-      headersContainer.style.marginTop = '4px';
-
-      const label = document.createElement('span');
-      label.style.fontSize = '0.72rem';
-      label.style.fontWeight = '600';
-      label.style.color = 'var(--text-muted)';
-      label.style.marginRight = '2px';
-      label.textContent = (t('templates.headersPreview', { lang: activeLang }) || 'Headers') + ':';
-      headersContainer.appendChild(label);
-
-      tpl.headers.forEach(h => {
-        const pill = document.createElement('span');
-        pill.className = 'template-header-pill';
-        pill.style.fontSize = '0.72rem';
-        pill.style.padding = '1px 6px';
-        pill.style.borderRadius = '4px';
-        pill.style.background = 'var(--card-bg)';
-        pill.style.border = '1px solid var(--card-border)';
-        pill.style.color = 'var(--text)';
-        pill.textContent = h;
-        headersContainer.appendChild(pill);
-      });
-
-      card.appendChild(headersContainer);
-    }
-
-    card.onclick = () => {
-      const mergeCheckbox = document.getElementById('template-picker-merge-checkbox');
-      const shouldMerge = mergeCheckbox ? mergeCheckbox.checked : false;
-      applyTemplateToCurrentNote(tpl.id, activeLang, { merge: shouldMerge });
-      closeModal('modal-template-picker');
-    };
-
-    grid.appendChild(card);
-  });
 }
 
 function applyTemplateToCurrentNote(templateId, lang, options = {}) {
@@ -1871,11 +1706,10 @@ async function openNoteHistoryModal() {
 window.openNoteHistoryModal = openNoteHistoryModal;
 
 async function renderNoteHistoryList() {
-  const container = document.getElementById('note-history-list');
-  const emptyHint = document.getElementById('note-history-empty-hint');
-  if (!container || !currentNote || !currentNote.path) return;
+  if (!currentNote || !currentNote.path) return;
 
   const snapshots = await StorageAPI.listSnapshots(currentNote.path);
+  const emptyHint = document.getElementById('note-history-empty-hint');
 
   const modalsBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorModalsBridge : null;
   if (modalsBridge && typeof modalsBridge.syncNoteHistory === 'function') {
@@ -1905,72 +1739,7 @@ async function renderNoteHistoryList() {
         await restoreSnapshotFromUI(snapshotId);
       },
     });
-    return;
   }
-
-  container.innerHTML = '';
-
-  if (!snapshots || snapshots.length === 0) {
-    if (emptyHint) emptyHint.style.display = 'block';
-    return;
-  }
-  if (emptyHint) emptyHint.style.display = 'none';
-
-  snapshots.forEach(snap => {
-    const card = document.createElement('div');
-    card.style.display = 'flex';
-    card.style.justifyContent = 'space-between';
-    card.style.alignItems = 'center';
-    card.style.padding = '8px 12px';
-    card.style.borderRadius = '6px';
-    card.style.background = 'var(--card-bg-alt)';
-    card.style.border = '1px solid var(--card-border)';
-
-    const info = document.createElement('div');
-    info.style.display = 'flex';
-    info.style.flexDirection = 'column';
-    info.style.gap = '2px';
-
-    const title = document.createElement('span');
-    title.style.fontWeight = '600';
-    title.style.fontSize = '0.88rem';
-    title.style.color = 'var(--text)';
-    const dateStr = snap.timestamp ? new Date(snap.timestamp).toLocaleString() : snap.dateStr;
-    let localizedReason = snap.reason || 'snapshot';
-    if (snap.reason === 'conflict-declined-remote') {
-      localizedReason = (typeof t === 'function' ? t('sync.historyDeclinedRemote') : null) || 'Conflict: Declined Remote';
-    } else if (snap.reason === 'conflict-declined-local') {
-      localizedReason = (typeof t === 'function' ? t('sync.historyDeclinedLocal') : null) || 'Conflict: Declined Local';
-    } else if (snap.reason === 'save-error' || snap.reason === 'save-failed') {
-      localizedReason = (typeof t === 'function' ? t('history.reasonSaveError') : null) || 'Automatic backup (Save failed)';
-    }
-    title.textContent = `${dateStr} (${localizedReason})`;
-
-    const meta = document.createElement('span');
-    meta.style.fontSize = '0.75rem';
-    meta.style.color = 'var(--text-muted)';
-    meta.textContent = `${snap.size || 0} bytes • ID: ${snap.id}`;
-
-    info.appendChild(title);
-    info.appendChild(meta);
-
-    const actions = document.createElement('div');
-    actions.style.display = 'flex';
-    actions.style.gap = '6px';
-
-    const restoreBtn = document.createElement('button');
-    restoreBtn.className = 'btn btn-secondary btn-sm';
-    restoreBtn.textContent = t('history.rollbackBtn') || 'Restore Version';
-    restoreBtn.title = t('history.rollbackTooltip') || 'Roll back note to this revision';
-    restoreBtn.onclick = async () => {
-      await restoreSnapshotFromUI(snap.id);
-    };
-
-    actions.appendChild(restoreBtn);
-    card.appendChild(info);
-    card.appendChild(actions);
-    container.appendChild(card);
-  });
 }
 window.renderNoteHistoryList = renderNoteHistoryList;
 
@@ -2653,194 +2422,9 @@ function populateWorkstreamEditor(note = currentNote) {
         }
       },
     });
-    return;
   }
-
-  container.innerHTML = '';
-
-  const chipWrapper = document.createElement('div');
-  chipWrapper.className = 'workstream-chip-wrap';
-  chipWrapper.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;position:relative;';
-
-  if (workstreamDetails.length > 0) {
-    workstreamDetails.forEach(wsDetail => {
-      const ws = wsDetail.name;
-      const isAuto = !!wsDetail.isSelectionGroupMatch;
-      const chip = document.createElement('span');
-      chip.className = `workstream-chip active-workstream-chip ${isAuto ? 'workstream-chip-auto' : 'workstream-chip-manual'}`;
-
-      let tooltipText = '';
-      if (isAuto && wsDetail.matchedRule) {
-        const ruleSummary = typeof formatSelectionGroupForTooltip === 'function'
-          ? formatSelectionGroupForTooltip(wsDetail.matchedRule)
-          : (typeof formatTagGroupSummary === 'function' ? formatTagGroupSummary(wsDetail.matchedRule) : '');
-        const template = (typeof t === 'function' && t('editor.workstreamMatchedSelectionGroup'))
-          || 'Matched by selection group: {group} (change tags to modify)';
-        tooltipText = template.replace('{group}', ruleSummary || ws);
-      } else if (isAuto) {
-        tooltipText = (typeof t === 'function' && t('editor.workstreamDetectedTooltip'))
-          || 'Workstream hit by tag selection';
-      } else {
-        tooltipText = (typeof t === 'function' && t('editor.workstreamManualTooltip'))
-          || 'Manually assigned workstream (click ✕ to remove)';
-      }
-
-      chip.title = tooltipText;
-      chip.innerHTML = `<span>${escH(ws)}</span>`;
-      chip.onclick = (e) => {
-        e.stopPropagation();
-        toggleWorkstreamDropdown(chipWrapper, activeWorkstreamNames);
-      };
-
-      // Only manually assigned workstreams can be directly removed via ✕ button
-      if (!isAuto) {
-        const clearBtn = document.createElement('button');
-        clearBtn.type = 'button';
-        clearBtn.className = 'workstream-chip-clear-btn';
-        clearBtn.title = (typeof t === 'function' && t('editor.clearWorkstreamTooltip')) || `Remove ${ws} from note`;
-        clearBtn.innerHTML = '✕';
-        clearBtn.onclick = async (e) => {
-          e.stopPropagation();
-          await removeWorkstreamFromNote(ws);
-        };
-        chip.appendChild(clearBtn);
-      }
-
-      chipWrapper.appendChild(chip);
-    });
-
-    const addBtn = document.createElement('button');
-    addBtn.type = 'button';
-    addBtn.className = 'workstream-add-btn';
-    addBtn.title = (typeof t === 'function' && t('editor.addWorkstreamTooltip')) || 'Add or select workstreams';
-    addBtn.innerHTML = `<span style="font-size:0.85rem;font-weight:700;">+</span> <span style="font-size:0.65rem;opacity:0.6;">▾</span>`;
-    addBtn.onclick = (e) => {
-      e.stopPropagation();
-      toggleWorkstreamDropdown(chipWrapper, activeWorkstreamNames);
-    };
-    chipWrapper.appendChild(addBtn);
-  } else {
-    const emptyChip = document.createElement('span');
-    emptyChip.className = 'workstream-chip workstream-chip-empty';
-    emptyChip.title = (typeof t === 'function' && t('editor.addWorkstreamTooltip')) || 'Assign this note to a workstream';
-    emptyChip.innerHTML = `<span>${escH((typeof t === 'function' && t('editor.noWorkstream')) || 'None')}</span> <span style="font-size:0.65rem;opacity:0.6;">▾</span>`;
-    emptyChip.onclick = (e) => {
-      e.stopPropagation();
-      toggleWorkstreamDropdown(chipWrapper, []);
-    };
-    chipWrapper.appendChild(emptyChip);
-  }
-
-  container.appendChild(chipWrapper);
 }
 window.populateWorkstreamEditor = populateWorkstreamEditor;
-
-function toggleWorkstreamDropdown(wrapper, activeWorkstreams = []) {
-  const existing = wrapper.querySelector('.workstream-dropdown-menu');
-  if (existing) {
-    existing.remove();
-    return;
-  }
-  document.querySelectorAll('.workstream-dropdown-menu').forEach(m => m.remove());
-
-  const menu = document.createElement('div');
-  menu.className = 'workstream-dropdown-menu';
-
-  const activeList = Array.isArray(activeWorkstreams)
-    ? activeWorkstreams
-    : (activeWorkstreams ? [activeWorkstreams] : []);
-
-  const workstreams = (typeof getKnownWorkstreamsList === 'function' ? getKnownWorkstreamsList() : []);
-
-  // None option (clears all workstreams)
-  const noneItem = document.createElement('button');
-  noneItem.type = 'button';
-  const isNone = activeList.length === 0;
-  noneItem.className = 'workstream-dropdown-item' + (isNone ? ' active' : '');
-  noneItem.title = t('editor.clearWorkstreamTooltip') || 'Remove all workstreams from note';
-  noneItem.innerHTML = `<span>${escH(t('editor.noWorkstream') || 'None')}</span>${isNone ? '<span>✓</span>' : ''}`;
-  noneItem.onclick = async (e) => {
-    e.stopPropagation();
-    menu.remove();
-    const details = (typeof detectWorkstreamDetailsForNote === 'function')
-      ? detectWorkstreamDetailsForNote(currentNote)
-      : [];
-    const autoMatched = details.filter(d => d.isSelectionGroupMatch);
-    if (autoMatched.length > 0 && typeof toast === 'function') {
-      toast(t('editor.workstreamAutoMatchedCannotRemoveToast') || 'This workstream is matched by note tags. Change the note tags to remove it.');
-    }
-    await assignNoteToWorkstream('');
-  };
-  menu.appendChild(noneItem);
-
-  if (workstreams.length > 0) {
-    workstreams.forEach(ws => {
-      const item = document.createElement('button');
-      item.type = 'button';
-      const isActive = activeList.some(w => w.toLowerCase() === ws.toLowerCase());
-      item.className = 'workstream-dropdown-item' + (isActive ? ' active' : '');
-      item.title = isActive
-        ? (t('editor.clearWorkstreamTooltip') || `Remove ${ws}`)
-        : (t('editor.addWorkstreamTooltip') || `Add ${ws}`);
-      item.innerHTML = `<span>${escH(ws)}</span>${isActive ? '<span>✓</span>' : ''}`;
-      item.onclick = async (e) => {
-        e.stopPropagation();
-        menu.remove();
-        if (isActive) {
-          const details = (typeof detectWorkstreamDetailsForNote === 'function')
-            ? detectWorkstreamDetailsForNote(currentNote)
-            : [];
-          const currentDetail = details.find(d => d.name.toLowerCase() === ws.toLowerCase());
-          if (currentDetail?.isSelectionGroupMatch) {
-            if (typeof toast === 'function') {
-              toast(t('editor.workstreamAutoMatchedCannotRemoveToast') || 'This workstream is matched by note tags. Change the note tags to remove it.');
-            }
-          } else {
-            await removeWorkstreamFromNote(ws);
-          }
-        } else {
-          await assignNoteToWorkstream(ws);
-        }
-      };
-      menu.appendChild(item);
-    });
-  } else {
-    const emptyNotice = document.createElement('div');
-    emptyNotice.className = 'workstream-dropdown-empty';
-    emptyNotice.style.cssText = 'padding:6px 10px;font-size:0.8rem;color:var(--text-muted);font-style:italic;';
-    emptyNotice.textContent = t('editor.noKnownWorkstreams') || 'No workstreams defined yet';
-    menu.appendChild(emptyNotice);
-  }
-
-  // Divider + Create New Workstream action
-  const divider = document.createElement('div');
-  divider.className = 'workstream-dropdown-divider';
-  menu.appendChild(divider);
-
-  const createItem = document.createElement('button');
-  createItem.type = 'button';
-  createItem.className = 'workstream-dropdown-item workstream-dropdown-create-btn';
-  createItem.title = t('workstream.createTooltip') || 'Create new workstream memory dossier';
-  createItem.innerHTML = `<span>+ ${escH(t('editor.createWorkstreamAction') || 'Create new workstream...')}</span>`;
-  createItem.onclick = (e) => {
-    e.stopPropagation();
-    menu.remove();
-    if (typeof openCreateWorkstreamModal === 'function') {
-      openCreateWorkstreamModal();
-    }
-  };
-  menu.appendChild(createItem);
-
-  wrapper.appendChild(menu);
-
-  const closeHandler = (e) => {
-    if (!wrapper.contains(e.target)) {
-      menu.remove();
-      document.removeEventListener('click', closeHandler);
-    }
-  };
-  setTimeout(() => document.addEventListener('click', closeHandler), 10);
-}
 
 // Remove workstream from note
 async function removeWorkstreamFromNote(wsName) {
@@ -3032,194 +2616,7 @@ function _renderPlannerBlocksForNote(noteId) {
       },
     });
     _updateMetaTitlePreview();
-    return;
   }
-
-  // Render Main Block (in Row 2 right of Date)
-  if (mainBlockContainer) {
-    if (!plannerReady) {
-      mainBlockContainer.innerHTML = `<span class="opb-loading">${escH(t('editor.loadingPlannedBlocks'))}<span class="opb-loading-dots" aria-hidden="true"></span></span>`;
-    } else if (mainBlock) {
-      const isSeries = !!mainBlock.recurrenceId;
-      const seriesBadge = isSeries
-        ? `<span class="main-block-series-badge">${escH(t('editor.seriesBadge') || 'Series')}</span>`
-        : '';
-      const blockTitle = (mainBlock.title || '').trim() ? ` ${escH(mainBlock.title)}` : '';
-      mainBlockContainer.innerHTML = `
-        <span class="main-block-chip" onclick="openMainBlockModal('${escA(mainBlock.id)}', ${isSeries})" title="${escA(t('editor.editPlannedBlockTooltip') || 'Edit planned block')}">
-          <span>${escH(mainBlock.startTime || '')}–${escH(mainBlock.endTime || '')}${blockTitle}</span>
-          ${seriesBadge}
-        </span>
-      `;
-    } else {
-      mainBlockContainer.innerHTML = `<span class="main-block-none">${escH(t('editor.noMainBlock') || 'No main block')}</span>`;
-    }
-  }
-
-  // Render Associated Blocks (in Row 6 below)
-  if (bar && row) {
-    const displayAssociated = plannerReady ? _buildPlannerBlockDisplayItems(associatedEvents, currentNote?.date || '') : [];
-    if (!plannerReady) {
-      bar.innerHTML = `<div class="opb-chips"><span class="opb-loading">${escH(t('editor.loadingPlannedBlocks'))}<span class="opb-loading-dots" aria-hidden="true"></span></span></div>`;
-      row.style.display = 'flex';
-    } else if (displayAssociated.length > 0) {
-      const chipsHTML = displayAssociated.map(item => {
-        const ev = item.primary;
-        const isSeries = !!ev.recurrenceId || item.kind === 'series';
-        const seriesBadge = isSeries
-          ? `<em class="opb-series-badge">${escH(t('planner.seriesInstanceLabel') || 'Instance of series')}</em>`
-          : '';
-        const seriesTitle = isSeries
-          ? ` title="${escA(t('planner.seriesInstanceTooltip') || 'This block is one instance in a recurring series')}"`
-          : '';
-        const seriesSuffix = isSeries ? ` (${escH(t('planner.seriesInstanceShort') || 'series instance')})` : '';
-        return `
-        <span class="opb-chip opb-chip-${ev.type}${isSeries ? ' opb-chip-series' : ''}"${seriesTitle}>
-          ${escH(ev.date)} ${ev.startTime}–${ev.endTime}${seriesSuffix}
-          ${ev.type === 'prep' ? '<em class="opb-chip-note"> (prep)</em>' : ''}${seriesBadge}
-          <button class="opb-chip-btn" onclick="event.stopPropagation(); editPlannerEvent('${ev.id}')" title="${escA(t('editor.editPlannedBlockTooltip'))}">✏️</button>
-          <button class="opb-chip-btn" onclick="switchTab('planner')" title="${escA(t('editor.jumpToPlannerTooltip'))}">↗️</button>
-          <button class="opb-chip-btn unlink" onclick="event.stopPropagation(); unlinkPlannerBlockFromNote('${ev.id}')" title="${escA(t('editor.unlinkBlockTooltip'))}">✕</button>
-        </span>
-      `;
-      }).join('');
-      bar.innerHTML = `
-        <div class="opb-chips" style="display:flex; flex-wrap:wrap; gap:0.4rem; align-items:center;">
-          ${chipsHTML}
-        </div>
-        <button class="opb-add-btn" onclick="event.stopPropagation(); scheduleBlockForCurrentNote()" title="${escA(t('editor.scheduleBlockTooltip'))}">${escH(t('editor.scheduleBlockLabel'))}</button>
-      `;
-      row.style.display = 'flex';
-    } else {
-      // Hide associated blocks row if there are none
-      bar.innerHTML = '';
-      row.style.display = 'none';
-    }
-  }
-
-  // Update metadata preview
-  _updateMetaTitlePreview();
-}
-
-function _renderInspectorBlocAssociatedNotesSection(container) {
-  if (!container || !currentNote?.id) return;
-
-  const section = document.createElement('div');
-  section.className = 'inspector-bloc-assoc-section';
-
-  const title = document.createElement('div');
-  title.className = 'overlay-backlinks-label inspector-bloc-assoc-title';
-  title.textContent = t('editor.inspectorBlocAssociationsTitle') || 'Bloc Associated Notes';
-  section.appendChild(title);
-
-  if (!Array.isArray(plannerEvents) || (typeof plannerLoadState !== 'undefined' && (plannerLoadState === 'loading' || plannerLoadState === 'idle'))) {
-    const loading = document.createElement('p');
-    loading.className = 'inspector-bloc-assoc-loading';
-    loading.textContent = t('editor.loadingPlannedBlocks') || 'Loading planned blocks...';
-    section.appendChild(loading);
-    container.appendChild(section);
-    return;
-  }
-
-  const primaryEvents = plannerEvents
-    .filter(ev => ev && String(ev.noteId || '').trim() === String(currentNote.id || '').trim())
-    .sort((a, b) => {
-      const d = String(a.date || '').localeCompare(String(b.date || ''));
-      if (d !== 0) return d;
-      return String(a.startTime || '').localeCompare(String(b.startTime || ''));
-    });
-
-  if (!primaryEvents.length) {
-    const empty = document.createElement('p');
-    empty.className = 'inspector-bloc-assoc-empty';
-    empty.textContent = t('editor.inspectorBlocAssociationsNone') || 'This note is not a primary bloc note in planner.';
-    section.appendChild(empty);
-    container.appendChild(section);
-    return;
-  }
-
-  primaryEvents.forEach(ev => {
-    const row = document.createElement('div');
-    row.className = 'inspector-bloc-assoc-card';
-
-    const header = document.createElement('div');
-    header.className = 'inspector-bloc-assoc-header';
-    const headerLeft = document.createElement('span');
-    headerLeft.className = 'inspector-bloc-assoc-meta';
-    const typeLabel = t(`planner.${String(ev.type || '').toLowerCase()}`) || String(ev.type || 'bloc');
-    headerLeft.textContent = `${ev.date || ''} ${ev.startTime || ''}-${ev.endTime || ''} · ${typeLabel}`;
-    header.appendChild(headerLeft);
-    row.appendChild(header);
-
-    const assocIds = (typeof getPlannerEventLinkedNoteIds === 'function')
-      ? getPlannerEventLinkedNoteIds(ev, { includePrimary: false }).filter(id => String(id || '').trim() !== String(currentNote.id || '').trim())
-      : [];
-
-    if (assocIds.length > 0) {
-      const list = document.createElement('div');
-      list.className = 'inspector-bloc-assoc-list';
-      assocIds.forEach(assocId => {
-        const noteMeta = manifest.find(n => String(n?.id || '').trim() === String(assocId || '').trim());
-        const chip = document.createElement('div');
-        chip.className = 'inspector-bloc-assoc-chip';
-
-        const openBtn = document.createElement('button');
-        openBtn.className = 'btn inspector-bloc-assoc-open';
-        openBtn.textContent = noteMeta?.title || assocId;
-        openBtn.title = t('editor.inspectorOpenAssociatedNoteTooltip') || 'Open associated note';
-        openBtn.addEventListener('click', () => {
-          if (noteMeta?.path) openNestedNote(noteMeta.path);
-        });
-
-        const removeBtn = document.createElement('button');
-        removeBtn.className = 'btn inspector-bloc-assoc-remove';
-        removeBtn.textContent = '✕';
-        removeBtn.title = t('editor.inspectorRemoveAssociationTooltip') || 'Remove association';
-        removeBtn.addEventListener('click', async (evt) => {
-          evt.preventDefault();
-          if (typeof setPlannerEventAssociatedNote !== 'function') return;
-          await setPlannerEventAssociatedNote(ev.id, assocId, false);
-          if (typeof _renderPlannerBlocksForNote === 'function') _renderPlannerBlocksForNote(currentNote.id);
-          await renderInspectorPanel();
-        });
-
-        chip.appendChild(openBtn);
-        chip.appendChild(removeBtn);
-        list.appendChild(chip);
-      });
-      row.appendChild(list);
-    }
-
-    const addBtn = document.createElement('button');
-    addBtn.className = 'btn inspector-bloc-assoc-add-btn';
-    addBtn.style.width = '100%';
-    addBtn.style.marginTop = '0.5rem';
-    addBtn.textContent = t('editor.inspectorAssociateNote') || '+ Associate note';
-    addBtn.title = t('editor.inspectorAddAssociationTooltip') || 'Associate another note with this bloc';
-    addBtn.addEventListener('click', (evt) => {
-      evt.preventDefault();
-      const currentAssociated = (typeof getPlannerEventLinkedNoteIds === 'function')
-        ? getPlannerEventLinkedNoteIds(ev, { includePrimary: false })
-        : [];
-      openLinkNotePicker(addBtn, {
-        activeNoteId: currentNote.id,
-        excludeNoteIds: [currentNote.id, ...currentAssociated],
-        placeholder: t('editor.inspectorAssocPickerPlaceholder') || 'Search note to associate...',
-        emptyText: t('editor.inspectorAssocPickerEmpty') || 'No note available to associate.',
-        onSelect: async (noteMeta) => {
-          if (typeof setPlannerEventAssociatedNote !== 'function') return;
-          await setPlannerEventAssociatedNote(ev.id, noteMeta.id, true);
-          if (typeof _renderPlannerBlocksForNote === 'function') _renderPlannerBlocksForNote(currentNote.id);
-          await renderInspectorPanel();
-        }
-      });
-    });
-    row.appendChild(addBtn);
-
-    section.appendChild(row);
-  });
-
-  container.appendChild(section);
 }
 
 async function unlinkPlannerBlockFromNote(eventId) {
@@ -3338,17 +2735,16 @@ async function openNoteOverlayInEditMode(path) {
 }
 
 // ═══ Todo Link Picker ═══
-let _linkTodoPicker = null;
 let _savedTodoRange = null;
 let _savedTodoText = '';
 
 function showLinkTodoPicker(event) {
   const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
-  if (_linkTodoPicker || (overlaysBridge && overlaysBridge.isTodoLinkPickerOpen?.())) {
+  if (overlaysBridge && overlaysBridge.isTodoLinkPickerOpen?.()) {
     closeLinkTodoPicker();
     return; // second click toggles closed
   }
-  
+
   const selection = window.getSelection();
   if (selection && selection.rangeCount > 0) {
     _savedTodoRange = selection.getRangeAt(0).cloneRange();
@@ -3385,114 +2781,14 @@ function showLinkTodoPicker(event) {
       onSelectTodo: (rawTodo) => insertLinkedTodo(rawTodo),
       onClose: () => closeLinkTodoPicker(),
     });
-    return;
   }
-
-  const picker = document.createElement('div');
-  picker.className = 'todo-link-picker';
-  picker.style.top  = (rect.bottom + 4) + 'px';
-  picker.style.left = rect.left + 'px';
-
-  const filterDiv = document.createElement('div');
-  filterDiv.className = 'todo-link-picker-filter';
-  const inp = document.createElement('input');
-  inp.type = 'search';
-  inp.placeholder = t('common.searchTodosPlaceholder');
-  inp.title = t('common.filterTodoList');
-
-  // Include done toggle
-  const includeWrap = document.createElement('label');
-  includeWrap.className = 'todo-link-picker-include';
-  includeWrap.style.display = 'inline-flex';
-  includeWrap.style.alignItems = 'center';
-  includeWrap.style.gap = '6px';
-  const chk = document.createElement('input');
-  chk.type = 'checkbox';
-  chk.id = 'todo-link-include-done';
-  const chkLabel = document.createElement('span');
-  chkLabel.textContent = t('todo.includeDone');
-  includeWrap.appendChild(chk);
-  includeWrap.appendChild(chkLabel);
-  chk.addEventListener('change', () => render(inp.value.trim()));
-
-  filterDiv.appendChild(inp);
-  filterDiv.appendChild(includeWrap);
-  picker.appendChild(filterDiv);
-
-  const list = document.createElement('div');
-  list.className = 'todo-link-picker-list';
-  picker.appendChild(list);
-
-  function render(filter) {
-    list.innerHTML = '';
-    const fl = (filter || '').toLowerCase();
-    const prioOrder = { High: 0, Medium: 1, Low: 2 };
-    const includeDone = !!document.getElementById('todo-link-include-done')?.checked;
-    const todos = (todosManifest || [])
-      .filter(t => includeDone || t.priority !== 'Done')
-      .filter(t => !fl || (t.title || '').toLowerCase().includes(fl))
-      .sort((a, b) => {
-        const aWip = isTodoWip(a) ? 0 : 1;
-        const bWip = isTodoWip(b) ? 0 : 1;
-        if (aWip !== bWip) return aWip - bWip;
-        return (prioOrder[a.priority] ?? 99) - (prioOrder[b.priority] ?? 99);
-      });
-
-    if (!todos.length) {
-      const em = document.createElement('div');
-      em.className = 'todo-link-picker-empty';
-      em.textContent = fl ? t('common.noMatchingTodos') : t('common.noActiveTodosYet');
-      list.appendChild(em);
-      return;
-    }
-    todos.forEach(todo => {
-      const item = document.createElement('div');
-      item.className = 'todo-link-picker-item';
-      item.title = t('common.clickToLinkTodo', { title: todo.title || t('common.untitled') });
-      const priority = getTodoEffectivePriority(todo);
-      const hasWip = isTodoWip(todo);
-      const q = typeof getTodoQuadrant === 'function' ? getTodoQuadrant(todo) : priority;
-      const badge = document.createElement('span');
-      badge.className = `note-todo-badge p-${(hasWip ? 'wip' : priority || 'medium').toLowerCase()}`;
-      badge.textContent = hasWip ? t('todo.wip') : q;
-      const text = document.createElement('span');
-      text.className = 'todo-link-picker-item-text';
-      text.textContent = (todo.title || t('common.untitled')).slice(0, 90);
-      item.appendChild(badge);
-      item.appendChild(text);
-      item.addEventListener('mousedown', e => {
-        e.preventDefault();
-        insertLinkedTodo(todo);
-        closeLinkTodoPicker();
-      });
-      list.appendChild(item);
-    });
-  }
-
-  render('');
-  inp.addEventListener('input', () => render(inp.value.trim()));
-
-  document.body.appendChild(picker);
-  _linkTodoPicker = picker;
-  requestAnimationFrame(() => inp.focus());
-  setTimeout(() => document.addEventListener('click', _dismissLinkPicker), 0);
-  document.addEventListener('keydown', _escLinkPicker);
 }
 
-function _dismissLinkPicker(e) {
-  if (_linkTodoPicker && !_linkTodoPicker.contains(e.target)) closeLinkTodoPicker();
-}
-function _escLinkPicker(e) {
-  if (e.key === 'Escape') closeLinkTodoPicker();
-}
 function closeLinkTodoPicker() {
   const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
   if (overlaysBridge && typeof overlaysBridge.closeTodoLinkPicker === 'function') {
     overlaysBridge.closeTodoLinkPicker();
   }
-  if (_linkTodoPicker) { _linkTodoPicker.remove(); _linkTodoPicker = null; }
-  document.removeEventListener('click', _dismissLinkPicker);
-  document.removeEventListener('keydown', _escLinkPicker);
 }
 
 async function insertLinkedTodo(todo) {
@@ -3712,88 +3008,10 @@ function showNoteCloseProgressDialog(message) {
     return controller;
   }
 
-  const existing = document.getElementById('note-close-progress-overlay');
-  if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
-
-  const overlay = document.createElement('div');
-  overlay.id = 'note-close-progress-overlay';
-  overlay.className = 'dialog-overlay planner-progress-overlay';
-  overlay.style.zIndex = '100010';
-
-  const box = document.createElement('div');
-  box.className = 'dialog-box planner-progress-dialog';
-
-  const title = document.createElement('div');
-  title.className = 'planner-progress-title';
-  title.textContent = t('editor.closingNoteTitle') || 'Closing note';
-
-  const body = document.createElement('div');
-  body.className = 'planner-progress-message';
-  body.textContent = message || (t('editor.closingNoteMessage') || 'Please wait while the note is being closed...');
-
-  const spinner = document.createElement('div');
-  spinner.className = 'planner-progress-spinner';
-  spinner.setAttribute('aria-hidden', 'true');
-
-  // Progress bar container and fill
-  const barContainer = document.createElement('div');
-  barContainer.className = 'planner-progress-bar-container';
-  barContainer.style.width = '100%';
-  barContainer.style.height = '6px';
-  barContainer.style.background = 'var(--card-border)';
-  barContainer.style.borderRadius = '3px';
-  barContainer.style.overflow = 'hidden';
-  barContainer.style.marginTop = '0.5rem';
-
-  const barFill = document.createElement('div');
-  barFill.className = 'planner-progress-bar-fill';
-  barFill.style.width = '0%';
-  barFill.style.height = '100%';
-  barFill.style.background = 'var(--accent)';
-  barFill.style.transition = 'width 0.3s ease';
-
-  barContainer.appendChild(barFill);
-
-  box.appendChild(spinner);
-  box.appendChild(title);
-  box.appendChild(body);
-  box.appendChild(barContainer);
-  overlay.appendChild(box);
-  document.body.appendChild(overlay);
-
-  let isClosed = false;
-  const watchdogTimer = setTimeout(() => {
-    if (!isClosed) {
-      console.warn('[showNoteCloseProgressDialog] Watchdog timer fired: auto-dismissing note close progress');
-      controller.close();
-    }
-  }, 8000);
-
-  const controller = Object.assign(
-    () => controller.close(),
-    {
-      update(nextMessage, percentage) {
-        if (body) body.textContent = nextMessage || body.textContent;
-        if (barFill && percentage !== undefined) {
-          barFill.style.width = percentage + '%';
-          if (typeof percentage === 'number' && typeof window !== 'undefined' && window.AppBridge?.setProgressBar) {
-            try { window.AppBridge.setProgressBar(Math.min(1, Math.max(0, percentage / 100))); } catch (e) {}
-          }
-        }
-      },
-      close() {
-        if (isClosed) return;
-        isClosed = true;
-        clearTimeout(watchdogTimer);
-        if (typeof window !== 'undefined' && window.AppBridge?.setProgressBar) {
-          try { window.AppBridge.setProgressBar(-1); } catch (e) {}
-        }
-        if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
-      }
-    }
-  );
-
-  return controller;
+  const noop = () => {};
+  noop.update = () => {};
+  noop.close = noop;
+  return noop;
 }
 
 async function closeNoteOverlay(forceCloseAll = false) {
@@ -4827,6 +4045,10 @@ function overlayBackdropClick(e) {
     requestCloseNoteOverlay({ forceCloseAll: true });
   }
   _overlayPanelMouseDown = false;
+}
+
+if (typeof window !== 'undefined') {
+  window.overlayBackdropClick = overlayBackdropClick;
 }
 
 function syncPreview() {}
@@ -10162,7 +9384,6 @@ if (typeof window !== 'undefined') {
 }
 
 window.openNote = openNoteOverlay;
-window._realCloseNoteOverlay = closeNoteOverlay;
 window.openMathFormulaEditor = openMathFormulaEditor;
 
 // ═══ Window-Level Drag & Drop Navigation Safety ═══

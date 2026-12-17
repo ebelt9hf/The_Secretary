@@ -1,6 +1,6 @@
-import React, { useEffect, useLayoutEffect } from 'react';
-import { PortalSlot } from './PortalSlot';
+import React, { useCallback, useEffect, useLayoutEffect } from 'react';
 import { useI18n } from '../bridge/useI18n';
+import { initHiddenDisplay } from './ui/imperativeRefs';
 import {
   syncBreadcrumbBarStore,
   syncScrollHudStore,
@@ -82,12 +82,10 @@ const CHEVRON_DOWN_SVG = (
 );
 
 /**
- * React Notes chrome UI portaling into #notes-workstream-bar-inner,
- * #notes-breadcrumb-bar, and #notes-scroll-hud.
+ * Registers `window.__secretaryNotesChromeBridge` and runs initial hydration effects.
  */
-export function NotesChrome(): React.ReactElement {
-  const { workstreamBar, breadcrumbBar, scrollHud } = useNotesChromeState();
-  const { t } = useI18n();
+export function NotesChromeBridgeHost(): null {
+  const { scrollHud } = useNotesChromeState();
 
   useLayoutEffect(() => {
     window.__secretaryNotesChromeBridge = {
@@ -116,8 +114,83 @@ export function NotesChrome(): React.ReactElement {
     hud.classList.toggle('visible', scrollHud.visible);
   }, [scrollHud]);
 
-  const breadcrumbTooltip = t('notes.breadcrumbTooltip', 'Select group or section');
+  return null;
+}
+
+/**
+ * Workstream Filter Bar rendered inside `.topbar` below `#topbar-sub-row`.
+ */
+export function NotesWorkstreamBar(): React.ReactElement {
+  const { workstreamBar } = useNotesChromeState();
+  const { t } = useI18n();
   const isAllWsActive = !workstreamBar.activeWorkstream;
+
+  return (
+    <div id="notes-workstream-bar" className="notes-workstream-bar" ref={initHiddenDisplay}>
+      <div id="notes-workstream-bar-inner" className="notes-workstream-bar-inner">
+        <span className="notes-ws-bar-label" data-react-notes-ws-bar="true">
+          {WORKSTREAM_SVG} <span>{t('notes.workstreamsBarTitle', 'Workstreams')}:</span>
+        </span>
+        <button
+          type="button"
+          className={`notes-ws-chip${isAllWsActive ? ' active' : ''}`}
+          onClick={() => void window.clearFilter?.()}
+          title={t('notes.filterAllWorkstreams', 'All Workstreams')}
+        >
+          <span>{t('board.all', 'All')}</span>
+        </button>
+        {workstreamBar.workstreams.map((ws) => {
+          const isActive = workstreamBar.activeWorkstream === ws;
+          return (
+            <button
+              key={ws}
+              type="button"
+              className={`notes-ws-chip${isActive ? ' active' : ''}`}
+              onClick={() => void window.setFilter?.('workstream', ws)}
+              title={t('board.filterLane', 'Filter by {value}', { value: ws })}
+            >
+              {WORKSTREAM_SVG}
+              <span>{ws}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Notes Breadcrumb Bar and Timeline Scroll HUD rendered inside `#app-main`.
+ */
+export function NotesMainChrome(): React.ReactElement {
+  const { breadcrumbBar, scrollHud } = useNotesChromeState();
+  const { t } = useI18n();
+
+  const initBreadcrumbHost = useCallback((el: HTMLDivElement | null) => {
+    if (!el || el.dataset.reactBreadcrumbHostInit) return;
+    el.dataset.reactBreadcrumbHostInit = '1';
+    el.style.display = 'none';
+    el.style.margin = '0.5rem 1rem 0.75rem';
+    el.style.padding = '0.55rem 1rem';
+    el.style.background = 'color-mix(in srgb, var(--card-bg) 96%, transparent)';
+    el.style.backdropFilter = 'blur(12px)';
+    (el.style as CSSStyleDeclaration & { webkitBackdropFilter?: string }).webkitBackdropFilter = 'blur(12px)';
+    el.style.border = '1px solid var(--border-color)';
+    el.style.borderRadius = 'var(--radius-md, 8px)';
+    el.style.boxShadow = 'var(--shadow-sm)';
+    el.style.fontSize = '0.82rem';
+    el.style.fontWeight = '600';
+    el.style.color = 'var(--text-muted)';
+  }, []);
+
+  const initScrollHudHost = useCallback((el: HTMLDivElement | null) => {
+    if (!el || el.dataset.reactScrollHudHostInit) return;
+    el.dataset.reactScrollHudHostInit = '1';
+    el.className = 'notes-scroll-hud';
+    el.style.display = 'none';
+  }, []);
+
+  const breadcrumbTooltip = t('notes.breadcrumbTooltip', 'Select group or section');
 
   const openDropdown = (
     e: React.MouseEvent<HTMLButtonElement>,
@@ -134,118 +207,90 @@ export function NotesChrome(): React.ReactElement {
 
   return (
     <>
-      <PortalSlot targetId="notes-workstream-bar-inner" clearOnMount>
-        <>
-          <span className="notes-ws-bar-label" data-react-notes-ws-bar="true">
-            {WORKSTREAM_SVG} <span>{t('notes.workstreamsBarTitle', 'Workstreams')}:</span>
+      <div id="notes-breadcrumb-bar" className="notes-breadcrumb-bar" ref={initBreadcrumbHost}>
+        <button
+          type="button"
+          className="breadcrumb-item"
+          data-react-notes-breadcrumb="true"
+          onClick={(e) => openDropdown(e, 'group')}
+          title={breadcrumbTooltip}
+        >
+          {FOLDER_SVG} <span>{t('notes.allGroups', 'All Groups')}</span>{' '}
+          <span style={{ fontSize: '0.7rem', opacity: 0.7, marginLeft: '2px' }}>
+            {CHEVRON_DOWN_SVG}
           </span>
-          <button
-            type="button"
-            className={`notes-ws-chip${isAllWsActive ? ' active' : ''}`}
-            onClick={() => void window.clearFilter?.()}
-            title={t('notes.filterAllWorkstreams', 'All Workstreams')}
-          >
-            <span>{t('board.all', 'All')}</span>
-          </button>
-          {workstreamBar.workstreams.map((ws) => {
-            const isActive = workstreamBar.activeWorkstream === ws;
-            return (
-              <button
-                key={ws}
-                type="button"
-                className={`notes-ws-chip${isActive ? ' active' : ''}`}
-                onClick={() => void window.setFilter?.('workstream', ws)}
-                title={t('board.filterLane', 'Filter by {value}', { value: ws })}
-              >
-                {WORKSTREAM_SVG}
-                <span>{ws}</span>
-              </button>
-            );
-          })}
-        </>
-      </PortalSlot>
+        </button>
 
-      <PortalSlot targetId="notes-breadcrumb-bar" clearOnMount>
-        <>
-          <button
-            type="button"
-            className="breadcrumb-item"
-            data-react-notes-breadcrumb="true"
-            onClick={(e) => openDropdown(e, 'group')}
-            title={breadcrumbTooltip}
-          >
-            {FOLDER_SVG} <span>{t('notes.allGroups', 'All Groups')}</span>{' '}
-            <span style={{ fontSize: '0.7rem', opacity: 0.7, marginLeft: '2px' }}>
-              {CHEVRON_DOWN_SVG}
-            </span>
-          </button>
+        {breadcrumbBar.activeGroup && (
+          <>
+            <span className="breadcrumb-sep">›</span>
+            <button
+              type="button"
+              className="breadcrumb-item active"
+              style={{
+                color: breadcrumbBar.groupColorText || undefined,
+                cursor: 'pointer',
+              }}
+              onClick={(e) => openDropdown(e, 'group')}
+              title={breadcrumbTooltip}
+            >
+              {breadcrumbBar.activeGroup}{' '}
+              <span style={{ fontSize: '0.7rem', opacity: 0.7, marginLeft: '2px' }}>
+                {CHEVRON_DOWN_SVG}
+              </span>
+            </button>
+          </>
+        )}
 
-          {breadcrumbBar.activeGroup && (
-            <>
-              <span className="breadcrumb-sep">›</span>
-              <button
-                type="button"
-                className="breadcrumb-item active"
-                style={{
-                  color: breadcrumbBar.groupColorText || undefined,
-                  cursor: 'pointer',
-                }}
-                onClick={(e) => openDropdown(e, 'group')}
-                title={breadcrumbTooltip}
-              >
-                {breadcrumbBar.activeGroup}{' '}
-                <span style={{ fontSize: '0.7rem', opacity: 0.7, marginLeft: '2px' }}>
-                  {CHEVRON_DOWN_SVG}
-                </span>
-              </button>
-            </>
+        {breadcrumbBar.activeFilterValue && (
+          <>
+            <span className="breadcrumb-sep">›</span>
+            <button
+              type="button"
+              className="breadcrumb-item active"
+              style={{ cursor: 'pointer' }}
+              onClick={(e) => openDropdown(e, 'tag')}
+              title={breadcrumbTooltip}
+            >
+              {breadcrumbBar.activeFilterValue}{' '}
+              <span style={{ fontSize: '0.7rem', opacity: 0.7, marginLeft: '2px' }}>
+                {CHEVRON_DOWN_SVG}
+              </span>
+            </button>
+          </>
+        )}
+
+        {breadcrumbBar.readerTargetValue && (
+          <>
+            <span className="breadcrumb-sep">›</span>
+            <button
+              type="button"
+              className="breadcrumb-item active"
+              style={{ color: 'var(--accent)', cursor: 'pointer' }}
+              onClick={(e) => openDropdown(e, 'target')}
+              title={breadcrumbTooltip}
+            >
+              {BOOK_OPEN_SVG} <span>{breadcrumbBar.readerTargetValue}</span>{' '}
+              <span style={{ fontSize: '0.7rem', opacity: 0.7, marginLeft: '2px' }}>
+                {CHEVRON_DOWN_SVG}
+              </span>
+            </button>
+          </>
+        )}
+      </div>
+
+      <div id="notes-scroll-hud" ref={initScrollHudHost}>
+        <button
+          type="button"
+          className="notes-scroll-hud-btn"
+          data-react-notes-scroll-hud="true"
+          onClick={() => window.scrollToTodayNotes?.()}
+          title={t(
+            'notes.scrollIndicatorTooltip',
+            'Current timeline position. Click to jump to today.',
           )}
-
-          {breadcrumbBar.activeFilterValue && (
-            <>
-              <span className="breadcrumb-sep">›</span>
-              <button
-                type="button"
-                className="breadcrumb-item active"
-                style={{ cursor: 'pointer' }}
-                onClick={(e) => openDropdown(e, 'tag')}
-                title={breadcrumbTooltip}
-              >
-                {breadcrumbBar.activeFilterValue}{' '}
-                <span style={{ fontSize: '0.7rem', opacity: 0.7, marginLeft: '2px' }}>
-                  {CHEVRON_DOWN_SVG}
-                </span>
-              </button>
-            </>
-          )}
-
-          {breadcrumbBar.readerTargetValue && (
-            <>
-              <span className="breadcrumb-sep">›</span>
-              <button
-                type="button"
-                className="breadcrumb-item active"
-                style={{ color: 'var(--accent)', cursor: 'pointer' }}
-                onClick={(e) => openDropdown(e, 'target')}
-                title={breadcrumbTooltip}
-              >
-                {BOOK_OPEN_SVG} <span>{breadcrumbBar.readerTargetValue}</span>{' '}
-                <span style={{ fontSize: '0.7rem', opacity: 0.7, marginLeft: '2px' }}>
-                  {CHEVRON_DOWN_SVG}
-                </span>
-              </button>
-            </>
-          )}
-        </>
-      </PortalSlot>
-
-      <PortalSlot targetId="notes-scroll-hud" clearOnMount>
-        <>
-          <span
-            className="notes-scroll-hud-label"
-            id="notes-scroll-hud-label"
-            data-react-notes-scroll-hud="true"
-          >
+        >
+          <span className="notes-scroll-hud-label" id="notes-scroll-hud-label">
             {scrollHud.label}
           </span>
           <span
@@ -255,8 +300,22 @@ export function NotesChrome(): React.ReactElement {
           >
             {t('planner.today', 'Today')}
           </span>
-        </>
-      </PortalSlot>
+        </button>
+      </div>
+    </>
+  );
+}
+
+/**
+ * Composite Notes chrome UI rendering Workstream Filter Bar, Breadcrumb Bar,
+ * and Timeline Scroll HUD together (used in standalone unit tests).
+ */
+export function NotesChrome(): React.ReactElement {
+  return (
+    <>
+      <NotesChromeBridgeHost />
+      <NotesWorkstreamBar />
+      <NotesMainChrome />
     </>
   );
 }

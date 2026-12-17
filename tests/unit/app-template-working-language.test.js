@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountNoteEditorModalsForTest } from '../helpers/mount-note-editor-modals.tsx';
 
 describe('Note Templates Working Language & Header Preview Engine', () => {
   beforeAll(() => {
@@ -170,8 +171,23 @@ describe('Note Templates Working Language & Header Preview Engine', () => {
   });
 
   describe('Template Picker UI & Header Rendering', () => {
+    let modalHarness = null;
+
+    beforeEach(() => {
+      modalHarness = mountNoteEditorModalsForTest();
+    });
+
+    afterEach(() => {
+      if (modalHarness) {
+        modalHarness.unmount();
+        modalHarness = null;
+      }
+    });
+
     it('renders template cards with header pills in selected language', () => {
-      renderTemplatePickerGrid('en');
+      modalHarness.act(() => {
+        renderTemplatePickerGrid('en');
+      });
       const grid = document.getElementById('template-picker-grid');
       expect(grid.children.length).toBeGreaterThanOrEqual(5);
 
@@ -182,11 +198,15 @@ describe('Note Templates Working Language & Header Preview Engine', () => {
     });
 
     it('switches template header language live when onTemplatePickerLanguageChange is called', () => {
-      renderTemplatePickerGrid('en');
+      modalHarness.act(() => {
+        renderTemplatePickerGrid('en');
+      });
       let grid = document.getElementById('template-picker-grid');
       expect(grid.textContent).toContain('1-on-1 Meeting');
 
-      onTemplatePickerLanguageChange('fr');
+      modalHarness.act(() => {
+        onTemplatePickerLanguageChange('fr');
+      });
       grid = document.getElementById('template-picker-grid');
       expect(grid.textContent).toContain('Réunion 1-à-1');
       expect(grid.textContent).toContain('Contexte personnel et prise de contact');

@@ -869,162 +869,16 @@ window.openCloudSyncModalOrPrefs = openCloudSyncModalOrPrefs;
 
 function updateCloudSyncUI(statusObj) {
   const status = statusObj || (typeof StorageAPI !== 'undefined' && StorageAPI.getConnectorStatus ? StorageAPI.getConnectorStatus() : (window.FirebaseSyncService && typeof window.FirebaseSyncService.getStatus === 'function' ? window.FirebaseSyncService.getStatus() : { status: 'disconnected', engine: window.FirebaseSyncService?.state?.engine || 'filesystem' }));
-  const iconWrap = document.getElementById('cloud-sync-icon-wrap');
-  const btn = document.getElementById('btn-cloud-sync-status');
-  const statusText = document.getElementById('prefs-sync-status-text');
-  const countText = document.getElementById('prefs-sync-count-text');
-  const engineSelect = document.getElementById('prefs-storage-engine-select');
-
-  if (engineSelect) {
-    engineSelect.value = status.engine || 'filesystem';
-  }
-
-  let statusHtml = (typeof t === 'function' ? t('sync.status') : 'Status') + ': ';
-  let iconSvg = '';
-
   const isFirebase = status.engine === 'firebase';
   const folderName = (typeof rootHandle !== 'undefined' && rootHandle?.name) || window.folderPath || (typeof settings !== 'undefined' && settings?.folder?.last) || 'Local Notes Folder';
-
-  // Update Active Storage & Folder Banner
-  const folderPathEl = document.getElementById('prefs-storage-folder-path');
-  const bannerTitle = document.getElementById('prefs-storage-banner-title');
-  const bannerBadge = document.getElementById('prefs-storage-banner-badge');
-  const bannerDesc = document.getElementById('prefs-storage-banner-desc');
-  const bannerIcon = document.getElementById('prefs-storage-banner-icon');
-
-  if (folderPathEl) {
-    folderPathEl.textContent = folderName;
-  }
-  if (bannerTitle && bannerBadge && bannerDesc) {
-    if (isFirebase) {
-      bannerTitle.textContent = typeof t === 'function' ? t('sync.activeStorageCloud') : 'Firebase Cloud Vault Active';
-      bannerBadge.textContent = typeof t === 'function' ? t('landing.cloudBadge') : 'E2EE Cloud';
-      bannerBadge.style.background = 'rgba(99,102,241,0.15)';
-      bannerBadge.style.color = 'var(--accent)';
-      bannerBadge.style.borderColor = 'rgba(99,102,241,0.3)';
-      if (bannerIcon) {
-        bannerIcon.style.background = 'rgba(99,102,241,0.15)';
-        bannerIcon.style.color = 'var(--accent)';
-        bannerIcon.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><polyline points="9 15 12 18 17 13"/></svg>`;
-      }
-      bannerDesc.innerHTML = `${typeof t === 'function' ? t('sync.cloudStoringDesc') : 'Notes are synchronized securely with client-side encryption'}: <strong style="color:var(--text);">${window.FirebaseSyncService?.getSyncCode() || 'SEC-PAIRING'}</strong>`;
-    } else {
-      bannerTitle.textContent = typeof t === 'function' ? t('sync.activeStorageLocalFolder') : 'Local Folder Storage Active';
-      bannerBadge.textContent = typeof t === 'function' ? t('sync.localFolderStorage') : 'Local Folder';
-      bannerBadge.style.background = 'rgba(16,185,129,0.15)';
-      bannerBadge.style.color = '#10b981';
-      bannerBadge.style.borderColor = 'rgba(16,185,129,0.3)';
-      if (bannerIcon) {
-        bannerIcon.style.background = 'rgba(16,185,129,0.15)';
-        bannerIcon.style.color = '#10b981';
-        bannerIcon.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`;
-      }
-      bannerDesc.innerHTML = `${typeof t === 'function' ? t('sync.folderStoringDesc') : 'Notes, tasks, and files are saved directly in your local folder'}: <strong style="color:var(--text); font-family:var(--font-mono, monospace);">${folderName}</strong>`;
-    }
-  }
-
-  if (status.status === 'error' || status.error) {
-    const errInfo = status.error || { type: 'disk', message: 'Storage error' };
-    const isPermission = errInfo.type === 'permission';
-    const isAuth = errInfo.type === 'auth';
-    const isQuota = errInfo.type === 'quota';
-
-    const label = isPermission
-      ? (typeof t === 'function' ? t('sync.statusPermissionDenied') : 'Permission Denied')
-      : (isAuth
-        ? (typeof t === 'function' ? t('sync.statusAuthError') : 'Authentication Error')
-        : (isQuota
-          ? (typeof t === 'function' ? t('sync.statusQuotaExceeded') : 'Storage Full')
-          : (typeof t === 'function' ? t('sync.statusError') : 'Storage Error')));
-
-    const tooltip = isPermission
-      ? (typeof t === 'function' ? t('sync.statusPermissionTooltip') : 'Folder permission was denied or expired. Click to re-grant permission.')
-      : (isAuth
-        ? (typeof t === 'function' ? t('sync.statusAuthTooltip') : 'Authentication expired or vault locked. Click to authenticate.')
-        : (isQuota
-          ? (typeof t === 'function' ? t('sync.statusQuotaTooltip') : 'Storage is full. Please free up space on disk or cloud.')
-          : (errInfo.message || 'Storage connector error. Click to review.')));
-
-    statusHtml += `<span style="display:inline-flex; align-items:center; gap:5px; color:#ef4444" title="${tooltip}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> ${label}</span>`;
-    iconSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
-
-    if (btn) {
-      btn.style.color = '#ef4444';
-      btn.title = tooltip;
-    }
-  } else if (status.engine === 'filesystem') {
-    if (btn) btn.style.color = '';
-    statusHtml += `<span style="display:inline-flex; align-items:center; gap:5px; color:#10b981"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> ${typeof t === 'function' ? t('sync.statusLocalFolder') : 'Local Folder Active'}</span>`;
-    iconSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`;
-  } else if (status.status === 'synced') {
-    if (btn) btn.style.color = '';
-    statusHtml += `<span style="display:inline-flex; align-items:center; gap:5px; color:var(--color-low, #10b981)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><polyline points="9 15 12 18 17 13"/></svg> ${typeof t === 'function' ? t('sync.statusSynced') : 'Synced (Encrypted)'}</span>`;
-    iconSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><polyline points="9 15 12 18 17 13"/></svg>`;
-  } else if (status.status === 'syncing') {
-    if (btn) btn.style.color = '';
-    statusHtml += `<span style="display:inline-flex; align-items:center; gap:5px; color:var(--color-medium, #3b82f6)"><svg class="icon-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"/><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg> ${typeof t === 'function' ? t('sync.statusSyncing') : 'Syncing...'}</span>`;
-    iconSvg = `<svg class="icon-spin" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"/><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>`;
-  } else if (status.status === 'declined') {
-    if (btn) btn.style.color = '#ef4444';
-    statusHtml += `<span style="display:inline-flex; align-items:center; gap:5px; color:#ef4444" title="${typeof t === 'function' ? t('sync.statusDeclinedTooltip') : 'Cloud sync is disabled because your Secretary version is below the minimum supported version.'}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg> ${typeof t === 'function' ? t('sync.statusDeclined') : 'Version Declined (Sync Disabled)'}</span>`;
-    iconSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>`;
-  } else if (status.status === 'offline') {
-    if (btn) btn.style.color = '#f59e0b';
-    statusHtml += `<span style="display:inline-flex; align-items:center; gap:5px; color:#f59e0b"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><line x1="1" y1="1" x2="23" y2="23"/></svg> ${typeof t === 'function' ? t('sync.statusOffline') : 'Local Cache (Offline)'}</span>`;
-    iconSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
-  } else if (status.status === 'locked') {
-    if (btn) btn.style.color = '#ef4444';
-    statusHtml += `<span style="display:inline-flex; align-items:center; gap:5px; color:#ef4444"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> ${typeof t === 'function' ? t('sync.statusLocked') : 'Vault Locked'}</span>`;
-    iconSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
-  } else {
-    if (btn) btn.style.color = '';
-    statusHtml += `<span style="display:inline-flex; align-items:center; gap:5px; color:var(--text-muted)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg> ${typeof t === 'function' ? t('sync.statusDisconnected') : 'Disconnected'}</span>`;
-    iconSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>`;
-  }
-
-  if (statusText) statusText.innerHTML = statusHtml;
-  if (countText) {
-    const notesCount = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest.length : (status.notesCount || 0);
-    const todosCount = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) ? todosManifest.length : 0;
-    const plannerCount = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents.length : 0;
-
-    const notesLabel = isFirebase
-      ? (typeof t === 'function' ? t('sync.notesCached') : 'notes cached')
-      : (typeof t === 'function' ? t('sync.notesInLocalFolder') : 'notes in local folder');
-
-    const parts = [`${notesCount} ${notesLabel}`];
-    if (todosCount > 0) {
-      parts.push(`${todosCount} ${typeof t === 'function' ? t('sync.todosCached') : 'tasks'}`);
-    }
-    if (plannerCount > 0) {
-      parts.push(`${plannerCount} ${typeof t === 'function' ? t('sync.eventsCached') : 'events'}`);
-    }
-    countText.textContent = parts.join(' · ');
-  }
-  if (iconWrap && iconSvg) iconWrap.innerHTML = iconSvg;
-  if (btn) {
-    if (status.status !== 'error' && !status.error) {
-      btn.title = isFirebase
-        ? `${typeof t === 'function' ? t('sync.storage') : 'Storage'}: Firebase E2EE (${status.status})`
-        : `${typeof t === 'function' ? t('sync.storage') : 'Storage'}: ${typeof t === 'function' ? t('sync.localFolderStorage') : 'Local Folder'} (${folderName})`;
-    }
-  }
-
-  const btnMigrate = document.getElementById('btn-prefs-migrate-firebase');
-  const btnReconcile = document.getElementById('btn-prefs-reconcile-backup');
-  const btnRevert = document.getElementById('btn-prefs-revert-fs');
-  const btnRotate = document.getElementById('btn-prefs-rotate-pass');
-  if (btnMigrate) btnMigrate.style.display = isFirebase ? 'none' : '';
-  if (btnReconcile) btnReconcile.style.display = isFirebase ? '' : 'none';
-  if (btnRevert) btnRevert.style.display = isFirebase ? '' : 'none';
-  if (btnRotate) btnRotate.style.display = isFirebase ? '' : 'none';
+  const notesCount = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest.length : (status.notesCount || 0);
+  const todosCount = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) ? todosManifest.length : 0;
+  const plannerCount = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents.length : 0;
 
   const user = (window.FirebaseSyncService && typeof window.FirebaseSyncService.getAuthUser === 'function')
     ? window.FirebaseSyncService.getAuthUser()
     : null;
 
-  const syncCodeRow = document.getElementById('prefs-sync-code-row');
-  const syncCodeInput = document.getElementById('prefs-sync-code-input');
   let syncCode = (window.FirebaseSyncService && typeof window.FirebaseSyncService.getSyncCode === 'function')
     ? window.FirebaseSyncService.getSyncCode()
     : null;
@@ -1034,199 +888,44 @@ function updateCloudSyncUI(statusObj) {
   if (!syncCode && user && user.uid) {
     syncCode = user.uid;
   }
-  if (syncCodeRow && syncCodeInput) {
-    syncCodeRow.style.display = 'flex';
-    syncCodeInput.value = syncCode || (typeof t === 'function' ? t('sync.syncCodeNotSet') : 'Not Generated Yet');
-  }
 
-  const passRow = document.getElementById('prefs-sync-pass-row');
-  const passInput = document.getElementById('prefs-sync-pass-input');
   const vaultUnlocked = !!window.FirebaseSyncService?.state?.isUnlocked;
+  const lockedPlaceholder = vaultUnlocked
+    ? '•••••••••••• (In Memory)'
+    : (typeof t === 'function' ? t('sync.passphraseLockedPlaceholder') : '•••••••••••• (Locked)');
 
-  // Master passphrase only exists for the encrypted Firebase vault; local folder storage is plaintext.
-  const authPassRow = document.getElementById('auth-method-row-passphrase');
-  const authPassBadge = document.getElementById('auth-method-passphrase-badge');
-  if (authPassRow) authPassRow.style.display = isFirebase ? 'flex' : 'none';
-  if (authPassBadge && isFirebase) {
-    authPassBadge.textContent = vaultUnlocked
-      ? (typeof t === 'function' ? t('sync.authStatusActive') : 'Active')
-      : (typeof t === 'function' ? t('sync.statusLocked') : 'Vault Locked');
-    authPassBadge.style.background = vaultUnlocked ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.12)';
-    authPassBadge.style.color = vaultUnlocked ? '#10b981' : '#ef4444';
-    authPassBadge.style.borderColor = vaultUnlocked ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)';
-  }
+  const bridge = typeof window !== 'undefined' ? window.__secretaryAppChromeBridge : null;
+  if (bridge && typeof bridge.syncCloudSyncUi === 'function') {
+    bridge.syncCloudSyncUi({
+      engine: status.engine || 'filesystem',
+      status: status.status || 'disconnected',
+      error: status.error || null,
+      folderName,
+      syncCode: syncCode || null,
+      notesCount,
+      todosCount,
+      plannerCount,
+      vaultUnlocked,
+      passphraseValue: null,
+      passphrasePlaceholder: lockedPlaceholder,
+      user: user ? {
+        uid: user.uid || null,
+        email: user.email || null,
+        isAnonymous: !!user.isAnonymous,
+        linkedProviders: Array.isArray(user.linkedProviders) ? user.linkedProviders : []
+      } : null,
+      username: (typeof settings !== 'undefined' && settings?.username) || '',
+      activePrefsTab: (typeof activePrefsTab !== 'undefined') ? activePrefsTab : 'general'
+    });
 
-  if (passRow && passInput) {
-    passRow.style.display = isFirebase ? 'flex' : 'none';
     if (isFirebase && window.FirebaseSyncService?.getActivePassphrase) {
       window.FirebaseSyncService.getActivePassphrase().then(pass => {
-        if (pass && passInput) {
-          passInput.value = pass;
-        } else if (passInput) {
-          passInput.value = '';
-          passInput.placeholder = window.FirebaseSyncService?.state?.isUnlocked
-            ? '•••••••••••• (In Memory)'
-            : (typeof t === 'function' ? t('sync.passphraseLockedPlaceholder') : '•••••••••••• (Locked)');
+        if (pass) {
+          bridge.patchCloudPassphrase(pass);
+        } else {
+          bridge.patchCloudPassphrase('', lockedPlaceholder);
         }
       }).catch(() => {});
-    }
-  }
-
-  const accountEmailEl = document.getElementById('prefs-sync-account-email');
-  const btnSignIn = document.getElementById('btn-prefs-sync-signin');
-  const btnSignOut = document.getElementById('btn-prefs-sync-signout');
-  const btnResetPass = document.getElementById('btn-prefs-sync-reset-pass');
-
-  if (accountEmailEl) {
-    if (user && user.email) {
-      accountEmailEl.textContent = `${typeof t === 'function' ? t('sync.accountSignedInAs') : 'Signed in as'}: ${user.email}`;
-      if (btnSignIn) {
-        btnSignIn.textContent = typeof t === 'function' ? t('sync.accountSignInBtn') : 'Switch User';
-        btnSignIn.title = typeof t === 'function' ? t('sync.accountSignInTooltip') : 'Sign in or switch cloud account';
-      }
-      if (btnSignOut) btnSignOut.style.display = 'inline-flex';
-      if (btnResetPass) btnResetPass.style.display = 'inline-flex';
-    } else if (user && user.isAnonymous) {
-      accountEmailEl.textContent = typeof t === 'function' ? t('sync.accountGuestSession') : 'Guest / Anonymous Session';
-      if (btnSignIn) {
-        btnSignIn.textContent = typeof t === 'function' ? t('sync.accountSignInBtn') : 'Sign In / Create Account';
-        btnSignIn.title = typeof t === 'function' ? t('sync.accountSignInTooltip') : 'Sign in or switch cloud account';
-      }
-      if (btnSignOut) btnSignOut.style.display = 'inline-flex';
-      if (btnResetPass) btnResetPass.style.display = 'none';
-    } else {
-      accountEmailEl.textContent = typeof t === 'function' ? t('sync.accountNotSignedIn') : 'Not Signed In';
-      if (btnSignIn) {
-        btnSignIn.textContent = typeof t === 'function' ? t('sync.accountSignInBtn') : 'Sign In / Switch User';
-        btnSignIn.title = typeof t === 'function' ? t('sync.accountSignInTooltip') : 'Sign in or switch cloud account';
-      }
-      if (btnSignOut) btnSignOut.style.display = 'none';
-      if (btnResetPass) btnResetPass.style.display = 'none';
-    }
-  }
-
-  // ── Multi-Provider User Information & Authentication Methods (Shown only when not local only) ──
-  const userInfoSec = document.getElementById('prefs-sec-user-info');
-  if (userInfoSec) {
-    const isFirebase = status.engine === 'firebase';
-    const activeTab = (typeof activePrefsTab !== 'undefined') ? activePrefsTab : 'general';
-    userInfoSec.style.display = (activeTab === 'general' || (activeTab === 'sync' && isFirebase)) ? 'block' : 'none';
-
-    if (isFirebase) {
-      const avatarEl = document.getElementById('prefs-user-avatar');
-      const nameEl = document.getElementById('prefs-user-display-name');
-      const badgeEl = document.getElementById('prefs-user-session-badge');
-      const emailEl = document.getElementById('prefs-user-email-text');
-      const uidEl = document.getElementById('prefs-user-uid-text');
-
-      if (avatarEl) {
-        avatarEl.textContent = (user && user.email)
-          ? user.email.charAt(0).toUpperCase()
-          : (user && user.isAnonymous ? 'G' : 'P');
-      }
-      if (nameEl) {
-        nameEl.textContent = (user && user.email)
-          ? user.email.split('@')[0]
-          : (user && user.isAnonymous
-              ? (typeof t === 'function' ? t('sync.accountGuestSession') : 'Guest Session')
-              : (typeof t === 'function' ? t('sync.authMethodPassphraseTitle') : 'Passphrase Vault'));
-      }
-      if (badgeEl) {
-        badgeEl.textContent = (user && user.isAnonymous)
-          ? (typeof t === 'function' ? t('sync.accountGuestSession') : 'Guest Session')
-          : (user && user.email
-              ? (typeof t === 'function' ? t('sync.authStatusLinked') : 'Linked')
-              : (typeof t === 'function' ? t('sync.authStatusActive') : 'Active'));
-      }
-      if (emailEl) {
-        emailEl.textContent = (user && user.email)
-          ? user.email
-          : (user && user.isAnonymous
-              ? (typeof t === 'function' ? t('sync.accountGuestSession') : 'Guest / Anonymous')
-              : (typeof t === 'function' ? t('sync.authStatusNotLinked') : 'Not Linked'));
-      }
-      if (uidEl) {
-        uidEl.textContent = (user && user.uid) ? `UID: ${user.uid}` : '';
-      }
-
-      // Provider rows
-      const linkedProviders = (user && user.linkedProviders) ? user.linkedProviders : [];
-      const hasGoogle = linkedProviders.some(p => p.providerId === 'google.com');
-      const hasPassword = linkedProviders.some(p => p.providerId === 'password') || (!!(user && user.email) && !user.isAnonymous && !hasGoogle);
-
-      // Google
-      const badgeGoogle = document.getElementById('badge-auth-google');
-      const btnLinkGoogle = document.getElementById('btn-link-auth-google');
-      if (badgeGoogle) {
-        badgeGoogle.textContent = hasGoogle
-          ? (typeof t === 'function' ? t('sync.authStatusLinked') : 'Linked')
-          : (typeof t === 'function' ? t('sync.authStatusNotLinked') : 'Not Linked');
-        badgeGoogle.style.background = hasGoogle ? 'rgba(16,185,129,0.15)' : 'rgba(255,255,255,0.08)';
-        badgeGoogle.style.color = hasGoogle ? '#10b981' : 'var(--text-muted)';
-      }
-      if (btnLinkGoogle) {
-        btnLinkGoogle.style.display = hasGoogle ? 'none' : 'inline-flex';
-      }
-
-      // Email & Password
-      const badgeEmail = document.getElementById('badge-auth-email');
-      const btnLinkEmail = document.getElementById('btn-link-auth-email');
-      const btnUserReset = document.getElementById('btn-user-reset-pass');
-      const btnUnlinkEmail = document.getElementById('btn-unlink-auth-email');
-      if (badgeEmail) {
-        badgeEmail.textContent = hasPassword
-          ? (typeof t === 'function' ? t('sync.authStatusLinked') : 'Linked')
-          : (typeof t === 'function' ? t('sync.authStatusNotLinked') : 'Not Linked');
-        badgeEmail.style.background = hasPassword ? 'rgba(16,185,129,0.15)' : 'rgba(255,255,255,0.08)';
-        badgeEmail.style.color = hasPassword ? '#10b981' : 'var(--text-muted)';
-      }
-      if (btnLinkEmail) {
-        btnLinkEmail.style.display = hasPassword ? 'none' : 'inline-flex';
-      }
-      if (btnUserReset) {
-        btnUserReset.style.display = (hasPassword && user && user.email) ? 'inline-flex' : 'none';
-      }
-      if (btnUnlinkEmail) {
-        btnUnlinkEmail.style.display = (hasPassword && user && user.email) ? 'inline-flex' : 'none';
-      }
-
-      // Magic link
-      const btnSendMagic = document.getElementById('btn-user-send-magic');
-      if (btnSendMagic) {
-        btnSendMagic.style.display = (user && user.email && !user.isAnonymous) ? 'inline-flex' : 'none';
-      }
-    } else {
-      const avatarEl = document.getElementById('prefs-user-avatar');
-      const nameEl = document.getElementById('prefs-user-display-name');
-      const badgeEl = document.getElementById('prefs-user-session-badge');
-      const emailEl = document.getElementById('prefs-user-email-text');
-      const uidEl = document.getElementById('prefs-user-uid-text');
-      const btnSignOut = document.getElementById('btn-user-signout');
-      const btnSwitch = document.getElementById('btn-user-switch-account');
-
-      if (avatarEl) {
-        avatarEl.textContent = (typeof settings !== 'undefined' && settings?.username)
-          ? settings.username.charAt(0).toUpperCase()
-          : 'L';
-      }
-      if (nameEl) {
-        nameEl.textContent = (typeof settings !== 'undefined' && settings?.username)
-          ? settings.username
-          : (typeof t === 'function' ? t('sync.engineOptionFs') : 'Local Filesystem User');
-      }
-      if (badgeEl) {
-        badgeEl.textContent = typeof t === 'function' ? t('sync.activeStorageLocalFolder') : 'Local Storage Active';
-      }
-      if (emailEl) {
-        emailEl.textContent = typeof t === 'function' ? t('sync.folderStoringDesc') : 'Notes and tasks stored locally';
-      }
-      if (uidEl) uidEl.textContent = '';
-      if (btnSignOut) btnSignOut.style.display = 'none';
-      const btnUnlinkEmail = document.getElementById('btn-unlink-auth-email');
-      if (btnUnlinkEmail) btnUnlinkEmail.style.display = 'none';
-      if (btnSwitch) {
-        btnSwitch.textContent = typeof t === 'function' ? t('sync.accountSignInBtn') : 'Sign In / Connect Cloud';
-      }
     }
   }
 
@@ -1235,79 +934,12 @@ function updateCloudSyncUI(statusObj) {
 window.updateCloudSyncUI = updateCloudSyncUI;
 
 function renderAppVersionBanner(vStatus) {
-  const mainBanner = document.getElementById('app-version-banner');
-  const landingBanner = document.getElementById('landing-version-banner');
-  const banners = [mainBanner, landingBanner].filter(Boolean);
-
-  if (!vStatus || vStatus.status === 'up_to_date' || vStatus.status === 'unknown') {
-    banners.forEach((b) => {
-      b.style.display = 'none';
-      b.innerHTML = '';
-      b.className = b.id === 'landing-version-banner' ? 'app-version-banner landing-version-banner' : 'app-version-banner';
-    });
-    return;
-  }
-
-  const { status, currentVersion, minVersion, latestVersion, downloadUrl } = vStatus;
-  const targetUrl = downloadUrl || 'https://github.com/ebelt9hf/The_Secretary';
-
-  let bannerClass = '';
-  let iconSvg = '';
-  let message = '';
-  let showClose = false;
-
-  if (status === 'declined') {
-    bannerClass = 'banner-declined';
-    iconSvg = `<svg class="version-banner-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
-    const template = typeof t === 'function' ? t('sync.versionDeclined') : 'Secretary v{currentVersion} is below the minimum required version v{minVersion}. Cloud sync has been declined.';
-    message = template.replace('{currentVersion}', currentVersion || '4.0.0').replace('{minVersion}', minVersion || '4.0.0');
-    showClose = false;
-  } else if (status === 'deprecated') {
-    bannerClass = 'banner-deprecated';
-    iconSvg = `<svg class="version-banner-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
-    const template = typeof t === 'function' ? t('sync.versionDeprecated') : 'Deprecation Warning: Secretary v{currentVersion} will soon lose cloud support. Please update to v{latestVersion}.';
-    message = template.replace('{currentVersion}', currentVersion || '4.0.0').replace('{latestVersion}', latestVersion || '4.0.0');
-    showClose = true;
-  } else if (status === 'update_available') {
-    bannerClass = 'banner-update';
-    iconSvg = `<svg class="version-banner-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
-    const template = typeof t === 'function' ? t('sync.versionUpdateAvailable') : 'A new version of Secretary (v{latestVersion}) is available.';
-    message = template.replace('{latestVersion}', latestVersion || '4.0.0');
-    showClose = true;
-  }
-
-  const btnLabel = typeof t === 'function' ? t('sync.versionDownloadBtn') : 'Download Update';
-  const btnTooltip = typeof t === 'function' ? t('sync.versionDownloadTooltip') : 'Open GitHub releases page to download the latest Secretary version';
-  const closeTitle = typeof t === 'function' ? t('sync.versionDismissBtn') : 'Dismiss';
-
-  const html = `
-    <div class="version-banner-content">
-      ${iconSvg}
-      <span class="version-banner-text">${message}</span>
-    </div>
-    <div class="version-banner-actions">
-      <a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="version-banner-btn" title="${btnTooltip}">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
-        ${btnLabel}
-      </a>
-      ${showClose ? `<button type="button" class="version-banner-close-btn" title="${closeTitle}" onclick="dismissAppVersionBanner()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>` : ''}
-    </div>
-  `;
-
-  banners.forEach((b) => {
-    b.className = b.id === 'landing-version-banner' ? `app-version-banner landing-version-banner ${bannerClass}` : `app-version-banner ${bannerClass}`;
-    b.innerHTML = html;
-    b.style.display = 'flex';
-  });
+  window.__secretaryAppChromeBridge?.setVersionBanner?.(vStatus || null);
 }
 window.renderAppVersionBanner = renderAppVersionBanner;
 
 function dismissAppVersionBanner() {
-  const mainBanner = document.getElementById('app-version-banner');
-  const landingBanner = document.getElementById('landing-version-banner');
-  [mainBanner, landingBanner].forEach((b) => {
-    if (b) b.style.display = 'none';
-  });
+  window.__secretaryAppChromeBridge?.dismissVersionBanner?.();
 }
 window.dismissAppVersionBanner = dismissAppVersionBanner;
 
@@ -2047,56 +1679,12 @@ async function rememberPassphraseAfterSetup(pass) {
 }
 
 function showMigrationProgressDialog(title, initialMsg) {
-  if (typeof window !== 'undefined' && window.__secretaryMigrationProgressBridge?.open) {
+  if (typeof window !== 'undefined' && typeof window.__secretaryMigrationProgressBridge?.open === 'function') {
     return window.__secretaryMigrationProgressBridge.open(title, initialMsg);
   }
-  let overlay = document.getElementById('migration-progress-overlay');
-  if (!overlay) {
-    overlay = document.createElement('div');
-    overlay.id = 'migration-progress-overlay';
-    overlay.className = 'modal-overlay planner-progress-overlay';
-    overlay.style.zIndex = '99999';
-    overlay.style.display = 'flex';
-    overlay.innerHTML = `
-      <div class="modal-card planner-progress-dialog" style="padding: 1.5rem; border-radius: 12px; background: var(--card-bg, #1e1e2d); box-shadow: 0 10px 30px rgba(0,0,0,0.5); min-width: 320px; max-width: 440px;">
-        <div class="planner-progress-spinner" style="margin-bottom: 0.5rem;"></div>
-        <div id="migration-progress-title" class="planner-progress-title" style="font-size: 1.1rem; margin-bottom: 0.25rem;"></div>
-        <div id="migration-progress-message" class="planner-progress-message" style="margin-bottom: 1rem;"></div>
-        <div class="progress-container" style="width: 100%; margin-bottom: 0.5rem;">
-          <div class="progress-track" style="height: 8px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden;">
-            <div id="migration-progress-fill" class="progress-fill" style="width: 0%; height: 100%; background: var(--accent, #6366f1); transition: width 0.2s ease;"></div>
-          </div>
-        </div>
-        <div id="migration-progress-pct" class="progress-pct" style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted, #94a3b8);">0%</div>
-      </div>
-    `;
-    document.body.appendChild(overlay);
-  }
-
-  const titleEl = overlay.querySelector('#migration-progress-title');
-  const msgEl = overlay.querySelector('#migration-progress-message');
-  const fillEl = overlay.querySelector('#migration-progress-fill');
-  const pctEl = overlay.querySelector('#migration-progress-pct');
-
-  if (titleEl) titleEl.textContent = title || (typeof t === 'function' ? t('sync.migrationProgressTitle') : 'Migrating to Cloud Vault…');
-  if (msgEl) msgEl.textContent = initialMsg || (typeof t === 'function' ? t('sync.migrationProgressCollecting') : 'Collecting local notes and documents…');
-  if (fillEl) fillEl.style.width = '0%';
-  if (pctEl) pctEl.textContent = '0%';
-  overlay.style.display = 'flex';
-
   return {
-    update(msg, pct) {
-      if (msg && msgEl) msgEl.textContent = msg;
-      const cleanPct = Math.max(0, Math.min(100, Math.round(pct || 0)));
-      if (fillEl) fillEl.style.width = `${cleanPct}%`;
-      if (pctEl) pctEl.textContent = `${cleanPct}%`;
-    },
-    close() {
-      if (overlay) {
-        overlay.style.display = 'none';
-        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-      }
-    }
+    update() {},
+    close() {}
   };
 }
 window.showMigrationProgressDialog = showMigrationProgressDialog;
@@ -3696,37 +3284,11 @@ function getPrefsAiProviders() {
 }
 
 function renderPrefsAiProviderCards() {
-  const container = document.getElementById('prefs-ai-providers-grid');
-  if (!container) return;
+  const bridge = typeof window !== 'undefined' ? window.__secretaryPrefsAiBridge : null;
+  if (!bridge || typeof bridge.setProviders !== 'function') return;
   const providers = getPrefsAiProviders();
   const currentProvider = (settings.ai && settings.ai.provider) || 'custom';
-  let html = '';
-  providers.forEach(p => {
-    const isSelected = currentProvider === p.id;
-    const descText = (typeof t === 'function' && p.descKey) ? t(p.descKey) : p.name;
-    const portalBtnText = (typeof t === 'function' && t('setupWizard.providerLinkBtn')) || 'Provider Portal ↗';
-    const portalTooltipText = (typeof t === 'function' && t('setupWizard.providerLinkTooltip')) || 'Open provider website in a new tab';
-    
-    html += `
-      <div class="setup-wizard-provider-card ${isSelected ? 'selected' : ''}" onclick="selectPrefsAiProvider('${p.id}')" title="${descText}">
-        <div class="setup-wizard-provider-header">
-          <span class="setup-wizard-provider-icon">${p.icon}</span>
-          <div class="setup-wizard-provider-info">
-            <span class="setup-wizard-provider-name">${p.name}</span>
-            <span class="setup-wizard-provider-tag">${p.tag}</span>
-          </div>
-          ${isSelected ? '<span class="setup-wizard-provider-check">✓</span>' : ''}
-        </div>
-        <p class="setup-wizard-provider-desc">${descText}</p>
-        <div class="setup-wizard-provider-footer">
-          <button type="button" class="setup-wizard-provider-link" onclick="event.stopPropagation(); openAiProviderLink('${p.id}')" title="${portalTooltipText}">
-            ${portalBtnText}
-          </button>
-        </div>
-      </div>
-    `;
-  });
-  container.innerHTML = html;
+  bridge.setProviders(providers, currentProvider);
 }
 
 function selectPrefsAiProvider(providerId) {
@@ -3764,6 +3326,8 @@ function openAiProviderLink(providerId) {
     window.open(found.linkUrl, '_blank');
   }
 }
+window.selectPrefsAiProvider = selectPrefsAiProvider;
+window.openAiProviderLink = openAiProviderLink;
 
 function prefsAiSettingChanged() {
   if (!settings.ai) settings.ai = {};
@@ -4452,14 +4016,11 @@ window.copyExternalAgentPrompt = copyExternalAgentPrompt;
 
 // ── Calendar Sync Helpers ──
 function renderCalendarSyncPrefs() {
-  const container = document.getElementById('prefs-calendar-feeds-list');
-  if (!container) return;
-
   const statusEl = document.getElementById('prefs-local-proposals-status');
+  const pendingCount = (typeof plannerProposals !== 'undefined' && Array.isArray(plannerProposals))
+    ? plannerProposals.filter(p => p && p.status === 'pending' && (typeof isPlannerProposalInPast !== 'function' || !isPlannerProposalInPast(p)) && !((typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents) ? plannerEvents : []).some(e => e && e.proposalId === p.id))).length
+    : 0;
   if (statusEl) {
-    const pendingCount = (typeof plannerProposals !== 'undefined' && Array.isArray(plannerProposals))
-      ? plannerProposals.filter(p => p && p.status === 'pending' && (typeof isPlannerProposalInPast !== 'function' || !isPlannerProposalInPast(p)) && !((typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents) ? plannerEvents : []).some(e => e && e.proposalId === p.id))).length
-      : 0;
     const txtTemplate = (typeof t === 'function' ? t('prefs.proposalsWaiting') : '{count} proposal(s) waiting for review');
     statusEl.textContent = txtTemplate.replace('{count}', pendingCount);
   }
@@ -4472,51 +4033,15 @@ function renderCalendarSyncPrefs() {
   if (typeof CalendarSyncService === 'undefined') return;
 
   const config = CalendarSyncService.getConfig();
-  const feeds = config.feeds || [];
-
-  if (!feeds.length) {
-    const noFeedsMsg = (typeof t === 'function' ? t('prefs.noFeedsConfigured') : 'No subscribed calendar feeds configured yet.');
-    container.innerHTML = `<div style="font-size:0.8rem; color:var(--text-muted); font-style:italic; padding:6px 0;">${typeof escH === 'function' ? escH(noFeedsMsg) : noFeedsMsg}</div>`;
-    return;
-  }
-
-  let html = '';
-  feeds.forEach(f => {
-    const syncTimeStr = f.lastSynced
-      ? new Date(f.lastSynced).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      : (typeof t === 'function' ? t('prefs.feedNeverSynced') : 'Never synced');
-    const syncLabelTemplate = (typeof t === 'function' ? t('prefs.feedLastSynced') : 'Last synced: {time}');
-    const lastSyncLabel = syncLabelTemplate.replace('{time}', syncTimeStr);
-    const syncNowTooltip = (typeof t === 'function' ? t('prefs.syncNowTooltip') : 'Sync this calendar feed now');
-    const removeTooltip = (typeof t === 'function' ? t('prefs.removeFeedTooltip') : 'Remove this calendar feed');
-    const toggleTooltip = (typeof t === 'function' ? t('prefs.toggleFeedTooltip') : 'Toggle auto-sync for this feed');
-    const fId = (typeof escA === 'function') ? escA(f.id) : f.id;
-    const fName = (typeof escH === 'function') ? escH(f.name) : f.name;
-
-    html += `
-      <div style="display:flex; justify-content:space-between; align-items:center; background:var(--card-bg-alt); border:1px solid var(--card-border); border-radius:6px; padding:8px 12px; gap:8px;">
-        <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
-          <input type="checkbox" id="cal-feed-toggle-${fId}" name="cal-feed-toggle-${fId}" ${f.enabled ? 'checked' : ''} onchange="toggleCalendarFeedFromPrefs('${fId}', this.checked)" title="${typeof escA === 'function' ? escA(toggleTooltip) : toggleTooltip}" style="cursor:pointer;">
-          <div style="min-width:0; flex:1;">
-            <div style="font-weight:600; font-size:0.83rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${fName}</div>
-            <div style="font-size:0.73rem; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-              ${typeof escH === 'function' ? escH(lastSyncLabel) : lastSyncLabel} • ${f.eventCount || 0} events ${f.lastError ? `<span style="color:var(--danger); margin-left:4px;">⚠ ${typeof escH === 'function' ? escH(f.lastError) : f.lastError}</span>` : ''}
-            </div>
-          </div>
-        </div>
-        <div style="display:flex; gap:6px;">
-          <button type="button" class="btn btn-sm" onclick="syncCalendarFeedFromPrefs('${fId}')" title="${typeof escA === 'function' ? escA(syncNowTooltip) : syncNowTooltip}" style="padding:3px 8px; font-size:0.75rem;">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-          </button>
-          <button type="button" class="btn btn-sm" onclick="removeCalendarFeedFromPrefs('${fId}')" title="${typeof escA === 'function' ? escA(removeTooltip) : removeTooltip}" style="padding:3px 8px; font-size:0.75rem; color:var(--danger);">
-            ✕
-          </button>
-        </div>
-      </div>
-    `;
-  });
-
-  container.innerHTML = html;
+  const feeds = (config.feeds || []).map(f => ({
+    id: String(f.id || ''),
+    name: String(f.name || ''),
+    enabled: !!f.enabled,
+    lastSynced: f.lastSynced || null,
+    eventCount: f.eventCount || 0,
+    lastError: f.lastError || null
+  }));
+  window.__secretaryPrefsScheduleBridge?.syncCalendarFeeds?.(feeds, pendingCount);
 }
 
 async function addCalendarFeedFromPrefs() {
@@ -4609,40 +4134,20 @@ async function copyLocalCalendarSyncCmd() {
 window.copyLocalCalendarSyncCmd = copyLocalCalendarSyncCmd;
 
 let _currentPrefsGuideTab = 'outlook';
+let _prefsGuideOpen = false;
 
 function toggleCalendarGuidePrefs() {
   const container = document.getElementById('prefs-calendar-guide-container');
-  const btn = document.getElementById('btn-toggle-calendar-guide');
-  if (!container) return;
-  const isHidden = container.style.display === 'none' || !container.style.display;
-  container.style.display = isHidden ? 'block' : 'none';
-  if (btn) {
-    btn.innerHTML = isHidden 
-      ? `<span>${t('prefs.closeGuideBtn') || 'Close Guide ✕'}</span>` 
-      : `<span>${t('prefs.howToFindLinkBtn') || 'How to find your calendar link? ℹ️'}</span>`;
-  }
-  if (isHidden) {
+  const isCurrentlyOpen = container ? container.style.display === 'block' : _prefsGuideOpen;
+  _prefsGuideOpen = !isCurrentlyOpen;
+  window.__secretaryPrefsScheduleBridge?.setGuideOpen?.(_prefsGuideOpen);
+  if (_prefsGuideOpen) {
     switchPrefsCalendarGuide(_currentPrefsGuideTab || 'outlook');
   }
 }
 
 function switchPrefsCalendarGuide(providerId) {
   _currentPrefsGuideTab = providerId;
-  const contentEl = document.getElementById('prefs-calendar-guide-content');
-  const tabs = ['outlook', 'google', 'apple'];
-  tabs.forEach(tab => {
-    const tabEl = document.getElementById(`prefs-guide-tab-${tab}`);
-    if (tabEl) {
-      if (tab === providerId) {
-        tabEl.classList.add('active');
-      } else {
-        tabEl.classList.remove('active');
-      }
-    }
-  });
-
-  if (!contentEl) return;
-
   const openPortalFn = (pId) => {
     const urls = {
       outlook: 'https://outlook.office.com/mail/options/calendar/SharedCalendars',
@@ -4652,61 +4157,7 @@ function switchPrefsCalendarGuide(providerId) {
     window.open(urls[pId] || urls.outlook, '_blank', 'noopener,noreferrer');
   };
   window.openCalendarProviderPortal = openPortalFn;
-
-  if (providerId === 'outlook') {
-    contentEl.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:0.75rem; gap:10px;">
-        <p style="margin:0; font-size:0.82rem; line-height:1.45; color:var(--text-normal);">
-          ${t('setupWizard.outlookGuideIntro') || 'Outlook Web allows publishing an ICS link that Secretary can sync automatically:'}
-        </p>
-        <button type="button" class="btn btn-primary" style="font-size:0.75rem; padding:4px 10px; white-space:nowrap; flex-shrink:0;" onclick="openCalendarProviderPortal('outlook')" title="${t('setupWizard.openOutlookSettingsTooltip') || 'Open Microsoft Outlook Calendar Settings in a new tab'}">
-          ${t('setupWizard.openOutlookSettingsBtn') || 'Open Outlook Settings ↗'}
-        </button>
-      </div>
-      <ol class="setup-wizard-guide-steps">
-        <li>${t('setupWizard.outlookStep1') || 'Log in to Outlook on the web at outlook.office.com or outlook.live.com.'}</li>
-        <li>${t('setupWizard.outlookStep2') || 'Go to Settings ⚙️ > Calendar > Shared calendars > Publish a calendar.'}</li>
-        <li>${t('setupWizard.outlookStep3') || "Select your calendar, choose 'Can view all details', and click 'Publish'."}</li>
-        <li>${t('setupWizard.outlookStep4') || 'Copy the ICS link, paste it in the feed URL field above, and click Add & Sync.'}</li>
-      </ol>
-      <div style="margin-top:0.75rem; padding:0.5rem 0.75rem; background:var(--bg-secondary); border-radius:6px; font-size:0.75rem; color:var(--text-muted); border-left:3px solid var(--accent-color);">
-        💡 ${t('setupWizard.outlookCorporateNote') || "If your IT organization disabled 'Publish a calendar', use the Local macOS / Corporate Outlook Helper below."}
-      </div>
-    `;
-  } else if (providerId === 'google') {
-    contentEl.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:0.75rem; gap:10px;">
-        <p style="margin:0; font-size:0.82rem; line-height:1.45; color:var(--text-normal);">
-          ${t('setupWizard.googleGuideIntro') || 'Connect Google Calendar using your private secret iCal address:'}
-        </p>
-        <button type="button" class="btn btn-primary" style="font-size:0.75rem; padding:4px 10px; white-space:nowrap; flex-shrink:0;" onclick="openCalendarProviderPortal('google')" title="${t('setupWizard.openGoogleSettingsTooltip') || 'Open Google Calendar Settings in a new tab'}">
-          ${t('setupWizard.openGoogleSettingsBtn') || 'Open Google Calendar Settings ↗'}
-        </button>
-      </div>
-      <ol class="setup-wizard-guide-steps">
-        <li>${t('setupWizard.googleStep1') || 'Open Google Calendar on desktop and click Settings ⚙️.'}</li>
-        <li>${t('setupWizard.googleStep2') || "In the left sidebar, click on your calendar under 'Settings for my calendars'."}</li>
-        <li>${t('setupWizard.googleStep3') || "Scroll down to 'Integrate calendar' and find 'Secret address in iCal format'."}</li>
-        <li>${t('setupWizard.googleStep4') || 'Copy that secret URL, paste it above, and click Add & Sync.'}</li>
-      </ol>
-    `;
-  } else if (providerId === 'apple') {
-    contentEl.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:0.75rem; gap:10px;">
-        <p style="margin:0; font-size:0.82rem; line-height:1.45; color:var(--text-normal);">
-          ${t('setupWizard.appleGuideIntro') || 'Subscribe to your iCloud Calendar with WebCal:'}
-        </p>
-        <button type="button" class="btn btn-primary" style="font-size:0.75rem; padding:4px 10px; white-space:nowrap; flex-shrink:0;" onclick="openCalendarProviderPortal('apple')" title="${t('setupWizard.openAppleSettingsTooltip') || 'Open iCloud Calendar in a new tab'}">
-          ${t('setupWizard.openAppleCalendarBtn') || 'Open iCloud Calendar ↗'}
-        </button>
-      </div>
-      <ol class="setup-wizard-guide-steps">
-        <li>${t('setupWizard.appleStep1') || 'In Apple Calendar on Mac or iCloud.com, click the share icon next to your calendar.'}</li>
-        <li>${t('setupWizard.appleStep2') || "Check 'Public Calendar' to generate an iCal subscription URL."}</li>
-        <li>${t('setupWizard.appleStep3') || 'Copy the webcal:// link, paste it into the field above, and click Add & Sync.'}</li>
-      </ol>
-    `;
-  }
+  window.__secretaryPrefsScheduleBridge?.setGuideTab?.(providerId);
 }
 
 window.renderCalendarSyncPrefs = renderCalendarSyncPrefs;
@@ -5253,6 +4704,7 @@ async function mountFolder(handle) {
       const screenMain = document.getElementById('screen-main');
       if (screenMain) screenMain.classList.add('active');
       setLandingBusy(false);
+      _isMountingFolder = false;
       if (location.hash && location.hash.length > 1) {
         await applyHashState();
       }
@@ -5292,6 +4744,7 @@ async function mountFolder(handle) {
 
       const floating = document.getElementById('floating-secretary-chat');
       if (floating) floating.classList.add('is-open');
+      _isMountingFolder = false;
       return;
     }
 
@@ -5373,6 +4826,7 @@ async function mountFolder(handle) {
     }
     queueBackgroundHydration(isNewWorkspaceFolder);
   } catch (e) {
+    _isMountingFolder = false;
     setLandingBusy(false);
     throw e;
   }
@@ -5528,18 +4982,38 @@ function _withStartupTimeout(promise, ms, fallbackValue) {
   });
 }
 
+/** Return true if a workspace (including Demo) is currently mounting or already active. */
+function _hasActiveOrMountingWorkspace() {
+  if (typeof _isMountingFolder !== 'undefined' && _isMountingFolder) return true;
+  if (typeof rootHandle !== 'undefined' && rootHandle) return true;
+  if (typeof window !== 'undefined' && window.rootHandle) return true;
+  if (typeof startupState !== 'undefined' && startupState !== 'BOOT_MINIMAL') return true;
+  if (typeof document !== 'undefined') {
+    const isStandalone = document.body && (
+      document.body.classList.contains('note-window-standalone') ||
+      document.body.classList.contains('secretary-window-standalone')
+    );
+    const sm = document.getElementById('screen-main');
+    if (!isStandalone && sm && sm.classList.contains('active')) return true;
+  }
+  return false;
+}
+
 /** On page load: check IDB for a saved handle and surface the Resume button. */
 async function checkSavedFolder() {
+  if (_hasActiveOrMountingWorkspace()) return;
   try {
     if (window.initTranslationsPromise) {
       await _withStartupTimeout(window.initTranslationsPromise, 4000, null);
     }
+    if (_hasActiveOrMountingWorkspace()) return;
     if (typeof applyLocalizedUI === 'function') {
       try { applyLocalizedUI(); } catch (e) { console.warn('applyLocalizedUI failed on startup', e); }
     }
     if (window.AppBridge?.fs && typeof window.AppBridge.fs.getWorkspacePath === 'function') {
       try {
         const ws = await _withStartupTimeout(window.AppBridge.fs.getWorkspacePath(), 4000, null);
+        if (_hasActiveOrMountingWorkspace()) return;
         if (ws) {
           await mountFolder(ws);
           return;
@@ -5548,6 +5022,7 @@ async function checkSavedFolder() {
         console.warn('Failed getting workspace path', e);
       }
     }
+    if (_hasActiveOrMountingWorkspace()) return;
     if (settings && settings.storageEngine === 'firebase') {
       await mountFolder({ name: 'Firebase Cloud Vault' });
       return;
@@ -5556,6 +5031,7 @@ async function checkSavedFolder() {
     if (window.opener && !window.opener.closed) {
       try {
         if (window.opener.rootHandle) {
+          if (_hasActiveOrMountingWorkspace()) return;
           if (window.opener.settings && typeof settings === 'object') {
             if (typeof deepMerge === 'function') {
               deepMerge(settings, window.opener.settings);
@@ -5575,9 +5051,10 @@ async function checkSavedFolder() {
     try {
       handle = await _withStartupTimeout(loadHandleIDB(), 5000, null);
     } catch (e) {
-      setLandingBusy(false);
+      if (!_hasActiveOrMountingWorkspace()) setLandingBusy(false);
       return;
     }
+    if (_hasActiveOrMountingWorkspace()) return;
     if (!handle) {
       setLandingBusy(false);
       return;
@@ -5597,6 +5074,7 @@ async function checkSavedFolder() {
       if (typeof handle.queryPermission === 'function') {
         perm = await _withStartupTimeout(handle.queryPermission({ mode: 'readwrite' }), 3000, 'prompt');
       }
+      if (_hasActiveOrMountingWorkspace()) return;
       const isCompanion = document.body.classList.contains('secretary-window-standalone') ||
                           document.body.classList.contains('chat-window-mode') ||
                           (location.hash && location.hash.includes('chat-window=true'));
@@ -5604,6 +5082,7 @@ async function checkSavedFolder() {
       if (perm === 'granted' || isElectronEnv || isVirtual || ((_isFocusedMode || isCompanion) && perm === 'granted')) {
         updateStartupProgress(3, (typeof t === 'function' ? t('landing.loadingFolder') : null) || 'Loading folder…');
         await _withStartupTimeout(saveHandleIDB(handle), 3000, null);
+        if (_hasActiveOrMountingWorkspace()) return;
         await mountFolder(handle);
         return;
       }
@@ -5611,6 +5090,7 @@ async function checkSavedFolder() {
       console.warn('Auto-resume failed', e);
     }
 
+    if (_hasActiveOrMountingWorkspace()) return;
     setLandingBusy(false);
     // fallback: show resume button — permission will be requested on click (requires gesture)
     const resumeWrap = document.getElementById('landing-resume-wrap');
@@ -5664,7 +5144,9 @@ async function checkSavedFolder() {
     }
   } catch (e) {
     console.warn('checkSavedFolder failed:', e);
-    setLandingBusy(false);
+    if (!_hasActiveOrMountingWorkspace()) {
+      setLandingBusy(false);
+    }
   }
 }
 
@@ -5962,142 +5444,25 @@ function updateLocalStorageCardState() {
 window.updateLocalStorageCardState = updateLocalStorageCardState;
 
 function renderBrowserCompatibilityOptions() {
+  if (_hasActiveOrMountingWorkspace()) return;
   const screenConnect = document.getElementById('screen-connect');
   if (!screenConnect) return;
 
-  // Stop loading state
   screenConnect.classList.remove('loading');
   screenConnect.removeAttribute('aria-busy');
   const status = document.getElementById('connect-status-hint');
   if (status) status.textContent = '';
 
-  const card = document.getElementById('screen-connect-card') || screenConnect;
-  if (card && card.classList) card.classList.add('has-browser-options');
-
   const setupStep = document.getElementById('landing-step-setup');
   // If the 2-step setup layout exists, the 3 storage options belong on Step 2 (landing-step-setup),
   // NEVER on the top screen (landing-step-welcome).
   if (setupStep) {
-    const existing = document.getElementById('browser-compatibility-options');
-    if (existing) existing.remove();
+    window.__secretaryAppChromeBridge?.setBrowserCompatVisible?.(false);
     updateLocalStorageCardState();
     return;
   }
 
-  const existing = document.getElementById('browser-compatibility-options');
-  if (existing) existing.remove();
-
-  const container = document.createElement('div');
-  container.id = 'browser-compatibility-options';
-  container.className = 'browser-compat-card';
-
-  const tTitle = typeof t === 'function' ? t('landing.browserCompatTitle') : 'Choose Your Storage Option';
-  const tDesc = typeof t === 'function' ? t('landing.browserCompatDesc') : 'Your browser does not support the File System Access API for local folder access. Choose one of the 3 options below to get started with Secretary:';
-
-  const tA_Title = typeof t === 'function' ? t('landing.optionChromeTitle') : 'Google Chrome / Desktop App';
-  const tA_Desc = typeof t === 'function' ? t('landing.optionChromeDesc') : 'Free local-first disk storage. Run Secretary in Chrome, Edge, Brave, or the Desktop App for direct folder reading & writing with 100% privacy.';
-  const tA_Btn = typeof t === 'function' ? t('landing.optionChromeBtn') : 'Copy Web App Link';
-
-  const tB_Title = typeof t === 'function' ? t('landing.optionOwnFirebaseTitle') : 'Connect Own Firebase';
-  const tB_Desc = typeof t === 'function' ? t('landing.optionOwnFirebaseDesc') : '100% Free on Google\'s Spark tier. Bring your own Firebase project with client-side AES-256-GCM Zero-Knowledge encryption.';
-  const tB_Btn = typeof t === 'function' ? t('landing.optionOwnFirebaseBtn') : 'Connect Own Firebase';
-
-  const tC_Title = typeof t === 'function' ? t('landing.optionManagedFirebaseTitle') : 'Etienne\'s Managed Cloud Vault';
-  const tC_Desc = typeof t === 'function' ? t('landing.optionManagedFirebaseDesc') : 'Turnkey managed cloud infrastructure with Zero-Knowledge E2EE encryption, automated sync & backups (Paid subscription service).';
-  const tC_Btn = typeof t === 'function' ? t('landing.optionManagedFirebaseBtn') : 'Connect Cloud Vault';
-
-  const badgeFree = typeof t === 'function' ? t('landing.badgeFree') : 'Free';
-  const badgePaid = typeof t === 'function' ? t('landing.badgeFreePreview') : 'Free Preview';
-
-  container.innerHTML = `
-    <div class="browser-compat-header">
-      <div class="browser-compat-icon">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-      </div>
-      <div>
-        <h3 class="browser-compat-title">${escH(tTitle)}</h3>
-        <p class="browser-compat-desc">${escH(tDesc)}</p>
-      </div>
-    </div>
-
-    <div class="browser-options-grid">
-      <!-- Option A: Chrome / Desktop -->
-      <div class="browser-option-item" id="landing-option-chrome">
-        <div class="browser-option-header">
-          <h4 class="browser-option-heading">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-            <span>A) ${escH(tA_Title)}</span>
-          </h4>
-          <span class="browser-option-badge badge-free">${escH(badgeFree)} · Local Disk</span>
-        </div>
-        <p class="browser-option-text">${escH(tA_Desc)}</p>
-        <div class="browser-option-action">
-          <button type="button" class="landing-card-btn landing-card-btn-primary" id="btn-copy-chrome-url" onclick="window.copyWebAppUrl(this)" title="Copy the web app link to clipboard to open in Chrome">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-            <span>${escH(tA_Btn)}</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Option B: Own Firebase (Free BYO) -->
-      <div class="browser-option-item" id="landing-option-own-firebase">
-        <div class="browser-option-header">
-          <h4 class="browser-option-heading">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            <span>B) ${escH(tB_Title)}</span>
-          </h4>
-          <span class="browser-option-badge badge-free">${escH(badgeFree)} · BYO Firebase · E2EE</span>
-        </div>
-        <p class="browser-option-text">${escH(tB_Desc)}</p>
-        <div class="browser-option-action">
-          <button type="button" class="landing-card-btn landing-card-btn-own-firebase" id="btn-landing-own-firebase" onclick="window.openCustomFirebaseSetupFromLanding()" title="Connect your own free Google Firebase project">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
-            <span>${escH(tB_Btn)}</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Option C: Etienne's Managed Firebase (Free Preview) -->
-      <div class="browser-option-item" id="landing-option-managed-firebase">
-        <div class="browser-option-header">
-          <h4 class="browser-option-heading">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
-            <span>C) ${escH(tC_Title)}</span>
-          </h4>
-          <span class="browser-option-badge badge-paid">${escH(badgePaid)}</span>
-        </div>
-        <p class="browser-option-text">${escH(tC_Desc)}</p>
-        <div class="browser-option-action">
-          <button type="button" class="landing-card-btn landing-card-btn-cloud" id="btn-landing-managed-firebase" onclick="window.openManagedFirebaseSetupFromLanding()" title="Start using Etienne's managed cloud vault with end-to-end encryption">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-            <span>${escH(tC_Btn)}</span>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <div style="margin-top:12px; padding:8px 12px; border-radius:8px; background:rgba(245, 158, 11, 0.08); border:1px solid rgba(245, 158, 11, 0.25); display:flex; align-items:center; gap:8px; font-size:0.75rem; color:var(--text);">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-      <span>${typeof t === 'function' ? t('sync.localEnvMachineWarning') : 'The local environment should only be used on machines that you know and trust.'}</span>
-    </div>
-  `;
-
-  const actionsContainer = card.querySelector ? card.querySelector('.landing-actions-container') : null;
-  if (actionsContainer && actionsContainer.parentNode) {
-    actionsContainer.parentNode.insertBefore(container, actionsContainer);
-  } else if (card) {
-    card.appendChild(container);
-  }
-
-  // Hide local folder pick buttons
-  const btnOpen = document.getElementById('btn-open-folder');
-  if (btnOpen) btnOpen.style.display = 'none';
-  const btnResume = document.getElementById('btn-resume-folder');
-  if (btnResume) btnResume.style.display = 'none';
-  const divider = document.getElementById('landing-divider');
-  if (divider) divider.style.display = 'none';
-  const cloudLink = document.getElementById('landing-cloud-link-wrap');
-  if (cloudLink) cloudLink.style.display = 'none';
+  window.__secretaryAppChromeBridge?.setBrowserCompatVisible?.(true);
 }
 window.renderBrowserCompatibilityOptions = renderBrowserCompatibilityOptions;
 
@@ -6557,17 +5922,25 @@ window.startDemoWorkspaceFromLanding = async function() {
   }
 };
 
+const _runWhenReactMounted = (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted === 'function')
+  ? window.__onSecretaryReactMounted
+  : (fn) => fn();
+
 // Browser compatibility check for File System Access API
-if (typeof isLocalFolderOptionAvailable === 'function' ? !isLocalFolderOptionAvailable() : (typeof window.showDirectoryPicker === 'undefined' && !window.AppBridge?.fs?.hasNativeFS())) {
-  if (settings && settings.storageEngine === 'firebase') {
-    mountFolder({ name: 'Firebase Cloud Vault' });
-  } else {
-    renderBrowserCompatibilityOptions();
+_runWhenReactMounted(() => {
+  if (_hasActiveOrMountingWorkspace()) return;
+  if (typeof isLocalFolderOptionAvailable === 'function' ? !isLocalFolderOptionAvailable() : (typeof window.showDirectoryPicker === 'undefined' && !window.AppBridge?.fs?.hasNativeFS())) {
+    if (settings && settings.storageEngine === 'firebase') {
+      mountFolder({ name: 'Firebase Cloud Vault' });
+    } else {
+      renderBrowserCompatibilityOptions();
+    }
   }
-}
+});
 
 // Hash routing: detect #note=<id> or #path=<path> or #chat-window=true
-(function initHashRouting() {
+_runWhenReactMounted(function initHashRouting() {
+  if (_hasActiveOrMountingWorkspace()) return;
   const hash = location.hash;
   const isCompanion = hash.includes('chat-window=true') || document.body.classList.contains('secretary-window-standalone');
   if (isCompanion) {
@@ -6592,13 +5965,14 @@ if (typeof isLocalFolderOptionAvailable === 'function' ? !isLocalFolderOptionAva
     const hint = document.querySelector('.connect-note-hint');
     if (hint && m) hint.textContent = t('common.noteLinkDetected');
   }
-})();
+});
 
 if (typeof isLocalFolderOptionAvailable === 'function' ? isLocalFolderOptionAvailable() : (typeof window.showDirectoryPicker !== 'undefined' || !!window.AppBridge?.fs?.hasNativeFS())) {
-  const isCompanionMode = document.body.classList.contains('secretary-window-standalone') ||
-                          document.body.classList.contains('chat-window-mode') ||
-                          (location.hash && location.hash.includes('chat-window=true'));
-  window.checkSavedFolderPromise = checkSavedFolder();
+  window.checkSavedFolderPromise = new Promise((resolve, reject) => {
+    _runWhenReactMounted(() => {
+      Promise.resolve(checkSavedFolder()).then(resolve, reject);
+    });
+  });
 }
 
 

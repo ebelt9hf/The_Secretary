@@ -1,5 +1,5 @@
-import React from 'react';
-import { PortalSlot } from '../PortalSlot';
+import React, { useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useOverlayLifecycle } from '../../hooks/useOverlayLifecycle';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 
@@ -12,7 +12,7 @@ const SIZE_MAX_WIDTH: Record<ModalSize, string> = {
 };
 
 export interface ModalProps {
-  /** Id of the static host overlay element the modal is portaled into. */
+  /** Id of the `.modal-overlay` host element portaled directly into `document.body`. */
   slotId: string;
   /** When defined, React drives open/close (backdrop click, Escape). Leave undefined for legacy-driven overlays. */
   isOpen?: boolean;
@@ -23,13 +23,19 @@ export interface ModalProps {
   /** Extra attributes such as `data-react-modal`. */
   dataAttrs?: Record<`data-${string}`, string>;
   ariaLabelledBy?: string;
+  /** Initial inline styles applied once to the `.modal-overlay` host (e.g. zIndex) without clobbering runtime `display`. */
+  overlayStyle?: Partial<CSSStyleDeclaration>;
+  overlayRole?: string;
+  overlayAriaModal?: boolean;
+  overlayAriaLabelledBy?: string;
   children: React.ReactNode;
 }
 
 const NOOP = (): void => {};
 
 /**
- * Shared modal shell: portals a `.modal` panel into a host overlay and optionally owns its open/close lifecycle.
+ * Shared modal shell: portals a `.modal-overlay` + `.modal` panel into `document.body`
+ * and optionally owns its open/close lifecycle.
  * Compose with `ModalHeader`, `ModalBody` and `ModalFooter`.
  */
 export function Modal({
@@ -41,17 +47,43 @@ export function Modal({
   style,
   dataAttrs,
   ariaLabelledBy,
+  overlayStyle,
+  overlayRole,
+  overlayAriaModal,
+  overlayAriaLabelledBy,
   children,
-}: ModalProps): React.ReactElement {
+}: ModalProps): React.ReactPortal | null {
   useOverlayLifecycle(slotId, isOpen, onClose);
   useFocusTrap(slotId, isOpen);
+
+  const initOverlayHost = useCallback(
+    (el: HTMLDivElement | null) => {
+      if (!el || el.dataset.reactModalOverlayInit) return;
+      el.dataset.reactModalOverlayInit = '1';
+      el.className = 'modal-overlay';
+      if (overlayStyle) {
+        Object.assign(el.style, overlayStyle);
+      }
+    },
+    [overlayStyle],
+  );
+
+  if (typeof document === 'undefined' || !document.body) {
+    return null;
+  }
 
   const sizeStyle: React.CSSProperties = size
     ? { maxWidth: SIZE_MAX_WIDTH[size], width: '90%' }
     : {};
 
-  return (
-    <PortalSlot targetId={slotId} clearOnMount>
+  return createPortal(
+    <div
+      id={slotId}
+      ref={initOverlayHost}
+      role={overlayRole}
+      aria-modal={overlayAriaModal}
+      aria-labelledby={overlayAriaLabelledBy}
+    >
       <div
         className={className ? `modal ${className}` : 'modal'}
         style={{ ...sizeStyle, ...style }}
@@ -62,7 +94,8 @@ export function Modal({
       >
         {children}
       </div>
-    </PortalSlot>
+    </div>,
+    document.body,
   );
 }
 

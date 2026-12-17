@@ -348,24 +348,14 @@ function lruSet(cacheMap, key, value, limit) {
   }
 }
 // ═══ Toast ═══
-let _toastTimer;
 function toast(msg, isError = false) {
-  if (typeof window !== 'undefined' && window.__secretaryToastBridge && typeof window.__secretaryToastBridge.showToast === 'function') {
+  if (typeof window !== 'undefined' && typeof window.__secretaryToastBridge?.showToast === 'function') {
     window.__secretaryToastBridge.showToast(msg, isError);
     return;
   }
-  if (typeof document === 'undefined' || !document || typeof document.getElementById !== 'function') {
-    if (typeof console !== 'undefined' && console.warn) {
-      console.warn('[Toast]', msg);
-    }
-    return;
+  if (typeof console !== 'undefined' && console.warn) {
+    console.warn('[Toast]', msg);
   }
-  const el = document.getElementById('toast');
-  if (!el) return;
-  el.textContent = msg;
-  el.className = 'toast show' + (isError ? ' error' : '');
-  clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
 }
 if (typeof window !== 'undefined') {
   if (!window.toast) {
@@ -453,36 +443,13 @@ if (typeof window !== 'undefined') window.normalizeNotePath = normalizeNotePath;
 
 // Show a toast with an action button (e.g., Undo). actionFn may be async. duration in ms (default 7000).
 function toastAction(msg, actionLabel, actionFn, duration = 7000) {
-  if (typeof window !== 'undefined' && window.__secretaryToastBridge && typeof window.__secretaryToastBridge.showToastAction === 'function') {
+  if (typeof window !== 'undefined' && typeof window.__secretaryToastBridge?.showToastAction === 'function') {
     window.__secretaryToastBridge.showToastAction(msg, actionLabel, actionFn, duration);
     return;
   }
-  if (typeof document === 'undefined' || !document || typeof document.getElementById !== 'function') {
-    if (typeof console !== 'undefined' && console.warn) {
-      console.warn('[ToastAction]', msg);
-    }
-    return;
+  if (typeof console !== 'undefined' && console.warn) {
+    console.warn('[ToastAction]', msg);
   }
-  const el = document.getElementById('toast');
-  if (!el) return;
-  el.innerHTML = '';
-  const span = document.createElement('span');
-  span.textContent = msg;
-  span.style.marginRight = '12px';
-  const btn = document.createElement('button');
-  btn.className = 'toast-action-btn';
-  btn.textContent = actionLabel;
-  btn.addEventListener('click', async (e) => {
-    e.stopPropagation();
-    try { await actionFn(); } catch(err) { console.warn(err); }
-    clearTimeout(_toastTimer);
-    el.classList.remove('show');
-  });
-  el.appendChild(span);
-  el.appendChild(btn);
-  el.className = 'toast show';
-  clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(() => el.classList.remove('show'), duration);
 }
 // ═══ String helpers ═══
 function escH(s)  { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -1421,209 +1388,24 @@ if (typeof globalThis !== 'undefined') {
 
 // ═══ Custom Dialog Modals (replacing native alert/confirm/prompt) ═══
 function showConfirmDialog(message, options = {}) {
-  if (typeof window !== 'undefined' && window.__secretaryDialogBridge?.showConfirm) {
+  if (typeof window !== 'undefined' && typeof window.__secretaryDialogBridge?.showConfirm === 'function') {
     return window.__secretaryDialogBridge.showConfirm(message, options);
   }
-  return new Promise(resolve => {
-    const overlay = document.createElement('div');
-    overlay.className = 'dialog-overlay';
-    
-    const box = document.createElement('div');
-    box.className = 'dialog-box';
-    
-    const msg = document.createElement('div');
-    msg.className = 'dialog-message';
-    msg.textContent = message;
-    box.appendChild(msg);
-    
-    const actions = document.createElement('div');
-    actions.className = 'dialog-actions';
-    
-    const cancelBtn = document.createElement('button');
-    cancelBtn.className = 'btn';
-    cancelBtn.textContent = options.cancelLabel || (typeof t === 'function' ? t('editor.cancel') : 'Cancel');
-    cancelBtn.title = options.cancelTooltip || options.cancelLabel || (typeof t === 'function' ? t('editor.cancelTooltip') || t('editor.cancel') : 'Cancel this dialog');
-    cancelBtn.onclick = () => {
-      cleanup();
-      resolve(false);
-    };
-    actions.appendChild(cancelBtn);
-    
-    const confirmBtn = document.createElement('button');
-    confirmBtn.className = options.isDanger ? 'btn btn-danger' : 'btn btn-save';
-    confirmBtn.textContent = options.confirmLabel || (typeof t === 'function' ? t('common.ok') : 'OK');
-    confirmBtn.title = options.confirmTooltip || options.confirmLabel || (typeof t === 'function' ? t('common.ok') : 'Confirm this action');
-    confirmBtn.onclick = () => {
-      cleanup();
-      resolve(true);
-    };
-    actions.appendChild(confirmBtn);
-    
-    box.appendChild(actions);
-    overlay.appendChild(box);
-    document.body.appendChild(overlay);
-    
-    confirmBtn.focus();
-    
-    const cleanup = () => {
-      document.removeEventListener('keydown', keyHandler);
-      overlay.remove();
-    };
-    
-    const keyHandler = e => {
-      if (e.key === 'Escape') {
-        cleanup();
-        resolve(false);
-      } else if (e.key === 'Enter') {
-        cleanup();
-        resolve(true);
-      }
-    };
-    document.addEventListener('keydown', keyHandler);
-    
-    overlay.addEventListener('click', e => {
-      if (e.target === overlay) {
-        cleanup();
-        resolve(false);
-      }
-    });
-  });
+  return Promise.resolve(false);
 }
 
 function showPromptDialog(message, defaultValue = '', options = {}) {
-  if (typeof window !== 'undefined' && window.__secretaryDialogBridge?.showPrompt) {
+  if (typeof window !== 'undefined' && typeof window.__secretaryDialogBridge?.showPrompt === 'function') {
     return window.__secretaryDialogBridge.showPrompt(message, defaultValue, options);
   }
-  return new Promise(resolve => {
-    const overlay = document.createElement('div');
-    overlay.className = 'dialog-overlay';
-    
-    const box = document.createElement('div');
-    box.className = 'dialog-box';
-    
-    const msg = document.createElement('div');
-    msg.className = 'dialog-message';
-    msg.textContent = message;
-    box.appendChild(msg);
-    
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.className = 'dialog-input';
-    input.value = defaultValue;
-    box.appendChild(input);
-    
-    const actions = document.createElement('div');
-    actions.className = 'dialog-actions';
-    
-    const cancelBtn = document.createElement('button');
-    cancelBtn.className = 'btn';
-    cancelBtn.textContent = options.cancelLabel || (typeof t === 'function' ? t('editor.cancel') : 'Cancel');
-    cancelBtn.title = options.cancelTooltip || (typeof t === 'function' ? t('common.cancelTooltip') : 'Cancel');
-    cancelBtn.onclick = () => {
-      cleanup();
-      resolve(null);
-    };
-    actions.appendChild(cancelBtn);
-    
-    const okBtn = document.createElement('button');
-    okBtn.className = 'btn btn-save';
-    okBtn.textContent = options.okLabel || (typeof t === 'function' ? t('todo.save') : 'Save');
-    okBtn.title = options.okTooltip || (typeof t === 'function' ? t('common.saveTooltip') : 'Save');
-    okBtn.onclick = () => {
-      const val = input.value;
-      cleanup();
-      resolve(val);
-    };
-    actions.appendChild(okBtn);
-    
-    box.appendChild(actions);
-    overlay.appendChild(box);
-    document.body.appendChild(overlay);
-    
-    input.focus();
-    input.select();
-    
-    const cleanup = () => {
-      document.removeEventListener('keydown', keyHandler);
-      overlay.remove();
-    };
-    
-    const keyHandler = e => {
-      if (e.key === 'Escape') {
-        cleanup();
-        resolve(null);
-      } else if (e.key === 'Enter') {
-        cleanup();
-        resolve(input.value);
-      }
-    };
-    document.addEventListener('keydown', keyHandler);
-    
-    overlay.addEventListener('click', e => {
-      if (e.target === overlay) {
-        cleanup();
-        resolve(null);
-      }
-    });
-  });
+  return Promise.resolve(null);
 }
 
 function showAlertDialog(message, options = {}) {
-  if (typeof window !== 'undefined' && window.__secretaryDialogBridge?.showAlert) {
+  if (typeof window !== 'undefined' && typeof window.__secretaryDialogBridge?.showAlert === 'function') {
     return window.__secretaryDialogBridge.showAlert(message, options);
   }
-  return new Promise(resolve => {
-    const overlay = document.createElement('div');
-    overlay.className = 'dialog-overlay';
-    if (options.zIndex) overlay.style.zIndex = options.zIndex;
-    
-    const box = document.createElement('div');
-    box.className = 'dialog-box';
-    
-    const msg = document.createElement('div');
-    msg.className = 'dialog-message';
-    msg.textContent = message;
-    box.appendChild(msg);
-    
-    const actions = document.createElement('div');
-    actions.className = 'dialog-actions';
-    
-    const okBtn = document.createElement('button');
-    okBtn.className = 'btn btn-save';
-    okBtn.textContent = options.okLabel || (typeof t === 'function' ? t('common.ok') : 'OK');
-    okBtn.title = options.okTooltip || (typeof t === 'function' ? t('common.closeTooltip') : 'OK');
-    okBtn.onclick = () => {
-      cleanup();
-      resolve();
-    };
-    actions.appendChild(okBtn);
-    
-    box.appendChild(actions);
-    overlay.appendChild(box);
-    document.body.appendChild(overlay);
-    
-    okBtn.focus();
-    
-    const cleanup = () => {
-      document.removeEventListener('keydown', keyHandler);
-      overlay.remove();
-    };
-    
-    const keyHandler = e => {
-      if (e.key === 'Escape' || e.key === 'Enter') {
-        cleanup();
-        resolve();
-      }
-    };
-    document.addEventListener('keydown', keyHandler);
-    
-    overlay.addEventListener('click', e => {
-      if (e.target === overlay) {
-        cleanup();
-        resolve();
-      }
-    });
-  });
+  return Promise.resolve();
 }
 
 function _serializeDialogFieldValue(el) {
@@ -1672,84 +1454,10 @@ function hasDialogUnsavedChanges(container) {
 }
 
 function showUnsavedChangesDialog(options = {}) {
-  if (typeof window !== 'undefined' && window.__secretaryDialogBridge?.showUnsavedChanges) {
+  if (typeof window !== 'undefined' && typeof window.__secretaryDialogBridge?.showUnsavedChanges === 'function') {
     return window.__secretaryDialogBridge.showUnsavedChanges(options);
   }
-  return new Promise(resolve => {
-    const overlay = document.createElement('div');
-    overlay.className = 'dialog-overlay';
-
-    const box = document.createElement('div');
-    box.className = 'dialog-box';
-
-    const msg = document.createElement('div');
-    msg.className = 'dialog-message';
-    msg.textContent = options.message
-      || (typeof t === 'function' ? t('confirm.unsavedChangesClose') : 'You have unsaved changes. Close this dialog?');
-    box.appendChild(msg);
-
-    const actions = document.createElement('div');
-    actions.className = 'dialog-actions';
-
-    const keepBtn = document.createElement('button');
-    keepBtn.className = 'btn';
-    keepBtn.textContent = options.cancelLabel
-      || (typeof t === 'function' ? t('confirm.keepEditing') : 'No, keep editing');
-    keepBtn.onclick = () => {
-      cleanup();
-      resolve('cancel');
-    };
-    actions.appendChild(keepBtn);
-
-    const discardBtn = document.createElement('button');
-    discardBtn.className = 'btn btn-danger';
-    discardBtn.textContent = options.discardLabel
-      || (typeof t === 'function' ? t('confirm.discardAndClose') : 'Yes, discard changes');
-    discardBtn.onclick = () => {
-      cleanup();
-      resolve('discard');
-    };
-    actions.appendChild(discardBtn);
-
-    const saveBtn = document.createElement('button');
-    saveBtn.className = 'btn btn-save';
-    saveBtn.textContent = options.saveLabel
-      || (typeof t === 'function' ? t('confirm.saveAndClose') : 'Yes, save and close');
-    saveBtn.onclick = () => {
-      cleanup();
-      resolve('save');
-    };
-    actions.appendChild(saveBtn);
-
-    box.appendChild(actions);
-    overlay.appendChild(box);
-    document.body.appendChild(overlay);
-
-    saveBtn.focus();
-
-    const cleanup = () => {
-      document.removeEventListener('keydown', keyHandler);
-      overlay.remove();
-    };
-
-    const keyHandler = e => {
-      if (e.key === 'Escape') {
-        cleanup();
-        resolve('cancel');
-      } else if (e.key === 'Enter') {
-        cleanup();
-        resolve('save');
-      }
-    };
-    document.addEventListener('keydown', keyHandler);
-
-    overlay.addEventListener('click', e => {
-      if (e.target === overlay) {
-        cleanup();
-        resolve('cancel');
-      }
-    });
-  });
+  return Promise.resolve('cancel');
 }
 
 // ═══ Hash-based Routing (SPA State Sync) ═══

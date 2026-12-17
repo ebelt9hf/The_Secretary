@@ -1,12 +1,18 @@
-import { describe, it, expect, beforeEach, beforeAll } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { eventBus, installGlobalEventBus } from '../../src/services/eventBus';
+import { initEventBusSubscriptions } from '../../src/services/eventBusSubscriptions';
 
 describe('FirebaseSyncService Engine (js/app-firebase-sync.js)', () => {
+  let cleanupBusSubs = null;
+
   beforeAll(() => {
     loadScriptsIntoGlobal(['js/firebase-config.js', 'js/app-crypto.js', 'js/app-firebase-sync.js']);
   });
 
   beforeEach(() => {
+    eventBus.clear();
+    installGlobalEventBus();
     window.FirebaseSyncService.state = {
       engine: 'filesystem',
       status: 'disconnected',
@@ -23,6 +29,19 @@ describe('FirebaseSyncService Engine (js/app-firebase-sync.js)', () => {
       conflicts: new Map()
     };
     window.FirebaseBridge = null;
+  });
+
+  afterEach(() => {
+    if (cleanupBusSubs) {
+      cleanupBusSubs();
+      cleanupBusSubs = null;
+    }
+    eventBus.clear();
+    delete window.__SECRETARY_APP_VERSION__;
+    delete window.renderBoard;
+    delete window.ConflictResolverController;
+    vi.restoreAllMocks();
+    installGlobalEventBus();
   });
 
   it('sets up a new vault and unlocks it with correct passphrase', async () => {
@@ -1017,6 +1036,79 @@ describe('FirebaseSyncService Engine (js/app-firebase-sync.js)', () => {
       const unlockSuccess = await window.FirebaseSyncService.unlockVault(`\r\n  ${pass}\n\t`, meta);
       expect(unlockSuccess).toBe(true);
       expect(await window.FirebaseSyncService.getActivePassphrase()).toBe(pass);
+    });
+  });
+
+  describe('Domain EventBus Emissions & Version Resolution (Slice 3.2b)', () => {
+    it('reads getCurrentVersion() from window.__SECRETARY_APP_VERSION__ without DOM queries and falls back to 4.0.0', () => {
+      delete window.__SECRETARY_APP_VERSION__;
+      expect(window.FirebaseSyncService.getCurrentVersion()).toBe('4.0.0');
+
+      window.__SECRETARY_APP_VERSION__ = ' 4.0.105 ';
+      expect(window.FirebaseSyncService.getCurrentVersion()).toBe('4.0.105');
+    });
+
+    it('emits notes:changed from SyncBroadcastBus.handleMessage for NOTE_UPDATED and NOTE_DELETED', () => {
+      cleanupBusSubs = initEventBusSubscriptions();
+      const renderBoardMock = vi.fn();
+      window.renderBoard = renderBoardMock;
+      const emitted = [];
+      const unsub = eventBus.on('notes:changed', (payload) => emitted.push(payload));
+
+      window.FirebaseSyncService.state.isUnlocked = true;
+      window.FirebaseSyncService._notifyStatus = vi.fn();
+      window.FirebaseSyncService._updateManifestCache = vi.fn();
+
+      window.SyncBroadcastBus.handleMessage(
+        { type: 'NOTE_UPDATED', cleanId: 'n-1', docRecord: { id: 'n-1' } },
+        window.FirebaseSyncService
+      );
+      window.SyncBroadcastBus.handleMessage(
+        { type: 'NOTE_DELETED', cleanId: 'n-1' },
+        window.FirebaseSyncService
+      );
+      unsub();
+
+      expect(emitted).toEqual([
+        { reason: 'broadcast-note-updated', noteId: 'n-1', source: 'firebase-sync' },
+        { reason: 'broadcast-note-deleted', noteId: 'n-1', source: 'firebase-sync' }
+      ]);
+      expect(renderBoardMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('emits sync:conflict on detectConflict and forwards to ConflictResolverController via eventBus', async () => {
+      cleanupBusSubs = initEventBusSubscriptions();
+      const onConflictMock = vi.fn();
+      window.ConflictResolverController = { onConflictDetected: onConflictMock };
+      const emitted = [];
+      const unsub = eventBus.on('sync:conflict', (payload) => emitted.push(payload));
+
+      window.FirebaseSyncService.state.isUnlocked = true;
+      window.FirebaseSyncService.state.pendingQueue.set('n-conflict', {
+        id: 'n-conflict',
+        contentHtml: '<p>local</p>'
+      });
+      window.FirebaseSyncService.state.localCache.set('n-conflict', {
+        id: 'n-conflict',
+        path: 'notes/n-conflict.html',
+        contentHtml: '<p>local</p>'
+      });
+      vi.spyOn(window.FirebaseSyncService, 'getNote').mockResolvedValue({
+        id: 'n-conflict',
+        path: 'notes/n-conflict.html',
+        contentHtml: '<p>local</p>'
+      });
+
+      const conflict = await window.FirebaseSyncService.detectConflict('n-conflict', {
+        id: 'n-conflict',
+        contentHtml: '<p>remote</p>'
+      });
+      unsub();
+
+      expect(conflict).not.toBeNull();
+      expect(emitted).toEqual([{ conflict }]);
+      expect(onConflictMock).toHaveBeenCalledTimes(1);
+      expect(onConflictMock).toHaveBeenCalledWith(conflict);
     });
   });
 });

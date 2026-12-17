@@ -26,7 +26,7 @@ describe('React Retrospective Panel (src/components/RetroPanel.tsx)', () => {
   const fixedDate = new Date('2026-09-02T10:00:00');
 
   beforeEach(() => {
-    document.body.innerHTML = '<div id="retro-panel" class="retro-panel"></div>';
+    document.body.innerHTML = '';
     resetRetroStore(fixedDate);
 
     window.t = (key: string, vars?: Record<string, string | number> | string) => {
@@ -107,6 +107,8 @@ describe('React Retrospective Panel (src/components/RetroPanel.tsx)', () => {
 
   it('navigates Previous and Next week and opens todo overlay on card click', async () => {
     render(<RetroPanel />);
+    const panel = document.getElementById('retro-panel');
+    if (panel) panel.style.display = 'flex';
 
     await waitFor(() => {
       expect(document.querySelector('.retro-week-title')?.textContent).toContain('2026-W36');

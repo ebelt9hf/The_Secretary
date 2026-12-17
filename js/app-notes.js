@@ -2575,42 +2575,6 @@ function _syncRecoveredNotesToReact() {
   return true;
 }
 
-function _ensureRecoveredNotesModalElement() {
-  let modal = document.getElementById('recovered-notes-modal');
-  if (modal) return modal;
-  modal = document.createElement('div');
-  modal.className = 'modal-overlay';
-  modal.id = 'recovered-notes-modal';
-  modal.innerHTML = `
-    <div class="modal recovery-modal-box">
-      <div class="recovery-modal-header">
-        <div class="recovery-modal-title-wrap">
-          <h3 id="recovered-notes-modal-title"></h3>
-          <span id="recovered-notes-modal-count" class="recovery-modal-count"></span>
-        </div>
-        <button type="button" class="recovery-modal-close-x" id="recovered-notes-close-x" onclick="closeModal('recovered-notes-modal')" title="">&#10005;</button>
-      </div>
-      <p id="recovered-notes-modal-desc" class="recovery-modal-desc"></p>
-      <div id="recovered-notes-list" class="recovery-modal-list"></div>
-      <div class="recovery-modal-actions">
-        <button type="button" class="btn btn-primary" id="recovered-notes-merge-all-btn" onclick="finalizeAllNonDuplicateRecoveredNotes()" title=""></button>
-        <button type="button" class="btn" id="recovered-notes-close-btn" onclick="closeModal('recovered-notes-modal')" title=""></button>
-      </div>
-    </div>
-  `;
-  modal.addEventListener('click', (e) => {
-    if (e.target === modal) {
-      if (typeof closeModal === 'function') closeModal('recovered-notes-modal');
-      else {
-        modal.style.display = 'none';
-        modal.classList.remove('active');
-      }
-    }
-  });
-  document.body.appendChild(modal);
-  return modal;
-}
-
 function _findStagedRecoveredItem(noteIdOrPath) {
   return _stagedRecoveredNotes.find(item => item && item.note && (item.note.id === noteIdOrPath || item.note.path === noteIdOrPath)) || null;
 }
@@ -2673,25 +2637,7 @@ async function finalizeRecoveredNote(noteId, options = {}) {
     if (typeof renderBoard === 'function') renderBoard();
   }
 
-  if (!_syncRecoveredNotesToReact()) {
-    const resolvedRowId = rowId || (staged ? `recovered-note-row-${_stagedRecoveredNotes.indexOf(staged)}` : '');
-    const rowEl = resolvedRowId ? document.getElementById(resolvedRowId) : null;
-    if (rowEl) {
-      rowEl.classList.add('is-finalized');
-      const badgeEl = rowEl.querySelector('.recovered-note-status');
-      if (badgeEl && badgeEl.style.display === 'none') {
-        badgeEl.textContent = t('recovery.mergedBadge') || 'Restored';
-        badgeEl.style.display = 'inline-flex';
-      }
-      const mergeBtn = rowEl.querySelector('.recovered-note-merge-btn');
-      if (mergeBtn) mergeBtn.disabled = true;
-    }
-    const mergeAllBtn = document.getElementById('recovered-notes-merge-all-btn');
-    if (mergeAllBtn) {
-      const hasRemainingNonDup = _stagedRecoveredNotes.some(item => item && !item.finalized && !item.duplicateOf);
-      mergeAllBtn.disabled = !hasRemainingNonDup;
-    }
-  }
+  _syncRecoveredNotesToReact();
 
   if (!silent) {
     toast(t('recovery.mergedToast', { title: note.title || '' }) || `Recovered note "${note.title || ''}" merged into index`);
@@ -2716,39 +2662,6 @@ async function finalizeAllNonDuplicateRecoveredNotes() {
     toast(t('recovery.mergedAllToast', { count }) || `Merged ${count} recovered note(s) into index`);
   }
   return count;
-}
-
-function _ensureRecoveredBlocPickerModalElement() {
-  let modal = document.getElementById('recovered-bloc-picker-modal');
-  if (modal) return modal;
-  modal = document.createElement('div');
-  modal.className = 'modal-overlay';
-  modal.id = 'recovered-bloc-picker-modal';
-  modal.innerHTML = `
-    <div class="modal recovery-modal-box">
-      <div class="recovery-modal-header">
-        <h3 id="recovered-bloc-picker-title" style="margin:0;font-size:1.05rem;"></h3>
-        <button type="button" class="recovery-modal-close-x" id="recovered-bloc-picker-close-x" onclick="closeModal('recovered-bloc-picker-modal')" title="">&#10005;</button>
-      </div>
-      <div id="recovered-bloc-picker-meta" class="bloc-picker-note-banner"></div>
-      <input type="text" id="recovered-bloc-picker-search" name="recovered-bloc-picker-search" class="field-input bloc-picker-search" placeholder="" title="" />
-      <div id="recovered-bloc-picker-list" class="recovery-modal-list"></div>
-      <div class="recovery-modal-actions" style="justify-content:flex-end;">
-        <button type="button" class="btn" id="recovered-bloc-picker-close-btn" onclick="closeModal('recovered-bloc-picker-modal')" title=""></button>
-      </div>
-    </div>
-  `;
-  modal.addEventListener('click', (e) => {
-    if (e.target === modal) {
-      if (typeof closeModal === 'function') closeModal('recovered-bloc-picker-modal');
-      else {
-        modal.style.display = 'none';
-        modal.classList.remove('active');
-      }
-    }
-  });
-  document.body.appendChild(modal);
-  return modal;
 }
 
 function openRecoveredBlocPickerModal(noteId, rowId = '') {
@@ -2821,110 +2734,6 @@ function openRecoveredBlocPickerModal(noteId, rowId = '') {
     if (searchEl && typeof searchEl.focus === 'function') {
       setTimeout(() => searchEl.focus(), 20);
     }
-    return;
-  }
-
-  const modal = _ensureRecoveredBlocPickerModalElement();
-  const titleEl = document.getElementById('recovered-bloc-picker-title');
-  const metaEl = document.getElementById('recovered-bloc-picker-meta');
-  const closeX = document.getElementById('recovered-bloc-picker-close-x');
-  const closeBtn = document.getElementById('recovered-bloc-picker-close-btn');
-  const searchEl = document.getElementById('recovered-bloc-picker-search');
-  const listEl = document.getElementById('recovered-bloc-picker-list');
-
-  if (titleEl) titleEl.textContent = t('recovery.blocPickerTitle') || 'Select Calendar Bloc';
-  const noteDate = _extractRecoveredDate(note) || '—';
-  if (metaEl) {
-    const dateText = t('recovery.blocPickerNoteDate', { date: noteDate }) || `Note date: ${noteDate}`;
-    metaEl.innerHTML = `<strong>${escH(note.title || note.path)}</strong><span class="recovered-note-date">${escH(dateText)}</span>`;
-  }
-  if (closeX) closeX.title = t('recovery.closeBtnTooltip') || 'Close dialog';
-  if (closeBtn) {
-    closeBtn.textContent = t('recovery.closeBtn') || 'Close';
-    closeBtn.title = t('recovery.closeBtnTooltip') || 'Close dialog';
-  }
-  if (searchEl) {
-    searchEl.value = '';
-    searchEl.placeholder = t('recovery.blocPickerSearchPlaceholder') || 'Filter blocs by title or date...';
-    searchEl.title = t('recovery.blocPickerSearchTooltip') || 'Filter calendar blocs by title or date';
-  }
-
-  const sameDateLabel = t('recovery.sameDateBadge') || 'Same date';
-  const diffDateLabel = t('recovery.differentDateBadge') || 'Different date';
-  const noLinkedLabel = t('recovery.noLinkedNote') || 'No note linked';
-  const assignLabel = t('recovery.assignBtn') || 'Assign';
-  const assignTooltip = t('recovery.assignBtnTooltip') || 'Link this note to the selected bloc and inherit its tags';
-  const noBlocsLabel = t('recovery.noBlocsAvailable') || 'No calendar blocs available';
-
-  const renderList = (query = '') => {
-    if (!listEl) return;
-    const q = String(query || '').trim().toLowerCase();
-    const filtered = q
-      ? assignableEvents.filter(ev => `${ev.title || ''} ${ev.date || ''} ${ev.type || ''}`.toLowerCase().includes(q))
-      : assignableEvents;
-
-    if (filtered.length === 0) {
-      listEl.innerHTML = `<div style="padding:16px;text-align:center;color:var(--text-muted);font-size:0.85rem;">${escH(noBlocsLabel)}</div>`;
-      return;
-    }
-
-    listEl.innerHTML = filtered.map(ev => {
-      const isSameDate = Boolean(rawNoteDate && ev.date && ev.date === rawNoteDate);
-      const dateBadgeHtml = rawNoteDate && ev.date
-        ? `<span class="recovered-pill bloc-picker-date-badge ${isSameDate ? 'same-date' : 'diff-date'}">${escH(isSameDate ? sameDateLabel : diffDateLabel)}</span>`
-        : '';
-
-      const effectiveLinkedId = (typeof getPlannerEventEffectiveNoteId === 'function')
-        ? getPlannerEventEffectiveNoteId(ev)
-        : (ev.noteId || (Array.isArray(ev.linkedNoteIds) && ev.linkedNoteIds[0]) || '');
-      const linkedNoteObj = effectiveLinkedId
-        ? ((typeof getNoteById === 'function' ? getNoteById(effectiveLinkedId) : null)
-          || (typeof manifest !== 'undefined' && Array.isArray(manifest) ? manifest.find(n => n && n.id === effectiveLinkedId) : null))
-        : null;
-      const hasLinked = Boolean(effectiveLinkedId);
-      const linkedText = hasLinked
-        ? (t('recovery.alreadyLinkedNote', { title: linkedNoteObj?.title || effectiveLinkedId }) || `Already linked: ${linkedNoteObj?.title || effectiveLinkedId}`)
-        : noLinkedLabel;
-      const linkedBadgeHtml = `<span class="recovered-pill bloc-picker-linked-badge ${hasLinked ? 'has-linked' : 'no-linked'}">${escH(linkedText)}</span>`;
-
-      const typeLabel = ev.type ? ((typeof t === 'function' ? t(`planner.${ev.type}`) : '') || ev.type) : '';
-      const typeBadgeHtml = typeLabel ? `<span class="recovered-pill">${escH(typeLabel)}</span>` : '';
-
-      const timeRange = [ev.startTime, ev.endTime].filter(Boolean).join('–');
-      return `
-        <div class="recovered-bloc-picker-row${isSameDate ? ' is-same-date' : ''}" data-event-id="${escA(ev.id)}">
-          <div class="bloc-picker-row-info">
-            <div class="bloc-picker-row-title-line">
-              ${typeBadgeHtml}
-              <span class="bloc-picker-row-title">${escH(ev.title || ev.type || '')}</span>
-            </div>
-            <div class="bloc-picker-row-meta">
-              <span>${escH(ev.date || '—')}${timeRange ? ' · ' + escH(timeRange) : ''}</span>
-              ${dateBadgeHtml}
-              ${linkedBadgeHtml}
-            </div>
-          </div>
-          <button type="button" class="btn btn-primary recovered-bloc-picker-select-btn" onclick="assignRecoveredNoteToBlocById(${jq(note.id)}, ${jq(ev.id)}, ${jq(rowId)})" title="${escA(assignTooltip)}">
-            ${escH(assignLabel)}
-          </button>
-        </div>
-      `;
-    }).join('');
-  };
-
-  if (searchEl) {
-    searchEl.oninput = () => renderList(searchEl.value);
-  }
-  renderList('');
-
-  if (typeof openModal === 'function') {
-    openModal('recovered-bloc-picker-modal');
-  } else {
-    modal.style.display = 'flex';
-    modal.classList.add('active');
-  }
-  if (searchEl && typeof searchEl.focus === 'function') {
-    setTimeout(() => searchEl.focus(), 20);
   }
 }
 
@@ -2996,17 +2805,7 @@ async function assignRecoveredNoteToBlocById(noteId, eventId, rowId = '') {
     }
   }
 
-  if (!_syncRecoveredNotesToReact()) {
-    const rowEl = rowId ? document.getElementById(rowId) : null;
-    if (rowEl) {
-      rowEl.classList.add('is-finalized');
-      const badgeEl = rowEl.querySelector('.recovered-note-status');
-      if (badgeEl) {
-        badgeEl.textContent = `${t('recovery.assignedBadge') || 'Linked'}: ${event.title || ''}`;
-        badgeEl.style.display = 'inline-flex';
-      }
-    }
-  }
+  _syncRecoveredNotesToReact();
 
   toast(t('recovery.assignedToast', { title: event.title || '' }) || `Note linked to "${event.title || ''}" and tags synced`);
   return true;
@@ -3029,88 +2828,6 @@ function openRecoveredNotesModal(recoveredNotes = []) {
       modalEl.style.display = 'flex';
       modalEl.classList.add('active');
     }
-    return;
-  }
-  const modal = _ensureRecoveredNotesModalElement();
-  const titleEl = document.getElementById('recovered-notes-modal-title');
-  const countEl = document.getElementById('recovered-notes-modal-count');
-  const descEl = document.getElementById('recovered-notes-modal-desc');
-  const closeX = document.getElementById('recovered-notes-close-x');
-  const mergeAllBtn = document.getElementById('recovered-notes-merge-all-btn');
-  const closeBtn = document.getElementById('recovered-notes-close-btn');
-  const listEl = document.getElementById('recovered-notes-list');
-
-  if (titleEl) titleEl.textContent = t('recovery.modalTitle') || 'Recovered Notes';
-  if (countEl) countEl.textContent = String(recoveredNotes.length);
-  if (descEl) descEl.textContent = t('recovery.modalDesc') || 'The following saved notes were not registered in the index and have been recovered.';
-  if (closeX) closeX.title = t('recovery.closeBtnTooltip') || 'Close recovered notes dialog';
-  if (mergeAllBtn) {
-    mergeAllBtn.textContent = t('recovery.mergeAllBtn') || 'Restore Non-Duplicates';
-    mergeAllBtn.title = t('recovery.mergeAllBtnTooltip') || 'Restore all non-duplicate recovered notes into your Notes index';
-    mergeAllBtn.disabled = !recoveredNotes.some(item => item && !item.finalized && !item.duplicateOf);
-  }
-  if (closeBtn) {
-    closeBtn.textContent = t('recovery.closeBtn') || 'Close';
-    closeBtn.title = t('recovery.closeBtnTooltip') || 'Close recovered notes dialog';
-  }
-
-  const events = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
-  const hasAssignableBlocs = events.some(e => e && e.id && e.type !== 'ooo' && e.type !== 'personal' && e.type !== 'custom');
-
-  const openTooltip = t('recovery.openReadOnlyTooltip') || 'Open note in read-only view';
-  const linkBlocLabel = t('recovery.linkBlocBtn') || 'Link to Bloc…';
-  const linkBlocTooltip = t('recovery.assignBtnTooltip') || 'Link this note to a calendar bloc and inherit its tags';
-  const mergeLabel = t('recovery.mergeBtn') || 'Restore';
-  const mergeTooltip = t('recovery.mergeBtnTooltip') || 'Restore this recovered note into your Notes index';
-  const dupBadgeLabel = t('recovery.duplicateBadge') || 'Possible duplicate';
-
-  if (listEl) {
-    listEl.innerHTML = recoveredNotes.map((item, idx) => {
-      const note = item?.note || item;
-      const sourceLabel = _getRecoveredSourceLabel(item?.source || 'local');
-      const rowId = `recovered-note-row-${idx}`;
-      const dateHtml = note.date ? `<span class="recovered-note-date">${escH(note.date)}</span>` : '';
-      const dupTip = item?.duplicateOf
-        ? (t('recovery.duplicateTooltip', { date: item.duplicateOf.date || '' }) || `A note with the same title on ${item.duplicateOf.date || ''} already exists in your index`)
-        : '';
-      const dupHtml = item?.duplicateOf
-        ? `<span class="recovered-pill recovered-note-duplicate-badge" title="${escA(dupTip)}">${escH(dupBadgeLabel)}</span>`
-        : '';
-      const dupHintHtml = item?.duplicateOf
-        ? `<div class="recovered-note-dup-hint">${escH(dupTip)}</div>`
-        : '';
-      return `
-        <div id="${escA(rowId)}" class="recovered-note-row">
-          <div class="recovered-note-row-top">
-            <button type="button" class="recovered-note-preview-btn" onclick="previewRecoveredNoteReadOnly(${jq(note.path)})" title="${escA(openTooltip)}">
-              ${escH(note.title || note.path)}
-            </button>
-            <div class="recovered-note-badges">
-              ${dateHtml}
-              <span class="recovered-pill recovered-note-source-badge">${escH(sourceLabel)}</span>
-              ${dupHtml}
-              <span class="recovered-pill recovered-note-status" style="display:none;"></span>
-            </div>
-          </div>
-          ${dupHintHtml}
-          <div class="recovered-note-actions">
-            <button type="button" class="btn btn-primary recovered-note-link-bloc-btn" onclick="openRecoveredBlocPickerModal(${jq(note.id)}, ${jq(rowId)})" title="${escA(linkBlocTooltip)}" ${hasAssignableBlocs ? '' : 'disabled'}>
-              ${escH(linkBlocLabel)}
-            </button>
-            <button type="button" class="btn recovered-note-merge-btn" onclick="finalizeRecoveredNote(${jq(note.id)}, { rowId: ${jq(rowId)} })" title="${escA(mergeTooltip)}">
-              ${escH(mergeLabel)}
-            </button>
-          </div>
-        </div>
-      `;
-    }).join('');
-  }
-
-  if (typeof openModal === 'function') {
-    openModal('recovered-notes-modal');
-  } else {
-    modal.style.display = 'flex';
-    modal.classList.add('active');
   }
 }
 

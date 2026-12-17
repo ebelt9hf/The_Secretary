@@ -1,5 +1,4 @@
-import React from 'react';
-import { PortalSlot } from '../PortalSlot';
+import React, { useCallback } from 'react';
 import { DailyReviewFooter } from '../DailyReviewFooter';
 import { DailyReviewGuidedTourModal } from './DailyReviewGuidedTourModal';
 import { DailyReviewStep3NotesList } from './DailyReviewStep3NotesList';
@@ -51,9 +50,15 @@ export function DailyReviewOverlay(): React.ReactElement {
   const step5MeetingSummaries = useDrStep5MeetingSummaries();
   const step5WorkstreamUpdates = useDrStep5WorkstreamUpdates();
 
+  const initOverlayHost = useCallback((el: HTMLDivElement | null) => {
+    if (!el || el.dataset.reactDrHostInit) return;
+    el.dataset.reactDrHostInit = '1';
+    el.className = 'daily-review-overlay';
+  }, []);
+
   return (
     <>
-      <PortalSlot targetId="daily-review-overlay" clearOnMount>
+      <div id="daily-review-overlay" ref={initOverlayHost}>
       <div className="dr-shell" id="dr-shell" data-react-daily-review="true">
         <div className="dr-header">
           <div className="dr-title-wrap">
@@ -1745,7 +1750,7 @@ export function DailyReviewOverlay(): React.ReactElement {
           <DailyReviewFooter inline />
         </div>
       </div>
-      </PortalSlot>
+      </div>
       <DailyReviewGuidedTourModal />
     </>
   );

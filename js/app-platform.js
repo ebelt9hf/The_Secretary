@@ -787,7 +787,12 @@
   global.isNoteEditorModal = () => AppBridge.isNoteModal();
 
   try {
-    AppBridge.noteWindow.init();
+    const _runNoteWindowInit = (typeof global !== 'undefined' && typeof global.__onSecretaryReactMounted === 'function')
+      ? global.__onSecretaryReactMounted
+      : (fn) => fn();
+    _runNoteWindowInit(() => {
+      AppBridge.noteWindow.init();
+    });
     if (typeof window !== 'undefined') {
       const initLegacyWindowManager = () => {
         if (!global.__SECRETARY_REACT_MOUNTED__) {

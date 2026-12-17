@@ -1,7 +1,11 @@
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import { act } from 'react';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountChatPanelForTest } from '../helpers/mount-chat-panel.tsx';
 
 describe('Secretary Companion Window & Resizable Side Panels', () => {
+  let unmountChatPanel = null;
+
   beforeAll(() => {
     globalThis.t = (key) => key;
     globalThis.escH = (s) => String(s || '');
@@ -29,6 +33,15 @@ describe('Secretary Companion Window & Resizable Side Panels', () => {
     const body = document.getElementById('floating-chat-body');
     if (body) body.innerHTML = '';
     localStorage.clear();
+    unmountChatPanel = mountChatPanelForTest();
+  });
+
+  afterEach(() => {
+    if (unmountChatPanel) {
+      unmountChatPanel();
+      unmountChatPanel = null;
+    }
+    vi.restoreAllMocks();
   });
 
   it('renders resize handles and loads stored sidebar widths', () => {
@@ -42,7 +55,9 @@ describe('Secretary Companion Window & Resizable Side Panels', () => {
     expect(AIChatController.leftSidebarWidth).toBe(310);
     expect(AIChatController.rightSidebarWidth).toBe(280);
 
-    AIChatController.render();
+    act(() => {
+      AIChatController.render();
+    });
 
     const leftHandle = document.getElementById('chat-history-resize-handle');
     const rightHandle = document.getElementById('chat-commands-resize-handle');
@@ -63,7 +78,9 @@ describe('Secretary Companion Window & Resizable Side Panels', () => {
     localStorage.setItem('secretaryChatRightSidebarCollapsed', '0');
 
     AIChatController.init();
-    AIChatController.render();
+    act(() => {
+      AIChatController.render();
+    });
 
     const leftHandle = document.getElementById('chat-history-resize-handle');
     const leftSidebar = document.getElementById('chat-history-sidebar');
@@ -136,7 +153,9 @@ describe('Secretary Companion Window & Resizable Side Panels', () => {
     localStorage.setItem('secretaryChatRightSidebarCollapsed', '0');
 
     AIChatController.init();
-    AIChatController.render();
+    act(() => {
+      AIChatController.render();
+    });
 
     const leftHandle = document.getElementById('chat-history-resize-handle');
     const leftSidebar = document.getElementById('chat-history-sidebar');
@@ -192,7 +211,9 @@ describe('Secretary Companion Window & Resizable Side Panels', () => {
     localStorage.setItem('secretaryChatRightSidebarCollapsed', '1');
 
     AIChatController.init();
-    AIChatController.render();
+    act(() => {
+      AIChatController.render();
+    });
 
     const leftHandle = document.getElementById('chat-history-resize-handle');
     const leftSidebar = document.getElementById('chat-history-sidebar');
@@ -229,7 +250,9 @@ describe('Secretary Companion Window & Resizable Side Panels', () => {
     localStorage.setItem('secretaryChatRightSidebarCollapsed', '1');
 
     AIChatController.init();
-    AIChatController.render();
+    act(() => {
+      AIChatController.render();
+    });
 
     const leftHandle = document.getElementById('chat-history-resize-handle');
     const rightHandle = document.getElementById('chat-commands-resize-handle');
@@ -308,7 +331,9 @@ Agreed decision: !decision:active Adopt companion window for Secretary
     it('renders all categorized tool action buttons with localized titles', () => {
       localStorage.setItem('secretaryChatRightSidebarCollapsed', '0');
       AIChatController.init();
-      AIChatController.render();
+      act(() => {
+        AIChatController.render();
+      });
 
       const searchNotesBtn = document.querySelector('button[data-cmd="search-notes"]');
       const findDecisionsBtn = document.querySelector('button[data-cmd="find-decisions"]');
@@ -344,7 +369,9 @@ Agreed decision: !decision:active Adopt companion window for Secretary
 
     it('populates textarea with actionable template prompt on tool button click', () => {
       AIChatController.init();
-      AIChatController.render();
+      act(() => {
+        AIChatController.render();
+      });
 
       const textarea = document.getElementById('chat-input-textarea');
       expect(textarea).toBeTruthy();

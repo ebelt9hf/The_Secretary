@@ -1,10 +1,79 @@
-import React from 'react';
-import { PortalSlot } from '../PortalSlot';
+import React, { useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { CloseIcon } from './Icons';
 
+export interface OverlayBackdropProps {
+  id: string;
+  initialClassName?: string;
+  initialStyle?: Partial<CSSStyleDeclaration>;
+  ariaLabelledBy?: string;
+  onBackdropClick?: (event: React.MouseEvent<HTMLDivElement>) => void;
+  onClick?: (event: React.MouseEvent<HTMLDivElement>) => void;
+  children?: React.ReactNode;
+}
+
+/**
+ * Shared full-screen overlay backdrop portaled directly into `document.body`.
+ * Applies `initialClassName` and `initialStyle` once on mount so legacy JS
+ * imperative mutations (`classList`, `style.display`, `style.zIndex`) survive
+ * React re-renders.
+ */
+export function OverlayBackdrop({
+  id,
+  initialClassName,
+  initialStyle,
+  ariaLabelledBy,
+  onBackdropClick,
+  onClick,
+  children,
+}: OverlayBackdropProps): React.ReactPortal | null {
+  const panelMouseDownRef = useRef(false);
+
+  const initHost = useCallback(
+    (el: HTMLDivElement | null) => {
+      if (!el || el.dataset.reactOverlayHostInit) return;
+      el.dataset.reactOverlayHostInit = '1';
+      if (initialClassName) {
+        el.className = initialClassName;
+      }
+      if (initialStyle) {
+        Object.assign(el.style, initialStyle);
+      }
+    },
+    [initialClassName, initialStyle],
+  );
+
+  if (typeof document === 'undefined' || !document.body) return null;
+
+  return createPortal(
+    <div
+      id={id}
+      ref={initHost}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={ariaLabelledBy}
+      onMouseDownCapture={(e) => {
+        panelMouseDownRef.current = e.target !== e.currentTarget;
+      }}
+      onClick={(e) => {
+        const startedInsidePanel = panelMouseDownRef.current;
+        panelMouseDownRef.current = false;
+        if (onClick) {
+          onClick(e);
+          return;
+        }
+        if (onBackdropClick && e.target === e.currentTarget && !startedInsidePanel) {
+          onBackdropClick(e);
+        }
+      }}
+    >
+      {children}
+    </div>,
+    document.body,
+  );
+}
+
 export interface OverlayPanelProps {
-  /** When set, the panel is portaled into the static host element with this id. */
-  slotId?: string;
   className?: string;
   style?: React.CSSProperties;
   dataAttrs?: Record<`data-${string}`, string>;
@@ -16,13 +85,12 @@ export interface OverlayPanelProps {
  * Clicks inside never bubble to the host backdrop.
  */
 export function OverlayPanel({
-  slotId,
   className,
   style,
   dataAttrs,
   children,
 }: OverlayPanelProps): React.ReactElement {
-  const panel = (
+  return (
     <div
       className={className ? `overlay-panel ${className}` : 'overlay-panel'}
       style={style}
@@ -31,13 +99,6 @@ export function OverlayPanel({
     >
       {children}
     </div>
-  );
-  return slotId ? (
-    <PortalSlot targetId={slotId} clearOnMount>
-      {panel}
-    </PortalSlot>
-  ) : (
-    panel
   );
 }
 

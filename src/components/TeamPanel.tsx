@@ -1,6 +1,5 @@
-import React, { useEffect, useLayoutEffect } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect } from 'react';
 import { flushSync } from 'react-dom';
-import { PortalSlot } from './PortalSlot';
 import { CollabMeView } from './collab/CollabMeView';
 import { CollabOrgView } from './collab/CollabOrgView';
 import { CollabRegisterView } from './collab/CollabRegisterView';
@@ -100,8 +99,17 @@ export function TeamPanel(): React.ReactElement {
     }
   }, []);
 
+  const initTeamHost = useCallback((el: HTMLDivElement | null) => {
+    if (!el || el.dataset.reactTeamHostInit) return;
+    el.dataset.reactTeamHostInit = '1';
+    el.style.display = 'none';
+    el.style.padding = '1rem';
+    el.style.flex = '1';
+    el.style.overflow = 'hidden';
+  }, []);
+
   return (
-    <PortalSlot targetId="team-panel" clearOnMount>
+    <div id="team-panel" className="team-panel" ref={initTeamHost}>
       <div
         className="react-team-panel-shell"
         data-react-team-panel="true"
@@ -138,6 +146,6 @@ export function TeamPanel(): React.ReactElement {
           ) : null}
         </div>
       </div>
-    </PortalSlot>
+    </div>
   );
 }

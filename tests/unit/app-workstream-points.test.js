@@ -1,16 +1,25 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { fireEvent, act } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
+import { mountCollabOverlaysForTest } from '../helpers/mount-collab-overlays.tsx';
 
 describe('Workstream Points, Milestones & Selection Groups', () => {
   let renderWorkstreamOverviewTab;
   let openAssignTagModal;
   let saveMajorTopicMemory;
   let savedMemoryStore;
+  let unmountCollab;
+
+  afterEach(() => {
+    unmountCollab?.();
+    unmountCollab = null;
+  });
 
   beforeEach(() => {
     document.body.innerHTML = '';
     vi.restoreAllMocks();
+    unmountCollab = mountCollabOverlaysForTest();
     savedMemoryStore = new Map();
 
     window.escH = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -260,17 +269,16 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
       // Check switching preview tabs
       const decTab = overlay.querySelector('.ws-preview-segmented-tab[data-tab="decisions"]');
       expect(decTab).not.toBeNull();
-      decTab.click();
+      fireEvent.click(decTab);
 
       expect(decTab.classList.contains('active')).toBe(true);
 
       const taskTab = overlay.querySelector('.ws-preview-segmented-tab[data-tab="tasks"]');
       expect(taskTab).not.toBeNull();
-      taskTab.click();
+      fireEvent.click(taskTab);
 
       expect(taskTab.classList.contains('active')).toBe(true);
 
-      overlay.remove();
     });
 
     it('displays wildcard warning and warning button styling when rule is a wildcard', () => {
@@ -297,10 +305,9 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
       expect(submitBtn.innerHTML).toContain('Match All Content (Wildcard)');
       expect(['#d97706', 'rgb(217, 119, 6)']).toContain(submitBtn.style.background || submitBtn.style.backgroundColor);
 
-      overlay.remove();
     });
 
-    it('requires confirmation before saving a wildcard rule', () => {
+    it('requires confirmation before saving a wildcard rule', async () => {
       window.manifest = [];
       window.decisionsList = [];
       window.pendingDecisionsList = [];
@@ -321,20 +328,23 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
       const overlay = document.getElementById('modal-assign-tag');
       const submitBtn = overlay.querySelector('#btn-assign-group-submit');
 
-      submitBtn.click();
+      await act(async () => {
+        fireEvent.click(submitBtn);
+      });
 
       expect(window.confirm).toHaveBeenCalled();
       expect(saveMajorTopicMemory).not.toHaveBeenCalled();
 
       // Now user accepts
       window.confirm = vi.fn(() => true);
-      submitBtn.click();
+      await act(async () => {
+        fireEvent.click(document.getElementById('btn-assign-group-submit'));
+      });
 
       expect(saveMajorTopicMemory).toHaveBeenCalled();
       const saved = savedMemoryStore.get('Project Alpha');
       expect(saved.mappedTags.tagGroups.length).toBe(1);
 
-      overlay.remove();
     });
 
     it('matches tasks via workstream property and displays completed tasks with strikethrough', () => {
@@ -355,7 +365,7 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
       const overlay = document.getElementById('modal-assign-tag');
 
       const taskTab = overlay.querySelector('.ws-preview-segmented-tab[data-tab="tasks"]');
-      taskTab.click();
+      fireEvent.click(taskTab);
 
       const taskCards = overlay.querySelectorAll('#ws-assign-matching-content-list .workstream-note-card');
       expect(taskCards.length).toBe(1);
@@ -365,10 +375,9 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
       const titleSpan = taskCards[0].querySelector('span[style*="line-through"]');
       expect(titleSpan).not.toBeNull();
 
-      overlay.remove();
     });
 
-    it('allows deleting an existing selection group in edit mode', () => {
+    it('allows deleting an existing selection group in edit mode', async () => {
       window.manifest = [];
       window.decisionsList = [];
       window.pendingDecisionsList = [];
@@ -391,14 +400,15 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
       const deleteBtn = overlay.querySelector('#btn-delete-selection-group');
       expect(deleteBtn).not.toBeNull();
 
-      deleteBtn.click();
+      await act(async () => {
+        fireEvent.click(deleteBtn);
+      });
 
       expect(saveMajorTopicMemory).toHaveBeenCalled();
       const saved = savedMemoryStore.get('Project Alpha');
       expect(saved.mappedTags.tagGroups.length).toBe(1);
       expect(saved.mappedTags.tagGroups[0].group).toBe('Design');
 
-      overlay.remove();
     });
   });
 
@@ -557,15 +567,13 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
       expect(groupInput).not.toBeNull();
 
       // Trigger selection of Calls tag
-      groupInput.value = 'Calls';
-      groupInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      fireEvent.change(groupInput, { target: { value: 'Calls' } });
+      fireEvent.keyDown(groupInput, { key: 'Enter' });
 
       const hierarchyBox = overlay.querySelector('#ws-assign-tag-hierarchy-box');
       expect(hierarchyBox).not.toBeNull();
       expect(hierarchyBox.style.display).toBe('flex');
       expect(hierarchyBox.textContent).toContain('Calls');
-
-      overlay.remove();
     });
 
     it('displays hierarchy indicator on workstream selection chips', async () => {
@@ -608,7 +616,6 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
       expect(badge).not.toBeNull();
       expect(badge.textContent).toContain('note(s)');
 
-      overlay.remove();
     });
 
     it('does not replace empty Major topic with workstream name and matches notes automatically', async () => {
@@ -627,15 +634,15 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
       const overlay = document.getElementById('modal-create-workstream');
 
       const nameInput = overlay.querySelector('#ws-modal-topic-name');
-      nameInput.value = 'Workstream Leo';
+      fireEvent.change(nameInput, { target: { value: 'Workstream Leo' } });
 
       const groupInput = overlay.querySelector('#ws-create-tag-group input');
-      groupInput.value = 'Calls';
-      groupInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      fireEvent.change(groupInput, { target: { value: 'Calls' } });
+      fireEvent.keyDown(groupInput, { key: 'Enter' });
 
       const topicInput = overlay.querySelector('#ws-create-tag-topic input');
-      topicInput.value = 'Leo';
-      topicInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      fireEvent.change(topicInput, { target: { value: 'Leo' } });
+      fireEvent.keyDown(topicInput, { key: 'Enter' });
 
       // Major topic is left empty!
       // Verify notes match: 2 notes should match Calls + Leo
@@ -644,7 +651,9 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
 
       // Create Empty workstream
       const emptyBtn = overlay.querySelector('#btn-ws-create-empty');
-      emptyBtn.click();
+      await act(async () => {
+        fireEvent.click(emptyBtn);
+      });
 
       // Verify payload saved by WorkstreamMemoryEngine
       expect(window.WorkstreamMemoryEngine.saveMajorTopicMemory).toHaveBeenCalled();

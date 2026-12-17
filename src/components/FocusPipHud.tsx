@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef } from 'react';
-import { PortalSlot } from './PortalSlot';
 import { useI18n } from '../bridge/useI18n';
 import {
   clearFocusPipCelebration,
@@ -7,6 +6,7 @@ import {
   stopFocusPip,
   tickFocusPip,
   toggleFocusPipRunning,
+  triggerFocusPipCelebration,
   useFocusPipState,
 } from '../store/focusPipStore';
 
@@ -49,6 +49,9 @@ export function FocusPipHud(): React.ReactElement {
         toggleFocusPipRunning();
       },
       closeFocusPipWindow: handleClose,
+      triggerCelebration: () => {
+        triggerFocusPipCelebration();
+      },
     };
 
     return () => {
@@ -88,7 +91,7 @@ export function FocusPipHud(): React.ReactElement {
   }, [celebrating, secondsRemaining, t]);
 
   return (
-    <PortalSlot targetId="focus-pip-hud" clearOnMount>
+    <div id="focus-pip-hud">
       <div className="focus-pip-hud-top" data-react-focus-pip="true">
         <span className="focus-pip-hud-title" id="focus-pip-hud-title">
           <svg
@@ -163,6 +166,6 @@ export function FocusPipHud(): React.ReactElement {
           🎉 <span style={{ fontWeight: 'bold', marginLeft: '4px' }}>{t('focus.cycleComplete', 'Cycle Complete!')}</span>
         </div>
       )}
-    </PortalSlot>
+    </div>
   );
 }

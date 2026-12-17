@@ -1,17 +1,29 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { fireEvent } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
 import { readScriptWithCompanions } from '../helpers/load-globals.js';
+import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
+import { eventBus, installGlobalEventBus } from '../../src/services/eventBus';
+import { initEventBusSubscriptions } from '../../src/services/eventBusSubscriptions';
+import { resetToastStore } from '../../src/store/toastStore';
 
 describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecycle', () => {
   let overlayScope;
   let plannerScope;
+  let unmountDialogs;
+  let cleanupBusSubs = null;
 
   beforeEach(() => {
     global.document = document;
     global.window = window;
     document.body.innerHTML = '';
     vi.restoreAllMocks();
+    eventBus.clear();
+    resetToastStore();
+    installGlobalEventBus();
+    cleanupBusSubs = initEventBusSubscriptions();
+    unmountDialogs = mountPlannerDialogsForTest();
 
     const overlayCode = readScriptWithCompanions('js/app-overlay.js');
     const collabCode = readScriptWithCompanions('js/app-collab.js');
@@ -131,7 +143,6 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
         readCollaboratorMultiPicker,
         populateCollaboratorPicker,
         readCollaboratorPicker,
-        openPlannerModal,
         openPlanEventModal,
         openPlanEventModalFromProposal,
         dismissPlannerProposal,
@@ -148,6 +159,20 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
     const fn = new Function(setupCode);
     overlayScope = fn();
     plannerScope = overlayScope;
+  });
+
+  afterEach(() => {
+    if (cleanupBusSubs) {
+      cleanupBusSubs();
+      cleanupBusSubs = null;
+    }
+    eventBus.clear();
+    resetToastStore();
+    unmountDialogs?.();
+    delete window.openPlanEventModal;
+    delete window.renderPlanner;
+    vi.restoreAllMocks();
+    installGlobalEventBus();
   });
 
   describe('populateCollaboratorMultiPicker Tab Autofill & Visual Hints', () => {
@@ -542,7 +567,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       expect(cancelBtn.textContent).toBe('Cancel');
 
       // Click Cancel
-      cancelBtn.click();
+      await fireEvent.click(cancelBtn);
 
       await new Promise(r => setTimeout(r, 50));
 

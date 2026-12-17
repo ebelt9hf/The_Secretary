@@ -9,7 +9,7 @@ import { ConnectScreen } from '../../src/components/ConnectScreen';
  * 4-Point Audit:
  * 1. Protected Behavior:
  *    - ConnectScreen portals into `#screen-connect` with `data-react-connect-screen="true"` on `#screen-connect-card`.
- *    - Preserves welcome and setup DOM IDs, initial `display: none` states via `initHiddenDisplay`, childless `#landing-language-select`, and reads `<meta name="secretary-version">` into `#connect-version-hint`.
+ *    - Preserves welcome and setup DOM IDs, initial `display: none` states via `initHiddenDisplay`, declarative `<option>` elements on `#landing-language-select`, and reads `<meta name="secretary-version">` into `#connect-version-hint`.
  *    - Dispatches button/select handlers cleanly (`showLandingStep`, `changeLandingLanguage`, `startDemoWorkspaceFromLanding`, `openCustomFirebaseSetupFromLanding`, `openManagedFirebaseSetupFromLanding`, `PwaManager.promptInstall`).
  * 2. Regression Target:
  *    - Fails if any landing control loses its DOM ID, initial hidden style, localized `title` tooltip, or callback wiring, or if `<meta name="secretary-version">` stops populating `#connect-version-hint`.
@@ -43,7 +43,6 @@ describe('React ConnectScreen', () => {
       'startDemoWorkspaceFromLanding',
       'openCustomFirebaseSetupFromLanding',
       'openManagedFirebaseSetupFromLanding',
-      'syncLanguageSelector',
       'updateLandingVersionBanner',
       'PwaManager',
     ]) {
@@ -66,10 +65,8 @@ describe('React ConnectScreen', () => {
   });
 
   it('portals into #screen-connect with expected structure, initial hidden sections, and version meta', () => {
-    const syncLangSpy = vi.fn();
     const bannerSpy = vi.fn();
     const updateInstallSpy = vi.fn();
-    window.syncLanguageSelector = syncLangSpy;
     window.updateLandingVersionBanner = bannerSpy;
     window.PwaManager = { promptInstall: vi.fn(), updateInstallUI: updateInstallSpy };
 
@@ -93,9 +90,9 @@ describe('React ConnectScreen', () => {
     const langSelect = document.getElementById('landing-language-select') as HTMLSelectElement | null;
     expect(langSelect).not.toBeNull();
     expect(langSelect?.name).toBe('landingLanguage');
-    expect(langSelect?.children.length).toBe(0);
+    expect(langSelect?.options.length).toBe(15);
+    expect(langSelect?.value).toBe('en');
 
-    expect(syncLangSpy).toHaveBeenCalledTimes(1);
     expect(bannerSpy).toHaveBeenCalledTimes(1);
     expect(updateInstallSpy).toHaveBeenCalledTimes(1);
   });
@@ -137,10 +134,6 @@ describe('React ConnectScreen', () => {
     expect(promptInstallSpy).toHaveBeenCalledTimes(1);
 
     const langSelect = document.getElementById('landing-language-select') as HTMLSelectElement;
-    const opt = document.createElement('option');
-    opt.value = 'fr';
-    opt.textContent = 'Français';
-    langSelect.appendChild(opt);
     fireEvent.change(langSelect, { target: { value: 'fr' } });
     expect(changeLangSpy).toHaveBeenCalledWith('fr');
   });

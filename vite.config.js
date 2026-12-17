@@ -112,42 +112,10 @@ function devAppHtmlRewrite() {
   };
 }
 
-function htmlPartialsPlugin() {
-  const includeRegex = /<include\s+src=["']([^"']+)["']\s*(?:\/>|><\/include>)/g;
-
-  function processHtml(html, basePath, depth = 0) {
-    if (depth > 10) return html;
-    return html.replace(includeRegex, (match, src) => {
-      const filePath = resolve(basePath, src);
-      if (fs.existsSync(filePath)) {
-        const partialContent = fs.readFileSync(filePath, 'utf-8');
-        return processHtml(partialContent, basePath, depth + 1);
-      }
-      console.warn(`[html-partials-plugin] Partial not found: ${src}`);
-      return match;
-    });
-  }
-
-  return {
-    name: 'html-partials-plugin',
-    transformIndexHtml: {
-      order: 'pre',
-      handler(html) {
-        return processHtml(html, __dirname);
-      }
-    },
-    handleHotUpdate({ file, server }) {
-      if (file.includes('/templates/')) {
-        server.ws.send({ type: 'full-reload' });
-      }
-    }
-  };
-}
-
 export default defineConfig({
   root: '.',
   base: './',
-  plugins: [react(), cleanDistAssets(), ...preservePwaAssetsPlugin(), htmlPartialsPlugin(), copyStaticAssets(), devAppHtmlRewrite()],
+  plugins: [react(), cleanDistAssets(), ...preservePwaAssetsPlugin(), copyStaticAssets(), devAppHtmlRewrite()],
   build: {
     outDir: 'dist',
     emptyOutDir: false,

@@ -1,7 +1,11 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { act } from 'react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountNoteEditorOverlaysForTest } from '../helpers/mount-note-editor-overlays.tsx';
 
 describe('Note Editor Image Paste & Externalization (app-overlay.js)', () => {
+  let unmountEditorOverlays = null;
+
   beforeEach(() => {
     document.body.innerHTML = `
       <div id="note-edit-overlay">
@@ -40,6 +44,15 @@ describe('Note Editor Image Paste & Externalization (app-overlay.js)', () => {
 
     if (globalThis._savedAssetPaths) globalThis._savedAssetPaths.clear();
     if (globalThis._assetDataUrlCache) globalThis._assetDataUrlCache.clear();
+    unmountEditorOverlays = mountNoteEditorOverlaysForTest();
+  });
+
+  afterEach(() => {
+    if (unmountEditorOverlays) {
+      unmountEditorOverlays();
+      unmountEditorOverlays = null;
+    }
+    vi.restoreAllMocks();
   });
 
   it('inserts an img element into contenteditable editor on image paste', async () => {
@@ -278,17 +291,13 @@ describe('Note Editor Image Paste & Externalization (app-overlay.js)', () => {
       right: 0
     });
 
-    window.selectEditorImage(img, editArea);
+    act(() => {
+      window.selectEditorImage(img, editArea);
+    });
 
-    const overlay = document.querySelector('.editor-img-active-overlay');
-    const toolbar = document.querySelector('.img-resize-toolbar');
-
-    expect(overlay).not.toBeNull();
-    expect(toolbar).not.toBeNull();
-
-    // When dimensions are 0x0, overlay and toolbar MUST NOT be visible at default 0,0 coordinates
-    expect(overlay.style.display).toBe('none');
-    expect(toolbar.style.display).toBe('none');
+    // When dimensions are 0x0, overlay and toolbar MUST NOT be rendered at default 0,0 coordinates
+    expect(document.querySelector('.editor-img-active-overlay')).toBeNull();
+    expect(document.querySelector('.img-resize-toolbar')).toBeNull();
 
     // When the image finishes loading and acquires dimensions:
     img.getBoundingClientRect = () => ({
@@ -301,7 +310,14 @@ describe('Note Editor Image Paste & Externalization (app-overlay.js)', () => {
     });
 
     // Fire load event on img
-    img.dispatchEvent(new Event('load'));
+    act(() => {
+      img.dispatchEvent(new Event('load'));
+    });
+
+    const overlay = document.querySelector('.editor-img-active-overlay');
+    const toolbar = document.querySelector('.img-resize-toolbar');
+    expect(overlay).not.toBeNull();
+    expect(toolbar).not.toBeNull();
 
     expect(overlay.style.display).not.toBe('none');
     expect(overlay.style.width).toBe('400px');
@@ -314,7 +330,9 @@ describe('Note Editor Image Paste & Externalization (app-overlay.js)', () => {
     expect(toolbar.style.top).toBe('458px');
     expect(toolbar.style.left).toBe('100px');
 
-    window.hideImageActiveOverlay();
+    act(() => {
+      window.hideImageActiveOverlay();
+    });
   });
 
   it('selectEditorImage selects image in DOM selection and copy event writes HTML and plain text', () => {

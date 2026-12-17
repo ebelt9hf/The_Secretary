@@ -1,7 +1,11 @@
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import { act } from 'react';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountTodosOverlaysForTest } from '../helpers/mount-todos-overlays.tsx';
 
 describe('Delegated Tasks & Gantt Timeline View', () => {
+  let unmountTodosOverlays = null;
+
   beforeAll(() => {
     loadScriptsIntoGlobal([
       'js/translations.js',
@@ -27,6 +31,15 @@ describe('Delegated Tasks & Gantt Timeline View', () => {
       if (t) t.priority = 'Done';
       return true;
     });
+    unmountTodosOverlays = mountTodosOverlaysForTest();
+  });
+
+  afterEach(() => {
+    if (unmountTodosOverlays) {
+      unmountTodosOverlays();
+      unmountTodosOverlays = null;
+    }
+    vi.restoreAllMocks();
   });
 
   describe('isTodoDelegated detection', () => {
@@ -225,7 +238,9 @@ describe('Delegated Tasks & Gantt Timeline View', () => {
       global.getTodoById = (id) => global.todosManifest.find(x => x.id === id);
 
       const fakeEvent = { clientX: 100, clientY: 100, stopPropagation: vi.fn() };
-      openQuickUpdatePopover('del-popover-test', fakeEvent);
+      act(() => {
+        openQuickUpdatePopover('del-popover-test', fakeEvent);
+      });
 
       const popover = document.querySelector('.quick-update-popover');
       expect(popover).not.toBeNull();
@@ -238,7 +253,9 @@ describe('Delegated Tasks & Gantt Timeline View', () => {
       if (dateInp) dateInp.value = '2026-09-22';
       if (typeInp) typeInp.value = 'feedback_received';
 
-      await saveQuickUpdateFromPopover('del-popover-test');
+      await act(async () => {
+        await saveQuickUpdateFromPopover('del-popover-test');
+      });
 
       expect(todo.updates.length).toBe(1);
       expect(todo.updates[0].text).toBe('Client approved milestones');

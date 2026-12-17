@@ -1,8 +1,10 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
+import { act } from 'react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountTeamPanelForTest } from '../helpers/mount-collab-overlays.tsx';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -279,12 +281,23 @@ describe('Workstream Tab Add & Other Workstream AI Copilot', () => {
   });
 
   describe('Workstream + Tab Rendering', () => {
-    it('renders + tab after the last workstream tab with workstream-tab class', () => {
-      const container = document.createElement('div');
-      container.id = 'team-panel';
-      document.body.appendChild(container);
+    let unmountTeamPanel;
 
-      renderRegisterView(container);
+    afterEach(() => {
+      unmountTeamPanel?.();
+      unmountTeamPanel = null;
+      document.getElementById('team-panel')?.remove();
+    });
+
+    it('renders + tab after the last workstream tab with workstream-tab class', () => {
+      unmountTeamPanel = mountTeamPanelForTest();
+      const container = document.getElementById('team-panel');
+      container.style.display = 'flex';
+      const host = document.getElementById('collab-team-layout-host');
+
+      act(() => {
+        renderRegisterView(host);
+      });
 
       const addBtn = container.querySelector('.workstream-tab-add');
       expect(addBtn).not.toBeNull();
@@ -294,8 +307,6 @@ describe('Workstream Tab Add & Other Workstream AI Copilot', () => {
       // Check position: addBtn should be the last child in workstream-tabs-strip
       const strip = container.querySelector('.workstream-tabs-strip');
       expect(strip.lastElementChild).toBe(addBtn);
-
-      container.remove();
     });
   });
 

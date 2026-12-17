@@ -20,17 +20,9 @@ import { ConfirmModal, DialogButton } from '../../src/components/ui/ConfirmModal
  */
 
 describe('ConfirmModal / DialogButton', () => {
-  let host: HTMLElement;
-
-  beforeEach(() => {
-    host = document.createElement('div');
-    host.id = 'confirm-host';
-    document.body.appendChild(host);
-  });
-
   afterEach(() => {
     cleanup();
-    host.remove();
+    document.body.innerHTML = '';
   });
 
   it('renders header, content and right-aligned actions inside a card panel with the given width and style override', () => {
@@ -46,6 +38,7 @@ describe('ConfirmModal / DialogButton', () => {
         <p id="content">body</p>
       </ConfirmModal>,
     );
+    const host = document.getElementById('confirm-host') as HTMLElement;
     const panel = host.querySelector('.modal') as HTMLElement;
     expect(panel.style.maxWidth).toBe('92vw'); // width uses CSS min(), which happy-dom cannot parse
     expect(panel.style.border).toBe('1px solid red');
@@ -78,6 +71,7 @@ describe('ConfirmModal / DialogButton', () => {
         }
       />,
     );
+    const host = document.getElementById('confirm-host') as HTMLElement;
     const btn = host.querySelector('#del') as HTMLButtonElement;
     expect(btn.className).toBe('btn btn-danger');
     expect(btn.textContent).toBe('Delete');

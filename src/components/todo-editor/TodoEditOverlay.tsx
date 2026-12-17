@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { OverlayCloseButton, OverlayPanel } from '../ui/OverlayPrimitives';
+import { OverlayBackdrop, OverlayCloseButton, OverlayPanel } from '../ui/OverlayPrimitives';
 import { useI18n } from '../../bridge/useI18n';
 import {
   initFlexColDisplay,
@@ -27,6 +27,17 @@ const STATUS_ICON_SVG: Record<string, string> = {
   done: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
   wont_do:
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>',
+};
+
+const TODO_OVERLAY_INITIAL_STYLE: Partial<CSSStyleDeclaration> = {
+  display: 'none',
+  position: 'fixed',
+  inset: '0',
+  zIndex: '1001',
+  background: 'rgba(0,0,0,.48)',
+  backdropFilter: 'blur(8px)',
+  alignItems: 'center',
+  justifyContent: 'center',
 };
 
 /**
@@ -63,11 +74,16 @@ export function TodoEditOverlay(): React.ReactElement {
   const optionalText = t('todo.optional', '(optional)');
 
   return (
-    <OverlayPanel
-      slotId="todo-edit-overlay"
-      className="todo-overlay-panel"
-      dataAttrs={{ 'data-react-todo-overlay': 'true' }}
+    <OverlayBackdrop
+      id="todo-edit-overlay"
+      initialStyle={TODO_OVERLAY_INITIAL_STYLE}
+      ariaLabelledBy="todo-edit-title"
+      onBackdropClick={() => window.closeTodoOverlay?.()}
     >
+      <OverlayPanel
+        className="todo-overlay-panel"
+        dataAttrs={{ 'data-react-todo-overlay': 'true' }}
+      >
       <div className="overlay-header todo-modal-header todo-dark-header">
         <div className="todo-modal-title-group" style={{ flex: 1, marginRight: '12px' }}>
           <input
@@ -893,6 +909,7 @@ export function TodoEditOverlay(): React.ReactElement {
           </div>
         </div>
       </div>
-    </OverlayPanel>
+      </OverlayPanel>
+    </OverlayBackdrop>
   );
 }

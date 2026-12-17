@@ -113,25 +113,21 @@ describe('useOverlayLifecycle', () => {
 });
 
 describe('Modal shell', () => {
-  let host: HTMLElement;
-
-  beforeEach(() => {
-    host = addHost('shell-overlay');
-    host.innerHTML = '<p id="placeholder">static</p>';
-  });
-
   afterEach(() => {
     cleanup();
-    host.remove();
+    document.body.innerHTML = '';
   });
 
-  it('portals a .modal panel into the host, clearing static placeholder content', () => {
+  it('portals a .modal-overlay and .modal panel directly into document.body', () => {
     render(
       <Modal slotId="shell-overlay" dataAttrs={{ 'data-react-modal': 'true' }}>
         <span id="inner">hello</span>
       </Modal>,
     );
-    expect(host.querySelector('#placeholder')).toBeNull();
+    const host = document.getElementById('shell-overlay') as HTMLElement;
+    expect(host).not.toBeNull();
+    expect(host.parentElement).toBe(document.body);
+    expect(host.classList.contains('modal-overlay')).toBe(true);
     const panel = host.querySelector('.modal') as HTMLElement;
     expect(panel).not.toBeNull();
     expect(panel.getAttribute('data-react-modal')).toBe('true');
@@ -144,6 +140,7 @@ describe('Modal shell', () => {
         x
       </Modal>,
     );
+    const host = document.getElementById('shell-overlay') as HTMLElement;
     const panel = host.querySelector('.modal') as HTMLElement;
     expect(panel.style.maxWidth).toBe('650px');
     expect(panel.style.width).toBe('90%');
@@ -159,6 +156,7 @@ describe('Modal shell', () => {
         x
       </Modal>,
     );
+    const host = document.getElementById('shell-overlay') as HTMLElement;
     expect(host.classList.contains('active')).toBe(true);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -166,6 +164,7 @@ describe('Modal shell', () => {
 
   it('does not touch the host overlay when isOpen is omitted', () => {
     render(<Modal slotId="shell-overlay">x</Modal>);
+    const host = document.getElementById('shell-overlay') as HTMLElement;
     expect(host.classList.contains('active')).toBe(false);
     expect(host.style.display).toBe('');
   });
@@ -182,6 +181,7 @@ describe('Modal shell', () => {
         </ModalFooter>
       </Modal>,
     );
+    const host = document.getElementById('shell-overlay') as HTMLElement;
     expect((host.querySelector('.sc-modal-body') as HTMLElement).className).toBe('sc-modal-body b');
     const footers = host.querySelectorAll('.modal-actions');
     expect((footers[0] as HTMLElement).className).toBe('modal-actions sc-modal-actions-end');
@@ -190,12 +190,10 @@ describe('Modal shell', () => {
 });
 
 describe('Modal accessibility and focus trap', () => {
-  let host: HTMLElement;
   let opener: HTMLButtonElement;
 
   beforeEach(() => {
     vi.useFakeTimers();
-    host = addHost('a11y-overlay');
     opener = document.createElement('button');
     document.body.appendChild(opener);
     opener.focus();
@@ -204,8 +202,8 @@ describe('Modal accessibility and focus trap', () => {
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
-    host.remove();
     opener.remove();
+    document.body.innerHTML = '';
   });
 
   function renderOpen(open = true) {
@@ -221,6 +219,7 @@ describe('Modal accessibility and focus trap', () => {
 
   it('exposes role=dialog and aria-modal=true on the panel', () => {
     renderOpen(false);
+    const host = document.getElementById('a11y-overlay') as HTMLElement;
     const panel = host.querySelector('.modal') as HTMLElement;
     expect(panel.getAttribute('role')).toBe('dialog');
     expect(panel.getAttribute('aria-modal')).toBe('true');
@@ -236,6 +235,7 @@ describe('Modal accessibility and focus trap', () => {
 
   it('does not steal focus when an element inside the panel is already focused', () => {
     renderOpen();
+    const host = document.getElementById('a11y-overlay') as HTMLElement;
     (host.querySelector('#mid') as HTMLElement).focus();
     act(() => {
       vi.runAllTimers();
@@ -248,6 +248,7 @@ describe('Modal accessibility and focus trap', () => {
     act(() => {
       vi.runAllTimers();
     });
+    const host = document.getElementById('a11y-overlay') as HTMLElement;
     (host.querySelector('#last') as HTMLElement).focus();
     fireEvent.keyDown(document, { key: 'Tab' });
     expect(document.activeElement?.id).toBe('first');

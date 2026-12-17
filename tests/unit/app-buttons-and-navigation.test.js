@@ -1,11 +1,12 @@
 import fs from 'fs';
 import path from 'path';
-import React from 'react';
+import React, { act } from 'react';
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/react';
-import { FloatingChatHeader } from '../../src/components/FloatingChatHeader';
+import { FloatingChatWindow } from '../../src/components/FloatingChatWindow';
 import { OmnibarUI } from '../../src/components/OmnibarUI';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountNotesToolbarForTest } from '../helpers/mount-notes-toolbar.tsx';
 
 function triggerClick(el, eventObj = new MouseEvent('click')) {
   if (!el) return;
@@ -82,6 +83,9 @@ describe('UI Buttons - Topbar, Navigation & Window Controls', () => {
     globalThis.currentNote = null;
     globalThis.notesViewMode = 'map';
     globalThis.laneAxis = 'group';
+    globalThis.weekSubGrouping = 'day';
+    globalThis.activeFilter = null;
+    globalThis.activeGroup = 'All';
     globalThis.searchInContent = true;
     globalThis.searchCaseSensitive = false;
     globalThis.searchRegex = false;
@@ -324,14 +328,31 @@ describe('UI Buttons - Topbar, Navigation & Window Controls', () => {
     });
 
     it('handles filter bar toggle button click', () => {
-      const filterBarBtn = document.getElementById('btn-filter-bar');
-      const filterBar = document.getElementById('filter-bar');
+      const prevFilterBar = document.getElementById('filter-bar');
+      const prevParent = prevFilterBar?.parentElement;
+      prevFilterBar?.remove();
+      document.getElementById('topbar-sub-row')?.remove();
 
-      triggerClick(filterBarBtn);
-      expect(filterBar.style.display).toBe('block');
+      const unmountToolbar = mountNotesToolbarForTest();
+      try {
+        const filterBar = document.getElementById('filter-bar');
+        const filterBarBtn = document.querySelector('#notes-controls #btn-filter-bar');
 
-      triggerClick(filterBarBtn);
-      expect(filterBar.style.display).toBe('none');
+        act(() => {
+          triggerClick(filterBarBtn);
+        });
+        expect(filterBar.style.display).toBe('block');
+
+        act(() => {
+          triggerClick(filterBarBtn);
+        });
+        expect(filterBar.style.display).toBe('none');
+      } finally {
+        unmountToolbar();
+        if (prevFilterBar && prevParent) {
+          prevParent.appendChild(prevFilterBar);
+        }
+      }
     });
 
     it('handles trash bin button click', () => {
@@ -779,9 +800,6 @@ describe('UI Buttons - Preferences & Settings Panel', () => {
 // ═══════════════════════════════════════════════════
 describe('UI Buttons - Daily Review, Companion Chat & Omnibar', () => {
   beforeAll(() => {
-    const floatingChatHtml = fs.readFileSync(path.resolve(process.cwd(), 'templates/floating-chat.html'), 'utf-8');
-    const omnibarHtml = fs.readFileSync(path.resolve(process.cwd(), 'templates/omnibar.html'), 'utf-8');
-
     document.body.innerHTML = `
       <div id="screen-main">
         <!-- Daily Review Section -->
@@ -832,12 +850,6 @@ describe('UI Buttons - Daily Review, Companion Chat & Omnibar', () => {
         <!-- Focus PIP Overlay Buttons -->
         <button id="btn-pip-toggle-timer" onclick="toggleFocusPipTimer()">Timer</button>
         <button id="btn-pip-close" onclick="closeFocusPipWindow()">Close PIP</button>
-
-        <!-- Floating Chat Companion -->
-        ${floatingChatHtml}
-
-        <!-- Omnibar Template -->
-        ${omnibarHtml}
       </div>
     `;
 
@@ -1026,7 +1038,7 @@ describe('UI Buttons - Daily Review, Companion Chat & Omnibar', () => {
 
   describe('Floating Chat Companion & Omnibar AI Buttons', () => {
     it('handles floating chat header buttons (guide, popout, minimize, toggle)', () => {
-      const rendered = render(React.createElement(FloatingChatHeader));
+      const rendered = render(React.createElement(FloatingChatWindow));
       try {
         const guideBtn = document.getElementById('btn-agent-guide');
         const popoutBtn = document.getElementById('btn-floating-chat-popout');

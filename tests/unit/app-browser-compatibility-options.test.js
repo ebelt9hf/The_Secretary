@@ -1,7 +1,10 @@
-import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
+import { act } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountConnectScreenChromeForTest } from '../helpers/mount-app-chrome.tsx';
 
 describe('Browser Compatibility & 3 Storage Options (tests/unit/app-browser-compatibility-options.test.js)', () => {
+  let unmountChrome;
   beforeAll(() => {
     globalThis.window = globalThis.window || {};
     globalThis.t = (key) => key;
@@ -22,18 +25,14 @@ describe('Browser Compatibility & 3 Storage Options (tests/unit/app-browser-comp
     ]);
   });
 
+  afterEach(() => {
+    unmountChrome?.();
+    unmountChrome = null;
+  });
+
   beforeEach(() => {
     document.body.innerHTML = `
-      <div id="screen-connect" class="loading">
-        <div id="screen-connect-card">
-          <div id="landing-resume-wrap" style="display:none">
-            <button id="btn-resume-folder"></button>
-          </div>
-          <div id="landing-divider" style="display:none"></div>
-          <button id="btn-open-folder"></button>
-          <p id="connect-status-hint"></p>
-        </div>
-      </div>
+      <div id="screen-connect" class="loading"></div>
       <div id="screen-main"></div>
       <div class="modal-overlay" id="modal-cloud-sync-setup" style="display:none">
         <div id="sync-custom-firebase-body" style="display:none">
@@ -53,10 +52,14 @@ describe('Browser Compatibility & 3 Storage Options (tests/unit/app-browser-comp
       const el = document.getElementById(id);
       if (el) el.style.display = 'none';
     });
+
+    unmountChrome = mountConnectScreenChromeForTest();
   });
 
   it('renders 3 distinct options when File System Access API is unavailable in Safari/Firefox', () => {
-    window.renderBrowserCompatibilityOptions();
+    act(() => {
+      window.__secretaryAppChromeBridge?.setBrowserCompatVisible(true);
+    });
 
     const optionsContainer = document.getElementById('browser-compatibility-options');
     expect(optionsContainer).not.toBeNull();
@@ -64,17 +67,17 @@ describe('Browser Compatibility & 3 Storage Options (tests/unit/app-browser-comp
     // Option A: Chrome / Desktop
     const optionA = document.getElementById('landing-option-chrome');
     expect(optionA).not.toBeNull();
-    expect(optionA.textContent).toContain('landing.optionChromeTitle');
+    expect(optionA.textContent).toContain('Google Chrome / Desktop App');
 
     // Option B: Own Firebase
     const optionB = document.getElementById('landing-option-own-firebase');
     expect(optionB).not.toBeNull();
-    expect(optionB.textContent).toContain('landing.optionOwnFirebaseTitle');
+    expect(optionB.textContent).toContain('Connect Own Firebase');
 
     // Option C: Etienne's Managed Firebase
     const optionC = document.getElementById('landing-option-managed-firebase');
     expect(optionC).not.toBeNull();
-    expect(optionC.textContent).toContain('landing.optionManagedFirebaseTitle');
+    expect(optionC.textContent).toContain("Etienne's Managed Cloud Vault");
 
     // Container should be attached to card
     const card = document.getElementById('screen-connect-card');
@@ -82,7 +85,9 @@ describe('Browser Compatibility & 3 Storage Options (tests/unit/app-browser-comp
   });
 
   it('openCustomFirebaseSetupFromLanding opens setup modal and expands custom Firebase JSON body', () => {
-    window.renderBrowserCompatibilityOptions();
+    act(() => {
+      window.renderBrowserCompatibilityOptions();
+    });
     window.openCustomFirebaseSetupFromLanding();
 
     expect(globalThis.openModal).toHaveBeenCalledWith('modal-cloud-sync-setup');
@@ -91,7 +96,9 @@ describe('Browser Compatibility & 3 Storage Options (tests/unit/app-browser-comp
   });
 
   it('openManagedFirebaseSetupFromLanding opens setup modal with default Etienne managed Firebase configuration', () => {
-    window.renderBrowserCompatibilityOptions();
+    act(() => {
+      window.renderBrowserCompatibilityOptions();
+    });
     window.openManagedFirebaseSetupFromLanding();
 
     expect(globalThis.openModal).toHaveBeenCalledWith('modal-cloud-sync-setup');

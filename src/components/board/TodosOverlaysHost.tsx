@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useI18n } from '../../bridge/useI18n';
 import type {
@@ -16,6 +16,9 @@ import {
   openTodoQuickUpdateStore,
   useTodosOverlaysState,
 } from '../../store/todosOverlaysStore';
+import { ContextMenu, type ContextMenuItem } from '../ui/ContextMenu';
+import { EmptyState } from '../ui/EmptyState';
+import { TodoCard } from './TodoCard';
 import {
   AlertTriangleIcon,
   BellIcon,
@@ -71,84 +74,35 @@ function TodoContextMenuPopup({
 }: {
   menu: TodoContextMenuState;
 }): React.ReactElement {
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  const [coords, setCoords] = useState({ left: menu.pageX, top: menu.pageY });
-
-  useLayoutEffect(() => {
-    const el = menuRef.current;
-    if (!el) {
-      setCoords({ left: menu.pageX, top: menu.pageY });
-      return;
-    }
-    const rect = el.getBoundingClientRect();
-    const clampedX = Math.max(
-      12,
-      Math.min(menu.pageX, window.innerWidth + window.scrollX - rect.width - 12),
-    );
-    const clampedY = Math.max(
-      12,
-      Math.min(menu.pageY, window.innerHeight + window.scrollY - rect.height - 12),
-    );
-    setCoords({ left: clampedX, top: clampedY });
-  }, [menu]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeTodoContextMenuStore();
-    };
-    document.addEventListener('keydown', onKeyDown);
-
-    let clickCloser: ((ev: MouseEvent) => void) | null = null;
-    const timer = window.setTimeout(() => {
-      clickCloser = (ev: MouseEvent) => {
-        if (menuRef.current && !menuRef.current.contains(ev.target as Node)) {
-          closeTodoContextMenuStore();
-        }
-      };
-      document.addEventListener('click', clickCloser);
-    }, 0);
-
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener('keydown', onKeyDown);
-      if (clickCloser) document.removeEventListener('click', clickCloser);
-    };
-  }, [menu]);
+  const items = useMemo<ContextMenuItem[]>(
+    () =>
+      menu.items.map((item) => ({
+        kind: 'action',
+        id: item.id,
+        label: <span>{item.text}</span>,
+        tooltip: item.tooltip,
+        icon: renderTodoMenuIcon(item.icon),
+        variant: item.danger ? 'danger' : 'default',
+        style: { display: 'flex', alignItems: 'center', gap: '6px' },
+        onSelect: item.onClick,
+      })),
+    [menu.items],
+  );
 
   return (
-    <div
-      ref={menuRef}
+    <ContextMenu
+      isOpen
+      onClose={closeTodoContextMenuStore}
+      anchorX={menu.pageX}
+      anchorY={menu.pageY}
+      positioning="absolute"
+      portal={false}
+      margin={12}
+      zIndex={2000}
       className="note-card-context-menu todo-card-context-menu"
-      data-react-todo-context-menu="true"
-      style={{
-        position: 'absolute',
-        top: `${coords.top}px`,
-        left: `${coords.left}px`,
-        zIndex: 2000,
-      }}
-    >
-      {menu.items.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          className={`ctx-btn${item.danger ? ' danger' : ''}`}
-          title={item.tooltip}
-          style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-          onClick={async (ev) => {
-            ev.stopPropagation();
-            try {
-              await item.onClick();
-            } catch (err) {
-              console.warn(err);
-            }
-            closeTodoContextMenuStore();
-          }}
-        >
-          {renderTodoMenuIcon(item.icon)}
-          <span>{item.text}</span>
-        </button>
-      ))}
-    </div>
+      dataAttrs={{ 'data-react-todo-context-menu': 'true' }}
+      items={items}
+    />
   );
 }
 
@@ -413,25 +367,18 @@ function QuadrantDetailOverlay({
           className="overlay-body eisenhower-quadrant-body"
           id="eisenhower-quadrant-modal-body"
         >
-          {overlay.cardsHtml ? (
-            <div
-              style={{ display: 'contents' }}
-              dangerouslySetInnerHTML={{ __html: overlay.cardsHtml }}
-            />
+          {overlay.cards.length > 0 ? (
+            overlay.cards.map((card) => (
+              <TodoCard key={card.id} card={card} callbacks={overlay.callbacks} />
+            ))
           ) : (
-            <div className="eisenhower-overlay-empty">
-              <div style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '0.6rem' }}>
-                {t('todo.empty', 'No tasks in this quadrant')}
-              </div>
-              <button
-                type="button"
-                className="btn btn-sm btn-accent"
-                title={t('todo.newTodoTooltip', 'Create a new task')}
-                onClick={() => overlay.onCreateInQuadrant(overlay.qKey)}
-              >
-                + {t('todo.addFirstTask', 'Add a task')}
-              </button>
-            </div>
+            <EmptyState
+              className="eisenhower-overlay-empty"
+              title={t('todo.empty', 'No tasks in this quadrant')}
+              actionLabel={`+ ${t('todo.addFirstTask', 'Add a task')}`}
+              actionTooltip={t('todo.newTodoTooltip', 'Create a new task')}
+              onAction={() => overlay.onCreateInQuadrant(overlay.qKey)}
+            />
           )}
         </div>
       </div>

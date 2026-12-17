@@ -50,7 +50,7 @@ function makeShellState(overrides: Partial<PlannerShellState> = {}): PlannerShel
 
 describe('PlannerPanel React Module', () => {
   beforeEach(() => {
-    document.body.innerHTML = `<div id="planner-panel" class="planner-panel" style="display:flex"></div>`;
+    document.body.innerHTML = '';
     resetPlannerStore();
     window.t = (key: string, fallback?: Record<string, string | number> | string) =>
       typeof fallback === 'string' ? fallback : key;

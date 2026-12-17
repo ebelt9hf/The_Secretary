@@ -1,7 +1,10 @@
-import { describe, it, expect, beforeAll, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountCollabOverlaysForTest } from '../helpers/mount-collab-overlays.tsx';
 
 describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
+  let unmountCollabOverlays;
+
   beforeAll(() => {
     // Provide necessary globals for editor environment
     globalThis.t = (key) => key;
@@ -52,6 +55,14 @@ describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
       return true;
     });
     document.queryCommandState = vi.fn(() => false);
+    unmountCollabOverlays = mountCollabOverlaysForTest();
+  });
+
+  afterAll(() => {
+    if (typeof unmountCollabOverlays === 'function') {
+      unmountCollabOverlays();
+      unmountCollabOverlays = null;
+    }
   });
 
   describe('Interactive Link Hover Action Menu', () => {

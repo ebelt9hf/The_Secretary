@@ -3,7 +3,7 @@ import type {
   PlannerAutoBalanceOpenPayload,
   PlannerContinueWorkPayload,
   PlannerDeleteConfirmResult,
-  PlannerDynamicModalPayload,
+  PlannerEventModalPayload,
   PlannerMoreDropdownPayload,
   PlannerProgressPayload,
   PlannerProgressUpdatePayload,
@@ -43,7 +43,8 @@ export interface PlannerDialogsSnapshot {
   moreDropdown: (PlannerMoreDropdownPayload & { requestId: number }) | null;
   continueWork: (PlannerContinueWorkPayload & { requestId: number }) | null;
   seriesModal: (PlannerSeriesModalPayload & { requestId: number }) | null;
-  dynamicModal: (PlannerDynamicModalPayload & { requestId: number }) | null;
+  eventModal: (PlannerEventModalPayload & { requestId: number }) | null;
+  recurrencePopoverOpenTick: number;
 }
 
 const DEFAULT_PROGRESS: PlannerProgressState = {
@@ -64,7 +65,8 @@ let snapshot: PlannerDialogsSnapshot = {
   moreDropdown: null,
   continueWork: null,
   seriesModal: null,
-  dynamicModal: null,
+  eventModal: null,
+  recurrencePopoverOpenTick: 0,
 };
 
 const listeners = new Set<() => void>();
@@ -296,22 +298,33 @@ export function closePlannerSeriesModalStore(): void {
   emit();
 }
 
-export function openPlannerDynamicModalStore(payload: PlannerDynamicModalPayload): void {
+export function openPlannerEventModalStore(payload: PlannerEventModalPayload): void {
   snapshot = {
     ...snapshot,
-    dynamicModal: {
+    eventModal: {
       ...payload,
       requestId: nextRequestId++,
     },
+    recurrencePopoverOpenTick: payload.openRecurrenceOnMount ? snapshot.recurrencePopoverOpenTick + 1 : 0,
   };
   emit();
 }
 
-export function closePlannerDynamicModalStore(): void {
-  if (!snapshot.dynamicModal) return;
+export function closePlannerEventModalStore(): void {
+  if (!snapshot.eventModal) return;
   snapshot = {
     ...snapshot,
-    dynamicModal: null,
+    eventModal: null,
+    recurrencePopoverOpenTick: 0,
+  };
+  emit();
+}
+
+export function openPlannerRecurrencePopoverStore(): void {
+  if (!snapshot.eventModal) return;
+  snapshot = {
+    ...snapshot,
+    recurrencePopoverOpenTick: snapshot.recurrencePopoverOpenTick + 1,
   };
   emit();
 }
@@ -332,7 +345,8 @@ export function resetPlannerDialogsStore(): void {
     moreDropdown: null,
     continueWork: null,
     seriesModal: null,
-    dynamicModal: null,
+    eventModal: null,
+    recurrencePopoverOpenTick: 0,
   };
   emit();
 }

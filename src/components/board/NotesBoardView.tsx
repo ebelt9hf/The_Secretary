@@ -3,6 +3,8 @@ import { useI18n } from '../../bridge/useI18n';
 import type {
   NotesBoardCardData,
   NotesBoardLanesCallbacks,
+  NotesBoardMapCallbacks,
+  NotesBoardMapMilestoneData,
   NotesBoardViewState,
 } from '../../types/secretary';
 import {
@@ -10,9 +12,13 @@ import {
   DownloadIcon,
   EditIcon,
   EyeIcon,
+  FolderIcon,
   LayersIcon,
   MinusIcon,
 } from '../ui/Icons';
+import { EmptyState } from '../ui/EmptyState';
+import { TagChip } from '../ui/TagChip';
+import { FocusLaneView } from './FocusLaneView';
 
 export interface NotesBoardViewProps {
   state: NotesBoardViewState;
@@ -79,33 +85,22 @@ function NoteCardView({
       <div className="sl-card-content">
         <div className="sl-card-header">
           {card.workstreamName ? (
-            <div
-              className="sl-card-workstream-pill"
-              title={t('topbar.workstreamsTooltip', 'Workstream')}
-            >
-              <LayersIcon size={12} />
-              <span className="ws-name">{card.workstreamName}</span>
-            </div>
+            <TagChip
+              variant="workstream"
+              icon={<LayersIcon size={12} />}
+              label={<span className="ws-name">{card.workstreamName}</span>}
+              tooltip={t('topbar.workstreamsTooltip', 'Workstream')}
+            />
           ) : card.tags.length > 0 ? (
             <div className="sl-card-tag-row sl-card-tags-top">
               {card.tags.map((tg, idx) => (
-                <span
+                <TagChip
                   key={`${tg.kind}-${tg.label}-${idx}`}
-                  className={
-                    tg.kind === 'group'
-                      ? 'tag group-tag'
-                      : tg.kind === 'major'
-                        ? 'tag major-tag'
-                        : 'tag'
-                  }
-                  style={
-                    tg.kind === 'topic' && tg.bg && tg.text
-                      ? { background: tg.bg, color: tg.text }
-                      : undefined
-                  }
-                >
-                  {tg.label}
-                </span>
+                  variant={tg.kind === 'group' ? 'group' : tg.kind === 'major' ? 'major' : 'topic'}
+                  bg={tg.kind === 'topic' ? tg.bg : undefined}
+                  color={tg.kind === 'topic' ? tg.text : undefined}
+                  label={tg.label}
+                />
               ))}
             </div>
           ) : null}
@@ -204,6 +199,259 @@ function NoteCardView({
  * React Notes Board renderer inside #notes-board-slot (swimlanes, week lanes,
  * chronological map, visual tree, and integrated reader).
  */
+function BookOpenIcon(): React.ReactElement {
+  return (
+    <svg
+      width={13}
+      height={13}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+      <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+    </svg>
+  );
+}
+
+function MoonIcon({ size = 12 }: { size?: number }): React.ReactElement {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ verticalAlign: 'middle' }}
+      aria-hidden="true"
+    >
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+    </svg>
+  );
+}
+
+function MapMilestoneSection({
+  milestone,
+  callbacks,
+}: {
+  milestone: NotesBoardMapMilestoneData;
+  callbacks: NotesBoardMapCallbacks;
+}): React.ReactElement {
+  const { t } = useI18n();
+  const dotColor = milestone.isFuture ? '#8b5cf6' : 'var(--accent)';
+  const headerStyle: React.CSSProperties | undefined = milestone.isFuture
+    ? {
+        background: `color-mix(in srgb, #8b5cf6 ${milestone.futureIntensity}%, var(--card-bg))`,
+        borderColor: 'color-mix(in srgb, #8b5cf6 40%, var(--border-color))',
+        borderBottom: '3px solid #8b5cf6',
+      }
+    : undefined;
+
+  return (
+    <div
+      className="map-milestone"
+      data-milestone={milestone.key}
+      style={{ position: 'relative', zIndex: 1, paddingLeft: '50px' }}
+    >
+      <div className="map-milestone-header" style={headerStyle}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div
+            className="map-node-dot"
+            style={{
+              position: 'absolute',
+              left: '-30px',
+              width: '16px',
+              height: '16px',
+              borderRadius: '50%',
+              background: dotColor,
+              border: '3px solid var(--bg)',
+              boxShadow: `0 0 0 2px ${dotColor}`,
+            }}
+          />
+          <span
+            style={{
+              fontSize: '1.05rem',
+              fontWeight: 800,
+              letterSpacing: '-0.01em',
+              color: milestone.isFuture ? '#8b5cf6' : 'var(--text)',
+            }}
+          >
+            {milestone.label}
+          </span>
+          <span
+            className="sl-lane-count"
+            style={{
+              fontSize: '0.8rem',
+              background: 'var(--card-bg-alt)',
+              padding: '2px 8px',
+              borderRadius: '12px',
+              color: 'var(--text-muted)',
+              fontWeight: 600,
+            }}
+          >
+            {`(${milestone.notesCount})`}
+          </span>
+        </div>
+        <button
+          type="button"
+          className="notes-action-btn"
+          title={t('notes.reviewBranchTooltip', 'Open in reader view')}
+          onClick={(e) => {
+            e.stopPropagation();
+            callbacks.onReviewNode('milestone', milestone.key);
+          }}
+        >
+          <BookOpenIcon /> <span>{t('notes.readerView', 'Reader')}</span>
+        </button>
+      </div>
+
+      <div className="map-milestone-content" style={{ padding: '0.25rem 0' }}>
+        {milestone.days.map((day) => {
+          const dayDotColor = day.isFuture ? '#8b5cf6' : 'var(--accent)';
+          const daySectionStyle: React.CSSProperties = day.isFuture
+            ? {
+                position: 'relative',
+                marginBottom: '1.1rem',
+                background: `color-mix(in srgb, #8b5cf6 ${day.futureIntensity}%, var(--card-bg))`,
+                borderRadius: 'var(--radius-md, 8px)',
+                padding: '0.65rem 0.85rem',
+                border: '1px dashed color-mix(in srgb, #8b5cf6 30%, transparent)',
+              }
+            : day.isToday
+              ? {
+                  position: 'relative',
+                  marginBottom: '1.1rem',
+                  background: 'color-mix(in srgb, var(--accent) 8%, var(--card-bg))',
+                  borderRadius: 'var(--radius-md, 8px)',
+                  padding: '0.65rem 0.85rem',
+                  border: '1px solid color-mix(in srgb, var(--accent) 30%, transparent)',
+                }
+              : {
+                  position: 'relative',
+                  marginBottom: '1.1rem',
+                  padding: '0.4rem 0.2rem',
+                };
+
+          const dayHeaderStyle: React.CSSProperties = {
+            fontSize: '0.8rem',
+            marginBottom: '0.5rem',
+            display: 'flex',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '6px',
+            color: day.isFuture ? '#8b5cf6' : day.isToday ? 'var(--accent)' : 'var(--text-muted)',
+            fontWeight: day.isFuture || day.isToday ? 800 : 700,
+          };
+
+          return (
+            <div
+              key={day.dateStr}
+              className="map-day-section"
+              data-date={day.dateStr}
+              data-is-today={day.isToday ? 'true' : undefined}
+              style={daySectionStyle}
+            >
+              <div
+                className="map-day-dot"
+                style={{
+                  position: 'absolute',
+                  left: '-27px',
+                  top: '6px',
+                  width: '10px',
+                  height: '10px',
+                  borderRadius: '50%',
+                  background: dayDotColor,
+                  border: '2px solid var(--bg)',
+                  boxShadow: `0 0 0 2px ${dayDotColor}`,
+                }}
+              />
+              <div className="map-day-header" style={dayHeaderStyle}>
+                <span>{day.label}</span>
+                {day.isToday ? (
+                  <span
+                    style={{
+                      fontSize: '0.7rem',
+                      background: 'var(--accent)',
+                      color: 'var(--text-on-accent)',
+                      padding: '1px 6px',
+                      borderRadius: '8px',
+                      fontWeight: 700,
+                    }}
+                  >
+                    {t('planner.today', 'Today')}
+                  </span>
+                ) : null}
+                <span style={{ fontSize: '0.72rem', opacity: 0.6, fontWeight: 600 }}>
+                  {`(${day.notesCount})`}
+                </span>
+                {day.dailySummaryPath ? (
+                  <>
+                    <span className="map-day-sep" style={{ opacity: 0.4, fontWeight: 400 }}>
+                      -
+                    </span>
+                    <button
+                      type="button"
+                      className="map-day-daily-summary-badge"
+                      title={t(
+                        'notes.openDailySummaryTooltip',
+                        'Open daily summary for this day',
+                      )}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        callbacks.onOpenDailySummary(day.dailySummaryPath!);
+                      }}
+                    >
+                      <MoonIcon size={12} />
+                      <span>{t('notes.dailySummary', 'Daily Summary')}</span>
+                    </button>
+                  </>
+                ) : null}
+              </div>
+
+              {day.cards.length > 0 ? (
+                <div
+                  className="sl-week-cards"
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '0.85rem',
+                    width: '100%',
+                    maxWidth: '100%',
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  {day.cards.map((entry) => (
+                    <div
+                      key={`${entry.card.path}-${entry.card.plannedEventId || ''}`}
+                      className="map-timeline-card-col"
+                    >
+                      <div className="map-time-stem-header">
+                        <div className="map-time-label">{entry.timeLabel || '—'}</div>
+                        <div className="map-time-bar-stem" />
+                      </div>
+                      <NoteCardView card={entry.card} callbacks={callbacks} />
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * React Notes Board renderer: renders Empty, Lanes, Chronological Map, Visual Tree, and Integrated Reader views.
+ */
 export function NotesBoardView({ state }: NotesBoardViewProps): React.ReactElement {
   const { t } = useI18n();
 
@@ -224,16 +472,472 @@ export function NotesBoardView({ state }: NotesBoardViewProps): React.ReactEleme
     );
   }
 
-  if (state.kind === 'html') {
+  if (state.kind === 'map') {
+    const { milestones, remainingMilestones, olderMilestone, hasFutureNotes, callbacks } = state;
     return (
       <div
-        key={`html-${state.viewKind}`}
-        className="react-notes-board-html-host"
-        data-react-notes-board="html"
-        data-notes-view-kind={state.viewKind}
-        style={{ width: '100%' }}
-        dangerouslySetInnerHTML={{ __html: state.html }}
-      />
+        className="notes-map-view"
+        data-react-notes-board="map"
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '1.5rem',
+          position: 'relative',
+          padding: '0.5rem 0',
+          width: '100%',
+        }}
+      >
+        <div
+          className={`map-timeline-spine${hasFutureNotes ? ' map-timeline-spine-future' : ''}`}
+        />
+        {milestones.map((m) => (
+          <MapMilestoneSection key={m.key} milestone={m} callbacks={callbacks} />
+        ))}
+        {remainingMilestones > 0 ? (
+          <div
+            id="map-scroll-sentinel"
+            className="map-scroll-sentinel"
+            role="button"
+            tabIndex={0}
+            title={t('board.loadMoreTooltip', 'Load more milestones')}
+            onClick={callbacks.onLoadMoreMilestones}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                callbacks.onLoadMoreMilestones();
+              }
+            }}
+          >
+            <DownloadIcon size={14} />{' '}
+            <span>{`${t('board.loadMore', 'Load more')} (${remainingMilestones} ${t('board.remaining', 'remaining')})`}</span>
+          </div>
+        ) : olderMilestone ? (
+          <MapMilestoneSection milestone={olderMilestone} callbacks={callbacks} />
+        ) : null}
+      </div>
+    );
+  }
+
+  if (state.kind === 'tree') {
+    const { groups, callbacks } = state;
+    return (
+      <div
+        className="notes-tree-view"
+        data-react-notes-board="tree"
+        style={{ padding: '0.5rem 0', width: '100%' }}
+      >
+        <div
+          className="notes-tree-canvas"
+          style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}
+        >
+          {groups.map((grp) => (
+            <div
+              key={grp.groupName}
+              className="tree-group-section"
+              style={{
+                background: 'var(--card-bg)',
+                border: '1px solid var(--border-color)',
+                borderLeft: `5px solid ${grp.colorText}`,
+                borderRadius: 'var(--radius-md, 10px)',
+                padding: '1rem 1.2rem',
+                boxShadow: 'var(--shadow-sm)',
+              }}
+            >
+              <div
+                className="tree-group-header"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  position: 'sticky',
+                  top: 0,
+                  zIndex: 10,
+                  background: 'color-mix(in srgb, var(--card-bg) 95%, transparent)',
+                  backdropFilter: 'blur(12px)',
+                  WebkitBackdropFilter: 'blur(12px)',
+                  padding: '0.6rem 0.85rem',
+                  margin: '-0.5rem -0.75rem 0.85rem -0.75rem',
+                  borderRadius: 'var(--radius-sm)',
+                  borderBottom: `2px solid ${grp.headerBorderAlphaColor}`,
+                  boxShadow: '0 4px 14px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.05)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <span
+                    style={{
+                      width: '12px',
+                      height: '12px',
+                      borderRadius: '50%',
+                      background: grp.colorText,
+                      display: 'inline-block',
+                    }}
+                  />
+                  <span style={{ fontSize: '1.05rem', fontWeight: 800, color: grp.colorText }}>
+                    {grp.groupName}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '0.8rem',
+                      background: 'var(--card-bg-alt)',
+                      padding: '2px 8px',
+                      borderRadius: '12px',
+                      color: 'var(--text-muted)',
+                      fontWeight: 600,
+                    }}
+                  >
+                    {`(${grp.notesCount})`}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="notes-action-btn"
+                  title={t('notes.reviewBranchTooltip', 'Open in reader view')}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    callbacks.onReviewNode('group', grp.groupName);
+                  }}
+                >
+                  <BookOpenIcon /> <span>{t('notes.readerView', 'Reader')}</span>
+                </button>
+              </div>
+
+              <div className="tree-group-content">
+                {grp.majors.map((maj) => (
+                  <div
+                    key={`${grp.groupName}-${maj.majorName}`}
+                    className="tree-major-section"
+                    style={{ marginBottom: '1.2rem' }}
+                  >
+                    {!maj.isUntagged ? (
+                      <div
+                        className="tree-major-header"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          marginBottom: '0.6rem',
+                          paddingBottom: '0.3rem',
+                          borderBottom: `1px solid ${grp.borderAlphaColor}`,
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span
+                            style={{
+                              fontSize: '0.9rem',
+                              fontWeight: 700,
+                              color: grp.colorText,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                            }}
+                          >
+                            <FolderIcon size={13} />
+                            <span>{maj.majorName}</span>
+                          </span>
+                          <span
+                            style={{
+                              fontSize: '0.75rem',
+                              color: 'var(--text-muted)',
+                              background: 'var(--card-bg-alt)',
+                              padding: '1px 7px',
+                              borderRadius: '10px',
+                              fontWeight: 600,
+                            }}
+                          >
+                            {`(${maj.notesCount})`}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="notes-action-btn"
+                          title={t('notes.reviewBranchTooltip', 'Open in reader view')}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            callbacks.onReviewNode('major', maj.majorName);
+                          }}
+                        >
+                          <BookOpenIcon /> <span>{t('notes.readerView', 'Reader')}</span>
+                        </button>
+                      </div>
+                    ) : null}
+
+                    {maj.topics.map((top) => (
+                      <div
+                        key={`${grp.groupName}-${maj.majorName}-${top.topicName}`}
+                        className="tree-topic-section"
+                        style={{ marginBottom: '1rem' }}
+                      >
+                        {!top.isUntagged ? (
+                          <div
+                            className="tree-topic-header"
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              marginBottom: '0.5rem',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <span
+                                style={{
+                                  fontSize: '0.82rem',
+                                  fontWeight: 700,
+                                  color: 'var(--text-muted)',
+                                }}
+                              >
+                                {`# ${top.topicName}`}
+                              </span>
+                              <span
+                                style={{
+                                  fontSize: '0.75rem',
+                                  color: 'var(--text-muted)',
+                                  background: 'var(--card-bg-alt)',
+                                  padding: '1px 7px',
+                                  borderRadius: '10px',
+                                  fontWeight: 600,
+                                }}
+                              >
+                                {`(${top.notesCount})`}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              className="notes-action-btn"
+                              title={t('notes.reviewBranchTooltip', 'Open in reader view')}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                callbacks.onReviewNode('topic', top.topicName);
+                              }}
+                            >
+                              <BookOpenIcon /> <span>{t('notes.readerView', 'Reader')}</span>
+                            </button>
+                          </div>
+                        ) : null}
+                        <div
+                          className="sl-week-cards"
+                          style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}
+                        >
+                          {top.cards.map((card) => (
+                            <NoteCardView
+                              key={`${card.path}-${card.plannedEventId || ''}`}
+                              card={card}
+                              callbacks={callbacks}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (state.kind === 'focus') {
+    return <FocusLaneView state={state} />;
+  }
+
+  if (state.kind === 'reader') {
+    if (state.notes.length === 0) {
+      return (
+        <div data-react-notes-board="reader" style={{ width: '100%' }}>
+          <EmptyState
+            title={t('notes.noNotesInNode', 'No notes in this selection')}
+            actionLabel={state.hasFilterTarget ? t('notes.showAllNotes', 'Show all notes') : undefined}
+            actionTooltip={state.hasFilterTarget ? t('notes.clearFilter', 'Clear filter') : undefined}
+            actionClassName="notes-action-btn"
+            onAction={state.hasFilterTarget ? state.onClearFilter : undefined}
+            style={{ padding: '3rem' }}
+          />
+        </div>
+      );
+    }
+
+    return (
+      <div
+        className="notes-reader-container"
+        data-react-notes-board="reader"
+        style={{
+          display: 'flex',
+          gap: '1.5rem',
+          width: '100%',
+          position: 'relative',
+          alignItems: 'flex-start',
+        }}
+      >
+        <div className="reader-toc-sidebar">
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: '0.75rem',
+              paddingBottom: '0.5rem',
+              borderBottom: '1px solid var(--border-color)',
+            }}
+          >
+            <span
+              style={{
+                fontSize: '0.8rem',
+                fontWeight: 700,
+                color: 'var(--text-muted)',
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+              }}
+            >
+              {t('notes.readerToc', 'Contents')}
+            </span>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+              {`(${state.notes.length})`}
+            </span>
+          </div>
+          <div className="reader-toc-list">
+            {state.notes.map((n, idx) => {
+              const num = String(idx + 1).padStart(2, '0');
+              return (
+                <button
+                  key={`${n.path}-${idx}`}
+                  id={`reader-toc-item-${idx}`}
+                  type="button"
+                  className={`reader-toc-item${idx === 0 ? ' active' : ''}${
+                    n.isDaily ? ' reader-toc-daily-summary' : ''
+                  }`}
+                  title={n.title || t('common.untitledNote', 'Untitled')}
+                  onClick={() => state.onScrollToNote(idx)}
+                >
+                  <span className="reader-toc-num">{num}</span>
+                  <span className="reader-toc-title">
+                    {n.isDaily ? <MoonIcon size={11} /> : null}{' '}
+                    {n.title || t('common.untitledNote', 'Untitled')}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {state.hasFilterTarget ? (
+            <button
+              type="button"
+              className="notes-action-btn"
+              title={t('notes.clearFilter', 'Clear filter')}
+              style={{
+                marginTop: '0.75rem',
+                width: '100%',
+                justifyContent: 'center',
+                fontSize: '0.78rem',
+              }}
+              onClick={state.onClearFilter}
+            >
+              {`✕ ${t('notes.clearFilter', 'Clear filter')}`}
+            </button>
+          ) : null}
+        </div>
+
+        <div className="notes-reader-stream" style={{ flex: 1, minWidth: 0 }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: '1.2rem',
+            }}
+          >
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text)', margin: 0 }}>
+              {state.targetTitle}
+            </h3>
+          </div>
+          {state.notes.map((n, idx) => (
+            <div
+              key={`${n.path}-${idx}`}
+              id={`reader-note-${idx}`}
+              data-reader-idx={idx}
+              className={`reader-note-card${n.isDaily ? ' reader-note-daily-summary' : ''}`}
+              style={{
+                background: 'var(--card-bg)',
+                border: '1px solid var(--border-color)',
+                borderRadius: 'var(--radius-md, 10px)',
+                boxShadow: 'var(--shadow-sm)',
+                marginBottom: '1.5rem',
+                position: 'relative',
+              }}
+            >
+              <div className="reader-note-header">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', overflow: 'hidden' }}>
+                  <span
+                    style={{
+                      fontSize: '0.75rem',
+                      fontWeight: 800,
+                      background: 'var(--accent)',
+                      color: '#ffffff',
+                      padding: '2px 8px',
+                      borderRadius: '12px',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  {n.isDaily ? (
+                    <span className="reader-daily-summary-pill">
+                      <MoonIcon size={11} />{' '}
+                      <span>{t('notes.dailySummary', 'Daily Summary')}</span>
+                    </span>
+                  ) : null}
+                  <span
+                    style={{
+                      fontWeight: 800,
+                      fontSize: '1.1rem',
+                      color: 'var(--text)',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {n.title || t('common.untitledNote', 'Untitled')}
+                  </span>
+                  {n.date ? (
+                    <span
+                      style={{
+                        fontSize: '0.75rem',
+                        color: 'var(--text-muted)',
+                        background: 'var(--card-bg-alt)',
+                        padding: '2px 8px',
+                        borderRadius: '10px',
+                        fontWeight: 600,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {n.date.slice(0, 10)}
+                    </span>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  className="notes-action-btn"
+                  title={t('notes.editNoteTooltip', 'Edit note')}
+                  onClick={() => state.onEditNote(n.path)}
+                >
+                  <EditIcon size={13} /> <span>{t('editor.editNote', 'Edit')}</span>
+                </button>
+              </div>
+              <div
+                id={`reader-content-${idx}`}
+                className="reader-note-body"
+                style={{
+                  padding: '1.4rem',
+                  fontSize: '0.92rem',
+                  lineHeight: 1.65,
+                  color: 'var(--text)',
+                }}
+              >
+                <em style={{ color: 'var(--text-muted)' }}>Loading note content...</em>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     );
   }
 

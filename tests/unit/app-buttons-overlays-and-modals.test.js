@@ -37,18 +37,8 @@ function triggerClick(el, eventObj = new MouseEvent('click')) {
 // Sourced from: app-buttons-note-editor-toolbar.test.js
 // ═══════════════════════════════════════════════════
 describe('UI Buttons - Note Editor Overlay & Formatting Toolbar', () => {
-  let templateHtml;
-
   beforeAll(() => {
-    // Read actual templates/note-editor-overlay.html content
-    const templatePath = path.resolve(process.cwd(), 'templates/note-editor-overlay.html');
-    templateHtml = fs.readFileSync(templatePath, 'utf-8');
-
-    document.body.innerHTML = `
-      <div id="screen-main">
-        ${templateHtml}
-      </div>
-    `;
+    document.body.innerHTML = '<div id="screen-main"></div>';
 
     globalThis.t = (k) => k;
     globalThis.escH = (s) => String(s || '');
@@ -71,11 +61,7 @@ describe('UI Buttons - Note Editor Overlay & Formatting Toolbar', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    document.body.innerHTML = `
-      <div id="screen-main">
-        ${templateHtml}
-      </div>
-    `;
+    document.body.innerHTML = '<div id="screen-main"></div>';
     render(React.createElement(NoteEditorOverlay));
   });
 
@@ -338,17 +324,8 @@ describe('UI Buttons - Note Editor Overlay & Formatting Toolbar', () => {
 // Sourced from: app-buttons-todo-overlay.test.js
 // ═══════════════════════════════════════════════════
 describe('UI Buttons - Todo Edit Overlay & Interactive Matrix Picker', () => {
-  let templateHtml;
-
   beforeAll(() => {
-    const templatePath = path.resolve(process.cwd(), 'templates/todo-edit-overlay.html');
-    templateHtml = fs.readFileSync(templatePath, 'utf-8');
-
-    document.body.innerHTML = `
-      <div id="screen-main">
-        ${templateHtml}
-      </div>
-    `;
+    document.body.innerHTML = '<div id="screen-main"></div>';
 
     globalThis.t = (k) => k;
     globalThis.escH = (s) => String(s || '');
@@ -372,11 +349,7 @@ describe('UI Buttons - Todo Edit Overlay & Interactive Matrix Picker', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    document.body.innerHTML = `
-      <div id="screen-main">
-        ${templateHtml}
-      </div>
-    `;
+    document.body.innerHTML = '<div id="screen-main"></div>';
     render(React.createElement(TodoEditOverlay));
     render(React.createElement(TodoMatrixPickerModal));
   });
@@ -540,17 +513,9 @@ describe('UI Buttons - Todo Edit Overlay & Interactive Matrix Picker', () => {
 // ═══════════════════════════════════════════════════
 // Sourced from: app-buttons-modals-and-dialogs.test.js
 // ═══════════════════════════════════════════════════
-describe('UI Buttons - Modals & Dialogs (templates/modals.html)', () => {
-  let modalsHtml;
-
+describe('UI Buttons - Modals & Dialogs (React Modals)', () => {
   beforeAll(() => {
-    modalsHtml = fs.readFileSync(path.resolve(process.cwd(), 'templates/modals.html'), 'utf-8');
-
-    document.body.innerHTML = `
-      <div id="screen-main">
-        ${modalsHtml}
-      </div>
-    `;
+    document.body.innerHTML = '<div id="screen-main"></div>';
 
     globalThis.t = (k) => k;
     globalThis.escH = (s) => String(s || '');
@@ -568,11 +533,7 @@ describe('UI Buttons - Modals & Dialogs (templates/modals.html)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    document.body.innerHTML = `
-      <div id="screen-main">
-        ${modalsHtml}
-      </div>
-    `;
+    document.body.innerHTML = '<div id="screen-main"></div>';
     render(React.createElement(WorkspaceModals));
     render(React.createElement(RefactorModals));
     render(React.createElement(CloudSyncModals));

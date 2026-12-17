@@ -9,6 +9,8 @@ import {
 } from '../../store/attachContextStore';
 import { Modal } from '../ui/Modal';
 import { ModalHeader } from '../ui/ModalPrimitives';
+import { SearchableCombobox } from '../ui/SearchableCombobox';
+import { TabBar } from '../ui/TabBar';
 
 /**
  * React Attach Context Modal portaled into `#modal-attach-context`.
@@ -115,6 +117,46 @@ export function AttachContextModal(): React.ReactElement {
 
   const searchPlaceholder = t('chat.searchPlaceholder', 'Search notes, tasks, events, decisions...');
 
+  const handleSearchChange = (val: string) => {
+    updateAttachContextState({ searchQuery: val });
+    if (window.AIChatController && typeof window.AIChatController === 'object') {
+      (window.AIChatController as { modalSearchQuery?: string }).modalSearchQuery = val;
+    }
+  };
+
+  type AttachListItem =
+    | { kind: 'notes'; key: string; note: (typeof filteredNotes)[number] }
+    | { kind: 'tasks'; key: string; todo: (typeof filteredTasks)[number] }
+    | { kind: 'events'; key: string; ev: (typeof filteredEvents)[number] }
+    | { kind: 'decisions'; key: string; item: (typeof decisionItems)[number]; idx: number };
+
+  const activeItems = useMemo<AttachListItem[]>(() => {
+    if (state.tab === 'notes') {
+      return filteredNotes.map((note) => ({ kind: 'notes', key: note.path, note }));
+    }
+    if (state.tab === 'tasks') {
+      return filteredTasks.map((todo) => ({ kind: 'tasks', key: todo.id, todo }));
+    }
+    if (state.tab === 'events') {
+      return filteredEvents.map((ev) => ({ kind: 'events', key: ev.id, ev }));
+    }
+    return decisionItems.map((item, idx) => ({
+      kind: 'decisions',
+      key: `${item.notePath}-${idx}`,
+      item,
+      idx,
+    }));
+  }, [state.tab, filteredNotes, filteredTasks, filteredEvents, decisionItems]);
+
+  const emptyMessage =
+    state.tab === 'notes'
+      ? t('chat.noNotesFound', 'No notes found')
+      : state.tab === 'tasks'
+        ? t('chat.noTasksFound', 'No tasks found')
+        : state.tab === 'events'
+          ? t('chat.noEventsFound', 'No events found')
+          : t('chat.noDecisionsFound', 'No decisions found');
+
   return (
     <Modal
       slotId="modal-attach-context"
@@ -141,226 +183,189 @@ export function AttachContextModal(): React.ReactElement {
           onClose={handleClose}
         />
 
-        <div
+        <TabBar
+          tabs={tabs.map((tabItem) => ({
+            id: tabItem.id,
+            label: `${tabItem.icon} ${tabItem.label}`,
+            tooltip: tabItem.label,
+          }))}
+          activeTab={state.tab}
+          onSelect={switchTab}
           className="md-tabs"
+          tabClassName="md-tab"
           style={{ marginBottom: 'var(--space-1)', display: 'flex', flexWrap: 'wrap', gap: '4px' }}
-        >
-          {tabs.map((tabItem) => (
-            <button
-              key={tabItem.id}
-              type="button"
-              className={`md-tab${state.tab === tabItem.id ? ' active' : ''}`}
-              title={tabItem.label}
-              onClick={() => switchTab(tabItem.id)}
-            >
-              {`${tabItem.icon} ${tabItem.label}`}
-            </button>
-          ))}
-        </div>
+        />
 
-        <div>
-          <input
-            ref={searchInputRef}
-            type="text"
-            id="attach-modal-search"
-            name="attach-modal-search"
-            className="prefs-input"
-            placeholder={searchPlaceholder}
-            title={searchPlaceholder}
-            value={state.searchQuery}
-            onChange={(e) => {
-              const val = e.target.value;
-              updateAttachContextState({ searchQuery: val });
-              if (window.AIChatController && typeof window.AIChatController === 'object') {
-                (window.AIChatController as { modalSearchQuery?: string }).modalSearchQuery = val;
-              }
-            }}
-            style={{ width: '100%', maxWidth: 'none' }}
-          />
-        </div>
-
-        <div
-          id="attach-modal-results-list"
-          style={{
+        <SearchableCombobox
+          items={activeItems}
+          getItemKey={(entry) => entry.key}
+          query={state.searchQuery}
+          onQueryChange={handleSearchChange}
+          inputRef={searchInputRef}
+          inputId="attach-modal-search"
+          inputName="attach-modal-search"
+          inputType="text"
+          inputClassName="prefs-input"
+          placeholder={searchPlaceholder}
+          inputTitle={searchPlaceholder}
+          inputStyle={{ width: '100%', maxWidth: 'none' }}
+          containerStyle={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)', minHeight: 0 }}
+          listId="attach-modal-results-list"
+          listStyle={{
             maxHeight: '300px',
             overflowY: 'auto',
             display: 'flex',
             flexDirection: 'column',
             gap: 'var(--space-2)',
           }}
-        >
-          {state.tab === 'notes' &&
-            (filteredNotes.length === 0 ? (
-              <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 'var(--space-4)' }}>
-                {t('chat.noNotesFound', 'No notes found')}
-              </div>
-            ) : (
-              filteredNotes.map((note) => {
-                const isAttached = state.attachedNotes.includes(note.path);
-                return (
-                  <div
-                    key={note.path}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: 'var(--space-2) var(--space-3)',
-                      background: 'var(--card-bg-alt)',
-                      border: '1px solid var(--card-border)',
-                      borderRadius: 'var(--radius-sm)',
-                      cursor: 'pointer',
-                    }}
-                    onClick={() => window.AIChatController?.toggleAttachNote?.(note.path)}
-                  >
-                    <div>
-                      <strong style={{ fontSize: 'var(--font-size-ui)' }}>{note.title}</strong>
-                      <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
-                        {`${note.date || ''} - ${(note.group_tags || []).join(', ')}`}
-                      </div>
+          emptyMessage={emptyMessage}
+          onSelect={(entry) => {
+            if (entry.kind === 'notes') window.AIChatController?.toggleAttachNote?.(entry.note.path);
+            else if (entry.kind === 'tasks') window.AIChatController?.toggleAttachTask?.(entry.todo.id);
+            else if (entry.kind === 'events') window.AIChatController?.toggleAttachEvent?.(entry.ev.id);
+            else window.AIChatController?.toggleAttachNote?.(entry.item.notePath);
+          }}
+          renderItem={(entry) => {
+            if (entry.kind === 'notes') {
+              const { note } = entry;
+              const isAttached = state.attachedNotes.includes(note.path);
+              return (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: 'var(--space-2) var(--space-3)',
+                    background: 'var(--card-bg-alt)',
+                    border: '1px solid var(--card-border)',
+                    borderRadius: 'var(--radius-sm)',
+                    cursor: 'pointer',
+                  }}
+                  onClick={() => window.AIChatController?.toggleAttachNote?.(note.path)}
+                >
+                  <div>
+                    <strong style={{ fontSize: 'var(--font-size-ui)' }}>{note.title}</strong>
+                    <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
+                      {`${note.date || ''} - ${(note.group_tags || []).join(', ')}`}
                     </div>
-                    <input
-                      type="checkbox"
-                      id={`chat-attach-note-${note.path}`}
-                      name="chat-attach-note"
-                      checked={isAttached}
-                      readOnly
-                      style={{ pointerEvents: 'none' }}
-                      title={note.title || note.path}
-                    />
                   </div>
-                );
-              })
-            ))}
-
-          {state.tab === 'tasks' &&
-            (filteredTasks.length === 0 ? (
-              <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 'var(--space-4)' }}>
-                {t('chat.noTasksFound', 'No tasks found')}
-              </div>
-            ) : (
-              filteredTasks.map((todo) => {
-                const isAttached = state.attachedTasks.includes(todo.id);
-                return (
-                  <div
-                    key={todo.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: 'var(--space-2) var(--space-3)',
-                      background: 'var(--card-bg-alt)',
-                      border: '1px solid var(--card-border)',
-                      borderRadius: 'var(--radius-sm)',
-                      cursor: 'pointer',
-                    }}
-                    onClick={() => window.AIChatController?.toggleAttachTask?.(todo.id)}
-                  >
-                    <div>
-                      <strong style={{ fontSize: 'var(--font-size-ui)' }}>{todo.title}</strong>
-                      <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
-                        {`${todo.priority} - ${todo.owner || ''}`}
-                      </div>
+                  <input
+                    type="checkbox"
+                    id={`chat-attach-note-${note.path}`}
+                    name="chat-attach-note"
+                    checked={isAttached}
+                    readOnly
+                    style={{ pointerEvents: 'none' }}
+                    title={note.title || note.path}
+                  />
+                </div>
+              );
+            }
+            if (entry.kind === 'tasks') {
+              const { todo } = entry;
+              const isAttached = state.attachedTasks.includes(todo.id);
+              return (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: 'var(--space-2) var(--space-3)',
+                    background: 'var(--card-bg-alt)',
+                    border: '1px solid var(--card-border)',
+                    borderRadius: 'var(--radius-sm)',
+                    cursor: 'pointer',
+                  }}
+                  onClick={() => window.AIChatController?.toggleAttachTask?.(todo.id)}
+                >
+                  <div>
+                    <strong style={{ fontSize: 'var(--font-size-ui)' }}>{todo.title}</strong>
+                    <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
+                      {`${todo.priority} - ${todo.owner || ''}`}
                     </div>
-                    <input
-                      type="checkbox"
-                      id={`chat-attach-task-${todo.id}`}
-                      name="chat-attach-task"
-                      checked={isAttached}
-                      readOnly
-                      style={{ pointerEvents: 'none' }}
-                      title={todo.title}
-                    />
                   </div>
-                );
-              })
-            ))}
-
-          {state.tab === 'events' &&
-            (filteredEvents.length === 0 ? (
-              <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 'var(--space-4)' }}>
-                {t('chat.noEventsFound', 'No events found')}
-              </div>
-            ) : (
-              filteredEvents.map((ev) => {
-                const isAttached = state.attachedEvents.includes(ev.id);
-                return (
-                  <div
-                    key={ev.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: 'var(--space-2) var(--space-3)',
-                      background: 'var(--card-bg-alt)',
-                      border: '1px solid var(--card-border)',
-                      borderRadius: 'var(--radius-sm)',
-                      cursor: 'pointer',
-                    }}
-                    onClick={() => window.AIChatController?.toggleAttachEvent?.(ev.id)}
-                  >
-                    <div>
-                      <strong style={{ fontSize: 'var(--font-size-ui)' }}>{ev.title}</strong>
-                      <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
-                        {`${ev.date || ''} ${ev.startTime || ''} - ${ev.type || 'call'}`}
-                      </div>
+                  <input
+                    type="checkbox"
+                    id={`chat-attach-task-${todo.id}`}
+                    name="chat-attach-task"
+                    checked={isAttached}
+                    readOnly
+                    style={{ pointerEvents: 'none' }}
+                    title={todo.title}
+                  />
+                </div>
+              );
+            }
+            if (entry.kind === 'events') {
+              const { ev } = entry;
+              const isAttached = state.attachedEvents.includes(ev.id);
+              return (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: 'var(--space-2) var(--space-3)',
+                    background: 'var(--card-bg-alt)',
+                    border: '1px solid var(--card-border)',
+                    borderRadius: 'var(--radius-sm)',
+                    cursor: 'pointer',
+                  }}
+                  onClick={() => window.AIChatController?.toggleAttachEvent?.(ev.id)}
+                >
+                  <div>
+                    <strong style={{ fontSize: 'var(--font-size-ui)' }}>{ev.title}</strong>
+                    <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
+                      {`${ev.date || ''} ${ev.startTime || ''} - ${ev.type || 'call'}`}
                     </div>
-                    <input
-                      type="checkbox"
-                      id={`chat-attach-event-${ev.id}`}
-                      name="chat-attach-event"
-                      checked={isAttached}
-                      readOnly
-                      style={{ pointerEvents: 'none' }}
-                      title={ev.title || ev.id}
-                    />
                   </div>
-                );
-              })
-            ))}
-
-          {state.tab === 'decisions' &&
-            (decisionItems.length === 0 ? (
-              <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 'var(--space-4)' }}>
-                {t('chat.noDecisionsFound', 'No decisions found')}
+                  <input
+                    type="checkbox"
+                    id={`chat-attach-event-${ev.id}`}
+                    name="chat-attach-event"
+                    checked={isAttached}
+                    readOnly
+                    style={{ pointerEvents: 'none' }}
+                    title={ev.title || ev.id}
+                  />
+                </div>
+              );
+            }
+            const { item, idx } = entry;
+            const isAttached = state.attachedNotes.includes(item.notePath);
+            return (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: 'var(--space-2) var(--space-3)',
+                  background: 'var(--card-bg-alt)',
+                  border: '1px solid var(--card-border)',
+                  borderRadius: 'var(--radius-sm)',
+                  cursor: 'pointer',
+                }}
+                onClick={() => window.AIChatController?.toggleAttachNote?.(item.notePath)}
+              >
+                <div>
+                  <strong style={{ fontSize: 'var(--font-size-ui)' }}>{`⚖️ ${item.text}`}</strong>
+                  <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
+                    {`📝 ${item.noteTitle || item.notePath}`}
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  id={`chat-attach-decision-${item.notePath}-${idx}`}
+                  name="chat-attach-decision"
+                  checked={isAttached}
+                  readOnly
+                  style={{ pointerEvents: 'none' }}
+                  title={item.text}
+                />
               </div>
-            ) : (
-              decisionItems.map((item, idx) => {
-                const isAttached = state.attachedNotes.includes(item.notePath);
-                return (
-                  <div
-                    key={`${item.notePath}-${idx}`}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: 'var(--space-2) var(--space-3)',
-                      background: 'var(--card-bg-alt)',
-                      border: '1px solid var(--card-border)',
-                      borderRadius: 'var(--radius-sm)',
-                      cursor: 'pointer',
-                    }}
-                    onClick={() => window.AIChatController?.toggleAttachNote?.(item.notePath)}
-                  >
-                    <div>
-                      <strong style={{ fontSize: 'var(--font-size-ui)' }}>{`⚖️ ${item.text}`}</strong>
-                      <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
-                        {`📝 ${item.noteTitle || item.notePath}`}
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      id={`chat-attach-decision-${item.notePath}-${idx}`}
-                      name="chat-attach-decision"
-                      checked={isAttached}
-                      readOnly
-                      style={{ pointerEvents: 'none' }}
-                      title={item.text}
-                    />
-                  </div>
-                );
-              })
-            ))}
-        </div>
+            );
+          }}
+        />
       </div>
     </Modal>
   );

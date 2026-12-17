@@ -418,24 +418,13 @@ function _initPlannerPaneResizeHandle() {
 }
 
 function renderPlannerSidePaneContent() {
-  const unassignedContainer = document.getElementById('planner-pane-tab-unassigned');
-  const notDoneContainer = document.getElementById('planner-pane-tab-notdone');
-  if (unassignedContainer) renderUnscheduledTodos(unassignedContainer);
-  if (notDoneContainer) renderNotDoneTodos(notDoneContainer);
+  renderUnscheduledTodos();
+  renderNotDoneTodos();
 
   const unassignedLabel = _plannerTabLabel(_plannerText('planner.plannedTasksTab', 'Planned Tasks'), getPlannerUnassignedTodos().length);
   const notDoneLabel = _plannerTabLabel(_plannerText('planner.tasksTab', 'Tasks'), getPlannerNotDoneTodos().length);
   if (typeof window !== 'undefined' && window.__secretaryPlannerBridge && typeof window.__secretaryPlannerBridge.setTabLabels === 'function') {
     window.__secretaryPlannerBridge.setTabLabels(unassignedLabel, notDoneLabel);
-  } else {
-    const unassignedBtn = document.getElementById('planner-tab-btn-unassigned');
-    const notDoneBtn = document.getElementById('planner-tab-btn-notdone');
-    if (unassignedBtn) {
-      unassignedBtn.textContent = unassignedLabel;
-    }
-    if (notDoneBtn) {
-      notDoneBtn.textContent = notDoneLabel;
-    }
   }
 
   renderPlannerInspector();
@@ -653,6 +642,10 @@ function renderPlanner() {
   const prevTextOnly = String(prevLabel || '').replace(/^[‹<]\s*/, '').trim();
   const nextTextOnly = String(nextLabel || '').replace(/\s*[›>]$/, '').trim();
 
+  if (typeof window === 'undefined' || !window.__secretaryPlannerBridge || typeof window.__secretaryPlannerBridge.syncShell !== 'function') {
+    return;
+  }
+  const rawSearchVal = document.getElementById('planner-side-search-input')?.value;
   if (typeof window !== 'undefined' && window.__secretaryPlannerBridge && typeof window.__secretaryPlannerBridge.syncShell === 'function') {
     const rawSearchVal = document.getElementById('planner-side-search-input')?.value;
     window.__secretaryPlannerBridge.syncShell({
@@ -676,108 +669,6 @@ function renderPlanner() {
       sideSearchQuery: typeof rawSearchVal === 'string' ? rawSearchVal : (_plannerSideSearchQuery || ''),
       sidePriorityFilter: _plannerSidePriorityFilter || 'All',
     });
-  } else {
-    // Create Main Calendar Area + Unified Right Sidebar (Tabbed)
-    panel.innerHTML = `
-    <div class="planner-main-content">
-      <div class="planner-header">
-        <div class="planner-header-left">
-          <div class="planner-week-title" id="planner-week-range-title"></div>
-          
-          <div class="planner-view-switcher">
-            <button class="planner-view-btn${plannerViewMode === 'today' ? ' active' : ''}" onclick="setPlannerViewMode('today')" title="${escA(t('planner.viewTodayTooltip'))}">${t('planner.viewToday')}</button>
-            <button class="planner-view-btn${plannerViewMode === '3days' ? ' active' : ''}" onclick="setPlannerViewMode('3days')" title="${escA(t('planner.view3DaysTooltip'))}">${t('planner.view3Days')}</button>
-            <button class="planner-view-btn${plannerViewMode === '5days' ? ' active' : ''}" onclick="setPlannerViewMode('5days')" title="${escA(t('planner.view5DaysTooltip'))}">${t('planner.view5Days')}</button>
-            <button class="planner-view-btn${plannerViewMode === 'week' ? ' active' : ''}" onclick="setPlannerViewMode('week')" title="${escA(t('planner.viewWeekTooltip'))}">${t('planner.viewWeek')}</button>
-          </div>
-          <select id="planner-view-select" name="planner-view-select" class="planner-view-select" onchange="setPlannerViewMode(this.value)" title="${escA(t('planner.viewWeekTooltip') || 'Select calendar view range')}" aria-label="${escA(t('planner.viewWeekTooltip') || 'Select calendar view range')}">
-            <option value="today"${plannerViewMode === 'today' ? ' selected' : ''}>${escH(t('planner.viewToday'))}</option>
-            <option value="3days"${plannerViewMode === '3days' ? ' selected' : ''}>${escH(t('planner.view3Days'))}</option>
-            <option value="5days"${plannerViewMode === '5days' ? ' selected' : ''}>${escH(t('planner.view5Days'))}</option>
-            <option value="week"${plannerViewMode === 'week' ? ' selected' : ''}>${escH(t('planner.viewWeek'))}</option>
-          </select>
-        </div>
-
-        <div class="planner-nav-group">
-          ${(pendingProposalsCount > 0 || showPlannerProposals) ? `
-            <button type="button" class="planner-nav-btn planner-proposals-toggle-btn${showPlannerProposals ? ' active' : ''}${pendingProposalsCount > 0 && !showPlannerProposals ? ' pulsing' : ''}" onclick="togglePlannerProposalsView()" title="${escA(t('planner.toggleProposalsTooltip'))}">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
-              <span class="planner-proposals-text">${escH(t('planner.proposalsLabel'))}</span>
-              <span class="planner-proposals-badge-count">${pendingProposalsCount}</span>
-            </button>
-          ` : ''}
-          <button class="planner-nav-btn planner-nav-prev-btn" onclick="navigatePlannerWeek(${prevOffset})" title="${escA(prevTitle)}"><span class="planner-nav-btn-arrow" aria-hidden="true">‹</span>${prevTextOnly ? `<span class="planner-nav-btn-label"> ${escH(prevTextOnly)}</span>` : ''}</button>
-          <button class="planner-nav-btn today-btn" onclick="navigatePlannerWeek(0)" title="${escA(t('planner.todayTooltip'))}">${t('planner.today')}</button>
-          <button class="planner-nav-btn planner-nav-next-btn" onclick="navigatePlannerWeek(${nextOffset})" title="${escA(nextTitle)}">${nextTextOnly ? `<span class="planner-nav-btn-label">${escH(nextTextOnly)} </span>` : ''}<span class="planner-nav-btn-arrow" aria-hidden="true">›</span></button>
-          <button class="planner-nav-btn planner-more-btn" id="planner-more-menu-btn" onclick="togglePlannerMoreDropdown(event)" title="${escA(t('planner.moreOptionsTooltip') || t('planner.moreOptions') || 'More options')}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="5" cy="12" r="1.5"/></svg></button>
-        </div>
-      </div>
-
-      <div class="planner-calendar-scroll">
-        <div class="planner-calendar-grid" id="planner-grid-body">
-          <!-- Rendered by renderCalendarGrid() -->
-        </div>
-      </div>
-    </div>
-
-    <div class="planner-pane-resize-handle${plannerRightSidebarCollapsed ? ' collapsed-toggle' : ''}" id="planner-pane-resize-handle" title="${escA(plannerRightSidebarCollapsed ? (t('planner.reopenRightSidebarTooltip') || 'Reopen planner side pane') : _plannerText('planner.resizeSidePane', 'Resize planner side pane'))}"></div>
-
-    <div class="planner-sidebar-right planner-sidebar-combined collapsible-sidebar${plannerRightSidebarCollapsed ? ' collapsed' : ''}"${plannerRightSidebarCollapsed ? ` onclick="togglePlannerRightSidebar()"` : ` style="width:${paneWidth}px"`} title="${escA(plannerRightSidebarCollapsed ? (t('common.expandSidebar') || 'Click to expand sidebar') : '')}">
-      <div class="planner-sidebar-header">
-        ${plannerRightSidebarCollapsed ? `
-          <button class="planner-sidebar-toggle" onclick="event.stopPropagation(); togglePlannerRightSidebar()" title="${escA(t('common.expandSidebar') || 'Click to expand sidebar')}">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-          </button>
-          <span class="sidebar-header-title">${escH(sidebarTitleText)}</span>
-        ` : `
-          <button class="planner-sidebar-contract-btn" onclick="event.stopPropagation(); togglePlannerRightSidebar()" title="${escA(t('common.collapseSidebar') || 'Click to collapse sidebar')}">
-            <span class="planner-sidebar-contract-icon">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-            </span>
-            <span class="planner-sidebar-contract-title">${escH(sidebarTitleText)}</span>
-          </button>
-        `}
-      </div>
-      <div class="planner-sidebar-content" onclick="event.stopPropagation()">
-        <div class="md-tabs planner-pane-tabs${hasSelectedBlock ? ' single' : ' dual'}" role="tablist" aria-label="${escA(_plannerText('planner.sideTabsAriaLabel', 'Planner side tabs'))}">
-          ${hasSelectedBlock
-      ? `<button class="md-tab planner-pane-tab-btn active" id="planner-tab-btn-details" role="tab" aria-selected="true" onclick="setPlannerPaneTab('details')" title="${escA(t('planner.viewDetailsTabTooltip') || 'View selected event details')}">${escH(tabDetails)}</button>`
-      : `<button class="md-tab planner-pane-tab-btn${plannerActivePaneTab === 'unassigned' ? ' active' : ''}" id="planner-tab-btn-unassigned" role="tab" aria-selected="${plannerActivePaneTab === 'unassigned' ? 'true' : 'false'}" onclick="setPlannerPaneTab('unassigned')" title="${escA(t('planner.viewPlannedTasksTooltip') || 'View tasks scheduled in planner')}">${escH(tabUnassigned)}</button>
-               <button class="md-tab planner-pane-tab-btn${plannerActivePaneTab === 'notdone' ? ' active' : ''}" id="planner-tab-btn-notdone" role="tab" aria-selected="${plannerActivePaneTab === 'notdone' ? 'true' : 'false'}" onclick="setPlannerPaneTab('notdone')" title="${escA(t('planner.viewNotDoneTasksTooltip') || 'View unscheduled tasks backlog')}">${escH(tabNotDone)}</button>`
-    }
-        </div>
-        ${!hasSelectedBlock ? `
-          <div class="planner-side-search-wrap" style="margin-top: 0.35rem;">
-            <input type="text" class="planner-side-search-input" id="planner-side-search-input"
-              placeholder="${escA(t('planner.searchTodoPlaceholder') || 'Search tasks...')}" value="${escA(_plannerSideSearchQuery)}"
-              oninput="_plannerOnSideSearchInput(this.value)">
-            <div class="planner-side-pills" role="tablist" aria-label="${escA(t('planner.filterPriorityAllTooltip') || 'Filter tasks by priority')}">
-              <button type="button" role="tab" class="planner-side-pill${_plannerSidePriorityFilter === 'All' ? ' active' : ''}" onclick="_plannerSetSidePriority('All')" title="${escA(t('planner.filterPriorityAllTooltip') || 'Show all tasks')}">${escH(t('team.filterAll') || 'All')}</button>
-              <button type="button" role="tab" class="planner-side-pill pill-q1${_plannerSidePriorityFilter === 'Q1' ? ' active' : ''}" onclick="_plannerSetSidePriority('Q1')" title="${escA(t('planner.filterPriorityQ1Tooltip') || 'Filter by Q1: Do First')}"><span class="planner-side-pill-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> ${escH(t('todo.q1Short') || 'Do First')}</button>
-              <button type="button" role="tab" class="planner-side-pill pill-q2${_plannerSidePriorityFilter === 'Q2' ? ' active' : ''}" onclick="_plannerSetSidePriority('Q2')" title="${escA(t('planner.filterPriorityQ2Tooltip') || 'Filter by Q2: Schedule')}"><span class="planner-side-pill-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg></span> ${escH(t('todo.q2Short') || 'Schedule')}</button>
-              <button type="button" role="tab" class="planner-side-pill pill-q3${_plannerSidePriorityFilter === 'Q3' ? ' active' : ''}" onclick="_plannerSetSidePriority('Q3')" title="${escA(t('planner.filterPriorityQ3Tooltip') || 'Filter by Q3: Delegate')}"><span class="planner-side-pill-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span> ${escH(t('todo.q3Short') || 'Delegate')}</button>
-              <button type="button" role="tab" class="planner-side-pill pill-q4${_plannerSidePriorityFilter === 'Q4' ? ' active' : ''}" onclick="_plannerSetSidePriority('Q4')" title="${escA(t('planner.filterPriorityQ4Tooltip') || 'Filter by Q4: Eliminate')}"><span class="planner-side-pill-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg></span> ${escH(t('todo.q4Short') || 'Eliminate')}</button>
-            </div>
-          </div>
-        ` : ''}
-        <div class="planner-pane-tab-content">
-          <div id="planner-pane-tab-unassigned" class="planner-pane-tab-panel${!hasSelectedBlock && plannerActivePaneTab === 'unassigned' ? ' active' : ''}"></div>
-          <div id="planner-pane-tab-notdone" class="planner-pane-tab-panel${!hasSelectedBlock && plannerActivePaneTab === 'notdone' ? ' active' : ''}"></div>
-          <div id="planner-right-sidebar-inspector" class="planner-pane-tab-panel${hasSelectedBlock ? ' active' : ''}"></div>
-        </div>
-        ${!hasSelectedBlock ? `
-          <div class="planner-side-footer">
-            <button class="planner-sidebar-balance-btn" onclick="event.stopPropagation(); triggerPlannerAutoBalance()" title="${escA(t('planner.autoBalanceTooltip') || 'Automatically fit unassigned priority tasks into free time gaps')}">
-              <span class="planner-sidebar-balance-icon">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>
-              </span>
-              <span class="planner-sidebar-balance-label">${escH(t('planner.autoBalance') || 'Auto-Balance')}</span>
-            </button>
-          </div>
-        ` : ''}
-      </div>
-    </div>
-  `;
   }
 
   renderCalendarGrid();
@@ -951,46 +842,6 @@ function navigatePlannerWeek(daysOffset) {
   renderPlanner();
 }
 
-function _renderPlannerVirtualizedTodoList(container, todos, options = {}) {
-  const rowHeight = Number(options.rowHeight || 112);
-  const overscan = Number(options.overscan || 8);
-  const scheduledTodoIds = options.scheduledTodoIds || null;
-  const hideWhenScheduled = options.hideWhenScheduled === true;
-  const draggable = options.draggable === true;
-
-  container.innerHTML = `
-    <div class="planner-virtual-list">
-      <div class="planner-virtual-spacer"></div>
-      <div class="planner-virtual-window"></div>
-    </div>
-  `;
-
-  const listEl = container.querySelector('.planner-virtual-list');
-  const spacerEl = container.querySelector('.planner-virtual-spacer');
-  const windowEl = container.querySelector('.planner-virtual-window');
-  if (!listEl || !spacerEl || !windowEl) return;
-
-  const total = todos.length;
-  spacerEl.style.height = `${total * rowHeight}px`;
-
-  const renderWindow = () => {
-    const scrollTop = listEl.scrollTop;
-    const viewport = Math.max(200, listEl.clientHeight || 0);
-    const start = Math.max(0, Math.floor(scrollTop / rowHeight) - overscan);
-    const end = Math.min(total, Math.ceil((scrollTop + viewport) / rowHeight) + overscan);
-    const visible = todos.slice(start, end);
-
-    windowEl.style.transform = `translateY(${start * rowHeight}px)`;
-    windowEl.innerHTML = visible.map(todo => _plannerTodoCardHTML(todo, {
-      scheduledTodoIds,
-      hideWhenScheduled,
-      draggable,
-    })).join('');
-  };
-
-  listEl.addEventListener('scroll', renderWindow, { passive: true });
-  requestAnimationFrame(renderWindow);
-}
 
 function _buildPlannerSideTodoItem(todo, scheduledTodoIds = null) {
   const dueInfo = getTodoDueDateInfo(todo);
@@ -1022,24 +873,7 @@ function renderUnscheduledTodos(container = null) {
     const uncompletedTodos = getPlannerUnassignedTodos();
     const sortedTodos = [...uncompletedTodos].sort(compareTodosByDueDate);
     bridge.syncUnassignedTodos(sortedTodos.map(todo => _buildPlannerSideTodoItem(todo)));
-    return;
   }
-
-  if (!container) container = document.getElementById('planner-pane-tab-unassigned');
-  if (!container) return;
-
-  const uncompletedTodos = getPlannerUnassignedTodos();
-
-  if (!uncompletedTodos.length) {
-    container.innerHTML = `<div class="sidebar-empty">${escH(t('common.noMatchingTodos'))}</div>`;
-    return;
-  }
-
-  const sortedTodos = [...uncompletedTodos].sort(compareTodosByDueDate);
-  _renderPlannerVirtualizedTodoList(container, sortedTodos, {
-    draggable: true,
-    hideWhenScheduled: false,
-  });
 }
 
 function renderNotDoneTodos(container = null) {
@@ -1049,26 +883,7 @@ function renderNotDoneTodos(container = null) {
     const scheduledTodoIds = getPlannerActiveScheduledTodoIds();
     const sortedTodos = [...allNotDone].sort(compareTodosByDueDate);
     bridge.syncNotDoneTodos(sortedTodos.map(todo => _buildPlannerSideTodoItem(todo, scheduledTodoIds)));
-    return;
   }
-
-  if (!container) container = document.getElementById('planner-pane-tab-notdone');
-  if (!container) return;
-
-  const allNotDone = getPlannerNotDoneTodos();
-  if (!allNotDone.length) {
-    container.innerHTML = `<div class="sidebar-empty">${escH(t('common.noMatchingTodos'))}</div>`;
-    return;
-  }
-
-  const scheduledTodoIds = getPlannerActiveScheduledTodoIds();
-
-  const sortedTodos = [...allNotDone].sort(compareTodosByDueDate);
-  _renderPlannerVirtualizedTodoList(container, sortedTodos, {
-    scheduledTodoIds,
-    hideWhenScheduled: true,
-    draggable: false,
-  });
 }
 
 // Quick schedule action from the sidebar list
@@ -1185,185 +1000,7 @@ function renderCalendarGrid() {
     } else {
       removePlannerCreatePreview();
     }
-    return;
   }
-
-  const grid = document.getElementById('planner-grid-body');
-  const weekTitle = document.getElementById('planner-week-range-title');
-  if (!grid || !weekTitle) return;
-
-  const days = getPlannerDaysToDisplay();
-  const locale = getAppLocale();
-
-  // Set header date range title dynamically based on days shown
-  if (days.length === 0) {
-    weekTitle.innerHTML = '';
-  } else if (days.length === 1) {
-    const d = days[0];
-    const options = { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' };
-    weekTitle.innerHTML = `<span>${escH(new Intl.DateTimeFormat(locale, options).format(d))}</span>`;
-  } else {
-    const startStr = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(days[0]);
-    const endStr = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(days[days.length - 1]);
-    const year = days[0].getFullYear();
-    const weekNum = _getPlannerIsoWeekNumber(days[0]);
-    weekTitle.innerHTML = `<span>${escH(startStr)} – ${escH(endStr)}, ${year}</span> <span class="badge badge-subtle" style="font-size:0.75rem; padding:2px 7px; border-radius:10px; font-weight:600; background:color-mix(in srgb, var(--accent) 12%, var(--card-bg)); color:var(--accent); margin-left:6px;" title="Week ${weekNum}">W${weekNum}</span>`;
-  }
-
-  // Set dynamic grid styles (minmax(0, 1fr) and minWidth 0 so right side / times are never cut off when sidebar is open)
-  grid.style.gridTemplateColumns = `50px repeat(${days.length}, minmax(0, 1fr))`;
-  grid.style.minWidth = '0px';
-
-  const todayStr = formatLocalDateValue(new Date());
-
-  // 1. Column headers
-  let gridHTML = `<div class="planner-header-cell-spacer"></div>`;
-  const dayNames = t('week.dayNames') || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-  days.forEach((colDate, idx) => {
-    const colDateStr = formatLocalDateValue(colDate);
-    const isToday = colDateStr === todayStr;
-    const isReviewed = isDailyReviewDateReviewed(colDateStr);
-    const isFuture = colDateStr > todayStr;
-    const hasGapBefore = idx > 0 && hasPlannerDayGap(days[idx - 1], colDate);
-    const gapCls = hasGapBefore ? ' planner-day-gap' : '';
-    const gapDataAttr = hasGapBefore ? ' data-has-day-gap="true"' : '';
-    // Map Javascript day index (0=Sun, 1=Mon...) to dayNames list (0=Mon...6=Sun)
-    const jsDay = colDate.getDay();
-    const dayName = dayNames[jsDay === 0 ? 6 : jsDay - 1] || '';
-    const dateNum = colDate.getDate();
-
-    // Compute day capacity score
-    const { plannedMins, availableMins } = _getDayCapacity(colDateStr);
-    const plannedH = (plannedMins / 60).toFixed(1).replace('.0', '');
-    const availableH = (availableMins / 60).toFixed(1).replace('.0', '');
-    const ratio = availableMins > 0 ? Math.min(1, plannedMins / availableMins) : 0;
-    const percentage = Math.round(ratio * 100);
-    const hue = Math.round(120 - ratio * 120);
-    const scoreCls = ratio >= 1 ? 'phc-full' : ratio >= 0.75 ? 'phc-high' : ratio >= 0.4 ? 'phc-mid' : 'phc-low';
-
-    // Check if this day is fully covered by all-day OOO events
-    const coveringOooHeaders = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents))
-      ? plannerEvents.filter(ev => ev.type === 'ooo' && (ev.allDay || (!ev.startTime && !ev.endTime)) && colDateStr >= ev.date && colDateStr <= (ev.endDate || ev.date))
-      : [];
-    const isCoveredByOoo = (typeof isDateCoveredByOoo === 'function')
-      ? isDateCoveredByOoo(colDateStr)
-      : (coveringOooHeaders.length > 0);
-    const oooHeaderBanner = coveringOooHeaders.map(coveringOooHeader => `
-      <div class="planner-ooo-allday-banner" title="${escA(coveringOooHeader.title || 'Out of Office')}" onclick="event.stopPropagation(); selectPlannerEvent(${jq(coveringOooHeader.id)})" ondblclick="event.stopPropagation(); openPlanEventModal(plannerEvents.find(e => e.id === ${jq(coveringOooHeader.id)}) || {})" role="button" tabindex="0">
-        <span class="ooo-banner-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8c0-2.76-2.46-5-5.5-5S2 5.24 2 8h11z"/><path d="M13 7.14A5.82 5.82 0 0 1 16.5 6c3.04 0 5.5 2.24 5.5 5h-11"/><path d="M5.8 15.5c1.5 1.5 3.7 2.5 6.2 2.5s4.7-1 6.2-2.5"/><path d="M12 10v12"/></svg></span> <span class="ooo-banner-label">${escH(t('planner.oooFullDayBanner') || 'Out of Office')}: ${escH(coveringOooHeader.title || 'Out of Office')}</span>
-      </div>
-    `).join('');
-
-    const reviewedCheckmarkHtml = isCoveredByOoo ? `
-      <button type="button" class="planner-header-reviewed ooo-reviewed"
-        onclick="event.stopPropagation();"
-        title="${escA(t('planner.oooDayAutoReviewedTooltip') || 'Out of Office (automatically reviewed)')}"
-        aria-label="${escA(t('planner.oooDayAutoReviewedTooltip') || 'Out of Office (automatically reviewed)')}">
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-      </button>
-    ` : ((isReviewed || !isFuture) ? `
-      <button type="button" class="planner-header-reviewed${isReviewed ? '' : ' unreviewed'}"
-        onclick="event.stopPropagation(); ${isReviewed ? `window.startDailyReview('${colDateStr}', 5)` : `window.startDailyReview('${colDateStr}')`}"
-        title="${escA(t(isReviewed ? 'planner.openDailyReviewNoteTooltip' : 'retro.reviewDayTooltip'))}"
-        aria-label="${escA(t(isReviewed ? 'planner.openDailyReviewNoteTooltip' : 'retro.reviewDayTooltip'))}">
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-      </button>
-    ` : '');
-
-    const cellReviewClickAttr = (!isFuture && !isCoveredByOoo) ? ` onclick="${isReviewed ? `window.startDailyReview('${colDateStr}', 5)` : `window.startDailyReview('${colDateStr}')`}"` : '';
-    const cellReviewTitle = isCoveredByOoo
-      ? ` title="${escA(t('planner.oooDayAutoReviewedTooltip') || 'Out of Office (automatically reviewed)')}"`
-      : (!isFuture ? ` title="${escA(t(isReviewed ? 'planner.openDailyReviewNoteTooltip' : 'retro.reviewDayTooltip'))}"` : '');
-
-    gridHTML += `
-      <div class="planner-header-cell${gapCls}${isToday ? ' today' : ''}${isReviewed ? ' reviewed' : ''}${(!isFuture && !isCoveredByOoo) ? ' reviewable' : ''}${isCoveredByOoo ? ' is-ooo' : ''}"${gapDataAttr} style="background-image: linear-gradient(to top, hsla(${hue}, 75%, 45%, 0.22) ${percentage}%, transparent ${percentage}%);"${cellReviewClickAttr}${cellReviewTitle}>
-        ${reviewedCheckmarkHtml}
-        <span class="planner-header-day">${escH(dayName)}</span>
-        <span class="planner-header-date">${dateNum}</span>
-        ${oooHeaderBanner}
-        ${coveringOooHeaders.length === 0 ? `<span class="planner-header-capacity ${scoreCls}" title="${escA(t('planner.capacityTooltip', { planned: plannedH, available: availableH }))}">${plannedH}<span class="phc-sep">/</span>${availableH}h</span>` : ''}
-      </div>
-    `;
-  });
-
-  // 2. Vertical Hours label column
-  gridHTML += `<div class="planner-time-col">`;
-  for (let hour = 0; hour <= 23; hour++) {
-    const hourStr = String(hour).padStart(2, '0') + ':00';
-    gridHTML += `<div class="planner-time-cell">${hourStr}</div>`;
-  }
-  gridHTML += `</div>`;
-
-  // 3. Day timeline columns
-  days.forEach((colDate, idx) => {
-    const colDateStr = formatLocalDateValue(colDate);
-    const isToday = colDateStr === todayStr;
-    const hasGapBefore = idx > 0 && hasPlannerDayGap(days[idx - 1], colDate);
-    const gapCls = hasGapBefore ? ' planner-day-gap' : '';
-    const gapDataAttr = hasGapBefore ? ' data-has-day-gap="true"' : '';
-
-    gridHTML += `
-      <div class="planner-day-col${gapCls}${isToday ? ' today' : ''}" data-date="${colDateStr}"${gapDataAttr}
-        ondragover="handlePlannerDayColDragOver(event)"
-        ondrop="handlePlannerDayColDrop(event, '${colDateStr}')">
-        <!-- Render Empty plannable time slots -->
-        ${renderEmptyPlannerSlotsHTML(colDateStr)}
-        <!-- Render Events in this column -->
-        ${renderPlannerEventsForDayHTML(colDateStr)}
-      </div>
-    `;
-  });
-
-  grid.innerHTML = gridHTML;
-
-  // Add off-hours zones and unplanned slots to each day column
-  _renderPlannerDayZones();
-
-  // Draw Time Indicator Line if active week is current week
-  drawCurrentTimeLine();
-  schedulePlannerCurrentTimeLineRefresh();
-
-  // Wire up drag-over visual feedback
-  document.querySelectorAll('.planner-day-col').forEach(col => {
-    col.addEventListener('dragenter', () => col.classList.add('drag-over'));
-    col.addEventListener('dragleave', e => { if (!col.contains(e.relatedTarget)) col.classList.remove('drag-over'); });
-    col.addEventListener('drop', () => col.classList.remove('drag-over'));
-  });
-
-  // Wire up drag-resize handles
-  _initPlannerResizeHandles();
-
-  // If creation modal is currently open, restore/sync creation preview block in new grid
-  const creationModal = document.getElementById('planner-dynamic-modal');
-  if (creationModal && creationModal.getAttribute('data-is-creation') === 'true') {
-    syncPlannerModalCreationPreview();
-  } else {
-    removePlannerCreatePreview();
-  }
-}
-function renderEmptyPlannerSlotsHTML(dateStr) {
-  let html = '';
-  const pxPerMin = 80 / 60;
-  const slotDuration = 30; // Standard 30m slots covering the 24h timeline
-
-  for (let timeCursor = 0; timeCursor < 1440; timeCursor += slotDuration) {
-    const startTime = minutesToTime(timeCursor);
-    const endTime = minutesToTime(timeCursor + slotDuration);
-    const topOffset = timeCursor * pxPerMin;
-    const height = slotDuration * pxPerMin;
-
-    html += `
-      <div class="planner-empty-slot" 
-        style="top: ${topOffset}px; height: ${height}px;" 
-        onmousedown="handlePlannerEmptyMouseDown(event, ${jq(dateStr)}, ${timeCursor})"
-        oncontextmenu="return showPlannerEmptyContextMenu(event, ${jq(dateStr)}, ${jq(startTime)}, ${jq(endTime)})"
-        title="${escA(t('planner.planTimeSlot', { time: startTime }))}"
-      ></div>
-    `;
-  }
-
-  return html;
 }
 
 // ── Drag-to-Create & Preview Event State ──
@@ -2079,108 +1716,11 @@ function _createPlannerProgressDialog(logName, resolvedTitle, resolvedMessage) {
     closeFn.close = closeFn;
     return closeFn;
   }
-
-  const overlay = document.createElement('div');
-  overlay.className = 'dialog-overlay planner-progress-overlay';
-  overlay.style.zIndex = '99999';
-
-  const box = document.createElement('div');
-  box.className = 'dialog-box planner-progress-dialog';
-
-  const spinner = document.createElement('div');
-  spinner.className = 'planner-progress-spinner';
-  spinner.setAttribute('aria-hidden', 'true');
-
-  const title = document.createElement('div');
-  title.className = 'planner-progress-title';
-  title.textContent = resolvedTitle;
-
-  const body = document.createElement('div');
-  body.className = 'planner-progress-message';
-  body.textContent = resolvedMessage;
-
-  const barContainer = document.createElement('div');
-  barContainer.className = 'planner-progress-bar-container';
-
-  const barFill = document.createElement('div');
-  barFill.className = 'planner-progress-bar-fill';
-  barFill.style.width = '0%';
-
-  barContainer.appendChild(barFill);
-
-  const percentText = document.createElement('div');
-  percentText.className = 'planner-progress-percent';
-  percentText.textContent = '0%';
-  percentText.style.fontSize = '0.75rem';
-  percentText.style.fontWeight = '600';
-  percentText.style.color = 'var(--accent, #4f46e5)';
-  percentText.style.textAlign = 'right';
-  percentText.style.marginTop = '2px';
-
-  const detail = document.createElement('div');
-  detail.className = 'planner-progress-detail';
-  detail.style.display = 'none';
-
-  box.appendChild(spinner);
-  box.appendChild(title);
-  box.appendChild(body);
-  box.appendChild(barContainer);
-  box.appendChild(percentText);
-  box.appendChild(detail);
-  overlay.appendChild(box);
-  document.body.appendChild(overlay);
-
-  let isClosed = false;
-  const watchdogTimer = setTimeout(() => {
-    if (!isClosed) {
-      console.warn(`[${logName}] Watchdog timer fired: auto-dismissing progress dialog`);
-      closeFn();
-    }
-  }, 10000);
-
-  const closeFn = () => {
-    if (isClosed) return;
-    isClosed = true;
-    clearTimeout(watchdogTimer);
-    if (typeof window !== 'undefined' && window.AppBridge?.setProgressBar) {
-      try { window.AppBridge.setProgressBar(-1); } catch (_e) {}
-    }
-    if (overlay && overlay.parentNode) {
-      overlay.parentNode.removeChild(overlay);
-    }
-  };
-
-  closeFn.updateStage = (stageText, detailText, percentage) => {
-    if (stageText && body) {
-      body.textContent = stageText;
-    }
-    if (detail) {
-      if (detailText) {
-        detail.textContent = detailText;
-        detail.style.display = 'block';
-      } else {
-        detail.textContent = '';
-        detail.style.display = 'none';
-      }
-    }
-    if (barFill && percentage !== undefined) {
-      const pct = Math.max(0, Math.min(100, typeof percentage === 'number' ? percentage : 0));
-      barFill.style.width = pct + '%';
-      if (percentText) {
-        percentText.textContent = pct + '%';
-      }
-      if (typeof window !== 'undefined' && window.AppBridge?.setProgressBar) {
-        window.AppBridge.setProgressBar(pct / 100);
-      }
-    }
-  };
-
-  closeFn.update = (nextMessage, percentage) => {
-    closeFn.updateStage(nextMessage, null, percentage);
-  };
-
-  closeFn.close = closeFn;
-  return closeFn;
+  const noopClose = () => {};
+  noopClose.updateStage = () => {};
+  noopClose.update = () => {};
+  noopClose.close = noopClose;
+  return noopClose;
 }
 
 function showPlannerNoteGenerationProgress(message, customTitle) {
@@ -2551,29 +2091,6 @@ function _computePlannerDayZonesData(dateStr) {
 }
 
 // Add off-hours dim zones and unplanned-time indicators for each day column
-function _renderPlannerDayZones() {
-  document.querySelectorAll('.planner-day-col').forEach(col => {
-    const { offHoursZones, unplannedSlots } = _computePlannerDayZonesData(col.dataset.date);
-
-    offHoursZones.forEach(zone => {
-      const div = document.createElement('div');
-      div.className = 'planner-off-hours';
-      div.style.top = `${zone.topPx}px`;
-      div.style.height = `${zone.heightPx}px`;
-      col.appendChild(div);
-    });
-
-    unplannedSlots.forEach(slot => {
-      const div = document.createElement('div');
-      div.className = 'planner-unplanned-slot';
-      div.style.pointerEvents = 'none';
-      div.title = t('planner.unplannedSlotTooltip', { start: slot.startTime, end: slot.endTime }) || `Unplanned: ${slot.startTime} - ${slot.endTime}`;
-      div.style.top = `${slot.topPx}px`;
-      div.style.height = `${slot.heightPx}px`;
-      col.appendChild(div);
-    });
-  });
-}
 
 function _startPlannerEventResize(e, eventId, edge) {
   e.stopPropagation();
@@ -2658,27 +2175,6 @@ function _startPlannerEventResize(e, eventId, edge) {
 }
 
 // Initialise top and bottom drag resize handles on rendered event cards
-function _initPlannerResizeHandles() {
-  document.querySelectorAll('.planner-event-resize-handle.bottom').forEach(handle => {
-    handle.addEventListener('mousedown', e => _startPlannerEventResize(e, handle.dataset.resizeId, 'bottom'));
-  });
-  document.querySelectorAll('.planner-event-resize-handle.top').forEach(handle => {
-    handle.addEventListener('mousedown', e => _startPlannerEventResize(e, handle.dataset.resizeId, 'top'));
-  });
-
-  // Disable parent card draggable attribute on hover to avoid dragging instead of resizing
-  document.querySelectorAll('.planner-event-resize-handle').forEach(handle => {
-    const card = handle.closest('.planner-event-card');
-    if (card) {
-      handle.addEventListener('mouseenter', () => {
-        card.setAttribute('draggable', 'false');
-      });
-      handle.addEventListener('mouseleave', () => {
-        card.setAttribute('draggable', 'true');
-      });
-    }
-  });
-}
 
 // Select event to inspect
 function selectPlannerEvent(eventId) {
@@ -2704,20 +2200,16 @@ function clickEmptySlot(dateStr, startTime, endTime) {
 // ── Right Sidebar: Inspector ──
 function renderPlannerInspector() {
   const bridge = typeof window !== 'undefined' ? window.__secretaryPlannerBridge : null;
-  const hasInspectorBridge = Boolean(bridge && typeof bridge.syncInspector === 'function');
-  const container = hasInspectorBridge ? null : document.getElementById('planner-right-sidebar-inspector');
-  if (!hasInspectorBridge && !container) return;
+  if (!bridge || typeof bridge.syncInspector !== 'function') return;
 
   if (!selectedPlannerEventId) {
-    if (hasInspectorBridge) bridge.syncInspector(null);
-    else container.innerHTML = `<div class="sidebar-empty">${escH(t('planner.noEventSelected'))}</div>`;
+    bridge.syncInspector(null);
     return;
   }
 
   const event = plannerEvents.find(e => e.id === selectedPlannerEventId);
   if (!event) {
-    if (hasInspectorBridge) bridge.syncInspector(null);
-    else container.innerHTML = `<div class="sidebar-empty">${escH(t('planner.noEventSelected'))}</div>`;
+    bridge.syncInspector(null);
     return;
   }
 
@@ -2836,29 +2328,6 @@ function renderPlannerInspector() {
     return aTime.localeCompare(bTime);
   });
 
-  let recurrenceChainHtml = '';
-  if (chainEvents.length > 0) {
-    recurrenceChainHtml = `
-      <div class="planner-inspector-notes-section">
-        <div class="planner-inspector-notes-label" style="display:flex; align-items:center; justify-content:space-between; width:100%;">
-          <span><span class="planner-series-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span> ${t('planner.partOfSeries') || 'Part of a series'} (${t('planner.seriesCount').replace('{count}', chainEvents.length)})</span>
-          <button type="button" class="btn btn-sm" style="padding: 2px 8px; font-size: 0.75rem;" onclick="openPlannerSeriesModal(${jq(event.recurrenceId)}, ${jq(event.id)})" title="${escA(t('planner.editSeriesTooltip') || 'Edit entire recurring series')}">🔁 ${escH(t('planner.editSeries') || 'Edit Series...')}</button>
-        </div>
-        <div class="planner-continuation-chain">
-          ${chainEvents.map(e => {
-            const activeClass = e.id === event.id ? 'active' : '';
-            return `
-              <div class="planner-continuation-chip ${activeClass}" onclick="selectPlannerEventAndFocus(${jq(e.id)})">
-                <span class="planner-continuation-chip-date">${e.date}</span>
-                <span class="planner-continuation-chip-time">${e.startTime} - ${e.endTime}</span>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      </div>
-    `;
-  }
-
   const allInspectorTags = [...new Set([
     ...(eventGroupTags || []),
     ...(eventMajorTags || []),
@@ -2868,7 +2337,7 @@ function renderPlannerInspector() {
     ...(event.topic_tags || [])
   ])].filter(Boolean);
 
-  if (hasInspectorBridge) {
+  {
     const prepRows = prepAssociationEntries.map(prep => ({
       id: `prep-${prep.id}`,
       title: prep.title || 'Prep',
@@ -2961,140 +2430,7 @@ function renderPlannerInspector() {
       })),
       canContinueWork: event.type !== 'ooo'
     });
-    return;
   }
-
-  container.innerHTML = `
-    <div class="planner-todo-section" style="gap: 0.6rem;">
-      <div>
-        <span class="planner-todo-card-badge" style="background: var(--accent); color: var(--bg);">${escH(eventTypeLabel)}</span>
-      </div>
-      <div class="planner-inspector-title">${escH(event.title)}</div>
-      
-      <div class="planner-inspector-meta">
-        <div><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> <strong>${t('planner.date')}:</strong> ${escH(event.date)}${event.allDay && event.endDate && event.endDate !== event.date ? ` – ${escH(event.endDate)}` : ''}</div>
-        <div><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> <strong>${event.allDay ? (t('planner.allDayBadge') || 'All day') : t('planner.startTime')}:</strong> ${event.allDay ? (t('planner.allDayBadge') || 'All day') : `${escH(event.startTime || '??:??')} - ${escH(event.endTime || '??:??')}`}</div>
-        ${(event.collaborators && event.collaborators.length > 0) ? `<div style="margin-top:2px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> <strong>${escH(t('planner.collaboratorsLabel'))}:</strong> ${escH(event.collaborators.join(', '))}</div>` : ''}
-      </div>
-
-      <div class="planner-inspector-tags-compact" onclick="editPlannerEvent(${jq(event.id)})" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();editPlannerEvent(${jq(event.id)});}" title="${escA(t('planner.clickToEditTags') || 'Click to edit tags in block editor')}">
-        ${allInspectorTags.length > 0 ? allInspectorTags.map(tag => `<span class="planner-tag-badge">#${escH(tag)}</span>`).join('') : `<span class="planner-tag-badge-add">${escH(t('planner.addTags') || '+ Add tags')}</span>`}
-      </div>
-
-      ${(event.type === 'call' || event.type === 'sync' || prepAssociationEntries.length > 0) ? `
-        <div class="planner-inspector-prep-section">
-          <div class="planner-inspector-prep-header">
-            <div class="planner-inspector-prep-title">
-              <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg> ${t('planner.preparationSessions') || 'Preparation Sessions'}</span>
-              ${prepAssociationEntries.length > 0 ? `<span class="planner-prep-count-badge">${prepAssociationEntries.length}</span>` : ''}
-            </div>
-            <button type="button" class="planner-inspector-prep-add-btn" onclick="schedulePrepForCall(${jq(event.id)})" title="${escA(t('planner.createPreparationSession') || 'Schedule prep session')}">
-              + ${t('planner.schedulePrep') || 'Add Prep'}
-            </button>
-          </div>
-          <div class="planner-assoc-list">
-            ${prepAssociationEntries.length === 0 ? `
-              <div class="planner-prep-empty-cta" onclick="schedulePrepForCall(${jq(event.id)})" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();schedulePrepForCall(${jq(event.id)});}" title="${escA(t('planner.createPreparationSession') || 'Click to schedule a dedicated preparation session before this event')}">
-                <div class="planner-prep-empty-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
-                <div class="planner-prep-empty-text">
-                  <div class="planner-prep-empty-title">${t('planner.noPrepScheduled') || 'No preparation scheduled yet'}</div>
-                  <div class="planner-prep-empty-sub">${t('planner.clickToSchedulePrep') || 'Click to block dedicated prep time'}</div>
-                </div>
-              </div>
-            ` : prepAssociationEntries.map(prep => _plannerInspectorAssocRowHtml({
-              title: prep.title || 'Prep',
-              subtitle: `${prep.date || ''} · ${prep.startTime || ''}-${prep.endTime || ''}`.trim(),
-              rowTitle: t('planner.focusPrepSessionTooltip') || 'Click or double-click to focus preparation session',
-              onClick: `selectPlannerEventAndFocus(${jq(prep.id)})`,
-              onDblClick: `selectPlannerEventAndFocus(${jq(prep.id)})`,
-              onRemove: `removePlannerInspectorPrepAssociation(${jq(event.id)}, ${jq(prep.id)})`,
-              removeTitle: t('planner.removePreparationSession') || 'Remove preparation session'
-            })).join('')}
-          </div>
-        </div>
-      ` : ''}
-
-      ${plannerEventSupportsNoteAction(event) ? `
-        <div class="planner-inspector-notes-section">
-          <div class="planner-inspector-notes-label">${t('planner.linkedNote') || 'Linked Note'}</div>
-          <div class="planner-assoc-list">
-            ${(!effectiveNoteId && !noteAssociationEntries.some(e => e.selected)) ? _plannerInspectorAssocRowHtml({
-              title: t('planner.defaultDummyNoteLabel') || 'Create Template Note',
-              subtitle: t('planner.defaultDummyNoteHint') || 'Click here to create now, remove to change',
-              rowTitle: t('planner.defaultDummyNoteHint') || 'Click here to create note template',
-              onClick: `openNoteForEvent(plannerEvents.find(e => e.id === ${jq(event.id)}))`,
-              onDblClick: `openNoteForEvent(plannerEvents.find(e => e.id === ${jq(event.id)}))`,
-              dummy: true
-            }) : ''}
-            ${noteAssociationEntries.map(entry => {
-              const note = entry.note;
-              const subtitle = _plannerNoteSubtitle(note, event);
-              return _plannerInspectorAssocRowHtml({
-                title: note.title || 'Untitled',
-                subtitle,
-                selected: !!entry.selected,
-                rowTitle: t('planner.openLinkedNoteTooltip') || 'Click or double-click to open note',
-                onClick: `openPlannerLinkedNote(${jq(note.id)})`,
-                onDblClick: `openPlannerLinkedNote(${jq(note.id)})`,
-                onRemove: `removePlannerInspectorNoteAssociation(${jq(event.id)}, ${jq(note.id)})`,
-                removeTitle: t('planner.removeToChange') || 'Remove to change'
-              });
-            }).join('')}
-          </div>
-        </div>
-      ` : ''}
-
-      ${(event.type === 'todo' || todoAssociationEntries.length > 0) ? `
-        <div class="planner-inspector-notes-section">
-          <div class="planner-inspector-notes-label">${t('planner.associatedTasks') || 'Associated Tasks'}</div>
-          <div class="planner-assoc-list">
-            ${_plannerInspectorAssocRowHtml({
-              title: t('planner.associateTaskToType', { type: eventTypeLabel }) || `Associate Task to this ${eventTypeLabel}`,
-              subtitle: t('planner.clickHereCreateNow') || 'Click here to create now',
-              rowTitle: t('planner.clickHereCreateNow') || 'Click here to create now',
-              onClick: `editPlannerEvent(${jq(event.id)})`,
-              onDblClick: `editPlannerEvent(${jq(event.id)})`,
-              dummy: true
-            })}
-            ${todoAssociationEntries.map(entry => {
-              const todo = entry.todo;
-              return _plannerInspectorAssocRowHtml({
-                title: todo.title || todo.id,
-                subtitle: _plannerTodoSubtitle(todo),
-                selected: !!entry.selected,
-                rowTitle: t('todo.openTodoTooltip') || 'Click or double-click to open task',
-                onClick: `openTodoOverlay(${jq(todo.id)})`,
-                onDblClick: `openTodoOverlay(${jq(todo.id)})`,
-                onRemove: `removePlannerInspectorTodoAssociation(${jq(event.id)}, ${jq(todo.id)})`,
-                removeTitle: t('planner.removeToChange') || 'Remove to change'
-              });
-            }).join('')}
-          </div>
-        </div>
-      ` : ''}
-
-      <div class="planner-inspector-btn-container">
-        ${event.type !== 'ooo' ? `
-          <button class="planner-inspector-action-btn primary full-width" onclick="openContinueWorkModal(${jq(event.id)})" title="${escA(t('planner.continueWorkTooltip'))}">
-            ${btnLabel('➕', 'planner.continueWork', 'Continue work on this')}
-          </button>
-        ` : ''}
-        <button class="planner-inspector-action-btn secondary" onclick="editPlannerEvent(${jq(event.id)})" title="${escA(event.recurrenceId ? (t('planner.editBlockTooltip') || 'Edit this block') : (t('planner.editEventTooltip') || 'Edit Event'))}">
-          ${btnLabel('✏️', event.recurrenceId ? 'planner.editBlock' : 'planner.editEvent', event.recurrenceId ? 'Edit Block' : 'Edit Event')}
-        </button>
-        ${event.recurrenceId ? `
-          <button class="planner-inspector-action-btn secondary" onclick="openPlannerSeriesModal(${jq(event.recurrenceId)}, ${jq(event.id)})" title="${escA(t('planner.editSeriesTooltip') || 'Edit entire recurring series')}">
-            ${btnLabel('🔁', 'planner.editSeries', 'Edit Series...')}
-          </button>
-        ` : ''}
-        <button class="planner-inspector-action-btn secondary" style="color: #dc2626; border-color: #fca5a5;" onclick="deletePlannerEvent(${jq(event.id)})" title="${escA(t('planner.deleteEventTooltip'))}">
-          ${btnLabel('🗑️', 'planner.deleteEvent', 'Delete Event')}
-        </button>
-      </div>
-
-      ${recurrenceChainHtml}
-    </div>
-  `;
 }
 
 // Find notes sharing the same tags prioritised by hierarchical overlap, then sorted by date (excluding active note)
@@ -3358,193 +2694,11 @@ function getIntrinsicAssociatedNotesForPlannerEvent(event, limit = 6) {
 // ── Event Modals: Creation & Editing ──
 
 function closePlannerDynamicModal() {
-  if (typeof window !== 'undefined' && window.__secretaryPlannerDialogsBridge?.closeDynamicModal) {
-    window.__secretaryPlannerDialogsBridge.closeDynamicModal();
-  }
-  const el = document.getElementById('planner-dynamic-modal');
-  if (el && el.getAttribute('data-react-planner-dynamic-modal') !== 'true') {
-    el.remove();
+  if (typeof window !== 'undefined' && window.__secretaryPlannerDialogsBridge?.closeEventModal) {
+    window.__secretaryPlannerDialogsBridge.closeEventModal();
   }
 }
 if (typeof window !== 'undefined') window.closePlannerDynamicModal = closePlannerDynamicModal;
-
-// Schedule overlay dialog builder
-function openPlannerModal(titleText, htmlContent, onSave, onCancel, onBackdropClick) {
-  closePlannerDynamicModal();
-
-  const todoOverlay = document.getElementById('todo-edit-overlay');
-  const drOverlay = document.getElementById('daily-review-overlay');
-  let modalZIndex = 2100;
-  if (todoOverlay && todoOverlay.style.display !== 'none') {
-    modalZIndex = 3000;
-  } else if (drOverlay && drOverlay.style.display !== 'none') {
-    modalZIndex = 10000;
-  }
-
-  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
-  if (dialogsBridge && typeof dialogsBridge.openDynamicModal === 'function') {
-    dialogsBridge.openDynamicModal({
-      titleHtml: titleText,
-      bodyHtml: htmlContent,
-      zIndex: modalZIndex,
-      onSave,
-      onCancel,
-      onBackdropClick,
-      onCleanup: (overlayEl) => {
-        if (typeof removePlannerCreatePreview === 'function') removePlannerCreatePreview();
-        if (typeof clearDialogFormState === 'function' && overlayEl) clearDialogFormState(overlayEl);
-        if (window.AIChatController) {
-          window.AIChatController.activeSuggestionRoute = null;
-        }
-      }
-    });
-    return;
-  }
-
-  const overlay = document.createElement('div');
-  overlay.id = 'planner-dynamic-modal';
-  overlay.className = 'modal-overlay active';
-  overlay.style.zIndex = String(modalZIndex);
-
-  const modal = document.createElement('div');
-  modal.className = 'modal';
-  modal.style.maxHeight = '90vh';
-  modal.style.overflowY = 'auto';
-
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'planner-modal-close-btn';
-  closeBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
-  closeBtn.title = t('common.close') || 'Close';
-  modal.appendChild(closeBtn);
-
-  const h2 = document.createElement('h2');
-  h2.innerHTML = titleText;
-  modal.appendChild(h2);
-
-  const container = document.createElement('div');
-  container.innerHTML = htmlContent;
-  modal.appendChild(container);
-
-  const actions = document.createElement('div');
-  actions.className = 'modal-actions';
-
-  const closeModal = () => {
-    document.removeEventListener('keydown', handleEscape);
-    if (typeof removePlannerCreatePreview === 'function') removePlannerCreatePreview();
-    if (typeof clearDialogFormState === 'function') clearDialogFormState(overlay);
-    overlay.remove();
-    if (window.AIChatController) {
-      window.AIChatController.activeSuggestionRoute = null;
-    }
-  };
-
-  const cancelBtn = document.createElement('button');
-  cancelBtn.className = 'btn';
-  cancelBtn.textContent = t('editor.cancel') || 'Cancel';
-  cancelBtn.title = t('editor.cancelTooltip') || t('editor.cancel') || 'Cancel';
-  cancelBtn.onclick = async () => {
-    if (typeof onCancel === 'function') {
-      try {
-        await onCancel();
-      } catch (err) {
-        console.warn('Error during planner modal cancel:', err);
-      }
-    }
-    closeModal();
-  };
-  closeBtn.onclick = async () => {
-    if (typeof onCancel === 'function') {
-      try {
-        await onCancel();
-      } catch (err) {
-        console.warn('Error during planner modal close button cancel:', err);
-      }
-    }
-    closeModal();
-  };
-  actions.appendChild(cancelBtn);
-
-  const saveBtn = document.createElement('button');
-  saveBtn.className = 'btn btn-save';
-  saveBtn.textContent = t('todo.save') || 'Save';
-  saveBtn.title = t('planner.saveModalTooltip') || t('todo.save') || 'Save';
-  saveBtn.onclick = async () => {
-    try {
-      const ok = await onSave();
-      if (ok !== false) {
-        closeModal();
-      }
-    } catch (e) {
-      toast(e.message, true);
-    }
-  };
-  actions.appendChild(saveBtn);
-  modal.appendChild(actions);
-  overlay.appendChild(modal);
-
-  const handleEscape = async (e) => {
-    if (e.key === 'Escape' && document.getElementById('planner-dynamic-modal') === overlay) {
-      const openDropdown = document.querySelector('.tag-suggest-dropdown');
-      if (openDropdown) return;
-      if (typeof onBackdropClick === 'function') {
-        try {
-          const handled = await onBackdropClick();
-          if (handled !== false) {
-            closeModal();
-            return;
-          }
-        } catch (err) {
-          console.warn('Error during planner escape handling:', err);
-        }
-      }
-      closeModal();
-    }
-  };
-  document.addEventListener('keydown', handleEscape);
-
-  // Click outside modal to close (or save draft if creating)
-  overlay.addEventListener('click', async (e) => {
-    if (e.target === overlay) {
-      if (typeof onBackdropClick === 'function') {
-        try {
-          const handled = await onBackdropClick();
-          if (handled !== false) {
-            closeModal();
-            return;
-          }
-        } catch (err) {
-          console.warn('Error during planner backdrop click handling:', err);
-        }
-      }
-      closeModal();
-    } else {
-      // Close custom dropdown lists if clicking outside their wrappers
-      const noteComboWrap = document.getElementById('pe-note-combobox-wrap');
-      if (noteComboWrap && !noteComboWrap.contains(e.target)) {
-        const list = document.getElementById('pe-note-selector-list');
-        if (list) list.style.display = 'none';
-      }
-      const linkedNotesWrap = document.getElementById('pe-linked-notes-search-wrap');
-      if (linkedNotesWrap && !linkedNotesWrap.contains(e.target)) {
-        const list = document.getElementById('pe-linked-notes-list');
-        if (list) list.style.display = 'none';
-      }
-      const linkedTodosWrap = document.getElementById('pe-linked-todos-search-wrap');
-      if (linkedTodosWrap && !linkedTodosWrap.contains(e.target)) {
-        const list = document.getElementById('pe-linked-todos-list');
-        if (list) list.style.display = 'none';
-      }
-      const todoDropdownWrap = document.getElementById('pe-todo-search-wrap');
-      if (todoDropdownWrap && !todoDropdownWrap.contains(e.target)) {
-        const list = document.getElementById('pe-todo-dropdown');
-        if (list) list.style.display = 'none';
-      }
-    }
-  });
-
-  document.body.appendChild(overlay);
-}
 
 function getHeaderPrefixAndSuffix(type, lang, isEdit = false) {
   let prefix = '';
@@ -4025,7 +3179,6 @@ function sanitizePlannerInputText(val) {
 }
 
 function openPlanEventModal(prefill = {}) {
-
   _customRecurrenceDates = [];
   const isDraft = Boolean(prefill._isDraft || prefill._proposalSource === 'Draft' || (prefill._proposalId && getPlannerProposals().some(p => p.id === prefill._proposalId && (p.isDraft || p.source === 'Draft'))));
   const currentPlannerEvents = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents))
@@ -4080,8 +3233,6 @@ function openPlanEventModal(prefill = {}) {
   if (isEdit && !validTypes.has(String(event.type || '').trim().toLowerCase())) {
     event.type = initialType;
   }
-
-  // Preserve allDay and endDate for existing full-day OOO blocks
   if (prefill.allDay !== undefined) event.allDay = prefill.allDay;
   if (prefill.endDate !== undefined) event.endDate = prefill.endDate;
   const initialEventDate = isEdit ? String(prefill.date || event.date || '').trim() : '';
@@ -4120,25 +3271,10 @@ function openPlanEventModal(prefill = {}) {
     parentEvent = (plannerEvents || []).find(e => e && e.recurrenceId === event.recurrenceId && e.recurrenceRule);
   }
   const recRule = parentEvent ? parentEvent.recurrenceRule : (event.recurrenceRule || null);
-  const recInterval = recRule ? recRule.interval : 1;
-  const recUnit = recRule ? recRule.unit : 'week';
-  const recNoEnd = recRule ? !recRule.until : false;
-
   const evDate = parseLocalDateValue(event.date) || new Date();
   const defaultUntil = new Date(evDate);
   defaultUntil.setMonth(defaultUntil.getMonth() + 6);
   const defaultUntilStr = formatLocalDateValue(defaultUntil);
-
-  const recUntilVal = (recRule && recRule.until) ? recRule.until : defaultUntilStr;
-  const recWorkdaysOnly = recRule ? !!recRule.workdaysOnly : false;
-  const recWeekdays = (recRule && Array.isArray(recRule.weekdays) && recRule.weekdays.length)
-    ? recRule.weekdays
-    : [evDate.getDay()];
-  const recMonthlyType = recRule ? (recRule.monthlyType || 'day_of_month') : 'day_of_month';
-  const recMonthlyDay = recRule ? (recRule.monthlyDay || evDate.getDate()) : evDate.getDate();
-  const recMonthlyNth = recRule ? (recRule.monthlyNth !== undefined ? recRule.monthlyNth : 1) : 1;
-  const recMonthlyWeekday = recRule ? (recRule.monthlyWeekday !== undefined ? recRule.monthlyWeekday : evDate.getDay()) : evDate.getDay();
-  const initialRecSummary = recRule ? formatPlannerRecurrenceRuleSummary(recRule, event.date) : (t('planner.repeatEvent') || 'Repeat Event...');
 
   if (event.noteId) {
     const note = manifest.find(n => n.id === event.noteId);
@@ -4157,1928 +3293,11 @@ function openPlanEventModal(prefill = {}) {
       if (!event.group_tags || event.group_tags.length === 0) event.group_tags = note.group_tags || [];
       if (!event.major_topic_tags || event.major_topic_tags.length === 0) event.major_topic_tags = note.major_topic_tags || [];
       if (!event.topic_tags || event.topic_tags.length === 0) event.topic_tags = note.topic_tags || [];
-
       if (!isEdit) {
         const isSync = (note.group_tags || []).some(g => g.toLowerCase() === 'sync');
-        if (isSync) {
-          event.type = 'sync';
-        }
+        if (isSync) event.type = 'sync';
       }
     }
-  }
-
-  const openTodos = todosManifest.filter(t => t.priority !== 'Done' && isUserTask(t));
-  // Calls planned this week
-  const activeWeekCalls = plannerEvents.filter(e => e.type === 'call');
-  const defaultDummyNoteLabel = t('planner.defaultDummyNoteLabel') || 'Create Template Note';
-  const defaultDummyNoteHint = t('planner.defaultDummyNoteHint') || 'Click here to create now, remove to change';
-
-  const curDur = _calcDurationMins(event.startTime, event.endTime);
-  const standardDurOpts = [15, 30, 45, 60, 90, 120, 180];
-  const isCustomDur = !standardDurOpts.includes(curDur);
-
-  const modalHtml = `
-    <!-- Proposal / Draft notice banner -->
-    ${isDraft ? `
-      <div class="planner-draft-notice-banner">
-        <svg class="app-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-        <span><strong>${escH(t('planner.draftBannerTitle') || 'Draft Block')}:</strong> ${escH(t('planner.draftBannerDesc') || 'Unsaved block draft. Click Save to confirm or Cancel to delete.')}</span>
-      </div>
-    ` : (isProposal ? `
-      <div class="planner-proposal-notice-banner" style="display:flex;align-items:center;gap:8px;padding:8px 12px;margin-bottom:0.8rem;background:color-mix(in srgb, var(--accent) 15%, var(--card-bg));border:1.5px dashed var(--accent);border-radius:var(--radius-sm);font-size:0.85rem;color:var(--text);">
-        <svg class="app-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
-        <span><strong>${escH(t('planner.reviewProposedModalTitle'))}:</strong> ${escH(prefill._proposalSource || t('planner.proposedByAgent'))}</span>
-      </div>
-    ` : '')}
-
-    <!-- Series notice banner when event is part of a recurring series -->
-    ${event.recurrenceId ? `
-      <div class="planner-series-notice-banner">
-        <span class="planner-series-notice-banner-text">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-          ${escH(t('planner.partOfSeriesNotice') || 'This session is part of a recurring series. Modifying it will only affect this individual block.')}
-        </span>
-        <button type="button" class="btn btn-sm" style="display:inline-flex;align-items:center;gap:6px;" onclick="closePlannerDynamicModal(); openPlannerSeriesModal(${jq(event.recurrenceId)}, ${jq(event.id)})" title="${escA(t('planner.editSeriesInsteadTooltip') || 'Open modal to configure the entire recurring series')}">
-          ${_renderPlannerSvgIcon('repeat', 13)} <span>${escH(t('planner.editSeriesInstead') || 'Edit Series...')}</span>
-        </button>
-      </div>
-    ` : ''}
-
-    <!-- Card 1: Event Details & Title -->
-    <div class="pe-modal-card-group" id="pe-section-details">
-      <div class="pe-modal-card-group-header">
-        ${_renderPlannerSvgIcon('settings', 15)} <span>${escH(t('planner.eventDetails') || 'Event Details')}</span>
-      </div>
-      <!-- Title (shown for Call, OOO, Custom, Work) -->
-      <div class="field-row" id="pe-title-field" style="margin-bottom:0.4rem">
-        <span class="field-label">${t('planner.title')}</span>
-        <input type="text" id="pe-title" class="field-input" value="${escA(event.title)}" placeholder="${escA(t('planner.eventTitlePlaceholder') || 'Event title…')}">
-      </div>
-      <!-- Dynamic Type Explanation Box -->
-      <div id="pe-type-explanation" style="font-size: 0.75rem; color: var(--text-muted); background: var(--card-bg); padding: 0.5rem 0.75rem; border-left: 3px solid var(--accent); border-radius: var(--radius-sm); margin-top: 0.4rem; margin-bottom: 0.2rem; line-height: 1.4;"></div>
-    </div>
-
-    <!-- Card 2: Schedule & Timing -->
-    <div class="pe-modal-card-group" id="pe-section-schedule">
-      <div class="pe-modal-card-group-header">
-        ${_renderPlannerSvgIcon('clock', 15)} <span>${escH(t('planner.seriesScheduleSettings') || 'Schedule & Timing')}</span>
-      </div>
-
-      <!-- Time fields -->
-      <div id="pe-time-fields-row" style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.5rem;width:100%;">
-        <div class="pe-time-field-wrapper" style="flex:1;min-width:140px;margin-bottom:0;display:flex;flex-direction:column;gap:4px;">
-          <span class="field-label" style="width:auto;margin-right:0;">${t('planner.date')}</span>
-          <input type="date" id="pe-date" class="field-input" value="${event.date}" style="width:100%;">
-        </div>
-        <div class="pe-time-field-wrapper" style="flex:1;min-width:120px;margin-bottom:0;display:flex;flex-direction:column;gap:4px;">
-          <span class="field-label" style="width:auto;margin-right:0;">${t('planner.startTime')}</span>
-          <input type="time" id="pe-start-time" class="field-input" value="${event.startTime}" oninput="_plannerSyncDuration()" style="width:100%;">
-        </div>
-        <div class="pe-time-field-wrapper" style="flex:1;min-width:110px;margin-bottom:0;display:flex;flex-direction:column;gap:4px;">
-          <span class="field-label" style="width:auto;margin-right:0;">${t('planner.durationLabel') || 'Dur.'}</span>
-          <select id="pe-duration" class="field-input" oninput="_plannerSyncEndFromDuration()" style="width:100%;">
-            <option value="15" ${curDur === 15 ? 'selected' : ''}>${t('planner.duration15m') || '15 min'}</option>
-            <option value="30" ${curDur === 30 ? 'selected' : ''}>${t('planner.duration30m') || '30 min'}</option>
-            <option value="45" ${curDur === 45 ? 'selected' : ''}>${t('planner.duration45m') || '45 min'}</option>
-            <option value="60" ${curDur === 60 ? 'selected' : ''}>${t('planner.duration1h') || '1 h'}</option>
-            <option value="90" ${curDur === 90 ? 'selected' : ''}>${t('planner.duration1h30m') || '1 h 30'}</option>
-            <option value="120" ${curDur === 120 ? 'selected' : ''}>${t('planner.duration2h') || '2 h'}</option>
-            <option value="180" ${curDur === 180 ? 'selected' : ''}>${t('planner.duration3h') || '3 h'}</option>
-            <option value="custom" ${isCustomDur ? 'selected' : ''}>${t('planner.customEndTime') || 'Custom end time'}</option>
-          </select>
-        </div>
-        <div class="pe-time-field-wrapper" style="flex:1;min-width:120px;margin-bottom:0;display:${isCustomDur ? 'flex' : 'none'};flex-direction:column;gap:4px;" id="pe-end-time-field">
-          <span class="field-label" style="width:auto;margin-right:0;">${t('planner.endTime')}</span>
-          <input type="time" id="pe-end-time" class="field-input" value="${event.endTime}" oninput="_plannerSyncDurationFromEnd()" style="width:100%;">
-        </div>
-      </div>
-
-      <!-- Preparation Option moved to Schedule/Timing! -->
-      <div id="pe-call-options-group" class="field-row" style="display:none; margin-top:0.3rem; margin-bottom:0.5rem; padding: 0.35rem 0.5rem; background: color-mix(in srgb, var(--accent) 8%, transparent); border-radius: var(--radius-sm); border: 1px dashed color-mix(in srgb, var(--accent) 35%, transparent);">
-        <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.82rem; cursor:pointer; font-weight: 500;">
-          <input type="checkbox" id="pe-create-prep" style="width: auto; margin: 0; accent-color: var(--accent);">
-          <span>${escH(t('planner.automaticallyScheduleCallPrep') || 'Automatically schedule 30m call prep beforehand')}</span>
-        </label>
-      </div>
-
-      <!-- OOO Full Day controls (only visible when type=ooo) -->
-      <div id="pe-ooo-controls" style="display:none; margin-bottom:0.5rem; margin-top:0.2rem;">
-        <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer; font-weight:500; font-size:0.85rem; margin-bottom:0.5rem;">
-          <input type="checkbox" id="pe-ooo-allday" style="width:auto;margin:0;" onchange="_plannerToggleOooAllDay(this.checked)">
-          <span>${escH(t('planner.oooFullDay') || 'Full day (covers entire day)')}</span>
-        </label>
-        <div id="pe-ooo-enddate-row" style="display:none; align-items:center; gap:0.6rem; flex-wrap:wrap; font-size:0.85rem;">
-          <span class="field-label" style="width:auto;margin-right:0;">${escH(t('planner.oooEndDate') || 'End date')}</span>
-          <input type="date" id="pe-ooo-enddate" class="field-input" value="${escA(event.endDate || event.date || '')}" style="flex:1; min-width:130px;">
-        </div>
-      </div>
-
-      <!-- Recurrence Trigger Button (only for standalone events) -->
-      ${(!event.recurrenceId) ? `
-        <button type="button" class="btn ${recRule ? 'btn-save' : ''}" id="pe-recurrence-btn" onclick="openPlannerRecurrenceOverlay(event)" title="${escA(t('planner.recurrenceTooltip'))}" style="margin-top:0.15rem; margin-bottom:0.4rem; align-self: flex-start; width: auto; max-width: max-content; display: inline-flex; align-items: center; gap: 6px;">
-          <span style="display:inline-flex;align-items:center;gap:6px;">${_renderPlannerSvgIcon('repeat', 14)} <span>${escH(initialRecSummary)}</span></span>
-        </button>
-      ` : ''}
-
-      <!-- Recurrence Absolute Popover Overlay -->
-      <div id="pe-recurrence-overlay" class="planner-recurrence-overlay" style="display: none;">
-        <h3 style="margin-top: 0; color: var(--accent); display: flex; align-items: center; gap: 8px;">${_renderPlannerSvgIcon('repeat', 16)} <span>${escH(t('planner.recurrence') || 'Recurrence')}</span></h3>
-        
-        <label style="display: flex; align-items: center; gap: 0.25rem; cursor: pointer; margin-bottom: 0.5rem; font-weight: 600;">
-          <input type="checkbox" id="pe-recurrence-enabled" ${recRule ? 'checked' : ''} onchange="togglePlannerRecurrenceEnabled(this.checked)">
-          <span>${escH(t('planner.repeatEvent') || 'Repeat this event')}</span>
-        </label>
-
-        <div id="pe-recurrence-overlay-content" style="display:flex; flex-direction:column; gap:0.75rem; font-size:0.85rem; opacity: ${recRule ? '1' : '0.5'}; pointer-events: ${recRule ? 'auto' : 'none'};">
-          <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-            <span>${escH(t('planner.repeatLabel') || 'Every')}</span>
-            <input type="number" id="pe-recurrence-interval" value="${recInterval}" min="1" max="99" class="field-input" oninput="updateRecurrenceButtonLabel()" style="width: 60px; text-align: center;" title="${escA(t('planner.repeatLabel') || 'Repeat interval')}">
-            <span>${escH(t('planner.everyLabel') || 'unit(s)')}</span>
-            <select id="pe-recurrence-unit" class="field-input" onchange="_togglePlannerRecurrenceUnit(this.value, 'pe')" style="width: 100px;" title="${escA(t('planner.everyLabel') || 'Repeat unit')}">
-              <option value="day" ${recUnit === 'day' ? 'selected' : ''}>${escH(t('planner.dayLabel') || 'day(s)')}</option>
-              <option value="week" ${recUnit === 'week' ? 'selected' : ''}>${escH(t('planner.weekLabel') || 'week(s)')}</option>
-              <option value="month" ${recUnit === 'month' ? 'selected' : ''}>${escH(t('planner.monthLabel') || 'month(s)')}</option>
-              <option value="year" ${recUnit === 'year' ? 'selected' : ''}>${escH(t('planner.yearLabel') || 'year(s)')}</option>
-            </select>
-          </div>
-
-          <!-- Daily workdays only option -->
-          <div id="pe-recurrence-daily-wrap" style="display: ${recUnit === 'day' ? 'flex' : 'none'}; align-items: center; gap: 0.35rem;">
-            <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;" title="${escA(t('planner.repeatWorkdaysOnlyTooltip'))}">
-              <input type="checkbox" id="pe-recurrence-workdays-only" ${recWorkdaysOnly ? 'checked' : ''} onchange="updateRecurrenceButtonLabel()" style="accent-color: var(--accent);">
-              <span>${escH(t('planner.repeatWorkdaysOnly') || 'Workdays only (Mon-Fri)')}</span>
-            </label>
-          </div>
-
-          <!-- Weekly days selector -->
-          <div id="pe-recurrence-weekly-wrap" style="display: ${recUnit === 'week' ? 'flex' : 'none'}; flex-direction: column; gap: 0.3rem;">
-            <span style="font-size: 0.78rem; color: var(--text-muted);">${escH(t('planner.repeatDaysLabel') || 'Repeat on')}:</span>
-            <div id="pe-recurrence-weekdays" style="display: flex; gap: 4px; flex-wrap: wrap;">
-              ${_PLANNER_WEEKDAY_DEFS.map(d => {
-                const isSel = recWeekdays.includes(d.day);
-                return `
-                  <button type="button" class="btn btn-sm planner-weekday-pill ${isSel ? 'active' : ''}" data-day="${d.day}" onclick="_togglePlannerWeekdayPill(this)" title="${escA(t('planner.weekdayToggleTooltip'))}: ${escA(t(d.fullKey) || d.fallbackFull)}" style="min-width: 32px; padding: 2px 6px; font-size: 0.75rem; font-weight: 600; text-align: center; border-radius: var(--radius-sm, 6px); ${isSel ? 'background: var(--accent); color: #fff; border-color: var(--accent);' : ''}">
-                    ${escH(t(d.key) || d.fallback)}
-                  </button>
-                `;
-              }).join('')}
-            </div>
-          </div>
-
-          <!-- Monthly pattern selector -->
-          <div id="pe-recurrence-monthly-wrap" style="display: ${recUnit === 'month' ? 'flex' : 'none'}; flex-direction: column; gap: 0.4rem;">
-            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-              <span style="font-size: 0.78rem; color: var(--text-muted);">${escH(t('planner.monthlyPatternLabel') || 'Monthly pattern')}:</span>
-              <select id="pe-recurrence-monthly-type" class="field-input" onchange="_togglePlannerMonthlyType(this.value, 'pe')" style="flex: 1; min-width: 170px; font-size: 0.78rem;" title="${escA(t('planner.monthlyPatternLabel') || 'Monthly pattern')}">
-                <option value="day_of_month" ${recMonthlyType === 'day_of_month' ? 'selected' : ''} title="${escA(t('planner.monthlyOnDayTooltip'))}">${escH(t('planner.monthlyOnDay') || 'On day of the month')}</option>
-                <option value="nth_workday" ${recMonthlyType === 'nth_workday' ? 'selected' : ''} title="${escA(t('planner.monthlyOnNthWorkdayTooltip'))}">${escH(t('planner.monthlyOnNthWorkday') || 'On the work day of the month')}</option>
-                <option value="nth_weekday" ${recMonthlyType === 'nth_weekday' ? 'selected' : ''} title="${escA(t('planner.monthlyOnNthWeekdayTooltip'))}">${escH(t('planner.monthlyOnNthWeekday') || 'On the weekday of the month')}</option>
-              </select>
-            </div>
-            <!-- Sub-options for day_of_month -->
-            <div id="pe-recurrence-monthly-day-sub" style="display: ${recMonthlyType === 'day_of_month' ? 'flex' : 'none'}; align-items: center; gap: 0.5rem;">
-              <span style="font-size: 0.78rem;">${escH(t('planner.onDayLabel') || 'on day')}:</span>
-              <input type="number" id="pe-recurrence-monthly-day" class="field-input" value="${recMonthlyDay}" min="1" max="31" oninput="updateRecurrenceButtonLabel()" style="width: 55px; text-align: center; font-size: 0.78rem;" title="${escA(t('planner.monthlyOnDayTooltip'))}">
-            </div>
-            <!-- Sub-options for nth_workday -->
-            <div id="pe-recurrence-monthly-nth-workday-sub" style="display: ${recMonthlyType === 'nth_workday' ? 'flex' : 'none'}; align-items: center; gap: 0.5rem;">
-              <span style="font-size: 0.78rem;">${escH(t('planner.onTheLabel') || 'on the')}:</span>
-              <select id="pe-recurrence-monthly-workday-nth" class="field-input" onchange="updateRecurrenceButtonLabel()" style="width: 90px; font-size: 0.78rem;" title="${escA(t('planner.monthlyOnNthWorkdayTooltip'))}">
-                <option value="1" ${String(recMonthlyNth) === '1' ? 'selected' : ''}>${escH(t('planner.nthFirst') || '1st')}</option>
-                <option value="2" ${String(recMonthlyNth) === '2' ? 'selected' : ''}>${escH(t('planner.nthSecond') || '2nd')}</option>
-                <option value="3" ${String(recMonthlyNth) === '3' ? 'selected' : ''}>${escH(t('planner.nthThird') || '3rd')}</option>
-                <option value="4" ${String(recMonthlyNth) === '4' ? 'selected' : ''}>${escH(t('planner.nthFourth') || '4th')}</option>
-                <option value="-1" ${String(recMonthlyNth) === '-1' ? 'selected' : ''}>${escH(t('planner.nthLast') || 'Last')}</option>
-              </select>
-              <span style="font-size: 0.78rem;">${escH(t('planner.workdayLabel') || 'work day')}</span>
-            </div>
-            <!-- Sub-options for nth_weekday -->
-            <div id="pe-recurrence-monthly-nth-weekday-sub" style="display: ${recMonthlyType === 'nth_weekday' ? 'flex' : 'none'}; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-              <span style="font-size: 0.78rem;">${escH(t('planner.onTheLabel') || 'on the')}:</span>
-              <select id="pe-recurrence-monthly-weekday-nth" class="field-input" onchange="updateRecurrenceButtonLabel()" style="width: 85px; font-size: 0.78rem;" title="${escA(t('planner.monthlyOnNthWeekdayTooltip'))}">
-                <option value="1" ${String(recMonthlyNth) === '1' ? 'selected' : ''}>${escH(t('planner.nthFirst') || '1st')}</option>
-                <option value="2" ${String(recMonthlyNth) === '2' ? 'selected' : ''}>${escH(t('planner.nthSecond') || '2nd')}</option>
-                <option value="3" ${String(recMonthlyNth) === '3' ? 'selected' : ''}>${escH(t('planner.nthThird') || '3rd')}</option>
-                <option value="4" ${String(recMonthlyNth) === '4' ? 'selected' : ''}>${escH(t('planner.nthFourth') || '4th')}</option>
-                <option value="-1" ${String(recMonthlyNth) === '-1' ? 'selected' : ''}>${escH(t('planner.nthLast') || 'Last')}</option>
-              </select>
-              <select id="pe-recurrence-monthly-weekday" class="field-input" onchange="updateRecurrenceButtonLabel()" style="flex: 1; min-width: 100px; font-size: 0.78rem;" title="${escA(t('planner.monthlyOnNthWeekdayTooltip'))}">
-                ${_PLANNER_WEEKDAY_DEFS.map(d => `<option value="${d.day}" ${parseInt(recMonthlyWeekday, 10) === d.day ? 'selected' : ''}>${escH(t(d.fullKey) || d.fallbackFull)}</option>`).join('')}
-              </select>
-            </div>
-          </div>
-
-          <div style="display: flex; align-items: center; gap: 0.5rem;">
-            <span>${escH(t('planner.untilLabel') || 'Until')}</span>
-            <input type="date" id="pe-recurrence-until" class="field-input" value="${recUntilVal}" style="width: 140px;" ${recNoEnd ? 'disabled style="opacity:0.5;"' : ''} title="${escA(t('planner.endDateTooltip') || 'Date when this recurring event stops')}">
-          </div>
-          <label style="display: flex; align-items: center; gap: 0.25rem; cursor: pointer;" title="${escA(t('planner.noEndDateTooltip') || 'Allow recurrence to continue indefinitely without an end date')}">
-            <input type="checkbox" id="pe-recurrence-no-end" ${recNoEnd ? 'checked' : ''} onchange="togglePlannerRecurrenceNoEnd(this.checked)" style="accent-color: var(--accent);">
-            <span>${escH(t('planner.noEndDateLabel') || 'No end date')}</span>
-          </label>
-        </div>
-        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 1rem;">
-          <button type="button" class="btn btn-save" onclick="closePlannerRecurrenceOverlay(true)" title="${escA(t('planner.applyRecurrenceTooltip') || 'Apply recurrence rule to this event')}">${escH(t('planner.recurrenceApply') || 'Apply')}</button>
-          <button type="button" class="btn" onclick="closePlannerRecurrenceOverlay(false)" title="${escA(t('planner.cancelRecurrenceTooltip') || 'Cancel and discard recurrence settings')}">${escH(t('planner.recurrenceCancel') || 'Cancel')}</button>
-        </div>
-      </div>
-
-      <!-- Suggested times container -->
-      <div id="pe-time-suggestions" style="margin-top: 0.15rem; font-size: 0.75rem; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; min-height: 18px;"></div>
-    </div>
-
-    <!-- Structured 2-Column Grid Layout for Planner Modal -->
-    <div class="pe-modal-grid">
-      <!-- Left Column: Context, Associations & Notes -->
-      <div class="pe-modal-col pe-modal-col-left">
-        <div class="pe-modal-card-group" id="pe-section-context">
-          <div class="pe-modal-card-group-header">
-            ${_renderPlannerSvgIcon('note', 15)} <span>${escH(t('planner.contextAndLinks') || 'Context & Linked Items')}</span>
-          </div>
-
-          <!-- Meeting / Call Context -->
-          <div class="field-row" id="pe-context-field" style="margin-bottom:0.8rem; width: 100%;">
-            <span class="field-label">${t('planner.meetingContext') || 'Meeting Context'}</span>
-            <textarea id="pe-context" class="field-input" rows="3" style="width:100%; min-height:60px; resize:vertical; font-family:inherit;" placeholder="${escA(t('planner.meetingContextPlaceholder') || 'Call goal, topic, agenda items, or context...')}" title="${escA(t('planner.meetingContextTooltip') || 'Enter context or goals for this meeting/call to guide note generation and AI agents')}">${escH(event.context || '')}</textarea>
-          </div>
-
-          <!-- Linked Call Custom Selector Widget (shown for Prep) -->
-          <div class="field-row" id="pe-call-field" style="margin-bottom:0.8rem; display:none; width: 100%;">
-            <span class="field-label">${t('planner.selectCall')}</span>
-            <div id="pe-call-selected-display" style="display: none; align-items: center; justify-content: space-between; padding: 0.4rem 0.6rem; border: 1px solid var(--card-border); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 10%, var(--card-bg)); font-size: 0.85rem; width: 100%;">
-              <span id="pe-call-selected-title" style="font-weight: 600; color: var(--accent);"></span>
-              <button type="button" class="btn" style="padding: 2px 6px; font-size: 0.72rem; border-color: var(--accent); color: var(--accent);" onclick="clearSelectedPlannerCall()" title="${escA(t('planner.clearLinkedCallTooltip') || 'Clear linked call association')}">&times;</button>
-            </div>
-            <div id="pe-call-selector-search-wrap" style="width: 100%;">
-              <input type="text" id="pe-call-search" class="field-input" placeholder="${escA(t('planner.searchCallPlaceholder') || 'Search call by title...')}" oninput="filterPlannerCallSelector()" style="width: 100%; margin-bottom: 0.3rem;">
-              <div id="pe-call-selector-list" class="pe-call-selector-list"></div>
-            </div>
-            <input type="hidden" id="pe-call-id" value="${escA(event.prepForEventId)}">
-          </div>
-
-          <!-- Linked Todo Custom Selector Widget (shown for Todo Work) -->
-          <div class="field-row" id="pe-todo-field" style="margin-bottom:0.8rem; display:none; width: 100%; position: relative;">
-            <span class="field-label">${t('planner.selectTodo') || 'Select Todo'}</span>
-            <div id="pe-todo-selected-display" style="display: none; align-items: center; justify-content: space-between; padding: 0.5rem 0.75rem; border: 1px solid var(--card-border); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 10%, var(--card-bg)); font-size: 0.85rem; width: 100%; font-weight: 600; color: var(--accent);">
-              <span id="pe-todo-selected-title"></span>
-              <button type="button" class="btn" style="padding: 2px 6px; font-size: 0.72rem; border-color: var(--accent); color: var(--accent);" onclick="clearSelectedPlannerTodo()" title="${escA(t('planner.clearLinkedTodoTooltip') || 'Clear linked task association')}">&times;</button>
-            </div>
-            <div id="pe-todo-search-wrap" style="width: 100%;">
-              <input type="text" id="pe-todo-search" class="field-input" placeholder="${escA(t('planner.searchToDoPlaceholder') || 'Click to select or start typing todo...')}" onfocus="showPlannerTodoDropdown()" oninput="filterPlannerTodoSelector()" style="width: 100%;">
-              <div id="pe-todo-dropdown" class="planner-todo-dropdown" style="display: none;">
-                <div id="pe-todo-lanes" style="display: flex; gap: 0.5rem; width: 100%; min-height: 180px; overflow-x: auto; padding: 2px;"></div>
-              </div>
-            </div>
-            <input type="hidden" id="pe-todo-id" value="${escA(event.todoId)}">
-          </div>
-
-          <!-- Collaborators (shown for Call, Sync Up) -->
-          <div class="field-row" id="pe-collaborators-field" style="margin-bottom:0.8rem; display:none;">
-            <span class="field-label">${t('planner.withWhom') || 'With Whom'}</span>
-            <div class="tags-editor" id="pe-collaborators-list" data-type="collaborator" style="min-height:36px; padding:2px 6px;"></div>
-          </div>
-
-          <!-- Linked Note Custom Selector Widget -->
-          <div class="field-row" id="pe-note-field" style="margin-bottom:0.8rem; width: 100%;">
-            <span class="field-label">${t('planner.linkedNote') || 'Linked Note'}</span>
-            <div id="pe-note-block-container" style="width: 100%;"></div>
-            <div id="pe-note-combobox-wrap" style="width:100%; position:relative; display: none;">
-              <input type="text" id="pe-note-combobox" class="field-input" autocomplete="off" placeholder="${escA(t('planner.searchNoteReplacement') || t('planner.searchNotePlaceholder') || 'Search note by title...')}" onfocus="handlePlannerNoteComboboxFocus()" oninput="filterPlannerNoteSelector()" style="width:100%;">
-              <div id="pe-note-selector-list" class="planner-dropdown-list"></div>
-            </div>
-            <input type="hidden" id="pe-note-id" value="${escA(event.noteId)}">
-          </div>
-
-          <!-- Related Notes -->
-          <div class="field-row" id="pe-linked-notes-field" style="margin-bottom:0.8rem; width: 100%;">
-            <span class="field-label">${t('planner.relatedNotes') || 'Linked Notes'}</span>
-            <div id="pe-linked-notes-container" class="planner-selected-container"></div>
-            <div id="pe-linked-notes-search-wrap" style="width:100%; position:relative;">
-              <input type="text" id="pe-linked-notes-search" class="field-input" autocomplete="off" placeholder="${escA(t('planner.associateANote') || 'Associate a note...')}" onfocus="showPlannerLinkedNotesDropdown()" oninput="filterPlannerLinkedNotesSelector()" style="width: 100%;">
-              <div id="pe-linked-notes-list" class="planner-dropdown-list"></div>
-            </div>
-            <input type="hidden" id="pe-linked-note-ids" value="${escA(initialLinkedNoteIds.join(','))}">
-          </div>
-
-          <!-- Associated Tasks -->
-          <div class="field-row" id="pe-linked-todos-field" style="margin-bottom:0.8rem; width: 100%; display:none;">
-            <span class="field-label">${t('planner.associatedTasks') || 'Associated Tasks'}</span>
-            <div id="pe-linked-todos-container" class="planner-selected-container"></div>
-            <div id="pe-linked-todos-search-wrap" style="width:100%; position:relative;">
-              <input type="text" id="pe-linked-todos-search" class="field-input" autocomplete="off" placeholder="${escA(t('planner.associateATask') || 'Associate a task...')}" onfocus="showPlannerLinkedTodosDropdown()" oninput="filterPlannerLinkedTodosSelector()" style="width: 100%;">
-              <div id="pe-linked-todos-list" class="planner-todo-dropdown" style="display: none; max-width: none;">
-                <div id="pe-linked-todos-lanes" style="display: flex; gap: 0.5rem; width: 100%; min-height: 180px; overflow-x: auto; padding: 2px;"></div>
-              </div>
-            </div>
-            <input type="hidden" id="pe-linked-todo-ids" value="${escA(initialLinkedTodoIds.join(','))}">
-          </div>
-
-          <!-- Preparation Sessions -->
-          <div class="field-row" id="pe-prep-sessions-field" style="margin-bottom:0.2rem; width:100%; display:none;">
-            <span class="field-label">${t('planner.preparationSessions') || 'Preparation Sessions'}</span>
-            <div id="pe-prep-sessions-list" style="display:flex; flex-direction:column; gap:0.35rem; margin-bottom:0.45rem;"></div>
-            <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
-              <button type="button" class="btn" id="pe-prep-create-btn" onclick="createPlannerPrepSessionFromModal()" title="${escA(t('planner.createPreparationSession') || 'Schedule a dedicated preparation session before this event')}">${escH(t('planner.createPreparationSession') || 'Create preparation session')}</button>
-              <button type="button" class="btn" id="pe-prep-remove-btn" onclick="removePlannerPrepSessionFromModal()" title="${escA(t('planner.removePreparationSession') || 'Remove the scheduled preparation session')}">${escH(t('planner.removePreparationSession') || 'Remove preparation session')}</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Right Column: Taxonomy, Tags & Workstreams -->
-      <div class="pe-modal-col pe-modal-col-right">
-        <div class="pe-modal-card-group" id="pe-section-taxonomy">
-          <div class="pe-modal-card-group-header">
-            ${_renderPlannerSvgIcon('tag', 15)} <span>${escH(t('planner.tagsAndWorkstreams') || 'Taxonomy & Workstreams')}</span>
-          </div>
-
-          <!-- Group & Workstream Split Row -->
-          <div class="field-row field-row-split" id="pe-group-workstream-row" style="margin-bottom:0.8rem; display:flex; gap:0.75rem; width:100%;">
-            <div class="field-col" style="flex:1; min-width:130px;">
-              <span class="field-label" id="label-pe-group">${t('editor.groupTag')}</span>
-              <div class="tags-editor" id="pe-group-tags" data-type="group" style="min-height:36px; padding:2px 6px;"></div>
-            </div>
-            <div class="field-col" style="flex:1; min-width:130px;">
-              <span class="field-label" id="label-pe-workstream">${t('editor.workstreamLabel') || 'Workstream'}</span>
-              <div class="workstream-editor-box" id="pe-workstream-box" style="min-height:36px;">
-                <div class="workstream-chip-selector" id="pe-workstream-chip-selector"></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Major Topic tag -->
-          <div class="field-row" id="pe-major-tags-field" style="margin-bottom:0.8rem">
-            <span class="field-label" id="label-pe-major">${t('editor.majorTopicTag')}</span>
-            <div class="tags-editor" id="pe-major-tags" data-type="major" style="min-height:36px; padding:2px 6px;"></div>
-          </div>
-
-          <!-- Topic tag -->
-          <div class="field-row" id="pe-topic-tags-field" style="margin-bottom:0.2rem">
-            <span class="field-label" id="label-pe-topic">${t('editor.topicTag')}</span>
-            <div class="tags-editor" id="pe-topic-tags" data-type="topic" style="min-height:36px; padding:2px 6px;"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
-
-  // Define dynamic searchable todo selector in global namespace
-  window.populatePlannerTodoSelector = function (selectedId, query = '') {
-    const activeId = String(selectedId || '').trim();
-    const displayEl = document.getElementById('pe-todo-selected-display');
-    const searchWrap = document.getElementById('pe-todo-search-wrap');
-    const titleEl = document.getElementById('pe-todo-selected-title');
-    const dropdown = document.getElementById('pe-todo-dropdown');
-
-    if (activeId) {
-      const selectedTodo = (todosManifest || []).find(t => String(t.id) === activeId);
-      if (selectedTodo) {
-        if (displayEl) displayEl.style.display = 'flex';
-        if (searchWrap) searchWrap.style.display = 'none';
-        if (titleEl) titleEl.textContent = selectedTodo.title || selectedTodo.id;
-        if (dropdown) dropdown.style.display = 'none';
-        return;
-      }
-    }
-
-    if (displayEl) displayEl.style.display = 'none';
-    if (searchWrap) searchWrap.style.display = 'block';
-
-    const container = document.getElementById('pe-todo-lanes');
-    if (!container) return;
-
-    const filterQuery = query.toLowerCase().trim();
-    const todoPool = filterQuery
-      ? (todosManifest || []).filter(t => t && isUserTask(t))
-      : (todosManifest || []).filter(t => t && t.priority !== 'Done' && isUserTask(t));
-    const filtered = todoPool.filter(t => !filterQuery || (t.title || '').toLowerCase().includes(filterQuery));
-
-    const quadrants = ['Q1', 'Q2', 'Q3', 'Q4'];
-    const quadrantLabels = {
-      Q1: `⚡ ${t('todo.q1Short') || 'Do First'}`,
-      Q2: `☕ ${t('todo.q2Short') || 'Schedule'}`,
-      Q3: `💬 ${t('todo.q3Short') || 'Delegate'}`,
-      Q4: `🌱 ${t('todo.q4Short') || 'Eliminate'}`
-    };
-    const quadrantColors = {
-      Q1: '#ef4444',
-      Q2: '#f59e0b',
-      Q3: '#6366f1',
-      Q4: '#14b8a6'
-    };
-
-    container.innerHTML = '';
-
-    quadrants.forEach(qKey => {
-      const laneTodos = filtered.filter(t => getTodoQuadrant(t) === qKey);
-
-      const lane = document.createElement('div');
-      lane.style.cssText = 'flex: 1; min-width: 135px; display: flex; flex-direction: column; gap: 0.4rem; border-right: 1px solid var(--card-border); padding-right: 0.4rem;';
-      if (qKey === 'Q4') {
-        lane.style.borderRight = 'none';
-      }
-
-      const header = document.createElement('div');
-      header.style.cssText = `font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: ${quadrantColors[qKey]}; margin-bottom: 0.2rem; display: flex; align-items: center; gap: 4px;`;
-      header.innerHTML = `<span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: ${quadrantColors[qKey]};"></span> ${quadrantLabels[qKey]} (${laneTodos.length})`;
-      lane.appendChild(header);
-
-      const list = document.createElement('div');
-      list.style.cssText = 'display: flex; flex-direction: column; gap: 0.35rem;';
-
-      if (laneTodos.length === 0) {
-        const empty = document.createElement('div');
-        empty.style.cssText = 'font-size: 0.7rem; color: var(--text-muted); font-style: italic; padding: 0.2rem 0;';
-        empty.textContent = t('planner.noTasksShort') || 'No tasks';
-        list.appendChild(empty);
-      } else {
-        laneTodos.forEach(todo => {
-          const isSelected = String(todo.id) === String(selectedId);
-          const isHighStar = Boolean(todo.isHighPriority);
-
-          const isDone = todo.priority === 'Done';
-          const isWip = typeof isTodoWip === 'function' ? isTodoWip(todo) : (todo.status === 'WIP' || todo.priority === 'WIP');
-          const statusCls = isDone ? 'status-done' : (isWip ? 'status-wip' : 'status-pending');
-          const statusText = isDone
-            ? (t('todo.done') || 'Done')
-            : (isWip ? (t('todo.wip') || 'WIP') : (t('todo.pending') || 'Pending'));
-
-          const card = document.createElement('div');
-          card.className = 'todo-selector-card';
-          card.title = t('planner.selectTodoHover') || 'Select todo for this event';
-          card.style.cssText = `
-            padding: 0.35rem 0.5rem;
-            font-size: 0.75rem;
-            border-radius: var(--radius-sm);
-            background: ${isSelected ? 'color-mix(in srgb, var(--accent) 15%, var(--card-bg))' : 'var(--card-bg)'};
-            border: 1px solid ${isSelected ? 'var(--accent)' : 'var(--card-border)'};
-            color: var(--text);
-            cursor: pointer;
-            font-weight: ${isSelected ? '600' : 'normal'};
-            transition: all var(--transition);
-            box-shadow: ${isSelected ? '0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent)' : 'var(--shadow)'};
-            word-break: break-word;
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 2px;
-          `;
-          card.innerHTML = `
-            <div style="width: 100%;">${isHighStar ? '★ ' : ''}${escH(todo.title || todo.id)}</div>
-            <span class="todo-selector-status-badge ${statusCls}" title="${escA(statusText)}">${escH(statusText)}</span>
-          `;
-
-          card.addEventListener('click', () => {
-            const input = document.getElementById('pe-todo-id');
-            if (input) {
-              input.value = todo.id;
-              window.populatePlannerTodoSelector(todo.id, query);
-            }
-            // Auto fill tags if bloc tags currently empty
-            const currentGroups = typeof readTagEditor === 'function' ? (readTagEditor('pe-group-tags') || []) : [];
-            const currentMajors = typeof readTagEditor === 'function' ? (readTagEditor('pe-major-tags') || []) : [];
-            const currentTopics = typeof readTagEditor === 'function' ? (readTagEditor('pe-topic-tags') || []) : [];
-            if (!currentGroups.length && !currentMajors.length && !currentTopics.length) {
-              const todoMajors = todo.workstream ? [todo.workstream] : (todo.major_topic ? [todo.major_topic] : (todo.major_topic_tags || []));
-              const todoGroups = todo.group_tags || [];
-              const todoTopics = todo.topic_tags || [];
-              if (typeof populateTagEditor === 'function') {
-                if (todoGroups.length) populateTagEditor('pe-group-tags', todoGroups, 'group');
-                if (todoMajors.length) populateTagEditor('pe-major-tags', todoMajors, 'major');
-                if (todoTopics.length) populateTagEditor('pe-topic-tags', todoTopics, 'topic');
-              }
-            }
-          });
-
-          list.appendChild(card);
-        });
-      }
-
-      lane.appendChild(list);
-      container.appendChild(lane);
-    });
-  };
-
-  window.showPlannerTodoDropdown = function () {
-    const listContainer = document.getElementById('pe-todo-dropdown');
-    if (listContainer) {
-      listContainer.style.display = 'block';
-      const selectedId = document.getElementById('pe-todo-id')?.value || '';
-      const query = document.getElementById('pe-todo-search')?.value || '';
-      window.populatePlannerTodoSelector(selectedId, query);
-    }
-  };
-
-  window.clearSelectedPlannerTodo = function () {
-    const input = document.getElementById('pe-todo-id');
-    if (input) input.value = '';
-    const searchInput = document.getElementById('pe-todo-search');
-    if (searchInput) searchInput.value = '';
-    window.populatePlannerTodoSelector('');
-    const searchWrap = document.getElementById('pe-todo-search-wrap');
-    if (searchWrap) searchWrap.style.display = 'block';
-    const displayEl = document.getElementById('pe-todo-selected-display');
-    if (displayEl) displayEl.style.display = 'none';
-    const dropdown = document.getElementById('pe-todo-dropdown');
-    if (dropdown) dropdown.style.display = 'block';
-    if (searchInput) searchInput.focus();
-  };
-
-  window.filterPlannerTodoSelector = function () {
-    const query = document.getElementById('pe-todo-search')?.value || '';
-    const selectedId = document.getElementById('pe-todo-id')?.value || '';
-    window.populatePlannerTodoSelector(selectedId, query);
-  };
-
-  // Define dynamic note selector helper functions in global namespace
-  const _readPlannerLinkedNoteIds = () => {
-    const raw = document.getElementById('pe-linked-note-ids')?.value || '';
-    return normalizePlannerLinkedNoteIds(raw
-      .split(',')
-      .map(v => String(v || '').trim())
-      .filter(Boolean));
-  };
-
-  const _updatePlannerModalNoteActionButton = (noteId = '') => {
-    const btn = document.getElementById('pe-note-open-create-btn');
-    if (!btn) return;
-    const hasLinkedNote = !!String(noteId || '').trim();
-    const label = hasLinkedNote
-      ? (t('planner.openNote') || 'Open Note')
-      : (t('planner.generateNewNote') || 'Generate new note');
-    btn.textContent = label;
-    btn.title = label;
-  };
-
-  const _writePlannerLinkedNoteIds = (ids) => {
-    const hidden = document.getElementById('pe-linked-note-ids');
-    if (!hidden) return;
-    const unique = normalizePlannerLinkedNoteIds(ids);
-    hidden.value = unique.join(',');
-  };
-
-  const _readPlannerLinkedTodoIds = () => {
-    const raw = document.getElementById('pe-linked-todo-ids')?.value || '';
-    return normalizePlannerLinkedTodoIds(raw
-      .split(',')
-      .map(v => String(v || '').trim())
-      .filter(Boolean));
-  };
-
-  const _writePlannerLinkedTodoIds = (ids) => {
-    const hidden = document.getElementById('pe-linked-todo-ids');
-    if (!hidden) return;
-    const unique = normalizePlannerLinkedTodoIds(ids);
-    hidden.value = unique.join(',');
-  };
-
-  window.populatePlannerLinkedNotesSelector = function (primaryNoteId, selectedIds = null, query = '') {
-    const listContainer = document.getElementById('pe-linked-notes-list');
-    const container = document.getElementById('pe-linked-notes-container');
-    const primary = String(primaryNoteId || document.getElementById('pe-note-id')?.value || '').trim();
-
-    if (!container || !listContainer) return;
-
-    // 1. Render associated boxes above
-    const selected = new Set(Array.isArray(selectedIds) ? selectedIds : _readPlannerLinkedNoteIds());
-    if (primary) {
-      selected.delete(primary);
-    }
-
-    container.innerHTML = '';
-    selected.forEach(noteId => {
-      const note = manifest.find(n => n.id === noteId);
-      if (note) {
-        const box = document.createElement('div');
-        box.className = 'planner-bloc-box note-type assoc-note';
-        box.title = t('planner.openNote') || 'Open Note';
-        box.innerHTML = `
-          <span class="bloc-icon">${_renderPlannerSvgIcon('link', 14)}</span>
-          <span class="title-text">${escH(note.title || 'Untitled')}</span>
-          <span class="meta-text">${escH(note.date || '')}</span>
-          <button type="button" class="remove-btn" title="${escA(t('planner.removeToChange') || 'Remove')}">${_renderPlannerSvgIcon('close', 11)}</button>
-        `;
-
-        box.addEventListener('click', (e) => {
-          if (e.target.closest('.remove-btn')) return;
-          if (note.path) openNoteOverlay(note.path);
-        });
-
-        box.querySelector('.remove-btn').addEventListener('click', (e) => {
-          e.stopPropagation();
-          const next = new Set(_readPlannerLinkedNoteIds());
-          next.delete(noteId);
-          if (primary) next.delete(primary);
-          _writePlannerLinkedNoteIds(Array.from(next));
-          window.populatePlannerLinkedNotesSelector(primary, Array.from(next), query);
-        });
-
-        container.appendChild(box);
-      }
-    });
-
-    // 2. Render dropdown items
-    const fl = String(query || '').toLowerCase().trim();
-    // Filter out notes already selected or primary
-    const notes = manifest
-      .filter(n => n && n.id && n.id !== primary && !selected.has(n.id))
-      .filter(n => !fl || (n.title || '').toLowerCase().includes(fl))
-      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-
-    listContainer.innerHTML = '';
-    if (notes.length === 0) {
-      listContainer.innerHTML = `<div style="font-size:0.75rem;color:var(--text-muted);font-style:italic;padding:0.4rem 0.6rem;">${escH(t('planner.noNotesFound') || 'No notes found.')}</div>`;
-      return;
-    }
-
-    notes.forEach(note => {
-      const item = document.createElement('div');
-      item.className = 'planner-dropdown-item';
-
-      const leftPart = document.createElement('div');
-      leftPart.style.cssText = 'display:flex; flex-direction:column; gap:2px;';
-      const title = document.createElement('span');
-      title.style.cssText = 'font-weight:500;';
-      title.textContent = note.title || 'Untitled';
-      const meta = document.createElement('span');
-      meta.className = 'item-meta';
-      meta.textContent = note.date || '';
-      leftPart.appendChild(title);
-      leftPart.appendChild(meta);
-
-      item.appendChild(leftPart);
-
-      item.addEventListener('click', () => {
-        const next = new Set(_readPlannerLinkedNoteIds());
-        next.add(note.id);
-        if (primary) next.delete(primary);
-        _writePlannerLinkedNoteIds(Array.from(next));
-
-        const searchInput = document.getElementById('pe-linked-notes-search');
-        if (searchInput) searchInput.value = '';
-
-        listContainer.style.display = 'none';
-
-        window.populatePlannerLinkedNotesSelector(primary, Array.from(next), '');
-      });
-
-      listContainer.appendChild(item);
-    });
-  };
-
-  window.showPlannerLinkedNotesDropdown = function () {
-    const listContainer = document.getElementById('pe-linked-notes-list');
-    if (listContainer) {
-      listContainer.style.display = 'block';
-      const primary = document.getElementById('pe-note-id')?.value || '';
-      const query = document.getElementById('pe-linked-notes-search')?.value || '';
-      window.populatePlannerLinkedNotesSelector(primary, _readPlannerLinkedNoteIds(), query);
-    }
-  };
-
-  window.filterPlannerLinkedNotesSelector = function () {
-    const primary = document.getElementById('pe-note-id')?.value || '';
-    const query = document.getElementById('pe-linked-notes-search')?.value || '';
-    window.populatePlannerLinkedNotesSelector(primary, _readPlannerLinkedNoteIds(), query);
-  };
-
-  window.populatePlannerLinkedTodosSelector = function (selectedIds = null, query = '') {
-    const listContainer = document.getElementById('pe-linked-todos-lanes');
-    const container = document.getElementById('pe-linked-todos-container');
-    const dropdown = document.getElementById('pe-linked-todos-list');
-    if (!container || !listContainer) return;
-
-    const selected = new Set(Array.isArray(selectedIds) ? selectedIds : _readPlannerLinkedTodoIds());
-
-    // 1. Render associated boxes above
-    container.innerHTML = '';
-    selected.forEach(todoId => {
-      const todo = (todosManifest || []).find(t => String(t?.id || '').trim() === todoId);
-      if (todo) {
-        const priorityLabel = todo.priority || 'Medium';
-        const box = document.createElement('div');
-        box.className = 'planner-bloc-box todo-type assoc-todo';
-        box.title = escA(t('todo.clickToOpen') || 'Click to open task');
-        box.style.cursor = 'pointer';
-        box.innerHTML = `
-          <span class="bloc-icon">${_renderPlannerSvgIcon('clipboard', 14)}</span>
-          <span class="title-text">${escH(typeof getCleanTaskTitle === 'function' ? getCleanTaskTitle(todo) : (todo.title || todo.id))}</span>
-          <span class="meta-text">${escH(t(`todo.${String(priorityLabel).toLowerCase()}`) || priorityLabel)}</span>
-          <button type="button" class="remove-btn" title="${escA(t('planner.removeToChange') || 'Remove')}">${_renderPlannerSvgIcon('close', 11)}</button>
-        `;
-
-        box.addEventListener('click', (e) => {
-          if (e.target.closest('.remove-btn')) return;
-          openTodoOverlay(todo.id);
-        });
-
-        box.querySelector('.remove-btn').addEventListener('click', (e) => {
-          e.stopPropagation();
-          const next = new Set(_readPlannerLinkedTodoIds());
-          next.delete(todoId);
-          _writePlannerLinkedTodoIds(Array.from(next));
-          window.populatePlannerLinkedTodosSelector(Array.from(next), query);
-        });
-
-        container.appendChild(box);
-      }
-    });
-
-    // 2. Render dropdown items in columns
-    const fl = String(query || '').toLowerCase().trim();
-    const openTodos = (todosManifest || [])
-      .filter(todo => todo && todo.id && todo.priority !== 'Done' && isUserTask(todo) && !selected.has(todo.id));
-    const filtered = openTodos.filter(t => {
-      const cleanT = typeof getCleanTaskTitle === 'function' ? getCleanTaskTitle(t) : (t.title || '');
-      return !fl || String(cleanT || '').toLowerCase().includes(fl);
-    });
-
-    const priorities = ['High', 'Medium', 'Low'];
-    const priorityLabels = {
-      'High': t('todo.priorityHigh') || 'High',
-      'Medium': t('todo.priorityMedium') || 'Medium',
-      'Low': t('todo.priorityLow') || 'Low'
-    };
-    const priorityColors = {
-      'High': 'var(--color-high)',
-      'Medium': 'var(--color-medium)',
-      'Low': 'var(--color-low)'
-    };
-
-    listContainer.innerHTML = '';
-
-    priorities.forEach(prio => {
-      const laneTodos = filtered.filter(t => {
-        const p = t.priority === 'WIP' ? (t.originalPriority || 'Medium') : t.priority;
-        return p === prio;
-      });
-
-      const lane = document.createElement('div');
-      lane.style.cssText = 'flex: 1; min-width: 130px; display: flex; flex-direction: column; gap: 0.4rem; border-right: 1px solid var(--card-border); padding-right: 0.4rem;';
-      if (prio === 'Low') {
-        lane.style.borderRight = 'none';
-      }
-
-      const header = document.createElement('div');
-      header.style.cssText = `font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: ${priorityColors[prio]}; margin-bottom: 0.2rem; display: flex; align-items: center; gap: 4px;`;
-      header.innerHTML = `<span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: ${priorityColors[prio]};"></span> ${priorityLabels[prio]} (${laneTodos.length})`;
-      lane.appendChild(header);
-
-      const list = document.createElement('div');
-      list.style.cssText = 'display: flex; flex-direction: column; gap: 0.35rem; overflow-y: auto; flex: 1;';
-
-      if (laneTodos.length === 0) {
-        const empty = document.createElement('div');
-        empty.style.cssText = 'font-size: 0.7rem; color: var(--text-muted); font-style: italic; padding: 0.2rem 0;';
-        empty.textContent = t('planner.noTasksShort') || 'No tasks';
-        list.appendChild(empty);
-      } else {
-        laneTodos.forEach(todo => {
-          const card = document.createElement('div');
-          card.className = 'todo-selector-card';
-          card.style.cssText = `
-            padding: 0.35rem 0.5rem;
-            font-size: 0.75rem;
-            border-radius: var(--radius-sm);
-            background: var(--card-bg);
-            border: 1px solid var(--card-border);
-            color: var(--text);
-            cursor: pointer;
-            transition: all var(--transition);
-            word-break: break-word;
-          `;
-          card.textContent = typeof getCleanTaskTitle === 'function' ? getCleanTaskTitle(todo) : (todo.title || todo.id);
-          card.addEventListener('click', () => {
-            const next = new Set(_readPlannerLinkedTodoIds());
-            next.add(todo.id);
-            _writePlannerLinkedTodoIds(Array.from(next));
-
-            const searchInput = document.getElementById('pe-linked-todos-search');
-            if (searchInput) searchInput.value = '';
-            if (dropdown) dropdown.style.display = 'none';
-
-            window.populatePlannerLinkedTodosSelector(Array.from(next), '');
-          });
-          list.appendChild(card);
-        });
-      }
-      lane.appendChild(list);
-      listContainer.appendChild(lane);
-    });
-  };
-
-  window.showPlannerLinkedTodosDropdown = function () {
-    const listContainer = document.getElementById('pe-linked-todos-list');
-    if (listContainer) {
-      listContainer.style.display = 'block';
-      const query = document.getElementById('pe-linked-todos-search')?.value || '';
-      window.populatePlannerLinkedTodosSelector(_readPlannerLinkedTodoIds(), query);
-    }
-  };
-
-  window.filterPlannerLinkedTodosSelector = function () {
-    const query = document.getElementById('pe-linked-todos-search')?.value || '';
-    window.populatePlannerLinkedTodosSelector(_readPlannerLinkedTodoIds(), query);
-  };
-
-  window.refreshPlannerLinkedTodosSummary = function () {
-    // Redesigned: No-op
-  };
-
-  window.togglePlannerLinkedTodosPanel = function () {
-    // Redesigned: No-op
-  };
-
-  window.updatePlannerLinkedTodosToggleLabel = function (type) {
-    // Redesigned: No-op
-  };
-
-  window.populatePlannerNoteSelector = function (selectedId, query = '') {
-    const comboInput = document.getElementById('pe-note-combobox');
-    const hiddenInput = document.getElementById('pe-note-id');
-    const listContainer = document.getElementById('pe-note-selector-list');
-    const blockContainer = document.getElementById('pe-note-block-container');
-    const comboWrap = document.getElementById('pe-note-combobox-wrap');
-
-    if (!listContainer || !comboInput || !hiddenInput || !blockContainer || !comboWrap) return;
-
-    if (selectedId !== undefined) {
-      hiddenInput.value = selectedId;
-    }
-
-    const activeId = String(hiddenInput.value || '').trim();
-
-    // Render logic for different states
-    if (activeId) {
-      // 1. Assigned State (Existing note)
-      const note = manifest.find(n => n.id === activeId);
-      if (note) {
-        comboWrap.style.display = 'none';
-        listContainer.style.display = 'none';
-        blockContainer.style.display = 'block';
-
-        blockContainer.innerHTML = `
-          <div class="planner-bloc-box note-type" id="pe-note-active-block" title="${escA(t('planner.openNote') || 'Open Note')}">
-            <span class="bloc-icon">${_renderPlannerSvgIcon('link', 14)}</span>
-            <span class="title-text">${escH(note.title || 'Untitled')}</span>
-            <span class="meta-text">${escH(note.date || '')}</span>
-            <button type="button" class="remove-btn" id="pe-note-remove-btn" title="${escA(t('planner.removeToChange') || 'Remove to change')}">${_renderPlannerSvgIcon('close', 11)}</button>
-          </div>
-        `;
-
-        // Click box -> Preview note
-        document.getElementById('pe-note-active-block')?.addEventListener('click', (e) => {
-          if (e.target.closest('#pe-note-remove-btn')) return; // ignore close click
-          if (note.path) {
-            openNoteOverlay(note.path);
-          }
-        });
-
-        // Click x -> Remove
-        document.getElementById('pe-note-remove-btn')?.addEventListener('click', (e) => {
-          e.stopPropagation();
-          window.clearSelectedPlannerNote(true); // keepEmpty = true means show search
-        });
-
-        // Sync linked notes
-        const linkedQuery = document.getElementById('pe-linked-notes-search')?.value || '';
-        window.populatePlannerLinkedNotesSelector(note.id, _readPlannerLinkedNoteIds(), linkedQuery);
-        return;
-      }
-      hiddenInput.value = '';
-    }
-
-    // 2. Default State (Mode is dummy/default note) or Search Mode
-    if (comboInput.dataset.mode === 'dummy' || !comboInput.dataset.mode) {
-      // Default State (Square box)
-      comboWrap.style.display = 'none';
-      listContainer.style.display = 'none';
-      blockContainer.style.display = 'block';
-
-      blockContainer.innerHTML = `
-        <div class="planner-bloc-box note-type default-note" id="pe-note-active-block" title="${escA(t('planner.clickHereCreateNow') || 'Click here to create now')}">
-          <span class="bloc-icon">${_renderPlannerSvgIcon('fileText', 14)}</span>
-          <span class="title-text">${escH(t('planner.newNoteToCreate') || 'New note will be created')}</span>
-          <button type="button" class="remove-btn" id="pe-note-remove-btn" title="${escA(t('planner.removeToChange') || 'Remove to change')}">${_renderPlannerSvgIcon('close', 11)}</button>
-        </div>
-      `;
-
-      // Click box -> Ask and Create Note
-      document.getElementById('pe-note-active-block')?.addEventListener('click', async (e) => {
-        if (e.target.closest('#pe-note-remove-btn')) return;
-        const confirm = await showConfirmDialog(t('planner.confirmCreateNoteNow') || 'Do you really want to create the note now?');
-        if (confirm) {
-          openOrCreatePlannerModalNote();
-        }
-      });
-
-      // Click x -> Show typing field
-      document.getElementById('pe-note-remove-btn')?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        comboInput.dataset.mode = 'search';
-        comboInput.value = '';
-        hiddenInput.value = '';
-        blockContainer.style.display = 'none';
-        comboWrap.style.display = 'block';
-        comboInput.focus();
-        window.populatePlannerNoteSelector('', '');
-      });
-
-      window.populatePlannerLinkedNotesSelector('', []);
-      return;
-    }
-
-    // 3. Search / Input mode
-    blockContainer.style.display = 'none';
-    comboWrap.style.display = 'block';
-    window.populatePlannerLinkedNotesSelector('', []);
-
-    const fl = query.toLowerCase().trim();
-    const notes = manifest
-      .filter(n => !fl || (n.title || '').toLowerCase().includes(fl))
-      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-
-    listContainer.innerHTML = '';
-    listContainer.style.display = 'block';
-
-    // Add Top Option: Default Note
-    const defaultItem = document.createElement('div');
-    defaultItem.className = 'planner-dropdown-item';
-    defaultItem.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">${_renderPlannerSvgIcon('fileText', 13)} <span>${t('planner.defaultNoteOption') || 'Default note (will be created on demand)'}</span></span>`;
-    defaultItem.addEventListener('click', () => {
-      comboInput.dataset.mode = 'dummy';
-      hiddenInput.value = '';
-      window.populatePlannerNoteSelector('');
-    });
-    listContainer.appendChild(defaultItem);
-
-    if (notes.length > 0) {
-      // Find if any notes are already linked to other planner events
-      const currentEventId = String(event.id || '').trim();
-      const linkedNoteMap = new Map(); // noteId -> event
-      (plannerEvents || []).forEach(pe => {
-        if (pe && String(pe.id || '').trim() !== currentEventId && pe.noteId) {
-          linkedNoteMap.set(String(pe.noteId).trim(), pe);
-        }
-      });
-
-      notes.forEach(note => {
-        const item = document.createElement('div');
-        item.className = 'planner-dropdown-item';
-        
-        const textPart = document.createElement('div');
-        textPart.style.cssText = 'display: flex; flex-direction: column; gap: 2px;';
-        
-        const titleSpan = document.createElement('span');
-        titleSpan.style.cssText = 'font-weight: 500;';
-        titleSpan.textContent = note.title || 'Untitled';
-        textPart.appendChild(titleSpan);
-
-        const dateSpan = document.createElement('span');
-        dateSpan.className = 'item-meta';
-        dateSpan.textContent = note.date || '';
-        textPart.appendChild(dateSpan);
-
-        item.appendChild(textPart);
-
-        const isLinked = linkedNoteMap.has(String(note.id).trim());
-        if (isLinked) {
-          const ownerEvent = linkedNoteMap.get(String(note.id).trim());
-          const badge = document.createElement('span');
-          badge.className = 'badge';
-          badge.textContent = t('planner.linkedNote') || 'Linked';
-          badge.title = `Linked to: ${ownerEvent.title || ownerEvent.id}`;
-          item.appendChild(badge);
-          item.classList.add('linked');
-        }
-
-        item.addEventListener('click', async () => {
-          if (isLinked) {
-            const ownerEvent = linkedNoteMap.get(String(note.id).trim());
-            const ownerTitle = ownerEvent.title || `${t('planner.blockLabel') || 'Block'} ${ownerEvent.id || ''}`;
-            const msg = t('planner.noteAlreadyLinkedToOtherMeeting', {
-              noteTitle: note.title || 'Untitled',
-              blockTitle: ownerTitle,
-              date: ownerEvent.date || ''
-            }) || `The note "${note.title || 'Untitled'}" is already linked as primary note to "${ownerTitle}" (${ownerEvent.date || ''}). Unlink it from that block and use it here?`;
-            const confirmed = await showConfirmDialog(msg, {
-              confirmLabel: t('planner.unlinkFromOtherMeeting') || 'Unlink from other meeting',
-            });
-            if (!confirmed) return;
-            pendingPrimaryNoteTransferByNoteId.set(String(note.id || '').trim(), String(ownerEvent.id || '').trim());
-          }
-
-          hiddenInput.value = note.id;
-
-          // Auto fill collaborators and tags if note selected
-          const linkedTopics = (note.topic_tags || []).map(t => t.toLowerCase());
-          document.querySelectorAll('input[name="pe-collaborators"]').forEach(cb => {
-            const label = (typeof getColleagueLabelById === 'function') ? getColleagueLabelById(cb.value, cb.value) : cb.value;
-            cb.checked = linkedTopics.includes(String(label || '').toLowerCase());
-          });
-
-          populateTagEditor('pe-group-tags', note.group_tags || [], 'group');
-          populateTagEditor('pe-major-tags', note.major_topic_tags || [], 'major');
-          populateTagEditor('pe-topic-tags', note.topic_tags || [], 'topic');
-
-          updateTagsReadonlyState(true);
-          window.populatePlannerNoteSelector(note.id);
-        });
-
-        listContainer.appendChild(item);
-      });
-    }
-  };
-
-  window.filterPlannerNoteSelector = function () {
-    const comboInput = document.getElementById('pe-note-combobox');
-    if (!comboInput) return;
-    if (comboInput.dataset.mode === 'dummy') {
-      comboInput.value = '';
-      comboInput.dataset.mode = 'search';
-    }
-    const hiddenInput = document.getElementById('pe-note-id');
-    if (hiddenInput) hiddenInput.value = '';
-    const query = comboInput.value || '';
-    window.populatePlannerNoteSelector('', query);
-  };
-
-  window.handlePlannerNoteComboboxFocus = function () {
-    const comboInput = document.getElementById('pe-note-combobox');
-    const hiddenInput = document.getElementById('pe-note-id');
-    if (!comboInput || !hiddenInput) return;
-    if (hiddenInput.value) return;
-    if (comboInput.dataset.mode === 'dummy') {
-      comboInput.value = '';
-    }
-    comboInput.dataset.mode = 'search';
-    window.populatePlannerNoteSelector('', comboInput.value || '');
-  };
-
-  window.clearSelectedPlannerNote = function (keepEmpty = false) {
-    const hiddenInput = document.getElementById('pe-note-id');
-    if (hiddenInput) {
-      hiddenInput.value = '';
-    }
-    updateTagsReadonlyState(false);
-    _writePlannerLinkedNoteIds([]);
-    const comboInput = document.getElementById('pe-note-combobox');
-    if (comboInput) {
-      comboInput.dataset.mode = keepEmpty ? 'search' : 'dummy';
-      comboInput.value = '';
-    }
-    window.populatePlannerNoteSelector('', '');
-  };
-
-  window.createPlannerPrepSessionFromModal = function () {
-    const eventId = document.getElementById('planner-dynamic-modal')?.getAttribute('data-event-id') || event.id;
-    if (!eventId) return;
-    schedulePrepBeforeCall(eventId);
-    if (typeof window.refreshPlannerPrepSessionsSection === 'function') {
-      window.refreshPlannerPrepSessionsSection();
-    }
-  };
-
-  window.removePlannerPrepSessionFromModal = async function () {
-    const eventId = document.getElementById('planner-dynamic-modal')?.getAttribute('data-event-id') || event.id;
-    if (!eventId) return;
-    await deleteLinkedPrepSession(eventId);
-    if (typeof window.refreshPlannerPrepSessionsSection === 'function') {
-      window.refreshPlannerPrepSessionsSection();
-    }
-  };
-
-  window.refreshPlannerPrepSessionsSection = function () {
-    const field = document.getElementById('pe-prep-sessions-field');
-    const list = document.getElementById('pe-prep-sessions-list');
-    const createBtn = document.getElementById('pe-prep-create-btn');
-    const removeBtn = document.getElementById('pe-prep-remove-btn');
-    const modalEl = document.getElementById('planner-dynamic-modal');
-    const currentType = document.getElementById('pe-type')?.value || event.type;
-    const isCreation = modalEl ? (modalEl.getAttribute('data-is-creation') === 'true') : false;
-    const eventId = modalEl?.getAttribute('data-event-id') || event.id;
-
-    if (!field || !list || !eventId) return;
-    const visible = !isCreation && (currentType === 'call' || currentType === 'sync');
-    field.style.display = visible ? '' : 'none';
-    if (!visible) return;
-
-    const linkedPreps = (plannerEvents || [])
-      .filter(pe => pe && pe.type === 'prep' && pe.prepForEventId === eventId)
-      .sort((a, b) => `${a.date || ''} ${a.startTime || ''}`.localeCompare(`${b.date || ''} ${b.startTime || ''}`));
-
-    if (!linkedPreps.length) {
-      list.innerHTML = `<div style="font-size:0.74rem; color:var(--text-muted); font-style:italic;">${escH(t('planner.noPrepSessionsLinked') || 'No preparation session linked')}</div>`;
-      if (createBtn) createBtn.disabled = false;
-      if (removeBtn) removeBtn.disabled = true;
-      return;
-    }
-
-    list.innerHTML = linkedPreps.map(prep => `
-      <div class="planner-inline-row" style="border:1px solid var(--card-border); border-radius:var(--radius-sm); padding:0.35rem 0.55rem; background:color-mix(in srgb, var(--accent) 8%, var(--card-bg));">
-        <span>${escH(prep.title || 'Prep')}</span>
-        <span style="font-size:0.72rem; color:var(--text-muted);">${escH(`${prep.date || ''} ${prep.startTime || ''}-${prep.endTime || ''}`)}</span>
-      </div>
-    `).join('');
-    if (createBtn) createBtn.disabled = true;
-    if (removeBtn) removeBtn.disabled = false;
-  };
-
-  window.openOrCreatePlannerModalNote = async function () {
-    const type = document.getElementById('pe-type')?.value || event.type;
-    if (type === 'ooo') {
-      toast(t('planner.oooNoNotes'));
-      return;
-    }
-    if (type === 'custom' || type === 'personal') {
-      toast(t('planner.customNoNotes'));
-      return;
-    }
-
-    const hiddenInput = document.getElementById('pe-note-id');
-    const resolvePrepMainEvent = () => {
-      if (type !== 'prep') return null;
-      const parentId = String(document.getElementById('pe-call-id')?.value || event.prepForEventId || '').trim();
-      if (!parentId) return null;
-      return plannerEvents.find(e => String(e?.id || '').trim() === parentId) || null;
-    };
-    const mainEv = resolvePrepMainEvent();
-
-    const rawNoteId = String(hiddenInput?.value || '').trim();
-    const currentNoteId = /^[a-zA-Z0-9_\-.]+$/.test(rawNoteId) ? rawNoteId : '';
-    if (currentNoteId) {
-      if (mainEv && String(mainEv.noteId || '').trim() !== currentNoteId) {
-        mainEv.noteId = currentNoteId;
-        mainEv.linkedNoteIds = normalizePlannerLinkedNoteIds([currentNoteId, ...(mainEv.linkedNoteIds || [])], currentNoteId);
-        event.noteId = currentNoteId;
-        event.linkedNoteIds = normalizePlannerLinkedNoteIds([currentNoteId, ...(event.linkedNoteIds || [])], currentNoteId);
-        await savePlanner();
-        renderPlanner();
-      }
-      const existing = manifest.find(n => String(n?.id || '').trim() === currentNoteId);
-      if (existing?.path) {
-        if (typeof syncTagsBetweenBlocAndNote === 'function') {
-          syncTagsBetweenBlocAndNote(event, existing).catch(err => console.warn('Tag sync failed:', err));
-        }
-        openNoteOverlay(existing.path, null, null, false, null, { collapseMetadata: true, fromBloc: true, sourceEvent: event });
-        return;
-      }
-    }
-
-    if (mainEv) {
-      const mainNoteId = String(mainEv.noteId || '').trim();
-      if (mainNoteId) {
-        event.noteId = mainNoteId;
-        event.linkedNoteIds = normalizePlannerLinkedNoteIds([mainNoteId, ...(event.linkedNoteIds || [])], mainNoteId);
-        if (hiddenInput) hiddenInput.value = mainNoteId;
-        _updatePlannerModalNoteActionButton(mainNoteId);
-        window.populatePlannerNoteSelector(mainNoteId);
-        const existingMain = manifest.find(n => String(n?.id || '').trim() === mainNoteId);
-        if (existingMain?.path) {
-          if (typeof syncTagsBetweenBlocAndNote === 'function') {
-            syncTagsBetweenBlocAndNote(mainEv || event, existingMain).catch(err => console.warn('Tag sync failed:', err));
-          }
-          openNoteOverlay(existingMain.path, null, null, false, null, { collapseMetadata: true, fromBloc: true, sourceEvent: mainEv || event });
-          return;
-        }
-      }
-    }
-
-    try {
-      const noteId = generateNoteId();
-      const notePath = getCanonicalNotePath(noteId);
-      const noteDate = document.getElementById('pe-date')?.value || event.date || formatLocalDateValue(new Date());
-      const noteTitle = (document.getElementById('pe-title')?.value || event.title || '').trim() || 'Untitled Session';
-      const groupTags = readTagEditor('pe-group-tags') || [];
-      const majorTags = readTagEditor('pe-major-tags') || [];
-      const topicTags = readTagEditor('pe-topic-tags') || [];
-
-      const eventContext = (document.getElementById('pe-context')?.value || event.context || event.description || '').trim();
-      const workingLang = typeof getWorkingLanguage === 'function' ? getWorkingLanguage() : (typeof getNoteLanguage === 'function' ? getNoteLanguage() : 'en');
-      const effectiveTemplateId = (type === 'sync' ? 'meeting_1on1' : (event.noteTemplateId || null));
-      let mainHTML = '';
-      if (effectiveTemplateId && typeof NoteTemplateManager !== 'undefined' && typeof NoteTemplateManager.getTemplateHTML === 'function') {
-        mainHTML = NoteTemplateManager.getTemplateHTML(effectiveTemplateId, workingLang, { context: eventContext });
-      }
-      if (!mainHTML) {
-        const markdown = await generateEventNoteMarkdown(event, type, { lang: workingLang, context: eventContext });
-        mainHTML = mdToPreviewHTML(markdown);
-      }
-
-      const note = {
-        id: noteId,
-        path: notePath,
-        title: noteTitle,
-        date: noteDate,
-        group_tags: groupTags,
-        major_topic_tags: majorTags,
-        topic_tags: topicTags,
-        extra_tags: [],
-        mainHTML
-      };
-      const fullHTML = buildNewNoteHTML(note);
-
-      if (StorageAPI?._noteCache) StorageAPI._noteCache.set(notePath, fullHTML);
-      if (window.AppBridge?.isElectron && typeof StorageAPI?._persistNoteTier1 === 'function') {
-        await StorageAPI._persistNoteTier1(noteId, notePath, fullHTML, note);
-      }
-
-      upsertManifest(note);
-
-      event.noteId = noteId;
-      event.group_tags = [...groupTags];
-      event.major_topic_tags = [...majorTags];
-      event.topic_tags = [...topicTags];
-      event.tags = [...new Set([...groupTags, ...majorTags, ...topicTags])];
-      event.linkedNoteIds = normalizePlannerLinkedNoteIds([noteId, ...(event.linkedNoteIds || [])], noteId);
-      const liveEv = (isEdit && Array.isArray(plannerEvents)) ? plannerEvents.find(e => e && e.id === event.id) : null;
-      if (liveEv && liveEv !== event) {
-        liveEv.noteId = event.noteId;
-        liveEv.group_tags = [...event.group_tags];
-        liveEv.major_topic_tags = [...event.major_topic_tags];
-        liveEv.topic_tags = [...event.topic_tags];
-        liveEv.tags = [...event.tags];
-        liveEv.linkedNoteIds = [...event.linkedNoteIds];
-      }
-      if (mainEv) {
-        mainEv.noteId = noteId;
-        mainEv.group_tags = [...groupTags];
-        mainEv.major_topic_tags = [...majorTags];
-        mainEv.topic_tags = [...topicTags];
-        mainEv.tags = [...new Set([...groupTags, ...majorTags, ...topicTags])];
-        mainEv.linkedNoteIds = normalizePlannerLinkedNoteIds([noteId, ...(mainEv.linkedNoteIds || [])], noteId);
-      }
-      if (hiddenInput) hiddenInput.value = noteId;
-      _updatePlannerModalNoteActionButton(noteId);
-      window.populatePlannerNoteSelector(noteId);
-
-      const shouldSavePlanner = Boolean(mainEv || liveEv);
-      if (shouldSavePlanner) {
-        renderPlanner();
-        if (typeof renderPlannerInspector === 'function') renderPlannerInspector();
-      }
-      renderFilterChips();
-
-      const persistPromise = Promise.all([
-        StorageAPI.writeNoteContent(notePath, fullHTML),
-        saveManifest({ force: true }),
-        rebuildIndexHTML(),
-        shouldSavePlanner ? savePlanner() : Promise.resolve()
-      ]).then(() => {
-        renderFilterChips();
-        if (shouldSavePlanner) {
-          renderPlanner();
-          if (typeof renderPlannerInspector === 'function') renderPlannerInspector();
-        }
-      }).catch(err => {
-        console.error('Failed to persist planner modal note:', err);
-        toast(t('planner.createNoteFailed', { message: err.message }), true);
-      });
-      void persistPromise;
-
-      if (typeof openNoteOverlay === 'function') {
-        openNoteOverlay(notePath, null, null, false, null, { collapseMetadata: true, fromBloc: true, sourceEvent: event });
-      }
-    } catch (err) {
-      console.error('Failed to create planner modal note:', err);
-      toast(t('planner.createNoteFailed', { message: err.message }), true);
-    }
-  };
-
-  const updateTagsReadonlyState = (_hasNote = false) => {
-    ['pe-group-tags', 'pe-major-tags', 'pe-topic-tags'].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) {
-        el.classList.remove('readonly');
-      }
-    });
-  };
-
-  const lang = (typeof getAppLocale === 'function') ? getAppLocale() : 'en';
-  const { prefix: initialPrefix, suffix: initialSuffix } = getHeaderPrefixAndSuffix(event.type, lang, isEdit);
-
-  const modalTitleHtml = isProposal ? `
-    <div class="pe-modal-header-container">
-      <div class="pe-modal-header-top">
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <span class="pe-modal-badge-sparkle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span>
-          <span class="pe-modal-headline">${escH(t('planner.reviewProposedModalTitle'))}</span>
-        </div>
-      </div>
-    </div>
-  ` : `
-    <div class="pe-modal-header-container">
-      <div class="pe-modal-header-top">
-        <span class="pe-modal-headline">${escH(isEdit ? (t('planner.editBlock') || 'Edit Block') : (t('planner.newEvent') || 'New Block'))}</span>
-        <!-- Legacy compatibility elements for tests and automated scripts -->
-        <div class="pe-header-legacy-compat" style="display:none;" aria-hidden="true">
-          <span id="pe-header-prefix">${initialPrefix}</span>
-          <select id="pe-type" class="pe-header-type-select" onchange="togglePlannerModalFields(this.value)">
-            ${getHeaderOptionsHtml(lang, event.type)}
-          </select>
-          <span id="pe-header-suffix">${initialSuffix}</span>
-        </div>
-      </div>
-      <div class="pe-type-segmented-control" role="radiogroup" aria-label="${escA(t('planner.type') || 'Block Type')}">
-        ${_renderPlannerTypeSegmentedControl(event.type)}
-      </div>
-    </div>
-  `;
-
-  openPlannerModal(
-    modalTitleHtml,
-    modalHtml,
-    async () => {
-      // Ensure any open recurrence popover is committed
-      if (document.getElementById('pe-recurrence-overlay')?.style.display !== 'none') {
-        if (typeof closePlannerRecurrenceOverlay === 'function') {
-          closePlannerRecurrenceOverlay(true);
-        }
-      }
-
-      // Validate inputs
-      const rawType = document.getElementById('pe-type')?.value || '';
-      const type = ['call', 'sync', 'prep', 'work', 'todo', 'personal', 'ooo', 'custom'].includes(rawType) ? rawType : 'custom';
-      const rawDate = document.getElementById('pe-date')?.value || '';
-      const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
-      const rawStartTime = document.getElementById('pe-start-time')?.value || '';
-      const startTime = /^\d{1,2}:\d{2}$/.test(rawStartTime) ? rawStartTime : '';
-      const rawEndTime = document.getElementById('pe-end-time')?.value || '';
-      const endTime = /^\d{1,2}:\d{2}$/.test(rawEndTime) ? rawEndTime : '';
-
-      const alldayCheckbox = document.getElementById('pe-ooo-allday');
-      const isAllDay = type === 'ooo' && alldayCheckbox ? alldayCheckbox.checked : false;
-
-      if (isAllDay) {
-        if (!date) {
-          throw new Error('Please fill in Date.');
-        }
-      } else {
-        if (!date || !startTime || !endTime) {
-          throw new Error('Please fill in Date, Start Time and End Time.');
-        }
-        if (timeToMinutes(endTime) <= timeToMinutes(startTime)) {
-          throw new Error('End Time must be after Start Time.');
-        }
-      }
-
-      const closeCreateProgress = !isEdit ? showPlannerBlocCreationProgress() : null;
-      try {
-        if (closeCreateProgress) {
-          closeCreateProgress.updateStage?.(t('planner.validatingBloc') || 'Validating schedule details...', '', 20);
-          await new Promise(r => setTimeout(r, 16));
-        }
-
-        event.type = type;
-        event.date = date;
-      if (isAllDay) {
-        delete event.startTime;
-        delete event.endTime;
-      } else {
-        event.startTime = startTime;
-        event.endTime = endTime;
-      }
-
-      // Parse recurrence settings
-      let recurrenceRule = null;
-      let recurrenceId = event.recurrenceId || '';
-
-      const recEnabled = document.getElementById('pe-recurrence-enabled')?.checked;
-      if (recEnabled && (!parentEvent || event.id === parentEvent.id)) {
-        const intervalVal = parseInt(document.getElementById('pe-recurrence-interval')?.value || '1', 10) || 1;
-        const unitVal = document.getElementById('pe-recurrence-unit')?.value || 'week';
-        const noEndVal = document.getElementById('pe-recurrence-no-end')?.checked;
-        const untilVal = noEndVal ? null : (document.getElementById('pe-recurrence-until')?.value || null);
-        const workdaysOnlyVal = !!document.getElementById('pe-recurrence-workdays-only')?.checked;
-        const selectedWeekdays = Array.from(document.querySelectorAll('#pe-recurrence-weekdays .planner-weekday-pill.active'))
-          .map(btn => parseInt(btn.getAttribute('data-day'), 10))
-          .filter(n => !isNaN(n));
-        const monthlyTypeVal = document.getElementById('pe-recurrence-monthly-type')?.value || 'day_of_month';
-        const monthlyDayVal = parseInt(document.getElementById('pe-recurrence-monthly-day')?.value || '1', 10) || 1;
-        const monthlyWorkdayNthVal = parseInt(document.getElementById('pe-recurrence-monthly-workday-nth')?.value || '1', 10);
-        const monthlyWeekdayNthVal = parseInt(document.getElementById('pe-recurrence-monthly-weekday-nth')?.value || '1', 10);
-        const monthlyWeekdayVal = parseInt(document.getElementById('pe-recurrence-monthly-weekday')?.value || '1', 10);
-
-        recurrenceRule = {
-          interval: intervalVal,
-          unit: unitVal,
-          until: untilVal
-        };
-
-        if (unitVal === 'day' && workdaysOnlyVal) {
-          recurrenceRule.workdaysOnly = true;
-        }
-        if (unitVal === 'week') {
-          const evDate = parseLocalDateValue(date);
-          const defaultDay = evDate ? evDate.getDay() : 1;
-          if (selectedWeekdays.length > 1 || (selectedWeekdays.length === 1 && selectedWeekdays[0] !== defaultDay)) {
-            recurrenceRule.weekdays = selectedWeekdays;
-          }
-        }
-        if (unitVal === 'month') {
-          if (monthlyTypeVal !== 'day_of_month') {
-            recurrenceRule.monthlyType = monthlyTypeVal;
-          }
-          if (monthlyTypeVal === 'day_of_month') {
-            const evDate = parseLocalDateValue(date);
-            const defaultDom = evDate ? evDate.getDate() : 1;
-            if (monthlyDayVal !== defaultDom) {
-              recurrenceRule.monthlyDay = monthlyDayVal;
-            }
-          } else if (monthlyTypeVal === 'nth_workday') {
-            recurrenceRule.monthlyNth = monthlyWorkdayNthVal;
-          } else if (monthlyTypeVal === 'nth_weekday') {
-            recurrenceRule.monthlyNth = monthlyWeekdayNthVal;
-            recurrenceRule.monthlyWeekday = monthlyWeekdayVal;
-          }
-        }
-
-        if (!recurrenceId) {
-          recurrenceId = 'rec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
-        }
-      }
-
-      const selectedCollabIds = (typeof readCollaboratorMultiPicker === 'function')
-        ? readCollaboratorMultiPicker('pe-collaborators-list')
-        : [];
-      const normalizedCollabIds = (typeof normalizePlannerCollaboratorIds === 'function')
-        ? normalizePlannerCollaboratorIds(selectedCollabIds, { allowCreate: true })
-        : Array.from(new Set(selectedCollabIds.map(v => String(v || '').trim()).filter(Boolean)));
-      event.collaboratorIds = normalizedCollabIds;
-      event.collaborators = (typeof getPlannerCollaboratorLabelsByIds === 'function')
-        ? getPlannerCollaboratorLabelsByIds(normalizedCollabIds)
-        : normalizedCollabIds.map(id => (typeof getColleagueLabelById === 'function' ? getColleagueLabelById(id, id) : id));
-      const rawTitle = sanitizePlannerInputText(document.getElementById('pe-title')?.value || '');
-      const rawContext = sanitizePlannerInputText(document.getElementById('pe-context')?.value || '');
-      event.context = rawContext;
-
-      if (type === 'call' || type === 'sync') {
-        event.title = rawTitle || (type === 'sync' ? (t('planner.sync') || 'Sync Up') : 'Call');
-        event.todoId = '';
-        event.prepForEventId = '';
-      } else if (type === 'prep') {
-        const callSel = document.getElementById('pe-call-id');
-        const callIdVal = callSel?.value || '';
-        const callId = /^[a-zA-Z0-9_\-.]+$/.test(callIdVal) ? callIdVal : '';
-        if (!callId) {
-          throw new Error('Please select a linked Call.');
-        }
-        event.prepForEventId = callId;
-        const optText = sanitizePlannerInputText(callSel.options[callSel.selectedIndex]?.text || '');
-        event.title = optText.split('-')?.slice(1)?.join('-')?.trim() || 'Prep';
-        event.title = `Prep: ${event.title.replace(/^Prep:\s*/i, '')}`;
-        event.todoId = '';
-
-        // Copy noteId from linked call if it exists
-        const linkedCall = plannerEvents.find(c => c.id === callId);
-        event.noteId = linkedCall?.noteId || '';
-        event.linkedNoteIds = getPlannerEventLinkedNoteIds(linkedCall);
-      } else if (type === 'todo') {
-        const rawTodoVal = document.getElementById('pe-todo-id')?.value || '';
-        const todoId = /^[a-zA-Z0-9_\-.]+$/.test(rawTodoVal) ? rawTodoVal : '';
-        event.todoId = todoId;
-        if (rawTitle) {
-          event.title = rawTitle;
-        } else if (todoId) {
-          const matchingTodo = (Array.isArray(todosManifest) ? todosManifest : []).find(t => String(t.id) === String(todoId));
-          event.title = matchingTodo ? (typeof getCleanTaskTitle === 'function' ? getCleanTaskTitle(matchingTodo) : (matchingTodo.title || 'Todo Work')) : (t('planner.todoWork') || 'Todo Work');
-        } else {
-          event.title = t('planner.todoWork') || 'Todo Work';
-        }
-        event.prepForEventId = '';
-      } else if (type === 'ooo') {
-        event.title = rawTitle || 'Out of Office';
-        event.todoId = '';
-        event.prepForEventId = '';
-        // Full-day OOO fields
-        const alldayCheckbox = document.getElementById('pe-ooo-allday');
-        const isAllDay = alldayCheckbox ? alldayCheckbox.checked : false;
-        event.allDay = isAllDay;
-        if (isAllDay) {
-          const endDateInput = document.getElementById('pe-ooo-enddate');
-          const rawEndDateVal = endDateInput ? endDateInput.value : '';
-          const endDateVal = /^\d{4}-\d{2}-\d{2}$/.test(rawEndDateVal) ? rawEndDateVal : '';
-          event.endDate = (endDateVal && endDateVal >= event.date) ? endDateVal : event.date;
-        } else {
-          delete event.endDate;
-        }
-
-      } else if (type === 'work') {
-        event.title = rawTitle || 'Work Session';
-        event.todoId = '';
-        event.prepForEventId = '';
-      } else {
-        event.title = rawTitle || 'Event';
-        event.todoId = '';
-        event.prepForEventId = '';
-      }
-
-      if (type !== 'prep') {
-        const noteInput = document.getElementById('pe-note-id');
-        const rawNoteId = (noteInput && type !== 'ooo' && type !== 'custom' && type !== 'personal') ? (noteInput.value || '') : '';
-        event.noteId = /^[a-zA-Z0-9_\-.]+$/.test(rawNoteId) ? rawNoteId : '';
-      }
-
-      const supportsLinkedNotes = (type !== 'ooo' && type !== 'custom' && type !== 'personal' && type !== 'prep');
-
-      const linkedIdsRaw = (type === 'prep')
-        ? (Array.isArray(event.linkedNoteIds) ? event.linkedNoteIds : [])
-        : _readPlannerLinkedNoteIds();
-      event.linkedNoteIds = supportsLinkedNotes
-        ? normalizePlannerLinkedNoteIds([event.noteId, ...linkedIdsRaw], event.noteId || '')
-        : [];
-
-      if (type === 'call' || type === 'sync' || type === 'prep') {
-        event.linkedTodoIds = normalizePlannerLinkedTodoIds(_readPlannerLinkedTodoIds());
-      } else if (type === 'todo') {
-        event.linkedTodoIds = [];
-      } else {
-        event.linkedTodoIds = [];
-      }
-
-      if (pendingPrimaryNoteTransferByNoteId.size > 0) {
-        pendingPrimaryNoteTransferByNoteId.forEach((ownerEventId, transferredNoteId) => {
-          const owner = (plannerEvents || []).find(pe => String(pe?.id || '').trim() === String(ownerEventId || '').trim());
-          if (!owner) return;
-          if (String(owner.noteId || '').trim() !== String(transferredNoteId || '').trim()) return;
-          owner.noteId = '';
-          owner.linkedNoteIds = normalizePlannerLinkedNoteIds(owner.linkedNoteIds || []).filter(id => id !== transferredNoteId);
-          if (owner.type === 'call' || owner.type === 'sync') {
-            plannerEvents.forEach(pe => {
-              if (pe.type === 'prep' && pe.prepForEventId === owner.id) {
-                pe.noteId = '';
-                pe.linkedNoteIds = normalizePlannerLinkedNoteIds(pe.linkedNoteIds || []).filter(id => id !== transferredNoteId);
-              }
-            });
-          }
-        });
-      }
-
-      event.group_tags = (typeof readTagEditor === 'function' ? readTagEditor('pe-group-tags') : []) || [];
-      event.major_topic_tags = (typeof readTagEditor === 'function' ? readTagEditor('pe-major-tags') : []) || [];
-      event.topic_tags = (typeof readTagEditor === 'function' ? readTagEditor('pe-topic-tags') : []) || [];
-      event.tags = [...new Set([...event.group_tags, ...event.major_topic_tags, ...event.topic_tags])];
-
-      if (typeof detectWorkstreamDetailsForNote === 'function') {
-        const wsDetails = detectWorkstreamDetailsForNote(event, {
-          group_tags: event.group_tags,
-          major_topic_tags: event.major_topic_tags,
-          topic_tags: event.topic_tags
-        });
-        const activeWsNames = wsDetails.map(d => d.name);
-        event.workstreams = activeWsNames;
-        event.workstream = activeWsNames.join(', ');
-      }
-
-      if (event.noteId) {
-        const linkedNote = manifest.find(n => n.id === event.noteId);
-        if (linkedNote) {
-          linkedNote.group_tags = [...event.group_tags];
-          linkedNote.major_topic_tags = [...event.major_topic_tags];
-          linkedNote.topic_tags = [...event.topic_tags];
-          linkedNote.workstreams = event.workstreams ? [...event.workstreams] : [];
-          linkedNote.workstream = event.workstream || '';
-          if (typeof saveManifest === 'function') saveManifest();
-        }
-      }
-
-      if (type === 'call' || type === 'sync') {
-        // Propagate noteId to linked prep events
-        plannerEvents.forEach(e => {
-          if (e.type === 'prep' && e.prepForEventId === event.id) {
-            e.noteId = event.noteId || '';
-            e.linkedNoteIds = getPlannerEventLinkedNoteIds(event);
-            e.linkedTodoIds = normalizePlannerLinkedTodoIds(event.linkedTodoIds || []);
-          }
-        });
-      }
-
-      // Save/Update logic
-      const targetList = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents))
-        ? plannerEvents
-        : ((typeof window !== 'undefined' && Array.isArray(window.plannerEvents)) ? window.plannerEvents : []);
-
-      if (closeCreateProgress) {
-        closeCreateProgress.updateStage?.(t('planner.schedulingBloc') || 'Scheduling block and linked associations...', '', 50);
-        await new Promise(r => setTimeout(r, 16));
-      }
-
-      if (!isEdit) {
-        if (recurrenceRule) {
-          event.recurrenceRule = recurrenceRule;
-          event.recurrenceId = recurrenceId;
-        }
-        targetList.push(event);
-
-        if (window.AIChatController && AIChatController.activeSuggestionRoute) {
-          const { msgIdx, actIdx } = AIChatController.activeSuggestionRoute;
-          const msg = AIChatController.messages[msgIdx];
-          if (msg && msg.parsed && Array.isArray(msg.parsed.suggested_actions)) {
-            const action = msg.parsed.suggested_actions[actIdx];
-            if (action) {
-              action.accepted = true;
-              action.createdId = event.id;
-              AIChatController.saveCurrentConversation();
-              AIChatController.renderMessages();
-            }
-          }
-          AIChatController.activeSuggestionRoute = null;
-        }
-
-        if (prefill._proposalId) {
-          event.proposalId = prefill._proposalId;
-          await markPlannerProposalAccepted(prefill._proposalId);
-        }
-
-        const createPrepCheckbox = (type === 'call' || type === 'sync') && document.getElementById('pe-create-prep')?.checked;
-        if (createPrepCheckbox) {
-          const prepSlot = _findSmartPrepSlot(date, startTime, 30);
-          const prepEvent = {
-            id: 'evt-' + Date.now() + '-prep-' + Math.random().toString(36).slice(2, 6),
-            type: 'prep',
-            title: `Prep: ${event.title}`,
-            date: prepSlot.date,
-            startTime: prepSlot.startTime,
-            endTime: prepSlot.endTime,
-            prepForEventId: event.id,
-            recurrenceId: recurrenceId || '',
-            noteId: event.noteId || '',
-            linkedNoteIds: getPlannerEventLinkedNoteIds(event),
-            linkedTodoIds: normalizePlannerLinkedTodoIds(event.linkedTodoIds || []),
-            autoPlaced: true
-          };
-          targetList.push(prepEvent);
-        }
-      } else {
-        // Edit mode save
-        if (recurrenceRule) {
-          event.recurrenceRule = recurrenceRule;
-          event.recurrenceId = recurrenceId;
-        } else if (!parentEvent && event.recurrenceRule && !recEnabled) {
-          delete event.recurrenceRule;
-          delete event.recurrenceId;
-        }
-        if (isEdit && initialEventDate && initialEventDate !== date) {
-          recordPlannerSeriesMoveException(event, initialEventDate, date);
-        }
-        const idx = targetList.findIndex(e => e && e.id === event.id);
-        if (idx >= 0) targetList[idx] = event;
-        if (event.noteId) {
-          syncPlannerEventTagsToLinkedNote(event);
-        }
-      }
-
-      if (recurrenceRule && typeof precreateRecurringEventsForWeek === 'function') {
-        const getDaysFn = typeof getPlannerDaysToDisplay === 'function'
-          ? getPlannerDaysToDisplay
-          : (typeof window !== 'undefined' && typeof window.getPlannerDaysToDisplay === 'function' ? window.getPlannerDaysToDisplay : null);
-        const formatFn = typeof formatLocalDateValue === 'function'
-          ? formatLocalDateValue
-          : (typeof window !== 'undefined' && typeof window.formatLocalDateValue === 'function' ? window.formatLocalDateValue : (d => d.toISOString().slice(0, 10)));
-        const parseFn = typeof parseLocalDateValue === 'function'
-          ? parseLocalDateValue
-          : (typeof window !== 'undefined' && typeof window.parseLocalDateValue === 'function' ? window.parseLocalDateValue : (s => new Date(s)));
-
-        const displayedDays = (getDaysFn ? getDaysFn() : []).map(d => formatFn(d));
-        const horizonDays = new Set(displayedDays);
-        const baseDate = parseFn(event.date) || new Date();
-        for (let i = 0; i <= 60; i++) {
-          const d = new Date(baseDate);
-          d.setDate(baseDate.getDate() + i);
-          horizonDays.add(formatFn(d));
-        }
-        precreateRecurringEventsForWeek(Array.from(horizonDays), { skipSave: true });
-      }
-
-      if (typeof window !== 'undefined') window.plannerEvents = targetList;
-      if (typeof plannerEvents !== 'undefined') plannerEvents = targetList;
-
-      if (closeCreateProgress) {
-        closeCreateProgress.updateStage?.(t('planner.savingPlannerData') || 'Saving planner timeline to disk...', '', 75);
-        await new Promise(r => setTimeout(r, 16));
-      }
-
-      await savePlanner();
-
-      if (closeCreateProgress) {
-        closeCreateProgress.updateStage?.(t('planner.finalizingBloc') || 'Finalizing schedule and updating view...', '', 95);
-        await new Promise(r => setTimeout(r, 16));
-      }
-      if (isProposal || isDraft) {
-        const pId = event.proposalId || event._proposalId;
-        if (pId) {
-          if (typeof markPlannerProposalAccepted === 'function') {
-            await markPlannerProposalAccepted(pId);
-          }
-          if (typeof getPlannerProposals === 'function') {
-            const proposals = getPlannerProposals();
-            const draftIdx = proposals.findIndex(p => p.id === pId && (p.isDraft || p.source === 'Draft'));
-            if (draftIdx >= 0) {
-              proposals.splice(draftIdx, 1);
-              if (typeof setPlannerProposals === 'function') setPlannerProposals(proposals);
-              if (typeof persistPlannerProposals === 'function') await persistPlannerProposals();
-            }
-          }
-        }
-      }
-      if (typeof pruneUnusedAutoCreatedColleagues === 'function') {
-        pruneUnusedAutoCreatedColleagues();
-      }
-      if (typeof renderPlanner === 'function') renderPlanner();
-      if (typeof toast === 'function') {
-        toast(isProposal ? (t('planner.proposalAccepted') || 'Proposed event added to planner') : (isEdit ? t('planner.eventUpdated') : t('planner.eventPlanned')));
-      }
-      // Trigger overlap-removal dialog for full-day OOO events (after modal close)
-      if (type === 'ooo' && event.allDay) {
-        setTimeout(() => promptCancelOverlappingBlocs(event), 150);
-      }
-      return true;
-
-      } finally {
-        if (typeof closeCreateProgress === 'function') {
-          closeCreateProgress();
-        }
-      }
-    },
-    async () => {
-      // onCancel
-      const pId = event._proposalId || event.proposalId;
-      if (pId) {
-        const proposals = getPlannerProposals();
-        const draftIdx = proposals.findIndex(p => p.id === pId && (p.isDraft || p.source === 'Draft'));
-        if (draftIdx >= 0) {
-          proposals.splice(draftIdx, 1);
-          setPlannerProposals(proposals);
-          await persistPlannerProposals();
-          renderPlanner();
-          toast(t('planner.draftDiscarded') || 'Draft discarded');
-        }
-      }
-    },
-    async () => {
-      // onBackdropClick: save as draft if creating a new bloc (!isEdit || isDraft)
-      if (isEdit && !event._isDraft) return true;
-
-      const rawType = document.getElementById('pe-type')?.value || event.type || 'call';
-      const type = /^[a-z]+$/.test(rawType) ? rawType : 'call';
-      const rawDate = document.getElementById('pe-date')?.value || event.date || formatLocalDateValue(new Date());
-      const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : formatLocalDateValue(new Date());
-      const rawStartTime = document.getElementById('pe-start-time')?.value || event.startTime || '10:00';
-      const startTime = /^\d{2}:\d{2}$/.test(rawStartTime) ? rawStartTime : '10:00';
-      const rawEndTime = document.getElementById('pe-end-time')?.value || event.endTime || '10:30';
-      const endTime = /^\d{2}:\d{2}$/.test(rawEndTime) ? rawEndTime : '10:30';
-      const rawTitle = sanitizePlannerInputText(document.getElementById('pe-title')?.value || '');
-      const context = sanitizePlannerInputText(document.getElementById('pe-context')?.value || '');
-      const rawTodoId = document.getElementById('pe-todo-id')?.value || event.todoId || '';
-      const todoId = /^[a-zA-Z0-9_\-.]+$/.test(rawTodoId) ? rawTodoId : '';
-      const rawPrepId = document.getElementById('pe-call-id')?.value || event.prepForEventId || '';
-      const prepForEventId = /^[a-zA-Z0-9_\-.]+$/.test(rawPrepId) ? rawPrepId : '';
-      const rawNoteId = document.getElementById('pe-note-id')?.value || event.noteId || '';
-      const noteId = /^[a-zA-Z0-9_\-.]+$/.test(rawNoteId) ? rawNoteId : '';
-      const linkedNoteIds = Array.isArray(event.linkedNoteIds) ? [...event.linkedNoteIds] : [];
-      const selectedCollabIds = (typeof readCollaboratorMultiPicker === 'function')
-        ? readCollaboratorMultiPicker('pe-collaborators-list')
-        : (event.collaboratorIds || []);
-      const groupTags = (typeof readTagEditor === 'function') ? readTagEditor('pe-group-tags') : (event.group_tags || []);
-      const majorTags = (typeof readTagEditor === 'function') ? readTagEditor('pe-major-tags') : (event.major_topic_tags || []);
-      const topicTags = (typeof readTagEditor === 'function') ? readTagEditor('pe-topic-tags') : (event.topic_tags || []);
-
-      const defaultTitle = type === 'sync' ? (t('planner.sync') || 'Sync Up') : (type === 'call' ? (t('planner.call') || 'Call') : (type === 'prep' ? 'Prep' : (type === 'ooo' ? (t('planner.oooFullDayBanner') || 'Out of Office') : (t('planner.blockLabel') || 'Event'))));
-      const title = rawTitle || defaultTitle;
-      const draftId = event._proposalId || event.proposalId || ('draft-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6));
-      const dur = _calcDurationMins(startTime, endTime) || 30;
-
-      const draftProposal = {
-        id: draftId,
-        title: title,
-        date: date,
-        startTime: startTime,
-        endTime: endTime,
-        duration: dur,
-        type: type,
-        description: context,
-        context: context,
-        collaboratorIds: selectedCollabIds,
-        collaborators: (typeof getPlannerCollaboratorLabelsByIds === 'function')
-          ? getPlannerCollaboratorLabelsByIds(selectedCollabIds)
-          : selectedCollabIds,
-        todoId: todoId,
-        prepForEventId: prepForEventId,
-        noteId: noteId,
-        linkedNoteIds: linkedNoteIds,
-        group_tags: groupTags,
-        major_topic_tags: majorTags,
-        topic_tags: topicTags,
-        source: 'Draft',
-        isDraft: true,
-        status: 'pending'
-      };
-
-      const existingProposals = getPlannerProposals();
-      const existingIdx = existingProposals.findIndex(p => p.id === draftId);
-      if (existingIdx >= 0) {
-        existingProposals[existingIdx] = draftProposal;
-      } else {
-        existingProposals.push(draftProposal);
-      }
-      setPlannerProposals(existingProposals);
-      await persistPlannerProposals();
-      showPlannerProposals = true;
-      if (typeof window !== 'undefined') window.showPlannerProposals = true;
-      renderPlanner();
-      toast(t('planner.savedAsDraft') || 'Saved as draft in planner');
-      return true;
-    }
-  );
-
-  const typeSelect = document.getElementById('pe-type');
-  if (typeSelect && event.type) {
-    typeSelect.value = event.type;
-  }
-
-  // Trigger toggle fields initially
-  togglePlannerModalFields(event.type, !isEdit, false);
-
-  // Render collaborator chip picker
-  const listDiv = document.getElementById('pe-collaborators-list');
-  if (listDiv) {
-    const eventCollabIds = Array.from(new Set([
-      ...(Array.isArray(event.collaboratorIds) ? event.collaboratorIds : []),
-      ...(Array.isArray(event.collaborators)
-        ? event.collaborators.map(name => (typeof resolveColleagueId === 'function')
-          ? resolveColleagueId(name, { allowCreate: false, allowMe: false })
-          : String(name || '').trim())
-        : [])
-    ].filter(Boolean)));
-
-    if (typeof populateCollaboratorMultiPicker === 'function') {
-      populateCollaboratorMultiPicker('pe-collaborators-list', eventCollabIds, {
-        includeMe: false,
-        allowEmpty: true,
-        createOnType: true,
-        placeholder: t('planner.addNewNamePlaceholder') || 'Add new name...',
-        title: t('planner.peopleInputTitle') || t('common.typeOrClickSuggestion') || 'Type or click a suggestion'
-      });
-    } else {
-      listDiv.innerHTML = eventCollabIds.map(id => `
-        <span class="tag-pill tag topic-tag" data-colleague-id="${escA(id)}">${escH(id)}</span>
-      `).join('');
-    }
-  }
-
-  const modalEl = document.getElementById('planner-dynamic-modal');
-  if (modalEl) {
-    modalEl.setAttribute('data-event-id', event.id);
-    modalEl.setAttribute('data-is-creation', (!isEdit).toString());
-
-    const segCtrl = modalEl.querySelector('.pe-type-segmented-control');
-    if (segCtrl) {
-      segCtrl.addEventListener('click', (e) => {
-        const btn = e.target.closest('.pe-type-segment-btn');
-        if (btn) {
-          const segType = btn.getAttribute('data-type');
-          if (segType && typeof _selectPlannerSegmentType === 'function') {
-            _selectPlannerSegmentType(segType);
-          }
-        }
-      });
-    }
-
-    if (isEdit && !isProposal && event.id) {
-      const actionsEl = modalEl.querySelector('.modal-actions');
-      if (actionsEl && !actionsEl.querySelector('.pe-modal-delete-btn')) {
-        const deleteBtn = document.createElement('button');
-        deleteBtn.type = 'button';
-        deleteBtn.className = 'btn btn-danger-subtle pe-modal-delete-btn';
-        deleteBtn.innerHTML = `${_renderPlannerSvgIcon('trash', 14)} <span>${escH(t('planner.deleteBlock') || 'Delete')}</span>`;
-        deleteBtn.title = t('planner.quickDelete') || 'Delete';
-        deleteBtn.onclick = async () => {
-          const confirmMsg = t('planner.deleteEventNamed', { title: event.title || 'Event' }) ||
-            `Delete "${event.title || 'Event'}"?`;
-          const confirmed = await showConfirmDialog(confirmMsg, {
-            title: t('planner.deleteBlock') || 'Delete Block',
-            confirmLabel: t('planner.deleteBlock') || 'Delete',
-            isDanger: true
-          });
-          if (!confirmed) return;
-          modalEl.remove();
-          if (typeof deletePlannerEventWithDissolve === 'function') {
-            deletePlannerEventWithDissolve(event.id);
-          }
-        };
-        actionsEl.insertBefore(deleteBtn, actionsEl.firstChild);
-      }
-    }
-  }
-
-  if (!isEdit) {
-    syncPlannerModalCreationPreview();
-    const titleInput = document.getElementById('pe-title');
-    const typeSelect = document.getElementById('pe-type');
-    const oooAllDayCheck = document.getElementById('pe-ooo-allday');
-    if (titleInput) titleInput.addEventListener('input', syncPlannerModalCreationPreview);
-    if (typeSelect) typeSelect.addEventListener('change', () => setTimeout(syncPlannerModalCreationPreview, 0));
-    if (oooAllDayCheck) oooAllDayCheck.addEventListener('change', syncPlannerModalCreationPreview);
   }
 
   let initialGroupTags = event.group_tags && event.group_tags.length
@@ -6101,91 +3320,711 @@ function openPlanEventModal(prefill = {}) {
   if (event.todoId && (!initialGroupTags.length || !initialMajorTags.length || !initialTopicTags.length)) {
     const linkedTodo = (todosManifest || []).find(t => String(t.id) === String(event.todoId));
     if (linkedTodo) {
-      if (!initialMajorTags.length && linkedTodo.workstream) {
-        initialMajorTags = [linkedTodo.workstream];
-      }
-      if (!initialMajorTags.length && linkedTodo.major_topic) {
-        initialMajorTags = [linkedTodo.major_topic];
-      }
-      if (!initialMajorTags.length && Array.isArray(linkedTodo.major_topic_tags)) {
-        initialMajorTags = [...linkedTodo.major_topic_tags];
-      }
-      if (!initialGroupTags.length && Array.isArray(linkedTodo.group_tags)) {
-        initialGroupTags = [...linkedTodo.group_tags];
-      }
-      if (!initialTopicTags.length && Array.isArray(linkedTodo.topic_tags)) {
-        initialTopicTags = [...linkedTodo.topic_tags];
-      }
+      if (!initialMajorTags.length && linkedTodo.workstream) initialMajorTags = [linkedTodo.workstream];
+      if (!initialMajorTags.length && linkedTodo.major_topic) initialMajorTags = [linkedTodo.major_topic];
+      if (!initialMajorTags.length && Array.isArray(linkedTodo.major_topic_tags)) initialMajorTags = [...linkedTodo.major_topic_tags];
+      if (!initialGroupTags.length && Array.isArray(linkedTodo.group_tags)) initialGroupTags = [...linkedTodo.group_tags];
+      if (!initialTopicTags.length && Array.isArray(linkedTodo.topic_tags)) initialTopicTags = [...linkedTodo.topic_tags];
     }
   }
-  populateTagEditor('pe-group-tags', initialGroupTags, 'group');
-  populateTagEditor('pe-major-tags', initialMajorTags, 'major');
-  populateTagEditor('pe-topic-tags', initialTopicTags, 'topic');
-  populatePlannerEventWorkstreamEditor(event);
 
-  ['pe-group-tags', 'pe-major-tags', 'pe-topic-tags'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.addEventListener('tagchange', () => {
-        populatePlannerEventWorkstreamEditor(event);
-      });
+  const initialCollabIds = Array.from(new Set([
+    ...(Array.isArray(event.collaboratorIds) ? event.collaboratorIds : []),
+    ...(Array.isArray(event.collaborators)
+      ? event.collaborators.map(name => (typeof resolveColleagueId === 'function')
+        ? resolveColleagueId(name, { allowCreate: false, allowMe: false })
+        : String(name || '').trim())
+      : [])
+  ].filter(Boolean)));
+
+  const currentEventId = String(event.id || '').trim();
+  const linkedNoteMap = new Map();
+  (plannerEvents || []).forEach(pe => {
+    if (pe && String(pe.id || '').trim() !== currentEventId && pe.noteId) {
+      linkedNoteMap.set(String(pe.noteId).trim(), pe);
     }
   });
 
-  // Set up listeners for time suggestions recalculation & creation preview sync
-  const dateEl = document.getElementById('pe-date');
-  const startEl = document.getElementById('pe-start-time');
-  const durEl = document.getElementById('pe-duration');
-  const endEl = document.getElementById('pe-end-time');
-  if (dateEl) {
-    dateEl.addEventListener('change', _plannerUpdateSuggestions);
-    if (!isEdit) dateEl.addEventListener('change', syncPlannerModalCreationPreview);
-  }
-  if (startEl) {
-    startEl.addEventListener('input', _plannerUpdateSuggestions);
-    if (!isEdit) startEl.addEventListener('input', syncPlannerModalCreationPreview);
-  }
-  if (durEl) {
-    durEl.addEventListener('change', _plannerUpdateSuggestions);
-    if (!isEdit) durEl.addEventListener('change', () => setTimeout(syncPlannerModalCreationPreview, 0));
-  }
-  if (endEl) {
-    endEl.addEventListener('input', _plannerUpdateSuggestions);
-    if (!isEdit) endEl.addEventListener('input', syncPlannerModalCreationPreview);
-  }
+  const noteOptions = (manifest || []).filter(Boolean).map(n => {
+    const owner = linkedNoteMap.get(String(n.id || '').trim());
+    return {
+      id: n.id,
+      title: n.title || 'Untitled',
+      date: n.date || '',
+      path: n.path || '',
+      ownerEventId: owner ? String(owner.id || '') : undefined,
+      ownerEventTitle: owner ? (owner.title || `${t('planner.blockLabel') || 'Block'} ${owner.id || ''}`) : undefined,
+      ownerEventDate: owner ? (owner.date || '') : undefined,
+      groupTags: Array.isArray(n.group_tags) ? [...n.group_tags] : [],
+      majorTags: Array.isArray(n.major_topic_tags) ? [...n.major_topic_tags] : [],
+      topicTags: Array.isArray(n.topic_tags) ? [...n.topic_tags] : []
+    };
+  });
 
-  // Initialize custom todo selector if todo
-  if (event.type === 'todo') {
-    window.populatePlannerTodoSelector(event.todoId);
-  }
+  const mapTodoOption = (todo) => {
+    const isDone = todo.priority === 'Done';
+    const isWip = typeof isTodoWip === 'function' ? isTodoWip(todo) : (todo.status === 'WIP' || todo.priority === 'WIP');
+    return {
+      id: String(todo.id),
+      title: (typeof getCleanTaskTitle === 'function' ? getCleanTaskTitle(todo) : todo.title) || String(todo.id),
+      priority: todo.priority || 'Medium',
+      originalPriority: todo.originalPriority,
+      quadrant: typeof getTodoQuadrant === 'function' ? getTodoQuadrant(todo) : 'Q2',
+      isHighPriority: Boolean(todo.isHighPriority),
+      isDone,
+      isWip,
+      groupTags: Array.isArray(todo.group_tags) ? [...todo.group_tags] : [],
+      majorTags: todo.workstream ? [todo.workstream] : (todo.major_topic ? [todo.major_topic] : (Array.isArray(todo.major_topic_tags) ? [...todo.major_topic_tags] : [])),
+      topicTags: Array.isArray(todo.topic_tags) ? [...todo.topic_tags] : []
+    };
+  };
 
-  // Initialize custom note selector
-  const noteComboInput = document.getElementById('pe-note-combobox');
-  if (noteComboInput) {
-    noteComboInput.dataset.mode = event.noteId ? 'selected' : 'dummy';
-  }
-  window.populatePlannerNoteSelector(event.noteId || '');
-  window.populatePlannerLinkedNotesSelector(event.noteId, initialLinkedNoteIds, '');
-  window.populatePlannerLinkedTodosSelector(initialLinkedTodoIds, '');
-  if (typeof window.updatePlannerLinkedTodosToggleLabel === 'function') {
-    window.updatePlannerLinkedTodosToggleLabel(event.type);
-  }
-  if (typeof window.refreshPlannerPrepSessionsSection === 'function') {
-    window.refreshPlannerPrepSessionsSection();
-  }
+  const userTodos = (todosManifest || []).filter(todo => todo && todo.id && (typeof isUserTask !== 'function' || isUserTask(todo)));
+  const allTodoOptions = userTodos.map(mapTodoOption);
+  const openTodoOptions = userTodos.filter(todo => todo.priority !== 'Done').map(mapTodoOption);
 
-  updateTagsReadonlyState(!!event.noteId);
+  const callOptions = (plannerEvents || [])
+    .filter(e => e && e.type === 'call')
+    .map(c => ({ id: c.id, title: c.title || 'Call', date: c.date || '', startTime: c.startTime || '', endTime: c.endTime || '' }));
 
-  // Initial calculation of suggestions
-  _plannerUpdateSuggestions();
+  const buildPrepSessionsList = (evtId) => (plannerEvents || [])
+    .filter(pe => pe && pe.type === 'prep' && pe.prepForEventId === evtId)
+    .sort((a, b) => `${a.date || ''} ${a.startTime || ''}`.localeCompare(`${b.date || ''} ${b.startTime || ''}`))
+    .map(p => ({ id: p.id, title: p.title || 'Prep', date: p.date || '', startTime: p.startTime || '', endTime: p.endTime || '' }));
 
-  if (typeof updateRecurrenceButtonLabel === 'function') {
-    updateRecurrenceButtonLabel();
-  }
+  const todoOverlay = typeof document !== 'undefined' ? document.getElementById('todo-edit-overlay') : null;
+  const drOverlay = typeof document !== 'undefined' ? document.getElementById('daily-review-overlay') : null;
+  let modalZIndex = 2100;
+  if (todoOverlay && todoOverlay.style.display !== 'none') modalZIndex = 3000;
+  else if (drOverlay && drOverlay.style.display !== 'none') modalZIndex = 10000;
 
-  if (modalEl && typeof rememberDialogFormState === 'function') {
-    rememberDialogFormState(modalEl);
-  }
+  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
+  if (!dialogsBridge || typeof dialogsBridge.openEventModal !== 'function') return;
+
+  dialogsBridge.openEventModal({
+    eventId: event.id,
+    isEdit,
+    isDraft,
+    isProposal,
+    proposalSource: prefill._proposalSource || (typeof t === 'function' ? t('planner.proposedByAgent') : 'Agent'),
+    recurrenceId: event.recurrenceId || undefined,
+    hasRecurrenceParent: Boolean(parentEvent),
+    zIndex: modalZIndex,
+    defaultDuration: defDur,
+    defaultUntil: defaultUntilStr,
+    initialValues: {
+      eventId: event.id,
+      type: event.type,
+      title: event.title || '',
+      date: event.date || '',
+      startTime: event.startTime || '10:00',
+      endTime: event.endTime || '10:30',
+      allDay: Boolean(event.allDay),
+      endDate: event.endDate || event.date || '',
+      createPrep: false,
+      context: event.context || '',
+      prepForEventId: event.prepForEventId || '',
+      todoId: event.todoId || '',
+      noteId: event.noteId || '',
+      linkedNoteIds: initialLinkedNoteIds,
+      linkedTodoIds: initialLinkedTodoIds,
+      recurrence: {
+        enabled: Boolean(recRule),
+        interval: recRule ? (recRule.interval || 1) : 1,
+        unit: recRule ? (recRule.unit || 'week') : 'week',
+        workdaysOnly: recRule ? Boolean(recRule.workdaysOnly) : false,
+        weekdays: (recRule && Array.isArray(recRule.weekdays) && recRule.weekdays.length) ? [...recRule.weekdays] : [evDate.getDay()],
+        monthlyType: recRule ? (recRule.monthlyType || 'day_of_month') : 'day_of_month',
+        monthlyDay: recRule ? (recRule.monthlyDay || evDate.getDate()) : evDate.getDate(),
+        monthlyWorkdayNth: recRule && recRule.monthlyNth !== undefined ? Number(recRule.monthlyNth) : 1,
+        monthlyWeekdayNth: recRule && recRule.monthlyNth !== undefined ? Number(recRule.monthlyNth) : 1,
+        monthlyWeekday: recRule && recRule.monthlyWeekday !== undefined ? Number(recRule.monthlyWeekday) : evDate.getDay(),
+        until: (recRule && recRule.until) ? recRule.until : defaultUntilStr,
+        noEnd: recRule ? !recRule.until : false
+      },
+      collaboratorIds: initialCollabIds,
+      groupTags: initialGroupTags,
+      majorTags: initialMajorTags,
+      topicTags: initialTopicTags
+    },
+    callOptions,
+    noteOptions,
+    openTodoOptions,
+    allTodoOptions,
+    prepSessions: isEdit ? buildPrepSessionsList(event.id) : [],
+    onGetSuggestions: (dateVal, startVal, durationMins, evtId) => {
+      if (!dateVal || !startVal) return [];
+      const startMins = timeToMinutes(startVal);
+      const workEndMins = timeToMinutes(workEndTime || '18:30');
+      if (isNaN(startMins) || isNaN(workEndMins)) return [];
+      const dayEvents = (plannerEvents || []).filter(e => e && e.date === dateVal && e.id !== evtId);
+      const slots = [];
+      for (let currentMins = startMins + 15; currentMins + durationMins <= workEndMins && slots.length < 8; currentMins += 15) {
+        const slotStart = currentMins;
+        const slotEnd = currentMins + durationMins;
+        const hasOverlap = dayEvents.some(ev => {
+          const evStart = timeToMinutes(ev.startTime);
+          const evEnd = timeToMinutes(ev.endTime);
+          return slotStart < evEnd && slotEnd > evStart;
+        });
+        slots.push({ time: minutesToTime(slotStart), booked: hasOverlap });
+      }
+      return slots;
+    },
+    onOpenSeries: (recurrenceId, evtId) => {
+      if (typeof openPlannerSeriesModal === 'function') openPlannerSeriesModal(recurrenceId, evtId);
+    },
+    onConfirmNoteTransfer: async (noteOpt) => {
+      const msg = t('planner.noteAlreadyLinkedToOtherMeeting', {
+        noteTitle: noteOpt.title || 'Untitled',
+        blockTitle: noteOpt.ownerEventTitle || '',
+        date: noteOpt.ownerEventDate || ''
+      }) || `The note "${noteOpt.title || 'Untitled'}" is already linked as primary note to "${noteOpt.ownerEventTitle || ''}". Unlink it from that block and use it here?`;
+      const confirmed = await showConfirmDialog(msg, {
+        confirmLabel: t('planner.unlinkFromOtherMeeting') || 'Unlink from other meeting'
+      });
+      if (confirmed) {
+        pendingPrimaryNoteTransferByNoteId.set(String(noteOpt.id).trim(), String(noteOpt.ownerEventId || '').trim());
+      }
+      return Boolean(confirmed);
+    },
+    onConfirmCreateNoteNow: () => showConfirmDialog(t('planner.confirmCreateNoteNow') || 'Do you really want to create the note now?'),
+    onOpenNoteOverlay: (notePath) => {
+      if (notePath && typeof openNoteOverlay === 'function') openNoteOverlay(notePath);
+    },
+    onOpenTodoOverlay: (todoId) => {
+      if (todoId && typeof openTodoOverlay === 'function') openTodoOverlay(todoId);
+    },
+    onSyncNoteTagsToWidgets: (noteOpt) => {
+      if (typeof populateTagEditor === 'function') {
+        populateTagEditor('pe-group-tags', noteOpt.groupTags || [], 'group');
+        populateTagEditor('pe-major-tags', noteOpt.majorTags || [], 'major');
+        populateTagEditor('pe-topic-tags', noteOpt.topicTags || [], 'topic');
+      }
+      if (typeof populatePlannerEventWorkstreamEditor === 'function') {
+        populatePlannerEventWorkstreamEditor(event);
+      }
+    },
+    onSyncTodoTagsToWidgets: (todoOpt) => {
+      const currentGroups = typeof readTagEditor === 'function' ? (readTagEditor('pe-group-tags') || []) : [];
+      const currentMajors = typeof readTagEditor === 'function' ? (readTagEditor('pe-major-tags') || []) : [];
+      const currentTopics = typeof readTagEditor === 'function' ? (readTagEditor('pe-topic-tags') || []) : [];
+      if (!currentGroups.length && !currentMajors.length && !currentTopics.length && typeof populateTagEditor === 'function') {
+        if (todoOpt.groupTags?.length) populateTagEditor('pe-group-tags', todoOpt.groupTags, 'group');
+        if (todoOpt.majorTags?.length) populateTagEditor('pe-major-tags', todoOpt.majorTags, 'major');
+        if (todoOpt.topicTags?.length) populateTagEditor('pe-topic-tags', todoOpt.topicTags, 'topic');
+      }
+    },
+    onOpenOrCreateNote: async (noteId, values) => {
+      if (values.type === 'ooo') { toast(t('planner.oooNoNotes')); return; }
+      if (values.type === 'custom' || values.type === 'personal') { toast(t('planner.customNoNotes')); return; }
+      if (noteId) {
+        const existing = manifest.find(n => String(n?.id || '').trim() === noteId);
+        if (existing?.path) {
+          if (typeof syncTagsBetweenBlocAndNote === 'function') {
+            syncTagsBetweenBlocAndNote(event, existing).catch(() => {});
+          }
+          openNoteOverlay(existing.path, null, null, false, null, { collapseMetadata: true, fromBloc: true, sourceEvent: event });
+        }
+        return;
+      }
+      try {
+        const newNoteId = generateNoteId();
+        const notePath = getCanonicalNotePath(newNoteId);
+        const noteDate = values.date || event.date || formatLocalDateValue(new Date());
+        const noteTitle = (values.title || event.title || '').trim() || 'Untitled Session';
+        const groupTags = typeof readTagEditor === 'function' ? (readTagEditor('pe-group-tags') || []) : values.groupTags;
+        const majorTags = typeof readTagEditor === 'function' ? (readTagEditor('pe-major-tags') || []) : values.majorTags;
+        const topicTags = typeof readTagEditor === 'function' ? (readTagEditor('pe-topic-tags') || []) : values.topicTags;
+        const workingLang = typeof getWorkingLanguage === 'function' ? getWorkingLanguage() : (typeof getNoteLanguage === 'function' ? getNoteLanguage() : 'en');
+        const effectiveTemplateId = (values.type === 'sync' ? 'meeting_1on1' : (event.noteTemplateId || null));
+        let mainHTML = '';
+        if (effectiveTemplateId && typeof NoteTemplateManager !== 'undefined' && typeof NoteTemplateManager.getTemplateHTML === 'function') {
+          mainHTML = NoteTemplateManager.getTemplateHTML(effectiveTemplateId, workingLang, { context: values.context });
+        }
+        if (!mainHTML) {
+          const markdown = await generateEventNoteMarkdown(event, values.type, { lang: workingLang, context: values.context });
+          mainHTML = mdToPreviewHTML(markdown);
+        }
+        const note = { id: newNoteId, path: notePath, title: noteTitle, date: noteDate, group_tags: groupTags, major_topic_tags: majorTags, topic_tags: topicTags, extra_tags: [], mainHTML };
+        const fullHTML = buildNewNoteHTML(note);
+        if (StorageAPI?._noteCache) StorageAPI._noteCache.set(notePath, fullHTML);
+        if (window.AppBridge?.isElectron && typeof StorageAPI?._persistNoteTier1 === 'function') {
+          await StorageAPI._persistNoteTier1(newNoteId, notePath, fullHTML, note);
+        }
+        upsertManifest(note);
+        event.noteId = newNoteId;
+        event.group_tags = [...groupTags];
+        event.major_topic_tags = [...majorTags];
+        event.topic_tags = [...topicTags];
+        event.tags = [...new Set([...groupTags, ...majorTags, ...topicTags])];
+        event.linkedNoteIds = normalizePlannerLinkedNoteIds([newNoteId, ...(event.linkedNoteIds || [])], newNoteId);
+        const liveEv = (isEdit && Array.isArray(plannerEvents)) ? plannerEvents.find(e => e && e.id === event.id) : null;
+        if (liveEv && liveEv !== event) Object.assign(liveEv, { noteId: event.noteId, group_tags: event.group_tags, major_topic_tags: event.major_topic_tags, topic_tags: event.topic_tags, tags: event.tags, linkedNoteIds: event.linkedNoteIds });
+        if (liveEv) { renderPlanner(); if (typeof renderPlannerInspector === 'function') renderPlannerInspector(); }
+        renderFilterChips();
+        void Promise.all([
+          StorageAPI.writeNoteContent(notePath, fullHTML),
+          saveManifest({ force: true }),
+          rebuildIndexHTML(),
+          liveEv ? savePlanner() : Promise.resolve()
+        ]).catch(err => toast(t('planner.createNoteFailed', { message: err.message }), true));
+        if (typeof openNoteOverlay === 'function') {
+          openNoteOverlay(notePath, null, null, false, null, { collapseMetadata: true, fromBloc: true, sourceEvent: event });
+        }
+        return { id: newNoteId, title: noteTitle, date: noteDate, path: notePath, groupTags, majorTags, topicTags };
+      } catch (err) {
+        toast(t('planner.createNoteFailed', { message: err.message }), true);
+      }
+    },
+    onCreatePrepSession: (evtId) => {
+      if (typeof schedulePrepBeforeCall === 'function') schedulePrepBeforeCall(evtId);
+      return buildPrepSessionsList(evtId);
+    },
+    onRemovePrepSession: async (evtId) => {
+      if (typeof deleteLinkedPrepSession === 'function') await deleteLinkedPrepSession(evtId);
+      return buildPrepSessionsList(evtId);
+    },
+    onMountTagWidgets: (overlayEl, initVals) => {
+      if (typeof populateCollaboratorMultiPicker === 'function') {
+        populateCollaboratorMultiPicker('pe-collaborators-list', initVals.collaboratorIds || [], {
+          includeMe: false,
+          allowEmpty: true,
+          createOnType: true,
+          placeholder: t('planner.addNewNamePlaceholder') || 'Add new name...',
+          title: t('planner.peopleInputTitle') || t('common.typeOrClickSuggestion') || 'Type or click a suggestion'
+        });
+      }
+      if (typeof populateTagEditor === 'function') {
+        populateTagEditor('pe-group-tags', initVals.groupTags || [], 'group');
+        populateTagEditor('pe-major-tags', initVals.majorTags || [], 'major');
+        populateTagEditor('pe-topic-tags', initVals.topicTags || [], 'topic');
+      }
+      if (typeof populatePlannerEventWorkstreamEditor === 'function') {
+        populatePlannerEventWorkstreamEditor(event);
+      }
+      const handlers = [];
+      ['pe-group-tags', 'pe-major-tags', 'pe-topic-tags'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          const fn = () => {
+            if (typeof populatePlannerEventWorkstreamEditor === 'function') populatePlannerEventWorkstreamEditor(event);
+          };
+          el.addEventListener('tagchange', fn);
+          handlers.push([el, fn]);
+        }
+      });
+      if (overlayEl && typeof rememberDialogFormState === 'function') {
+        rememberDialogFormState(overlayEl);
+      }
+      return () => {
+        handlers.forEach(([el, fn]) => el.removeEventListener('tagchange', fn));
+      };
+    },
+    onChangePreview: () => {
+      if (!isEdit && typeof syncPlannerModalCreationPreview === 'function') {
+        syncPlannerModalCreationPreview();
+      }
+    },
+    onSave: async (values) => {
+      const rawType = values.type || '';
+      const type = ['call', 'sync', 'prep', 'work', 'todo', 'personal', 'ooo', 'custom'].includes(rawType) ? rawType : 'custom';
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(values.date || '') ? values.date : '';
+      const startTime = /^\d{1,2}:\d{2}$/.test(values.startTime || '') ? values.startTime : '';
+      const endTime = /^\d{1,2}:\d{2}$/.test(values.endTime || '') ? values.endTime : '';
+      const isAllDay = type === 'ooo' && Boolean(values.allDay);
+
+      if (isAllDay) {
+        if (!date) throw new Error('Please fill in Date.');
+      } else {
+        if (!date || !startTime || !endTime) throw new Error('Please fill in Date, Start Time and End Time.');
+        if (timeToMinutes(endTime) <= timeToMinutes(startTime)) throw new Error('End Time must be after Start Time.');
+      }
+
+      const closeCreateProgress = !isEdit ? showPlannerBlocCreationProgress() : null;
+      try {
+        if (closeCreateProgress) {
+          closeCreateProgress.updateStage?.(t('planner.validatingBloc') || 'Validating schedule details...', '', 20);
+          await new Promise(r => setTimeout(r, 16));
+        }
+
+        event.type = type;
+        event.date = date;
+        if (isAllDay) {
+          delete event.startTime;
+          delete event.endTime;
+        } else {
+          event.startTime = startTime;
+          event.endTime = endTime;
+        }
+
+        let recurrenceRule = null;
+        let recurrenceId = event.recurrenceId || '';
+        const rec = values.recurrence;
+        if (rec?.enabled && (!parentEvent || event.id === parentEvent.id)) {
+          const intervalVal = rec.interval || 1;
+          const unitVal = rec.unit || 'week';
+          const untilVal = rec.noEnd ? null : (rec.until || null);
+          recurrenceRule = { interval: intervalVal, unit: unitVal, until: untilVal };
+          if (unitVal === 'day' && rec.workdaysOnly) recurrenceRule.workdaysOnly = true;
+          if (unitVal === 'week') {
+            const evD = parseLocalDateValue(date);
+            const defaultDay = evD ? evD.getDay() : 1;
+            if ((rec.weekdays || []).length > 1 || ((rec.weekdays || []).length === 1 && rec.weekdays[0] !== defaultDay)) {
+              recurrenceRule.weekdays = [...rec.weekdays];
+            }
+          }
+          if (unitVal === 'month') {
+            if (rec.monthlyType !== 'day_of_month') recurrenceRule.monthlyType = rec.monthlyType;
+            if (rec.monthlyType === 'day_of_month') {
+              const evD = parseLocalDateValue(date);
+              const defaultDom = evD ? evD.getDate() : 1;
+              if (rec.monthlyDay !== defaultDom) recurrenceRule.monthlyDay = rec.monthlyDay;
+            } else if (rec.monthlyType === 'nth_workday') {
+              recurrenceRule.monthlyNth = rec.monthlyWorkdayNth;
+            } else if (rec.monthlyType === 'nth_weekday') {
+              recurrenceRule.monthlyNth = rec.monthlyWeekdayNth;
+              recurrenceRule.monthlyWeekday = rec.monthlyWeekday;
+            }
+          }
+          if (!recurrenceId) recurrenceId = 'rec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+        }
+
+        const selectedCollabIds = (typeof readCollaboratorMultiPicker === 'function')
+          ? readCollaboratorMultiPicker('pe-collaborators-list')
+          : (values.collaboratorIds || []);
+        const normalizedCollabIds = (typeof normalizePlannerCollaboratorIds === 'function')
+          ? normalizePlannerCollaboratorIds(selectedCollabIds, { allowCreate: true })
+          : Array.from(new Set(selectedCollabIds.map(v => String(v || '').trim()).filter(Boolean)));
+        event.collaboratorIds = normalizedCollabIds;
+        event.collaborators = (typeof getPlannerCollaboratorLabelsByIds === 'function')
+          ? getPlannerCollaboratorLabelsByIds(normalizedCollabIds)
+          : normalizedCollabIds.map(id => (typeof getColleagueLabelById === 'function' ? getColleagueLabelById(id, id) : id));
+
+        const rawTitle = sanitizePlannerInputText(values.title || '');
+        const rawContext = sanitizePlannerInputText(values.context || '');
+        event.context = rawContext;
+
+        if (type === 'call' || type === 'sync') {
+          event.title = rawTitle || (type === 'sync' ? (t('planner.sync') || 'Sync Up') : 'Call');
+          event.todoId = '';
+          event.prepForEventId = '';
+        } else if (type === 'prep') {
+          const callId = /^[a-zA-Z0-9_\-.]+$/.test(values.prepForEventId || '') ? values.prepForEventId : '';
+          if (!callId) throw new Error('Please select a linked Call.');
+          event.prepForEventId = callId;
+          const linkedCall = plannerEvents.find(c => c.id === callId);
+          event.title = `Prep: ${String(linkedCall?.title || 'Prep').replace(/^Prep:\s*/i, '')}`;
+          event.todoId = '';
+          event.noteId = linkedCall?.noteId || '';
+          event.linkedNoteIds = getPlannerEventLinkedNoteIds(linkedCall);
+        } else if (type === 'todo') {
+          const todoId = /^[a-zA-Z0-9_\-.]+$/.test(values.todoId || '') ? values.todoId : '';
+          event.todoId = todoId;
+          if (rawTitle) {
+            event.title = rawTitle;
+          } else if (todoId) {
+            const matchingTodo = (Array.isArray(todosManifest) ? todosManifest : []).find(td => String(td.id) === String(todoId));
+            event.title = matchingTodo ? (typeof getCleanTaskTitle === 'function' ? getCleanTaskTitle(matchingTodo) : (matchingTodo.title || 'Todo Work')) : (t('planner.todoWork') || 'Todo Work');
+          } else {
+            event.title = t('planner.todoWork') || 'Todo Work';
+          }
+          event.prepForEventId = '';
+        } else if (type === 'ooo') {
+          event.title = rawTitle || 'Out of Office';
+          event.todoId = '';
+          event.prepForEventId = '';
+          event.allDay = isAllDay;
+          if (isAllDay) {
+            const endDateVal = /^\d{4}-\d{2}-\d{2}$/.test(values.endDate || '') ? values.endDate : '';
+            event.endDate = (endDateVal && endDateVal >= event.date) ? endDateVal : event.date;
+          } else {
+            delete event.endDate;
+          }
+        } else if (type === 'work') {
+          event.title = rawTitle || 'Work Session';
+          event.todoId = '';
+          event.prepForEventId = '';
+        } else {
+          event.title = rawTitle || 'Event';
+          event.todoId = '';
+          event.prepForEventId = '';
+        }
+
+        if (type !== 'prep') {
+          const rawNoteId = (type !== 'ooo' && type !== 'custom' && type !== 'personal') ? (values.noteId || '') : '';
+          event.noteId = /^[a-zA-Z0-9_\-.]+$/.test(rawNoteId) ? rawNoteId : '';
+        }
+
+        const supportsLinkedNotes = (type !== 'ooo' && type !== 'custom' && type !== 'personal' && type !== 'prep');
+        const linkedIdsRaw = (type === 'prep') ? (event.linkedNoteIds || []) : (values.linkedNoteIds || []);
+        event.linkedNoteIds = supportsLinkedNotes
+          ? normalizePlannerLinkedNoteIds([event.noteId, ...linkedIdsRaw], event.noteId || '')
+          : [];
+        event.linkedTodoIds = (type === 'call' || type === 'sync' || type === 'prep')
+          ? normalizePlannerLinkedTodoIds(values.linkedTodoIds || [])
+          : [];
+
+        if (pendingPrimaryNoteTransferByNoteId.size > 0) {
+          pendingPrimaryNoteTransferByNoteId.forEach((ownerEventId, transferredNoteId) => {
+            const owner = (plannerEvents || []).find(pe => String(pe?.id || '').trim() === String(ownerEventId || '').trim());
+            if (!owner || String(owner.noteId || '').trim() !== String(transferredNoteId || '').trim()) return;
+            owner.noteId = '';
+            owner.linkedNoteIds = normalizePlannerLinkedNoteIds(owner.linkedNoteIds || []).filter(id => id !== transferredNoteId);
+            if (owner.type === 'call' || owner.type === 'sync') {
+              plannerEvents.forEach(pe => {
+                if (pe.type === 'prep' && pe.prepForEventId === owner.id) {
+                  pe.noteId = '';
+                  pe.linkedNoteIds = normalizePlannerLinkedNoteIds(pe.linkedNoteIds || []).filter(id => id !== transferredNoteId);
+                }
+              });
+            }
+          });
+        }
+
+        event.group_tags = (typeof readTagEditor === 'function' ? readTagEditor('pe-group-tags') : values.groupTags) || [];
+        event.major_topic_tags = (typeof readTagEditor === 'function' ? readTagEditor('pe-major-tags') : values.majorTags) || [];
+        event.topic_tags = (typeof readTagEditor === 'function' ? readTagEditor('pe-topic-tags') : values.topicTags) || [];
+        event.tags = [...new Set([...event.group_tags, ...event.major_topic_tags, ...event.topic_tags])];
+
+        if (typeof detectWorkstreamDetailsForNote === 'function') {
+          const wsDetails = detectWorkstreamDetailsForNote(event, {
+            group_tags: event.group_tags,
+            major_topic_tags: event.major_topic_tags,
+            topic_tags: event.topic_tags
+          });
+          const activeWsNames = wsDetails.map(d => d.name);
+          event.workstreams = activeWsNames;
+          event.workstream = activeWsNames.join(', ');
+        }
+
+        if (event.noteId) {
+          const linkedNote = manifest.find(n => n.id === event.noteId);
+          if (linkedNote) {
+            linkedNote.group_tags = [...event.group_tags];
+            linkedNote.major_topic_tags = [...event.major_topic_tags];
+            linkedNote.topic_tags = [...event.topic_tags];
+            linkedNote.workstreams = event.workstreams ? [...event.workstreams] : [];
+            linkedNote.workstream = event.workstream || '';
+            if (typeof saveManifest === 'function') saveManifest();
+          }
+        }
+
+        if (type === 'call' || type === 'sync') {
+          plannerEvents.forEach(e => {
+            if (e.type === 'prep' && e.prepForEventId === event.id) {
+              e.noteId = event.noteId || '';
+              e.linkedNoteIds = getPlannerEventLinkedNoteIds(event);
+              e.linkedTodoIds = normalizePlannerLinkedTodoIds(event.linkedTodoIds || []);
+            }
+          });
+        }
+
+        const targetList = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents))
+          ? plannerEvents
+          : ((typeof window !== 'undefined' && Array.isArray(window.plannerEvents)) ? window.plannerEvents : []);
+
+        if (closeCreateProgress) {
+          closeCreateProgress.updateStage?.(t('planner.schedulingBloc') || 'Scheduling block and linked associations...', '', 50);
+          await new Promise(r => setTimeout(r, 16));
+        }
+
+        if (!isEdit) {
+          if (recurrenceRule) {
+            event.recurrenceRule = recurrenceRule;
+            event.recurrenceId = recurrenceId;
+          }
+          targetList.push(event);
+          if (window.AIChatController && AIChatController.activeSuggestionRoute) {
+            const { msgIdx, actIdx } = AIChatController.activeSuggestionRoute;
+            const msg = AIChatController.messages[msgIdx];
+            if (msg?.parsed?.suggested_actions?.[actIdx]) {
+              msg.parsed.suggested_actions[actIdx].accepted = true;
+              msg.parsed.suggested_actions[actIdx].createdId = event.id;
+              AIChatController.saveCurrentConversation();
+              AIChatController.renderMessages();
+            }
+            AIChatController.activeSuggestionRoute = null;
+          }
+          if (prefill._proposalId) {
+            event.proposalId = prefill._proposalId;
+            await markPlannerProposalAccepted(prefill._proposalId);
+          }
+          if ((type === 'call' || type === 'sync') && values.createPrep) {
+            const prepSlot = _findSmartPrepSlot(date, startTime, 30);
+            targetList.push({
+              id: 'evt-' + Date.now() + '-prep-' + Math.random().toString(36).slice(2, 6),
+              type: 'prep',
+              title: `Prep: ${event.title}`,
+              date: prepSlot.date,
+              startTime: prepSlot.startTime,
+              endTime: prepSlot.endTime,
+              prepForEventId: event.id,
+              recurrenceId: recurrenceId || '',
+              noteId: event.noteId || '',
+              linkedNoteIds: getPlannerEventLinkedNoteIds(event),
+              linkedTodoIds: normalizePlannerLinkedTodoIds(event.linkedTodoIds || []),
+              autoPlaced: true
+            });
+          }
+        } else {
+          if (recurrenceRule) {
+            event.recurrenceRule = recurrenceRule;
+            event.recurrenceId = recurrenceId;
+          } else if (!parentEvent && event.recurrenceRule && !rec?.enabled) {
+            delete event.recurrenceRule;
+            delete event.recurrenceId;
+          }
+          if (initialEventDate && initialEventDate !== date) {
+            recordPlannerSeriesMoveException(event, initialEventDate, date);
+          }
+          const idx = targetList.findIndex(e => e && e.id === event.id);
+          if (idx >= 0) targetList[idx] = event;
+          if (event.noteId) syncPlannerEventTagsToLinkedNote(event);
+        }
+
+        if (recurrenceRule && typeof precreateRecurringEventsForWeek === 'function') {
+          const getDaysFn = typeof getPlannerDaysToDisplay === 'function' ? getPlannerDaysToDisplay : window.getPlannerDaysToDisplay;
+          const formatFn = typeof formatLocalDateValue === 'function' ? formatLocalDateValue : (d => d.toISOString().slice(0, 10));
+          const parseFn = typeof parseLocalDateValue === 'function' ? parseLocalDateValue : (s => new Date(s));
+          const horizonDays = new Set((getDaysFn ? getDaysFn() : []).map(d => formatFn(d)));
+          const baseDate = parseFn(event.date) || new Date();
+          for (let i = 0; i <= 60; i++) {
+            const d = new Date(baseDate);
+            d.setDate(baseDate.getDate() + i);
+            horizonDays.add(formatFn(d));
+          }
+          precreateRecurringEventsForWeek(Array.from(horizonDays), { skipSave: true });
+        }
+
+        if (typeof window !== 'undefined') window.plannerEvents = targetList;
+        if (typeof plannerEvents !== 'undefined') plannerEvents = targetList;
+
+        if (closeCreateProgress) {
+          closeCreateProgress.updateStage?.(t('planner.savingPlannerData') || 'Saving planner timeline to disk...', '', 75);
+          await new Promise(r => setTimeout(r, 16));
+        }
+        await savePlanner();
+
+        if (closeCreateProgress) {
+          closeCreateProgress.updateStage?.(t('planner.finalizingBloc') || 'Finalizing schedule and updating view...', '', 95);
+          await new Promise(r => setTimeout(r, 16));
+        }
+        if (isProposal || isDraft) {
+          const pId = event.proposalId || event._proposalId;
+          if (pId) {
+            if (typeof markPlannerProposalAccepted === 'function') await markPlannerProposalAccepted(pId);
+            if (typeof getPlannerProposals === 'function') {
+              const proposals = getPlannerProposals();
+              const draftIdx = proposals.findIndex(p => p.id === pId && (p.isDraft || p.source === 'Draft'));
+              if (draftIdx >= 0) {
+                proposals.splice(draftIdx, 1);
+                if (typeof setPlannerProposals === 'function') setPlannerProposals(proposals);
+                if (typeof persistPlannerProposals === 'function') await persistPlannerProposals();
+              }
+            }
+          }
+        }
+        if (typeof pruneUnusedAutoCreatedColleagues === 'function') pruneUnusedAutoCreatedColleagues();
+        if (typeof renderPlanner === 'function') renderPlanner();
+        if (typeof toast === 'function') {
+          toast(isProposal ? (t('planner.proposalAccepted') || 'Proposed event added to planner') : (isEdit ? t('planner.eventUpdated') : t('planner.eventPlanned')));
+        }
+        if (typeof window !== 'undefined' && window.DailyReviewController && window.DailyReviewController.activeRoutingStashId && typeof window.DailyReviewController.onRoutingSuccess === 'function') {
+          await window.DailyReviewController.onRoutingSuccess();
+        }
+        if (type === 'ooo' && event.allDay) {
+          setTimeout(() => promptCancelOverlappingBlocs(event), 150);
+        }
+        return true;
+      } finally {
+        if (typeof closeCreateProgress === 'function') closeCreateProgress();
+      }
+    },
+    onCancel: async () => {
+      const pId = event._proposalId || event.proposalId;
+      if (pId) {
+        const proposals = getPlannerProposals();
+        const draftIdx = proposals.findIndex(p => p.id === pId && (p.isDraft || p.source === 'Draft'));
+        if (draftIdx >= 0) {
+          proposals.splice(draftIdx, 1);
+          setPlannerProposals(proposals);
+          await persistPlannerProposals();
+          renderPlanner();
+          toast(t('planner.draftDiscarded') || 'Draft discarded');
+        }
+      }
+    },
+    onBackdropClick: async (values) => {
+      if (isEdit && !event._isDraft) return true;
+      const rawType = values.type || event.type || 'call';
+      const type = /^[a-z]+$/.test(rawType) ? rawType : 'call';
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(values.date || '') ? values.date : formatLocalDateValue(new Date());
+      const startTime = /^\d{2}:\d{2}$/.test(values.startTime || '') ? values.startTime : '10:00';
+      const endTime = /^\d{2}:\d{2}$/.test(values.endTime || '') ? values.endTime : '10:30';
+      const rawTitle = sanitizePlannerInputText(values.title || '');
+      const context = sanitizePlannerInputText(values.context || '');
+      const todoId = /^[a-zA-Z0-9_\-.]+$/.test(values.todoId || '') ? values.todoId : '';
+      const prepForEventId = /^[a-zA-Z0-9_\-.]+$/.test(values.prepForEventId || '') ? values.prepForEventId : '';
+      const noteId = /^[a-zA-Z0-9_\-.]+$/.test(values.noteId || '') ? values.noteId : '';
+      const selectedCollabIds = (typeof readCollaboratorMultiPicker === 'function') ? readCollaboratorMultiPicker('pe-collaborators-list') : (values.collaboratorIds || []);
+      const groupTags = (typeof readTagEditor === 'function') ? readTagEditor('pe-group-tags') : (values.groupTags || []);
+      const majorTags = (typeof readTagEditor === 'function') ? readTagEditor('pe-major-tags') : (values.majorTags || []);
+      const topicTags = (typeof readTagEditor === 'function') ? readTagEditor('pe-topic-tags') : (values.topicTags || []);
+      const defaultTitle = type === 'sync' ? (t('planner.sync') || 'Sync Up') : (type === 'call' ? (t('planner.call') || 'Call') : (type === 'prep' ? 'Prep' : (type === 'ooo' ? (t('planner.oooFullDayBanner') || 'Out of Office') : (t('planner.blockLabel') || 'Event'))));
+      const draftId = event._proposalId || event.proposalId || ('draft-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6));
+      const draftProposal = {
+        id: draftId,
+        title: rawTitle || defaultTitle,
+        date,
+        startTime,
+        endTime,
+        duration: _calcDurationMins(startTime, endTime) || 30,
+        type,
+        description: context,
+        context,
+        collaboratorIds: selectedCollabIds,
+        collaborators: (typeof getPlannerCollaboratorLabelsByIds === 'function') ? getPlannerCollaboratorLabelsByIds(selectedCollabIds) : selectedCollabIds,
+        todoId,
+        prepForEventId,
+        noteId,
+        linkedNoteIds: Array.isArray(values.linkedNoteIds) ? [...values.linkedNoteIds] : [],
+        group_tags: groupTags,
+        major_topic_tags: majorTags,
+        topic_tags: topicTags,
+        source: 'Draft',
+        isDraft: true,
+        status: 'pending'
+      };
+      const existingProposals = getPlannerProposals();
+      const existingIdx = existingProposals.findIndex(p => p.id === draftId);
+      if (existingIdx >= 0) existingProposals[existingIdx] = draftProposal;
+      else existingProposals.push(draftProposal);
+      setPlannerProposals(existingProposals);
+      await persistPlannerProposals();
+      showPlannerProposals = true;
+      if (typeof window !== 'undefined') window.showPlannerProposals = true;
+      renderPlanner();
+      toast(t('planner.savedAsDraft') || 'Saved as draft in planner');
+      return true;
+    },
+    onDelete: (isEdit && !isProposal && event.id) ? async () => {
+      const confirmMsg = t('planner.deleteEventNamed', { title: event.title || 'Event' }) || `Delete "${event.title || 'Event'}"?`;
+      const confirmed = await showConfirmDialog(confirmMsg, {
+        title: t('planner.deleteBlock') || 'Delete Block',
+        confirmLabel: t('planner.deleteBlock') || 'Delete',
+        isDanger: true
+      });
+      if (!confirmed) return false;
+      if (typeof deletePlannerEventWithDissolve === 'function') deletePlannerEventWithDissolve(event.id);
+      return true;
+    } : undefined,
+    onCleanup: (overlayEl) => {
+      if (typeof removePlannerCreatePreview === 'function') removePlannerCreatePreview();
+      if (typeof clearDialogFormState === 'function' && overlayEl) clearDialogFormState(overlayEl);
+      if (window.AIChatController) window.AIChatController.activeSuggestionRoute = null;
+    }
+  });
 }
 
 // Duration helpers for the event modal
@@ -6416,10 +4255,6 @@ function syncPlannerEventTagsToLinkedNote(event) {
 function closePlannerSeriesModal() {
   if (typeof window !== 'undefined' && window.__secretaryPlannerDialogsBridge?.closeSeriesModal) {
     window.__secretaryPlannerDialogsBridge.closeSeriesModal();
-  }
-  const modal = document.getElementById('planner-series-modal');
-  if (modal && modal.getAttribute('data-react-planner-series-modal') !== 'true') {
-    modal.remove();
   }
   window._plannerSeriesBaseline = null;
 }
@@ -6720,398 +4555,7 @@ function openPlannerSeriesModal(recurrenceId, initialEventId = null) {
       firstUpcomingIndex,
       onMount: overlayEl => _initPlannerSeriesModalWidgets(overlayEl, widgetInitOpts)
     });
-    return;
   }
-
-  // Build Modal DOM
-  const overlay = document.createElement('div');
-  overlay.id = 'planner-series-modal';
-  overlay.className = 'planner-series-modal-overlay active';
-
-  overlay.innerHTML = `
-    <div class="planner-series-modal-box" role="dialog" aria-modal="true" aria-labelledby="ps-modal-title">
-      <!-- Header -->
-      <div class="planner-series-modal-header">
-        <div class="planner-series-modal-header-left">
-          <h2 class="planner-series-modal-title" id="ps-modal-title"><span style="display:inline-flex;align-items:center;gap:6px;">${_renderPlannerSvgIcon('repeat', 18)} <span>${escH(t('planner.editSeriesTitle') || 'Edit Recurring Series')}</span></span></h2>
-          <span class="planner-series-rule-badge" id="ps-rule-badge">${escH(ruleSummaryText)}</span>
-        </div>
-        <button type="button" class="btn-icon" onclick="closePlannerSeriesModal()" title="${escA(t('common.close') || 'Close')}" style="border:none;background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:4px;">${_renderPlannerSvgIcon('close', 14)}</button>
-      </div>
-
-      <!-- Body: Settings (left) + Explorer (right) -->
-      <div class="planner-series-modal-body">
-        <!-- Settings Pane -->
-        <div class="planner-series-settings-pane">
-          <div style="font-weight: 700; font-size: 0.95rem; color: var(--accent); display: flex; align-items: center; gap: 6px;">
-            ${_renderPlannerSvgIcon('settings', 15)} <span>${escH(t('planner.seriesPropertiesSettings') || 'Series Details')}</span>
-          </div>
-
-          <!-- Title -->
-          <div class="field-row">
-            <span class="field-label">${escH(t('planner.title') || 'Title')}</span>
-            <input type="text" id="ps-title" class="field-input" value="${escA(baseTitle)}" placeholder="${escA(t('planner.eventTitlePlaceholder') || 'Series title…')}">
-          </div>
-
-          <!-- Type -->
-          <div class="field-row">
-            <span class="field-label">${escH(t('planner.type') || 'Type')}</span>
-            <select id="ps-type" class="field-input">
-              <option value="call" ${baseType === 'call' ? 'selected' : ''}>${escH(t('planner.call') || 'Call')}</option>
-              <option value="sync" ${baseType === 'sync' ? 'selected' : ''}>${escH(t('planner.sync') || 'Sync')}</option>
-              <option value="work" ${baseType === 'work' ? 'selected' : ''}>${escH(t('planner.work') || 'Work')}</option>
-              <option value="custom" ${baseType === 'custom' ? 'selected' : ''}>${escH(t('planner.custom') || 'Custom')}</option>
-              <option value="ooo" ${baseType === 'ooo' ? 'selected' : ''}>${escH(t('planner.ooo') || 'Out of Office')}</option>
-            </select>
-          </div>
-
-          <!-- Time & Duration -->
-          <div style="font-weight: 700; font-size: 0.88rem; color: var(--text); margin-top: 0.4rem; display: flex; align-items: center; gap: 6px;">
-            ${_renderPlannerSvgIcon('clock', 15)} <span>${escH(t('planner.seriesScheduleSettings') || 'Schedule & Timing')}</span>
-          </div>
-
-          <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; width: 100%;">
-            <div style="flex: 1; min-width: 100px;">
-              <span class="field-label" style="font-size: 0.78rem;">${escH(t('planner.startTime') || 'Start')}</span>
-              <input type="time" id="ps-start-time" class="field-input" value="${escA(baseStartTime)}" oninput="_plannerSeriesSyncDuration()" style="width: 100%;">
-            </div>
-            <div style="flex: 1; min-width: 100px;">
-              <span class="field-label" style="font-size: 0.78rem;">${escH(t('planner.durationLabel') || 'Duration')}</span>
-              <select id="ps-duration" class="field-input" oninput="_plannerSeriesSyncEndFromDuration()" style="width: 100%;">
-                <option value="15" ${baseDuration === 15 ? 'selected' : ''}>15 min</option>
-                <option value="30" ${baseDuration === 30 ? 'selected' : ''}>30 min</option>
-                <option value="45" ${baseDuration === 45 ? 'selected' : ''}>45 min</option>
-                <option value="60" ${baseDuration === 60 ? 'selected' : ''}>1 h</option>
-                <option value="90" ${baseDuration === 90 ? 'selected' : ''}>1 h 30</option>
-                <option value="120" ${baseDuration === 120 ? 'selected' : ''}>2 h</option>
-                <option value="180" ${baseDuration === 180 ? 'selected' : ''}>3 h</option>
-                <option value="custom" ${isCustomDur ? 'selected' : ''}>${escH(t('planner.customEndTime') || 'Custom end time')}</option>
-              </select>
-            </div>
-            <div style="flex: 1; min-width: 100px; display: ${isCustomDur ? 'block' : 'none'};" id="ps-end-time-field">
-              <span class="field-label" style="font-size: 0.78rem;">${escH(t('planner.endTime') || 'End')}</span>
-              <input type="time" id="ps-end-time" class="field-input" value="${escA(baseEndTime)}" oninput="_plannerSeriesSyncDurationFromEnd()" style="width: 100%;">
-            </div>
-          </div>
-
-          <!-- Series Recurrence Pattern Configuration -->
-          <div style="background: var(--card-bg-alt); padding: 0.65rem 0.75rem; border-radius: var(--radius-sm, 6px); border: 1px solid var(--card-border); margin-top: 0.35rem;">
-            <div style="font-weight: 700; font-size: 0.85rem; color: var(--text); margin-bottom: 0.45rem; display: flex; align-items: center; gap: 6px;">
-              ${_renderPlannerSvgIcon('repeat', 15)} <span>${escH(t('planner.seriesRecurrenceSettings') || 'Series Recurrence')}</span>
-            </div>
-
-            <!-- Interval & Unit -->
-            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.45rem;">
-              <span style="font-size: 0.8rem;">${escH(t('planner.repeatLabel') || 'Every')}</span>
-              <input type="number" id="ps-recurrence-interval" value="${baseInterval}" min="1" max="99" class="field-input" oninput="_updatePlannerSeriesRuleBadge()" style="width: 55px; text-align: center;" title="${escA(t('planner.repeatLabel') || 'Repeat interval')}">
-              <select id="ps-recurrence-unit" class="field-input" onchange="_togglePlannerRecurrenceUnit(this.value, 'ps')" style="width: 105px;" title="${escA(t('planner.everyLabel') || 'Repeat unit')}">
-                <option value="day" ${baseUnit === 'day' ? 'selected' : ''}>${escH(t('planner.dayLabel') || 'day(s)')}</option>
-                <option value="week" ${baseUnit === 'week' ? 'selected' : ''}>${escH(t('planner.weekLabel') || 'week(s)')}</option>
-                <option value="month" ${baseUnit === 'month' ? 'selected' : ''}>${escH(t('planner.monthLabel') || 'month(s)')}</option>
-                <option value="year" ${baseUnit === 'year' ? 'selected' : ''}>${escH(t('planner.yearLabel') || 'year(s)')}</option>
-              </select>
-            </div>
-
-            <!-- Daily workdays only -->
-            <div id="ps-recurrence-daily-wrap" style="display: ${baseUnit === 'day' ? 'flex' : 'none'}; align-items: center; gap: 0.35rem; margin-bottom: 0.45rem;">
-              <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;" title="${escA(t('planner.repeatWorkdaysOnlyTooltip'))}">
-                <input type="checkbox" id="ps-recurrence-workdays-only" ${recRule.workdaysOnly ? 'checked' : ''} onchange="_updatePlannerSeriesRuleBadge()" style="accent-color: var(--accent);">
-                <span style="font-size: 0.8rem;">${escH(t('planner.repeatWorkdaysOnly') || 'Workdays only (Mon-Fri)')}</span>
-              </label>
-            </div>
-
-            <!-- Weekly days -->
-            <div id="ps-recurrence-weekly-wrap" style="display: ${baseUnit === 'week' ? 'flex' : 'none'}; flex-direction: column; gap: 0.3rem; margin-bottom: 0.45rem;">
-              <span style="font-size: 0.78rem; color: var(--text-muted);">${escH(t('planner.repeatDaysLabel') || 'Repeat on')}:</span>
-              <div id="ps-recurrence-weekdays" style="display: flex; gap: 4px; flex-wrap: wrap;">
-                ${_PLANNER_WEEKDAY_DEFS.map(d => {
-                  const isSel = (recRule.weekdays && recRule.weekdays.length)
-                    ? recRule.weekdays.includes(d.day)
-                    : (masterEventDate ? masterEventDate.getDay() === d.day : d.day === 1);
-                  return `
-                    <button type="button" class="btn btn-sm planner-weekday-pill ${isSel ? 'active' : ''}" data-day="${d.day}" onclick="_togglePlannerWeekdayPill(this)" title="${escA(t('planner.weekdayToggleTooltip'))}: ${escA(t(d.fullKey) || d.fallbackFull)}" style="min-width: 32px; padding: 2px 6px; font-size: 0.75rem; font-weight: 600; text-align: center; border-radius: var(--radius-sm, 6px); ${isSel ? 'background: var(--accent); color: #fff; border-color: var(--accent);' : ''}">
-                      ${escH(t(d.key) || d.fallback)}
-                    </button>
-                  `;
-                }).join('')}
-              </div>
-            </div>
-
-            <!-- Monthly pattern -->
-            <div id="ps-recurrence-monthly-wrap" style="display: ${baseUnit === 'month' ? 'flex' : 'none'}; flex-direction: column; gap: 0.4rem; margin-bottom: 0.45rem;">
-              <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                <span style="font-size: 0.78rem; color: var(--text-muted);">${escH(t('planner.monthlyPatternLabel') || 'Monthly pattern')}:</span>
-                <select id="ps-recurrence-monthly-type" class="field-input" onchange="_togglePlannerMonthlyType(this.value, 'ps')" style="flex: 1; min-width: 170px; font-size: 0.78rem;" title="${escA(t('planner.monthlyPatternLabel') || 'Monthly pattern')}">
-                  <option value="day_of_month" ${(recRule.monthlyType || 'day_of_month') === 'day_of_month' ? 'selected' : ''} title="${escA(t('planner.monthlyOnDayTooltip'))}">${escH(t('planner.monthlyOnDay') || 'On day of the month')}</option>
-                  <option value="nth_workday" ${recRule.monthlyType === 'nth_workday' ? 'selected' : ''} title="${escA(t('planner.monthlyOnNthWorkdayTooltip'))}">${escH(t('planner.monthlyOnNthWorkday') || 'On the work day of the month')}</option>
-                  <option value="nth_weekday" ${recRule.monthlyType === 'nth_weekday' ? 'selected' : ''} title="${escA(t('planner.monthlyOnNthWeekdayTooltip'))}">${escH(t('planner.monthlyOnNthWeekday') || 'On the weekday of the month')}</option>
-                </select>
-              </div>
-              <!-- Sub-options for day_of_month -->
-              <div id="ps-recurrence-monthly-day-sub" style="display: ${(recRule.monthlyType || 'day_of_month') === 'day_of_month' ? 'flex' : 'none'}; align-items: center; gap: 0.5rem;">
-                <span style="font-size: 0.78rem;">${escH(t('planner.onDayLabel') || 'on day')}:</span>
-                <input type="number" id="ps-recurrence-monthly-day" class="field-input" value="${recRule.monthlyDay || (masterEventDate ? masterEventDate.getDate() : 1)}" min="1" max="31" oninput="_updatePlannerSeriesRuleBadge()" style="width: 55px; text-align: center; font-size: 0.78rem;" title="${escA(t('planner.monthlyOnDayTooltip'))}">
-              </div>
-              <!-- Sub-options for nth_workday -->
-              <div id="ps-recurrence-monthly-nth-workday-sub" style="display: ${recRule.monthlyType === 'nth_workday' ? 'flex' : 'none'}; align-items: center; gap: 0.5rem;">
-                <span style="font-size: 0.78rem;">${escH(t('planner.onTheLabel') || 'on the')}:</span>
-                <select id="ps-recurrence-monthly-workday-nth" class="field-input" onchange="_updatePlannerSeriesRuleBadge()" style="width: 90px; font-size: 0.78rem;" title="${escA(t('planner.monthlyOnNthWorkdayTooltip'))}">
-                  <option value="1" ${String(recRule.monthlyNth || '1') === '1' ? 'selected' : ''}>${escH(t('planner.nthFirst') || '1st')}</option>
-                  <option value="2" ${String(recRule.monthlyNth) === '2' ? 'selected' : ''}>${escH(t('planner.nthSecond') || '2nd')}</option>
-                  <option value="3" ${String(recRule.monthlyNth) === '3' ? 'selected' : ''}>${escH(t('planner.nthThird') || '3rd')}</option>
-                  <option value="4" ${String(recRule.monthlyNth) === '4' ? 'selected' : ''}>${escH(t('planner.nthFourth') || '4th')}</option>
-                  <option value="-1" ${String(recRule.monthlyNth) === '-1' ? 'selected' : ''}>${escH(t('planner.nthLast') || 'Last')}</option>
-                </select>
-                <span style="font-size: 0.78rem;">${escH(t('planner.workdayLabel') || 'work day')}</span>
-              </div>
-              <!-- Sub-options for nth_weekday -->
-              <div id="ps-recurrence-monthly-nth-weekday-sub" style="display: ${recRule.monthlyType === 'nth_weekday' ? 'flex' : 'none'}; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                <span style="font-size: 0.78rem;">${escH(t('planner.onTheLabel') || 'on the')}:</span>
-                <select id="ps-recurrence-monthly-weekday-nth" class="field-input" onchange="_updatePlannerSeriesRuleBadge()" style="width: 85px; font-size: 0.78rem;" title="${escA(t('planner.monthlyOnNthWeekdayTooltip'))}">
-                  <option value="1" ${String(recRule.monthlyNth || '1') === '1' ? 'selected' : ''}>${escH(t('planner.nthFirst') || '1st')}</option>
-                  <option value="2" ${String(recRule.monthlyNth) === '2' ? 'selected' : ''}>${escH(t('planner.nthSecond') || '2nd')}</option>
-                  <option value="3" ${String(recRule.monthlyNth) === '3' ? 'selected' : ''}>${escH(t('planner.nthThird') || '3rd')}</option>
-                  <option value="4" ${String(recRule.monthlyNth) === '4' ? 'selected' : ''}>${escH(t('planner.nthFourth') || '4th')}</option>
-                  <option value="-1" ${String(recRule.monthlyNth) === '-1' ? 'selected' : ''}>${escH(t('planner.nthLast') || 'Last')}</option>
-                </select>
-                <select id="ps-recurrence-monthly-weekday" class="field-input" onchange="_updatePlannerSeriesRuleBadge()" style="flex: 1; min-width: 100px; font-size: 0.78rem;" title="${escA(t('planner.monthlyOnNthWeekdayTooltip'))}">
-                  ${_PLANNER_WEEKDAY_DEFS.map(d => `<option value="${d.day}" ${(recRule.monthlyWeekday !== undefined ? parseInt(recRule.monthlyWeekday, 10) : (masterEventDate ? masterEventDate.getDay() : 2)) === d.day ? 'selected' : ''}>${escH(t(d.fullKey) || d.fallbackFull)}</option>`).join('')}
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <!-- Recurrence End Date Controls -->
-          <div style="background: var(--card-bg-alt); padding: 0.65rem 0.75rem; border-radius: var(--radius-sm, 6px); border: 1px solid var(--card-border); margin-top: 0.2rem;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.45rem;">
-              <span style="font-size: 0.8rem; font-weight: 600; color: var(--text);">${escH(t('planner.endDateLabel') || 'End date')}</span>
-              <label style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.78rem; cursor: pointer;" title="${escA(t('planner.noEndDateTooltip') || 'Allow recurrence to continue indefinitely without an end date')}">
-                <input type="checkbox" id="ps-no-end-date" ${!baseUntil ? 'checked' : ''} onchange="_togglePlannerSeriesNoEndDate(this.checked)" style="accent-color: var(--accent);">
-                <span>${escH(t('planner.noEndDate') || 'No end date')}</span>
-              </label>
-            </div>
-            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-              <input type="date" id="ps-until-date" class="field-input" value="${escA(baseUntil)}" ${!baseUntil ? 'disabled style="opacity:0.5;flex:1;min-width:130px;"' : 'style="flex:1;min-width:130px;"'} title="${escA(t('planner.endDateTooltip') || 'Date when this recurring series stops')}">
-              <div style="display: flex; gap: 4px; flex-wrap: wrap;">
-                <button type="button" class="btn btn-sm" onclick="_setPlannerSeriesEndDatePreset('3m')" title="${escA(t('planner.quickAdd3MonthsTooltip') || 'Set end date to 3 months from today')}">${escH(t('planner.quickAdd3Months') || '+3m')}</button>
-                <button type="button" class="btn btn-sm" onclick="_setPlannerSeriesEndDatePreset('6m')" title="${escA(t('planner.quickAdd6MonthsTooltip') || 'Set end date to 6 months from today')}">${escH(t('planner.quickAdd6Months') || '+6m')}</button>
-                <button type="button" class="btn btn-sm" onclick="_setPlannerSeriesEndDatePreset('1y')" title="${escA(t('planner.quickAdd1YearTooltip') || 'Set end date to 1 year from today')}">${escH(t('planner.quickAdd1Year') || '+1y')}</button>
-                <button type="button" class="btn btn-sm" onclick="_setPlannerSeriesEndDatePreset('now')" title="${escA(t('planner.quickEndNowTooltip') || 'Set end date to today to end future recurrence')}">${escH(t('planner.quickEndNow') || 'End now')}</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Meeting Note Layout Picker -->
-          <div class="field-row" style="margin-top: 0.3rem;">
-            <span class="field-label" title="${escA(t('planner.meetingNoteLayoutTooltip') || 'Template used when generating notes for sessions in this series')}">
-              ${escH(t('planner.meetingNoteLayout') || 'Meeting Note Layout')}
-            </span>
-            <select id="ps-note-template" class="field-input" title="${escA(t('planner.meetingNoteLayoutTooltip') || 'Template used when generating notes for sessions in this series')}">
-              ${availableTemplates.map(tmpl => `
-                <option value="${escA(tmpl.id)}" ${tmpl.id === baseTemplateId ? 'selected' : ''}>
-                  ${tmpl.icon ? tmpl.icon + ' ' : ''}${escH(tmpl.name)}
-                </option>
-              `).join('')}
-            </select>
-          </div>
-
-          <!-- Tags -->
-          <div style="margin-top: 0.3rem;">
-            <div style="font-weight: 700; font-size: 0.88rem; color: var(--text); margin-bottom: 0.35rem; display: flex; align-items: center; gap: 6px;">${_renderPlannerSvgIcon('tag', 15)} <span>${escH(t('planner.tags') || 'Tags')}</span></div>
-            <div class="field-row" style="margin-bottom: 0.4rem;">
-              <span class="field-label" style="font-size: 0.78rem;">${escH(t('planner.groupTags') || 'Groups')}</span>
-              <div id="ps-group-tags" class="tag-editor-container" style="flex:1;"></div>
-            </div>
-            <div class="field-row" style="margin-bottom: 0.4rem;">
-              <span class="field-label" style="font-size: 0.78rem;">${escH(t('planner.majorTopicTags') || 'Majors')}</span>
-              <div id="ps-major-tags" class="tag-editor-container" style="flex:1;"></div>
-            </div>
-            <div class="field-row" style="margin-bottom: 0.4rem;">
-              <span class="field-label" style="font-size: 0.78rem;">${escH(t('planner.topicTags') || 'Topics')}</span>
-              <div id="ps-topic-tags" class="tag-editor-container" style="flex:1;"></div>
-            </div>
-          </div>
-
-          <!-- Collaborators -->
-          <div style="margin-top: 0.3rem;">
-            <div style="font-weight: 700; font-size: 0.88rem; color: var(--text); margin-bottom: 0.35rem; display: flex; align-items: center; gap: 6px;">${_renderPlannerSvgIcon('users', 15)} <span>${escH(t('planner.collaborators') || 'Participants')}</span></div>
-            <div id="ps-collaborators-list" style="width: 100%;"></div>
-          </div>
-
-          <!-- Propagation Scope Selection -->
-          <div style="background: color-mix(in srgb, var(--accent) 8%, var(--card-bg-alt)); padding: 0.75rem 0.85rem; border-radius: var(--radius-md, 8px); border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--card-border)); margin-top: 0.5rem;">
-            <div style="font-weight: 700; font-size: 0.85rem; color: var(--accent); margin-bottom: 0.5rem; display: flex; align-items: center; justify-content: space-between;">
-              <span style="display:inline-flex;align-items:center;gap:6px;">${_renderPlannerSvgIcon('globe', 15)} <span>${escH(t('planner.propagationOptionsTitle') || 'Apply Changes To')}</span></span>
-            </div>
-
-            <!-- Global Scope Preset Selector -->
-            <select id="ps-global-scope" class="field-input" onchange="_applyPlannerSeriesGlobalScope(this.value)" style="width: 100%; margin-bottom: 0.5rem; font-weight: 600;">
-              <option value="coming" selected title="${escA(t('planner.allComingSessionsTooltip'))}">${escH(t('planner.allComingSessions') || 'Upcoming sessions only')}</option>
-              <option value="all_history" title="${escA(t('planner.allSessionsHistoryTooltip'))}">${escH(t('planner.allSessionsHistory') || 'All sessions (past & future)')}</option>
-              <option value="unmodified" title="${escA(t('planner.onlyUnmodifiedSessionsTooltip'))}">${escH(t('planner.onlyUnmodifiedSessions') || 'Only unmodified sessions for this setting')}</option>
-              <option value="selection" title="${escA(t('planner.selectedSessionsOnlyTooltip'))}">${escH(t('planner.selectedSessionsOnly') || 'Selected sessions only')}</option>
-            </select>
-
-            <!-- Granular per-dimension controls -->
-            <div style="display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.78rem;">
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
-                <span style="color: var(--text-muted);">${escH(t('planner.titleAndType') || 'Title & Type')}:</span>
-                <select id="ps-scope-title" class="field-input" disabled style="padding: 2px 6px; font-size: 0.75rem; width: 180px; opacity: 0.55; cursor: not-allowed;" title="${escA(t('planner.scopeDisabledNoChangesTooltip') || 'No changes made to this field')}">
-                  <option value="all_history">${escH(t('planner.allSessionsHistory') || 'All sessions')}</option>
-                  <option value="coming">${escH(t('planner.allComingSessions') || 'Upcoming sessions')}</option>
-                  <option value="unmodified">${escH(t('planner.onlyUnmodifiedSessions') || 'Unmodified only')}</option>
-                  <option value="selection">${escH(t('planner.selectedSessionsOnly') || 'Selected only')}</option>
-                </select>
-              </div>
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
-                <span style="color: var(--text-muted);">${escH(t('planner.seriesScheduleSettings') || 'Schedule')}:</span>
-                <select id="ps-scope-schedule" class="field-input" disabled style="padding: 2px 6px; font-size: 0.75rem; width: 180px; opacity: 0.55; cursor: not-allowed;" title="${escA(t('planner.scopeDisabledNoChangesTooltip') || 'No changes made to this field')}">
-                  <option value="all_history">${escH(t('planner.allSessionsHistory') || 'All sessions')}</option>
-                  <option value="coming">${escH(t('planner.allComingSessions') || 'Upcoming sessions')}</option>
-                  <option value="unmodified">${escH(t('planner.onlyUnmodifiedSessions') || 'Unmodified only')}</option>
-                  <option value="selection">${escH(t('planner.selectedSessionsOnly') || 'Selected only')}</option>
-                </select>
-              </div>
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
-                <span style="color: var(--text-muted);">${escH(t('planner.tags') || 'Tags')}:</span>
-                <select id="ps-scope-tags" class="field-input" disabled style="padding: 2px 6px; font-size: 0.75rem; width: 180px; opacity: 0.55; cursor: not-allowed;" title="${escA(t('planner.scopeDisabledNoChangesTooltip') || 'No changes made to this field')}">
-                  <option value="all_history">${escH(t('planner.allSessionsHistory') || 'All sessions')}</option>
-                  <option value="coming">${escH(t('planner.allComingSessions') || 'Upcoming sessions')}</option>
-                  <option value="unmodified">${escH(t('planner.onlyUnmodifiedSessions') || 'Unmodified only')}</option>
-                  <option value="selection">${escH(t('planner.selectedSessionsOnly') || 'Selected only')}</option>
-                </select>
-              </div>
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
-                <span style="color: var(--text-muted);">${escH(t('planner.collaborators') || 'Participants')}:</span>
-                <select id="ps-scope-collab" class="field-input" disabled style="padding: 2px 6px; font-size: 0.75rem; width: 180px; opacity: 0.55; cursor: not-allowed;" title="${escA(t('planner.scopeDisabledNoChangesTooltip') || 'No changes made to this field')}">
-                  <option value="all_history">${escH(t('planner.allSessionsHistory') || 'All sessions')}</option>
-                  <option value="coming">${escH(t('planner.allComingSessions') || 'Upcoming sessions')}</option>
-                  <option value="unmodified">${escH(t('planner.onlyUnmodifiedSessions') || 'Unmodified only')}</option>
-                  <option value="selection">${escH(t('planner.selectedSessionsOnly') || 'Selected only')}</option>
-                </select>
-              </div>
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
-                <span style="color: var(--text-muted);">${escH(t('planner.meetingNoteLayout') || 'Layout')}:</span>
-                <select id="ps-scope-template" class="field-input" disabled style="padding: 2px 6px; font-size: 0.75rem; width: 180px; opacity: 0.55; cursor: not-allowed;" title="${escA(t('planner.scopeDisabledNoChangesTooltip') || 'No changes made to this field')}">
-                  <option value="all_history">${escH(t('planner.allSessionsHistory') || 'All sessions')}</option>
-                  <option value="coming">${escH(t('planner.allComingSessions') || 'Upcoming sessions')}</option>
-                  <option value="unmodified">${escH(t('planner.onlyUnmodifiedSessions') || 'Unmodified only')}</option>
-                  <option value="selection">${escH(t('planner.selectedSessionsOnly') || 'Selected only')}</option>
-                </select>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Explorer Pane (right side) -->
-        <div class="planner-series-explorer-pane">
-          <!-- Explorer Header -->
-          <div class="planner-series-explorer-header">
-            <div style="font-weight: 700; font-size: 0.95rem; display: flex; align-items: center; gap: 8px;">
-              ${_renderPlannerSvgIcon('calendar', 16)} <span>${escH(t('planner.sessionsExplorerTitle') || 'Series Sessions')}</span>
-              <span style="font-size: 0.78rem; font-weight: 600; padding: 0.1rem 0.5rem; background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); border-radius: 999px;">
-                ${seriesEvents.length}
-              </span>
-            </div>
-            <div style="display: flex; align-items: center; gap: 0.5rem;">
-              <button type="button" class="btn btn-sm" onclick="_togglePlannerSeriesSessionSelection(true)" title="${escA(t('planner.selectAllTooltip') || t('common.selectAll') || 'Select all')}">
-                ${escH(t('common.selectAll') || 'Select all')}
-              </button>
-              <button type="button" class="btn btn-sm" onclick="_togglePlannerSeriesSessionSelection(false)" title="${escA(t('planner.deselectAllTooltip') || t('common.deselectAll') || 'Deselect all')}">
-                ${escH(t('common.deselectAll') || 'Deselect all')}
-              </button>
-            </div>
-          </div>
-
-          <!-- Sessions List -->
-          <div class="planner-series-sessions-scroll" id="ps-sessions-scroll">
-            ${analyzedSessions.map((item, idx) => {
-              const ev = item.event;
-              let dividerHtml = '';
-              if (idx === firstUpcomingIndex && idx > 0) {
-                dividerHtml = `
-                  <div class="planner-series-divider planner-series-divider--upcoming" id="ps-upcoming-divider">
-                    <span>${escH(t('planner.upcomingSessionsHeader') || 'Upcoming Sessions')}</span>
-                  </div>
-                `;
-              } else if (idx === 0 && !item.isPast) {
-                dividerHtml = `
-                  <div class="planner-series-divider planner-series-divider--upcoming" id="ps-upcoming-divider">
-                    <span>${escH(t('planner.upcomingSessionsHeader') || 'Upcoming Sessions')}</span>
-                  </div>
-                `;
-              } else if (idx === 0 && item.isPast) {
-                dividerHtml = `
-                  <div class="planner-series-divider">
-                    <span>${escH(t('planner.pastSessionsHeader') || 'Past Sessions')}</span>
-                  </div>
-                `;
-              }
-
-              const hasNote = !!ev.noteId;
-              const noteBtnTitle = hasNote
-                ? (t('planner.openSessionNoteTooltip') || 'Open note for this session in the note editor')
-                : (t('planner.createSessionNoteTooltip') || 'Create note for this session with the series layout');
-
-              return `
-                ${dividerHtml}
-                <div class="planner-series-session-card ${item.isPast ? 'is-past' : ''}" data-event-id="${escA(ev.id)}" ondblclick="_handlePlannerSeriesCardDblClick(${jq(ev.id)})" title="${escA(t('planner.doubleClickSessionToEdit') || 'Double-click to edit this session block')}">
-                  <div class="planner-series-session-card-header">
-                    <div class="planner-series-session-card-left">
-                      <input type="checkbox" class="planner-series-session-checkbox" data-event-id="${escA(ev.id)}" checked onclick="event.stopPropagation()">
-                      <span class="planner-series-session-date">${escH(ev.date)}</span>
-                      <span class="planner-series-session-time">${escH(ev.startTime)} - ${escH(ev.endTime)}</span>
-                      <span style="font-size:0.8rem; font-weight:500; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:180px;">${escH(ev.title || '')}</span>
-                    </div>
-                    <div style="display: flex; align-items: center; gap: 6px;">
-                      <button type="button" class="planner-session-note-btn ${hasNote ? 'has-note' : 'no-note'}" onclick="_handlePlannerSeriesNoteClick(event, ${jq(ev.id)})" title="${escA(noteBtnTitle)}">
-                        <span style="display:inline-flex;align-items:center;gap:4px;">${hasNote ? _renderPlannerSvgIcon('fileText', 12) : (_renderPlannerSvgIcon('plus', 11) + _renderPlannerSvgIcon('fileText', 12))} <span>${escH(t('planner.noteLabel') || 'Note')}</span></span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <!-- Drift chips -->
-                  <div class="planner-drift-chips">
-                    <span class="planner-drift-badge ${item.isScheduleDrifted ? 'planner-drift-badge--override' : 'planner-drift-badge--match'}">
-                      <span style="display:inline-flex;align-items:center;gap:4px;">${item.isScheduleDrifted ? _renderPlannerSvgIcon('alertTriangle', 12) : _renderPlannerSvgIcon('check', 12)} <span>${item.isScheduleDrifted ? escH(t('planner.statusRescheduled') || 'Rescheduled') : escH(t('planner.statusOnSchedule') || 'On schedule')}</span></span>
-                    </span>
-                    <span class="planner-drift-badge ${item.isDurationDrifted ? 'planner-drift-badge--override' : 'planner-drift-badge--match'}">
-                      <span style="display:inline-flex;align-items:center;gap:4px;">${_renderPlannerSvgIcon('timer', 12)} <span>${item.isDurationDrifted ? escH(t('planner.statusDurationCustom') || 'Modified duration') : escH(t('planner.statusDurationSame') || 'Same duration')} (${escH(String(item.duration))}m)</span></span>
-                    </span>
-                    <span class="planner-drift-badge ${item.isTagsDrifted ? 'planner-drift-badge--override' : 'planner-drift-badge--match'}">
-                      <span style="display:inline-flex;align-items:center;gap:4px;">${_renderPlannerSvgIcon('tag', 12)} <span>${item.isTagsDrifted ? escH(t('planner.statusTagsCustom') || 'Different tags') : escH(t('planner.statusTagsSame') || 'Same tags')}</span></span>
-                    </span>
-                    ${item.isTagsDrifted && item.tags && item.tags.length ? item.tags.map(tag => `<span class="planner-diff-tag-pill">${escH(tag)}</span>`).join('') : ''}
-                    <span class="planner-drift-badge ${item.isCollabDrifted ? 'planner-drift-badge--override' : 'planner-drift-badge--match'}">
-                      <span style="display:inline-flex;align-items:center;gap:4px;">${_renderPlannerSvgIcon('users', 12)} <span>${item.isCollabDrifted ? escH(t('planner.statusCollabsCustom') || 'Modified participants') : escH(t('planner.statusCollabsSame') || 'Same participants')}</span></span>
-                    </span>
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      </div>
-
-      <!-- Footer -->
-      <div class="planner-series-modal-footer">
-        <button type="button" class="btn" style="color: #dc2626; border-color: #fca5a5; display: inline-flex; align-items: center; gap: 6px;" onclick="deletePlannerSeries(${jq(recurrenceId)})" title="${escA(t('planner.deleteEventTooltip') || 'Delete entire recurring series')}">
-          ${_renderPlannerSvgIcon('trash', 14)} <span>${escH(t('planner.deleteEvent') || 'Delete Series')}</span>
-        </button>
-        <div style="display: flex; align-items: center; gap: 0.6rem;">
-          <button type="button" class="btn" onclick="closePlannerSeriesModal()" title="${escA(t('editor.cancel') || 'Cancel')}">
-            ${escH(t('editor.cancel') || 'Cancel')}
-          </button>
-          <button type="button" class="btn btn-save" style="display: inline-flex; align-items: center; gap: 6px;" onclick="savePlannerSeriesFromModal(${jq(recurrenceId)})" title="${escA(t('planner.seriesModalSaveTooltip') || 'Apply changes and update recurring series')}">
-            ${_renderPlannerSvgIcon('save', 14)} <span>${escH(t('planner.seriesModalSave') || 'Save Series')}</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  `;
-
-  document.body.appendChild(overlay);
-  _initPlannerSeriesModalWidgets(overlay, widgetInitOpts);
 }
 
 window._updatePlannerSeriesFieldChangeStates = function() {
@@ -7752,91 +5196,7 @@ function showPlannerDeleteConfirmDialog(event, scope = 'only') {
       noteTitle: noteMeta ? (noteMeta.title || noteMeta.id || noteId) : undefined,
     });
   }
-
-  return new Promise(resolve => {
-    const overlay = document.createElement('div');
-    overlay.className = 'dialog-overlay';
-    overlay.style.zIndex = '99999';
-
-    const box = document.createElement('div');
-    box.className = 'dialog-box';
-
-    const msg = document.createElement('div');
-    msg.className = 'dialog-message';
-    msg.textContent = messageText;
-    box.appendChild(msg);
-
-    let deleteNoteCheckbox = null;
-    if (noteMeta) {
-      const checkboxWrap = document.createElement('label');
-      checkboxWrap.style.cssText = 'display:flex; align-items:flex-start; gap:0.5rem; margin-top:0.55rem; font-size:0.82rem; color:var(--text); cursor:pointer;';
-
-      deleteNoteCheckbox = document.createElement('input');
-      deleteNoteCheckbox.type = 'checkbox';
-      deleteNoteCheckbox.id = 'planner-delete-note-checkbox';
-      deleteNoteCheckbox.style.marginTop = '0.15rem';
-
-      const textWrap = document.createElement('span');
-      textWrap.style.display = 'flex';
-      textWrap.style.flexDirection = 'column';
-      textWrap.style.gap = '2px';
-
-      const mainText = document.createElement('span');
-      mainText.textContent = t('planner.deleteBlocNoteCheckbox') || 'Also delete the bloc note from disk';
-      const hintText = document.createElement('span');
-      hintText.style.cssText = 'font-size:0.74rem; color:var(--text-muted);';
-      hintText.textContent = t('planner.deleteBlocNoteHint', { title: noteMeta.title || noteMeta.id || noteId }) || `Note: ${noteMeta.title || noteMeta.id || noteId}`;
-
-      textWrap.appendChild(mainText);
-      textWrap.appendChild(hintText);
-      checkboxWrap.appendChild(deleteNoteCheckbox);
-      checkboxWrap.appendChild(textWrap);
-      box.appendChild(checkboxWrap);
-    }
-
-    const actions = document.createElement('div');
-    actions.className = 'dialog-actions';
-
-    const cancelBtn = document.createElement('button');
-    cancelBtn.className = 'btn';
-    cancelBtn.textContent = t('editor.cancel') || 'Cancel';
-    actions.appendChild(cancelBtn);
-
-    const confirmBtn = document.createElement('button');
-    confirmBtn.className = 'btn btn-danger';
-    confirmBtn.textContent = `🗑️ ${t('common.delete') || 'Delete'}`;
-    actions.appendChild(confirmBtn);
-
-    box.appendChild(actions);
-    overlay.appendChild(box);
-    document.body.appendChild(overlay);
-
-    const cleanup = () => {
-      document.removeEventListener('keydown', keyHandler);
-      overlay.remove();
-    };
-
-    const finish = (confirmed) => {
-      const shouldDeleteNote = !!(confirmed && deleteNoteCheckbox && deleteNoteCheckbox.checked);
-      cleanup();
-      resolve({ confirmed: !!confirmed, deleteBlocNote: shouldDeleteNote });
-    };
-
-    const keyHandler = e => {
-      if (e.key === 'Escape') finish(false);
-      else if (e.key === 'Enter') finish(true);
-    };
-
-    cancelBtn.onclick = () => finish(false);
-    confirmBtn.onclick = () => finish(true);
-    document.addEventListener('keydown', keyHandler);
-
-    overlay.addEventListener('click', e => {
-      if (e.target === overlay) finish(false);
-    });
-
-    confirmBtn.focus();
-  });
+  return Promise.resolve({ confirmed: false, deleteNote: false });
 }
 
 // Delete planned block — uses custom in-app confirm dialog (native confirm() conflicts with context menu listeners)
@@ -8373,13 +5733,6 @@ function closePlannerContextMenu() {
   if (typeof window !== 'undefined' && window.__secretaryPlannerContextMenuBridge?.close) {
     window.__secretaryPlannerContextMenuBridge.close();
   }
-  if (plannerContextMenuHandlers?.close) document.removeEventListener('click', plannerContextMenuHandlers.close);
-  if (plannerContextMenuHandlers?.esc) document.removeEventListener('keydown', plannerContextMenuHandlers.esc);
-  plannerContextMenuHandlers = null;
-  if (plannerContextMenu) {
-    plannerContextMenu.remove();
-    plannerContextMenu = null;
-  }
 }
 
 function _getPlannerContextMenuAnchor(e) {
@@ -8670,164 +6023,7 @@ function showPlannerEventContextMenu(e, eventId) {
       enableArrowNav: true,
       items
     });
-    return false;
   }
-
-  const menu = document.createElement('div');
-  menu.className = 'planner-ctx-menu';
-
-  const makeBtn = (text, fn, extraCls = '', title = '', shortcut = '') => {
-    const btn = document.createElement('button');
-    btn.className = `planner-ctx-btn${extraCls ? ' ' + extraCls : ''}`;
-    let html = text;
-    if (shortcut) {
-      html += `<span class="planner-ctx-shortcut">${shortcut}</span>`;
-    }
-    btn.innerHTML = (typeof sanitizeHTML === 'function') ? sanitizeHTML(html) : html;
-    if (title) btn.title = title;
-    btn.addEventListener('click', async ev => {
-      ev.stopPropagation();
-      try { await fn(); } catch (err) { console.warn(err); }
-      closePlannerContextMenu();
-    });
-    return btn;
-  };
-
-  // Section 0: Video Call Quick Join (if URL detected)
-  const videoUrl = detectVideoCallUrl(event);
-  if (videoUrl) {
-    menu.appendChild(makeBtn(`🎥 <span class="planner-ctx-text">${escH(t('planner.joinVideoCall') || 'Join Video Call')}</span>`, () => {
-      window.open(videoUrl, '_blank');
-    }, 'planner-ctx-video-btn', t('planner.openVideoConferenceTooltip') || 'Open video conference link in a new window'));
-  }
-
-  // Section 1: Note actions (first)
-  if (plannerEventSupportsNoteAction(event)) {
-    const noteActionLabel = getPlannerEventNoteActionLabel(event);
-    const effectiveNoteId = getPlannerEventEffectiveNoteId(event);
-    menu.appendChild(makeBtn(`
-      ${effectiveNoteId ? '📝' : '✨'} <span class="planner-ctx-text">${escH(noteActionLabel)}</span>
-    `, () => openNoteForEvent(event), '', noteActionLabel));
-  }
-  if (event.type === 'todo' && event.todoId) {
-    menu.appendChild(makeBtn(btnLabel('📋', 'planner.openTodo', 'Open Todo'), () => openTodoOverlay(event.todoId), '', t('planner.openTodoTooltip')));
-  }
-
-  // Section 2: Quick Duration Selector Row
-  const durTitle = document.createElement('div');
-  durTitle.className = 'planner-ctx-group-title';
-  durTitle.textContent = t('planner.setDuration') || 'Set Duration';
-  menu.appendChild(durTitle);
-
-  const durRow = document.createElement('div');
-  durRow.className = 'planner-ctx-pill-row';
-  [15, 30, 45, 60, 120].forEach(mins => {
-    const pBtn = document.createElement('button');
-    pBtn.className = 'planner-ctx-pill-btn';
-    pBtn.textContent = `${mins}m`;
-    pBtn.addEventListener('click', ev => {
-      ev.stopPropagation();
-      setPlannerEventDuration(eventId, mins);
-      closePlannerContextMenu();
-    });
-    durRow.appendChild(pBtn);
-  });
-  menu.appendChild(durRow);
-
-  // Section 3: Plan Section Before / After
-  if (event.type === 'call' || event.type === 'sync') {
-    const startMins = timeToMinutes(event.startTime);
-    const prepStart = minutesToTime(Math.max(0, startMins - 30));
-    const hasPrepBefore = plannerEvents.some(e => e.type === 'prep' && e.prepForEventId === event.id && timeToMinutes(e.startTime) < timeToMinutes(event.startTime));
-    if (!hasPrepBefore) {
-      const prepBeforeLabel = `⏱️ Plan Prep (${prepStart} - ${event.startTime})`;
-      menu.appendChild(makeBtn(prepBeforeLabel, () => schedulePrepBeforeCall(eventId), '', t('planner.schedulePrepBeforeTooltip')));
-    }
-    const hasPrepAfter = plannerEvents.some(e => e.type === 'prep' && e.prepForEventId === event.id && timeToMinutes(e.startTime) >= timeToMinutes(event.endTime));
-    if (!hasPrepAfter) {
-      menu.appendChild(makeBtn(btnLabel('⏱️', 'planner.schedulePrepAfter', 'Plan Prep After'), () => schedulePrepAfterCall(eventId), '', t('planner.schedulePrepAfterTooltip')));
-    }
-    if (hasPrepBefore || hasPrepAfter) {
-      menu.appendChild(makeBtn(btnLabel('🗑️', 'planner.removePreparationSession', 'Remove Prep Session'), () => deleteLinkedPrepSession(eventId), 'danger', t('planner.removePrepTooltip') || 'Remove the linked prep session'));
-    }
-  }
-
-  // Section 4: Continue Work
-  if (event.type !== 'ooo') {
-    menu.appendChild(makeBtn(btnLabel('➕', 'planner.continueWork', 'Continue work'), () => openContinueWorkModal(eventId)));
-  }
-
-  // Separator
-  const sepCopy = document.createElement('div');
-  sepCopy.style.cssText = 'height:1px;background:var(--card-border);margin:2px 6px;';
-  menu.appendChild(sepCopy);
-
-  // Section 5: Copy, Clone, Paste
-  menu.appendChild(makeBtn(btnLabel('📋', 'planner.copyEvent', 'Copy Event'), () => {
-    _plannerClipboard = JSON.parse(JSON.stringify(event));
-    toast(t('planner.eventCopied'));
-  }, '', t('planner.copyEventTooltip'), '⌘C'));
-
-  menu.appendChild(makeBtn(btnLabel('🔁', 'planner.cloneEvent', 'Clone Event'), () => _startPlannerClone(event), '', t('planner.cloneEventTooltip')));
-
-  if (_plannerClipboard) {
-    const pasteLabel = escH((t('planner.pasteEventHere') || 'Paste "{title}" here').replace('{title}', _plannerClipboard.title || 'Event'));
-    menu.appendChild(makeBtn(`📋 <span class="planner-ctx-text">${pasteLabel}</span>`, () => _pastePlannerEvent(event.date, event.endTime), '', '', '⌘V'));
-  }
-
-  // Separator
-  const sepMgmt = document.createElement('div');
-  sepMgmt.style.cssText = 'height:1px;background:var(--card-border);margin:2px 6px;';
-  menu.appendChild(sepMgmt);
-
-  // Section 6: Modify and Delete
-  menu.appendChild(makeBtn(btnLabel('✏️', 'planner.modifyBlock', 'Modify Block'), () => editPlannerEvent(eventId), '', t('planner.editBlockTooltip') || '', '↵'));
-  if (seriesRecId) {
-    menu.appendChild(makeBtn(btnLabel('🔁', 'planner.editSeries', 'Edit Series...'), () => openPlannerSeriesModal(seriesRecId, eventId), '', t('planner.editSeriesTooltip') || 'Edit entire recurring series'));
-  } else if (event.type !== 'ooo') {
-    menu.appendChild(makeBtn(btnLabel('🔁', 'planner.repeatEvent', 'Repeat Event...'), () => {
-      openPlanEventModal(event, true);
-      setTimeout(() => {
-        openPlannerRecurrenceOverlay();
-      }, 50);
-    }, '', t('planner.recurrenceTooltip') || 'Toggle the repeat settings for this calendar event'));
-  }
-  menu.appendChild(makeBtn(btnLabel('🗑️', 'planner.deleteBlock', 'Delete Block'), () => {
-    pushPlannerUndoState('Delete event');
-    deletePlannerEvent(eventId);
-  }, 'danger', '', '⌫'));
-
-  plannerContextMenu = menu;
-  _placePlannerContextMenu(menu, e);
-
-  // Keyboard arrow navigation inside context menu
-  const ctxButtons = Array.from(menu.querySelectorAll('.planner-ctx-btn, .planner-ctx-pill-btn'));
-  let activeIndex = 0;
-  if (ctxButtons[0]) ctxButtons[0].focus();
-
-  const handleKeyNav = ev => {
-    if (ev.key === 'ArrowDown') {
-      ev.preventDefault();
-      activeIndex = (activeIndex + 1) % ctxButtons.length;
-      ctxButtons[activeIndex]?.focus();
-    } else if (ev.key === 'ArrowUp') {
-      ev.preventDefault();
-      activeIndex = (activeIndex - 1 + ctxButtons.length) % ctxButtons.length;
-      ctxButtons[activeIndex]?.focus();
-    } else if (ev.key === 'Escape') {
-      closePlannerContextMenu();
-    }
-  };
-
-  const closeOnOutsideClick = ev => {
-    if (!menu.contains(ev.target)) closePlannerContextMenu();
-  };
-  plannerContextMenuHandlers = { close: closeOnOutsideClick, esc: handleKeyNav };
-
-  setTimeout(() => {
-    if (plannerContextMenu === menu) document.addEventListener('click', closeOnOutsideClick);
-  }, 0);
-  document.addEventListener('keydown', handleKeyNav);
   return false;
 }
 
@@ -8901,99 +6097,7 @@ function showPlannerEmptyContextMenu(e, dateStr, startTime, endTime) {
       enableArrowNav: false,
       items
     });
-    return false;
   }
-
-  const menu = document.createElement('div');
-  menu.className = 'planner-ctx-menu';
-
-  const makeNewBtn = (text, type, withRecurrence = false, tooltipText = '') => {
-    const btn = document.createElement('button');
-    btn.className = 'planner-ctx-btn';
-    btn.innerHTML = text;
-    const defTooltip = withRecurrence
-      ? (t('planner.recurrenceTooltip') || 'Toggle the repeat settings for this calendar event')
-      : (t(`planner.plan${type.charAt(0).toUpperCase() + type.slice(1)}Tooltip`) || t(`planner.plan${type.charAt(0).toUpperCase() + type.slice(1)}`) || 'Plan new event');
-    btn.title = tooltipText || defTooltip;
-    btn.addEventListener('click', ev => {
-      ev.stopPropagation();
-      closePlannerContextMenu();
-      openPlanEventModal({
-        type: type,
-        title: '',
-        date: dateStr,
-        startTime: startTime,
-        endTime: endTime
-      });
-      if (withRecurrence) {
-        setTimeout(() => {
-          openPlannerRecurrenceOverlay();
-        }, 50);
-      }
-    });
-    return btn;
-  };
-
-  // Helper to build label with icon and translation, avoid duplicated emoji
-  const newBtnLabel = (icon, key, fallback) => {
-    const raw = (key ? (t(key) || fallback) : fallback) || '';
-    let txt = raw.toString().trim();
-    if (txt.startsWith(icon)) txt = txt.slice(icon.length).trim();
-    return `${icon} <span class="planner-ctx-text">${escH(txt)}</span>`;
-  };
-
-  menu.appendChild(makeNewBtn(newBtnLabel('📞', 'planner.planCall', 'Plan Call'), 'call'));
-  menu.appendChild(makeNewBtn(newBtnLabel('✏️', 'planner.planPrep', 'Plan Prep'), 'prep'));
-  menu.appendChild(makeNewBtn(newBtnLabel('📋', 'planner.planTodo', 'Plan Todo'), 'todo'));
-  menu.appendChild(makeNewBtn(newBtnLabel('💻', 'planner.planWork', 'Plan Work'), 'work'));
-  menu.appendChild(makeNewBtn(newBtnLabel('🏖️', 'planner.markOoo', 'Mark OOO'), 'ooo'));
-  menu.appendChild(makeNewBtn(newBtnLabel('⚙️', 'planner.planCustom', 'Custom'), 'custom'));
-  menu.appendChild(makeNewBtn(newBtnLabel('🔁', 'planner.recurrence', 'Recurrence'), 'call', true, t('planner.recurrenceTooltip') || 'Toggle the repeat settings for this calendar event'));
-
-  // Paste option (only when something is copied)
-  if (_plannerClipboard) {
-    const sep = document.createElement('div');
-    sep.style.cssText = 'height:1px;background:var(--card-border);margin:2px 6px;';
-    menu.appendChild(sep);
-    const btn = document.createElement('button');
-    btn.className = 'planner-ctx-btn';
-    const pasteLabel = escH((t('planner.pasteEventHere') || 'Paste "{title}" here').replace('{title}', _plannerClipboard.title || 'Event'));
-    btn.innerHTML = `📋 <span class="planner-ctx-text">${pasteLabel}</span>`;
-    btn.addEventListener('click', async ev => {
-      ev.stopPropagation();
-      closePlannerContextMenu();
-      await _pastePlannerEvent(dateStr, startTime);
-    });
-    menu.appendChild(btn);
-  }
-
-  const sepCancel = document.createElement('div');
-  sepCancel.style.cssText = 'height:1px;background:var(--card-border);margin:2px 6px;';
-  menu.appendChild(sepCancel);
-  const cancelBtn = document.createElement('button');
-  cancelBtn.className = 'planner-ctx-btn';
-  cancelBtn.textContent = t('editor.cancel') || 'Cancel';
-  cancelBtn.addEventListener('click', ev => {
-    ev.stopPropagation();
-    closePlannerContextMenu();
-  });
-  menu.appendChild(cancelBtn);
-
-  plannerContextMenu = menu;
-  _placePlannerContextMenu(menu, e);
-
-  const closeOnOutsideClick = ev => {
-    if (!menu.contains(ev.target)) closePlannerContextMenu();
-  };
-  const closeOnEsc = ev => {
-    if (ev.key === 'Escape') closePlannerContextMenu();
-  };
-  plannerContextMenuHandlers = { close: closeOnOutsideClick, esc: closeOnEsc };
-
-  setTimeout(() => {
-    if (plannerContextMenu === menu) document.addEventListener('click', closeOnOutsideClick);
-  }, 0);
-  document.addEventListener('keydown', closeOnEsc);
   return false;
 }
 
@@ -9632,6 +6736,9 @@ function formatPlannerRecurrenceRuleSummary(recRule, startDate) {
 
   return `${t('planner.repeatLabel') || 'Every'} ${interval} ${unit}`;
 }
+if (typeof window !== 'undefined') {
+  window.formatPlannerRecurrenceRuleSummary = formatPlannerRecurrenceRuleSummary;
+}
 
 function _togglePlannerWeekdayPill(btn) {
   if (!btn) return;
@@ -9713,55 +6820,9 @@ let _recurrenceBaselineState = null;
 
 function openPlannerRecurrenceOverlay(e) {
   if (e) e.preventDefault();
-  const overlay = document.getElementById('pe-recurrence-overlay');
-  if (!overlay) return;
-
-  // Save baseline state
-  const enabled = document.getElementById('pe-recurrence-enabled')?.checked || false;
-  const interval = document.getElementById('pe-recurrence-interval')?.value || '1';
-  const unit = document.getElementById('pe-recurrence-unit')?.value || 'week';
-  const until = document.getElementById('pe-recurrence-until')?.value || '';
-  const noEnd = document.getElementById('pe-recurrence-no-end')?.checked || false;
-  const workdaysOnly = document.getElementById('pe-recurrence-workdays-only')?.checked || false;
-  const weekdays = Array.from(document.querySelectorAll('#pe-recurrence-weekdays .planner-weekday-pill.active'))
-    .map(b => parseInt(b.getAttribute('data-day'), 10));
-  const monthlyType = document.getElementById('pe-recurrence-monthly-type')?.value || 'day_of_month';
-  const monthlyDay = document.getElementById('pe-recurrence-monthly-day')?.value || '1';
-  const monthlyWorkdayNth = document.getElementById('pe-recurrence-monthly-workday-nth')?.value || '1';
-  const monthlyWeekdayNth = document.getElementById('pe-recurrence-monthly-weekday-nth')?.value || '1';
-  const monthlyWeekday = document.getElementById('pe-recurrence-monthly-weekday')?.value || '1';
-
-  _recurrenceBaselineState = {
-    enabled,
-    interval,
-    unit,
-    until,
-    noEnd,
-    workdaysOnly,
-    weekdays,
-    monthlyType,
-    monthlyDay,
-    monthlyWorkdayNth,
-    monthlyWeekdayNth,
-    monthlyWeekday
-  };
-
-  // Add dimmed backdrop behind the overlay
-  const modal = overlay.closest('.modal');
-  if (modal) {
-    let backdrop = modal.querySelector('.planner-recurrence-backdrop');
-    if (!backdrop) {
-      backdrop = document.createElement('div');
-      backdrop.className = 'planner-recurrence-backdrop';
-      backdrop.onclick = () => closePlannerRecurrenceOverlay(true);
-      modal.appendChild(backdrop);
-    }
-    backdrop.style.display = 'block';
+  if (typeof window !== 'undefined' && window.__secretaryPlannerDialogsBridge?.openRecurrencePopover) {
+    window.__secretaryPlannerDialogsBridge.openRecurrencePopover();
   }
-
-  _togglePlannerRecurrenceUnit(unit, 'pe');
-  _togglePlannerMonthlyType(monthlyType, 'pe');
-  overlay.style.display = 'flex';
 }
 
 function closePlannerRecurrenceOverlay(apply = false) {
@@ -10045,86 +7106,7 @@ function showScopePromptDialog(title, message, isDelete = false) {
   if (dialogsBridge && typeof dialogsBridge.openScopePrompt === 'function') {
     return dialogsBridge.openScopePrompt({ title, message, isDelete });
   }
-
-  return new Promise(resolve => {
-    const overlay = document.createElement('div');
-    overlay.className = 'dialog-overlay';
-    overlay.style.zIndex = '99999';
-
-    const box = document.createElement('div');
-    box.className = 'dialog-box';
-    box.style.width = '450px';
-
-    const titleEl = document.createElement('h3');
-    titleEl.textContent = title;
-    titleEl.style.margin = '0 0 10px 0';
-    titleEl.style.color = 'var(--accent)';
-    box.appendChild(titleEl);
-
-    const msg = document.createElement('div');
-    msg.className = 'dialog-message';
-    msg.textContent = message;
-    box.appendChild(msg);
-
-    const actions = document.createElement('div');
-    actions.className = 'dialog-actions';
-    actions.style.flexDirection = 'column';
-    actions.style.gap = '8px';
-
-    const btnOnly = document.createElement('button');
-    btnOnly.className = isDelete ? 'btn btn-danger' : 'btn btn-save';
-    btnOnly.style.width = '100%';
-    btnOnly.textContent = isDelete ? t('planner.deleteOnlyThis') : t('planner.editOnlyThis');
-    btnOnly.onclick = () => { cleanup(); resolve('only'); };
-    actions.appendChild(btnOnly);
-
-    const btnFollowing = document.createElement('button');
-    btnFollowing.className = isDelete ? 'btn btn-danger' : 'btn btn-save';
-    btnFollowing.style.width = '100%';
-    btnFollowing.textContent = isDelete ? t('planner.deleteThisAndFollowing') : t('planner.editThisAndFollowing');
-    btnFollowing.onclick = () => { cleanup(); resolve('following'); };
-    actions.appendChild(btnFollowing);
-
-    const btnAll = document.createElement('button');
-    btnAll.className = isDelete ? 'btn btn-danger' : 'btn btn-save';
-    btnAll.style.width = '100%';
-    btnAll.textContent = isDelete ? t('planner.deleteAllInSeries') : t('planner.editAllInSeries');
-    btnAll.onclick = () => { cleanup(); resolve('all'); };
-    actions.appendChild(btnAll);
-
-    const cancelBtn = document.createElement('button');
-    cancelBtn.className = 'btn';
-    cancelBtn.style.width = '100%';
-    cancelBtn.textContent = t('editor.cancel') || 'Cancel';
-    cancelBtn.onclick = () => { cleanup(); resolve(null); };
-    actions.appendChild(cancelBtn);
-
-    box.appendChild(actions);
-    overlay.appendChild(box);
-    document.body.appendChild(overlay);
-
-    btnOnly.focus();
-
-    const cleanup = () => {
-      document.removeEventListener('keydown', keyHandler);
-      overlay.remove();
-    };
-
-    const keyHandler = e => {
-      if (e.key === 'Escape') {
-        cleanup();
-        resolve(null);
-      }
-    };
-    document.addEventListener('keydown', keyHandler);
-
-    overlay.addEventListener('click', e => {
-      if (e.target === overlay) {
-        cleanup();
-        resolve(null);
-      }
-    });
-  });
+  return Promise.resolve(null);
 }
 
 // ── Continue Work Feature ──
@@ -10194,63 +7176,7 @@ function openContinueWorkModal(sourceEventId) {
       onSave: ({ title, date, startTime, endTime, linkSameNote }) =>
         _saveContinueWorkFollowUp(sourceEvent, { title, date, startTime, endTime, linkNote: linkSameNote })
     });
-    return;
   }
-
-  const modalHtml = `
-    <div class="form-field">
-      <label for="cw-title">${t('planner.title')}</label>
-      <input type="text" id="cw-title" value="${escA(sourceEvent.title)}">
-    </div>
-    <div class="form-field">
-      <label for="cw-date">${t('planner.date')}</label>
-      <input type="date" id="cw-date" value="${dateStr}">
-    </div>
-    <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
-      <div class="form-field" style="flex:1;min-width:90px">
-        <label for="cw-start-time">${t('planner.startTime')}</label>
-        <input type="time" id="cw-start-time" value="${sourceEvent.startTime}" oninput="_cwSyncDuration()">
-      </div>
-      <div class="form-field" style="flex:1;min-width:80px">
-        <label for="cw-duration">${escH(t('common.duration') || 'Duration')}</label>
-        <select id="cw-duration" oninput="_cwSyncEndFromDuration()">
-          <option value="15" ${_calcDurationMins(sourceEvent.startTime, sourceEvent.endTime) === 15 ? 'selected' : ''}>15 min</option>
-          <option value="30" ${_calcDurationMins(sourceEvent.startTime, sourceEvent.endTime) === 30 ? 'selected' : ''}>30 min</option>
-          <option value="45" ${_calcDurationMins(sourceEvent.startTime, sourceEvent.endTime) === 45 ? 'selected' : ''}>45 min</option>
-          <option value="60" ${_calcDurationMins(sourceEvent.startTime, sourceEvent.endTime) === 60 ? 'selected' : ''}>1 h</option>
-          <option value="90" ${_calcDurationMins(sourceEvent.startTime, sourceEvent.endTime) === 90 ? 'selected' : ''}>1 h 30</option>
-          <option value="120" ${_calcDurationMins(sourceEvent.startTime, sourceEvent.endTime) === 120 ? 'selected' : ''}>2 h</option>
-          <option value="180" ${_calcDurationMins(sourceEvent.startTime, sourceEvent.endTime) === 180 ? 'selected' : ''}>3 h</option>
-          <option value="custom" ${![15, 30, 45, 60, 90, 120, 180].includes(_calcDurationMins(sourceEvent.startTime, sourceEvent.endTime)) ? 'selected' : ''}>Custom end time</option>
-        </select>
-      </div>
-      <div class="form-field" style="flex:1;min-width:90px;display:${![15, 30, 45, 60, 90, 120, 180].includes(_calcDurationMins(sourceEvent.startTime, sourceEvent.endTime)) ? '' : 'none'};" id="cw-end-time-field">
-        <label for="cw-end-time">${t('planner.endTime')}</label>
-        <input type="time" id="cw-end-time" value="${sourceEvent.endTime}" oninput="_cwSyncDurationFromEnd()">
-      </div>
-    </div>
-    ${sourceEvent.noteId ? `
-      <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.8rem;cursor:pointer;margin-top:0.6rem;">
-         <input type="checkbox" id="cw-link-note" checked>
-         <span>${t('planner.linkSameNote') || 'Link to same note'}</span>
-      </label>
-    ` : ''}
-  `;
-
-  openPlannerModal(
-    t('planner.continueWorkTitle') || 'Add follow-up session',
-    modalHtml,
-    async () => {
-      const title = document.getElementById('cw-title')?.value?.trim() || sourceEvent.title;
-      const date = document.getElementById('cw-date')?.value || '';
-      const startTime = document.getElementById('cw-start-time')?.value || '';
-      const endTime = document.getElementById('cw-end-time')?.value || '';
-      const linkNote = document.getElementById('cw-link-note')?.checked;
-      return _saveContinueWorkFollowUp(sourceEvent, { title, date, startTime, endTime, linkNote });
-    }
-  );
-
-  _cwSyncDuration();
 }
 
 function _cwSyncEndFromDuration() {
@@ -10310,37 +7236,6 @@ function selectPlannerEventAndFocus(eventId) {
     const card = document.querySelector(`.planner-event-card[data-event-id="${CSS.escape(eventId)}"]`);
     if (card) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
   });
-}
-
-function addPlannerCollaborator() {
-  const input = document.getElementById('pe-new-collaborator');
-  if (!input || !input.value.trim()) return;
-  const cleanName = input.value.trim();
-  const colleagueId = (typeof resolveColleagueId === 'function')
-    ? (resolveColleagueId(cleanName, { allowCreate: true, allowMe: false }) || '')
-    : cleanName;
-  const displayName = (typeof getColleagueLabelById === 'function')
-    ? getColleagueLabelById(colleagueId, cleanName)
-    : cleanName;
-  if (!colleagueId || !displayName) return;
-
-  const listDiv = document.getElementById('pe-collaborators-list');
-  if (listDiv) {
-    // Check if already in the list
-    const existingCheckbox = listDiv.querySelector(`input[value="${escA(colleagueId)}"]`);
-    if (existingCheckbox) {
-      existingCheckbox.checked = true;
-    } else {
-      // Remove placeholder text if present
-      const placeholder = listDiv.querySelector('span:not(label span)');
-      if (placeholder) listDiv.innerHTML = '';
-      const label = document.createElement('label');
-      label.style.cssText = 'display:flex;align-items:center;gap:4px;cursor:pointer;font-size:0.8rem;background:var(--card-bg-alt);padding:2px 6px;border-radius:10px;border:1px solid var(--card-border);color:var(--text);margin-right:4px;margin-bottom:4px;';
-      label.innerHTML = `<input type="checkbox" name="pe-collaborators" value="${escA(colleagueId)}" checked><span>${escH(displayName)}</span>`;
-      listDiv.appendChild(label);
-    }
-  }
-  input.value = '';
 }
 
 async function openNoteForEvent(event) {
@@ -10994,6 +7889,7 @@ window.removePlannerCreatePreview = removePlannerCreatePreview;
 window.syncPlannerModalCreationPreview = syncPlannerModalCreationPreview;
 window.updateOrCreatePlannerCreationPreview = updateOrCreatePlannerCreationPreview;
 window.renderPlannerEventsForDayHTML = renderPlannerEventsForDayHTML;
+window.openPlanEventModal = openPlanEventModal;
 window.openPlanEventModalById = openPlanEventModalById;
 window._startPlannerEventResize = _startPlannerEventResize;
 window.handlePlannerEmptyMouseDown = handlePlannerEmptyMouseDown;

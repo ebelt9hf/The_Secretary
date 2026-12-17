@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountNoteRecoveryModalsForTest } from '../helpers/mount-note-recovery.tsx';
 
 describe('Orphan Note Recovery (Local, Firebase, IndexedDB, Memory), Duplicate Detection & User Finalization', () => {
+  let unmountRecoveryModals = null;
   beforeAll(() => {
     globalThis.window = globalThis.window || globalThis;
     globalThis.escH = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -55,6 +57,7 @@ describe('Orphan Note Recovery (Local, Firebase, IndexedDB, Memory), Duplicate D
   beforeEach(() => {
     vi.restoreAllMocks();
     document.body.innerHTML = '<div id="note-edit-overlay" style="display:none;"></div>';
+    unmountRecoveryModals = mountNoteRecoveryModalsForTest();
     StorageAPI.clearNoteCache();
     StorageAPI.setStorageEngine('filesystem');
     globalThis.manifest = [];
@@ -74,6 +77,10 @@ describe('Orphan Note Recovery (Local, Firebase, IndexedDB, Memory), Duplicate D
   });
 
   afterEach(() => {
+    if (typeof unmountRecoveryModals === 'function') {
+      unmountRecoveryModals();
+      unmountRecoveryModals = null;
+    }
     vi.restoreAllMocks();
     document.body.innerHTML = '';
     globalThis.rootHandle = null;

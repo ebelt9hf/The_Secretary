@@ -5,7 +5,7 @@ Bump Version Script for Secretary Repository
 Synchronizes the application version across all project files:
 1. package.json ("version": "X.Y.Z")
 2. package-lock.json ("version": "X.Y.Z")
-3. app.html (landing page #connect-version-hint and ?v=X.Y.Z cache busters)
+3. app.html, note-window.html, secretary-window.html (secretary-version meta and ?v=X.Y.Z cache busters)
 4. README.md (release binary links and tags)
 5. sw.js (CACHE_NAME)
 6. manifest.webmanifest ("version": "X.Y.Z")
@@ -70,9 +70,6 @@ def update_package_lock_json(version: str):
 
 def update_app_html(version: str):
     targets = [ROOT / name for name in ("app.html", "note-window.html", "secretary-window.html")]
-    templates_dir = ROOT / "templates"
-    if templates_dir.exists():
-        targets.extend(sorted(templates_dir.glob("*.html")))
 
     for html_file in targets:
         if not html_file.exists():
@@ -143,9 +140,6 @@ def check_parity() -> bool:
     mismatches = []
     
     check_targets = [ROOT / name for name in ("app.html", "note-window.html", "secretary-window.html")]
-    templates_dir = ROOT / "templates"
-    if templates_dir.exists():
-        check_targets.extend(sorted(templates_dir.glob("*.html")))
 
     for html_file in check_targets:
         if not html_file.exists():

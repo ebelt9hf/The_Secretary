@@ -1,10 +1,15 @@
 import React from 'react';
-import { OverlayCloseButton, OverlayPanel } from '../ui/OverlayPrimitives';
+import { OverlayBackdrop, OverlayCloseButton, OverlayPanel } from '../ui/OverlayPrimitives';
 import { useI18n } from '../../bridge/useI18n';
 import { initTextOnce } from '../ui/imperativeRefs';
 import { MapPinIcon } from '../ui/Icons';
 
 const initPickerLabel = initTextOnce('Task');
+
+const MATRIX_PICKER_INITIAL_STYLE: Partial<CSSStyleDeclaration> = {
+  display: 'none',
+  zIndex: '2000',
+};
 
 /**
  * Interactive Single-Todo Eisenhower Matrix Picker modal (#todo-matrix-picker-overlay).
@@ -13,11 +18,17 @@ export function TodoMatrixPickerModal(): React.ReactElement {
   const { t } = useI18n();
 
   return (
-    <OverlayPanel
-      slotId="todo-matrix-picker-overlay"
-      className="todo-matrix-picker-panel"
-      dataAttrs={{ 'data-react-todo-matrix-picker': 'true' }}
+    <OverlayBackdrop
+      id="todo-matrix-picker-overlay"
+      initialClassName="eisenhower-quadrant-overlay-backdrop"
+      initialStyle={MATRIX_PICKER_INITIAL_STYLE}
+      ariaLabelledBy="todo-matrix-picker-title"
+      onBackdropClick={() => window.closeSingleTodoMatrixPicker?.()}
     >
+      <OverlayPanel
+        className="todo-matrix-picker-panel"
+        dataAttrs={{ 'data-react-todo-matrix-picker': 'true' }}
+      >
       <div className="overlay-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span className="ui-icon-wrap" style={{ color: 'var(--accent)' }}>
@@ -231,6 +242,7 @@ export function TodoMatrixPickerModal(): React.ReactElement {
           </div>
         </div>
       </div>
-    </OverlayPanel>
+      </OverlayPanel>
+    </OverlayBackdrop>
   );
 }
