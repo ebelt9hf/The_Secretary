@@ -844,6 +844,16 @@ export interface CollabRegisterDecisionItem {
   rawDecision: unknown;
 }
 
+export interface WorkstreamHeaderState {
+  topicName: string;
+  isPinned: boolean;
+  isArchived: boolean;
+  onOpenSynthesis: () => void;
+  onTogglePin: () => Promise<void> | void;
+  onToggleArchive: () => Promise<void> | void;
+  onDelete: () => void;
+}
+
 export interface CollabRegisterViewState {
   allMajors: CollabRegisterTabItem[];
   selectedProject: string;
@@ -887,7 +897,7 @@ export interface CollabRegisterViewState {
   onCopyDecisionText: (decText: string) => void;
   onDeleteDecision: (rawDecision: unknown) => void;
   onPersistKanbanStatus: (rawDecision: unknown, decIdOrText: string, newStatus: string) => void;
-  mountWorkstreamHeader: (slotEl: HTMLElement, onAfterMount: () => void) => void;
+  loadWorkstreamHeader: () => WorkstreamHeaderState | null | Promise<WorkstreamHeaderState>;
   mountAsyncSubTab: (tabKey: 'overview' | 'meetings' | 'chat', slotEl: HTMLElement) => void;
 }
 

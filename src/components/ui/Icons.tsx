@@ -577,3 +577,37 @@ export const SlashCircleIcon = (p: IconProps) => (
     <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
   </SvgIcon>
 );
+
+export const WorkstreamIcon = (p: IconProps) => (
+  <SvgIcon size={14} {...p}>
+    <circle cx="18" cy="18" r="3" />
+    <circle cx="6" cy="6" r="3" />
+    <path d="M6 9v12" />
+    <path d="M18 9a9 9 0 0 0-9 9" />
+  </SvgIcon>
+);
+
+export const StarFilledIcon = (p: IconProps) => (
+  <SvgIcon size={13} {...p}>
+    <polygon
+      fill="currentColor"
+      points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
+    />
+  </SvgIcon>
+);
+
+export const FolderOpenIcon = (p: IconProps) => (
+  <SvgIcon size={14} {...p}>
+    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+    <path d="M8 12h8" />
+    <path d="M12 8v8" />
+  </SvgIcon>
+);
+
+export const ArchiveIcon = (p: IconProps) => (
+  <SvgIcon size={14} {...p}>
+    <polyline points="21 8 21 21 3 21 3 8" />
+    <rect x="1" y="3" width="22" height="5" />
+    <line x1="10" y1="12" x2="14" y2="12" />
+  </SvgIcon>
+);

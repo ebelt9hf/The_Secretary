@@ -32,6 +32,7 @@ import {
   DecisionKanbanView,
   DecisionTimelineView,
 } from './CollabDecisionViews';
+import { WorkstreamHeader } from './WorkstreamHeader';
 
 export interface CollabRegisterViewProps {
   state: CollabRegisterViewState;
@@ -58,7 +59,6 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
 
   const tabsStripRef = useRef<HTMLDivElement | null>(null);
   const unifiedRef = useRef<HTMLDivElement | null>(null);
-  const headerSlotRef = useRef<HTMLDivElement | null>(null);
   const asyncSubTabSlotRef = useRef<HTMLDivElement | null>(null);
 
   const [draggedTab, setDraggedTab] = useState<string | null>(null);
@@ -135,18 +135,6 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
     strip.addEventListener('wheel', onWheel, { passive: false });
     return () => strip.removeEventListener('wheel', onWheel);
   }, []);
-
-  useEffect(() => {
-    const slot = headerSlotRef.current;
-    if (!slot || state.isWorkstreamLoading) return;
-    slot.innerHTML = '';
-    if (!state.isOther) {
-      state.mountWorkstreamHeader(slot, restoreScrollPosition);
-    }
-    return () => {
-      slot.innerHTML = '';
-    };
-  }, [state, restoreScrollPosition]);
 
   useEffect(() => {
     if (state.isWorkstreamLoading) return;
@@ -547,7 +535,11 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
           </div>
         ) : (
           <>
-            <div ref={headerSlotRef} className="workstream-header-slot" />
+            <div className="workstream-header-slot">
+              {!state.isOther && (
+                <WorkstreamHeader key={state.selectedProject} load={state.loadWorkstreamHeader} />
+              )}
+            </div>
 
             <div
               className="workstream-subtabs-strip"

@@ -4731,94 +4731,68 @@ function openDeleteWorkstreamModal(topicName) {
 }
 window.openDeleteWorkstreamModal = openDeleteWorkstreamModal;
 
-async function renderWorkstreamHeader(topicName, parentContainer, existingMemory = null) {
-  if (!topicName || topicName === REGISTRY_ALL_PROJECTS_KEY || topicName === REGISTRY_OTHER_PROJECTS_KEY) return null;
+/**
+ * Resolve a workstream's memory and hand it to `build`. Answers synchronously when the memory is
+ * cached, so React can render the view without an empty first frame.
+ */
+function _withWorkstreamMemory(topicName, existingMemory, build) {
+  const cached = (isFullTopicMemory(existingMemory) ? existingMemory : null) || _latestWorkstreamMemory(topicName);
+  if (cached) return build(cached);
+  const loading = typeof getMajorTopicMemory === 'function'
+    ? getMajorTopicMemory(topicName, { skipAutoArchive: true })
+    : null;
+  return Promise.resolve(loading).then(memory => build(memory || {
+    topicName,
+    summary: '',
+    keyFacts: [],
+    activeMilestones: [],
+    decisions: [],
+    openThreads: [],
+    participants: [],
+    associatedNotes: [],
+    scratchpad: '',
+    status: 'active',
+    pinned: false,
+    mappedTags: { major_topic_tags: [topicName], topic_tags: [], group_tags: [], tagGroups: [] }
+  }));
+}
 
-  const validExisting = isFullTopicMemory(existingMemory) ? existingMemory : null;
-  const memory = validExisting ||
-    (typeof getMajorTopicMemorySync === 'function' ? getMajorTopicMemorySync(topicName) : null) ||
-    (typeof getMajorTopicMemory === 'function' ? (await getMajorTopicMemory(topicName, { skipAutoArchive: true })) : null) || {
-      topicName,
-      summary: '',
-      keyFacts: [],
-      activeMilestones: [],
-      decisions: [],
-      openThreads: [],
-      participants: [],
-      associatedNotes: [],
-      scratchpad: '',
-      status: 'active',
-      pinned: false,
-      mappedTags: { major_topic_tags: [topicName], topic_tags: [], group_tags: [], tagGroups: [] }
-    };
+/** Saving replaces the cached memory, so always edit the latest copy, never one captured at render time. */
+function _latestWorkstreamMemory(topicName) {
+  return typeof getMajorTopicMemorySync === 'function' ? getMajorTopicMemorySync(topicName) : null;
+}
 
-  const isArchived = memory?.status === 'archived';
-  const isPinned = !!memory?.pinned;
+function _buildWorkstreamHeaderState(topicName, memory) {
+  const isArchived = memory.status === 'archived';
+  const isPinned = Boolean(memory.pinned);
+  const refresh = () => {
+    if (typeof renderTeamPanel === 'function') renderTeamPanel();
+  };
 
-  const headerCard = document.createElement('div');
-  headerCard.className = 'workstream-dossier-header-bar';
-  headerCard.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:nowrap; padding:8px 12px; margin:0 0 6px 0; border:1px solid var(--card-border); background:var(--card-bg-alt); border-radius:8px; flex-shrink:0;';
-
-  headerCard.innerHTML = `
-    <div style="display:flex; align-items:center; gap:6px; flex:1; min-width:0;">
-      <span style="font-size:1.05rem; font-weight:700; color:var(--accent); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:inline-flex; align-items:center; gap:6px;">${getWsIcon('workstream', 18)} ${escH(topicName)}</span>
-      <button type="button" class="btn-icon" id="btn-pin-ws" title="${escA(isPinned ? (t('workstream.unpinTooltip') || 'Unpin workstream') : (t('workstream.pinTooltip') || 'Pin workstream to top'))}" style="background:none; border:none; cursor:pointer; font-size:0.95rem; opacity:${isPinned ? '1' : '0.4'};">
-        ${isPinned ? getWsIcon('starFilled', 16) : getWsIcon('star', 16)}
-      </button>
-      <span class="badge" style="font-size:0.7rem; padding:1px 6px; border-radius:10px; background:${isArchived ? 'rgba(239,68,68,0.15)' : 'rgba(16,185,129,0.15)'}; color:${isArchived ? '#ef4444' : '#10b981'}; border:1px solid ${isArchived ? 'rgba(239,68,68,0.3)' : 'rgba(16,185,129,0.3)'};">
-        ${isArchived ? (t('workstream.statusArchived') || 'Archived (>30d)') : (t('workstream.statusActive') || 'Active')}
-      </span>
-    </div>
-    
-    <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
-      <button type="button" class="btn btn-secondary" style="font-size:0.75rem; padding:4px 10px; font-weight:600; display:inline-flex; align-items:center; gap:4px; height:28px; line-height:1;" id="btn-generate-ai-ws" title="${escA(t('workstream.generateWithAITooltip') || 'Synthesize memory dossier using Secretary AI Agent')}">
-        ${getWsIcon('sparkles', 14)} ${escH(t('workstream.aiSynthBtn') || 'Synthèse IA')}
-      </button>
-      <button type="button" class="btn btn-secondary" style="font-size:0.75rem; padding:4px 8px; font-weight:500; height:28px; display:inline-flex; align-items:center; gap:4px; line-height:1;" id="btn-toggle-archive-ws" title="${escA(isArchived ? (t('workstream.reactivateTooltip') || 'Reactivate workstream memory') : (t('workstream.archiveTooltip') || 'Archive workstream memory'))}">
-        ${isArchived ? getWsIcon('folderOpen', 14) + ' ' + escH(t('workstream.reactivate') || 'Reactivate') : getWsIcon('archive', 14) + ' ' + escH(t('workstream.archive') || 'Archive')}
-      </button>
-      <button type="button" class="btn btn-secondary" style="font-size:0.75rem; padding:4px 8px; color:#ef4444; height:28px; display:inline-flex; align-items:center; justify-content:center; line-height:1;" id="btn-delete-ws" title="${escA(t('workstream.deleteTooltip') || 'Delete this workstream memory file')}">
-        ${getWsIcon('trash', 14)}
-      </button>
-    </div>
-  `;
-
-  parentContainer.innerHTML = '';
-  parentContainer.appendChild(headerCard);
-
-  headerCard.querySelector('#btn-generate-ai-ws')?.addEventListener('click', () => {
-    openWorkstreamSynthesisModal(topicName);
-  });
-
-  headerCard.querySelector('#btn-pin-ws')?.addEventListener('click', async () => {
-    if (typeof saveMajorTopicMemory === 'function') {
-      await saveMajorTopicMemory(topicName, {
-        ...memory,
-        pinned: !isPinned
-      });
-      toast(isPinned ? (t('workstream.unpinnedToast') || 'Workstream unpinned') : (t('workstream.pinnedToast') || 'Workstream pinned!'));
-      if (typeof renderTeamPanel === 'function') renderTeamPanel();
-    }
-  });
-
-  headerCard.querySelector('#btn-toggle-archive-ws')?.addEventListener('click', async () => {
-    if (typeof WorkstreamMemoryEngine !== 'undefined') {
+  return {
+    topicName,
+    isPinned,
+    isArchived,
+    onOpenSynthesis: () => openWorkstreamSynthesisModal(topicName),
+    onTogglePin: async () => {
+      if (typeof saveMajorTopicMemory !== 'function') return;
+      await saveMajorTopicMemory(topicName, { ...(_latestWorkstreamMemory(topicName) || memory), pinned: !isPinned });
+      toast(isPinned ? t('workstream.unpinnedToast') : t('workstream.pinnedToast'));
+      refresh();
+    },
+    onToggleArchive: async () => {
+      if (typeof WorkstreamMemoryEngine === 'undefined') return;
       if (isArchived) {
         await WorkstreamMemoryEngine.unarchiveTopicMemory(topicName);
-        toast(t('workstream.reactivatedToast') || 'Workstream reactivated!');
+        toast(t('workstream.reactivatedToast'));
       } else {
         await WorkstreamMemoryEngine.archiveTopicMemory(topicName);
-        toast(t('workstream.archivedToast') || 'Workstream archived!');
+        toast(t('workstream.archivedToast'));
       }
-      if (typeof renderTeamPanel === 'function') renderTeamPanel();
-    }
-  });
-
-  headerCard.querySelector('#btn-delete-ws')?.addEventListener('click', () => {
-    openDeleteWorkstreamModal(topicName);
-  });
-
-  return memory;
+      refresh();
+    },
+    onDelete: () => openDeleteWorkstreamModal(topicName),
+  };
 }
 
 async function renderWorkstreamOverviewTab(topicName, parentContainer, existingMemory = null) {
@@ -5511,10 +5485,6 @@ async function renderWorkstreamOverviewTab(topicName, parentContainer, existingM
   window.addEventListener('workstream-synthesis-progress', onProgressEvent);
 }
 
-async function renderWorkstreamDossierPanel(topicName, parentContainer) {
-  return renderWorkstreamHeader(topicName, parentContainer);
-}
-
 async function _associateNoteWithWorkstream(topicName, note) {
   if (!note || typeof getMajorTopicMemory !== 'function') return;
   const memory = await getMajorTopicMemory(topicName, { skipAutoArchive: true }) || { topicName, associatedNotes: [] };
@@ -5940,6 +5910,8 @@ function _buildRegisterViewState(container, prevScrollTop) {
   const manualAssocList = Array.isArray(currentWsMemory?.associatedNotes) ? currentWsMemory.associatedNotes : [];
   const groupedProjectDecs = _buildGroupedRegisterDecisions(projectDecisions);
 
+  const topicName = selectedRegistryProject;
+
   return {
     allMajors: allMajors.map(major => ({
       name: major,
@@ -6044,11 +6016,9 @@ function _buildRegisterViewState(container, prevScrollTop) {
     onPersistKanbanStatus: (rawDecision, decIdOrText, newStatus) => {
       persistKanbanDecisionStatus(rawDecision, decIdOrText, newStatus);
     },
-    mountWorkstreamHeader: (slotEl, onAfterMount) => {
-      renderWorkstreamHeader(selectedRegistryProject, slotEl, currentWsMemory).then(() => {
-        if (typeof onAfterMount === 'function') onAfterMount();
-      }).catch(() => {});
-    },
+    loadWorkstreamHeader: () => topicName === REGISTRY_ALL_PROJECTS_KEY
+      ? null
+      : _withWorkstreamMemory(topicName, currentWsMemory, memory => _buildWorkstreamHeaderState(topicName, memory)),
     mountAsyncSubTab: (tabKey, slotEl) => {
       if (tabKey === 'overview' && !isOther) {
         renderWorkstreamOverviewTab(selectedRegistryProject, slotEl, currentWsMemory);

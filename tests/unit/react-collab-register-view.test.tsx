@@ -136,13 +136,15 @@ function createRegisterState(
     onCopyDecisionText: vi.fn(),
     onDeleteDecision: vi.fn(),
     onPersistKanbanStatus: vi.fn(),
-    mountWorkstreamHeader: vi.fn((slot, cb) => {
-      const hdr = document.createElement('div');
-      hdr.className = 'mock-ws-header';
-      hdr.textContent = 'Phoenix Header';
-      slot.appendChild(hdr);
-      cb();
-    }),
+    loadWorkstreamHeader: vi.fn(() => ({
+      topicName: 'Phoenix',
+      isPinned: true,
+      isArchived: false,
+      onOpenSynthesis: vi.fn(),
+      onTogglePin: vi.fn(),
+      onToggleArchive: vi.fn(),
+      onDelete: vi.fn(),
+    })),
     mountAsyncSubTab: vi.fn((tabKey, slot) => {
       const el = document.createElement('div');
       el.className = `mock-async-${tabKey}`;
@@ -173,8 +175,7 @@ describe('CollabRegisterView & CollabDecisionViews React Module', () => {
     const { container } = render(<CollabRegisterView state={regState} />);
 
     expect(container.querySelector('[data-react-collab-register="true"]')).not.toBeNull();
-    expect(regState.mountWorkstreamHeader).toHaveBeenCalledTimes(1);
-    expect(container.querySelector('.mock-ws-header')?.textContent).toBe('Phoenix Header');
+    expect(container.querySelector('.workstream-dossier-header-bar')?.textContent).toContain('Phoenix');
 
     const tabs = Array.from(container.querySelectorAll('.workstream-tab'));
     expect(tabs).toHaveLength(4); // Other, Phoenix, Apollo, +New
