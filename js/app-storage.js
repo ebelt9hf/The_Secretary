@@ -263,6 +263,12 @@ const StorageAPI = {
     }
   },
 
+  /** Marks whose copy a document in IndexedDB is: all workspaces share that database. */
+  _workspaceKey() {
+    const root = typeof rootHandle !== 'undefined' ? rootHandle : null;
+    return root?.path || root?.name || '';
+  },
+
   async _persistDocTier1(kind, id, payload) {
     const idb = (typeof VaultIDBStorage !== 'undefined' ? VaultIDBStorage : null) || (typeof window !== 'undefined' ? window.VaultIDBStorage : null);
     if (idb && typeof idb.putRecord === 'function') {
@@ -272,6 +278,7 @@ const StorageAPI = {
           kind,
           docId: id,
           data: payload,
+          workspace: this._workspaceKey(),
           updatedAt: Date.now()
         });
       } catch (idbErr) {
@@ -398,9 +405,11 @@ const StorageAPI = {
       try {
         const tier1Manifest = await idb.getMeta('notes_manifest_cache');
         if (Array.isArray(tier1Manifest) && tier1Manifest.length > 0) {
-          if (!resolvedManifest) {
+          if (!resolvedManifest && this.getStorageEngine() === 'firebase') {
             resolvedManifest = tier1Manifest;
           } else {
+            // The snapshot can be another folder's, so only take notes that exist in this one.
+            resolvedManifest = resolvedManifest || [];
             const byKey = new Map();
             for (const entry of resolvedManifest) {
               const key = entry?.path || entry?.id;
@@ -536,7 +545,8 @@ const StorageAPI = {
     if (idb && typeof idb.getRecord === 'function') {
       try {
         const found = await idb.getRecord('docs', `${docKind}:${docId}`) || await idb.getRecord('docs', docId);
-        if (found && found.data !== undefined) {
+        const isOtherFolder = this.getStorageEngine() !== 'firebase' && found?.workspace && found.workspace !== this._workspaceKey();
+        if (found && found.data !== undefined && !isOtherFolder) {
           idbResult = found.data;
         }
       } catch (e) {}
@@ -548,7 +558,7 @@ const StorageAPI = {
         const doc = await window.FirebaseSyncService.getDoc(docKind, docId);
         if (doc !== null && doc !== undefined) {
           if (idb && typeof idb.putRecord === 'function') {
-            idb.putRecord('docs', { id: `${docKind}:${docId}`, kind: docKind, docId, data: doc, updatedAt: Date.now() }).catch(() => {});
+            idb.putRecord('docs', { id: `${docKind}:${docId}`, kind: docKind, docId, data: doc, workspace: this._workspaceKey(), updatedAt: Date.now() }).catch(() => {});
           }
           return doc;
         }
@@ -562,7 +572,7 @@ const StorageAPI = {
         const localRes = await this._readJSON(localFile, null);
         if (localRes !== null && localRes !== undefined) {
           if (idb && typeof idb.putRecord === 'function') {
-            idb.putRecord('docs', { id: `${docKind}:${docId}`, kind: docKind, docId, data: localRes, updatedAt: Date.now() }).catch(() => {});
+            idb.putRecord('docs', { id: `${docKind}:${docId}`, kind: docKind, docId, data: localRes, workspace: this._workspaceKey(), updatedAt: Date.now() }).catch(() => {});
           }
           return localRes;
         }
@@ -590,7 +600,7 @@ const StorageAPI = {
               const recovered = JSON.parse(snapRaw);
               if (recovered !== null && recovered !== undefined) {
                 if (idb && typeof idb.putRecord === 'function') {
-                  idb.putRecord('docs', { id: `${docKind}:${docId}`, kind: docKind, docId, data: recovered, updatedAt: Date.now() }).catch(() => {});
+                  idb.putRecord('docs', { id: `${docKind}:${docId}`, kind: docKind, docId, data: recovered, workspace: this._workspaceKey(), updatedAt: Date.now() }).catch(() => {});
                 }
                 return recovered;
               }
