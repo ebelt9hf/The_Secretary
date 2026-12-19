@@ -182,12 +182,17 @@ function createRegisterState(
       onOpenNote: vi.fn(),
       onOpenPlanner: vi.fn(),
     })),
-    mountAsyncSubTab: vi.fn((tabKey, slot) => {
-      const el = document.createElement('div');
-      el.className = `mock-async-${tabKey}`;
-      el.textContent = `Mounted ${tabKey}`;
-      slot.appendChild(el);
-    }),
+    workstreamChat: {
+      topicName: 'Phoenix',
+      displayName: 'Phoenix',
+      isPortfolio: false,
+      isAiReady: false,
+      loadChat: vi.fn(async () => ({ messages: [], thinkingEffort: 'medium' })),
+      saveChat: vi.fn(async () => {}),
+      onClearChat: vi.fn(async () => {}),
+      requestReply: vi.fn(async () => null),
+      onSchedule: vi.fn(),
+    },
     ...overrides,
   };
 }
@@ -207,7 +212,7 @@ describe('CollabRegisterView & CollabDecisionViews React Module', () => {
     document.body.innerHTML = '';
   });
 
-  it('renders workstream tabs, handles selection/creation/reordering, and mounts header & async tabs', () => {
+  it('renders workstream tabs, handles selection/creation/reordering, and shows the header and subtabs', () => {
     const regState = createRegisterState();
     const { container } = render(<CollabRegisterView state={regState} />);
 
@@ -249,7 +254,7 @@ describe('CollabRegisterView & CollabDecisionViews React Module', () => {
     expect(container.querySelector('#btn-request-ai-meeting-review')).not.toBeNull();
 
     fireEvent.click(container.querySelector('[data-tab-key="chat"]') as HTMLElement);
-    expect(regState.mountAsyncSubTab).toHaveBeenCalledWith('chat', expect.any(HTMLElement));
+    expect(container.querySelector('.chat-onboarding')).not.toBeNull();
   });
 
   it('handles tasks completion/deassociation and notes actions', () => {

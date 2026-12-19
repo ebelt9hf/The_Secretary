@@ -943,6 +943,33 @@ export interface WorkstreamMeetingsState {
   onOpenPlanner: () => void;
 }
 
+export interface WorkstreamChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+  suggestedMeetings?: WorkstreamSuggestedMeeting[];
+}
+
+export interface WorkstreamChatData {
+  messages: WorkstreamChatMessage[];
+  thinkingEffort: string;
+}
+
+export interface WorkstreamChatState {
+  topicName: string;
+  displayName: string;
+  /** The "Other" tab reviews every workstream instead of a single one. */
+  isPortfolio: boolean;
+  isAiReady: boolean;
+  loadChat: () => Promise<WorkstreamChatData>;
+  saveChat: (chat: WorkstreamChatData) => Promise<void>;
+  onClearChat: (chat: WorkstreamChatData) => Promise<void>;
+  /** Resolves to null after reporting a failed request to the user. */
+  requestReply: (chat: WorkstreamChatData) => Promise<WorkstreamChatMessage | null>;
+  onSchedule: (suggestion: WorkstreamSuggestedMeeting) => void;
+}
+
 export interface CollabRegisterViewState {
   allMajors: CollabRegisterTabItem[];
   selectedProject: string;
@@ -989,7 +1016,7 @@ export interface CollabRegisterViewState {
   loadWorkstreamHeader: () => WorkstreamHeaderState | null | Promise<WorkstreamHeaderState>;
   loadWorkstreamOverview: () => WorkstreamOverviewState | null | Promise<WorkstreamOverviewState>;
   loadWorkstreamMeetings: () => WorkstreamMeetingsState | Promise<WorkstreamMeetingsState>;
-  mountAsyncSubTab: (tabKey: 'chat', slotEl: HTMLElement) => void;
+  workstreamChat: WorkstreamChatState;
 }
 
 export interface CollabBridgeApi {

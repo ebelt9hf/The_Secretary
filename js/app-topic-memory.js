@@ -1126,19 +1126,6 @@ async function saveWorkstreamChat(topicName, chatData) {
   return payload;
 }
 
-async function clearWorkstreamChat(topicName) {
-  if (!topicName) return;
-  const sanitized = sanitizeTopicMemoryKey(topicName);
-  const payload = {
-    topicName,
-    topicKey: sanitized,
-    messages: [],
-    lastUpdated: new Date().toISOString()
-  };
-  await saveWorkstreamChat(topicName, payload);
-  return payload;
-}
-
 // ── Workstream Calendar & Meetings Detection Engine ──
 
 function getWorkstreamMeetings(topicName, options = {}) {
@@ -1562,7 +1549,6 @@ window.WorkstreamMemoryEngine = {
   sanitizeTopicMemoryKey,
   loadWorkstreamChat,
   saveWorkstreamChat,
-  clearWorkstreamChat,
   getWorkstreamMeetings,
   generateMeetingAgendaWithAI,
   suggestWorkstreamMeetingsWithAI,

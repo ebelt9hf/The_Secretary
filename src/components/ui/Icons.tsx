@@ -649,3 +649,38 @@ export const HistoryIcon = (p: IconProps) => (
     <polyline points="12 7 12 12 15 15" />
   </SvgIcon>
 );
+
+export const CheckSquareIcon = (p: IconProps) => (
+  <SvgIcon size={14} {...p}>
+    <polyline points="9 11 12 14 22 4" />
+    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+  </SvgIcon>
+);
+
+export const LightbulbIcon = (p: IconProps) => (
+  <SvgIcon size={14} {...p}>
+    <line x1="9" y1="18" x2="15" y2="18" />
+    <line x1="10" y1="22" x2="14" y2="22" />
+    <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14" />
+  </SvgIcon>
+);
+
+export const SendIcon = (p: IconProps) => (
+  <SvgIcon size={14} {...p}>
+    <line x1="22" y1="2" x2="11" y2="13" />
+    <polygon points="22 2 15 22 11 13 2 9 22 2" />
+  </SvgIcon>
+);
+
+export const SpinnerIcon = (p: IconProps) => (
+  <SvgIcon size={14} {...p}>
+    <line x1="12" y1="2" x2="12" y2="6" />
+    <line x1="12" y1="18" x2="12" y2="22" />
+    <line x1="4.93" y1="4.93" x2="7.76" y2="7.76" />
+    <line x1="16.24" y1="16.24" x2="19.07" y2="19.07" />
+    <line x1="2" y1="12" x2="6" y2="12" />
+    <line x1="18" y1="12" x2="22" y2="12" />
+    <line x1="4.93" y1="19.07" x2="7.76" y2="16.24" />
+    <line x1="16.24" y1="7.76" x2="19.07" y2="4.93" />
+  </SvgIcon>
+);

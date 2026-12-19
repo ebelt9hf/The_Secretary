@@ -5,7 +5,11 @@ import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vite
 import { act } from 'react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountTeamPanelForTest } from '../helpers/mount-collab-overlays.tsx';
-import { mountWorkstreamMeetingsForTest, mountWorkstreamOverviewForTest } from '../helpers/mount-workstream-views.tsx';
+import {
+  mountWorkstreamChatForTest,
+  mountWorkstreamMeetingsForTest,
+  mountWorkstreamOverviewForTest,
+} from '../helpers/mount-workstream-views.tsx';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -313,10 +317,7 @@ describe('Workstream Tab Add & Other Workstream AI Copilot', () => {
 
   describe('Other Workstream Copilot Header & System Prompt', () => {
     it('uses localized label Other instead of raw __OTHER_WORKSTREAM__ in chat UI header', async () => {
-      const container = document.createElement('div');
-      document.body.appendChild(container);
-
-      await renderWorkstreamChatTab('__OTHER_WORKSTREAM__', container, null);
+      const container = await mountWorkstreamChatForTest(_buildWorkstreamChatState('__OTHER_WORKSTREAM__', []));
 
       const header = container.querySelector('.workstream-chat-header');
       expect(header).not.toBeNull();
@@ -326,8 +327,6 @@ describe('Workstream Tab Add & Other Workstream AI Copilot', () => {
       // Check empty state welcome message header if history is empty
       const welcomeHeader = container.querySelector('.workstream-chat-history');
       expect(welcomeHeader.textContent).not.toContain('__OTHER_WORKSTREAM__');
-
-      container.remove();
     });
 
     it('generates cross-workstream portfolio review system prompt for __OTHER_WORKSTREAM__', () => {
@@ -353,10 +352,7 @@ describe('Workstream Tab Add & Other Workstream AI Copilot', () => {
         isSetup: () => false
       };
 
-      const container = document.createElement('div');
-      document.body.appendChild(container);
-
-      await renderWorkstreamChatTab('Core Engine', container, null);
+      const container = await mountWorkstreamChatForTest(_buildWorkstreamChatState('Core Engine', []));
 
       expect(container.querySelector('.workstream-chat-header')).toBeNull();
       const onboarding = container.querySelector('.chat-onboarding');
@@ -367,8 +363,6 @@ describe('Workstream Tab Add & Other Workstream AI Copilot', () => {
       const prefsBtn = onboarding.querySelector('button');
       expect(prefsBtn).not.toBeNull();
       expect(prefsBtn.textContent).toContain('Go to Preferences');
-
-      container.remove();
     });
 
     it('renders normal copilot chat layout when AI is properly setup', async () => {
@@ -377,15 +371,10 @@ describe('Workstream Tab Add & Other Workstream AI Copilot', () => {
         isSetup: () => true
       };
 
-      const container = document.createElement('div');
-      document.body.appendChild(container);
-
-      await renderWorkstreamChatTab('Core Engine', container, null);
+      const container = await mountWorkstreamChatForTest(_buildWorkstreamChatState('Core Engine', []));
 
       expect(container.querySelector('.workstream-chat-header')).not.toBeNull();
       expect(container.querySelector('.chat-onboarding')).toBeNull();
-
-      container.remove();
     });
   });
 
@@ -536,6 +525,14 @@ describe('Workstream Scope Loading & NativeFS Error Prevention', () => {
       const summaryEl = parent.querySelector('#ws-dossier-summary');
       expect(summaryEl).not.toBeNull();
       expect(summaryEl.innerHTML).toBe('Primary 1-sentence workstream scope fallback');
+    });
+
+    it('reopens with the autosaved scope instead of the memory captured at the last refresh', async () => {
+      const captured = { topicName: 'Autosaved', summary: 'Old scope', keyFacts: [] };
+      await saveMajorTopicMemory('Autosaved', { ...captured, summary: 'New scope' });
+
+      const shown = _withWorkstreamMemory('Autosaved', captured, (memory) => memory.summary);
+      expect(shown).toBe('New scope');
     });
   });
 });

@@ -33,6 +33,7 @@ import {
   DecisionKanbanView,
   DecisionTimelineView,
 } from './CollabDecisionViews';
+import { WorkstreamChat } from './WorkstreamChat';
 import { WorkstreamHeader } from './WorkstreamHeader';
 import { WorkstreamMeetings } from './WorkstreamMeetings';
 import { WorkstreamOverview } from './WorkstreamOverview';
@@ -52,7 +53,6 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
 
   const tabsStripRef = useRef<HTMLDivElement | null>(null);
   const unifiedRef = useRef<HTMLDivElement | null>(null);
-  const asyncSubTabSlotRef = useRef<HTMLDivElement | null>(null);
 
   const [draggedTab, setDraggedTab] = useState<string | null>(null);
   const [dropSide, setDropSide] = useState<{ target: string; side: 'left' | 'right' } | null>(null);
@@ -128,18 +128,6 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
     strip.addEventListener('wheel', onWheel, { passive: false });
     return () => strip.removeEventListener('wheel', onWheel);
   }, []);
-
-  useEffect(() => {
-    if (state.isWorkstreamLoading) return;
-    if (activeSubTab !== 'chat') return;
-    const slot = asyncSubTabSlotRef.current;
-    if (!slot) return;
-    slot.innerHTML = '';
-    state.mountAsyncSubTab(activeSubTab, slot);
-    return () => {
-      slot.innerHTML = '';
-    };
-  }, [state, activeSubTab]);
 
   const filteredDecisions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -1038,12 +1026,19 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                     ))
                   )}
                 </div>
-              ) : activeSubTab === 'overview' ? (
-                <WorkstreamOverview key={state.selectedProject} load={state.loadWorkstreamOverview} />
-              ) : activeSubTab === 'meetings' ? (
-                <WorkstreamMeetings key={state.selectedProject} load={state.loadWorkstreamMeetings} />
-              ) : activeSubTab === 'chat' ? (
-                <div ref={asyncSubTabSlotRef} className="workstream-async-subtab-slot" />
+              ) : activeSubTab === 'overview' ||
+                activeSubTab === 'meetings' ||
+                activeSubTab === 'chat' ? (
+                // A plain block, so the surrounding flex column neither stretches nor squeezes it
+                <div key={state.selectedProject}>
+                  {activeSubTab === 'overview' && (
+                    <WorkstreamOverview load={state.loadWorkstreamOverview} />
+                  )}
+                  {activeSubTab === 'meetings' && (
+                    <WorkstreamMeetings load={state.loadWorkstreamMeetings} />
+                  )}
+                  {activeSubTab === 'chat' && <WorkstreamChat state={state.workstreamChat} />}
+                </div>
               ) : (
                 <>
                   <div

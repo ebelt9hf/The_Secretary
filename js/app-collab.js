@@ -4736,7 +4736,8 @@ window.openDeleteWorkstreamModal = openDeleteWorkstreamModal;
  * cached, so React can render the view without an empty first frame.
  */
 function _withWorkstreamMemory(topicName, existingMemory, build) {
-  const cached = (isFullTopicMemory(existingMemory) ? existingMemory : null) || _latestWorkstreamMemory(topicName);
+  // Views reload while `existingMemory` may be outdated by their own autosave, so the cache goes first
+  const cached = _latestWorkstreamMemory(topicName) || (isFullTopicMemory(existingMemory) ? existingMemory : null);
   if (cached) return build(cached);
   const loading = typeof getMajorTopicMemory === 'function'
     ? getMajorTopicMemory(topicName, { skipAutoArchive: true })
@@ -4793,11 +4794,6 @@ function _buildWorkstreamHeaderState(topicName, memory) {
     },
     onDelete: () => openDeleteWorkstreamModal(topicName),
   };
-}
-
-function _refreshRegisterView() {
-  const host = document.querySelector('.collab-team-layout');
-  if (host) renderRegisterView(host);
 }
 
 const WORKSTREAM_POINT_KINDS = {
@@ -4867,7 +4863,7 @@ function _buildWorkstreamOverviewState(topicName, memory) {
     if (typeof saveMajorTopicMemory !== 'function') return;
     await saveMajorTopicMemory(topicName, { ...latest(), ...changes });
     toast(t(toastKey));
-    _refreshRegisterView();
+    _refreshTeamPanelRegisterView();
   };
   const savePoints = (kind, change, toastKey) => {
     const list = [..._readWorkstreamPoints(latest(), kind)];
@@ -4918,7 +4914,7 @@ function _buildWorkstreamOverviewState(topicName, memory) {
         mappedTags: { ...current, [field]: (current[field] || []).filter(item => item !== tag) }
       }, 'common.saved');
     },
-    onSynthesisCompleted: _refreshRegisterView
+    onSynthesisCompleted: _refreshTeamPanelRegisterView
   };
 }
 
@@ -5461,11 +5457,7 @@ function _buildRegisterViewState(container, prevScrollTop) {
       : _withWorkstreamMemory(topicName, currentWsMemory, memory => _buildWorkstreamOverviewState(topicName, memory)),
     loadWorkstreamMeetings: () => _withWorkstreamMemory(topicName, currentWsMemory, memory =>
       _buildWorkstreamMeetingsState(topicName, memory, projectMeetingsData)),
-    mountAsyncSubTab: (tabKey, slotEl) => {
-      if (tabKey === 'chat') {
-        renderWorkstreamChatTab(selectedRegistryProject, slotEl, currentWsMemory);
-      }
-    },
+    workstreamChat: _buildWorkstreamChatState(topicName, allMajors),
   };
 }
 
@@ -5607,416 +5599,100 @@ if (typeof window !== 'undefined') {
   window.buildWorkstreamSystemPrompt = buildWorkstreamSystemPrompt;
 }
 
-async function renderWorkstreamChatTab(topicName, parentContainer, currentWsMemory) {
-  parentContainer.innerHTML = '';
-
-  const isAiSetup = (typeof LLMService !== 'undefined' && typeof LLMService.isSetup === 'function')
-    ? LLMService.isSetup()
-    : false;
-
-  if (!isAiSetup) {
-    if (typeof renderAiOnboardingHTML === 'function') {
-      parentContainer.innerHTML = renderAiOnboardingHTML();
-    } else if (typeof AIChatController !== 'undefined' && typeof AIChatController.renderOnboardingHTML === 'function') {
-      parentContainer.innerHTML = AIChatController.renderOnboardingHTML();
-    } else {
-      const headerText = (typeof t === 'function' ? t('chat.tabTitle') : '') || 'AI Chat';
-      const introText = (typeof t === 'function' ? t('chat.onboardingIntro') : '') || 'Local LLM features are currently disabled. You can easily enable a local LLM from the settings panel to chat, fetch contexts, and orchestrate planner events.';
-      const stepsTitle = (typeof t === 'function' ? t('chat.onboardingStepsTitle') : '') || 'How to setup your local AI Agent';
-      const btnText = (typeof t === 'function' ? t('chat.goToPreferences') : '') || 'Go to Preferences';
-      const btnTooltip = (typeof t === 'function' ? t('chat.goToPreferencesTooltip') : '') || 'Open AI configuration settings';
-      parentContainer.innerHTML = `
-        <div class="chat-onboarding">
-          <h2>💬 ${escH(headerText)}</h2>
-          <p>${escH(introText)}</p>
-          <div class="chat-onboarding-steps">
-            <h3>🛠️ ${escH(stepsTitle)}</h3>
-            <ol>
-              <li><strong>LM Studio</strong>:
-                <ul>
-                  <li>Download and open LM Studio.</li>
-                  <li>Download a model (e.g. <code>qwen2.5-coder-7b-instruct</code>).</li>
-                  <li>Go to the Local Server tab and click "Start Server" (runs on <code>http://localhost:1234/v1</code>).</li>
-                </ul>
-              </li>
-              <li><strong>Ollama</strong>:
-                <ul>
-                  <li>Install Ollama and run <code>ollama run qwen2.5-coder:7b</code> in your terminal.</li>
-                  <li>Ollama exposes an OpenAI-compatible endpoint at <code>http://localhost:11434/v1</code>.</li>
-                </ul>
-              </li>
-              <li><strong>Jan</strong>:
-                <ul>
-                  <li>Open Jan, download a model, and click "Start Server" on the Local API page (runs on <code>http://localhost:1337/v1</code>).</li>
-                </ul>
-              </li>
-            </ol>
-          </div>
-          <button class="btn btn-primary" onclick="if (typeof switchTab === 'function') switchTab('prefs'); if (typeof switchPrefsTab === 'function') switchPrefsTab('ai');" title="${escA(btnTooltip)}" style="margin-top: 1rem; padding: var(--space-3) var(--space-6);">
-            ⚙️ ${escH(btnText)}
-          </button>
-        </div>
-      `;
-    }
-    return;
-  }
-
-  const chatLayout = document.createElement('div');
-  chatLayout.className = 'workstream-chat-layout';
-
-  const isOther = (topicName === REGISTRY_OTHER_PROJECTS_KEY);
-  const displayTopicName = isOther
-    ? (t('workstream.otherTab') || 'Other')
-    : (topicName === REGISTRY_ALL_PROJECTS_KEY ? (t('team.filterAll') || 'All') : (topicName || 'Workstream'));
-
-  let chatData = { topicName, messages: [], thinkingEffort: 'medium' };
-  try {
-    if (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine.loadWorkstreamChat) {
-      chatData = await WorkstreamMemoryEngine.loadWorkstreamChat(topicName);
-    }
-  } catch (err) {
-    console.warn('Could not load workstream chat history:', err);
-  }
-
-  let currentEffort = chatData.thinkingEffort || 'medium';
-  let isGenerating = false;
-  let abortController = null;
-
-  const starterChipsHTML = isOther ? `
-    <button type="button" class="workstream-starter-chip" data-prompt="${escA(t('workstream.promptPortfolioOverview') || 'Overview of remaining work by workstream')}">${getWsIcon('target', 13)} ${escH(t('workstream.promptPortfolioOverview') || 'Overview of remaining work by workstream')}</button>
-    <button type="button" class="workstream-starter-chip" data-prompt="${escA(t('workstream.promptCrossWorkstreamBlockers') || 'Synthesis of global blockers & risks')}">${getWsIcon('search', 13)} ${escH(t('workstream.promptCrossWorkstreamBlockers') || 'Synthesis of global blockers & risks')}</button>
-    <button type="button" class="workstream-starter-chip" data-prompt="${escA(t('workstream.promptUnassignedTasks') || 'Uncategorized tasks & remaining work')}">${getWsIcon('checkSquare', 13)} ${escH(t('workstream.promptUnassignedTasks') || 'Uncategorized tasks & remaining work')}</button>
-    <button type="button" class="workstream-starter-chip" data-prompt="${escA(t('workstream.promptPriorityNextSteps') || 'Priorities & next steps for progress')}">${getWsIcon('bolt', 13)} ${escH(t('workstream.promptPriorityNextSteps') || 'Priorities & next steps for progress')}</button>
-  ` : `
-    <button type="button" class="workstream-starter-chip" data-prompt="${escA(t('workstream.promptStateOfUnion') || 'État des lieux & Priorités')}">${getWsIcon('target', 13)} ${escH(t('workstream.promptStateOfUnion') || 'État des lieux & Priorités')}</button>
-    <button type="button" class="workstream-starter-chip" data-prompt="${escA(t('workstream.promptOpenQuestions') || 'Blocages & Sujets ouverts')}">${getWsIcon('search', 13)} ${escH(t('workstream.promptOpenQuestions') || 'Blocages & Sujets ouverts')}</button>
-    <button type="button" class="workstream-starter-chip" data-prompt="${escA(t('workstream.promptReviewMeetings') || 'Passer en revue les réunions')}">${getWsIcon('calendar', 13)} ${escH(t('workstream.promptReviewMeetings') || 'Passer en revue les réunions')}</button>
-    <button type="button" class="workstream-starter-chip" data-prompt="${escA(t('workstream.promptSuggestMeetings') || 'Suggérer des réunions stratégiques')}">${getWsIcon('lightbulb', 13)} ${escH(t('workstream.promptSuggestMeetings') || 'Suggérer des réunions stratégiques')}</button>
-    <button type="button" class="workstream-starter-chip" data-prompt="${escA(t('workstream.promptNextSteps') || 'Prochaines étapes concrètes')}">${getWsIcon('bolt', 13)} ${escH(t('workstream.promptNextSteps') || 'Prochaines étapes concrètes')}</button>
-  `;
-
-  chatLayout.innerHTML = `
-    <div class="workstream-chat-header">
-      <div style="display:flex; align-items:center; gap:8px; font-weight:700; color:var(--text);">
-        <span>${getWsIcon('bot', 18)}</span>
-        <span>${escH(t('workstream.copilotHeader') || 'Copilote IA :')} ${escH(displayTopicName)}</span>
-        <span class="badge" style="font-size:0.68rem; padding:1px 6px; border-radius:10px; background:rgba(99, 102, 241, 0.12); color:var(--accent); border:1px solid rgba(99, 102, 241, 0.25);">Context-Aware</span>
-      </div>
-      <div style="display:flex; align-items:center; gap:8px;">
-        <div style="display:inline-flex; align-items:center; gap:4px; font-size:0.75rem; color:var(--text-muted);">
-          <span>${escH(t('common.thinkingEffort') || 'Effort:')}</span>
-          <select id="ws-chat-effort-select" class="field-input" style="padding:2px 6px; font-size:0.72rem; border-radius:4px; height:24px;">
-            <option value="low" ${currentEffort === 'low' ? 'selected' : ''}>Low</option>
-            <option value="medium" ${currentEffort === 'medium' ? 'selected' : ''}>Medium</option>
-            <option value="high" ${currentEffort === 'high' ? 'selected' : ''}>High</option>
-          </select>
-        </div>
-        <button type="button" class="btn btn-secondary" id="btn-clear-ws-chat" style="padding:2px 8px; font-size:0.72rem; height:24px;" title="${escA(t('workstream.clearChatTooltip') || 'Clear conversation history')}">
-          ${getWsIcon('trash', 12)} ${escH(t('common.clear') || 'Clear')}
-        </button>
-      </div>
-    </div>
-
-    <div class="workstream-chat-history" id="ws-chat-history">
-      <!-- Messages rendered here -->
-    </div>
-
-    <div class="workstream-chat-starters">
-      ${starterChipsHTML}
-    </div>
-
-    <div class="workstream-chat-input-bar">
-      <textarea id="ws-chat-input" class="workstream-chat-textarea" placeholder="${escA(t('workstream.chatPlaceholder') || 'Poser une question, demander une analyse ou ordonner une action...')}" rows="1"></textarea>
-      <button type="button" class="btn btn-primary" id="btn-send-ws-chat" style="height:36px; padding:0 14px; font-weight:600; display:inline-flex; align-items:center; justify-content:center;" title="${escA(t('common.send') || 'Send')}">
-        ${getWsIcon('send', 14)}
-      </button>
-    </div>
-  `;
-
-  parentContainer.appendChild(chatLayout);
-
-  const historyEl = chatLayout.querySelector('#ws-chat-history');
-  const inputEl = chatLayout.querySelector('#ws-chat-input');
-  const sendBtn = chatLayout.querySelector('#btn-send-ws-chat');
-  const effortSelect = chatLayout.querySelector('#ws-chat-effort-select');
-  const clearBtn = chatLayout.querySelector('#btn-clear-ws-chat');
-
-  effortSelect?.addEventListener('change', () => {
-    currentEffort = effortSelect.value;
-    chatData.thinkingEffort = currentEffort;
-    if (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine.saveWorkstreamChat) {
-      WorkstreamMemoryEngine.saveWorkstreamChat(topicName, chatData);
-    }
-  });
-
-  clearBtn?.addEventListener('click', async () => {
-    chatData.messages = [];
-    if (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine.clearWorkstreamChat) {
-      await WorkstreamMemoryEngine.clearWorkstreamChat(topicName);
-    }
-    renderMessages();
-    toast(t('common.cleared') || 'Historique effacé');
-  });
-
-  const renderMessages = () => {
-    if (!historyEl) return;
-    historyEl.innerHTML = '';
-
-    if (!chatData.messages || chatData.messages.length === 0) {
-      const welcome = document.createElement('div');
-      welcome.style.cssText = 'color:var(--text-muted); font-size:0.85rem; text-align:center; padding:2rem 1rem; display:flex; flex-direction:column; align-items:center; gap:8px; line-height:1.5;';
-      const welcomeDescText = isOther
-        ? (t('workstream.otherWelcomeDesc') || 'I review all workstreams to give you a clear overview of remaining work, priorities, and uncategorized tasks.')
-        : (t('workstream.welcomeDesc') || 'Je connais l\'ensemble des objectifs, décisions, notes, tâches et réunions de cet axe de travail. Posez-moi une question ou utilisez les boutons rapides ci-dessous.');
-
-      welcome.innerHTML = `
-        <span style="opacity:0.85;">${getWsIcon('bot', 32)}</span>
-        <div style="font-weight:700; color:var(--text);">${escH(displayTopicName)} — ${escH(t('workstream.copilotHeader') || 'Copilote IA')}</div>
-        <div style="max-width:440px;">${escH(welcomeDescText)}</div>
-      `;
-      historyEl.appendChild(welcome);
-      return;
-    }
-
-    chatData.messages.forEach(msg => {
-      const msgWrap = document.createElement('div');
-      msgWrap.className = `workstream-chat-msg ${msg.role === 'user' ? 'user' : 'assistant'}`;
-
-      let rawContent = msg.content || '';
-      if (msg.role === 'assistant') {
-        rawContent = rawContent
-          .replace(/```(?:json)?\s*\{[\s\S]*?"suggestedMeetings"[\s\S]*?\}\s*```/gi, '')
-          .replace(/\{[\s\r\n]*"suggestedMeetings"[\s\S]*\}\s*$/gi, '')
-          .trim();
-      }
-
-      let formattedBody = '';
-      if (msg.role === 'assistant' && typeof marked !== 'undefined' && typeof marked.parse === 'function') {
-        formattedBody = marked.parse(rawContent);
-      } else {
-        formattedBody = escH(rawContent).replace(/\n/g, '<br>');
-      }
-
-      msgWrap.innerHTML = `
-        <div class="workstream-chat-bubble ${msg.role === 'user' ? 'workstream-chat-bubble-user' : 'workstream-chat-bubble-ai'}">
-          ${formattedBody}
-        </div>
-      `;
-
-      // Render any interactive suggested meeting cards from the assistant
-      if (Array.isArray(msg.suggestedMeetings) && msg.suggestedMeetings.length > 0) {
-        msg.suggestedMeetings.forEach(sug => {
-          const card = document.createElement('div');
-          card.className = 'workstream-suggested-card';
-          card.style.cssText = 'margin-top:8px; border-left:3px solid var(--accent);';
-          card.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-              <span style="font-weight:700; font-size:0.88rem; color:var(--accent); display:inline-flex; align-items:center; gap:4px;">${getWsIcon('calendar', 13)} ${escH(sug.title || 'Réunion suggérée')}</span>
-              <span class="badge" style="font-size:0.68rem; padding:1px 6px; display:inline-flex; align-items:center; gap:3px;">${getWsIcon('clock', 11)} ${sug.durationMinutes || 30} min</span>
-            </div>
-            <div style="font-size:0.8rem; color:var(--text-muted);">${escH(sug.reason || '')}</div>
-            <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:2px;">
-              ${(sug.targetParticipants || []).map(p => `<span class="badge" style="font-size:0.68rem; padding:1px 6px; background:rgba(99,102,241,0.12); color:var(--accent);">${getWsIcon('user', 11)} ${escH(p)}</span>`).join('')}
-            </div>
-            ${Array.isArray(sug.agenda) && sug.agenda.length > 0 ? `
-              <ul style="margin:4px 0 6px 16px; padding:0; font-size:0.8rem; color:var(--text);">
-                ${sug.agenda.map(a => `<li>${escH(a)}</li>`).join('')}
-              </ul>
-            ` : ''}
-            <button type="button" class="btn btn-primary btn-book-suggested" style="font-size:0.75rem; padding:4px 10px; font-weight:600; align-self:flex-start; margin-top:4px;" title="${escA(t('workstream.scheduleInPlanner') || 'Schedule in Planner')}">
-              ${getWsIcon('calendar', 13)} ${escH(t('workstream.scheduleInPlanner') || 'Planifier dans le Planner')}
-            </button>
-          `;
-
-          card.querySelector('.btn-book-suggested')?.addEventListener('click', () => {
-            openScheduleMeetingModal(sug, topicName);
-          });
-
-          msgWrap.appendChild(card);
-        });
-      }
-
-      historyEl.appendChild(msgWrap);
-    });
-
-    historyEl.scrollTop = historyEl.scrollHeight;
-  };
-
-  renderMessages();
-
-  // Handle Starter chips
-  chatLayout.querySelectorAll('.workstream-starter-chip').forEach(chip => {
-    chip.addEventListener('click', () => {
-      const promptText = chip.getAttribute('data-prompt');
-      if (promptText && inputEl) {
-        inputEl.value = promptText;
-        handleSendMessage();
-      }
-    });
-  });
-
-  // Handle Send Message
-  const handleSendMessage = async () => {
-    const text = (inputEl.value || '').trim();
-    if (!text || isGenerating) return;
-
-    inputEl.value = '';
-    inputEl.style.height = 'auto';
-
-    chatData.messages.push({
-      id: 'msg-' + Date.now(),
-      role: 'user',
-      content: text,
-      timestamp: new Date().toISOString()
-    });
-
-    renderMessages();
-    if (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine.saveWorkstreamChat) {
-      await WorkstreamMemoryEngine.saveWorkstreamChat(topicName, chatData);
-    }
-
-    isGenerating = true;
-    sendBtn.innerHTML = getWsIcon('spinner', 14);
-    sendBtn.disabled = true;
-
-    // Loading indicator
-    const thinkingBubble = document.createElement('div');
-    thinkingBubble.className = 'workstream-chat-msg assistant';
-    thinkingBubble.innerHTML = `
-      <div class="workstream-chat-bubble workstream-chat-bubble-ai" style="display:flex; align-items:center; gap:8px; color:var(--text-muted); font-style:italic;">
-        <span>⚙️</span>
-        <span>${escH(t('workstream.loadingSuggestions') || 'Secretary Copilot réfléchit et analyse le contexte...')}</span>
-      </div>
-    `;
-    historyEl.appendChild(thinkingBubble);
-    historyEl.scrollTop = historyEl.scrollHeight;
-
+/** Split a copilot reply into its text and the meetings it proposes as JSON. */
+function _parseCopilotReply(reply, parsedReply) {
+  const match = reply.match(/```(?:json)?\s*(\{[\s\S]*?"suggestedMeetings"[\s\S]*?\})\s*```/i) ||
+    reply.match(/(\{\s*"suggestedMeetings"[\s\S]*\})\s*$/i);
+  let meetings = parsedReply?.suggestedMeetings;
+  if (match && !Array.isArray(meetings)) {
     try {
-      const memory = (currentWsMemory || (typeof getMajorTopicMemory === 'function' ? await getMajorTopicMemory(topicName, { skipAutoArchive: true }) : null)) || {};
-      const meetingsData = (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine.getWorkstreamMeetings)
-        ? WorkstreamMemoryEngine.getWorkstreamMeetings(topicName, { memory })
-        : { upcoming: [], past: [] };
-
-      const allDec = (typeof getAllMetadataDecisionEntries === 'function') ? getAllMetadataDecisionEntries() : (typeof decisionsList !== 'undefined' ? decisionsList : []);
-      const activeDec = (Array.isArray(allDec) ? allDec : []).filter(d => (d.status || 'active') === 'active' || (d.status === 'proposed'));
-
-      const rawTodos = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) ? todosManifest : [];
-      const activeTasks = rawTodos.filter(t => !t.completed);
-
-      const langInfo = (function() {
-        let lang = 'en';
-        if (typeof settings !== 'undefined' && settings) {
-          if (settings.ai && settings.ai.language && settings.ai.language !== 'auto') {
-            lang = settings.ai.language;
-          } else if (typeof detectTextLanguage === 'function') {
-            const sample = `${topicName} ${memory.summary || ''} ${text}`;
-            lang = detectTextLanguage(sample, settings.language || 'en');
-          } else if (settings.language) {
-            lang = settings.language;
-          }
-        }
-        lang = String(lang).toLowerCase().split('-')[0];
-        const names = (typeof APP_LANGUAGE_NAMES !== 'undefined') ? APP_LANGUAGE_NAMES : {
-          en: 'English', de: 'Deutsch (German)', fr: 'Français (French)', cs: 'Čeština (Czech)',
-          es: 'Español (Spanish)', hu: 'Magyar (Hungarian)', it: 'Italiano (Italian)', nl: 'Nederlands (Dutch)',
-          pl: 'Polski (Polish)', pt: 'Português (Portuguese)', ro: 'Română (Romanian)', ru: 'Русский (Russian)',
-          sv: 'Svenska (Swedish)', tr: 'Türkçe (Turkish)', uk: 'Українська (Ukrainian)'
-        };
-        const code = names[lang] ? lang : 'en';
-        return { code, name: names[code] || 'English' };
-      })();
-
-      const systemPrompt = buildWorkstreamSystemPrompt(topicName, memory, {
-        activeDec,
-        activeTasks,
-        meetingsData,
-        langInfo,
-        allMajors: (typeof decisionsByMajor !== 'undefined' ? Array.from(decisionsByMajor.keys()).filter(k => k !== uncategorizedProjectLabel) : []),
-        todosList: rawTodos,
-        decisionsList: allDec
-      });
-
-      const historyMessages = chatData.messages.slice(-6).map(m => ({ role: m.role, content: m.content }));
-      const fullMessages = [
-        { role: 'system', content: systemPrompt },
-        ...historyMessages
-      ];
-
-      abortController = new AbortController();
-      let res = null;
-      if (typeof LLMService !== 'undefined' && typeof LLMService.chat === 'function') {
-        res = await LLMService.chat(fullMessages, {
-          reasoningEffort: currentEffort,
-          signal: abortController.signal
-        });
-      }
-
-      thinkingBubble.remove();
-
-      let replyContent = res?.reply || 'Je suis à votre disposition pour analyser et faire avancer ce workstream.';
-      let suggestedMeetingsList = [];
-
-      const jsonMatch = replyContent.match(/```(?:json)?\s*(\{[\s\S]*?"suggestedMeetings"[\s\S]*?\})\s*```/i);
-      if (res?.parsed && Array.isArray(res.parsed.suggestedMeetings)) {
-        suggestedMeetingsList = res.parsed.suggestedMeetings;
-      } else if (jsonMatch) {
-        try {
-          const parsed = JSON.parse(jsonMatch[1]);
-          if (Array.isArray(parsed.suggestedMeetings)) {
-            suggestedMeetingsList = parsed.suggestedMeetings;
-          }
-        } catch (_e) {}
-      }
-
-      if (jsonMatch) {
-        replyContent = replyContent.replace(jsonMatch[0], '').trim();
-      } else {
-        const bareJsonMatch = replyContent.match(/(\{[\s\r\n]*"suggestedMeetings"[\s\S]*\})\s*$/i);
-        if (bareJsonMatch) {
-          try {
-            const parsed = JSON.parse(bareJsonMatch[1]);
-            if (Array.isArray(parsed.suggestedMeetings)) {
-              if (!suggestedMeetingsList.length) suggestedMeetingsList = parsed.suggestedMeetings;
-              replyContent = replyContent.replace(bareJsonMatch[0], '').trim();
-            }
-          } catch (_e) {}
-        }
-      }
-
-      chatData.messages.push({
-        id: 'msg-' + Date.now(),
-        role: 'assistant',
-        content: replyContent,
-        suggestedMeetings: suggestedMeetingsList,
-        timestamp: new Date().toISOString()
-      });
-
-      renderMessages();
-      if (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine.saveWorkstreamChat) {
-        await WorkstreamMemoryEngine.saveWorkstreamChat(topicName, chatData);
-      }
-
-    } catch (err) {
-      thinkingBubble.remove();
-      toast(`Erreur : ${err.message || err}`, true);
-    } finally {
-      isGenerating = false;
-      sendBtn.innerHTML = getWsIcon('send', 14);
-      sendBtn.disabled = false;
+      meetings = JSON.parse(match[1]).suggestedMeetings;
+    } catch (_e) {
+      console.warn('Could not read the meetings suggested by the copilot');
     }
+  }
+  return {
+    content: match ? reply.replace(match[0], '').trim() : reply,
+    suggestedMeetings: Array.isArray(meetings) ? meetings : []
   };
+}
 
-  sendBtn?.addEventListener('click', handleSendMessage);
-  inputEl?.addEventListener('input', () => {
-    inputEl.style.height = 'auto';
-    inputEl.style.height = Math.min(inputEl.scrollHeight, 140) + 'px';
+function _getCopilotLanguage(sampleText) {
+  const preferred = settings?.ai?.language;
+  const appLang = settings?.language || 'en';
+  let lang = appLang;
+  if (preferred && preferred !== 'auto') lang = preferred;
+  else if (typeof detectTextLanguage === 'function') lang = detectTextLanguage(sampleText, appLang);
+  const code = String(lang).toLowerCase().split('-')[0];
+  const name = APP_LANGUAGE_NAMES[code];
+  return name ? { code, name } : { code: 'en', name: 'English' };
+}
+
+async function _requestCopilotReply(topicName, allMajors, chat) {
+  const memory = _latestWorkstreamMemory(topicName) ||
+    (await getMajorTopicMemory(topicName, { skipAutoArchive: true })) || {};
+  const allDecisions = typeof getAllMetadataDecisionEntries === 'function' ? getAllMetadataDecisionEntries() : decisionsList;
+  const decisions = Array.isArray(allDecisions) ? allDecisions : [];
+  const todos = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) ? todosManifest : [];
+  const question = chat.messages[chat.messages.length - 1]?.content || '';
+
+  const systemPrompt = buildWorkstreamSystemPrompt(topicName, memory, {
+    activeDec: decisions.filter(d => ['active', 'proposed'].includes(d.status || 'active')),
+    activeTasks: todos.filter(todo => !todo.completed),
+    meetingsData: WorkstreamMemoryEngine.getWorkstreamMeetings(topicName, { memory }),
+    langInfo: _getCopilotLanguage(`${topicName} ${memory.summary || ''} ${question}`),
+    allMajors,
+    todosList: todos,
+    decisionsList: decisions
   });
-  inputEl?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSendMessage();
-    }
-  });
+  const res = await LLMService.chat([
+    { role: 'system', content: systemPrompt },
+    ...chat.messages.slice(-6).map(m => ({ role: m.role, content: m.content }))
+  ], { reasoningEffort: chat.thinkingEffort });
+
+  return {
+    id: 'msg-' + Date.now(),
+    role: 'assistant',
+    timestamp: new Date().toISOString(),
+    ..._parseCopilotReply(res?.reply || t('workstream.copilotEmptyReply'), res?.parsed)
+  };
+}
+
+function _buildWorkstreamChatState(topicName, allMajors) {
+  const isPortfolio = topicName === REGISTRY_OTHER_PROJECTS_KEY;
+  let displayName = topicName;
+  if (isPortfolio) displayName = t('workstream.otherTab');
+  else if (topicName === REGISTRY_ALL_PROJECTS_KEY) displayName = t('team.filterAll');
+
+  return {
+    topicName,
+    displayName,
+    isPortfolio,
+    isAiReady: typeof LLMService !== 'undefined' && typeof LLMService.isSetup === 'function' && LLMService.isSetup(),
+    loadChat: async () => {
+      let saved = null;
+      try {
+        saved = await WorkstreamMemoryEngine.loadWorkstreamChat(topicName);
+      } catch (err) {
+        console.warn('Could not load workstream chat history:', err);
+      }
+      return { messages: saved?.messages || [], thinkingEffort: saved?.thinkingEffort || 'medium' };
+    },
+    saveChat: (chat) => WorkstreamMemoryEngine.saveWorkstreamChat(topicName, chat),
+    onClearChat: async (chat) => {
+      await WorkstreamMemoryEngine.saveWorkstreamChat(topicName, chat);
+      toast(t('common.cleared'));
+    },
+    requestReply: async (chat) => {
+      try {
+        return await _requestCopilotReply(topicName, allMajors, chat);
+      } catch (err) {
+        toast(`${t('common.error')}: ${err.message || err}`, true);
+        return null;
+      }
+    },
+    onSchedule: (suggestion) => openScheduleMeetingModal(suggestion, topicName)
+  };
 }
 
 // ── Workstream Meetings Tab View & Helpers ──
