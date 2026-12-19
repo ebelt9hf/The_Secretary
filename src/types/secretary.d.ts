@@ -218,6 +218,86 @@ export interface RetroPlannerEvent {
   collaborators?: string[];
 }
 
+export interface SecretarySettings {
+  username?: string;
+  language?: string;
+  workingLanguage?: string;
+  storageEngine?: string;
+  folder?: { last?: string | null; path?: string };
+  ui?: {
+    theme?: string;
+    colors?: Record<string, string>;
+    workingDays?: number[];
+    workStartTime?: string;
+    workEndTime?: string;
+    defaultPlannerDuration?: number;
+  };
+  ai?: {
+    enabled?: boolean;
+    provider?: string;
+    endpoint?: string;
+    apiKey?: string;
+    model?: string;
+    language?: string;
+    returnPreset?: string;
+    suggestWorkstreams?: boolean;
+  };
+}
+
+export interface Colleague {
+  id: string;
+  label: string;
+  teamId: string;
+}
+
+export interface ColleaguesDb {
+  version: number;
+  me: Colleague;
+  colleagues: Colleague[];
+  teams: { id: string; name: string; managerId: string }[];
+}
+
+export interface DecisionEntry {
+  id?: string;
+  text: string;
+  status?: string;
+  authority?: string;
+  impact?: string;
+  rationale?: string;
+  noteId?: string;
+  noteTitle?: string;
+  notePath?: string;
+  date?: string;
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+}
+
+export type LoadState = 'idle' | 'loading' | 'partial' | 'ready' | 'error';
+
+/** The values each repository in `window.SecretaryState` holds (js/app-state.js). */
+export interface DomainValues {
+  notes: { manifest: RetroNoteEntry[] };
+  todos: { todosManifest: RetroTodoEntry[]; todosLoadState: LoadState };
+  planner: { plannerEvents: RetroPlannerEvent[]; plannerLoadState: LoadState };
+  collab: {
+    colleaguesDb: ColleaguesDb | null;
+    colleaguesById: Map<string, Colleague>;
+    colleaguesByNormLabel: Map<string, Colleague>;
+    colleaguesLoadState: LoadState;
+    decisionsList: DecisionEntry[];
+    pendingDecisionsList: DecisionEntry[];
+  };
+  settings: { settings: SecretarySettings };
+}
+
+export interface DomainRepository<Values> {
+  get: <K extends keyof Values>(key: K) => Values[K];
+  set: <K extends keyof Values>(key: K, value: Values[K]) => void;
+  subscribe: (listener: () => void) => () => void;
+  touch: () => void;
+  getVersion: () => number;
+}
+
 export interface RetroWeekBounds {
   weekMonday: Date;
   weekSunday: Date;
@@ -243,7 +323,7 @@ export interface RetroRuntimeSnapshot {
   manifest: RetroNoteEntry[];
   todosManifest: RetroTodoEntry[];
   plannerEvents: RetroPlannerEvent[];
-  settings: { ui?: { workingDays?: number[]; workEndTime?: string } } | null;
+  settings: SecretarySettings | null;
   getTodoQuadrant?: (todo: RetroTodoEntry) => string;
   isDailyReviewDateReviewed?: (dateStr: string) => boolean;
   getCoveringOooEvent?: (dateStr: string) => RetroPlannerEvent | null | undefined;
@@ -2864,6 +2944,7 @@ export interface InlineCorrectionMenuBridgeApi {
 declare global {
   interface Window {
     StateBus?: StateBusApi;
+    SecretaryState: { [D in keyof DomainValues]: DomainRepository<DomainValues[D]> };
     t?: (key: string, vars?: Record<string, string | number> | string) => string;
     word?: (nounKey: string, count: number) => string;
     getAppLanguage?: () => string;
@@ -3083,7 +3164,7 @@ declare global {
     manifest?: RetroNoteEntry[];
     todosManifest?: RetroTodoEntry[];
     plannerEvents?: RetroPlannerEvent[];
-    settings?: { ui?: { workingDays?: number[]; workEndTime?: string } };
+    settings?: SecretarySettings;
     selectedRetroDate?: Date;
     getRetroWeekBounds?: (baseDate: Date) => RetroWeekBounds;
     retroComputeTimeAllocation?: (events: RetroPlannerEvent[]) => RetroTimeAllocation;
