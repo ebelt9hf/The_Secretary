@@ -5,6 +5,7 @@ import { DailyReviewStep3NotesList } from './DailyReviewStep3NotesList';
 import { DailyReviewStep5Suggestions } from './DailyReviewStep5Suggestions';
 import { useI18n } from '../../bridge/useI18n';
 import {
+  useDrReviewContext,
   useDrStep1StashItems,
   useDrStep3IntegratedActions,
   useDrStep3IntegratedQuestions,
@@ -37,6 +38,17 @@ const initProposalATabActive = initActiveClass('refactor-tab-btn');
 const initStep5TabActive = initActiveClass('dr-step5-tab-btn');
 const initStep5NoteContentActive = initActiveClass('dr-step5-tab-content');
 
+function formatReviewDate(reviewDateValue: string): string {
+  const [year, month, day] = reviewDateValue.split('-').map(Number);
+  if (!year || !month || !day) return '';
+  return new Intl.DateTimeFormat(window.getAppLocale?.() || undefined, {
+    weekday: 'short',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date(year, month - 1, day));
+}
+
 /**
  * React Daily Review Wizard Overlay portaled into `#daily-review-overlay`.
  * Preserves all step containers, resize handle, childless editor/list hosts,
@@ -44,6 +56,8 @@ const initStep5NoteContentActive = initActiveClass('dr-step5-tab-content');
  */
 export function DailyReviewOverlay(): React.ReactElement {
   const { t } = useI18n();
+  const { aiEnabled, reviewDateValue } = useDrReviewContext();
+  const reviewDateDisplay = formatReviewDate(reviewDateValue);
   const step1StashItems = useDrStep1StashItems();
   const step3Questions = useDrStep3IntegratedQuestions();
   const step3Actions = useDrStep3IntegratedActions();
@@ -79,7 +93,17 @@ export function DailyReviewOverlay(): React.ReactElement {
                   ref={initTextOnce(t('topbar.dailyReview', 'Daily Review'))}
                 />
               </span>
-              <div className="dr-step-date" id="dr-date-title" />
+              <div
+                className="dr-step-date"
+                id="dr-date-title"
+                title={
+                  reviewDateDisplay
+                    ? t('dailyreview.dateTitle', undefined, { date: reviewDateDisplay })
+                    : undefined
+                }
+              >
+                {reviewDateDisplay}
+              </div>
             </div>
             <div className="dr-header-desc" id="dr-header-desc" />
           </div>
@@ -1106,19 +1130,23 @@ export function DailyReviewOverlay(): React.ReactElement {
                 <div>
                   <h3
                     id="dr-step5-title"
-                    ref={initTextOnce(t('dailyreview.stepAITitle', 'Daily AI Synthesis'))}
                     style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text)' }}
-                  />
+                  >
+                    {aiEnabled
+                      ? t('dailyreview.stepAITitle', 'Daily AI Synthesis')
+                      : t('dailyreview.stepManualSummaryTitle')}
+                  </h3>
                   <p
                     id="dr-step5-desc"
-                    ref={initTextOnce(
-                      t(
-                        'dailyreview.stepAIDesc',
-                        "AI aggregated notes from all of today's meetings into a structured daily note.",
-                      ),
-                    )}
                     style={{ margin: '2px 0 0 0', color: 'var(--text-muted)', fontSize: '0.82rem' }}
-                  />
+                  >
+                    {aiEnabled
+                      ? t(
+                          'dailyreview.stepAIDesc',
+                          "AI aggregated notes from all of today's meetings into a structured daily note.",
+                        )
+                      : t('dailyreview.stepManualSummaryDesc')}
+                  </p>
                 </div>
               </div>
 
@@ -1203,9 +1231,14 @@ export function DailyReviewOverlay(): React.ReactElement {
                   name="dr-ai-summary-title"
                   type="text"
                   ref={initHiddenDisplay}
+                  placeholder={t('dailyreview.noteTitlePlaceholder')}
                   aria-label={t('dailyreview.noteTitleLabel', 'Daily summary note title')}
                 />
-                <div id="dr-ai-summary-content" ref={initHiddenDisplay} />
+                <div
+                  id="dr-ai-summary-content"
+                  ref={initHiddenDisplay}
+                  data-placeholder={t('dailyreview.markdownContentPlaceholder')}
+                />
 
                 <div
                   id="dr-workstream-sync-banner"

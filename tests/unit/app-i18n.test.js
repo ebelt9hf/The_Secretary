@@ -118,6 +118,27 @@ describe('Internationalization Engine (app-i18n.js)', () => {
       expect(eventEmitSpy).toHaveBeenCalledWith('settings:changed', { key: 'language', value: 'fr' });
     });
 
+    it('changes language without calling UI controllers directly', () => {
+      const uiCalls = {
+        DailyReviewController: { localizeUI: vi.fn() },
+        updateLLMToolbarVisibility: vi.fn(),
+        updateLocalStorageCardState: vi.fn(),
+      };
+      const originals = Object.keys(uiCalls).map((key) => [key, window[key]]);
+      Object.assign(window, uiCalls);
+      try {
+        setAppLanguage('de', { persist: false });
+        expect(uiCalls.DailyReviewController.localizeUI).not.toHaveBeenCalled();
+        expect(uiCalls.updateLLMToolbarVisibility).not.toHaveBeenCalled();
+        expect(uiCalls.updateLocalStorageCardState).not.toHaveBeenCalled();
+      } finally {
+        originals.forEach(([key, value]) => {
+          if (value === undefined) delete window[key];
+          else window[key] = value;
+        });
+      }
+    });
+
     it('omits legacy DOM-rewriting helpers from app-i18n global exports', () => {
       expect(typeof globalThis.setElementHTML).toBe('undefined');
       expect(typeof globalThis.syncLanguageSelector).toBe('undefined');

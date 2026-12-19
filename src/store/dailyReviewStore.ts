@@ -42,6 +42,18 @@ const DEFAULT_STATE: DailyReviewFooterState = {
   regenSuggestWorkstreams: true,
 };
 
+/** What the controller knows and React needs to word the review header and Step 5. */
+export interface DailyReviewContextState {
+  aiEnabled: boolean;
+  /** Reviewed day as `YYYY-MM-DD`; empty until a review has been opened. */
+  reviewDateValue: string;
+}
+
+const DEFAULT_REVIEW_CONTEXT: DailyReviewContextState = {
+  aiEnabled: true,
+  reviewDateValue: '',
+};
+
 const DEFAULT_GUIDED_TOUR_STATE: DailyReviewGuidedTourState = {
   open: false,
   stepIndex: 0,
@@ -50,6 +62,7 @@ const DEFAULT_GUIDED_TOUR_STATE: DailyReviewGuidedTourState = {
 
 let state: DailyReviewFooterState = { ...DEFAULT_STATE };
 let guidedTourState: DailyReviewGuidedTourState = { ...DEFAULT_GUIDED_TOUR_STATE };
+let reviewContext: DailyReviewContextState = { ...DEFAULT_REVIEW_CONTEXT };
 let step5WorkstreamUpdates: DailyReviewWorkstreamUpdateItem[] | null = null;
 let step5MeetingSummaries: DailyReviewMeetingSummaryItem[] | null = null;
 let step1StashItems: DailyReviewStashItem[] | null = null;
@@ -72,6 +85,17 @@ export function setDrStepStore(stepNum: number): void {
     regenWrapVisible: stepNum === 5 ? state.regenWrapVisible : false,
     regenPopoverOpen: stepNum === 5 ? state.regenPopoverOpen : false,
   };
+  notify();
+}
+
+export function syncDrReviewContextStore(next: DailyReviewContextState): void {
+  if (
+    reviewContext.aiEnabled === next.aiEnabled &&
+    reviewContext.reviewDateValue === next.reviewDateValue
+  ) {
+    return;
+  }
+  reviewContext = { aiEnabled: next.aiEnabled, reviewDateValue: next.reviewDateValue };
   notify();
 }
 
@@ -233,6 +257,7 @@ export function syncDrStep3IntegratedActionsStore(
 export function resetDailyReviewStore(): void {
   state = { ...DEFAULT_STATE };
   guidedTourState = { ...DEFAULT_GUIDED_TOUR_STATE };
+  reviewContext = { ...DEFAULT_REVIEW_CONTEXT };
   step5WorkstreamUpdates = null;
   step5MeetingSummaries = null;
   step1StashItems = null;
@@ -251,6 +276,17 @@ export function useDailyReviewFooterState(): DailyReviewFooterState {
     },
     () => state,
     () => state,
+  );
+}
+
+export function useDrReviewContext(): DailyReviewContextState {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => reviewContext,
+    () => reviewContext,
   );
 }
 

@@ -311,7 +311,9 @@ describe('Daily Review Manual Mode (When AI is disabled)', () => {
   });
 
   it('localizes Step 5 header, cancel button, and tab buttons with hover tooltips across React and controller', () => {
-    DailyReviewController.localizeUI();
+    act(() => {
+      DailyReviewController.syncReviewContext();
+    });
 
     const titleEl = document.getElementById('dr-step5-title');
     expect(titleEl.textContent).toBe('Résumé quotidien');

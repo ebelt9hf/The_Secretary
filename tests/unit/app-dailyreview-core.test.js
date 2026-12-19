@@ -12,7 +12,7 @@ const __dirname = path.dirname(__filename);
  * 1. Protected Behavior:
  *    - CSS rules prevent harsh drop-shadows on Daily Review date input and reviewable cells.
  *    - DailyReviewController.startGuidedTour() drives the React DailyReviewGuidedTourModal through
- *      localized steps, sets localStorage on finish, and React + localizeUI() keep UI localized.
+ *      localized steps, sets localStorage on finish, and React keeps UI localized.
  *    - OOO auto-review helpers and DailyReviewController.start()/startForSelectedDate() block OOO days.
  *    - AI Final Agent deduplicates tasks, elevates priority/dependencies safely (no cycles),
  *      and renders React Step 5 update suggestion cards via __secretaryDailyReviewBridge.
@@ -200,7 +200,7 @@ describe('Daily Review Guide Tour and UI Localization', () => {
     expect(localStorage.getItem('secretary_daily_review_guided_seen')).toBe('true');
   });
 
-  it('localizes guide button via React i18n and updates Step 5 headings and placeholders in localizeUI()', () => {
+  it('localizes guide button via React i18n and words the review date and Step 5 from the synced review context', () => {
     const guideBtn = document.getElementById('btn-dr-guide');
     expect(guideBtn).not.toBeNull();
     expect(guideBtn.getAttribute('title')).toBe('Interaktiven Leitfaden für den Tagesrückblick starten');
@@ -209,7 +209,11 @@ describe('Daily Review Guide Tour and UI Localization', () => {
     expect(guideText).not.toBeNull();
     expect(guideText.textContent).toBe('Leitfaden');
 
-    DailyReviewController.localizeUI();
+    act(() => {
+      DailyReviewController.reviewDateValue = '2026-09-07';
+      DailyReviewController.syncReviewDateUI();
+    });
+    expect(document.getElementById('dr-date-title').textContent).toBe(DailyReviewController.getReviewDateDisplay());
     expect(document.getElementById('dr-step5-title').textContent).toBe('Tageszusammenfassung');
     expect(document.getElementById('dr-step5-desc').textContent).toBe('Zusammenfassung schreiben.');
     expect(document.getElementById('dr-ai-summary-title').placeholder).toBe('Notiztitel...');

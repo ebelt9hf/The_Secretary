@@ -1618,6 +1618,7 @@ export interface DailyReviewBridgeApi {
   syncStep3NotesList?: (next: DailyReviewStep3NotesState | null) => void;
   syncStep3IntegratedQuestions?: (questions: DailyReviewIntegratedQuestion[] | null) => void;
   syncStep3IntegratedActions?: (actions: DailyReviewIntegratedActionsState | null) => void;
+  syncReviewContext?: (next: { aiEnabled: boolean; reviewDateValue: string }) => void;
 }
 
 export type WorkspaceBoardMode = 'notes' | 'todos';

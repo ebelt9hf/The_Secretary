@@ -234,6 +234,61 @@ describe('React DailyReviewOverlay', () => {
     expect(document.getElementById('dr-guided-tour-modal')).toBeNull();
   });
 
+  it('rewords the review date and Step 5 on a language change without any controller call', () => {
+    const listeners = new Set<() => void>();
+    const originalBus = window.StateBus;
+    const originalLanguage = window.getAppLanguage;
+    const originalLocale = window.getAppLocale;
+    let lang = 'en';
+    window.StateBus = {
+      on: (_topic: string, cb: () => void) => {
+        listeners.add(cb);
+        return () => listeners.delete(cb);
+      },
+      emit: () => listeners.forEach((cb) => cb()),
+    } as unknown as typeof window.StateBus;
+    window.getAppLanguage = () => lang;
+    window.getAppLocale = () => (lang === 'fr' ? 'fr-FR' : 'en-US');
+    window.t = (key: string) => `${lang}:${key}`;
+
+    try {
+      render(<DailyReviewOverlay />);
+      const text = (id: string) => document.getElementById(id)?.textContent;
+      expect(text('dr-date-title')).toBe('');
+
+      act(() => {
+        window.__secretaryDailyReviewBridge?.syncReviewContext?.({
+          aiEnabled: false,
+          reviewDateValue: '2026-09-07',
+        });
+      });
+      expect(text('dr-date-title')).toBe('Mon, Sep 7, 2026');
+      expect(text('dr-step5-title')).toBe('en:dailyreview.stepManualSummaryTitle');
+
+      lang = 'fr';
+      act(() => window.StateBus?.emit?.('i18n:change', { lang }));
+      expect(text('dr-date-title')).toBe('lun. 7 sept. 2026');
+      expect(text('dr-step5-title')).toBe('fr:dailyreview.stepManualSummaryTitle');
+      expect(text('dr-step5-desc')).toBe('fr:dailyreview.stepManualSummaryDesc');
+      expect((document.getElementById('dr-ai-summary-title') as HTMLInputElement).placeholder).toBe(
+        'fr:dailyreview.noteTitlePlaceholder',
+      );
+
+      act(() => {
+        window.__secretaryDailyReviewBridge?.syncReviewContext?.({
+          aiEnabled: true,
+          reviewDateValue: '2026-09-07',
+        });
+      });
+      expect(text('dr-step5-title')).toBe('fr:dailyreview.stepAITitle');
+    } finally {
+      cleanup();
+      window.StateBus = originalBus;
+      window.getAppLanguage = originalLanguage;
+      window.getAppLocale = originalLocale;
+    }
+  });
+
   it('renders Step 5 meeting summaries and workstream updates via bridge and delegates card actions', () => {
     const openStandaloneNoteReader = vi.fn();
     const insertNoteIntoSummary = vi.fn();

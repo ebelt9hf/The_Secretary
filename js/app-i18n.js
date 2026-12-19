@@ -202,9 +202,6 @@ function applyLocalizedUI() {
     document.documentElement.lang = currentLang;
   }
   if (typeof window !== 'undefined') {
-    if (window.DailyReviewController && typeof window.DailyReviewController.localizeUI === 'function') {
-      try { window.DailyReviewController.localizeUI(); } catch (e) { }
-    }
     if (window.StateBus && typeof window.StateBus.emit === 'function') {
       try { window.StateBus.emit('i18n:change', { lang: currentLang }); } catch (e) { }
     }

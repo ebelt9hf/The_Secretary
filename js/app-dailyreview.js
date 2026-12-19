@@ -139,9 +139,6 @@ const DailyReviewController = {
     this.bindStep3ResizeHandle();
     this.initOpenNotesListener();
 
-    // Localize UI & load first step
-    this.localizeUI();
-
     const startScreen = document.getElementById('dr-start-screen');
     const shell = document.getElementById('dr-shell');
     if (startScreen) startScreen.style.display = 'none';
@@ -1366,12 +1363,16 @@ const DailyReviewController = {
     if (dateInput && dateInput.value !== this.getReviewDateValue()) {
       dateInput.value = this.getReviewDateValue();
     }
+    this.syncReviewContext();
+  },
 
-    const dateTitle = document.getElementById('dr-date-title');
-    if (dateTitle) {
-      dateTitle.textContent = this.getReviewDateDisplay();
-      dateTitle.title = t('dailyreview.dateTitle', { date: this.getReviewDateDisplay() });
-    }
+  // React words the review header and Step 5 from this, so it follows language changes by itself
+  syncReviewContext() {
+    if (typeof window === 'undefined') return;
+    window.__secretaryDailyReviewBridge?.syncReviewContext?.({
+      aiEnabled: typeof LLMService !== 'undefined' && LLMService.isEnabled(),
+      reviewDateValue: this.getReviewDateValue()
+    });
   },
 
   updateDailyReviewButtonBadge() {
@@ -3410,33 +3411,6 @@ const DailyReviewController = {
     await this.close();
   },
 
-  /**
-   * Translate all dynamic daily review fields using the i18n t() system
-   */
-  localizeUI() {
-    const titleInput = document.getElementById('dr-ai-summary-title');
-    if (titleInput) {
-      titleInput.placeholder = t('dailyreview.noteTitlePlaceholder') || 'Titre de la note...';
-    }
-    const contentTextarea = document.getElementById('dr-ai-summary-content');
-    if (contentTextarea) {
-      const placeholderText = t('dailyreview.markdownContentPlaceholder') || 'Contenu du résumé...';
-      contentTextarea.setAttribute('data-placeholder', placeholderText);
-    }
-
-    const isAIEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
-    const titleEl = document.getElementById('dr-step5-title') || document.getElementById('dr-ai-title');
-    if (titleEl) {
-      titleEl.textContent = isAIEnabled ? (t('dailyreview.stepAITitle') || "Synthèse Quotidienne par l'IA") : (t('dailyreview.stepManualSummaryTitle') || "Résumé quotidien");
-    }
-    const descEl = document.getElementById('dr-step5-desc');
-    if (descEl) {
-      descEl.textContent = isAIEnabled ? (t('dailyreview.stepAIDesc') || "L'IA a agrégé les notes de toutes vos réunions du jour dans une note journalière structurée.") : (t('dailyreview.stepManualSummaryDesc') || "Rédigez un résumé de votre journée. Les résumés de réunions sont affichés dans l'onglet dédié.");
-    }
-
-    this.syncReviewDateUI();
-  },
-
   async generateNoteSummaries(signal) {
     const isAIEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
     if (!isAIEnabled) return;
@@ -3524,15 +3498,7 @@ const DailyReviewController = {
       this.todayNotes = this.collectTodayNotes(reviewDateStr);
     }
 
-    // Set headers
-    const titleEl = document.getElementById('dr-step5-title') || document.getElementById('dr-ai-title');
-    if (titleEl) {
-      titleEl.textContent = isAIEnabled ? (t('dailyreview.stepAITitle') || "Synthèse Quotidienne par l'IA") : (t('dailyreview.stepManualSummaryTitle') || "Résumé quotidien");
-    }
-    const descEl = document.getElementById('dr-step5-desc');
-    if (descEl) {
-      descEl.textContent = isAIEnabled ? (t('dailyreview.stepAIDesc') || "L'IA a agrégé les notes de toutes vos réunions du jour dans une note journalière structurée.") : (t('dailyreview.stepManualSummaryDesc') || "Rédigez un résumé de votre journée. Les résumés de réunions sont affichés dans l'onglet dédié.");
-    }
+    this.syncReviewContext();
 
     // Check if we have an existing daily summary note
     const summaryPath = `notes/daily-summary-${reviewDateStr}.html`;
