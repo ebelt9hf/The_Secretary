@@ -6241,9 +6241,9 @@ async function openPostMeetingSyncModal(meetingEvent, topicName) {
 
       const checkedTasks = selected.newTaskIndices.map(i => newTasks[i]);
       if (checkedTasks.length > 0 && typeof todosManifest !== 'undefined') {
-        checkedTasks.forEach(taskObj => {
+        const addedTodos = checkedTasks.map(taskObj => {
           const taskTitle = typeof taskObj === 'string' ? taskObj : taskObj.title;
-          todosManifest.push({
+          return {
             id: 'todo-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
             title: taskTitle,
             completed: false,
@@ -6251,8 +6251,9 @@ async function openPostMeetingSyncModal(meetingEvent, topicName) {
             major_topic_tags: [topicName],
             owner: taskObj.assignee || '',
             dueDate: taskObj.dueDate || ''
-          });
+          };
         });
+        todosManifest = [...todosManifest, ...addedTodos];
         if (typeof saveTodos === 'function') saveTodos();
       }
 

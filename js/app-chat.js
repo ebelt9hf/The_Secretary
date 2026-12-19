@@ -1271,12 +1271,10 @@ const AIChatController = {
           modified: date
         };
 
-        const existingIdx = Array.isArray(todosManifest) ? todosManifest.findIndex(t => t.id === todoId) : -1;
-        if (existingIdx !== -1) {
-          todosManifest[existingIdx] = { ...todosManifest[existingIdx], ...todo };
-        } else if (Array.isArray(todosManifest)) {
-          todosManifest.push(todo);
-        }
+        const existingIdx = todosManifest.findIndex(t => t.id === todoId);
+        todosManifest = existingIdx !== -1
+          ? todosManifest.with(existingIdx, { ...todosManifest[existingIdx], ...todo })
+          : [...todosManifest, todo];
         await saveTodosManifest();
         if (typeof refreshTodoViews === 'function') {
           refreshTodoViews();

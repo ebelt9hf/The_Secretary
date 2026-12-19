@@ -2402,13 +2402,7 @@ const OmnibarController = {
       modified: date
     };
 
-
-
-    if (typeof todosManifest === 'undefined' || !Array.isArray(todosManifest)) {
-      window.todosManifest = [];
-    }
-
-    todosManifest.push(todo);
+    todosManifest = [...todosManifest, todo];
     if (typeof saveTodosManifest === 'function') await saveTodosManifest();
     if (typeof renderBoard === 'function') renderBoard();
     if (typeof renderTodosBoard === 'function') renderTodosBoard();

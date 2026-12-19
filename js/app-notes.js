@@ -337,6 +337,8 @@ async function ensureTodosManifestFullyLoaded() {
 
 let _saveTodosQueue = Promise.resolve();
 async function saveTodosManifest(options = {}) {
+  // Announces changes made to the todos themselves (`todo.status = ...`) right away.
+  SecretaryState.todos.touch();
   const deletedIds = Array.isArray(options?.deletedIds) ? [...options.deletedIds] : [];
   const run = _saveTodosQueue.then(() => _doSaveTodosManifest({ ...options, deletedIds }));
   _saveTodosQueue = run.catch(() => {});
@@ -447,42 +449,39 @@ function changeTodoPriority(id, toPriority, insertIndex) {
   }
   const fromPriority = todo.priority;
   const effectiveFromPriority = getTodoEffectivePriority(todo);
-  const idx = todosManifest.indexOf(todo);
-  if (idx >= 0) {
-    todosManifest.splice(idx, 1);
-  }
+  const otherTodos = todosManifest.filter(t => t !== todo);
 
   const targetPriority = toPriority === 'WIP' ? (todo.priority || 'Medium') : toPriority;
 
   // Get the visible todos in target lane (excluding the moving one)
-  const visibleTodos = todosManifest.filter(t => t.priority === targetPriority && isUserTask(t) && t.id !== id);
+  const visibleTodos = otherTodos.filter(t => t.priority === targetPriority && isUserTask(t));
 
   let insertAt;
   if (typeof insertIndex === 'number' && insertIndex >= 0) {
     if (visibleTodos.length === 0) {
       // Lane is visually empty: append after the last item of targetPriority in the full manifest (if any)
-      const allWithPriority = todosManifest.map((t, i) => ({ t, i })).filter(({ t }) => t.priority === targetPriority);
+      const allWithPriority = otherTodos.map((t, i) => ({ t, i })).filter(({ t }) => t.priority === targetPriority);
       const lastOfPriority = allWithPriority[allWithPriority.length - 1];
-      insertAt = lastOfPriority ? lastOfPriority.i + 1 : todosManifest.length;
+      insertAt = lastOfPriority ? lastOfPriority.i + 1 : otherTodos.length;
     } else {
       const clampedIdx = Math.min(insertIndex, visibleTodos.length);
       if (clampedIdx >= visibleTodos.length) {
         // Insert after the last visible card
         const lastVisible = visibleTodos[visibleTodos.length - 1];
-        const lastIdx = todosManifest.indexOf(lastVisible);
-        insertAt = lastIdx >= 0 ? lastIdx + 1 : todosManifest.length;
+        const lastIdx = otherTodos.indexOf(lastVisible);
+        insertAt = lastIdx >= 0 ? lastIdx + 1 : otherTodos.length;
       } else {
         // Insert before the visible card at clampedIdx
         const targetVisible = visibleTodos[clampedIdx];
-        const targetIdx = todosManifest.indexOf(targetVisible);
-        insertAt = targetIdx >= 0 ? targetIdx : todosManifest.length;
+        const targetIdx = otherTodos.indexOf(targetVisible);
+        insertAt = targetIdx >= 0 ? targetIdx : otherTodos.length;
       }
     }
   } else {
     // No insertIndex: append after the last item of targetPriority in the full manifest (if any)
-    const allWithPriority = todosManifest.map((t, i) => ({ t, i })).filter(({ t }) => t.priority === targetPriority);
+    const allWithPriority = otherTodos.map((t, i) => ({ t, i })).filter(({ t }) => t.priority === targetPriority);
     const lastOfPriority = allWithPriority[allWithPriority.length - 1];
-    insertAt = lastOfPriority ? lastOfPriority.i + 1 : todosManifest.length;
+    insertAt = lastOfPriority ? lastOfPriority.i + 1 : otherTodos.length;
   }
 
   if (toPriority === 'Done' && fromPriority !== 'Done') {
@@ -494,7 +493,7 @@ function changeTodoPriority(id, toPriority, insertIndex) {
     todo.priority = toPriority;
   }
   todo.modified = new Date().toISOString().slice(0, 10);
-  todosManifest.splice(insertAt, 0, todo);
+  todosManifest = otherTodos.toSpliced(insertAt, 0, todo);
 }
 
 function changeTodoStatus(id, toStatus) {
@@ -3039,7 +3038,7 @@ async function createNewTodo() {
     modified: date,
   };
   try {
-    todosManifest.push(todo);
+    todosManifest = [...todosManifest, todo];
     await saveTodosManifest();
     if (typeof refreshTodoViews === 'function') refreshTodoViews();
     closeModal('modal-new-todo');

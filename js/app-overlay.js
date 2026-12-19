@@ -8750,7 +8750,7 @@ async function wrapSelectionWithTodo(level) {
   };
   if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
     if (!todosManifest.some(t => t.id === id)) {
-      todosManifest.push(todo);
+      todosManifest = [...todosManifest, todo];
       if (typeof saveTodosManifest === 'function') {
         await saveTodosManifest();
       }
@@ -8867,7 +8867,7 @@ async function createTodoFromMarker(todoId) {
       created:          date,
       modified:         date,
     };
-    todosManifest.push(todo);
+    todosManifest = [...todosManifest, todo];
     await saveTodosManifest();
     renderBoard();
     // Add extra-tags meta in note HTML
@@ -8973,6 +8973,7 @@ async function createMissingTodosForCurrentNote() {
     const activeHTML = document.getElementById('edit-textarea')?.innerHTML || currentNote.mainHTML || currentNote.originalHTML || '';
     const doc = new DOMParser().parseFromString(`<div>${activeHTML}</div>`, 'text/html');
     const markers = doc.querySelectorAll('.note-todo[data-todo-id]');
+    const newTodos = [];
     let created = 0;
     for (const m of markers) {
       const id = m.getAttribute('data-todo-id');
@@ -8985,7 +8986,7 @@ async function createMissingTodosForCurrentNote() {
       const date = new Date().toISOString().slice(0, 10);
       const markerState = getTodoMarkerState(m);
       
-      const existing = getTodoById(id);
+      const existing = getTodoById(id) || newTodos.find(t => t.id === id);
       if (existing) {
         let modified = false;
         if (title && existing.title !== title) {
@@ -9024,9 +9025,10 @@ async function createMissingTodosForCurrentNote() {
         created: date,
         modified: date,
       };
-      todosManifest.push(todo);
+      newTodos.push(todo);
       created++;
     }
+    if (newTodos.length) todosManifest = [...todosManifest, ...newTodos];
     if (created) {
       await saveTodosManifest();
       renderBoard();
@@ -9225,7 +9227,7 @@ async function createTodoFromMarkerEditMode(todoId) {
     modified:         date,
   };
   if (!getTodoById(todoId)) {
-    todosManifest.push(todo);
+    todosManifest = [...todosManifest, todo];
     await saveTodosManifest();
   }
   renderBoard();

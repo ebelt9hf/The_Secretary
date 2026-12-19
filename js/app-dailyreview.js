@@ -4961,13 +4961,12 @@ Réponds UNIQUEMENT avec :
   async createTodoFromSuggestion(index) {
     if (!Array.isArray(this.currentSuggestions) || !this.currentSuggestions[index]) return;
     const item = this.currentSuggestions[index];
-    const manifestList = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) ? todosManifest : [];
     const date = new Date().toISOString().slice(0, 10);
     const cleanTitle = (item.title || '').trim();
     const cleanTitleLow = cleanTitle.toLowerCase();
 
     // Check if a matching open todo already exists in the manifest
-    const existingTodo = manifestList.find(t =>
+    const existingTodo = todosManifest.find(t =>
       t && t.priority !== 'Done' && (
         (item.targetTodoId && t.id === item.targetTodoId) ||
         (item.todoId && t.id === item.todoId) ||
@@ -5079,8 +5078,8 @@ Réponds UNIQUEMENT avec :
     };
     
     try {
-      if (!manifestList.some(t => t && t.id === todoId)) {
-        manifestList.push(todo);
+      if (!todosManifest.some(t => t && t.id === todoId)) {
+        todosManifest = [...todosManifest, todo];
         if (typeof saveTodosManifest === 'function') await saveTodosManifest();
       }
       if (typeof refreshTodoViews === 'function') refreshTodoViews();
@@ -5110,7 +5109,6 @@ Réponds UNIQUEMENT avec :
   async planTimeFromSuggestion(index) {
     if (!Array.isArray(this.currentSuggestions) || !this.currentSuggestions[index]) return;
     const item = this.currentSuggestions[index];
-    const manifestList = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) ? todosManifest : [];
     const date = new Date().toISOString().slice(0, 10);
     const cleanTitle = (item.title || '').trim();
     const cleanTitleLow = cleanTitle.toLowerCase();
@@ -5167,7 +5165,7 @@ Réponds UNIQUEMENT avec :
       const endTime = formatMinutesToHHMM(chosenStart + durationMinutes);
       
       // Check if a matching open todo already exists in the manifest
-      let existingTodo = manifestList.find(t =>
+      let existingTodo = todosManifest.find(t =>
         t && t.priority !== 'Done' && (
           (item.todoId && t.id === item.todoId) ||
           (t.title && t.title.trim().toLowerCase() === cleanTitleLow)
@@ -5216,8 +5214,8 @@ Réponds UNIQUEMENT avec :
           modified: date
         };
 
-        if (!manifestList.some(t => t && t.id === todoId)) {
-          manifestList.push(todo);
+        if (!todosManifest.some(t => t && t.id === todoId)) {
+          todosManifest = [...todosManifest, todo];
           if (typeof saveTodosManifest === 'function') await saveTodosManifest();
         }
         if (typeof refreshTodoViews === 'function') refreshTodoViews();
@@ -5366,8 +5364,7 @@ Réponds UNIQUEMENT avec :
       created: date,
       modified: date
     };
-    const manifestList = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) ? todosManifest : [];
-    manifestList.push(todo);
+    todosManifest = [...todosManifest, todo];
     if (typeof saveTodosManifest === 'function') await saveTodosManifest();
     if (typeof refreshTodoViews === 'function') refreshTodoViews();
     toast(`✓ ${t('dailyreview.aiSuggestionCreated') || 'Task created'}: "${title}"`);

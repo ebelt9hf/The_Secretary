@@ -5515,7 +5515,7 @@ function applyAiSuggestion(index, note = currentNote) {
         };
 
         if (!todosManifest.some(t => t.id === todoId)) {
-          todosManifest.push(newTodo);
+          todosManifest = [...todosManifest, newTodo];
           if (typeof saveTodosManifest === 'function') {
             saveTodosManifest().then(() => {
               if (typeof renderBoard === 'function') renderBoard();
@@ -6284,7 +6284,7 @@ window.applyInlineProposal = function (index, note = currentNote) {
         modified: date,
       };
       if (!todosManifest.some(t => t.id === todoId)) {
-        todosManifest.push(newTodo);
+        todosManifest = [...todosManifest, newTodo];
         if (typeof saveTodosManifest === 'function') {
           saveTodosManifest().then(() => {
             if (typeof renderBoard === 'function') renderBoard();
@@ -7124,11 +7124,8 @@ Return ONLY the raw markdown content. Do not wrap the response in markdown block
   ];
 
   if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
-    for (const todo of synthesizedTodos) {
-      if (!todosManifest.some(t => t.id === todo.id)) {
-        todosManifest.push(todo);
-      }
-    }
+    const existingIds = new Set(todosManifest.map(t => t.id));
+    todosManifest = [...todosManifest, ...synthesizedTodos.filter(todo => !existingIds.has(todo.id))];
   }
 
   // Step 6: Persist state and trigger UI refreshes
@@ -7465,7 +7462,7 @@ window.acceptInlineProposal = function(target, note = currentNote) {
         };
 
         if (!todosManifest.some(t => t.id === todoId)) {
-          todosManifest.push(newTodo);
+          todosManifest = [...todosManifest, newTodo];
           if (typeof saveTodosManifest === 'function') {
             saveTodosManifest().then(() => {
               if (typeof renderBoard === 'function') renderBoard();

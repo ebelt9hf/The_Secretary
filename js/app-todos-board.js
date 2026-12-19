@@ -2231,7 +2231,7 @@ async function saveTodoFromOverlay() {
         };
       }
 
-      todosManifest.push(newTodo);
+      todosManifest = [...todosManifest, newTodo];
       await saveTodosManifest();
       if (typeof StateBus !== 'undefined') StateBus.emit('todo:created', { todo: newTodo });
       toast(t('common.todoCreated') || 'Todo created');
@@ -2537,13 +2537,10 @@ async function confirmExecuteTodoMerge() {
     });
 
     // 8. Remove secondary todo from manifest
-    const secIdx = todosManifest.findIndex(t => t && t.id === secondaryId);
-    if (secIdx !== -1) {
-      todosManifest.splice(secIdx, 1);
-    }
+    todosManifest = todosManifest.filter(t => t?.id !== secondaryId);
 
-    // 9. Save and refresh modal
-    await saveTodosManifest();
+    // 9. Save and refresh modal (saving adds back stored todos that are missing from the list, unless they are named)
+    await saveTodosManifest({ deletedIds: [secondaryId] });
     renderTodoChecklistInModal(primaryTodo);
     renderTodoUpdatesInModal();
     closeTodoMergePanel();
@@ -5592,8 +5589,7 @@ const TodoRecurrenceEngine = {
   },
 
   completeAndSpawnNext(todoId) {
-    const manifest = globalThis.todosManifest || (typeof todosManifest !== 'undefined' ? todosManifest : []);
-    const todo = manifest.find(t => String(t.id) === String(todoId));
+    const todo = todosManifest.find(t => String(t.id) === String(todoId));
     if (!todo) return null;
 
     todo.status = 'Done';
@@ -5621,7 +5617,7 @@ const TodoRecurrenceEngine = {
       recurrence: { ...rec }
     };
 
-    manifest.push(spawnedTodo);
+    todosManifest = [...todosManifest, spawnedTodo];
     if (typeof saveTodosManifest === 'function') saveTodosManifest();
     return spawnedTodo;
   }

@@ -1901,7 +1901,7 @@ const RefactorModalController = {
                 saveTodosManifest();
               }
             } else if (!todosManifest.some(t => t.id === todoId)) {
-              todosManifest.push({
+              todosManifest = [...todosManifest, {
                 id: todoId,
                 title: title,
                 owner: ownerDisplayName || 'me',
@@ -1912,7 +1912,7 @@ const RefactorModalController = {
                 status: 'Pending',
                 date: new Date().toISOString().split('T')[0],
                 noteId: this.activeNote?.id || ''
-              });
+              }];
               if (typeof saveTodosManifest === 'function') {
                 saveTodosManifest();
               }

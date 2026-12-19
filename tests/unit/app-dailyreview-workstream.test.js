@@ -39,6 +39,7 @@ describe('Daily Review Workstream Agent Integration', () => {
     global.getAppLanguage = () => 'en';
     global.getAppLocale = () => 'en-US';
     global.plannerEvents = [];
+    global.todosManifest = [];
     global.manifest = [
       { id: 'note-1', title: 'Untagged Meeting Note', summary: 'Discussed Release 2.9 milestones.', date: '2026-08-28' }
     ];

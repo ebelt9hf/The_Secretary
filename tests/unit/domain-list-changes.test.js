@@ -40,6 +40,9 @@ beforeAll(() => {
     'js/app-i18n.js',
     'js/app-notes.js',
     'js/app-planner.js',
+    'js/app-board.js',
+    'js/app-todos-board.js',
+    'js/app-overlay.js',
   ]);
 });
 
@@ -181,5 +184,103 @@ describe('planner events', () => {
       expect(seen.length).toBeGreaterThan(0);
       expect(plannerEvents.map((e) => [e.id, e.title])).toEqual([['a', 'a'], ['b', 'Edited'], ['c', 'c']]);
     });
+  });
+});
+
+describe('todos', () => {
+  let stored;
+
+  beforeEach(() => {
+    stored = [];
+    vi.spyOn(StorageAPI, 'readTodosManifest').mockImplementation(async () => stored);
+    vi.spyOn(StorageAPI, 'writeTodosManifest').mockImplementation(async (todos) => {
+      stored = structuredClone(todos);
+    });
+  });
+
+  it('announces an edited todo as soon as a save is requested', async () => {
+    window.todosManifest = [{ id: 'a', title: 'Before', priority: 'High' }];
+    const titles = [];
+    unsubscribers.push(window.SecretaryState.todos.subscribe(() => titles.push(todosManifest[0].title)));
+
+    todosManifest[0].title = 'After';
+    const saving = saveTodosManifest();
+    expect(titles).toEqual(['After']);
+
+    await saving;
+    expect(stored).toMatchObject([{ id: 'a', title: 'After' }]);
+  });
+
+  it.each([
+    [0, ['h2', 'h1', 'm1', 'h3']],
+    [1, ['h1', 'm1', 'h2', 'h3']],
+    [9, ['h1', 'm1', 'h3', 'h2']],
+    [undefined, ['h1', 'm1', 'h3', 'h2']],
+  ])('moves a todo to position %s of its lane in one step', (position, expected) => {
+    window.todosManifest = [
+      { id: 'h1', priority: 'High', owner: 'me' },
+      { id: 'm1', priority: 'Medium', owner: 'me' },
+      { id: 'h2', priority: 'Medium', owner: 'me' },
+      { id: 'h3', priority: 'High', owner: 'me' },
+    ];
+    const seen = recordChanges('todos', 'todosManifest');
+
+    changeTodoPriority('h2', 'High', position);
+
+    expect(seen.map(ids)).toEqual([expected]);
+    expect(todosManifest.find((todo) => todo.id === 'h2').priority).toBe('High');
+  });
+
+  it('does not bring a merged todo back when saving, whether the store shares the list or not', async () => {
+    vi.spyOn(StorageAPI, 'readNoteContent').mockResolvedValue('');
+    for (const sharesList of [true, false]) {
+      window.todosManifest = [
+        { id: 'keep', title: 'Keep', priority: 'High' },
+        { id: 'gone', title: 'Gone', priority: 'High' },
+        { id: 'last', title: 'Last', priority: 'Low', depends_on: ['gone'] },
+      ];
+      stored = sharesList ? todosManifest : structuredClone(todosManifest);
+      window._todoOverlayFile = 'keep';
+      window._selectedMergeCandidateId = 'gone';
+      const seen = recordChanges('todos', 'todosManifest');
+
+      await confirmExecuteTodoMerge();
+
+      expect(ids(seen[0])).toEqual(['keep', 'last']);
+      expect(ids(todosManifest)).toEqual(['keep', 'last']);
+      expect(ids(stored)).toEqual(['keep', 'last']);
+      expect(stored[1].depends_on).toEqual(['keep']);
+    }
+  });
+
+  it('creates one todo per marker id when a note repeats a marker', async () => {
+    const marker = (id, text) =>
+      `<span class="note-todo" data-todo-id="${id}" data-todo-priority="High"><span class="note-todo-text">${text}</span></span>`;
+    window.todosManifest = [{ id: 'old', title: 'Old', priority: 'High' }];
+    window.currentNote = {
+      id: 'n1',
+      path: 'notes/n1.html',
+      mainHTML: marker('t1', 'First') + marker('t2', 'Second') + marker('t1', 'First again'),
+    };
+    const seen = recordChanges('todos', 'todosManifest');
+
+    await createMissingTodosForCurrentNote();
+    window.currentNote = null;
+
+    expect(ids(seen[0])).toEqual(['old', 't1', 't2']);
+    expect(stored.map((todo) => todo.title)).toEqual(['Old', 'First again', 'Second']);
+  });
+
+  it('appends the next occurrence of a completed recurring todo', () => {
+    window.todosManifest = [
+      { id: 'weekly', title: 'Report', dueDate: '2026-09-14', recurrence: { enabled: true, freq: 'weekly', interval: 1 } },
+      { id: 'other', title: 'Other' },
+    ];
+    const seen = recordChanges('todos', 'todosManifest');
+
+    const next = TodoRecurrenceEngine.completeAndSpawnNext('weekly');
+
+    expect(ids(seen[0])).toEqual(['weekly', 'other', next.id]);
+    expect(next.dueDate).toBe('2026-09-21');
   });
 });
