@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountOmnibarForTest } from '../helpers/mount-omnibar.tsx';
 
@@ -585,6 +585,23 @@ describe('Omnibar Engine & Parameter Indicator (app-omnibar.js)', () => {
 
       const cmdResult = OmnibarController.results.find(r => r.type === 'cmd');
       expect(cmdResult).toBeDefined();
+    });
+
+    it.each([
+      ['a found todo', 'Refactor', (r) => r.id === 'todo-1'],
+      ['the todos entry', 'todos', (r) => r.id === 'nav-todos'],
+    ])('opens the todos board from %s', async (_, query, matches) => {
+      const originalSwitchTab = globalThis.switchTab;
+      globalThis.switchTab = vi.fn();
+      document.getElementById('omnibar-input').value = query;
+      OmnibarController.performLiveSearch();
+      OmnibarController.selectedIndex = OmnibarController.results.findIndex(matches);
+      expect(OmnibarController.selectedIndex).not.toBe(-1);
+
+      await OmnibarController.executeSelected();
+
+      expect(globalThis.switchTab).toHaveBeenCalledExactlyOnceWith('todos');
+      globalThis.switchTab = originalSwitchTab;
     });
 
     it('includes stash capture fallback item for arbitrary queries', () => {

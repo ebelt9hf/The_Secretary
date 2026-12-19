@@ -438,7 +438,7 @@ const OmnibarController = {
     const navs = [
       { id: 'nav-notes', label: t('topbar.notes'), tab: 'notes', icon: typeof AppIcons !== 'undefined' ? AppIcons.get('notes', { size: 16 }) : '📝', cat: t('omnibar.sectionNavigation') },
       { id: 'nav-planner', label: t('topbar.planner'), tab: 'planner', icon: typeof AppIcons !== 'undefined' ? AppIcons.get('planner', { size: 16 }) : '📅', cat: t('omnibar.sectionNavigation') },
-      { id: 'nav-todos', label: t('topbar.todos'), tab: 'todos-mode', icon: typeof AppIcons !== 'undefined' ? AppIcons.get('todos', { size: 16 }) : '✅', cat: t('omnibar.sectionNavigation') },
+      { id: 'nav-todos', label: t('topbar.todos'), tab: 'todos', icon: typeof AppIcons !== 'undefined' ? AppIcons.get('todos', { size: 16 }) : '✅', cat: t('omnibar.sectionNavigation') },
       { id: 'nav-decisions', label: t('topbar.workstreams'), tab: 'decisions', icon: typeof AppIcons !== 'undefined' ? AppIcons.get('workstream', { size: 16 }) : '⚖️', cat: t('omnibar.sectionNavigation') },
       { id: 'nav-retro', label: t('topbar.retro'), tab: 'retro', icon: typeof AppIcons !== 'undefined' ? AppIcons.get('retro', { size: 16 }) : '🔄', cat: t('omnibar.sectionNavigation') },
       { id: 'nav-review', label: t('topbar.dailyReview'), tab: 'daily-review', icon: typeof AppIcons !== 'undefined' ? AppIcons.get('dailyReview', { size: 16 }) : '🌅', cat: t('omnibar.sectionNavigation') },
@@ -658,7 +658,7 @@ const OmnibarController = {
           this.setCommandPrefix(item.cmd);
         } else if (item.type === 'todo') {
           if (typeof switchTab === 'function') {
-            await switchTab('todos-mode');
+            await switchTab('todos');
           }
         } else if (item.type === 'event') {
           if (item.event && item.event.noteId) {
