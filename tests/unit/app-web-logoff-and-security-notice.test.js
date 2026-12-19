@@ -9,6 +9,7 @@ import { AccountModals } from '../../src/components/modals/AccountModals';
 import { ConnectScreen } from '../../src/components/ConnectScreen';
 import { TopbarNav } from '../../src/components/TopbarNav';
 import '../helpers/load-app-state.js';
+import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-and-security-notice.test.js)', () => {
   beforeEach(() => {
@@ -127,9 +128,8 @@ describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-a
     globalThis.showLandingStep = vi.fn();
     globalThis.updateCloudSyncUI = vi.fn();
     globalThis.rootHandle = null;
-    globalThis.StorageAPI = {
-      getStorageEngine: vi.fn(() => 'firebase')
-    };
+    loadScriptsIntoGlobal(['js/app-storage.js']);
+    vi.spyOn(globalThis.StorageAPI, 'getStorageEngine').mockReturnValue('firebase');
     globalThis.FirebaseSyncService = {
       signOut: vi.fn(async () => true),
       lockVault: vi.fn()
@@ -137,7 +137,7 @@ describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-a
     globalThis.window.FirebaseSyncService = globalThis.FirebaseSyncService;
 
     const appInitCode = fs.readFileSync(path.join(process.cwd(), 'js/app-init.js'), 'utf-8');
-    const match = appInitCode.match(/async function handleLogOffUI\(\)\s*\{[\s\S]*?\n\}\nwindow\.handleLogOffUI = handleLogOffUI;/);
+    const match = appInitCode.match(/async function handleLogOffUI\(\)\s*\{[\s\S]*?\n\}\nwindow\.confirmStandardSignOutUI = confirmStandardSignOutUI;/);
     const evalFn = new Function(match[0] + '; return handleLogOffUI;');
     const handleLogOffUI = evalFn();
 

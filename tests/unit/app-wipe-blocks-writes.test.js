@@ -14,7 +14,7 @@ const nativeFS = {
   deleteFile: vi.fn(async (path) => disk.delete(path)),
   fileExists: async (path) => disk.has(path),
   listFiles: async () => [],
-  setWorkspacePath: async () => null,
+  setWorkspacePath: async (path) => ({ path }),
 };
 
 /** The saves that timers may still run in a wiped session. */

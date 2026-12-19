@@ -347,6 +347,25 @@ settings = {
 const SECRETARY_FOLDER_PICKER_ID = 'secretary-last-folder';
 let rememberedFolderHandle = null;
 
+/**
+ * Before opening a folder or the demo from the landing screen. After signing out, the app would
+ * otherwise still use the locked vault and drop every save. A folder that belongs to a vault
+ * switches back to it when its settings are loaded.
+ */
+function useFolderStorage() {
+  if (typeof settings === 'object' && settings) {
+    settings.storageEngine = 'filesystem';
+    try { saveLocalSettings(); } catch (e) {}
+  }
+  if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.setStorageEngine === 'function') {
+    StorageAPI.setStorageEngine('filesystem');
+  }
+  if (window.FirebaseSyncService?.state) {
+    window.FirebaseSyncService.state.engine = 'filesystem';
+    window.FirebaseSyncService.state.status = window.FirebaseSyncService.STATUS?.DISCONNECTED || 'disconnected';
+  }
+}
+
 function getPreferredFolderStartInHandle() {
   return rootHandle || rememberedFolderHandle || null;
 }
@@ -2323,54 +2342,19 @@ async function handleLogOffUI() {
     return false;
   }
 
-  if (typeof confirmStandardSignOutUI === 'function') {
-    return await confirmStandardSignOutUI();
-  }
-
-  try {
-    if (typeof closeModal === 'function') {
-      closeModal('modal-logoff-confirm');
-      closeModal('modal-logoff-local-warning');
-    }
-    if (window.FirebaseSyncService) {
-      await window.FirebaseSyncService.signOut();
-      if (typeof window.FirebaseSyncService.lockVault === 'function') {
-        window.FirebaseSyncService.lockVault();
-      }
-    }
-    if (typeof manifest !== 'undefined') manifest = [];
-    if (typeof todosManifest !== 'undefined') todosManifest = [];
-    if (typeof plannerEvents !== 'undefined') plannerEvents = [];
-    if (window.CalendarSyncService?.clearExternalAgentSession) {
-      window.CalendarSyncService.clearExternalAgentSession();
-    }
-
-    const sm = document.getElementById('screen-main');
-    if (sm) sm.classList.remove('active');
-    const sc = document.getElementById('screen-connect');
-    if (sc) {
-      sc.style.display = '';
-      sc.classList.remove('loading');
-    }
-    if (typeof showLandingStep === 'function') {
-      showLandingStep('welcome');
-    }
-    if (typeof updateCloudSyncUI === 'function') {
-      updateCloudSyncUI();
-    }
-    if (typeof showToast === 'function') {
-      showToast(typeof t === 'function' ? t('sync.signOutSuccessToast') : 'Signed out from cloud account');
-    }
-    return true;
-  } catch (err) {
-    console.error('Sign out failed:', err);
-    if (typeof showToast === 'function') {
-      showToast((typeof t === 'function' ? t('sync.setupFailed') : 'Sign out failed') + ': ' + (err.message || ''), true);
-    }
-    return false;
-  }
+  return await confirmStandardSignOutUI();
 }
 window.handleLogOffUI = handleLogOffUI;
+
+/** Save what is still pending while the vault is open, then sign out and lock it. */
+async function signOutAndLockVault() {
+  const sync = window.FirebaseSyncService;
+  if (!sync) return;
+  await StorageAPI.flushPendingSaves?.();
+  if (sync.hasPendingCloudWrites?.()) await _withStartupTimeout(sync.flushQueue(), 10000);
+  await sync.signOut();
+  if (typeof sync.lockVault === 'function') sync.lockVault();
+}
 
 async function confirmStandardSignOutUI() {
   try {
@@ -2378,18 +2362,8 @@ async function confirmStandardSignOutUI() {
       closeModal('modal-logoff-confirm');
       closeModal('modal-logoff-local-warning');
     }
-    if (window.FirebaseSyncService) {
-      await window.FirebaseSyncService.signOut();
-      if (typeof window.FirebaseSyncService.lockVault === 'function') {
-        window.FirebaseSyncService.lockVault();
-      }
-    }
-    if (typeof manifest !== 'undefined') manifest = [];
-    if (typeof todosManifest !== 'undefined') todosManifest = [];
-    if (typeof plannerEvents !== 'undefined') plannerEvents = [];
-    if (window.CalendarSyncService?.clearExternalAgentSession) {
-      window.CalendarSyncService.clearExternalAgentSession();
-    }
+    await signOutAndLockVault();
+    StorageAPI.closeWorkspace();
 
     const sm = document.getElementById('screen-main');
     if (sm) sm.classList.remove('active');
@@ -2424,14 +2398,7 @@ async function confirmLogOffWithLocalWipeUI() {
       closeModal('modal-logoff-confirm');
       closeModal('modal-logoff-local-warning');
     }
-    if (window.FirebaseSyncService) {
-      try {
-        await window.FirebaseSyncService.signOut();
-        if (typeof window.FirebaseSyncService.lockVault === 'function') {
-          window.FirebaseSyncService.lockVault();
-        }
-      } catch (e) {}
-    }
+    try { await signOutAndLockVault(); } catch (e) {}
 
     if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.wipeAllLocalData === 'function') {
       await StorageAPI.wipeAllLocalData({ clearEntireLocalStorage: true });
@@ -4582,8 +4549,17 @@ async function mountFolder(handle) {
   updateStartupProgress(5, (typeof t === 'function' ? t('landing.loadingFolder') : null) || 'Loading folder…');
   setStartupState('BOOT_MINIMAL');
 
-  // Reset folder-scoped runtime caches before loading a new workspace folder.
+  const storage = typeof StorageAPI !== 'undefined' ? StorageAPI : null;
+  if (rootHandle) await storage?.flushPendingSaves?.();
+  window.CalendarSyncService?.stopAutoSync?.(); // starts again after loading
+
+  // Reset folder-scoped runtime caches before loading a new workspace folder. From here on, timers
+  // must not save a list until the new workspace's data is in it.
+  storage?.blockListSavesUntilLoaded?.();
+  storage?.clearNoteCache?.();
   manifest = [];
+  todosManifest = [];
+  plannerEvents = [];
   metadataBuffer = [];
   metadataById = new Map();
   metadataByPath = new Map();
@@ -4614,10 +4590,19 @@ async function mountFolder(handle) {
     }
   }
   saveLocalSettings();
-  if (handle?.path && window.AppBridge?.fs?.setWorkspacePath) {
-    try { await window.AppBridge.fs.setWorkspacePath(handle.path); } catch (e) {}
-  }
   try {
+    if (handle?.path && window.AppBridge?.fs?.setWorkspacePath) {
+      const opened = await window.AppBridge.fs.setWorkspacePath(handle.path).catch(() => null);
+      if (!opened && window.AppBridge.fs.hasNativeFS?.()) {
+        // The desktop app still writes to the previous folder.
+        storage?.closeWorkspace?.();
+        throw new Error(handle.path);
+      }
+    }
+    // Saving todos merges them with the stored ones, so it is safe before they are loaded. Note
+    // windows never load them, but can add some.
+    storage?.allowListSaves?.('todos');
+
     // Set up cross-window sync channel
     if (typeof _syncChannel !== 'undefined' && _syncChannel) { try { _syncChannel.close(); } catch(e) {} }
     if (typeof BroadcastChannel !== 'undefined' && typeof _syncChannel !== 'undefined') {
@@ -4642,9 +4627,6 @@ async function mountFolder(handle) {
     const folderNameEl = document.getElementById('folder-name');
     if (folderNameEl) folderNameEl.textContent = handle.name;
 
-    if (typeof StorageAPI !== 'undefined' && StorageAPI && typeof StorageAPI.clearNoteCache === 'function') {
-      StorageAPI.clearNoteCache();
-    }
     const isVirtualWorkspace = Boolean(handle?.isVirtual || handle?.isDemo || handle?.name === 'Demo Workspace (Sandbox)');
     if (isVirtualWorkspace) {
       if (typeof settings === 'object' && settings) settings.storageEngine = 'filesystem';
@@ -5105,6 +5087,7 @@ async function checkSavedFolder() {
           if (perm === 'granted') {
             updateStartupProgress(3, (typeof t === 'function' ? t('landing.loadingFolder') : null) || 'Loading folder…');
             await saveHandleIDB(handle);
+            useFolderStorage();
             await mountFolder(handle);
             return;
           }
@@ -5119,8 +5102,8 @@ async function checkSavedFolder() {
           if (typeof settings === 'object' && settings) {
             if (!settings.folder) settings.folder = {};
             settings.folder.last = pickedHandle.name;
-            saveLocalSettings();
           }
+          useFolderStorage();
           await mountFolder(pickedHandle);
         } catch (e) {
           if (e.name !== 'AbortError') toast(t('common.couldNotResume', { message: e.message }), true);
@@ -5157,7 +5140,7 @@ document.addEventListener('click', async e => {
     await saveHandleIDB(handle);   // remember for next time
     rememberedFolderHandle = handle;
     settings.folder.last = handle.name;
-    saveLocalSettings();
+    useFolderStorage();
     await mountFolder(handle);
   } catch (err) {
     if (err.name !== 'AbortError') toast(t('common.couldNotOpenFolder', { message: err.message }), true);
@@ -5789,17 +5772,7 @@ window.createDemoVirtualDirectoryHandle = createDemoVirtualDirectoryHandle;
 
 window.startDemoWorkspaceFromLanding = async function() {
   try {
-    if (typeof settings === 'object' && settings) {
-      settings.storageEngine = 'filesystem';
-      try { saveLocalSettings(); } catch (e) {}
-    }
-    if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.setStorageEngine === 'function') {
-      StorageAPI.setStorageEngine('filesystem');
-    }
-    if (window.FirebaseSyncService?.state) {
-      window.FirebaseSyncService.state.engine = 'filesystem';
-      window.FirebaseSyncService.state.status = window.FirebaseSyncService.STATUS?.DISCONNECTED || 'disconnected';
-    }
+    useFolderStorage();
     const demoHandle = createDemoVirtualDirectoryHandle();
     if (typeof mountFolder === 'function') {
       await mountFolder(demoHandle);

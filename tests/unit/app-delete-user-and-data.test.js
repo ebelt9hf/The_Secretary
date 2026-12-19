@@ -281,7 +281,7 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
 
     // Extract confirmLogOffWithLocalWipeUI from app-init.js
     const appInitCode = fs.readFileSync(path.join(process.cwd(), 'js/app-init.js'), 'utf-8');
-    const match = appInitCode.match(/async function confirmLogOffWithLocalWipeUI\(\)\s*\{[\s\S]*?\n\}\nwindow\.confirmLogOffWithLocalWipeUI = confirmLogOffWithLocalWipeUI;/);
+    const match = appInitCode.match(/async function signOutAndLockVault\(\)\s*\{[\s\S]*?\n\}\nwindow\.confirmLogOffWithLocalWipeUI = confirmLogOffWithLocalWipeUI;/);
     expect(match).not.toBeNull();
 
     const evalFn = new Function(match[0] + '; return confirmLogOffWithLocalWipeUI;');

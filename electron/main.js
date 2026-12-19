@@ -305,8 +305,8 @@ ipcMain.handle('select-folder', async (event) => {
   if (!isSafeWorkspaceDirectory(folderPath)) {
     throw new Error('Selected path is not a permitted workspace directory');
   }
+  // The window switches with 'set-workspace-path' once its saves to the current folder are done.
   approvedWorkspacePaths.add(folderPath);
-  saveWorkspacePathConfig(folderPath);
   return { path: folderPath, name: path.basename(folderPath) };
 });
 

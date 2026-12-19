@@ -350,6 +350,22 @@ const StorageAPI = {
     }
   },
 
+  // The lists that are empty in memory only because their workspace has not been loaded yet.
+  // Saving them would replace the stored data, so those saves are dropped.
+  _unloadedLists: new Set(),
+
+  blockListSavesUntilLoaded() {
+    this._unloadedLists = new Set(['notes', 'todos', 'planner']);
+  },
+
+  allowListSaves(list) {
+    this._unloadedLists.delete(list);
+  },
+
+  isListSaveBlocked(list) {
+    return this._unloadedLists.has(list);
+  },
+
   async readNotesManifest() {
     if (this.getStorageEngine() === 'firebase' && typeof window !== 'undefined' && window.FirebaseSyncService?.state?.isUnlocked) {
       const manifestList = window.FirebaseSyncService.getManifest();
@@ -430,6 +446,7 @@ const StorageAPI = {
   },
 
   async writeNotesManifest(manifest) {
+    if (this.isListSaveBlocked('notes')) return;
     // 1. Persist Tier-1 manifest snapshot to VaultIDBStorage immediately
     const idb = (typeof VaultIDBStorage !== 'undefined' ? VaultIDBStorage : null) || (typeof window !== 'undefined' ? window.VaultIDBStorage : null);
     if (idb && typeof idb.saveMeta === 'function' && Array.isArray(manifest)) {
@@ -489,7 +506,7 @@ const StorageAPI = {
   },
 
   async writeNotesManifestJS(jsContent) {
-    if (this.getStorageEngine() !== 'firebase') {
+    if (this.getStorageEngine() !== 'firebase' && !this.isListSaveBlocked('notes')) {
       try {
         await writeFile('notes/manifest.js', jsContent);
       } catch (e) {
@@ -658,6 +675,7 @@ const StorageAPI = {
   },
 
   async writeTodosManifest(todosManifest) {
+    if (this.isListSaveBlocked('todos')) return;
     await this.writeDocEntity('todos', 'manifest', 'todos/manifest.json', todosManifest);
   },
 
@@ -671,6 +689,7 @@ const StorageAPI = {
   },
 
   async writePlanner(plannerData) {
+    if (this.isListSaveBlocked('planner')) return;
     await this.writeDocEntity('planner', 'events', 'planner.json', plannerData);
   },
 
@@ -2332,15 +2351,50 @@ const StorageAPI = {
     return await this._getMigrator().revertToFilesystem(onProgress);
   },
 
-  async wipeAllLocalData(options = {}) {
-    // Write a pending notes manifest now: its timer would otherwise save the emptied list to the folder.
-    if (typeof _saveManifestTimer !== 'undefined' && _saveManifestTimer) {
-      try {
+  /** Finish saves that are waiting or running, while their data and workspace are still there. */
+  async flushPendingSaves() {
+    const flush = async () => {
+      if (typeof autoSaveNote === 'function' && currentNote) await autoSaveNote({ silent: true });
+      if (typeof _saveManifestTimer !== 'undefined' && (_saveManifestTimer || _manifestSaveInFlight)) {
         await saveManifest({ force: true });
-      } catch (e) {
-        console.warn('StorageAPI.wipeAllLocalData: pending manifest save failed', e);
       }
+      if (typeof _saveTodosQueue !== 'undefined') await _saveTodosQueue;
+      if (this._syncQueue.size > 0) await this._processSyncQueue();
+    };
+    let timer = null;
+    try {
+      await Promise.race([
+        flush(),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Timeout')), 10000); })
+      ]);
+    } catch (e) {
+      console.warn('StorageAPI: pending saves could not be finished', e);
+    } finally {
+      clearTimeout(timer);
     }
+  },
+
+  /**
+   * Leave the workspace without touching its files: empty the lists and refuse saves until
+   * mountFolder opens a workspace again.
+   */
+  closeWorkspace() {
+    // Block first: a later save would replace the stored data with the emptied lists.
+    if (typeof blockWritesUntilWorkspaceOpens === 'function') blockWritesUntilWorkspaceOpens();
+    this.blockListSavesUntilLoaded();
+    if (typeof rootHandle !== 'undefined') rootHandle = null;
+    globalThis.rootHandle = null;
+    globalThis.manifest = [];
+    globalThis.todosManifest = [];
+    globalThis.plannerEvents = [];
+    if (window.CalendarSyncService?.clearExternalAgentSession) {
+      window.CalendarSyncService.clearExternalAgentSession();
+    }
+    window.CalendarSyncService?.stopAutoSync?.();
+  },
+
+  async wipeAllLocalData(options = {}) {
+    await this.flushPendingSaves();
 
     // 1. Delete operational IndexedDB store
     try {
@@ -2444,18 +2498,8 @@ const StorageAPI = {
       delete settings.lastSyncEmail;
     }
 
-    // 7. Clear in-memory manifests and handle. The folder's files are not deleted, so block writes
-    // first: a later save would replace them with the emptied lists.
-    if (typeof blockWritesUntilWorkspaceOpens === 'function') blockWritesUntilWorkspaceOpens();
-    if (typeof rootHandle !== 'undefined') rootHandle = null;
-    globalThis.rootHandle = null;
-    globalThis.manifest = [];
-    globalThis.todosManifest = [];
-    globalThis.plannerEvents = [];
-    if (window.CalendarSyncService?.clearExternalAgentSession) {
-      window.CalendarSyncService.clearExternalAgentSession();
-    }
-    window.CalendarSyncService?.stopAutoSync?.();
+    // 7. Clear in-memory manifests and handle
+    this.closeWorkspace();
 
     // 8. Notify UI/lifecycle subscribers to reset to welcome screen
     this._emitEvent('app:lifecycle', {

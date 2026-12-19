@@ -1447,6 +1447,7 @@ async function loadPlanner() {
       const data = await StorageAPI.readPlanner();
       const result = normalizePlannerEventsStrict(data.events || []);
       plannerEvents = result.events;
+      StorageAPI.allowListSaves?.('planner');
       if (result.mutated && typeof StorageAPI.writePlanner === 'function') {
         await StorageAPI.writePlanner({ events: plannerEvents });
       }
@@ -1472,6 +1473,7 @@ async function loadPlanner() {
       window.plannerLoadState = 'error';
     }
   } finally {
+    StorageAPI.allowListSaves?.('planner');
     refreshOverlayPlannerBlocksIfOpen();
   }
 }

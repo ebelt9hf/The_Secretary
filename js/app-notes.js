@@ -346,6 +346,7 @@ async function saveTodosManifest(options = {}) {
 }
 
 async function _doSaveTodosManifest(options = {}) {
+  if (StorageAPI.isListSaveBlocked?.('todos')) return;
   try {
     const deletedTodoIds = new Set((options.deletedIds || []).map(id => String(id)));
     // Advisory: signal intent to write so other windows can yield
@@ -931,6 +932,7 @@ async function saveMetadataShards() {
 }
 
 async function saveMetadataBuffer() {
+  if (StorageAPI.isListSaveBlocked?.('notes')) return;
   metadataBuffer = normalizeManifestEntries(metadataBuffer.map(normalizeMetadataEntry).filter(Boolean));
   syncMetadataIndexes();
 
@@ -1116,6 +1118,14 @@ async function hydrateMetadataFromManifestIncremental({ chunkSize = 100, maxAgeD
 }
 // ═══ Manifest helpers ═══
 async function loadManifest() {
+  try {
+    await _loadManifestEntries();
+  } finally {
+    StorageAPI.allowListSaves?.('notes');
+  }
+}
+
+async function _loadManifestEntries() {
   const loadedMeta = await loadMetadataBuffer();
   try {
     const diskEntries = normalizeManifestEntries(await StorageAPI.readNotesManifest());
