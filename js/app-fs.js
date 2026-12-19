@@ -8,6 +8,28 @@ function _getRootHandle() {
   return null;
 }
 
+/** The desktop app's file access, or null in the browser and in the demo, which lives only in memory. */
+function _getNativeFS() {
+  const nativeFS = window.AppBridge?.fs;
+  return nativeFS?.hasNativeFS() && !_getRootHandle()?.isVirtual ? nativeFS : null;
+}
+
+let _workspaceWiped = false;
+
+/**
+ * Called when the workspace is wiped from memory. The desktop app's main process still knows the
+ * folder, so timers and queued saves could otherwise overwrite its files with the emptied data.
+ * Opening any workspace sets `rootHandle`, which allows writes again.
+ */
+function blockWritesUntilWorkspaceOpens() {
+  _workspaceWiped = true;
+}
+
+function _assertWritable() {
+  // StorageAPI's sync queue drops writes that fail with this message, without retry or error toast.
+  if (_workspaceWiped && !_getRootHandle()) throw new Error('No root folder handle loaded');
+}
+
 const _dirHandleCacheByRoot = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
 const _missingBackupDirByRoot = typeof WeakSet !== 'undefined' ? new WeakSet() : null;
 
@@ -78,8 +100,9 @@ async function getOrCreateDirHandle(pathStr) {
 /** Read a text file by path relative to root. */
 async function readFile(pathStr) {
   if (!pathStr || !pathStr.trim()) throw new Error('Invalid file path');
-  if (window.AppBridge?.fs?.hasNativeFS()) {
-    const res = await window.AppBridge.fs.readFile(pathStr);
+  const nativeFS = _getNativeFS();
+  if (nativeFS) {
+    const res = await nativeFS.readFile(pathStr);
     if (res !== null && res !== undefined) return res;
     const err = new Error(`File not found: ${pathStr}`);
     err.name = 'NotFoundError';
@@ -159,11 +182,12 @@ async function readAssetAsDataUrl(pathStr) {
   }
 
   let res = null;
-  if (window.AppBridge?.fs?.hasNativeFS()) {
+  const nativeFS = _getNativeFS();
+  if (nativeFS) {
     try {
-      res = await window.AppBridge.fs.readAsset(normalized);
+      res = await nativeFS.readAsset(normalized);
       if (!res && fileName && fileName !== normalized) {
-        res = await window.AppBridge.fs.readAsset(fileName);
+        res = await nativeFS.readAsset(fileName);
       }
     } catch (e) {
       console.warn('Native readAsset failed:', normalized, e);
@@ -420,8 +444,10 @@ async function _writeFileDirect(pathStr, content, options = {}) {
       console.warn('FirebaseSyncService saveAsset direct failed:', pathStr, e);
     }
   }
-  if (window.AppBridge?.fs?.hasNativeFS()) {
-    const res = await window.AppBridge.fs.writeFile(pathStr, content);
+  _assertWritable();
+  const nativeFS = _getNativeFS();
+  if (nativeFS) {
+    const res = await nativeFS.writeFile(pathStr, content);
     if (res !== null) return res;
   }
   const parts = pathStr.split('/').filter(Boolean);
@@ -484,8 +510,10 @@ async function _writeFileDirect(pathStr, content, options = {}) {
 /** Delete a file by path relative to root. */
 async function deleteFile(pathStr) {
   if (!pathStr || !pathStr.trim()) return;
-  if (window.AppBridge?.fs?.hasNativeFS()) {
-    const res = await window.AppBridge.fs.deleteFile(pathStr);
+  _assertWritable();
+  const nativeFS = _getNativeFS();
+  if (nativeFS) {
+    const res = await nativeFS.deleteFile(pathStr);
     if (res !== null) return res;
   }
   const parts = pathStr.split('/').filter(Boolean);
@@ -499,9 +527,10 @@ async function deleteFile(pathStr) {
 
 /** List *.md filenames in a directory. Returns [] if dir missing. */
 async function listMdFiles(pathStr) {
-  if (window.AppBridge?.fs?.hasNativeFS()) {
+  const nativeFS = _getNativeFS();
+  if (nativeFS) {
     try {
-      const files = await window.AppBridge.fs.listFiles(pathStr);
+      const files = await nativeFS.listFiles(pathStr);
       if (files !== null) {
         return (files || []).filter(f => (f.isFile || !f.isDirectory) && f.name.endsWith('.md')).map(f => f.name).sort((a, b) => a.localeCompare(b));
       }
@@ -519,8 +548,9 @@ async function listMdFiles(pathStr) {
 
 /** Check if a file exists. */
 async function fileExists(pathStr) {
-  if (window.AppBridge?.fs?.hasNativeFS() && typeof window.AppBridge.fs.fileExists === 'function') {
-    const res = await window.AppBridge.fs.fileExists(pathStr);
+  const nativeFS = _getNativeFS();
+  if (typeof nativeFS?.fileExists === 'function') {
+    const res = await nativeFS.fileExists(pathStr);
     if (res !== null && res !== undefined) return res;
   }
   try { await readFile(pathStr); return true; } catch { return false; }

@@ -15,6 +15,7 @@ describe('Firebase & Storage Stability Refactor Tests', () => {
       'js/firebase-config.js',
       'js/app-crypto.js',
       'js/app-utils.js',
+      'js/app-fs.js',
       'js/app-storage.js',
       'js/app-firebase-sync.js',
       'js/app-notes.js',

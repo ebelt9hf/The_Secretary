@@ -1761,7 +1761,7 @@ const StorageAPI = {
       return allStashDocs.filter(d => d.id !== 'manifest').map(d => d.id);
     }
 
-    if (window.AppBridge?.fs?.hasNativeFS()) {
+    if (_getNativeFS()) {
       try {
         const files = await window.AppBridge.fs.listFiles('stash');
         if (files !== null) {
@@ -1903,7 +1903,7 @@ const StorageAPI = {
 
   // ── Utilities & Directory Helpers ──
   async listNoteFiles(subDir = 'notes') {
-    if (window.AppBridge?.fs?.hasNativeFS()) {
+    if (_getNativeFS()) {
       return await this._walkHtmlFilesElectron(subDir);
     }
     try {
@@ -1951,7 +1951,7 @@ const StorageAPI = {
   async listAssetFiles(subDir = 'notes/_assets') {
     const exts = new Set(['.png', '.webp', '.jpg', '.jpeg', '.gif', '.svg', '.avif', '.ico', '.bmp']);
     const results = [];
-    if (window.AppBridge?.fs?.hasNativeFS()) {
+    if (_getNativeFS()) {
       try {
         const entries = await window.AppBridge.fs.listFiles(subDir);
         for (const ent of (entries || [])) {
@@ -2444,8 +2444,9 @@ const StorageAPI = {
       delete settings.lastSyncEmail;
     }
 
-    // 7. Clear in-memory manifests and handle. Dropping the handle also keeps later saves from
-    // writing the emptied lists to the folder, whose files are not deleted.
+    // 7. Clear in-memory manifests and handle. The folder's files are not deleted, so block writes
+    // first: a later save would replace them with the emptied lists.
+    if (typeof blockWritesUntilWorkspaceOpens === 'function') blockWritesUntilWorkspaceOpens();
     if (typeof rootHandle !== 'undefined') rootHandle = null;
     globalThis.rootHandle = null;
     globalThis.manifest = [];
@@ -2454,6 +2455,7 @@ const StorageAPI = {
     if (window.CalendarSyncService?.clearExternalAgentSession) {
       window.CalendarSyncService.clearExternalAgentSession();
     }
+    window.CalendarSyncService?.stopAutoSync?.();
 
     // 8. Notify UI/lifecycle subscribers to reset to welcome screen
     this._emitEvent('app:lifecycle', {
