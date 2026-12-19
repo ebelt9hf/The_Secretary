@@ -897,6 +897,52 @@ export interface WorkstreamOverviewState {
   onSynthesisCompleted: () => void;
 }
 
+export interface WorkstreamSuggestedMeeting {
+  title?: string;
+  reason?: string;
+  durationMinutes?: number;
+  targetParticipants?: string[];
+  agenda?: string[];
+  /** 'enrich_existing' adds context to a planned meeting instead of proposing a new one. */
+  proposalType?: string;
+  proposedContext?: string;
+  existingMeetingId?: string;
+  existingMeetingTitle?: string;
+  existingMeetingDate?: string;
+}
+
+export interface WorkstreamMeetingItem {
+  key: string;
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  summary: string;
+  status: 'past' | 'prepReady' | 'prepNeeded';
+  collaborators: string[];
+  linkedNotes: Array<{ path: string; title: string }>;
+  rawEvent: unknown;
+}
+
+export interface WorkstreamMeetingsState {
+  topicName: string;
+  participants: string[];
+  meetingCount: number;
+  weekGroups: Array<{ key: string; label: string; meetings: WorkstreamMeetingItem[] }>;
+  /** Saved AI suggestions, or null when no review was requested yet. */
+  suggestions: WorkstreamSuggestedMeeting[] | null;
+  requestSuggestions: () => Promise<WorkstreamSuggestedMeeting[]>;
+  onRemoveSuggestion: (suggestion: WorkstreamSuggestedMeeting) => Promise<void> | void;
+  /** Resolves to false when the meeting to enrich no longer exists. */
+  onApplyContext: (suggestion: WorkstreamSuggestedMeeting) => Promise<boolean>;
+  onSchedule: (suggestion: WorkstreamSuggestedMeeting) => void;
+  onOpenMeeting: (meeting: WorkstreamMeetingItem) => void;
+  onSyncMeeting: (meeting: WorkstreamMeetingItem) => void;
+  onPrepareMeeting: (meeting: WorkstreamMeetingItem) => void;
+  onOpenNote: (path: string) => void;
+  onOpenPlanner: () => void;
+}
+
 export interface CollabRegisterViewState {
   allMajors: CollabRegisterTabItem[];
   selectedProject: string;
@@ -942,7 +988,8 @@ export interface CollabRegisterViewState {
   onPersistKanbanStatus: (rawDecision: unknown, decIdOrText: string, newStatus: string) => void;
   loadWorkstreamHeader: () => WorkstreamHeaderState | null | Promise<WorkstreamHeaderState>;
   loadWorkstreamOverview: () => WorkstreamOverviewState | null | Promise<WorkstreamOverviewState>;
-  mountAsyncSubTab: (tabKey: 'meetings' | 'chat', slotEl: HTMLElement) => void;
+  loadWorkstreamMeetings: () => WorkstreamMeetingsState | Promise<WorkstreamMeetingsState>;
+  mountAsyncSubTab: (tabKey: 'chat', slotEl: HTMLElement) => void;
 }
 
 export interface CollabBridgeApi {

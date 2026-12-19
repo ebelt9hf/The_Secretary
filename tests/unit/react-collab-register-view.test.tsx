@@ -166,6 +166,22 @@ function createRegisterState(
       onRemoveTag: vi.fn(),
       onSynthesisCompleted: vi.fn(),
     })),
+    loadWorkstreamMeetings: vi.fn(() => ({
+      topicName: 'Phoenix',
+      participants: [],
+      meetingCount: 0,
+      weekGroups: [],
+      suggestions: null,
+      requestSuggestions: vi.fn(async () => []),
+      onRemoveSuggestion: vi.fn(),
+      onApplyContext: vi.fn(async () => true),
+      onSchedule: vi.fn(),
+      onOpenMeeting: vi.fn(),
+      onSyncMeeting: vi.fn(),
+      onPrepareMeeting: vi.fn(),
+      onOpenNote: vi.fn(),
+      onOpenPlanner: vi.fn(),
+    })),
     mountAsyncSubTab: vi.fn((tabKey, slot) => {
       const el = document.createElement('div');
       el.className = `mock-async-${tabKey}`;
@@ -230,7 +246,10 @@ describe('CollabRegisterView & CollabDecisionViews React Module', () => {
     expect(container.querySelector('#ws-dossier-summary')?.textContent).toBe('Ship the new platform.');
 
     fireEvent.click(container.querySelector('[data-tab-key="meetings"]') as HTMLElement);
-    expect(regState.mountAsyncSubTab).toHaveBeenCalledWith('meetings', expect.any(HTMLElement));
+    expect(container.querySelector('#btn-request-ai-meeting-review')).not.toBeNull();
+
+    fireEvent.click(container.querySelector('[data-tab-key="chat"]') as HTMLElement);
+    expect(regState.mountAsyncSubTab).toHaveBeenCalledWith('chat', expect.any(HTMLElement));
   });
 
   it('handles tasks completion/deassociation and notes actions', () => {

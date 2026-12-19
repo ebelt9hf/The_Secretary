@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vite
 import { act } from 'react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountTeamPanelForTest } from '../helpers/mount-collab-overlays.tsx';
-import { mountWorkstreamOverviewForTest } from '../helpers/mount-workstream-views.tsx';
+import { mountWorkstreamMeetingsForTest, mountWorkstreamOverviewForTest } from '../helpers/mount-workstream-views.tsx';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -407,13 +407,9 @@ describe('Workstream Tab Add & Other Workstream AI Copilot', () => {
           }
         ];
 
-        const container = document.createElement('div');
-        document.body.appendChild(container);
-
-        await renderWorkstreamMeetingsTab('Core Engine', container, null, {
-          all: window.plannerEvents,
-          suggestions: []
-        });
+        const container = mountWorkstreamMeetingsForTest(
+          _buildWorkstreamMeetingsState('Core Engine', {}, { all: window.plannerEvents, suggestions: [] }),
+        );
 
         const card = container.querySelector('.workstream-meeting-card');
         expect(card).not.toBeNull();
@@ -432,8 +428,6 @@ describe('Workstream Tab Add & Other Workstream AI Copilot', () => {
         const plannerBtn = actions.querySelector('.btn-jump-planner');
         expect(plannerBtn).not.toBeNull();
         expect(plannerBtn.title).toBeTruthy();
-
-        container.remove();
       } finally {
         vi.useRealTimers();
       }

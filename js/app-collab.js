@@ -5459,11 +5459,11 @@ function _buildRegisterViewState(container, prevScrollTop) {
     loadWorkstreamOverview: () => topicName === REGISTRY_ALL_PROJECTS_KEY || isOther
       ? null
       : _withWorkstreamMemory(topicName, currentWsMemory, memory => _buildWorkstreamOverviewState(topicName, memory)),
+    loadWorkstreamMeetings: () => _withWorkstreamMemory(topicName, currentWsMemory, memory =>
+      _buildWorkstreamMeetingsState(topicName, memory, projectMeetingsData)),
     mountAsyncSubTab: (tabKey, slotEl) => {
       if (tabKey === 'chat') {
         renderWorkstreamChatTab(selectedRegistryProject, slotEl, currentWsMemory);
-      } else if (tabKey === 'meetings') {
-        renderWorkstreamMeetingsTab(selectedRegistryProject, slotEl, currentWsMemory, projectMeetingsData);
       }
     },
   };
@@ -6019,8 +6019,6 @@ async function renderWorkstreamChatTab(topicName, parentContainer, currentWsMemo
   });
 }
 
-// ── Workstream Meetings Tab View ──
-
 // ── Workstream Meetings Tab View & Helpers ──
 
 async function getMeetingLinkedNotes(meetingEvent, topicName = '') {
@@ -6119,474 +6117,134 @@ async function getMeetingLinkedNotes(meetingEvent, topicName = '') {
   };
 }
 
-async function renderWorkstreamMeetingsTab(topicName, parentContainer, currentWsMemory, projectMeetingsData) {
-  parentContainer.innerHTML = '';
-  const meetingsLayout = document.createElement('div');
-  meetingsLayout.className = 'workstream-meetings-container';
-  meetingsLayout.style.cssText = 'display:flex; flex-direction:column; gap:12px; width:100%; min-height:540px;';
-
-  const upcomingMeetings = projectMeetingsData?.upcoming || [];
-  const pastMeetings = projectMeetingsData?.past || [];
-  const allProvided = projectMeetingsData?.all || [...upcomingMeetings, ...pastMeetings];
-
-  // Unique meetings map
-  const allMeetingsMap = new Map();
-  allProvided.forEach(m => {
-    if (m && (m.id || m.title)) {
-      const key = m.id || `${m.date}_${m.startTime}_${m.title}`;
-      if (!allMeetingsMap.has(key)) {
-        allMeetingsMap.set(key, m);
-      }
-    }
+function _findLinkedNotes(candidateIds) {
+  const manifestList = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : [];
+  const found = new Set();
+  candidateIds.forEach(candidate => {
+    const id = String(candidate || '').trim().toLowerCase();
+    if (!id) return;
+    const note = manifestList.find(n => n && (
+      String(n.id).toLowerCase() === id ||
+      String(n.path || '').toLowerCase().endsWith(id) ||
+      String(n.title || '').toLowerCase() === id
+    ));
+    if (note) found.add(note);
   });
-  const allMeetings = Array.from(allMeetingsMap.values());
+  return [...found];
+}
 
-  // Top Section: Actions Bar
-  const actionsBar = document.createElement('div');
-  actionsBar.style.cssText = 'display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; flex-wrap:wrap; gap:8px;';
-  actionsBar.innerHTML = `
-    <div style="font-weight:700; font-size:0.9rem; color:var(--text); display:flex; align-items:center; gap:6px;">
-      ${getWsIcon('calendar', 16)} ${escH(t('workstream.subtabMeetings') || 'Meetings')} (${allMeetings.length})
-    </div>
-    <div style="display:flex; align-items:center; gap:6px;">
-      <button type="button" class="btn btn-secondary" id="btn-refresh-meeting-sug" style="font-size:0.75rem; padding:3px 8px; color:var(--text-muted);" title="${escA(t('workstream.refreshSuggestionsTooltip') || 'Re-analyze workstream and refresh suggested meetings')}">
-        ${getWsIcon('refresh', 13)} ${escH(t('common.refresh') || 'Actualiser')}
-      </button>
-      <button type="button" class="btn btn-secondary" id="btn-new-ws-meeting" style="font-size:0.75rem; padding:3px 10px; font-weight:600;" title="${escA(t('workstream.scheduleNewMeeting') || '+ Planifier une réunion')}">
-        ${getWsIcon('plus', 13)} ${escH(t('workstream.scheduleNewMeetingShort') || '+ Planifier')}
-      </button>
-    </div>
-  `;
-  meetingsLayout.appendChild(actionsBar);
+function _buildWorkstreamMeetingItem(meeting, rawPlanner, today) {
+  const event = rawPlanner.find(pe => pe && pe.id && pe.id === meeting.id) || meeting;
+  const hasPrep = Boolean(event.linkedPrepEventId) ||
+    rawPlanner.some(pe => pe && pe.type === 'prep' && pe.prepForEventId === event.id);
+  const linkedNotes = _findLinkedNotes([
+    event.noteId,
+    ...(Array.isArray(event.linkedNoteIds) ? event.linkedNoteIds : []),
+    event.notePath
+  ]);
+  return {
+    key: _workstreamMeetingKey(meeting),
+    title: event.title || '',
+    date: event.date || '',
+    startTime: event.startTime || '',
+    endTime: event.endTime || '',
+    summary: event.description || (Array.isArray(event.agenda) ? event.agenda.join(' · ') : ''),
+    status: String(event.date || '') < today ? 'past' : (hasPrep ? 'prepReady' : 'prepNeeded'),
+    collaborators: [...new Set([...(event.collaborators || []), ...(event.collaboratorIds || [])])],
+    linkedNotes: linkedNotes.map(n => ({ path: n.path, title: n.title || 'Note' })),
+    rawEvent: event
+  };
+}
 
-  actionsBar.querySelector('#btn-new-ws-meeting')?.addEventListener('click', () => {
-    openScheduleMeetingModal({ title: `Point : ${topicName}`, targetParticipants: currentWsMemory?.participants || [], durationMinutes: 30 }, topicName);
-  });
+function _workstreamMeetingKey(meeting) {
+  return String(meeting.id || `${meeting.date}_${meeting.startTime}_${meeting.title}`);
+}
 
-  // Suggested Section Container (Holds initial Banner, Progress bar, or Proposals)
-  const suggestionsBox = document.createElement('div');
-  suggestionsBox.id = 'ws-suggested-meetings-wrapper';
-  suggestionsBox.style.cssText = 'display:flex; flex-direction:column; gap:10px;';
-  meetingsLayout.appendChild(suggestionsBox);
+/** Group a workstream's meetings by ISO week, newest first. */
+function _groupWorkstreamMeetingsByWeek(meetings) {
+  const rawPlanner = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
+  const today = formatLocalDateValue(new Date());
+  const lastWeek = new Date();
+  lastWeek.setDate(lastWeek.getDate() - 7);
+  const currentWeekKey = getNoteWeekKey(today).key;
+  const lastWeekKey = getNoteWeekKey(formatLocalDateValue(lastWeek)).key;
 
-  // Helper to persist updated suggestions to topic memory
-  const persistSuggestions = async (newSuggestions) => {
-    if (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine.saveMajorTopicMemory) {
-      try {
-        const fullMem = (await WorkstreamMemoryEngine.getMajorTopicMemory(topicName, { skipAutoArchive: true })) || currentWsMemory || {};
-        await WorkstreamMemoryEngine.saveMajorTopicMemory(topicName, {
-          ...fullMem,
-          suggestedMeetings: newSuggestions
-        });
-      } catch (_e) {
-        console.warn('Could not persist updated suggestions:', _e);
+  const weeks = new Map();
+  [...meetings]
+    .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.startTime || '').localeCompare(a.startTime || ''))
+    .forEach(meeting => {
+      const { key } = getNoteWeekKey(meeting.date);
+      if (!weeks.has(key)) {
+        weeks.set(key, { key, label: getWeekLaneLabel(key, currentWeekKey, lastWeekKey), meetings: [] });
       }
-    }
-  };
-
-  // Render Trigger Banner (Initial State before running review)
-  const renderTriggerBanner = () => {
-    suggestionsBox.innerHTML = `
-      <div class="workstream-ai-review-banner">
-        <div class="workstream-ai-review-banner-header">
-          <div style="font-weight:700; font-size:0.88rem; color:var(--accent); display:flex; align-items:center; gap:6px;">
-            <span>✨</span> <span>${escH(t('workstream.requestAiMeetingReview') || 'Request AI Meeting Review')}</span>
-          </div>
-          <button type="button" class="btn btn-primary" id="btn-request-ai-meeting-review" style="font-size:0.75rem; padding:4px 12px; font-weight:600;" title="${escA(t('workstream.requestAiMeetingReviewTooltip') || 'Analyze workstream blockers, milestones, and upcoming calendar to suggest strategic meetings')}">
-            ${getWsIcon('sparkles', 13)} ${escH(t('workstream.requestAiMeetingReview') || 'Request AI Review')}
-          </button>
-        </div>
-        <div class="workstream-ai-review-notice">
-          <span>📅</span> <span>${escH(t('workstream.calendarUpToDateNotice') || 'Please ensure your calendar is up to date before requesting an AI review so upcoming meetings are properly taken into account.')}</span>
-        </div>
-      </div>
-    `;
-
-    suggestionsBox.querySelector('#btn-request-ai-meeting-review')?.addEventListener('click', () => {
-      loadSuggestions(true);
+      weeks.get(key).meetings.push(_buildWorkstreamMeetingItem(meeting, rawPlanner, today));
     });
-  };
+  return [...weeks.values()];
+}
 
-  // Render Small Progress Bar (Loading State during analysis)
-  const renderProgressBar = () => {
-    suggestionsBox.innerHTML = `
-      <div class="workstream-ai-progressbar-container">
-        <div class="workstream-ai-progressbar-text">
-          <span>${(typeof AppIcons !== 'undefined' && AppIcons.get) ? AppIcons.get('workstream', { size: 13 }) : ''}</span> <span>${escH(t('workstream.aiReviewingProgress') || 'AI is analyzing workstream memory and upcoming calendar events...')}</span>
-        </div>
-        <div class="workstream-ai-progressbar-track">
-          <div class="workstream-ai-progressbar-fill"></div>
-        </div>
-      </div>
-    `;
-  };
-
-  // Render Suggestion Cards (Completed State with proposals)
-  const renderSuggestionCards = (suggestions) => {
-    if (!suggestions || suggestions.length === 0) {
-      suggestionsBox.innerHTML = `
-        <div class="workstream-suggested-section">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <div style="font-weight:700; font-size:0.9rem; color:var(--accent); display:flex; align-items:center; gap:6px;">
-              <span>💡</span> <span>${escH(t('workstream.suggestedMeetingsTitle') || 'Strategic Meetings Suggested by AI')}</span>
-            </div>
-          </div>
-          <div style="font-size:0.82rem; color:var(--text-muted); font-style:italic; padding:4px 0;">
-            ${escH(t('workstream.noProposalsNeeded') || 'No additional strategic meetings required at this time. All topics are on track or covered.')}
-          </div>
-        </div>
-      `;
-      return;
-    }
-
-    suggestionsBox.innerHTML = `
-      <div class="workstream-suggested-section">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <div style="font-weight:700; font-size:0.9rem; color:var(--accent); display:flex; align-items:center; gap:6px;">
-            <span>💡</span> <span>${escH(t('workstream.suggestedMeetingsTitle') || 'Strategic Meetings Suggested by AI')}</span>
-          </div>
-        </div>
-        <div id="ws-suggested-cards-container" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap:10px;"></div>
-      </div>
-    `;
-
-    const sugCardsContainer = suggestionsBox.querySelector('#ws-suggested-cards-container');
-    if (!sugCardsContainer) return;
-
-    let activeSuggestions = [...suggestions];
-
-    activeSuggestions.forEach((sug, idx) => {
-      const isEnrich = sug.proposalType === 'enrich_existing';
-      const card = document.createElement('div');
-      card.className = 'workstream-suggested-card';
-
-      card.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-          <span style="font-weight:700; font-size:0.88rem; color:var(--accent); display:inline-flex; align-items:center; gap:4px;">
-            ${getWsIcon('calendar', 13)} ${escH(sug.title || (isEnrich ? t('workstream.proposedContext') : t('workstream.suggestedMeetingsTitle')))}
-          </span>
-          ${isEnrich ? `
-            <span class="badge" style="font-size:0.68rem; padding:2px 6px; background:rgba(99,102,241,0.15); color:var(--accent); display:inline-flex; align-items:center; gap:3px;">
-              ${getWsIcon('calendar', 11)} ${escH(t('workstream.existingUpcomingMeeting') || 'Upcoming meeting')}
-            </span>
-          ` : `
-            <span class="badge" style="font-size:0.68rem; padding:1px 6px; display:inline-flex; align-items:center; gap:3px;">
-              ${getWsIcon('clock', 11)} ${sug.durationMinutes || 30} min
-            </span>
-          `}
-        </div>
-        ${isEnrich && (sug.existingMeetingTitle || sug.existingMeetingDate) ? `
-          <div style="font-size:0.78rem; font-weight:600; color:var(--accent); background:rgba(99,102,241,0.08); padding:3px 8px; border-radius:4px; display:inline-flex; align-items:center; gap:4px; width:fit-content;">
-            <span>📅</span> <span>${escH(t('workstream.upcomingMeetingDetected') || 'Upcoming meeting covers this')}: <em>${escH(sug.existingMeetingTitle || '')} ${sug.existingMeetingDate ? `(${escH(sug.existingMeetingDate)})` : ''}</em></span>
-          </div>
-        ` : ''}
-        <div style="font-size:0.8rem; color:var(--text-muted);">${escH(sug.reason || '')}</div>
-        ${sug.proposedContext ? `
-          <div style="font-size:0.8rem; background:rgba(99,102,241,0.05); border-left:3px solid var(--accent); padding:5px 8px; border-radius:4px; color:var(--text);">
-            <strong style="font-size:0.75rem; color:var(--accent);">${escH(t('workstream.proposedContext') || 'Proposed context')}:</strong> ${escH(sug.proposedContext)}
-          </div>
-        ` : ''}
-        ${Array.isArray(sug.targetParticipants) && sug.targetParticipants.length > 0 ? `
-          <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:2px;">
-            ${sug.targetParticipants.map(p => `<span class="badge" style="font-size:0.68rem; padding:1px 6px; background:rgba(99,102,241,0.12); color:var(--accent);">${getWsIcon('user', 11)} ${escH(p)}</span>`).join('')}
-          </div>
-        ` : ''}
-        ${Array.isArray(sug.agenda) && sug.agenda.length > 0 ? `
-          <ul style="margin:4px 0 6px 16px; padding:0; font-size:0.8rem; color:var(--text);">
-            ${sug.agenda.map(a => `<li>${escH(a)}</li>`).join('')}
-          </ul>
-        ` : ''}
-        <div style="display:flex; align-items:center; gap:8px; margin-top:6px; flex-wrap:wrap;">
-          ${isEnrich ? `
-            <button type="button" class="btn btn-primary btn-apply-context" style="font-size:0.75rem; padding:4px 10px; font-weight:600;" title="${escA(t('workstream.applyContextToMeetingTooltip') || 'Append this strategic context and agenda directly to the scheduled meeting')}">
-              ${getWsIcon('check', 12)} ${escH(t('workstream.applyContextToMeeting') || 'Add Context to Meeting')}
-            </button>
-          ` : `
-            <button type="button" class="btn btn-primary btn-book-suggested" style="font-size:0.75rem; padding:4px 10px; font-weight:600;" title="${escA(t('workstream.scheduleInPlanner') || 'Schedule in Planner')}">
-              ${getWsIcon('calendar', 13)} ${escH(t('workstream.acceptProposal') || 'Accept & Schedule')}
-            </button>
-          `}
-          <button type="button" class="btn btn-secondary btn-dismiss-proposal" style="font-size:0.75rem; padding:4px 8px; color:var(--text-muted);" title="${escA(t('workstream.dismissProposalTooltip') || 'Dismiss this meeting proposal')}">
-            ${getWsIcon('trash', 12)} ${escH(t('workstream.dismissProposal') || 'Dismiss')}
-          </button>
-        </div>
-      `;
-
-      // Accept / Apply Context
-      card.querySelector('.btn-apply-context')?.addEventListener('click', async () => {
-        let matchedEvt = null;
-        if (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) {
-          if (sug.existingMeetingId) {
-            matchedEvt = plannerEvents.find(e => e.id === sug.existingMeetingId);
-          }
-          if (!matchedEvt && sug.existingMeetingTitle) {
-            matchedEvt = plannerEvents.find(e => (e.title || '').toLowerCase() === sug.existingMeetingTitle.toLowerCase());
-          }
-        }
-
-        if (matchedEvt) {
-          const contextLines = [
-            sug.proposedContext ? `\n📌 Context: ${sug.proposedContext}` : '',
-            Array.isArray(sug.agenda) && sug.agenda.length > 0 ? `\n📋 Agenda:\n${sug.agenda.map(a => `- ${a}`).join('\n')}` : ''
-          ].filter(Boolean).join('\n');
-          matchedEvt.description = (matchedEvt.description ? (matchedEvt.description + '\n' + contextLines) : contextLines).trim();
-          if (typeof StorageAPI !== 'undefined' && StorageAPI.writePlanner) {
-            await StorageAPI.writePlanner({ events: plannerEvents });
-          }
-        }
-
-        if (typeof showToast === 'function') {
-          showToast(t('workstream.contextAppliedSuccess') || 'Context successfully added to meeting');
-        }
-
-        activeSuggestions.splice(idx, 1);
-        await persistSuggestions(activeSuggestions);
-        renderSuggestionCards(activeSuggestions);
-      });
-
-      // Accept & Schedule new meeting
-      card.querySelector('.btn-book-suggested')?.addEventListener('click', () => {
-        openScheduleMeetingModal(sug, topicName);
-        activeSuggestions.splice(idx, 1);
-        persistSuggestions(activeSuggestions);
-      });
-
-      // Dismiss proposal
-      card.querySelector('.btn-dismiss-proposal')?.addEventListener('click', async () => {
-        activeSuggestions.splice(idx, 1);
-        await persistSuggestions(activeSuggestions);
-        renderSuggestionCards(activeSuggestions);
-      });
-
-      sugCardsContainer.appendChild(card);
-    });
-  };
-
-  const existingSuggestions = Array.isArray(currentWsMemory?.suggestedMeetings) && currentWsMemory.suggestedMeetings.length > 0
-    ? currentWsMemory.suggestedMeetings
-    : (Array.isArray(projectMeetingsData?.suggestions) && projectMeetingsData.suggestions.length > 0 ? projectMeetingsData.suggestions : null);
-
-  // Async load / refresh suggestions
-  const loadSuggestions = async (forceRefresh = false) => {
-    renderProgressBar();
-    try {
-      let suggestions = [];
-      if (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine.suggestWorkstreamMeetingsWithAI) {
-        suggestions = await WorkstreamMemoryEngine.suggestWorkstreamMeetingsWithAI(topicName, { memory: currentWsMemory, forceRefresh });
-      }
-      renderSuggestionCards(suggestions);
-    } catch (e) {
-      suggestionsBox.innerHTML = `
-        <div class="workstream-suggested-section">
-          <div style="font-size:0.82rem; color:#ef4444;">Erreur : ${escH(e.message || e)}</div>
-        </div>
-      `;
-    }
-  };
-
-  if (existingSuggestions) {
-    renderSuggestionCards(existingSuggestions);
-  } else {
-    renderTriggerBanner();
+/** Append a suggestion's context to the planned meeting it refers to; false if that meeting is gone. */
+async function _applySuggestedContext(suggestion) {
+  const events = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
+  const wantedTitle = (suggestion.existingMeetingTitle || '').toLowerCase();
+  const event = (suggestion.existingMeetingId && events.find(e => e.id === suggestion.existingMeetingId)) ||
+    (wantedTitle && events.find(e => (e.title || '').toLowerCase() === wantedTitle));
+  if (!event) {
+    toast(t('planner.eventNotFound'), true);
+    return false;
   }
 
-  actionsBar.querySelector('#btn-refresh-meeting-sug')?.addEventListener('click', () => loadSuggestions(true));
-
-
-  // Chronological Weekly Meetings Grid (Matching Notes view)
-  if (allMeetings.length === 0) {
-    const empty = document.createElement('div');
-    empty.style.cssText = 'color:var(--text-muted); font-style:italic; font-size:0.85rem; padding:3rem 1rem; text-align:center; background:rgba(255,255,255,0.02); border-radius:8px; border:1px dashed var(--card-border); min-height:460px; display:flex; align-items:center; justify-content:center;';
-    empty.textContent = t('workstream.noMeetings') || 'Aucune réunion trouvée pour ce workstream.';
-    meetingsLayout.appendChild(empty);
-  } else {
-    // 1. Sort meetings chronologically (newest first)
-    const sortedMeetings = [...allMeetings].sort((a, b) => {
-      const dCmp = (b.date || '').localeCompare(a.date || '');
-      if (dCmp !== 0) return dCmp;
-      return (b.startTime || '').localeCompare(a.startTime || '');
-    });
-
-    // 2. Group into ISO weeks
-    const today = typeof getTodayDateString === 'function' ? getTodayDateString() : new Date().toISOString().slice(0, 10);
-    const currentWeekKey = typeof getNoteWeekKey === 'function' ? getNoteWeekKey(today).key : '';
-    const lastWeekDate = new Date();
-    lastWeekDate.setDate(lastWeekDate.getDate() - 7);
-    const lastWeekStr = lastWeekDate.toISOString().slice(0, 10);
-    const lastWeekKey = typeof getNoteWeekKey === 'function' ? getNoteWeekKey(lastWeekStr).key : '';
-
-    const weekGroups = new Map();
-    sortedMeetings.forEach(m => {
-      const weekInfo = (typeof getNoteWeekKey === 'function') ? getNoteWeekKey(m.date) : { key: 'unknown', label: m.date || 'Other' };
-      const wKey = weekInfo.key || 'unknown';
-      if (!weekGroups.has(wKey)) {
-        const label = (typeof getWeekLaneLabel === 'function') ? getWeekLaneLabel(wKey, currentWeekKey, lastWeekKey) : (weekInfo.label || wKey);
-        weekGroups.set(wKey, { key: wKey, label, meetings: [] });
-      }
-      weekGroups.get(wKey).meetings.push(m);
-    });
-
-    const rawPlanner = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
-    const manifestList = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : [];
-
-    // 3. Render each week section
-    weekGroups.forEach(wg => {
-      const section = document.createElement('div');
-      section.className = 'workstream-week-section';
-
-      const sectionHeader = document.createElement('div');
-      sectionHeader.className = 'workstream-week-header';
-      sectionHeader.innerHTML = `
-        <div class="workstream-week-title">
-          <span>${getWsIcon('calendar', 14)}</span> <span>${escH(wg.label)}</span>
-        </div>
-        <span class="workstream-week-badge">${wg.meetings.length}</span>
-        <div class="workstream-week-divider"></div>
-      `;
-      section.appendChild(sectionHeader);
-
-      const grid = document.createElement('div');
-      grid.style.cssText = 'display:grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap:12px; width:100%;';
-
-      wg.meetings.forEach(evt => {
-        const liveEvt = rawPlanner.find(pe => pe && pe.id === evt.id) || evt;
-        const card = document.createElement('div');
-        card.className = 'workstream-note-card workstream-meeting-card';
-        card.setAttribute('role', 'article');
-        card.setAttribute('tabindex', '0');
-        card.title = t('workstream.clickToOpenBlockModal') || 'Cliquer pour ouvrir le bloc dans le Planner';
-
-        const collabs = [...(liveEvt.collaborators || []), ...(liveEvt.collaboratorIds || [])];
-        const isPast = String(liveEvt.date || '') < today;
-        const hasPrep = !!liveEvt.linkedPrepEventId || rawPlanner.some(pe => pe && pe.type === 'prep' && pe.prepForEventId === liveEvt.id);
-
-        let statusBadge = '';
-        if (isPast) {
-          statusBadge = `<span class="badge" style="font-size:0.68rem; padding:1px 6px; background:rgba(255,255,255,0.06); color:var(--text-muted); display:inline-flex; align-items:center; gap:3px;">${getWsIcon('history', 11)} ${escH(t('workstream.pastMeetingsTitle') || 'Passée')}</span>`;
-        } else if (hasPrep) {
-          statusBadge = `<span class="badge workstream-prep-badge ready">${getWsIcon('check', 11)} ${escH(t('workstream.prepReady') || 'Prep prête')}</span>`;
-        } else {
-          statusBadge = `<span class="badge workstream-prep-badge missing">${getWsIcon('clock', 11)} ${escH(t('workstream.prepNeeded') || 'À préparer')}</span>`;
-        }
-
-        // Linked notes lookup for pill display
-        const linkedNoteIds = new Set();
-        if (liveEvt.noteId) linkedNoteIds.add(String(liveEvt.noteId).trim());
-        if (Array.isArray(liveEvt.linkedNoteIds)) {
-          liveEvt.linkedNoteIds.forEach(id => id && linkedNoteIds.add(String(id).trim()));
-        }
-        if (liveEvt.notePath) linkedNoteIds.add(String(liveEvt.notePath).trim());
-
-        const matchingNotes = [];
-        linkedNoteIds.forEach(cand => {
-          const lower = cand.toLowerCase();
-          const found = manifestList.find(n => n && (String(n.id).toLowerCase() === lower || String(n.path || '').toLowerCase() === lower || String(n.path || '').toLowerCase().endsWith('/' + lower) || String(n.path || '').toLowerCase().endsWith(lower) || String(n.title || '').toLowerCase() === lower));
-          if (found && !matchingNotes.some(mn => mn.path === found.path)) matchingNotes.push(found);
-        });
-
-        // Summary / Agenda text snippet
-        let summaryText = liveEvt.description || '';
-        if (!summaryText && Array.isArray(liveEvt.agenda) && liveEvt.agenda.length > 0) {
-          summaryText = liveEvt.agenda.join(' · ');
-        }
-
-        card.innerHTML = `
-          <div style="display:flex; flex-direction:column; gap:6px;">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-              <span style="font-weight:700; font-size:0.92rem; color:var(--text); line-height:1.3; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">${getWsIcon('calendar', 14)} ${escH(liveEvt.title || 'Réunion')}</span>
-              <div style="flex-shrink:0;">${statusBadge}</div>
-            </div>
-            <div style="font-size:0.75rem; color:var(--text-muted); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-              <span>${getWsIcon('calendar', 11)} <strong>${escH(liveEvt.date || '')}</strong></span>
-              ${liveEvt.startTime ? `<span>·</span> <span>${escH(liveEvt.startTime)}${liveEvt.endTime ? ' - ' + escH(liveEvt.endTime) : ''}</span>` : ''}
-            </div>
-          </div>
-
-          ${summaryText ? `
-            <div class="workstream-note-summary" style="font-size:0.8rem; color:var(--text-muted); line-height:1.35; max-height:48px; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">
-              ${escH(summaryText)}
-            </div>
-          ` : ''}
-
-          <div style="display:flex; flex-direction:column; gap:6px; margin-top:auto;">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; flex-wrap:wrap;">
-              <div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;">
-                ${collabs.map(c => `<span class="tag-pill group-tag" style="font-size:0.68rem; padding:1px 6px;">${getWsIcon('user', 11)} ${escH(c)}</span>`).join('')}
-                ${matchingNotes.map(n => `
-                  <span class="manual-assoc-badge linked-note-pill" data-path="${escA(n.path)}" title="${escA(t('editor.openNoteTitleTooltip', { title: n.title || 'Note' }))}">
-                    <span>${getWsIcon('link', 11)} ${escH(n.title || 'Note')}</span>
-                  </span>
-                `).join('')}
-              </div>
-            </div>
-
-            <div class="workstream-meeting-actions">
-              <button type="button" class="btn btn-secondary btn-sync-meeting" title="${escA(t('workstream.syncMeetingNotesTooltip') || 'Synchroniser le compte-rendu')}">
-                ${getWsIcon('download', 12)} ${escH(t('workstream.syncMeetingBtn') || 'Synchroniser')}
-              </button>
-              ${!isPast ? `
-                <button type="button" class="btn btn-secondary btn-prep-meeting" style="color:var(--accent);" title="${escA(t('workstream.prepareMeetingTooltip') || t('workstream.prepareMeetingBtn') || 'Préparer')}">
-                  ${getWsIcon('sparkles', 12)} ${escH(t('workstream.prepareMeetingBtn') || 'Préparer')}
-                </button>
-              ` : ''}
-              <button type="button" class="btn btn-secondary btn-jump-planner" style="padding:3px 7px;" title="${escA(t('editor.jumpToPlannerTooltip') || 'Ouvrir dans le Planner')}">
-                ${getWsIcon('externalLink', 11)} Planner
-              </button>
-            </div>
-          </div>
-        `;
-
-        // Card click: open block modal
-        card.addEventListener('click', (e) => {
-          if (e.target.closest('button') || e.target.closest('.linked-note-pill')) return;
-          const freshEvt = rawPlanner.find(pe => pe && pe.id === evt.id) || liveEvt;
-          if (typeof openPlanEventModal === 'function') {
-            openPlanEventModal(freshEvt);
-          }
-        });
-
-        // Click on linked note pill
-        card.querySelectorAll('.linked-note-pill').forEach(pill => {
-          pill.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const p = pill.getAttribute('data-path');
-            if (p && typeof openDecisionNoteOverlay === 'function') {
-              openDecisionNoteOverlay(p);
-            }
-          });
-        });
-
-        // Button Sync
-        card.querySelector('.btn-sync-meeting')?.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const freshEvt = rawPlanner.find(pe => pe && pe.id === evt.id) || liveEvt;
-          openPostMeetingSyncModal(freshEvt, topicName);
-        });
-
-        // Button Prep
-        card.querySelector('.btn-prep-meeting')?.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const freshEvt = rawPlanner.find(pe => pe && pe.id === evt.id) || liveEvt;
-          openMeetingPrepBriefingModal(freshEvt, topicName);
-        });
-
-        // Button Planner jump
-        card.querySelector('.btn-jump-planner')?.addEventListener('click', async (e) => {
-          e.stopPropagation();
-          if (typeof switchTab === 'function') {
-            await switchTab('planner');
-          }
-        });
-
-        grid.appendChild(card);
-      });
-
-      section.appendChild(grid);
-      meetingsLayout.appendChild(section);
-    });
+  const agenda = Array.isArray(suggestion.agenda) ? suggestion.agenda : [];
+  const context = [
+    suggestion.proposedContext ? `\n📌 Context: ${suggestion.proposedContext}` : '',
+    agenda.length > 0 ? `\n📋 Agenda:\n${agenda.map(a => `- ${a}`).join('\n')}` : ''
+  ].filter(Boolean).join('\n');
+  event.description = `${event.description || ''}\n${context}`.trim();
+  if (typeof StorageAPI !== 'undefined' && StorageAPI.writePlanner) {
+    await StorageAPI.writePlanner({ events });
   }
+  toast(t('workstream.contextAppliedSuccess'));
+  return true;
+}
 
-  parentContainer.appendChild(meetingsLayout);
+function _buildWorkstreamMeetingsState(topicName, memory, projectMeetingsData) {
+  const provided = projectMeetingsData?.all ||
+    [...(projectMeetingsData?.upcoming || []), ...(projectMeetingsData?.past || [])];
+  const meetings = [...new Map(
+    provided.filter(m => m && (m.id || m.title)).map(m => [_workstreamMeetingKey(m), m])
+  ).values()];
+  const suggestions = [memory.suggestedMeetings, projectMeetingsData?.suggestions]
+    .find(list => Array.isArray(list) && list.length > 0) || null;
+
+  return {
+    topicName,
+    participants: memory.participants || [],
+    meetingCount: meetings.length,
+    weekGroups: _groupWorkstreamMeetingsByWeek(meetings),
+    suggestions,
+    requestSuggestions: async () => (await WorkstreamMemoryEngine.suggestWorkstreamMeetingsWithAI(topicName, {
+      memory: _latestWorkstreamMemory(topicName) || memory,
+      forceRefresh: true
+    })) || [],
+    onRemoveSuggestion: async (suggestion) => {
+      const latest = (await getMajorTopicMemory(topicName, { skipAutoArchive: true })) || memory;
+      const removed = JSON.stringify(suggestion);
+      await saveMajorTopicMemory(topicName, {
+        ...latest,
+        suggestedMeetings: (latest.suggestedMeetings || []).filter(s => JSON.stringify(s) !== removed)
+      });
+    },
+    onApplyContext: _applySuggestedContext,
+    onSchedule: (suggestion) => openScheduleMeetingModal(suggestion, topicName),
+    onOpenMeeting: (meeting) => {
+      if (typeof openPlanEventModal === 'function') openPlanEventModal(meeting.rawEvent);
+    },
+    onSyncMeeting: (meeting) => openPostMeetingSyncModal(meeting.rawEvent, topicName),
+    onPrepareMeeting: (meeting) => openMeetingPrepBriefingModal(meeting.rawEvent, topicName),
+    onOpenNote: (path) => openDecisionNoteOverlay(path),
+    onOpenPlanner: () => {
+      if (typeof switchTab === 'function') switchTab('planner');
+    }
+  };
 }
 
 // ── Meeting Prep & Agenda Briefing Modal ──

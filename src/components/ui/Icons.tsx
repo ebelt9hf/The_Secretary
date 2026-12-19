@@ -641,3 +641,11 @@ export const FlagIcon = (p: IconProps) => (
     <line x1="4" y1="22" x2="4" y2="15" />
   </SvgIcon>
 );
+
+export const HistoryIcon = (p: IconProps) => (
+  <SvgIcon size={14} {...p}>
+    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+    <polyline points="3 3 3 8 8 8" />
+    <polyline points="12 7 12 12 15 15" />
+  </SvgIcon>
+);

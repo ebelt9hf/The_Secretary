@@ -34,6 +34,7 @@ import {
   DecisionTimelineView,
 } from './CollabDecisionViews';
 import { WorkstreamHeader } from './WorkstreamHeader';
+import { WorkstreamMeetings } from './WorkstreamMeetings';
 import { WorkstreamOverview } from './WorkstreamOverview';
 
 export interface CollabRegisterViewProps {
@@ -130,7 +131,7 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
 
   useEffect(() => {
     if (state.isWorkstreamLoading) return;
-    if (activeSubTab !== 'meetings' && activeSubTab !== 'chat') return;
+    if (activeSubTab !== 'chat') return;
     const slot = asyncSubTabSlotRef.current;
     if (!slot) return;
     slot.innerHTML = '';
@@ -1039,7 +1040,9 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                 </div>
               ) : activeSubTab === 'overview' ? (
                 <WorkstreamOverview key={state.selectedProject} load={state.loadWorkstreamOverview} />
-              ) : activeSubTab === 'meetings' || activeSubTab === 'chat' ? (
+              ) : activeSubTab === 'meetings' ? (
+                <WorkstreamMeetings key={state.selectedProject} load={state.loadWorkstreamMeetings} />
+              ) : activeSubTab === 'chat' ? (
                 <div ref={asyncSubTabSlotRef} className="workstream-async-subtab-slot" />
               ) : (
                 <>
