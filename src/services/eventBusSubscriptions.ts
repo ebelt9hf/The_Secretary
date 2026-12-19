@@ -85,6 +85,14 @@ export function initEventBusSubscriptions(): () => void {
   );
 
   unsubs.push(
+    eventBus.on('settings:changed', (payload) => {
+      if (payload.key === 'language' && typeof window !== 'undefined') {
+        window.updateLLMToolbarVisibility?.();
+      }
+    }),
+  );
+
+  unsubs.push(
     eventBus.on('sync:conflict', (payload) => {
       if (typeof window !== 'undefined') {
         window.ConflictResolverController?.onConflictDetected?.(payload.conflict);

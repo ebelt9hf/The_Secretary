@@ -3580,11 +3580,7 @@ async function clearSavedFolder() {
     const divider = document.getElementById('landing-divider');
     if (divider) divider.style.display = 'none';
     const btnOpen = document.getElementById('btn-open-folder');
-    if (btnOpen) {
-      btnOpen.classList.add('landing-btn-open-hero');
-      const openText = document.getElementById('btn-open-folder-text');
-      if (openText) openText.textContent = t('landing.open');
-    }
+    if (btnOpen) btnOpen.classList.add('landing-btn-open-hero');
     const btnResume = document.getElementById('btn-resume-folder');
     if (btnResume) {
       btnResume.style.display = 'none';
@@ -5104,11 +5100,7 @@ async function checkSavedFolder() {
     const divider = document.getElementById('landing-divider');
     if (divider) divider.style.display = '';
     const btnOpen = document.getElementById('btn-open-folder');
-    if (btnOpen) {
-      btnOpen.classList.remove('landing-btn-open-hero');
-      const openText = document.getElementById('btn-open-folder-text');
-      if (openText) openText.textContent = t('landing.openDifferent') || t('landing.open');
-    }
+    if (btnOpen) btnOpen.classList.remove('landing-btn-open-hero');
 
     if (btn) {
       btn.onclick = async () => {
@@ -5359,90 +5351,6 @@ function isLocalFolderOptionAvailable() {
 }
 window.isLocalFolderOptionAvailable = isLocalFolderOptionAvailable;
 
-function updateLocalStorageCardState() {
-  const localCard = document.getElementById('landing-card-local') || document.querySelector('.landing-storage-card-local');
-  if (!localCard) return;
-
-  const btnOpen = document.getElementById('btn-open-folder');
-  const btnText = document.getElementById('btn-open-folder-text');
-  const badge = localCard.querySelector('.landing-card-badge');
-  const desc = localCard.querySelector('p');
-  const title = localCard.querySelector('h3');
-  const isAvailable = typeof isLocalFolderOptionAvailable === 'function' ? isLocalFolderOptionAvailable() : (typeof window.showDirectoryPicker !== 'undefined');
-  const isSafari = typeof isSafariBrowser === 'function' ? isSafariBrowser() : false;
-
-  if (!isAvailable) {
-    localCard.classList.remove('is-recommended');
-    localCard.classList.add('is-disabled');
-    localCard.setAttribute('aria-disabled', 'true');
-
-    if (badge) {
-      badge.textContent = isSafari
-        ? (typeof t === 'function' ? t('landing.badgeUnsupportedSafari') : 'Not Supported in Safari')
-        : (typeof t === 'function' ? t('landing.badgeChromiumDesktop') : 'Chromium / Desktop');
-      badge.className = 'landing-card-badge is-disabled';
-    }
-
-    if (title) {
-      title.textContent = typeof t === 'function' ? t('landing.localOptionTitle') : 'Local Folder';
-    }
-
-    if (desc) {
-      desc.textContent = isSafari
-        ? (typeof t === 'function' ? t('landing.localOptionSafariDesc') : 'Direct disk storage is not supported in Safari. Run Secretary in Chrome, Edge, Brave, or the Desktop App for local folders, or choose an encrypted Cloud Vault below.')
-        : (typeof t === 'function' ? t('landing.optionChromeDesc') : 'Free local-first disk storage. Run Secretary in Chrome, Edge, Brave, or the Desktop App for direct folder reading & writing.');
-    }
-
-    if (btnOpen) {
-      btnOpen.style.display = '';
-      btnOpen.disabled = true;
-      btnOpen.classList.add('is-disabled');
-      btnOpen.classList.remove('landing-card-btn-primary');
-      btnOpen.setAttribute('aria-disabled', 'true');
-      btnOpen.title = isSafari
-        ? (typeof t === 'function' ? t('landing.localUnsupportedSafariTooltip') : 'Direct local folder storage is not supported in Safari. Please choose Connect Own Firebase or Etienne\'s Managed Cloud Vault, or run Secretary in Google Chrome or the Desktop App.')
-        : (typeof t === 'function' ? t('landing.localOptionTooltip') : 'Pick a folder on your computer to store your Secretary workspace');
-    }
-
-    if (btnText) {
-      btnText.textContent = isSafari
-        ? (typeof t === 'function' ? t('landing.localUnavailableBtn') : 'Unavailable in Safari')
-        : (typeof t === 'function' ? t('landing.localOptionBtn') : 'Open Local Folder');
-    }
-  } else {
-    localCard.classList.add('is-recommended');
-    localCard.classList.remove('is-disabled');
-    localCard.removeAttribute('aria-disabled');
-
-    if (badge) {
-      badge.textContent = typeof t === 'function' ? t('landing.recommendedBadge') : 'Recommended';
-      badge.className = 'landing-card-badge is-primary';
-    }
-
-    if (title) {
-      title.textContent = typeof t === 'function' ? t('landing.localOptionTitle') : 'Local Folder';
-    }
-
-    if (desc) {
-      desc.textContent = typeof t === 'function' ? t('landing.localOptionDesc') : 'Direct read and write access to files on your computer. 100% private, offline-first, fast, and no cloud lock-in.';
-    }
-
-    if (btnOpen) {
-      btnOpen.style.display = '';
-      btnOpen.disabled = false;
-      btnOpen.classList.remove('is-disabled');
-      btnOpen.classList.add('landing-card-btn-primary');
-      btnOpen.removeAttribute('aria-disabled');
-      btnOpen.title = typeof t === 'function' ? t('landing.localOptionTooltip') : 'Pick a folder on your computer to store your Secretary workspace';
-    }
-
-    if (btnText) {
-      btnText.textContent = typeof t === 'function' ? t('landing.localOptionBtn') : 'Open Local Folder';
-    }
-  }
-}
-window.updateLocalStorageCardState = updateLocalStorageCardState;
-
 function renderBrowserCompatibilityOptions() {
   if (_hasActiveOrMountingWorkspace()) return;
   const screenConnect = document.getElementById('screen-connect');
@@ -5458,7 +5366,6 @@ function renderBrowserCompatibilityOptions() {
   // NEVER on the top screen (landing-step-welcome).
   if (setupStep) {
     window.__secretaryAppChromeBridge?.setBrowserCompatVisible?.(false);
-    updateLocalStorageCardState();
     return;
   }
 
@@ -5478,9 +5385,6 @@ function showLandingStep(step) {
     if (btnBack) btnBack.style.display = 'inline-flex';
     if (card) {
       card.classList.add('is-setup-step');
-    }
-    if (typeof updateLocalStorageCardState === 'function') {
-      updateLocalStorageCardState();
     }
   } else {
     if (welcomeStep) welcomeStep.style.display = 'flex';
@@ -5504,9 +5408,6 @@ function changeLandingLanguage(langCode) {
   if (typeof settings !== 'undefined') {
     settings.language = normalized;
     if (typeof saveLocalSettings === 'function') saveLocalSettings();
-  }
-  if (typeof updateLocalStorageCardState === 'function') {
-    updateLocalStorageCardState();
   }
 }
 window.changeLandingLanguage = changeLandingLanguage;

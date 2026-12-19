@@ -618,6 +618,8 @@ describe('Landing Screen Onboarding & Language Flow', () => {
           configurable: true
         });
 
+        document.body.innerHTML = '';
+        render(React.createElement(ConnectScreen));
         showLandingStep('setup');
 
         const localCard = document.getElementById('landing-card-local');
@@ -642,6 +644,14 @@ describe('Landing Screen Onboarding & Language Flow', () => {
         const btnText = document.getElementById('btn-open-folder-text');
         expect(btnText.textContent).toBe(t('landing.localUnavailableBtn'));
 
+        // The unavailable copy must follow a language change, not revert to the available copy
+        act(() => {
+          changeLandingLanguage('fr');
+        });
+        expect(btnText.textContent).toBe(t('landing.localUnavailableBtn', { lang: 'fr' }));
+        expect(desc.textContent).toBe(t('landing.localOptionSafariDesc', { lang: 'fr' }));
+        expect(btn.disabled).toBe(true);
+
         // Step 1 must NOT have any injected browser-compatibility-options
         expect(document.getElementById('browser-compatibility-options')).toBeNull();
       } finally {
@@ -665,6 +675,8 @@ describe('Landing Screen Onboarding & Language Flow', () => {
           configurable: true
         });
 
+        document.body.innerHTML = '';
+        render(React.createElement(ConnectScreen));
         showLandingStep('setup');
 
         const localCard = document.getElementById('landing-card-local');

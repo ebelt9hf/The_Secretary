@@ -244,6 +244,21 @@ describe('Domain Event Bus & Subscriptions', () => {
       expect(openPlanEventModalMock).toHaveBeenLastCalledWith({ proposalId: 'prop-2' });
     });
 
+    it('refreshes the AI editor toolbar on settings:changed only when the language changed', () => {
+      const original = window.updateLLMToolbarVisibility;
+      const refresh = vi.fn();
+      window.updateLLMToolbarVisibility = refresh;
+      try {
+        initEventBusSubscriptions();
+        eventBus.emit('settings:changed', { key: 'theme', value: 'dark' });
+        expect(refresh).not.toHaveBeenCalled();
+        eventBus.emit('settings:changed', { key: 'language', value: 'fr' });
+        expect(refresh).toHaveBeenCalledTimes(1);
+      } finally {
+        window.updateLLMToolbarVisibility = original;
+      }
+    });
+
     it('handles app:lifecycle workspace-wiped by resetting screen DOM and calling showLandingStep("welcome")', () => {
       activeSubCleanup = initEventBusSubscriptions();
       const screenMain = document.createElement('div');

@@ -3302,6 +3302,7 @@ declare global {
     getSupportedLanguages?: () => Array<{ code: string; label: string }>;
     updateLandingVersionBanner?: () => void;
     isLocalFolderOptionAvailable?: () => boolean;
+    isSafariBrowser?: () => boolean;
     renderBrowserCompatibilityOptions?: () => void;
     insertLinkedNoteWikiLink?: (note: RetroNoteEntry) => void;
     acceptInlineUncertainty?: (target: unknown) => void;

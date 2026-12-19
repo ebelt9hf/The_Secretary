@@ -205,14 +205,6 @@ function applyLocalizedUI() {
     if (window.DailyReviewController && typeof window.DailyReviewController.localizeUI === 'function') {
       try { window.DailyReviewController.localizeUI(); } catch (e) { }
     }
-    if (typeof updateLLMToolbarVisibility === 'function') {
-      try { updateLLMToolbarVisibility(); } catch (e) { }
-    }
-    if (typeof updateLocalStorageCardState === 'function') {
-      try { updateLocalStorageCardState(); } catch (e) { }
-    } else if (typeof window.updateLocalStorageCardState === 'function') {
-      try { window.updateLocalStorageCardState(); } catch (e) { }
-    }
     if (window.StateBus && typeof window.StateBus.emit === 'function') {
       try { window.StateBus.emit('i18n:change', { lang: currentLang }); } catch (e) { }
     }

@@ -22,6 +22,42 @@ function readMetaVersion(): string {
 }
 
 /**
+ * Local Folder card copy for the current browser: available, or unavailable with a
+ * Safari-specific or generic (Chromium / Desktop only) explanation.
+ */
+function getLocalFolderCardCopy() {
+  const isAvailable =
+    typeof window === 'undefined' ||
+    typeof window.isLocalFolderOptionAvailable !== 'function' ||
+    window.isLocalFolderOptionAvailable();
+  if (isAvailable) {
+    return {
+      isAvailable,
+      badge: 'landing.recommendedBadge',
+      desc: 'landing.localOptionDesc',
+      btn: 'landing.localOptionBtn',
+      tooltip: 'landing.localOptionTooltip',
+    };
+  }
+  if (window.isSafariBrowser?.()) {
+    return {
+      isAvailable,
+      badge: 'landing.badgeUnsupportedSafari',
+      desc: 'landing.localOptionSafariDesc',
+      btn: 'landing.localUnavailableBtn',
+      tooltip: 'landing.localUnsupportedSafariTooltip',
+    };
+  }
+  return {
+    isAvailable,
+    badge: 'landing.badgeChromiumDesktop',
+    desc: 'landing.optionChromeDesc',
+    btn: 'landing.localOptionBtn',
+    tooltip: 'landing.localOptionTooltip',
+  };
+}
+
+/**
  * React Landing / Storage Selection screen portaled into `#screen-connect`.
  * Keeps `#screen-connect` and `#landing-language-select` DOM contracts compatible with
  * startup folder probing, PWA install detection, and non-Chromium compatibility fallback.
@@ -31,6 +67,7 @@ export function ConnectScreen(): React.ReactElement {
   const supportedLanguages = getSupportedLanguages();
   const [appVersion] = useState<string>(() => readMetaVersion());
   const showBrowserCompat = useBrowserCompatVisible();
+  const localCard = getLocalFolderCardCopy();
 
   useLayoutEffect(() => {
     if (!showBrowserCompat || typeof document === 'undefined') return;
@@ -457,10 +494,14 @@ export function ConnectScreen(): React.ReactElement {
 
           <div className="landing-storage-grid">
             {/* Option A: Local Folder */}
-            <div className="landing-storage-card landing-storage-card-local is-recommended" id="landing-card-local">
+            <div
+              className={`landing-storage-card landing-storage-card-local ${localCard.isAvailable ? 'is-recommended' : 'is-disabled'}`}
+              id="landing-card-local"
+              aria-disabled={localCard.isAvailable ? undefined : true}
+            >
               <div className="landing-card-top">
-                <span className="landing-card-badge is-primary" data-i18n="landing.recommendedBadge">
-                  {t('landing.recommendedBadge')}
+                <span className={`landing-card-badge ${localCard.isAvailable ? 'is-primary' : 'is-disabled'}`}>
+                  {t(localCard.badge)}
                 </span>
                 <div className="landing-card-icon-wrap is-primary">
                   <FolderIcon size={24} />
@@ -468,20 +509,19 @@ export function ConnectScreen(): React.ReactElement {
               </div>
               <div className="landing-card-body">
                 <h3 data-i18n="landing.localOptionTitle">{t('landing.localOptionTitle')}</h3>
-                <p data-i18n="landing.localOptionDesc">{t('landing.localOptionDesc')}</p>
+                <p>{t(localCard.desc)}</p>
               </div>
               <div className="landing-card-footer">
                 <button
                   type="button"
-                  className="landing-card-btn landing-card-btn-primary"
+                  className={`landing-card-btn ${localCard.isAvailable ? 'landing-card-btn-primary' : 'is-disabled'}`}
                   id="btn-open-folder"
-                  title={t('landing.localOptionTooltip')}
-                  data-i18n-title="landing.localOptionTooltip"
+                  disabled={!localCard.isAvailable}
+                  aria-disabled={localCard.isAvailable ? undefined : true}
+                  title={t(localCard.tooltip)}
                 >
                   <FolderIcon size={15} />
-                  <span id="btn-open-folder-text" data-i18n="landing.localOptionBtn">
-                    {t('landing.localOptionBtn')}
-                  </span>
+                  <span id="btn-open-folder-text">{t(localCard.btn)}</span>
                 </button>
               </div>
             </div>
