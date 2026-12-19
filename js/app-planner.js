@@ -453,7 +453,7 @@ function duplicatePlannerEventById(id) {
   const dur = (endMins > startMins) ? (endMins - startMins) : 30;
   clone.startTime = minutesToTime(Math.min(1440 - dur, endMins));
   clone.endTime = minutesToTime(Math.min(1440, endMins + dur));
-  plannerEvents.push(clone);
+  plannerEvents = [...plannerEvents, clone];
   savePlanner();
   renderPlanner();
   toast(t('planner.quickDuplicate') || 'Event duplicated');
@@ -1802,7 +1802,7 @@ function findNextAvailablePlannerSlot(durationMins) {
 //   2. Next available slot scanning backwards through same-day working hours
 //   3. Previous calendar day in working hours (future slots only)
 //   4. Fallback: after working hours on the call's day
-function _findSmartPrepSlot(callDate, callStartTime, prepDurationMins) {
+function _findSmartPrepSlot(callDate, callStartTime, prepDurationMins, events = plannerEvents) {
   const workStartMin = timeToMinutes(workStartTime || '09:00');
   const workEndMin = timeToMinutes(workEndTime || '18:30');
   const callStartMin = timeToMinutes(callStartTime);
@@ -1812,7 +1812,7 @@ function _findSmartPrepSlot(callDate, callStartTime, prepDurationMins) {
   const nowMins = now.getHours() * 60 + now.getMinutes();
 
   function eventsOnDate(dateStr) {
-    return plannerEvents.filter(e => e.date === dateStr);
+    return events.filter(e => e.date === dateStr);
   }
 
   function isSlotFree(dateStr, slotStart, slotEnd) {
@@ -3820,21 +3820,27 @@ function openPlanEventModal(prefill = {}) {
           });
         }
 
-        const targetList = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents))
-          ? plannerEvents
-          : ((typeof window !== 'undefined' && Array.isArray(window.plannerEvents)) ? window.plannerEvents : []);
-
         if (closeCreateProgress) {
           closeCreateProgress.updateStage?.(t('planner.schedulingBloc') || 'Scheduling block and linked associations...', '', 50);
           await new Promise(r => setTimeout(r, 16));
         }
+        if (!isEdit && prefill._proposalId) {
+          event.proposalId = prefill._proposalId;
+          await markPlannerProposalAccepted(prefill._proposalId);
+        }
+        if (closeCreateProgress) {
+          closeCreateProgress.updateStage?.(t('planner.savingPlannerData') || 'Saving planner timeline to disk...', '', 75);
+          await new Promise(r => setTimeout(r, 16));
+        }
 
+        // Do not await between here and savePlanner(): checkPlannerRefresh() could reload the file
+        // in the meantime and drop the unsaved event.
         if (!isEdit) {
           if (recurrenceRule) {
             event.recurrenceRule = recurrenceRule;
             event.recurrenceId = recurrenceId;
           }
-          targetList.push(event);
+          plannerEvents = [...plannerEvents, event];
           if (window.AIChatController && AIChatController.activeSuggestionRoute) {
             const { msgIdx, actIdx } = AIChatController.activeSuggestionRoute;
             const msg = AIChatController.messages[msgIdx];
@@ -3846,13 +3852,9 @@ function openPlanEventModal(prefill = {}) {
             }
             AIChatController.activeSuggestionRoute = null;
           }
-          if (prefill._proposalId) {
-            event.proposalId = prefill._proposalId;
-            await markPlannerProposalAccepted(prefill._proposalId);
-          }
           if ((type === 'call' || type === 'sync') && values.createPrep) {
             const prepSlot = _findSmartPrepSlot(date, startTime, 30);
-            targetList.push({
+            plannerEvents = [...plannerEvents, {
               id: 'evt-' + Date.now() + '-prep-' + Math.random().toString(36).slice(2, 6),
               type: 'prep',
               title: `Prep: ${event.title}`,
@@ -3865,7 +3867,7 @@ function openPlanEventModal(prefill = {}) {
               linkedNoteIds: getPlannerEventLinkedNoteIds(event),
               linkedTodoIds: normalizePlannerLinkedTodoIds(event.linkedTodoIds || []),
               autoPlaced: true
-            });
+            }];
           }
         } else {
           if (recurrenceRule) {
@@ -3878,8 +3880,8 @@ function openPlanEventModal(prefill = {}) {
           if (initialEventDate && initialEventDate !== date) {
             recordPlannerSeriesMoveException(event, initialEventDate, date);
           }
-          const idx = targetList.findIndex(e => e && e.id === event.id);
-          if (idx >= 0) targetList[idx] = event;
+          const idx = plannerEvents.findIndex(e => e && e.id === event.id);
+          if (idx >= 0) plannerEvents = plannerEvents.with(idx, event);
           if (event.noteId) syncPlannerEventTagsToLinkedNote(event);
         }
 
@@ -3897,12 +3899,6 @@ function openPlanEventModal(prefill = {}) {
           precreateRecurringEventsForWeek(Array.from(horizonDays), { skipSave: true });
         }
 
-        if (typeof plannerEvents !== 'undefined') plannerEvents = targetList;
-
-        if (closeCreateProgress) {
-          closeCreateProgress.updateStage?.(t('planner.savingPlannerData') || 'Saving planner timeline to disk...', '', 75);
-          await new Promise(r => setTimeout(r, 16));
-        }
         await savePlanner();
 
         if (closeCreateProgress) {
@@ -5155,7 +5151,7 @@ async function _deletePlannerNotesById(noteIds = []) {
     try {
       await StorageAPI.deleteNoteContent(noteMeta.path);
       const idx = manifest.findIndex(n => String(n?.id || '').trim() === noteId);
-      if (idx >= 0) manifest.splice(idx, 1);
+      if (idx >= 0) manifest = manifest.toSpliced(idx, 1);
       broadcastSync({ type: 'NOTE_DELETED', noteId, path: noteMeta.path });
       deletedCount += 1;
     } catch (err) {
@@ -5353,7 +5349,7 @@ function schedulePrepBeforeCall(eventId) {
     linkedNoteIds: getPlannerEventLinkedNoteIds(callEv)
   };
 
-  plannerEvents.push(prepEv);
+  plannerEvents = [...plannerEvents, prepEv];
   savePlanner();
   renderPlanner();
   toast(t('planner.prepScheduled'));
@@ -5391,7 +5387,7 @@ function schedulePrepAfterCall(eventId) {
     linkedNoteIds: getPlannerEventLinkedNoteIds(callEv)
   };
 
-  plannerEvents.push(prepEv);
+  plannerEvents = [...plannerEvents, prepEv];
   savePlanner();
   renderPlanner();
   toast(t('planner.prepFollowupScheduled'));
@@ -6124,7 +6120,7 @@ async function _pastePlannerEvent(dateStr, startTime) {
     // (both original and paste will reference the same todo)
   }
 
-  plannerEvents.push(newEvent);
+  plannerEvents = [...plannerEvents, newEvent];
   savePlanner();
   renderPlanner();
   toast(t('planner.eventPasted'));
@@ -6226,7 +6222,7 @@ async function _plannerCloneMouseClick(e) {
   delete newEvent.recurrenceId;
   delete newEvent.recurrenceExceptions;
 
-  plannerEvents.push(newEvent);
+  plannerEvents = [...plannerEvents, newEvent];
   savePlanner();
   renderPlanner();
   toast(t('planner.eventCloned'));
@@ -6397,7 +6393,7 @@ async function handlePlannerDayColDrop(e, dateStr) {
         tags: [...new Set([...todoTags, ...todoGroupTags, ...todoMajorTags, ...todoTopicTags])],
         context: todoContext
       };
-      plannerEvents.push(newEvent);
+      plannerEvents = [...plannerEvents, newEvent];
       savePlanner();
       renderPlanner();
       toast(t('planner.todoScheduled'));
@@ -7037,7 +7033,8 @@ function shouldEventOccurOnDate(parent, dateStr) {
 
 function precreateRecurringEventsForWeek(days, options = {}) {
   let changed = false;
-  const parents = plannerEvents.filter(e => e.recurrenceRule);
+  const events = [...plannerEvents];
+  const parents = events.filter(e => e.recurrenceRule);
 
   for (const parent of parents) {
     if (!parent.recurrenceId) {
@@ -7050,7 +7047,7 @@ function precreateRecurringEventsForWeek(days, options = {}) {
       if (exceptions.has(dayStr)) continue; // skip explicitly deleted occurrences
 
       if (shouldEventOccurOnDate(parent, dayStr)) {
-        const exists = plannerEvents.some(e => e.recurrenceId === parent.recurrenceId && e.date === dayStr && e.type === parent.type);
+        const exists = events.some(e => e.recurrenceId === parent.recurrenceId && e.date === dayStr && e.type === parent.type);
         if (!exists) {
           const occEvent = {
             id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '-occ',
@@ -7068,12 +7065,12 @@ function precreateRecurringEventsForWeek(days, options = {}) {
             major_topic_tags: [...(parent.major_topic_tags || [])],
             topic_tags: [...(parent.topic_tags || [])]
           };
-          plannerEvents.push(occEvent);
+          events.push(occEvent);
           changed = true;
 
-          const parentPrep = plannerEvents.find(pe => pe.type === 'prep' && pe.prepForEventId === parent.id);
+          const parentPrep = events.find(pe => pe.type === 'prep' && pe.prepForEventId === parent.id);
           if (parentPrep) {
-            const prepSlot = _findSmartPrepSlot(dayStr, parent.startTime, 30);
+            const prepSlot = _findSmartPrepSlot(dayStr, parent.startTime, 30, events);
             const prepEvent = {
               id: 'evt-' + Date.now() + '-prep-' + Math.random().toString(36).slice(2, 6),
               type: 'prep',
@@ -7086,13 +7083,15 @@ function precreateRecurringEventsForWeek(days, options = {}) {
               noteId: '',
               autoPlaced: true
             };
-            plannerEvents.push(prepEvent);
+            events.push(prepEvent);
           }
         }
       }
     }
   }
 
+  // Also runs on every planner render, so announce a new list only when occurrences were added.
+  if (events.length > plannerEvents.length) plannerEvents = events;
   if (changed && !options?.skipSave) {
     return savePlanner();
   }
@@ -7141,7 +7140,7 @@ async function _saveContinueWorkFollowUp(sourceEvent, { title, date, startTime, 
     recurrenceId
   };
 
-  plannerEvents.push(newEvent);
+  plannerEvents = [...plannerEvents, newEvent];
   await savePlanner();
   selectPlannerEventAndFocus(newEvent.id);
   toast(t('planner.followUpPlanned') || 'Follow-up session planned');
@@ -7683,10 +7682,7 @@ async function quickCreateCallAndOpenNote(customTitle = '') {
     newEvent.noteId = noteId;
     
     // Add to plannerEvents and save
-    if (typeof plannerEvents === 'undefined' || !Array.isArray(plannerEvents)) {
-      window.plannerEvents = [];
-    }
-    plannerEvents.push(newEvent);
+    plannerEvents = [...plannerEvents, newEvent];
     await savePlanner();
     
     if (typeof renderPlanner === 'function') renderPlanner();

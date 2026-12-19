@@ -2980,11 +2980,9 @@ window.handleTodoScheduling = async function (todoId, todoTitle, scheduleOption)
         linkedNoteIds: [],
         linkedTodoIds: []
       };
-      if (typeof plannerEvents !== 'undefined') {
-        plannerEvents.push(newEvent);
-        if (typeof savePlanner === 'function') {
-          await savePlanner();
-        }
+      plannerEvents = [...plannerEvents, newEvent];
+      if (typeof savePlanner === 'function') {
+        await savePlanner();
       }
     }
   } else if (scheduleOption === 'open-modal') {

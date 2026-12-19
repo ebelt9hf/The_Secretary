@@ -6761,18 +6761,10 @@ Return ONLY a raw JSON object conforming exactly to this schema (no markdown wra
   const startLastWeekStr = formatDate(lastMon);
   const endNextWeekStr = formatDate(new Date(nextMon.getTime() + 6 * 24 * 60 * 60 * 1000));
 
-  let pEvents = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents))
-    ? plannerEvents
-    : ((typeof window !== 'undefined' && Array.isArray(window.plannerEvents)) ? window.plannerEvents : []);
-
   // Filter out existing events within this 3-week boundary to overwrite with the new simulation
-  pEvents = pEvents.filter(e => {
+  plannerEvents = plannerEvents.filter(e => {
     return !e || !e.date || e.date < startLastWeekStr || e.date > endNextWeekStr;
   });
-
-  if (typeof plannerEvents !== 'undefined') {
-    plannerEvents = pEvents;
-  }
 
   // Assign IDs to events upfront so they are ready for the planner array
   for (const event of events) {
@@ -6899,9 +6891,7 @@ Return ONLY the raw markdown content. Do not wrap the response in markdown block
       }
     }
 
-    if (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) {
-      plannerEvents.push(event);
-    }
+    plannerEvents = [...plannerEvents, event];
   };
 
   // Implement the worker queue (will process sequentially if concurrency === 1)

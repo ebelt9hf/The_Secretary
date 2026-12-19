@@ -249,13 +249,9 @@ const TutorialController = {
     const noteId = 'note-intro-tutorial';
     const noteTitle = (typeof t === 'function' ? t('tutorial.introBlockTitle') : '') || 'Introduction to Secretary';
 
-    let eventsList = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents))
-      ? plannerEvents
-      : ((typeof window !== 'undefined' && Array.isArray(window.plannerEvents)) ? window.plannerEvents : null);
+    let introEvent = plannerEvents.find(e => e && (e.id === 'evt-intro-tutorial' || e.isIntroTutorial));
 
-    let introEvent = eventsList ? eventsList.find(e => e && (e.id === 'evt-intro-tutorial' || e.isIntroTutorial)) : null;
-
-    if (!introEvent && eventsList) {
+    if (!introEvent) {
       let startTime = '09:00';
       let endTime = '09:15';
 
@@ -286,7 +282,7 @@ const TutorialController = {
         tags: ['General', 'Secretary', 'Tutorial']
       };
 
-      eventsList.push(introEvent);
+      plannerEvents = [...plannerEvents, introEvent];
       if (typeof savePlanner === 'function') {
         try { await savePlanner(); } catch (e) {}
       }

@@ -1391,10 +1391,6 @@ const AIChatController = {
         }
         const endTime = isNaN(startMin) ? '' : formatMinutesToHHMM(startMin + duration);
 
-        if (typeof plannerEvents === 'undefined' || !Array.isArray(plannerEvents)) {
-          window.plannerEvents = [];
-        }
-
         // Support dynamic note creation
         let noteId = props.noteId || '';
         if (props.noteTitle || props.noteContent || props.note_title || props.note_content) {
@@ -1447,7 +1443,7 @@ const AIChatController = {
           collaborators: collaborators
         };
         
-        plannerEvents.push(event);
+        plannerEvents = [...plannerEvents, event];
         if (typeof savePlanner === 'function') {
           await savePlanner();
         } else {
@@ -1461,9 +1457,6 @@ const AIChatController = {
       } 
       else if (type === 'update_event' || type === 'modify_event' || type === 'update_block' || type === 'modify_block') {
         const eventId = props.id || props.eventId;
-        if (typeof plannerEvents === 'undefined' || !Array.isArray(plannerEvents)) {
-          window.plannerEvents = [];
-        }
         const event = plannerEvents.find(e => e.id === eventId);
         if (event) {
           if (props.title !== undefined) event.title = props.title;
@@ -1970,10 +1963,6 @@ const AIChatController = {
     let startMin = startH * 60 + startM;
     const endMin = endH * 60 + endM;
     
-    if (typeof plannerEvents === 'undefined' || !Array.isArray(plannerEvents)) {
-      window.plannerEvents = [];
-    }
-    
     const dayEvents = plannerEvents.filter(e => e.date === dateStr);
     
     const timeToMin = (t) => {
@@ -2022,7 +2011,7 @@ const AIChatController = {
       collaborators: extra.collaborators || []
     };
     
-    plannerEvents.push(newEvent);
+    plannerEvents = [...plannerEvents, newEvent];
     if (typeof savePlanner === 'function') {
       await savePlanner();
     } else {

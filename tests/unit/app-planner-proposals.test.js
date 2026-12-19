@@ -31,8 +31,7 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
 
     // Provide mocked dependencies
     const setupCode = `
-      var plannerEvents = [];
-      window.plannerEvents = plannerEvents;
+      window.plannerEvents = [];
       window.todosManifest = [];
       window.manifest = [];
       window.selectedPlannerEventId = null;

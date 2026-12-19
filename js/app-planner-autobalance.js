@@ -227,9 +227,9 @@ const PlannerScheduler = {
     if (!assignments || !assignments.length) return 0;
     pushPlannerUndoState('Auto-balance schedule');
 
-    for (const item of assignments) {
+    const newEvents = assignments.map(item => {
       const todo = item.todo;
-      const newEvent = {
+      return {
         id: 'evt_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
         title: typeof getCleanTaskTitle === 'function' ? getCleanTaskTitle(todo) : (todo.title || 'Task'),
         date: item.date,
@@ -239,8 +239,8 @@ const PlannerScheduler = {
         allDay: false,
         color: (typeof getQuadrantMeta === 'function' && typeof getTodoQuadrant === 'function' ? getQuadrantMeta(getTodoQuadrant(todo))?.color : '#3b82f6') || '#3b82f6'
       };
-      plannerEvents.push(newEvent);
-    }
+    });
+    plannerEvents = [...plannerEvents, ...newEvents];
 
     await savePlanner();
     renderPlanner();
@@ -452,7 +452,7 @@ function duplicatePlannerSelectedEvent() {
   clone.startTime = minutesToTime(newStart);
   clone.endTime = minutesToTime(newStart + dur);
   
-  plannerEvents.push(clone);
+  plannerEvents = [...plannerEvents, clone];
   selectedPlannerEventId = clone.id;
   savePlanner();
   renderPlanner();
@@ -1014,13 +1014,14 @@ function importPlannerICS() {
           return;
         }
 
+        const events = [...plannerEvents];
         let importedCount = 0;
         let skippedCount = 0;
 
         pushPlannerUndoState('Import ICS');
 
         parsedEvents.forEach(newEvent => {
-          const isDuplicate = (plannerEvents || []).some(existing => 
+          const isDuplicate = events.some(existing => 
             existing.date === newEvent.date &&
             existing.startTime === newEvent.startTime &&
             existing.endTime === newEvent.endTime &&
@@ -1030,12 +1031,13 @@ function importPlannerICS() {
           if (isDuplicate) {
             skippedCount++;
           } else {
-            plannerEvents.push(newEvent);
+            events.push(newEvent);
             importedCount++;
           }
         });
 
         if (importedCount > 0) {
+          plannerEvents = events;
           savePlanner();
           renderPlanner();
         }

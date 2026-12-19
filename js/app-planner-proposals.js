@@ -524,9 +524,7 @@ async function quickAcceptPlannerProposal(proposalId) {
   if (proposal.originalTimezone) newEvent.originalTimezone = proposal.originalTimezone;
   if (proposal.originalStartTime) newEvent.originalStartTime = proposal.originalStartTime;
   if (proposal.originalDate) newEvent.originalDate = proposal.originalDate;
-  if (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) {
-    plannerEvents.push(newEvent);
-  }
+  plannerEvents = [...plannerEvents, newEvent];
   await savePlanner();
   await markPlannerProposalAccepted(proposal.id);
   _emitPlannerProposalEvent('planner:changed', {

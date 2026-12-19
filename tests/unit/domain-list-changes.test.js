@@ -1,0 +1,185 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent } from '@testing-library/react';
+import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
+
+/**
+ * Adding, replacing and removing entries of the shared lists tells the subscribers of
+ * js/app-state.js, and leaves exactly the expected entries in the expected order.
+ */
+
+const unsubscribers = [];
+
+/** Subscribes and returns the list as it was at each notification. */
+function recordChanges(section, name) {
+  const seen = [];
+  const repository = window.SecretaryState[section];
+  unsubscribers.push(repository.subscribe(() => seen.push([...repository.get(name)])));
+  return seen;
+}
+
+const ids = (list) => list.map((entry) => entry.id);
+
+beforeAll(() => {
+  globalThis.escH = (s) => String(s || '');
+  globalThis.escA = (s) => String(s || '');
+  globalThis.jq = (s) => JSON.stringify(String(s || ''));
+  globalThis.toast = vi.fn();
+  globalThis.broadcastSync = vi.fn();
+  globalThis.rebuildIndexHTML = vi.fn().mockResolvedValue(true);
+  globalThis.populateTagEditor = vi.fn();
+  globalThis.readTagEditor = vi.fn().mockReturnValue([]);
+  loadScriptsIntoGlobal([
+    'js/app-state.js',
+    'js/app-fs.js',
+    'js/app-idb.js',
+    'js/app-crypto.js',
+    'js/app-storage.js',
+    'js/app-utils.js',
+    'js/translations.js',
+    'js/app-i18n.js',
+    'js/app-notes.js',
+    'js/app-planner.js',
+  ]);
+});
+
+beforeEach(() => {
+  StorageAPI.clearSyncQueue();
+  window.manifest = [];
+  window.todosManifest = [];
+  window.plannerEvents = [];
+  window.decisionsList = [];
+  window.pendingDecisionsList = [];
+  document.body.innerHTML = '';
+});
+
+afterEach(() => {
+  unsubscribers.splice(0).forEach((unsubscribe) => unsubscribe());
+  vi.restoreAllMocks();
+});
+
+describe('planner events', () => {
+  let writePlanner;
+
+  beforeEach(() => {
+    writePlanner = vi.spyOn(StorageAPI, 'writePlanner').mockResolvedValue();
+  });
+
+  const savedIds = () => ids(writePlanner.mock.lastCall[0].events);
+
+  it('appends a duplicated event, and undo restores the list', () => {
+    window.plannerEvents = [
+      { id: 'a', type: 'work', title: 'A', date: '2026-09-14', startTime: '09:00', endTime: '10:00' },
+      { id: 'b', type: 'work', title: 'B', date: '2026-09-14', startTime: '11:00', endTime: '12:00' },
+    ];
+    const seen = recordChanges('planner', 'plannerEvents');
+
+    duplicatePlannerEventById('a');
+
+    expect(ids(seen[0])).toEqual(['a', 'b', expect.stringMatching(/^evt-/)]);
+    expect(plannerEvents).toHaveLength(3);
+    expect(plannerEvents[2]).toMatchObject({ title: 'A', startTime: '10:00', endTime: '11:00' });
+    expect(savedIds()).toEqual(ids(plannerEvents));
+
+    undoPlannerAction();
+    expect(ids(seen.at(-1))).toEqual(['a', 'b']);
+  });
+
+  it('places prep sessions around the occurrences created in the same pass', () => {
+    // The daily call at 11:30 and its prep fill the hour before the daily call at 12:00.
+    const rule = { interval: 1, unit: 'day' };
+    window.plannerEvents = [
+      { id: 'one', type: 'call', title: 'One', date: '2099-09-14', startTime: '11:30', endTime: '12:00', recurrenceId: 'r1', recurrenceRule: rule },
+      { id: 'one-prep', type: 'prep', title: 'Prep: One', date: '2099-09-14', startTime: '11:00', endTime: '11:30', prepForEventId: 'one' },
+      { id: 'two', type: 'call', title: 'Two', date: '2099-09-14', startTime: '12:00', endTime: '12:30', recurrenceId: 'r2', recurrenceRule: rule },
+      { id: 'two-prep', type: 'prep', title: 'Prep: Two', date: '2099-09-14', startTime: '10:30', endTime: '11:00', prepForEventId: 'two' },
+    ];
+    const seen = recordChanges('planner', 'plannerEvents');
+
+    precreateRecurringEventsForWeek(['2099-09-14', '2099-09-15'], { skipSave: true });
+
+    expect(seen).toHaveLength(1);
+    const created = plannerEvents.slice(4);
+    expect(created.map((e) => [e.title, e.date, e.startTime])).toEqual([
+      ['One', '2099-09-15', '11:30'],
+      ['Prep: One', '2099-09-15', '11:00'],
+      ['Two', '2099-09-15', '12:00'],
+      ['Prep: Two', '2099-09-15', '10:30'],
+    ]);
+
+    // Nothing is missing the second time, so nothing changes.
+    precreateRecurringEventsForWeek(['2099-09-14', '2099-09-15'], { skipSave: true });
+    expect(seen).toHaveLength(1);
+  });
+
+  describe('in the event dialog', () => {
+    let unmountDialogs;
+
+    beforeEach(() => {
+      unmountDialogs = mountPlannerDialogsForTest();
+    });
+
+    afterEach(() => unmountDialogs());
+
+    const save = () =>
+      fireEvent.click(document.querySelector('#planner-dynamic-modal .modal-actions .btn-save'));
+
+    it('keeps an event when the planner file is reloaded while its proposal is being accepted', async () => {
+      const other = { id: 'other', type: 'work', title: 'Other', date: '2026-11-11', startTime: '09:00', endTime: '10:00' };
+      window.plannerEvents = [other];
+      vi.spyOn(globalThis, 'markPlannerProposalAccepted')
+        .mockImplementationOnce(async () => { window.plannerEvents = [{ ...other }]; })
+        .mockResolvedValue();
+
+      openPlanEventModal({
+        title: 'From a proposal',
+        date: '2026-11-12',
+        startTime: '10:00',
+        endTime: '11:00',
+        type: 'work',
+        _proposalId: 'proposal-1',
+      });
+      save();
+      await vi.waitFor(() => expect(writePlanner).toHaveBeenCalled());
+
+      expect(plannerEvents.map((e) => e.title)).toEqual(['Other', 'From a proposal']);
+      expect(plannerEvents[1].proposalId).toBe('proposal-1');
+      expect(savedIds()).toEqual(ids(plannerEvents));
+    });
+
+    it('saves a new recurring event together with the occurrences created for it', async () => {
+      openPlanEventModal({
+        title: 'Standup',
+        date: '2099-09-14',
+        startTime: '10:00',
+        endTime: '10:15',
+        type: 'work',
+      });
+      fireEvent.click(document.querySelector('#pe-recurrence-btn'));
+      fireEvent.click(document.querySelector('#pe-recurrence-enabled'));
+      save();
+      await vi.waitFor(() => expect(writePlanner).toHaveBeenCalled());
+
+      const dates = plannerEvents.map((e) => e.date);
+      expect(dates[0]).toBe('2099-09-14');
+      expect(dates).toContain('2099-09-21');
+      expect(new Set(dates).size).toBe(dates.length);
+      expect(savedIds()).toEqual(ids(plannerEvents));
+    });
+
+    it('replaces an edited event where it was', async () => {
+      window.plannerEvents = ['a', 'b', 'c'].map((id) => ({
+        id, type: 'work', title: id, date: '2026-11-12', startTime: '10:00', endTime: '11:00',
+      }));
+      const seen = recordChanges('planner', 'plannerEvents');
+
+      openPlanEventModal(plannerEvents[1]);
+      fireEvent.change(document.querySelector('#planner-dynamic-modal #pe-title'), { target: { value: 'Edited' } });
+      save();
+      await vi.waitFor(() => expect(writePlanner).toHaveBeenCalled());
+
+      expect(seen.length).toBeGreaterThan(0);
+      expect(plannerEvents.map((e) => [e.id, e.title])).toEqual([['a', 'a'], ['b', 'Edited'], ['c', 'c']]);
+    });
+  });
+});

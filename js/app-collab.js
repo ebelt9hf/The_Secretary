@@ -6150,8 +6150,7 @@ async function openScheduleMeetingModal(suggestion, topicName) {
         collaboratorIds: parts
       };
 
-      if (typeof plannerEvents === 'undefined') window.plannerEvents = [];
-
+      const newEvents = [];
       if (hasPrep) {
         const prepStartTime = toTimeStr(Math.max(0, startMins - prepDurationMins));
         const prepEvt = {
@@ -6170,10 +6169,11 @@ async function openScheduleMeetingModal(suggestion, topicName) {
           collaboratorIds: parts
         };
         newMeetingEvt.linkedPrepEventId = prepEvt.id;
-        plannerEvents.push(prepEvt);
+        newEvents.push(prepEvt);
       }
 
-      plannerEvents.push(newMeetingEvt);
+      newEvents.push(newMeetingEvt);
+      plannerEvents = [...plannerEvents, ...newEvents];
 
       if (typeof savePlanner === 'function') await savePlanner();
       else if (typeof StorageAPI !== 'undefined' && StorageAPI.writePlanner) await StorageAPI.writePlanner({ events: plannerEvents });

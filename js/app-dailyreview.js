@@ -5135,8 +5135,7 @@ Réponds UNIQUEMENT avec :
       const endMin = (endH || 17) * 60 + (endM || 0);
       const durationMinutes = item.duration || 30;
       
-      const eventsList = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
-      const dayEvents = eventsList.filter(e => e && e.date === dateStr);
+      const dayEvents = plannerEvents.filter(e => e && e.date === dateStr);
       
       const parseMin = (tStr, isEnd = false) => {
         if (typeof timeToMinutes === 'function') return timeToMinutes(tStr, isEnd);
@@ -5237,7 +5236,7 @@ Réponds UNIQUEMENT avec :
       };
       item.eventId = newEvent.id;
       
-      eventsList.push(newEvent);
+      plannerEvents = [...plannerEvents, newEvent];
       if (typeof savePlanner === 'function') await savePlanner();
       if (typeof renderPlanner === 'function') renderPlanner();
 

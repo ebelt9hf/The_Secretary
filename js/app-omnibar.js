@@ -2510,11 +2510,7 @@ const OmnibarController = {
       noteId: ''
     };
 
-    if (typeof plannerEvents === 'undefined' || !Array.isArray(plannerEvents)) {
-      window.plannerEvents = [];
-    }
-
-    plannerEvents.push(newEvent);
+    plannerEvents = [...plannerEvents, newEvent];
     if (typeof savePlanner === 'function') await savePlanner();
     if (typeof renderPlanner === 'function') renderPlanner();
     if (typeof renderFilterChips === 'function') renderFilterChips();
