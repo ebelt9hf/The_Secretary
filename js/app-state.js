@@ -29,7 +29,8 @@ if (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted !==
  *
  * Every value is also a global of the same name: `manifest`, `window.manifest` and
  * `SecretaryState.notes.get('manifest')` are the same thing, and assigning it notifies subscribers.
- * Code that changes a value in place (`manifest.push(...)`) calls `touch()` to announce it.
+ * Add, replace or remove entries by assigning a new list. Code that edits an entry itself
+ * (`note.title = ...`) calls `touch()` to announce it; the functions that save notes and todos do.
  */
 (() => {
   function createRepository(values) {
