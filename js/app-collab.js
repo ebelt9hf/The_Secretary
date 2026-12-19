@@ -2231,7 +2231,6 @@ function parseNoteContentForCollab(html, path) {
 // Rebuild aggregates after changes
 function rebuildCollaborativeAggregates() {
   collaboratorsMap = {};
-  decisionsList = [];
   const discoveredCollaborators = new Set();
 
   const trackDiscoveredCollaborator = (name) => {
@@ -2243,9 +2242,9 @@ function rebuildCollaborativeAggregates() {
   const metadataDecisionCoverage = (typeof hasMetadataDecisionCoverage === 'function')
     ? hasMetadataDecisionCoverage()
     : false;
-  if (metadataDecisionCoverage && typeof getAllMetadataDecisionEntries === 'function') {
-    decisionsList = getAllMetadataDecisionEntries();
-  }
+  const decisions = (metadataDecisionCoverage && typeof getAllMetadataDecisionEntries === 'function')
+    ? getAllMetadataDecisionEntries()
+    : [];
   
   // Helper to get or create collaborator
   const getCol = name => {
@@ -2267,7 +2266,7 @@ function rebuildCollaborativeAggregates() {
     // Process Decisions (fallback path when metadata decisions are not ready yet)
     if (!metadataDecisionCoverage) {
       for (const d of entry.decisions || []) {
-        decisionsList.push({
+        decisions.push({
           text: d.text,
           status: d.status || 'active',
           isLinked: !!d.isLinked,
@@ -2313,6 +2312,8 @@ function rebuildCollaborativeAggregates() {
       });
     }
   }
+
+  decisionsList = decisions;
 
   // Process global todosManifest for delegations
   if (typeof todosManifest !== 'undefined') {
@@ -3132,13 +3133,17 @@ async function promoteProposedDecisionToActive(decId) {
 
   const pendingIndex = pendingDecisionsList.findIndex(d => d.id === decId || d.text === decId);
   if (pendingIndex !== -1) {
-    const item = pendingDecisionsList.splice(pendingIndex, 1)[0];
+    const item = pendingDecisionsList[pendingIndex];
     item.status = 'active';
     item.date = new Date().toISOString().slice(0, 10);
-    decisionsList.unshift(item);
+    pendingDecisionsList = pendingDecisionsList.toSpliced(pendingIndex, 1);
+    decisionsList = [item, ...decisionsList];
   } else {
     const item = decisionsList.find(d => d.id === decId || d.text === decId);
-    if (item) item.status = 'active';
+    if (item) {
+      item.status = 'active';
+      SecretaryState.collab.touch();
+    }
   }
   if (typeof toast === 'function') toast(t('team.decisionValidated') || 'Décision validée et activée !');
   const container = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
@@ -3605,18 +3610,18 @@ async function saveDecisionFromModal() {
 
   if (editingDecisionRef.isNew) {
     delete editingDecisionRef.isNew;
-    pendingDecisionsList.unshift({ ...editingDecisionRef });
+    pendingDecisionsList = [{ ...editingDecisionRef }, ...pendingDecisionsList];
   } else {
     const matchIndex = pendingDecisionsList.findIndex(d => d.id === editingDecisionRef.id || d.text === editingDecisionOriginalText);
     if (matchIndex !== -1) {
-      pendingDecisionsList[matchIndex] = { ...pendingDecisionsList[matchIndex], ...editingDecisionRef };
+      pendingDecisionsList = pendingDecisionsList.with(matchIndex, { ...pendingDecisionsList[matchIndex], ...editingDecisionRef });
     }
     const decIndex = decisionsList.findIndex(d => d.id === editingDecisionRef.id || d.text === editingDecisionOriginalText);
     if (decIndex !== -1) {
-      decisionsList[decIndex] = { ...decisionsList[decIndex], ...editingDecisionRef };
+      decisionsList = decisionsList.with(decIndex, { ...decisionsList[decIndex], ...editingDecisionRef });
     }
     if (matchIndex === -1 && decIndex === -1) {
-      pendingDecisionsList.unshift({ ...editingDecisionRef });
+      pendingDecisionsList = [{ ...editingDecisionRef }, ...pendingDecisionsList];
     }
   }
 
@@ -3674,10 +3679,10 @@ window.deleteDecisionFromModal = async function() {
   }
 
   const pIdx = pendingDecisionsList.findIndex(d => d.id === dec.id || d.text === dec.text);
-  if (pIdx !== -1) pendingDecisionsList.splice(pIdx, 1);
+  if (pIdx !== -1) pendingDecisionsList = pendingDecisionsList.toSpliced(pIdx, 1);
 
   const dIdx = decisionsList.findIndex(d => d.id === dec.id || d.text === dec.text);
-  if (dIdx !== -1) decisionsList.splice(dIdx, 1);
+  if (dIdx !== -1) decisionsList = decisionsList.toSpliced(dIdx, 1);
 
   editingDecisionRef = null;
   editingDecisionElement = null;
@@ -3708,10 +3713,10 @@ async function deleteDecisionItem(dec) {
   }
 
   const pIdx = pendingDecisionsList.findIndex(d => d.id === dec.id || d.text === dec.text);
-  if (pIdx !== -1) pendingDecisionsList.splice(pIdx, 1);
+  if (pIdx !== -1) pendingDecisionsList = pendingDecisionsList.toSpliced(pIdx, 1);
 
   const dIdx = decisionsList.findIndex(d => d.id === dec.id || d.text === dec.text);
-  if (dIdx !== -1) decisionsList.splice(dIdx, 1);
+  if (dIdx !== -1) decisionsList = decisionsList.toSpliced(dIdx, 1);
 
   if (typeof toast === 'function') toast(t('team.decisionDeleted') || 'Décision supprimée.');
   const container = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
@@ -4952,6 +4957,7 @@ async function deassociateDecisionFromWorkstream(topicName, decisionIdOrText) {
     const originalMajors = found.major_topic_tags || [];
     const newMajors = originalMajors.filter(t => t !== topicName);
     found.major_topic_tags = newMajors;
+    SecretaryState.collab.touch();
 
     const notePaths = _decisionNotePaths(found);
     if (notePaths.length && typeof window.updateDecisionInFile === 'function') {
@@ -6308,10 +6314,11 @@ function updateDecisionStatus(decIdOrText, newStatus) {
   let found = pendingDecisionsList.find(d => (d.id && d.id === decIdOrText) || d.text === decIdOrText);
   if (found) {
     found.status = newStatus;
+    SecretaryState.collab.touch();
   } else {
     found = decisionsList.find(d => (d.id && d.id === decIdOrText) || d.text === decIdOrText);
     if (found) {
-      pendingDecisionsList.unshift({ ...found, status: newStatus });
+      pendingDecisionsList = [{ ...found, status: newStatus }, ...pendingDecisionsList];
     }
   }
   if (typeof toast === 'function') {

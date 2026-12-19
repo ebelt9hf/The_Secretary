@@ -43,6 +43,7 @@ beforeAll(() => {
     'js/app-board.js',
     'js/app-todos-board.js',
     'js/app-overlay.js',
+    'js/app-collab.js',
   ]);
 });
 
@@ -282,5 +283,59 @@ describe('todos', () => {
 
     expect(ids(seen[0])).toEqual(['weekly', 'other', next.id]);
     expect(next.dueDate).toBe('2026-09-21');
+  });
+});
+
+describe('decisions', () => {
+  it('moves an accepted proposal to the top of the decisions', async () => {
+    window.pendingDecisionsList = [{ id: 'p1', text: 'P1' }, { id: 'p2', text: 'P2', status: 'proposed' }];
+    window.decisionsList = [{ id: 'd1', text: 'D1' }];
+    const pending = recordChanges('collab', 'pendingDecisionsList');
+    const decided = recordChanges('collab', 'decisionsList');
+
+    await promoteProposedDecisionToActive('p2');
+
+    expect(ids(pending.at(-1))).toEqual(['p1']);
+    expect(ids(decided.at(-1))).toEqual(['p2', 'd1']);
+    expect(decisionsList[0].status).toBe('active');
+  });
+
+  it('announces a status change, and lists a changed decision first among the pending ones', () => {
+    window.pendingDecisionsList = [{ id: 'p1', text: 'P1', status: 'proposed' }];
+    window.decisionsList = [{ id: 'd1', text: 'D1', status: 'active' }];
+    const pending = recordChanges('collab', 'pendingDecisionsList');
+
+    updateDecisionStatus('p1', 'active');
+    expect(pending).toHaveLength(1);
+    expect(pendingDecisionsList[0].status).toBe('active');
+
+    updateDecisionStatus('d1', 'superseded');
+    expect(pending[1].map((d) => [d.id, d.status])).toEqual([['d1', 'superseded'], ['p1', 'active']]);
+    expect(decisionsList[0].status).toBe('active');
+  });
+
+  it('removes a deleted decision from both lists', async () => {
+    window.showConfirmDialog = vi.fn().mockResolvedValue(true);
+    window.pendingDecisionsList = [{ id: 'x', text: 'X' }, { id: 'p', text: 'P' }];
+    window.decisionsList = [{ id: 'd', text: 'D' }, { id: 'x', text: 'X' }];
+    const seen = recordChanges('collab', 'decisionsList');
+
+    await deleteDecisionItem({ id: 'x', text: 'X' });
+
+    expect(ids(seen.at(-1))).toEqual(['d']);
+    expect(ids(pendingDecisionsList)).toEqual(['p']);
+  });
+
+  it('collects the decisions found in notes before announcing them', () => {
+    window.manifest = [{ id: 'n1', title: 'Note', path: 'notes/n1.html', date: '2026-09-14' }];
+    window.metadataBuffer = [];
+    window.collaborativeDataCache = {
+      'notes/n1.html': { decisions: [{ text: 'First' }, { text: 'Second' }], mentions: [], delegations: [] },
+    };
+    const seen = recordChanges('collab', 'decisionsList');
+
+    rebuildCollaborativeAggregates();
+
+    expect(seen[0].map((d) => [d.text, d.noteId])).toEqual([['First', 'n1'], ['Second', 'n1']]);
   });
 });
