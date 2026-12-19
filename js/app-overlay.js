@@ -1789,7 +1789,7 @@ function openNoteShareModal() {
 
   window._currentShareNoteData = {
     title: noteTitle,
-    html: rawHTML
+    mainHTML: rawHTML
   };
 
   switchShareTab(_activeShareTab || 'slack');
@@ -1807,16 +1807,16 @@ function switchShareTab(tab) {
   const textarea = document.getElementById('share-export-text');
   const emailPreview = document.getElementById('share-export-email-preview');
   const defaultTitle = typeof t === 'function' ? (t('common.note') || 'Note') : 'Note';
-  const data = window._currentShareNoteData || { title: defaultTitle, html: '' };
+  const data = window._currentShareNoteData || { title: defaultTitle, mainHTML: '' };
 
   if (tab === 'slack') {
     if (textarea) {
       textarea.style.display = 'block';
-      textarea.value = NoteShareFormatter.formatForSlack(data.title, data.html);
+      textarea.value = NoteShareFormatter.formatForSlack(data.title, data.mainHTML);
     }
     if (emailPreview) emailPreview.style.display = 'none';
   } else if (tab === 'email') {
-    const emailHTML = NoteShareFormatter.formatForEmail(data.title, data.html);
+    const emailHTML = NoteShareFormatter.formatForEmail(data.title, data.mainHTML);
     if (textarea) {
       textarea.style.display = 'none';
       textarea.value = emailHTML;
@@ -1828,7 +1828,7 @@ function switchShareTab(tab) {
   } else if (tab === 'markdown') {
     if (textarea) {
       textarea.style.display = 'block';
-      textarea.value = NoteShareFormatter.formatForMarkdown(data.title, data.html);
+      textarea.value = NoteShareFormatter.formatForMarkdown(data.title, data.mainHTML);
     }
     if (emailPreview) emailPreview.style.display = 'none';
   }

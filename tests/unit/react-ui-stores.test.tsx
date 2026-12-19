@@ -1,5 +1,6 @@
-import { act, cleanup, render, renderHook } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WorkspaceModals } from '../../src/components/modals/WorkspaceModals';
 import { TopbarNav } from '../../src/components/TopbarNav';
 import { useActiveFilter } from '../../src/store/filterStore';
 import { useActiveTab, useNotesViewMode } from '../../src/store/navigationStore';
@@ -82,5 +83,27 @@ describe('Typed UI stores', () => {
     act(() => selection.set('currentNote', note));
     expect(result.current).toBe(note);
     expect(getCurrentNote()).toBe(note);
+  });
+
+  it('downloads the Markdown of the note in the share dialog, unsaved changes included', async () => {
+    let file: Blob | undefined;
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      file = blob as Blob;
+      return 'blob:test';
+    });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    selection.set('currentNote', { id: 'n1', path: 'notes/n1.html', title: 'Plan', mainHTML: '<p>Saved</p>' });
+    render(<WorkspaceModals />);
+    const editor = document.createElement('div');
+    editor.id = 'edit-textarea';
+    editor.contentEditable = 'true';
+    editor.innerHTML = '<p>Saved and typed</p>';
+    document.body.appendChild(editor);
+
+    (window as unknown as { openNoteShareModal: () => void }).openNoteShareModal();
+    fireEvent.click(document.querySelector('[data-i18n="share.downloadMd"]')!);
+
+    expect(await file?.text()).toBe('# Plan\n\nSaved and typed');
   });
 });

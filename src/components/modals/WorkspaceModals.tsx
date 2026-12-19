@@ -1092,7 +1092,7 @@ export function WorkspaceModals(): React.ReactElement {
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              onClick={() => window.NoteFileExportEngine?.downloadMarkdown?.(window.currentNote)}
+              onClick={() => window.NoteFileExportEngine?.downloadMarkdown?.(window._currentShareNoteData)}
               title={t('share.downloadMdTooltip', 'Download standalone .md file')}
               data-i18n-title="share.downloadMdTooltip"
               data-i18n="share.downloadMd"

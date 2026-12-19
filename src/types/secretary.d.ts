@@ -3375,9 +3375,10 @@ declare global {
     copyFormattedShareText?: () => void;
     createManualSnapshotFromUI?: () => void;
     closeNoteImageLightbox?: () => void;
-    currentNote?: unknown;
+    /** The note as it was in the editor when the share dialog opened, unsaved changes included. */
+    _currentShareNoteData?: { title: string; mainHTML: string };
     NoteFileExportEngine?: {
-      downloadMarkdown?: (note?: unknown) => void;
+      downloadMarkdown?: (note?: { title?: string; mainHTML?: string }) => void;
       printToPdf?: () => void;
     };
     navigateCloudSyncStepBack?: () => void;
