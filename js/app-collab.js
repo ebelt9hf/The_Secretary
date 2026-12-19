@@ -5867,6 +5867,7 @@ async function _applySuggestedContext(suggestion) {
     agenda.length > 0 ? `\n📋 Agenda:\n${agenda.map(a => `- ${a}`).join('\n')}` : ''
   ].filter(Boolean).join('\n');
   event.description = `${event.description || ''}\n${context}`.trim();
+  SecretaryState.planner.touch();
   if (typeof StorageAPI !== 'undefined' && StorageAPI.writePlanner) {
     await StorageAPI.writePlanner({ events });
   }
