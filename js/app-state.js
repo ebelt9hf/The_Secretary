@@ -21,18 +21,84 @@ if (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted !==
   };
 }
 
+// ═══ Domain State ═══
+/**
+ * One repository per domain holds the app's data, so classic scripts and React share it.
+ *
+ * Every value is also a global of the same name: `manifest`, `window.manifest` and
+ * `SecretaryState.notes.get('manifest')` are the same thing, and assigning it notifies subscribers.
+ * Code that changes a value in place (`manifest.push(...)`) calls `touch()` to announce it.
+ */
+globalThis.SecretaryState = (() => {
+  function createRepository(values) {
+    const listeners = new Set();
+    let version = 0;
+
+    function touch() {
+      version += 1;
+      for (const listener of [...listeners]) {
+        try { listener(); } catch (e) { console.error('[SecretaryState] Error in listener:', e); }
+      }
+    }
+
+    function set(key, value) {
+      values[key] = value;
+      touch();
+    }
+
+    for (const key of Object.keys(values)) {
+      Object.defineProperty(globalThis, key, {
+        configurable: true,
+        enumerable: true,
+        get: () => values[key],
+        set: (value) => set(key, value),
+      });
+    }
+
+    return {
+      get: (key) => values[key],
+      set,
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => { listeners.delete(listener); };
+      },
+      touch,
+      // Grows with every change, so React also notices changes that keep the same array or object.
+      getVersion: () => version,
+    };
+  }
+
+  return {
+    notes: createRepository({
+      manifest: [],                     // array of {title,path,group_tags,...,date,modified}
+    }),
+    todos: createRepository({
+      todosManifest: [],                // array of todo objects — the single source of truth
+      todosLoadState: 'idle',           // idle | loading | partial | ready | error
+    }),
+    planner: createRepository({
+      plannerEvents: [],
+      plannerLoadState: 'idle',         // idle | loading | ready | error
+    }),
+    collab: createRepository({
+      colleaguesDb: null,               // { version, me, colleagues[], teams[] }
+      colleaguesById: new Map(),
+      colleaguesByNormLabel: new Map(),
+      colleaguesLoadState: 'idle',      // idle | loading | ready | error
+      decisionsList: [],                // list of { text, noteId, noteTitle, notePath, date }
+      pendingDecisionsList: [],
+    }),
+    settings: createRepository({
+      settings: undefined,              // app-init.js assigns the defaults
+    }),
+  };
+})();
+
 // ── Secretary: State ──
 // ═══ State ═══
 let rootHandle  = null;
-let manifest    = [];               // array of {title,path,group_tags,...,date,modified}
-let todosManifest = []; // array of todo objects — the single source of truth
-let todosLoadState = 'idle';        // idle | loading | partial | ready | error
 let currentNote = null;             // { path, title, date, group_tags, …, originalHTML }
 let startupState = 'BOOT_MINIMAL';  // BOOT_MINIMAL | BOOT_HYDRATING | BOOT_READY
-let colleaguesDb = null;            // { version, me, colleagues[] }
-let colleaguesById = new Map();
-let colleaguesByNormLabel = new Map();
-let colleaguesLoadState = 'idle';   // idle | loading | ready | error
 
 // Metadata buffer state (lightweight planner/board note index)
 let metadataBuffer = [];
@@ -151,8 +217,6 @@ let _syncChannel = null;           // BroadcastChannel, created in mountFolder
 let pendingDeletes = {};           // path -> { manifestEntry, timer } for undoable deletes
 
 // Planner State
-let plannerEvents = [];
-let plannerLoadState = 'idle'; // idle | loading | ready | error
 let currentPlannerWeekStart = null; // Date (Monday of the active week)
 let selectedPlannerEventId = null; // Selected event ID for Inspector
 let plannerContextMenu = null;

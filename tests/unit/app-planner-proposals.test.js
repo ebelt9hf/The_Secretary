@@ -770,7 +770,6 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
       document.body.appendChild(textarea);
 
       const runFunc = new Function(`
-        window.settings = { username: 'Etienne' };
         window.toast = vi.fn();
         window.t = function(k) { return k; };
         window.normalizeLanguageCode = function(c) { return c || 'en'; };
@@ -778,6 +777,7 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
         window.deepMerge = function(a, b) { return Object.assign({}, a, b); };
         ${promptsCode}
         ${initCode}
+        window.settings.username = 'Etienne';
         return window;
       `);
 

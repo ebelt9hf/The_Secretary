@@ -331,7 +331,9 @@ async function confirmClearDone() {
   if (!confirmed) return;
   await clearDone();
 }
-let settings = {
+
+// Defaults for the settings repository (js/app-state.js)
+settings = {
   ui: {
     theme: 'system',
     colors: {}

@@ -39,6 +39,12 @@ export function loadScriptsIntoGlobal(relativePaths) {
   if (!globalThis.todosManifest) {
     globalThis.todosManifest = [];
   }
+  if (!globalThis.decisionsList) {
+    globalThis.decisionsList = [];
+  }
+  if (!globalThis.pendingDecisionsList) {
+    globalThis.pendingDecisionsList = [];
+  }
   if (!globalThis.document) {
     globalThis.document = window.document;
   }
@@ -66,7 +72,10 @@ export function loadScriptsIntoGlobal(relativePaths) {
     // Replace top-level 'const ' and 'let ' declarations with 'var ' for vm context safety
     code = code.replace(/^(const|let)\s+([a-zA-Z0-9_$]+)/gm, 'var $2');
 
+    const { settings } = globalThis;
     vm.runInThisContext(code, { filename: fullPath });
+    // app-state.js leaves `settings` empty for app-init.js, which many tests do not load.
+    if (!globalThis.settings) globalThis.settings = settings;
     loadedScripts.add(fullPath);
   }
 }

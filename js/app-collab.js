@@ -2,7 +2,6 @@
 
 let collaborativeDataCache = {}; // path -> { modified, decisions: [], mentions: [], delegations: [] }
 let collaboratorsMap = {};       // name -> { agenda: [], delegations: [] }
-let decisionsList = [];          // list of { text, noteId, noteTitle, notePath, date }
 let activeCollabSubTab = 'registry'; // 'registry', 'waiting', or 'collaborator:[name]'
 let collabSearchQuery = '';
 let activeCollabView = 'org';
@@ -841,20 +840,8 @@ async function ensureColleaguesWorkspaceReady() {
 }
 
 function getAppSettingsRef() {
-  let base = null;
-  try {
-    if (typeof settings !== 'undefined' && settings && typeof settings === 'object') {
-      base = settings;
-    }
-  } catch (e) {
-    // Ignore and fallback to window settings.
-  }
-  if (!base) {
-    if (!window.settings || typeof window.settings !== 'object') window.settings = {};
-    base = window.settings;
-  }
-  window.settings = base;
-  return base;
+  if (!window.settings || typeof window.settings !== 'object') window.settings = {};
+  return window.settings;
 }
 
 function extractPlannerCollaborators(event) {
@@ -3057,7 +3044,6 @@ let registryViewMode = 'cards'; // 'cards' | 'compact' | 'timeline' | 'kanban' |
 let registryAuthorityFilter = 'all'; // 'all' | 'manager'
 let registryImpactFilter = 'all'; // 'all' | 'high' | 'med' | 'low'
 let favoriteRegistryProjects = new Set();
-let pendingDecisionsList = [];
 let _draggedWorkstreamTab = null;
 let workstreamCustomOrder = [];
 
