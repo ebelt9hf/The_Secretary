@@ -65,6 +65,15 @@ describe('Version Management and Main Branch Parity', () => {
     expect(staleTags).toEqual([]);
   });
 
+  it.each(['app.html', 'note-window.html', 'secretary-window.html'])(
+    'gives %s a secretary-version tag matching package.json so cloud sync never falls back to 4.0.0',
+    (file) => {
+      const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+      const html = fs.readFileSync(path.join(ROOT, file), 'utf8');
+      expect(html.match(/<meta\s+name="secretary-version"\s+content="([^"]+)"/)?.[1]).toBe(version);
+    }
+  );
+
   it('ensures .githooks/pre-commit exists and is executable', () => {
     const hookPath = path.join(ROOT, '.githooks/pre-commit');
     expect(fs.existsSync(hookPath)).toBe(true);

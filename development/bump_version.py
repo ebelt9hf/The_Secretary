@@ -151,13 +151,15 @@ def check_parity() -> bool:
         if stale_tags:
             mismatches.append(f"{rel} has {len(stale_tags)} cache busters not matching {curr} (found: {set(stale_tags)})")
 
+        # Every window reads its app version from this tag (cloud sync stamps it on writes)
+        meta_match = re.search(r'<meta\s+name="secretary-version"\s+content="([^"]*)"', content)
+        if not meta_match:
+            mismatches.append(f"{rel} is missing <meta name=\"secretary-version\" content=\"{curr}\">")
+        elif meta_match.group(1) != curr:
+            mismatches.append(f"{rel} secretary-version meta is '{meta_match.group(1)}' but package.json is '{curr}'")
+
     html_file = ROOT / "app.html"
     content = html_file.read_text(encoding="utf-8")
-    meta_match = re.search(r'<meta\s+name="secretary-version"\s+content="([^"]*)"', content)
-    if not meta_match:
-        mismatches.append(f"app.html is missing <meta name=\"secretary-version\" content=\"{curr}\">")
-    elif meta_match.group(1) != curr:
-        mismatches.append(f"app.html secretary-version meta is '{meta_match.group(1)}' but package.json is '{curr}'")
     hint_match = re.search(r'id="connect-version-hint"\s+data-version="([^"]*)"', content)
     if hint_match and hint_match.group(1) != curr:
         mismatches.append(f"app.html landing version hint is '{hint_match.group(1)}' but package.json is '{curr}'")
