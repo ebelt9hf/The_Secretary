@@ -6254,7 +6254,7 @@ async function openPostMeetingSyncModal(meetingEvent, topicName) {
           };
         });
         todosManifest = [...todosManifest, ...addedTodos];
-        if (typeof saveTodos === 'function') saveTodos();
+        await saveTodosManifest();
       }
 
       toast(t('workstream.syncSuccessToast') || 'Mémoire du workstream mise à jour avec succès !');
