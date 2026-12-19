@@ -133,7 +133,7 @@ async function deleteNoteFromCard(path) {
     } catch (e) {}
 
     const idx = manifest.findIndex(m => m && (m.path === targetPath || m.path === path || m.id === meta.id));
-    if (idx >= 0) manifest.splice(idx, 1);
+    if (idx >= 0) manifest = manifest.toSpliced(idx, 1);
 
     // 2. Immediately clean up plannerEvents in memory
     if (deletedNoteId && typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) {

@@ -180,18 +180,13 @@ async function deleteCurrentNote() {
   } catch (e) {}
 
   // 2. Immediately remove from manifest in memory
-  const curManifest = (typeof manifest !== 'undefined' && Array.isArray(manifest))
-    ? manifest
-    : ((typeof window !== 'undefined' && Array.isArray(window.manifest)) ? window.manifest : null);
-  if (curManifest) {
-    const normDeleted = deletedPath ? String(deletedPath).replace(/\\/g, '/') : '';
-    const idx = curManifest.findIndex(m => m && (
-      m.id === deletedId ||
-      m.path === deletedPath ||
-      (m.path && normDeleted && String(m.path).replace(/\\/g, '/') === normDeleted)
-    ));
-    if (idx >= 0) curManifest.splice(idx, 1);
-  }
+  const normDeleted = deletedPath ? String(deletedPath).replace(/\\/g, '/') : '';
+  const idx = manifest.findIndex(m => m && (
+    m.id === deletedId ||
+    m.path === deletedPath ||
+    (m.path && normDeleted && String(m.path).replace(/\\/g, '/') === normDeleted)
+  ));
+  if (idx >= 0) manifest = manifest.toSpliced(idx, 1);
 
   // 3. Immediately clean up plannerEvents in memory
   let plannerChanged = false;

@@ -626,8 +626,7 @@ const DailyReviewController = {
       };
       if (typeof manifest !== 'undefined') {
         const idx = manifest.findIndex(m => m.path === summaryPath || m.id === `summary-${reviewDateStr}`);
-        if (idx !== -1) manifest[idx] = manifestItem;
-        else manifest.push(manifestItem);
+        manifest = idx !== -1 ? manifest.with(idx, manifestItem) : [...manifest, manifestItem];
       }
     } else {
       // If summary note exists but has corrupted meeting title from prior title bleed, sanitize it back
@@ -4818,11 +4817,9 @@ Réponds UNIQUEMENT avec :
 
       if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
         const mfIdx = manifest.findIndex(item => item.path === summaryPath);
-        if (mfIdx !== -1) {
-          manifest[mfIdx] = { ...manifest[mfIdx], ...manifestItem };
-        } else {
-          manifest.push(manifestItem);
-        }
+        manifest = mfIdx !== -1
+          ? manifest.with(mfIdx, { ...manifest[mfIdx], ...manifestItem })
+          : [...manifest, manifestItem];
       }
       
       if (typeof saveManifest === 'function') {
@@ -4936,11 +4933,9 @@ Réponds UNIQUEMENT avec :
       };
       
       const mfIdx = manifest.findIndex(item => item.path === summaryPath);
-      if (mfIdx !== -1) {
-        manifest[mfIdx] = { ...manifest[mfIdx], ...manifestItem };
-      } else {
-        manifest.push(manifestItem);
-      }
+      manifest = mfIdx !== -1
+        ? manifest.with(mfIdx, { ...manifest[mfIdx], ...manifestItem })
+        : [...manifest, manifestItem];
       
       await saveManifest({ force: true });
       await rebuildIndexHTML();

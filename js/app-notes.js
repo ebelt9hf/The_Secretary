@@ -1221,6 +1221,8 @@ async function _doSaveManifestDirect() {
 }
 
 async function saveManifest(options = {}) {
+  // Announces changes made to the entries themselves (`note.title = ...`) right away.
+  SecretaryState.notes.touch();
   if (options && options.force) {
     if (_saveManifestTimer) {
       clearTimeout(_saveManifestTimer);
@@ -1320,9 +1322,9 @@ function upsertManifest(note) {
     reviewed: note.reviewed || false,
   };
   const idx = manifest.findIndex(m => m.path === entry.path || (entry.id && m.id === entry.id));
-  if (idx >= 0) manifest[idx] = { ...(manifest[idx] || {}), ...entry };
-  else manifest.push(entry);
-  manifest = normalizeManifestEntries(manifest);
+  manifest = normalizeManifestEntries(idx >= 0
+    ? manifest.with(idx, { ...manifest[idx], ...entry })
+    : [...manifest, entry]);
   upsertMeta(entry);
   if (typeof refreshDecisionListFromMetadataIfAvailable === 'function') {
     refreshDecisionListFromMetadataIfAvailable();
@@ -2620,7 +2622,7 @@ async function finalizeRecoveredNote(noteId, options = {}) {
     if (typeof upsertManifest === 'function') {
       upsertManifest(note);
     } else if (typeof manifest !== 'undefined' && Array.isArray(manifest) && !manifest.some(m => m && m.id === note.id)) {
-      manifest.push(note);
+      manifest = [...manifest, note];
     }
     staged.finalized = true;
   }

@@ -339,3 +339,47 @@ describe('decisions', () => {
     expect(seen[0].map((d) => [d.text, d.noteId])).toEqual([['First', 'n1'], ['Second', 'n1']]);
   });
 });
+
+describe('notes', () => {
+  beforeEach(() => {
+    vi.spyOn(StorageAPI, 'writeNotesManifest').mockResolvedValue();
+    vi.spyOn(StorageAPI, 'writeNotesManifestJS').mockResolvedValue();
+    window.manifest = ['a', 'b', 'c'].map((id) => ({ id, title: id, path: `notes/${id}.html` }));
+  });
+
+  it('appends a new note, and updates a known one where it is', () => {
+    const seen = recordChanges('notes', 'manifest');
+
+    upsertManifest({ id: 'd', title: 'D', path: 'notes/d.html' });
+    expect(seen.map(ids)).toEqual([['a', 'b', 'c', 'd']]);
+
+    upsertManifest({ id: 'b', title: 'Renamed', path: 'notes/b.html' });
+    expect(seen).toHaveLength(2);
+    expect(manifest.map((note) => note.title)).toEqual(['a', 'Renamed', 'c', 'D']);
+  });
+
+  it('announces an edited entry as soon as a save is requested', async () => {
+    const titles = [];
+    unsubscribers.push(window.SecretaryState.notes.subscribe(() => titles.push(manifest[0].title)));
+
+    manifest[0].title = 'Edited';
+    const saving = saveManifest({ force: true });
+
+    expect(titles[0]).toBe('Edited');
+    await saving;
+    expect(ids(StorageAPI.writeNotesManifest.mock.lastCall[0])).toEqual(['a', 'b', 'c']);
+  });
+
+  it('removes exactly the deleted note', async () => {
+    window.showConfirmDialog = vi.fn().mockResolvedValue(true);
+    vi.spyOn(StorageAPI, 'moveToTrash').mockResolvedValue();
+    vi.spyOn(StorageAPI, '_deleteNoteTier1').mockResolvedValue();
+    const seen = recordChanges('notes', 'manifest');
+
+    await deleteNoteFromCard('notes/b.html');
+
+    expect(ids(seen[0])).toEqual(['a', 'c']);
+    expect(ids(manifest)).toEqual(['a', 'c']);
+    expect(ids(StorageAPI.writeNotesManifest.mock.lastCall[0])).toEqual(['a', 'c']);
+  });
+});

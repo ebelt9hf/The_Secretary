@@ -179,12 +179,8 @@ const TutorialController = {
     const noteTitle = (typeof t === 'function' ? t('tutorial.introBlockTitle') : '') || 'Introduction to Secretary';
 
     let note = (typeof getNoteById === 'function') ? getNoteById(noteId) : null;
-    const curManifest = (typeof manifest !== 'undefined' && Array.isArray(manifest))
-      ? manifest
-      : ((typeof window !== 'undefined' && Array.isArray(window.manifest)) ? window.manifest : null);
-
-    if (!note && curManifest) {
-      note = curManifest.find(m => m && (m.id === noteId || m.path === notePath));
+    if (!note) {
+      note = manifest.find(m => m && (m.id === noteId || m.path === notePath));
     }
 
     if (!note) {
@@ -228,8 +224,8 @@ const TutorialController = {
       }
       if (typeof upsertManifest === 'function') {
         upsertManifest(note);
-      } else if (curManifest) {
-        curManifest.push(note);
+      } else {
+        manifest = [...manifest, note];
       }
       if (typeof saveManifest === 'function') {
         try { await saveManifest({ force: true }); } catch (e) {}

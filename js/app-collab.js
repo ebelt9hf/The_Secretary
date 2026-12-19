@@ -6006,7 +6006,7 @@ ${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
         await StorageAPI.writeNoteContent(notePath, prepNoteHtml);
       }
       if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
-        manifest.unshift(noteEntry);
+        manifest = [noteEntry, ...manifest];
         if (typeof StorageAPI !== 'undefined' && StorageAPI.writeManifest) {
           await StorageAPI.writeManifest(manifest);
         }
