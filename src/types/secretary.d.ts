@@ -134,7 +134,6 @@ export interface LinkNotePickerBridgeOptions {
   excludeNoteIds?: string[];
   placeholder?: string;
   emptyText?: string;
-  notes?: RetroNoteEntry[];
   onSelect?: (note: RetroNoteEntry) => unknown | Promise<unknown>;
 }
 
@@ -357,10 +356,6 @@ export interface RetroTimeAllocation {
 }
 
 export interface RetroRuntimeSnapshot {
-  manifest: RetroNoteEntry[];
-  todosManifest: RetroTodoEntry[];
-  plannerEvents: RetroPlannerEvent[];
-  settings: SecretarySettings | null;
   getTodoQuadrant?: (todo: RetroTodoEntry) => string;
   isDailyReviewDateReviewed?: (dateStr: string) => boolean;
   getCoveringOooEvent?: (dateStr: string) => RetroPlannerEvent | null | undefined;

@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../bridge/useI18n';
+import { useNotes } from '../store/domain/notesStore';
 import {
   closeLinkNotePickerStore,
   openLinkNotePickerStore,
@@ -15,6 +16,7 @@ import { SearchableCombobox } from './ui/SearchableCombobox';
  */
 export function LinkNotePicker(): React.ReactElement | null {
   const state = useLinkNotePickerState();
+  const notes = useNotes();
   const { t } = useI18n();
   const [filterText, setFilterText] = useState('');
   const pickerRef = useRef<HTMLDivElement | null>(null);
@@ -71,25 +73,15 @@ export function LinkNotePicker(): React.ReactElement | null {
     };
   }, [state.isOpen, state.openSeq, state.anchorEl]);
 
-  const filteredNotes = useMemo(() => {
-    if (!state.isOpen) return [];
-    const manifestList: RetroNoteEntry[] = Array.isArray(state.notes)
-      ? state.notes
-      : typeof window !== 'undefined' && Array.isArray(window.manifest)
-        ? window.manifest
-        : [];
-    const excluded = new Set(state.excludeNoteIds);
-    if (state.activeNoteId) excluded.add(state.activeNoteId);
-
-    const query = filterText.trim().toLowerCase();
-    return manifestList
-      .filter((n) => !excluded.has(String(n.id || '').trim()))
-      .filter((n) => !query || (n.title || '').toLowerCase().includes(query))
-      .slice()
-      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  }, [state.isOpen, state.notes, state.excludeNoteIds, state.activeNoteId, filterText]);
-
   if (!state.isOpen) return null;
+
+  // Not memoised on `notes`: an edited note leaves the list the same object.
+  const excluded = new Set([...state.excludeNoteIds, state.activeNoteId].filter(Boolean));
+  const searchText = filterText.trim().toLowerCase();
+  const filteredNotes = notes
+    .filter((n) => !excluded.has(String(n.id || '').trim()))
+    .filter((n) => !searchText || (n.title || '').toLowerCase().includes(searchText))
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
   const placeholderText =
     state.placeholder || t('planner.searchNotePlaceholder', 'Search note...');

@@ -1,3 +1,4 @@
+import '../helpers/load-app-state.js';
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, waitFor, act } from '@testing-library/react';
@@ -192,9 +193,9 @@ describe('Daily Review Combined Checklist & Summaries (app-retro.js + RetroPanel
       vi.useRealTimers();
       vi.restoreAllMocks();
       delete window.__secretaryRetroBridge;
-      delete global.manifest;
-      delete global.todosManifest;
-      delete global.plannerEvents;
+      global.manifest = [];
+      global.todosManifest = [];
+      global.plannerEvents = [];
       delete global.StorageAPI;
       delete global.StashService;
       delete global.openNoteOverlay;

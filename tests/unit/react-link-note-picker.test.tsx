@@ -125,6 +125,36 @@ describe('LinkNotePicker & linkNotePickerStore', () => {
     expect(anchor.getAttribute('data-link-note-anchor')).toBeNull();
   });
 
+  it('follows added, edited and removed notes while open, and keeps what was typed', () => {
+    const { container } = render(<LinkNotePicker />);
+    const titles = () => Array.from(container.querySelectorAll('.todo-link-picker-item-text'), (el) => el.textContent);
+    act(() => window.__secretaryLinkNotePickerBridge!.open(createAnchor()));
+    const filterInput = container.querySelector('#link-note-picker-filter') as HTMLInputElement;
+    fireEvent.change(filterInput, { target: { value: 'alpha' } });
+    expect(titles()).toEqual(['Alpha Kickoff (2026-08-01)']);
+
+    act(() => {
+      window.manifest = [
+        ...window.manifest!,
+        { id: 'n4', path: 'notes/n4.html', title: 'Alpha Review', date: '2026-09-12' },
+      ];
+    });
+    expect(titles()).toEqual(['Alpha Review (2026-09-12)', 'Alpha Kickoff (2026-08-01)']);
+
+    act(() => {
+      window.manifest![3].title = 'Alpha Retro';
+      window.SecretaryState.notes.touch();
+    });
+    expect(titles()).toEqual(['Alpha Retro (2026-09-12)', 'Alpha Kickoff (2026-08-01)']);
+
+    act(() => {
+      window.manifest = window.manifest!.filter((note) => note.id !== 'n1');
+    });
+    expect(titles()).toEqual(['Alpha Retro (2026-09-12)']);
+    expect(container.querySelector('#link-note-picker-filter')).toBe(filterInput);
+    expect(filterInput.value).toBe('alpha');
+  });
+
   it('invokes custom onSelect callback or falls back to insertLinkedNoteWikiLink, then closes', async () => {
     const { container } = render(<LinkNotePicker />);
     const anchor = createAnchor();

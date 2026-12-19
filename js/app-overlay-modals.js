@@ -1571,15 +1571,7 @@ function closeLinkNotePicker() {
 
 function openLinkNotePicker(anchorBtn, options = {}) {
   if (typeof window !== 'undefined' && window.__secretaryLinkNotePickerBridge?.open) {
-    const notesList = Array.isArray(options.notes)
-      ? options.notes
-      : (typeof manifest !== 'undefined' && Array.isArray(manifest))
-        ? manifest
-        : (Array.isArray(window.manifest) ? window.manifest : undefined);
-    window.__secretaryLinkNotePickerBridge.open(anchorBtn, {
-      ...options,
-      notes: notesList,
-    });
+    window.__secretaryLinkNotePickerBridge.open(anchorBtn, options);
   }
 }
 

@@ -148,10 +148,6 @@ window.retroHoursBetween = retroHoursBetween;
 window.scanWeekHighlights = scanWeekHighlights;
 window.getRetroRuntimeSnapshot = function() {
   return {
-    manifest: typeof manifest !== 'undefined' && Array.isArray(manifest) ? manifest : (window.manifest || []),
-    todosManifest: typeof todosManifest !== 'undefined' && Array.isArray(todosManifest) ? todosManifest : (window.todosManifest || []),
-    plannerEvents: typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents) ? plannerEvents : (window.plannerEvents || []),
-    settings: typeof settings !== 'undefined' ? settings : (window.settings || null),
     getTodoQuadrant: typeof getTodoQuadrant === 'function' ? getTodoQuadrant : window.getTodoQuadrant,
     isDailyReviewDateReviewed: typeof isDailyReviewDateReviewed === 'function' ? isDailyReviewDateReviewed : window.isDailyReviewDateReviewed,
     getCoveringOooEvent: typeof getCoveringOooEvent === 'function' ? getCoveringOooEvent : window.getCoveringOooEvent,

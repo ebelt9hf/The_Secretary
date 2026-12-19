@@ -8,6 +8,11 @@ import type {
   RetroTodoEntry,
   RetroWeekBounds,
 } from '../types/secretary';
+import { getNotes, subscribeToNotes } from '../store/domain/notesStore';
+import { getPlannerEvents, subscribeToPlannerEvents } from '../store/domain/plannerDataStore';
+import { getSettings } from '../store/domain/settingsStore';
+import { getTodos, subscribeToTodos } from '../store/domain/todosStore';
+import { useActiveTab } from '../store/navigationStore';
 import {
   navigateRetroWeekStore,
   requestRetroRefresh,
@@ -54,6 +59,9 @@ const QUADRANT_COLORS: Record<string, string> = {
   Q4: '#14b8a6',
 };
 
+/** One action can change several lists in a row, and each recalculation reads the week's notes. */
+const DATA_CHANGE_DELAY_MS = 150;
+
 const ALLOCATION_CATEGORIES: Array<'deep' | 'sync' | 'call' | 'ooo' | 'admin'> = [
   'deep',
   'sync',
@@ -67,12 +75,6 @@ function getRuntimeSnapshot(): RetroRuntimeSnapshot {
     return window.getRetroRuntimeSnapshot();
   }
   return {
-    manifest: typeof window !== 'undefined' && Array.isArray(window.manifest) ? window.manifest : [],
-    todosManifest:
-      typeof window !== 'undefined' && Array.isArray(window.todosManifest) ? window.todosManifest : [],
-    plannerEvents:
-      typeof window !== 'undefined' && Array.isArray(window.plannerEvents) ? window.plannerEvents : [],
-    settings: typeof window !== 'undefined' && window.settings ? window.settings : null,
     getTodoQuadrant: typeof window !== 'undefined' ? window.getTodoQuadrant : undefined,
     isDailyReviewDateReviewed:
       typeof window !== 'undefined' ? window.isDailyReviewDateReviewed : undefined,
@@ -211,9 +213,10 @@ function isSummaryCandidate(n: RetroNoteEntry): boolean {
 export function RetroPanel(): React.ReactElement {
   const { selectedDateMs, refreshTick } = useRetroStore();
   const { lang, t } = useI18n();
+  const isActive = useActiveTab() === 'retro';
   const [view, setView] = useState<RetroComputedView | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [noteEventTick, setNoteEventTick] = useState<number>(0);
+  const [dataTick, setDataTick] = useState<number>(0);
 
   useEffect(() => {
     window.__secretaryRetroBridge = {
@@ -226,7 +229,7 @@ export function RetroPanel(): React.ReactElement {
     };
 
     const onDailyReviewNoteChanged = () => {
-      setNoteEventTick((n) => n + 1);
+      setDataTick((n) => n + 1);
     };
     window.addEventListener('daily-review-note-changed', onDailyReviewNoteChanged);
 
@@ -235,6 +238,24 @@ export function RetroPanel(): React.ReactElement {
       delete window.__secretaryRetroBridge;
     };
   }, []);
+
+  // Opening the tab recalculates anyway, so changes only matter while it is showing.
+  useEffect(() => {
+    if (!isActive) return;
+    let timer: number | undefined;
+    const onDataChanged = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setDataTick((n) => n + 1), DATA_CHANGE_DELAY_MS);
+    };
+    const unsubscribers = [subscribeToNotes, subscribeToTodos, subscribeToPlannerEvents].map(
+      (subscribe) => subscribe(onDataChanged),
+    );
+
+    return () => {
+      window.clearTimeout(timer);
+      unsubscribers.forEach((unsubscribe) => unsubscribe());
+    };
+  }, [isActive]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -254,9 +275,9 @@ export function RetroPanel(): React.ReactElement {
           : computeWeekBoundsFallback(baseDate, t, formatDate);
 
       const { weekMonday, weekSunday } = bounds;
-      const manifestList = Array.isArray(snap.manifest) ? snap.manifest : [];
-      const todosList = Array.isArray(snap.todosManifest) ? snap.todosManifest : [];
-      const eventsList = Array.isArray(snap.plannerEvents) ? snap.plannerEvents : [];
+      const manifestList = getNotes();
+      const todosList = getTodos();
+      const eventsList = getPlannerEvents();
 
       setIsLoading(true);
 
@@ -352,7 +373,7 @@ export function RetroPanel(): React.ReactElement {
       const dayNames = Array.isArray(rawDayNames)
         ? (rawDayNames as string[])
         : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-      const workingDays = snap.settings?.ui?.workingDays || [1, 2, 3, 4, 5];
+      const workingDays = getSettings().ui?.workingDays || [1, 2, 3, 4, 5];
 
       const dailySummariesThisWeek = manifestList.filter((n) => {
         if (!n.date) return false;
@@ -494,7 +515,7 @@ export function RetroPanel(): React.ReactElement {
     return () => {
       isCancelled = true;
     };
-  }, [selectedDateMs, refreshTick, noteEventTick, lang, t]);
+  }, [selectedDateMs, refreshTick, dataTick, lang, t]);
 
   const snap = getRuntimeSnapshot();
   const bounds = view?.bounds;

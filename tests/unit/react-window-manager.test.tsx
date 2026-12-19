@@ -1,3 +1,4 @@
+import '../helpers/load-app-state.js';
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act, render, fireEvent, cleanup, waitFor } from '@testing-library/react';
@@ -29,6 +30,8 @@ import App from '../../src/App';
  */
 
 describe('WindowControls & useWindowManager', () => {
+  const realStateBus = window.StateBus;
+
   beforeEach(() => {
     document.documentElement.className = '';
     document.body.className = '';
@@ -42,7 +45,7 @@ describe('WindowControls & useWindowManager', () => {
     document.body.className = '';
     document.documentElement.style.removeProperty('--win-system-accent');
     delete window.AppBridge;
-    delete window.StateBus;
+    window.StateBus = realStateBus;
     delete window.t;
     delete window.getAppLanguage;
     document.body.innerHTML = '';

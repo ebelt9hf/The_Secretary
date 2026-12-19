@@ -1,3 +1,4 @@
+import '../helpers/load-app-state.js';
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, act, cleanup, waitFor } from '@testing-library/react';
@@ -71,9 +72,10 @@ describe('React Retrospective Panel (src/components/RetroPanel.tsx)', () => {
     resetRetroStore(new Date());
     vi.restoreAllMocks();
     delete window.__secretaryRetroBridge;
-    delete window.manifest;
-    delete window.todosManifest;
-    delete window.plannerEvents;
+    window.manifest = [];
+    window.todosManifest = [];
+    window.plannerEvents = [];
+    window.SecretaryUI.navigation.set('activeTab', 'notes');
     delete window.StorageAPI;
     delete window.StashService;
     delete window.openTodoOverlay;
@@ -150,5 +152,41 @@ describe('React Retrospective Panel (src/components/RetroPanel.tsx)', () => {
         'Freshly edited daily review',
       );
     });
+  });
+
+  it('follows changed todos and events while its tab is showing, and recalculates once for several', async () => {
+    window.SecretaryUI.navigation.set('activeTab', 'retro');
+    window.scanWeekHighlights = vi.fn().mockResolvedValue({ highlights: [], count: 0 });
+    render(<RetroPanel />);
+    await screen.findByText('Pending Refactor');
+    const before = vi.mocked(window.scanWeekHighlights).mock.calls.length;
+
+    act(() => {
+      window.todosManifest = window.todosManifest!.filter((todo) => todo.id !== 'todo-debt-1');
+      window.todosManifest[0].title = 'Renamed Feature';
+      window.SecretaryState.todos.touch();
+      window.plannerEvents![0].endTime = '12:00';
+      window.SecretaryState.planner.touch();
+    });
+
+    await waitFor(() => expect(screen.queryByText('Pending Refactor')).toBeNull());
+    expect(screen.getByText('Renamed Feature')).toBeTruthy();
+    expect(document.getElementById('retro-stack-legend')?.textContent).toContain('3.0h');
+    expect(window.scanWeekHighlights).toHaveBeenCalledTimes(before + 1);
+    delete window.scanWeekHighlights;
+  });
+
+  it('does not recalculate for changes while another tab is showing', async () => {
+    render(<RetroPanel />);
+    await screen.findByText('Pending Refactor');
+    const readNote = vi.mocked(window.StorageAPI!.readNoteContent!);
+    readNote.mockClear();
+
+    act(() => {
+      window.todosManifest = [];
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 250)));
+
+    expect(readNote).not.toHaveBeenCalled();
   });
 });

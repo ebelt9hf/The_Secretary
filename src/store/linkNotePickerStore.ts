@@ -7,7 +7,6 @@ export interface LinkNotePickerOptions {
   excludeNoteIds?: string[];
   placeholder?: string;
   emptyText?: string;
-  notes?: RetroNoteEntry[];
   onSelect?: (note: RetroNoteEntry) => unknown | Promise<unknown>;
 }
 
@@ -21,7 +20,6 @@ export interface LinkNotePickerState {
   excludeNoteIds: string[];
   placeholder?: string;
   emptyText?: string;
-  notes?: RetroNoteEntry[];
   onSelect?: (note: RetroNoteEntry) => unknown | Promise<unknown>;
 }
 
@@ -100,7 +98,6 @@ export function openLinkNotePickerStore(
     excludeNoteIds,
     placeholder: options.placeholder,
     emptyText: options.emptyText,
-    notes: options.notes,
     onSelect: typeof options.onSelect === 'function' ? options.onSelect : undefined,
   };
   emit();
