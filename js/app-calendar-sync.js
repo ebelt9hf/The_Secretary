@@ -616,15 +616,16 @@
       }, intervalMs);
 
       // Perform initial sync after short delay
-      setTimeout(() => {
+      this._initialSyncTimer = setTimeout(() => {
         this.syncAllFeeds();
       }, 3000);
     },
 
     /**
-     * Stops background auto-sync timer.
+     * Stops background auto-sync timers.
      */
     stopAutoSync() {
+      clearTimeout(this._initialSyncTimer);
       if (this._pollTimer) {
         clearInterval(this._pollTimer);
         this._pollTimer = null;
