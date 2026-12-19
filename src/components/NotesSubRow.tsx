@@ -1,7 +1,15 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { useI18n } from '../bridge/useI18n';
 import { openTrashBin } from '../hooks/useSecretaryUI';
 import { initHiddenDisplay } from './ui/imperativeRefs';
+import {
+  setSearchQuery,
+  useSearchCaseSensitive,
+  useSearchInContent,
+  useSearchQuery,
+  useSearchRegex,
+} from '../store/filterStore';
+import { useNotesViewMode } from '../store/navigationStore';
 import {
   refreshFilterBarStore,
   setNotesToolbarState,
@@ -9,51 +17,11 @@ import {
   useNotesToolbarState,
 } from '../store/notesToolbarStore';
 
-interface InitialSubRowDomState {
-  viewMode: 'map' | 'reader';
-  searchQuery: string;
-  searchInContent: boolean;
-  searchCaseSensitive: boolean;
-  searchRegex: boolean;
-  folderName: string;
-}
-
-function readInitialSubRowDomState(): InitialSubRowDomState {
-  if (typeof document === 'undefined') {
-    return {
-      viewMode: 'map',
-      searchQuery: '',
-      searchInContent: true,
-      searchCaseSensitive: false,
-      searchRegex: false,
-      folderName: '',
-    };
-  }
+/** The folder name that was already shown before this toolbar replaced the static markup. */
+function readInitialFolderName(): string {
   const subRow = document.getElementById('topbar-sub-row');
-  if (!subRow || subRow.dataset.reactSlotCleared === 'true') {
-    return {
-      viewMode: 'map',
-      searchQuery: '',
-      searchInContent: true,
-      searchCaseSensitive: false,
-      searchRegex: false,
-      folderName: '',
-    };
-  }
-  const readerActive = document.getElementById('btn-notes-view-reader')?.classList.contains('active');
-  const searchInput = document.getElementById('note-search') as HTMLInputElement | null;
-  const contentOn = document.getElementById('search-content-toggle')?.classList.contains('on');
-  const caseOn = document.getElementById('search-case-toggle')?.classList.contains('on');
-  const regexOn = document.getElementById('search-regex-toggle')?.classList.contains('on');
-  const folderName = document.getElementById('folder-name')?.textContent || '';
-  return {
-    viewMode: readerActive ? 'reader' : 'map',
-    searchQuery: searchInput?.value || '',
-    searchInContent: contentOn !== undefined ? contentOn : true,
-    searchCaseSensitive: Boolean(caseOn),
-    searchRegex: Boolean(regexOn),
-    folderName,
-  };
+  if (!subRow || subRow.dataset.reactSlotCleared === 'true') return '';
+  return document.getElementById('folder-name')?.textContent || '';
 }
 
 /**
@@ -62,50 +30,30 @@ function readInitialSubRowDomState(): InitialSubRowDomState {
  * `app-board.js` and `updateSubRowVisibility()`.
  */
 export function NotesSubRow(): React.ReactElement {
-  const {
-    viewMode,
-    searchQuery,
-    searchInContent,
-    searchCaseSensitive,
-    searchRegex,
-    filterBarOpen,
-  } = useNotesToolbarState();
+  const viewMode = useNotesViewMode();
+  const searchQuery = useSearchQuery();
+  const searchInContent = useSearchInContent();
+  const searchCaseSensitive = useSearchCaseSensitive();
+  const searchRegex = useSearchRegex();
+  const { filterBarOpen } = useNotesToolbarState();
   const { t } = useI18n();
 
-  const initialRef = useRef<InitialSubRowDomState | null>(null);
-  if (initialRef.current === null) {
-    initialRef.current = readInitialSubRowDomState();
+  const initialFolderNameRef = useRef<string | null>(null);
+  if (initialFolderNameRef.current === null) {
+    initialFolderNameRef.current = readInitialFolderName();
   }
-  const syncedInitialRef = useRef(false);
-
-  useLayoutEffect(() => {
-    if (syncedInitialRef.current) return;
-    syncedInitialRef.current = true;
-    const init = initialRef.current;
-    if (init) {
-      setNotesToolbarState({
-        viewMode: init.viewMode,
-        searchQuery: init.searchQuery,
-        searchInContent: init.searchInContent,
-        searchCaseSensitive: init.searchCaseSensitive,
-        searchRegex: init.searchRegex,
-      });
-    }
-  }, []);
 
   const initFolderName = useCallback((el: HTMLSpanElement | null) => {
     if (el && !el.dataset.reactFolderInit) {
       el.dataset.reactFolderInit = '1';
-      if (initialRef.current?.folderName) {
-        el.textContent = initialRef.current.folderName;
+      if (initialFolderNameRef.current) {
+        el.textContent = initialFolderNameRef.current;
       }
     }
   }, []);
 
   useEffect(() => {
     window.__secretaryNotesToolbarBridge = {
-      syncViewMode: (mode: 'map' | 'reader') => setNotesToolbarState({ viewMode: mode }),
-      syncSearchOptions: (opts) => setNotesToolbarState(opts),
       toggleFilterBar: () => toggleNotesFilterBarStore(),
       refreshFilterBar: () => refreshFilterBarStore(),
       hideFilterBar: () => setNotesToolbarState({ filterBarOpen: false }),
@@ -120,10 +68,9 @@ export function NotesSubRow(): React.ReactElement {
   }, []);
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    setNotesToolbarState({ searchQuery: val });
+    setSearchQuery(e.target.value);
     setTimeout(() => {
-      void window.filterNotes?.();
+      void window.renderBoard?.();
     }, 0);
   };
 

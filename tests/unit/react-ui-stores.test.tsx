@@ -1,0 +1,86 @@
+import { act, cleanup, render, renderHook } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TopbarNav } from '../../src/components/TopbarNav';
+import { useActiveFilter } from '../../src/store/filterStore';
+import { useActiveTab, useNotesViewMode } from '../../src/store/navigationStore';
+import { getCurrentNote, useCurrentNote } from '../../src/store/selectionStore';
+import '../helpers/load-app-state.js';
+import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+
+const { navigation, filter, selection } = window.SecretaryUI;
+
+describe('Typed UI stores', () => {
+  beforeAll(() => {
+    loadScriptsIntoGlobal([
+      'js/app-utils.js',
+      'js/translations.js',
+      'js/app-i18n.js',
+      'js/app-notes.js',
+      'js/app-board.js',
+      'js/app-overlay.js',
+      'js/app-init.js',
+    ]);
+  });
+
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    navigation.set('activeTab', 'notes');
+    navigation.set('notesViewMode', 'map');
+    filter.set('activeFilter', null);
+    selection.set('currentNote', null);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('switchTab and the topbar share one activeTab', async () => {
+    window.renderPlanner = vi.fn();
+    render(<TopbarNav />);
+
+    await act(async () => window.switchTab?.('planner'));
+
+    expect(navigation.get('activeTab')).toBe('planner');
+    expect(document.getElementById('tab-planner')?.classList.contains('active')).toBe(true);
+    expect(document.getElementById('tab-notes')?.classList.contains('active')).toBe(false);
+  });
+
+  it('shows the state that was set before React mounted', () => {
+    navigation.set('activeTab', 'team');
+    render(<TopbarNav />);
+    expect(document.getElementById('tab-team')?.classList.contains('active')).toBe(true);
+  });
+
+  it('re-renders only the components that use the changed simple value', () => {
+    const onRender = vi.fn();
+    const { result } = renderHook(() => {
+      onRender();
+      return useActiveTab();
+    });
+    const viewMode = renderHook(() => useNotesViewMode());
+
+    act(() => navigation.set('notesViewMode', 'reader'));
+
+    expect(viewMode.result.current).toBe('reader');
+    expect(result.current).toBe('notes');
+    expect(onRender).toHaveBeenCalledTimes(1);
+  });
+
+  it('follows filters set by the classic board', () => {
+    window.renderBoard = vi.fn();
+    const { result } = renderHook(() => useActiveFilter());
+    act(() => void window.setFilter?.('topic', 'React'));
+    expect(result.current).toEqual({ type: 'topic', value: 'React' });
+    act(() => void window.clearFilter?.());
+    expect(result.current).toBeNull();
+  });
+
+  it('follows the open note', () => {
+    const note = { id: 'n1', path: 'notes/n1.html', title: 'Open note' };
+    const { result } = renderHook(() => useCurrentNote());
+    act(() => selection.set('currentNote', note));
+    expect(result.current).toBe(note);
+    expect(getCurrentNote()).toBe(note);
+  });
+});

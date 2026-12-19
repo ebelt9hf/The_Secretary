@@ -4,6 +4,7 @@ import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
 import { NotesSubRow } from '../../src/components/NotesSubRow';
 import { FilterBar } from '../../src/components/FilterBar';
 import { resetNotesToolbarStore } from '../../src/store/notesToolbarStore';
+import '../helpers/load-app-state.js';
 
 /**
  * Unit Tests: React Notes Sub-Row Toolbar & Filter Bar
@@ -34,7 +35,7 @@ describe('React Notes Sub-Row & Filter Bar (NotesSubRow & FilterBar)', () => {
     };
     window.setNotesViewMode = vi.fn();
     window.scrollToTodayNotes = vi.fn();
-    window.filterNotes = vi.fn();
+    window.renderBoard = vi.fn();
     window.toggleSearchOption = vi.fn();
     window.toggleFilterBar = vi.fn(() => {
       window.__secretaryNotesToolbarBridge?.toggleFilterBar();
@@ -70,7 +71,9 @@ describe('React Notes Sub-Row & Filter Bar (NotesSubRow & FilterBar)', () => {
     delete window.__secretaryNotesToolbarBridge;
     delete window.setNotesViewMode;
     delete window.scrollToTodayNotes;
-    delete window.filterNotes;
+    delete window.renderBoard;
+    window.SecretaryUI.navigation.set('notesViewMode', 'map');
+    window.SecretaryUI.filter.set('searchQuery', '');
     delete window.toggleSearchOption;
     delete window.toggleFilterBar;
     delete window.setFilter;
@@ -107,7 +110,7 @@ describe('React Notes Sub-Row & Filter Bar (NotesSubRow & FilterBar)', () => {
     expect(window.setNotesViewMode).toHaveBeenCalledWith('reader');
 
     act(() => {
-      window.__secretaryNotesToolbarBridge?.syncViewMode('reader');
+      window.SecretaryUI.navigation.set('notesViewMode', 'reader');
     });
     expect(document.getElementById('btn-notes-view-reader')?.classList.contains('active')).toBe(true);
 
@@ -119,6 +122,24 @@ describe('React Notes Sub-Row & Filter Bar (NotesSubRow & FilterBar)', () => {
 
     fireEvent.click(document.getElementById('btn-knowledge-graph')!);
     expect(window.KnowledgeGraphViewer?.openGraphModal).toHaveBeenCalledTimes(1);
+  });
+
+  it('shares the search text with the classic scripts in both directions', () => {
+    vi.useFakeTimers();
+    try {
+      render(<NotesSubRow />);
+      const searchInput = document.getElementById('note-search') as HTMLInputElement;
+
+      fireEvent.change(searchInput, { target: { value: 'roadmap' } });
+      expect(window.SecretaryUI.filter.get('searchQuery')).toBe('roadmap');
+      vi.runAllTimers();
+      expect(window.renderBoard).toHaveBeenCalledTimes(1);
+
+      act(() => window.SecretaryUI.filter.set('searchQuery', ''));
+      expect(searchInput.value).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('toggles FilterBar visibility and fires setFilter and clearFilter on chips', () => {

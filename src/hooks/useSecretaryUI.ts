@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { closeAppModal, openAppModal } from '../store/modalStore';
-import { setActiveTabStore } from '../store/navigationStore';
 import { showToast, showToastAction } from '../store/toastStore';
 
 export interface SecretaryUIActions {
@@ -51,15 +50,11 @@ export function notifyToastAction(
 }
 
 /**
- * Switches primary workspace tab, delegating to `window.switchTab` when mounted and
- * keeping `navigationStore` synchronized.
+ * Switches primary workspace tab. `switchTab` saves the open note, sets the shared `activeTab`
+ * and shows the panel, so nothing else should set the tab.
  */
 export function navigateTab(tab: string): void {
-  if (typeof window !== 'undefined' && typeof window.switchTab === 'function') {
-    void window.switchTab(tab);
-    return;
-  }
-  setActiveTabStore(tab);
+  void window.switchTab?.(tab);
 }
 
 /**

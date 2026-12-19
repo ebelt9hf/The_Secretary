@@ -84,12 +84,6 @@ function updateSubRowVisibility() {
     if (!isNotes) filterChipCt.innerHTML = '';
   }
 
-  // Notes View Mode pills active state
-  ['map', 'reader'].forEach(mode => {
-    const btn = document.getElementById(`btn-notes-view-${mode}`);
-    if (btn) btn.classList.toggle('active', notesViewMode === mode);
-  });
-
   // Legacy Axis pills active state
   ['group', 'major', 'week'].forEach(axis => {
     const pill = document.getElementById(`axis-pill-${axis}`);
@@ -147,9 +141,6 @@ async function switchTab(tab) {
   }
 
   activeTab = tab;
-  if (typeof window !== 'undefined' && window.StateBus && typeof window.StateBus.emit === 'function') {
-    try { window.StateBus.emit('nav:tab', { tab }); } catch (e) { }
-  }
   document.getElementById('tab-notes')?.classList.toggle('active', tab === 'notes');
   document.getElementById('tab-todos-mode')?.classList.toggle('active', tab === 'todos');
   document.getElementById('tab-planner')?.classList.toggle('active', tab === 'planner');

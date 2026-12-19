@@ -290,7 +290,44 @@ export interface DomainValues {
   settings: { settings: SecretarySettings };
 }
 
-export interface DomainRepository<Values> {
+export interface NoteFilter {
+  type: 'group' | 'major' | 'topic' | 'workstream';
+  value: string;
+}
+
+/** The note open in the editor. A new note has no path until its first save. */
+export interface OpenNote extends Omit<RetroNoteEntry, 'path'> {
+  path: string | null;
+  mainHTML?: string;
+  originalHTML?: string | null;
+}
+
+/** The values each repository in `window.SecretaryUI` holds (js/app-state.js). */
+export interface UiValues {
+  navigation: {
+    activeTab: string;
+    boardMode: WorkspaceBoardMode;
+    notesViewMode: 'map' | 'reader';
+    plannerViewMode: PlannerShellState['viewMode'];
+  };
+  filter: {
+    activeFilter: NoteFilter | null;
+    activeGroup: string;
+    searchQuery: string;
+    searchInContent: boolean;
+    searchCaseSensitive: boolean;
+    searchRegex: boolean;
+    showDoneTodos: boolean;
+  };
+  selection: {
+    currentNote: OpenNote | null;
+    selectedPlannerEventId: string | null;
+    notesReaderTarget: { type: string; value: string } | null;
+    expandedLaneVal: string | null;
+  };
+}
+
+export interface StateRepository<Values> {
   get: <K extends keyof Values>(key: K) => Values[K];
   set: <K extends keyof Values>(key: K, value: Values[K]) => void;
   subscribe: (listener: () => void) => () => void;
@@ -340,10 +377,6 @@ export interface RetroBridgeApi {
   navigateRetroWeek: (offset: number) => void;
 }
 
-export interface TopbarBridgeApi {
-  setActiveTab: (tab: string) => void;
-}
-
 export interface FocusPipBridgeApi {
   renderFocusPipHud: (taskLabel?: string) => void;
   toggleFocusPipTimer: () => void;
@@ -362,12 +395,6 @@ export interface FilterBarSnapshot {
 }
 
 export interface NotesToolbarBridgeApi {
-  syncViewMode: (mode: 'map' | 'reader') => void;
-  syncSearchOptions: (opts: {
-    searchInContent?: boolean;
-    searchCaseSensitive?: boolean;
-    searchRegex?: boolean;
-  }) => void;
   toggleFilterBar: () => void;
   refreshFilterBar: () => void;
   hideFilterBar: () => void;
@@ -2944,7 +2971,8 @@ export interface InlineCorrectionMenuBridgeApi {
 declare global {
   interface Window {
     StateBus?: StateBusApi;
-    SecretaryState: { [D in keyof DomainValues]: DomainRepository<DomainValues[D]> };
+    SecretaryState: { [D in keyof DomainValues]: StateRepository<DomainValues[D]> };
+    SecretaryUI: { [S in keyof UiValues]: StateRepository<UiValues[S]> };
     t?: (key: string, vars?: Record<string, string | number> | string) => string;
     word?: (nounKey: string, count: number) => string;
     getAppLanguage?: () => string;
@@ -3085,7 +3113,6 @@ declare global {
     updateCloudSyncStatusUI?: () => void;
     setNotesViewMode?: (mode: 'map' | 'reader') => void;
     scrollToTodayNotes?: () => void;
-    filterNotes?: () => Promise<void> | void;
     toggleSearchOption?: (opt: 'content' | 'case' | 'regex') => void;
     toggleFilterBar?: () => void;
     setFilter?: (type: string, value: string) => Promise<void> | void;
@@ -3555,7 +3582,6 @@ declare global {
     __secretaryKnowledgeGraphBridge?: KnowledgeGraphBridgeApi;
     __secretaryTrashBinBridge?: TrashBinBridgeApi;
     __secretaryRetroBridge?: RetroBridgeApi;
-    __secretaryTopbarBridge?: TopbarBridgeApi;
     __secretaryFocusPipBridge?: FocusPipBridgeApi;
     __secretaryNotesToolbarBridge?: NotesToolbarBridgeApi;
     __secretaryAppChromeBridge?: AppChromeBridgeApi;

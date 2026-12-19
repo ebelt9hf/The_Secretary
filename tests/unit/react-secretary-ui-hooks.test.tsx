@@ -9,7 +9,6 @@ import {
   resetModalStore,
   useOpenModalIds,
 } from '../../src/store/modalStore';
-import { resetNavigationStore } from '../../src/store/navigationStore';
 import { resetToastStore } from '../../src/store/toastStore';
 import { notifyToast, useSecretaryUI } from '../../src/hooks/useSecretaryUI';
 
@@ -58,7 +57,6 @@ describe('Secretary UI Stores & useSecretaryUI Hook', () => {
     document.body.innerHTML = '<div id="toast-root"></div>';
     resetModalStore();
     resetToastStore();
-    resetNavigationStore();
   });
 
   afterEach(() => {
@@ -66,7 +64,6 @@ describe('Secretary UI Stores & useSecretaryUI Hook', () => {
     vi.restoreAllMocks();
     resetModalStore();
     resetToastStore();
-    resetNavigationStore();
     delete window.openModal;
     delete window.closeModal;
     delete window.toast;

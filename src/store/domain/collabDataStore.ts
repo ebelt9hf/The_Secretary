@@ -1,8 +1,8 @@
 // Colleagues and decisions. `src/store/collabStore.ts` holds the team panel's view state.
 import type { ColleaguesDb, DecisionEntry, LoadState } from '../../types/secretary';
-import { createDomainStore } from './createDomainStore';
+import { createRepositoryStore } from '../createRepositoryStore';
 
-const store = createDomainStore('collab');
+const store = createRepositoryStore(() => window.SecretaryState.collab);
 
 export const touchCollabData = store.touch;
 export const subscribeToCollabData = store.subscribe;

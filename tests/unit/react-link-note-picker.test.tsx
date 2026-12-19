@@ -4,6 +4,7 @@ import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { LinkNotePicker } from '../../src/components/LinkNotePicker';
 import { resetLinkNotePickerStore } from '../../src/store/linkNotePickerStore';
 import type { RetroNoteEntry } from '../../src/types/secretary';
+import '../helpers/load-app-state.js';
 
 /**
  * 4-Point Audit:
@@ -65,8 +66,8 @@ describe('LinkNotePicker & linkNotePickerStore', () => {
     resetLinkNotePickerStore();
     vi.useRealTimers();
     vi.restoreAllMocks();
-    delete window.manifest;
-    delete window.currentNote;
+    window.manifest = [];
+    window.SecretaryUI.selection.set('currentNote', null);
     delete window.insertLinkedNoteWikiLink;
     delete window.t;
     document.body.innerHTML = '';
@@ -85,7 +86,7 @@ describe('LinkNotePicker & linkNotePickerStore', () => {
   it('toggles open/closed on same anchor, excludes active/excluded IDs, sorts newest first, and filters live', () => {
     const { container } = render(<LinkNotePicker />);
     const anchor = createAnchor();
-    window.currentNote = { id: 'n1' };
+    window.SecretaryUI.selection.set('currentNote', { id: 'n1', path: 'notes/n1.html' });
 
     act(() => {
       window.__secretaryLinkNotePickerBridge!.open(anchor, {

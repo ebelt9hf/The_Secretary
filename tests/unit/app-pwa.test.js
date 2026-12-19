@@ -7,6 +7,7 @@ import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { ConnectScreen } from '../../src/components/ConnectScreen';
 import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
 import { TopbarNav } from '../../src/components/TopbarNav';
+import '../helpers/load-app-state.js';
 
 describe('Progressive Web App (PWA) Implementation (tests/unit/app-pwa.test.js)', () => {
   beforeAll(() => {

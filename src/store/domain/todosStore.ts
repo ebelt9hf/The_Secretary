@@ -1,7 +1,7 @@
 import type { LoadState, RetroTodoEntry } from '../../types/secretary';
-import { createDomainStore } from './createDomainStore';
+import { createRepositoryStore } from '../createRepositoryStore';
 
-const store = createDomainStore('todos');
+const store = createRepositoryStore(() => window.SecretaryState.todos);
 
 export const getTodos = (): RetroTodoEntry[] => store.get('todosManifest');
 export const setTodos = (todos: RetroTodoEntry[]): void => store.set('todosManifest', todos);

@@ -1,21 +1,11 @@
 import { useSyncExternalStore } from 'react';
 
 export interface NotesToolbarStoreState {
-  viewMode: 'map' | 'reader';
-  searchQuery: string;
-  searchInContent: boolean;
-  searchCaseSensitive: boolean;
-  searchRegex: boolean;
   filterBarOpen: boolean;
   filterRefreshTick: number;
 }
 
 const INITIAL_STATE: NotesToolbarStoreState = {
-  viewMode: 'map',
-  searchQuery: '',
-  searchInContent: true,
-  searchCaseSensitive: false,
-  searchRegex: false,
   filterBarOpen: false,
   filterRefreshTick: 0,
 };

@@ -1,7 +1,7 @@
 import type { RetroNoteEntry } from '../../types/secretary';
-import { createDomainStore } from './createDomainStore';
+import { createRepositoryStore } from '../createRepositoryStore';
 
-const store = createDomainStore('notes');
+const store = createRepositoryStore(() => window.SecretaryState.notes);
 
 export const getNotes = (): RetroNoteEntry[] => store.get('manifest');
 export const setNotes = (notes: RetroNoteEntry[]): void => store.set('manifest', notes);

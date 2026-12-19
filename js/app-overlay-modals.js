@@ -1571,9 +1571,6 @@ function closeLinkNotePicker() {
 
 function openLinkNotePicker(anchorBtn, options = {}) {
   if (typeof window !== 'undefined' && window.__secretaryLinkNotePickerBridge?.open) {
-    const activeNoteId = String(
-      options.activeNoteId || (typeof currentNote !== 'undefined' ? currentNote?.id : '') || '',
-    ).trim();
     const notesList = Array.isArray(options.notes)
       ? options.notes
       : (typeof manifest !== 'undefined' && Array.isArray(manifest))
@@ -1581,7 +1578,6 @@ function openLinkNotePicker(anchorBtn, options = {}) {
         : (Array.isArray(window.manifest) ? window.manifest : undefined);
     window.__secretaryLinkNotePickerBridge.open(anchorBtn, {
       ...options,
-      activeNoteId,
       notes: notesList,
     });
   }

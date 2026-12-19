@@ -8,6 +8,7 @@ import { CloudSyncModals } from '../../src/components/modals/CloudSyncModals';
 import { AccountModals } from '../../src/components/modals/AccountModals';
 import { ConnectScreen } from '../../src/components/ConnectScreen';
 import { TopbarNav } from '../../src/components/TopbarNav';
+import '../helpers/load-app-state.js';
 
 describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-and-security-notice.test.js)', () => {
   beforeEach(() => {

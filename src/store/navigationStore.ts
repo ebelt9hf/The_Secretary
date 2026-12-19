@@ -1,41 +1,10 @@
-import { useSyncExternalStore } from 'react';
+// Which screen and view mode is showing. Change these with the classic functions that also
+// show the panel and redraw it (`switchTab`, `setNotesViewMode`, `setPlannerViewMode`).
+import { createRepositoryStore } from './createRepositoryStore';
 
-let activeTab = 'notes';
-const listeners = new Set<() => void>();
+const { useValue } = createRepositoryStore(() => window.SecretaryUI.navigation);
 
-function emit(): void {
-  for (const listener of listeners) {
-    listener();
-  }
-}
-
-export function setActiveTabStore(tab: string): void {
-  const next = String(tab || 'notes');
-  if (next === activeTab) return;
-  activeTab = next;
-  emit();
-}
-
-export function getActiveTabStore(): string {
-  return activeTab;
-}
-
-export function resetNavigationStore(initialTab = 'notes'): void {
-  activeTab = initialTab;
-  emit();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function getSnapshot(): string {
-  return activeTab;
-}
-
-export function useActiveTab(): string {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
+export const useActiveTab = () => useValue('activeTab');
+export const useBoardMode = () => useValue('boardMode');
+export const useNotesViewMode = () => useValue('notesViewMode');
+export const usePlannerViewMode = () => useValue('plannerViewMode');

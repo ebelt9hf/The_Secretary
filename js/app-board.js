@@ -578,47 +578,11 @@ function initLaneHScroll() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-async function filterNotes() {
-  searchQuery = document.getElementById('note-search')?.value || '';
-  await renderBoard();
-}
-
 function toggleSearchOption(opt) {
-  if (opt === 'content') {
-    searchInContent = !searchInContent;
-    document.getElementById('search-content-toggle')?.classList.toggle('on', searchInContent);
-  } else if (opt === 'case') {
-    searchCaseSensitive = !searchCaseSensitive;
-    document.getElementById('search-case-toggle')?.classList.toggle('on', searchCaseSensitive);
-  } else if (opt === 'regex') {
-    searchRegex = !searchRegex;
-    document.getElementById('search-regex-toggle')?.classList.toggle('on', searchRegex);
-  }
-  if (typeof window !== 'undefined' && window.__secretaryNotesToolbarBridge && typeof window.__secretaryNotesToolbarBridge.syncSearchOptions === 'function') {
-    window.__secretaryNotesToolbarBridge.syncSearchOptions({
-      searchInContent: !!searchInContent,
-      searchCaseSensitive: !!searchCaseSensitive,
-      searchRegex: !!searchRegex,
-    });
-  }
-  filterNotes();
-}
-
-function updateSearchControlsUI() {
-  if (typeof window !== 'undefined' && window.__secretaryNotesToolbarBridge && typeof window.__secretaryNotesToolbarBridge.syncSearchOptions === 'function') {
-    window.__secretaryNotesToolbarBridge.syncSearchOptions({
-      searchInContent: !!searchInContent,
-      searchCaseSensitive: !!searchCaseSensitive,
-      searchRegex: !!searchRegex,
-    });
-    return;
-  }
-  const c = document.getElementById('search-content-toggle');
-  const cs = document.getElementById('search-case-toggle');
-  const rx = document.getElementById('search-regex-toggle');
-  if (c) c.classList.toggle('on', !!searchInContent);
-  if (cs) cs.classList.toggle('on', !!searchCaseSensitive);
-  if (rx) rx.classList.toggle('on', !!searchRegex);
+  if (opt === 'content') searchInContent = !searchInContent;
+  else if (opt === 'case') searchCaseSensitive = !searchCaseSensitive;
+  else if (opt === 'regex') searchRegex = !searchRegex;
+  renderBoard();
 }
 
 function setFilter(type, value) {
@@ -2240,9 +2204,6 @@ function setNotesViewMode(mode) {
   if (!['map', 'reader'].includes(mode)) return;
   notesViewMode = mode;
   try { localStorage.setItem('secretaryNotesViewMode', mode); } catch(e) {}
-  if (typeof window !== 'undefined' && window.__secretaryNotesToolbarBridge && typeof window.__secretaryNotesToolbarBridge.syncViewMode === 'function') {
-    window.__secretaryNotesToolbarBridge.syncViewMode(mode);
-  }
   if (typeof updateSubRowVisibility === 'function') updateSubRowVisibility();
   renderBoard();
 }
@@ -3723,7 +3684,6 @@ if (typeof window !== 'undefined') {
   window.getNotesScrollTimelineInfo = getNotesScrollTimelineInfo;
   window.scrollToTodayNotes = scrollToTodayNotes;
   window.setNotesViewMode = setNotesViewMode;
-  window.filterNotes = filterNotes;
   window.toggleSearchOption = toggleSearchOption;
   window.toggleFilterBar = toggleFilterBar;
   window.setFilter = setFilter;

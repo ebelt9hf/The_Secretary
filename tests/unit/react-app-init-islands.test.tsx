@@ -9,6 +9,7 @@ import { PrefsScheduleSection } from '../../src/components/prefs/PrefsScheduleSe
 import { PrefsSystemSection } from '../../src/components/prefs/PrefsSystemSection';
 import { resetAppChromeStore } from '../../src/store/appChromeStore';
 import { resetPrefsStore } from '../../src/store/prefsStore';
+import '../helpers/load-app-state.js';
 
 /**
  * Unit Tests: Step 1.7 Declarative React Islands (`AppVersionBanner`, `PrefsAISection`,
@@ -55,7 +56,6 @@ describe('Step 1.7 React Islands (Version Banner, AI Cards, Calendar Guides, Clo
     resetAppChromeStore();
     resetPrefsStore();
     delete window.__secretaryAppChromeBridge;
-    delete window.__secretaryTopbarBridge;
     delete window.__secretaryPrefsAiBridge;
     delete window.__secretaryPrefsScheduleBridge;
     delete window.selectPrefsAiProvider;

@@ -4,6 +4,7 @@ import React from 'react';
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { App } from '../../src/App';
+import '../helpers/load-app-state.js';
 
 describe('Modal DOM Hierarchy & Tag Parity (tests/unit/app-modal-dom-hierarchy.test.js)', () => {
   afterEach(() => {

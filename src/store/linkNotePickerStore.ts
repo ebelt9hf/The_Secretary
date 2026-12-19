@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { RetroNoteEntry } from '../types/secretary';
+import { getCurrentNote } from './selectionStore';
 
 export interface LinkNotePickerOptions {
   activeNoteId?: string;
@@ -84,11 +85,7 @@ export function openLinkNotePickerStore(
   const pickerWidth = 360;
   const left = Math.max(10, Math.min(window.innerWidth - pickerWidth - 10, rect.left - 100));
 
-  const fallbackCurrentId =
-    typeof window !== 'undefined'
-      ? (window.currentNote as { id?: string } | undefined)?.id
-      : undefined;
-  const activeNoteId = String(options.activeNoteId || fallbackCurrentId || '').trim();
+  const activeNoteId = String(options.activeNoteId || getCurrentNote()?.id || '').trim();
   const excludeNoteIds = (Array.isArray(options.excludeNoteIds) ? options.excludeNoteIds : [])
     .map((v) => String(v || '').trim())
     .filter(Boolean);

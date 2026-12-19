@@ -1,7 +1,7 @@
 import type { SecretarySettings } from '../../types/secretary';
-import { createDomainStore } from './createDomainStore';
+import { createRepositoryStore } from '../createRepositoryStore';
 
-const store = createDomainStore('settings');
+const store = createRepositoryStore(() => window.SecretaryState.settings);
 
 export const getSettings = (): SecretarySettings => store.get('settings');
 export const setSettings = (settings: SecretarySettings): void => store.set('settings', settings);

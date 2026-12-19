@@ -1,42 +1,25 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { useI18n } from '../bridge/useI18n';
 import { navigateTab } from '../hooks/useSecretaryUI';
 import { RetroHoverCard } from './RetroHoverCard';
-import {
-  setActiveTabStore,
-  useActiveTab,
-} from '../store/navigationStore';
+import { useActiveTab } from '../store/navigationStore';
 import { useCloudSyncUiState } from '../store/appChromeStore';
 import { buildCloudSyncVisual } from './cloudSyncDisplay';
 
-const ID_TO_TAB: Record<string, string> = {
-  'tab-planner': 'planner',
-  'tab-todos-mode': 'todos',
-  'tab-retro': 'retro',
-  'tab-notes': 'notes',
-  'tab-decisions': 'decisions',
-  'tab-team': 'team',
-  'btn-prefs-icon': 'prefs',
-};
-
 function readInitialDomState(): {
-  initialTab: string | null;
   installDisplay: string;
   dailyReviewDisplay: string;
 } {
   if (typeof document === 'undefined') {
-    return { initialTab: null, installDisplay: 'none', dailyReviewDisplay: 'none' };
+    return { installDisplay: 'none', dailyReviewDisplay: 'none' };
   }
   const row = document.getElementById('topbar-main-row');
   if (!row || row.dataset.reactSlotCleared === 'true') {
-    return { initialTab: null, installDisplay: 'none', dailyReviewDisplay: 'none' };
+    return { installDisplay: 'none', dailyReviewDisplay: 'none' };
   }
-  const activeEl = row.querySelector('.tab-btn.active, #btn-prefs-icon.active');
-  const initialTab = activeEl?.id && ID_TO_TAB[activeEl.id] ? ID_TO_TAB[activeEl.id] : null;
   const installEl = document.getElementById('btn-install-app');
   const dailyEl = document.getElementById('tab-daily-review-btn');
   return {
-    initialTab,
     installDisplay: installEl ? installEl.style.display || 'none' : 'none',
     dailyReviewDisplay: dailyEl ? dailyEl.style.display || 'none' : 'none',
   };
@@ -44,8 +27,7 @@ function readInitialDomState(): {
 
 /**
  * React Primary Topbar Navigation Shell portaled into #topbar-main-row.
- * Registers `window.__secretaryTopbarBridge` and subscribes to `StateBus` `'nav:tab'`
- * and `'i18n:change'` so active states and localized labels update declaratively.
+ * The shared `activeTab` and `StateBus` `'i18n:change'` drive the active states and labels.
  */
 export function TopbarNav(): React.ReactElement {
   const activeTab = useActiveTab();
@@ -59,16 +41,6 @@ export function TopbarNav(): React.ReactElement {
   }
 
   const aiBtnRef = useRef<HTMLButtonElement | null>(null);
-  const tabInitRef = useRef(false);
-
-  useLayoutEffect(() => {
-    if (tabInitRef.current) return;
-    tabInitRef.current = true;
-    const initial = initialSnapshotRef.current;
-    if (initial?.initialTab) {
-      setActiveTabStore(initial.initialTab);
-    }
-  }, []);
 
   const initInstallBtn = useCallback((el: HTMLButtonElement | null) => {
     if (el && !el.dataset.reactDisplayInit) {
@@ -95,25 +67,8 @@ export function TopbarNav(): React.ReactElement {
   }, []);
 
   useEffect(() => {
-    window.__secretaryTopbarBridge = {
-      setActiveTab: setActiveTabStore,
-    };
-
-    const unsubscribe =
-      window.StateBus?.on?.('nav:tab', (payload) => {
-        const nextTab = (payload as { tab?: string } | undefined)?.tab;
-        if (nextTab) {
-          setActiveTabStore(nextTab);
-        }
-      }) || (() => {});
-
     window.updateCloudSyncStatusUI?.();
     window.updateRetroFlashAndHoverState?.();
-
-    return () => {
-      unsubscribe();
-      delete window.__secretaryTopbarBridge;
-    };
   }, []);
 
   useEffect(() => {

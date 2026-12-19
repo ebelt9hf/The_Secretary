@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { NotesSubRow } from '../../src/components/NotesSubRow';
 import { FilterBar } from '../../src/components/FilterBar';
 import { resetNotesToolbarStore } from '../../src/store/notesToolbarStore';
+import './load-app-state.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

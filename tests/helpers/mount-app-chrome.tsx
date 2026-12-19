@@ -7,6 +7,7 @@ import { TopbarNav } from '../../src/components/TopbarNav';
 import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
 import { resetAppChromeStore } from '../../src/store/appChromeStore';
 import { resetPrefsStore } from '../../src/store/prefsStore';
+import './load-app-state.js';
 
 export function mountConnectScreenChromeForTest(): () => void {
   resetAppChromeStore();
@@ -67,7 +68,6 @@ export function mountCloudSyncChromeForTest(): () => void {
     resetAppChromeStore();
     resetPrefsStore();
     delete window.__secretaryAppChromeBridge;
-    delete window.__secretaryTopbarBridge;
     delete window.__secretaryPrefsBridge;
     delete window.__secretaryPrefsAiBridge;
     delete window.__secretaryPrefsScheduleBridge;
