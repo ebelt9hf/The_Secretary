@@ -603,6 +603,7 @@ function PointItem({
             <input
               type="text"
               className="ws-point-inline-edit"
+              name="ws-point-inline-edit"
               defaultValue={text}
               title={editTitle}
               autoFocus
