@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vite
 import { act } from 'react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountTeamPanelForTest } from '../helpers/mount-collab-overlays.tsx';
+import { mountWorkstreamOverviewForTest } from '../helpers/mount-workstream-views.tsx';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -526,9 +527,6 @@ describe('Workstream Scope Loading & NativeFS Error Prevention', () => {
 
   describe('Workstream Sentence Scope UI rendering', () => {
     it('populates oneSentenceSummary when summary is empty', async () => {
-      const parent = document.createElement('div');
-      document.body.appendChild(parent);
-
       const mem = {
         topicName: 'Test Topic',
         summary: '',
@@ -539,13 +537,11 @@ describe('Workstream Scope Loading & NativeFS Error Prevention', () => {
         scratchpad: ''
       };
 
-      await renderWorkstreamOverviewTab('Test Topic', parent, mem);
+      const parent = mountWorkstreamOverviewForTest(_buildWorkstreamOverviewState('Test Topic', mem));
 
       const summaryEl = parent.querySelector('#ws-dossier-summary');
       expect(summaryEl).not.toBeNull();
       expect(summaryEl.innerHTML).toBe('Primary 1-sentence workstream scope fallback');
-
-      parent.remove();
     });
   });
 });

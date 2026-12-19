@@ -854,6 +854,49 @@ export interface WorkstreamHeaderState {
   onDelete: () => void;
 }
 
+export type WorkstreamPointKind = 'fact' | 'milestone' | 'thread';
+export type WorkstreamTagType = 'group' | 'major' | 'topic';
+
+export interface WorkstreamTagGroupItem {
+  group: string;
+  major: string;
+  topic: string;
+  isActiveMatch: boolean;
+  relation: { text: string; summary: string } | null;
+}
+
+export interface WorkstreamSynthesisProgress {
+  status: 'running' | 'completed' | string;
+  label?: string;
+  percent?: number;
+  logs?: string[];
+}
+
+export interface WorkstreamOverviewState {
+  topicName: string;
+  /** Stored scope text: HTML, Markdown or a plain sentence. */
+  summary: string;
+  /** Stored agent memory: HTML or Markdown. */
+  scratchpad: string;
+  keyFacts: string[];
+  milestones: string[];
+  openThreads: string[];
+  tagGroups: WorkstreamTagGroupItem[];
+  matchesEverything: boolean;
+  looseTags: Array<{ type: WorkstreamTagType; tag: string }>;
+  synthesis: WorkstreamSynthesisProgress | null;
+  onSaveSummary: (html: string, plainText: string) => Promise<void> | void;
+  onEditScratchpad: () => void;
+  onAddPoint: (kind: WorkstreamPointKind, text: string) => Promise<void> | void;
+  onEditPoint: (kind: WorkstreamPointKind, index: number, text: string) => Promise<void> | void;
+  onRemovePoint: (kind: WorkstreamPointKind, index: number) => Promise<void> | void;
+  /** Opens the selection group at `index`, or a new one with -1. */
+  onOpenTagGroup: (index: number) => void;
+  onRemoveTagGroup: (index: number) => Promise<void> | void;
+  onRemoveTag: (type: WorkstreamTagType, tag: string) => Promise<void> | void;
+  onSynthesisCompleted: () => void;
+}
+
 export interface CollabRegisterViewState {
   allMajors: CollabRegisterTabItem[];
   selectedProject: string;
@@ -898,7 +941,8 @@ export interface CollabRegisterViewState {
   onDeleteDecision: (rawDecision: unknown) => void;
   onPersistKanbanStatus: (rawDecision: unknown, decIdOrText: string, newStatus: string) => void;
   loadWorkstreamHeader: () => WorkstreamHeaderState | null | Promise<WorkstreamHeaderState>;
-  mountAsyncSubTab: (tabKey: 'overview' | 'meetings' | 'chat', slotEl: HTMLElement) => void;
+  loadWorkstreamOverview: () => WorkstreamOverviewState | null | Promise<WorkstreamOverviewState>;
+  mountAsyncSubTab: (tabKey: 'meetings' | 'chat', slotEl: HTMLElement) => void;
 }
 
 export interface CollabBridgeApi {
@@ -3314,6 +3358,7 @@ declare global {
     updateLandingVersionBanner?: () => void;
     isLocalFolderOptionAvailable?: () => boolean;
     isSafariBrowser?: () => boolean;
+    attachRichTextShortcutsAndToolbar?: (editorEl: HTMLElement) => void;
     renderBrowserCompatibilityOptions?: () => void;
     insertLinkedNoteWikiLink?: (note: RetroNoteEntry) => void;
     acceptInlineUncertainty?: (target: unknown) => void;

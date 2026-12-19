@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { sanitizeHtml } from '../../services/richText';
 import type {
   CollabRegisterDecisionViewMode,
   CollabRegisterSubTab,
@@ -33,22 +34,13 @@ import {
   DecisionTimelineView,
 } from './CollabDecisionViews';
 import { WorkstreamHeader } from './WorkstreamHeader';
+import { WorkstreamOverview } from './WorkstreamOverview';
 
 export interface CollabRegisterViewProps {
   state: CollabRegisterViewState;
 }
 
 const REGISTRY_OTHER_KEY = '__other__';
-
-function sanitizeHtml(raw: string): string {
-  if (!raw) return '';
-  const purify = (window as unknown as { DOMPurify?: { sanitize?: (s: string) => string } })
-    .DOMPurify;
-  if (purify && typeof purify.sanitize === 'function') {
-    return purify.sanitize(raw);
-  }
-  return raw;
-}
 
 /**
  * React implementation of the Workstreams & Decisions Registry workspace
@@ -138,9 +130,7 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
 
   useEffect(() => {
     if (state.isWorkstreamLoading) return;
-    if (activeSubTab !== 'overview' && activeSubTab !== 'meetings' && activeSubTab !== 'chat') {
-      return;
-    }
+    if (activeSubTab !== 'meetings' && activeSubTab !== 'chat') return;
     const slot = asyncSubTabSlotRef.current;
     if (!slot) return;
     slot.innerHTML = '';
@@ -1047,9 +1037,9 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                     ))
                   )}
                 </div>
-              ) : activeSubTab === 'overview' ||
-                activeSubTab === 'meetings' ||
-                activeSubTab === 'chat' ? (
+              ) : activeSubTab === 'overview' ? (
+                <WorkstreamOverview key={state.selectedProject} load={state.loadWorkstreamOverview} />
+              ) : activeSubTab === 'meetings' || activeSubTab === 'chat' ? (
                 <div ref={asyncSubTabSlotRef} className="workstream-async-subtab-slot" />
               ) : (
                 <>

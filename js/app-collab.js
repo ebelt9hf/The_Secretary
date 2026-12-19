@@ -4795,694 +4795,131 @@ function _buildWorkstreamHeaderState(topicName, memory) {
   };
 }
 
-async function renderWorkstreamOverviewTab(topicName, parentContainer, existingMemory = null) {
-  if (!topicName || topicName === REGISTRY_ALL_PROJECTS_KEY || topicName === REGISTRY_OTHER_PROJECTS_KEY) return;
+function _refreshRegisterView() {
+  const host = document.querySelector('.collab-team-layout');
+  if (host) renderRegisterView(host);
+}
 
-  const validExisting = isFullTopicMemory(existingMemory) ? existingMemory : null;
-  const memory = validExisting ||
-    (typeof getMajorTopicMemorySync === 'function' ? getMajorTopicMemorySync(topicName) : null) ||
-    (typeof getMajorTopicMemory === 'function' ? (await getMajorTopicMemory(topicName, { skipAutoArchive: true })) : null) || {
-      topicName,
-      summary: '',
-      keyFacts: [],
-      activeMilestones: [],
-      decisions: [],
-      openThreads: [],
-      participants: [],
-      associatedNotes: [],
-      scratchpad: '',
-      status: 'active',
-      pinned: false,
-      mappedTags: { major_topic_tags: [topicName], topic_tags: [], group_tags: [], tagGroups: [] }
-    };
-
-  const overviewView = document.createElement('div');
-  overviewView.className = 'workstream-overview-tab';
-  overviewView.style.cssText = 'display:flex; flex-direction:column; gap:10px; width:100%;';
-
-  const keyFactsList = Array.isArray(memory.keyFacts) ? memory.keyFacts : [];
-  const milestonesList = Array.isArray(memory.activeMilestones) ? memory.activeMilestones : [];
-  const openThreadsList = Array.isArray(memory.openThreads) ? memory.openThreads : (Array.isArray(memory.open_threads) ? memory.open_threads : []);
-  const scratchpadText = (memory.scratchpad || '').trim();
-
-  let scratchpadHtml = '';
-  if (scratchpadText) {
-    if (scratchpadText.includes('<') && (scratchpadText.includes('</') || scratchpadText.includes('/>') || scratchpadText.startsWith('<'))) {
-      scratchpadHtml = scratchpadText;
-    } else if (typeof marked !== 'undefined' && typeof marked.parse === 'function') {
-      scratchpadHtml = marked.parse(scratchpadText);
-    } else {
-      scratchpadHtml = escH(scratchpadText).replace(/\n/g, '<br>');
-    }
+const WORKSTREAM_POINT_KINDS = {
+  fact: {
+    read: memory => memory.keyFacts,
+    write: list => ({ keyFacts: list }),
+    addedToast: 'workstream.mainPointAddedToast',
+    updatedToast: 'workstream.pointUpdatedToast',
+    removedToast: 'workstream.mainPointRemovedToast'
+  },
+  milestone: {
+    read: memory => memory.activeMilestones,
+    write: list => ({ activeMilestones: list }),
+    addedToast: 'workstream.milestoneAddedToast',
+    updatedToast: 'workstream.pointUpdatedToast',
+    removedToast: 'workstream.milestoneRemovedToast'
+  },
+  thread: {
+    read: memory => (Array.isArray(memory.openThreads) ? memory.openThreads : memory.open_threads),
+    write: list => ({ openThreads: list, open_threads: list }),
+    addedToast: 'workstream.openTopicAddedToast',
+    updatedToast: 'workstream.questionUpdatedToast',
+    removedToast: 'workstream.openTopicRemovedToast'
   }
+};
 
+function _readWorkstreamPoints(memory, kind) {
+  const list = WORKSTREAM_POINT_KINDS[kind].read(memory);
+  return Array.isArray(list) ? list : [];
+}
+
+function _workstreamPointText(point) {
+  return typeof point === 'string' ? point : (point?.title || point?.text || JSON.stringify(point));
+}
+
+function _buildWorkstreamTagGroupItem(tagGroup, topicName) {
+  const relation = detectTagGroupHierarchy(tagGroup, topicName)[0];
+  const prefix = { part_of: '↳', contains: '↱' }[relation?.type] || '≈';
+  const note = typeof currentNote !== 'undefined' ? currentNote : null;
+  return {
+    group: tagGroup.group || '',
+    major: tagGroup.major || '',
+    topic: tagGroup.topic || '',
+    isActiveMatch: Boolean(
+      note && (tagGroup.group || tagGroup.major || tagGroup.topic) &&
+      typeof matchTagsToSelectionGroup === 'function' && matchTagsToSelectionGroup(note, tagGroup)
+    ),
+    relation: relation
+      ? { text: `${prefix} ${relation.workstream}: ${formatTagGroupSummary(relation.otherRule)}`, summary: relation.summary }
+      : null
+  };
+}
+
+function _buildWorkstreamOverviewState(topicName, memory) {
   const mapped = memory.mappedTags || {};
   const tagGroups = Array.isArray(mapped.tagGroups) ? mapped.tagGroups : [];
-  const groupTags = (mapped.group_tags || []).filter(Boolean);
-  const majorTags = (mapped.major_topic_tags || []).filter(Boolean);
-  const topicTags = (mapped.topic_tags || []).filter(Boolean);
+  const looseTags = [
+    ...(mapped.group_tags || []).map(tag => ({ type: 'group', tag })),
+    ...(mapped.major_topic_tags || []).map(tag => ({ type: 'major', tag })),
+    ...(mapped.topic_tags || []).map(tag => ({ type: 'topic', tag }))
+  ].filter(item => item.tag);
+  const matchesEverything = tagGroups.length === 0 &&
+    (looseTags.length === 0 || looseTags.some(item => item.tag === '*'));
 
-  const hasWildcard = majorTags.includes('*') || groupTags.includes('*') || topicTags.includes('*') || tagGroups.some(tg => tg && (tg.group === '*' || tg.major === '*' || tg.topic === '*'));
-  const isTagless = tagGroups.length === 0 && groupTags.length === 0 && majorTags.length === 0 && topicTags.length === 0;
-
-  const hasScratchpadContent = !!scratchpadText;
-  const scratchpadTooltip = hasScratchpadContent
-    ? (t('workstream.clickToModify') || 'Click to modify')
-    : (t('workstream.editScratchpadTooltip') || 'Click to view & edit agent memory scratchpad');
-
-  const activeSynth = (typeof window !== 'undefined' && window._activeWorkstreamSyntheses) ? window._activeWorkstreamSyntheses.get(topicName) : null;
-  const isSynthRunning = !!(activeSynth && activeSynth.status === 'running');
-
-  overviewView.innerHTML = `
-    ${isSynthRunning ? `
-      <!-- Active Workstream AI Synthesis Live Progress & Console Log Stream Banner -->
-      <div class="ws-overview-synthesis-banner" id="ws-overview-synthesis-banner" style="border:1px solid var(--accent); background:rgba(99, 102, 241, 0.06); padding:12px 14px; border-radius:10px; display:flex; flex-direction:column; gap:10px; margin-bottom:4px;">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-weight:700; font-size:0.88rem; color:var(--text); display:flex; align-items:center; gap:8px;">
-            <span class="ws-synthesis-spinner" style="width:14px; height:14px; border:2px solid var(--accent); border-top-color:transparent; border-radius:50%; display:inline-block; animation:spin 0.8s linear infinite;"></span>
-            <span id="ws-overview-progress-label">${escH(activeSynth.label || 'Synthesizing workstream memory with Secretary AI...')}</span>
-          </span>
-          <span id="ws-overview-progress-percent" style="font-weight:700; font-size:0.82rem; color:var(--accent);">${activeSynth.percent || 15}%</span>
-        </div>
-        <div style="height:6px; background:var(--card-border); border-radius:4px; overflow:hidden;">
-          <div id="ws-overview-progress-fill" style="height:100%; background:var(--accent); width:${activeSynth.percent || 15}%; transition:width 0.3s ease;"></div>
-        </div>
-        <div style="display:flex; flex-direction:column; gap:4px;">
-          <div style="font-size:0.72rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; display:flex; align-items:center; gap:5px;">
-            <span>${getWsIcon('terminal', 13)}</span> <span>${escH(t('workstream.consoleLogTitle') || 'Console Activity Log')}</span>
-          </div>
-          <div id="ws-overview-console-stream" class="ws-synthesis-console-box" style="max-height:140px; overflow-y:auto; font-family:var(--font-mono, monospace); font-size:0.75rem; background:rgba(0,0,0,0.2); padding:8px 10px; border-radius:6px; border:1px solid var(--card-border);">
-            ${(activeSynth.logs || []).map(log => `<div class="ws-console-line"><span class="ws-console-text">${escH(log)}</span></div>`).join('')}
-          </div>
-        </div>
-      </div>
-    ` : ''}
-
-    <!-- Scope (Auto-saves on input/blur & rich HTML editable) -->
-    <div style="display:flex; flex-direction:column; gap:4px;">
-      <div style="font-size:0.78rem; font-weight:600; color:var(--text-muted); display:inline-flex; align-items:center; gap:5px;">
-        ${getWsIcon('target', 14)} ${escH(t('workstream.summaryLabel') || 'Workstream Scope:')}
-        ${isSynthRunning ? `<span style="font-size:0.72rem; color:var(--accent); font-weight:600; font-style:italic;">(${escH(t('workstream.scopeSynthesizing') || 'Synthesizing...')}...)</span>` : ''}
-      </div>
-      <div id="ws-dossier-summary" class="field-input workstream-scope-editable" contenteditable="true" style="width:100%; min-height:56px; max-height:220px; overflow-y:auto; font-size:0.84rem; padding:8px 12px; border-radius:6px; border:1px solid var(--card-border); background:var(--card-bg); color:var(--text); line-height:1.5; outline:none; box-sizing:border-box;" title="${escA(t('workstream.summaryInputTooltip') || 'Edit scope and boundaries for this workstream')}" data-placeholder="${escA(t('workstream.summaryPlaceholder') || '1-sentence explanation of the workstream, then bullet points defining in-scope and out-of-scope if needed...')}"></div>
-    </div>
-
-    <!-- Assigned Selection Groups Section -->
-    <div style="display:flex; flex-direction:column; gap:6px; border:1px solid var(--card-border); border-radius:8px; padding:8px 10px; background:var(--card-bg);">
-      <div style="display:flex; flex-direction:column; gap:2px;">
-        <div style="font-weight:600; font-size:0.78rem; color:var(--text-muted);">
-          ${getWsIcon('tag', 14)} ${escH(t('workstream.selectionGroups') || 'Assigned Selection Groups:')}
-        </div>
-        <div style="font-size:0.74rem; color:var(--text-muted); line-height:1.4;">
-          ${escH(t('workstream.selectionGroupsDesc') || 'Selection groups define which notes, tasks, and decisions belong to this workstream based on combinations of tags.')}
-        </div>
-      </div>
-
-      <div style="display:flex; flex-wrap:wrap; gap:6px; min-height:26px; align-items:center;">
-        ${tagGroups.length > 0 ? tagGroups.map((tg, idx) => {
-          const relations = detectTagGroupHierarchy(tg, topicName);
-          const relInfo = relations.length > 0 ? relations[0] : null;
-          let relBadgeHtml = '';
-          if (relInfo) {
-            const relText = `${relInfo.workstream}: ${formatTagGroupSummary(relInfo.otherRule)}`;
-            const relPrefix = relInfo.type === 'part_of' ? '↳ ' : (relInfo.type === 'contains' ? '↱ ' : '≈ ');
-            relBadgeHtml = `<span class="workstream-hierarchy-chip-hint" style="font-size:0.68rem; opacity:0.85; margin-left:4px; padding:1px 5px; border-radius:4px; background:rgba(0,0,0,0.06); font-weight:500;" title="${escA(relInfo.summary)}">${relPrefix}${escH(relText)}</span>`;
-          }
-          let isActiveMatch = false;
-          if (typeof currentNote !== 'undefined' && currentNote) {
-            if (typeof matchTagsToSelectionGroup === 'function') {
-              isActiveMatch = matchTagsToSelectionGroup(currentNote, tg) && (tg.group || tg.major || tg.topic);
-            } else {
-              const noteGroups = currentNote.group_tags || [];
-              const noteMajors = currentNote.major_topic_tags || [];
-              const noteTopics = currentNote.topic_tags || [];
-              const grpMatch = !tg.group || tg.group === '*' || noteGroups.some(g => String(g || '').toLowerCase() === String(tg.group || '').toLowerCase());
-              const majMatch = !tg.major || tg.major === '*' || noteMajors.some(m => String(m || '').toLowerCase() === String(tg.major || '').toLowerCase());
-              const topMatch = !tg.topic || tg.topic === '*' || noteTopics.some(t => String(t || '').toLowerCase() === String(tg.topic || '').toLowerCase());
-              if (grpMatch && majMatch && topMatch && (tg.group || tg.major || tg.topic)) {
-                isActiveMatch = true;
-              }
-            }
-          }
-          return `
-          <div class="workstream-selection-chip ${isActiveMatch ? 'is-active-match' : ''}" data-index="${idx}" title="${escA(isActiveMatch ? ((t('workstream.activeSelectionGroupMatch') || 'Active selection group match') + ' - ' + (t('workstream.clickToEditSelection') || 'Click to edit')) : (t('workstream.clickToEditSelection') || 'Click to edit selection group'))}">
-            ${isActiveMatch ? `<span style="color:var(--accent); font-weight:700; margin-right:2px;" title="${escA(t('workstream.matchedSelectionGroup') || 'Matched')}">✓</span>` : ''}
-            ${tg.group ? `<span style="display:inline-flex; align-items:center; gap:3px;"><span style="opacity:0.85;">${getWsIcon('users', 11)}</span> <strong>${escH(tg.group)}</strong></span>` : ''}
-            ${(tg.group && (tg.major || tg.topic)) ? `<span style="opacity:0.4;">·</span>` : ''}
-            ${tg.major ? `<span style="display:inline-flex; align-items:center; gap:3px;"><span style="opacity:0.85;">${getWsIcon('brain', 11)}</span> <strong>${escH(tg.major)}</strong></span>` : ''}
-            ${(tg.major && tg.topic) ? `<span style="opacity:0.4;">·</span>` : ''}
-            ${tg.topic ? `<span style="display:inline-flex; align-items:center; gap:3px;"><span style="opacity:0.85;">${getWsIcon('tag', 11)}</span> <strong>${escH(tg.topic)}</strong></span>` : ''}
-            ${(!tg.group && !tg.major && !tg.topic) ? `<span style="display:inline-flex; align-items:center; gap:3px;">${getWsIcon('globe', 12)} ${escH(t('workstream.allMatching') || 'All matching')}</span>` : ''}
-            ${relBadgeHtml}
-            <button type="button" class="workstream-selection-remove" data-index="${idx}" title="${escA(t('workstream.deleteSelectionGroup') || 'Delete selection')}">✕</button>
-          </div>
-        `}).join('') : `
-          ${(isTagless || hasWildcard) ? `
-            <span class="tag-pill" id="btn-wildcard-chip" style="cursor:pointer; font-weight:600; background:rgba(99, 102, 241, 0.12); color:var(--accent); border:1px dashed var(--accent); display:inline-flex; align-items:center; gap:5px;" title="${escA(t('workstream.wildcardChipTooltip') || 'Matches all content. Click to configure specific tags.')}">
-              <span>${getWsIcon('globe', 12)} ${escH(t('workstream.allMatching') || 'All matching')}</span>
-              <button type="button" class="rm workstream-wildcard-remove" style="background:none; border:none; color:inherit; cursor:pointer; padding:0 2px; line-height:1;" title="${escA(t('workstream.configureTags') || 'Configure tags')}">✕</button>
-            </span>
-          ` : `
-            ${groupTags.map(gt => `
-              <span class="tag-pill group-tag" title="${escA(t('workstream.deassociateTooltip') || 'Remove tag')}">
-                <span>${getWsIcon('users', 11)} ${escH(gt)}</span>
-                <button type="button" class="rm workstream-tag-remove" data-tag-type="group" data-tag="${escA(gt)}" title="${escA(t('workstream.deassociateTooltip') || 'Remove tag')}">✕</button>
-              </span>
-            `).join('')}
-
-            ${majorTags.map(mt => `
-              <span class="tag-pill major-tag" title="${escA(t('workstream.deassociateTooltip') || 'Remove tag')}">
-                <span>${getWsIcon('brain', 11)} ${escH(mt)}</span>
-                <button type="button" class="rm workstream-tag-remove" data-tag-type="major" data-tag="${escA(mt)}" title="${escA(t('workstream.deassociateTooltip') || 'Remove tag')}">✕</button>
-              </span>
-            `).join('')}
-
-            ${topicTags.map(tt => `
-              <span class="tag-pill topic-tag" title="${escA(t('workstream.deassociateTooltip') || 'Remove tag')}">
-                <span>${getWsIcon('tag', 11)} ${escH(tt)}</span>
-                <button type="button" class="rm workstream-tag-remove" data-tag-type="topic" data-tag="${escA(tt)}" title="${escA(t('workstream.deassociateTooltip') || 'Remove tag')}">✕</button>
-              </span>
-            `).join('')}
-          `}
-        `}
-
-        <button type="button" class="workstream-tag-add-btn" id="btn-assign-tag-modal" title="${escA(t('workstream.addSelectionGroup') || '+ New Selection Group')}">
-          <span style="font-size:0.85rem; font-weight:700; line-height:1;">+</span>
-          <span>${escH(t('workstream.addSelectionGroupShort') || 'Add')}</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Split Content Row: Left = Main Points & Open Topics, Right = Pure White Scratchpad HTML -->
-    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; font-size:0.78rem; align-items:stretch;">
-      
-      <!-- Left Column: Main Points (Key Facts & Milestones) + Open Topics -->
-      <div style="display:flex; flex-direction:column; gap:10px;">
-        
-        <!-- Main Points & Milestones Card -->
-        <div style="display:flex; flex-direction:column; gap:8px; border:1px solid var(--card-border); border-radius:8px; padding:10px 12px; background:var(--card-bg); flex:1;">
-          <div style="font-weight:700; font-size:0.8rem; color:var(--accent); display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--card-border); padding-bottom:6px;">
-            <span style="display:inline-flex; align-items:center; gap:6px;">
-              <span>${getWsIcon('pin', 14)} ${escH(t('workstream.mainPoints') || 'Main Points')}</span>
-              <span class="badge" style="font-size:0.68rem; padding:1px 6px; border-radius:10px; background:rgba(99,102,241,0.12); color:var(--accent);">${keyFactsList.length}</span>
-            </span>
-            <span style="display:inline-flex; align-items:center; gap:6px;">
-              <span>${getWsIcon('flag', 14)} ${escH(t('workstream.activeMilestones') || 'Milestones')}</span>
-              <span class="badge" style="font-size:0.68rem; padding:1px 6px; border-radius:10px; background:rgba(245,158,11,0.12); color:#f59e0b;">${milestonesList.length}</span>
-            </span>
-          </div>
-          
-          <div style="display:flex; flex-direction:column; gap:4px; min-height:105px; max-height:220px; overflow-y:auto; padding-right:4px;">
-            ${keyFactsList.length > 0 ? keyFactsList.map((fact, fIdx) => {
-              const factText = typeof fact === 'string' ? fact : (fact.title || fact.text || JSON.stringify(fact));
-              return `
-              <div class="ws-point-item" data-point-type="fact" data-point-idx="${fIdx}">
-                <div class="ws-point-content">
-                  <span style="color:var(--accent); font-weight:700; flex-shrink:0;">•</span>
-                  <span class="ws-point-text ws-point-fact-text" style="cursor:pointer; flex:1;" title="${escA(t('workstream.clickToEditPoint') || 'Click to edit this point')}">${escH(factText)}</span>
-                </div>
-                <button type="button" class="ws-point-remove-btn ws-btn-rm-fact" data-fact-idx="${fIdx}" title="${escA(t('workstream.removeMainPoint') || 'Remove bullet point')}">✕</button>
-              </div>
-            `}).join('') : `<div style="color:var(--text-muted); font-style:italic; font-size:0.75rem; padding:4px 6px;">${escH(t('workstream.noKeyFacts') || 'No key facts recorded yet')}</div>`}
-
-            ${milestonesList.length > 0 ? `
-              <div style="margin-top:6px; padding-top:6px; border-top:1px dashed var(--card-border); display:flex; flex-direction:column; gap:4px;">
-                ${milestonesList.map((m, mIdx) => {
-                  const mText = typeof m === 'string' ? m : (m.title || m.text || 'Milestone');
-                  return `
-                  <div class="ws-point-item" data-point-type="milestone" data-point-idx="${mIdx}">
-                    <div class="ws-point-content" style="font-weight:600;">
-                      <span style="color:#f59e0b; flex-shrink:0;">${getWsIcon('flag', 13)}</span>
-                      <span class="ws-point-text ws-point-milestone-text" style="cursor:pointer; flex:1;" title="${escA(t('workstream.clickToEditPoint') || 'Click to edit this point')}">${escH(mText)}</span>
-                    </div>
-                    <button type="button" class="ws-point-remove-btn ws-btn-rm-milestone" data-milestone-idx="${mIdx}" title="${escA(t('workstream.removeMilestone') || 'Remove milestone')}">✕</button>
-                  </div>
-                `}).join('')}
-              </div>
-            ` : ''}
-          </div>
-
-          <!-- Add Main Point / Milestone Form -->
-          <form class="ws-inline-add-form" id="form-add-main-point">
-            <select class="ws-inline-select" id="ws-main-point-type" title="${escA(t('workstream.pointType') || 'Type')}">
-              <option value="fact">${escH(t('workstream.bulletPoint') || 'Bullet Point')}</option>
-              <option value="milestone">${escH(t('workstream.milestone') || 'Milestone')}</option>
-            </select>
-            <input type="text" class="ws-inline-input" id="ws-main-point-input" placeholder="${escA(t('workstream.addMainPointPlaceholder') || 'Add bullet point or milestone...')}" title="${escA(t('workstream.addMainPointTooltip') || 'Add bullet point or milestone')}" autocomplete="off" />
-            <button type="submit" class="btn btn-secondary ws-inline-add-btn" title="${escA(t('workstream.addMainPointTooltip') || 'Add bullet point or milestone')}">+</button>
-          </form>
-        </div>
-
-        <!-- Open Topics & Questions Card -->
-        <div style="display:flex; flex-direction:column; gap:8px; border:1px solid var(--card-border); border-radius:8px; padding:10px 12px; background:var(--card-bg); flex:1;">
-          <div style="font-weight:700; font-size:0.8rem; color:var(--accent); display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--card-border); padding-bottom:6px;">
-            <span style="display:inline-flex; align-items:center; gap:6px;">
-              <span>${getWsIcon('messageSquare', 14)} ${escH(t('workstream.openThreads') || 'Open Threads / Questions')}</span>
-              <span class="badge" style="font-size:0.68rem; padding:1px 6px; border-radius:10px; background:rgba(239,68,68,0.12); color:#ef4444;">${openThreadsList.length}</span>
-            </span>
-          </div>
-
-          <div style="display:flex; flex-direction:column; gap:4px; min-height:85px; max-height:180px; overflow-y:auto; padding-right:4px;">
-            ${openThreadsList.length > 0 ? openThreadsList.map((thread, tIdx) => {
-              const thText = typeof thread === 'string' ? thread : (thread.text || thread.title || JSON.stringify(thread));
-              return `
-              <div class="ws-point-item" data-point-type="thread" data-point-idx="${tIdx}">
-                <div class="ws-point-content">
-                  <span style="color:#ef4444; flex-shrink:0;">${getWsIcon('helpCircle', 13)}</span>
-                  <span class="ws-point-text ws-point-thread-text" style="cursor:pointer; flex:1;" title="${escA(t('workstream.clickToEditThread') || 'Click to edit this question')}">${escH(thText)}</span>
-                </div>
-                <button type="button" class="ws-point-remove-btn ws-btn-rm-thread" data-thread-idx="${tIdx}" title="${escA(t('workstream.removeOpenTopic') || 'Remove open topic')}">✕</button>
-              </div>
-            `}).join('') : `<div style="color:var(--text-muted); font-style:italic; font-size:0.75rem; padding:4px 6px;">${escH(t('workstream.noOpenThreads') || 'No open topics or questions recorded yet')}</div>`}
-          </div>
-
-          <!-- Add Open Topic Form -->
-          <form class="ws-inline-add-form" id="form-add-open-topic">
-            <input type="text" class="ws-inline-input" id="ws-open-topic-input" placeholder="${escA(t('workstream.addOpenTopicPlaceholder') || 'Add an open topic or question...')}" title="${escA(t('workstream.addOpenTopicTooltip') || 'Add open topic or question')}" autocomplete="off" />
-            <button type="submit" class="btn btn-secondary ws-inline-add-btn" title="${escA(t('workstream.addOpenTopicTooltip') || 'Add open topic or question')}">+</button>
-          </form>
-        </div>
-
-      </div>
-
-      <!-- Right Column: Pure White Scratchpad HTML Preview (Clickable anywhere to edit) -->
-      <div id="ws-scratchpad-preview-box" class="workstream-scratchpad-box" style="display:flex; flex-direction:column; gap:6px; border:1px solid var(--card-border); border-radius:8px; padding:10px 12px; background:var(--card-bg); cursor:pointer; transition:all 0.15s ease;" title="${escA(scratchpadTooltip)}">
-        <div style="font-weight:700; font-size:0.8rem; color:var(--accent); display:flex; justify-content:space-between; align-items:center; flex-shrink:0;">
-          <span style="display:inline-flex; align-items:center; gap:6px;">
-            <span>${getWsIcon('fileText', 14)}</span> <span>${escH(t('workstream.scratchpadPreview') || 'Scratchpad (Agent Memory)')}</span>
-          </span>
-        </div>
-
-        <div class="workstream-scratchpad-container" style="flex:1;">
-          ${scratchpadHtml ? `
-            <div class="workstream-scratchpad-html-body">
-              ${scratchpadHtml}
-            </div>
-          ` : `
-            <div style="color:#64748b; font-style:italic; font-size:0.82rem; padding:20px 12px; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:180px;">
-              <span style="font-size:1.4rem; opacity:0.6;">${getWsIcon('fileText', 24)}</span>
-              <span>${escH(t('workstream.emptyScratchpad') || 'No agent memory notes recorded yet. Click to view or edit...')}</span>
-            </div>
-          `}
-        </div>
-      </div>
-
-    </div>
-  `;
-
-  parentContainer.innerHTML = '';
-  parentContainer.appendChild(overviewView);
-
-  // Scratchpad preview click listener
-  const scratchpadBox = overviewView.querySelector('#ws-scratchpad-preview-box');
-  if (scratchpadBox) {
-    scratchpadBox.addEventListener('click', () => openEditScratchpadModal(topicName, memory));
-  }
-
-  // Main Point & Milestone Add Form Submit Listener
-  const mainPointForm = overviewView.querySelector('#form-add-main-point');
-  if (mainPointForm) {
-    mainPointForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const inputEl = mainPointForm.querySelector('#ws-main-point-input');
-      const typeSelect = mainPointForm.querySelector('#ws-main-point-type');
-      const val = (inputEl?.value || '').trim();
-      const type = typeSelect?.value || 'fact';
-
-      if (!val) return;
-
-      if (typeof saveMajorTopicMemory === 'function') {
-        const updatedMem = { ...memory };
-        if (type === 'milestone') {
-          const currentMilestones = Array.isArray(updatedMem.activeMilestones) ? [...updatedMem.activeMilestones] : [];
-          currentMilestones.push(val);
-          updatedMem.activeMilestones = currentMilestones;
-          await saveMajorTopicMemory(topicName, updatedMem);
-          toast(t('workstream.milestoneAddedToast') || 'Milestone added');
-        } else {
-          const currentFacts = Array.isArray(updatedMem.keyFacts) ? [...updatedMem.keyFacts] : [];
-          currentFacts.push(val);
-          updatedMem.keyFacts = currentFacts;
-          await saveMajorTopicMemory(topicName, updatedMem);
-          toast(t('workstream.mainPointAddedToast') || 'Main point added');
-        }
-
-        const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-        if (c && typeof renderRegisterView === 'function') renderRegisterView(c);
-      }
-    });
-  }
-
-  // Remove Main Point (Fact) Listener
-  overviewView.querySelectorAll('.ws-btn-rm-fact').forEach(btn => {
-    btn.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      const idx = parseInt(btn.getAttribute('data-fact-idx'), 10);
-      if (isNaN(idx)) return;
-
-      if (typeof saveMajorTopicMemory === 'function') {
-        const currentFacts = Array.isArray(memory.keyFacts) ? [...memory.keyFacts] : [];
-        if (idx >= 0 && idx < currentFacts.length) {
-          currentFacts.splice(idx, 1);
-          await saveMajorTopicMemory(topicName, { ...memory, keyFacts: currentFacts });
-          toast(t('workstream.mainPointRemovedToast') || 'Main point removed');
-          const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-          if (c && typeof renderRegisterView === 'function') renderRegisterView(c);
-        }
-      }
-    });
-  });
-
-  // Remove Milestone Listener
-  overviewView.querySelectorAll('.ws-btn-rm-milestone').forEach(btn => {
-    btn.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      const idx = parseInt(btn.getAttribute('data-milestone-idx'), 10);
-      if (isNaN(idx)) return;
-
-      if (typeof saveMajorTopicMemory === 'function') {
-        const currentMilestones = Array.isArray(memory.activeMilestones) ? [...memory.activeMilestones] : [];
-        if (idx >= 0 && idx < currentMilestones.length) {
-          currentMilestones.splice(idx, 1);
-          await saveMajorTopicMemory(topicName, { ...memory, activeMilestones: currentMilestones });
-          toast(t('workstream.milestoneRemovedToast') || 'Milestone removed');
-          const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-          if (c && typeof renderRegisterView === 'function') renderRegisterView(c);
-        }
-      }
-    });
-  });
-
-  // Open Topic Add Form Submit Listener
-  const openTopicForm = overviewView.querySelector('#form-add-open-topic');
-  if (openTopicForm) {
-    openTopicForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const inputEl = openTopicForm.querySelector('#ws-open-topic-input');
-      const val = (inputEl?.value || '').trim();
-
-      if (!val) return;
-
-      if (typeof saveMajorTopicMemory === 'function') {
-        const currentThreads = Array.isArray(memory.openThreads)
-          ? [...memory.openThreads]
-          : (Array.isArray(memory.open_threads) ? [...memory.open_threads] : []);
-        currentThreads.push(val);
-
-        await saveMajorTopicMemory(topicName, {
-          ...memory,
-          openThreads: currentThreads,
-          open_threads: currentThreads
-        });
-
-        toast(t('workstream.openTopicAddedToast') || 'Open topic added');
-        const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-        if (c && typeof renderRegisterView === 'function') renderRegisterView(c);
-      }
-    });
-  }
-
-  // Remove Open Topic Listener
-  overviewView.querySelectorAll('.ws-btn-rm-thread').forEach(btn => {
-    btn.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      const idx = parseInt(btn.getAttribute('data-thread-idx'), 10);
-      if (isNaN(idx)) return;
-
-      if (typeof saveMajorTopicMemory === 'function') {
-        const currentThreads = Array.isArray(memory.openThreads)
-          ? [...memory.openThreads]
-          : (Array.isArray(memory.open_threads) ? [...memory.open_threads] : []);
-        if (idx >= 0 && idx < currentThreads.length) {
-          currentThreads.splice(idx, 1);
-          await saveMajorTopicMemory(topicName, {
-            ...memory,
-            openThreads: currentThreads,
-            open_threads: currentThreads
-          });
-          toast(t('workstream.openTopicRemovedToast') || 'Open topic removed');
-          const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-          if (c && typeof renderRegisterView === 'function') renderRegisterView(c);
-        }
-      }
-    });
-  });
-
-  // Inline editing for main points (facts), milestones, and open questions
-  const setupInlinePointEditing = (element, type, idx, initialText) => {
-    element.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (element.querySelector('input')) return; // Already editing
-
-      const originalText = initialText;
-      const input = document.createElement('input');
-      input.type = 'text';
-      input.value = originalText;
-      input.className = 'ws-point-inline-edit';
-      input.style.cssText = 'width:100%; font:inherit; color:inherit; background:transparent; border:1px solid var(--accent); border-radius:4px; padding:1px 5px; outline:none; box-sizing:border-box;';
-      input.title = type === 'thread'
-        ? (t('workstream.clickToEditThread') || 'Click to edit this question')
-        : (t('workstream.clickToEditPoint') || 'Click to edit this point');
-
-      let isFinished = false;
-
-      const finishEdit = async (save) => {
-        if (isFinished) return;
-        isFinished = true;
-        const newText = input.value.trim();
-
-        if (save && newText && newText !== originalText) {
-          element.textContent = newText;
-          if (typeof saveMajorTopicMemory === 'function') {
-            const updatedMem = { ...memory };
-            if (type === 'fact') {
-              const facts = Array.isArray(updatedMem.keyFacts) ? [...updatedMem.keyFacts] : [];
-              if (idx >= 0 && idx < facts.length) {
-                facts[idx] = newText;
-                updatedMem.keyFacts = facts;
-              }
-            } else if (type === 'milestone') {
-              const ms = Array.isArray(updatedMem.activeMilestones) ? [...updatedMem.activeMilestones] : [];
-              if (idx >= 0 && idx < ms.length) {
-                if (typeof ms[idx] === 'object' && ms[idx] !== null) {
-                  ms[idx] = { ...ms[idx], title: newText, text: newText };
-                } else {
-                  ms[idx] = newText;
-                }
-                updatedMem.activeMilestones = ms;
-              }
-            } else if (type === 'thread') {
-              const threads = Array.isArray(updatedMem.openThreads) ? [...updatedMem.openThreads] : (Array.isArray(updatedMem.open_threads) ? [...updatedMem.open_threads] : []);
-              if (idx >= 0 && idx < threads.length) {
-                if (typeof threads[idx] === 'object' && threads[idx] !== null) {
-                  threads[idx] = { ...threads[idx], title: newText, text: newText };
-                } else {
-                  threads[idx] = newText;
-                }
-                updatedMem.openThreads = threads;
-                updatedMem.open_threads = threads;
-              }
-            }
-
-            await saveMajorTopicMemory(topicName, updatedMem);
-            const updateMsg = type === 'thread' ? (t('workstream.questionUpdatedToast') || 'Question updated') : (t('workstream.pointUpdatedToast') || 'Point updated');
-            if (typeof toast === 'function') {
-              toast(updateMsg);
-            } else if (typeof window !== 'undefined' && typeof window.toast === 'function') {
-              window.toast(updateMsg);
-            }
-            const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-            if (c && typeof renderRegisterView === 'function') renderRegisterView(c);
-          }
-        } else {
-          element.textContent = originalText;
-        }
-      };
-
-      input.addEventListener('keydown', (ke) => {
-        if (ke.key === 'Enter') {
-          ke.preventDefault();
-          finishEdit(true);
-        } else if (ke.key === 'Escape') {
-          ke.preventDefault();
-          finishEdit(false);
-        }
-      });
-
-      input.addEventListener('blur', () => {
-        finishEdit(true);
-      });
-
-      element.innerHTML = '';
-      element.appendChild(input);
-      input.focus();
-      input.select();
-    });
+  const latest = () => _latestWorkstreamMemory(topicName) || memory;
+  const save = async (changes, toastKey) => {
+    if (typeof saveMajorTopicMemory !== 'function') return;
+    await saveMajorTopicMemory(topicName, { ...latest(), ...changes });
+    toast(t(toastKey));
+    _refreshRegisterView();
+  };
+  const savePoints = (kind, change, toastKey) => {
+    const list = [..._readWorkstreamPoints(latest(), kind)];
+    change(list);
+    return save(WORKSTREAM_POINT_KINDS[kind].write(list), toastKey);
   };
 
-  overviewView.querySelectorAll('.ws-point-fact-text').forEach(el => {
-    const item = el.closest('.ws-point-item');
-    const idx = parseInt(item?.getAttribute('data-point-idx'), 10);
-    const initialText = el.textContent.trim();
-    setupInlinePointEditing(el, 'fact', idx, initialText);
-  });
-
-  overviewView.querySelectorAll('.ws-point-milestone-text').forEach(el => {
-    const item = el.closest('.ws-point-item');
-    const idx = parseInt(item?.getAttribute('data-point-idx'), 10);
-    const initialText = el.textContent.trim();
-    setupInlinePointEditing(el, 'milestone', idx, initialText);
-  });
-
-  overviewView.querySelectorAll('.ws-point-thread-text').forEach(el => {
-    const item = el.closest('.ws-point-item');
-    const idx = parseInt(item?.getAttribute('data-point-idx'), 10);
-    const initialText = el.textContent.trim();
-    setupInlinePointEditing(el, 'thread', idx, initialText);
-  });
-
-  // Assign tag modal listener (+ button)
-  const assignTagBtn = overviewView.querySelector('#btn-assign-tag-modal');
-  if (assignTagBtn) {
-    assignTagBtn.addEventListener('click', () => openAssignTagModal(topicName, memory, -1));
-  }
-
-  // Selection chips click listener (to edit)
-  overviewView.querySelectorAll('.workstream-selection-chip').forEach(chip => {
-    chip.addEventListener('click', (e) => {
-      if (e.target.closest('.workstream-selection-remove')) return;
-      const idx = parseInt(chip.getAttribute('data-index'), 10);
-      openAssignTagModal(topicName, memory, isNaN(idx) ? -1 : idx);
-    });
-  });
-
-  // Remove selection group button listener
-  overviewView.querySelectorAll('.workstream-selection-remove').forEach(btn => {
-    btn.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      const idx = parseInt(btn.getAttribute('data-index'), 10);
-      if (isNaN(idx)) return;
-      if (typeof saveMajorTopicMemory === 'function') {
-        const m = memory.mappedTags || { major_topic_tags: [], topic_tags: [], group_tags: [], tagGroups: [] };
-        const groups = Array.isArray(m.tagGroups) ? [...m.tagGroups] : [];
-        if (idx >= 0 && idx < groups.length) {
-          groups.splice(idx, 1);
-        }
-        m.tagGroups = groups;
-        await saveMajorTopicMemory(topicName, { ...memory, mappedTags: m });
-        toast(`${t('common.saved') || 'Selection group removed'}`);
-        const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-        if (c) renderRegisterView(c);
-      }
-    });
-  });
-
-  // Wildcard chip click listener
-  overviewView.querySelectorAll('#btn-wildcard-chip, .workstream-wildcard-remove').forEach(el => {
-    el.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      openAssignTagModal(topicName, memory, -1);
-    });
-  });
-
-  // Remove tag listener (legacy fallback)
-  overviewView.querySelectorAll('.workstream-tag-remove').forEach(btn => {
-    btn.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      const tagToRemove = btn.getAttribute('data-tag');
-      const tagType = btn.getAttribute('data-tag-type');
-      if (tagToRemove && typeof saveMajorTopicMemory === 'function') {
-        const m = memory.mappedTags || { major_topic_tags: [], topic_tags: [], group_tags: [] };
-        if (tagType === 'group') {
-          m.group_tags = (m.group_tags || []).filter(t => t !== tagToRemove);
-        } else if (tagType === 'topic') {
-          m.topic_tags = (m.topic_tags || []).filter(t => t !== tagToRemove);
-        } else {
-          m.major_topic_tags = (m.major_topic_tags || []).filter(t => t !== tagToRemove);
-        }
-        await saveMajorTopicMemory(topicName, { ...memory, mappedTags: m });
-        toast(t('common.saved') || 'Tag unassigned');
-        const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-        if (c) renderRegisterView(c);
-      }
-    });
-  });
-
-  // Auto-Save summary on debounce & blur + dynamic contenteditable handling
-  const summaryEl = overviewView.querySelector('#ws-dossier-summary');
-  if (summaryEl) {
-    let rawSummary = (memory?.summary || '').trim() || (memory?.oneSentenceSummary || '').trim();
-    if (rawSummary && !rawSummary.includes('<') && (rawSummary.includes('\n') || rawSummary.includes('*') || rawSummary.includes('-'))) {
-      if (typeof marked !== 'undefined' && typeof marked.parse === 'function') {
-        summaryEl.innerHTML = marked.parse(rawSummary);
-      } else {
-        summaryEl.innerHTML = escH(rawSummary).replace(/\n/g, '<br>');
-      }
-    } else {
-      summaryEl.innerHTML = rawSummary;
-    }
-
-    let summarySaveTimeout = null;
-    const triggerAutoSaveSummary = async () => {
-      const summaryHtml = summaryEl.innerHTML.trim();
-      if (typeof saveMajorTopicMemory === 'function' && summaryHtml !== (memory?.summary || '')) {
-        const plain = summaryEl.textContent ? summaryEl.textContent.trim().split(/(?<=[.!?])\s+/)[0].trim() : '';
-        await saveMajorTopicMemory(topicName, {
-          ...memory,
-          summary: summaryHtml,
-          oneSentenceSummary: plain,
-          status: memory?.status === 'archived' ? 'archived' : 'active',
-          pinned: !!memory?.pinned
-        });
-      }
-    };
-
-    summaryEl.addEventListener('input', () => {
-      clearTimeout(summarySaveTimeout);
-      summarySaveTimeout = setTimeout(triggerAutoSaveSummary, 800);
-    });
-
-    summaryEl.addEventListener('blur', () => {
-      clearTimeout(summarySaveTimeout);
-      triggerAutoSaveSummary();
-    });
-
-    if (typeof attachRichTextShortcutsAndToolbar === 'function') {
-      attachRichTextShortcutsAndToolbar(summaryEl);
-    }
-  }
-
-  // Subscribe to live synthesis progress events for this topic
-  const onProgressEvent = (e) => {
-    if (e.detail?.topicName === topicName) {
-      const state = e.detail.state || (window._activeWorkstreamSyntheses ? window._activeWorkstreamSyntheses.get(topicName) : null);
-      if (state) {
-        const fill = overviewView.querySelector('#ws-overview-progress-fill');
-        const pct = overviewView.querySelector('#ws-overview-progress-percent');
-        const label = overviewView.querySelector('#ws-overview-progress-label');
-        const consoleStream = overviewView.querySelector('#ws-overview-console-stream');
-
-        if (fill) fill.style.width = `${state.percent || 15}%`;
-        if (pct) pct.textContent = `${state.percent || 15}%`;
-        if (label && state.label) label.textContent = state.label;
-        if (consoleStream && Array.isArray(state.logs) && state.logs.length > 0) {
-          const lastLog = state.logs[state.logs.length - 1];
-          const line = document.createElement('div');
-          line.className = 'ws-console-line';
-          line.innerHTML = `<span class="ws-console-text">${escH(lastLog)}</span>`;
-          consoleStream.appendChild(line);
-          consoleStream.scrollTop = consoleStream.scrollHeight;
-        }
-
-        if (state.status === 'completed') {
-          window.removeEventListener('workstream-synthesis-progress', onProgressEvent);
-          const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-          if (c && typeof renderRegisterView === 'function') renderRegisterView(c);
-        }
-      }
-    }
+  return {
+    topicName,
+    summary: (memory.summary || '').trim() || (memory.oneSentenceSummary || '').trim(),
+    scratchpad: memory.scratchpad || '',
+    keyFacts: _readWorkstreamPoints(memory, 'fact').map(_workstreamPointText),
+    milestones: _readWorkstreamPoints(memory, 'milestone').map(_workstreamPointText),
+    openThreads: _readWorkstreamPoints(memory, 'thread').map(_workstreamPointText),
+    tagGroups: tagGroups.map(tg => _buildWorkstreamTagGroupItem(tg, topicName)),
+    matchesEverything,
+    looseTags: tagGroups.length > 0 || matchesEverything ? [] : looseTags,
+    synthesis: window._activeWorkstreamSyntheses?.get(topicName) || null,
+    // Runs while the user is typing, so it neither shows a toast nor refreshes the view
+    onSaveSummary: async (html, plainText) => {
+      if (typeof saveMajorTopicMemory !== 'function') return;
+      await saveMajorTopicMemory(topicName, {
+        ...latest(),
+        summary: html,
+        oneSentenceSummary: plainText.split(/(?<=[.!?])\s+/)[0].trim()
+      });
+    },
+    onEditScratchpad: () => openEditScratchpadModal(topicName, latest()),
+    onAddPoint: (kind, text) =>
+      savePoints(kind, list => list.push(text), WORKSTREAM_POINT_KINDS[kind].addedToast),
+    onEditPoint: (kind, index, text) => savePoints(kind, list => {
+      const point = list[index];
+      list[index] = point && typeof point === 'object' ? { ...point, title: text, text } : text;
+    }, WORKSTREAM_POINT_KINDS[kind].updatedToast),
+    onRemovePoint: (kind, index) =>
+      savePoints(kind, list => list.splice(index, 1), WORKSTREAM_POINT_KINDS[kind].removedToast),
+    onOpenTagGroup: (index) => openAssignTagModal(topicName, latest(), index),
+    onRemoveTagGroup: (index) => {
+      const current = latest().mappedTags || {};
+      return save({
+        mappedTags: { ...current, tagGroups: (current.tagGroups || []).filter((_, i) => i !== index) }
+      }, 'common.saved');
+    },
+    onRemoveTag: (type, tag) => {
+      const field = { group: 'group_tags', major: 'major_topic_tags', topic: 'topic_tags' }[type];
+      const current = latest().mappedTags || {};
+      return save({
+        mappedTags: { ...current, [field]: (current[field] || []).filter(item => item !== tag) }
+      }, 'common.saved');
+    },
+    onSynthesisCompleted: _refreshRegisterView
   };
-  window.addEventListener('workstream-synthesis-progress', onProgressEvent);
 }
 
 async function _associateNoteWithWorkstream(topicName, note) {
@@ -6019,10 +5456,11 @@ function _buildRegisterViewState(container, prevScrollTop) {
     loadWorkstreamHeader: () => topicName === REGISTRY_ALL_PROJECTS_KEY
       ? null
       : _withWorkstreamMemory(topicName, currentWsMemory, memory => _buildWorkstreamHeaderState(topicName, memory)),
+    loadWorkstreamOverview: () => topicName === REGISTRY_ALL_PROJECTS_KEY || isOther
+      ? null
+      : _withWorkstreamMemory(topicName, currentWsMemory, memory => _buildWorkstreamOverviewState(topicName, memory)),
     mountAsyncSubTab: (tabKey, slotEl) => {
-      if (tabKey === 'overview' && !isOther) {
-        renderWorkstreamOverviewTab(selectedRegistryProject, slotEl, currentWsMemory);
-      } else if (tabKey === 'chat') {
+      if (tabKey === 'chat') {
         renderWorkstreamChatTab(selectedRegistryProject, slotEl, currentWsMemory);
       } else if (tabKey === 'meetings') {
         renderWorkstreamMeetingsTab(selectedRegistryProject, slotEl, currentWsMemory, projectMeetingsData);

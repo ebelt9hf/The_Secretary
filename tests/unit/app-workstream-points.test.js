@@ -1,17 +1,19 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { fireEvent, act } from '@testing-library/react';
+import { fireEvent, act, cleanup } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
 import { mountCollabOverlaysForTest } from '../helpers/mount-collab-overlays.tsx';
+import { mountWorkstreamOverviewForTest } from '../helpers/mount-workstream-views.tsx';
 
 describe('Workstream Points, Milestones & Selection Groups', () => {
-  let renderWorkstreamOverviewTab;
+  let mountOverview;
   let openAssignTagModal;
   let saveMajorTopicMemory;
   let savedMemoryStore;
   let unmountCollab;
 
   afterEach(() => {
+    cleanup();
     unmountCollab?.();
     unmountCollab = null;
   });
@@ -71,11 +73,12 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
     const collabCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-collab.js'), 'utf8');
     const loadCollab = new Function('window', 'document', 't', 'escH', 'escA', 'toast', `
       ${collabCode}
-      return { renderWorkstreamOverviewTab, openAssignTagModal, setupWorkstreamSelectionTagEditor, getWsIcon, openCreateWorkstreamModal, detectTagGroupHierarchy, formatTagGroupSummary };
+      return { _buildWorkstreamOverviewState, openAssignTagModal, setupWorkstreamSelectionTagEditor, getWsIcon, openCreateWorkstreamModal, detectTagGroupHierarchy, formatTagGroupSummary };
     `);
 
     const collab = loadCollab(window, document, mockT, window.escH, window.escA, window.toast);
-    renderWorkstreamOverviewTab = collab.renderWorkstreamOverviewTab;
+    mountOverview = (topicName, mem) =>
+      mountWorkstreamOverviewForTest(collab._buildWorkstreamOverviewState(topicName, mem));
     openAssignTagModal = collab.openAssignTagModal;
     window.openCreateWorkstreamModal = collab.openCreateWorkstreamModal;
     window.detectTagGroupHierarchy = collab.detectTagGroupHierarchy;
@@ -84,9 +87,6 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
 
   describe('Main Points & Milestones Card', () => {
     it('renders initial facts and milestones with remove buttons', async () => {
-      const parent = document.createElement('div');
-      document.body.appendChild(parent);
-
       const mem = {
         topicName: 'Project Alpha',
         keyFacts: ['Fact 1', 'Fact 2'],
@@ -95,7 +95,7 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
         mappedTags: { major_topic_tags: ['Project Alpha'] }
       };
 
-      await renderWorkstreamOverviewTab('Project Alpha', parent, mem);
+      const parent = mountOverview('Project Alpha', mem);
 
       const factRows = parent.querySelectorAll('.ws-btn-rm-fact');
       expect(factRows.length).toBe(2);
@@ -108,9 +108,6 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
     });
 
     it('adds a new bullet point when type is fact', async () => {
-      const parent = document.createElement('div');
-      document.body.appendChild(parent);
-
       const mem = {
         topicName: 'Project Alpha',
         keyFacts: ['Existing fact'],
@@ -119,16 +116,16 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
         mappedTags: { major_topic_tags: ['Project Alpha'] }
       };
 
-      await renderWorkstreamOverviewTab('Project Alpha', parent, mem);
+      const parent = mountOverview('Project Alpha', mem);
 
       const form = parent.querySelector('#form-add-main-point');
       const input = parent.querySelector('#ws-main-point-input');
       const typeSelect = parent.querySelector('#ws-main-point-type');
 
-      typeSelect.value = 'fact';
-      input.value = 'New key insight';
+      fireEvent.change(typeSelect, { target: { value: 'fact' } });
+      fireEvent.change(input, { target: { value: 'New key insight' } });
 
-      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      fireEvent.submit(form);
 
       expect(saveMajorTopicMemory).toHaveBeenCalled();
       const saved = savedMemoryStore.get('Project Alpha');
@@ -136,9 +133,6 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
     });
 
     it('adds a new milestone when type is milestone', async () => {
-      const parent = document.createElement('div');
-      document.body.appendChild(parent);
-
       const mem = {
         topicName: 'Project Alpha',
         keyFacts: [],
@@ -147,16 +141,16 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
         mappedTags: { major_topic_tags: ['Project Alpha'] }
       };
 
-      await renderWorkstreamOverviewTab('Project Alpha', parent, mem);
+      const parent = mountOverview('Project Alpha', mem);
 
       const form = parent.querySelector('#form-add-main-point');
       const input = parent.querySelector('#ws-main-point-input');
       const typeSelect = parent.querySelector('#ws-main-point-type');
 
-      typeSelect.value = 'milestone';
-      input.value = 'Release 2.0';
+      fireEvent.change(typeSelect, { target: { value: 'milestone' } });
+      fireEvent.change(input, { target: { value: 'Release 2.0' } });
 
-      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      fireEvent.submit(form);
 
       expect(saveMajorTopicMemory).toHaveBeenCalled();
       const saved = savedMemoryStore.get('Project Alpha');
@@ -164,9 +158,6 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
     });
 
     it('removes a bullet point on click', async () => {
-      const parent = document.createElement('div');
-      document.body.appendChild(parent);
-
       const mem = {
         topicName: 'Project Alpha',
         keyFacts: ['Point A', 'Point B'],
@@ -174,11 +165,11 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
         openThreads: []
       };
 
-      await renderWorkstreamOverviewTab('Project Alpha', parent, mem);
+      const parent = mountOverview('Project Alpha', mem);
 
-      const rmBtn = parent.querySelector('.ws-btn-rm-fact[data-fact-idx="0"]');
+      const rmBtn = parent.querySelector('[data-point-idx="0"] .ws-btn-rm-fact');
       expect(rmBtn).not.toBeNull();
-      rmBtn.click();
+      fireEvent.click(rmBtn);
 
       expect(saveMajorTopicMemory).toHaveBeenCalled();
       const saved = savedMemoryStore.get('Project Alpha');
@@ -186,9 +177,6 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
     });
 
     it('removes an open thread on click', async () => {
-      const parent = document.createElement('div');
-      document.body.appendChild(parent);
-
       const mem = {
         topicName: 'Project Alpha',
         keyFacts: [],
@@ -196,11 +184,11 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
         openThreads: ['Question 1', 'Question 2']
       };
 
-      await renderWorkstreamOverviewTab('Project Alpha', parent, mem);
+      const parent = mountOverview('Project Alpha', mem);
 
-      const rmBtn = parent.querySelector('.ws-btn-rm-thread[data-thread-idx="0"]');
+      const rmBtn = parent.querySelector('[data-point-idx="0"] .ws-btn-rm-thread');
       expect(rmBtn).not.toBeNull();
-      rmBtn.click();
+      fireEvent.click(rmBtn);
 
       expect(saveMajorTopicMemory).toHaveBeenCalled();
       const saved = savedMemoryStore.get('Project Alpha');
@@ -208,9 +196,6 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
     });
 
     it('adds an open topic on form submit', async () => {
-      const parent = document.createElement('div');
-      document.body.appendChild(parent);
-
       const mem = {
         topicName: 'Project Alpha',
         keyFacts: [],
@@ -218,13 +203,13 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
         openThreads: []
       };
 
-      await renderWorkstreamOverviewTab('Project Alpha', parent, mem);
+      const parent = mountOverview('Project Alpha', mem);
 
       const form = parent.querySelector('#form-add-open-topic');
       const input = parent.querySelector('#ws-open-topic-input');
-      input.value = 'What about compliance?';
+      fireEvent.change(input, { target: { value: 'What about compliance?' } });
 
-      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      fireEvent.submit(form);
 
       expect(saveMajorTopicMemory).toHaveBeenCalled();
       const saved = savedMemoryStore.get('Project Alpha');
@@ -414,9 +399,6 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
 
   describe('Inline Editing of Points, Milestones & Open Threads', () => {
     it('transforms bullet point into inline input on click and saves on Enter', async () => {
-      const parent = document.createElement('div');
-      document.body.appendChild(parent);
-
       const mem = {
         topicName: 'Project Alpha',
         keyFacts: ['Initial Fact'],
@@ -424,23 +406,24 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
         openThreads: []
       };
 
-      await renderWorkstreamOverviewTab('Project Alpha', parent, mem);
+      const parent = mountOverview('Project Alpha', mem);
 
       const factSpan = parent.querySelector('.ws-point-fact-text');
       expect(factSpan).not.toBeNull();
       expect(factSpan.textContent).toBe('Initial Fact');
 
       // Click to edit
-      factSpan.click();
+      fireEvent.click(factSpan);
 
       const input = factSpan.querySelector('input.ws-point-inline-edit');
       expect(input).not.toBeNull();
       expect(input.value).toBe('Initial Fact');
 
       // Change text and press Enter
-      input.value = 'Updated Insight Fact';
-      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      await new Promise((r) => setTimeout(r, 20));
+      fireEvent.change(input, { target: { value: 'Updated Insight Fact' } });
+      await act(async () => {
+        fireEvent.keyDown(input, { key: 'Enter' });
+      });
 
       expect(saveMajorTopicMemory).toHaveBeenCalled();
       const saved = savedMemoryStore.get('Project Alpha');
@@ -449,9 +432,6 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
     });
 
     it('transforms milestone into inline input on click and saves on blur', async () => {
-      const parent = document.createElement('div');
-      document.body.appendChild(parent);
-
       const mem = {
         topicName: 'Project Alpha',
         keyFacts: [],
@@ -459,17 +439,19 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
         openThreads: []
       };
 
-      await renderWorkstreamOverviewTab('Project Alpha', parent, mem);
+      const parent = mountOverview('Project Alpha', mem);
 
       const milestoneSpan = parent.querySelector('.ws-point-milestone-text');
       expect(milestoneSpan).not.toBeNull();
 
-      milestoneSpan.click();
+      fireEvent.click(milestoneSpan);
       const input = milestoneSpan.querySelector('input.ws-point-inline-edit');
       expect(input).not.toBeNull();
 
-      input.value = 'Launch Q4 Final';
-      input.dispatchEvent(new Event('blur'));
+      fireEvent.change(input, { target: { value: 'Launch Q4 Final' } });
+      await act(async () => {
+        fireEvent.blur(input);
+      });
 
       expect(saveMajorTopicMemory).toHaveBeenCalled();
       const saved = savedMemoryStore.get('Project Alpha');
@@ -477,9 +459,6 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
     });
 
     it('transforms open thread into inline input and cancels on Escape without saving', async () => {
-      const parent = document.createElement('div');
-      document.body.appendChild(parent);
-
       const mem = {
         topicName: 'Project Alpha',
         keyFacts: [],
@@ -487,20 +466,20 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
         openThreads: ['Needs budget approval?']
       };
 
-      await renderWorkstreamOverviewTab('Project Alpha', parent, mem);
+      const parent = mountOverview('Project Alpha', mem);
 
       const threadSpan = parent.querySelector('.ws-point-thread-text');
       expect(threadSpan).not.toBeNull();
 
-      threadSpan.click();
+      fireEvent.click(threadSpan);
       const input = threadSpan.querySelector('input.ws-point-inline-edit');
       expect(input).not.toBeNull();
 
-      input.value = 'Cancelled text change';
-      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fireEvent.change(input, { target: { value: 'Cancelled text change' } });
+      fireEvent.keyDown(input, { key: 'Escape' });
 
-      // Text should revert and save should not be called with the modified text
       expect(threadSpan.textContent).toBe('Needs budget approval?');
+      expect(saveMajorTopicMemory).not.toHaveBeenCalled();
     });
   });
 
@@ -577,9 +556,6 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
     });
 
     it('displays hierarchy indicator on workstream selection chips', async () => {
-      const parent = document.createElement('div');
-      document.body.appendChild(parent);
-
       const mem = {
         topicName: 'Workstream Leo',
         keyFacts: [],
@@ -590,7 +566,7 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
         }
       };
 
-      await renderWorkstreamOverviewTab('Workstream Leo', parent, mem);
+      const parent = mountOverview('Workstream Leo', mem);
 
       const chip = parent.querySelector('.workstream-selection-chip');
       expect(chip).not.toBeNull();

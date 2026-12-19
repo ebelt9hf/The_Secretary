@@ -611,3 +611,33 @@ export const ArchiveIcon = (p: IconProps) => (
     <line x1="10" y1="12" x2="14" y2="12" />
   </SvgIcon>
 );
+
+export const TargetIcon = (p: IconProps) => (
+  <SvgIcon size={14} {...p}>
+    <circle cx="12" cy="12" r="10" />
+    <circle cx="12" cy="12" r="6" />
+    <circle cx="12" cy="12" r="2" />
+  </SvgIcon>
+);
+
+export const GlobeIcon = (p: IconProps) => (
+  <SvgIcon size={14} {...p}>
+    <circle cx="12" cy="12" r="10" />
+    <line x1="2" y1="12" x2="22" y2="12" />
+    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+  </SvgIcon>
+);
+
+export const TerminalIcon = (p: IconProps) => (
+  <SvgIcon size={14} {...p}>
+    <polyline points="4 17 10 11 4 5" />
+    <line x1="12" y1="19" x2="20" y2="19" />
+  </SvgIcon>
+);
+
+export const FlagIcon = (p: IconProps) => (
+  <SvgIcon size={14} {...p}>
+    <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+    <line x1="4" y1="22" x2="4" y2="15" />
+  </SvgIcon>
+);

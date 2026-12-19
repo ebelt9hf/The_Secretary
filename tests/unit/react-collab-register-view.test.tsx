@@ -145,6 +145,27 @@ function createRegisterState(
       onToggleArchive: vi.fn(),
       onDelete: vi.fn(),
     })),
+    loadWorkstreamOverview: vi.fn(() => ({
+      topicName: 'Phoenix',
+      summary: 'Ship the new platform.',
+      scratchpad: '',
+      keyFacts: [],
+      milestones: [],
+      openThreads: [],
+      tagGroups: [],
+      matchesEverything: true,
+      looseTags: [],
+      synthesis: null,
+      onSaveSummary: vi.fn(),
+      onEditScratchpad: vi.fn(),
+      onAddPoint: vi.fn(),
+      onEditPoint: vi.fn(),
+      onRemovePoint: vi.fn(),
+      onOpenTagGroup: vi.fn(),
+      onRemoveTagGroup: vi.fn(),
+      onRemoveTag: vi.fn(),
+      onSynthesisCompleted: vi.fn(),
+    })),
     mountAsyncSubTab: vi.fn((tabKey, slot) => {
       const el = document.createElement('div');
       el.className = `mock-async-${tabKey}`;
@@ -202,12 +223,14 @@ describe('CollabRegisterView & CollabDecisionViews React Module', () => {
     fireEvent.drop(tabs[0], { dataTransfer: mockDataTransfer });
     expect(regState.onReorderWorkstreams).toHaveBeenCalledWith(['Apollo', 'Phoenix']);
 
-    // Switch to overview async subtab
+    // Switch to the overview subtab
     const overviewBtn = container.querySelector('[data-tab-key="overview"]') as HTMLElement;
     fireEvent.click(overviewBtn);
     expect(regState.onSubTabChange).toHaveBeenCalledWith('overview');
-    expect(regState.mountAsyncSubTab).toHaveBeenCalledWith('overview', expect.any(HTMLElement));
-    expect(container.querySelector('.mock-async-overview')?.textContent).toBe('Mounted overview');
+    expect(container.querySelector('#ws-dossier-summary')?.textContent).toBe('Ship the new platform.');
+
+    fireEvent.click(container.querySelector('[data-tab-key="meetings"]') as HTMLElement);
+    expect(regState.mountAsyncSubTab).toHaveBeenCalledWith('meetings', expect.any(HTMLElement));
   });
 
   it('handles tasks completion/deassociation and notes actions', () => {
