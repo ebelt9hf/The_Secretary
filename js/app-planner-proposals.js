@@ -527,9 +527,6 @@ async function quickAcceptPlannerProposal(proposalId) {
   if (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) {
     plannerEvents.push(newEvent);
   }
-  if (typeof window !== 'undefined' && Array.isArray(window.plannerEvents) && (!Array.isArray(plannerEvents) || window.plannerEvents !== plannerEvents)) {
-    window.plannerEvents.push(newEvent);
-  }
   await savePlanner();
   await markPlannerProposalAccepted(proposal.id);
   _emitPlannerProposalEvent('planner:changed', {

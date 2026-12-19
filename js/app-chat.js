@@ -1237,8 +1237,6 @@ const AIChatController = {
         const targetNote = targetNoteId
           ? ((typeof getNoteById === 'function' ? getNoteById(targetNoteId) : null)
              || ((typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest.find(n => n && (n.id === targetNoteId || n.path === targetNoteId)) : null)
-             || ((typeof window !== 'undefined' && Array.isArray(window.manifest)) ? window.manifest.find(n => n && (n.id === targetNoteId || n.path === targetNoteId)) : null)
-             || ((typeof globalThis !== 'undefined' && Array.isArray(globalThis.manifest)) ? globalThis.manifest.find(n => n && (n.id === targetNoteId || n.path === targetNoteId)) : null)
              || ((typeof currentNote !== 'undefined' && currentNote && (currentNote.id === targetNoteId || currentNote.path === targetNoteId)) ? currentNote : null)
              || ((typeof window !== 'undefined' && window.currentNote && (window.currentNote.id === targetNoteId || window.currentNote.path === targetNoteId)) ? window.currentNote : null)
              || ((typeof globalThis !== 'undefined' && globalThis.currentNote && (globalThis.currentNote.id === targetNoteId || globalThis.currentNote.path === targetNoteId)) ? globalThis.currentNote : null))

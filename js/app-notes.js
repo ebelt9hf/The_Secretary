@@ -1262,8 +1262,6 @@ function getNoteById(id) {
     || (typeof getMetaByPath === 'function' ? getMetaByPath(rawId) : null)
     || (typeof getMetaByPath === 'function' ? getMetaByPath(cleanPath) : null)
     || (typeof manifest !== 'undefined' && Array.isArray(manifest) ? manifest.find(n => n && (n.id === rawId || n.id === cleanId || n.path === rawId || n.path === cleanPath || n.path?.replace(/\\/g, '/') === cleanPath)) : null)
-    || (typeof window !== 'undefined' && Array.isArray(window.manifest) ? window.manifest.find(n => n && (n.id === rawId || n.id === cleanId || n.path === rawId || n.path === cleanPath || n.path?.replace(/\\/g, '/') === cleanPath)) : null)
-    || (typeof globalThis !== 'undefined' && Array.isArray(globalThis.manifest) ? globalThis.manifest.find(n => n && (n.id === rawId || n.id === cleanId || n.path === rawId || n.path === cleanPath || n.path?.replace(/\\/g, '/') === cleanPath)) : null)
     || (typeof currentNote !== 'undefined' && currentNote && (currentNote.id === rawId || currentNote.id === cleanId || currentNote.path === rawId || currentNote.path === cleanPath) ? currentNote : null)
     || (typeof window !== 'undefined' && window.currentNote && (window.currentNote.id === rawId || window.currentNote.id === cleanId || window.currentNote.path === rawId || window.currentNote.path === cleanPath) ? window.currentNote : null)
     || (typeof globalThis !== 'undefined' && globalThis.currentNote && (globalThis.currentNote.id === rawId || globalThis.currentNote.id === cleanId || globalThis.currentNote.path === rawId || globalThis.currentNote.path === cleanPath) ? globalThis.currentNote : null)

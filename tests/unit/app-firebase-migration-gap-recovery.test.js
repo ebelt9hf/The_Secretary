@@ -220,6 +220,24 @@ describe('Firebase Migration, Note Merging & Zero-Disk Dependency', () => {
     expect(restoredPlanner[0].title).toBe('Backup Planner Event');
   });
 
+  it('does not mistake loaded cloud notes and todos for local data', async () => {
+    const pass = 'Memory-Passphrase-2026!';
+    await window.FirebaseSyncService.setupVault(pass);
+    const body = '<!DOCTYPE html><html><head><title>Cloud</title></head><body><main><p>Cloud body</p></main></body></html>';
+    await window.FirebaseSyncService.queueSyncNote({ id: 'cloud-1', path: 'notes/cloud-1.html', title: 'Cloud', contentHtml: body }, 0);
+    await window.FirebaseSyncService.putDoc('todos', 'manifest', [{ id: 'todo-1', title: 'Current' }]);
+    window.manifest = [{ id: 'cloud-1', path: 'notes/cloud-1.html', title: 'Cloud' }];
+    window.todosManifest = [{ id: 'todo-1', title: 'Stale' }];
+
+    const conflict = await window.StorageAPI.detectSyncConflict();
+    expect(conflict.hasConflict).toBe(false);
+    await window.StorageAPI.reconcileLocalAndCloudVault(pass, 'merge_local_priority');
+
+    expect((await window.FirebaseSyncService.getNote('cloud-1')).contentHtml).toBe(body);
+    expect(await window.FirebaseSyncService.getDoc('todos', 'manifest')).toEqual([{ id: 'todo-1', title: 'Current' }]);
+    window.todosManifest = [];
+  });
+
   it('revertToFilesystem cleanly restores all notes, todos, planner, colleagues and topic memories back to local files', async () => {
     const pass = 'Revert-Passphrase-2026!';
     await window.FirebaseSyncService.setupVault(pass);
@@ -312,11 +330,16 @@ describe('Firebase Migration, Note Merging & Zero-Disk Dependency', () => {
     // Test self-healing: if an item in vault had dummy title set, repairManifestTitles fixes it
     roadmapNote.title = '2026-10-07-123456';
     window.FirebaseSyncService.state.manifestCache.set(roadmapNote.id, { ...roadmapNote, title: '2026-10-07-123456' });
+    const localOnly = { id: 'local-only', path: 'notes/local-only.html', title: 'Not synced yet' };
+    const loaded = { id: roadmapNote.id, path: roadmapNote.path, title: '2026-10-07-123456', group_tags: ['Work'] };
+    window.manifest = [loaded, localOnly];
     await window.FirebaseSyncService.repairManifestTitles();
 
     const repairedManifest = window.FirebaseSyncService.getManifest();
     const repairedNote = repairedManifest.find(n => n.id.includes('123456'));
     expect(repairedNote.title).toBe('Product Roadmap 2027');
+    // The loaded notes get the title and keep everything the vault cache does not know
+    expect(window.manifest).toEqual([{ ...loaded, title: 'Product Roadmap 2027' }, localOnly]);
   });
 
   it('migrates and reconciles image assets from notes/_assets/ and _migrated_to_cloud_backup/notes/_assets/', async () => {

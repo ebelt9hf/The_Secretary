@@ -1481,9 +1481,6 @@ async function savePlanner() {
     _lastPlannerSelfSavedAt = Date.now();
     const result = normalizePlannerEventsStrict(plannerEvents);
     plannerEvents = result.events;
-    if (typeof window !== 'undefined') {
-      window.plannerEvents = plannerEvents;
-    }
     const data = { events: plannerEvents };
     await Promise.race([
       StorageAPI.writePlanner(data),

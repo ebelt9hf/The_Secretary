@@ -106,19 +106,15 @@ const StorageMigration = {
         }
       } catch (e) {}
     }
-    const inMemManifest = (typeof window !== 'undefined' && Array.isArray(window.manifest)) ? window.manifest : [];
-    const inMemBuffer = (typeof window !== 'undefined' && Array.isArray(window.metadataBuffer)) ? window.metadataBuffer : [];
-    const inMemMetadata = (typeof window !== 'undefined' && window.metadataById instanceof Map) ? Array.from(window.metadataById.values()) : [];
     const diskHtmlFiles = (storage && typeof storage.listNoteFiles === 'function') ? (await storage.listNoteFiles('notes')) : [];
 
+    // Only files count as local. The notes in memory may come from the cloud vault, and treating
+    // those as local would upload them without a body and overwrite the vault's copy.
     const localMap = new Map();
     for (const item of [
       ...manifestFromDisk,
       ...(Array.isArray(mbFromDisk?.items) ? mbFromDisk.items : []),
-      ...shardItems,
-      ...inMemManifest,
-      ...inMemBuffer,
-      ...inMemMetadata
+      ...shardItems
     ]) {
       if (!item) continue;
       const rawId = typeof normalizeNoteId === 'function' ? normalizeNoteId(item) : (item.id || (item.path ? item.path.replace(/^notes\//i, '').replace(/\.html$/i, '') : null));
@@ -243,9 +239,6 @@ const StorageMigration = {
     // 2. Collect additional stores
     let todosManifest = await readJSON('todos/manifest.json', null);
     if (!todosManifest) todosManifest = await readJSON(`${backupDir}/todos/manifest.json`, null);
-    if (!todosManifest && typeof window !== 'undefined' && Array.isArray(window.todosManifest) && window.todosManifest.length > 0) {
-      todosManifest = window.todosManifest;
-    }
     let todosOrder = await readJSON('todos/_order.json', null) || await readJSON(`${backupDir}/todos/_order.json`, null);
     let planner = await readJSON('planner.json', null) || await readJSON(`${backupDir}/planner.json`, null);
     let colleagues = await readJSON('colleagues.json', null) || await readJSON(`${backupDir}/colleagues.json`, null);
@@ -394,10 +387,7 @@ const StorageMigration = {
       localNotes = Array.from(localMap.values());
     } catch (e) {}
 
-    let localTodos = await readJSON('todos/manifest.json', null);
-    if (!localTodos && typeof window !== 'undefined' && Array.isArray(window.todosManifest) && window.todosManifest.length > 0) {
-      localTodos = window.todosManifest;
-    }
+    const localTodos = await readJSON('todos/manifest.json', null);
     const localPlanner = await readJSON('planner.json', null);
     const localColleagues = await readJSON('colleagues.json', null);
 
@@ -628,10 +618,7 @@ const StorageMigration = {
 
     // Reconcile Todos
     try {
-      let localTodos = await readJSON('todos/manifest.json', null);
-      if (!localTodos && typeof window !== 'undefined' && Array.isArray(window.todosManifest) && window.todosManifest.length > 0) {
-        localTodos = window.todosManifest;
-      }
+      const localTodos = await readJSON('todos/manifest.json', null);
       const remoteTodos = await window.FirebaseSyncService.getDoc('todos', 'manifest');
       const lTodos = Array.isArray(localTodos) ? localTodos : [];
       const rTodos = Array.isArray(remoteTodos) ? remoteTodos : [];
@@ -840,15 +827,13 @@ const StorageMigration = {
     const manifestFromBackup = await readJSON(`${backupDir}/notes/manifest.json`, []);
     const mbFromDisk = await readJSON('notes/metadata-buffer.json', { items: [] });
     const mbFromBackup = await readJSON(`${backupDir}/notes/metadata-buffer.json`, { items: [] });
-    const inMemoryManifest = (typeof window !== 'undefined' && Array.isArray(window.manifest)) ? window.manifest : [];
 
     const noteMap = new Map();
     for (const item of [
       ...manifestFromDisk,
       ...manifestFromBackup,
       ...(Array.isArray(mbFromDisk?.items) ? mbFromDisk.items : []),
-      ...(Array.isArray(mbFromBackup?.items) ? mbFromBackup.items : []),
-      ...inMemoryManifest
+      ...(Array.isArray(mbFromBackup?.items) ? mbFromBackup.items : [])
     ]) {
       if (!item) continue;
       const rawId = item.id || (item.path ? item.path.replace(/^notes\//i, '').replace(/\.html$/i, '') : null);
@@ -1073,16 +1058,6 @@ const StorageMigration = {
     await this._archiveLocalFilesAfterMigration(backupDir, {
       notes: notesToSync
     });
-
-    if (typeof window !== 'undefined') {
-      const allVaultManifest = window.FirebaseSyncService.getManifest();
-      if (Array.isArray(allVaultManifest) && allVaultManifest.length > 0) {
-        window.manifest = allVaultManifest;
-        if (typeof buildSearchIndex === 'function') {
-          buildSearchIndex(allVaultManifest);
-        }
-      }
-    }
 
     await window.FirebaseSyncService.putDoc('migration', 'reconciliation_v2_status', {
       completed: true,

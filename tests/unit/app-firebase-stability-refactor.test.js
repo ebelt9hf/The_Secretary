@@ -113,15 +113,18 @@ describe('Firebase & Storage Stability Refactor Tests', () => {
   });
 
   describe('StorageAPI _collectLocalNoteEntries Helper', () => {
-    it('collects note entries from manifest and buffer into a Map', async () => {
-      globalThis.manifest = [
-        { id: 'note-1', path: 'notes/note-1.html', title: 'Note 1', updated: 1000 }
-      ];
-      globalThis.metadataBuffer = [
-        { id: 'note-2', path: 'notes/note-2.html', title: 'Note 2', updated: 2000 }
-      ];
+    it('collects note entries from the manifest and buffer files, not from the notes in memory', async () => {
+      const files = {
+        'notes/manifest.json': [{ id: 'note-1', path: 'notes/note-1.html', title: 'Note 1', updated: 1000 }],
+        'notes/metadata-buffer.json': { items: [{ id: 'note-2', path: 'notes/note-2.html', title: 'Note 2', updated: 2000 }] }
+      };
+      const readJSON = vi.spyOn(window.StorageAPI, '_readJSON').mockImplementation(async (file, fallback) => files[file] || fallback);
+      globalThis.manifest = [{ id: 'cloud-note', path: 'notes/cloud-note.html', title: 'Cloud note' }];
+      globalThis.metadataBuffer = [];
 
       const localMap = await window.StorageAPI._collectLocalNoteEntries();
+      readJSON.mockRestore();
+      expect(localMap.has('cloud-note')).toBe(false);
       expect(localMap instanceof Map).toBe(true);
       expect(localMap.has('note-1')).toBe(true);
       expect(localMap.get('note-1').title).toBe('Note 1');

@@ -2508,9 +2508,9 @@ async function confirmExecuteTodoMerge() {
     }
 
     // 6. Rewrite Planner calendar events linking to secondaryId
-    if (typeof window.plannerEvents !== 'undefined' && Array.isArray(window.plannerEvents)) {
+    if (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) {
       let plannerChanged = false;
-      window.plannerEvents.forEach(evt => {
+      plannerEvents.forEach(evt => {
         if (evt.todoId === secondaryId) {
           evt.todoId = primaryId;
           plannerChanged = true;
@@ -2524,7 +2524,7 @@ async function confirmExecuteTodoMerge() {
         if (typeof savePlanner === 'function') {
           await savePlanner();
         } else if (typeof StorageAPI !== 'undefined' && StorageAPI.writePlanner) {
-          await StorageAPI.writePlanner({ events: window.plannerEvents });
+          await StorageAPI.writePlanner({ events: plannerEvents });
         }
       }
     }

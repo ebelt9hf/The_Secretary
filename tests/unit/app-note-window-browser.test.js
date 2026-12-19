@@ -158,6 +158,33 @@ describe('Note Window in Browser Environment', () => {
     }
   });
 
+  it('copies the opener\'s notes only when no other workspace is mounted', async () => {
+    const origOpenNoteOverlay = globalThis.openNoteOverlay;
+    const origLoadManifest = globalThis.loadManifest;
+    globalThis.openNoteOverlay = vi.fn();
+    globalThis.loadManifest = vi.fn();
+    const openerNote = { id: 'note-7', path: 'notes/note-7.html', title: 'Note 7' };
+    window.opener = { closed: false, manifest: [openerNote] };
+    window.location.hash = '#note=note-7';
+
+    try {
+      globalThis.manifest = [];
+      globalThis.rootHandle = { name: 'Other workspace' };
+      await window.applyHashState();
+      expect(globalThis.manifest).toEqual([]);
+
+      globalThis.rootHandle = null;
+      await window.applyHashState();
+      expect(globalThis.manifest).toEqual([openerNote]);
+      expect(globalThis.manifest[0]).not.toBe(openerNote);
+    } finally {
+      globalThis.openNoteOverlay = origOpenNoteOverlay;
+      globalThis.loadManifest = origLoadManifest;
+      globalThis.manifest = [];
+      window.opener = null;
+    }
+  });
+
   it('note-window.html template does not hardcode is-electron on body', () => {
     const htmlPath = path.resolve(process.cwd(), 'note-window.html');
     const html = fs.readFileSync(htmlPath, 'utf8');

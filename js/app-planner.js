@@ -3897,7 +3897,6 @@ function openPlanEventModal(prefill = {}) {
           precreateRecurringEventsForWeek(Array.from(horizonDays), { skipSave: true });
         }
 
-        if (typeof window !== 'undefined') window.plannerEvents = targetList;
         if (typeof plannerEvents !== 'undefined') plannerEvents = targetList;
 
         if (closeCreateProgress) {

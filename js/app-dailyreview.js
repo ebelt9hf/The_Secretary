@@ -5269,8 +5269,7 @@ Réponds UNIQUEMENT avec :
       }
       return;
     }
-    const ev = (Array.isArray(plannerEvents) ? plannerEvents.find(e => e && e.id === eventId) : null)
-      || (typeof window !== 'undefined' && Array.isArray(window.plannerEvents) ? window.plannerEvents.find(e => e && e.id === eventId) : null);
+    const ev = Array.isArray(plannerEvents) ? plannerEvents.find(e => e && e.id === eventId) : null;
     if (ev && typeof openPlanEventModal === 'function') {
       openPlanEventModal(ev);
       if (index !== undefined && index !== null) {
@@ -5278,8 +5277,7 @@ Réponds UNIQUEMENT avec :
           const modal = document.getElementById('planner-dynamic-modal');
           if (!modal) {
             clearInterval(checkInterval);
-            const updatedEv = (Array.isArray(plannerEvents) ? plannerEvents.find(e => e && e.id === eventId) : null)
-              || (typeof window !== 'undefined' && Array.isArray(window.plannerEvents) ? window.plannerEvents.find(e => e && e.id === eventId) : null);
+            const updatedEv = Array.isArray(plannerEvents) ? plannerEvents.find(e => e && e.id === eventId) : null;
             if (updatedEv) {
               const sTime = updatedEv.startTime || '';
               const eTime = updatedEv.endTime || '';

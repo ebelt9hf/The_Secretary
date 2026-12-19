@@ -6773,9 +6773,6 @@ Return ONLY a raw JSON object conforming exactly to this schema (no markdown wra
   if (typeof plannerEvents !== 'undefined') {
     plannerEvents = pEvents;
   }
-  if (typeof window !== 'undefined') {
-    window.plannerEvents = pEvents;
-  }
 
   // Assign IDs to events upfront so they are ready for the planner array
   for (const event of events) {
@@ -6904,8 +6901,6 @@ Return ONLY the raw markdown content. Do not wrap the response in markdown block
 
     if (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) {
       plannerEvents.push(event);
-    } else if (typeof window !== 'undefined' && Array.isArray(window.plannerEvents)) {
-      window.plannerEvents.push(event);
     }
   };
 
@@ -7142,12 +7137,6 @@ Return ONLY the raw markdown content. Do not wrap the response in markdown block
     for (const todo of synthesizedTodos) {
       if (!todosManifest.some(t => t.id === todo.id)) {
         todosManifest.push(todo);
-      }
-    }
-  } else if (typeof window !== 'undefined' && Array.isArray(window.todosManifest)) {
-    for (const todo of synthesizedTodos) {
-      if (!window.todosManifest.some(t => t.id === todo.id)) {
-        window.todosManifest.push(todo);
       }
     }
   }

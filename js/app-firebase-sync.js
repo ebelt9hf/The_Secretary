@@ -3233,7 +3233,7 @@ const FirebaseSyncService = {
   async repairManifestTitles() {
     if (!this.state.isUnlocked || !this.state.masterKey) return;
     const isDummy = (t, id) => !t || t === id || t === 'Untitled' || t === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(t) || /^note[-_]/.test(t);
-    let updatedAny = false;
+    const repairedTitles = new Map();
     for (const [id, meta] of this.state.manifestCache.entries()) {
       if (isDummy(meta.title, id)) {
         try {
@@ -3245,7 +3245,7 @@ const FirebaseSyncService = {
               meta.title = titleMatch[1].trim();
               meta.updatedAt = Date.now();
               this.state.manifestCache.set(id, meta);
-              updatedAny = true;
+              repairedTitles.set(id, meta.title);
               try {
                 const docRecord = this.state.localCache.get(id);
                 if (docRecord) {
@@ -3259,17 +3259,17 @@ const FirebaseSyncService = {
         } catch (e) {}
       }
     }
-    if (updatedAny) {
+    if (repairedTitles.size > 0) {
       try {
         await VaultIDBStorage.saveMeta('manifest_cache', Array.from(this.state.manifestCache.values()));
-        if (typeof window !== 'undefined' && Array.isArray(window.manifest)) {
-          const updatedList = this.getManifest();
-          window.manifest = updatedList;
-          if (typeof buildSearchIndex === 'function') {
-            buildSearchIndex(updatedList);
-          }
-        }
       } catch (e) {}
+      // Copy only the titles: cached entries have no tag groups or decisions, and may miss local notes.
+      if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
+        manifest = manifest.map(entry => {
+          const title = entry ? repairedTitles.get(this._normalizeId(entry.id || entry.path)) : null;
+          return title && isDummy(entry.title, entry.id) ? { ...entry, title } : entry;
+        });
+      }
     }
   },
 
@@ -4072,9 +4072,8 @@ const FirebaseSyncService = {
     }
 
     // 3. Migrate additional data (todos, planner, colleagues, trash, chat, stash, topicMemories, assets)
-    const todosToSave = additionalData.todosManifest || (typeof window !== 'undefined' && Array.isArray(window.todosManifest) && window.todosManifest.length > 0 ? window.todosManifest : null);
-    if (todosToSave) {
-      await this.putDoc('todos', 'manifest', todosToSave);
+    if (additionalData.todosManifest) {
+      await this.putDoc('todos', 'manifest', additionalData.todosManifest);
     }
     if (additionalData.todosOrder) {
       await this.putDoc('todos', '_order', additionalData.todosOrder);

@@ -1573,9 +1573,10 @@ async function applyHashState() {
           await mountFolder(window.opener.rootHandle);
         } catch (e) {}
       }
-      if ((!manifest || manifest.length === 0) && window.opener && !window.opener.closed && Array.isArray(window.opener.manifest) && window.opener.manifest.length > 0) {
-        manifest = [...window.opener.manifest];
-        metadataBuffer = (window.opener.metadataBuffer && window.opener.metadataBuffer.length > 0) ? [...window.opener.metadataBuffer] : [...manifest];
+      // Not with a different workspace mounted: a later save would write the opener's notes into it.
+      if ((!manifest || manifest.length === 0) && window.opener && !window.opener.closed && (!rootHandle || rootHandle === window.opener.rootHandle) && Array.isArray(window.opener.manifest) && window.opener.manifest.length > 0) {
+        manifest = window.opener.manifest.map(entry => ({ ...entry }));
+        metadataBuffer = manifest.map(entry => ({ ...entry }));
         if (typeof syncMetadataIndexes === 'function') syncMetadataIndexes();
       }
       if ((!manifest || manifest.length === 0) && typeof metadataHydrationProgress !== 'undefined' && metadataHydrationProgress?.running) {

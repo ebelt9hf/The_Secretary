@@ -194,14 +194,9 @@ async function deleteCurrentNote() {
   }
 
   // 3. Immediately clean up plannerEvents in memory
-  const allEventsLists = new Set();
-  if (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) allEventsLists.add(plannerEvents);
-  if (typeof window !== 'undefined' && Array.isArray(window.plannerEvents)) allEventsLists.add(window.plannerEvents);
-  if (typeof globalThis !== 'undefined' && Array.isArray(globalThis.plannerEvents)) allEventsLists.add(globalThis.plannerEvents);
-
   let plannerChanged = false;
-  for (const list of allEventsLists) {
-    list.forEach(pe => {
+  if (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) {
+    plannerEvents.forEach(pe => {
       if (!pe) return;
       if (String(pe.noteId || '').trim() === deletedId) {
         pe.noteId = '';
@@ -220,14 +215,9 @@ async function deleteCurrentNote() {
   }
 
   // 4. Immediately clean up todosManifest in memory
-  const allTodosLists = new Set();
-  if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) allTodosLists.add(todosManifest);
-  if (typeof window !== 'undefined' && Array.isArray(window.todosManifest)) allTodosLists.add(window.todosManifest);
-  if (typeof globalThis !== 'undefined' && Array.isArray(globalThis.todosManifest)) allTodosLists.add(globalThis.todosManifest);
-
   let todosChanged = false;
-  for (const list of allTodosLists) {
-    list.forEach(td => {
+  if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
+    todosManifest.forEach(td => {
       if (!td) return;
       if (String(td.noteId || '').trim() === deletedId) {
         td.noteId = '';

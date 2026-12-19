@@ -233,6 +233,29 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
     }
   });
 
+  it('saves a pending notes manifest before emptying it, so the folder never receives an empty list', async () => {
+    const note = { id: 'note1', path: 'notes/note1.html' };
+    const keys = ['VaultIDBStorage', 'manifest', 'rootHandle', '_saveManifestTimer', 'saveManifest'];
+    const previous = keys.map((key) => globalThis[key]);
+    try {
+      globalThis.VaultIDBStorage = { deleteDatabase: vi.fn(async () => true) };
+      globalThis.manifest = [note];
+      globalThis.rootHandle = { name: 'my-folder' };
+      globalThis._saveManifestTimer = 1;
+      const saved = [];
+      globalThis.saveManifest = vi.fn(async () => saved.push([...globalThis.manifest]));
+
+      loadScriptsIntoGlobal(['js/app-storage.js']);
+      await globalThis.StorageAPI.wipeAllLocalData();
+
+      expect(saved).toEqual([[note]]);
+      expect(globalThis.manifest).toEqual([]);
+      expect(globalThis.rootHandle).toBeNull();
+    } finally {
+      keys.forEach((key, i) => { globalThis[key] = previous[i]; });
+    }
+  });
+
   it('handles confirmLogOffWithLocalWipeUI by signing out and wiping local data', async () => {
     const window = new Window();
     globalThis.window = window;

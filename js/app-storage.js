@@ -2333,6 +2333,15 @@ const StorageAPI = {
   },
 
   async wipeAllLocalData(options = {}) {
+    // Write a pending notes manifest now: its timer would otherwise save the emptied list to the folder.
+    if (typeof _saveManifestTimer !== 'undefined' && _saveManifestTimer) {
+      try {
+        await saveManifest({ force: true });
+      } catch (e) {
+        console.warn('StorageAPI.wipeAllLocalData: pending manifest save failed', e);
+      }
+    }
+
     // 1. Delete operational IndexedDB store
     try {
       if (typeof VaultIDBStorage !== 'undefined' && typeof VaultIDBStorage.deleteDatabase === 'function') {
@@ -2435,21 +2444,15 @@ const StorageAPI = {
       delete settings.lastSyncEmail;
     }
 
-    // 7. Clear in-memory manifests and handle
-    if (typeof globalThis !== 'undefined') {
-      if (typeof globalThis.manifest !== 'undefined') globalThis.manifest = [];
-      if (typeof globalThis.todosManifest !== 'undefined') globalThis.todosManifest = [];
-      if (typeof globalThis.plannerEvents !== 'undefined') globalThis.plannerEvents = [];
-      globalThis.rootHandle = null;
-    }
-    if (typeof window !== 'undefined') {
-      if (typeof window.manifest !== 'undefined') window.manifest = [];
-      if (typeof window.todosManifest !== 'undefined') window.todosManifest = [];
-      if (typeof window.plannerEvents !== 'undefined') window.plannerEvents = [];
-      window.rootHandle = null;
-      if (window.CalendarSyncService?.clearExternalAgentSession) {
-        window.CalendarSyncService.clearExternalAgentSession();
-      }
+    // 7. Clear in-memory manifests and handle. Dropping the handle also keeps later saves from
+    // writing the emptied lists to the folder, whose files are not deleted.
+    if (typeof rootHandle !== 'undefined') rootHandle = null;
+    globalThis.rootHandle = null;
+    globalThis.manifest = [];
+    globalThis.todosManifest = [];
+    globalThis.plannerEvents = [];
+    if (window.CalendarSyncService?.clearExternalAgentSession) {
+      window.CalendarSyncService.clearExternalAgentSession();
     }
 
     // 8. Notify UI/lifecycle subscribers to reset to welcome screen
