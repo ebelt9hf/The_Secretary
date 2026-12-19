@@ -4987,9 +4987,9 @@ async function deassociateTaskFromWorkstream(topicName, taskIdOrTitle) {
   if (task) {
     task.major_topic_tags = (task.major_topic_tags || []).filter(t => t !== topicName);
     task.topic_tags = (task.topic_tags || []).filter(t => t !== topicName);
-    if (typeof saveTodos === 'function') {
-      saveTodos();
-    }
+    // Saving derives a tag from the workstream, which would bring the task back.
+    task.workstream = String(task.workstream || '').split(',').map(name => name.trim()).filter(name => name && name !== topicName).join(', ');
+    saveTodosManifest();
     toast(t('common.saved') || 'Task de-associated from workstream!');
     const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
     if (c) renderRegisterView(c);
@@ -5352,7 +5352,7 @@ function _buildRegisterViewState(container, prevScrollTop) {
     tasks: projectTasks.map(tItem => ({
       id: tItem.id || tItem.title || 'chk',
       title: tItem.title || tItem.text || 'Task',
-      completed: Boolean(tItem.completed),
+      completed: tItem.priority === 'Done',
       dueDate: tItem.dueDate || '',
     })),
     noteCount: projectNotes.length,
@@ -5394,10 +5394,9 @@ function _buildRegisterViewState(container, prevScrollTop) {
     onOpenNewProposedDecision: () => openNewProposedDecisionDialog(),
     onToggleTaskCompleted: (taskId, completed) => {
       const task = projectTasks.find(tItem => (tItem.id || tItem.title || 'chk') === taskId);
-      if (task) {
-        task.completed = Boolean(completed);
-        if (typeof saveTodos === 'function') saveTodos();
-      }
+      if (!task) return;
+      if (completed) setTodoDoneById(task.id);
+      else reopenTodoById(task.id, task.originalPriority);
     },
     onDeassociateTask: (taskIdOrTitle) => {
       deassociateTaskFromWorkstream(selectedRegistryProject, taskIdOrTitle);
@@ -5481,7 +5480,7 @@ function buildWorkstreamSystemPrompt(topicName, memory = {}, options = {}) {
     const rawTodos = options.todosList || (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest) ? todosManifest : []);
     const allDec = options.decisionsList || (typeof getAllMetadataDecisionEntries === 'function' ? getAllMetadataDecisionEntries() : []);
 
-    const activeTasks = rawTodos.filter(t => !t.completed);
+    const activeTasks = rawTodos.filter(t => t.priority !== 'Done');
     const uncategorizedTasks = activeTasks.filter(t => !(t.major_topic_tags || []).some(tag => allMajors.includes(tag)));
     const uncategorizedDecisions = (Array.isArray(allDec) ? allDec : []).filter(d => ((d.status || 'active') === 'active' || d.status === 'proposed') && !(d.major_topic_tags || []).some(tag => allMajors.includes(tag)));
 
@@ -5630,7 +5629,7 @@ async function _requestCopilotReply(topicName, allMajors, chat) {
 
   const systemPrompt = buildWorkstreamSystemPrompt(topicName, memory, {
     activeDec: decisions.filter(d => ['active', 'proposed'].includes(d.status || 'active')),
-    activeTasks: todos.filter(todo => !todo.completed),
+    activeTasks: todos.filter(todo => todo.priority !== 'Done'),
     meetingsData: WorkstreamMemoryEngine.getWorkstreamMeetings(topicName, { memory }),
     langInfo: _getCopilotLanguage(`${topicName} ${memory.summary || ''} ${question}`),
     allMajors,
