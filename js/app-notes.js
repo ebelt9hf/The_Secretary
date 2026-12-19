@@ -53,7 +53,7 @@ function normalizeTodoEntry(entry) {
               ? window.manifest.find(n => n && (n.id === todo.noteId || n.path === todo.noteId))
               : ((typeof globalThis !== 'undefined' && Array.isArray(globalThis.manifest))
                   ? globalThis.manifest.find(n => n && (n.id === todo.noteId || n.path === todo.noteId))
-                  : ((typeof currentNote !== 'undefined' && currentNote && (currentNote.id === todo.noteId || currentNote.path === todo.noteId)) ? currentNote : ((typeof window !== 'undefined' && window.currentNote && (window.currentNote.id === todo.noteId || window.currentNote.path === todo.noteId)) ? window.currentNote : ((typeof globalThis !== 'undefined' && globalThis.currentNote && (globalThis.currentNote.id === todo.noteId || globalThis.currentNote.path === todo.noteId)) ? globalThis.currentNote : null))))));
+                  : ((typeof currentNote !== 'undefined' && currentNote && (currentNote.id === todo.noteId || currentNote.path === todo.noteId)) ? currentNote : null))));
     if (linkedNote) {
       const noteWs = (typeof getNoteWorkstreamName === 'function' ? getNoteWorkstreamName(linkedNote) : '')
         || (typeof window !== 'undefined' && typeof window.getNoteWorkstreamName === 'function' ? window.getNoteWorkstreamName(linkedNote) : '')
@@ -1263,8 +1263,6 @@ function getNoteById(id) {
     || (typeof getMetaByPath === 'function' ? getMetaByPath(cleanPath) : null)
     || (typeof manifest !== 'undefined' && Array.isArray(manifest) ? manifest.find(n => n && (n.id === rawId || n.id === cleanId || n.path === rawId || n.path === cleanPath || n.path?.replace(/\\/g, '/') === cleanPath)) : null)
     || (typeof currentNote !== 'undefined' && currentNote && (currentNote.id === rawId || currentNote.id === cleanId || currentNote.path === rawId || currentNote.path === cleanPath) ? currentNote : null)
-    || (typeof window !== 'undefined' && window.currentNote && (window.currentNote.id === rawId || window.currentNote.id === cleanId || window.currentNote.path === rawId || window.currentNote.path === cleanPath) ? window.currentNote : null)
-    || (typeof globalThis !== 'undefined' && globalThis.currentNote && (globalThis.currentNote.id === rawId || globalThis.currentNote.id === cleanId || globalThis.currentNote.path === rawId || globalThis.currentNote.path === cleanPath) ? globalThis.currentNote : null)
     || null;
 }
 function getNoteByPath(path) {

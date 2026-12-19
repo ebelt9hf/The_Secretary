@@ -4,9 +4,39 @@ import path from 'path';
 import vm from 'vm';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
+const SHARED_VALUES = [
+  ['SecretaryState', 'notes', 'manifest'],
+  ['SecretaryState', 'todos', 'todosManifest'],
+  ['SecretaryState', 'todos', 'todosLoadState'],
+  ['SecretaryState', 'planner', 'plannerEvents'],
+  ['SecretaryState', 'planner', 'plannerLoadState'],
+  ['SecretaryState', 'collab', 'colleaguesDb'],
+  ['SecretaryState', 'collab', 'colleaguesById'],
+  ['SecretaryState', 'collab', 'colleaguesByNormLabel'],
+  ['SecretaryState', 'collab', 'colleaguesLoadState'],
+  ['SecretaryState', 'collab', 'decisionsList'],
+  ['SecretaryState', 'collab', 'pendingDecisionsList'],
+  ['SecretaryState', 'settings', 'settings'],
+  ['SecretaryUI', 'navigation', 'activeTab'],
+  ['SecretaryUI', 'navigation', 'boardMode'],
+  ['SecretaryUI', 'navigation', 'notesViewMode'],
+  ['SecretaryUI', 'navigation', 'plannerViewMode'],
+  ['SecretaryUI', 'filter', 'activeFilter'],
+  ['SecretaryUI', 'filter', 'activeGroup'],
+  ['SecretaryUI', 'filter', 'searchQuery'],
+  ['SecretaryUI', 'filter', 'searchInContent'],
+  ['SecretaryUI', 'filter', 'searchCaseSensitive'],
+  ['SecretaryUI', 'filter', 'searchRegex'],
+  ['SecretaryUI', 'filter', 'showDoneTodos'],
+  ['SecretaryUI', 'selection', 'currentNote'],
+  ['SecretaryUI', 'selection', 'selectedPlannerEventId'],
+  ['SecretaryUI', 'selection', 'notesReaderTarget'],
+  ['SecretaryUI', 'selection', 'expandedLaneVal'],
+];
+
 const bare = (expression) => vm.runInThisContext(expression);
 
-describe('Domain state repositories (js/app-state.js)', () => {
+describe('Shared state repositories (js/app-state.js)', () => {
   const unsubscribers = [];
   const listen = (repository, listener) => {
     unsubscribers.push(repository.subscribe(listener));
@@ -20,21 +50,8 @@ describe('Domain state repositories (js/app-state.js)', () => {
     vi.restoreAllMocks();
   });
 
-  it.each([
-    ['notes', 'manifest'],
-    ['todos', 'todosManifest'],
-    ['todos', 'todosLoadState'],
-    ['planner', 'plannerEvents'],
-    ['planner', 'plannerLoadState'],
-    ['collab', 'colleaguesDb'],
-    ['collab', 'colleaguesById'],
-    ['collab', 'colleaguesByNormLabel'],
-    ['collab', 'colleaguesLoadState'],
-    ['collab', 'decisionsList'],
-    ['collab', 'pendingDecisionsList'],
-    ['settings', 'settings'],
-  ])('%s: bare, window and repository access to %s agree and notify', (domain, name) => {
-    const repository = window.SecretaryState[domain];
+  it.each(SHARED_VALUES)('%s.%s: bare, window and repository access to %s agree and notify', (area, section, name) => {
+    const repository = window[area][section];
     const original = repository.get(name);
     const listener = listen(repository, vi.fn());
 
@@ -94,8 +111,7 @@ describe('Domain state repositories (js/app-state.js)', () => {
   });
 
   it('no classic script declares a variable that would hide a repository value', () => {
-    const names = ['manifest', 'todosManifest', 'todosLoadState', 'plannerEvents', 'plannerLoadState', 'colleaguesDb',
-      'colleaguesById', 'colleaguesByNormLabel', 'colleaguesLoadState', 'decisionsList', 'pendingDecisionsList', 'settings'];
+    const names = SHARED_VALUES.map(([, , name]) => name);
     const declaration = new RegExp(`^(?:let|const|var|function|class)\\s+(?:${names.join('|')})\\b.*`, 'gm');
     const jsDir = path.resolve(process.cwd(), 'js');
     const hidden = fs.readdirSync(jsDir)

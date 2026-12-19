@@ -1233,14 +1233,12 @@ const AIChatController = {
         const reporterUser = props.reporter || props.askedBy || '';
         const isExternalAssignee = assignedUser !== 'me' && assignedUser !== (typeof settings !== 'undefined' && settings ? settings.username : '');
 
-        const targetNoteId = props.context_link || (typeof currentNote !== 'undefined' && currentNote ? currentNote.id : '') || (typeof window !== 'undefined' && window.currentNote ? window.currentNote.id : '') || (typeof globalThis !== 'undefined' && globalThis.currentNote ? globalThis.currentNote.id : '');
+        const targetNoteId = props.context_link || (typeof currentNote !== 'undefined' && currentNote ? currentNote.id : '');
         const targetNote = targetNoteId
           ? ((typeof getNoteById === 'function' ? getNoteById(targetNoteId) : null)
              || ((typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest.find(n => n && (n.id === targetNoteId || n.path === targetNoteId)) : null)
-             || ((typeof currentNote !== 'undefined' && currentNote && (currentNote.id === targetNoteId || currentNote.path === targetNoteId)) ? currentNote : null)
-             || ((typeof window !== 'undefined' && window.currentNote && (window.currentNote.id === targetNoteId || window.currentNote.path === targetNoteId)) ? window.currentNote : null)
-             || ((typeof globalThis !== 'undefined' && globalThis.currentNote && (globalThis.currentNote.id === targetNoteId || globalThis.currentNote.path === targetNoteId)) ? globalThis.currentNote : null))
-          : ((typeof currentNote !== 'undefined' && currentNote) ? currentNote : ((typeof window !== 'undefined' && window.currentNote) ? window.currentNote : ((typeof globalThis !== 'undefined' && globalThis.currentNote) ? globalThis.currentNote : null)));
+             || ((typeof currentNote !== 'undefined' && currentNote && (currentNote.id === targetNoteId || currentNote.path === targetNoteId)) ? currentNote : null))
+          : ((typeof currentNote !== 'undefined' && currentNote) ? currentNote : null);
         const resolvedWs = props.workstream || (targetNote
           ? ((typeof getNoteWorkstreamName === 'function' ? getNoteWorkstreamName(targetNote) : '')
              || (typeof window !== 'undefined' && typeof window.getNoteWorkstreamName === 'function' ? window.getNoteWorkstreamName(targetNote) : '')

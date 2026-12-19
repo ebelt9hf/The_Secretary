@@ -21,15 +21,17 @@ if (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted !==
   };
 }
 
-// ═══ Domain State ═══
+// ═══ Shared State ═══
 /**
- * One repository per domain holds the app's data, so classic scripts and React share it.
+ * Repositories hold the values that classic scripts and React share. `SecretaryState` has the
+ * app's data, one repository per domain. `SecretaryUI` has what the user is looking at, which
+ * is never saved as data; code that loads, saves or syncs data should not depend on it.
  *
  * Every value is also a global of the same name: `manifest`, `window.manifest` and
  * `SecretaryState.notes.get('manifest')` are the same thing, and assigning it notifies subscribers.
  * Code that changes a value in place (`manifest.push(...)`) calls `touch()` to announce it.
  */
-globalThis.SecretaryState = (() => {
+(() => {
   function createRepository(values) {
     const listeners = new Set();
     let version = 0;
@@ -68,7 +70,7 @@ globalThis.SecretaryState = (() => {
     };
   }
 
-  return {
+  globalThis.SecretaryState = {
     notes: createRepository({
       manifest: [],                     // array of {title,path,group_tags,...,date,modified}
     }),
@@ -92,12 +94,35 @@ globalThis.SecretaryState = (() => {
       settings: undefined,              // app-init.js assigns the defaults
     }),
   };
+
+  globalThis.SecretaryUI = {
+    navigation: createRepository({
+      activeTab: 'notes',               // change it with switchTab(), which also shows the panel
+      boardMode: 'notes',               // 'notes' | 'todos'
+      notesViewMode: 'map',             // 'map' | 'reader'
+      plannerViewMode: '3days',         // 'today' | '3days' | '5days' | 'week'
+    }),
+    filter: createRepository({
+      activeFilter: null,               // { type:'group'|'major'|'topic'|'workstream', value }
+      activeGroup: 'All',
+      searchQuery: '',
+      searchInContent: true,
+      searchCaseSensitive: false,
+      searchRegex: false,
+      showDoneTodos: false,
+    }),
+    selection: createRepository({
+      currentNote: null,                // { path, title, date, group_tags, …, originalHTML }
+      selectedPlannerEventId: null,
+      notesReaderTarget: null,          // { type: 'group'|'major'|'topic'|'milestone'|…, value }
+      expandedLaneVal: null,            // lane open in focus view (null = normal board)
+    }),
+  };
 })();
 
 // ── Secretary: State ──
 // ═══ State ═══
 let rootHandle  = null;
-let currentNote = null;             // { path, title, date, group_tags, …, originalHTML }
 let startupState = 'BOOT_MINIMAL';  // BOOT_MINIMAL | BOOT_HYDRATING | BOOT_READY
 
 // Metadata buffer state (lightweight planner/board note index)
@@ -143,20 +168,11 @@ const HTML_LRU_LIMIT = 200;
 const PREVIEW_LRU_LIMIT = 2000;
 const COLLAB_LRU_LIMIT = 1000;
 let editMode    = false;
-let activeTab   = 'notes';
-let activeFilter = null;            // { type:'group'|'major'|'topic', value }
-let activeGroup = 'All';
 let groupsRetracted = (localStorage.getItem('secretaryGroupsRetracted') || '1') === '1';
 let groupNavState   = localStorage.getItem('secretaryGroupNavState') || 'full';
-let searchQuery  = '';
 let _noteClickTimer = null;
 let noteTodoTokenMap = {};
 let _imgTokenMap = {};
-let searchInContent = true; // search inside note content
-let searchCaseSensitive = false; // minor = insensitive (default)
-let searchRegex = false;
-let boardMode    = 'notes'; // 'notes' | 'todos'
-let showDoneTodos = false;
 let todoContextMenu = null;
 let todoContextMenuHandlers = null;
 
@@ -167,10 +183,8 @@ let laneSortMode = 'recent'; // 'recent' or 'alpha'
 let maximizedLanes = new Set(); // lanes expanded inline to show multiple rows (session-only)
 let weekSubGrouping = 'day';  // 'day' | 'group' | 'major' | 'topic'
 let weekCutoffWeeks = 8;       // notes older than this many weeks appear in "Older Notes" lane
-let notesViewMode = 'map';    // 'map' | 'reader'
 let mapZoomLevel = 'weeks';   // 'weeks' | 'months' | 'years'
 let notesTreeOpenNodes = new Set();
-let notesReaderTarget = null; // null or { type: 'group'|'major'|'topic'|'all', value: string }
 let appLanguage = 'en';
 let autoSaveTimer = null;
 try { laneAxis = localStorage.getItem('secretaryLaneAxis') || 'group'; } catch(e) {}
@@ -183,7 +197,6 @@ if (notesViewMode === 'tree') notesViewMode = 'map';
 try { mapZoomLevel = localStorage.getItem('secretaryMapZoomLevel') || 'weeks'; } catch(e) {}
 
 // Lane Focus View state
-let expandedLaneVal      = null;   // lane open in focus view (null = normal board)
 let focusModeFullScreen  = false;
 let focusSelectedPaths   = null;   // Set of visible paths; null = all
 let focusNoteCache       = {};     // path → { html, md }
@@ -217,7 +230,6 @@ let pendingDeletes = {};           // path -> { manifestEntry, timer } for undoa
 
 // Planner State
 let currentPlannerWeekStart = null; // Date (Monday of the active week)
-let selectedPlannerEventId = null; // Selected event ID for Inspector
 let plannerContextMenu = null;
 let plannerContextMenuHandlers = null;
 
@@ -246,7 +258,6 @@ try {
   if (storedWd) plannerWorkingDays = JSON.parse(storedWd);
 } catch(e) {}
 
-let plannerViewMode = '3days';
 try { plannerViewMode = localStorage.getItem('secretaryPlannerViewMode') || '3days'; } catch(e) {}
 
 let plannerShowPast = false;
