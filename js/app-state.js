@@ -149,7 +149,6 @@ let activeGroup = 'All';
 let groupsRetracted = (localStorage.getItem('secretaryGroupsRetracted') || '1') === '1';
 let groupNavState   = localStorage.getItem('secretaryGroupNavState') || 'full';
 let searchQuery  = '';
-let editingTodo = null;             // { id } when editing a todo in modal
 let _noteClickTimer = null;
 let noteTodoTokenMap = {};
 let _imgTokenMap = {};

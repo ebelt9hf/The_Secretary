@@ -3025,54 +3025,6 @@ async function createNewTodo() {
   const titleForCreation = titleFromInput || text;
   if (!titleForCreation) { toast(t('common.taskTextRequired'), true); if (textInput) textInput.focus(); return; }
 
-  if (editingTodo) {
-    // Editing existing todo
-    const todoId = editingTodo.id;
-    const todo = getTodoById(todoId);
-    if (!todo) { toast(t('common.todoNotFound'), true); return; }
-    try {
-      const newTitle = titleInput ? titleInput.value.trim() : todo.title;
-      const newPriority = priority;
-      const newContext = context || text;
-      const newOwnerId = ownerId;
-      const newOwner = owner;
-      const newAskedById = askedById;
-      const newDueDate = dueDate;
-      todo.title = newTitle || todo.title;
-      todo.ownerId = newOwnerId;
-      todo.owner = newOwner;
-      todo.askedById = newAskedById;
-      todo.dueDate = newDueDate;
-      todo.context = newContext;
-      todo.modified = new Date().toISOString().slice(0, 10);
-      if (newPriority !== todo.priority) {
-        changeTodoPriority(todoId, newPriority);
-      }
-      // Update linked note span if applicable
-      const linkedNote = todo.noteId ? getNoteById(todo.noteId) : null;
-      if (linkedNote) {
-        try {
-          let html = await StorageAPI.readNoteContent(linkedNote.path);
-          html = updateNoteTodoMarkerInHTML(html, todo.noteTodoMarkerId || todoId, newTitle, newPriority);
-          await StorageAPI.writeNoteContent(linkedNote.path, html);
-          if (currentNote && currentNote.path === linkedNote.path) {
-            currentNote.originalHTML = html;
-            currentNote.mainHTML = new DOMParser().parseFromString(html, 'text/html').querySelector('main')?.innerHTML || currentNote.mainHTML;
-            syncPreview();
-          }
-        } catch (e) { console.warn('Could not update note span', e); }
-      }
-      await saveTodosManifest();
-      editingTodo = null;
-      if (typeof refreshTodoViews === 'function') refreshTodoViews();
-      closeModal('modal-new-todo');
-      ['nt-title', 'nt-text', 'nt-context', 'nt-due-date'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-      toast(t('common.todoSaved'));
-      await handleTodoScheduling(todoId, newTitle || todo.title, scheduleOption);
-    } catch (e) { toast(t('common.saveFailed', { message: e.message }), true); }
-    return;
-  }
-
   // Creating new todo
   const date = new Date().toISOString().slice(0, 10);
   const todoId = 'todo-' + Date.now();

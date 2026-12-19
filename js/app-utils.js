@@ -1601,14 +1601,6 @@ async function applyHashState() {
 
       const resolvedPath = targetNote?.path || notePathParam || (noteId && noteId.includes('/') ? noteId : (noteId ? getCanonicalNotePath(noteId) : null));
       if (resolvedPath) {
-        if (window.opener && !window.opener.closed && window.opener.currentNote) {
-          const opNote = window.opener.currentNote;
-          if ((opNote.id && opNote.id === noteId) || (opNote.path && (opNote.path === resolvedPath || opNote.path === notePathParam))) {
-            if (typeof StorageAPI !== 'undefined' && StorageAPI && typeof StorageAPI.setNoteCache === 'function') {
-              StorageAPI.setNoteCache(resolvedPath, opNote.originalHTML || opNote.mainHTML || '');
-            }
-          }
-        }
         if (!currentNote || currentNote.path !== resolvedPath) {
           await openNoteOverlay(resolvedPath, null, null, false, null, { sameWindow: true });
         }
