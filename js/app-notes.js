@@ -1659,7 +1659,7 @@ async function syncLabelRemovalAcrossEntities(type, label) {
         todosChanged = true;
       }
       if ((type === 'major' || field === 'major_topic_tags') && td.workstream === source) {
-        td.workstream = '';
+        removeTodoFromWorkstream(td, source);
         todosChanged = true;
       }
     });
@@ -1697,13 +1697,19 @@ async function syncLabelPromotionAcrossEntities(sourceType, label, targetType, t
   if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
     todosManifest.forEach(td => {
       if (!td) return;
-      if (Array.isArray(td[sourceField]) && td[sourceField].includes(source)) {
+      const hasSource = Array.isArray(td[sourceField]) && td[sourceField].includes(source);
+      // Before the label moves, as this also removes the task's label
+      if (sourceType === 'major' && targetType !== 'major' && td.workstream === source) {
+        removeTodoFromWorkstream(td, source);
+        todosChanged = true;
+      }
+      if (hasSource) {
         td[sourceField] = normalizeLabelList(td[sourceField].filter(tag => tag !== source));
         td[targetField] = normalizeLabelList([...(td[targetField] || []), target]);
         todosChanged = true;
       }
-      if (sourceType === 'major' && td.workstream === source) {
-        td.workstream = (targetType === 'major' ? target : '');
+      if (sourceType === 'major' && targetType === 'major' && td.workstream === source) {
+        td.workstream = target;
         todosChanged = true;
       } else if (targetType === 'major' && Array.isArray(td.major_topic_tags) && td.major_topic_tags.includes(target) && !td.workstream) {
         td.workstream = target;

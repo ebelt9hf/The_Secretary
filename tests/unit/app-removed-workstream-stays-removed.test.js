@@ -59,6 +59,18 @@ describe('A task taken out of the workstream of its note', () => {
     expect(stored[0]).toMatchObject({ workstream: 'Beta', major_topic_tags: ['Beta'] });
   });
 
+  it('stays out when the workstream label is removed everywhere', async () => {
+    await syncLabelRemovalAcrossEntities('major', 'Alpha');
+    await expectOutsideAfterReload();
+  });
+
+  it('stays out when the workstream label becomes a topic', async () => {
+    await syncLabelPromotionAcrossEntities('major', 'Alpha', 'topic', 'Alpha');
+    expect(todosManifest[0]).toMatchObject({ major_topic_tags: [], topic_tags: ['Alpha'] });
+    await expectOutsideAfterReload();
+    expect(todosManifest[0].topic_tags).toEqual(['Alpha']);
+  });
+
   it('still takes the workstream of another note it is linked to later', async () => {
     await deassociateTaskFromWorkstream('Alpha', 'todo-1');
     todosManifest[0].noteId = 'n2';
