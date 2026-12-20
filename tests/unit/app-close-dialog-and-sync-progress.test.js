@@ -110,4 +110,21 @@ describe('App Close Dialog & Sync Progress Engine (app-init.js)', () => {
     window.resolveCloudExitDialog('cancel');
     await secondClosePromise;
   });
+
+  describe('with windows that cannot save', () => {
+    const requestClose = async (closeOtherWindowsToQuit) => {
+      window.showConfirmDialog = vi.fn().mockResolvedValue(true);
+      window.FirebaseSyncService = undefined;
+      window.electronAPI = { closeAppConfirmed: vi.fn(), closeOtherWindowsToQuit };
+      const isClosing = await window.handleMainWindowCloseRequest();
+      return { isClosing, hasQuit: window.electronAPI.closeAppConfirmed.mock.calls.length > 0 };
+    };
+
+    it('stays open if the user wants to keep them, and can be closed later', async () => {
+      const ask = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+      expect(await requestClose(ask)).toEqual({ isClosing: false, hasQuit: false });
+      expect(ask.mock.calls[0][0].message).toBe(globalThis.t('confirm.closeUnsavedWindow'));
+      expect(await requestClose(ask)).toEqual({ isClosing: true, hasQuit: true });
+    });
+  });
 });

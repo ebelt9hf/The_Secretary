@@ -80,7 +80,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return () => ipcRenderer.removeListener('main-window-close-request', handler);
   },
   closeAppConfirmed: () => ipcRenderer.send('app-close-confirmed'),
-  requestSaveAllWindows: () => ipcRenderer.invoke('request-save-all-windows'),
+  closeOtherWindowsToQuit: (texts) => ipcRenderer.invoke('close-other-windows-to-quit', texts),
   onRequestSave: (callback) => {
     const handler = (event, options) => callback(options);
     ipcRenderer.on('request-save-window', handler);

@@ -16,7 +16,7 @@ import {
   configureWindowsJumpList,
   parseCommandLineAction
 } from './window-utils.js';
-import { createWorkspaceAccess, requestWindowSave, saveAndCloseWindows } from './workspace-windows.js';
+import { createWorkspaceAccess, saveAndCloseWindows } from './workspace-windows.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -347,6 +347,18 @@ ipcMain.handle('set-workspace-path', async (event, folderPath, { isTemporary = f
   return { path: resolved, name: path.basename(resolved) };
 });
 
+/** Resolves to the windows that could not save. They stay open. */
+function saveAndCloseOtherWindows() {
+  discardNoteWindowPool();
+  const others = BrowserWindow.getAllWindows().filter(win => !win.isDestroyed() && win !== mainWindow);
+  return saveAndCloseWindows(others, 20000, { sendToCloud: true });
+}
+
+function bringToFront(win) {
+  if (win.isMinimized()) win.restore();
+  win.show();
+}
+
 /**
  * The main window calls this before it changes or leaves its workspace. Resolves to false if a
  * window has changes that it cannot save; that window stays open.
@@ -355,13 +367,10 @@ ipcMain.handle('close-other-windows', async (event) => {
   if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
   if (BrowserWindow.fromWebContents(event.sender) !== mainWindow) return true;
   isChangingWorkspace = true;
-  discardNoteWindowPool();
-  const others = BrowserWindow.getAllWindows().filter(win => !win.isDestroyed() && win !== mainWindow);
-  const [unsavedWin] = await saveAndCloseWindows(others, 20000, { sendToCloud: true });
+  const [unsavedWin] = await saveAndCloseOtherWindows();
   if (unsavedWin) {
     isChangingWorkspace = false;
-    if (unsavedWin.isMinimized()) unsavedWin.restore();
-    unsavedWin.show();
+    bringToFront(unsavedWin);
     return false;
   }
   workspaceAccess.startNext(event.sender);
@@ -673,9 +682,22 @@ ipcMain.on('app-close-confirmed', () => {
   app.quit();
 });
 
-ipcMain.handle('request-save-all-windows', async () => {
-  const noteWins = Array.from(new Set(openNoteWindows.values())).filter(w => w && !w.isDestroyed());
-  await Promise.all(noteWins.map(win => requestWindowSave(win, 2000)));
+/**
+ * The main window calls this before it quits. Resolves to false if a window could not save and the
+ * user wants to keep it. The question is a native one, so it also works if that window hangs.
+ */
+ipcMain.handle('close-other-windows-to-quit', async (event, { message, quitLabel, stayLabel }) => {
+  if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
+  for (const win of await saveAndCloseOtherWindows()) {
+    if (win.isDestroyed()) continue;
+    bringToFront(win);
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'warning', message, buttons: [stayLabel, quitLabel], defaultId: 0, cancelId: 0, noLink: true
+    });
+    if (win.isDestroyed()) continue;
+    if (response !== 1) return false;
+    win.destroy();
+  }
   return true;
 });
 

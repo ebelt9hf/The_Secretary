@@ -6271,6 +6271,20 @@ function showCloudExitConfirmDialog() {
 }
 window.showCloudExitConfirmDialog = showCloudExitConfirmDialog;
 
+/** Resolves to false if another window could not save and the user wants to keep it. */
+async function closeOtherWindowsToQuit() {
+  try {
+    return await window.electronAPI?.closeOtherWindowsToQuit?.({
+      message: t('confirm.closeUnsavedWindow'),
+      quitLabel: t('confirm.closeUnsavedWindowConfirm'),
+      stayLabel: t('confirm.closeAppCancel')
+    }) !== false;
+  } catch (e) {
+    console.error('Closing the other windows failed:', e);
+    return true; // it must always be possible to quit
+  }
+}
+
 async function handleMainWindowCloseRequest() {
   if (_isExiting) return true;
   if (_isClosePromptActive) {
@@ -6307,7 +6321,6 @@ async function handleMainWindowCloseRequest() {
   try {
     if (isCloudMode) {
       exitAction = await showCloudExitConfirmDialog();
-      if (exitAction === 'close_and_delete' && !(await confirmLosingUnsentChanges())) exitAction = 'cancel';
     } else {
       const confirmMessage = (typeof t === 'function' ? t('confirm.closeApp') : null) || 'Are you sure you want to close Secretary? All open windows will be closed.';
       const confirmLabel = (typeof t === 'function' ? t('confirm.closeAppConfirm') : null) || 'Close Secretary';
@@ -6336,6 +6349,14 @@ async function handleMainWindowCloseRequest() {
   }
 
   const purgeLocal = exitAction === 'close_and_delete';
+  _isExiting = true; // ignore further requests to close meanwhile
+  try {
+    if (!(await closeOtherWindowsToQuit())) return false;
+    if (purgeLocal && !(await confirmLosingUnsentChanges())) return false;
+  } finally {
+    _isExiting = false;
+  }
+
   const hasUnsavedOverlay = typeof hasUnsavedNoteOverlayChanges === 'function' && hasUnsavedNoteOverlayChanges();
   const savingInProgress = typeof isSaveInProgress === 'function' && isSaveInProgress();
   const isSyncing = !!(
@@ -6349,27 +6370,13 @@ async function handleMainWindowCloseRequest() {
   if (hasUnsavedOverlay || savingInProgress || purgeLocal || isSyncing) {
     await executeSaveAndExitWithProgressBar({ purgeLocal, isSyncing });
   } else {
-    if (window.electronAPI?.requestSaveAllWindows) {
-      try { await window.electronAPI.requestSaveAllWindows(); } catch (e) {}
-    }
-    const stillSyncing = !!(
-      window.FirebaseSyncService && (
-        (typeof window.FirebaseSyncService.hasPendingCloudWrites === 'function' && window.FirebaseSyncService.hasPendingCloudWrites()) ||
-        window.FirebaseSyncService.state?.status === 'syncing' ||
-        window.FirebaseSyncService.state?.syncTimer !== null
-      )
-    );
-    if ((typeof isSaveInProgress === 'function' && isSaveInProgress()) || stillSyncing) {
-      await executeSaveAndExitWithProgressBar({ purgeLocal, isSyncing: stillSyncing });
+    _isExiting = true;
+    if (window.electronAPI?.closeAppConfirmed) {
+      window.electronAPI.closeAppConfirmed();
+    } else if (window.AppBridge?.windowControls?.closeAppConfirmed) {
+      window.AppBridge.windowControls.closeAppConfirmed();
     } else {
-      _isExiting = true;
-      if (window.electronAPI?.closeAppConfirmed) {
-        window.electronAPI.closeAppConfirmed();
-      } else if (window.AppBridge?.windowControls?.closeAppConfirmed) {
-        window.AppBridge.windowControls.closeAppConfirmed();
-      } else {
-        window.close();
-      }
+      window.close();
     }
   }
   return true;
@@ -6392,11 +6399,6 @@ async function executeSaveAndExitWithProgressBar(options = {}) {
   progress.update(initialMsg, 15);
 
   try {
-    if (window.electronAPI?.requestSaveAllWindows) {
-      try {
-        await window.electronAPI.requestSaveAllWindows();
-      } catch (e) {}
-    }
     progress.update((typeof t === 'function' ? t('editor.closingSaveStep') : null) || 'Saving notes...', 35);
 
     if (typeof hasUnsavedNoteOverlayChanges === 'function' && hasUnsavedNoteOverlayChanges()) {
