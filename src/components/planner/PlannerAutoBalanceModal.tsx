@@ -7,6 +7,7 @@ import type {
   PlannerAutoBalanceScope,
 } from '../../types/secretary';
 import { CalendarIcon, CloseIcon, ScaleIcon } from '../ui/Icons';
+import { useEscapeToClose } from '../../hooks/useEscapeToClose';
 
 interface PlannerAutoBalanceModalProps {
   payload: PlannerAutoBalanceOpenPayload & { requestId: number };
@@ -53,16 +54,7 @@ export function PlannerAutoBalanceModal({
     setIsApplying(false);
   }, [payload]);
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  useEscapeToClose(onClose);
 
   const simulatedAssignments = useMemo(
     () => payload.simulate({ scope, selectedIds, meetingBufferEnabled }),

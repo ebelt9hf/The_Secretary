@@ -5417,16 +5417,16 @@ document.addEventListener('keydown', e => {
     }
   }
   if (e.key === 'Escape') {
+    if (e.defaultPrevented) return;
+    const reactOverlay = window.__secretaryEscapeStack?.at(-1); // see useEscapeToClose.ts
+    if (reactOverlay?.isOnTop()) return;
+    if (reactOverlay) e.preventDefault(); // it is below the one that closes now
     if (typeof getAiActionState === 'function' && getAiActionState() === 'refactoring' && typeof RefactorModalController !== 'undefined') {
       RefactorModalController.cancelRefactor();
       return;
     }
-    const dialogOverlays = Array.from(document.querySelectorAll('.dialog-overlay'));
-    if (dialogOverlays.length > 0) {
-      const topDialog = dialogOverlays[dialogOverlays.length - 1];
-      if (!topDialog.dataset.reactDialog) topDialog.remove(); // React closes its own
-      return;
-    }
+    // They close themselves. React also crashes if the nodes of its dialogs are removed.
+    if (document.querySelector('.dialog-overlay')) return;
     const nestedOverlay = document.getElementById('nested-note-overlay');
     if (nestedOverlay && nestedOverlay.style.display !== 'none') { closeNestedNoteOverlay(); return; }
     const matrixPickerOverlay = document.getElementById('todo-matrix-picker-overlay');

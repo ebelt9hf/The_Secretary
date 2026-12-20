@@ -10,6 +10,7 @@ import type {
 } from '../../types/secretary';
 import { CheckIcon, CloseIcon, CodeIcon, DocIcon, EyeIcon, PlusIcon, UserIcon, UsersIcon } from '../ui/Icons';
 import { SearchableCombobox } from '../ui/SearchableCombobox';
+import { useEscapeToClose } from '../../hooks/useEscapeToClose';
 
 export function TeamAssignModal({
   modal,
@@ -41,16 +42,7 @@ export function TeamAssignModal({
     };
   }, [modal]);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  useEscapeToClose(onClose);
 
   const preview = modal.getPreview(selectedTeamId);
   const membersText =
@@ -265,16 +257,7 @@ export function TeamSettingsModal({
     setLeaderOptions(modal.leaderOptions);
   }, [modal]);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  useEscapeToClose(onClose);
 
   const handleAddColleague = async () => {
     const result = await modal.onAddColleague();
@@ -437,16 +420,7 @@ export function AssociateNoteModal({
     setQuery('');
   }, [modal]);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  useEscapeToClose(onClose);
 
   const filteredNotes = useMemo(() => {
     const q = query.toLowerCase().trim();
@@ -705,16 +679,7 @@ export function WorkstreamScratchpadModal({
     }
   }, [mode, codeText]);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  useEscapeToClose(onClose);
 
   const handleSwitchMode = (nextMode: 'visual' | 'code') => {
     if (nextMode === mode) return;
@@ -1067,16 +1032,7 @@ export function CollabModalBackdrop({
   ariaLabelledBy,
   children,
 }: CollabModalBackdropProps): React.ReactElement {
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  useEscapeToClose(onClose);
 
   return (
     <div

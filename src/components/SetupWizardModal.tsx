@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useI18n } from '../bridge/useI18n';
 import { TabBar, type TabBarItem } from './ui/TabBar';
 import type { SetupWizardViewState } from '../types/secretary';
+import { useEscapeToClose } from '../hooks/useEscapeToClose';
 
 interface SetupWizardModalProps {
   wizard: SetupWizardViewState | null;
@@ -35,16 +36,7 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
     prevStepRef.current = wizard.currentStep;
   }, [wizard?.isOpen, wizard?.currentStep]);
 
-  useEffect(() => {
-    if (!wizard?.isOpen) return;
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') {
-        window.SetupWizardController?.close?.();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [wizard?.isOpen]);
+  useEscapeToClose(() => window.SetupWizardController?.close?.(), Boolean(wizard?.isOpen));
 
   if (!wizard?.isOpen) return null;
 

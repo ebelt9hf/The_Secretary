@@ -33,6 +33,7 @@ import {
   UserIcon,
   UsersIcon,
 } from '../ui/Icons';
+import { useEscapeToClose } from '../../hooks/useEscapeToClose';
 
 function flushOrSync(fn: () => void): void {
   try {
@@ -140,16 +141,9 @@ function TodoQuickUpdatePopover({
       textRef.current?.focus();
     }, 50);
 
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeTodoQuickUpdateStore();
-    };
-    document.addEventListener('keydown', onKeyDown);
-
-    return () => {
-      window.clearTimeout(focusTimer);
-      document.removeEventListener('keydown', onKeyDown);
-    };
+    return () => window.clearTimeout(focusTimer);
   }, [popover]);
+  useEscapeToClose(closeTodoQuickUpdateStore);
 
   return (
     <div
@@ -277,13 +271,8 @@ function QuadrantDetailOverlay({
 
   useEffect(() => {
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeTodoQuadrantOverlayStore();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
   }, [overlay]);
+  useEscapeToClose(closeTodoQuadrantOverlayStore);
 
   return (
     <div

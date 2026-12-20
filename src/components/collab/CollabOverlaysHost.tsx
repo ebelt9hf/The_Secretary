@@ -59,6 +59,7 @@ import {
   ScheduleMeetingModal,
   WorkstreamSynthesisModal,
 } from './WorkstreamMeetingAndSynthesisModals';
+import { useEscapeToClose } from '../../hooks/useEscapeToClose';
 
 function withFlush(fn: () => void): void {
   try {
@@ -184,16 +185,7 @@ function CollabMergeModal({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  useEscapeToClose(onClose);
 
   const normalizedQuery = searchQuery.toLowerCase().trim();
   const visibleCandidates = useMemo(() => {

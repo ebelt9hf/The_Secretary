@@ -38,6 +38,7 @@ import {
 } from '../ui/Icons';
 import { ProgressModal } from '../ui/ProgressModal';
 import { SearchableCombobox } from '../ui/SearchableCombobox';
+import { useEscapeToClose } from '../../hooks/useEscapeToClose';
 
 function flushSyncCall(fn: () => void): void {
   try {
@@ -67,21 +68,15 @@ export function NoteWorkstreamSelectorContent(): React.ReactElement | null {
         setDropdownOpen(false);
       }
     };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setDropdownOpen(false);
-      }
-    };
     const timer = window.setTimeout(() => {
       document.addEventListener('click', onDocClick);
     }, 10);
-    document.addEventListener('keydown', onKeyDown);
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener('click', onDocClick);
-      document.removeEventListener('keydown', onKeyDown);
     };
   }, [dropdownOpen]);
+  useEscapeToClose(() => setDropdownOpen(false), dropdownOpen);
 
   if (!workstreamEditor) return null;
 
@@ -437,22 +432,16 @@ function TodoLinkPickerPopup({
         picker.onClose();
       }
     };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        picker.onClose();
-      }
-    };
     const timer = window.setTimeout(() => {
       document.addEventListener('click', onDocClick);
     }, 0);
-    document.addEventListener('keydown', onKeyDown);
     return () => {
       window.cancelAnimationFrame(raf);
       window.clearTimeout(timer);
       document.removeEventListener('click', onDocClick);
-      document.removeEventListener('keydown', onKeyDown);
     };
   }, [picker]);
+  useEscapeToClose(picker.onClose);
 
   const query = filterText.trim().toLowerCase();
   const prioOrder: Record<string, number> = { High: 0, Medium: 1, Low: 2 };

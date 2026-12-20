@@ -4684,7 +4684,6 @@ function initScatterplotDragAndDrop() {
     
     window.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape') {
-        closeQuadrantDetailOverlay();
         closeEisenhowerQuickActionPopover();
         removeEisenhowerDraftDot();
         return;

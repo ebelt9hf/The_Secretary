@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useEscapeToClose } from './useEscapeToClose';
 
 /**
  * Drives a static host overlay element (e.g. `#modal-trash-bin`, class `modal-overlay`) from React state:
@@ -31,18 +32,13 @@ export function useOverlayLifecycle(
     const onOverlayClick = (e: MouseEvent) => {
       if (e.target === overlay) onClose();
     };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
 
     overlay.addEventListener('click', onOverlayClick);
-    window.addEventListener('keydown', onKeyDown);
     return () => {
       overlay.removeEventListener('click', onOverlayClick);
-      window.removeEventListener('keydown', onKeyDown);
     };
   }, [slotId, isOpen, onClose]);
+  useEscapeToClose(() => {
+    if (document.getElementById(slotId)) onClose();
+  }, Boolean(isOpen));
 }

@@ -29,6 +29,7 @@ import {
   TagIcon,
   TrashIcon,
 } from '../ui/Icons';
+import { useEscapeToClose } from '../../hooks/useEscapeToClose';
 
 function clearBreadcrumbTriggerAttrs(): void {
   document.querySelectorAll('[data-dropdown-open="true"]').forEach((el) => {
@@ -132,18 +133,13 @@ function BreadcrumbDropdownPopover({
 }): React.ReactElement {
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    const closeAll = () => {
-      clearBreadcrumbTriggerAttrs();
-      closeBreadcrumbDropdownStore();
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        closeAll();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
+  const closeAll = () => {
+    clearBreadcrumbTriggerAttrs();
+    closeBreadcrumbDropdownStore();
+  };
+  useEscapeToClose(closeAll);
 
+  useEffect(() => {
     let clickHandler: ((e: MouseEvent) => void) | null = null;
     const timer = window.setTimeout(() => {
       clickHandler = (e: MouseEvent) => {
@@ -157,7 +153,6 @@ function BreadcrumbDropdownPopover({
 
     return () => {
       window.clearTimeout(timer);
-      document.removeEventListener('keydown', onKeyDown);
       if (clickHandler) window.removeEventListener('click', clickHandler);
     };
   }, [dropdown]);

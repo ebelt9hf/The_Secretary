@@ -3569,6 +3569,8 @@ declare global {
     __secretaryReactMountQueue?: Array<() => void>;
     __onSecretaryReactMounted?: (fn: () => void) => void;
     __secretaryEventBus?: typeof eventBus;
+    /** The open React overlays that Escape closes, the topmost last. */
+    __secretaryEscapeStack?: Array<{ isOnTop: () => boolean }>;
     __secretaryToastBridge?: ToastBridgeApi;
     __secretaryDialogBridge?: DialogBridgeApi;
     __secretaryMigrationProgressBridge?: MigrationProgressBridgeApi;

@@ -9,6 +9,7 @@ import {
   resolveActiveDialog,
   useActiveDialog,
 } from '../store/dialogStore';
+import { useEscapeToClose } from '../hooks/useEscapeToClose';
 
 interface SystemDialogInnerProps {
   dialog: ActiveDialogRequest;
@@ -65,10 +66,7 @@ function SystemDialogInner({ dialog }: SystemDialogInnerProps): React.ReactEleme
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        handleCancel();
-      } else if (e.key === 'Enter') {
+      if (e.key === 'Enter') {
         if (e.target instanceof HTMLButtonElement) {
           return;
         }
@@ -84,6 +82,7 @@ function SystemDialogInner({ dialog }: SystemDialogInnerProps): React.ReactEleme
     // Keyed by dialog.id in parent; runs once per dialog mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dialog.id]);
+  useEscapeToClose(handleCancel);
 
   const { options } = dialog;
   const overlayStyle: React.CSSProperties | undefined = options.zIndex

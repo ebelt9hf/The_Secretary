@@ -2263,7 +2263,8 @@ const DailyReviewController = {
     document.body.appendChild(overlay);
 
     const keyHandler = (e) => {
-      if (e.key === 'Escape') {
+      const isBelowOther = window.__secretaryEscapeStack?.length > 0;
+      if (e.key === 'Escape' && !isBelowOther) {
         overlay.remove();
         document.removeEventListener('keydown', keyHandler);
       }

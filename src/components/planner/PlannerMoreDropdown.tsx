@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { useEscapeToClose } from '../../hooks/useEscapeToClose';
 import type { PlannerMoreDropdownPayload } from '../../types/secretary';
 import { openPlannerShortcutsModalStore } from '../../store/plannerDialogsStore';
 import { DownloadIcon, UploadIcon } from '../ui/Icons';
@@ -45,13 +46,6 @@ export function PlannerMoreDropdown({
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
-    };
-
     const handleOutsideClick = (event: MouseEvent): void => {
       const target = event.target as Node | null;
       if (menuRef.current && target && menuRef.current.contains(target)) return;
@@ -60,17 +54,16 @@ export function PlannerMoreDropdown({
       onClose();
     };
 
-    document.addEventListener('keydown', handleKeyDown);
     const timer = window.setTimeout(() => {
       document.addEventListener('click', handleOutsideClick, true);
     }, 0);
 
     return () => {
       window.clearTimeout(timer);
-      document.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('click', handleOutsideClick, true);
     };
   }, [dropdown.anchorId, dropdown.requestId, onClose]);
+  useEscapeToClose(onClose);
 
   return (
     <div

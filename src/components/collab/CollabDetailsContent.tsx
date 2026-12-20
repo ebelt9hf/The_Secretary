@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { useCollabOverlaysState } from '../../store/collabOverlaysStore';
 import { DocIcon, UserIcon } from '../ui/Icons';
+import { useEscapeToClose } from '../../hooks/useEscapeToClose';
 
 /**
  * Collaborator profile details view rendered inside #collab-details-modal-content
@@ -31,24 +32,17 @@ export function CollabDetailsContent(): React.ReactElement | null {
 
   useEffect(() => {
     if (!menuOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        setMenuOpen(false);
-      }
-    };
     const onDocClick = (e: MouseEvent) => {
       if (actionsMenuRef.current && !actionsMenuRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
     document.addEventListener('click', onDocClick);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('click', onDocClick);
     };
   }, [menuOpen]);
+  useEscapeToClose(() => setMenuOpen(false), menuOpen);
 
   if (!collabDetails) {
     return null;

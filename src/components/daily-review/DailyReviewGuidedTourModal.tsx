@@ -6,6 +6,7 @@ import {
   setDrGuidedTourStepStore,
   useDailyReviewGuidedTourState,
 } from '../../store/dailyReviewStore';
+import { useEscapeToClose } from '../../hooks/useEscapeToClose';
 
 /**
  * Interactive multi-step Daily Review walkthrough modal portaled into `document.body`.
@@ -15,17 +16,7 @@ export function DailyReviewGuidedTourModal(): React.ReactElement | null {
   const tour = useDailyReviewGuidedTourState();
   const { t } = useI18n();
 
-  useEffect(() => {
-    if (!tour.open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        closeDrGuidedTourStore();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [tour.open]);
+  useEscapeToClose(closeDrGuidedTourStore, tour.open);
 
   if (!tour.open || tour.steps.length === 0 || typeof document === 'undefined' || !document.body) {
     return null;

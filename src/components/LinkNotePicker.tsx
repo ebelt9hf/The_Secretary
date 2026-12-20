@@ -8,6 +8,7 @@ import {
 } from '../store/linkNotePickerStore';
 import type { RetroNoteEntry } from '../types/secretary';
 import { SearchableCombobox } from './ui/SearchableCombobox';
+import { useEscapeToClose } from '../hooks/useEscapeToClose';
 
 /**
  * React floating picker for linking notes (replacing imperative DOM construction in
@@ -54,24 +55,17 @@ export function LinkNotePicker(): React.ReactElement | null {
       }
     };
 
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        closeLinkNotePickerStore();
-      }
-    };
-
     const clickTimer = window.setTimeout(() => {
       document.addEventListener('click', onDocumentClick);
     }, 0);
-    document.addEventListener('keydown', onKeyDown);
 
     return () => {
       window.cancelAnimationFrame(rafId);
       window.clearTimeout(clickTimer);
       document.removeEventListener('click', onDocumentClick);
-      document.removeEventListener('keydown', onKeyDown);
     };
   }, [state.isOpen, state.openSeq, state.anchorEl]);
+  useEscapeToClose(closeLinkNotePickerStore, state.isOpen);
 
   if (!state.isOpen) return null;
 

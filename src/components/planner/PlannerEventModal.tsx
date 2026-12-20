@@ -13,6 +13,7 @@ import type {
 import { CloseIcon, ClockIcon, DocIcon, RefreshIcon, SettingsIcon, TrashIcon } from '../ui/Icons';
 import { PickerList } from '../ui/SearchableCombobox';
 import { formatPlannerRecurrenceSummary, PlannerRecurrencePopover } from './PlannerRecurrencePopover';
+import { useEscapeToClose } from '../../hooks/useEscapeToClose';
 
 interface PlannerEventModalProps {
   payload: PlannerEventModalPayload & { requestId: number };
@@ -246,39 +247,27 @@ export function PlannerEventModal({
     values.allDay,
   ]);
 
-  useEffect(() => {
-    const handleKeyDown = async (event: KeyboardEvent): Promise<void> => {
-      if (event.key !== 'Escape') return;
-      if (recOpen) {
-        event.preventDefault();
-        if (recBaseline) {
-          setRecDraft(recBaseline);
-          setValues((prev) => ({ ...prev, recurrence: recBaseline }));
-        }
-        setRecOpen(false);
-        setRecBaseline(null);
-        return;
+  useEscapeToClose(async () => {
+    if (recOpen) {
+      if (recBaseline) {
+        setRecDraft(recBaseline);
+        setValues((prev) => ({ ...prev, recurrence: recBaseline }));
       }
-      const overlay = overlayRef.current;
-      if (!overlay || document.getElementById('planner-dynamic-modal') !== overlay) return;
-      if (document.querySelector('.tag-suggest-dropdown')) return;
+      setRecOpen(false);
+      setRecBaseline(null);
+      return;
+    }
+    if (document.querySelector('.tag-suggest-dropdown')) return;
 
-      if (typeof payload.onBackdropClick === 'function') {
-        try {
-          const handled = await payload.onBackdropClick(valuesRef.current);
-          if (handled !== false) {
-            cleanupAndClose();
-            return;
-          }
-        } catch (err) {
-          console.warn('Error during planner escape handling:', err);
-        }
+    if (typeof payload.onBackdropClick === 'function') {
+      try {
+        await payload.onBackdropClick(valuesRef.current);
+      } catch (err) {
+        console.warn('Error during planner escape handling:', err);
       }
-      cleanupAndClose();
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [payload, recOpen, recBaseline]);
+    }
+    cleanupAndClose();
+  });
 
   const handleCancelClick = async (): Promise<void> => {
     if (typeof payload.onCancel === 'function') {

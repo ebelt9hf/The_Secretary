@@ -4,6 +4,7 @@ import { notifyToast } from '../../hooks/useSecretaryUI';
 import type { PlannerContinueWorkPayload } from '../../types/secretary';
 import { DialogButton } from '../ui/ConfirmModal';
 import { CloseIcon } from '../ui/Icons';
+import { useEscapeToClose } from '../../hooks/useEscapeToClose';
 
 const DURATION_PRESETS = [15, 30, 45, 60, 90, 120, 180] as const;
 
@@ -81,16 +82,7 @@ export function PlannerContinueWorkModal({
     setIsSaving(false);
   }, [payload]);
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  useEscapeToClose(onClose);
 
   const handleStartTimeChange = (nextStart: string): void => {
     setStartTime(nextStart);

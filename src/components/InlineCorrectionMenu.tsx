@@ -7,6 +7,7 @@ import {
   openInlineCorrectionMenu,
   useInlineCorrectionMenuState,
 } from '../store/inlineCorrectionMenuStore';
+import { useEscapeToClose } from '../hooks/useEscapeToClose';
 
 /**
  * Floating action menu for `.inline-addition-simple` blocks in note AI checks.
@@ -38,23 +39,16 @@ export function InlineCorrectionMenu(): React.ReactElement | null {
       }
     };
 
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        closeInlineCorrectionMenu();
-      }
-    };
-
     const timer = window.setTimeout(() => {
       document.addEventListener('click', handleDocClick);
-      document.addEventListener('keydown', handleKeyDown);
     }, 0);
 
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener('click', handleDocClick);
-      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [state.visible]);
+  useEscapeToClose(closeInlineCorrectionMenu, state.visible);
 
   if (!state.visible || typeof document === 'undefined' || !document.body) {
     return null;

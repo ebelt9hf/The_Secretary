@@ -263,9 +263,6 @@ const PlannerScheduler = {
 window.PlannerScheduler = PlannerScheduler;
 
 function openPlannerAutoBalanceModal() {
-  const existingModal = document.getElementById('planner-autobalance-modal');
-  if (existingModal) existingModal.remove();
-
   const now = new Date();
   const todayStr = typeof formatLocalDateValue === 'function' ? formatLocalDateValue(now) : now.toISOString().slice(0, 10);
   const nowMins = now.getHours() * 60 + now.getMinutes();

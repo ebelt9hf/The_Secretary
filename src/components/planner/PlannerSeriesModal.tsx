@@ -14,6 +14,7 @@ import {
   TrashIcon,
   UsersIcon,
 } from '../ui/Icons';
+import { useEscapeToClose } from '../../hooks/useEscapeToClose';
 
 function TagSmallIcon({ size = 15 }: { size?: number }): React.ReactElement {
   return (
@@ -110,20 +111,13 @@ export function PlannerSeriesModal({
   useEffect(() => {
     const el = overlayRef.current;
     const unmountCleanup = el ? payload.onMount?.(el) : undefined;
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        requestClose();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
       if (typeof unmountCleanup === 'function') {
         unmountCleanup();
       }
     };
   }, [payload]);
+  useEscapeToClose(requestClose);
 
   return (
     <div

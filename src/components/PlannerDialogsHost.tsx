@@ -37,6 +37,7 @@ import { PlannerEventModal } from './planner/PlannerEventModal';
 import { PlannerMoreDropdown } from './planner/PlannerMoreDropdown';
 import { PlannerSeriesModal } from './planner/PlannerSeriesModal';
 import type { PlannerEventModalPayload, PlannerScopeChoice } from '../types/secretary';
+import { useEscapeToClose } from '../hooks/useEscapeToClose';
 
 function ScopePromptDialog({ req }: { req: PlannerScopePromptRequest }): React.ReactElement {
   const { t } = useI18n();
@@ -51,15 +52,8 @@ function ScopePromptDialog({ req }: { req: PlannerScopePromptRequest }): React.R
 
   useEffect(() => {
     onlyBtnRef.current?.focus();
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        settle(null);
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
   }, [req.id]);
+  useEscapeToClose(() => settle(null));
 
   const btnClass = req.isDelete ? 'btn btn-danger' : 'btn btn-save';
   const scopeTooltip = t('planner.scopeSelectTooltip', 'Apply action to this recurrence scope');
@@ -157,10 +151,7 @@ function DeleteConfirmDialog({ req }: { req: PlannerDeleteConfirmRequest }): Rea
   useEffect(() => {
     confirmBtnRef.current?.focus();
     const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        settle(false);
-      } else if (event.key === 'Enter') {
+      if (event.key === 'Enter') {
         event.preventDefault();
         settle(true);
       }
@@ -168,6 +159,7 @@ function DeleteConfirmDialog({ req }: { req: PlannerDeleteConfirmRequest }): Rea
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [req.id]);
+  useEscapeToClose(() => settle(false));
 
   return (
     <div
@@ -240,16 +232,7 @@ function DeleteConfirmDialog({ req }: { req: PlannerDeleteConfirmRequest }): Rea
 function PlannerShortcutsDialog({ onClose }: { onClose: () => void }): React.ReactElement {
   const { t } = useI18n();
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  useEscapeToClose(onClose);
 
   const shortcuts: Array<{ label: string; keys: string }> = [
     { label: t('planner.shortcutToday', 'Navigation Today'), keys: 'T' },

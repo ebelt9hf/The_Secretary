@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useEscapeToClose } from '../../hooks/useEscapeToClose';
 import { CheckIcon } from './Icons';
 
 export type ContextMenuItem =
@@ -199,12 +200,6 @@ export function ContextMenu({
     }
 
     const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        onClose();
-        return;
-      }
       if (!enableArrowNav || focusables.length === 0) return;
 
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -243,6 +238,7 @@ export function ContextMenu({
       document.removeEventListener('click', handleOutsideClick);
     };
   }, [isOpen, onClose, enableArrowNav, autoFocusFirst, focusableSelector, items.length, revision]);
+  useEscapeToClose(onClose, isOpen);
 
   if (!isOpen || typeof document === 'undefined') {
     return null;
