@@ -44,7 +44,7 @@ function normalizeTodoEntry(entry) {
     todo.assignmentStatus = hasOwner ? 'pending_communication' : 'unassigned';
   }
   // Assign workstream from note if todo is linked to a note with a workstream and has no workstream assigned
-  if (!todo.workstream && todo.noteId) {
+  if (!todo.workstream && todo.noteId && todo.noteId !== todo.workstreamClearedForNote) {
     const linkedNote = (typeof getNoteById === 'function')
       ? getNoteById(todo.noteId)
       : ((typeof manifest !== 'undefined' && Array.isArray(manifest))
@@ -78,6 +78,18 @@ function normalizeTodoEntry(entry) {
     todo.depends_on = Array.from(new Set(todo.depends_on.map(String).filter(Boolean)));
   }
   return todo;
+}
+
+/** Takes a task out of a workstream (or of several, separated by commas) so that it stays out. */
+function removeTodoFromWorkstream(todo, workstream) {
+  const namesIn = value => String(value || '').split(',').map(name => name.trim()).filter(Boolean);
+  const removed = new Set(namesIn(workstream).map(name => name.toLowerCase()));
+  const isRemoved = name => removed.has(name.toLowerCase());
+  todo.workstream = namesIn(todo.workstream).filter(name => !isRemoved(name)).join(', ');
+  todo.major_topic_tags = (todo.major_topic_tags || []).filter(tag => !namesIn(tag).some(isRemoved));
+  todo.topic_tags = (todo.topic_tags || []).filter(tag => !isRemoved(tag));
+  // Otherwise the next save would give the task the workstream of its note again.
+  if (!todo.workstream) todo.workstreamClearedForNote = todo.noteId || '';
 }
 
 // ═══ Task Dependency & DAG Graph Engine ═══

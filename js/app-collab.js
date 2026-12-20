@@ -5000,10 +5000,7 @@ async function deassociateTaskFromWorkstream(topicName, taskIdOrTitle) {
     : (typeof todosList !== 'undefined' && Array.isArray(todosList) ? todosList : []);
   const task = rawTodos.find(t => t && (t.id === taskIdOrTitle || t.title === taskIdOrTitle));
   if (task) {
-    task.major_topic_tags = (task.major_topic_tags || []).filter(t => t !== topicName);
-    task.topic_tags = (task.topic_tags || []).filter(t => t !== topicName);
-    // Saving derives a tag from the workstream, which would bring the task back.
-    task.workstream = String(task.workstream || '').split(',').map(name => name.trim()).filter(name => name && name !== topicName).join(', ');
+    removeTodoFromWorkstream(task, topicName);
     saveTodosManifest();
     toast(t('common.saved') || 'Task de-associated from workstream!');
     const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');

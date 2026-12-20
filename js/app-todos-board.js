@@ -1265,6 +1265,7 @@ async function populateTodoWorkstreamDropdown(selectedWorkstream = '') {
   wsSel.innerHTML = `<option value="">${escH(defaultLabel)}</option>` +
     wsOptions.map(name => `<option value="${escA(name)}">${escH(name)}</option>`).join('');
   wsSel.value = matchedOpt || currentWs;
+  wsSel.dataset.initialWorkstream = wsSel.value;
 }
 window.populateTodoWorkstreamDropdown = populateTodoWorkstreamDropdown;
 
@@ -2105,12 +2106,12 @@ async function saveTodoFromOverlay() {
       todo.context = contextTxt ? contextTxt.value : '';
       todo.depends_on = Array.from(new Set(_todoModalDependsOn));
 
+      const initialWs = wsSel?.dataset.initialWorkstream || '';
+      if (selectedWs !== initialWs) removeTodoFromWorkstream(todo, initialWs);
       todo.workstream = selectedWs;
       if (selectedWs) {
         if (!Array.isArray(todo.major_topic_tags)) todo.major_topic_tags = [];
         if (!todo.major_topic_tags.includes(selectedWs)) todo.major_topic_tags.push(selectedWs);
-      } else {
-        todo.major_topic_tags = (todo.major_topic_tags || []).filter(t => t !== todo.workstream);
       }
 
       const getPickerVal = (typeof readCollaboratorPicker === 'function')
