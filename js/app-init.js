@@ -6279,6 +6279,20 @@ async function closeOtherWindowsToQuit() {
   }
 }
 
+/** Resolves to false if this window has changes that it cannot save and the user wants to keep them. */
+async function saveThisWindowToQuit() {
+  // A save that hangs must not keep the app from quitting
+  const isSaved = await _withStartupTimeout(saveBeforeWindowCloses(), 15000, false).catch((e) => {
+    console.warn('Saving before quitting failed:', e);
+    return false;
+  });
+  return isSaved || await showConfirmDialog(t('confirm.closeUnsavedWindow'), {
+    confirmLabel: t('confirm.closeUnsavedWindowConfirm'),
+    cancelLabel: t('confirm.closeAppCancel'),
+    isDanger: true
+  });
+}
+
 async function handleMainWindowCloseRequest() {
   if (_isExiting) return true;
   if (_isClosePromptActive) {
@@ -6345,6 +6359,7 @@ async function handleMainWindowCloseRequest() {
   const purgeLocal = exitAction === 'close_and_delete';
   _isExiting = true; // ignore further requests to close meanwhile
   try {
+    if (!(await saveThisWindowToQuit())) return false;
     if (!(await closeOtherWindowsToQuit())) return false;
     if (purgeLocal && !(await confirmLosingUnsentChanges())) return false;
   } finally {
@@ -6397,7 +6412,7 @@ async function executeSaveAndExitWithProgressBar(options = {}) {
 
     if (typeof hasUnsavedNoteOverlayChanges === 'function' && hasUnsavedNoteOverlayChanges()) {
       if (typeof autoSaveNote === 'function') {
-        await autoSaveNote({ silent: true, isFinal: true });
+        await _withStartupTimeout(autoSaveNote({ silent: true, isFinal: true }), 5000);
       }
     }
     progress.update((typeof t === 'function' ? t('editor.closingSaveStep') : null) || 'Saving notes...', 60);

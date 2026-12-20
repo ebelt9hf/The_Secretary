@@ -32,6 +32,9 @@ describe('App Close Dialog & Sync Progress Engine (app-init.js)', () => {
     window.location.hash = '#tab=notes&note=note-test-123';
     window._isExiting = false;
     window._isClosePromptActive = false;
+    globalThis.hasUnsavedNoteOverlayChanges = () => false;
+    globalThis.autoSaveNote = vi.fn().mockResolvedValue(true);
+    globalThis.StorageAPI = { flushPendingSaves: vi.fn(), getSyncQueue: () => [] };
   });
 
   it('opens confirmation dialog on main window even when location.hash contains note=id', async () => {
@@ -125,6 +128,67 @@ describe('App Close Dialog & Sync Progress Engine (app-init.js)', () => {
       expect(await requestClose(ask)).toEqual({ isClosing: false, hasQuit: false });
       expect(ask.mock.calls[0][0].message).toBe(globalThis.t('confirm.closeUnsavedWindow'));
       expect(await requestClose(ask)).toEqual({ isClosing: true, hasQuit: true });
+    });
+  });
+
+  describe('with a note in this window that cannot be saved', () => {
+    let closeOtherWindowsToQuit;
+    let purge;
+
+    beforeEach(() => {
+      globalThis.hasUnsavedNoteOverlayChanges = () => true;
+      autoSaveNote.mockResolvedValue(false);
+      closeOtherWindowsToQuit = vi.fn().mockResolvedValue(true);
+      purge = vi.fn();
+      window.electronAPI = { closeAppConfirmed: vi.fn(), closeOtherWindowsToQuit };
+      window.showAppCloseProgressDialog = () => ({ update: vi.fn(), close: vi.fn() });
+    });
+    const hasQuit = () => window.electronAPI.closeAppConfirmed.mock.calls.length > 0;
+    const useCloud = (choice) => {
+      window.FirebaseSyncService = { state: { engine: 'firebase', syncTimer: null }, hasPendingCloudWrites: () => false, purgeLocalSessionAndQuit: purge };
+      window.showCloudExitConfirmDialog = vi.fn().mockResolvedValue(choice);
+    };
+
+    it('stays open, with the other windows, if the user wants to keep the note', async () => {
+      window.FirebaseSyncService = undefined;
+      window.showConfirmDialog = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+      expect(await window.handleMainWindowCloseRequest()).toBe(false);
+      expect(window.showConfirmDialog).toHaveBeenLastCalledWith(globalThis.t('confirm.closeUnsavedWindow'), expect.anything());
+      expect(closeOtherWindowsToQuit).not.toHaveBeenCalled();
+      expect(hasQuit()).toBe(false);
+    });
+
+    it('deletes nothing if the user wants to keep the note instead of closing and deleting local copies', async () => {
+      useCloud('close_and_delete');
+      window.showConfirmDialog = vi.fn().mockResolvedValue(false);
+      expect(await window.handleMainWindowCloseRequest()).toBe(false);
+      expect(closeOtherWindowsToQuit).not.toHaveBeenCalled();
+      expect(purge).not.toHaveBeenCalled();
+      expect(hasQuit()).toBe(false);
+    });
+
+    it('quits if the user wants to', async () => {
+      useCloud('close');
+      window.showConfirmDialog = vi.fn().mockResolvedValue(true);
+      await window.handleMainWindowCloseRequest();
+      expect(window.showConfirmDialog).toHaveBeenCalledWith(globalThis.t('confirm.closeUnsavedWindow'), expect.anything());
+      expect(hasQuit()).toBe(true);
+    });
+
+    it('can still quit when the save hangs', async () => {
+      vi.useFakeTimers();
+      try {
+        window.FirebaseSyncService = undefined;
+        autoSaveNote.mockReturnValue(new Promise(() => {}));
+        window.showConfirmDialog = vi.fn().mockResolvedValue(true);
+        const closing = window.handleMainWindowCloseRequest();
+        await vi.advanceTimersByTimeAsync(60000);
+        await closing;
+        expect(window.showConfirmDialog).toHaveBeenLastCalledWith(globalThis.t('confirm.closeUnsavedWindow'), expect.anything());
+        expect(hasQuit()).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 });
