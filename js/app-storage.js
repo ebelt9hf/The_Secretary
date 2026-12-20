@@ -1130,6 +1130,10 @@ const StorageAPI = {
   },
 
   async hasPlannerProposals() {
+    // The file counts in the cloud too: the app creates an empty one if there are no proposals.
+    try {
+      if (await fileExists('planner-proposals.json')) return true;
+    } catch {}
     return await this.hasDocEntity('planner', 'proposals', 'planner-proposals.json');
   },
 
