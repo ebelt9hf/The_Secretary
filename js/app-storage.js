@@ -571,10 +571,21 @@ const StorageAPI = {
   },
 
   /**
+   * Call before this window leaves its workspace or changes where it is stored: the desktop app's
+   * other windows save and close, so that they cannot write into the next workspace. Throws if one
+   * of them has changes that it cannot save.
+   */
+  async closeOtherWindows() {
+    const isClosed = await window.electronAPI?.closeOtherWindows?.();
+    if (isClosed === false) throw new Error(t('common.otherWindowNotSaved'));
+  },
+
+  /**
    * Saves what is pending and stops list saves, to change where the workspace is stored. Open the
    * workspace again afterwards, or call the returned function to go on as before.
    */
   async pauseListSaves() {
+    await this.closeOtherWindows();
     await this.flushPendingSaves();
     const engine = this.getStorageEngine();
     const { vaultLocked } = this.startLoad();
@@ -2851,6 +2862,7 @@ const StorageAPI = {
   /** Call before another account's vault takes the place of the open one, so that nothing gets from one to the other. */
   async leaveVault() {
     if (this.getStorageEngine() !== 'firebase') return;
+    await this.closeOtherWindows();
     await this.flushPendingSaves();
     this.blockListSavesUntilLoaded();
     if (typeof currentNote !== 'undefined' && currentNote) await closeNoteOverlay({ forceCloseAll: true, skipSave: true });

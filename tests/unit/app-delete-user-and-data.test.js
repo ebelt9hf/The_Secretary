@@ -314,6 +314,7 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
     globalThis.t = vi.fn((key) => key);
     globalThis.closeModal = vi.fn();
 
+    globalThis.closeOtherWindowsUI = async () => true;
     const deleteVaultMock = vi.fn(async () => true);
     globalThis.FirebaseSyncService = {
       deleteUserAccountAndCloudVault: deleteVaultMock

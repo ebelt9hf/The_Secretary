@@ -1966,6 +1966,7 @@ async function confirmMovingFolderToVault() {
  */
 async function moveOpenWorkspaceToVault(pass) {
   if (isDemoOpen()) {
+    await StorageAPI.closeOtherWindows();
     settings.storageEngine = 'firebase';
     await mountFolder({ name: 'Firebase Cloud Vault' });
     return true;
@@ -2011,6 +2012,19 @@ async function moveOpenWorkspaceToVault(pass) {
   return true;
 }
 
+/** The desktop app's last folder if it was used with the unlocked vault, so that signing in again keeps them together. */
+async function getFolderOfVault() {
+  const nativeFS = window.AppBridge?.fs;
+  const folder = await nativeFS?.getWorkspacePath?.();
+  if (!folder) return null;
+  try {
+    const { storageEngine, vaultOwner } = JSON.parse(await nativeFS.readFile('secretary-settings.json'));
+    return storageEngine === 'firebase' && vaultOwner && vaultOwner === VaultIDBStorage.getAccount()?.userId ? folder : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 async function finalizeCloudSyncSessionUI({
   pass = '',
   rememberPass = false,
@@ -2034,7 +2048,7 @@ async function finalizeCloudSyncSessionUI({
   if (sc && sc.style.display !== 'none' && (typeof rootHandle === 'undefined' || !rootHandle)) {
     try {
       if (typeof mountFolder === 'function') {
-        await mountFolder({ name: 'Firebase Cloud Vault' });
+        await mountFolder(await getFolderOfVault() || { name: 'Firebase Cloud Vault' });
       }
     } catch (mountErr) {
       console.error('[CloudSync] mountFolder error during finalize:', mountErr);
@@ -2492,12 +2506,24 @@ async function signOutAndLockVault() {
   if (typeof sync.lockVault === 'function') sync.lockVault();
 }
 
+/** Resolves to false, and tells the user, if another window has changes that it cannot save. */
+async function closeOtherWindowsUI() {
+  try {
+    await StorageAPI.closeOtherWindows?.();
+    return true;
+  } catch (e) {
+    showToast(e.message, true);
+    return false;
+  }
+}
+
 async function confirmStandardSignOutUI() {
   try {
     if (typeof closeModal === 'function') {
       closeModal('modal-logoff-confirm');
       closeModal('modal-logoff-local-warning');
     }
+    if (!(await closeOtherWindowsUI())) return false;
     await signOutAndLockVault();
     StorageAPI.closeWorkspace();
 
@@ -2534,6 +2560,8 @@ window.confirmStandardSignOutUI = confirmStandardSignOutUI;
  */
 async function confirmLosingUnsentChanges() {
   const sync = window.FirebaseSyncService;
+  // What they save later would be deleted without the question
+  if (!(await closeOtherWindowsUI())) return false;
   try {
     await StorageAPI.flushPendingSaves();
     if (sync?.state?.isUnlocked) await StorageAPI.sendLockedEdits();
@@ -2601,6 +2629,7 @@ window.onDeleteUserConfirmInputChange = onDeleteUserConfirmInputChange;
 async function confirmDeleteUserAndDataUI() {
   const input = document.getElementById('delete-user-confirm-input');
   if (input && input.value.trim() !== 'DELETE') return false;
+  if (!(await closeOtherWindowsUI())) return false;
 
   const btn = document.getElementById('btn-confirm-delete-user');
   if (btn) btn.disabled = true;
@@ -4313,7 +4342,7 @@ function broadcastSync(msg) {
   const msgId = msg.msgId || (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9));
   let safePayload;
   try {
-    safePayload = JSON.parse(JSON.stringify({ ...msg, msgId, senderId: _windowId }));
+    safePayload = JSON.parse(JSON.stringify({ ...msg, msgId, senderId: _windowId, workspace: StorageAPI.dataOwner?.() }));
   } catch (e) {
     safePayload = { type: msg.type || 'UNKNOWN', noteId: msg.noteId, path: msg.path, file: msg.file, msgId, senderId: _windowId };
   }
@@ -4410,6 +4439,8 @@ const _processedSyncMsgIds = new Set();
 async function handleSyncMessage(e) {
   const { type, senderId, noteId, path, modified, msgId, isInitialCreate } = e.data || {};
   if (senderId === _windowId) return; // ignore own messages
+  // Another window can have another workspace open: its settings and deletions are not for this one.
+  if (e.data?.workspace && e.data.workspace !== StorageAPI.dataOwner?.()) return;
 
   // De-duplicate broadcast messages received via both BroadcastChannel and Electron IPC
   if (msgId) {
@@ -4720,6 +4751,7 @@ async function handleSyncMessage(e) {
 /** Mount a directory handle: load data and switch to the main screen. */
 // ═══ App Init ═══
 async function mountFolder(handle) {
+  if (rootHandle) await StorageAPI.closeOtherWindows?.();
   _isMountingFolder = true;
   if (typeof showLandingStep === 'function') {
     showLandingStep('welcome');
@@ -4774,12 +4806,13 @@ async function mountFolder(handle) {
   }
   saveLocalSettings();
   try {
-    if (handle?.path && window.AppBridge?.fs?.setWorkspacePath) {
-      const opened = await window.AppBridge.fs.setWorkspacePath(handle.path).catch(() => null);
+    if (window.AppBridge?.fs?.setWorkspacePath) {
+      // Without a path, the desktop app must not go on with the previous folder.
+      const opened = await window.AppBridge.fs.setWorkspacePath(handle?.path || null, { isTemporary: isDemoOpen() }).catch(() => null);
       if (!opened && window.AppBridge.fs.hasNativeFS?.()) {
         // The desktop app still writes to the previous folder.
         storage?.closeWorkspace?.();
-        throw new Error(handle.path);
+        throw new Error(handle?.path || handle?.name);
       }
       // Loads that started until now have read the previous folder.
       storage?.blockListSavesUntilLoaded?.();
@@ -6505,16 +6538,28 @@ if (window.electronAPI?.onMainWindowCloseRequest) {
   });
 }
 
+/** Resolves to false if this window has changes that could not be saved. */
+async function saveBeforeWindowCloses({ sendToCloud = false } = {}) {
+  if (hasUnsavedNoteOverlayChanges() && !(await autoSaveNote({ silent: true, isFinal: true }))) return false;
+  await StorageAPI.flushPendingSaves();
+  if (StorageAPI.getSyncQueue().length > 0) return false;
+  const sync = window.FirebaseSyncService;
+  if (sendToCloud && sync?.hasPendingCloudWrites?.()) {
+    // What is not sent in time stays in this device's journal
+    await _withStartupTimeout(sync.flushQueue(), 8000).catch((e) => console.warn('Sending the last changes failed:', e));
+  }
+  return true;
+}
+
 if (window.electronAPI?.onRequestSave) {
-  window.electronAPI.onRequestSave(async () => {
-    if (typeof hasUnsavedNoteOverlayChanges === 'function' && hasUnsavedNoteOverlayChanges()) {
-      if (typeof autoSaveNote === 'function') {
-        try { await autoSaveNote({ silent: true, isFinal: true }); } catch (e) {}
-      }
+  window.electronAPI.onRequestSave(async (options) => {
+    let isSaved = false;
+    try {
+      isSaved = await saveBeforeWindowCloses(options);
+    } catch (e) {
+      console.warn('Saving before the window closes failed:', e);
     }
-    if (window.electronAPI?.notifySaveComplete) {
-      window.electronAPI.notifySaveComplete();
-    }
+    window.electronAPI.notifySaveComplete?.(isSaved);
   });
 }
 

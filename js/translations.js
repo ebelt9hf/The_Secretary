@@ -4781,6 +4781,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Diğer",
       "uk": "Інше"
     },
+    "common.otherWindowNotSaved": {
+      "cs": "Jiné okno obsahuje změny, které se nepodařilo uložit. Uložte je tam nebo okno zavřete a zkuste to znovu.",
+      "de": "Ein anderes Fenster enthält Änderungen, die nicht gespeichert werden konnten. Speichere oder schließe es dort und versuche es dann erneut.",
+      "en": "Another window has changes that could not be saved. Save or close it there, then try again.",
+      "es": "Otra ventana tiene cambios que no se pudieron guardar. Guárdalos o cierra esa ventana y vuelve a intentarlo.",
+      "fr": "Une autre fenêtre contient des modifications qui n'ont pas pu être enregistrées. Enregistrez-les ou fermez cette fenêtre, puis réessayez.",
+      "hu": "Egy másik ablakban olyan módosítások vannak, amelyeket nem sikerült menteni. Mentse vagy zárja be azt az ablakot, majd próbálja újra.",
+      "it": "Un'altra finestra contiene modifiche che non è stato possibile salvare. Salvale o chiudi quella finestra, poi riprova.",
+      "nl": "Een ander venster bevat wijzigingen die niet konden worden opgeslagen. Sla ze daar op of sluit het venster en probeer het opnieuw.",
+      "pl": "Inne okno zawiera zmiany, których nie udało się zapisać. Zapisz je tam lub zamknij to okno, a potem spróbuj ponownie.",
+      "pt": "Outra janela tem alterações que não puderam ser guardadas. Guarde-as ou feche essa janela e tente novamente.",
+      "ro": "O altă fereastră conține modificări care nu au putut fi salvate. Salvați-le acolo sau închideți fereastra, apoi încercați din nou.",
+      "ru": "В другом окне есть изменения, которые не удалось сохранить. Сохраните их там или закройте это окно, затем повторите попытку.",
+      "sv": "Ett annat fönster har ändringar som inte kunde sparas. Spara dem där eller stäng fönstret och försök igen.",
+      "tr": "Başka bir pencerede kaydedilemeyen değişiklikler var. Onları orada kaydedin veya pencereyi kapatın, ardından yeniden deneyin.",
+      "uk": "В іншому вікні є зміни, які не вдалося зберегти. Збережіть їх там або закрийте це вікно, а потім спробуйте ще раз."
+    },
     "common.pressEnterKeep": {
       "cs": "Stisknutím klávesy Enter zachováte napsaný štítek.",
       "de": "Drücke Enter, um das eingegebene Label zu behalten.",

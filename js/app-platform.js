@@ -404,9 +404,9 @@
         }
         return null;
       },
-      async setWorkspacePath(folderPath) {
+      async setWorkspacePath(folderPath, options) {
         if (global.electronAPI?.setWorkspacePath) {
-          return await global.electronAPI.setWorkspacePath(folderPath);
+          return await global.electronAPI.setWorkspacePath(folderPath, options);
         }
         return null;
       },
