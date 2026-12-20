@@ -324,6 +324,42 @@ export interface UiValues {
     notesReaderTarget: { type: string; value: string } | null;
     expandedLaneVal: string | null;
   };
+  // Step 3.4 (development/migration/3.4-contract.md). Owners may add keys to their own repository.
+  overlays: {
+    noteEdit: boolean;
+    nestedNote: boolean;
+    todoEdit: boolean;
+    todoMatrixPicker: boolean;
+    dailyReview: boolean;
+  };
+  noteEditor: {
+    title: string;
+    date: string;
+    groupTags: string[];
+    majorTags: string[];
+    topicTags: string[];
+    extraTags: string[];
+    isMetaCollapsed: boolean;
+    hasMetaProposal: boolean;
+    isReloadBannerVisible: boolean;
+    isConflictBannerVisible: boolean;
+    isValidateVisible: boolean;
+  };
+  newNoteDraft: { title: string; date: string; content: string; group: string; major: string; topic: string };
+  newTodoDraft: {
+    title: string;
+    text: string;
+    context: string;
+    dueDate: string;
+    priority: string;
+    isPriorityPinned: boolean;
+    schedule: string;
+    owner: string;
+    askedBy: string;
+  };
+  shareExport: { text: string; emailPreview: string; isCopied: boolean; isHistoryEmpty: boolean };
+  templatePicker: { lang: string; isMerge: boolean; isMergeVisible: boolean };
+  refactor: { isPreviewVisible: boolean };
 }
 
 export interface StateRepository<Values> {

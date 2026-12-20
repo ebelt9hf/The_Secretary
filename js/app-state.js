@@ -33,7 +33,9 @@ if (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted !==
  * (`note.title = ...`) calls `touch()` to announce it; the functions that save notes and todos do.
  */
 (() => {
-  function createRepository(values) {
+  // `withGlobals: false` keeps the keys off `globalThis`: UI repositories use short names
+  // (`title`, `date`, `text`) that would clash with browser and app globals.
+  function createRepository(values, { withGlobals = true } = {}) {
     const listeners = new Set();
     let version = 0;
 
@@ -49,7 +51,7 @@ if (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted !==
       touch();
     }
 
-    for (const key of Object.keys(values)) {
+    for (const key of withGlobals ? Object.keys(values) : []) {
       Object.defineProperty(globalThis, key, {
         configurable: true,
         enumerable: true,
@@ -118,6 +120,61 @@ if (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted !==
       notesReaderTarget: null,          // { type: 'group'|'major'|'topic'|'milestone'|…, value }
       expandedLaneVal: null,            // lane open in focus view (null = normal board)
     }),
+    // Step 3.4: state of overlays and forms that React renders. These keys are not globals.
+    // Owners and keys: development/migration/3.4-contract.md.
+    overlays: createRepository({
+      noteEdit: false,                  // true while each overlay is open
+      nestedNote: false,
+      todoEdit: false,
+      todoMatrixPicker: false,
+      dailyReview: false,
+    }, { withGlobals: false }),
+    noteEditor: createRepository({
+      title: '',
+      date: '',
+      groupTags: [],
+      majorTags: [],
+      topicTags: [],
+      extraTags: [],
+      isMetaCollapsed: false,
+      hasMetaProposal: false,
+      isReloadBannerVisible: false,
+      isConflictBannerVisible: false,
+      isValidateVisible: false,
+    }, { withGlobals: false }),
+    newNoteDraft: createRepository({
+      title: '',
+      date: '',
+      content: '',
+      group: '',
+      major: '',
+      topic: '',
+    }, { withGlobals: false }),
+    newTodoDraft: createRepository({
+      title: '',
+      text: '',
+      context: '',
+      dueDate: '',
+      priority: '',
+      isPriorityPinned: false,
+      schedule: '',
+      owner: '',
+      askedBy: '',
+    }, { withGlobals: false }),
+    shareExport: createRepository({
+      text: '',
+      emailPreview: '',
+      isCopied: false,
+      isHistoryEmpty: false,
+    }, { withGlobals: false }),
+    templatePicker: createRepository({
+      lang: '',
+      isMerge: false,
+      isMergeVisible: false,
+    }, { withGlobals: false }),
+    refactor: createRepository({
+      isPreviewVisible: false,
+    }, { withGlobals: false }),
   };
 })();
 
