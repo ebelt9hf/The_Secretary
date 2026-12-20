@@ -3730,11 +3730,8 @@ function prefsWeekCutoffChanged(val) {
 async function changeFolderFromPrefs() {
   try {
     const handle = await showSecretaryFolderPicker();
-    await saveHandleIDB(handle);
-    settings.folder.last = handle.name;
-    rememberedFolderHandle = handle;
-    saveLocalSettings();
     await mountFolder(handle);
+    await saveHandleIDB(handle);
   } catch (e) { if (e.name !== 'AbortError') toast(t('common.couldNotOpenFolder', { message: e.message }), true); }
 }
 
@@ -4747,6 +4744,9 @@ async function handleSyncMessage(e) {
 }
 // ═══ Init ═══
 
+// The first workspace that this window opens can be the one of the other windows, such as after a reload
+let _hasOpenedWorkspace = false;
+
 /** Mount a directory handle: load data and switch to the main screen. */
 // ═══ App Init ═══
 async function mountFolder(handle) {
@@ -4788,26 +4788,10 @@ async function mountFolder(handle) {
   collabLRUCache = new Map();
 
   rootHandle = handle;
-  rememberedFolderHandle = handle;
-  if (typeof settings !== 'undefined' && settings) {
-    if (!settings.folder) settings.folder = {};
-    settings.folder.last = handle?.name || '';
-    if (handle?.path) {
-      settings.folder.path = handle.path;
-    }
-  }
-  if (handle?.path) {
-    window.folderPath = handle.path;
-    window.currentWorkspacePath = handle.path;
-    if (typeof CalendarSyncService !== 'undefined' && typeof CalendarSyncService.setDetectedWorkspacePath === 'function') {
-      CalendarSyncService.setDetectedWorkspacePath(handle.path);
-    }
-  }
-  saveLocalSettings();
   try {
     if (window.AppBridge?.fs?.setWorkspacePath) {
       // Without a path, the desktop app must not go on with the previous folder.
-      const opened = await window.AppBridge.fs.setWorkspacePath(handle?.path || null, { isTemporary: isDemoOpen() }).catch(() => null);
+      const opened = await window.AppBridge.fs.setWorkspacePath(handle?.path || null, { isTemporary: isDemoOpen(), isReopened: _hasOpenedWorkspace }).catch(() => null);
       if (!opened && window.AppBridge.fs.hasNativeFS?.()) {
         // The desktop app still writes to the previous folder.
         storage?.closeWorkspace?.();
@@ -4816,6 +4800,23 @@ async function mountFolder(handle) {
       // Loads that started until now have read the previous folder.
       storage?.blockListSavesUntilLoaded?.();
     }
+    _hasOpenedWorkspace = true;
+    rememberedFolderHandle = handle;
+    if (typeof settings !== 'undefined' && settings) {
+      if (!settings.folder) settings.folder = {};
+      settings.folder.last = handle?.name || '';
+      if (handle?.path) {
+        settings.folder.path = handle.path;
+      }
+    }
+    if (handle?.path) {
+      window.folderPath = handle.path;
+      window.currentWorkspacePath = handle.path;
+      if (typeof CalendarSyncService !== 'undefined' && typeof CalendarSyncService.setDetectedWorkspacePath === 'function') {
+        CalendarSyncService.setDetectedWorkspacePath(handle.path);
+      }
+    }
+    saveLocalSettings();
     if (typeof clearTopicMemoryCaches === 'function') clearTopicMemoryCaches();
     const mount = storage?.startLoad?.();
     const isSuperseded = () => {
@@ -5339,14 +5340,9 @@ async function checkSavedFolder() {
 
         try {
           const pickedHandle = await showSecretaryFolderPicker(handle);
-          await saveHandleIDB(pickedHandle);
-          rememberedFolderHandle = pickedHandle;
-          if (typeof settings === 'object' && settings) {
-            if (!settings.folder) settings.folder = {};
-            settings.folder.last = pickedHandle.name;
-          }
           useFolderStorage();
           await mountFolder(pickedHandle);
+          await saveHandleIDB(pickedHandle);
         } catch (e) {
           if (e.name !== 'AbortError') toast(t('common.couldNotResume', { message: e.message }), true);
         }
@@ -5379,11 +5375,9 @@ document.addEventListener('click', async e => {
   }
   try {
     const handle = await showSecretaryFolderPicker();
-    await saveHandleIDB(handle);   // remember for next time
-    rememberedFolderHandle = handle;
-    settings.folder.last = handle.name;
     useFolderStorage();
     await mountFolder(handle);
+    await saveHandleIDB(handle);   // remember for next time
   } catch (err) {
     if (err.name !== 'AbortError') toast(t('common.couldNotOpenFolder', { message: err.message }), true);
   }

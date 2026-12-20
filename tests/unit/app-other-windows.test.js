@@ -6,6 +6,7 @@ let folders;
 let currentPath;
 let noteWindow;
 let calls;
+let firstOpening;
 const nativeFS = {
   hasNativeFS: () => true,
   readFile: async (path) => folders.get(currentPath)?.get(path) ?? null,
@@ -57,8 +58,10 @@ beforeEach(async () => {
   StorageAPI.setStorageEngine('filesystem');
   currentNote = null;
   rootHandle = null;
+  globalThis._hasOpenedWorkspace = false; // as in a window that has just loaded
   await mountFolder({ name: 'old', path: '/old' });
   await vi.waitFor(() => expect(plannerLoadState).toBe('ready'));
+  firstOpening = nativeFS.setWorkspacePath.mock.calls.at(-1);
   nativeFS.setWorkspacePath.mockClear();
 });
 
@@ -106,10 +109,26 @@ describe('Other windows of the desktop app', () => {
   it('do not use the previous folder while a workspace without a folder is open', async () => {
     await mountFolder({ name: 'Firebase Cloud Vault' });
     expect(currentPath).toBe('');
-    expect(nativeFS.setWorkspacePath).toHaveBeenLastCalledWith(null, { isTemporary: false });
+    expect(nativeFS.setWorkspacePath).toHaveBeenLastCalledWith(null, { isTemporary: false, isReopened: true });
 
     await mountFolder(createDemoVirtualDirectoryHandle());
-    expect(nativeFS.setWorkspacePath).toHaveBeenLastCalledWith(null, { isTemporary: true });
+    expect(nativeFS.setWorkspacePath).toHaveBeenLastCalledWith(null, { isTemporary: true, isReopened: true });
+  });
+
+  it('lose access only when this window opens a workspace again, which can be in the same folder', async () => {
+    expect(firstOpening).toEqual(['/old', { isTemporary: false, isReopened: false }]);
+    await mountFolder({ name: 'old', path: '/old' });
+    expect(nativeFS.setWorkspacePath).toHaveBeenLastCalledWith('/old', { isTemporary: false, isReopened: true });
+  });
+
+  it('do not make a folder that could not be opened the last folder', async () => {
+    vi.spyOn(globalThis, 'showSecretaryFolderPicker').mockResolvedValue({ name: 'new', path: '/new' });
+    const remember = vi.spyOn(globalThis, 'saveHandleIDB').mockResolvedValue();
+    nativeFS.setWorkspacePath.mockResolvedValueOnce(null);
+    await changeFolderFromPrefs();
+    expect(window.toast).toHaveBeenCalledWith(t('common.couldNotOpenFolder', { message: '/new' }), true);
+    expect(remember).not.toHaveBeenCalled();
+    expect([settings.folder.last, settings.folder.path, rememberedFolderHandle.path]).toEqual(['old', '/old', '/old']);
   });
 });
 

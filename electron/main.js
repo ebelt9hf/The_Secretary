@@ -325,25 +325,24 @@ ipcMain.handle('get-workspace-path', async (event) => {
 });
 
 // Without a path, the window has opened a workspace that has no folder. `isTemporary` keeps the
-// folder for the next start.
-ipcMain.handle('set-workspace-path', async (event, folderPath, { isTemporary = false } = {}) => {
+// folder for the next start. `isReopened` says that the main window opens a workspace again, which
+// can be another one in the same folder.
+ipcMain.handle('set-workspace-path', async (event, folderPath, { isTemporary = false, isReopened = false } = {}) => {
   if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
   if (folderPath && !isSafeWorkspaceDirectory(folderPath)) return null;
   const resolved = folderPath ? path.resolve(folderPath) : '';
   const isMainWindow = BrowserWindow.fromWebContents(event.sender) === mainWindow;
-  if (resolved !== currentWorkspacePath) {
+  if (resolved !== currentWorkspacePath || (isMainWindow && isReopened)) {
     if (!isMainWindow) return null; // it would move all windows to another workspace
     discardNoteWindowPool();
     workspaceAccess.startNext(event.sender);
     if (isTemporary) currentWorkspacePath = resolved;
     else saveWorkspacePathConfig(resolved);
-  }
-  if (resolved) approvedWorkspacePaths.add(resolved);
-  workspaceAccess.join(event.sender);
-  if (isMainWindow && isChangingWorkspace) {
     isChangingWorkspace = false;
     setTimeout(prewarmNoteWindow, 800);
   }
+  if (resolved) approvedWorkspacePaths.add(resolved);
+  workspaceAccess.join(event.sender);
   return { path: resolved, name: path.basename(resolved) };
 });
 
@@ -361,7 +360,8 @@ function bringToFront(win) {
 
 /**
  * The main window calls this before it changes or leaves its workspace. Resolves to false if a
- * window has changes that it cannot save; that window stays open.
+ * window has changes that it cannot save; that window stays open. The change can still be
+ * cancelled afterwards: windows lose access to the workspace only when the next one opens.
  */
 ipcMain.handle('close-other-windows', async (event) => {
   if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
@@ -373,7 +373,6 @@ ipcMain.handle('close-other-windows', async (event) => {
     bringToFront(unsavedWin);
     return false;
   }
-  workspaceAccess.startNext(event.sender);
   return true;
 });
 
@@ -911,6 +910,7 @@ function attachNoteWinLifecycle(win) {
 }
 
 function openNoteWindowInstance({ noteId, path: notePath, sourceWin } = {}) {
+  isChangingWorkspace = false; // the change was cancelled, as the workspace is still in use
   const normPath = normalizeNotePath(notePath);
   const cleanNoteId = noteId && typeof noteId === 'string' ? noteId.replace(/\\/g, '/').trim() : null;
   const windowKey = cleanNoteId || normPath;
