@@ -959,6 +959,7 @@ describe('FirebaseSyncService Engine (js/app-firebase-sync.js)', () => {
       window.FirebaseBridge = {
         init: () => true,
         ensureAuth: async () => ({ uid: 'user_wire_test' }),
+        getVaultMeta: async () => null,
         saveVaultMeta: async () => true,
         saveNote: async (uid, noteId, record) => {
           savedCloudRecord = record;

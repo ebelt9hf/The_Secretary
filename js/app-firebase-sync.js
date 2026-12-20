@@ -699,17 +699,19 @@ const FirebaseSyncService = {
 
     const defaultCfg = typeof window !== 'undefined' ? window.DEFAULT_FIREBASE_CONFIG : (typeof globalThis !== 'undefined' ? globalThis.DEFAULT_FIREBASE_CONFIG : null);
     const customCfg = this.getCustomFirebaseConfig();
-    const hasConfig = config && typeof config === 'object' && Object.keys(config).length > 0;
+    const hasConfig = Boolean(config?.apiKey); // callers also pass other options in it
     const cfg = hasConfig ? config : (this.state.config || customCfg || defaultCfg);
 
     if (cfg && cfg.apiKey && typeof bridge.init === 'function') {
       bridge.init(cfg);
     }
 
+    this._authUid = null;
     try {
       if (typeof bridge.ensureAuth === 'function') {
         const user = await bridge.ensureAuth();
         if (user && user.uid) {
+          this._authUid = user.uid;
           this.state.userId = user.uid;
           this.state.userEmail = user.email || null;
           this.state.isAnonymous = !!user.isAnonymous;
@@ -2216,6 +2218,47 @@ const FirebaseSyncService = {
     return !!(await this.getSavedPassphrase());
   },
 
+  /** `code` is 'vault-exists', 'vault-unreadable' or 'vault-not-saved'. */
+  _vaultError(code, textKey, cause) {
+    const error = new Error(t(textKey), { cause });
+    error.code = code;
+    return error;
+  },
+
+  /** The key data that the cloud has for this account, or null if it has none. Throws if it cannot be read. */
+  async _readCloudVaultMeta(userId) {
+    const bridge = this._getBridge();
+    try {
+      if (bridge.db === null) throw new Error('Firebase is not connected'); // it would answer "none"
+      return (await bridge.getVaultMeta(userId)) || null;
+    } catch (e) {
+      throw this._vaultError('vault-unreadable', 'sync.vaultCheckFailed', e);
+    }
+  },
+
+  async _saveCloudVaultMeta(userId, vaultMeta) {
+    try {
+      if ((await this._getBridge().saveVaultMeta(userId, vaultMeta)) === false) throw new Error('Firebase is not connected');
+    } catch (e) {
+      throw this._vaultError('vault-not-saved', 'sync.vaultCheckFailed', e);
+    }
+  },
+
+  /** Call after signing in. Like _readCloudVaultMeta(), for the signed-in account. */
+  async readAccountVaultMeta() {
+    if (!(await this.ensureBridgeInitialized())) return null;
+    return await this._readCloudVaultMeta(this.state.userId);
+  },
+
+  /** For a vault that is unlocked with key data the cloud does not have: without it, the data is lost for other devices. */
+  async publishVaultMeta() {
+    await this._saveCloudVaultMeta(this.state.userId, this.state.vaultMeta);
+  },
+
+  /**
+   * Creates a vault with a new key. Refuses if the account has one or may have one, because data
+   * encrypted with the old key could never be read again.
+   */
   async setupVault(passphrase, config = {}) {
     if (this.state.status === this.STATUS.DECLINED) {
       throw new Error(typeof t === 'function' ? t('sync.statusDeclinedTooltip') : 'Cloud sync is disabled because your Secretary version is below the minimum supported version.');
@@ -2225,12 +2268,19 @@ const FirebaseSyncService = {
     }
 
     const targetCode = config.syncCode || config.vaultId || (this.state.userId && this.state.userId !== 'default_user' ? this.state.userId : null) || (typeof settings !== 'undefined' && settings?.vaultId) || this.generateSyncCode();
-    this.setSyncCode(targetCode);
+    const hasCloud = await this.ensureBridgeInitialized(config);
+    const userId = this._authUid || targetCode;
+    if (hasCloud && await this._readCloudVaultMeta(userId)) throw this._vaultError('vault-exists', 'sync.vaultExists');
 
     const { vaultMeta, key } = await CryptoEngine.setupVault(passphrase);
     vaultMeta.schemaVersion = this.SCHEMA_VERSION;
     vaultMeta.appVersion = this.getCurrentVersion();
-    this.state.config = config;
+    if (hasCloud) await this._saveCloudVaultMeta(userId, vaultMeta);
+
+    // Only now the vault exists, so that local data may be replaced
+    this.setSyncCode(targetCode);
+    this.state.userId = userId;
+    if (config.apiKey) this.state.config = config;
     this.state.vaultMeta = vaultMeta;
     this.state.masterKey = key;
     this.state.isUnlocked = true;
@@ -2264,15 +2314,6 @@ const FirebaseSyncService = {
       if (typeof saveFolderSettingsDebounced === 'function') saveFolderSettingsDebounced();
     }
 
-    await this.ensureBridgeInitialized(config);
-    const bridge = this._getBridge();
-    if (bridge && this.state.userId && this.state.userId !== 'default_user') {
-      try {
-        await bridge.saveVaultMeta(this.state.userId, vaultMeta);
-      } catch (e) {
-        console.warn('Could not save vaultMeta to cloud:', e);
-      }
-    }
     SyncBroadcastBus.init(this);
     this.setupLifecycleFlush();
     await this._recoverFromWAL();
@@ -2297,9 +2338,7 @@ const FirebaseSyncService = {
     await this.ensureBridgeInitialized(config);
     const bridge = this._getBridge();
     if (!meta && bridge && this.state.userId && this.state.userId !== 'default_user') {
-      try {
-        meta = await bridge.getVaultMeta(this.state.userId);
-      } catch (e) {}
+      meta = await this._readCloudVaultMeta(this.state.userId);
     }
     if (!meta) {
       throw new Error('No vault metadata found');
@@ -2314,6 +2353,14 @@ const FirebaseSyncService = {
     }
 
     if (config) this.state.config = config;
+    if (vaultMeta) {
+      try {
+        await VaultIDBStorage.saveMeta('vault_meta', meta);
+      } catch (e) {
+        console.warn('Failed to save vaultMeta to IndexedDB', e);
+      }
+      if (typeof settings !== 'undefined' && settings) settings.vaultMeta = meta;
+    }
     this.state.vaultMeta = meta;
     this.state.masterKey = check.key;
     this.state.isUnlocked = true;
@@ -4032,11 +4079,25 @@ const FirebaseSyncService = {
   },
 
   // ── Full Bidirectional Migration Assistent ──
+  /** For "overwrite the cloud": deletes from the open vault what the folder replaces or does not have. */
+  async _deleteEntriesExcept(notes) {
+    const keptIds = new Set(notes.map((note) => this._normalizeId(note.id || note.path)));
+    for (const { id } of this.getManifest()) {
+      if (!keptIds.has(this._normalizeId(id))) await this.deleteNote(id);
+    }
+    for (const kind of ['todos', 'planner', 'colleagues', 'chat', 'trash', 'stash', 'topic_memories']) {
+      for (const { id } of await this.getAllDocs(kind)) {
+        if (id !== 'proposals') await this.deleteDoc(kind, id);
+      }
+    }
+  },
+
   async migrateFromFilesystem(rawNotesList = [], passphrase, config = {}, additionalData = {}, onProgress = null) {
     if (!passphrase) throw new Error('Master passphrase is required for migration');
 
-    // 1. Initialize E2EE Vault
-    const { vaultMeta, key } = await this.setupVault(passphrase, config);
+    // 1. Initialize E2EE Vault, or empty the existing one and keep its key
+    if (config.replaceOpenVault) await this._deleteEntriesExcept(rawNotesList);
+    const { vaultMeta } = config.replaceOpenVault ? this.state : await this.setupVault(passphrase, config);
     if (typeof onProgress === 'function') {
       onProgress({
         stage: 'vault',
@@ -4062,7 +4123,8 @@ const FirebaseSyncService = {
         path: note.path || `notes/${cleanId}.html`,
         title: note.title || 'Untitled',
         date: note.date || new Date().toISOString().slice(0, 10),
-        updatedAt: note.updatedAt || Date.now(),
+        // Newer than a replaced note, so that other devices take it over
+        updatedAt: Math.max(note.updatedAt || Date.now(), (this.state.manifestCache.get(cleanId)?.updatedAt || 0) + 1),
         tags: Array.isArray(note.tags) ? note.tags : [],
         workstream: note.workstream || '',
         pinned: !!note.pinned,

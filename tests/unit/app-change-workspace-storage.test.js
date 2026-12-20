@@ -40,6 +40,7 @@ const folderFiles = () => new Map([
 const inFolder = (path) => (JSON.parse(files.get(path)).events || JSON.parse(files.get(path))).map((entry) => entry.id);
 
 let sync;
+let cloudMeta;
 const inVault = async (kind, id) => {
   const data = await sync.getDoc(kind, id);
   return (data.events || data.colleagues || data).map((entry) => entry.id);
@@ -95,12 +96,13 @@ beforeEach(async () => {
   failingPath = null;
   currentNote = null;
   rootHandle = null;
+  cloudMeta = null;
   window.FirebaseBridge = globalThis.FirebaseBridge = {
     init: () => true,
     ensureAuth: async () => ({ uid: 'user-1' }),
     getUserId: () => 'user-1',
-    getVaultMeta: async () => sync.state.vaultMeta,
-    saveVaultMeta: async () => true,
+    getVaultMeta: async () => cloudMeta,
+    saveVaultMeta: async (_user, meta) => { cloudMeta = meta; return true; },
     getAllNotes: async () => [],
     listenVault: (_user, onNotes) => { onNotes({}); return () => {}; },
     listenDocs: (_user, onDocs) => { onDocs({}); return () => {}; },

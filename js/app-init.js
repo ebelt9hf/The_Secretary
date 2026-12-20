@@ -1871,6 +1871,63 @@ window.scheduleVaultListsReload = scheduleVaultListsReload;
 
 let _isSubmittingCloudSync = false;
 
+// Set while signing in waits for the unlock dialog: { vaultMeta, resolve }
+let _passphraseRequest = null;
+
+/** Unlocks the vault with the unlock dialog. Resolves to the passphrase, or to null if the user cancels. */
+function unlockVaultWithDialog(vaultMeta, isWrongPassphrase) {
+  return new Promise((resolve) => {
+    _passphraseRequest = { vaultMeta, resolve };
+    openModal('modal-cloud-sync-unlock');
+    const errEl = document.getElementById('sync-unlock-error');
+    if (errEl) {
+      errEl.textContent = t('sync.incorrectPassphrase');
+      errEl.style.display = isWrongPassphrase ? 'block' : 'none';
+    }
+  });
+}
+
+/** Shows a generated passphrase before it is used, so that the user can keep or change it. Null if cancelled. */
+async function askNewVaultPassphrase() {
+  let pass = window.FirebaseSyncService.generateDefaultPassphrase();
+  do {
+    pass = await showPromptDialog(t('sync.newPassphrasePrompt'), pass);
+    if (pass === null) return null;
+    pass = CryptoEngine.cleanPassphrase(pass);
+    if (pass.length < 10) showToast(t('sync.passphraseTooShort'), true);
+  } while (pass.length < 10);
+  return pass;
+}
+
+/**
+ * After signing in: unlocks the account's vault, or creates one only if the account has none. With
+ * `canAsk`, a missing or wrong passphrase is asked for. Resolves to the passphrase used, or to null
+ * if the user cancelled.
+ */
+async function openAccountVault(pass, { canAsk = false } = {}) {
+  const sync = window.FirebaseSyncService;
+  const cloudMeta = await sync.readAccountVaultMeta?.();
+  if (canAsk && pass.length < 10 && !cloudMeta && !(await sync.loadPersistedVaultMeta())) {
+    pass = await askNewVaultPassphrase();
+    if (!pass) return null;
+  }
+  let isUnlocked = false;
+  try {
+    isUnlocked = Boolean(pass) && await sync.unlockVault(pass, cloudMeta);
+  } catch (e) {
+    if (e?.message !== 'No vault metadata found') throw e;
+    await sync.setupVault(pass);
+    return pass;
+  }
+  if (!isUnlocked) {
+    if (!canAsk) throw new Error(t('sync.incorrectPassphrase'));
+    pass = await unlockVaultWithDialog(cloudMeta, Boolean(pass));
+    if (!pass) return null;
+  }
+  if (cloudMeta === null) await sync.publishVaultMeta();
+  return pass;
+}
+
 /**
  * After signing in or linking while a folder is open: merges its data into the vault and goes on
  * there, so that nothing disappears. Resolves to false if the user cancelled.
@@ -2075,19 +2132,7 @@ async function submitCloudSyncSetup() {
         }
 
         // 2. Unlock or initialize vault with Master Passphrase
-        let unlockSuccess = false;
-        try {
-          unlockSuccess = await window.FirebaseSyncService.unlockVault(pass);
-          if (!unlockSuccess) {
-            throw new Error(typeof t === 'function' ? t('sync.incorrectPassphrase') : 'Incorrect master passphrase');
-          }
-        } catch (uErr) {
-          if (uErr?.message === 'No vault metadata found') {
-            await window.FirebaseSyncService.setupVault(pass);
-          } else {
-            throw uErr;
-          }
-        }
+        await openAccountVault(pass);
 
         if (progressDialog) {
           progressDialog.update(typeof t === 'function' ? t('sync.linkingFinalizing') : 'Finalizing synchronization…', 95);
@@ -2132,11 +2177,6 @@ async function submitCloudSyncSetup() {
       }
 
       // 2. Initialize vault & migrate local notes
-      if (typeof settings !== 'undefined' && settings) {
-        settings.storageEngine = 'firebase';
-        if (typeof saveFolderSettingsDebounced === 'function') saveFolderSettingsDebounced();
-      }
-
       if (typeof closeModal === 'function') closeModal('modal-cloud-sync-setup');
       const progressDialog = showMigrationProgressDialog(
         typeof t === 'function' ? t('sync.migrationProgressTitle') : 'Migrating to Cloud Vault…',
@@ -2195,11 +2235,6 @@ async function submitCloudSyncSetup() {
       }
     } else {
       // guest or legacy new mode
-      if (typeof settings !== 'undefined' && settings) {
-        settings.storageEngine = 'firebase';
-        if (typeof saveFolderSettingsDebounced === 'function') saveFolderSettingsDebounced();
-      }
-
       if (typeof closeModal === 'function') closeModal('modal-cloud-sync-setup');
       const progressDialog = showMigrationProgressDialog(
         typeof t === 'function' ? t('sync.migrationProgressTitle') : 'Migrating to Cloud Vault…',
@@ -2233,7 +2268,9 @@ async function submitCloudSyncSetup() {
   } catch (err) {
     console.error('[CloudSync] Setup failed:', err);
     const msg = String(err?.message || err?.code || err || '');
-    if (msg.includes('passphrase') || msg.includes('decrypt') || msg.includes('Incorrect') || msg.includes('MAC') || msg.includes('cipher')) {
+    if (err?.code === 'vault-unreadable' || err?.code === 'vault-not-saved') {
+      showCloudSyncDiagnosticError('network', msg);
+    } else if (msg.includes('passphrase') || msg.includes('decrypt') || msg.includes('Incorrect') || msg.includes('MAC') || msg.includes('cipher')) {
       showCloudSyncDiagnosticError('passphrase', msg);
     } else if (msg.includes('sync-code') || msg.includes('Sync Code') || msg.includes('pairing') || msg.includes('Vault not found')) {
       showCloudSyncDiagnosticError('syncCode', msg);
@@ -2250,6 +2287,14 @@ async function submitCloudSyncSetup() {
 }
 window.submitCloudSyncSetup = submitCloudSyncSetup;
 
+/** After signing in without the setup form: goes on in the unlocked vault. */
+async function continueInVault(pass, { rememberPass, toastMessage }) {
+  if (!(await moveOpenWorkspaceToVault(pass))) return;
+  settings.storageEngine = 'firebase';
+  if (typeof saveFolderSettingsDebounced === 'function') saveFolderSettingsDebounced();
+  await finalizeCloudSyncSessionUI({ pass, rememberPass, toastMessage, closeModalId: null });
+}
+
 async function submitCloudSyncGoogle() {
   clearCloudSyncDiagnosticError();
   if (window.FirebaseSyncService?.requiresInviteCode?.()) {
@@ -2261,55 +2306,13 @@ async function submitCloudSyncGoogle() {
   }
   const passInput = document.getElementById('sync-setup-passphrase');
   const rememberPass = document.getElementById('sync-setup-remember-pass')?.checked;
-  let rawPass = passInput?.value || '';
-  let pass = window.CryptoEngine?.cleanPassphrase ? window.CryptoEngine.cleanPassphrase(rawPass) : rawPass.trim();
-
-  if (!pass || pass.length < 10) {
-    if (window.FirebaseSyncService?.generateDefaultPassphrase) {
-      pass = window.FirebaseSyncService.generateDefaultPassphrase();
-      if (passInput) passInput.value = pass;
-    }
-  }
+  const typedPass = window.CryptoEngine?.cleanPassphrase ? window.CryptoEngine.cleanPassphrase(passInput?.value || '') : (passInput?.value || '').trim();
 
   try {
-    if (window.FirebaseSyncService?.signInWithGoogle) {
-      await window.FirebaseSyncService.signInWithGoogle();
-    }
-
-    if (typeof settings !== 'undefined' && settings) {
-      settings.storageEngine = 'firebase';
-      if (typeof saveFolderSettingsDebounced === 'function') saveFolderSettingsDebounced();
-    }
-
-    if (typeof closeModal === 'function') closeModal('modal-cloud-sync-setup');
-
-    const progressDialog = typeof showMigrationProgressDialog === 'function' ? showMigrationProgressDialog(
-      typeof t === 'function' ? t('sync.migrationProgressTitle') : 'Migrating to Cloud Vault…',
-      typeof t === 'function' ? t('sync.migrationProgressCollecting') : 'Collecting local notes and documents…'
-    ) : null;
-
-    try {
-      if (window.StorageAPI?.migrateToFirebase) {
-        await window.StorageAPI.migrateToFirebase(pass, null, (prog) => {
-          if (progressDialog) progressDialog.update(prog.message, prog.percent);
-        });
-      } else if (window.FirebaseSyncService?.unlockVault) {
-        await window.FirebaseSyncService.unlockVault(pass, !!rememberPass);
-      }
-      if (progressDialog) {
-        progressDialog.update(typeof t === 'function' ? t('sync.signInSuccessToast') : 'Signed in successfully! Encrypted vault connected.', 100);
-        await new Promise(r => setTimeout(r, 180));
-      }
-    } finally {
-      if (progressDialog) progressDialog.close();
-    }
-
-    await finalizeCloudSyncSessionUI({
-      pass,
-      rememberPass,
-      toastMessage: typeof t === 'function' ? t('sync.googleSignInSuccessToast') : 'Successfully signed in with Google!',
-      closeModalId: null
-    });
+    await window.FirebaseSyncService.signInWithGoogle();
+    closeModal('modal-cloud-sync-setup');
+    const pass = await openAccountVault(typedPass, { canAsk: true });
+    if (pass) await continueInVault(pass, { rememberPass, toastMessage: t('sync.googleSignInSuccessToast') });
   } catch (err) {
     console.error('Google Sign-In failed:', err);
     const msg = String(err?.message || err?.code || err || '');
@@ -2384,25 +2387,13 @@ async function checkPendingEmailLinkAuth() {
             pendingPass = rawPendingPass;
           }
         }
-        if (pendingPass) {
-          if (typeof rememberPassphraseAfterSetup === 'function') await rememberPassphraseAfterSetup(pendingPass);
-          if (window.FirebaseSyncService?.unlockVault) await window.FirebaseSyncService.unlockVault(pendingPass, true);
-          try { sessionStorage?.removeItem('secretary_magic_link_pending_pass'); } catch (e) {}
-          try { localStorage?.removeItem('secretary_magic_link_pending_pass'); } catch (e) {}
-        }
+        try { sessionStorage?.removeItem('secretary_magic_link_pending_pass'); } catch (e) {}
+        try { localStorage?.removeItem('secretary_magic_link_pending_pass'); } catch (e) {}
         if (window.history?.replaceState) {
           window.history.replaceState({}, document.title, window.location.pathname);
         }
-        if (typeof showToast === 'function') {
-          showToast(typeof t === 'function' ? t('sync.magicLinkSuccessToast') : 'Successfully signed in with email link!', false);
-        }
-        if (typeof updateCloudSyncUI === 'function') updateCloudSyncUI();
-        const sc = document.getElementById('screen-connect');
-        if (sc && sc.style.display !== 'none' && (typeof rootHandle === 'undefined' || !rootHandle)) {
-          if (typeof mountFolder === 'function') await mountFolder({ name: 'Firebase Cloud Vault' });
-        } else {
-          await reloadListsFromVault();
-        }
+        const pass = await openAccountVault(pendingPass || '', { canAsk: true });
+        if (pass) await continueInVault(pass, { rememberPass: Boolean(pendingPass), toastMessage: t('sync.magicLinkSuccessToast') });
       }
     } catch (err) {
       console.warn('Failed to complete email link sign-in:', err);
@@ -2921,7 +2912,9 @@ async function submitCloudSyncUnlock(forceSave = false) {
 
   if (!pass) return;
 
-  const success = await window.FirebaseSyncService.unlockVault(pass);
+  const success = _passphraseRequest
+    ? await window.FirebaseSyncService.unlockVault(pass, _passphraseRequest.vaultMeta)
+    : await window.FirebaseSyncService.unlockVault(pass);
   if (success) {
     if (shouldSave) {
       if (rememberCb) rememberCb.checked = true;
@@ -2939,6 +2932,12 @@ async function submitCloudSyncUnlock(forceSave = false) {
     if (errEl) errEl.style.display = 'none';
     if (typeof closeModal === 'function') closeModal('modal-cloud-sync-unlock');
     updateCloudSyncUI();
+    if (_passphraseRequest) {
+      const { resolve } = _passphraseRequest;
+      _passphraseRequest = null;
+      resolve(pass);
+      return;
+    }
     await reloadListsFromVault();
     if (typeof showToast === 'function') showToast(typeof t === 'function' ? t('sync.unlockedToast') : 'Vault unlocked');
   } else {
@@ -2954,6 +2953,8 @@ async function cancelCloudSyncUnlock() {
   if (typeof closeModal === 'function') {
     closeModal('modal-cloud-sync-unlock');
   }
+  _passphraseRequest?.resolve(null);
+  _passphraseRequest = null;
   // When the vault is locked and engine is firebase, the user cannot work in this instance without the passphrase.
   // Take them back to the welcome/workspace selection screen so they can choose a local folder or another workspace.
   if (window.FirebaseSyncService?.state?.engine === 'firebase' && !window.FirebaseSyncService?.state?.isUnlocked) {

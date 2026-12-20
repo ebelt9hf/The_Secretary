@@ -509,7 +509,11 @@ const StorageMigration = {
     const readJSON = async (f, fb) => (storage && storage._readJSON ? storage._readJSON(f, fb) : fb);
 
     if (strategy === 'overwrite_cloud') {
-      const res = await this.migrateToFirebase(passphrase, { backupDir, ...options }, onProgress);
+      if (!window.FirebaseSyncService.state.isUnlocked && !(await window.FirebaseSyncService.unlockVault(passphrase))) {
+        throw new Error(t('sync.incorrectPassphrase'));
+      }
+      await this._waitForVault();
+      const res = await this.migrateToFirebase(passphrase, { backupDir, ...options, replaceOpenVault: true }, onProgress);
       return { success: true, ...res, strategy: 'overwrite_cloud' };
     }
 
@@ -556,9 +560,7 @@ const StorageMigration = {
 
     if (!window.FirebaseSyncService.state.isUnlocked) {
       const unlocked = await window.FirebaseSyncService.unlockVault(passphrase);
-      if (!unlocked) {
-        await window.FirebaseSyncService.setupVault(passphrase);
-      }
+      if (!unlocked) throw new Error(t('sync.incorrectPassphrase'));
     }
     await this._waitForVault();
 

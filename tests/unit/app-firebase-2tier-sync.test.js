@@ -37,6 +37,7 @@ describe('Clean 2-Tier Firebase Delta Sync (tests/unit/app-firebase-2tier-sync.t
     window.FirebaseBridge = {
       init: () => true,
       ensureAuth: async () => ({ uid: 'user_2tier' }),
+      getVaultMeta: async () => null,
       saveVaultMeta: async () => true,
       saveNote: async (uid, noteId, record) => {
         savedNoteRecord = record;
@@ -120,6 +121,7 @@ describe('Clean 2-Tier Firebase Delta Sync (tests/unit/app-firebase-2tier-sync.t
     window.FirebaseBridge = {
       init: () => true,
       ensureAuth: async () => ({ uid: 'user_delta' }),
+      getVaultMeta: async () => null,
       saveVaultMeta: async () => true,
       saveNoteMeta: async (uid, noteId, record) => {
         savedMeta = { noteId, record };

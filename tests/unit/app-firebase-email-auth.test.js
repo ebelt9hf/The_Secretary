@@ -255,10 +255,11 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     globalThis.showToast = vi.fn();
     globalThis.updateCloudSyncUI = vi.fn();
 
+    document.getElementById('sync-setup-passphrase').value = 'my-super-strong-passphrase-123';
     await globalThis.submitCloudSyncGoogle();
 
     expect(window.FirebaseSyncService.signInWithGoogle).toHaveBeenCalled();
-    expect(window.FirebaseSyncService.unlockVault).toHaveBeenCalledWith('my-super-strong-passphrase-123', false);
+    expect(window.FirebaseSyncService.unlockVault).toHaveBeenCalledWith('my-super-strong-passphrase-123', undefined);
     expect(globalThis.closeModal).toHaveBeenCalledWith('modal-cloud-sync-setup');
     expect(globalThis.showToast).toHaveBeenCalled();
     expect(globalThis.updateCloudSyncUI).toHaveBeenCalled();
@@ -296,7 +297,7 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     await globalThis.checkPendingEmailLinkAuth();
 
     expect(window.FirebaseSyncService.signInWithEmailLink).toHaveBeenCalledWith('magic@example.com', window.location.href);
-    expect(window.FirebaseSyncService.unlockVault).toHaveBeenCalledWith('my-vault-pass-123', true);
+    expect(window.FirebaseSyncService.unlockVault).toHaveBeenCalledWith('my-vault-pass-123', undefined);
     expect(globalThis.showToast).toHaveBeenCalled();
     expect(globalThis.updateCloudSyncUI).toHaveBeenCalled();
   });
