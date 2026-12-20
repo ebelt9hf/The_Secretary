@@ -70,6 +70,7 @@ const SyncBroadcastBus = {
       this._channel.postMessage({
         type,
         ...payload,
+        database: VaultIDBStorage.DB_NAME,
         sourceTabId: this.tabId,
         timestamp: Date.now()
       });
@@ -80,6 +81,7 @@ const SyncBroadcastBus = {
 
   handleMessage(msg, syncService) {
     if (!msg || !syncService || !syncService.state.isUnlocked) return;
+    if (msg.database && msg.database !== VaultIDBStorage.DB_NAME) return; // of another account
     if (msg.type === 'NOTE_UPDATED') {
       if (msg.docRecord && msg.cleanId) {
         syncService.state.localCache.set(msg.cleanId, msg.docRecord);
@@ -727,6 +729,9 @@ const FirebaseSyncService = {
     } catch (e) {
       console.warn('Authentication with Firebase failed, using fallback userId', e);
     }
+    // Without its account signed in, this device's data must not be sent to another one
+    const owner = VaultIDBStorage.getAccount?.();
+    if (owner && !owner.isGuest && (!this._authUid || this.state.isAnonymous)) this.state.userId = owner.userId;
     return true;
   },
 
@@ -754,6 +759,7 @@ const FirebaseSyncService = {
       this.state.userId = user.uid;
       this.state.userEmail = user.email || this.state.userEmail;
       this.state.isAnonymous = false;
+      if (VaultIDBStorage.getAccount()?.userId === user.uid) VaultIDBStorage.useAccount(user.uid, { isOwnData: true });
       this._notifyStatus();
     }
     return user;
@@ -772,6 +778,7 @@ const FirebaseSyncService = {
       this.state.userId = user.uid;
       this.state.userEmail = user.email || validEmail;
       this.state.isAnonymous = false;
+      if (VaultIDBStorage.getAccount()?.userId === user.uid) VaultIDBStorage.useAccount(user.uid, { isOwnData: true });
       this._notifyStatus();
     }
     return user;
@@ -821,6 +828,121 @@ const FirebaseSyncService = {
     return bridge?.getLinkedProviders?.() || [];
   },
 
+  _hasSignedIn: false, // in this session, so it can be another account than before
+
+  async _enterAccount(user, email) {
+    this._hasSignedIn = true;
+    if (this.state.isUnlocked && VaultIDBStorage.getAccount()?.userId !== user.uid) {
+      await window.StorageAPI?.flushPendingSaves?.();
+      this.lockVault();
+      await this._waitForOpenTasks();
+    }
+    this._authUid = user.uid;
+    this.state.userId = user.uid;
+    this.state.userEmail = user.email || email;
+    this.state.isAnonymous = false;
+    if (this.state.isUnlocked) {
+      this.listenRemoteVault();
+      this.listenRemoteDocs();
+    }
+    this._notifyStatus();
+  },
+
+  // ── Each account's data on this device ──
+  _openTasks: new Set(), // downloads that are being stored
+
+  /** Call after locking. What is under way could otherwise write into the next account's data. */
+  async _waitForOpenTasks() {
+    let timer = null;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(this._vaultError('vault-unreadable', 'sync.vaultCheckFailed')), 20000);
+    });
+    try {
+      await Promise.race([Promise.allSettled([this._activeFlushPromise, ...this._openTasks]), timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
+  },
+
+  /**
+   * Call before key data or copies of this device are used: each account has its own, and they stay
+   * when another one signs in. `cloudMeta` is the key data that the cloud has for the account,
+   * undefined if that is not known. `linkedCode` is the vault that a guest links to.
+   */
+  async _openAccountData(cloudMeta, { isNewVault = false, linkedCode = null } = {}) {
+    const isGuest = this.state.isAnonymous || !this._authUid;
+    const userId = isGuest && linkedCode ? linkedCode : this._authUid;
+    const owner = VaultIDBStorage.getAccount();
+    if (!userId || owner?.userId === userId) return;
+
+    const ownMeta = await this._readOwnVaultMeta();
+    const hasVaultData = Boolean(ownMeta) || (await VaultIDBStorage.getPendingWAL()).length > 0;
+    const vaultId = (typeof settings !== 'undefined' && settings?.vaultId) || '';
+    let isOwnData = false;
+    if (isGuest && !linkedCode && !isNewVault) {
+      // Firebase signs visitors in anonymously. They do not have a vault yet, so this device's is a guest's or an account's.
+      if (owner) return;
+      isOwnData = !hasVaultData || vaultId === userId || vaultId.startsWith('SEC-');
+      if (!isOwnData) {
+        this.state.userId = vaultId || 'unknown_account'; // which cannot be written to
+        return;
+      }
+    } else if (!VaultIDBStorage.hasAccount(userId)) {
+      const isSameVault = Boolean(ownMeta) && cloudMeta?.canaryCiphertext === ownMeta.canaryCiphertext;
+      if (!owner) {
+        const isSameSession = !isNewVault && !linkedCode && !this._hasSignedIn;
+        const isFormerGuest = !isNewVault && cloudMeta === null && vaultId.startsWith('SEC-');
+        isOwnData = !hasVaultData || vaultId === userId || isSameVault || isSameSession || isFormerGuest;
+      } else if (owner.isGuest && !isNewVault) {
+        if (cloudMeta === undefined) {
+          this.state.userId = owner.userId;
+          return;
+        }
+        isOwnData = isSameVault || cloudMeta === null; // the guest now has an account
+      }
+    }
+
+    if (!isOwnData) {
+      if (ownMeta) await VaultIDBStorage.saveMeta('vault_meta', ownMeta);
+      await this._closeAccountData();
+    }
+    VaultIDBStorage.useAccount(userId, { isGuest, isOwnData });
+    if (!linkedCode) this.state.userId = userId;
+  },
+
+  async _closeAccountData() {
+    await window.StorageAPI?.leaveVault?.();
+    await this.clearSavedPassphrase();
+    this.lockVault();
+    await this._waitForOpenTasks();
+    clearTimeout(this.state.syncTimer);
+    // What was not sent is in the journal
+    for (const name of ['pendingQueue', 'pendingDocsQueue', 'pendingAssetsQueue', 'localCache', 'manifestCache',
+      'encryptedDocs', 'docsCache', 'encryptedAssets', 'assetsCache', 'conflicts']) this.state[name]?.clear();
+    this._unreadableRecords.clear();
+    this._syncCode = null;
+    this.state.vaultMeta = null;
+    this.state.isPassphraseChanged = false;
+    if (typeof settings !== 'undefined' && settings) {
+      delete settings.vaultMeta;
+      delete settings.vaultOwner;
+      delete settings.vaultId;
+      if (typeof saveFolderSettingsDebounced === 'function') saveFolderSettingsDebounced();
+    }
+  },
+
+  /** The key data stored on this device. The copy in the settings can be another account's. */
+  async _readOwnVaultMeta() {
+    try {
+      const vaultMeta = await VaultIDBStorage.getMeta('vault_meta');
+      if (vaultMeta?.salt) return vaultMeta;
+    } catch (e) {
+      console.warn('Failed to load vault meta from IndexedDB', e);
+    }
+    const { vaultMeta, vaultOwner } = (typeof settings !== 'undefined' && settings) || {};
+    return vaultMeta && vaultOwner === VaultIDBStorage.getAccount?.()?.userId ? vaultMeta : null;
+  },
+
   async signInWithEmail(email, password, config = null) {
     const validEmail = this._validateEmail(email);
     const validPass = this._validatePassword(password);
@@ -830,16 +952,7 @@ const FirebaseSyncService = {
       throw new Error('Firebase Authentication is not available');
     }
     const user = await bridge.signInWithEmail(validEmail, validPass);
-    if (user && user.uid) {
-      this.state.userId = user.uid;
-      this.state.userEmail = user.email || validEmail;
-      this.state.isAnonymous = false;
-      if (this.state.isUnlocked) {
-        this.listenRemoteVault();
-        this.listenRemoteDocs();
-      }
-      this._notifyStatus();
-    }
+    if (user?.uid) await this._enterAccount(user, validEmail);
     return user;
   },
 
@@ -852,16 +965,7 @@ const FirebaseSyncService = {
       throw new Error('Firebase Authentication is not available');
     }
     const user = await bridge.signUpWithEmail(validEmail, validPass);
-    if (user && user.uid) {
-      this.state.userId = user.uid;
-      this.state.userEmail = user.email || validEmail;
-      this.state.isAnonymous = false;
-      if (this.state.isUnlocked) {
-        this.listenRemoteVault();
-        this.listenRemoteDocs();
-      }
-      this._notifyStatus();
-    }
+    if (user?.uid) await this._enterAccount(user, validEmail);
     return user;
   },
 
@@ -872,16 +976,7 @@ const FirebaseSyncService = {
       throw new Error('Google Authentication is not available');
     }
     const user = await bridge.signInWithGoogle();
-    if (user && user.uid) {
-      this.state.userId = user.uid;
-      this.state.userEmail = user.email || null;
-      this.state.isAnonymous = false;
-      if (this.state.isUnlocked) {
-        this.listenRemoteVault();
-        this.listenRemoteDocs();
-      }
-      this._notifyStatus();
-    }
+    if (user?.uid) await this._enterAccount(user, null);
     return user;
   },
 
@@ -924,18 +1019,11 @@ const FirebaseSyncService = {
     }
     const targetUrl = url || (typeof window !== 'undefined' ? window.location.href : '');
     const user = await bridge.signInWithEmailLink(validEmail, targetUrl);
-    if (user && user.uid) {
-      this.state.userId = user.uid;
-      this.state.userEmail = user.email || validEmail;
-      this.state.isAnonymous = false;
+    if (user?.uid) {
+      await this._enterAccount(user, validEmail);
       if (typeof localStorage !== 'undefined') {
         try { localStorage.removeItem('secretary_email_link_email'); } catch (e) {}
       }
-      if (this.state.isUnlocked) {
-        this.listenRemoteVault();
-        this.listenRemoteDocs();
-      }
-      this._notifyStatus();
     }
     return user;
   },
@@ -953,6 +1041,7 @@ const FirebaseSyncService = {
       try { this._remoteDocsUnsubscribe(); } catch (e) {}
       this._remoteDocsUnsubscribe = null;
     }
+    this._authUid = null;
     this.state.userId = 'default_user';
     this.state.userEmail = null;
     this.state.isAnonymous = false;
@@ -1224,10 +1313,13 @@ const FirebaseSyncService = {
   /** Wraps a listener of the vault to notice when the data has arrived for the first time. */
   _noticeDownload(name, listener) {
     return async (data) => {
+      const task = listener(data);
+      this._openTasks.add(task);
       try {
-        await listener(data);
+        await task;
         if (this._unreadableRecords.size > 0) this._checkForChangedPassphrase().catch(() => {});
       } finally {
+        this._openTasks.delete(task);
         const wasAwaited = this._awaitedDownloads.delete(name);
         if (wasAwaited && !this.isAwaitingDownload()) {
           if (this._downloadListener) this._downloadListener();
@@ -1804,7 +1896,6 @@ const FirebaseSyncService = {
 
     const trimmedCode = syncCode.trim();
     const cleanCode = trimmedCode.toUpperCase().startsWith('SEC-') ? trimmedCode.toUpperCase() : trimmedCode;
-    this.setSyncCode(cleanCode);
 
     report(typeof t === 'function' ? t('sync.linkingConnecting') : 'Connecting to cloud vault...', 15);
     await this.ensureBridgeInitialized(config);
@@ -1850,6 +1941,7 @@ const FirebaseSyncService = {
       throw new Error(typeof t === 'function' ? t('sync.incorrectPassphrase') : 'Incorrect master passphrase');
     }
 
+    await this._openAccountData(remoteMeta, { linkedCode: cleanCode });
     this.state.vaultMeta = remoteMeta;
     this.state.masterKey = check.key;
     this.state.isUnlocked = true;
@@ -1937,32 +2029,12 @@ const FirebaseSyncService = {
 
   // ── Vault Setup & Unlock Lifecycle ──
   async loadPersistedVaultMeta() {
-    if (typeof settings !== 'undefined' && settings?.vaultId) {
-      this.state.userId = settings.vaultId;
-    }
+    const owner = VaultIDBStorage.getAccount?.();
+    const userId = owner && !owner.isGuest ? owner.userId : (typeof settings !== 'undefined' && settings?.vaultId);
+    if (!this._authUid && userId) this.state.userId = userId;
 
-    if (this.state.vaultMeta && this.state.vaultMeta.salt) {
-      return this.state.vaultMeta;
-    }
-
-    // 1. Try loading from IndexedDB
-    try {
-      const idbMeta = await VaultIDBStorage.getMeta('vault_meta');
-      if (idbMeta && idbMeta.salt) {
-        this.state.vaultMeta = idbMeta;
-        return idbMeta;
-      }
-    } catch (e) {
-      console.warn('Failed to load vault meta from IndexedDB', e);
-    }
-
-    // 2. Try loading from settings.vaultMeta
-    if (typeof settings !== 'undefined' && settings?.vaultMeta) {
-      this.state.vaultMeta = settings.vaultMeta;
-      return settings.vaultMeta;
-    }
-
-    return null;
+    if (!this.state.vaultMeta?.salt) this.state.vaultMeta = await this._readOwnVaultMeta();
+    return this.state.vaultMeta;
   },
 
   // ── Remembered passphrase: OS keychain only (Electron safeStorage). ──
@@ -2269,7 +2341,9 @@ const FirebaseSyncService = {
   /** Call after signing in. Like _readCloudVaultMeta(), for the signed-in account. */
   async readAccountVaultMeta() {
     if (!(await this.ensureBridgeInitialized())) return null;
-    return await this._readCloudVaultMeta(this.state.userId);
+    const cloudMeta = await this._readCloudVaultMeta(this._authUid || this.state.userId);
+    await this._openAccountData(cloudMeta);
+    return cloudMeta;
   },
 
   /** For a vault that is unlocked with key data the cloud does not have: without it, the data is lost for other devices. */
@@ -2289,9 +2363,10 @@ const FirebaseSyncService = {
       throw new Error('CryptoEngine is required for Firebase E2EE');
     }
 
-    const targetCode = config.syncCode || config.vaultId || (this.state.userId && this.state.userId !== 'default_user' ? this.state.userId : null) || (typeof settings !== 'undefined' && settings?.vaultId) || this.generateSyncCode();
+    let targetCode = config.syncCode || config.vaultId || (this.state.userId && this.state.userId !== 'default_user' ? this.state.userId : null) || (typeof settings !== 'undefined' && settings?.vaultId) || this.generateSyncCode();
     const hasCloud = await this.ensureBridgeInitialized(config);
     const userId = this._authUid || targetCode;
+    if (targetCode === VaultIDBStorage.getAccount?.()?.userId) targetCode = userId;
     if (hasCloud && await this._readCloudVaultMeta(userId)) throw this._vaultError('vault-exists', 'sync.vaultExists');
 
     const { vaultMeta, key } = await CryptoEngine.setupVault(passphrase);
@@ -2300,6 +2375,7 @@ const FirebaseSyncService = {
     if (hasCloud) await this._saveCloudVaultMeta(userId, vaultMeta);
 
     // Only now the vault exists, so that local data may be replaced
+    await this._openAccountData(null, { isNewVault: true });
     this.setSyncCode(targetCode);
     this.state.userId = userId;
     if (config.apiKey) this.state.config = config;
@@ -2352,6 +2428,7 @@ const FirebaseSyncService = {
     }
     if (typeof settings !== 'undefined' && settings) {
       settings.vaultMeta = vaultMeta;
+      settings.vaultOwner = VaultIDBStorage.getAccount?.()?.userId;
       if (typeof saveFolderSettingsDebounced === 'function') saveFolderSettingsDebounced();
     }
   },
@@ -2410,6 +2487,7 @@ const FirebaseSyncService = {
 
     if (!vaultMeta && !this.state.vaultMeta) await this.loadPersistedVaultMeta();
     await this.ensureBridgeInitialized(config);
+    await this._openAccountData();
     const meta = vaultMeta || await this._findVaultMeta();
     if (!meta) {
       throw new Error('No vault metadata found');
@@ -2466,6 +2544,7 @@ const FirebaseSyncService = {
       } else if (this.state.localCache.size > 0 && this.state.manifestCache.size === 0) {
         // Asynchronously populate manifest cache in background without blocking UI
         setTimeout(async () => {
+          if (this.state.masterKey !== check.key) return; // locked since then
           for (const [id, docRecord] of this.state.localCache.entries()) {
             if (docRecord && !docRecord.deleted && docRecord.ciphertext && !this.state.manifestCache.has(id)) {
               try {
@@ -3683,6 +3762,7 @@ const FirebaseSyncService = {
       if (!this.state.isUnlocked || !this.state.masterKey) return;
 
       const hasCloudBackend = this._isCloudVault();
+      if (!hasCloudBackend && VaultIDBStorage.getAccount?.()) return; // signed out: sent once the account is back
       if (hasCloudBackend) {
         if (await this._checkForChangedPassphrase()) return;
         for (const [id, flushedRecord] of inFlightBatch.entries()) {

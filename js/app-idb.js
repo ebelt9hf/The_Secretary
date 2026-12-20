@@ -10,18 +10,16 @@
  * Designed to execute cleanly in both Main Thread (window) and
  * Background Worker (self / WorkerGlobalScope) environments.
  */
+const createMemoryStores = () => ({ meta: new Map(), notes: new Map(), docs: new Map(), assets: new Map(), wal: new Map() });
+
 const VaultIDBStorage = {
-  DB_NAME: 'SecretaryFirebaseVaultDB',
+  BASE_DB_NAME: 'SecretaryFirebaseVaultDB',
+  DB_NAME: 'SecretaryFirebaseVaultDB', // the open one, see "One database per account"
   DB_VERSION: 4,
   _db: null,
   _openPromise: null,
-  _memFallback: {
-    meta: new Map(),
-    notes: new Map(),
-    docs: new Map(),
-    assets: new Map(),
-    wal: new Map()
-  },
+  _memFallback: createMemoryStores(),
+  _closedMemFallbacks: new Map(), // name of a database -> its stores, if there is no IndexedDB
 
   async getDB() {
     if (this._db) return this._db;
@@ -32,13 +30,14 @@ const VaultIDBStorage = {
       : (typeof self !== 'undefined' && self.indexedDB ? self.indexedDB : (typeof globalThis !== 'undefined' ? globalThis.indexedDB : null));
     if (!idb) return null;
 
+    const name = this.DB_NAME;
     this._openPromise = new Promise((resolve) => {
       const openTimer = setTimeout(() => {
         this._openPromise = null;
         resolve(null);
       }, 5000);
       try {
-        const req = idb.open(this.DB_NAME, this.DB_VERSION);
+        const req = idb.open(name, this.DB_VERSION);
         req.onupgradeneeded = (e) => {
           const db = e.target.result;
           const tx = req.transaction;
@@ -91,6 +90,11 @@ const VaultIDBStorage = {
         };
         req.onsuccess = (e) => {
           clearTimeout(openTimer);
+          if (name !== this.DB_NAME) { // another account's was opened in the meantime
+            e.target.result.close();
+            resolve(null);
+            return;
+          }
           this._db = e.target.result;
           this._openPromise = null;
           resolve(this._db);
@@ -490,21 +494,92 @@ const VaultIDBStorage = {
     }
   },
 
-  async deleteDatabase() {
-    if (this._db) {
-      try {
-        this._db.close();
-      } catch (e) {}
-      this._db = null;
+  // ── One database per account ──
+  // The database of earlier versions has no account at first. The first account that it belongs to
+  // keeps it, every other account gets its own.
+  _accountsKey: 'secretary_vault_databases', // in localStorage: { active, accounts: { userId: { name, isGuest } } }
+
+  _readAccounts() {
+    try {
+      const { active, accounts } = JSON.parse(localStorage.getItem(this._accountsKey)) || {};
+      return { active: active || this.BASE_DB_NAME, accounts: accounts || {} };
+    } catch (e) {
+      return { active: this.BASE_DB_NAME, accounts: {} };
     }
+  },
+
+  _writeAccounts(index) {
+    localStorage.setItem(this._accountsKey, JSON.stringify(index));
+  },
+
+  /** Whose data the open database has: { userId, isGuest }, or null if that is not known. */
+  getAccount() {
+    const entry = Object.entries(this._readAccounts().accounts).find(([, { name }]) => name === this.DB_NAME);
+    return entry ? { userId: entry[0], isGuest: entry[1].isGuest } : null;
+  },
+
+  hasAccount(userId) {
+    return Object.hasOwn(this._readAccounts().accounts, userId);
+  },
+
+  /** Opens the account's database. With `isOwnData`, the open one becomes the account's. */
+  useAccount(userId, { isGuest = false, isOwnData = false } = {}) {
+    const { accounts } = this._readAccounts();
+    if (isOwnData) {
+      for (const [id, { name }] of Object.entries(accounts)) if (name === this.DB_NAME) delete accounts[id];
+    }
+    const name = isOwnData ? this.DB_NAME : (accounts[userId]?.name || `${this.BASE_DB_NAME}-${userId}`);
+    accounts[userId] = { name, isGuest };
+    this._writeAccounts({ active: name, accounts });
+    this._openDatabase(name);
+  },
+
+  _openDatabase(name) {
+    if (name === this.DB_NAME) return;
+    this._closeDatabase();
+    this._closedMemFallbacks.set(this.DB_NAME, this._memFallback);
+    this._memFallback = this._closedMemFallbacks.get(name) || createMemoryStores();
+    this.DB_NAME = name;
+  },
+
+  _closeDatabase() {
+    try {
+      this._db?.close();
+    } catch (e) {}
+    this._db = null;
     this._openPromise = null;
-    this._memFallback = {
-      meta: new Map(),
-      notes: new Map(),
-      docs: new Map(),
-      assets: new Map(),
-      wal: new Map()
-    };
+  },
+
+  /** True if this device has changes of other accounts that were never sent. */
+  async hasUnsentEditsOfOtherAccounts() {
+    const names = new Set(Object.values(this._readAccounts().accounts).map(({ name }) => name));
+    names.delete(this.DB_NAME);
+    for (const name of names) {
+      const other = Object.assign(Object.create(this), {
+        DB_NAME: name, _db: null, _openPromise: null,
+        _memFallback: this._closedMemFallbacks.get(name) || createMemoryStores()
+      });
+      const hasEdits = (await other.getPendingWAL()).length > 0
+        || (await other.getAllDocs()).some((record) => record?.kind === 'locked-edit');
+      other._closeDatabase();
+      if (hasEdits) return true;
+    }
+    return false;
+  },
+
+  /** Deletes the open database. Those of other accounts stay. */
+  async deleteDatabase() {
+    const name = this.DB_NAME;
+    this._closeDatabase();
+    const { accounts } = this._readAccounts();
+    const owner = this.getAccount();
+    if (owner) {
+      delete accounts[owner.userId];
+      this._writeAccounts({ active: this.BASE_DB_NAME, accounts });
+    }
+    this._openDatabase(this.BASE_DB_NAME);
+    this._closedMemFallbacks.delete(name);
+    if (name === this.BASE_DB_NAME) this._memFallback = createMemoryStores();
 
     const idb = typeof window !== 'undefined'
       ? (window.indexedDB || window.mozIndexedDB || window.webkitIndexedDB)
@@ -512,7 +587,7 @@ const VaultIDBStorage = {
 
     if (idb && typeof idb.deleteDatabase === 'function') {
       return new Promise((resolve) => {
-        const req = idb.deleteDatabase(this.DB_NAME);
+        const req = idb.deleteDatabase(name);
         req.onsuccess = () => resolve(true);
         req.onerror = () => resolve(false);
         req.onblocked = () => resolve(true);
@@ -521,6 +596,8 @@ const VaultIDBStorage = {
     return true;
   }
 };
+
+VaultIDBStorage.DB_NAME = VaultIDBStorage._readAccounts().active;
 
 // Global / Environment exports
 if (typeof window !== 'undefined') {

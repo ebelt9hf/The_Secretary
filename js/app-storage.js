@@ -605,7 +605,10 @@ const StorageAPI = {
   /** Several vaults can be used on one device. The salt changes with the passphrase, the user does not. */
   _currentVault() {
     const state = (typeof window !== 'undefined' && window.FirebaseSyncService?.state) || {};
-    return { salt: state.vaultMeta?.salt || '', userId: state.userId && state.userId !== 'default_user' ? state.userId : '' };
+    // Someone else can be signed in while this device's data is still the previous account's
+    const owner = typeof VaultIDBStorage !== 'undefined' ? VaultIDBStorage.getAccount?.()?.userId : null;
+    const userId = owner || state.userId;
+    return { salt: state.vaultMeta?.salt || '', userId: userId && userId !== 'default_user' ? userId : '' };
   },
 
   _isOfCurrentVault(edit) {
@@ -660,7 +663,8 @@ const StorageAPI = {
     const sync = typeof window !== 'undefined' ? window.FirebaseSyncService : null;
     if (sync?.hasPendingCloudWrites?.() || await this.hasLockedEdits()) return true;
     const idb = typeof VaultIDBStorage !== 'undefined' ? VaultIDBStorage : null;
-    return ((await idb?.getPendingWAL?.()) || []).length > 0;
+    if (((await idb?.getPendingWAL?.()) || []).length > 0) return true;
+    return Boolean(await idb?.hasUnsentEditsOfOtherAccounts?.());
   },
 
   /**
@@ -2830,14 +2834,28 @@ const StorageAPI = {
     this.blockListSavesUntilLoaded();
     if (typeof rootHandle !== 'undefined') rootHandle = null;
     globalThis.rootHandle = null;
-    globalThis.manifest = [];
-    globalThis.todosManifest = [];
-    globalThis.plannerEvents = [];
-    globalThis.colleaguesDb = null;
+    this._emptyLists();
     if (window.CalendarSyncService?.clearExternalAgentSession) {
       window.CalendarSyncService.clearExternalAgentSession();
     }
     window.CalendarSyncService?.stopAutoSync?.();
+  },
+
+  _emptyLists() {
+    globalThis.manifest = [];
+    globalThis.todosManifest = [];
+    globalThis.plannerEvents = [];
+    globalThis.colleaguesDb = null;
+  },
+
+  /** Call before another account's vault takes the place of the open one, so that nothing gets from one to the other. */
+  async leaveVault() {
+    if (this.getStorageEngine() !== 'firebase') return;
+    await this.flushPendingSaves();
+    this.blockListSavesUntilLoaded();
+    if (typeof currentNote !== 'undefined' && currentNote) await closeNoteOverlay({ forceCloseAll: true, skipSave: true });
+    this.clearNoteCache();
+    this._emptyLists();
   },
 
   async wipeAllLocalData(options = {}) {
