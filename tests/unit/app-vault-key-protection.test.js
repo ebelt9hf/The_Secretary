@@ -158,6 +158,20 @@ describe('Signing in with a password', () => {
   });
 });
 
+describe('Signing up with a folder open', () => {
+  it.each([false, true])('moves it into the new vault only if the user agrees (%s)', async (isAgreed) => {
+    files.set('planner.json', JSON.stringify({ events: [{ id: 'event-1' }] }));
+    await mountFolder({ name: 'folder', path: '/folder' });
+    window.showConfirmDialog = globalThis.showConfirmDialog = vi.fn(async () => isAgreed);
+    type(PASS);
+    await submit('signup');
+    expect(showConfirmDialog).toHaveBeenCalledTimes(1);
+    expect(files.has('planner.json')).toBe(!isAgreed);
+    expect(Boolean(cloudMeta)).toBe(isAgreed);
+    expect(StorageAPI.getStorageEngine()).toBe(isAgreed ? 'firebase' : 'filesystem');
+  });
+});
+
 describe.each([
   ['Google', async (passphrase) => { type(passphrase); await submitCloudSyncGoogle(); }],
   ['an email link', async (passphrase) => {

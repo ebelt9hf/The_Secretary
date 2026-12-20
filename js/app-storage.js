@@ -2760,6 +2760,10 @@ const StorageAPI = {
   },
 
   // ── Decoupled Migration & Reconciliation Forwarders ──
+  async hasFolderData() {
+    return await this._getMigrator().hasFolderData();
+  },
+
   async migrateToFirebase(passphrase, config = {}, onProgress = null) {
     return await this._getMigrator().migrateToFirebase(passphrase, config, onProgress);
   },

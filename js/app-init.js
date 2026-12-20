@@ -1891,7 +1891,7 @@ function unlockVaultWithDialog(vaultMeta, isWrongPassphrase) {
 async function askNewVaultPassphrase() {
   let pass = window.FirebaseSyncService.generateDefaultPassphrase();
   do {
-    pass = await showPromptDialog(t('sync.newPassphrasePrompt'), pass);
+    pass = await showPromptDialog(t('sync.newPassphrasePrompt'), pass, { okLabel: t('common.ok') });
     if (pass === null) return null;
     pass = CryptoEngine.cleanPassphrase(pass);
     if (pass.length < 10) showToast(t('sync.passphraseTooShort'), true);
@@ -1929,8 +1929,22 @@ async function openAccountVault(pass, { canAsk = false } = {}) {
 }
 
 /**
+ * Call before the open folder is moved into the vault: other programs may work with its files.
+ * Resolves to false if the user wants to stay on the folder.
+ */
+async function confirmMovingFolderToVault() {
+  if (!hasWorkspaceFolder() || StorageAPI.getStorageEngine() === 'firebase') return true;
+  await StorageAPI.flushPendingSaves();
+  if (!(await StorageAPI.hasFolderData())) return true;
+  return await showConfirmDialog(t('sync.moveFolderPrompt'), {
+    confirmLabel: t('sync.moveFolderConfirm'),
+    cancelLabel: t('sync.stayOnFolder')
+  });
+}
+
+/**
  * After signing in or linking while a folder is open: merges its data into the vault and goes on
- * there, so that nothing disappears. Resolves to false if the user cancelled.
+ * there, so that nothing disappears. Resolves to false if the user wants to stay on the folder.
  */
 async function moveOpenWorkspaceToVault(pass) {
   if (isDemoOpen()) {
@@ -1957,6 +1971,12 @@ async function moveOpenWorkspaceToVault(pass) {
     const resolution = await showSyncConflictModalUI(conflict);
     if (!resolution || resolution.cancelled) return false;
     strategy = resolution.strategy;
+  } else {
+    closeModal('modal-cloud-sync-setup');
+    if (!(await confirmMovingFolderToVault())) {
+      updateCloudSyncUI();
+      return false;
+    }
   }
   const progressDialog = showMigrationProgressDialog(t('sync.reconcileProgressTitle'), t('sync.migrationProgressCollecting'));
   const merge = () => window.StorageAPI.reconcileLocalAndCloudVault(pass, strategy, {}, (prog) => {
@@ -2139,6 +2159,7 @@ async function submitCloudSyncSetup() {
         }
 
         // 3. Bring the open folder's data along
+        if (hasWorkspaceFolder()) progressDialog?.close(); // it would cover the question
         if (!(await moveOpenWorkspaceToVault(pass))) return;
 
         if (typeof settings !== 'undefined' && settings) {
@@ -2178,6 +2199,7 @@ async function submitCloudSyncSetup() {
 
       // 2. Initialize vault & migrate local notes
       if (typeof closeModal === 'function') closeModal('modal-cloud-sync-setup');
+      if (!(await confirmMovingFolderToVault())) return;
       const progressDialog = showMigrationProgressDialog(
         typeof t === 'function' ? t('sync.migrationProgressTitle') : 'Migrating to Cloud Vault…',
         typeof t === 'function' ? t('sync.migrationProgressCollecting') : 'Collecting local notes and documents…'
@@ -2218,6 +2240,7 @@ async function submitCloudSyncSetup() {
         } finally {
           stayOnFolder?.();
         }
+        if (isFolderInUse) progressDialog?.close(); // it would cover the question
         if ((isFolderInUse || isDemoOpen()) && !(await moveOpenWorkspaceToVault(pass))) return;
         if (progressDialog) {
           progressDialog.update(typeof t === 'function' ? t('sync.linkSuccess') : 'Device linked successfully! Encrypted notes synchronized.', 100);
@@ -2236,6 +2259,7 @@ async function submitCloudSyncSetup() {
     } else {
       // guest or legacy new mode
       if (typeof closeModal === 'function') closeModal('modal-cloud-sync-setup');
+      if (!(await confirmMovingFolderToVault())) return;
       const progressDialog = showMigrationProgressDialog(
         typeof t === 'function' ? t('sync.migrationProgressTitle') : 'Migrating to Cloud Vault…',
         typeof t === 'function' ? t('sync.migrationProgressCollecting') : 'Collecting local notes and documents…'

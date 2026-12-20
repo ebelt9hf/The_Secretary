@@ -2,6 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 const PASS = 'a-long-test-passphrase';
+const PROPOSALS = [{ id: 'agent-1', title: 'Review', date: '2026-12-02', startTime: '14:00', endTime: '15:00', type: 'work', status: 'pending' }];
 const CHAT = '.secretary/chat-history.json';
 const event = (id) => ({ id, title: id, date: '2026-12-01', startTime: '09:00', endTime: '10:00' });
 const todo = (id) => ({ id, title: id, priority: 'High' });
@@ -92,6 +93,7 @@ beforeEach(async () => {
   window._isFocusedMode = true;
   window.AppBridge = { fs: nativeFS, setProgressBar: () => {} };
   window.showToast = globalThis.showToast = vi.fn();
+  window.showConfirmDialog = globalThis.showConfirmDialog = vi.fn(async () => true);
   files = folderFiles();
   failingPath = null;
   currentNote = null;
@@ -217,6 +219,7 @@ describe.each(['signin', 'link'])('Connecting an open folder to a vault (%s)', (
   };
 
   it('goes on in the vault with the data of the folder', async () => {
+    files.set('planner-proposals.json', JSON.stringify({ version: 1, proposals: PROPOSALS }));
     files.set('stash/idea.txt', 'an idea');
     files.set('notes/_assets/image.png', 'AAAA');
     files.set(CHAT, JSON.stringify(chat('chat-folder')));
@@ -237,6 +240,9 @@ describe.each(['signin', 'link'])('Connecting an open folder to a vault (%s)', (
     expect((await sync.getDoc('chat', 'history')).conversations[0].id).toBe('chat-folder');
     expect((await sync.getDoc('trash', 'manifest'))[0].filename).toBe('old.html');
     expect(await sync.getAsset('image.png')).toContain('AAAA');
+    expect(showConfirmDialog).toHaveBeenCalledTimes(1);
+    expect(showConfirmDialog.mock.calls[0][0]).toContain('_migrated_to_cloud_backup');
+    expect(JSON.parse(files.get('planner-proposals.json')).proposals).toEqual(PROPOSALS);
   });
 
   it('keeps what both have when only one has lists', async () => {
@@ -268,10 +274,45 @@ describe.each(['signin', 'link'])('Connecting an open folder to a vault (%s)', (
     await open(folder, 'filesystem');
     await connect();
     expect(showSyncConflictModalUI).toHaveBeenCalled();
+    expect(showConfirmDialog).not.toHaveBeenCalled();
     expect(StorageAPI.getStorageEngine()).toBe('filesystem');
     await saveAll();
     expect(inFolder('planner.json')).toEqual(['event-folder']);
     expect(await inVault('planner', 'events')).toEqual(['event-cloud']);
+  });
+
+  it('uploads and moves nothing if the user wants to stay on the folder', async () => {
+    await open(folder, 'filesystem');
+    const before = new Map(files);
+    showConfirmDialog.mockResolvedValue(false);
+    await connect();
+    expect(StorageAPI.getStorageEngine()).toBe('filesystem');
+    expect(settings.storageEngine).toBe('filesystem');
+    expect(sync.getManifest()).toEqual([]);
+    expect(await sync.getDoc('planner', 'events')).toBeNull();
+    for (const path of before.keys()) if (path !== 'secretary-settings.json') expect(files.get(path)).toBe(before.get(path));
+    expect(shown()).toEqual(FOLDER_LISTS);
+    plannerEvents = [...plannerEvents, event('event-mine')];
+    await savePlanner();
+    expect(inFolder('planner.json')).toEqual(['event-folder', 'event-mine']);
+  });
+
+  it('does not ask for an empty folder', async () => {
+    files.clear();
+    await fillVault();
+    await open(folder, 'filesystem');
+    await connect();
+    expect(showConfirmDialog).not.toHaveBeenCalled();
+    expect(shown()).toEqual(CLOUD_LISTS);
+  });
+
+  it('asks if the folder has only a stash', async () => {
+    files = new Map([['stash/idea.txt', 'an idea']]);
+    await open(folder, 'filesystem');
+    showConfirmDialog.mockResolvedValue(false);
+    await connect();
+    expect(showConfirmDialog).toHaveBeenCalled();
+    expect(files.has('stash/idea.txt')).toBe(true);
   });
 
   it('does not merge the demo', async () => {

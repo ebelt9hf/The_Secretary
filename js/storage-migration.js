@@ -499,6 +499,17 @@ const StorageMigration = {
     };
   },
 
+  /** False if moving the folder into the vault would move nothing of the user's. */
+  async hasFolderData() {
+    const { local } = await this.detectSyncConflict();
+    if (local.noteCount + local.todoCount + local.plannerCount + local.colleagueCount > 0) return true;
+    const { chatHistory, trashNotes, stashFiles, assets } = await this._collectOtherStores();
+    const hasChat = Object.values(chatHistory?.messages || {}).some((messages) => messages?.length > 0);
+    if (hasChat || trashNotes.length + stashFiles.length + assets.length > 0) return true;
+    const topics = await StorageAPI._readJSON('raw/topic-memories/index.json', null);
+    return topics?.topics?.length > 0;
+  },
+
   // ── Smart Reconciliation ──
   async reconcileLocalAndCloudVault(passphrase, strategy = 'merge_local_priority', options = {}, onProgress = null) {
     if (typeof window === 'undefined' || !window.FirebaseSyncService) {
