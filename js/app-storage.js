@@ -209,6 +209,7 @@ const StorageAPI = {
           pinned: !!meta.pinned,
           archived: !!meta.archived,
           favorite: !!meta.favorite,
+          workspace: this._copyOwner('note'),
           updatedAt: Date.now()
         });
       } catch (idbErr) {
@@ -311,6 +312,12 @@ const StorageAPI = {
     return root?.path || root?.name || '';
   },
 
+  /** Marks the copies in IndexedDB. Settings are always in the folder, other data can be in the vault. */
+  _copyOwner(kind) {
+    const folder = this._workspaceKey();
+    return kind !== 'settings' && this.getStorageEngine() === 'firebase' ? `cloud:${folder}` : folder;
+  },
+
   /**
    * Names the store that chats and workstream memory belong to. Their copies in localStorage are
    * shared by all workspaces, so they are marked with it.
@@ -329,7 +336,7 @@ const StorageAPI = {
           kind,
           docId: id,
           data: payload,
-          workspace: this._workspaceKey(),
+          workspace: this._copyOwner(kind),
           updatedAt: Date.now()
         });
       } catch (idbErr) {
@@ -563,6 +570,23 @@ const StorageAPI = {
     return this._unloadedLists.has(list) || this.isLoadOutdated(this._listLoads.get(list));
   },
 
+  /**
+   * Saves what is pending and stops list saves, to change where the workspace is stored. Open the
+   * workspace again afterwards, or call the returned function to go on as before.
+   */
+  async pauseListSaves() {
+    await this.flushPendingSaves();
+    const engine = this.getStorageEngine();
+    const { vaultLocked } = this.startLoad();
+    const loaded = Object.keys(this._listDocs).filter((list) => !this.isListSaveBlocked(list));
+    this.blockListSavesUntilLoaded();
+    return () => {
+      this.setStorageEngine(engine);
+      if (typeof settings !== 'undefined' && settings) settings.storageEngine = engine;
+      loaded.forEach((list) => this.allowListSaves(list, { ...this.startLoad(), vaultLocked }));
+    };
+  },
+
   // ── Edits made while the vault is locked ──
   // They cannot be sent, and a whole list from this device's copy must never replace the vault's.
   // So each edited document is kept in IndexedDB together with what it was before. After unlocking,
@@ -575,7 +599,7 @@ const StorageAPI = {
   _isVaultLocked() {
     if (this.getStorageEngine() !== 'firebase') return false;
     const sync = typeof window !== 'undefined' ? window.FirebaseSyncService : null;
-    return !sync?.state?.isUnlocked || Boolean(sync.isAwaitingDocs?.());
+    return !sync?.state?.isUnlocked || Boolean(sync.isAwaitingDownload?.());
   },
 
   /** Several vaults can be used on one device. The salt changes with the passphrase, the user does not. */
@@ -624,6 +648,11 @@ const StorageAPI = {
     if (this.isListUnloaded('todos')) return null;
     const kept = await this._getLockedEdit('todos', 'manifest');
     return kept ? kept.data : JSON.parse(this._lockedCopies.get('todos:manifest') || '[]');
+  },
+
+  async hasLockedEdits() {
+    const idb = typeof VaultIDBStorage !== 'undefined' ? VaultIDBStorage : null;
+    return ((await idb?.getAllRecords?.('docs')) || []).some((record) => record?.kind === 'locked-edit');
   },
 
   /**
@@ -889,7 +918,7 @@ const StorageAPI = {
   },
 
   async _readStoredDoc(docKind, docId, localFile, fallback) {
-    const workspace = this._workspaceKey();
+    const workspace = this._copyOwner(docKind);
 
     // 1. Check IndexedDB Persistent Layer (fast local)
     const idb = (typeof VaultIDBStorage !== 'undefined' ? VaultIDBStorage : null) || (typeof window !== 'undefined' ? window.VaultIDBStorage : null);
@@ -1663,13 +1692,16 @@ const StorageAPI = {
     }
 
     const cleanId = path.replace(/^notes\//, '').replace(/\.html$/, '');
+    const workspace = this._copyOwner('note');
 
     // 2. Check IndexedDB Persistent Layer (fast local)
     const idb = (typeof VaultIDBStorage !== 'undefined' ? VaultIDBStorage : null) || (typeof window !== 'undefined' ? window.VaultIDBStorage : null);
     if (idb && typeof idb.getNote === 'function') {
       try {
         const rec = await idb.getNote(cleanId) || await idb.getNote(path);
-        if (rec && rec.content) {
+        // Another workspace can have a note with the same id, such as a daily note.
+        const isOwn = (rec?.workspace || '') === workspace || (!rec?.workspace && this.getStorageEngine() === 'firebase');
+        if (rec && rec.content && isOwn) {
           this._setNoteCache(path, rec.content);
           return rec.content;
         }
@@ -1694,7 +1726,7 @@ const StorageAPI = {
           const content = firebaseNote.contentHtml || firebaseNote.html || '';
           this._setNoteCache(path, content);
           if (idb && typeof idb.putNote === 'function') {
-            idb.putNote(cleanId, { id: cleanId, path, content, ...firebaseNote }).catch(() => {});
+            idb.putNote(cleanId, { id: cleanId, path, content, ...firebaseNote, workspace }).catch(() => {});
           }
           return content;
         }
@@ -1704,7 +1736,7 @@ const StorageAPI = {
         if (content && typeof content === 'string') {
           this._setNoteCache(path, content);
           if (idb && typeof idb.putNote === 'function') {
-            idb.putNote(cleanId, { id: cleanId, path, content }).catch(() => {});
+            idb.putNote(cleanId, { id: cleanId, path, content, workspace }).catch(() => {});
           }
           return content;
         }
@@ -1718,7 +1750,7 @@ const StorageAPI = {
       if (content && typeof content === 'string') {
         this._setNoteCache(path, content);
         if (idb && typeof idb.putNote === 'function') {
-          idb.putNote(cleanId, { id: cleanId, path, content }).catch(() => {});
+          idb.putNote(cleanId, { id: cleanId, path, content, workspace }).catch(() => {});
         }
         return content;
       }

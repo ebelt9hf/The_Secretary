@@ -998,11 +998,12 @@ const FirebaseSyncService = {
       clearTimeout(this._vaultRetryTimer);
       this._vaultRetryTimer = null;
     }
+    this._startAwaitingDownload(bridge);
     if (typeof bridge.listenVaultIndex === 'function') {
       let legacyFallbackChecked = false;
       this._remoteUnsubscribe = bridge.listenVaultIndex(
         this.state.userId,
-        async (remoteIndexMap) => {
+        this._noticeDownload('notes', async (remoteIndexMap) => {
           this._vaultRetryCount = 0;
           if (this._vaultRetryTimer) {
             clearTimeout(this._vaultRetryTimer);
@@ -1143,7 +1144,7 @@ const FirebaseSyncService = {
               this._notifyListeners('remote_sync');
             }
           }
-        },
+        }),
         (err) => {
           this._handleVaultListenerError(err);
         }
@@ -1154,14 +1155,14 @@ const FirebaseSyncService = {
 
     this._remoteUnsubscribe = bridge.listenVault(
       this.state.userId,
-      async (remoteNotesMap) => {
+      this._noticeDownload('notes', async (remoteNotesMap) => {
         this._vaultRetryCount = 0;
         if (this._vaultRetryTimer) {
           clearTimeout(this._vaultRetryTimer);
           this._vaultRetryTimer = null;
         }
         await this._processRemoteNotesMap(remoteNotesMap);
-      },
+      }),
       (err) => {
         this._handleVaultListenerError(err);
       }
@@ -1187,39 +1188,48 @@ const FirebaseSyncService = {
     this._scheduleRemoteVaultRetry();
   },
 
-  // ── First download of the documents ──
-  _hasListenedToDocs: false,
-  _isAwaitingDocs: false,
-  _docsReceivedListener: null,
+  // ── First download of the vault ──
+  _hasStartedDownload: false,
+  _awaitedDownloads: new Set(), // 'notes' and 'docs' until they have arrived
+  _downloadListener: null,
 
-  /** True after unlocking until the vault's planner, todos and colleagues have arrived. */
-  isAwaitingDocs() {
-    return this._isAwaitingDocs;
+  /** True after unlocking until the vault's notes, planner, todos and colleagues have arrived. */
+  isAwaitingDownload() {
+    return this._awaitedDownloads.size > 0;
   },
 
-  _startAwaitingDocs() {
-    if (this._hasListenedToDocs) return;
-    this._hasListenedToDocs = true;
-    this._isAwaitingDocs = typeof navigator === 'undefined' || navigator.onLine !== false;
+  _startAwaitingDownload(bridge) {
+    if (this._hasStartedDownload || typeof bridge.listenDocs !== 'function') return;
+    this._hasStartedDownload = true;
+    const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+    this._awaitedDownloads = new Set(isOnline ? ['notes', 'docs'] : []);
   },
 
-  _setDocsReceived() {
-    if (!this._isAwaitingDocs) return;
-    this._isAwaitingDocs = false;
-    if (this._docsReceivedListener) this._docsReceivedListener();
-    else window.scheduleVaultListsReload?.(); // nobody waits any more, but edits may have
+  /** Wraps a listener of the vault to notice when the data has arrived for the first time. */
+  _noticeDownload(name, listener) {
+    return async (data) => {
+      try {
+        await listener(data);
+      } finally {
+        const wasAwaited = this._awaitedDownloads.delete(name);
+        if (wasAwaited && !this.isAwaitingDownload()) {
+          if (this._downloadListener) this._downloadListener();
+          else window.scheduleVaultListsReload?.(); // nobody waits any more, but edits may have
+        }
+      }
+    };
   },
 
-  /** Wait shortly for the documents, so that the lists are not loaded from an older copy. */
-  async _waitForRemoteDocs(timeoutMs = 4000) {
-    if (!this._isAwaitingDocs) return;
+  /** Wait shortly for the vault's data, so that the lists are not loaded from an older copy. */
+  async waitForDownload(timeoutMs = 4000) {
+    if (!this.isAwaitingDownload()) return;
     let timer = null;
     await new Promise((resolve) => {
-      this._docsReceivedListener = resolve;
+      this._downloadListener = resolve;
       timer = setTimeout(resolve, timeoutMs);
     });
     clearTimeout(timer);
-    this._docsReceivedListener = null;
+    this._downloadListener = null;
   },
 
   _listenRemoteDocs(bridge) {
@@ -1228,18 +1238,16 @@ const FirebaseSyncService = {
       try { this._remoteDocsUnsubscribe(); } catch (e) {}
       this._remoteDocsUnsubscribe = null;
     }
-    this._startAwaitingDocs();
     this._remoteDocsUnsubscribe = bridge.listenDocs(
       this.state.userId,
-      async (remoteDocsMap) => {
+      this._noticeDownload('docs', async (remoteDocsMap) => {
         this._vaultRetryCount = 0;
         if (this._vaultRetryTimer) {
           clearTimeout(this._vaultRetryTimer);
           this._vaultRetryTimer = null;
         }
         await this._processRemoteDocsMap(remoteDocsMap);
-        this._setDocsReceived();
-      },
+      }),
       (err) => {
         this._handleVaultListenerError(err);
       }
@@ -1450,7 +1458,7 @@ const FirebaseSyncService = {
             }
           }
           // Whoever unlocks the vault loads the lists. Later changes must reach them before they are saved again.
-          if (hasNewLists && !this._docsReceivedListener) window.scheduleVaultListsReload?.();
+          if (hasNewLists && !this._downloadListener) window.scheduleVaultListsReload?.();
   },
 
   // ── Version Compatibility & Autodetection ──
@@ -1888,7 +1896,7 @@ const FirebaseSyncService = {
     // 4. Start real-time cloud listening safely
     try {
       this.listenRemoteVault();
-      await this._waitForRemoteDocs();
+      await this.waitForDownload();
     } catch (listenErr) {
       console.warn('[FirebaseSyncService] listenRemoteVault non-blocking error:', listenErr);
     }
@@ -2321,7 +2329,7 @@ const FirebaseSyncService = {
           ? await VaultIDBStorage.getRecentNotes(cutoffMs, this.LOCAL_CACHE_LIMIT)
           : await VaultIDBStorage.getAllNotes();
         for (const n of idbNotes) {
-          if (n && n.id) {
+          if (n && n.id && this._isVaultNoteRecord(n)) {
             this._setLocalCache(n.id, n);
           }
         }
@@ -2367,7 +2375,7 @@ const FirebaseSyncService = {
     await this._recoverFromWAL();
 
     this.listenRemoteVault();
-    await this._waitForRemoteDocs();
+    await this.waitForDownload();
     setTimeout(() => {
       if (this.state.isUnlocked) {
         this.repairManifestTitles().catch(() => {});
@@ -2399,8 +2407,8 @@ const FirebaseSyncService = {
       this.state.cloudRetryTimer = null;
     }
     this.state.cloudRetryCount = 0;
-    this._hasListenedToDocs = false;
-    this._isAwaitingDocs = false;
+    this._hasStartedDownload = false;
+    this._awaitedDownloads.clear();
     this.state.masterKey = null;
     this.state.isUnlocked = false;
     this.setActivePassphrase(null);
@@ -2861,6 +2869,11 @@ const FirebaseSyncService = {
     }
   },
 
+  /** StorageAPI keeps its own copies in the same store, which can be of a folder's note. */
+  _isVaultNoteRecord(record) {
+    return Boolean(record) && (record.content === undefined || record.contentHtml !== undefined);
+  },
+
   async getNote(noteId) {
     if (!this.state.isUnlocked || !this.state.masterKey) return null;
     const cleanId = this._normalizeId(noteId);
@@ -2869,6 +2882,7 @@ const FirebaseSyncService = {
     if (!docRecord) {
       try {
         docRecord = await VaultIDBStorage.getNote(cleanId);
+        if (!this._isVaultNoteRecord(docRecord)) docRecord = null;
         if (docRecord) {
           this._setLocalCache(cleanId, docRecord);
         }
@@ -4305,7 +4319,44 @@ const FirebaseSyncService = {
     return await this.reconcileNotes(notesList, onProgress);
   },
 
-  async exportToFilesystem() {
+  /** Removes this device's copy of the vault and disconnects from it. */
+  async clearLocalVault() {
+    // Clear stores in IndexedDB
+    try {
+      await VaultIDBStorage.clearNotes();
+      await VaultIDBStorage.clearStore('docs');
+      await VaultIDBStorage.clearStore('assets');
+      await VaultIDBStorage.saveMeta('vault_meta', null);
+      await VaultIDBStorage.saveMeta('manifest_cache', null);
+    } catch (e) {
+      console.warn('Failed to clear the vault copy in IndexedDB', e);
+    }
+    if (this.state.manifestCache) {
+      this.state.manifestCache.clear();
+    }
+    if (this.state.encryptedDocs) {
+      this.state.encryptedDocs.clear();
+    }
+    if (this.state.docsCache) {
+      this.state.docsCache.clear();
+    }
+    if (this.state.encryptedAssets) {
+      this.state.encryptedAssets.clear();
+    }
+    if (this.state.assetsCache) {
+      this.state.assetsCache.clear();
+    }
+    try {
+      await this.clearSavedPassphrase();
+    } catch (e) {}
+
+    // Switch engine mode back to 'filesystem'
+    this.state.engine = 'filesystem';
+    this.state.status = this.STATUS.DISCONNECTED;
+    this._notifyStatus('Reverted to Filesystem mode');
+  },
+
+  async exportToFilesystem({ keepLocalVault = false } = {}) {
     const allNotes = await this.getAllNotes();
     const manifestEntries = allNotes.map(n => ({
       id: n.id,
@@ -4335,6 +4386,7 @@ const FirebaseSyncService = {
     const topicMemoriesList = (topicDocs || []).filter(d => d.id !== 'index').map(d => ({ key: d.id, data: d.data !== undefined ? d.data : d }));
     const historyDocs = await this.getAllDocs('history');
     const settings = await this.getDoc('settings', 'config');
+    if (settings) delete settings.vaultMeta;
 
     // Fetch all assets
     const assetsMap = new Map(this.state.encryptedAssets || []);
@@ -4347,6 +4399,13 @@ const FirebaseSyncService = {
       }
     } catch (e) {}
 
+    // Images of other devices are downloaded only when a note shows them.
+    for (const note of allNotes) {
+      for (const [, id] of (note.contentHtml || note.html || '').matchAll(/_assets\/([\w.-]+)/g)) {
+        if (!assetsMap.has(id)) assetsMap.set(id, { id });
+      }
+    }
+
     const decryptedAssets = [];
     for (const [id, ar] of assetsMap.entries()) {
       if (ar && !ar.deleted) {
@@ -4355,43 +4414,7 @@ const FirebaseSyncService = {
       }
     }
 
-    // Clear stores in IndexedDB
-    try {
-      await VaultIDBStorage.clearNotes();
-      await VaultIDBStorage.clearStore('docs');
-      await VaultIDBStorage.clearStore('assets');
-      await VaultIDBStorage.saveMeta('vault_meta', null);
-      await VaultIDBStorage.saveMeta('manifest_cache', null);
-    } catch (e) {
-      console.warn('Failed to clear IndexedDB on exportToFilesystem', e);
-    }
-    if (this.state.manifestCache) {
-      this.state.manifestCache.clear();
-    }
-    if (this.state.encryptedDocs) {
-      this.state.encryptedDocs.clear();
-    }
-    if (this.state.docsCache) {
-      this.state.docsCache.clear();
-    }
-    if (this.state.encryptedAssets) {
-      this.state.encryptedAssets.clear();
-    }
-    if (this.state.assetsCache) {
-      this.state.assetsCache.clear();
-    }
-    try {
-      await this.clearSavedPassphrase();
-    } catch (e) {}
-    if (typeof settings !== 'undefined' && settings) {
-      delete settings.vaultMeta;
-      if (typeof saveFolderSettingsDebounced === 'function') saveFolderSettingsDebounced();
-    }
-
-    // Switch engine mode back to 'filesystem'
-    this.state.engine = 'filesystem';
-    this.state.status = this.STATUS.DISCONNECTED;
-    this._notifyStatus('Reverted to Filesystem mode');
+    if (!keepLocalVault) await this.clearLocalVault();
 
     return {
       manifest: manifestEntries,

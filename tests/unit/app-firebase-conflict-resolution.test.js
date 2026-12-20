@@ -114,8 +114,9 @@ describe('Firebase Cloud Sync & Local Workspace Conflict Resolution', () => {
       getEncryptedAsset: vi.fn().mockResolvedValue(null),
       saveEncryptedAsset: vi.fn().mockResolvedValue(true),
       saveNote: vi.fn().mockResolvedValue(true),
-      listenVault: vi.fn().mockReturnValue(() => {}),
-      listenDocs: vi.fn().mockReturnValue(() => {})
+      // The real database always reports its current state first
+      listenVault: vi.fn((_user, onNotes) => { onNotes({}); return () => {}; }),
+      listenDocs: vi.fn((_user, onDocs) => { onDocs({}); return () => {}; })
     };
 
     globalThis.FirebaseBridge = mockBridge;

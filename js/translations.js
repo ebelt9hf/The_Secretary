@@ -43715,6 +43715,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Yeni ana parolanızı girin",
       "uk": "Введіть нову головну парольну фразу"
     },
+    "sync.noWorkspaceFolder": {
+      "cs": "Tento pracovní prostor je jen v cloudu. Chcete-li data ukládat do souborů, otevřete složku.",
+      "de": "Dieser Arbeitsbereich ist nur in der Cloud. Öffne einen Ordner, um Daten in Dateien zu speichern.",
+      "en": "This workspace is only in the cloud. To store data in files, open a folder.",
+      "es": "Este espacio de trabajo solo está en la nube. Para guardar datos en archivos, abre una carpeta.",
+      "fr": "Cet espace de travail est uniquement dans le cloud. Pour enregistrer les données dans des fichiers, ouvrez un dossier.",
+      "hu": "Ez a munkaterület csak a felhőben van. Ha fájlokba szeretne menteni, nyisson meg egy mappát.",
+      "it": "Quest'area di lavoro è solo nel cloud. Per salvare i dati in file, apri una cartella.",
+      "nl": "Deze werkruimte staat alleen in de cloud. Open een map om gegevens in bestanden op te slaan.",
+      "pl": "Ten obszar roboczy jest tylko w chmurze. Aby zapisywać dane w plikach, otwórz folder.",
+      "pt": "Este espaço de trabalho está apenas na nuvem. Para guardar os dados em ficheiros, abra uma pasta.",
+      "ro": "Acest spațiu de lucru este doar în cloud. Pentru a salva datele în fișiere, deschideți un dosar.",
+      "ru": "Это рабочее пространство есть только в облаке. Чтобы хранить данные в файлах, откройте папку.",
+      "sv": "Den här arbetsytan finns bara i molnet. Öppna en mapp för att spara data i filer.",
+      "tr": "Bu çalışma alanı yalnızca bulutta. Verileri dosyalarda saklamak için bir klasör açın.",
+      "uk": "Цей робочий простір є лише в хмарі. Щоб зберігати дані у файлах, відкрийте папку."
+    },
     "sync.notesCached": {
       "cs": "uložených poznámek",
       "de": "Notizen im Cache",

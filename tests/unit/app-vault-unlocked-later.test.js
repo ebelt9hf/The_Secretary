@@ -17,7 +17,7 @@ const createVault = () => ({
   async unlockVault(passphrase) { this.state.isUnlocked = passphrase === 'right'; return this.state.isUnlocked; },
   lockVault() { this.state.isUnlocked = false; },
   async loadPersistedVaultMeta() {},
-  isAwaitingDocs() { return this.isAwaiting; },
+  isAwaitingDownload() { return this.isAwaiting; },
   async getDoc(kind, id) { const json = this.docs.get(`${kind}:${id}`); return json ? JSON.parse(json) : null; },
   async putDoc(kind, id, data) { if (!this.isOnline) return false; this.docs.set(`${kind}:${id}`, JSON.stringify(data)); return true; },
   async getAllDocs() { return []; },
@@ -288,7 +288,7 @@ describe('The sync service after unlocking', () => {
       ensureAuth: async () => ({ uid: 'user-1' }),
       getUserId: () => 'user-1',
       getVaultMeta: async () => vaultMeta,
-      listenVault: () => () => {},
+      listenVault: (_user, onNotes) => { onNotes({}); return () => {}; },
       listenDocs: (_user, onDocs) => { sendDocs = onDocs; return () => {}; },
     };
     sendDocs = null;
@@ -309,7 +309,7 @@ describe('The sync service after unlocking', () => {
     await vi.waitFor(() => expect(sendDocs).not.toBeNull());
     await sendDocs(remoteDocs);
     expect(await unlocked).toBe(true);
-    expect(realService.isAwaitingDocs()).toBe(false);
+    expect(realService.isAwaitingDownload()).toBe(false);
     await reloadListsFromVault();
     expect(shown().planner).toEqual(['event-1', 'event-2', 'event-mine']);
   });
@@ -317,7 +317,7 @@ describe('The sync service after unlocking', () => {
   it('keeps edits for later when the documents take long, and adds them when they arrive', async () => {
     const unlocked = realService.unlockVault('a-long-test-passphrase', vaultMeta);
     expect(await unlocked).toBe(true);
-    expect(realService.isAwaitingDocs()).toBe(true);
+    expect(realService.isAwaitingDownload()).toBe(true);
     await reloadListsFromVault();
     expect(shown().planner).toEqual(['event-1', 'event-mine']);
     plannerEvents = [...plannerEvents, event('event-later')];

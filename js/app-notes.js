@@ -3202,7 +3202,6 @@ async function rebuildNoteGraphIndex(options = {}) {
     }
   });
 
-  const idb = (typeof VaultIDBStorage !== 'undefined' ? VaultIDBStorage : null) || (typeof window !== 'undefined' ? window.VaultIDBStorage : null);
   const wikiLinkRegex = /\[\[([^\]]+)\]\]/g;
 
   const extractLinksForNote = (note, content) => {
@@ -3247,14 +3246,7 @@ async function rebuildNoteGraphIndex(options = {}) {
       await Promise.all(chunk.map(async (note) => {
         const path = note.path;
         let content = '';
-        if (idb && typeof idb.getNote === 'function') {
-          try {
-            const cleanId = path.replace(/^notes\//, '').replace(/\.html$/, '');
-            const rec = await idb.getNote(cleanId) || await idb.getNote(path);
-            if (rec && rec.content) content = rec.content;
-          } catch (e) {}
-        }
-        if (!content && typeof StorageAPI !== 'undefined' && StorageAPI.readNoteContent) {
+        if (typeof StorageAPI !== 'undefined' && StorageAPI.readNoteContent) {
           try {
             const raw = await StorageAPI.readNoteContent(path);
             content = typeof raw === 'string' ? raw : (raw?.text || '');

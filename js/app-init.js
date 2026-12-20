@@ -1653,24 +1653,58 @@ async function togglePassphraseVisibilityUI() {
 }
 window.togglePassphraseVisibilityUI = togglePassphraseVisibilityUI;
 
-async function changeStorageEngineUI(engine) {
-  if (engine === 'firebase') {
-    if (!window.FirebaseSyncService?.state?.isUnlocked) {
-      if (typeof openModal === 'function') openModal('modal-cloud-sync-setup');
-      if (typeof setCloudSyncStep === 'function') setCloudSyncStep('intent');
-    } else {
-      await window.StorageAPI.flushPendingSaves?.();
-      if (rootHandle) window.StorageAPI.blockListSavesUntilLoaded?.();
-      window.StorageAPI.setStorageEngine('firebase');
-      await reloadListsFromVault();
-      updateCloudSyncUI();
-      if (typeof showToast === 'function') showToast(typeof t === 'function' ? t('sync.switchedToFirebase') : 'Switched to Firebase Engine');
-    }
-  } else {
-    window.StorageAPI.setStorageEngine('filesystem');
-    updateCloudSyncUI();
-    if (typeof showToast === 'function') showToast(typeof t === 'function' ? t('sync.switchedToFs') : 'Switched to Filesystem Engine');
+function isDemoOpen() {
+  return Boolean(rootHandle?.isVirtual || rootHandle?.isDemo);
+}
+
+/** False in the demo and in a workspace that exists only in the cloud vault. */
+function hasWorkspaceFolder() {
+  return Boolean(rootHandle?.path || rootHandle?.getDirectoryHandle) && !isDemoOpen();
+}
+
+/**
+ * Runs an action that changes where the open workspace is stored, then opens the workspace again,
+ * so that nothing from the previous place stays in memory. If the action fails, all stays as it was.
+ */
+async function changeWorkspaceStorage(action) {
+  const resumeListSaves = await StorageAPI.pauseListSaves();
+  let result;
+  try {
+    result = await action();
+    await StorageAPI.writeSettings(settings); // opening the folder reads them
+  } catch (e) {
+    resumeListSaves();
+    throw e;
   }
+  await mountFolder(rootHandle);
+  return result;
+}
+
+async function changeStorageEngineUI(engine) {
+  const isToFirebase = engine === 'firebase';
+  if (isToFirebase && !window.FirebaseSyncService?.state?.isUnlocked) {
+    openModal('modal-cloud-sync-setup');
+    setCloudSyncStep('intent');
+    return;
+  }
+  if (!isToFirebase && rootHandle && !hasWorkspaceFolder()) {
+    if (!isDemoOpen()) showToast(t('sync.noWorkspaceFolder'), true);
+    updateCloudSyncUI();
+    return;
+  }
+  const switchEngine = async () => {
+    settings.storageEngine = isToFirebase ? 'firebase' : 'filesystem';
+    StorageAPI.setStorageEngine(settings.storageEngine);
+  };
+  try {
+    if (hasWorkspaceFolder()) await changeWorkspaceStorage(switchEngine);
+    else await switchEngine();
+    showToast(t(isToFirebase ? 'sync.switchedToFirebase' : 'sync.switchedToFs'));
+  } catch (e) {
+    console.error('Changing the storage failed:', e);
+    showToast(t('common.saveFailed', { message: e.message }), true);
+  }
+  updateCloudSyncUI();
 }
 window.changeStorageEngineUI = changeStorageEngineUI;
 
@@ -1836,6 +1870,51 @@ function scheduleVaultListsReload() {
 window.scheduleVaultListsReload = scheduleVaultListsReload;
 
 let _isSubmittingCloudSync = false;
+
+/**
+ * After signing in or linking while a folder is open: merges its data into the vault and goes on
+ * there, so that nothing disappears. Resolves to false if the user cancelled.
+ */
+async function moveOpenWorkspaceToVault(pass) {
+  if (isDemoOpen()) {
+    settings.storageEngine = 'firebase';
+    await mountFolder({ name: 'Firebase Cloud Vault' });
+    return true;
+  }
+  const isFolderInUse = hasWorkspaceFolder() && StorageAPI.getStorageEngine?.() !== 'firebase';
+  let conflict = null;
+  if (isFolderInUse) {
+    await StorageAPI.flushPendingSaves();
+    await window.FirebaseSyncService.waitForDownload?.(15000);
+  }
+  try {
+    conflict = await window.StorageAPI?.detectSyncConflict?.();
+  } catch (e) {
+    console.warn('[CloudSync] detectSyncConflict error:', e);
+  }
+  if (!conflict?.hasConflict && !isFolderInUse) return true;
+
+  let strategy = 'merge_local_priority';
+  if (conflict?.hasConflict) {
+    closeModal('modal-cloud-sync-setup');
+    const resolution = await showSyncConflictModalUI(conflict);
+    if (!resolution || resolution.cancelled) return false;
+    strategy = resolution.strategy;
+  }
+  const progressDialog = showMigrationProgressDialog(t('sync.reconcileProgressTitle'), t('sync.migrationProgressCollecting'));
+  const merge = () => window.StorageAPI.reconcileLocalAndCloudVault(pass, strategy, {}, (prog) => {
+    progressDialog.update(prog.message, prog.percent);
+  });
+  try {
+    if (hasWorkspaceFolder()) await changeWorkspaceStorage(merge);
+    else await merge();
+    progressDialog.update(t('sync.reconcileSuccessToast'), 100);
+    await new Promise(r => setTimeout(r, 180));
+  } finally {
+    progressDialog.close();
+  }
+  return true;
+}
 
 async function finalizeCloudSyncSessionUI({
   pass = '',
@@ -2014,46 +2093,8 @@ async function submitCloudSyncSetup() {
           progressDialog.update(typeof t === 'function' ? t('sync.linkingFinalizing') : 'Finalizing synchronization…', 95);
         }
 
-        // 3. Detect if there is a conflict between local files and existing cloud vault
-        if (window.StorageAPI?.detectSyncConflict) {
-          try {
-            const conflict = await window.StorageAPI.detectSyncConflict();
-            if (conflict && conflict.hasConflict) {
-              if (progressDialog) progressDialog.close();
-              if (typeof closeModal === 'function') closeModal('modal-cloud-sync-setup');
-              const resolution = await showSyncConflictModalUI(conflict);
-              if (!resolution || resolution.cancelled) {
-                return;
-              }
-
-              const reconProgressDialog = showMigrationProgressDialog(
-                typeof t === 'function' ? t('sync.reconcileProgressTitle') : 'Synchronizing Vault…',
-                typeof t === 'function' ? t('sync.migrationProgressCollecting') : 'Collecting notes and documents…'
-              );
-
-              try {
-                await window.StorageAPI.flushPendingSaves?.();
-                await window.StorageAPI.reconcileLocalAndCloudVault(pass, resolution.strategy, {}, (prog) => {
-                  reconProgressDialog.update(prog.message, prog.percent);
-                });
-                reconProgressDialog.update(typeof t === 'function' ? t('sync.reconcileSuccessToast') : 'Reconciliation complete! Encrypted vault synchronized.', 100);
-                await new Promise(r => setTimeout(r, 180));
-              } finally {
-                reconProgressDialog.close();
-              }
-
-              await finalizeCloudSyncSessionUI({
-                pass,
-                rememberPass,
-                toastMessage: typeof t === 'function' ? t('sync.reconcileSuccessToast') : 'Reconciliation complete! Encrypted vault synchronized.',
-                closeModalId: null
-              });
-              return;
-            }
-          } catch (cErr) {
-            console.warn('[CloudSync] detectSyncConflict error:', cErr);
-          }
-        }
+        // 3. Bring the open folder's data along
+        if (!(await moveOpenWorkspaceToVault(pass))) return;
 
         if (typeof settings !== 'undefined' && settings) {
           settings.storageEngine = 'firebase';
@@ -2127,9 +2168,17 @@ async function submitCloudSyncSetup() {
       ) : null;
 
       try {
-        await window.FirebaseSyncService.linkExistingVault(syncCode, pass, {}, (msg, pct) => {
-          if (progressDialog) progressDialog.update(msg, pct);
-        });
+        // Linking switches to the vault. Stay on the open folder until its data is merged.
+        const isFolderInUse = hasWorkspaceFolder() && StorageAPI.getStorageEngine() !== 'firebase';
+        const stayOnFolder = isFolderInUse ? await StorageAPI.pauseListSaves() : null;
+        try {
+          await window.FirebaseSyncService.linkExistingVault(syncCode, pass, {}, (msg, pct) => {
+            if (progressDialog) progressDialog.update(msg, pct);
+          });
+        } finally {
+          stayOnFolder?.();
+        }
+        if ((isFolderInUse || isDemoOpen()) && !(await moveOpenWorkspaceToVault(pass))) return;
         if (progressDialog) {
           progressDialog.update(typeof t === 'function' ? t('sync.linkSuccess') : 'Device linked successfully! Encrypted notes synchronized.', 100);
           await new Promise(r => setTimeout(r, 180));
@@ -3070,17 +3119,30 @@ async function reconcileMigrationBackupUI() {
 window.reconcileMigrationBackupUI = reconcileMigrationBackupUI;
 
 async function revertToFilesystemUI() {
+  if (!hasWorkspaceFolder()) {
+    showToast(t('sync.noWorkspaceFolder'), true);
+    return;
+  }
+  if (!window.FirebaseSyncService?.state?.isUnlocked) {
+    openModal('modal-cloud-sync-unlock');
+    return;
+  }
   const progressDialog = typeof showMigrationProgressDialog === 'function' ? showMigrationProgressDialog(
     typeof t === 'function' ? t('sync.revertProgressTitle') : 'Exporting to Local Folder',
     typeof t === 'function' ? t('sync.revertProgressStarting') : 'Preparing to decrypt and export notes to local folder…'
   ) : null;
 
   try {
-    const res = await window.StorageAPI.revertToFilesystem((prog) => {
+    // The folder gets everything from the vault, so it must be complete, with the edits made while locked.
+    await window.FirebaseSyncService.waitForDownload?.(15000);
+    await StorageAPI.flushPendingSaves();
+    await StorageAPI.sendLockedEdits();
+    if (window.FirebaseSyncService.isAwaitingDownload?.() || await StorageAPI.hasLockedEdits()) throw new Error(t('sync.networkTimeout'));
+    const res = await changeWorkspaceStorage(() => window.StorageAPI.revertToFilesystem((prog) => {
       if (progressDialog && prog) {
         progressDialog.update(prog.message || '', prog.percent || 0);
       }
-    });
+    }));
 
     if (progressDialog) {
       progressDialog.update(typeof t === 'function' ? t('sync.revertDone') : 'Local export verified and complete!', 100);
@@ -3093,7 +3155,6 @@ async function revertToFilesystemUI() {
       if (typeof saveFolderSettingsDebounced === 'function') saveFolderSettingsDebounced();
     }
     updateCloudSyncUI();
-    if (typeof renderBoard === 'function') renderBoard();
 
     // Show verification dialog with the option to delete remote Firebase data
     showRevertCleanupModalUI(res);

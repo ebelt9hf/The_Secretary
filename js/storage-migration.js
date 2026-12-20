@@ -147,6 +147,95 @@ const StorageMigration = {
     return localMap;
   },
 
+  /** Everything in the folder besides notes, todos, planner, colleagues and workstream memory. */
+  async _collectOtherStores(backupDir = null) {
+    const storage = (typeof StorageAPI !== 'undefined' ? StorageAPI : null);
+    const folders = backupDir ? ['', `${backupDir}/`] : [''];
+    const readFirst = async (read) => {
+      for (const folder of folders) {
+        try {
+          const result = await read(folder);
+          if (result) return result;
+        } catch (e) {}
+      }
+      return null;
+    };
+    const readJSON = (file) => readFirst((folder) => storage?._readJSON?.(`${folder}${file}`, null));
+    const readText = (file) => readFirst(async (folder) => ({ content: await readFile(`${folder}${file}`) }));
+
+    const trashManifest = await readJSON('.trash/manifest.json');
+    const trashNotes = [];
+    for (const entry of (Array.isArray(trashManifest) ? trashManifest : [])) {
+      const file = entry?.filename && await readText(`.trash/${entry.filename}`);
+      if (file) trashNotes.push({ filename: entry.filename, content: file.content, meta: entry });
+    }
+
+    const stashFiles = [];
+    let stashNames = [];
+    try { stashNames = (await storage?.listStashFiles?.()) || []; } catch (e) {}
+    for (const name of stashNames) {
+      const file = await readText(`stash/${name}`);
+      if (file) stashFiles.push({ name, content: file.content });
+    }
+
+    const assets = [];
+    const seenAssetIds = new Set();
+    for (const folder of folders.flatMap((base) => [`${base}notes/_assets`, `${base}_assets`])) {
+      let paths = [];
+      try { paths = (await storage?.listAssetFiles?.(folder)) || []; } catch (e) {}
+      for (const path of paths) {
+        const id = path.split('/').pop();
+        if (!id || seenAssetIds.has(id)) continue;
+        seenAssetIds.add(id);
+        try {
+          const data = (typeof readAssetAsDataUrl === 'function' ? await readAssetAsDataUrl(path) : null)
+            || (window.AppBridge?.fs?.readAsset ? await window.AppBridge.fs.readAsset(path) : null)
+            || (window.AppBridge?.fs?.readAsset ? await window.AppBridge.fs.readAsset(id) : null);
+          if (data) assets.push({ id, data });
+        } catch (e) {}
+      }
+    }
+
+    return {
+      todosOrder: await readJSON('todos/_order.json'),
+      colleaguesMigration: await readJSON('.secretary/colleagues-migration-v1.done'),
+      chatHistory: await readJSON('.secretary/chat-history.json'),
+      trashManifest, trashNotes, stashFiles, assets
+    };
+  },
+
+  /** Adds the folder's other data to the vault. What the vault already has stays as it is. */
+  async _addOtherStoresToVault(stores) {
+    const sync = window.FirebaseSyncService;
+    const addMissing = async (kind, id, data) => {
+      if (data && !(await sync.getDoc(kind, id))) await sync.putDoc(kind, id, data);
+    };
+    await addMissing('todos', '_order', stores.todosOrder);
+    await addMissing('colleagues', 'migration_v1_done', stores.colleaguesMigration);
+
+    if (stores.chatHistory) {
+      const merged = mergeEdits(undefined, stores.chatHistory, await sync.getDoc('chat', 'history'));
+      await sync.putDoc('chat', 'history', merged);
+    }
+    if (stores.trashNotes.length > 0) {
+      const inVault = (await sync.getDoc('trash', 'manifest')) || [];
+      const known = new Set(inVault.map((entry) => entry.filename));
+      const added = stores.trashNotes.filter((note) => !known.has(note.filename));
+      for (const note of added) await sync.putDoc('trash', note.filename, note);
+      await sync.putDoc('trash', 'manifest', [...inVault, ...added.map((note) => note.meta)]);
+    }
+    if (stores.stashFiles.length > 0) {
+      for (const file of stores.stashFiles) await addMissing('stash', file.name, file);
+      const names = await sync.getDoc('stash', 'manifest');
+      if (Array.isArray(names)) {
+        await sync.putDoc('stash', 'manifest', Array.from(new Set([...names, ...stores.stashFiles.map((file) => file.name)])));
+      }
+    }
+    for (const asset of stores.assets) {
+      if (!(await sync.getAsset(asset.id))) await sync.saveAsset(asset.id, asset.data);
+    }
+  },
+
   // ── Dual-Engine Migration Assistant: Migrate to Firebase ──
   async migrateToFirebase(passphrase, config = {}, onProgress = null) {
     if (typeof window === 'undefined' || !window.FirebaseSyncService) {
@@ -239,67 +328,10 @@ const StorageMigration = {
     // 2. Collect additional stores
     let todosManifest = await readJSON('todos/manifest.json', null);
     if (!todosManifest) todosManifest = await readJSON(`${backupDir}/todos/manifest.json`, null);
-    let todosOrder = await readJSON('todos/_order.json', null) || await readJSON(`${backupDir}/todos/_order.json`, null);
     let planner = await readJSON('planner.json', null) || await readJSON(`${backupDir}/planner.json`, null);
     let colleagues = await readJSON('colleagues.json', null) || await readJSON(`${backupDir}/colleagues.json`, null);
-    let colleaguesMigration = await readJSON('.secretary/colleagues-migration-v1.done', null) || await readJSON(`${backupDir}/.secretary/colleagues-migration-v1.done`, null);
-    let chatHistory = await readJSON('.secretary/chat-history.json', null) || await readJSON(`${backupDir}/.secretary/chat-history.json`, null);
-    let trashManifest = await readJSON('.trash/manifest.json', null) || await readJSON(`${backupDir}/.trash/manifest.json`, null);
-
-    const trashNotes = [];
-    if (Array.isArray(trashManifest)) {
-      for (const t of trashManifest) {
-        if (!t || !t.filename) continue;
-        try {
-          const content = await readFile(`.trash/${t.filename}`);
-          trashNotes.push({ filename: t.filename, content, meta: t });
-        } catch (e) {
-          try {
-            const content = await readFile(`${backupDir}/.trash/${t.filename}`);
-            trashNotes.push({ filename: t.filename, content, meta: t });
-          } catch (e2) {}
-        }
-      }
-    }
-
-    const stashFiles = [];
-    try {
-      const stashList = storage?.listStashFiles ? await storage.listStashFiles() : [];
-      for (const sName of (Array.isArray(stashList) ? stashList : [])) {
-        try {
-          const content = await readFile(`stash/${sName}`);
-          stashFiles.push({ name: sName, content });
-        } catch (e) {
-          try {
-            const content = await readFile(`${backupDir}/stash/${sName}`);
-            stashFiles.push({ name: sName, content });
-          } catch (e2) {}
-        }
-      }
-    } catch (e) {}
-
-    // Collect asset files (images)
-    const assetList = [];
-    const assetFolders = ['notes/_assets', '_assets', `${backupDir}/notes/_assets`, `${backupDir}/_assets`];
-    const seenAssetIds = new Set();
-    for (const folder of assetFolders) {
-      try {
-        const aFiles = storage?.listAssetFiles ? await storage.listAssetFiles(folder) : [];
-        for (const aPath of (Array.isArray(aFiles) ? aFiles : [])) {
-          const fileName = aPath.split('/').pop();
-          if (!fileName || seenAssetIds.has(fileName)) continue;
-          seenAssetIds.add(fileName);
-          try {
-            const dataUrl = (typeof readAssetAsDataUrl === 'function' ? await readAssetAsDataUrl(aPath) : null)
-              || (window.AppBridge?.fs?.readAsset ? await window.AppBridge.fs.readAsset(aPath) : null)
-              || (window.AppBridge?.fs?.readAsset ? await window.AppBridge.fs.readAsset(fileName) : null);
-            if (dataUrl) {
-              assetList.push({ id: fileName, data: dataUrl });
-            }
-          } catch (e) {}
-        }
-      } catch (e) {}
-    }
+    const { todosOrder, colleaguesMigration, chatHistory, trashManifest, trashNotes, stashFiles, assets: assetList } =
+      await this._collectOtherStores(backupDir);
 
     // Collect Topic Memories
     let topicMemoriesList = [];
@@ -374,6 +406,13 @@ const StorageMigration = {
       ...res,
       archive: archiveInfo
     };
+  },
+
+  /** Without the vault's current data, merging could replace entries that have not arrived yet. */
+  async _waitForVault() {
+    const sync = window.FirebaseSyncService;
+    await sync.waitForDownload?.(15000);
+    if (sync.isAwaitingDownload?.()) throw new Error(t('sync.networkTimeout'));
   },
 
   // ── Sync Conflict Detection ──
@@ -521,6 +560,7 @@ const StorageMigration = {
         await window.FirebaseSyncService.setupVault(passphrase);
       }
     }
+    await this._waitForVault();
 
     if (typeof onProgress === 'function') {
       onProgress({ stage: 'collecting', percent: 30, message: typeof t === 'function' ? t('sync.migrationProgressCollecting') : 'Collecting local and cloud data…' });
@@ -555,6 +595,7 @@ const StorageMigration = {
 
       if (!remoteNote) {
         await window.FirebaseSyncService.queueSyncNote({
+          ...lNote,
           id,
           title,
           contentHtml: localHtml,
@@ -655,7 +696,10 @@ const StorageMigration = {
         rColls.forEach(c => { if (c && (c.id || c.name)) collMap.set(c.id || c.name, c); });
       }
       if (collMap.size > 0) {
+        const asObject = (db) => (Array.isArray(db) ? { colleagues: db } : db) || {};
+        const [other, preferred] = isLocalPriority ? [remoteColleagues, localColleagues] : [localColleagues, remoteColleagues];
         await window.FirebaseSyncService.putDoc('colleagues', 'database', {
+          ...mergeEdits(undefined, asObject(other), asObject(preferred)), // keeps teams and the user's own entry
           colleagues: Array.from(collMap.values())
         });
       }
@@ -752,6 +796,9 @@ const StorageMigration = {
       console.warn('Topic memories reconciliation warning:', e);
     }
 
+    const otherStores = await this._collectOtherStores();
+    await this._addOtherStoresToVault(otherStores);
+
     // Flush pending queue
     try {
       await window.FirebaseSyncService.flushQueue();
@@ -762,7 +809,9 @@ const StorageMigration = {
       onProgress({ stage: 'archiving', percent: 90, message: typeof t === 'function' ? t('sync.migrationProgressArchiving') : 'Archiving local files to backup folder…' });
     }
     const archiveInfo = await this._archiveLocalFilesAfterMigration(backupDir, {
-      notes: localNotesList
+      ...otherStores,
+      notes: localNotesList,
+      topicMemories: localTopicData.memories
     });
 
     if (storage?.setStorageEngine) {
@@ -1177,16 +1226,14 @@ const StorageMigration = {
       }
     } catch (e) {}
 
-    // 8. Move asset files
+    // 8. Move asset files that are in the vault. The text copy in the backup cannot replace an image.
     try {
       if (storage?.listAssetFiles) {
-        const assets = await storage.listAssetFiles('notes/_assets');
-        for (const a of (assets || [])) {
-          await moveFile(a);
-        }
-        const rootAssets = await storage.listAssetFiles('_assets');
-        for (const a of (rootAssets || [])) {
-          await moveFile(a);
+        const savedIds = new Set((data.assets || []).map((asset) => asset.id));
+        for (const folder of ['notes/_assets', '_assets']) {
+          for (const path of ((await storage.listAssetFiles(folder)) || [])) {
+            if (savedIds.has(path.split('/').pop())) await moveFile(path);
+          }
         }
       }
     } catch (e) {}
@@ -1225,21 +1272,19 @@ const StorageMigration = {
       });
     }
 
-    const exported = await window.FirebaseSyncService.exportToFilesystem();
-    const { manifest = [], notes = [], todosManifest, todosOrder, planner, colleagues, colleaguesMigration, chatHistory, trashManifest, trashNotes, stashFiles, topicMemories, settings: exportedSettings } = (exported || {});
+    const exported = await window.FirebaseSyncService.exportToFilesystem({ keepLocalVault: true });
+    const { manifest = [], notes = [], todosManifest, todosOrder, planner, colleagues, colleaguesMigration, chatHistory, trashManifest, trashNotes, stashFiles, topicMemories, assets = [], settings: exportedSettings } = (exported || {});
     const storage = (typeof StorageAPI !== 'undefined' ? StorageAPI : null);
     const writeJSON = async (f, d) => (storage && storage._writeJSON ? storage._writeJSON(f, d) : writeFile(f, JSON.stringify(d, null, 2)));
 
-    // Write notes
+    // Write notes. A failed write ends the export: the cloud data may be deleted after it.
     const totalNotes = notes.length;
     let writtenNotes = 0;
     for (let i = 0; i < totalNotes; i++) {
       const note = notes[i];
       if (!note || !note.path) continue;
-      try {
-        await writeFile(note.path, note.contentHtml || note.html || '');
-        writtenNotes++;
-      } catch (e) {}
+      await writeFile(note.path, note.contentHtml || note.html || '');
+      writtenNotes++;
 
       if (typeof onProgress === 'function' && (i % 5 === 0 || i === totalNotes - 1)) {
         const pct = totalNotes > 0 ? Math.round(20 + (i / totalNotes) * 45) : 65;
@@ -1315,9 +1360,7 @@ const StorageMigration = {
     if (Array.isArray(trashNotes)) {
       for (const tn of trashNotes) {
         if (tn && tn.filename && tn.content !== undefined) {
-          try {
-            await writeFile(`.trash/${tn.filename}`, tn.content);
-          } catch (e) {}
+          await writeFile(`.trash/${tn.filename}`, tn.content);
         }
       }
     }
@@ -1326,9 +1369,7 @@ const StorageMigration = {
     if (Array.isArray(stashFiles)) {
       for (const sf of stashFiles) {
         if (sf && sf.name && sf.content !== undefined) {
-          try {
-            await writeFile(`stash/${sf.name}`, sf.content);
-          } catch (e) {}
+          await writeFile(`stash/${sf.name}`, sf.content);
         }
       }
     }
@@ -1368,6 +1409,14 @@ const StorageMigration = {
     if (storage?.setStorageEngine) {
       storage.setStorageEngine('filesystem');
     }
+
+    // Write images. With the cloud engine, writeFile() would send them to the vault.
+    for (const asset of assets) {
+      const isImage = typeof asset?.data === 'string' && asset.data.startsWith('data:');
+      if (isImage) await writeFile(`notes/_assets/${asset.id.split('/').pop()}`, asset.data);
+    }
+    await window.FirebaseSyncService.clearLocalVault?.();
+
     if (typeof settings !== 'undefined' && settings) {
       settings.storageEngine = 'filesystem';
       if (typeof saveFolderSettingsDebounced === 'function') saveFolderSettingsDebounced();
