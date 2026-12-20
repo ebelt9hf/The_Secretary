@@ -1802,6 +1802,11 @@ async function reloadListsFromVault() {
     await loadTodosManifest();
     await loadPlanner();
     await loadColleaguesDb();
+    await window.AIChatController?.loadChatHistoryFromFolder?.();
+    if (typeof clearTopicMemoryCaches === 'function') {
+      clearTopicMemoryCaches();
+      await preloadAllWorkstreamMemories();
+    }
   };
   await StorageAPI.flushPendingSaves();
   await StorageAPI.sendLockedEdits();
@@ -4650,6 +4655,7 @@ async function mountFolder(handle) {
       // Loads that started until now have read the previous folder.
       storage?.blockListSavesUntilLoaded?.();
     }
+    if (typeof clearTopicMemoryCaches === 'function') clearTopicMemoryCaches();
     const mount = storage?.startLoad?.();
     const isSuperseded = () => {
       if (!storage?.isWorkspaceLeft?.(mount)) return false;
@@ -4890,6 +4896,7 @@ function queueBackgroundHydration(isNewWorkspaceFolder = false) {
       try {
         if (typeof preloadAllWorkstreamMemories === 'function') {
           await preloadAllWorkstreamMemories();
+          if (isOutdated()) return;
         } else if (window.WorkstreamMemoryEngine && typeof window.WorkstreamMemoryEngine.preloadAllWorkstreamMemories === 'function') {
           await window.WorkstreamMemoryEngine.preloadAllWorkstreamMemories();
         }

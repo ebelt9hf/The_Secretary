@@ -311,6 +311,15 @@ const StorageAPI = {
     return root?.path || root?.name || '';
   },
 
+  /**
+   * Names the store that chats and workstream memory belong to. Their copies in localStorage are
+   * shared by all workspaces, so they are marked with it.
+   */
+  dataOwner() {
+    if (this.getStorageEngine() === 'firebase') return `cloud:${this._currentVault().salt}`;
+    return `folder:${this._workspaceKey()}`;
+  },
+
   async _persistDocTier1(kind, id, payload) {
     const idb = (typeof VaultIDBStorage !== 'undefined' ? VaultIDBStorage : null) || (typeof window !== 'undefined' ? window.VaultIDBStorage : null);
     if (idb && typeof idb.putRecord === 'function') {

@@ -8,6 +8,36 @@ const TOPIC_MEMORY_INDEX_LS_KEY = 'secretary_topic_memories_index';
 
 let _topicMemoriesIndexCache = null;
 
+/** Call when another workspace is opened. */
+function clearTopicMemoryCaches() {
+  _topicMemoriesIndexCache = null;
+  _topicMemoryFileCache.clear();
+}
+
+/** Call before using the copies in localStorage. Removes them if they are another workspace's. */
+function claimLocalTopicCopies() {
+  const owner = typeof StorageAPI !== 'undefined' ? StorageAPI.dataOwner?.() : null;
+  if (!owner) return;
+  try {
+    const previousOwner = localStorage.getItem('secretary_topic_memories_owner');
+    if (previousOwner && previousOwner !== owner) {
+      const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+      keys.filter(key => /^secretary_(topic_memory_|topic_memories_index|ws_chat_)/.test(key))
+        .forEach(key => localStorage.removeItem(key));
+    }
+    localStorage.setItem('secretary_topic_memories_owner', owner);
+  } catch (_e) {}
+}
+
+function startTopicLoad() {
+  return (typeof StorageAPI !== 'undefined' && StorageAPI.startLoad?.()) || null;
+}
+
+/** True when the workspace was left since startTopicLoad(), so its data must not be used any more. */
+function isTopicLoadOutdated(load) {
+  return Boolean(load) && StorageAPI.isLoadOutdated(load);
+}
+
 function sanitizeTopicMemoryKey(majorTopic) {
   if (!majorTopic || typeof majorTopic !== 'string') return '';
   const clean = majorTopic.trim();
@@ -63,6 +93,7 @@ function parseFlexibleTimestamp(dateStr) {
 
 /** Initialize and load the Master Topic Memories Index */
 async function loadTopicMemoriesIndex() {
+  const load = startTopicLoad();
   let indexData = { topics: [] };
 
   if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.readDocEntity === 'function') {
@@ -90,6 +121,9 @@ async function loadTopicMemoriesIndex() {
       }
     } catch (_e) {}
   }
+
+  if (isTopicLoadOutdated(load)) return { topics: [] };
+  claimLocalTopicCopies();
 
   // 2. Fallback / Sync with LocalStorage
   if (!indexData.topics || indexData.topics.length === 0) {
@@ -127,6 +161,7 @@ async function persistTopicMemoriesIndex(indexData) {
 
   const jsonStr = JSON.stringify(indexData, null, 2);
 
+  claimLocalTopicCopies();
   try {
     localStorage.setItem(TOPIC_MEMORY_INDEX_LS_KEY, jsonStr);
     localStorage.setItem('secretary_topic_memories_index_v1', jsonStr);
@@ -178,10 +213,12 @@ const _topicMemoryFileCache = new Map();
 
 /** Preload all workstream memory files into _topicMemoryFileCache during app startup */
 async function preloadAllWorkstreamMemories() {
+  const load = startTopicLoad();
   try {
     const catalog = await getTopicMemoriesCatalog({ includeArchived: true });
     if (Array.isArray(catalog) && catalog.length > 0) {
       for (const item of catalog) {
+        if (isTopicLoadOutdated(load)) return;
         const topicName = item.topicName || item.key;
         if (topicName) {
           await getMajorTopicMemory(topicName, { skipAutoArchive: true });
@@ -217,6 +254,7 @@ async function getMajorTopicMemory(majorTopic, options = {}) {
 
   const filePath = `raw/topic-memories/${sanitized}.json`;
   let memoryPayload = null;
+  const load = startTopicLoad();
 
   if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.readDocEntity === 'function') {
     try {
@@ -243,7 +281,10 @@ async function getMajorTopicMemory(majorTopic, options = {}) {
     } catch (_e) {}
   }
 
+  if (isTopicLoadOutdated(load)) return null;
+
   if (!memoryPayload) {
+    claimLocalTopicCopies();
     try {
       const cached = localStorage.getItem(`secretary_topic_memory_${sanitized}`);
       if (cached) memoryPayload = JSON.parse(cached);
@@ -274,7 +315,9 @@ async function saveMajorTopicMemory(majorTopic, data, options = {}) {
   if (!cleanTopicName || !sanitized) return null;
   const filePath = `raw/topic-memories/${sanitized}.json`;
 
+  const load = startTopicLoad();
   const existing = await getMajorTopicMemory(cleanTopicName, { skipAutoArchive: true });
+  if (isTopicLoadOutdated(load)) return null;
 
   const nowIso = new Date().toISOString();
   const rawSummary = typeof data.summary === 'string' ? data.summary : (existing?.summary || '');
@@ -335,6 +378,7 @@ async function saveMajorTopicMemory(majorTopic, data, options = {}) {
   _topicMemoryFileCache.set(sanitized, payload);
 
   // LocalStorage mirror
+  claimLocalTopicCopies();
   try {
     localStorage.setItem(`secretary_topic_memory_${sanitized}`, JSON.stringify(payload));
   } catch (_e) {}
@@ -358,7 +402,9 @@ async function saveMajorTopicMemory(majorTopic, data, options = {}) {
 
   // Update Index
   if (options.skipIndexRefresh !== true) {
+    if (isTopicLoadOutdated(load)) return payload;
     const index = await loadTopicMemoriesIndex();
+    if (isTopicLoadOutdated(load)) return payload;
     const existingIdx = index.topics.findIndex(t => t.key === sanitized);
 
     const indexEntry = {
@@ -475,7 +521,9 @@ async function deleteTopicMemory(majorTopic) {
   _topicMemoryFileCache.delete(sanitized);
   _topicMemoryFileCache.delete(majorTopic);
 
+  const load = startTopicLoad();
   const index = await loadTopicMemoriesIndex();
+  if (isTopicLoadOutdated(load)) return false;
   index.topics = index.topics.filter(t => t.key !== sanitized && t.topicName !== majorTopic);
   await persistTopicMemoriesIndex(index);
 
@@ -558,6 +606,7 @@ async function synthesizeWorkstreamMemoryWithAI(majorTopic, options = {}) {
   });
 
   // 1. Read existing memory dossier and mapped tags
+  const load = startTopicLoad();
   const existingMemory = await getMajorTopicMemory(cleanTopicName, { skipAutoArchive: true }) || {
     topicName: cleanTopicName,
     summary: '',
@@ -1008,6 +1057,10 @@ ${activeTasks.length > 0 ? `<ul>${activeTasks.map(t => `<li><strong>[${t.complet
     lastUpdated: new Date().toISOString()
   };
 
+  if (isTopicLoadOutdated(load)) {
+    window._activeWorkstreamSyntheses?.delete(cleanTopicName);
+    return null;
+  }
   const saved = await saveMajorTopicMemory(cleanTopicName, payload);
   updateSynthesisState(cleanTopicName, {
     percent: 100,
@@ -1068,6 +1121,7 @@ async function loadWorkstreamChat(topicName) {
   }
 
   if (!chatData || !Array.isArray(chatData.messages)) {
+    claimLocalTopicCopies();
     try {
       const cached = localStorage.getItem(lsKey);
       if (cached) chatData = JSON.parse(cached);
@@ -1103,6 +1157,7 @@ async function saveWorkstreamChat(topicName, chatData) {
 
   const jsonStr = JSON.stringify(payload, null, 2);
 
+  claimLocalTopicCopies();
   try {
     localStorage.setItem(lsKey, jsonStr);
   } catch (_e) {}
@@ -1317,6 +1372,7 @@ You MUST return STRICT JSON matching this schema:
 // ── Proactive Meeting Suggestion Engine ──
 
 async function suggestWorkstreamMeetingsWithAI(topicName, options = {}) {
+  const load = startTopicLoad();
   const memory = (options.memory || await getMajorTopicMemory(topicName, { skipAutoArchive: true })) || {};
   
   // Return saved suggestions immediately if available and not explicitly forcing a refresh
@@ -1460,7 +1516,7 @@ Suggest 1 or 2 essential proposals in strict JSON:
   }
 
   // Persist generated suggestions into topic memory dossier so they remain saved across tab switches
-  if (Array.isArray(suggestions) && suggestions.length > 0 && typeof saveMajorTopicMemory === 'function') {
+  if (Array.isArray(suggestions) && suggestions.length > 0 && typeof saveMajorTopicMemory === 'function' && !isTopicLoadOutdated(load)) {
     try {
       const fullMemory = (await getMajorTopicMemory(topicName, { skipAutoArchive: true })) || memory;
       await saveMajorTopicMemory(topicName, {

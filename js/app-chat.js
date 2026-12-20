@@ -3681,9 +3681,29 @@ Directives importantes:
     }
   },
 
+  _historyLoad: null, // the StorageAPI.startLoad() result the conversations were loaded with
+
+  /** The copy in localStorage is shared by all workspaces. Before it was marked, it counts as this one's. */
+  _isLocalHistoryOfOpenWorkspace() {
+    const owner = localStorage.getItem('secretaryChatHistoryOwner');
+    return !owner || owner === StorageAPI.dataOwner?.();
+  },
+
+  /** False while the conversations in memory are older than the open workspace's or from another one. */
+  _canSaveHistory() {
+    return this._historyLoad ? !StorageAPI.isLoadOutdated?.(this._historyLoad) : this._isLocalHistoryOfOpenWorkspace();
+  },
+
+  _clearConversations() {
+    this.conversations = [];
+    this.currentConversationId = '';
+    this.messages = [];
+    this.newConversation(false);
+  },
+
   async saveChatHistoryToFolder() {
     const isStorageReady = Boolean((typeof rootHandle !== 'undefined' && rootHandle) || (typeof StorageAPI !== 'undefined' && typeof StorageAPI.getStorageEngine === 'function' && StorageAPI.getStorageEngine() === 'firebase'));
-    if (!isStorageReady) return;
+    if (!isStorageReady || !this._canSaveHistory()) return;
     try {
       const data = {
         conversations: this.conversations,
@@ -3720,8 +3740,19 @@ Directives importantes:
     const isStorageReady = Boolean((typeof rootHandle !== 'undefined' && rootHandle) || (typeof StorageAPI !== 'undefined' && typeof StorageAPI.getStorageEngine === 'function' && StorageAPI.getStorageEngine() === 'firebase'));
     if (!isStorageReady) return;
     try {
+      const load = StorageAPI.startLoad?.() || null;
       const data = await StorageAPI.readChatHistory();
-      if (data && Array.isArray(data.conversations)) {
+      if (StorageAPI.isLoadOutdated?.(load)) return;
+      const hasHistory = Boolean(data && Array.isArray(data.conversations));
+      const isOfOtherWorkspace = !this._isLocalHistoryOfOpenWorkspace();
+      this._historyLoad = load;
+      const owner = StorageAPI.dataOwner?.();
+      if (owner) localStorage.setItem('secretaryChatHistoryOwner', owner);
+      if (!hasHistory && isOfOtherWorkspace) {
+        this._clearConversations();
+        this.render();
+      }
+      if (hasHistory) {
         this.conversations = data.conversations;
         
         localStorage.setItem('secretaryConversationsList', JSON.stringify(this.conversations));

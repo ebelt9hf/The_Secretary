@@ -5670,6 +5670,13 @@ function _buildWorkstreamChatState(topicName, allMajors) {
   if (isPortfolio) displayName = t('workstream.otherTab');
   else if (topicName === REGISTRY_ALL_PROJECTS_KEY) displayName = t('team.filterAll');
 
+  // An answer can arrive after another workspace was opened.
+  const storage = typeof StorageAPI !== 'undefined' ? StorageAPI : null;
+  const load = storage?.startLoad?.();
+  const saveChat = async (chat) => {
+    if (!storage?.isWorkspaceLeft?.(load)) await WorkstreamMemoryEngine.saveWorkstreamChat(topicName, chat);
+  };
+
   return {
     topicName,
     displayName,
@@ -5684,9 +5691,9 @@ function _buildWorkstreamChatState(topicName, allMajors) {
       }
       return { messages: saved?.messages || [], thinkingEffort: saved?.thinkingEffort || 'medium' };
     },
-    saveChat: (chat) => WorkstreamMemoryEngine.saveWorkstreamChat(topicName, chat),
+    saveChat,
     onClearChat: async (chat) => {
-      await WorkstreamMemoryEngine.saveWorkstreamChat(topicName, chat);
+      await saveChat(chat);
       toast(t('common.cleared'));
     },
     requestReply: async (chat) => {
