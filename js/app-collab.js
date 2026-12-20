@@ -714,6 +714,14 @@ async function saveColleaguesDb() {
   if (!colleaguesDb) {
     colleaguesDb = ensureColleaguesDbShape(null);
   }
+  if (StorageAPI.isListSaveBlocked?.('colleagues')) {
+    // Not loaded yet, and note windows never load it: add what is new to the stored data.
+    const load = StorageAPI.startLoad();
+    const stored = await StorageAPI.readColleagues();
+    if (StorageAPI.isLoadOutdated(load)) return;
+    colleaguesDb = ensureColleaguesDbShape(mergeEdits(undefined, colleaguesDb, stored));
+    StorageAPI.allowListSaves('colleagues', load);
+  }
   reindexColleaguesDb();
   await StorageAPI.writeColleagues(colleaguesDb);
   if (typeof broadcastSync === 'function') {
@@ -727,6 +735,7 @@ function mergeLegacyCollaboratorsIntoDb() {
 
 async function loadColleaguesDb() {
   colleaguesLoadState = 'loading';
+  const load = StorageAPI.startLoad?.();
   const meLabel = getDefaultMeLabel();
   const isStorageReady = Boolean((typeof rootHandle !== 'undefined' && rootHandle) || (typeof StorageAPI !== 'undefined' && typeof StorageAPI.getStorageEngine === 'function' && StorageAPI.getStorageEngine() === 'firebase'));
 
@@ -745,12 +754,14 @@ async function loadColleaguesDb() {
   } catch (e) {
     console.warn('Could not read colleagues DB, rebuilding', e);
   }
+  if (StorageAPI.isLoadOutdated?.(load)) return colleaguesDb;
 
   colleaguesDb = ensureColleaguesDbShape(raw);
   if (settings && typeof settings.username === 'string') {
     colleaguesDb.me.label = meLabel;
   }
   reindexColleaguesDb();
+  StorageAPI.allowListSaves?.('colleagues', load);
   const changed = mergeLegacyCollaboratorsIntoDb();
   if (!raw || changed) {
     await saveColleaguesDb();

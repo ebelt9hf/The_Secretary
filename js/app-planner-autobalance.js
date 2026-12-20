@@ -1436,6 +1436,7 @@ function normalizePlannerEventsStrict(events) {
 
 // Load planner data from disk
 async function loadPlanner() {
+  const load = StorageAPI.startLoad?.();
   if (typeof plannerLoadState !== 'undefined') {
     plannerLoadState = 'loading';
   } else if (typeof window !== 'undefined') {
@@ -1445,26 +1446,30 @@ async function loadPlanner() {
   try {
     if (await StorageAPI.hasPlanner()) {
       const data = await StorageAPI.readPlanner();
+      if (StorageAPI.isLoadOutdated?.(load)) return;
       const result = normalizePlannerEventsStrict(data.events || []);
       plannerEvents = result.events;
-      StorageAPI.allowListSaves?.('planner');
+      StorageAPI.allowListSaves?.('planner', load);
       if (result.mutated && typeof StorageAPI.writePlanner === 'function') {
         await StorageAPI.writePlanner({ events: plannerEvents });
       }
-    } else {
+    } else if (!StorageAPI.isLoadOutdated?.(load)) {
       plannerEvents = [];
     }
+    if (StorageAPI.isLoadOutdated?.(load)) return;
     try {
       await loadPlannerProposals();
     } catch (propErr) {
       console.warn('Could not load planner proposals during planner load:', propErr);
     }
+    if (StorageAPI.isLoadOutdated?.(load)) return;
     if (typeof plannerLoadState !== 'undefined') {
       plannerLoadState = 'ready';
     } else if (typeof window !== 'undefined') {
       window.plannerLoadState = 'ready';
     }
   } catch (e) {
+    if (StorageAPI.isLoadOutdated?.(load)) return;
     console.warn('Could not load planner.json, initializing empty:', e);
     plannerEvents = [];
     if (typeof plannerLoadState !== 'undefined') {
@@ -1473,7 +1478,7 @@ async function loadPlanner() {
       window.plannerLoadState = 'error';
     }
   } finally {
-    StorageAPI.allowListSaves?.('planner');
+    StorageAPI.allowListSaves?.('planner', load);
     refreshOverlayPlannerBlocksIfOpen();
   }
 }

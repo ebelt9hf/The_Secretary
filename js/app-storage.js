@@ -9,6 +9,41 @@
  * To move the application to a database (e.g. IndexedDB, SQLite, or a remote server database),
  * only this file needs to be updated.
  */
+/**
+ * Applies the edits that turned `base` into `mine` to `current`, which may have changed as well.
+ * Lists are merged by entry and entries by field. What changed on both sides is taken from `mine`.
+ * What is missing in `base` has an unknown history, so there `current` wins. An entry that was
+ * deleted in `mine` stays when it has changed in `current`.
+ */
+function mergeEdits(base, mine, current) {
+  const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  if (isSame(mine, base)) return current;
+  if (mine === undefined) return isSame(current, base) ? undefined : current;
+  if (current === undefined || current === null) return mine;
+
+  const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const keyOf = (entry) => (isObject(entry) ? entry.id || entry.path : null);
+  const isEntryList = (value) => Array.isArray(value) && value.every(keyOf);
+  if (isEntryList(mine) && isEntryList(current)) {
+    const byKey = (list) => new Map((isEntryList(list) ? list : []).map((entry) => [keyOf(entry), entry]));
+    const baseByKey = byKey(base);
+    const mineByKey = byKey(mine);
+    const currentByKey = byKey(current);
+    const kept = current.map((entry) => mergeEdits(baseByKey.get(keyOf(entry)), mineByKey.get(keyOf(entry)), entry));
+    const added = mine.filter((entry) => !currentByKey.has(keyOf(entry)) && !isSame(entry, baseByKey.get(keyOf(entry))));
+    return [...kept.filter((entry) => entry !== undefined), ...added];
+  }
+  if (isObject(mine) && isObject(current)) {
+    const merged = {};
+    for (const key of new Set([...Object.keys(current), ...Object.keys(mine)])) {
+      const value = mergeEdits(isObject(base) ? base[key] : undefined, mine[key], current[key]);
+      if (value !== undefined) merged[key] = value;
+    }
+    return merged;
+  }
+  return base === undefined ? current : mine;
+}
+
 const StorageAPI = {
   _storageEngine: 'filesystem',
 
@@ -360,12 +395,26 @@ const StorageAPI = {
   // The lists that are empty in memory only because their workspace has not been loaded yet.
   // Saving them would replace the stored data, so those saves are dropped.
   _unloadedLists: new Set(),
+  _workspaceNumber: 0,
 
+  /** Call when a workspace is opened or closed. Loads that are still running become outdated. */
   blockListSavesUntilLoaded() {
-    this._unloadedLists = new Set(['notes', 'todos', 'planner']);
+    this._workspaceNumber += 1;
+    this._unloadedLists = new Set(['notes', 'todos', 'planner', 'colleagues']);
   },
 
-  allowListSaves(list) {
+  /** Call before reading data, and check isLoadOutdated() before using what was read. */
+  startLoad() {
+    return { workspace: this._workspaceNumber };
+  },
+
+  /** True when the data belongs to a workspace that is no longer open. */
+  isLoadOutdated(load) {
+    return Boolean(load) && load.workspace !== this._workspaceNumber;
+  },
+
+  allowListSaves(list, load = null) {
+    if (this.isLoadOutdated(load)) return;
     this._unloadedLists.delete(list);
   },
 
@@ -746,6 +795,7 @@ const StorageAPI = {
   },
 
   async writeColleagues(colleaguesDb) {
+    if (this.isListSaveBlocked('colleagues')) return;
     await this.writeDocEntity('colleagues', 'database', 'colleagues.json', colleaguesDb);
   },
 
@@ -2397,6 +2447,7 @@ const StorageAPI = {
     globalThis.manifest = [];
     globalThis.todosManifest = [];
     globalThis.plannerEvents = [];
+    globalThis.colleaguesDb = null;
     if (window.CalendarSyncService?.clearExternalAgentSession) {
       window.CalendarSyncService.clearExternalAgentSession();
     }

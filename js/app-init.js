@@ -4560,6 +4560,7 @@ async function mountFolder(handle) {
   manifest = [];
   todosManifest = [];
   plannerEvents = [];
+  colleaguesDb = null;
   metadataBuffer = [];
   metadataById = new Map();
   metadataByPath = new Map();
@@ -4598,7 +4599,15 @@ async function mountFolder(handle) {
         storage?.closeWorkspace?.();
         throw new Error(handle.path);
       }
+      // Loads that started until now have read the previous folder.
+      storage?.blockListSavesUntilLoaded?.();
     }
+    const mount = storage?.startLoad?.();
+    const isSuperseded = () => {
+      if (!storage?.isLoadOutdated?.(mount)) return false;
+      if (!rootHandle) _isMountingFolder = false; // closed, not replaced by another workspace
+      return true;
+    };
     // Saving todos merges them with the stored ones, so it is safe before they are loaded. Note
     // windows never load them, but can add some.
     storage?.allowListSaves?.('todos');
@@ -4663,7 +4672,9 @@ async function mountFolder(handle) {
         }
       }
     }
+    if (isSuperseded()) return;
     await loadManifest();
+    if (isSuperseded()) return;
 
     // Dedicated note window fast-path: immediately display main screen and load note without blocking on heavy main app assets
     const isFocused = _isFocusedMode || (typeof isFocusedNoteWindow === 'function' && isFocusedNoteWindow()) || (location.hash && !location.hash.includes('tab=') && (location.hash.includes('note=') || location.hash.includes('path=') || location.hash.includes('preloaded=true')));
@@ -4722,10 +4733,12 @@ async function mountFolder(handle) {
     updateStartupProgress(15, t('landing.loadingWorkspace') || 'Loading workspace…');
 
     await loadTodosManifest({ nonDoneOnly: true });
+    if (isSuperseded()) return;
     updateStartupProgress(40, t('landing.loadingWorkspace') || 'Loading workspace…');
 
     if (typeof rebuildCollaborativeAggregates === 'function') rebuildCollaborativeAggregates();
     try { await loadPlanner(); } catch(e) { console.warn('Planner load failed', e); }
+    if (isSuperseded()) return;
     updateStartupProgress(75, t('landing.loadingWorkspace') || 'Loading workspace…');
 
     try {
@@ -4735,6 +4748,7 @@ async function mountFolder(handle) {
     } catch (e) {
       console.warn('Colleagues load/migration failed', e);
     }
+    if (isSuperseded()) return;
     try { await runFirstStartSetupIfNeeded(); } catch (e) { console.warn('First-run setup skipped', e); }
 
     updateStartupProgress(100, t('landing.readyProgress') || 'Ready!');
@@ -4805,8 +4819,12 @@ async function mountFolder(handle) {
 }
 
 function queueBackgroundHydration(isNewWorkspaceFolder = false) {
+  const storage = typeof StorageAPI !== 'undefined' ? StorageAPI : null;
+  const load = storage?.startLoad?.();
+  const isOutdated = () => Boolean(storage?.isLoadOutdated?.(load));
   setTimeout(async () => {
     try {
+      if (isOutdated()) return;
       // Preload only notes from the last 4 weeks in the background (older notes load on demand)
       if (typeof StorageAPI !== 'undefined' && StorageAPI) {
         try {
@@ -4836,18 +4854,24 @@ function queueBackgroundHydration(isNewWorkspaceFolder = false) {
       } catch (e) {
         console.warn('Failed restoring chat history in background', e);
       }
+      if (isOutdated()) return;
       await ensureNoteStoragePaths();
+      if (isOutdated()) return;
       if (typeof ensureTodosManifestFullyLoaded === 'function') {
         await ensureTodosManifestFullyLoaded();
       }
+      if (isOutdated()) return;
       await hydrateMetadataFromManifestIncremental({ chunkSize: 100, maxAgeDays: 28 });
+      if (isOutdated()) return;
       if (typeof indexCollaborativeData === 'function') {
         await indexCollaborativeData({ maxAgeDays: 28 });
       }
+      if (isOutdated()) return;
       await migrateFavicons();
     } catch (e) {
       console.warn('Background hydration failed', e);
     } finally {
+      if (isOutdated()) return;
       try { renderFilterChips(); } catch (e) {}
       try { renderBoard(); } catch (e) {}
       if (activeTab === 'planner') {
@@ -4867,6 +4891,7 @@ function queueBackgroundHydration(isNewWorkspaceFolder = false) {
 
       // Trigger start-of-day onboarding wizard ONLY if a NEW folder is opened (or if folder is unknown/uninitialized)
       setTimeout(() => {
+        if (isOutdated()) return;
         try {
           const folderName = (rootHandle && rootHandle.name) ? rootHandle.name : 'default';
           const isFolderInitInStorage = localStorage.getItem('secretary_folder_init_' + folderName) === 'true';

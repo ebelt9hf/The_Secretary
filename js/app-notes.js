@@ -309,11 +309,18 @@ async function _readTodosManifestFromDisk() {
 
 async function ensureTodosManifestFullyLoaded() {
   if (todosLoadState === 'ready') return;
-  if (_todosFullLoadPromise) return _todosFullLoadPromise;
+  if (_todosFullLoadPromise) {
+    await _todosFullLoadPromise;
+    // It did nothing when it was started for a workspace that has been left since.
+    if (todosLoadState === 'partial') await ensureTodosManifestFullyLoaded();
+    return;
+  }
 
   _todosFullLoadPromise = (async () => {
+    const load = StorageAPI.startLoad?.();
     try {
       const allTodos = await _readTodosManifestFromDisk();
+      if (StorageAPI.isLoadOutdated?.(load)) return;
       todosManifest = allTodos;
       todosLoadState = 'ready';
 
@@ -323,6 +330,7 @@ async function ensureTodosManifestFullyLoaded() {
       if (activeTab === 'planner' && typeof renderPlanner === 'function') renderPlanner();
       if (activeTab === 'retro' && typeof renderRetroPanel === 'function') renderRetroPanel();
     } catch (e) {
+      if (StorageAPI.isLoadOutdated?.(load)) return;
       todosLoadState = 'error';
       console.warn('Full todo hydration failed', e);
     }
@@ -767,7 +775,7 @@ function mergeManifestWithExistingMetadata(entries) {
   }).filter(Boolean);
 }
 
-async function loadMetadataShards() {
+async function loadMetadataShards(load) {
   if (!await StorageAPI.hasMetadataShardsIndex()) return false;
   try {
     const parsedIndex = await StorageAPI.readMetadataShardsIndex();
@@ -788,6 +796,7 @@ async function loadMetadataShards() {
       }
     }
 
+    if (StorageAPI.isLoadOutdated?.(load)) return false;
     metadataVersion = version;
     metadataShardIndexCache = parsedIndex;
     metadataBuffer = normalizeManifestEntries(items);
@@ -802,8 +811,8 @@ async function loadMetadataShards() {
   }
 }
 
-async function loadMetadataBuffer() {
-  const loadedSharded = await loadMetadataShards();
+async function loadMetadataBuffer(load) {
+  const loadedSharded = await loadMetadataShards(load);
   if (loadedSharded) return true;
   if (!await StorageAPI.hasMetadataBuffer()) return false;
   try {
@@ -812,6 +821,7 @@ async function loadMetadataBuffer() {
     if (version !== METADATA_BUFFER_SCHEMA || !Array.isArray(parsed?.items)) {
       return false;
     }
+    if (StorageAPI.isLoadOutdated?.(load)) return false;
     metadataVersion = version;
     metadataShardIndexCache = null;
     metadataBuffer = normalizeManifestEntries(parsed.items.map(normalizeMetadataEntry).filter(Boolean));
@@ -1006,6 +1016,7 @@ function upsertMeta(meta, options = {}) {
 }
 
 async function hydrateMetadataFromManifestIncremental({ chunkSize = 100, maxAgeDays = null } = {}) {
+  const load = StorageAPI.startLoad?.();
   const normalizedChunk = Math.max(10, Number(chunkSize) || 100);
   let sourceEntries = manifest;
   try {
@@ -1013,6 +1024,7 @@ async function hydrateMetadataFromManifestIncremental({ chunkSize = 100, maxAgeD
   } catch (e) {
     // Fall back to in-memory list when canonical manifest file is missing.
   }
+  if (StorageAPI.isLoadOutdated?.(load)) return;
 
   const cutoffMs = maxAgeDays && Number(maxAgeDays) > 0
     ? Date.now() - Number(maxAgeDays) * 24 * 60 * 60 * 1000
@@ -1066,6 +1078,7 @@ async function hydrateMetadataFromManifestIncremental({ chunkSize = 100, maxAgeD
       } catch (e) {
         // Keep previous lightweight values on read error.
       }
+      if (StorageAPI.isLoadOutdated?.(load)) return;
 
       let effectiveTitle = entry.title || current?.title || '';
       const isDummy = (t, id) => !t || t === id || t === 'Untitled' || t === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(t) || /^note[-_]/.test(t);
@@ -1103,6 +1116,7 @@ async function hydrateMetadataFromManifestIncremental({ chunkSize = 100, maxAgeD
     }
 
     await new Promise(resolve => setTimeout(resolve, 0));
+    if (StorageAPI.isLoadOutdated?.(load)) return;
   }
 
   if (anyDirty) {
@@ -1118,17 +1132,19 @@ async function hydrateMetadataFromManifestIncremental({ chunkSize = 100, maxAgeD
 }
 // ═══ Manifest helpers ═══
 async function loadManifest() {
+  const load = StorageAPI.startLoad?.();
   try {
-    await _loadManifestEntries();
+    await _loadManifestEntries(load);
   } finally {
-    StorageAPI.allowListSaves?.('notes');
+    StorageAPI.allowListSaves?.('notes', load);
   }
 }
 
-async function _loadManifestEntries() {
-  const loadedMeta = await loadMetadataBuffer();
+async function _loadManifestEntries(load) {
+  const loadedMeta = await loadMetadataBuffer(load);
   try {
     const diskEntries = normalizeManifestEntries(await StorageAPI.readNotesManifest());
+    if (StorageAPI.isLoadOutdated?.(load)) return;
     if (loadedMeta) {
       if (diskEntries.length > 0) {
         manifest = normalizeManifestEntries([...metadataBuffer, ...diskEntries]);
@@ -1139,7 +1155,7 @@ async function _loadManifestEntries() {
     }
     manifest = diskEntries;
   } catch {
-    if (loadedMeta) return;
+    if (loadedMeta || StorageAPI.isLoadOutdated?.(load)) return;
     manifest = [];
   }
   metadataBuffer = mergeManifestWithExistingMetadata(manifest);
@@ -1391,8 +1407,10 @@ function injectNoteIdMeta(html, noteId) {
 }
 
 async function ensureNoteStoragePaths() {
+  const load = StorageAPI.startLoad?.();
   let changed = false;
   for (const entry of manifest) {
+    if (StorageAPI.isLoadOutdated?.(load)) return;
     if (!entry?.path) continue;
     const oldPath = entry.path;
     let html = null;
@@ -1445,6 +1463,7 @@ async function ensureNoteStoragePaths() {
       if (oldPath !== targetPath) {
         if (!oldExists) throw new Error(`Note file missing: ${oldPath}`);
         if (!html) html = await StorageAPI.readNoteContent(oldPath);
+        if (StorageAPI.isLoadOutdated?.(load)) return;
         await StorageAPI.writeNoteContent(targetPath, html);
         try { await StorageAPI.deleteNoteContent(oldPath); } catch (e) { console.warn('Could not delete old note path', oldPath, e); }
         entry.path = targetPath;
@@ -1462,7 +1481,7 @@ async function ensureNoteStoragePaths() {
     }
   }
 
-  if (changed) {
+  if (changed && !StorageAPI.isLoadOutdated?.(load)) {
     await saveManifest({ force: true });
     await rebuildIndexHTML();
   }
@@ -2876,14 +2895,17 @@ async function clearDone() {
 
 async function loadTodosManifest(options = {}) {
   const nonDoneOnly = !!options.nonDoneOnly;
+  const load = StorageAPI.startLoad?.();
   todosLoadState = 'loading';
   try {
     const allTodos = await _readTodosManifestFromDisk();
+    if (StorageAPI.isLoadOutdated?.(load)) return;
     todosManifest = nonDoneOnly
       ? allTodos.filter(todo => todo.priority !== 'Done')
       : allTodos;
     todosLoadState = nonDoneOnly ? 'partial' : 'ready';
   } catch (e) {
+    if (StorageAPI.isLoadOutdated?.(load)) return;
     todosManifest = [];
     todosLoadState = 'error';
   }
