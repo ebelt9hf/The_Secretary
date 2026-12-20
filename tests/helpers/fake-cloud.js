@@ -7,6 +7,8 @@ export function createFakeCloud() {
     vaults,
     user: null, // who is signed in on this device
     guests: 0,
+    accounts: new Set(),
+    isSignInRecent: true,
     failing: new Set(), // names of bridge functions that do not work
     vault(uid) {
       if (!vaults.has(uid)) vaults.set(uid, { meta: null, notes: {}, docs: {}, assets: {} });
@@ -18,7 +20,7 @@ export function createFakeCloud() {
     if (cloud.user?.uid !== uid) throw Object.assign(new Error('permission_denied'), { code: 'PERMISSION_DENIED' });
     return cloud.vault(uid);
   };
-  const signIn = (uid) => { cloud.user = { uid, email: `${uid}@example.com`, isAnonymous: false }; return cloud.user; };
+  const signIn = (uid) => { cloud.accounts.add(uid); cloud.user = { uid, email: `${uid}@example.com`, isAnonymous: false }; return cloud.user; };
   const listen = (uid, onData, onError, read) => {
     try { onData(copy(read(own(uid, 'listen')))); } catch (e) { onError?.(e); }
     return () => {};
@@ -48,6 +50,14 @@ export function createFakeCloud() {
     saveAsset: async (uid, id, asset) => { own(uid, 'saveAsset').assets[id] = copy(asset); return true; },
     getAsset: async (uid, id) => copy(own(uid, 'getAsset').assets[id] || null),
     deleteUserData: async (uid) => { own(uid, 'deleteUserData'); vaults.delete(uid); return true; },
+    hasRecentSignIn: async () => cloud.isSignInRecent,
+    deleteCurrentUser: async () => {
+      if (cloud.failing.has('deleteCurrentUser')) throw new Error('network: deleteCurrentUser');
+      if (!cloud.isSignInRecent) throw Object.assign(new Error('sign in again'), { code: 'auth/requires-recent-login' });
+      cloud.accounts.delete(cloud.user.uid);
+      cloud.user = null;
+      return true;
+    },
     listenVaultIndex: (uid, onData, onError) => listen(uid, onData, onError, ({ notes }) => Object.fromEntries(
       Object.entries(notes).map(([id, { meta }]) => [id, { id, meta, updatedAt: meta.updatedAt, deleted: !!meta.deleted }])
     )),

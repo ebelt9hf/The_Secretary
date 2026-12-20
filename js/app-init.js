@@ -2467,6 +2467,8 @@ async function handleLogOffUI() {
 
   const confirmModal = document.getElementById('modal-logoff-confirm');
   if (confirmModal && typeof openModal === 'function') {
+    const folderNote = document.getElementById('logoff-folder-note');
+    if (folderNote) folderNote.style.display = _getFolderThatStays() ? '' : 'none';
     const keepCacheCard = document.getElementById('logoff-keep-cache-card');
     const keepCacheBtn = document.getElementById('btn-logoff-keep-cache');
     if (keepCacheCard) keepCacheCard.style.display = isDataSavedLocally ? 'none' : '';
@@ -2573,6 +2575,11 @@ async function confirmLosingUnsentChanges() {
   });
 }
 
+/** The name of the folder whose files stay when the local data is deleted, or '' in a vault or the demo. */
+function _getFolderThatStays() {
+  return StorageAPI.getStorageEngine?.() === 'filesystem' && hasWorkspaceFolder() ? rootHandle.name : '';
+}
+
 async function confirmLogOffWithLocalWipeUI() {
   try {
     if (typeof closeModal === 'function') {
@@ -2580,6 +2587,7 @@ async function confirmLogOffWithLocalWipeUI() {
       closeModal('modal-logoff-local-warning');
     }
     if (!(await confirmLosingUnsentChanges())) return false;
+    const folder = _getFolderThatStays();
     try { await signOutAndLockVault(); } catch (e) {}
 
     if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.wipeAllLocalData === 'function') {
@@ -2587,7 +2595,7 @@ async function confirmLogOffWithLocalWipeUI() {
     }
 
     if (typeof showToast === 'function') {
-      showToast(typeof t === 'function' ? t('confirm.logOffWipedSuccessToast') : 'Logged off and all local data cleared from this device');
+      showToast(folder ? t('confirm.logOffFolderKeptToast', { folder }) : t('confirm.logOffWipedSuccessToast'));
     }
     return true;
   } catch (err) {
@@ -2605,6 +2613,8 @@ function openDeleteUserConfirmModalUI() {
   if (input) input.value = '';
   const btn = document.getElementById('btn-confirm-delete-user');
   if (btn) btn.disabled = true;
+  const folderNote = document.getElementById('delete-user-folder-note');
+  if (folderNote) folderNote.style.display = _getFolderThatStays() ? 'flex' : 'none';
   if (typeof openModal === 'function') {
     openModal('modal-delete-user-confirm');
     if (input) {
@@ -2631,33 +2641,25 @@ async function confirmDeleteUserAndDataUI() {
   if (btn) btn.disabled = true;
 
   try {
-    // 1. If in Cloud Mode, delete cloud vault and Firebase Auth user
-    if (window.FirebaseSyncService && typeof window.FirebaseSyncService.deleteUserAccountAndCloudVault === 'function') {
-      try {
-        await window.FirebaseSyncService.deleteUserAccountAndCloudVault();
-      } catch (err) {
-        console.warn('FirebaseSyncService.deleteUserAccountAndCloudVault error:', err);
-      }
-    }
-
-    // 2. Wipe all local data, IndexedDB, localStorage, and in-memory caches
-    if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.wipeAllLocalData === 'function') {
-      await StorageAPI.wipeAllLocalData({ clearEntireLocalStorage: true });
-    }
+    const folder = _getFolderThatStays();
+    await StorageAPI.flushPendingSaves?.();
+    const isAccountDeleted = await window.FirebaseSyncService.deleteUserAccountAndCloudVault();
+    await StorageAPI.wipeAllLocalData({ clearEntireLocalStorage: true, keepOtherAccounts: true });
 
     if (typeof closeModal === 'function') {
       closeModal('modal-delete-user-confirm');
     }
 
     if (typeof showToast === 'function') {
-      showToast(typeof t === 'function' ? t('confirm.deleteUserSuccessToast') : 'User account and all data have been permanently deleted');
+      const message = isAccountDeleted
+        ? (folder ? 'confirm.deleteUserFolderKeptToast' : 'confirm.deleteUserSuccessToast')
+        : (folder ? 'confirm.logOffFolderKeptToast' : 'confirm.logOffWipedSuccessToast');
+      showToast(t(message, { folder }));
     }
     return true;
   } catch (err) {
     console.error('Delete user and data failed:', err);
-    if (typeof showToast === 'function') {
-      showToast(((typeof t === 'function' ? t('sync.deleteCloudFailed') : null) || 'Failed to delete data') + ': ' + (err.message || ''), true);
-    }
+    await showAlertDialog(err.message);
     return false;
   } finally {
     if (btn) btn.disabled = false;

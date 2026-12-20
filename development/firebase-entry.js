@@ -16,6 +16,7 @@ import {
   linkWithCredential,
   EmailAuthProvider,
   unlink,
+  getIdTokenResult,
   deleteUser
 } from 'firebase/auth';
 import { getDatabase, ref, set, get, onValue, remove, child, forceWebSockets } from 'firebase/database';
@@ -119,30 +120,17 @@ export const FirebaseBridge = {
     this.currentUser = null;
   },
 
+  /** Firebase deletes an account only within five minutes after signing in. Both times are the server's. */
+  async hasRecentSignIn() {
+    const { claims } = await getIdTokenResult(this.getUser(), true);
+    return claims.iat - claims.auth_time < 4 * 60;
+  },
+
+  /** Deletes the account with all its ways to sign in. */
   async deleteCurrentUser() {
     if (!this.auth) return false;
     const user = this.getUser();
     if (!user) return false;
-    // Unlink any secondary providers (prioritizing email link or password) if multiple exist before account deletion
-    if (Array.isArray(user.providerData) && user.providerData.length > 1) {
-      const emailProvider = user.providerData.find(
-        p => p.providerId === 'password' || p.providerId === 'emailLink'
-      );
-      if (emailProvider) {
-        try {
-          await unlink(user, emailProvider.providerId);
-        } catch (_e) {
-          // Ignore if email provider cannot be unlinked
-        }
-      }
-      for (const p of user.providerData) {
-        try {
-          await unlink(user, p.providerId);
-        } catch (_e) {
-          // Ignore if provider cannot be unlinked
-        }
-      }
-    }
     await deleteUser(user);
     this.currentUser = null;
     return true;

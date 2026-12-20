@@ -325,6 +325,7 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
     globalThis.StorageAPI = {
       wipeAllLocalData: wipeMock
     };
+    globalThis._getFolderThatStays = () => '';
 
     const appInitCode = fs.readFileSync(path.join(process.cwd(), 'js/app-init.js'), 'utf-8');
     const match = appInitCode.match(/async function confirmDeleteUserAndDataUI\(\)\s*\{[\s\S]*?\n\}\nwindow\.confirmDeleteUserAndDataUI = confirmDeleteUserAndDataUI;/);
@@ -336,54 +337,27 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
     const res = await confirmDeleteUserAndDataUI();
     expect(res).toBe(true);
     expect(deleteVaultMock).toHaveBeenCalled();
-    expect(wipeMock).toHaveBeenCalledWith({ clearEntireLocalStorage: true });
+    expect(wipeMock).toHaveBeenCalledWith({ clearEntireLocalStorage: true, keepOtherAccounts: true });
     expect(toasts.some(t => t.msg === 'confirm.deleteUserSuccessToast')).toBe(true);
   });
 
-  it('unlinks email provider and deletes user in FirebaseBridge.deleteCurrentUser', async () => {
-    const unlinkedProviders = [];
-    let userDeleted = false;
+  it('deletes the account in one step in FirebaseBridge.deleteCurrentUser, so that a refusal leaves every way to sign in', () => {
+    const code = fs.readFileSync(path.join(process.cwd(), 'development/firebase-entry.js'), 'utf-8');
+    const [source] = code.match(/async deleteCurrentUser\(\) \{[\s\S]*?\n  \}/);
+    const user = { uid: 'user_123', providerData: [{ providerId: 'google.com' }, { providerId: 'password' }] };
+    const unlink = vi.fn();
+    const deleteUser = vi.fn(async () => { throw new Error('refused'); });
+    const bridge = new Function('deleteUser', 'unlink', `return { ${source} };`)(deleteUser, unlink);
+    Object.assign(bridge, { auth: {}, currentUser: user, getUser: () => user });
 
-    const mockUser = {
-      uid: 'user_123',
-      email: 'member@example.com',
-      providerData: [
-        { providerId: 'google.com' },
-        { providerId: 'password', email: 'member@example.com' }
-      ]
-    };
-
-    // Load FirebaseBridge logic or simulate
-    const bridge = {
-      auth: {},
-      getUser: () => mockUser,
-      currentUser: mockUser,
-      async deleteCurrentUser() {
-        if (!this.auth) return false;
-        const user = this.getUser();
-        if (!user) return false;
-        if (Array.isArray(user.providerData) && user.providerData.length > 1) {
-          const emailProvider = user.providerData.find(
-            p => p.providerId === 'password' || p.providerId === 'emailLink'
-          );
-          if (emailProvider) {
-            unlinkedProviders.push(emailProvider.providerId);
-          }
-          for (const p of user.providerData) {
-            unlinkedProviders.push(p.providerId);
-          }
-        }
-        userDeleted = true;
-        this.currentUser = null;
-        return true;
-      }
-    };
-
-    const res = await bridge.deleteCurrentUser();
-    expect(res).toBe(true);
-    expect(userDeleted).toBe(true);
-    expect(unlinkedProviders).toContain('password');
-    expect(bridge.currentUser).toBeNull();
+    return expect(bridge.deleteCurrentUser()).rejects.toThrow('refused').then(async () => {
+      expect(unlink).not.toHaveBeenCalled();
+      expect(bridge.currentUser).toBe(user);
+      deleteUser.mockResolvedValue();
+      expect(await bridge.deleteCurrentUser()).toBe(true);
+      expect(deleteUser).toHaveBeenLastCalledWith(user);
+      expect(bridge.currentUser).toBeNull();
+    });
   });
 
   it('ensures deleteUserAccountAndCloudVault removes email links and credentials', async () => {
@@ -400,17 +374,20 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
     window.localStorage.setItem('secretary_magic_link_pending_pass', 'mypassword');
     window.localStorage.setItem('secretary_pending_email_link', 'https://example.com/login?apiKey=abc&oobCode=123');
 
-    const bridgeDeleteUserMock = vi.fn(async () => true);
+    let signedInUser = { uid: 'uid_test' };
+    const bridgeDeleteUserMock = vi.fn(async () => { signedInUser = null; return true; });
     const bridgeDeleteDataMock = vi.fn(async () => true);
 
     const mockBridge = {
-      getUserId: () => 'uid_test',
+      getUser: () => signedInUser,
+      hasRecentSignIn: async () => true,
       deleteUserData: bridgeDeleteDataMock,
       deleteCurrentUser: bridgeDeleteUserMock
     };
 
     const idbDeleteMock = vi.fn(async () => true);
     globalThis.VaultIDBStorage = {
+      getAccount: () => ({ userId: 'uid_test', isGuest: false }),
       deleteDatabase: idbDeleteMock,
       clearStore: vi.fn(async () => true),
       clearWAL: vi.fn(async () => true),
@@ -419,6 +396,9 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
 
     const syncService = {
       _getBridge: () => mockBridge,
+      _isOnline: () => true,
+      _waitForOpenTasks: async () => {},
+      _confirmedByCloud: async (deletion) => expect(await deletion).toBe(true),
       state: {
         userId: 'uid_test',
         userEmail: 'testuser@example.com',
@@ -441,11 +421,12 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
 
     // Extract deleteUserAccountAndCloudVault from app-firebase-sync.js
     const syncCode = fs.readFileSync(path.join(process.cwd(), 'js/app-firebase-sync.js'), 'utf-8');
-    const match = syncCode.match(/async deleteUserAccountAndCloudVault\(\)\s*\{[\s\S]*?\n  \},/);
+    const match = syncCode.match(/async deleteUserAccountAndCloudVault\(\)\s*\{[\s\S]*?\n  \},\n\n  async _deleteCloudAccount\(userId\) \{[\s\S]*?\n  \},/);
     expect(match).not.toBeNull();
 
-    const evalFn = new Function('VaultIDBStorage', 'settings', 'const obj = {' + match[0] + '}; return obj.deleteUserAccountAndCloudVault;');
-    const deleteUserAccountAndCloudVault = evalFn(globalThis.VaultIDBStorage, globalThis.settings);
+    const evalFn = new Function('VaultIDBStorage', 'settings', 'const obj = {' + match[0] + '}; return obj;');
+    const { deleteUserAccountAndCloudVault, _deleteCloudAccount } = evalFn(globalThis.VaultIDBStorage, globalThis.settings);
+    syncService._deleteCloudAccount = _deleteCloudAccount;
 
     await deleteUserAccountAndCloudVault.call(syncService);
 

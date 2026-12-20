@@ -2934,12 +2934,13 @@ const StorageAPI = {
     this._emptyLists();
   },
 
+  /** With `keepOtherAccounts`, the vault databases stay: the caller has deleted the one of the account. */
   async wipeAllLocalData(options = {}) {
     await this.flushPendingSaves();
 
     // 1. Delete operational IndexedDB store
     try {
-      if (typeof VaultIDBStorage !== 'undefined' && typeof VaultIDBStorage.deleteDatabase === 'function') {
+      if (!options.keepOtherAccounts && typeof VaultIDBStorage !== 'undefined' && typeof VaultIDBStorage.deleteDatabase === 'function') {
         await VaultIDBStorage.deleteDatabase();
       }
     } catch (e) {
@@ -2968,6 +2969,7 @@ const StorageAPI = {
         const dbs = await idb.databases();
         if (Array.isArray(dbs)) {
           for (const dbInfo of dbs) {
+            if (options.keepOtherAccounts && dbInfo?.name?.startsWith(VaultIDBStorage.BASE_DB_NAME)) continue;
             if (dbInfo && dbInfo.name && (dbInfo.name.includes('Secretary') || dbInfo.name.includes('secretary'))) {
               try {
                 idb.deleteDatabase(dbInfo.name);
@@ -2981,6 +2983,7 @@ const StorageAPI = {
     // 4. Clear localStorage items (including email link tokens and pending auth state)
     if (typeof localStorage !== 'undefined') {
       try {
+        const otherAccounts = options.keepOtherAccounts ? localStorage.getItem(VaultIDBStorage._accountsKey) : null;
         localStorage.removeItem('secretary_email_link_email');
         localStorage.removeItem('secretary_magic_link_pending_pass');
         localStorage.removeItem('secretary_pending_email_link');
@@ -2997,6 +3000,7 @@ const StorageAPI = {
         if (options.clearEntireLocalStorage) {
           localStorage.clear();
         }
+        if (otherAccounts) localStorage.setItem(VaultIDBStorage._accountsKey, otherAccounts);
       } catch (e) {
         console.warn('StorageAPI.wipeAllLocalData: localStorage cleanup failed', e);
       }

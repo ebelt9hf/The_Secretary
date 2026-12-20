@@ -264,6 +264,14 @@ export function AccountModals(): React.ReactElement {
                 'Sign out, wipe local IndexedDB, clear stored credentials, and reset this device.',
               )}
             </div>
+            <div
+              id="logoff-folder-note"
+              className="sc-modal-card-desc"
+              style={{ fontSize: '0.79rem' }}
+              data-i18n="confirm.folderFilesStay"
+            >
+              {t('confirm.folderFilesStay', 'The files in your folder are not deleted.')}
+            </div>
           </div>
         </div>
       </ConfirmModal>
@@ -323,7 +331,7 @@ export function AccountModals(): React.ReactElement {
             <span data-i18n="confirm.deleteUserLocalNotice">
               {t(
                 'confirm.deleteUserLocalNotice',
-                'All local IndexedDB stores, cached files, and preferences will be wiped completely.',
+                'The local data of this account and the preferences on this device will be deleted. Data of other accounts on this device stays.',
               )}
             </span>
           </div>
@@ -334,6 +342,15 @@ export function AccountModals(): React.ReactElement {
                 'confirm.deleteUserEmailNotice',
                 'Your email sign-in link and authentication credentials will be completely severed and removed from Firebase.',
               )}
+            </span>
+          </div>
+          <div
+            id="delete-user-folder-note"
+            style={{ display: 'none', alignItems: 'flex-start', gap: '6px', color: 'var(--text)' }}
+          >
+            <span style={{ fontWeight: 700 }}>•</span>
+            <span data-i18n="confirm.folderFilesStay">
+              {t('confirm.folderFilesStay', 'The files in your folder are not deleted.')}
             </span>
           </div>
         </ModalAlertBanner>

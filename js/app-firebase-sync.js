@@ -4112,6 +4112,19 @@ const FirebaseSyncService = {
     return true;
   },
 
+  /** Waits for a deletion in the cloud. Throws if it fails or is not confirmed in time. */
+  async _confirmedByCloud(deletion) {
+    let timer = null;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(t('sync.networkTimeout'))), 15000);
+    });
+    try {
+      if (!(await Promise.race([deletion, timeout]))) throw new Error(t('sync.networkTimeout'));
+    } finally {
+      clearTimeout(timer);
+    }
+  },
+
   /** Deletes the signed-in user's vault from the cloud. Throws if it is not completely in the folder or not deleted. */
   async deleteRemoteVault() {
     const { userId } = this.state;
@@ -4123,16 +4136,7 @@ const FirebaseSyncService = {
     this.lockVault();
     await this._waitForOpenTasks();
 
-    let timer = null;
-    const timeout = new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error(t('sync.networkTimeout'))), 15000);
-    });
-    try {
-      const isDeleted = await Promise.race([this._getBridge()?.deleteUserData(userId), timeout]);
-      if (!isDeleted) throw new Error(t('sync.networkTimeout'));
-    } finally {
-      clearTimeout(timer);
-    }
+    await this._confirmedByCloud(this._getBridge()?.deleteUserData(userId));
     this._exportedVault = null;
     this.state.vaultMeta = null;
     try {
@@ -4151,29 +4155,17 @@ const FirebaseSyncService = {
     return true;
   },
 
+  /**
+   * Deletes the cloud data and the account of this device's user, and then the account's local data.
+   * Resolves to false if there is no account. Throws, without deleting local data, if the cloud does
+   * not confirm both; the message says what is left.
+   */
   async deleteUserAccountAndCloudVault() {
-    const bridge = this._getBridge();
-    const userId = this.state.userId || (bridge && typeof bridge.getUserId === 'function' ? bridge.getUserId() : null);
+    const owner = VaultIDBStorage.getAccount();
+    const hasAccount = Boolean(owner) || this._isCloudVault();
+    if (hasAccount) await this._deleteCloudAccount(owner?.userId || this.state.userId);
 
-    // 1. Delete user cloud vault from Realtime Database
-    if (bridge && userId && typeof bridge.deleteUserData === 'function') {
-      try {
-        await bridge.deleteUserData(userId);
-      } catch (err) {
-        console.warn('FirebaseSyncService.deleteUserAccountAndCloudVault: deleteUserData error:', err);
-      }
-    }
-
-    // 2. Delete auth account in Firebase (severs email link, unlinks providers, and deletes user record)
-    if (bridge && typeof bridge.deleteCurrentUser === 'function') {
-      try {
-        await bridge.deleteCurrentUser();
-      } catch (err) {
-        console.warn('FirebaseSyncService.deleteUserAccountAndCloudVault: deleteCurrentUser error:', err);
-      }
-    }
-
-    // 3. Clear email links, tokens, and credentials in localStorage
+    // Clear email links, tokens, and credentials in localStorage
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.removeItem('secretary_email_link_email');
@@ -4191,17 +4183,17 @@ const FirebaseSyncService = {
       }
     }
 
-    // 4. Purge local session and IDB (without flushing pending queue to deleted vault)
+    // Purge local session and IDB (without flushing pending queue to deleted vault)
     await this.purgeLocalSessionAndQuit(true);
 
-    // 5. Delete IDB database entirely
+    // Delete IDB database entirely
     if (typeof VaultIDBStorage !== 'undefined' && typeof VaultIDBStorage.deleteDatabase === 'function') {
       try {
         await VaultIDBStorage.deleteDatabase();
       } catch (e) {}
     }
 
-    // 6. Clean local settings references
+    // Clean local settings references
     if (typeof settings !== 'undefined' && settings) {
       delete settings.vaultMeta;
       delete settings.vaultId;
@@ -4209,7 +4201,7 @@ const FirebaseSyncService = {
       if (typeof saveFolderSettingsDebounced === 'function') saveFolderSettingsDebounced();
     }
 
-    // 7. Unsubscribe any active remote listeners & reset in-memory identity
+    // Unsubscribe any active remote listeners & reset in-memory identity
     if (this._remoteUnsubscribe) {
       try { this._remoteUnsubscribe(); } catch (e) {}
       this._remoteUnsubscribe = null;
@@ -4223,7 +4215,44 @@ const FirebaseSyncService = {
     this.state.isAnonymous = false;
     this._notifyStatus();
 
-    return true;
+    return hasAccount;
+  },
+
+  async _deleteCloudAccount(userId) {
+    if (!this._isOnline()) throw new Error(t('sync.networkTimeout'));
+    if (!this._getBridge()?.getUser()) await this.ensureBridgeInitialized();
+    const bridge = this._getBridge();
+    const user = bridge?.getUser();
+    const hasRecentSignIn = async () => {
+      try {
+        return await bridge.hasRecentSignIn();
+      } catch (e) {
+        if (e.code === 'auth/network-request-failed') throw new Error(t('sync.networkTimeout'));
+        return false;
+      }
+    };
+    // Checked before the data is deleted, because the account could not be deleted after it
+    if (user?.uid !== userId || (!user.isAnonymous && !(await hasRecentSignIn()))) {
+      throw new Error(t('sync.deleteAccountSignInAgain'));
+    }
+
+    // An upload after the deletion would bring parts of the vault back
+    this.lockVault();
+    await this._waitForOpenTasks();
+    try {
+      await this._confirmedByCloud(bridge.deleteUserData(userId));
+    } catch (e) {
+      console.warn('Deleting the cloud data failed:', e);
+      throw new Error(t('sync.deleteAccountDataFailed'));
+    }
+    try {
+      await this._confirmedByCloud(bridge.deleteCurrentUser());
+    } catch (e) {
+      console.warn('Deleting the account failed:', e);
+      // A guest cannot sign in again, and nothing is left of the account but its number
+      if (!user.isAnonymous || e.code !== 'auth/requires-recent-login') throw new Error(t('sync.deleteAccountOnlyDataDeleted'));
+      await bridge.signOut();
+    }
   },
 
   // ── Full Bidirectional Migration Assistent ──
