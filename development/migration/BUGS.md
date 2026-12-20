@@ -11,9 +11,6 @@ Shared list for everyone working on the React migration.
 - Browser: after "Stay" at the leave-page prompt, the closing progress dialog still shows and `window.close()` runs about 150 ms later. (read)
 - The start-screen folder pickers switch to folder storage before the desktop app has accepted the folder. (read)
 
-## Workstreams and labels (`js/app-notes.js`)
-- Removing a workstream label everywhere only catches a task whose `workstream` equals the label exactly; a task in "A, B" keeps it. (read)
-
 ## Cloud vault (`js/app-firebase-sync.js`, `js/app-storage.js`, `js/app-init.js`)
 - Settings are not read again after unlocking; the cloud copy can hold another computer's folder path. (read)
 - Two devices creating a vault at the same moment: the last one wins (needs a Firebase transaction in the bridge). (read)

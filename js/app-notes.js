@@ -80,9 +80,17 @@ function normalizeTodoEntry(entry) {
   return todo;
 }
 
+const _workstreamNamesIn = value => String(value || '').split(',').map(name => name.trim()).filter(Boolean);
+
+/** Whether a task is in a workstream; its `workstream` can list several, separated by commas. */
+function isTodoInWorkstream(todo, workstream) {
+  const name = String(workstream || '').trim().toLowerCase();
+  return Boolean(name) && _workstreamNamesIn(todo && todo.workstream).some(n => n.toLowerCase() === name);
+}
+
 /** Takes a task out of a workstream (or of several, separated by commas) so that it stays out. */
 function removeTodoFromWorkstream(todo, workstream) {
-  const namesIn = value => String(value || '').split(',').map(name => name.trim()).filter(Boolean);
+  const namesIn = _workstreamNamesIn;
   const removed = new Set(namesIn(workstream).map(name => name.toLowerCase()));
   const isRemoved = name => removed.has(name.toLowerCase());
   todo.workstream = namesIn(todo.workstream).filter(name => !isRemoved(name)).join(', ');
@@ -1658,7 +1666,7 @@ async function syncLabelRemovalAcrossEntities(type, label) {
         td[field] = normalizeLabelList(td[field].filter(tag => tag !== source));
         todosChanged = true;
       }
-      if ((type === 'major' || field === 'major_topic_tags') && td.workstream === source) {
+      if ((type === 'major' || field === 'major_topic_tags') && isTodoInWorkstream(td, source)) {
         removeTodoFromWorkstream(td, source);
         todosChanged = true;
       }
@@ -1699,7 +1707,7 @@ async function syncLabelPromotionAcrossEntities(sourceType, label, targetType, t
       if (!td) return;
       const hasSource = Array.isArray(td[sourceField]) && td[sourceField].includes(source);
       // Before the label moves, as this also removes the task's label
-      if (sourceType === 'major' && targetType !== 'major' && td.workstream === source) {
+      if (sourceType === 'major' && targetType !== 'major' && isTodoInWorkstream(td, source)) {
         removeTodoFromWorkstream(td, source);
         todosChanged = true;
       }
