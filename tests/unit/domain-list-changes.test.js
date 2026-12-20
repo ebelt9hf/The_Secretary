@@ -151,6 +151,31 @@ describe('planner events', () => {
       expect(savedIds()).toEqual(ids(plannerEvents));
     });
 
+    it('moves the primary note of another event although the planner file is reloaded meanwhile', async () => {
+      const load = () => [
+        { id: 'old', type: 'call', title: 'Old', date: '2026-11-11', startTime: '09:00', endTime: '10:00', noteId: 'n1', linkedNoteIds: ['n1'] },
+        { id: 'old-prep', type: 'prep', title: 'Prep: Old', date: '2026-11-11', startTime: '08:30', endTime: '09:00', prepForEventId: 'old', noteId: 'n1', linkedNoteIds: ['n1'] },
+      ];
+      window.plannerEvents = load();
+      vi.spyOn(globalThis, 'showConfirmDialog').mockResolvedValue(true);
+      vi.spyOn(globalThis, 'markPlannerProposalAccepted')
+        .mockImplementationOnce(async () => { window.plannerEvents = load(); })
+        .mockResolvedValue();
+      const openEventModal = vi.spyOn(window.__secretaryPlannerDialogsBridge, 'openEventModal');
+
+      openPlanEventModal({ title: 'New', date: '2026-11-12', startTime: '10:00', endTime: '11:00', type: 'call', _proposalId: 'proposal-1' });
+      const dialog = openEventModal.mock.lastCall[0];
+      await dialog.onConfirmNoteTransfer({ id: 'n1', ownerEventId: 'old' });
+      await dialog.onSave({ ...dialog.initialValues, noteId: 'n1', linkedNoteIds: ['n1'] });
+
+      const saved = writePlanner.mock.lastCall[0].events;
+      expect(saved.map((e) => [e.title, e.noteId, e.linkedNoteIds])).toEqual([
+        ['Old', '', []],
+        ['Prep: Old', '', []],
+        ['New', 'n1', ['n1']],
+      ]);
+    });
+
     it('saves a new recurring event together with the occurrences created for it', async () => {
       openPlanEventModal({
         title: 'Standup',

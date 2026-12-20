@@ -3765,23 +3765,6 @@ function openPlanEventModal(prefill = {}) {
           ? normalizePlannerLinkedTodoIds(values.linkedTodoIds || [])
           : [];
 
-        if (pendingPrimaryNoteTransferByNoteId.size > 0) {
-          pendingPrimaryNoteTransferByNoteId.forEach((ownerEventId, transferredNoteId) => {
-            const owner = (plannerEvents || []).find(pe => String(pe?.id || '').trim() === String(ownerEventId || '').trim());
-            if (!owner || String(owner.noteId || '').trim() !== String(transferredNoteId || '').trim()) return;
-            owner.noteId = '';
-            owner.linkedNoteIds = normalizePlannerLinkedNoteIds(owner.linkedNoteIds || []).filter(id => id !== transferredNoteId);
-            if (owner.type === 'call' || owner.type === 'sync') {
-              plannerEvents.forEach(pe => {
-                if (pe.type === 'prep' && pe.prepForEventId === owner.id) {
-                  pe.noteId = '';
-                  pe.linkedNoteIds = normalizePlannerLinkedNoteIds(pe.linkedNoteIds || []).filter(id => id !== transferredNoteId);
-                }
-              });
-            }
-          });
-        }
-
         event.group_tags = (typeof readTagEditor === 'function' ? readTagEditor('pe-group-tags') : values.groupTags) || [];
         event.major_topic_tags = (typeof readTagEditor === 'function' ? readTagEditor('pe-major-tags') : values.majorTags) || [];
         event.topic_tags = (typeof readTagEditor === 'function' ? readTagEditor('pe-topic-tags') : values.topicTags) || [];
@@ -3810,16 +3793,6 @@ function openPlanEventModal(prefill = {}) {
           }
         }
 
-        if (type === 'call' || type === 'sync') {
-          plannerEvents.forEach(e => {
-            if (e.type === 'prep' && e.prepForEventId === event.id) {
-              e.noteId = event.noteId || '';
-              e.linkedNoteIds = getPlannerEventLinkedNoteIds(event);
-              e.linkedTodoIds = normalizePlannerLinkedTodoIds(event.linkedTodoIds || []);
-            }
-          });
-        }
-
         if (closeCreateProgress) {
           closeCreateProgress.updateStage?.(t('planner.schedulingBloc') || 'Scheduling block and linked associations...', '', 50);
           await new Promise(r => setTimeout(r, 16));
@@ -3834,7 +3807,34 @@ function openPlanEventModal(prefill = {}) {
         }
 
         // Do not await between here and savePlanner(): checkPlannerRefresh() could reload the file
-        // in the meantime and drop the unsaved event.
+        // in the meantime and drop the unsaved changes.
+        if (pendingPrimaryNoteTransferByNoteId.size > 0) {
+          pendingPrimaryNoteTransferByNoteId.forEach((ownerEventId, transferredNoteId) => {
+            const owner = (plannerEvents || []).find(pe => String(pe?.id || '').trim() === String(ownerEventId || '').trim());
+            if (!owner || String(owner.noteId || '').trim() !== String(transferredNoteId || '').trim()) return;
+            owner.noteId = '';
+            owner.linkedNoteIds = normalizePlannerLinkedNoteIds(owner.linkedNoteIds || []).filter(id => id !== transferredNoteId);
+            if (owner.type === 'call' || owner.type === 'sync') {
+              plannerEvents.forEach(pe => {
+                if (pe.type === 'prep' && pe.prepForEventId === owner.id) {
+                  pe.noteId = '';
+                  pe.linkedNoteIds = normalizePlannerLinkedNoteIds(pe.linkedNoteIds || []).filter(id => id !== transferredNoteId);
+                }
+              });
+            }
+          });
+        }
+
+        if (type === 'call' || type === 'sync') {
+          plannerEvents.forEach(e => {
+            if (e.type === 'prep' && e.prepForEventId === event.id) {
+              e.noteId = event.noteId || '';
+              e.linkedNoteIds = getPlannerEventLinkedNoteIds(event);
+              e.linkedTodoIds = normalizePlannerLinkedTodoIds(event.linkedTodoIds || []);
+            }
+          });
+        }
+
         if (!isEdit) {
           if (recurrenceRule) {
             event.recurrenceRule = recurrenceRule;
