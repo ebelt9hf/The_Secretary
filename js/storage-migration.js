@@ -1327,6 +1327,10 @@ const StorageMigration = {
     // Write planner
     if (planner) await writeJSON('planner.json', planner);
 
+    // Merged into the file, which agents may have added to
+    const proposals = await window.FirebaseSyncService.getDoc?.('planner', 'proposals');
+    if (proposals) await storage?.writeProposalsFile?.(proposals);
+
     // Write colleagues
     if (colleagues) await writeJSON('colleagues.json', colleagues);
     if (colleaguesMigration) await writeJSON('.secretary/colleagues-migration-v1.done', colleaguesMigration);

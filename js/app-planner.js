@@ -3909,15 +3909,6 @@ function openPlanEventModal(prefill = {}) {
           const pId = event.proposalId || event._proposalId;
           if (pId) {
             if (typeof markPlannerProposalAccepted === 'function') await markPlannerProposalAccepted(pId);
-            if (typeof getPlannerProposals === 'function') {
-              const proposals = getPlannerProposals();
-              const draftIdx = proposals.findIndex(p => p.id === pId && (p.isDraft || p.source === 'Draft'));
-              if (draftIdx >= 0) {
-                proposals.splice(draftIdx, 1);
-                if (typeof setPlannerProposals === 'function') setPlannerProposals(proposals);
-                if (typeof persistPlannerProposals === 'function') await persistPlannerProposals();
-              }
-            }
           }
         }
         if (typeof pruneUnusedAutoCreatedColleagues === 'function') pruneUnusedAutoCreatedColleagues();
@@ -3939,12 +3930,9 @@ function openPlanEventModal(prefill = {}) {
     onCancel: async () => {
       const pId = event._proposalId || event.proposalId;
       if (pId) {
-        const proposals = getPlannerProposals();
-        const draftIdx = proposals.findIndex(p => p.id === pId && (p.isDraft || p.source === 'Draft'));
-        if (draftIdx >= 0) {
-          proposals.splice(draftIdx, 1);
-          setPlannerProposals(proposals);
-          await persistPlannerProposals();
+        const draft = getPlannerProposals().find(p => p.id === pId && (p.isDraft || p.source === 'Draft'));
+        if (draft) {
+          await discardPlannerDraft(draft);
           renderPlanner();
           toast(t('planner.draftDiscarded') || 'Draft discarded');
         }
@@ -3996,7 +3984,7 @@ function openPlanEventModal(prefill = {}) {
       if (existingIdx >= 0) existingProposals[existingIdx] = draftProposal;
       else existingProposals.push(draftProposal);
       setPlannerProposals(existingProposals);
-      await persistPlannerProposals();
+      await persistPlannerProposals([draftProposal]);
       showPlannerProposals = true;
       if (typeof window !== 'undefined') window.showPlannerProposals = true;
       renderPlanner();

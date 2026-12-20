@@ -412,7 +412,8 @@ async function loadPlannerProposals() {
   }
 }
 
-async function persistPlannerProposals() {
+/** Saves the given proposals. The others stay as they are in the file, where agents may have added some. */
+async function persistPlannerProposals(changes = plannerProposals) {
   try {
     if (typeof StorageAPI === 'undefined' || typeof StorageAPI.writePlannerProposals !== 'function') return;
     let existingRaw = null;
@@ -424,10 +425,9 @@ async function persistPlannerProposals() {
     const payload = {
       _notice: notice,
       version,
-      proposals: plannerProposals
+      proposals: changes
     };
     await StorageAPI.writePlannerProposals(payload);
-    _lastProposalsJSON = JSON.stringify(payload);
     broadcastSync({ type: 'PLANNER_PROPOSALS_UPDATED' });
   } catch (err) {
     console.warn('Failed to persist planner proposals:', err);
@@ -538,23 +538,24 @@ async function quickAcceptPlannerProposal(proposalId) {
   });
 }
 
+async function discardPlannerDraft(draft) {
+  setPlannerProposals(getPlannerProposals().filter(p => p !== draft));
+  await persistPlannerProposals([{ ...draft, status: 'dismissed' }]);
+}
+
 async function dismissPlannerProposal(proposalId) {
-  const proposals = getPlannerProposals();
-  const proposal = proposals.find(p => p.id === proposalId);
+  const proposal = getPlannerProposals().find(p => p.id === proposalId);
   if (!proposal) return;
   const isDraft = proposal.isDraft || proposal.source === 'Draft';
   if (isDraft) {
-    const idx = proposals.indexOf(proposal);
-    if (idx >= 0) proposals.splice(idx, 1);
-    setPlannerProposals(proposals);
-    await persistPlannerProposals();
+    await discardPlannerDraft(proposal);
     _emitPlannerProposalEvent('app:toast', {
       message: t('planner.draftDiscarded') || 'Draft discarded',
       type: 'info'
     });
   } else {
     proposal.status = 'dismissed';
-    await persistPlannerProposals();
+    await persistPlannerProposals([proposal]);
     _emitPlannerProposalEvent('app:toast', {
       message: t('planner.proposalDismissed') || 'Proposal dismissed',
       type: 'info'
@@ -570,8 +571,8 @@ async function markPlannerProposalAccepted(proposalId) {
   const proposal = getPlannerProposals().find(p => p.id === proposalId);
   if (proposal) {
     proposal.status = 'accepted';
+    await persistPlannerProposals([proposal]);
   }
-  await persistPlannerProposals();
 }
 
 window.getPlannerProposals = getPlannerProposals;
@@ -583,6 +584,7 @@ window.persistPlannerProposals = persistPlannerProposals;
 window.togglePlannerProposalsView = togglePlannerProposalsView;
 window.openPlanEventModalFromProposal = openPlanEventModalFromProposal;
 window.quickAcceptPlannerProposal = quickAcceptPlannerProposal;
+window.discardPlannerDraft = discardPlannerDraft;
 window.dismissPlannerProposal = dismissPlannerProposal;
 window.markPlannerProposalAccepted = markPlannerProposalAccepted;
 window.isPlannerProposalInPast = isPlannerProposalInPast;

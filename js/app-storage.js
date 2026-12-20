@@ -44,6 +44,43 @@ function mergeEdits(base, mine, current) {
   return base === undefined ? current : mine;
 }
 
+function isProposalsData(data) {
+  return data !== null && typeof data === 'object';
+}
+
+/**
+ * Adds the proposals of `changes` that `current` does not have, and marks those that were processed.
+ * Other fields are only taken over for drafts, because those are edited in the app.
+ */
+function mergeProposals(current, changes) {
+  if (!isProposalsData(current)) return changes;
+  const listOf = (data) => [data, data?.proposals, data?.events].find(Array.isArray) || [];
+  const idOf = (entry) => (isProposalsData(entry) ? String(entry.id ?? entry.proposalId ?? '').trim() : '');
+  // The same id that normalizePlannerProposals() gives
+  const withId = (entry, index) => (
+    isProposalsData(entry) && !idOf(entry) ? { ...entry, id: `prop-${entry.date || 'date'}-${index}` } : entry
+  );
+  const isProcessed = (entry) => /^(accepted|dismissed)$/i.test(String(entry.status).trim());
+  const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  const entries = listOf(current).map(withId);
+  const changed = listOf(changes).map(withId);
+  const changedById = new Map(changed.map((entry) => [idOf(entry), entry]));
+  const ids = new Set(entries.map(idOf));
+  const merged = entries.map((entry) => {
+    const change = idOf(entry) && changedById.get(idOf(entry));
+    if (!change || isSame(entry, change)) return entry;
+    const status = !isProcessed(entry) && isProcessed(change) ? change.status : entry.status;
+    if (!change.isDraft) return status === entry.status ? entry : { ...entry, status };
+    // Times of the original would otherwise replace those of the draft when it is read
+    const { startDateTime, endDateTime, start, end, timezone, timeZone, allDay, isAllDay, ...rest } = entry;
+    return { ...rest, ...change, status };
+  });
+  const added = changed.filter((entry) => (idOf(entry) ? !ids.has(idOf(entry)) : !entries.some((other) => isSame(other, entry))));
+  const { events, ...details } = { ...(Array.isArray(changes) ? {} : changes), ...(Array.isArray(current) ? {} : current) };
+  return { ...details, proposals: [...merged, ...added] };
+}
+
 /** False for a list, or data made of lists, without any entry. */
 function hasEntries(data) {
   if (!data) return false;
@@ -715,7 +752,7 @@ const StorageAPI = {
         await send(edit, async () => {
           const stored = await sync.getDoc(edit.docKind, edit.docId);
           const base = edit.base === undefined ? undefined : JSON.parse(edit.base);
-          const merged = mergeEdits(base, edit.data, stored);
+          const merged = edit.docId === 'proposals' ? mergeProposals(stored, edit.data) : mergeEdits(base, edit.data, stored);
           if (JSON.stringify(merged) === JSON.stringify(stored)) return true;
           return await sync.putDoc(edit.docKind, edit.docId, merged);
         });
@@ -1116,32 +1153,53 @@ const StorageAPI = {
   },
 
   // ── Planner Proposals (External Agent Proposed Events & Subscribed Feeds) ──
-  async readPlannerProposals() {
-    // 1. Check local file on disk first so external agents running on computer are detected immediately
-    try {
-      const local = await this._readJSON('planner-proposals.json', null);
-      if (local && typeof local === 'object') {
-        await this._persistDocTier1('planner', 'proposals', local).catch(() => {});
-        return local;
-      }
-    } catch {}
+  // External agents add to the file at any time, also while the vault is in use. So entries are only
+  // ever added or marked as processed, and each write starts from what the file has at that moment.
+  _proposalsQueue: Promise.resolve(),
 
-    // 2. Route through 2-tier async doc entity (Firebase vault or Tier 1 IndexedDB)
-    return await this.readDocEntity('planner', 'proposals', 'planner-proposals.json', null);
+  async readPlannerProposals() {
+    await this._proposalsQueue;
+    return await this._readPlannerProposals();
   },
 
-  async writePlannerProposals(proposalsData) {
-    // 1. Route through writeDocEntity for Tier-1 IDB, cooperative queue, atomic shadow save, and emergency snapshot
-    await this.writeDocEntity('planner', 'proposals', 'planner-proposals.json', proposalsData);
-
-    // 2. If in Firebase mode, also attempt to mirror to local disk so external agents on host machine detect changes
-    if (this.getStorageEngine() === 'firebase') {
-      try {
-        await writeFile('planner-proposals.json', JSON.stringify(proposalsData, null, 2));
-      } catch (e) {
-        // Expected in pure web mode when no local folder handle is loaded
-      }
+  async _readPlannerProposals() {
+    const load = this.startLoad();
+    const { data: file } = await this._tryReadJSON('planner-proposals.json');
+    const hasFile = isProposalsData(file);
+    if (hasFile && !this.isWorkspaceLeft(load)) {
+      await this._persistDocTier1('planner', 'proposals', file).catch(() => {});
     }
+    const isUnsaved = this._syncQueue.has('doc:planner:proposals');
+    const isInCloud = this.getStorageEngine() === 'firebase';
+    let copy = null;
+    if (isInCloud && !isUnsaved && !this._isVaultLocked()) {
+      copy = await window.FirebaseSyncService.getDoc('planner', 'proposals');
+    } else if (isInCloud || isUnsaved || !hasFile) {
+      copy = await this.readDocEntity('planner', 'proposals', 'planner-proposals.json', null);
+    }
+    return mergeProposals(hasFile ? file : null, copy);
+  },
+
+  /** Adds new proposals and drafts, and marks processed ones. Everything else that is stored stays as it is. */
+  async writePlannerProposals(changes) {
+    const load = this.startLoad();
+    const run = this._proposalsQueue.then(async () => {
+      const merged = mergeProposals(await this._readPlannerProposals(), changes);
+      if (this.isWorkspaceLeft(load)) return;
+      await this.writeDocEntity('planner', 'proposals', 'planner-proposals.json', merged);
+    });
+    this._proposalsQueue = run.catch(() => {});
+    return await run;
+  },
+
+  /** Throws if the file cannot be read now, for example because an agent is writing it. */
+  async writeProposalsFile(proposals) {
+    const now = await this._tryReadJSON('planner-proposals.json');
+    if (!now.missing && !isProposalsData(now.data)) {
+      throw now.error || new Error('planner-proposals.json is not valid JSON');
+    }
+    const content = JSON.stringify(mergeProposals(now.data, proposals), null, 2);
+    if (now.missing || content !== JSON.stringify(now.data, null, 2)) await writeFile('planner-proposals.json', content);
   },
 
   async hasPlannerProposals() {
@@ -1381,21 +1439,26 @@ const StorageAPI = {
                 (async () => {
               if (item.action === 'save') {
                 if (item.isDoc) {
+                  const isProposals = item.path === 'planner-proposals.json';
+                  const writeToFile = () => (isProposals
+                    ? this.writeProposalsFile(item.payload)
+                    : this._writeDataFile(item.path, item.payload, item.content));
                   if (this.getStorageEngine() !== 'firebase') {
-                    await this._writeDataFile(item.path, item.payload, item.content);
+                    await writeToFile();
                   } else {
-                    const isAlsoInFile = item.docKind === 'settings' || item.path === 'planner-proposals.json';
-                    if (!isAlsoInFile && (item.vaultLocked || this._isVaultLocked())) {
-                      await this._keepLockedEdit(item.docKind, item.docId, item.payload);
+                    const isSettings = item.docKind === 'settings';
+                    if (!isSettings && (item.vaultLocked || this._isVaultLocked())) {
+                      const isEmptyDefault = isProposals && !hasEntries(item.payload);
+                      if (!isEmptyDefault) await this._keepLockedEdit(item.docKind, item.docId, item.payload);
                     } else if (window.FirebaseSyncService?.state?.isUnlocked) {
                       const cloudPayload = (item.docKind === 'settings' && item.docId === 'config')
                         ? this._sanitizeSettingsForCloud(item.payload)
                         : item.payload;
                       await window.FirebaseSyncService.putDoc(item.docKind, item.docId, cloudPayload);
                     }
-                    if (isAlsoInFile) {
+                    if (isSettings || isProposals) {
                       try {
-                        await this._writeDataFile(item.path, item.payload, item.content);
+                        await writeToFile();
                       } catch (_fsErr) {}
                     }
                   }
@@ -2820,6 +2883,7 @@ const StorageAPI = {
         await saveManifest({ force: true });
       }
       if (typeof _saveTodosQueue !== 'undefined') await _saveTodosQueue;
+      await this._proposalsQueue;
       if (this._syncQueue.size > 0) await this._processSyncQueue();
     };
     let timer = null;
