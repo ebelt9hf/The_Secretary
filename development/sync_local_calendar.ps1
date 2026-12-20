@@ -82,24 +82,60 @@ function Get-SystemTimezoneString {
 
 $TimezoneStr = Get-SystemTimezoneString
 
-# Load Existing Proposals
-$ExistingData = $null
-$ExistingIds = @{}
+function Stop-Sync([string]$Message) {
+    Write-Host $Message -ForegroundColor Red
+    exit 1
+}
 
-if (Test-Path -LiteralPath $ProposalsFile) {
+# The proposals of other agents must not get lost, so a file that cannot be read is never replaced.
+function Read-Proposals {
+    if (-not (Test-Path -LiteralPath $ProposalsFile)) {
+        return [PSCustomObject]@{
+            _notice = "IMPORTANT FOR AGENTS: Do NOT delete or overwrite existing proposed events in this file. Only append new proposals. Secretary tracks processed/accepted proposals by their unique 'id' to prevent duplicate entries and calendar overlaps. External agents should provide the event's source timezone (e.g. 'timezone': 'America/New_York', 'UTC', '+02:00'). Secretary automatically converts proposals across timezones and midnight boundaries into the user's local timezone."
+            version = 1
+            proposals = @()
+        }
+    }
+    $data = $null
     try {
-        $raw = Get-Content -LiteralPath $ProposalsFile -Raw -Encoding UTF8
-        if (-not [string]::IsNullOrWhiteSpace($raw)) {
-            $ExistingData = ConvertFrom-Json $raw
-            if ($ExistingData -and $ExistingData.proposals) {
-                foreach ($p in $ExistingData.proposals) {
-                    if ($p.id) { $ExistingIds[$p.id] = $true }
-                }
-            }
+        # Fail on invalid bytes instead of replacing them, and keep dates as they are written (PowerShell 7.5)
+        $strictUtf8 = New-Object System.Text.UTF8Encoding($false, $true)
+        $options = @{}
+        if ((Get-Command ConvertFrom-Json).Parameters.ContainsKey("DateKind")) { $options["DateKind"] = "String" }
+        $data = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($ProposalsFile, $strictUtf8)) @options
+    } catch {
+        Write-Warning $_.Exception.Message
+    }
+    $isObject = $data -is [System.Management.Automation.PSCustomObject]
+    if ($isObject -and $null -eq $data.PSObject.Properties["proposals"]) {
+        Add-Member -InputObject $data -NotePropertyName "proposals" -NotePropertyValue @()
+    }
+    if (-not $isObject -or $data.proposals -isnot [array]) {
+        Stop-Sync "planner-proposals.json exists but could not be read, so nothing was changed. Wait a moment and try again, or repair the file."
+    }
+    return $data
+}
+
+# Writes a temporary file and then renames it, so that nobody reads a half-written file.
+function Write-Proposals($Data) {
+    $tempFile = "$ProposalsFile.$PID.tmp"
+    try {
+        $json = ConvertTo-Json -InputObject $Data -Depth 100
+        [System.IO.File]::WriteAllText($tempFile, $json, (New-Object System.Text.UTF8Encoding($false)))
+        if (Test-Path -LiteralPath $ProposalsFile) {
+            [System.IO.File]::Replace($tempFile, $ProposalsFile, [NullString]::Value)
+        } else {
+            [System.IO.File]::Move($tempFile, $ProposalsFile)
         }
     } catch {
-        Write-Warning "Could not read existing proposals file: $($_.Exception.Message)"
+        Remove-Item -LiteralPath $tempFile -ErrorAction SilentlyContinue
+        Stop-Sync "planner-proposals.json could not be written, so nothing was changed: $($_.Exception.Message)"
     }
+}
+
+$ExistingIds = @{}
+foreach ($p in (Read-Proposals).proposals) {
+    if ($p.id) { $ExistingIds[$p.id] = $true }
 }
 
 # Check planner.json for already accepted events
@@ -116,14 +152,6 @@ if (Test-Path -LiteralPath $PlannerFile) {
         }
     } catch {
         # ignore planner read error
-    }
-}
-
-if ($null -eq $ExistingData -or -not (Get-Member -InputObject $ExistingData -Name "proposals")) {
-    $ExistingData = [PSCustomObject]@{
-        _notice = "IMPORTANT FOR AGENTS: Do NOT delete or overwrite existing proposed events in this file. Only append new proposals. Secretary tracks processed/accepted proposals by their unique 'id' to prevent duplicate entries and calendar overlaps. External agents should provide the event's source timezone (e.g. 'timezone': 'America/New_York', 'UTC', '+02:00'). Secretary automatically converts proposals across timezones and midnight boundaries into the user's local timezone."
-        version = 1
-        proposals = @()
     }
 }
 
@@ -228,22 +256,15 @@ if ($DryRun) {
     exit 0
 }
 
-if ($NewEvents.Count -gt 0) {
-    # Append to existing proposals array
-    $currentProposalsList = [System.Collections.Generic.List[object]]::new()
-    if ($ExistingData.proposals) {
-        foreach ($p in $ExistingData.proposals) {
-            $currentProposalsList.Add($p)
-        }
-    }
-    foreach ($np in $NewEvents) {
-        $currentProposalsList.Add($np)
-    }
-    $ExistingData.proposals = $currentProposalsList.ToArray()
+# Read again, because other agents can have added proposals in the meantime
+$CurrentData = Read-Proposals
+$CurrentIds = @($CurrentData.proposals | ForEach-Object { $_.id })
+$AddedEvents = @($NewEvents | Where-Object { $CurrentIds -notcontains $_.id })
 
-    $jsonOutput = ConvertTo-Json $ExistingData -Depth 10
-    [System.IO.File]::WriteAllText($ProposalsFile, $jsonOutput, [System.Text.Encoding]::UTF8)
-    Write-Host "✓ Successfully synchronized $($NewEvents.Count) new calendar events into planner-proposals.json" -ForegroundColor Green
+if ($AddedEvents.Count -gt 0) {
+    $CurrentData.proposals = [object[]](@($CurrentData.proposals) + $AddedEvents)
+    Write-Proposals $CurrentData
+    Write-Host "✓ Successfully synchronized $($AddedEvents.Count) new calendar events into planner-proposals.json" -ForegroundColor Green
 } else {
     Write-Host "✓ Calendar is up to date. No new proposals found." -ForegroundColor Green
 }

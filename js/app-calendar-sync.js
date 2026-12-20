@@ -930,30 +930,44 @@ echo "⚡ Running via native macOS AppleScript/JXA (zero dependencies required).
 function run(argv) {
   var wsDir = (argv && argv[0]) ? argv[0] : '.';
   var targetPath = wsDir + '/planner-proposals.json';
-  
-  var app = Application.currentApplication();
-  app.includeStandardAdditions = true;
 
-  var existing = {
-    "_notice": "IMPORTANT FOR AGENTS: Do NOT delete or overwrite existing proposed events in this file. Only append new proposals. Secretary tracks processed/accepted proposals by their unique 'id'.",
-    "version": 1,
-    "proposals": []
-  };
+  ObjC.import('Foundation');
 
-  try {
-    var rawExisting = app.read(Path(targetPath));
-    if (rawExisting) {
-      existing = JSON.parse(rawExisting);
-      if (!Array.isArray(existing.proposals)) existing.proposals = [];
+  // The proposals of other agents must not get lost, so a file that cannot be read is never replaced.
+  function readProposals() {
+    if (!$.NSFileManager.defaultManager.fileExistsAtPath(targetPath)) {
+      return {
+        "_notice": "IMPORTANT FOR AGENTS: Do NOT delete or overwrite existing proposed events in this file. Only append new proposals. Secretary tracks processed/accepted proposals by their unique 'id'.",
+        "version": 1,
+        "proposals": []
+      };
     }
-  } catch (e) {}
+    var data = null;
+    try {
+      var text = $.NSString.stringWithContentsOfFileEncodingError(targetPath, $.NSUTF8StringEncoding, null);
+      data = JSON.parse(ObjC.unwrap(text).replace(/^\\uFEFF/, ''));
+    } catch (e) {}
+    if (data && !Array.isArray(data) && data.proposals === undefined) data.proposals = [];
+    if (!data || !Array.isArray(data.proposals)) {
+      throw new Error('planner-proposals.json exists but could not be read, so nothing was changed. Wait a moment and try again, or repair the file.');
+    }
+    return data;
+  }
 
-  var existingIds = {};
-  for (var i = 0; i < existing.proposals.length; i++) {
-    if (existing.proposals[i] && existing.proposals[i].id) {
-      existingIds[existing.proposals[i].id] = true;
+  function writeProposals(data) {
+    // "Atomically" writes a temporary file and then renames it
+    if (!$(JSON.stringify(data, null, 2)).writeToFileAtomicallyEncodingError(targetPath, true, $.NSUTF8StringEncoding, null)) {
+      throw new Error('planner-proposals.json could not be written, so nothing was changed.');
     }
   }
+
+  function listIds(proposals) {
+    var ids = {};
+    proposals.forEach(function (p) { if (p && p.id) ids[p.id] = true; });
+    return ids;
+  }
+
+  var existingIds = listIds(readProposals().proposals);
 
   var now = new Date();
   var lookahead = new Date();
@@ -1073,15 +1087,14 @@ function run(argv) {
     }
   } catch(e) {}
 
+  // Read again, because other agents can have added proposals in the meantime
+  var current = readProposals();
+  var currentIds = listIds(current.proposals);
+  newEvents = newEvents.filter(function (p) { return !currentIds[p.id]; });
+
   if (newEvents.length > 0) {
-    existing.proposals = existing.proposals.concat(newEvents);
-    var updatedJson = JSON.stringify(existing, null, 2);
-    
-    var fileHandle = app.openForAccess(Path(targetPath), { writePermission: true });
-    app.setEof(fileHandle, { to: 0 });
-    app.write(updatedJson, { to: fileHandle, as: 'utf8' });
-    app.closeAccess(fileHandle);
-    
+    current.proposals = current.proposals.concat(newEvents);
+    writeProposals(current);
     console.log('✓ Successfully synchronized ' + newEvents.length + ' new calendar events into planner-proposals.json');
   } else {
     console.log('✓ Calendar is up to date. No new proposals found.');
@@ -1165,23 +1178,60 @@ function Get-SystemTimezoneString {
 
 $TimezoneStr = Get-SystemTimezoneString
 
-$ExistingData = $null
-$ExistingIds = @{}
+function Stop-Sync([string]$Message) {
+    Write-Host $Message -ForegroundColor Red
+    exit 1
+}
 
-if (Test-Path -LiteralPath $ProposalsFile) {
+# The proposals of other agents must not get lost, so a file that cannot be read is never replaced.
+function Read-Proposals {
+    if (-not (Test-Path -LiteralPath $ProposalsFile)) {
+        return [PSCustomObject]@{
+            _notice = "IMPORTANT FOR AGENTS: Do NOT delete or overwrite existing proposed events in this file. Only append new proposals. Secretary tracks processed/accepted proposals by their unique 'id' to prevent duplicate entries and calendar overlaps. External agents should provide the event's source timezone (e.g. 'timezone': 'America/New_York', 'UTC', '+02:00'). Secretary automatically converts proposals across timezones and midnight boundaries into the user's local timezone."
+            version = 1
+            proposals = @()
+        }
+    }
+    $data = $null
     try {
-        $raw = Get-Content -LiteralPath $ProposalsFile -Raw -Encoding UTF8
-        if (-not [string]::IsNullOrWhiteSpace($raw)) {
-            $ExistingData = ConvertFrom-Json $raw
-            if ($ExistingData -and $ExistingData.proposals) {
-                foreach ($p in $ExistingData.proposals) {
-                    if ($p.id) { $ExistingIds[$p.id] = $true }
-                }
-            }
+        # Fail on invalid bytes instead of replacing them, and keep dates as they are written (PowerShell 7.5)
+        $strictUtf8 = New-Object System.Text.UTF8Encoding($false, $true)
+        $options = @{}
+        if ((Get-Command ConvertFrom-Json).Parameters.ContainsKey("DateKind")) { $options["DateKind"] = "String" }
+        $data = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($ProposalsFile, $strictUtf8)) @options
+    } catch {
+        Write-Warning $_.Exception.Message
+    }
+    $isObject = $data -is [System.Management.Automation.PSCustomObject]
+    if ($isObject -and $null -eq $data.PSObject.Properties["proposals"]) {
+        Add-Member -InputObject $data -NotePropertyName "proposals" -NotePropertyValue @()
+    }
+    if (-not $isObject -or $data.proposals -isnot [array]) {
+        Stop-Sync "planner-proposals.json exists but could not be read, so nothing was changed. Wait a moment and try again, or repair the file."
+    }
+    return $data
+}
+
+# Writes a temporary file and then renames it, so that nobody reads a half-written file.
+function Write-Proposals($Data) {
+    $tempFile = "$ProposalsFile.$PID.tmp"
+    try {
+        $json = ConvertTo-Json -InputObject $Data -Depth 100
+        [System.IO.File]::WriteAllText($tempFile, $json, (New-Object System.Text.UTF8Encoding($false)))
+        if (Test-Path -LiteralPath $ProposalsFile) {
+            [System.IO.File]::Replace($tempFile, $ProposalsFile, [NullString]::Value)
+        } else {
+            [System.IO.File]::Move($tempFile, $ProposalsFile)
         }
     } catch {
-        Write-Warning "Could not read existing proposals file: $($_.Exception.Message)"
+        Remove-Item -LiteralPath $tempFile -ErrorAction SilentlyContinue
+        Stop-Sync "planner-proposals.json could not be written, so nothing was changed: $($_.Exception.Message)"
     }
+}
+
+$ExistingIds = @{}
+foreach ($p in (Read-Proposals).proposals) {
+    if ($p.id) { $ExistingIds[$p.id] = $true }
 }
 
 if (Test-Path -LiteralPath $PlannerFile) {
@@ -1196,14 +1246,6 @@ if (Test-Path -LiteralPath $PlannerFile) {
             }
         }
     } catch {}
-}
-
-if ($null -eq $ExistingData -or -not (Get-Member -InputObject $ExistingData -Name "proposals")) {
-    $ExistingData = [PSCustomObject]@{
-        _notice = "IMPORTANT FOR AGENTS: Do NOT delete or overwrite existing proposed events in this file. Only append new proposals. Secretary tracks processed/accepted proposals by their unique 'id' to prevent duplicate entries and calendar overlaps. External agents should provide the event's source timezone (e.g. 'timezone': 'America/New_York', 'UTC', '+02:00'). Secretary automatically converts proposals across timezones and midnight boundaries into the user's local timezone."
-        version = 1
-        proposals = @()
-    }
 }
 
 $NewEvents = [System.Collections.Generic.List[PSCustomObject]]::new()
@@ -1299,17 +1341,15 @@ if ($DryRun) {
     exit 0
 }
 
-if ($NewEvents.Count -gt 0) {
-    $currentProposalsList = [System.Collections.Generic.List[object]]::new()
-    if ($ExistingData.proposals) {
-        foreach ($p in $ExistingData.proposals) { $currentProposalsList.Add($p) }
-    }
-    foreach ($np in $NewEvents) { $currentProposalsList.Add($np) }
-    $ExistingData.proposals = $currentProposalsList.ToArray()
+# Read again, because other agents can have added proposals in the meantime
+$CurrentData = Read-Proposals
+$CurrentIds = @($CurrentData.proposals | ForEach-Object { $_.id })
+$AddedEvents = @($NewEvents | Where-Object { $CurrentIds -notcontains $_.id })
 
-    $jsonOutput = ConvertTo-Json $ExistingData -Depth 10
-    [System.IO.File]::WriteAllText($ProposalsFile, $jsonOutput, [System.Text.Encoding]::UTF8)
-    Write-Host "✓ Successfully synchronized $($NewEvents.Count) new calendar events into planner-proposals.json"
+if ($AddedEvents.Count -gt 0) {
+    $CurrentData.proposals = [object[]](@($CurrentData.proposals) + $AddedEvents)
+    Write-Proposals $CurrentData
+    Write-Host "✓ Successfully synchronized $($AddedEvents.Count) new calendar events into planner-proposals.json"
 } else {
     Write-Host "✓ Calendar is up to date. No new proposals found."
 }
