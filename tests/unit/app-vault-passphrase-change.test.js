@@ -244,6 +244,13 @@ describe('Another device, unlocked with the old passphrase', () => {
     expect(sync.state.pendingQueue.has('offline')).toBe(true);
   });
 
+  it.each([true, false])('closes the dialog for changing the passphrase only if it is open (%s)', async (isOpen) => {
+    document.body.insertAdjacentHTML('beforeend', `<div id="modal-cloud-sync-password-rotate" class="${isOpen ? 'active' : ''}"></div>`);
+    await changeElsewhere();
+    await sync._checkForChangedPassphrase();
+    expect(closeModal).toHaveBeenCalledTimes(isOpen ? 1 : 0);
+  });
+
   it('cannot change the passphrase from the outdated one', async () => {
     await changeElsewhere();
     const { meta } = vault;

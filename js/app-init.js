@@ -1889,7 +1889,8 @@ function unlockVaultWithDialog(vaultMeta, isWrongPassphrase) {
 
 /** The vault was locked, because another device changed its passphrase. */
 function askForChangedPassphrase() {
-  closeModal('modal-cloud-sync-password-rotate');
+  const rotateModal = document.getElementById('modal-cloud-sync-password-rotate');
+  if (rotateModal?.classList.contains('active')) closeModal('modal-cloud-sync-password-rotate');
   openModal('modal-cloud-sync-unlock');
   showUnlockError();
   updateCloudSyncUI();
