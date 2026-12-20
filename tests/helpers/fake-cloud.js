@@ -1,0 +1,56 @@
+const copy = (value) => JSON.parse(JSON.stringify(value));
+
+/** Stands in for Firebase: every account has its own vault, and only the signed-in user can use it. */
+export function createFakeCloud() {
+  const vaults = new Map(); // uid -> { meta, notes, docs, assets }
+  const cloud = {
+    vaults,
+    user: null, // who is signed in on this device
+    guests: 0,
+    failing: new Set(), // names of bridge functions that do not work
+    vault(uid) {
+      if (!vaults.has(uid)) vaults.set(uid, { meta: null, notes: {}, docs: {}, assets: {} });
+      return vaults.get(uid);
+    },
+  };
+  const own = (uid, action) => {
+    if (cloud.failing.has(action)) throw new Error(`network: ${action}`);
+    if (cloud.user?.uid !== uid) throw Object.assign(new Error('permission_denied'), { code: 'PERMISSION_DENIED' });
+    return cloud.vault(uid);
+  };
+  const signIn = (uid) => { cloud.user = { uid, email: `${uid}@example.com`, isAnonymous: false }; return cloud.user; };
+  const listen = (uid, onData, onError, read) => {
+    try { onData(copy(read(own(uid, 'listen')))); } catch (e) { onError?.(e); }
+    return () => {};
+  };
+  cloud.bridge = {
+    init: () => true,
+    getUser: () => cloud.user,
+    ensureAuth: async () => {
+      if (!cloud.user) cloud.user = { uid: `guest-${++cloud.guests}`, isAnonymous: true };
+      return cloud.user;
+    },
+    signInWithEmail: async (email) => signIn(email.split('@')[0]),
+    signUpWithEmail: async (email) => signIn(email.split('@')[0]),
+    signOut: async () => { cloud.user = null; },
+    linkEmail: async () => { cloud.user = { ...cloud.user, isAnonymous: false }; return cloud.user; },
+    getVaultMeta: async (uid) => copy(own(uid, 'getVaultMeta').meta),
+    saveVaultMeta: async (uid, meta) => { own(uid, 'saveVaultMeta').meta = copy(meta); return true; },
+    getAllNotes: async (uid) => Object.entries(own(uid, 'getAllNotes').notes).map(([id, note]) => ({ id, ...copy(note) })),
+    getNote: async (uid, id) => copy(own(uid, 'getNote').notes[id] || null),
+    getNoteBody: async (uid, id) => copy(own(uid, 'getNoteBody').notes[id]?.body || null),
+    saveNoteMeta: async (uid, id, meta) => { const { notes } = own(uid, 'saveNoteMeta'); notes[id] = { ...notes[id], meta: copy(meta) }; return true; },
+    saveNoteBody: async (uid, id, body) => { const { notes } = own(uid, 'saveNoteBody'); notes[id] = { ...notes[id], body: copy(body) }; return true; },
+    saveNote: async (uid, id, note) => { own(uid, 'saveNote').notes[id] = copy(note); return true; },
+    deleteNote: async (uid, id) => { own(uid, 'deleteNote').notes[id] = { meta: { id, deleted: true, updatedAt: Date.now() } }; return true; },
+    saveDoc: async (uid, key, doc) => { own(uid, 'saveDoc').docs[key] = copy(doc); return true; },
+    deleteDoc: async (uid, key) => { own(uid, 'deleteDoc').docs[key] = { id: key, deleted: true, updatedAt: Date.now() }; return true; },
+    saveAsset: async (uid, id, asset) => { own(uid, 'saveAsset').assets[id] = copy(asset); return true; },
+    getAsset: async (uid, id) => copy(own(uid, 'getAsset').assets[id] || null),
+    listenVaultIndex: (uid, onData, onError) => listen(uid, onData, onError, ({ notes }) => Object.fromEntries(
+      Object.entries(notes).map(([id, { meta }]) => [id, { id, meta, updatedAt: meta.updatedAt, deleted: !!meta.deleted }])
+    )),
+    listenDocs: (uid, onData, onError) => listen(uid, onData, onError, ({ docs }) => docs),
+  };
+  return cloud;
+}

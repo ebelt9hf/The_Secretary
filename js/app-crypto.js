@@ -7,7 +7,7 @@
  * - PBKDF2 with HMAC-SHA-256 and 100,000+ iterations for key derivation.
  * - AES-256-GCM for authenticated symmetric encryption of notes, metadata, and assets.
  * - Canary verification for instant zero-knowledge password verification.
- * - Full vault passphrase rotation and re-encryption.
+ * - Passphrase changes that keep the key of the data.
  */
 const CryptoEngine = {
   KDF_ITERATIONS: 100000,
@@ -77,7 +77,7 @@ const CryptoEngine = {
   },
 
   // ── Key Derivation (PBKDF2 -> AES-256-GCM) ──
-  async deriveKey(passphrase, saltBase64, iterations = 100000) {
+  async deriveKey(passphrase, saltBase64, iterations = 100000, isExtractable = false) {
     if (!passphrase || typeof passphrase !== 'string') {
       throw new Error('Passphrase must be a non-empty string');
     }
@@ -113,7 +113,7 @@ const CryptoEngine = {
           name: this.CIPHER_ALGO,
           length: this.KEY_LENGTH
         },
-        false, // non-exportable for maximum memory security
+        isExtractable, // only to wrap the key when the passphrase changes
         ['encrypt', 'decrypt']
       );
 
@@ -231,6 +231,20 @@ const CryptoEngine = {
     };
   },
 
+  /**
+   * The key of the vault's data. At first it is derived from the passphrase. Since the passphrase
+   * was changed, it is stored in the key data, encrypted with a key derived from the new one.
+   */
+  async _openDataKey(passphrase, vaultMeta, isExtractable = false) {
+    const { salt, kdfIterations, wrappedKey } = vaultMeta;
+    const passphraseKey = await this.deriveKey(passphrase, salt, kdfIterations || this.KDF_ITERATIONS, isExtractable && !wrappedKey);
+    if (!wrappedKey) return passphraseKey;
+    const { key } = await this.decryptData(passphraseKey, wrappedKey);
+    return await this._getCrypto().subtle.importKey(
+      'raw', this.base64ToArrayBuffer(key), { name: this.CIPHER_ALGO }, isExtractable, ['encrypt', 'decrypt']
+    );
+  },
+
   async verifyPassphrase(passphrase, vaultMeta) {
     if (!passphrase) {
       return { valid: false, error: 'Passphrase cannot be empty' };
@@ -255,7 +269,7 @@ const CryptoEngine = {
     for (const candidate of candidates) {
       if (!candidate) continue;
       try {
-        const key = await this.deriveKey(candidate, vaultMeta.salt, vaultMeta.kdfIterations || this.KDF_ITERATIONS);
+        const key = await this._openDataKey(candidate, vaultMeta);
         const canaryData = await this.decryptData(key, {
           iv: vaultMeta.canaryIv,
           ciphertext: vaultMeta.canaryCiphertext
@@ -270,6 +284,29 @@ const CryptoEngine = {
     }
 
     return { valid: false, error: 'Incorrect passphrase' };
+  },
+
+  /**
+   * Returns key data that opens the same vault with another passphrase. The data keeps its key, so
+   * nothing has to be encrypted again. The canary stays encrypted with that key as well: app versions
+   * that do not know wrapped keys reject every passphrase, instead of writing with a wrong key.
+   */
+  async changePassphrase(oldPassphrase, newPassphrase, vaultMeta) {
+    const check = await this.verifyPassphrase(oldPassphrase, vaultMeta);
+    if (!check.valid) throw new Error('Current passphrase verification failed');
+    const newPass = this.cleanPassphrase(newPassphrase);
+    if (newPass.length < 10) throw new Error('Passphrase must be at least 10 characters long');
+
+    const dataKey = await this._openDataKey(check.matchedPassphrase, vaultMeta, true);
+    const rawKey = await this._getCrypto().subtle.exportKey('raw', dataKey);
+    const salt = this.generateSalt(this.SALT_LENGTH);
+    const passphraseKey = await this.deriveKey(newPass, salt, vaultMeta.kdfIterations || this.KDF_ITERATIONS);
+    const wrappedKey = await this.encryptData(passphraseKey, { key: this.arrayBufferToBase64(rawKey) });
+    new Uint8Array(rawKey).fill(0);
+
+    const newVaultMeta = { ...vaultMeta, salt, wrappedKey };
+    if (!(await this.verifyPassphrase(newPass, newVaultMeta)).valid) throw new Error('The new passphrase does not open the vault');
+    return newVaultMeta;
   },
 
   async rotateVaultPassphrase(oldPassphrase, newPassphrase, vaultMeta, encryptedNotesList = []) {

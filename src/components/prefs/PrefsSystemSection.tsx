@@ -766,7 +766,7 @@ export function PrefsSystemSection({
               onClick={() => window.openPassphraseRotateUI?.()}
               title={t(
                 'sync.rotatePassTooltip',
-                'Change your master passphrase and re-encrypt all notes',
+                'Change the passphrase of your vault',
               )}
               data-i18n-title="sync.rotatePassTooltip"
               data-i18n="sync.rotatePassBtn"
@@ -912,7 +912,7 @@ export function PrefsSystemSection({
               onClick={() => window.openPassphraseRotateUI?.()}
               title={t(
                 'sync.rotatePassTooltip',
-                'Change your master passphrase and re-encrypt all notes',
+                'Change the passphrase of your vault',
               )}
               data-i18n-title="sync.rotatePassTooltip"
               data-i18n="sync.rotatePassBtn"

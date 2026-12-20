@@ -1742,6 +1742,7 @@ const StorageAPI = {
           }
           return content;
         }
+        if (window.FirebaseSyncService.isNoteUnreadable?.(noteId)) throw new Error(`Note cannot be decrypted: ${path}`);
       }
       try {
         const content = await readFile(path);

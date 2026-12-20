@@ -291,47 +291,6 @@ describe('Firebase & Storage Stability Refactor Tests', () => {
     });
   });
 
-  describe('Passphrase Rotation Encrypted Store Helper', () => {
-    it('_rotateEncryptedStoreRecords re-encrypts records and updates stores', async () => {
-      const syncService = window.FirebaseSyncService;
-      syncService.state = syncService.state || {};
-      syncService.state.userId = 'user-123';
-      syncService.state.encryptedDocs = new Map();
-
-      const oldDerivedKey = 'old-key';
-      const newKey = 'new-key';
-
-      // Mock CryptoEngine
-      globalThis.CryptoEngine = globalThis.CryptoEngine || {};
-      const decryptSpy = vi.spyOn(globalThis.CryptoEngine, 'decryptData').mockResolvedValue({ title: 'Secret Doc' });
-      const encryptSpy = vi.spyOn(globalThis.CryptoEngine, 'encryptData').mockResolvedValue({ iv: 'iv-2', ciphertext: 'cipher-2' });
-
-      // Put record in state
-      syncService.state.encryptedDocs.set('doc-1', { id: 'doc-1', iv: 'iv-1', ciphertext: 'cipher-1' });
-
-      let savedRemote = null;
-      await syncService._rotateEncryptedStoreRecords({
-        storeName: 'docs',
-        stateMapName: 'encryptedDocs',
-        cacheName: 'docsCache',
-        oldDerivedKey,
-        newKey,
-        saveRemoteFn: async (uid, id, r) => { savedRemote = { uid, id, r }; },
-        isDoc: true,
-        label: 'doc'
-      });
-
-      expect(decryptSpy).toHaveBeenCalled();
-      expect(encryptSpy).toHaveBeenCalled();
-      const updated = syncService.state.encryptedDocs.get('doc-1');
-      expect(updated.iv).toBe('iv-2');
-      expect(updated.ciphertext).toBe('cipher-2');
-
-      decryptSpy.mockRestore();
-      encryptSpy.mockRestore();
-    });
-  });
-
   describe('Planner Load & Stability Checks', () => {
     it('safely handles missing StorageAPI.writePlanner without throwing', async () => {
       globalThis.plannerEvents = [];

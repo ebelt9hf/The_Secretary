@@ -103,6 +103,10 @@ const SyncBroadcastBus = {
         }
         syncService._notifyStatus('Local tab doc update received');
       }
+    } else if (msg.type === 'PASSPHRASE_CHANGED') {
+      if (msg.vaultMeta?.canaryCiphertext === syncService.state.vaultMeta?.canaryCiphertext) {
+        syncService.state.vaultMeta = msg.vaultMeta; // same key
+      }
     } else if (msg.type === 'NOTE_DELETED') {
       if (msg.cleanId) {
         syncService.state.localCache.delete(msg.cleanId);
@@ -138,6 +142,7 @@ const FirebaseSyncService = {
 
   SCHEMA_VERSION: 2,
   DEFAULT_CLOUD_SYNC_DEBOUNCE_MS: 5000,
+  KEY_DATA_TIMEOUT_MS: 15000,
 
   _hashContent(str) {
     if (!str) return '0';
@@ -219,7 +224,8 @@ const FirebaseSyncService = {
     encryptedAssets: new Map(), // assetId -> { id, iv, ciphertext, mimeType, updatedAt, deleted }
     assetsCache: new Map(), // assetId -> decrypted dataUrl/string
     conflicts: new Map(), // cleanId -> { id, path, localNote, remoteNote, detectedAt }
-    versionStatus: null
+    versionStatus: null,
+    isPassphraseChanged: false // on another device, since this one was unlocked
   },
 
   _listeners: new Set(),
@@ -311,6 +317,7 @@ const FirebaseSyncService = {
         if (document.hidden && this.state.isUnlocked && this.hasPendingCloudWrites()) {
           this.flushQueue();
         }
+        if (!document.hidden) this._checkForChangedPassphrase().catch(() => {}); // offline: checked before writing
       });
     }
     if (typeof window !== 'undefined' && window.addEventListener) {
@@ -1085,14 +1092,13 @@ const FirebaseSyncService = {
                   } catch (e) {}
                 }
 
-                this._updateManifestCache(cleanId, finalMeta);
-
                 // Only download body if the note is recent (last few weeks) or already active in localCache
                 const isRecent = this._isRecentNoteTimestamp(finalMeta.updatedAt || finalMeta.modified || finalMeta.date || remoteMetaUpdated);
                 const isActiveInRam = Boolean(localDoc && !localDoc.deleted);
                 if (isRecent || isActiveInRam) {
                   let remoteContentHtml = '';
                   let hasRemoteBody = false;
+                  let isBodyUnreadable = false;
                   if (typeof bridge.getNoteBody === 'function') {
                     try {
                       const remoteBody = await bridge.getNoteBody(this.state.userId, cleanId);
@@ -1106,7 +1112,14 @@ const FirebaseSyncService = {
                           hasRemoteBody = true;
                         }
                       }
-                    } catch (be) {}
+                    } catch (be) {
+                      isBodyUnreadable = true;
+                    }
+                  }
+                  if (isBodyUnreadable) {
+                    // Not an empty note. Keep an older copy as it is, to try again at the next change.
+                    if (!localDoc && !existingManifest) this._updateManifestCache(cleanId, finalMeta);
+                    continue;
                   }
                   let existingBody = localDoc ? (localDoc.contentHtml || localDoc.html || '') : '';
                   if (!existingBody && !hasRemoteBody) {
@@ -1131,8 +1144,10 @@ const FirebaseSyncService = {
                   this._setLocalCache(cleanId, combined);
                   try { await VaultIDBStorage.putNote(combined); } catch (e) {}
                 }
+                this._updateManifestCache(cleanId, finalMeta);
                 hasChanges = true;
               } catch (err) {
+                this._unreadableRecords.set(`note:${cleanId}`, indexEntry);
                 console.warn(`Failed to decrypt remote note index ${cleanId}:`, err);
               }
             }
@@ -1203,8 +1218,7 @@ const FirebaseSyncService = {
   _startAwaitingDownload(bridge) {
     if (this._hasStartedDownload || typeof bridge.listenDocs !== 'function') return;
     this._hasStartedDownload = true;
-    const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
-    this._awaitedDownloads = new Set(isOnline ? ['notes', 'docs'] : []);
+    this._awaitedDownloads = new Set(this._isOnline() ? ['notes', 'docs'] : []);
   },
 
   /** Wraps a listener of the vault to notice when the data has arrived for the first time. */
@@ -1212,6 +1226,7 @@ const FirebaseSyncService = {
     return async (data) => {
       try {
         await listener(data);
+        if (this._unreadableRecords.size > 0) this._checkForChangedPassphrase().catch(() => {});
       } finally {
         const wasAwaited = this._awaitedDownloads.delete(name);
         if (wasAwaited && !this.isAwaitingDownload()) {
@@ -1304,6 +1319,7 @@ const FirebaseSyncService = {
 
                   let remoteContentHtml = '';
                   let hasRemoteBody = false;
+                  let isBodyUnreadable = false;
                   if (remoteDoc.body && remoteDoc.body.ciphertext) {
                     try {
                       const decBody = await CryptoEngine.decryptData(this.state.masterKey, {
@@ -1314,7 +1330,13 @@ const FirebaseSyncService = {
                         remoteContentHtml = decBody.contentHtml !== undefined ? decBody.contentHtml : (decBody.html || '');
                         hasRemoteBody = true;
                       }
-                    } catch (be) {}
+                    } catch (be) {
+                      isBodyUnreadable = true;
+                    }
+                  }
+                  if (isBodyUnreadable) {
+                    if (!localDoc) this._updateManifestCache(cleanId, finalMeta);
+                    continue;
                   }
 
                   // Resolve existing local body defensively to prevent cold-cache body erasure on metadata updates
@@ -1348,6 +1370,7 @@ const FirebaseSyncService = {
                   hasChanges = true;
                 }
               } catch (err) {
+                this._unreadableRecords.set(`note:${cleanId}`, remoteDoc);
                 console.warn(`Failed to decrypt remote note meta ${cleanId}:`, err);
               }
             }
@@ -1392,6 +1415,7 @@ const FirebaseSyncService = {
                 hasChanges = true;
               }
             } catch (err) {
+              this._unreadableRecords.set(`note:${cleanId}`, remoteDoc);
               console.warn(`Failed to decrypt remote note ${cleanId}:`, err);
             }
           }
@@ -1442,7 +1466,10 @@ const FirebaseSyncService = {
                   };
                   try { await VaultIDBStorage.putRecord('docs', plainDoc); } catch (e) {}
                 }
-              } catch (e) {}
+              } catch (e) {
+                this._unreadableRecords.set(`doc:${docKey}`, remoteDoc);
+                console.warn(`Failed to decrypt remote doc ${docKey}`, e);
+              }
             }
           };
 
@@ -1831,13 +1858,9 @@ const FirebaseSyncService = {
     this.state.engine = 'firebase';
     this.state.status = this.STATUS.SYNCED;
 
-    try {
-      await VaultIDBStorage.saveMeta('vault_meta', remoteMeta);
-    } catch (e) {}
-
+    await this._keepVaultMeta(remoteMeta);
     if (typeof settings !== 'undefined' && settings) {
       settings.vaultId = cleanCode;
-      settings.vaultMeta = remoteMeta;
       settings.storageEngine = 'firebase';
       if (typeof saveFolderSettingsDebounced === 'function') saveFolderSettingsDebounced();
     }
@@ -2218,7 +2241,6 @@ const FirebaseSyncService = {
     return !!(await this.getSavedPassphrase());
   },
 
-  /** `code` is 'vault-exists', 'vault-unreadable' or 'vault-not-saved'. */
   _vaultError(code, textKey, cause) {
     const error = new Error(t(textKey), { cause });
     error.code = code;
@@ -2303,16 +2325,7 @@ const FirebaseSyncService = {
       await VaultIDBStorage.deleteMeta('manifest_cache');
     } catch (e) {}
 
-    // Persist vaultMeta to IndexedDB and settings
-    try {
-      await VaultIDBStorage.saveMeta('vault_meta', vaultMeta);
-    } catch (e) {
-      console.warn('Failed to save vaultMeta to IndexedDB', e);
-    }
-    if (typeof settings !== 'undefined' && settings) {
-      settings.vaultMeta = vaultMeta;
-      if (typeof saveFolderSettingsDebounced === 'function') saveFolderSettingsDebounced();
-    }
+    await this._keepVaultMeta(vaultMeta);
 
     SyncBroadcastBus.init(this);
     this.setupLifecycleFlush();
@@ -2323,6 +2336,70 @@ const FirebaseSyncService = {
     return { vaultMeta, key, syncCode: targetCode };
   },
 
+  _isOnline() {
+    return typeof navigator === 'undefined' || navigator.onLine !== false;
+  },
+
+  _isCloudVault() {
+    return Boolean(this._getBridge() && this.state.userId && this.state.userId !== 'default_user');
+  },
+
+  async _keepVaultMeta(vaultMeta) {
+    try {
+      await VaultIDBStorage.saveMeta('vault_meta', vaultMeta);
+    } catch (e) {
+      console.warn('Failed to save vaultMeta to IndexedDB', e);
+    }
+    if (typeof settings !== 'undefined' && settings) {
+      settings.vaultMeta = vaultMeta;
+      if (typeof saveFolderSettingsDebounced === 'function') saveFolderSettingsDebounced();
+    }
+  },
+
+  /**
+   * The key data to unlock with. Another device can have changed the passphrase, so that of the cloud
+   * counts. This device's copy is for when the cloud does not answer.
+   */
+  async _findVaultMeta() {
+    const ownMeta = this.state.vaultMeta || await this.loadPersistedVaultMeta();
+    if (!this._isCloudVault() || (ownMeta && !this._isOnline())) return ownMeta;
+    let timer = null;
+    try {
+      const reading = this._readCloudVaultMeta(this.state.userId);
+      const cloudMeta = await (ownMeta
+        ? Promise.race([reading, new Promise((resolve) => { timer = setTimeout(resolve, 4000); })])
+        : reading);
+      return cloudMeta?.salt && cloudMeta.canaryCiphertext ? cloudMeta : ownMeta;
+    } catch (e) {
+      if (!ownMeta) throw e;
+      return ownMeta;
+    } finally {
+      clearTimeout(timer);
+    }
+  },
+
+  /** With the cloud's key data: locks the vault if another device changed the passphrase, and asks for the new one. */
+  _lockIfPassphraseChanged(cloudMeta) {
+    if (!cloudMeta?.salt || [this.state.vaultMeta?.salt, this._saltBeingSaved].includes(cloudMeta.salt)) return false;
+    this.lockVault();
+    this.state.vaultMeta = cloudMeta;
+    this.state.isPassphraseChanged = true;
+    window.askForChangedPassphrase?.();
+    return true;
+  },
+
+  _saltBeingSaved: null, // of a passphrase change on this device that is under way
+
+  /** Resolves to true if the vault was locked because of that. Throws if the cloud cannot be read. */
+  async _checkForChangedPassphrase() {
+    if (!this.state.isUnlocked || !this._isCloudVault() || typeof this._getBridge().getVaultMeta !== 'function') return false;
+    const salt = this.state.vaultMeta?.salt;
+    const cloudMeta = await this._readCloudVaultMeta(this.state.userId);
+    // Nothing to compare with if it was changed or locked here in the meantime
+    if (!this.state.isUnlocked || this.state.vaultMeta?.salt !== salt) return !this.state.isUnlocked;
+    return this._lockIfPassphraseChanged(cloudMeta);
+  },
+
   async unlockVault(passphrase, vaultMeta = null, config = null) {
     if (this.state.status === this.STATUS.DECLINED) {
       throw new Error(typeof t === 'function' ? t('sync.statusDeclinedTooltip') : 'Cloud sync is disabled because your Secretary version is below the minimum supported version.');
@@ -2331,21 +2408,19 @@ const FirebaseSyncService = {
       throw new Error('CryptoEngine is required for Firebase E2EE');
     }
 
-    let meta = vaultMeta || this.state.vaultMeta;
-    if (!meta) {
-      meta = await this.loadPersistedVaultMeta();
-    }
+    if (!vaultMeta && !this.state.vaultMeta) await this.loadPersistedVaultMeta();
     await this.ensureBridgeInitialized(config);
-    const bridge = this._getBridge();
-    if (!meta && bridge && this.state.userId && this.state.userId !== 'default_user') {
-      meta = await this._readCloudVaultMeta(this.state.userId);
-    }
+    const meta = vaultMeta || await this._findVaultMeta();
     if (!meta) {
       throw new Error('No vault metadata found');
     }
 
     const check = await CryptoEngine.verifyPassphrase(passphrase, meta);
     if (!check.valid || !check.key) {
+      const ownMeta = this.state.vaultMeta;
+      if (ownMeta && ownMeta.salt !== meta.salt) {
+        this.state.isPassphraseChanged = (await CryptoEngine.verifyPassphrase(passphrase, ownMeta)).valid;
+      }
       this.state.status = this.STATUS.LOCKED;
       this.state.lastError = 'Incorrect passphrase';
       this._notifyStatus('Incorrect passphrase');
@@ -2353,14 +2428,8 @@ const FirebaseSyncService = {
     }
 
     if (config) this.state.config = config;
-    if (vaultMeta) {
-      try {
-        await VaultIDBStorage.saveMeta('vault_meta', meta);
-      } catch (e) {
-        console.warn('Failed to save vaultMeta to IndexedDB', e);
-      }
-      if (typeof settings !== 'undefined' && settings) settings.vaultMeta = meta;
-    }
+    await this._keepVaultMeta(meta);
+    this.state.isPassphraseChanged = false;
     this.state.vaultMeta = meta;
     this.state.masterKey = check.key;
     this.state.isUnlocked = true;
@@ -2456,6 +2525,7 @@ const FirebaseSyncService = {
     this.state.cloudRetryCount = 0;
     this._hasStartedDownload = false;
     this._awaitedDownloads.clear();
+    this._unreadableRecords.clear();
     this.state.masterKey = null;
     this.state.isUnlocked = false;
     this.setActivePassphrase(null);
@@ -2465,75 +2535,43 @@ const FirebaseSyncService = {
     this._notifyStatus('Vault locked');
   },
 
-  async _rotateEncryptedStoreRecords({
-    storeName,
-    stateMapName,
-    cacheName,
-    oldDerivedKey,
-    newKey,
-    saveRemoteFn,
-    isDoc = false,
-    label = storeName
-  }) {
-    try {
-      if (!this.state[stateMapName]) this.state[stateMapName] = new Map();
-      const recordsMap = new Map(this.state[stateMapName]);
-      try {
-        const idbRecords = await VaultIDBStorage.getAllRecords(storeName);
-        for (const item of idbRecords) {
-          if (item && item.id) recordsMap.set(item.id, item);
-        }
-      } catch (e) {}
-
-      const bridge = this._getBridge();
-      const hasRemote = bridge && this.state.userId && this.state.userId !== 'default_user';
-
-      for (const [id, rec] of recordsMap.entries()) {
-        if (!rec || rec.deleted || !rec.ciphertext) continue;
-        try {
-          const dec = await CryptoEngine.decryptData(oldDerivedKey, { iv: rec.iv, ciphertext: rec.ciphertext });
-          if (dec) {
-            const reEnc = await CryptoEngine.encryptData(newKey, dec);
-            const updatedRecord = { ...rec, iv: reEnc.iv, ciphertext: reEnc.ciphertext, updatedAt: Date.now() };
-            this.state[stateMapName].set(id, updatedRecord);
-            try { await VaultIDBStorage.putRecord(storeName, updatedRecord); } catch (e) {}
-            if (cacheName && this.state[cacheName]) {
-              const val = isDoc ? (dec.data !== undefined ? dec.data : dec) : dec;
-              this.state[cacheName].set(id, val);
-            }
-            if (hasRemote && typeof saveRemoteFn === 'function') {
-              try { await saveRemoteFn(this.state.userId, id, updatedRecord); } catch (e) {}
-            }
-          }
-        } catch (err) {
-          console.warn(`Failed to re-encrypt ${label} ${id} during passphrase rotation`, err);
-        }
-      }
-    } catch (rotErr) {
-      console.warn(`Failed to rotate ${label} encryption`, rotErr);
-    }
-  },
-
+  /**
+   * Changes the passphrase by replacing the key data, in a single write. The data keeps its key, so it
+   * stays readable whether or not that write arrives.
+   */
   async rotatePassphrase(oldPass, newPass) {
     if (!this.state.isUnlocked || !this.state.masterKey) {
       throw new Error('Vault must be unlocked to rotate passphrase');
     }
+    const { userId } = this.state;
+    const isInCloud = this._isCloudVault();
+    let vaultMeta = this.state.vaultMeta;
+    if (isInCloud) {
+      if (!this._isOnline()) throw this._vaultError('vault-unreadable', 'sync.vaultCheckFailed');
+      if (this.hasPendingCloudWrites()) await this.flushQueue();
+      if (this.state.isUnlocked && this.hasPendingCloudWrites()) throw this._vaultError('vault-unsent', 'sync.passphraseChangeUnsent');
+      const cloudMeta = await this._readCloudVaultMeta(userId);
+      if (!this.state.isUnlocked || this._lockIfPassphraseChanged(cloudMeta)) {
+        throw this._vaultError('passphrase-changed', 'sync.passphraseChangedElsewhere');
+      }
+      vaultMeta = cloudMeta || vaultMeta;
+    }
+    if (!(await CryptoEngine.verifyPassphrase(oldPass, vaultMeta)).valid) {
+      throw this._vaultError('wrong-passphrase', 'sync.incorrectPassphrase');
+    }
 
-    const encryptedList = Array.from(this.state.localCache.values());
-    const { newVaultMeta, newKey, reEncryptedNotes } = await CryptoEngine.rotateVaultPassphrase(
-      oldPass,
-      newPass,
-      this.state.vaultMeta,
-      encryptedList
-    );
-
-    newVaultMeta.schemaVersion = this.SCHEMA_VERSION;
+    const newVaultMeta = await CryptoEngine.changePassphrase(oldPass, newPass, vaultMeta);
     newVaultMeta.appVersion = this.getCurrentVersion();
-
-    const oldVaultMeta = this.state.vaultMeta;
-    this.state.vaultMeta = newVaultMeta;
-    this.state.masterKey = newKey;
+    this._saltBeingSaved = newVaultMeta.salt;
+    try {
+      if (isInCloud) await this._replaceCloudVaultMeta(userId, newVaultMeta);
+      this.state.vaultMeta = newVaultMeta;
+    } finally {
+      this._saltBeingSaved = null;
+    }
     this.setActivePassphrase(newPass);
+    await this._keepVaultMeta(newVaultMeta);
+    SyncBroadcastBus.broadcast('PASSPHRASE_CHANGED', { vaultMeta: newVaultMeta });
     try {
       if (await this.hasSavedPassphrase()) {
         const saved = await this.savePassphraseLocally(newPass);
@@ -2544,71 +2582,51 @@ const FirebaseSyncService = {
       console.warn('Failed to refresh saved passphrase after rotation', e);
       await this.clearSavedPassphrase();
     }
-
-    try {
-      await VaultIDBStorage.saveMeta('vault_meta', newVaultMeta);
-    } catch (e) {
-      console.warn('Failed to save rotated vaultMeta to IndexedDB', e);
-    }
-    if (typeof settings !== 'undefined' && settings) {
-      settings.vaultMeta = newVaultMeta;
-      if (typeof saveFolderSettingsDebounced === 'function') saveFolderSettingsDebounced();
-    }
-
-    const bridge = this._getBridge();
-
-    // Re-encrypt notes
-    for (const note of reEncryptedNotes) {
-      this.state.localCache.set(note.id, note);
-      this.state.pendingQueue.set(note.id, note);
-      try {
-        await VaultIDBStorage.putNote(note);
-      } catch (e) {
-        console.warn('Failed to update note in IndexedDB', e);
-      }
-    }
-
-    const oldDerivedKey = await CryptoEngine.deriveKey(oldPass, oldVaultMeta.salt, oldVaultMeta.kdfIterations || 100000);
-
-    // Re-encrypt docs store
-    await this._rotateEncryptedStoreRecords({
-      storeName: 'docs',
-      stateMapName: 'encryptedDocs',
-      cacheName: 'docsCache',
-      oldDerivedKey,
-      newKey,
-      saveRemoteFn: bridge && typeof bridge.saveDoc === 'function' ? (uid, id, r) => bridge.saveDoc(uid, id, r) : null,
-      isDoc: true,
-      label: 'doc'
-    });
-
-    // Re-encrypt assets store
-    await this._rotateEncryptedStoreRecords({
-      storeName: 'assets',
-      stateMapName: 'encryptedAssets',
-      cacheName: 'assetsCache',
-      oldDerivedKey,
-      newKey,
-      saveRemoteFn: bridge && typeof bridge.saveAsset === 'function' ? (uid, id, r) => bridge.saveAsset(uid, id, r) : null,
-      isDoc: false,
-      label: 'asset'
-    });
-
-    // Clear old WAL entries to prevent stale pre-rotation keys from being replayed
-    try {
-      await VaultIDBStorage.clearWAL();
-    } catch (e) {}
-
-    this.state.lastSyncTimestamp = Date.now();
-    if (bridge && this.state.userId && this.state.userId !== 'default_user') {
-      try {
-        await bridge.saveVaultMeta(this.state.userId, newVaultMeta);
-      } catch (e) {
-        console.warn('Could not update rotated vaultMeta in Firebase:', e);
-      }
-    }
     this._notifyStatus('Passphrase rotated');
     return newVaultMeta;
+  },
+
+  /** Succeeds only if the cloud has the new key data. An error says whether the old passphrase still applies. */
+  async _replaceCloudVaultMeta(userId, newVaultMeta) {
+    let timer = null;
+    let isTimeout = false;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => { isTimeout = true; reject(new Error('Timeout')); }, this.KEY_DATA_TIMEOUT_MS);
+    });
+    try {
+      await Promise.race([this._saveCloudVaultMeta(userId, newVaultMeta), timeout]);
+    } catch (e) {
+      const cloudMeta = await this._readCloudVaultMeta(userId).catch(() => null);
+      if (cloudMeta?.salt === newVaultMeta.salt) return; // only the answer was lost
+      // After a timeout, Firebase can still send the change later
+      if (cloudMeta && !isTimeout) throw e;
+      throw this._vaultError('passphrase-unconfirmed', 'sync.passphraseChangeUnconfirmed', e);
+    } finally {
+      clearTimeout(timer);
+    }
+  },
+
+  // ── Records that cannot be decrypted ──
+  // They are neither deleted nor empty. If one gets replaced, it stays in the cloud under another id.
+  _unreadableRecords: new Map(), // 'note:id' or 'doc:key' -> the record
+
+  isNoteUnreadable(noteId) {
+    return this._unreadableRecords.has(`note:${this._normalizeId(noteId)}`);
+  },
+
+  async _keepUnreadableRecord(bridge, kind, id) {
+    const record = this._unreadableRecords.get(`${kind}:${id}`);
+    if (!record) return;
+    const { userId } = this.state;
+    const keptId = `${id}-unreadable-${record.updatedAt || record.meta?.updatedAt || 0}`;
+    if (kind === 'doc') {
+      await bridge.saveDoc(userId, keptId, record);
+    } else {
+      // The index of the notes does not have their text
+      const note = (typeof bridge.getNote === 'function' && await bridge.getNote(userId, id)) || record;
+      await bridge.saveNote(userId, keptId, note);
+    }
+    this._unreadableRecords.delete(`${kind}:${id}`);
   },
 
   // ── High Performance CRUD on Local Firestore Cache ──
@@ -2943,8 +2961,12 @@ const FirebaseSyncService = {
           const remoteDoc = await bridge.getNote(this.state.userId, cleanId);
           if (remoteDoc) {
             docRecord = { id: cleanId, ...remoteDoc };
+            this._unreadableRecords.delete(`note:${cleanId}`); // decided again below
           }
-        } catch (e) {}
+        } catch (e) {
+          const entry = this.state.manifestCache.get(cleanId);
+          if (entry) this._unreadableRecords.set(`note:${cleanId}`, entry); // it exists, so it is not empty
+        }
       }
     }
 
@@ -2978,6 +3000,8 @@ const FirebaseSyncService = {
             }
           } catch (be) {
             console.warn(`Failed to decrypt note body ${cleanId}`, be);
+            this._unreadableRecords.set(`note:${cleanId}`, docRecord);
+            return null;
           }
         } else {
           // Lazy fetch remote body if not yet cached
@@ -2994,10 +3018,14 @@ const FirebaseSyncService = {
                   contentHtml = decBody.contentHtml !== undefined ? decBody.contentHtml : (decBody.html || '');
                 }
               }
-            } catch (rbe) {}
+            } catch (rbe) {
+              this._unreadableRecords.set(`note:${cleanId}`, docRecord);
+              return null;
+            }
           }
         }
 
+        this._unreadableRecords.delete(`note:${cleanId}`);
         const fullNote = {
           ...decryptedMeta,
           id: cleanId,
@@ -3010,6 +3038,7 @@ const FirebaseSyncService = {
         this._updateManifestCache(cleanId, fullNote);
         return fullNote;
       } catch (e) {
+        this._unreadableRecords.set(`note:${cleanId}`, docRecord);
         console.warn(`Failed to decrypt note meta ${cleanId}`, e);
         return null;
       }
@@ -3035,6 +3064,7 @@ const FirebaseSyncService = {
           return fullNote;
         }
       } catch (e) {
+        this._unreadableRecords.set(`note:${cleanId}`, docRecord);
         console.warn(`Failed to decrypt legacy note ${cleanId}`, e);
         return null;
       }
@@ -3228,6 +3258,7 @@ const FirebaseSyncService = {
           return val;
         }
       } catch (e) {
+        this._unreadableRecords.set(`doc:${docKey}`, docRecord);
         console.warn(`Failed to decrypt doc ${docKey}`, e);
       }
     }
@@ -3647,20 +3678,19 @@ const FirebaseSyncService = {
 
       // Push flushed records to Firebase Realtime Database (Encrypt on the wire!)
       const bridge = this._getBridge();
-      const isCloudUser = !!(this.state.userId && this.state.userId !== 'default_user');
 
-      if (this.state.engine === 'firebase' && isCloudUser && (!this.state.isUnlocked || !this.state.masterKey)) {
-        // Vault is locked; retain pending queue and wait for unlock before cloud sync
-        return;
-      }
+      // Vault is locked; retain pending queue and wait for unlock before cloud sync
+      if (!this.state.isUnlocked || !this.state.masterKey) return;
 
-      const hasCloudBackend = !!(bridge && isCloudUser && this.state.masterKey);
+      const hasCloudBackend = this._isCloudVault();
       if (hasCloudBackend) {
+        if (await this._checkForChangedPassphrase()) return;
         for (const [id, flushedRecord] of inFlightBatch.entries()) {
           try {
             let noteTimer = null;
             await Promise.race([
               (async () => {
+                await this._keepUnreadableRecord(bridge, 'note', id);
                 if (flushedRecord.deleted || (flushedRecord.meta && flushedRecord.meta.deleted)) {
                   await bridge.deleteNote(this.state.userId, id);
                 } else {
@@ -3766,6 +3796,7 @@ const FirebaseSyncService = {
             let docTimer = null;
             await Promise.race([
               (async () => {
+                await this._keepUnreadableRecord(bridge, 'doc', id);
                 if (flushedRecord.deleted) {
                   if (typeof bridge.deleteDoc === 'function') await bridge.deleteDoc(this.state.userId, id);
                 } else {
@@ -3891,9 +3922,18 @@ const FirebaseSyncService = {
         throw (lastCloudError || new Error('One or more items failed to push to cloud'));
       }
 
-      // Clear flushed WAL entries on complete success
+      // Clear only what was sent: edits made in the meantime are in the WAL too
       try {
-        await VaultIDBStorage.clearWAL();
+        const sent = {
+          note: [inFlightBatch, this.state.pendingQueue],
+          doc: [inFlightDocs, this.state.pendingDocsQueue],
+          asset: [inFlightAssets, this.state.pendingAssetsQueue]
+        };
+        const entries = (await VaultIDBStorage.getPendingWAL()).filter(({ type, targetId }) => {
+          const [inFlight, pending] = sent[/doc|asset/.exec(type)?.[0] || 'note'];
+          return inFlight.has(targetId) && !pending?.has(targetId);
+        });
+        await VaultIDBStorage.clearWAL(entries.map((entry) => entry.id));
       } catch (e) {}
 
       this.state.lastSyncTimestamp = Date.now();

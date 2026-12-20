@@ -25,7 +25,7 @@ export function CloudPasswordRotateModal(): React.ReactElement {
       }}
       description={t(
         'sync.rotatePasswordDesc',
-        'This will re-encrypt all notes in your vault with a new cryptographic key.',
+        'Your vault will then open only with the new passphrase. Your other devices will ask for it and need the current version of Secretary. The data itself is not encrypted again.',
       )}
       descriptionI18n="sync.rotatePasswordDesc"
       descriptionStyle={{ margin: '0.2rem 0 1rem 0', fontSize: '0.88rem', lineHeight: 1.5 }}
@@ -43,10 +43,11 @@ export function CloudPasswordRotateModal(): React.ReactElement {
           <DialogButton
             variant="primary"
             type="submit"
+            id="btn-sync-rotate-submit"
             labelKey="sync.changePasswordBtn"
-            label="Change & Re-encrypt"
+            label="Change Passphrase"
             tooltipKey="sync.changePasswordBtnTooltip"
-            tooltip="Re-encrypt entire vault with your new passphrase"
+            tooltip="Change the passphrase of your vault"
           />
         </>
       }

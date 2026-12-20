@@ -1887,6 +1887,23 @@ function unlockVaultWithDialog(vaultMeta, isWrongPassphrase) {
   });
 }
 
+/** The vault was locked, because another device changed its passphrase. */
+function askForChangedPassphrase() {
+  closeModal('modal-cloud-sync-password-rotate');
+  openModal('modal-cloud-sync-unlock');
+  showUnlockError();
+  updateCloudSyncUI();
+}
+window.askForChangedPassphrase = askForChangedPassphrase;
+
+function showUnlockError() {
+  const errEl = document.getElementById('sync-unlock-error');
+  if (!errEl) return;
+  const { isPassphraseChanged } = window.FirebaseSyncService.state;
+  errEl.textContent = t(isPassphraseChanged ? 'sync.passphraseChangedElsewhere' : 'sync.incorrectPassphrase');
+  errEl.style.display = 'block';
+}
+
 /** Shows a generated passphrase before it is used, so that the user can keep or change it. Null if cancelled. */
 async function askNewVaultPassphrase() {
   let pass = window.FirebaseSyncService.generateDefaultPassphrase();
@@ -2965,10 +2982,7 @@ async function submitCloudSyncUnlock(forceSave = false) {
     await reloadListsFromVault();
     if (typeof showToast === 'function') showToast(typeof t === 'function' ? t('sync.unlockedToast') : 'Vault unlocked');
   } else {
-    if (errEl) {
-      errEl.textContent = typeof t === 'function' ? t('sync.incorrectPassphrase') : 'Incorrect passphrase';
-      errEl.style.display = 'block';
-    }
+    showUnlockError();
   }
 }
 window.submitCloudSyncUnlock = submitCloudSyncUnlock;
@@ -3067,7 +3081,7 @@ function openPassphraseRotateUI() {
     return;
   }
   if (typeof openModal !== 'function') return;
-  // A locked vault cannot be re-encrypted: unlock first instead of failing inside the rotate modal.
+  // The passphrase of a locked vault cannot be changed: unlock first instead of failing inside the rotate modal.
   openModal(svc?.state?.isUnlocked ? 'modal-cloud-sync-password-rotate' : 'modal-cloud-sync-unlock');
 }
 window.openPassphraseRotateUI = openPassphraseRotateUI;
@@ -3117,17 +3131,23 @@ async function submitCloudSyncPasswordRotate() {
     return;
   }
 
+  const submitBtn = document.getElementById('btn-sync-rotate-submit');
+  if (submitBtn?.disabled) return;
+  if (submitBtn) submitBtn.disabled = true;
+  if (errEl) errEl.style.display = 'none';
   try {
     await window.FirebaseSyncService.rotatePassphrase(oldPass, newPass);
     if (errEl) errEl.style.display = 'none';
     if (typeof closeModal === 'function') closeModal('modal-cloud-sync-password-rotate');
     updateCloudSyncUI();
-    if (typeof showToast === 'function') showToast(typeof t === 'function' ? t('sync.passwordRotatedToast') : 'Passphrase changed and vault re-encrypted!');
+    if (typeof showToast === 'function') showToast(typeof t === 'function' ? t('sync.passwordRotatedToast') : 'Passphrase changed');
   } catch (err) {
     if (errEl) {
       errEl.textContent = err.message;
       errEl.style.display = 'block';
     }
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
   }
 }
 window.submitCloudSyncPasswordRotate = submitCloudSyncPasswordRotate;

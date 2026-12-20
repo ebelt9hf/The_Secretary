@@ -97,7 +97,7 @@ Secretary's cloud sync is built from the ground up on the principle of **Zero-Kn
    - **Sensitive AI API keys (`ai.apiKey`), local LLM tokens, vault passphrase tokens, and hardware window coordinates are strictly excluded from cloud synchronization** and remain stored purely on your local machine.
 
 8. **Passphrase Rotation & Re-Encryption**:
-   - Easily rotate your master passphrase at any time with one click. Secretary re-encrypts all local and cloud vault records in the background without data loss.
+   - Easily rotate your master passphrase at any time with one click. Only the key data is replaced, so nothing has to be encrypted again and an interrupted change loses no data.
 
 9. **No Vendor Lock-In**:
    - You can export your entire encrypted cloud vault back to standard `.html` files and JSON manifests on your local disk at any time.
