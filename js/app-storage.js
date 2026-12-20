@@ -655,6 +655,14 @@ const StorageAPI = {
     return ((await idb?.getAllRecords?.('docs')) || []).some((record) => record?.kind === 'locked-edit');
   },
 
+  /** True if this device holds changes that are not in the vault yet, also those of earlier sessions. */
+  async hasUnsentEdits() {
+    const sync = typeof window !== 'undefined' ? window.FirebaseSyncService : null;
+    if (sync?.hasPendingCloudWrites?.() || await this.hasLockedEdits()) return true;
+    const idb = typeof VaultIDBStorage !== 'undefined' ? VaultIDBStorage : null;
+    return ((await idb?.getPendingWAL?.()) || []).length > 0;
+  },
+
   /**
    * Call after unlocking, before the lists are loaded again. Resolves to true if edits were sent.
    */

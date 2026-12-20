@@ -2495,12 +2495,34 @@ async function confirmStandardSignOutUI() {
 }
 window.confirmStandardSignOutUI = confirmStandardSignOutUI;
 
+/**
+ * Call before deleting this device's data: sends what has not reached the vault yet. If something
+ * remains, the user decides. Resolves to false if the data must be kept.
+ */
+async function confirmLosingUnsentChanges() {
+  const sync = window.FirebaseSyncService;
+  try {
+    await StorageAPI.flushPendingSaves();
+    if (sync?.state?.isUnlocked) await StorageAPI.sendLockedEdits();
+    if (sync?.hasPendingCloudWrites?.()) await _withStartupTimeout(sync.flushQueue(), 10000);
+  } catch (e) {
+    console.warn('Sending the remaining changes failed:', e);
+  }
+  if (!(await StorageAPI.hasUnsentEdits?.())) return true;
+  return await showConfirmDialog(t('confirm.unsentChanges'), {
+    confirmLabel: t('confirm.unsentChangesDelete'),
+    cancelLabel: t('editor.cancel'),
+    isDanger: true
+  });
+}
+
 async function confirmLogOffWithLocalWipeUI() {
   try {
     if (typeof closeModal === 'function') {
       closeModal('modal-logoff-confirm');
       closeModal('modal-logoff-local-warning');
     }
+    if (!(await confirmLosingUnsentChanges())) return false;
     try { await signOutAndLockVault(); } catch (e) {}
 
     if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.wipeAllLocalData === 'function') {
@@ -6207,6 +6229,7 @@ async function handleMainWindowCloseRequest() {
   try {
     if (isCloudMode) {
       exitAction = await showCloudExitConfirmDialog();
+      if (exitAction === 'close_and_delete' && !(await confirmLosingUnsentChanges())) exitAction = 'cancel';
     } else {
       const confirmMessage = (typeof t === 'function' ? t('confirm.closeApp') : null) || 'Are you sure you want to close Secretary? All open windows will be closed.';
       const confirmLabel = (typeof t === 'function' ? t('confirm.closeAppConfirm') : null) || 'Close Secretary';

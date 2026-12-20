@@ -267,6 +267,69 @@ describe('A vault that is unlocked after the lists were loaded', () => {
   });
 });
 
+describe.each([
+  ['signing out', () => confirmLogOffWithLocalWipeUI(), () => StorageAPI.wipeAllLocalData],
+  ['closing the app', () => handleMainWindowCloseRequest(), () => executeSaveAndExitWithProgressBar],
+])('Deleting the data of this device when %s', (_name, act, deletion) => {
+  let wipe;
+  let closeAndDelete;
+  beforeEach(() => {
+    wipe = StorageAPI.wipeAllLocalData;
+    closeAndDelete = executeSaveAndExitWithProgressBar;
+    StorageAPI.wipeAllLocalData = vi.fn();
+    window.executeSaveAndExitWithProgressBar = globalThis.executeSaveAndExitWithProgressBar = vi.fn();
+    window.showCloudExitConfirmDialog = globalThis.showCloudExitConfirmDialog = async () => 'close_and_delete';
+    document.body.insertAdjacentHTML('beforeend', '<div id="topbar-main-row"></div>');
+    document.body.className = ''; // a main window
+    window._isFocusedMode = globalThis._isFocusedMode = false;
+    vault.signOut = vi.fn(async () => {});
+    window.showConfirmDialog = globalThis.showConfirmDialog = vi.fn(async () => false);
+  });
+  afterEach(() => {
+    StorageAPI.wipeAllLocalData = wipe;
+    window.executeSaveAndExitWithProgressBar = globalThis.executeSaveAndExitWithProgressBar = closeAndDelete;
+  });
+  const edit = async () => {
+    plannerEvents = [...plannerEvents, event('event-mine')];
+    await savePlanner();
+  };
+
+  it('keeps everything if the user cancels because of edits made while the vault was locked', async () => {
+    await edit();
+    expect(await act()).toBe(false);
+    expect(showConfirmDialog).toHaveBeenCalledWith(expect.stringContaining('not in the cloud yet'), expect.anything());
+    expect(deletion()).not.toHaveBeenCalled();
+    expect(vault.signOut).not.toHaveBeenCalled();
+    await unlock();
+    expect(inVault('planner', 'events')).toEqual(['event-1', 'event-2', 'event-mine']);
+  });
+
+  it('goes on if the user accepts the loss', async () => {
+    await edit();
+    showConfirmDialog.mockResolvedValue(true);
+    expect(await act()).toBe(true);
+    expect(deletion()).toHaveBeenCalled();
+  });
+
+  it('sends the edits without asking if the vault is unlocked', async () => {
+    await edit();
+    await vault.unlockVault('right');
+    expect(await act()).toBe(true);
+    expect(showConfirmDialog).not.toHaveBeenCalled();
+    expect(inVault('planner', 'events')).toEqual(['event-1', 'event-2', 'event-mine']);
+    expect(deletion()).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['writes that cannot be sent', () => { vault.hasPendingCloudWrites = () => true; vault.flushQueue = async () => {}; }],
+    ['writes left from an earlier session', () => VaultIDBStorage.appendWAL({ id: 'wal-1', type: 'doc', timestamp: 1 })],
+  ])('asks about %s', async (_what, prepare) => {
+    await prepare();
+    expect(await act()).toBe(false);
+    expect(deletion()).not.toHaveBeenCalled();
+  });
+});
+
 describe('The sync service after unlocking', () => {
   let sendDocs;
   let vaultMeta;
