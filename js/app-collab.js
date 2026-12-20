@@ -5941,6 +5941,8 @@ async function openMeetingPrepBriefingModal(meetingEvent, topicName) {
   if (!bridge) return;
 
   let rawBriefing = null;
+  // The planner can be loaded again while the briefing is written, which replaces its events.
+  const getLiveEvent = () => plannerEvents.find(e => e && e.id === meetingEvent.id) || meetingEvent;
   const persistPlanner = async () => {
     if (typeof savePlanner === 'function') await savePlanner();
     else if (typeof StorageAPI !== 'undefined' && StorageAPI.writePlanner) await StorageAPI.writePlanner({ events: plannerEvents });
@@ -5968,7 +5970,8 @@ ${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
     const b = rawBriefing;
     if (!b) return;
     const agendaDesc = `Objectif : ${b.objective}\n\nOrdre du jour :\n${(b.talkingPoints || []).map((p, i) => `${i + 1}. ${p}`).join('\n')}`;
-    meetingEvent.description = (meetingEvent.description ? meetingEvent.description + '\n\n' : '') + agendaDesc;
+    const liveEvent = getLiveEvent();
+    liveEvent.description = (liveEvent.description ? liveEvent.description + '\n\n' : '') + agendaDesc;
     await persistPlanner();
     toast(t('workstream.agendaInjectedToast') || 'Description du Planner mise à jour !');
     bridge.closeMeetingPrepBriefingModal();
@@ -6011,28 +6014,22 @@ ${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
       id: noteId,
       path: notePath,
       title: `Prep : ${meetingEvent.title || 'Réunion'}`,
-      date: meetingEvent.date || new Date().toISOString().slice(0, 10),
+      date: meetingEvent.date || formatLocalDateValue(new Date()),
       group_tags: [],
       major_topic_tags: [topicName],
       topic_tags: ['Prep', 'Réunion'],
       summary: `<p>Préparation de réunion : ${escH(b.objective)}</p>`,
-      mainHTML: prepNoteHtml,
-      modified: new Date().toISOString()
+      mainHTML: prepNoteHtml
     };
 
     try {
-      if (typeof StorageAPI !== 'undefined' && StorageAPI.writeNoteContent) {
-        await StorageAPI.writeNoteContent(notePath, prepNoteHtml);
-      }
-      if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
-        manifest = [noteEntry, ...manifest];
-        if (typeof StorageAPI !== 'undefined' && StorageAPI.writeManifest) {
-          await StorageAPI.writeManifest(manifest);
-        }
-      }
+      await StorageAPI.writeNoteContent(notePath, buildNewNoteHTML(noteEntry));
+      upsertManifest(noteEntry);
+      await saveManifest({ force: true });
 
-      meetingEvent.noteId = noteId;
-      meetingEvent.linkedNoteIds = [noteId];
+      const liveEvent = getLiveEvent();
+      liveEvent.linkedNoteIds = normalizePlannerLinkedNoteIds([noteId, ...getPlannerEventLinkedNoteIds(liveEvent)], noteId);
+      liveEvent.noteId = noteId;
       await persistPlanner();
 
       toast(t('workstream.agendaInjectedToast') || 'Note de préparation créée et liée à la réunion !');
