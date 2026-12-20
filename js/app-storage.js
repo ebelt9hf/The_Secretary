@@ -44,6 +44,13 @@ function mergeEdits(base, mine, current) {
   return base === undefined ? current : mine;
 }
 
+/** False for a list, or data made of lists, without any entry. */
+function hasEntries(data) {
+  if (!data) return false;
+  const lists = Array.isArray(data) ? [data] : Object.values(data).filter(Array.isArray);
+  return lists.length === 0 || lists.some((list) => list.length > 0);
+}
+
 const StorageAPI = {
   _storageEngine: 'filesystem',
 
@@ -341,25 +348,126 @@ const StorageAPI = {
   },
 
   // ── Generic JSON Storage Helpers ──
-  async _readJSON(filePath, fallback = null) {
+  /** Returns { data }, { missing }, { raw } for content that is not valid JSON, or { error }. */
+  async _tryReadJSON(filePath) {
+    let raw;
     try {
-      const raw = await readFile(filePath);
-      if (typeof raw !== 'string' || !raw.trim()) return fallback;
-      if (raw.length > 10 * 1024 * 1024) {
-        console.warn(`StorageAPI._readJSON(${filePath}) exceeded 10MB safety limit, returning fallback`);
-        return fallback;
-      }
-      return JSON.parse(raw);
+      raw = await readFile(filePath);
+    } catch (error) {
+      return error?.name === 'FileUnreadableError' ? { error } : { missing: true };
+    }
+    if (typeof raw !== 'string') return { missing: true };
+    try {
+      return { data: JSON.parse(raw) };
     } catch (e) {
-      if (e && e.name !== 'NotFoundError' && !e.message?.includes('No root folder handle loaded')) {
-        console.warn(`StorageAPI._readJSON(${filePath}) failed, returning fallback`, e);
-      }
-      return fallback;
+      return { raw };
     }
   },
 
+  async _readJSON(filePath, fallback = null) {
+    const workspace = this.startLoad();
+    const result = await this._tryReadJSON(filePath);
+    if (this.isLoadOutdated(workspace)) return 'data' in result ? result.data : fallback;
+    if ('data' in result || result.missing) {
+      this._unreadableFiles.delete(filePath);
+      return 'data' in result ? result.data : fallback;
+    }
+    if (result.error || result.raw.trim()) {
+      console.warn(`StorageAPI._readJSON(${filePath}) failed, returning fallback`, result.error || 'Invalid JSON');
+    }
+    if (this._isDataFile(filePath) && !this._unreadableFiles.has(filePath)) this._unreadableFiles.set(filePath, {});
+    return fallback;
+  },
+
   async _writeJSON(filePath, payload) {
-    await writeFile(filePath, JSON.stringify(payload, null, 2));
+    await this._writeDataFile(filePath, payload);
+  },
+
+  // ── Data files that exist but cannot be read ──
+  // path -> { base }: what the app uses instead of the file, as JSON. Without `base` it has nothing.
+  _unreadableFiles: new Map(),
+  _announcedUnreadableFiles: new Set(),
+  _unreadableNoticeTimer: null,
+
+  // The names the user knows them by.
+  _dataFiles: {
+    'planner.json': 'topbar.planner',
+    'todos/manifest.json': 'topbar.todos',
+    'notes/manifest.json': 'topbar.notes',
+    'notes/metadata-buffer.json': 'topbar.notes',
+    'notes/metadata-shards/index.json': 'topbar.notes',
+    'colleagues.json': 'topbar.team',
+    'secretary-settings.json': 'topbar.prefsTitle'
+  },
+
+  _isDataFile(filePath) {
+    return filePath in this._dataFiles || filePath.startsWith('notes/metadata-shards/');
+  },
+
+  /** True when the file exists, but neither it nor a copy could be read. */
+  isDataLost(filePath) {
+    const unreadable = this._unreadableFiles.get(filePath);
+    return Boolean(unreadable) && unreadable.base === undefined;
+  },
+
+  /** Call after looking for a copy of an unreadable file. Remembers what is used instead and tells the user once. */
+  _useInsteadOfUnreadable(filePath, data) {
+    const unreadable = this._unreadableFiles.get(filePath);
+    if (!unreadable) return;
+    // Keep the first one: later copies contain edits that are not in the file yet.
+    if (unreadable.base === undefined && hasEntries(data)) unreadable.base = JSON.stringify(data);
+    if (this._announcedUnreadableFiles.has(filePath)) return;
+    this._announcedUnreadableFiles.add(filePath);
+    unreadable.isNew = true;
+    if (this._unreadableNoticeTimer) return;
+    // Often several files are affected, so wait a moment to show one message for all.
+    this._unreadableNoticeTimer = setTimeout(() => this._announceUnreadableFiles(), 1500);
+  },
+
+  _announceUnreadableFiles() {
+    this._unreadableNoticeTimer = null;
+    const files = { 'sync.unreadableUsingCopy': [], 'sync.unreadableNoCopy': [] };
+    for (const [filePath, unreadable] of this._unreadableFiles) {
+      if (!unreadable.isNew) continue;
+      unreadable.isNew = false;
+      files[unreadable.base === undefined ? 'sync.unreadableNoCopy' : 'sync.unreadableUsingCopy']
+        .push(`${t(this._dataFiles[filePath] || 'topbar.notes')} (${filePath})`);
+    }
+    for (const [key, names] of Object.entries(files)) {
+      if (names.length === 0) continue;
+      this._emitEvent('app:toast', { message: t(key, { files: names.join(', ') }), type: 'error', duration: 15000 });
+    }
+  },
+
+  async _keepCopyOfUnreadable(filePath, raw) {
+    if (!raw.trim()) return;
+    const time = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
+    await writeFile(filePath.replace(/\.json$/, `.unreadable-${time}.json`), raw);
+  },
+
+  /** Writes a data file. If it could not be read before, nothing that is in it gets lost. */
+  async _writeDataFile(filePath, payload, content = JSON.stringify(payload, null, 2)) {
+    const unreadable = this._unreadableFiles.get(filePath);
+    if (!unreadable) {
+      await writeFile(filePath, content);
+      return;
+    }
+    const now = await this._tryReadJSON(filePath);
+    if ('data' in now) {
+      // It was only unreadable for a while, for example while a cloud folder was syncing.
+      const base = unreadable.base === undefined ? undefined : JSON.parse(unreadable.base);
+      await writeFile(filePath, JSON.stringify(mergeEdits(base, payload, now.data), null, 2));
+      unreadable.base = JSON.stringify(payload); // until the app has loaded the merged file
+      if (typeof scheduleSyncRefresh === 'function') scheduleSyncRefresh({ manifest: true, todos: true, planner: true });
+      return;
+    }
+    if (!now.missing) {
+      if (unreadable.base === undefined && !hasEntries(payload)) return;
+      if (now.error) throw now.error;
+      await this._keepCopyOfUnreadable(filePath, now.raw);
+    }
+    await writeFile(filePath, content);
+    this._unreadableFiles.delete(filePath);
   },
 
   // ── Notes Manifest ──
@@ -400,6 +508,8 @@ const StorageAPI = {
   /** Call when a workspace is opened or closed. Loads that are still running become outdated. */
   blockListSavesUntilLoaded() {
     this._workspaceNumber += 1;
+    this._unreadableFiles.clear();
+    this._announcedUnreadableFiles.clear();
     this._unloadedLists = new Set(['notes', 'todos', 'planner', 'colleagues']);
   },
 
@@ -499,6 +609,14 @@ const StorageAPI = {
     }
 
     resolvedManifest = resolvedManifest || [];
+    if (!Array.isArray(diskManifest)) {
+      const index = typeof metadataBuffer !== 'undefined' && Array.isArray(metadataBuffer) ? metadataBuffer : [];
+      for (const filePath of this._unreadableFiles.keys()) {
+        if (filePath.startsWith('notes/')) {
+          this._useInsteadOfUnreadable(filePath, resolvedManifest.length > 0 ? resolvedManifest : index);
+        }
+      }
+    }
     this._seedLastManifestMap(resolvedManifest);
     return resolvedManifest;
   },
@@ -564,7 +682,7 @@ const StorageAPI = {
   },
 
   async writeNotesManifestJS(jsContent) {
-    if (this.getStorageEngine() !== 'firebase' && !this.isListSaveBlocked('notes')) {
+    if (this.getStorageEngine() !== 'firebase' && !this.isListSaveBlocked('notes') && !this.isDataLost('notes/manifest.json')) {
       try {
         await writeFile('notes/manifest.js', jsContent);
       } catch (e) {
@@ -576,6 +694,7 @@ const StorageAPI = {
   // ── Generic Document Entity Helpers ──
   async readDocEntity(docKind, docId, localFile, fallback = null) {
     const queueKey = `doc:${docKind}:${docId}`;
+    const workspace = this._workspaceKey();
 
     // 0. Check in-flight sync queue (Staged Source Model)
     const inFlight = this._syncQueue.get(queueKey);
@@ -594,7 +713,7 @@ const StorageAPI = {
     if (idb && typeof idb.getRecord === 'function') {
       try {
         const found = await idb.getRecord('docs', `${docKind}:${docId}`) || await idb.getRecord('docs', docId);
-        const isOtherFolder = this.getStorageEngine() !== 'firebase' && found?.workspace && found.workspace !== this._workspaceKey();
+        const isOtherFolder = this.getStorageEngine() !== 'firebase' && found?.workspace && found.workspace !== workspace;
         if (found && found.data !== undefined && !isOtherFolder) {
           idbResult = found.data;
         }
@@ -607,7 +726,7 @@ const StorageAPI = {
         const doc = await window.FirebaseSyncService.getDoc(docKind, docId);
         if (doc !== null && doc !== undefined) {
           if (idb && typeof idb.putRecord === 'function') {
-            idb.putRecord('docs', { id: `${docKind}:${docId}`, kind: docKind, docId, data: doc, workspace: this._workspaceKey(), updatedAt: Date.now() }).catch(() => {});
+            idb.putRecord('docs', { id: `${docKind}:${docId}`, kind: docKind, docId, data: doc, workspace, updatedAt: Date.now() }).catch(() => {});
           }
           return doc;
         }
@@ -621,7 +740,7 @@ const StorageAPI = {
         const localRes = await this._readJSON(localFile, null);
         if (localRes !== null && localRes !== undefined) {
           if (idb && typeof idb.putRecord === 'function') {
-            idb.putRecord('docs', { id: `${docKind}:${docId}`, kind: docKind, docId, data: localRes, workspace: this._workspaceKey(), updatedAt: Date.now() }).catch(() => {});
+            idb.putRecord('docs', { id: `${docKind}:${docId}`, kind: docKind, docId, data: localRes, workspace, updatedAt: Date.now() }).catch(() => {});
           }
           return localRes;
         }
@@ -634,7 +753,8 @@ const StorageAPI = {
       }
     }
 
-    if (idbResult !== null) {
+    if (idbResult !== null && (hasEntries(idbResult) || !this._unreadableFiles.has(localFile))) {
+      this._useInsteadOfUnreadable(localFile, idbResult);
       return idbResult;
     }
 
@@ -649,8 +769,9 @@ const StorageAPI = {
               const recovered = JSON.parse(snapRaw);
               if (recovered !== null && recovered !== undefined) {
                 if (idb && typeof idb.putRecord === 'function') {
-                  idb.putRecord('docs', { id: `${docKind}:${docId}`, kind: docKind, docId, data: recovered, workspace: this._workspaceKey(), updatedAt: Date.now() }).catch(() => {});
+                  idb.putRecord('docs', { id: `${docKind}:${docId}`, kind: docKind, docId, data: recovered, workspace, updatedAt: Date.now() }).catch(() => {});
                 }
+                this._useInsteadOfUnreadable(localFile, recovered);
                 return recovered;
               }
             } catch (parseErr) {}
@@ -659,7 +780,8 @@ const StorageAPI = {
       } catch (snapErr) {}
     }
 
-    return fallback;
+    this._useInsteadOfUnreadable(localFile, null);
+    return idbResult !== null ? idbResult : fallback;
   },
 
   async writeDocEntity(docKind, docId, localFile, payload) {
@@ -855,9 +977,11 @@ const StorageAPI = {
       if (idb && typeof idb.getRecord === 'function') {
         try {
           const rec = await idb.getRecord('docs', 'settings:config');
-          if (rec && rec.data) local = rec.data;
+          const isOtherFolder = this.getStorageEngine() !== 'firebase' && rec?.workspace && rec.workspace !== this._workspaceKey();
+          if (rec && rec.data && !isOtherFolder) local = rec.data;
         } catch (_e) {}
       }
+      this._useInsteadOfUnreadable(filePath, local);
     }
     local = local || {};
 
@@ -1012,7 +1136,7 @@ const StorageAPI = {
               if (item.action === 'save') {
                 if (item.isDoc) {
                   if (this.getStorageEngine() !== 'firebase') {
-                    await writeFile(item.path, item.content);
+                    await this._writeDataFile(item.path, item.payload, item.content);
                   } else {
                     if (typeof window !== 'undefined' && window.FirebaseSyncService?.state?.isUnlocked) {
                       const cloudPayload = (item.docKind === 'settings' && item.docId === 'config')
@@ -1022,7 +1146,7 @@ const StorageAPI = {
                     }
                     if (item.docKind === 'settings' || item.path === 'planner-proposals.json') {
                       try {
-                        await writeFile(item.path, item.content);
+                        await this._writeDataFile(item.path, item.payload, item.content);
                       } catch (_fsErr) {}
                     }
                   }
@@ -1821,13 +1945,25 @@ const StorageAPI = {
 
   async writeMetadataShard(shardFile, payload) {
     if (this.getStorageEngine() !== 'firebase') {
-      await this._writeJSON(`notes/metadata-shards/${shardFile}`, payload);
+      const filePath = `notes/metadata-shards/${shardFile}`;
+      if (this._unreadableFiles.has('notes/metadata-shards/index.json')) {
+        // Without the index the old shards were not loaded.
+        const old = await this._tryReadJSON(filePath);
+        if ('data' in old) await this._keepCopyOfUnreadable(filePath, JSON.stringify(old.data));
+      }
+      await this._writeJSON(filePath, payload);
     }
   },
 
   async deleteMetadataShard(shardFile) {
     if (this.getStorageEngine() !== 'firebase') {
-      await deleteFile(`notes/metadata-shards/${shardFile}`);
+      const filePath = `notes/metadata-shards/${shardFile}`;
+      if (this._unreadableFiles.has(filePath)) {
+        const old = await this._tryReadJSON(filePath);
+        if (old.error) throw old.error;
+        if (old.raw) await this._keepCopyOfUnreadable(filePath, old.raw);
+      }
+      await deleteFile(filePath);
     }
   },
 

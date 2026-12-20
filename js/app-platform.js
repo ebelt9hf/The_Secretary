@@ -412,12 +412,7 @@
       },
       async readFile(relativePath) {
         if (global.electronAPI?.readFile) {
-          try {
-            return await global.electronAPI.readFile(relativePath);
-          } catch (e) {
-            console.warn('Native readFile failed for:', relativePath, e.message);
-            return null;
-          }
+          return await global.electronAPI.readFile(relativePath);
         }
         return null; // Fall back to Web FS handle
       },

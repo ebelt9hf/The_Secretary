@@ -763,7 +763,7 @@ async function loadColleaguesDb() {
   reindexColleaguesDb();
   StorageAPI.allowListSaves?.('colleagues', load);
   const changed = mergeLegacyCollaboratorsIntoDb();
-  if (!raw || changed) {
+  if ((!raw && !StorageAPI.isDataLost?.('colleagues.json')) || changed) {
     await saveColleaguesDb();
   }
   colleaguesLoadState = 'ready';
@@ -828,6 +828,8 @@ async function migrateCollaboratorReferencesToIds() {
 
 async function ensureColleaguesWorkspaceReady() {
   await loadColleaguesDb();
+  // Without the colleagues, the steps below would remove them from todos and events.
+  if (StorageAPI.isDataLost?.('colleagues.json')) return;
   await dedupeColleaguesWorkspaceData();
 
   const isStorageReady = Boolean((typeof rootHandle !== 'undefined' && rootHandle) || (typeof StorageAPI !== 'undefined' && typeof StorageAPI.getStorageEngine === 'function' && StorageAPI.getStorageEngine() === 'firebase'));

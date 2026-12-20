@@ -351,10 +351,10 @@ ipcMain.handle('fs-read-file', async (event, relPath) => {
     const target = resolveWorkspaceFilePath(relPath);
     return await fs.promises.readFile(target, 'utf8');
   } catch (e) {
-    if (e.code !== 'ENOENT') {
-      console.warn('fs-read-file error for:', relPath, e.message);
-    }
-    return null;
+    if (!e.code || e.code === 'ENOENT' || e.code === 'ENOTDIR') return null;
+    // The file exists. The window must know, or it would treat the data as empty and save over it.
+    console.warn('fs-read-file error for:', relPath, e.message);
+    throw e;
   }
 });
 
@@ -480,7 +480,7 @@ ipcMain.handle('fs-file-exists', async (event, relPath) => {
     await fs.promises.access(target, fs.constants.F_OK);
     return true;
   } catch (e) {
-    return false;
+    return Boolean(e.code) && e.code !== 'ENOENT' && e.code !== 'ENOTDIR';
   }
 });
 

@@ -97,12 +97,26 @@ async function getOrCreateDirHandle(pathStr) {
   return handle;
 }
 
+const UNREADABLE_FILE_ERROR = 'FileUnreadableError';
+
+/** The file exists, but the system cannot read it now, so it must not count as missing. */
+function _unreadableFileError(pathStr, cause) {
+  const err = new Error(`File cannot be read: ${pathStr} (${cause?.message || cause})`, { cause });
+  err.name = UNREADABLE_FILE_ERROR;
+  return err;
+}
+
 /** Read a text file by path relative to root. */
 async function readFile(pathStr) {
   if (!pathStr || !pathStr.trim()) throw new Error('Invalid file path');
   const nativeFS = _getNativeFS();
   if (nativeFS) {
-    const res = await nativeFS.readFile(pathStr);
+    let res;
+    try {
+      res = await nativeFS.readFile(pathStr);
+    } catch (e) {
+      throw e?.name === 'NotFoundError' ? e : _unreadableFileError(pathStr, e);
+    }
     if (res !== null && res !== undefined) return res;
     const err = new Error(`File not found: ${pathStr}`);
     err.name = 'NotFoundError';
@@ -119,6 +133,9 @@ async function readFile(pathStr) {
       return (await fh.getFile()).text();
     }
   } catch (e) {
+    if (['NotReadableError', 'NotAllowedError', 'SecurityError', 'InvalidStateError', 'AbortError'].includes(e?.name)) {
+      throw _unreadableFileError(pathStr, e);
+    }
     // If not found at direct path, try fallback to _migrated_to_cloud_backup/ if file was archived
     if (
       !pathStr.startsWith('_migrated_to_cloud_backup/')
@@ -553,7 +570,7 @@ async function fileExists(pathStr) {
     const res = await nativeFS.fileExists(pathStr);
     if (res !== null && res !== undefined) return res;
   }
-  try { await readFile(pathStr); return true; } catch { return false; }
+  try { await readFile(pathStr); return true; } catch (e) { return e?.name === UNREADABLE_FILE_ERROR; }
 }
 
 /** Generate a unique filename by appending -2, -3 etc if needed. */

@@ -7736,7 +7736,7 @@ async function checkPlannerRefresh() {
         : rawEvents;
       
       const currentEvents = plannerEvents || [];
-      if (currentEvents.length !== newEvents.length || JSON.stringify(currentEvents) !== JSON.stringify(newEvents)) {
+      if (data && (currentEvents.length !== newEvents.length || JSON.stringify(currentEvents) !== JSON.stringify(newEvents))) {
         console.log('Planner file change detected on disk. Reloading...');
         await loadPlanner();
         _debouncedRenderPlanner();
