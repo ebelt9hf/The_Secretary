@@ -47,6 +47,7 @@ export function createFakeCloud() {
     deleteDoc: async (uid, key) => { own(uid, 'deleteDoc').docs[key] = { id: key, deleted: true, updatedAt: Date.now() }; return true; },
     saveAsset: async (uid, id, asset) => { own(uid, 'saveAsset').assets[id] = copy(asset); return true; },
     getAsset: async (uid, id) => copy(own(uid, 'getAsset').assets[id] || null),
+    deleteUserData: async (uid) => { own(uid, 'deleteUserData'); vaults.delete(uid); return true; },
     listenVaultIndex: (uid, onData, onError) => listen(uid, onData, onError, ({ notes }) => Object.fromEntries(
       Object.entries(notes).map(([id, { meta }]) => [id, { id, meta, updatedAt: meta.updatedAt, deleted: !!meta.deleted }])
     )),

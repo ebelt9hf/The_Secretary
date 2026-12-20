@@ -1298,6 +1298,8 @@ const FirebaseSyncService = {
   _hasStartedDownload: false,
   _awaitedDownloads: new Set(), // 'notes' and 'docs' until they have arrived
   _downloadListener: null,
+  _arrivedDownloads: new Set(),
+  _exportedVault: null, // the user whose vault is completely in the folder, until new data arrives
 
   /** True after unlocking until the vault's notes, planner, todos and colleagues have arrived. */
   isAwaitingDownload() {
@@ -1313,10 +1315,12 @@ const FirebaseSyncService = {
   /** Wraps a listener of the vault to notice when the data has arrived for the first time. */
   _noticeDownload(name, listener) {
     return async (data) => {
+      this._exportedVault = null;
       const task = listener(data);
       this._openTasks.add(task);
       try {
         await task;
+        this._arrivedDownloads.add(name);
         if (this._unreadableRecords.size > 0) this._checkForChangedPassphrase().catch(() => {});
       } finally {
         this._openTasks.delete(task);
@@ -2604,6 +2608,7 @@ const FirebaseSyncService = {
     this.state.cloudRetryCount = 0;
     this._hasStartedDownload = false;
     this._awaitedDownloads.clear();
+    this._arrivedDownloads.clear();
     this._unreadableRecords.clear();
     this.state.masterKey = null;
     this.state.isUnlocked = false;
@@ -3435,6 +3440,7 @@ const FirebaseSyncService = {
             results.push({ id: r.docId || docKey.slice(prefix.length), data: val });
           }
         } catch (e) {
+          this._unreadableRecords.set(`doc:${docKey}`, r);
           console.warn(`Failed to decrypt doc ${docKey}`, e);
         }
       }
@@ -3640,6 +3646,16 @@ const FirebaseSyncService = {
       }
     }
     return null;
+  },
+
+  /** For an image that getAsset() does not have: also true when the cloud cannot be asked. */
+  async _isAssetInCloud(id) {
+    try {
+      const record = await this._getBridge().getAsset(this.state.userId, id.split('/').pop());
+      return Boolean(record) && !record.deleted;
+    } catch (e) {
+      return true;
+    }
   },
 
   async deleteAsset(assetId, debounceMs = 5000) {
@@ -4096,17 +4112,29 @@ const FirebaseSyncService = {
     return true;
   },
 
-  async deleteRemoteVault(targetCode = null) {
-    const bridge = this.getBridge();
-    const code = targetCode || this.getSyncCode();
-    if (bridge && code && typeof bridge.deleteUserVault === 'function') {
-      try {
-        await bridge.deleteUserVault(code);
-      } catch (err) {
-        console.warn('FirebaseSyncService.deleteRemoteVault bridge error:', err);
-      }
-    }
+  /** Deletes the signed-in user's vault from the cloud. Throws if it is not completely in the folder or not deleted. */
+  async deleteRemoteVault() {
+    const { userId } = this.state;
+    if (!this._exportedVault || this._exportedVault !== userId) throw new Error(t('sync.revertIncomplete'));
+    if (!this._isOnline()) throw new Error(t('sync.networkTimeout'));
+    // An upload after the deletion would bring parts of the vault back
+    clearTimeout(this.state.syncTimer);
+    for (const queue of ['pendingQueue', 'pendingDocsQueue', 'pendingAssetsQueue']) this.state[queue]?.clear();
     this.lockVault();
+    await this._waitForOpenTasks();
+
+    let timer = null;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(t('sync.networkTimeout'))), 15000);
+    });
+    try {
+      const isDeleted = await Promise.race([this._getBridge()?.deleteUserData(userId), timeout]);
+      if (!isDeleted) throw new Error(t('sync.networkTimeout'));
+    } finally {
+      clearTimeout(timer);
+    }
+    this._exportedVault = null;
+    this.state.vaultMeta = null;
     try {
       await VaultIDBStorage.clearStore('notes');
       await VaultIDBStorage.clearStore('docs');
@@ -4567,6 +4595,8 @@ const FirebaseSyncService = {
     const topicDocs = await this.getAllDocs('topic_memories');
     const topicMemoriesList = (topicDocs || []).filter(d => d.id !== 'index').map(d => ({ key: d.id, data: d.data !== undefined ? d.data : d }));
     const historyDocs = await this.getAllDocs('history');
+    const workstreamChats = await this.getAllDocs('workstream_chat');
+    const llmTraces = await this.getAllDocs('llm_traces');
     const settings = await this.getDoc('settings', 'config');
     if (settings) delete settings.vaultMeta;
 
@@ -4582,23 +4612,31 @@ const FirebaseSyncService = {
     } catch (e) {}
 
     // Images of other devices are downloaded only when a note shows them.
-    for (const note of allNotes) {
-      for (const [, id] of (note.contentHtml || note.html || '').matchAll(/_assets\/([\w.-]+)/g)) {
+    const texts = [...allNotes.map((note) => note.contentHtml || note.html), ...[...trashDocs, ...historyDocs].map((doc) => doc.data?.content)];
+    for (const text of texts) {
+      for (const [, id] of String(text || '').matchAll(/_assets\/([\w.-]+)/g)) {
         if (!assetsMap.has(id)) assetsMap.set(id, { id });
       }
     }
 
+    const exportedIds = new Set(allNotes.map((note) => note.id));
+    let isComplete = ['notes', 'docs'].every((name) => this._arrivedDownloads.has(name))
+      && this._isOnline()
+      && this.getManifest().every((entry) => exportedIds.has(entry.id));
     const decryptedAssets = [];
     for (const [id, ar] of assetsMap.entries()) {
       if (ar && !ar.deleted) {
         const val = await this.getAsset(id);
         if (val) decryptedAssets.push({ id, data: val, mimeType: ar.mimeType });
+        else if (await this._isAssetInCloud(id)) isComplete = false;
       }
     }
+    if (this._unreadableRecords.size > 0) isComplete = false;
 
     if (!keepLocalVault) await this.clearLocalVault();
 
     return {
+      isComplete,
       manifest: manifestEntries,
       notes: allNotes,
       manifestCount: manifestEntries.length,
@@ -4612,6 +4650,9 @@ const FirebaseSyncService = {
       trashManifest,
       trashNotes: trashDocs.filter(d => d.id !== 'manifest').map(d => d.data),
       stashFiles: stashDocs.map(d => d.data),
+      historyDocs,
+      workstreamChats,
+      llmTraces,
       topicMemories: {
         index: topicMemoriesIndex,
         memories: topicMemoriesList

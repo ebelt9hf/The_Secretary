@@ -44922,6 +44922,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Notlar bulut kasasından çıkarılıyor ve şifreleri çözülüyor…",
       "uk": "Вилучення та розшифрування нотаток з хмарного сховища…"
     },
+    "sync.revertIncomplete": {
+      "cs": "Vaše složka se nyní používá, ale nepodařilo se do ní zkopírovat všechna cloudová data. Cloudová data zůstávají beze změny a zatím je nelze smazat.",
+      "de": "Ihr Ordner wird jetzt verwendet, aber nicht alle Cloud-Daten konnten dorthin kopiert werden. Die Cloud-Daten bleiben unverändert und können vorerst nicht gelöscht werden.",
+      "en": "Your folder is in use now, but not all of the cloud data could be copied into it. The cloud data stays as it is and cannot be deleted for now.",
+      "es": "Tu carpeta ya está en uso, pero no se pudieron copiar en ella todos los datos de la nube. Los datos de la nube se mantienen como están y no se pueden eliminar por ahora.",
+      "fr": "Votre dossier est maintenant utilisé, mais toutes les données du cloud n’ont pas pu y être copiées. Les données du cloud restent telles quelles et ne peuvent pas être supprimées pour l’instant.",
+      "hu": "Mostantól a mappája van használatban, de nem sikerült minden felhőadatot átmásolni bele. A felhőadatok változatlanok maradnak, és egyelőre nem törölhetők.",
+      "it": "La tua cartella è ora in uso, ma non è stato possibile copiarvi tutti i dati del cloud. I dati del cloud restano invariati e per ora non possono essere eliminati.",
+      "nl": "Je map wordt nu gebruikt, maar niet alle cloudgegevens konden ernaar worden gekopieerd. De cloudgegevens blijven ongewijzigd en kunnen voorlopig niet worden verwijderd.",
+      "pl": "Twój folder jest teraz używany, ale nie udało się skopiować do niego wszystkich danych z chmury. Dane w chmurze pozostają bez zmian i na razie nie można ich usunąć.",
+      "pt": "A sua pasta está agora em uso, mas não foi possível copiar para ela todos os dados da nuvem. Os dados da nuvem permanecem como estão e, por enquanto, não podem ser eliminados.",
+      "ro": "Dosarul dvs. este acum în uz, dar nu toate datele din cloud au putut fi copiate în el. Datele din cloud rămân neschimbate și deocamdată nu pot fi șterse.",
+      "ru": "Теперь используется ваша папка, но не все облачные данные удалось в неё скопировать. Облачные данные остаются без изменений, и пока их нельзя удалить.",
+      "sv": "Din mapp används nu, men all molndata kunde inte kopieras till den. Molndatan är oförändrad och kan inte raderas just nu.",
+      "tr": "Klasörünüz artık kullanılıyor, ancak bulut verilerinin tamamı klasöre kopyalanamadı. Bulut verileri olduğu gibi kalıyor ve şimdilik silinemez.",
+      "uk": "Тепер використовується ваша папка, але не всі хмарні дані вдалося до неї скопіювати. Хмарні дані залишаються без змін, і поки що їх не можна видалити."
+    },
     "sync.revertProgressStarting": {
       "cs": "Příprava dešifrování a exportu poznámek do místní složky…",
       "de": "Notizen entschlüsseln und Export in lokalen Ordner vorbereiten…",

@@ -3230,6 +3230,8 @@ async function revertToFilesystemUI() {
     await window.FirebaseSyncService.waitForDownload?.(15000);
     await StorageAPI.flushPendingSaves();
     await StorageAPI.sendLockedEdits();
+    // The cloud may be kept as a backup. What it does not get is in the folder.
+    if (window.FirebaseSyncService.hasPendingCloudWrites?.()) await _withStartupTimeout(window.FirebaseSyncService.flushQueue(), 10000).catch(() => {});
     if (window.FirebaseSyncService.isAwaitingDownload?.() || await StorageAPI.hasLockedEdits()) throw new Error(t('sync.networkTimeout'));
     const res = await changeWorkspaceStorage(() => window.StorageAPI.revertToFilesystem((prog) => {
       if (progressDialog && prog) {
@@ -3250,7 +3252,8 @@ async function revertToFilesystemUI() {
     updateCloudSyncUI();
 
     // Show verification dialog with the option to delete remote Firebase data
-    showRevertCleanupModalUI(res);
+    if (res?.isComplete) showRevertCleanupModalUI(res);
+    else await showAlertDialog(t('sync.revertIncomplete'));
   } catch (e) {
     if (progressDialog) progressDialog.close();
     if (typeof showToast === 'function') {
@@ -3278,9 +3281,7 @@ async function confirmDeleteCloudDataUI() {
   if (btn) btn.disabled = true;
 
   try {
-    if (window.FirebaseSyncService?.deleteRemoteVault) {
-      await window.FirebaseSyncService.deleteRemoteVault();
-    }
+    await window.FirebaseSyncService.deleteRemoteVault();
     if (typeof closeModal === 'function') closeModal('modal-revert-cleanup');
     updateCloudSyncUI();
     if (typeof showToast === 'function') {

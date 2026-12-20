@@ -1286,7 +1286,7 @@ const StorageMigration = {
     }
 
     const exported = await window.FirebaseSyncService.exportToFilesystem({ keepLocalVault: true });
-    const { manifest = [], notes = [], todosManifest, todosOrder, planner, colleagues, colleaguesMigration, chatHistory, trashManifest, trashNotes, stashFiles, topicMemories, assets = [], settings: exportedSettings } = (exported || {});
+    const { manifest = [], notes = [], todosManifest, todosOrder, planner, colleagues, colleaguesMigration, chatHistory, trashManifest, trashNotes, stashFiles, topicMemories, historyDocs = [], workstreamChats = [], llmTraces = [], assets = [], settings: exportedSettings } = (exported || {});
     const storage = (typeof StorageAPI !== 'undefined' ? StorageAPI : null);
     const writeJSON = async (f, d) => (storage && storage._writeJSON ? storage._writeJSON(f, d) : writeFile(f, JSON.stringify(d, null, 2)));
 
@@ -1372,6 +1372,24 @@ const StorageMigration = {
     // Write chat history
     if (chatHistory) await writeJSON('.secretary/chat-history.json', chatHistory);
 
+    for (const { id, data } of workstreamChats) {
+      if (data) await writeJSON(`raw/topic-memories/${id}_chat.json`, data);
+    }
+    for (const { id, data } of llmTraces) {
+      if (data) await writeJSON(`raw/llm-traces/${id}.json`, data);
+    }
+
+    // Write the note history, next to what the folder already has
+    for (const { id, data } of historyDocs) {
+      if (Array.isArray(data)) {
+        const path = `.history/${id.replace(/_manifest$/, '')}/manifest.json`;
+        const snapshots = mergeEdits(undefined, data, await storage._readJSON(path, []));
+        await writeJSON(path, snapshots.sort((a, b) => b.timestamp - a.timestamp));
+      } else if (data?.id) {
+        await writeFile(`.history/${id.slice(0, -data.id.length - 1)}/${data.id}.html`, data.content);
+      }
+    }
+
     // Write trash
     if (trashManifest) await writeJSON('.trash/manifest.json', trashManifest);
     if (Array.isArray(trashNotes)) {
@@ -1428,11 +1446,14 @@ const StorageMigration = {
     }
 
     // Write images. With the cloud engine, writeFile() would send them to the vault.
+    let isComplete = Boolean(exported?.isComplete) && manifestVerified && writtenNotes === totalNotes;
     for (const asset of assets) {
       const isImage = typeof asset?.data === 'string' && asset.data.startsWith('data:');
       if (isImage) await writeFile(`notes/_assets/${asset.id.split('/').pop()}`, asset.data);
+      else isComplete = false;
     }
     await window.FirebaseSyncService.clearLocalVault?.();
+    window.FirebaseSyncService._exportedVault = isComplete ? window.FirebaseSyncService.state?.userId : null;
 
     if (typeof settings !== 'undefined' && settings) {
       settings.storageEngine = 'filesystem';
@@ -1451,6 +1472,7 @@ const StorageMigration = {
       manifestCount: manifest.length,
       notesCount: notes.length,
       writtenNotes,
+      isComplete,
       verified: true,
       manifestVerified,
       todosCount: Array.isArray(todosManifest) ? todosManifest.length : 0
