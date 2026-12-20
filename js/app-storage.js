@@ -365,9 +365,9 @@ const StorageAPI = {
   },
 
   async _readJSON(filePath, fallback = null) {
-    const workspace = this.startLoad();
+    const load = this.startLoad();
     const result = await this._tryReadJSON(filePath);
-    if (this.isLoadOutdated(workspace)) return 'data' in result ? result.data : fallback;
+    if (this.isWorkspaceLeft(load)) return 'data' in result ? result.data : fallback;
     if ('data' in result || result.missing) {
       this._unreadableFiles.delete(filePath);
       return 'data' in result ? result.data : fallback;
@@ -503,6 +503,7 @@ const StorageAPI = {
   // The lists that are empty in memory only because their workspace has not been loaded yet.
   // Saving them would replace the stored data, so those saves are dropped.
   _unloadedLists: new Set(),
+  _listLoads: new Map(), // list -> the startLoad() result it was loaded with
   _workspaceNumber: 0,
 
   /** Call when a workspace is opened or closed. Loads that are still running become outdated. */
@@ -511,25 +512,185 @@ const StorageAPI = {
     this._unreadableFiles.clear();
     this._announcedUnreadableFiles.clear();
     this._unloadedLists = new Set(['notes', 'todos', 'planner', 'colleagues']);
+    this._listLoads.clear();
+    this._lockedCopies.clear();
   },
 
   /** Call before reading data, and check isLoadOutdated() before using what was read. */
   startLoad() {
-    return { workspace: this._workspaceNumber };
+    return { workspace: this._workspaceNumber, vaultLocked: this._isVaultLocked() };
   },
 
-  /** True when the data belongs to a workspace that is no longer open. */
+  /**
+   * True when the data belongs to a workspace that is no longer open, or is this device's older
+   * copy of a vault that has been unlocked since.
+   */
   isLoadOutdated(load) {
+    return Boolean(load) && (this.isWorkspaceLeft(load) || (load.vaultLocked && !this._isVaultLocked()));
+  },
+
+  isWorkspaceLeft(load) {
     return Boolean(load) && load.workspace !== this._workspaceNumber;
   },
 
-  allowListSaves(list, load = null) {
+  /** Call with the data as it is in memory once a list is loaded. */
+  allowListSaves(list, load = null, data = undefined) {
     if (this.isLoadOutdated(load)) return;
     this._unloadedLists.delete(list);
+    this._listLoads.set(list, load);
+    if (load?.vaultLocked && data !== undefined) this._lockedCopies.set(this._listDocs[list], JSON.stringify(data));
+  },
+
+  /** Between unlocking and loading the vault's data, edits are still to the older copy, so they are kept. */
+  async _keepBlockedSave(list, data) {
+    if (!this.isListUnloaded(list)) await this._keepLockedEdit(...this._listDocs[list].split(':'), data);
+  },
+
+  isListUnloaded(list) {
+    return this._unloadedLists.has(list);
   },
 
   isListSaveBlocked(list) {
-    return this._unloadedLists.has(list);
+    return this._unloadedLists.has(list) || this.isLoadOutdated(this._listLoads.get(list));
+  },
+
+  // ── Edits made while the vault is locked ──
+  // They cannot be sent, and a whole list from this device's copy must never replace the vault's.
+  // So each edited document is kept in IndexedDB together with what it was before. After unlocking,
+  // only the differences are sent.
+  _listDocs: { notes: 'notes:manifest', todos: 'todos:manifest', planner: 'planner:events', colleagues: 'colleagues:database' },
+  _lockedCopies: new Map(), // 'kind:id' -> the document as loaded from this device's copy, as JSON
+  _lockedEditsQueue: Promise.resolve(),
+
+  /** Also true shortly after unlocking, until the vault's current documents have arrived. */
+  _isVaultLocked() {
+    if (this.getStorageEngine() !== 'firebase') return false;
+    const sync = typeof window !== 'undefined' ? window.FirebaseSyncService : null;
+    return !sync?.state?.isUnlocked || Boolean(sync.isAwaitingDocs?.());
+  },
+
+  /** Several vaults can be used on one device. The salt changes with the passphrase, the user does not. */
+  _currentVault() {
+    const state = (typeof window !== 'undefined' && window.FirebaseSyncService?.state) || {};
+    return { salt: state.vaultMeta?.salt || '', userId: state.userId && state.userId !== 'default_user' ? state.userId : '' };
+  },
+
+  _isOfCurrentVault(edit) {
+    const { salt, userId } = this._currentVault();
+    return (!edit.salt && !edit.userId) || (edit.salt && edit.salt === salt) || (edit.userId && edit.userId === userId);
+  },
+
+  _lockedEditId(kind, id) {
+    return `locked-edit:${this._currentVault().salt}:${kind}:${id}`;
+  },
+
+  _inLockedEditsOrder(task) {
+    const run = this._lockedEditsQueue.then(task);
+    this._lockedEditsQueue = run.catch(() => {});
+    return run;
+  },
+
+  async _getLockedEdit(kind, id) {
+    const idb = typeof VaultIDBStorage !== 'undefined' ? VaultIDBStorage : null;
+    return (await idb?.getRecord?.('docs', this._lockedEditId(kind, id))) || null;
+  },
+
+  async _keepLockedEdit(kind, id, data) {
+    const idb = typeof VaultIDBStorage !== 'undefined' ? VaultIDBStorage : null;
+    if (!idb?.putRecord) return;
+    const json = JSON.stringify(data);
+    await this._inLockedEditsOrder(async () => {
+      const kept = await this._getLockedEdit(kind, id);
+      const base = kept ? kept.base : this._lockedCopies.get(`${kind}:${id}`);
+      if (!kept && base === json) return;
+      await idb.putRecord('docs', {
+        id: this._lockedEditId(kind, id), kind: 'locked-edit', ...this._currentVault(),
+        docKind: kind, docId: id, base, data: JSON.parse(json), updatedAt: Date.now()
+      });
+    });
+  },
+
+  /** The todos that the list in memory is based on, if it was loaded before the vault was unlocked. */
+  async readTodosFromBeforeUnlock() {
+    if (this.isListUnloaded('todos')) return null;
+    const kept = await this._getLockedEdit('todos', 'manifest');
+    return kept ? kept.data : JSON.parse(this._lockedCopies.get('todos:manifest') || '[]');
+  },
+
+  /**
+   * Call after unlocking, before the lists are loaded again. Resolves to true if edits were sent.
+   */
+  async sendLockedEdits() {
+    const sync = typeof window !== 'undefined' ? window.FirebaseSyncService : null;
+    const idb = typeof VaultIDBStorage !== 'undefined' ? VaultIDBStorage : null;
+    if (!idb?.getAllRecords || this.getStorageEngine() !== 'firebase' || this._isVaultLocked()) return false;
+    if (this._syncQueue.size > 0) await this._processSyncQueue();
+
+    return await this._inLockedEditsOrder(async () => {
+      const edits = (await idb.getAllRecords('docs') || [])
+        .filter((record) => record?.kind === 'locked-edit' && this._isOfCurrentVault(record));
+      const list = edits.find((edit) => edit.docKind === 'notes');
+      const listById = new Map((list?.data || []).map((entry) => [entry.id, entry]));
+      const noteEdits = edits.filter((edit) => edit.docKind === 'note');
+      const otherEdits = edits.filter((edit) => edit !== list && edit.docKind !== 'note');
+      let hasSent = false;
+      const send = async (edit, action) => {
+        try {
+          if (await action() === false) return; // the vault does not take changes now
+        } catch (e) {
+          console.warn(`StorageAPI: an edit of ${edit.docKind} is sent to the vault later`, e);
+          return;
+        }
+        this._lockedCopies.set(`${edit.docKind}:${edit.docId}`, JSON.stringify(edit.data));
+        await idb.deleteRecord('docs', edit.id);
+        hasSent = true;
+      };
+
+      for (const edit of noteEdits) {
+        await send(edit, () => this._sendLockedNote(sync, edit, listById.get(edit.docId)));
+      }
+      if (list) await send(list, () => this._sendLockedNoteDetails(sync, list));
+      for (const edit of otherEdits) {
+        await send(edit, async () => {
+          const stored = await sync.getDoc(edit.docKind, edit.docId);
+          const base = edit.base === undefined ? undefined : JSON.parse(edit.base);
+          const merged = mergeEdits(base, edit.data, stored);
+          if (JSON.stringify(merged) === JSON.stringify(stored)) return true;
+          return await sync.putDoc(edit.docKind, edit.docId, merged);
+        });
+      }
+      return hasSent;
+    });
+  },
+
+  async _sendLockedNote(sync, { docId, data }, listEntry) {
+    if (data.action === 'delete') return await sync.deleteNote(docId);
+    const inVault = (sync.getManifest() || []).find((entry) => entry.id === docId);
+    const details = inVault || (listEntry && this._noteDetails(listEntry)) || {};
+    return await sync.queueSyncNote({
+      ...details, ...data.meta, id: docId, path: data.path, contentHtml: data.content,
+      title: data.meta?.title || listEntry?.title || details.title, updatedAt: Date.now()
+    });
+  },
+
+  _noteDetails(entry) {
+    const { title, workstream, date } = entry;
+    return {
+      title, tags: this._getManifestItemTags(entry), workstream: workstream || '', date: date || '',
+      pinned: !!entry.pinned, archived: !!entry.archived, favorite: !!entry.favorite
+    };
+  },
+
+  async _sendLockedNoteDetails(sync, { base, data }) {
+    const before = new Map((base ? JSON.parse(base) : []).map((entry) => [entry.id, this._noteDetails(entry)]));
+    for (const entry of data) {
+      const old = before.get(entry.id);
+      if (!old) continue; // a new note is sent with its text
+      const changed = Object.entries(this._noteDetails(entry))
+        .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(old[key]));
+      if (changed.length > 0) await sync.updateNoteMetadata(entry.id, Object.fromEntries(changed), 5000);
+    }
+    return true;
   },
 
   async readNotesManifest() {
@@ -554,6 +715,10 @@ const StorageAPI = {
       }));
       this._seedLastManifestMap(mapped);
       return mapped;
+    }
+    if (this._isVaultLocked()) {
+      const kept = await this._getLockedEdit('notes', 'manifest');
+      if (kept) return kept.data;
     }
     const diskManifest = await this._readJSON('notes/manifest.json', null);
     let resolvedManifest = Array.isArray(diskManifest) ? diskManifest : null;
@@ -622,7 +787,8 @@ const StorageAPI = {
   },
 
   async writeNotesManifest(manifest) {
-    if (this.isListSaveBlocked('notes')) return;
+    if (this.isListSaveBlocked('notes')) return await this._keepBlockedSave('notes', manifest);
+    if (this._isVaultLocked()) await this._keepLockedEdit('notes', 'manifest', manifest);
     // 1. Persist Tier-1 manifest snapshot to VaultIDBStorage immediately
     const idb = (typeof VaultIDBStorage !== 'undefined' ? VaultIDBStorage : null) || (typeof window !== 'undefined' ? window.VaultIDBStorage : null);
     if (idb && typeof idb.saveMeta === 'function' && Array.isArray(manifest)) {
@@ -694,11 +860,10 @@ const StorageAPI = {
   // ── Generic Document Entity Helpers ──
   async readDocEntity(docKind, docId, localFile, fallback = null) {
     const queueKey = `doc:${docKind}:${docId}`;
-    const workspace = this._workspaceKey();
 
     // 0. Check in-flight sync queue (Staged Source Model)
     const inFlight = this._syncQueue.get(queueKey);
-    if (inFlight) {
+    if (inFlight && !this._wasQueuedBeforeUnlock(inFlight)) {
       if (inFlight.action === 'save' && inFlight.payload !== undefined) {
         return inFlight.payload;
       }
@@ -706,6 +871,16 @@ const StorageAPI = {
         return fallback;
       }
     }
+    if (this._isVaultLocked()) {
+      const result = (await this._getLockedEdit(docKind, docId))?.data ?? await this._readStoredDoc(docKind, docId, localFile, fallback);
+      if (this._isVaultLocked() && result !== undefined) this._lockedCopies.set(`${docKind}:${docId}`, JSON.stringify(result));
+      return result;
+    }
+    return await this._readStoredDoc(docKind, docId, localFile, fallback);
+  },
+
+  async _readStoredDoc(docKind, docId, localFile, fallback) {
+    const workspace = this._workspaceKey();
 
     // 1. Check IndexedDB Persistent Layer (fast local)
     const idb = (typeof VaultIDBStorage !== 'undefined' ? VaultIDBStorage : null) || (typeof window !== 'undefined' ? window.VaultIDBStorage : null);
@@ -838,10 +1013,11 @@ const StorageAPI = {
   async hasDocEntity(docKind, docId, localFile) {
     const queueKey = `doc:${docKind}:${docId}`;
     const inFlight = this._syncQueue.get(queueKey);
-    if (inFlight) {
+    if (inFlight && !this._wasQueuedBeforeUnlock(inFlight)) {
       if (inFlight.action === 'save') return true;
       if (inFlight.action === 'delete') return false;
     }
+    if (this._isVaultLocked() && await this._getLockedEdit(docKind, docId)) return true;
     if (this.getStorageEngine() === 'firebase' && typeof window !== 'undefined' && window.FirebaseSyncService?.state?.isUnlocked) {
       const doc = await window.FirebaseSyncService.getDoc(docKind, docId);
       return doc !== null && doc !== undefined;
@@ -856,7 +1032,7 @@ const StorageAPI = {
   },
 
   async writeTodosManifest(todosManifest) {
-    if (this.isListSaveBlocked('todos')) return;
+    if (this.isListSaveBlocked('todos')) return await this._keepBlockedSave('todos', todosManifest);
     await this.writeDocEntity('todos', 'manifest', 'todos/manifest.json', todosManifest);
   },
 
@@ -870,7 +1046,7 @@ const StorageAPI = {
   },
 
   async writePlanner(plannerData) {
-    if (this.isListSaveBlocked('planner')) return;
+    if (this.isListSaveBlocked('planner')) return await this._keepBlockedSave('planner', plannerData);
     await this.writeDocEntity('planner', 'events', 'planner.json', plannerData);
   },
 
@@ -917,7 +1093,7 @@ const StorageAPI = {
   },
 
   async writeColleagues(colleaguesDb) {
-    if (this.isListSaveBlocked('colleagues')) return;
+    if (this.isListSaveBlocked('colleagues')) return await this._keepBlockedSave('colleagues', colleaguesDb);
     await this.writeDocEntity('colleagues', 'database', 'colleagues.json', colleaguesDb);
   },
 
@@ -1066,10 +1242,15 @@ const StorageAPI = {
         } catch (e) {}
       }
     }
+    item.vaultLocked = this._isVaultLocked();
     this._syncRevCounter = (this._syncRevCounter || 0) + 1;
     item.revId = this._syncRevCounter;
     item.abortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
     this._syncQueue.set(item.id, item);
+  },
+
+  _wasQueuedBeforeUnlock(item) {
+    return Boolean(item.vaultLocked) && !this._isVaultLocked();
   },
 
   getSyncQueue() {
@@ -1138,13 +1319,16 @@ const StorageAPI = {
                   if (this.getStorageEngine() !== 'firebase') {
                     await this._writeDataFile(item.path, item.payload, item.content);
                   } else {
-                    if (typeof window !== 'undefined' && window.FirebaseSyncService?.state?.isUnlocked) {
+                    const isAlsoInFile = item.docKind === 'settings' || item.path === 'planner-proposals.json';
+                    if (!isAlsoInFile && (item.vaultLocked || this._isVaultLocked())) {
+                      await this._keepLockedEdit(item.docKind, item.docId, item.payload);
+                    } else if (window.FirebaseSyncService?.state?.isUnlocked) {
                       const cloudPayload = (item.docKind === 'settings' && item.docId === 'config')
                         ? this._sanitizeSettingsForCloud(item.payload)
                         : item.payload;
                       await window.FirebaseSyncService.putDoc(item.docKind, item.docId, cloudPayload);
                     }
-                    if (item.docKind === 'settings' || item.path === 'planner-proposals.json') {
+                    if (isAlsoInFile) {
                       try {
                         await this._writeDataFile(item.path, item.payload, item.content);
                       } catch (_fsErr) {}
@@ -1153,7 +1337,9 @@ const StorageAPI = {
                 } else {
                   if (this.getStorageEngine() !== 'firebase') {
                     await writeFile(item.path, item.content, { signal: item.abortController?.signal });
-                  } else if (typeof window !== 'undefined' && window.FirebaseSyncService?.state?.isUnlocked) {
+                  } else if (item.vaultLocked || this._isVaultLocked()) {
+                    await this._keepLockedEdit('note', item.id, { action: 'save', path: item.path, content: item.content, meta: item.meta });
+                  } else {
                     const isDummy = (t, id) => !t || t === id || t === 'Untitled' || t === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(t) || /^note[-_]/.test(t);
                     let resolvedTitle = item.meta?.title;
                     if (isDummy(resolvedTitle, item.id) && item.content && typeof parseNoteHTML === 'function') {
@@ -1190,6 +1376,10 @@ const StorageAPI = {
                       }
                     }
                   }
+                  if (this._isVaultLocked()) {
+                    const kept = await this._getLockedEdit(item.docKind, item.docId);
+                    if (kept) await VaultIDBStorage.deleteRecord('docs', kept.id);
+                  }
                   if (typeof window !== 'undefined' && window.FirebaseSyncService?.state?.isUnlocked) {
                     await window.FirebaseSyncService.deleteDoc(item.docKind, item.docId);
                   }
@@ -1203,7 +1393,9 @@ const StorageAPI = {
                       }
                     }
                   }
-                  if (typeof window !== 'undefined' && window.FirebaseSyncService?.state?.isUnlocked) {
+                  if (this.getStorageEngine() === 'firebase' && (item.vaultLocked || this._isVaultLocked())) {
+                    await this._keepLockedEdit('note', item.id, { action: 'delete' });
+                  } else if (typeof window !== 'undefined' && window.FirebaseSyncService?.state?.isUnlocked) {
                     await window.FirebaseSyncService.deleteNote(item.id);
                   }
                 }

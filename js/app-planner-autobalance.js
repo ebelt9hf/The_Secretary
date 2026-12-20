@@ -1449,7 +1449,7 @@ async function loadPlanner() {
       if (StorageAPI.isLoadOutdated?.(load)) return;
       const result = normalizePlannerEventsStrict(data?.events || []);
       plannerEvents = result.events;
-      StorageAPI.allowListSaves?.('planner', load);
+      StorageAPI.allowListSaves?.('planner', load, { events: plannerEvents });
       if (result.mutated && typeof StorageAPI.writePlanner === 'function') {
         await StorageAPI.writePlanner({ events: plannerEvents });
       }

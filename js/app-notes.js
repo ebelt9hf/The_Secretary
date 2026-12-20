@@ -297,7 +297,8 @@ async function _readTodosManifestFromDisk() {
     if (!isFirebase) {
       await migrateToManifest();
     }
-    return normalizeTodoManifestEntries(todosManifest || []);
+    // What is in memory can be this device's older copy, which must not fill the vault.
+    return StorageAPI.isListSaveBlocked?.('todos') ? [] : normalizeTodoManifestEntries(todosManifest || []);
   }
   try {
     const data = await StorageAPI.readTodosManifest();
@@ -321,6 +322,7 @@ async function ensureTodosManifestFullyLoaded() {
     try {
       const allTodos = await _readTodosManifestFromDisk();
       if (StorageAPI.isLoadOutdated?.(load)) return;
+      StorageAPI.allowListSaves?.('todos', load, allTodos);
       todosManifest = allTodos;
       todosLoadState = 'ready';
 
@@ -354,7 +356,9 @@ async function saveTodosManifest(options = {}) {
 }
 
 async function _doSaveTodosManifest(options = {}) {
-  if (StorageAPI.isListSaveBlocked?.('todos')) return;
+  // Writing keeps edits to a list that was loaded before the vault was unlocked for later.
+  const isFromBeforeUnlock = Boolean(StorageAPI.isListSaveBlocked?.('todos'));
+  if (isFromBeforeUnlock && StorageAPI.isListUnloaded('todos')) return;
   try {
     const deletedTodoIds = new Set((options.deletedIds || []).map(id => String(id)));
     // Advisory: signal intent to write so other windows can yield
@@ -363,7 +367,9 @@ async function _doSaveTodosManifest(options = {}) {
     // to prevent overwriting concurrent changes from another window
     let diskArr = [];
     try {
-      diskArr = normalizeTodoManifestEntries(await StorageAPI.readTodosManifest());
+      diskArr = normalizeTodoManifestEntries(
+        await (isFromBeforeUnlock ? StorageAPI.readTodosFromBeforeUnlock() : StorageAPI.readTodosManifest())
+      );
     } catch (e) { /* file may not exist yet — use in-memory array as-is */ }
 
     const diskById = new Map(diskArr.map(todo => [todo.id, todo]));
@@ -1136,7 +1142,7 @@ async function loadManifest() {
   try {
     await _loadManifestEntries(load);
   } finally {
-    StorageAPI.allowListSaves?.('notes', load);
+    StorageAPI.allowListSaves?.('notes', load, manifest);
   }
 }
 
@@ -2900,6 +2906,7 @@ async function loadTodosManifest(options = {}) {
   try {
     const allTodos = await _readTodosManifestFromDisk();
     if (StorageAPI.isLoadOutdated?.(load)) return;
+    StorageAPI.allowListSaves?.('todos', load, allTodos);
     todosManifest = nonDoneOnly
       ? allTodos.filter(todo => todo.priority !== 'Done')
       : allTodos;

@@ -1187,12 +1187,48 @@ const FirebaseSyncService = {
     this._scheduleRemoteVaultRetry();
   },
 
+  // ── First download of the documents ──
+  _hasListenedToDocs: false,
+  _isAwaitingDocs: false,
+  _docsReceivedListener: null,
+
+  /** True after unlocking until the vault's planner, todos and colleagues have arrived. */
+  isAwaitingDocs() {
+    return this._isAwaitingDocs;
+  },
+
+  _startAwaitingDocs() {
+    if (this._hasListenedToDocs) return;
+    this._hasListenedToDocs = true;
+    this._isAwaitingDocs = typeof navigator === 'undefined' || navigator.onLine !== false;
+  },
+
+  _setDocsReceived() {
+    if (!this._isAwaitingDocs) return;
+    this._isAwaitingDocs = false;
+    if (this._docsReceivedListener) this._docsReceivedListener();
+    else window.scheduleVaultListsReload?.(); // nobody waits any more, but edits may have
+  },
+
+  /** Wait shortly for the documents, so that the lists are not loaded from an older copy. */
+  async _waitForRemoteDocs(timeoutMs = 4000) {
+    if (!this._isAwaitingDocs) return;
+    let timer = null;
+    await new Promise((resolve) => {
+      this._docsReceivedListener = resolve;
+      timer = setTimeout(resolve, timeoutMs);
+    });
+    clearTimeout(timer);
+    this._docsReceivedListener = null;
+  },
+
   _listenRemoteDocs(bridge) {
     if (!bridge || typeof bridge.listenDocs !== 'function') return;
     if (this._remoteDocsUnsubscribe) {
       try { this._remoteDocsUnsubscribe(); } catch (e) {}
       this._remoteDocsUnsubscribe = null;
     }
+    this._startAwaitingDocs();
     this._remoteDocsUnsubscribe = bridge.listenDocs(
       this.state.userId,
       async (remoteDocsMap) => {
@@ -1202,6 +1238,7 @@ const FirebaseSyncService = {
           this._vaultRetryTimer = null;
         }
         await this._processRemoteDocsMap(remoteDocsMap);
+        this._setDocsReceived();
       },
       (err) => {
         this._handleVaultListenerError(err);
@@ -1360,6 +1397,7 @@ const FirebaseSyncService = {
 
   async _processRemoteDocsMap(remoteDocsMap) {
           if (!remoteDocsMap || typeof remoteDocsMap !== 'object') return;
+          let hasNewLists = false;
           const processDocEntry = async (docKey, remoteDoc) => {
             if (!remoteDoc || !remoteDoc.updatedAt) return;
             const localDoc = await VaultIDBStorage.getRecord('docs', docKey);
@@ -1380,6 +1418,7 @@ const FirebaseSyncService = {
                   const val = decrypted.data !== undefined ? decrypted.data : decrypted;
                   if (!this.state.docsCache) this.state.docsCache = new Map();
                   this.state.docsCache.set(docKey, val);
+                  if (['planner__events', 'todos__manifest', 'colleagues__database'].includes(docKey)) hasNewLists = true;
                   const plainDoc = {
                     id: docKey,
                     kind: remoteDoc.kind || (docKey.includes('__') ? docKey.split('__')[0] : 'generic'),
@@ -1410,6 +1449,8 @@ const FirebaseSyncService = {
               }
             }
           }
+          // Whoever unlocks the vault loads the lists. Later changes must reach them before they are saved again.
+          if (hasNewLists && !this._docsReceivedListener) window.scheduleVaultListsReload?.();
   },
 
   // ── Version Compatibility & Autodetection ──
@@ -1847,6 +1888,7 @@ const FirebaseSyncService = {
     // 4. Start real-time cloud listening safely
     try {
       this.listenRemoteVault();
+      await this._waitForRemoteDocs();
     } catch (listenErr) {
       console.warn('[FirebaseSyncService] listenRemoteVault non-blocking error:', listenErr);
     }
@@ -2325,6 +2367,7 @@ const FirebaseSyncService = {
     await this._recoverFromWAL();
 
     this.listenRemoteVault();
+    await this._waitForRemoteDocs();
     setTimeout(() => {
       if (this.state.isUnlocked) {
         this.repairManifestTitles().catch(() => {});
@@ -2356,6 +2399,8 @@ const FirebaseSyncService = {
       this.state.cloudRetryTimer = null;
     }
     this.state.cloudRetryCount = 0;
+    this._hasListenedToDocs = false;
+    this._isAwaitingDocs = false;
     this.state.masterKey = null;
     this.state.isUnlocked = false;
     this.setActivePassphrase(null);

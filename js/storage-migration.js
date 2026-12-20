@@ -495,6 +495,7 @@ const StorageMigration = {
 
       await this._archiveLocalFilesAfterMigration(backupDir, { notes: notesToArchive });
       if (storage?.setStorageEngine) {
+        storage.blockListSavesUntilLoaded?.(); // the lists in memory do not have the vault's entries
         storage.setStorageEngine('firebase');
       }
       if (typeof settings !== 'undefined' && settings) {
@@ -765,6 +766,7 @@ const StorageMigration = {
     });
 
     if (storage?.setStorageEngine) {
+      storage.blockListSavesUntilLoaded?.(); // the lists in memory do not have the vault's entries
       storage.setStorageEngine('firebase');
     }
     if (typeof settings !== 'undefined' && settings) {

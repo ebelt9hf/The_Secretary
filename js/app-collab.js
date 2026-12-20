@@ -714,7 +714,7 @@ async function saveColleaguesDb() {
   if (!colleaguesDb) {
     colleaguesDb = ensureColleaguesDbShape(null);
   }
-  if (StorageAPI.isListSaveBlocked?.('colleagues')) {
+  if (StorageAPI.isListUnloaded?.('colleagues')) {
     // Not loaded yet, and note windows never load it: add what is new to the stored data.
     const load = StorageAPI.startLoad();
     const stored = await StorageAPI.readColleagues();
@@ -761,9 +761,11 @@ async function loadColleaguesDb() {
     colleaguesDb.me.label = meLabel;
   }
   reindexColleaguesDb();
-  StorageAPI.allowListSaves?.('colleagues', load);
+  StorageAPI.allowListSaves?.('colleagues', load, colleaguesDb);
   const changed = mergeLegacyCollaboratorsIntoDb();
-  if ((!raw && !StorageAPI.isDataLost?.('colleagues.json')) || changed) {
+  // A vault without colleagues may just not have sent them yet.
+  const isNewWorkspace = !raw && StorageAPI.getStorageEngine?.() !== 'firebase' && !StorageAPI.isDataLost?.('colleagues.json');
+  if (isNewWorkspace || changed) {
     await saveColleaguesDb();
   }
   colleaguesLoadState = 'ready';

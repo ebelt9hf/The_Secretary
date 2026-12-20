@@ -1659,7 +1659,10 @@ async function changeStorageEngineUI(engine) {
       if (typeof openModal === 'function') openModal('modal-cloud-sync-setup');
       if (typeof setCloudSyncStep === 'function') setCloudSyncStep('intent');
     } else {
+      await window.StorageAPI.flushPendingSaves?.();
+      if (rootHandle) window.StorageAPI.blockListSavesUntilLoaded?.();
       window.StorageAPI.setStorageEngine('firebase');
+      await reloadListsFromVault();
       updateCloudSyncUI();
       if (typeof showToast === 'function') showToast(typeof t === 'function' ? t('sync.switchedToFirebase') : 'Switched to Firebase Engine');
     }
@@ -1786,6 +1789,47 @@ if (typeof window !== 'undefined') {
   };
 }
 
+/**
+ * Loads the open workspace's lists again from the vault, after it was unlocked, linked or changed
+ * on another device. Edits made while it was locked are sent first.
+ */
+async function reloadListsFromVault() {
+  if (typeof rootHandle === 'undefined' || !rootHandle) return;
+  if (StorageAPI.getStorageEngine() !== 'firebase' || !window.FirebaseSyncService?.state?.isUnlocked) return;
+  const load = StorageAPI.startLoad();
+  const loadLists = async () => {
+    await loadManifest();
+    await loadTodosManifest();
+    await loadPlanner();
+    await loadColleaguesDb();
+  };
+  await StorageAPI.flushPendingSaves();
+  await StorageAPI.sendLockedEdits();
+  if (StorageAPI.isLoadOutdated(load)) return;
+  await loadLists();
+  // Edits made in the meantime
+  if (await StorageAPI.sendLockedEdits()) await loadLists();
+  if (StorageAPI.isLoadOutdated(load)) return;
+
+  if (typeof rebuildCollaborativeAggregates === 'function') rebuildCollaborativeAggregates();
+  if (typeof renderBoard === 'function') renderBoard();
+  if (typeof renderFilterChips === 'function') renderFilterChips();
+  if (activeTab === 'planner' && typeof renderPlanner === 'function') renderPlanner();
+  if ((activeTab === 'team' || activeTab === 'decisions') && typeof renderTeamPanel === 'function') renderTeamPanel();
+  if (activeTab === 'retro' && typeof renderRetroPanel === 'function') renderRetroPanel();
+  hydrateMetadataFromManifestIncremental({ chunkSize: 100, maxAgeDays: 28 }).catch((e) => console.warn('Note indexing failed', e));
+}
+
+let _vaultListsReloadTimer = null;
+function scheduleVaultListsReload() {
+  clearTimeout(_vaultListsReloadTimer);
+  _vaultListsReloadTimer = setTimeout(() => {
+    if (_isMountingFolder) scheduleVaultListsReload();
+    else reloadListsFromVault().catch((e) => console.warn('Reloading the lists from the vault failed', e));
+  }, 300);
+}
+window.scheduleVaultListsReload = scheduleVaultListsReload;
+
 let _isSubmittingCloudSync = false;
 
 async function finalizeCloudSyncSessionUI({
@@ -1816,6 +1860,8 @@ async function finalizeCloudSyncSessionUI({
     } catch (mountErr) {
       console.error('[CloudSync] mountFolder error during finalize:', mountErr);
     }
+  } else {
+    await reloadListsFromVault();
   }
 
   if (typeof updateCloudSyncUI === 'function') updateCloudSyncUI();
@@ -1981,6 +2027,7 @@ async function submitCloudSyncSetup() {
               );
 
               try {
+                await window.StorageAPI.flushPendingSaves?.();
                 await window.StorageAPI.reconcileLocalAndCloudVault(pass, resolution.strategy, {}, (prog) => {
                   reconProgressDialog.update(prog.message, prog.percent);
                 });
@@ -2299,6 +2346,8 @@ async function checkPendingEmailLinkAuth() {
         const sc = document.getElementById('screen-connect');
         if (sc && sc.style.display !== 'none' && (typeof rootHandle === 'undefined' || !rootHandle)) {
           if (typeof mountFolder === 'function') await mountFolder({ name: 'Firebase Cloud Vault' });
+        } else {
+          await reloadListsFromVault();
         }
       }
     } catch (err) {
@@ -2814,7 +2863,7 @@ async function submitCloudSyncUnlock(forceSave = false) {
     if (errEl) errEl.style.display = 'none';
     if (typeof closeModal === 'function') closeModal('modal-cloud-sync-unlock');
     updateCloudSyncUI();
-    if (typeof renderBoard === 'function') renderBoard();
+    await reloadListsFromVault();
     if (typeof showToast === 'function') showToast(typeof t === 'function' ? t('sync.unlockedToast') : 'Vault unlocked');
   } else {
     if (errEl) {
@@ -2995,8 +3044,7 @@ async function reconcileMigrationBackupUI() {
         btn.textContent = progress.message;
       }
     });
-    if (typeof loadManifest === 'function') await loadManifest();
-    if (typeof renderBoard === 'function') renderBoard();
+    await reloadListsFromVault();
     updateCloudSyncUI();
     const restored = (res && (res.restoredNotesCount || res.restoredCount)) || 0;
     const merged = (res && (res.mergedNotesCount || res.mergedCount)) || 0;
@@ -4604,7 +4652,7 @@ async function mountFolder(handle) {
     }
     const mount = storage?.startLoad?.();
     const isSuperseded = () => {
-      if (!storage?.isLoadOutdated?.(mount)) return false;
+      if (!storage?.isWorkspaceLeft?.(mount)) return false;
       if (!rootHandle) _isMountingFolder = false; // closed, not replaced by another workspace
       return true;
     };
@@ -4670,6 +4718,7 @@ async function mountFolder(handle) {
         } catch (e) {
           console.warn('Initial auto-unlock failed:', e);
         }
+        try { await storage?.sendLockedEdits?.(); } catch (e) { console.warn('Edits made while the vault was locked are sent later', e); }
       }
     }
     if (isSuperseded()) return;
@@ -4821,7 +4870,7 @@ async function mountFolder(handle) {
 function queueBackgroundHydration(isNewWorkspaceFolder = false) {
   const storage = typeof StorageAPI !== 'undefined' ? StorageAPI : null;
   const load = storage?.startLoad?.();
-  const isOutdated = () => Boolean(storage?.isLoadOutdated?.(load));
+  const isOutdated = () => Boolean(storage?.isWorkspaceLeft?.(load));
   setTimeout(async () => {
     try {
       if (isOutdated()) return;
@@ -4933,7 +4982,7 @@ function queueBackgroundHydration(isNewWorkspaceFolder = false) {
                         if (success) {
                           autoUnlocked = true;
                           if (typeof updateCloudSyncUI === 'function') updateCloudSyncUI();
-                          if (typeof renderBoard === 'function') renderBoard();
+                          await reloadListsFromVault();
                         } else {
                           // Passphrase was incorrect or changed on another device: clear stale saved passphrase
                           await window.FirebaseSyncService.clearSavedPassphrase();
