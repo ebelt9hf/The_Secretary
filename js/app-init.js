@@ -2462,19 +2462,15 @@ async function checkPendingEmailLinkAuth() {
 window.checkPendingEmailLinkAuth = checkPendingEmailLinkAuth;
 
 async function handleLogOffUI() {
-  const isFs = (typeof StorageAPI !== 'undefined' && typeof StorageAPI.getStorageEngine === 'function')
-    ? (StorageAPI.getStorageEngine() === 'filesystem')
-    : true;
-  const hasLocalHandle = Boolean(typeof rootHandle !== 'undefined' && rootHandle);
-  const isDataSavedLocally = isFs || hasLocalHandle;
+  // Not by rootHandle: a vault has one as well
+  const isDataSavedLocally = StorageAPI.getStorageEngine() !== 'firebase';
 
   const confirmModal = document.getElementById('modal-logoff-confirm');
   if (confirmModal && typeof openModal === 'function') {
-    const isCloudMode = !isDataSavedLocally;
     const keepCacheCard = document.getElementById('logoff-keep-cache-card');
     const keepCacheBtn = document.getElementById('btn-logoff-keep-cache');
-    if (keepCacheCard) keepCacheCard.style.display = isCloudMode ? '' : 'none';
-    if (keepCacheBtn) keepCacheBtn.style.display = isCloudMode ? '' : 'none';
+    if (keepCacheCard) keepCacheCard.style.display = isDataSavedLocally ? 'none' : '';
+    if (keepCacheBtn) keepCacheBtn.style.display = isDataSavedLocally ? 'none' : '';
     openModal('modal-logoff-confirm');
     return true;
   }

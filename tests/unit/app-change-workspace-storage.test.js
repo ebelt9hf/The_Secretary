@@ -323,3 +323,37 @@ describe.each(['signin', 'link'])('Connecting an open folder to a vault (%s)', (
     expect(shown()).toEqual(CLOUD_LISTS);
   });
 });
+
+describe('Logging off', () => {
+  const isKeepOffered = async () => {
+    document.body.insertAdjacentHTML('beforeend', `
+      <div id="modal-logoff-confirm" class="modal-overlay"><div id="logoff-keep-cache-card"></div><button id="btn-logoff-keep-cache"></button></div>`);
+    await handleLogOffUI();
+    const isShown = (id) => document.getElementById(id).style.display !== 'none';
+    expect(isShown('logoff-keep-cache-card')).toBe(isShown('btn-logoff-keep-cache'));
+    return isShown('btn-logoff-keep-cache');
+  };
+
+  it.each([
+    ['a vault opened from a folder', folder],
+    ['a vault without a folder', { name: 'Firebase Cloud Vault' }],
+  ])('offers to keep the local copies of %s, and keeps them', async (_name, handle) => {
+    await fillVault();
+    await open(handle, 'firebase');
+    expect(await isKeepOffered()).toBe(true);
+    const before = new Map(files);
+    await confirmStandardSignOutUI();
+    expect(sync.state.isUnlocked).toBe(false);
+    expect([...plannerEvents, ...todosManifest, ...manifest]).toEqual([]);
+    expect([...files]).toEqual(expect.arrayContaining([...before]));
+    expect(await VaultIDBStorage.getRecord('docs', 'planner__events')).toMatchObject({ docId: 'events' });
+  });
+
+  it('does not offer it for a folder or the demo', async () => {
+    await open(folder, 'filesystem');
+    expect(await isKeepOffered()).toBe(false);
+    await startDemoWorkspaceFromLanding();
+    document.getElementById('modal-logoff-confirm').remove();
+    expect(await isKeepOffered()).toBe(false);
+  });
+});
