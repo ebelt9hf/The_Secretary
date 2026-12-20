@@ -1305,8 +1305,8 @@ export function ScheduleMeetingModal({
   };
 
   const shiftDate = (deltaDays: number): void => {
-    const d = new Date(`${dateStr}T00:00:00`);
-    d.setDate(d.getDate() + deltaDays);
+    const d = new Date(`${dateStr}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + deltaDays);
     setDateStr(d.toISOString().slice(0, 10));
   };
 

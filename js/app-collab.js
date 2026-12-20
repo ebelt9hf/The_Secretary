@@ -3150,7 +3150,7 @@ async function promoteProposedDecisionToActive(decId) {
   if (pendingIndex !== -1) {
     const item = pendingDecisionsList[pendingIndex];
     item.status = 'active';
-    item.date = new Date().toISOString().slice(0, 10);
+    item.date = formatLocalDateValue(new Date());
     pendingDecisionsList = pendingDecisionsList.toSpliced(pendingIndex, 1);
     decisionsList = [item, ...decisionsList];
   } else {
@@ -3175,7 +3175,7 @@ function openNewProposedDecisionDialog(defaultMajor = '') {
     noteId: '',
     noteTitle: t('team.proposedDecisionNoteTitle') || 'Décision proposée',
     notePath: '',
-    date: new Date().toISOString().slice(0, 10),
+    date: formatLocalDateValue(new Date()),
     major_topic_tags: [(defaultMajor || (typeof selectedRegistryProject !== 'undefined' && selectedRegistryProject !== REGISTRY_ALL_PROJECTS_KEY ? selectedRegistryProject : 'General')) || 'General'],
     topic_tags: [],
     authority: 'team',
@@ -3219,7 +3219,7 @@ window.confirmExportDecisions = confirmExportDecisions;
 function exportDecisionsAsMarkdown() {
   refreshDecisionListFromMetadataIfAvailable();
   const allDecs = [...pendingDecisionsList, ...decisionsList];
-  let md = `# 📜 ${t('team.decisionsRegistryExportTitle') || 'Decisions Registry'} — ${new Date().toISOString().slice(0, 10)}\n\n`;
+  let md = `# 📜 ${t('team.decisionsRegistryExportTitle') || 'Decisions Registry'} — ${formatLocalDateValue(new Date())}\n\n`;
   
   allDecs.forEach((d, idx) => {
     const statusIcon = d.status === 'proposed' ? `⏳ ${t('team.filterProposed') || 'Proposed'}` : d.status === 'superseded' ? `↩ ${t('team.filterSuperseded') || 'Superseded'}` : `✓ ${t('team.filterActive') || 'Active'}`;
@@ -3237,7 +3237,7 @@ function exportDecisionsAsMarkdown() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `decisions-export-${new Date().toISOString().slice(0, 10)}.md`;
+  a.download = `decisions-export-${formatLocalDateValue(new Date())}.md`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -3251,7 +3251,7 @@ function exportDecisionsAsJSON() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `decisions-export-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `decisions-export-${formatLocalDateValue(new Date())}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -3278,7 +3278,7 @@ function exportDecisionsAsCSV() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `decisions-export-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `decisions-export-${formatLocalDateValue(new Date())}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -5136,11 +5136,11 @@ function _buildGroupedRegisterDecisions(projectDecs) {
 function _buildRegisterNoteWeekGroups(projectNotes, manualAssocList) {
   if (!projectNotes || projectNotes.length === 0) return [];
   const sortedNotes = [...projectNotes].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  const today = typeof getTodayDateString === 'function' ? getTodayDateString() : new Date().toISOString().slice(0, 10);
+  const today = formatLocalDateValue(new Date());
   const currentWeekKey = typeof getNoteWeekKey === 'function' ? getNoteWeekKey(today).key : '';
   const lastWeekDate = new Date();
   lastWeekDate.setDate(lastWeekDate.getDate() - 7);
-  const lastWeekStr = lastWeekDate.toISOString().slice(0, 10);
+  const lastWeekStr = formatLocalDateValue(lastWeekDate);
   const lastWeekKey = typeof getNoteWeekKey === 'function' ? getNoteWeekKey(lastWeekStr).key : '';
 
   const weekGroupsMap = new Map();
@@ -6116,8 +6116,8 @@ async function openScheduleMeetingModal(suggestion, topicName) {
   if (tomorrow.getDay() === 6) tomorrow.setDate(tomorrow.getDate() + 2);
   else if (tomorrow.getDay() === 0) tomorrow.setDate(tomorrow.getDate() + 1);
 
-  const todayStr = today.toISOString().slice(0, 10);
-  const tomorrowStr = tomorrow.toISOString().slice(0, 10);
+  const todayStr = formatLocalDateValue(today);
+  const tomorrowStr = formatLocalDateValue(tomorrow);
 
   const durationMins = parseInt(suggestion?.durationMinutes, 10) || 30;
   let initialStartMins = 600;
@@ -6400,7 +6400,7 @@ window.persistKanbanDecisionStatus = persistKanbanDecisionStatus;
 
 async function createSyncNoteForCollaborator(name) {
   const col = collaboratorsMap[name] || { agenda: [], delegations: [] };
-  const dateStr = new Date().toISOString().slice(0, 10);
+  const dateStr = formatLocalDateValue(new Date());
   const lang = typeof getWorkingLanguage === 'function' ? getWorkingLanguage() : (typeof getNoteLanguage === 'function' ? getNoteLanguage() : 'en');
   
   const strings = {

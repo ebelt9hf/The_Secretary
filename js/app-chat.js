@@ -1193,7 +1193,7 @@ const AIChatController = {
         }
       }
       else if (type === 'create_todo') {
-        const date = new Date().toISOString().slice(0, 10);
+        const date = formatLocalDateValue(new Date());
         const todoId = props.id || props.todoId || ('todo-' + Date.now());
 
         let x = null;
@@ -1351,7 +1351,7 @@ const AIChatController = {
       else if (type === 'create_note') {
         const noteId = generateNoteId();
         const path = getCanonicalNotePath(noteId);
-        const todayStr = new Date().toISOString().slice(0, 10);
+        const todayStr = formatLocalDateValue(new Date());
         const rawContent = props.content || props.noteContent || props.note_content || '';
         const mainHTML = (typeof mdToPreviewHTML === 'function' && rawContent)
           ? mdToPreviewHTML(rawContent)
@@ -1394,7 +1394,7 @@ const AIChatController = {
         if (props.noteTitle || props.noteContent || props.note_title || props.note_content) {
           const newNoteId = generateNoteId();
           const path = getCanonicalNotePath(newNoteId);
-          const todayStr = new Date().toISOString().slice(0, 10);
+          const todayStr = formatLocalDateValue(new Date());
           const rawNoteContent = props.noteContent || props.note_content || '';
           const noteMainHTML = (typeof mdToPreviewHTML === 'function' && rawNoteContent)
             ? mdToPreviewHTML(rawNoteContent)
@@ -1429,7 +1429,7 @@ const AIChatController = {
         const event = {
           id: eventId,
           title: props.title || 'Meeting from Chat',
-          date: props.date || new Date().toISOString().slice(0, 10),
+          date: props.date || formatLocalDateValue(new Date()),
           startTime: startTime,
           endTime: endTime,
           duration: duration,
@@ -1496,7 +1496,7 @@ const AIChatController = {
           if (props.noteTitle || props.noteContent || props.note_title || props.note_content) {
             const newNoteId = generateNoteId();
             const path = getCanonicalNotePath(newNoteId);
-            const todayStr = new Date().toISOString().slice(0, 10);
+            const todayStr = formatLocalDateValue(new Date());
             const rawNoteContent = props.noteContent || props.note_content || '';
             const noteMainHTML = (typeof mdToPreviewHTML === 'function' && rawNoteContent)
               ? mdToPreviewHTML(rawNoteContent)
@@ -2132,7 +2132,7 @@ const AIChatController = {
 
             prefill = {
               title: props.title || 'Meeting from Chat',
-              date: props.date || new Date().toISOString().slice(0, 10),
+              date: props.date || formatLocalDateValue(new Date()),
               startTime: startTime,
               endTime: endTime,
               duration: duration,
@@ -3429,52 +3429,52 @@ Directives importantes:
     const normalized = String(dateStr || '').trim().toLowerCase();
     
     if (normalized === 'today' || normalized === 'aujourd\'hui' || normalized === 'aujourd’hui') {
-      return today.toISOString().slice(0, 10);
+      return formatLocalDateValue(today);
     }
     if (normalized === 'yesterday' || normalized === 'hier') {
       const yesterday = new Date(today);
       yesterday.setDate(today.getDate() - 1);
-      return yesterday.toISOString().slice(0, 10);
+      return formatLocalDateValue(yesterday);
     }
     if (normalized === 'tomorrow' || normalized === 'demain') {
       const tomorrow = new Date(today);
       tomorrow.setDate(today.getDate() + 1);
-      return tomorrow.toISOString().slice(0, 10);
+      return formatLocalDateValue(tomorrow);
     }
     if (normalized.includes('thursday') || normalized.includes('jeudi')) {
       const res = new Date(today);
       while (res.getDay() !== 4) res.setDate(res.getDate() - 1);
-      return res.toISOString().slice(0, 10);
+      return formatLocalDateValue(res);
     }
     if (normalized.includes('wednesday') || normalized.includes('mercredi')) {
       const res = new Date(today);
       while (res.getDay() !== 3) res.setDate(res.getDate() - 1);
-      return res.toISOString().slice(0, 10);
+      return formatLocalDateValue(res);
     }
     if (normalized.includes('tuesday') || normalized.includes('mardi')) {
       const res = new Date(today);
       while (res.getDay() !== 2) res.setDate(res.getDate() - 1);
-      return res.toISOString().slice(0, 10);
+      return formatLocalDateValue(res);
     }
     if (normalized.includes('monday') || normalized.includes('lundi')) {
       const res = new Date(today);
       while (res.getDay() !== 1) res.setDate(res.getDate() - 1);
-      return res.toISOString().slice(0, 10);
+      return formatLocalDateValue(res);
     }
     if (normalized.includes('friday') || normalized.includes('vendredi')) {
       const res = new Date(today);
       while (res.getDay() !== 5) res.setDate(res.getDate() - 1);
-      return res.toISOString().slice(0, 10);
+      return formatLocalDateValue(res);
     }
     if (normalized.includes('saturday') || normalized.includes('samedi')) {
       const res = new Date(today);
       while (res.getDay() !== 6) res.setDate(res.getDate() - 1);
-      return res.toISOString().slice(0, 10);
+      return formatLocalDateValue(res);
     }
     if (normalized.includes('sunday') || normalized.includes('dimanche')) {
       const res = new Date(today);
       while (res.getDay() !== 0) res.setDate(res.getDate() - 1);
-      return res.toISOString().slice(0, 10);
+      return formatLocalDateValue(res);
     }
     
     const matched = normalized.match(/\d{4}-\d{2}-\d{2}/);

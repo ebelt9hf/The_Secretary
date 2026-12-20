@@ -92,6 +92,7 @@ describe('Omnibar Engine & Parameter Indicator (app-omnibar.js)', () => {
     unmountOmnibar = mountOmnibarForTest();
 
     loadScriptsIntoGlobal([
+      'js/app-utils.js',
       'js/app-omnibar.js'
     ]);
   });

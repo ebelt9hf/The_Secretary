@@ -84,7 +84,7 @@ function createNoteFromBacklink(title) {
   if (titleEl) titleEl.value = title;
   
   const dateEl = document.getElementById('nn-date');
-  if (dateEl) dateEl.value = new Date().toISOString().slice(0, 10);
+  if (dateEl) dateEl.value = formatLocalDateValue(new Date());
 }
 
 // ─── Editor Autocomplete Component ──────────────────────────────────────────

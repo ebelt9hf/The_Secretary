@@ -500,7 +500,7 @@ function buildTodosBoardViewState() {
   // Gantt data
   const filteredGantt = getGanttFilteredTasks(todosManifest, ganttTaskScope, eisenhowerWorkstreamFilter);
   const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
+  const todayStr = formatLocalDateValue(now);
   const todayTs = now.getTime();
   const bounds = calculateGanttTimeBounds(filteredGantt, ganttTimeScale, now);
 
@@ -2158,7 +2158,7 @@ async function saveTodoFromOverlay() {
       } else if (_todoModalDelegatedDate) {
         todo.delegatedDate = _todoModalDelegatedDate;
       } else if (isTodoDelegated(todo) && !todo.delegatedDate) {
-        todo.delegatedDate = todo.created || new Date().toISOString().slice(0, 10);
+        todo.delegatedDate = todo.created || formatLocalDateValue(new Date());
       }
       todo.updates = Array.isArray(_todoModalUpdates) ? [..._todoModalUpdates] : [];
 
@@ -2204,7 +2204,7 @@ async function saveTodoFromOverlay() {
         major_topic_tags: selectedWs ? [selectedWs] : [],
         context: contextTxt ? contextTxt.value : '',
         depends_on: Array.from(new Set(_todoModalDependsOn)),
-        created: new Date().toISOString().slice(0, 10),
+        created: formatLocalDateValue(new Date()),
       };
       if (askedByLabel) {
         newTodo.askedBy = askedByLabel;
@@ -2261,7 +2261,7 @@ function renderTodoUpdatesInModal() {
     delegatedDateInp.value = _todoModalDelegatedDate || '';
   }
   if (updateDateInp && !updateDateInp.value) {
-    updateDateInp.value = new Date().toISOString().slice(0, 10);
+    updateDateInp.value = formatLocalDateValue(new Date());
   }
   if (!container) return;
 
@@ -2326,7 +2326,7 @@ function addTodoDatedUpdateFromUI() {
   if (!Array.isArray(_todoModalUpdates)) _todoModalUpdates = [];
   _todoModalUpdates.push({
     id: 'upd-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-    date: uDate || new Date().toISOString().slice(0, 10),
+    date: uDate || formatLocalDateValue(new Date()),
     type: uType,
     text: uText,
     created: new Date().toISOString()
@@ -2615,7 +2615,7 @@ function calculateGanttTimeBounds(todos = [], scale = (typeof ganttTimeScale !==
   }
 
   const now = new Date(baseNow);
-  const todayStr = now.toISOString().slice(0, 10);
+  const todayStr = formatLocalDateValue(now);
   const todayTs = now.getTime();
 
   // Monday of current week
@@ -2717,8 +2717,8 @@ function calculateGanttTimeBounds(todos = [], scale = (typeof ganttTimeScale !==
       dateRangeStr,
       startTs: wStart.getTime(),
       endTs: wEnd.getTime() + 86400000 - 1,
-      startDateStr: wStart.toISOString().slice(0, 10),
-      endDateStr: wEnd.toISOString().slice(0, 10),
+      startDateStr: formatLocalDateValue(wStart),
+      endDateStr: formatLocalDateValue(wEnd),
       isCurrent,
       isCurrentWeek: isCurrent,
       key: `W${weekNum}`
@@ -2798,7 +2798,7 @@ function calculateGanttDurationResize(todo, handle, deltaDays, arg4) {
     handle = handle.replace('handle-', '');
   }
   if (!todo || !handle || deltaDays === undefined || deltaDays === null || deltaDays === 0 || isNaN(deltaDays)) return { updated: false, todo };
-  const dToday = new Date().toISOString().slice(0, 10);
+  const dToday = formatLocalDateValue(new Date());
   const initialStartStr = todo.delegatedDate || todo.created || dToday;
   const initialStartTs = new Date(initialStartStr).getTime();
   if (isNaN(initialStartTs)) return { updated: false, todo };
@@ -2848,7 +2848,7 @@ window.calculateGanttDurationResize = calculateGanttDurationResize;
 
 function buildGanttHoverCardData(todo, now = new Date()) {
   if (!todo) return null;
-  const todayStr = now.toISOString().slice(0, 10);
+  const todayStr = formatLocalDateValue(now);
   const todayTs = now.getTime();
 
   const dCreated = todo.created || '';
@@ -3283,7 +3283,7 @@ function initGanttDragAndResize() {
       const timelineRect = timelineCol.getBoundingClientRect();
 
       const initialMouseX = e.clientX;
-      const dToday = new Date().toISOString().slice(0, 10);
+      const dToday = formatLocalDateValue(new Date());
       const initialStartStr = todo.delegatedDate || todo.created || dToday;
       const initialStartTs = new Date(initialStartStr).getTime();
       const isBounded = Boolean(todo.dueDate);
@@ -3414,7 +3414,7 @@ function renderDelegatedTasksGanttHtml() {
   const filtered = getGanttFilteredTasks(todosManifest, ganttTaskScope, eisenhowerWorkstreamFilter);
 
   const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
+  const todayStr = formatLocalDateValue(now);
   const todayTs = now.getTime();
 
   // Compute KPI counts
@@ -3748,7 +3748,7 @@ window.toggleTodoDoneFromGantt = toggleTodoDoneFromGantt;
 async function setDelegatedReturnDateInline(todoId) {
   const todo = typeof getTodoById === 'function' ? getTodoById(todoId) : (todosManifest || []).find(x => x && x.id === todoId);
   if (!todo) return;
-  const newDate = prompt(t('todo.promptReturnDate') || 'Enter expected return date (YYYY-MM-DD):', new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
+  const newDate = prompt(t('todo.promptReturnDate') || 'Enter expected return date (YYYY-MM-DD):', formatLocalDateValue(new Date(Date.now() + 7 * 86400000)));
   if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate.trim())) {
     todo.dueDate = newDate.trim();
     if (typeof saveTodosManifest === 'function') await saveTodosManifest();
@@ -3782,7 +3782,7 @@ function openQuickUpdatePopover(todoId, event) {
   const todo = getTodoById(todoId);
   if (!todo) return;
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = formatLocalDateValue(new Date());
   if (window.__secretaryTodosOverlaysBridge && typeof window.__secretaryTodosOverlaysBridge.openQuickUpdate === 'function') {
     window.__secretaryTodosOverlaysBridge.openQuickUpdate({
       todoId: todo.id,
@@ -3814,7 +3814,7 @@ async function saveQuickUpdateFromPopover(todoId) {
   if (!Array.isArray(todo.updates)) todo.updates = [];
   todo.updates.push({
     id: 'upd-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-    date: uDate || new Date().toISOString().slice(0, 10),
+    date: uDate || formatLocalDateValue(new Date()),
     type: uType,
     text: uText,
     created: new Date().toISOString()
@@ -5567,8 +5567,8 @@ window.TodoChecklistEngine = TodoChecklistEngine;
 // ═══ Recurring Tasks Engine ═══
 const TodoRecurrenceEngine = {
   calculateNextDueDate(baseDateStr, freq, interval = 1) {
-    const base = baseDateStr ? new Date(baseDateStr) : new Date();
-    if (isNaN(base.getTime())) return new Date().toISOString().slice(0, 10);
+    const base = baseDateStr ? parseLocalDateValue(baseDateStr) : new Date();
+    if (!base) return formatLocalDateValue(new Date());
 
     const next = new Date(base.getTime());
     const intv = Math.max(1, parseInt(interval, 10) || 1);
@@ -5585,7 +5585,7 @@ const TodoRecurrenceEngine = {
       next.setDate(next.getDate() + (7 * intv));
     }
 
-    return next.toISOString().slice(0, 10);
+    return formatLocalDateValue(next);
   },
 
   completeAndSpawnNext(todoId) {

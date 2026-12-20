@@ -2192,7 +2192,7 @@ const DailyReviewController = {
       // 5-day cutoff for default view
       const cutoffDate = new Date();
       cutoffDate.setDate(cutoffDate.getDate() - 5);
-      const cutoffStr = cutoffDate.toISOString().slice(0, 10);
+      const cutoffStr = formatLocalDateValue(cutoffDate);
 
       let allNotes = (typeof manifest !== 'undefined' ? manifest : [])
         .filter(n => n.id && n.title && !n.id.startsWith('retro-') && !n.id.startsWith('summary-') && !(n.major_topic_tags || []).includes("Daily Summary"));
@@ -4957,7 +4957,7 @@ Réponds UNIQUEMENT avec :
   async createTodoFromSuggestion(index) {
     if (!Array.isArray(this.currentSuggestions) || !this.currentSuggestions[index]) return;
     const item = this.currentSuggestions[index];
-    const date = new Date().toISOString().slice(0, 10);
+    const date = formatLocalDateValue(new Date());
     const cleanTitle = (item.title || '').trim();
     const cleanTitleLow = cleanTitle.toLowerCase();
 
@@ -5105,7 +5105,7 @@ Réponds UNIQUEMENT avec :
   async planTimeFromSuggestion(index) {
     if (!Array.isArray(this.currentSuggestions) || !this.currentSuggestions[index]) return;
     const item = this.currentSuggestions[index];
-    const date = new Date().toISOString().slice(0, 10);
+    const date = formatLocalDateValue(new Date());
     const cleanTitle = (item.title || '').trim();
     const cleanTitleLow = cleanTitle.toLowerCase();
 
@@ -5342,7 +5342,7 @@ Réponds UNIQUEMENT avec :
   async createTodoForWorkstream(wsName) {
     if (!wsName) return;
     const todoId = 'todo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-    const date = new Date().toISOString().slice(0, 10);
+    const date = formatLocalDateValue(new Date());
     const title = `${wsName}: Follow-up`;
     const todo = {
       id: todoId,

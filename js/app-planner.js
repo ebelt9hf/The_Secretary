@@ -5399,7 +5399,7 @@ async function createNoteForPlannerTodo(todoId) {
     id: noteId,
     path: notePath,
     title: noteTitle,
-    date: new Date().toISOString().slice(0, 10),
+    date: formatLocalDateValue(new Date()),
     group_tags: ['Todos'], // Default group tags
     major_topic_tags: [],
     topic_tags: [],
@@ -7300,7 +7300,7 @@ async function openNoteForEvent(event) {
           id: noteId,
           path: notePath,
           title: noteTitle,
-          date: event.date || new Date().toISOString().slice(0, 10),
+          date: event.date || formatLocalDateValue(new Date()),
           group_tags: event.group_tags && event.group_tags.length ? [...event.group_tags] : ['Todos'],
           major_topic_tags: event.major_topic_tags ? [...event.major_topic_tags] : [],
           topic_tags: event.topic_tags ? [...event.topic_tags] : [],

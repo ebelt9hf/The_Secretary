@@ -963,7 +963,7 @@ async function _executeAutoSaveNote({ silent = false, isFinal = false, noteToSav
   let dateVal  = isSavingCurrentDOM ? (document.getElementById('edit-date')?.value?.trim()  || activeNote.date  || '') : (activeNote.date || '');
 
   if (!titleVal) titleVal = typeof t === 'function' ? t('common.untitledNote') : 'Untitled Note';
-  if (!dateVal)  dateVal  = new Date().toISOString().slice(0, 10);
+  if (!dateVal)  dateVal  = formatLocalDateValue(new Date());
 
   const changes = {
     title:             titleVal,
@@ -1196,7 +1196,7 @@ async function _doFullNoteSave(changes, targetNote = null) {
     broadcastSync({ type: 'NOTE_SAVED', noteId: noteObj.id, path: noteObj.path, modified: new Date().toISOString() });
   } else {
     if (!changes.title) changes.title = typeof t === 'function' ? t('common.untitledNote') : 'Untitled Note';
-    if (!changes.date)  changes.date  = new Date().toISOString().slice(0, 10);
+    if (!changes.date)  changes.date  = formatLocalDateValue(new Date());
     const note = {
       id:               noteId,
       path,
@@ -1293,7 +1293,7 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
       const opened = window.AppBridge.noteWindow.open(resolvedNoteId, normP || path);
       if (opened !== false) return;
     } else {
-      currentNote = { path: null, originalHTML: null, id: generateNoteId(), title: typeof t === 'function' ? t('common.untitledNote') : 'Untitled Note', date: new Date().toISOString().slice(0,10),
+      currentNote = { path: null, originalHTML: null, id: generateNoteId(), title: typeof t === 'function' ? t('common.untitledNote') : 'Untitled Note', date: formatLocalDateValue(new Date()),
       group_tags: prefillGroup ? [prefillGroup] : [], major_topic_tags: prefillMajor ? [prefillMajor] : [], topic_tags: prefillTopic ? [prefillTopic] : [], extra_tags: [], mainHTML: getDefaultNoteTemplateHTML(), summary: '' };
       const savedOk = await autoSaveNote({ silent: true, isFinal: true });
       if (savedOk && currentNote?.id && currentNote?.path) {
@@ -1356,7 +1356,7 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
           id: meta.id || generateNoteId(),
           path,
           title: meta.title || '',
-          date: meta.date || new Date().toISOString().slice(0, 10),
+          date: meta.date || formatLocalDateValue(new Date()),
           group_tags: meta.group_tags || [],
           major_topic_tags: meta.major_topic_tags || [],
           topic_tags: meta.topic_tags || [],
@@ -1371,7 +1371,7 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
         originalHTML: html,
         ...parsed,
         id: meta.id || parsed.id || generateNoteId(),
-        date: meta.date || parsed.date || new Date().toISOString().slice(0, 10),
+        date: meta.date || parsed.date || formatLocalDateValue(new Date()),
         title: parsed.title || meta.title || '',
         group_tags: (parsed.group_tags && parsed.group_tags.length) ? parsed.group_tags : (meta.group_tags || []),
         major_topic_tags: (parsed.major_topic_tags && parsed.major_topic_tags.length) ? parsed.major_topic_tags : (meta.major_topic_tags || []),
@@ -1391,7 +1391,7 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
       return;
     }
   } else {
-    currentNote = { path: null, originalHTML: null, id: generateNoteId(), title: typeof t === 'function' ? t('common.untitledNote') : 'Untitled Note', date: new Date().toISOString().slice(0,10),
+    currentNote = { path: null, originalHTML: null, id: generateNoteId(), title: typeof t === 'function' ? t('common.untitledNote') : 'Untitled Note', date: formatLocalDateValue(new Date()),
       group_tags: prefillGroup ? [prefillGroup] : [], major_topic_tags: prefillMajor ? [prefillMajor] : [], topic_tags: prefillTopic ? [prefillTopic] : [], extra_tags: [], mainHTML: getDefaultNoteTemplateHTML(), summary: '' };
   }
 
@@ -8724,7 +8724,7 @@ async function wrapSelectionWithTodo(level) {
   const impClass = imp.toLowerCase();
   const quadrant = priorityAttr === 'High' ? 'Q1' : priorityAttr === 'Low' ? 'Q3' : 'Q2';
 
-  const date = new Date().toISOString().slice(0, 10);
+  const date = formatLocalDateValue(new Date());
   const noteWs = (typeof currentNote !== 'undefined' && currentNote)
     ? ((typeof getNoteWorkstreamName === 'function' ? getNoteWorkstreamName(currentNote) : '') || currentNote.workstream || (Array.isArray(currentNote.workstreams) ? currentNote.workstreams[0] : '') || '')
     : '';
@@ -8843,7 +8843,7 @@ async function createTodoFromMarker(todoId) {
     const descAttr = marker.getAttribute('data-todo-desc');
     const context = (descAttr && descAttr.trim()) ? descAttr.trim() : '';
     const markerState = getTodoMarkerState(marker);
-    const date = new Date().toISOString().slice(0, 10);
+    const date = formatLocalDateValue(new Date());
     const noteWs = (typeof currentNote !== 'undefined' && currentNote)
       ? ((typeof getNoteWorkstreamName === 'function' ? getNoteWorkstreamName(currentNote) : '') || currentNote.workstream || (Array.isArray(currentNote.workstreams) ? currentNote.workstreams[0] : '') || '')
       : '';
@@ -8975,10 +8975,10 @@ async function createMissingTodosForCurrentNote() {
       if (!id) continue;
       const title = ((typeof getTodoMarkerTitleText === 'function')
         ? getTodoMarkerTitleText(m).slice(0, 120)
-        : ((typeof cleanTaskTitleText === 'function') ? cleanTaskTitleText(m.textContent || '') : (m.textContent || '').trim().slice(0, 120))) || `Todo ${new Date().toISOString().slice(0, 10)}`;
+        : ((typeof cleanTaskTitleText === 'function') ? cleanTaskTitleText(m.textContent || '') : (m.textContent || '').trim().slice(0, 120))) || `Todo ${formatLocalDateValue(new Date())}`;
       const descAttr = m.getAttribute('data-todo-desc');
       const context = (descAttr && descAttr.trim()) ? descAttr.trim() : ((typeof getTodoMarkerTitleText === 'function') ? getTodoMarkerTitleText(m).slice(0, 400) : (m.textContent || '').trim().slice(0, 400));
-      const date = new Date().toISOString().slice(0, 10);
+      const date = formatLocalDateValue(new Date());
       const markerState = getTodoMarkerState(m);
       
       const existing = getTodoById(id) || newTodos.find(t => t.id === id);
@@ -9203,7 +9203,7 @@ async function createTodoFromMarkerEditMode(todoId) {
   const descAttr = marker.getAttribute('data-todo-desc');
   const context = (descAttr && descAttr.trim()) ? descAttr.trim() : '';
   const markerState = getTodoMarkerState(marker);
-  const date = new Date().toISOString().slice(0, 10);
+  const date = formatLocalDateValue(new Date());
   const noteWs = (typeof currentNote !== 'undefined' && currentNote)
     ? ((typeof getNoteWorkstreamName === 'function' ? getNoteWorkstreamName(currentNote) : '') || currentNote.workstream || (Array.isArray(currentNote.workstreams) ? currentNote.workstreams[0] : '') || '')
     : '';

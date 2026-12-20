@@ -265,6 +265,34 @@ describe('Collab Workstream Modals (Scratchpad, Synthesis, Prep Briefing, Schedu
     });
   });
 
+  it.each(['Europe/Paris', 'America/New_York'])('ScheduleMeetingModal moves by one day in %s', (timezone) => {
+    vi.stubEnv('TZ', timezone);
+    render(<CollabOverlaysHost />);
+    act(() => {
+      window.__secretaryCollabOverlaysBridge?.openScheduleMeetingModal({
+        topicName: 'API V2',
+        todayStr: '2026-12-15',
+        tomorrowStr: '2026-12-16',
+        initialTitle: 'Sync',
+        initialDate: '2026-12-16',
+        initialStartMins: 600,
+        initialDurationMins: 30,
+        initialParticipants: '',
+        initialAgenda: '',
+        getDayEvents: () => [],
+        formatDisplayDate: (d: string) => d,
+        onConfirm: vi.fn(async () => {}),
+      });
+    });
+
+    const date = document.getElementById('sch-date') as HTMLInputElement;
+    fireEvent.click(document.getElementById('btn-date-next') as HTMLButtonElement);
+    expect(date.value).toBe('2026-12-17');
+    fireEvent.click(document.getElementById('btn-date-prev') as HTMLButtonElement);
+    expect(date.value).toBe('2026-12-16');
+    vi.unstubAllEnvs();
+  });
+
   it('PostMeetingSyncModal applies only checked indices and closes on Escape', async () => {
     const onApply = vi.fn(async () => {});
     render(<CollabOverlaysHost />);

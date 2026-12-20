@@ -1910,7 +1910,7 @@ const RefactorModalController = {
                 urgency: urg,
                 priority: imp,
                 status: 'Pending',
-                date: new Date().toISOString().split('T')[0],
+                date: formatLocalDateValue(new Date()),
                 noteId: this.activeNote?.id || ''
               }];
               if (typeof saveTodosManifest === 'function') {

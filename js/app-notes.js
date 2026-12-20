@@ -2978,7 +2978,7 @@ async function migrateToManifest() {
           noteId: noteEntry ? (noteEntry.id || '') : '',
           noteTodoMarkerId: noteTodoIdLine || todoId,
           context,
-          created: new Date().toISOString().slice(0, 10),
+          created: formatLocalDateValue(new Date()),
           modified: new Date().toISOString().slice(0, 10),
         });
       } catch (e) { console.warn('Migration: could not parse', filename, e); }
@@ -3074,7 +3074,7 @@ async function createNewTodo() {
   if (!titleForCreation) { toast(t('common.taskTextRequired'), true); if (textInput) textInput.focus(); return; }
 
   // Creating new todo
-  const date = new Date().toISOString().slice(0, 10);
+  const date = formatLocalDateValue(new Date());
   const todoId = 'todo-' + Date.now();
   const todo = {
     id: todoId,

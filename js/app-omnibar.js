@@ -2386,7 +2386,7 @@ const OmnibarController = {
       text = match[2].trim();
     }
 
-    const date = new Date().toISOString().slice(0, 10);
+    const date = formatLocalDateValue(new Date());
     const todoId = 'todo-' + Date.now();
     const todo = {
       id: todoId,
@@ -2553,7 +2553,7 @@ const OmnibarController = {
       decisionText = content;
     }
 
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = formatLocalDateValue(new Date());
     let todayNote = typeof manifest !== 'undefined' && Array.isArray(manifest)
       ? manifest.find(n => n.date === todayStr && !n.id.startsWith('retro-'))
       : null;
@@ -2666,7 +2666,7 @@ const OmnibarController = {
 
     const noteId = generateNoteId();
     const path = getCanonicalNotePath(noteId);
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = formatLocalDateValue(new Date());
     const newNote = {
       id: noteId,
       path: path,

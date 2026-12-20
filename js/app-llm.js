@@ -5495,7 +5495,7 @@ function applyAiSuggestion(index, note = currentNote) {
         
         card.todoId = todoId; // ensure formatting function uses this ID!
 
-        const date = new Date().toISOString().slice(0, 10);
+        const date = formatLocalDateValue(new Date());
         const noteWs = (note && typeof getNoteWorkstreamName === 'function')
           ? getNoteWorkstreamName(note)
           : (note?.workstream || (Array.isArray(note?.workstreams) ? note.workstreams[0] : '') || '');
@@ -5774,7 +5774,7 @@ async function runBulkAISummaries() {
   // Calculate Date Cutoff
   const cutoffDate = new Date();
   cutoffDate.setDate(cutoffDate.getDate() - (weeks * 7));
-  const cutoffStr = cutoffDate.toISOString().slice(0, 10); // YYYY-MM-DD
+  const cutoffStr = formatLocalDateValue(cutoffDate); // YYYY-MM-DD
 
   // Filter notes from manifest - strictly skip notes that are already summarized
   const candidateNotes = manifest.filter(note => {
@@ -6262,7 +6262,7 @@ window.applyInlineProposal = function (index, note = currentNote) {
       const text = props.title || props.text || props.context || 'Todo';
       const todoId = card.todoId || props.id || 'todo-' + Math.random().toString(36).slice(2, 9);
 
-      const date = new Date().toISOString().slice(0, 10);
+      const date = formatLocalDateValue(new Date());
       const noteWs = (note && typeof getNoteWorkstreamName === 'function')
         ? getNoteWorkstreamName(note)
         : (note?.workstream || (Array.isArray(note?.workstreams) ? note.workstreams[0] : '') || '');
@@ -7443,7 +7443,7 @@ window.acceptInlineProposal = function(target, note = currentNote) {
         const todoId = String(card.todoId || '').trim() || `ntodo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
         card.todoId = todoId;
 
-        const date = new Date().toISOString().slice(0, 10);
+        const date = formatLocalDateValue(new Date());
         const noteWs = (note && typeof getNoteWorkstreamName === 'function')
           ? getNoteWorkstreamName(note)
           : (note?.workstream || (Array.isArray(note?.workstreams) ? note.workstreams[0] : '') || '');
