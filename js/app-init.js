@@ -5350,7 +5350,7 @@ document.addEventListener('keydown', e => {
     const dialogOverlays = Array.from(document.querySelectorAll('.dialog-overlay'));
     if (dialogOverlays.length > 0) {
       const topDialog = dialogOverlays[dialogOverlays.length - 1];
-      topDialog.remove();
+      if (!topDialog.dataset.reactDialog) topDialog.remove(); // React closes its own
       return;
     }
     const nestedOverlay = document.getElementById('nested-note-overlay');

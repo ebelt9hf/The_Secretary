@@ -218,6 +218,14 @@ describe.each([
   });
 });
 
+describe('Closing a dialog with Escape', () => {
+  it('leaves dialogs of React to React, which crashes if its nodes are removed', () => {
+    document.body.insertAdjacentHTML('beforeend', '<div class="dialog-overlay" data-react-dialog="true"></div>');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(document.querySelector('.dialog-overlay')).not.toBeNull();
+  });
+});
+
 describe('Overwriting the cloud with the folder', () => {
   it('keeps the key and removes what the folder does not have', async () => {
     await sync.setupVault(PASS);
