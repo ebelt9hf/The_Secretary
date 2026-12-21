@@ -180,6 +180,8 @@ async function reloadListsFromVault() {
   await StorageAPI.flushPendingSaves();
   await StorageAPI.sendLockedEdits();
   if (StorageAPI.isLoadOutdated(load)) return;
+  await loadSettingsFromFolder(); // those in memory were read while the vault was locked
+  if (StorageAPI.isLoadOutdated(load)) return;
   await loadLists();
   // Edits made in the meantime
   if (await StorageAPI.sendLockedEdits()) await loadLists();

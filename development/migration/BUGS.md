@@ -7,7 +7,6 @@ Shared list for everyone working on the React migration.
 - Remove a line when its bug is fixed elsewhere too.
 
 ## Cloud vault (`js/app-firebase-sync.js`, `js/app-storage.js`, `js/app-init.js`)
-- Settings are not read again after unlocking; the cloud copy can hold another computer's folder path. (read)
 - The same note text edited while locked and on another device: the last write wins. (read)
 - Older app versions can still damage a vault by changing the passphrase. Raise `app_info.minVersion` on the server with the release. (not code)
 

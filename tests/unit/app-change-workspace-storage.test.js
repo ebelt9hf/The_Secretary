@@ -325,6 +325,24 @@ describe.each(['signin', 'link'])('Connecting an open folder to a vault (%s)', (
   });
 });
 
+describe('Settings of the vault', () => {
+  it('are read after unlocking, without the folder and key data of another device', async () => {
+    await open(folder, 'firebase');
+    const { vaultMeta } = settings;
+    sync.lockVault();
+    settings.workingLanguage = 'en';
+    const cloudSettings = { workingLanguage: 'fr', folder: { path: '/other-computer' }, storageEngine: 'filesystem', vaultMeta: { salt: 'old' } };
+    await sync.unlockVault(PASS);
+    await sync.putDoc('settings', 'config', cloudSettings);
+    await reloadListsFromVault();
+    expect(settings.workingLanguage).toBe('fr');
+    expect(settings.folder.path).toBe('/folder');
+    expect(settings.storageEngine).toBe('firebase');
+    expect(settings.vaultMeta).toEqual(vaultMeta);
+    expect(StorageAPI._sanitizeSettingsForCloud(settings)).not.toHaveProperty('folder');
+  });
+});
+
 describe('Logging off', () => {
   const isKeepOffered = async () => {
     document.body.insertAdjacentHTML('beforeend', `

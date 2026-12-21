@@ -1262,9 +1262,13 @@ const StorageAPI = {
   },
 
   // ── Settings ──
+  // They describe this device or its connection to the vault, so other devices must not take them over.
+  _DEVICE_SETTINGS: ['folder', 'folderInitialized', 'storageEngine', 'vaultId', 'vaultMeta', 'vaultOwner'],
+
   _sanitizeSettingsForCloud(settings) {
     if (!settings || typeof settings !== 'object') return {};
     const cloned = JSON.parse(JSON.stringify(settings));
+    this._DEVICE_SETTINGS.forEach((key) => delete cloned[key]);
     delete cloned.apiKey;
     delete cloned.llmApiKey;
     delete cloned.rememberPassphrase;
@@ -1324,6 +1328,11 @@ const StorageAPI = {
               ...localAi // Preserves local API keys and endpoints
             }
           };
+          // Vaults written by earlier versions still contain them
+          this._DEVICE_SETTINGS.forEach((key) => {
+            if (key in local) merged[key] = local[key];
+            else delete merged[key];
+          });
           await this._hydrateSecureSecrets(merged);
           return merged;
         }
