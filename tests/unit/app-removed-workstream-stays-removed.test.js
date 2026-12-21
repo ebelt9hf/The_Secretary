@@ -71,6 +71,15 @@ describe('A task taken out of the workstream of its note', () => {
     expect(todosManifest[0]).toMatchObject({ workstream: 'Beta', major_topic_tags: ['Beta'] });
   });
 
+  it('renames only the chosen label when the task is in several workstreams', async () => {
+    todosManifest[0].workstream = 'Alpha, Beta';
+    todosManifest[0].major_topic_tags = ['Alpha', 'Beta'];
+    await syncLabelRenameAcrossEntities('major', 'Alpha', 'Gamma');
+    expect(todosManifest[0]).toMatchObject({ workstream: 'Gamma, Beta' });
+    await syncLabelSplitAcrossEntities('major', 'Beta', { one: 'Gamma' });
+    expect(todosManifest[0].workstream).toBe('Gamma');
+  });
+
   it('stays out when the workstream label becomes a topic', async () => {
     await syncLabelPromotionAcrossEntities('major', 'Alpha', 'topic', 'Alpha');
     expect(todosManifest[0]).toMatchObject({ major_topic_tags: [], topic_tags: ['Alpha'] });

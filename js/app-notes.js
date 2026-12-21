@@ -88,6 +88,13 @@ function isTodoInWorkstream(todo, workstream) {
   return Boolean(name) && _workstreamNamesIn(todo && todo.workstream).some(n => n.toLowerCase() === name);
 }
 
+/** Renames one workstream of a task and keeps its other ones. */
+function renameTodoWorkstream(todo, from, to) {
+  const source = String(from || '').trim().toLowerCase();
+  const names = _workstreamNamesIn(todo.workstream).map(name => name.toLowerCase() === source ? to : name);
+  todo.workstream = [...new Set(names)].join(', ');
+}
+
 /** Takes a task out of a workstream (or of several, separated by commas) so that it stays out. */
 function removeTodoFromWorkstream(todo, workstream) {
   const namesIn = _workstreamNamesIn;
@@ -1625,8 +1632,8 @@ async function syncLabelRenameAcrossEntities(type, fromLabel, toLabel) {
         todosChanged = true;
       }
       if (type === 'major' || field === 'major_topic_tags') {
-        if (td.workstream === source) {
-          td.workstream = target;
+        if (isTodoInWorkstream(td, source)) {
+          renameTodoWorkstream(td, source, target);
           todosChanged = true;
         }
       }
@@ -1716,8 +1723,8 @@ async function syncLabelPromotionAcrossEntities(sourceType, label, targetType, t
         td[targetField] = normalizeLabelList([...(td[targetField] || []), target]);
         todosChanged = true;
       }
-      if (sourceType === 'major' && targetType === 'major' && td.workstream === source) {
-        td.workstream = target;
+      if (sourceType === 'major' && targetType === 'major' && isTodoInWorkstream(td, source)) {
+        renameTodoWorkstream(td, source, target);
         todosChanged = true;
       } else if (targetType === 'major' && Array.isArray(td.major_topic_tags) && td.major_topic_tags.includes(target) && !td.workstream) {
         td.workstream = target;
@@ -1761,8 +1768,8 @@ async function syncLabelSplitAcrossEntities(sourceType, sourceLabel, bucketMappi
         td[field] = normalizeLabelList(td[field].map(tag => tag === source ? target : tag));
         todosChanged = true;
       }
-      if (sourceType === 'major' && td.workstream === source) {
-        td.workstream = target;
+      if (sourceType === 'major' && isTodoInWorkstream(td, source)) {
+        renameTodoWorkstream(td, source, target);
         todosChanged = true;
       }
     });
