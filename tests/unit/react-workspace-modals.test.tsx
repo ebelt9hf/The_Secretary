@@ -258,6 +258,33 @@ describe('WorkspaceModals renders its dialogs from state', () => {
     expect(field<HTMLInputElement>('template-picker-merge-checkbox').checked).toBe(true);
   });
 
+  it.each([
+    ['modal-new-note', 'newNoteDraft', { content: 'Stashed text', date: '2026-12-21', title: 'Idea' },
+      { content: 'nn-content', date: 'nn-date', title: 'nn-title' }],
+    ['modal-new-todo', 'newTodoDraft', { text: 'Stashed text', title: 'Idea', priority: 'Q1' },
+      { text: 'nt-text', title: 'nt-title', priority: 'nt-priority' }],
+  ] as const)('%s shows a draft prefilled before opening, and clears it once closed', async (modalId, name, values, ids) => {
+    loadScriptsIntoGlobal(['js/app-utils.js', 'js/app-overlay-modals.js']);
+    document.body.innerHTML = '';
+    render(<WorkspaceModals />);
+    const draft = window.SecretaryUI[name] as unknown as {
+      get: (k: string) => unknown;
+      set: (k: string, v: unknown) => void;
+    };
+    const legacy = window as unknown as Record<'openModal' | 'closeModal', (id: string) => void>;
+    for (const [key, value] of Object.entries(values)) draft.set(key, value);
+    legacy.openModal(modalId);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    for (const [key, id] of Object.entries(ids)) {
+      expect(field<HTMLInputElement>(id).value).toBe(values[key as keyof typeof values]);
+    }
+
+    legacy.closeModal(modalId);
+    await vi.waitFor(() => expect(draft.get('title')).toBe(''));
+    for (const key of Object.keys(values)) expect(draft.get(key)).toBe('');
+    expect(field<HTMLInputElement>(ids.title).value).toBe('');
+  });
+
   it('keeps the new todo fields and SecretaryUI.newTodoDraft in step, with Q2 and next-slot by default', () => {
     render(<WorkspaceModals />);
     expect(field<HTMLSelectElement>('nt-priority').value).toBe('Q2');

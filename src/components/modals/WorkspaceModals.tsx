@@ -52,6 +52,36 @@ function withFlush(fn: () => void): void {
   }
 }
 
+const NEW_NOTE_FIELDS = ['title', 'date', 'content', 'group', 'major', 'topic'] as const;
+const NEW_TODO_FIELDS = [
+  'title', 'text', 'context', 'dueDate', 'priority', 'schedule', 'owner', 'askedBy',
+] as const;
+
+function resetNewNoteDraft(): void {
+  NEW_NOTE_FIELDS.forEach((field) => newNoteDraftRepository.set(field, ''));
+}
+
+function resetNewTodoDraft(): void {
+  NEW_TODO_FIELDS.forEach((field) => newTodoDraftRepository.set(field, ''));
+  window.updateNewTodoPinColor?.('Q2');
+}
+
+/** Calls `onClosed` once a legacy-driven dialog has closed, whichever way (save, cancel, Escape, backdrop). */
+function useOnModalClosed(id: string, onClosed: () => void): void {
+  useEffect(() => {
+    const host = document.getElementById(id);
+    if (!host) return undefined;
+    let wasActive = host.classList.contains('active');
+    const observer = new MutationObserver(() => {
+      const isActive = host.classList.contains('active');
+      if (wasActive && !isActive) onClosed();
+      wasActive = isActive;
+    });
+    observer.observe(host, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, [id, onClosed]);
+}
+
 type NewNoteDraftField = 'title' | 'date' | 'content' | 'group' | 'major' | 'topic';
 type NewTodoDraftField = 'title' | 'text' | 'context' | 'dueDate';
 
@@ -670,6 +700,10 @@ export function WorkspaceModals(): React.ReactElement {
   const confirmDeleteWorkstream = useCollabOverlaysSelector(
     (s) => s.deleteWorkstreamModal?.onConfirm,
   );
+
+  // Callers prefill a draft before they open its dialog, so it is cleared on closing, never on opening
+  useOnModalClosed('modal-new-note', resetNewNoteDraft);
+  useOnModalClosed('modal-new-todo', resetNewTodoDraft);
 
   const optionalText = t('todo.optional', '(optional)');
 
