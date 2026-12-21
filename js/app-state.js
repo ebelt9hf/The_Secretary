@@ -94,7 +94,7 @@ if (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted !==
       pendingDecisionsList: [],
     }),
     settings: createRepository({
-      settings: undefined,              // app-init.js assigns the defaults
+      settings: undefined,              // app-settings.js assigns the defaults
     }),
   };
 

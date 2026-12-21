@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
-describe('App Close Dialog & Sync Progress Engine (app-init.js)', () => {
+describe('App Close Dialog & Sync Progress Engine (app-exit.js)', () => {
   beforeAll(() => {
     globalThis.window = globalThis.window || {};
     globalThis.t = (key) => key;

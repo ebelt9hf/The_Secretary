@@ -1,0 +1,467 @@
+// Closing the app: saving, cloud exit dialog, and progress.
+
+// ── App Close Confirmation & Saving Progress ──
+let _isExiting = false;
+let _isClosePromptActive = false;
+
+let _cloudExitResolver = null;
+
+function resolveCloudExitDialog(choice = 'cancel') {
+  const modal = document.getElementById('modal-cloud-exit-confirm');
+  if (modal) {
+    if (typeof closeModal === 'function') {
+      closeModal('modal-cloud-exit-confirm');
+    } else {
+      modal.style.display = 'none';
+      modal.classList.remove('active');
+    }
+  }
+  if (typeof _cloudExitResolver === 'function') {
+    const res = _cloudExitResolver;
+    _cloudExitResolver = null;
+    res(choice || 'cancel');
+  }
+}
+window.resolveCloudExitDialog = resolveCloudExitDialog;
+
+function showCloudExitConfirmDialog() {
+  return new Promise(resolve => {
+    const modal = document.getElementById('modal-cloud-exit-confirm');
+    if (modal && typeof openModal === 'function') {
+      _cloudExitResolver = (choice) => {
+        _cloudExitResolver = null;
+        resolve(choice || 'cancel');
+      };
+      openModal('modal-cloud-exit-confirm');
+    } else {
+      const overlay = document.createElement('div');
+      overlay.className = 'dialog-overlay';
+      const box = document.createElement('div');
+      box.className = 'dialog-box';
+      const title = document.createElement('h3');
+      title.textContent = (typeof t === 'function' ? t('confirm.cloudExitTitle') : null) || 'Close Secretary (Cloud Mode)';
+      box.appendChild(title);
+      const msg = document.createElement('div');
+      msg.className = 'dialog-message';
+      msg.textContent = (typeof t === 'function' ? t('confirm.cloudExitSubtitle') : null) || 'Choose how to handle local working copies on this device:';
+      box.appendChild(msg);
+
+      const actions = document.createElement('div');
+      actions.className = 'dialog-actions';
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.className = 'btn';
+      cancelBtn.textContent = (typeof t === 'function' ? t('confirm.closeAppCancel') : null) || 'Cancel';
+      cancelBtn.onclick = () => { cleanup(); resolve('cancel'); };
+      actions.appendChild(cancelBtn);
+
+      const purgeBtn = document.createElement('button');
+      purgeBtn.className = 'btn btn-danger';
+      purgeBtn.textContent = (typeof t === 'function' ? t('confirm.cloudExitPurgeBtn') : null) || 'Close & Delete Local Copies';
+      purgeBtn.onclick = () => { cleanup(); resolve('close_and_delete'); };
+      actions.appendChild(purgeBtn);
+
+      const keepBtn = document.createElement('button');
+      keepBtn.className = 'btn btn-save';
+      keepBtn.textContent = (typeof t === 'function' ? t('confirm.cloudExitKeepBtn') : null) || 'Close';
+      keepBtn.onclick = () => { cleanup(); resolve('close'); };
+      actions.appendChild(keepBtn);
+
+      box.appendChild(actions);
+      overlay.appendChild(box);
+      document.body.appendChild(overlay);
+
+      const cleanup = () => {
+        document.removeEventListener('keydown', keyHandler);
+        overlay.remove();
+      };
+      const keyHandler = e => {
+        if (e.key === 'Escape') { cleanup(); resolve('cancel'); }
+      };
+      document.addEventListener('keydown', keyHandler);
+      overlay.addEventListener('click', e => {
+        if (e.target === overlay) { cleanup(); resolve('cancel'); }
+      });
+    }
+  });
+}
+window.showCloudExitConfirmDialog = showCloudExitConfirmDialog;
+
+/** Resolves to false if another window could not save and the user wants to keep it. */
+async function closeOtherWindowsToQuit() {
+  try {
+    return await window.electronAPI?.closeOtherWindowsToQuit?.({
+      message: t('confirm.closeUnsavedWindow'),
+      quitLabel: t('confirm.closeUnsavedWindowConfirm'),
+      stayLabel: t('confirm.closeAppCancel')
+    }) !== false;
+  } catch (e) {
+    console.error('Closing the other windows failed:', e);
+    return true; // it must always be possible to quit
+  }
+}
+
+/** Resolves to false if this window has changes that it cannot save and the user wants to keep them. */
+async function saveThisWindowToQuit() {
+  // A save that hangs must not keep the app from quitting
+  const isSaved = await _withStartupTimeout(saveBeforeWindowCloses(), 15000, false).catch((e) => {
+    console.warn('Saving before quitting failed:', e);
+    return false;
+  });
+  return isSaved || await showConfirmDialog(t('confirm.closeUnsavedWindow'), {
+    confirmLabel: t('confirm.closeUnsavedWindowConfirm'),
+    cancelLabel: t('confirm.closeAppCancel'),
+    isDanger: true
+  });
+}
+
+async function handleMainWindowCloseRequest() {
+  if (_isExiting) return true;
+  if (_isClosePromptActive) {
+    const isPromptVisible = document.querySelector('.dialog-overlay, #modal-cloud-exit-confirm.active');
+    if (isPromptVisible) return false;
+    _isClosePromptActive = false;
+  }
+
+  const isFocusedStandalone = ((typeof _isFocusedMode !== 'undefined' && _isFocusedMode) || document.body.classList.contains('focused-note-mode')) &&
+    !(typeof location !== 'undefined' && location.hash && location.hash.includes('tab='));
+  const isStandalone = isFocusedStandalone || (!document.getElementById('topbar-main-row') && (
+    (window.AppBridge?.isStandaloneChildWindow && window.AppBridge.isStandaloneChildWindow()) ||
+    document.body.classList.contains('note-window-standalone') ||
+    document.body.classList.contains('secretary-window-standalone') ||
+    document.body.classList.contains('chat-window-mode') ||
+    document.body.classList.contains('focus-pip-mode') ||
+    (typeof location !== 'undefined' && location.pathname && (location.pathname.includes('secretary-window') || location.pathname.includes('note-window')))
+  ));
+
+  if (isStandalone) {
+    if (window.electronAPI?.closeWindow) {
+      window.electronAPI.closeWindow();
+    } else {
+      window.close();
+    }
+    return true;
+  }
+
+  const isCloudMode = (window.FirebaseSyncService && window.FirebaseSyncService.state && window.FirebaseSyncService.state.engine === 'firebase') ||
+                      (window.StorageAPI && typeof window.StorageAPI.getStorageEngine === 'function' && window.StorageAPI.getStorageEngine() === 'firebase');
+
+  _isClosePromptActive = true;
+  let exitAction = 'close';
+  try {
+    if (isCloudMode) {
+      exitAction = await showCloudExitConfirmDialog();
+    } else {
+      const confirmMessage = (typeof t === 'function' ? t('confirm.closeApp') : null) || 'Are you sure you want to close Secretary? All open windows will be closed.';
+      const confirmLabel = (typeof t === 'function' ? t('confirm.closeAppConfirm') : null) || 'Close Secretary';
+      const confirmTooltip = (typeof t === 'function' ? t('confirm.closeAppConfirmTooltip') : null) || confirmLabel;
+      const cancelLabel = (typeof t === 'function' ? t('confirm.closeAppCancel') : null) || (typeof t === 'function' ? t('editor.cancel') : 'Cancel');
+      const cancelTooltip = (typeof t === 'function' ? t('confirm.closeAppCancelTooltip') : null) || cancelLabel;
+
+      const confirmed = await showConfirmDialog(confirmMessage, {
+        confirmLabel,
+        confirmTooltip,
+        cancelLabel,
+        cancelTooltip,
+        isDanger: true
+      });
+      exitAction = confirmed ? 'close' : 'cancel';
+    }
+  } catch (err) {
+    console.error('Error during close confirmation dialog:', err);
+    exitAction = 'cancel';
+  } finally {
+    _isClosePromptActive = false;
+  }
+
+  if (exitAction === 'cancel') {
+    return false;
+  }
+
+  const purgeLocal = exitAction === 'close_and_delete';
+  _isExiting = true; // ignore further requests to close meanwhile
+  try {
+    if (!(await saveThisWindowToQuit())) return false;
+    if (!(await closeOtherWindowsToQuit())) return false;
+    if (purgeLocal && !(await confirmLosingUnsentChanges())) return false;
+  } finally {
+    _isExiting = false;
+  }
+
+  const hasUnsavedOverlay = typeof hasUnsavedNoteOverlayChanges === 'function' && hasUnsavedNoteOverlayChanges();
+  const savingInProgress = typeof isSaveInProgress === 'function' && isSaveInProgress();
+  const isSyncing = !!(
+    window.FirebaseSyncService && (
+      (typeof window.FirebaseSyncService.hasPendingCloudWrites === 'function' && window.FirebaseSyncService.hasPendingCloudWrites()) ||
+      window.FirebaseSyncService.state?.status === 'syncing' ||
+      window.FirebaseSyncService.state?.syncTimer !== null
+    )
+  );
+
+  if (hasUnsavedOverlay || savingInProgress || purgeLocal || isSyncing) {
+    await executeSaveAndExitWithProgressBar({ purgeLocal, isSyncing });
+  } else {
+    _isExiting = true;
+    if (window.electronAPI?.closeAppConfirmed) {
+      window.electronAPI.closeAppConfirmed();
+    } else if (window.AppBridge?.windowControls?.closeAppConfirmed) {
+      window.AppBridge.windowControls.closeAppConfirmed();
+    } else {
+      window.close();
+    }
+  }
+  return true;
+}
+window.handleMainWindowCloseRequest = handleMainWindowCloseRequest;
+
+async function executeSaveAndExitWithProgressBar(options = {}) {
+  _isExiting = true;
+  const isSyncingMode = !!(options.isSyncing || (window.FirebaseSyncService && (
+    (typeof window.FirebaseSyncService.hasPendingCloudWrites === 'function' && window.FirebaseSyncService.hasPendingCloudWrites()) ||
+    window.FirebaseSyncService.state?.status === 'syncing' ||
+    window.FirebaseSyncService.state?.syncTimer !== null
+  )));
+
+  const initialMsg = isSyncingMode
+    ? ((typeof t === 'function' ? t('sync.statusSyncing') : null) || 'Syncing changes with cloud...')
+    : ((typeof t === 'function' ? t('editor.closingAppMessage') : null) || 'Please wait while all changes are saved to disk...');
+
+  const progress = showAppCloseProgressDialog(initialMsg);
+  progress.update(initialMsg, 15);
+
+  try {
+    progress.update((typeof t === 'function' ? t('editor.closingSaveStep') : null) || 'Saving notes...', 35);
+
+    if (typeof hasUnsavedNoteOverlayChanges === 'function' && hasUnsavedNoteOverlayChanges()) {
+      if (typeof autoSaveNote === 'function') {
+        await _withStartupTimeout(autoSaveNote({ silent: true, isFinal: true }), 5000);
+      }
+    }
+    progress.update((typeof t === 'function' ? t('editor.closingSaveStep') : null) || 'Saving notes...', 60);
+
+    if (typeof saveManifest === 'function') {
+      try { await saveManifest({ force: true }); } catch (e) {}
+    }
+    if (typeof saveTodosManifest === 'function') {
+      try { await saveTodosManifest(); } catch (e) {}
+    }
+    if (typeof savePlanner === 'function') {
+      try { await savePlanner(); } catch (e) {}
+    }
+
+    if (typeof finalizeSaves === 'function') {
+      await finalizeSaves(progress);
+    }
+
+    if (window.FirebaseSyncService) {
+      const hasPending = typeof window.FirebaseSyncService.hasPendingCloudWrites === 'function' && window.FirebaseSyncService.hasPendingCloudWrites();
+      const inFlightSync = window.FirebaseSyncService.state?.status === 'syncing' || window.FirebaseSyncService.state?.syncTimer !== null;
+      if (hasPending || inFlightSync) {
+        const isOnline = typeof navigator !== 'undefined' && navigator.onLine !== undefined ? navigator.onLine : true;
+        if (isOnline) {
+          progress.update((typeof t === 'function' ? t('sync.statusSyncing') : null) || 'Syncing changes with cloud...', 80);
+          try {
+            if (typeof window.FirebaseSyncService.flushQueue === 'function') {
+              await window.FirebaseSyncService.flushQueue();
+            }
+          } catch (e) {
+            console.warn('Failed to flush cloud queue on exit:', e);
+          }
+          const syncStart = Date.now();
+          while (window.FirebaseSyncService.state?.status === 'syncing' && Date.now() - syncStart < 3000) {
+            await new Promise(r => setTimeout(r, 100));
+          }
+        }
+      }
+    }
+
+    if (options.purgeLocal && window.FirebaseSyncService && typeof window.FirebaseSyncService.purgeLocalSessionAndQuit === 'function') {
+      progress.update((typeof t === 'function' ? t('confirm.cloudExitPurgeOptionTitle') : null) || 'Deleting local copies...', 95);
+      try {
+        await window.FirebaseSyncService.purgeLocalSessionAndQuit();
+      } catch (e) {
+        console.warn('Failed to purge local session on exit:', e);
+      }
+    }
+
+    progress.update((typeof t === 'function' ? t('editor.closingAppFinished') : null) || 'All changes saved!', 100);
+    await new Promise(resolve => setTimeout(resolve, 350));
+  } catch (err) {
+    console.error('Error finalizing saves on close:', err);
+  } finally {
+    progress.close();
+    _isExiting = false;
+    if (window.electronAPI?.closeAppConfirmed) {
+      window.electronAPI.closeAppConfirmed();
+    } else if (window.AppBridge?.windowControls?.closeAppConfirmed) {
+      window.AppBridge.windowControls.closeAppConfirmed();
+    } else {
+      window.close();
+    }
+  }
+}
+
+window.addEventListener('beforeunload', (e) => {
+  const isFocusedStandalone = ((typeof _isFocusedMode !== 'undefined' && _isFocusedMode) || document.body.classList.contains('focused-note-mode')) &&
+    !(typeof location !== 'undefined' && location.hash && location.hash.includes('tab='));
+  const isStandalone = isFocusedStandalone || (!document.getElementById('topbar-main-row') && (
+    (window.AppBridge?.isStandaloneChildWindow && window.AppBridge.isStandaloneChildWindow()) ||
+    document.body.classList.contains('note-window-standalone') ||
+    document.body.classList.contains('secretary-window-standalone') ||
+    document.body.classList.contains('chat-window-mode') ||
+    document.body.classList.contains('focus-pip-mode') ||
+    (typeof location !== 'undefined' && location.pathname && (location.pathname.includes('secretary-window') || location.pathname.includes('note-window')))
+  ));
+  if (isStandalone) {
+    const hasUnsavedNote = typeof hasUnsavedNoteOverlayChanges === 'function' && hasUnsavedNoteOverlayChanges();
+    if (hasUnsavedNote && typeof autoSaveNote === 'function') {
+      autoSaveNote({ silent: true, isFinal: true }).catch(() => {});
+    }
+    return;
+  }
+
+  const hasUnsavedNote = typeof hasUnsavedNoteOverlayChanges === 'function' && hasUnsavedNoteOverlayChanges();
+  const isSaving = typeof isSaveInProgress === 'function' && isSaveInProgress();
+  const hasCloudPending = window.FirebaseSyncService && (
+    (typeof window.FirebaseSyncService.hasPendingCloudWrites === 'function' && window.FirebaseSyncService.hasPendingCloudWrites()) ||
+    window.FirebaseSyncService.state?.status === 'syncing' ||
+    window.FirebaseSyncService.state?.syncTimer !== null
+  );
+  if (isSaving || hasUnsavedNote || hasCloudPending) {
+    if (_isExiting) return;
+    if (hasUnsavedNote && typeof autoSaveNote === 'function') {
+      autoSaveNote({ silent: true, isFinal: true }).catch(() => {});
+    }
+    e.preventDefault();
+    e.returnValue = '';
+    
+    setTimeout(() => {
+      const stillPending = window.FirebaseSyncService && (
+        (typeof window.FirebaseSyncService.hasPendingCloudWrites === 'function' && window.FirebaseSyncService.hasPendingCloudWrites()) ||
+        window.FirebaseSyncService.state?.status === 'syncing' ||
+        window.FirebaseSyncService.state?.syncTimer !== null
+      );
+      if ((typeof isSaveInProgress === 'function' && isSaveInProgress()) || 
+          (typeof hasUnsavedNoteOverlayChanges === 'function' && hasUnsavedNoteOverlayChanges()) ||
+          stillPending) {
+        executeSaveAndExitWithProgressBar({ isSyncing: !!stillPending });
+      }
+    }, 150);
+  }
+});
+
+if (window.electronAPI?.onMainWindowCloseRequest) {
+  window.electronAPI.onMainWindowCloseRequest(() => {
+    handleMainWindowCloseRequest();
+  });
+}
+
+/** Resolves to false if this window has changes that could not be saved. */
+async function saveBeforeWindowCloses({ sendToCloud = false } = {}) {
+  if (hasUnsavedNoteOverlayChanges() && !(await autoSaveNote({ silent: true, isFinal: true }))) return false;
+  await StorageAPI.flushPendingSaves();
+  if (StorageAPI.getSyncQueue().length > 0) return false;
+  const sync = window.FirebaseSyncService;
+  if (sendToCloud && sync?.hasPendingCloudWrites?.()) {
+    // What is not sent in time stays in this device's journal
+    await _withStartupTimeout(sync.flushQueue(), 8000).catch((e) => console.warn('Sending the last changes failed:', e));
+  }
+  return true;
+}
+
+if (window.electronAPI?.onRequestSave) {
+  window.electronAPI.onRequestSave(async (options) => {
+    let isSaved = false;
+    try {
+      isSaved = await saveBeforeWindowCloses(options);
+    } catch (e) {
+      console.warn('Saving before the window closes failed:', e);
+    }
+    window.electronAPI.notifySaveComplete?.(isSaved);
+  });
+}
+
+function showAppCloseProgressDialog(message) {
+  const existing = document.getElementById('app-close-progress-overlay');
+  if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+
+  const overlay = document.createElement('div');
+  overlay.id = 'app-close-progress-overlay';
+  overlay.className = 'dialog-overlay planner-progress-overlay';
+  overlay.style.zIndex = '100020';
+
+  const box = document.createElement('div');
+  box.className = 'dialog-box planner-progress-dialog';
+
+  const title = document.createElement('div');
+  title.className = 'planner-progress-title';
+  title.textContent = (typeof t === 'function' ? t('editor.closingAppTitle') : null) || 'Saving in progress';
+
+  const body = document.createElement('div');
+  body.className = 'planner-progress-message';
+  body.textContent = message || ((typeof t === 'function' ? t('editor.closingAppMessage') : null) || 'Please wait while all changes are saved to disk...');
+
+  const spinner = document.createElement('div');
+  spinner.className = 'planner-progress-spinner';
+  spinner.setAttribute('aria-hidden', 'true');
+
+  const barContainer = document.createElement('div');
+  barContainer.className = 'planner-progress-bar-container';
+  barContainer.style.width = '100%';
+  barContainer.style.height = '6px';
+  barContainer.style.background = 'var(--card-border, #e2e8f0)';
+  barContainer.style.borderRadius = '3px';
+  barContainer.style.overflow = 'hidden';
+  barContainer.style.marginTop = '0.5rem';
+
+  const barFill = document.createElement('div');
+  barFill.className = 'planner-progress-bar-fill';
+  barFill.style.width = '0%';
+  barFill.style.height = '100%';
+  barFill.style.background = 'var(--accent, #4f46e5)';
+  barFill.style.borderRadius = '3px';
+  barFill.style.transition = 'width 0.25s ease';
+
+  barContainer.appendChild(barFill);
+
+  box.appendChild(spinner);
+  box.appendChild(title);
+  box.appendChild(body);
+  box.appendChild(barContainer);
+  overlay.appendChild(box);
+  document.body.appendChild(overlay);
+
+  let isClosed = false;
+  const watchdogTimer = setTimeout(() => {
+    if (!isClosed) {
+      console.warn('[showAppCloseProgressDialog] Watchdog timer fired: auto-dismissing app close progress');
+      controller.close();
+    }
+  }, 10000);
+
+  const controller = Object.assign(
+    () => controller.close(),
+    {
+      update(nextMessage, percentage) {
+        if (body) body.textContent = nextMessage || body.textContent;
+        if (barFill && percentage !== undefined) {
+          barFill.style.width = percentage + '%';
+          if (typeof percentage === 'number' && typeof window !== 'undefined' && window.AppBridge?.setProgressBar) {
+            try { window.AppBridge.setProgressBar(Math.min(1, Math.max(0, percentage / 100))); } catch (e) {}
+          }
+        }
+      },
+      close() {
+        if (isClosed) return;
+        isClosed = true;
+        clearTimeout(watchdogTimer);
+        if (typeof window !== 'undefined' && window.AppBridge?.setProgressBar) {
+          try { window.AppBridge.setProgressBar(-1); } catch (e) {}
+        }
+        if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      }
+    }
+  );
+
+  return controller;
+}

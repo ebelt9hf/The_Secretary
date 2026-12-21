@@ -295,7 +295,7 @@ const DailyReviewController = {
   async close() {
     this.pause();
 
-    // switchTab (js/app-init.js) hides #daily-review-overlay when it leaves the tab below
+    // switchTab (js/app-shell.js) hides #daily-review-overlay when it leaves the tab below
     this.endStep3Resize();
     this.plannerReviewDefaultApplied = false;
 
@@ -342,7 +342,7 @@ const DailyReviewController = {
   /**
    * Resume the wizard
    */
-  // Called by switchTab (js/app-init.js), which has already shown #daily-review-overlay
+  // Called by switchTab (js/app-shell.js), which has already shown #daily-review-overlay
   async resume() {
     try {
       if (typeof loadManifest === 'function') await loadManifest();

@@ -18,7 +18,7 @@ import vm from 'node:vm';
  * 3. Coverage Overlap & Redundancy:
  *    - Distinct from app-pwa.test.js (install prompt/WCO) and app-startup-screen-ui.test.js (CSS centering/FOUC).
  * 4. Production Code Footprint:
- *    - Zero test-only code; exercises authentic functions in js/app-fs.js, js/app-init.js, js/app-pwa.js, and sw.js.
+ *    - Zero test-only code; exercises authentic functions in js/app-fs.js, js/app-workspace.js, js/app-pwa.js, and sw.js.
  */
 describe('PWA & Startup Resilience', () => {
   const rootDir = path.resolve(process.cwd());
@@ -78,7 +78,7 @@ describe('PWA & Startup Resilience', () => {
   });
 
   it('recovers landing screen from loading state when mountFolder throws during checkSavedFolder', async () => {
-    const appInitCode = fs.readFileSync(path.join(rootDir, 'js/app-init.js'), 'utf8');
+    const appInitCode = fs.readFileSync(path.join(rootDir, 'js/app-workspace.js'), 'utf8');
     const startIdx = appInitCode.indexOf('function _withStartupTimeout(');
     const endIdx = appInitCode.indexOf('document.addEventListener(\'click\', async e => {');
     expect(startIdx).toBeGreaterThan(-1);
@@ -123,7 +123,7 @@ describe('PWA & Startup Resilience', () => {
 
   it('falls back to resume button when handle.queryPermission stalls past startup timeout', async () => {
     vi.useFakeTimers();
-    const appInitCode = fs.readFileSync(path.join(rootDir, 'js/app-init.js'), 'utf8');
+    const appInitCode = fs.readFileSync(path.join(rootDir, 'js/app-workspace.js'), 'utf8');
     const startIdx = appInitCode.indexOf('function _withStartupTimeout(');
     const endIdx = appInitCode.indexOf('document.addEventListener(\'click\', async e => {');
 

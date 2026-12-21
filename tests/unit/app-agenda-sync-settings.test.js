@@ -235,7 +235,7 @@ describe('Streamlined Agenda Calendar Synchronization & Watched Folder Engine', 
 
   describe('Pillar 4: Streamlined Agenda Tab Multi-Method Switching & UI Parity', () => {
     it('switches between feeds, folder, and agent tabs while updating aria-selected and display', () => {
-      const initCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-init.js'), 'utf8');
+      const initCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-prefs.js'), 'utf8');
 
       // Create tab buttons and panes
       document.body.innerHTML = `

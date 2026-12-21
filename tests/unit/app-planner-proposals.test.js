@@ -761,7 +761,7 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
 
   describe('External Agent Settings UI & Copy Functionality', () => {
     it('populates textarea with formatted guidelines for mail-to-planner external agents', () => {
-      const initCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-init.js'), 'utf8');
+      const initCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-prefs.js'), 'utf8');
       const promptsCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-prompts.js'), 'utf8');
 
       const textarea = document.createElement('textarea');
@@ -774,9 +774,9 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
         window.normalizeLanguageCode = function(c) { return c || 'en'; };
         window.applyLocalizedUI = function() {};
         window.deepMerge = function(a, b) { return Object.assign({}, a, b); };
+        window.settings = { username: 'Etienne' };
         ${promptsCode}
         ${initCode}
-        window.settings.username = 'Etienne';
         return window;
       `);
 
@@ -789,7 +789,7 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
     });
 
     it('copies external agent guidelines to clipboard on button click', async () => {
-      const initCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-init.js'), 'utf8');
+      const initCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-prefs.js'), 'utf8');
       const textarea = document.createElement('textarea');
       textarea.id = 'prefs-external-agent-prompt';
       textarea.value = 'Sample Guidelines Content';

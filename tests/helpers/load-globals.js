@@ -11,6 +11,21 @@ const COMPANION_SCRIPTS = {
   'js/app-planner.js': ['js/app-planner-autobalance.js', 'js/app-planner-proposals.js'],
 };
 
+// Scripts that js/app-init.js, which starts the app, needs before it.
+const PRECEDING_SCRIPTS = {
+  'js/app-init.js': [
+    'js/app-settings.js',
+    'js/app-shell.js',
+    'js/app-prefs.js',
+    'js/app-cloud-setup.js',
+    'js/app-cloud-account.js',
+    'js/app-window-sync.js',
+    'js/app-workspace.js',
+    'js/app-demo-workspace.js',
+    'js/app-exit.js',
+  ],
+};
+
 /**
  * Reads a browser script together with any extracted companion scripts in browser load order.
  * @param {string} relPath - Relative file path from project root
@@ -19,7 +34,7 @@ const COMPANION_SCRIPTS = {
 export function readScriptWithCompanions(relPath) {
   const projectRoot = process.cwd();
   const norm = String(relPath || '').replace(/^\.\//, '');
-  const paths = [norm, ...(COMPANION_SCRIPTS[norm] || [])];
+  const paths = [...(PRECEDING_SCRIPTS[norm] || []), norm, ...(COMPANION_SCRIPTS[norm] || [])];
   return paths.map((p) => fs.readFileSync(path.resolve(projectRoot, p), 'utf-8')).join('\n');
 }
 
@@ -52,7 +67,7 @@ export function loadScriptsIntoGlobal(relativePaths) {
   const expandedPaths = [];
   for (const relPath of relativePaths) {
     const norm = String(relPath || '').replace(/^\.\//, '');
-    expandedPaths.push(norm);
+    expandedPaths.push(...(PRECEDING_SCRIPTS[norm] || []), norm);
     const companions = COMPANION_SCRIPTS[norm];
     if (companions) {
       for (const c of companions) {
@@ -74,7 +89,7 @@ export function loadScriptsIntoGlobal(relativePaths) {
 
     const { settings } = globalThis;
     vm.runInThisContext(code, { filename: fullPath });
-    // app-state.js leaves `settings` empty for app-init.js, which many tests do not load.
+    // app-state.js leaves `settings` empty for app-settings.js, which many tests do not load.
     if (!globalThis.settings) globalThis.settings = settings;
     loadedScripts.add(fullPath);
   }
