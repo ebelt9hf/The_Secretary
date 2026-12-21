@@ -244,6 +244,7 @@ export function NoteEditorOverlay(): React.ReactElement {
       syncAiControls: setNoteEditorAiControls,
       syncNestedNote: setNestedNoteState,
       syncImageStrip: setNoteImageStripItems,
+      flush: () => flushSync(() => {}),
     };
 
     return () => {

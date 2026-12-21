@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
-import { initHiddenDisplay } from '../ui/imperativeRefs';
+import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
+import type { NoteEditorFormatKey } from '../../types/secretary';
 import {
   BoldIcon,
   BulletListIcon,
@@ -19,15 +20,73 @@ import {
   UnderlineIcon,
 } from '../ui/Icons';
 
+const RESTRICTED_STYLE: React.CSSProperties = { opacity: 0.4, pointerEvents: 'none' };
+
+function popoverStyle(position: { top: number; left: number } | null): React.CSSProperties {
+  return position
+    ? { display: 'flex', position: 'fixed', top: `${position.top}px`, left: `${position.left}px` }
+    : { display: 'none' };
+}
+
+/** Which scroll arrows show, and horizontal scrolling with the mouse wheel. */
+function useToolbarScroll(toolbarRef: React.RefObject<HTMLDivElement | null>): { left: boolean; right: boolean } {
+  const [arrows, setArrows] = useState({ left: false, right: false });
+
+  useEffect(() => {
+    const toolbar = toolbarRef.current;
+    if (!toolbar) return undefined;
+    const update = (): void => {
+      const { scrollLeft, scrollWidth, clientWidth } = toolbar;
+      const left = scrollWidth > clientWidth && scrollLeft > 2;
+      const right = scrollWidth > clientWidth && scrollLeft < scrollWidth - clientWidth - 2;
+      setArrows((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
+    };
+    const onWheel = (e: WheelEvent): void => {
+      if (e.deltaY === 0) return;
+      e.preventDefault();
+      toolbar.scrollLeft += e.deltaY;
+    };
+    // Not passive: React's onWheel could not prevent the page from scrolling.
+    toolbar.addEventListener('wheel', onWheel, { passive: false });
+    toolbar.addEventListener('scroll', update);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    if (observer) observer.observe(toolbar);
+    else window.addEventListener('resize', update);
+    update();
+    return () => {
+      toolbar.removeEventListener('wheel', onWheel);
+      toolbar.removeEventListener('scroll', update);
+      observer?.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, [toolbarRef]);
+
+  return arrows;
+}
+
 /**
  * Formatting, Zoom, Style Popover ('Aa'), and Insert Items Popover Toolbar (`#edit-toolbar`).
  */
 export function NoteEditorToolbar(): React.ReactElement {
   const { t } = useI18n();
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
+  const arrows = useToolbarScroll(toolbarRef);
+  const isViewMode = noteEditorRepository.useValue('isViewMode');
+  const zoomLabel = noteEditorRepository.useValue('zoomLabel');
+  const formatStates = noteEditorRepository.useValue('formatStates');
+  const isSummaryFocused = noteEditorRepository.useValue('isSummaryFocused');
+  const formatPopover = noteEditorRepository.useValue('formatPopover');
+  const insertPopover = noteEditorRepository.useValue('insertPopover');
+
+  const fmtClass = (key: NoteEditorFormatKey, extra = ''): string =>
+    `fmt-btn${extra ? ` ${extra}` : ''}${formatStates[key] ? ' on' : ''}`;
+  // Not available in the summary field.
+  const restricted = { disabled: isSummaryFocused, style: isSummaryFocused ? RESTRICTED_STYLE : undefined };
+  const viewModeStyle: React.CSSProperties | undefined = isViewMode ? { display: 'none' } : undefined;
 
   return (
-    <div className="edit-toolbar-wrapper">
-      <div className="edit-toolbar edit-toolbar-modern" id="edit-toolbar">
+    <div className="edit-toolbar-wrapper" style={viewModeStyle}>
+      <div ref={toolbarRef} className="edit-toolbar edit-toolbar-modern" id="edit-toolbar" style={viewModeStyle}>
       {/* Segment: Zoom controls */}
       <div className="toolbar-group editor-zoom-toolbar" style={{ display: 'flex', alignItems: 'center', gap: '.25rem' }}>
         <button
@@ -56,7 +115,7 @@ export function NoteEditorToolbar(): React.ReactElement {
             color: 'var(--text-muted)',
           }}
         >
-          100%
+          {zoomLabel}
         </span>
         <button
           type="button"
@@ -79,11 +138,11 @@ export function NoteEditorToolbar(): React.ReactElement {
           <button
             type="button"
             id="btn-format-aa"
-            className="fmt-btn fmt-btn-aa"
+            className={`fmt-btn fmt-btn-aa${formatPopover ? ' active' : ''}${formatStates.hasActiveStyle ? ' has-active-style' : ''}`}
             onClick={(e) => window.toggleFormatAaPopover?.(e)}
             title={t('editor.formatAaTooltip', 'Text formatting and styles')}
             aria-haspopup="true"
-            aria-expanded="false"
+            aria-expanded={formatPopover ? 'true' : 'false'}
           >
             <span className="aa-glyph">Aa</span>
             <span className="aa-chevron">▾</span>
@@ -96,7 +155,8 @@ export function NoteEditorToolbar(): React.ReactElement {
         <div className="toolbar-group">
           <button
             type="button"
-            className="fmt-btn fmt-checklist"
+            className={fmtClass('checklist', 'fmt-checklist')}
+            {...restricted}
             id="fmt-btn-checklist"
             title={t('editor.checklistTooltip', 'Checklist')}
             onClick={() => window.insertMd?.('checklist')}
@@ -106,7 +166,7 @@ export function NoteEditorToolbar(): React.ReactElement {
           <button
             type="button"
             id="fmt-btn-ul"
-            className="fmt-btn"
+            className={fmtClass('ul')}
             title={t('editor.ulTooltip', 'Bullet list')}
             onClick={() => window.insertMd?.('ul')}
           >
@@ -115,7 +175,7 @@ export function NoteEditorToolbar(): React.ReactElement {
           <button
             type="button"
             id="fmt-btn-ol"
-            className="fmt-btn"
+            className={fmtClass('ol')}
             title={t('editor.olTooltip', 'Numbered list')}
             onClick={() => window.insertMd?.('ol')}
           >
@@ -124,6 +184,7 @@ export function NoteEditorToolbar(): React.ReactElement {
           <button
             type="button"
             className="fmt-btn"
+            {...restricted}
             id="fmt-btn-table"
             title={t('editor.tableTooltip', 'Table')}
             onClick={() => window.insertMd?.('table')}
@@ -133,6 +194,7 @@ export function NoteEditorToolbar(): React.ReactElement {
           <button
             type="button"
             className="fmt-btn"
+            {...restricted}
             id="fmt-btn-link"
             title={t('editor.linkTooltip', 'Insert link')}
             onClick={() => window.insertMd?.('link')}
@@ -142,6 +204,7 @@ export function NoteEditorToolbar(): React.ReactElement {
           <button
             type="button"
             className="fmt-btn fmt-link-note"
+            {...restricted}
             id="fmt-link-note-btn"
             title={t('editor.linkNoteTooltip', 'Link Note')}
             onClick={(e) => window.insertNoteLink?.(e.currentTarget)}
@@ -166,7 +229,7 @@ export function NoteEditorToolbar(): React.ReactElement {
 
         {/* Format Aa Popover (Progressive Disclosure) */}
         <div
-          ref={initHiddenDisplay}
+          style={popoverStyle(formatPopover)}
           id="format-aa-popover"
           className="format-aa-popover"
           role="dialog"
@@ -177,7 +240,7 @@ export function NoteEditorToolbar(): React.ReactElement {
             <div className="popover-heading-group">
               <button
                 type="button"
-                className="fmt-btn fmt-h1"
+                className={fmtClass('h1', 'fmt-h1')}
                 id="fmt-btn-h1"
                 title={t('editor.h1Tooltip', 'Heading 1')}
                 onClick={() => window.insertMd?.('h1set')}
@@ -186,7 +249,7 @@ export function NoteEditorToolbar(): React.ReactElement {
               </button>
               <button
                 type="button"
-                className="fmt-btn fmt-h2"
+                className={fmtClass('h2', 'fmt-h2')}
                 id="fmt-btn-h2"
                 title={t('editor.h2Tooltip', 'Heading 2')}
                 onClick={() => window.insertMd?.('h2set')}
@@ -195,7 +258,8 @@ export function NoteEditorToolbar(): React.ReactElement {
               </button>
               <button
                 type="button"
-                className="fmt-btn fmt-h3"
+                className={fmtClass('h3', 'fmt-h3')}
+                {...restricted}
                 id="fmt-btn-h3"
                 title={t('editor.h3Tooltip', 'Heading 3')}
                 onClick={() => window.insertMd?.('h3')}
@@ -204,7 +268,7 @@ export function NoteEditorToolbar(): React.ReactElement {
               </button>
               <button
                 type="button"
-                className="fmt-btn fmt-p"
+                className={fmtClass('p', 'fmt-p')}
                 id="fmt-btn-p"
                 title={t('editor.paragraphTooltip', 'Body text')}
                 onClick={() => window.insertMd?.('p')}
@@ -219,7 +283,7 @@ export function NoteEditorToolbar(): React.ReactElement {
             <div className="popover-inline-grid">
               <button
                 type="button"
-                className="fmt-btn fmt-bold"
+                className={fmtClass('bold', 'fmt-bold')}
                 id="fmt-btn-bold"
                 title={t('editor.boldTooltip', 'Bold')}
                 onClick={() => window.insertMd?.('bold')}
@@ -228,7 +292,7 @@ export function NoteEditorToolbar(): React.ReactElement {
               </button>
               <button
                 type="button"
-                className="fmt-btn fmt-italic"
+                className={fmtClass('italic', 'fmt-italic')}
                 id="fmt-btn-italic"
                 title={t('editor.italicTooltip', 'Italic')}
                 onClick={() => window.insertMd?.('italic')}
@@ -237,7 +301,7 @@ export function NoteEditorToolbar(): React.ReactElement {
               </button>
               <button
                 type="button"
-                className="fmt-btn fmt-underline"
+                className={fmtClass('underline', 'fmt-underline')}
                 id="fmt-btn-underline"
                 title={t('editor.underlineTooltip', 'Underline')}
                 onClick={() => window.insertMd?.('underline')}
@@ -246,7 +310,7 @@ export function NoteEditorToolbar(): React.ReactElement {
               </button>
               <button
                 type="button"
-                className="fmt-btn fmt-strike"
+                className={fmtClass('strike', 'fmt-strike')}
                 id="fmt-btn-strike"
                 title={t('editor.strikeTooltip', 'Strikethrough')}
                 onClick={() => window.insertMd?.('strike')}
@@ -255,7 +319,7 @@ export function NoteEditorToolbar(): React.ReactElement {
               </button>
               <button
                 type="button"
-                className="fmt-btn fmt-code"
+                className={fmtClass('code', 'fmt-code')}
                 id="fmt-btn-code"
                 title={t('editor.codeTooltip', 'Inline code')}
                 onClick={() => window.insertMd?.('code')}
@@ -270,7 +334,7 @@ export function NoteEditorToolbar(): React.ReactElement {
             <div className="popover-blocks-row">
               <button
                 type="button"
-                className="fmt-btn fmt-quote"
+                className={fmtClass('quote', 'fmt-quote')}
                 id="fmt-btn-quote"
                 title={t('editor.blockquoteTooltip', 'Blockquote')}
                 onClick={() => window.insertMd?.('blockquote')}
@@ -301,7 +365,7 @@ export function NoteEditorToolbar(): React.ReactElement {
               <button
                 type="button"
                 id="md-highlight-btn"
-                className="fmt-btn fmt-highlight fmt-highlight-prominent"
+                className={fmtClass('highlight', 'fmt-highlight fmt-highlight-prominent')}
                 title={t('editor.highlightTooltip', 'Key idea')}
                 onClick={() => window.insertMd?.('mark')}
               >
@@ -329,15 +393,16 @@ export function NoteEditorToolbar(): React.ReactElement {
       <div className="toolbar-divider" aria-hidden="true" />
 
       {/* Insert items progressive disclosure group */}
-      <div className="toolbar-group insert-items-toolbar-group" id="todo-priority-toolbar">
+      <div className="toolbar-group insert-items-toolbar-group" id="todo-priority-toolbar" style={isSummaryFocused ? RESTRICTED_STYLE : undefined}>
         <button
           type="button"
           id="btn-insert-items"
-          className="fmt-btn fmt-btn-insert"
+          className={`fmt-btn fmt-btn-insert${insertPopover ? ' active' : ''}`}
+          disabled={isSummaryFocused}
           onClick={(e) => window.toggleInsertItemsPopover?.(e)}
           title={t('editor.insertItemsTooltip', 'Insert items (tasks, decisions, links, templates)')}
           aria-haspopup="true"
-          aria-expanded="false"
+          aria-expanded={insertPopover ? 'true' : 'false'}
         >
           <svg
             width="13"
@@ -360,7 +425,7 @@ export function NoteEditorToolbar(): React.ReactElement {
 
         {/* Insert Items Popover (Progressive Disclosure) */}
         <div
-          ref={initHiddenDisplay}
+          style={popoverStyle(insertPopover)}
           id="insert-items-popover"
           className="format-aa-popover insert-items-popover"
           role="dialog"
@@ -373,6 +438,7 @@ export function NoteEditorToolbar(): React.ReactElement {
                 type="button"
                 id="todo-btn-add"
                 className="popover-action-item"
+                disabled={isSummaryFocused}
                 onClick={() => {
                   window.toggleTodoPriority?.('Medium');
                   window.closeInsertItemsPopover?.();
@@ -408,6 +474,7 @@ export function NoteEditorToolbar(): React.ReactElement {
                 type="button"
                 id="decision-btn-add"
                 className="popover-action-item"
+                disabled={isSummaryFocused}
                 onClick={() => {
                   window.toggleDecision?.();
                   window.closeInsertItemsPopover?.();
@@ -443,6 +510,7 @@ export function NoteEditorToolbar(): React.ReactElement {
                 type="button"
                 id="hr-btn-add"
                 className="popover-action-item"
+                disabled={isSummaryFocused}
                 onClick={() => {
                   window.insertMd?.('hr');
                   window.closeInsertItemsPopover?.();
@@ -476,6 +544,7 @@ export function NoteEditorToolbar(): React.ReactElement {
                 type="button"
                 id="todo-link-btn"
                 className="popover-action-item"
+                disabled={isSummaryFocused}
                 onClick={(e) => {
                   window.closeInsertItemsPopover?.();
                   window.showLinkTodoPicker?.(e);
@@ -510,6 +579,7 @@ export function NoteEditorToolbar(): React.ReactElement {
                 type="button"
                 id="btn-apply-template"
                 className="popover-action-item"
+                disabled={isSummaryFocused}
                 onClick={() => {
                   window.closeInsertItemsPopover?.();
                   window.openNoteTemplatePicker?.();
@@ -548,7 +618,7 @@ export function NoteEditorToolbar(): React.ReactElement {
       <button
         type="button"
         id="toolbar-scroll-left-btn"
-        className="toolbar-scroll-btn scroll-left"
+        className={`toolbar-scroll-btn scroll-left${arrows.left ? ' visible' : ''}`}
         onClick={() => document.getElementById('edit-toolbar')?.scrollBy({ left: -150, behavior: 'smooth' })}
         title={t('editor.scrollLeft', 'Scroll left')}
       >
@@ -569,7 +639,7 @@ export function NoteEditorToolbar(): React.ReactElement {
       <button
         type="button"
         id="toolbar-scroll-right-btn"
-        className="toolbar-scroll-btn scroll-right"
+        className={`toolbar-scroll-btn scroll-right${arrows.right ? ' visible' : ''}`}
         onClick={() => document.getElementById('edit-toolbar')?.scrollBy({ left: 150, behavior: 'smooth' })}
         title={t('editor.scrollRight', 'Scroll right')}
       >

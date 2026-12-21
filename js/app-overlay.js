@@ -16,7 +16,14 @@ function getNoteEditorUI(key) {
 }
 function setOverlaysUI(key, value) {
   const repo = _uiRepo('overlays');
-  if (repo && repo.get(key) !== value) repo.set(key, value);
+  if (repo && repo.get(key) !== value) {
+    repo.set(key, value);
+    _flushNoteEditorUI();
+  }
+}
+/** Renders pending state now, for code that then focuses, measures or reads the editor's elements. */
+function _flushNoteEditorUI() {
+  if (typeof window !== 'undefined') window.__secretaryNoteEditorBridge?.flush?.();
 }
 /** Hides #note-edit-overlay (NoteEditorOverlay renders overlays.noteEdit and noteEditor.overlayZIndex). */
 function _hideNoteEditOverlay() {
@@ -1562,9 +1569,6 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
   if (typeof _setupEditorToolbarFocusListeners === 'function') {
     _setupEditorToolbarFocusListeners();
   }
-  if (typeof setupToolbarScrollButtons === 'function') {
-    setupToolbarScrollButtons();
-  }
   updateReviewNoteButtonState();
   if (typeof updateLLMToolbarVisibility === 'function') updateLLMToolbarVisibility();
   if (window.syncFloatingChatContext) window.syncFloatingChatContext();
@@ -2635,6 +2639,7 @@ function enterOverlayEditMode() {
   setOverlayViewMode(false);
   metadataCollapsed = false;
   _applyMetadataCollapseState();
+  _flushNoteEditorUI();
 
   const titleInput = document.getElementById('edit-title');
   const textarea = document.getElementById('edit-textarea');
@@ -3374,10 +3379,7 @@ function applyEditorZoom() {
     }
   });
 
-  const label = document.getElementById('editor-zoom-label');
-  if (label) {
-    label.textContent = Math.round(zoom * 100) + '%';
-  }
+  setNoteEditorUI('zoomLabel', Math.round(zoom * 100) + '%');
 }
 
 function zoomEditor(direction) {
@@ -6426,6 +6428,17 @@ if (typeof window !== 'undefined') {
   window.bindNoteEditorDomEvents = bindNoteEditorDomEvents;
 }
 
+/** Publishes the active formats (`formatStates`) that NoteEditorToolbar renders as `.fmt-btn.on`. */
+function _setToolbarFormatStates(next) {
+  const prev = getNoteEditorUI('formatStates') || {};
+  const keys = new Set([...Object.keys(prev), ...Object.keys(next)]);
+  if ([...keys].some((key) => !!prev[key] !== !!next[key])) setNoteEditorUI('formatStates', next);
+}
+/** Clears the pressed buttons; the 'Aa' marker stays until the next selection, as before. */
+function _clearToolbarFormatStates() {
+  _setToolbarFormatStates({ hasActiveStyle: !!getNoteEditorUI('formatStates')?.hasActiveStyle });
+}
+
 // Update active states of formatting toolbar buttons on selection change
 function updateToolbarActiveStates() {
   const ta = _lastFocusedEditor || document.getElementById('edit-textarea');
@@ -6437,7 +6450,7 @@ function updateToolbarActiveStates() {
   const inEditor = !!(selection && selection.rangeCount > 0 && anchorNode && focusNode && ta.contains(anchorNode) && ta.contains(focusNode));
 
   if (!inEditor) {
-    document.querySelectorAll('.md-format-toolbar .fmt-btn.on').forEach(btn => btn.classList.remove('on'));
+    _clearToolbarFormatStates();
     return;
   }
 
@@ -6461,10 +6474,6 @@ function updateToolbarActiveStates() {
   const isUnderline = isCollapsed ? ((hasQueryCmd && document.queryCommandState('underline')) || anchorUnderline) : (anchorUnderline && focusUnderline);
   const isStrike = isCollapsed ? ((hasQueryCmd && document.queryCommandState('strikeThrough')) || anchorStrike) : (anchorStrike && focusStrike);
 
-  document.querySelector('.fmt-btn.fmt-bold')?.classList.toggle('on', !!isBold);
-  document.querySelector('.fmt-btn.fmt-italic')?.classList.toggle('on', !!isItalic);
-  document.querySelector('.fmt-btn.fmt-underline')?.classList.toggle('on', !!isUnderline);
-  document.querySelector('.fmt-btn.fmt-strike')?.classList.toggle('on', !!isStrike);
 
   // 2. Traverse up from anchor to check container tags
   let isH1 = false;
@@ -6497,19 +6506,30 @@ function updateToolbarActiveStates() {
   isUl = isCollapsed ? !!anchorUl : !!anchorUl && !!focusUl && anchorUl === focusUl;
   isOl = isCollapsed ? !!anchorOl : !!anchorOl && !!focusOl && anchorOl === focusOl;
 
-  document.querySelector('.fmt-btn.fmt-h1')?.classList.toggle('on', isH1);
-  document.querySelector('.fmt-btn.fmt-h2')?.classList.toggle('on', isH2);
-  document.querySelector('.fmt-btn.fmt-h3')?.classList.toggle('on', isH3);
-  document.querySelector('.fmt-btn.fmt-p')?.classList.toggle('on', !isH1 && !isH2 && !isH3 && !isBlockquote && inEditor);
-  document.querySelector('.fmt-btn.fmt-quote')?.classList.toggle('on', isBlockquote);
-  document.querySelector('.fmt-btn.fmt-code')?.classList.toggle('on', isCode);
-  document.querySelector('.fmt-btn.fmt-highlight')?.classList.toggle('on', isMark);
-  document.getElementById('fmt-btn-ul')?.classList.toggle('on', isUl);
-  document.getElementById('fmt-btn-ol')?.classList.toggle('on', isOl);
-  document.querySelector('.fmt-btn.fmt-checklist')?.classList.toggle('on', isChecklist);
-
   const hasFormatActive = isH1 || isH2 || isH3 || isBold || isItalic || isUnderline || isStrike || isCode || isMark || isBlockquote;
-  document.getElementById('btn-format-aa')?.classList.toggle('has-active-style', hasFormatActive);
+  _setToolbarFormatStates({
+    bold: !!isBold,
+    italic: !!isItalic,
+    underline: !!isUnderline,
+    strike: !!isStrike,
+    h1: isH1,
+    h2: isH2,
+    h3: isH3,
+    p: !isH1 && !isH2 && !isH3 && !isBlockquote && inEditor,
+    quote: isBlockquote,
+    code: !!isCode,
+    highlight: !!isMark,
+    ul: isUl,
+    ol: isOl,
+    checklist: !!isChecklist,
+    hasActiveStyle: !!hasFormatActive,
+  });
+}
+
+// NoteEditorToolbar renders both popovers and their buttons from formatPopover and insertPopover.
+function closeFormatAaPopover() {
+  setNoteEditorUI('formatPopover', null);
+  window.PopoverManager?.close?.('format-aa-popover');
 }
 
 function toggleFormatAaPopover(event) {
@@ -6521,35 +6541,19 @@ function toggleFormatAaPopover(event) {
   const btn = document.getElementById('btn-format-aa');
   if (!popover || !btn) return;
 
-  const isVisible = popover.style.display !== 'none';
-  if (isVisible) {
-    if (window.PopoverManager) {
-      window.PopoverManager.close('format-aa-popover');
-    } else {
-      popover.style.display = 'none';
-    }
-    btn.classList.remove('active');
-    btn.setAttribute('aria-expanded', 'false');
+  if (getNoteEditorUI('formatPopover')) {
+    closeFormatAaPopover();
     return;
   }
 
   // Position popover directly below the 'Aa' button
   const rect = btn.getBoundingClientRect();
-  popover.style.position = 'fixed';
-  popover.style.top = `${rect.bottom + 6}px`;
-  popover.style.left = `${Math.max(12, rect.left)}px`;
-  popover.style.display = 'flex';
-  btn.classList.add('active');
-  btn.setAttribute('aria-expanded', 'true');
+  setNoteEditorUI('formatPopover', { top: rect.bottom + 6, left: Math.max(12, rect.left) });
 
   if (window.PopoverManager) {
     window.PopoverManager.register('format-aa-popover', popover, {
       ignoreElements: [btn],
-      onClose: () => {
-        popover.style.display = 'none';
-        btn.classList.remove('active');
-        btn.setAttribute('aria-expanded', 'false');
-      }
+      onClose: () => closeFormatAaPopover()
     });
   }
 
@@ -6571,33 +6575,19 @@ function toggleInsertItemsPopover(event) {
   const btn = document.getElementById('btn-insert-items');
   if (!popover || !btn) return;
 
-  const isVisible = popover.style.display !== 'none';
-  if (isVisible) {
+  if (getNoteEditorUI('insertPopover')) {
     closeInsertItemsPopover();
     return;
   }
 
   // Close format Aa popover if open
-  const aaPopover = document.getElementById('format-aa-popover');
-  if (aaPopover && aaPopover.style.display !== 'none') {
-    if (window.PopoverManager) {
-      window.PopoverManager.close('format-aa-popover');
-    } else {
-      aaPopover.style.display = 'none';
-      document.getElementById('btn-format-aa')?.classList.remove('active');
-    }
-  }
+  closeFormatAaPopover();
 
   // Position popover directly below the 'Insert' button
   const rect = btn.getBoundingClientRect();
-  popover.style.position = 'fixed';
-  popover.style.top = `${rect.bottom + 6}px`;
   const popoverWidth = 270;
   const left = Math.min(window.innerWidth - popoverWidth - 12, Math.max(12, rect.left));
-  popover.style.left = `${left}px`;
-  popover.style.display = 'flex';
-  btn.classList.add('active');
-  btn.setAttribute('aria-expanded', 'true');
+  setNoteEditorUI('insertPopover', { top: rect.bottom + 6, left });
 
   if (window.PopoverManager) {
     window.PopoverManager.register('insert-items-popover', popover, {
@@ -6610,13 +6600,7 @@ function toggleInsertItemsPopover(event) {
 }
 
 function closeInsertItemsPopover() {
-  const popover = document.getElementById('insert-items-popover');
-  const btn = document.getElementById('btn-insert-items');
-  if (popover) popover.style.display = 'none';
-  if (btn) {
-    btn.classList.remove('active');
-    btn.setAttribute('aria-expanded', 'false');
-  }
+  setNoteEditorUI('insertPopover', null);
   if (window.PopoverManager && typeof window.PopoverManager.close === 'function') {
     window.PopoverManager.close('insert-items-popover');
   }
@@ -6629,45 +6613,9 @@ if (typeof window !== 'undefined') {
 
 let _lastFocusedEditor = null;
 
+// NoteEditorToolbar disables the task menu, H3, link, table and checklist buttons in the summary.
 function updateToolbarForFocusedElement(focusedEl) {
-  const isSummary = focusedEl && focusedEl.id === 'edit-summary';
-  
-  // 1. Todo priority toolbar
-  const todoToolbar = document.getElementById('todo-priority-toolbar');
-  if (todoToolbar) {
-    if (isSummary) {
-      todoToolbar.style.opacity = '0.4';
-      todoToolbar.style.pointerEvents = 'none';
-      todoToolbar.querySelectorAll('button').forEach(btn => btn.disabled = true);
-    } else {
-      todoToolbar.style.opacity = '';
-      todoToolbar.style.pointerEvents = '';
-      todoToolbar.querySelectorAll('button').forEach(btn => btn.disabled = false);
-    }
-  }
-
-  // 2. Format toolbar restricted buttons: H3, Link, Link Note, Table, Checklist
-  const restrictedSelectors = [
-    '.fmt-btn.fmt-h3',
-    '#fmt-btn-link, .md-format-toolbar button[onclick*="link"]',
-    '#fmt-link-note-btn',
-    '#fmt-btn-table, .md-format-toolbar button[onclick*="table"]',
-    '.fmt-btn.fmt-checklist'
-  ];
-  restrictedSelectors.forEach(selector => {
-    const el = document.querySelector(selector);
-    if (el) {
-      if (isSummary) {
-        el.style.opacity = '0.4';
-        el.style.pointerEvents = 'none';
-        el.disabled = true;
-      } else {
-        el.style.opacity = '';
-        el.style.pointerEvents = '';
-        el.disabled = false;
-      }
-    }
-  });
+  setNoteEditorUI('isSummaryFocused', !!focusedEl && focusedEl.id === 'edit-summary');
 }
 
 document.addEventListener('selectionchange', () => {
@@ -6744,7 +6692,7 @@ document.addEventListener('selectionchange', () => {
         ta.addEventListener('keyup', () => updateToolbarActiveStates());
         ta.addEventListener('mouseup', () => updateToolbarActiveStates());
         ta.addEventListener('blur', () => {
-          document.querySelectorAll('.md-format-toolbar .fmt-btn.on').forEach(btn => btn.classList.remove('on'));
+          _clearToolbarFormatStates();
         }, true);
         attachRichTextShortcutsAndToolbar(ta);
       }
@@ -6760,7 +6708,7 @@ document.addEventListener('selectionchange', () => {
         summary.addEventListener('keyup', () => updateToolbarActiveStates());
         summary.addEventListener('mouseup', () => updateToolbarActiveStates());
         summary.addEventListener('blur', () => {
-          document.querySelectorAll('.md-format-toolbar .fmt-btn.on').forEach(btn => btn.classList.remove('on'));
+          _clearToolbarFormatStates();
         }, true);
         attachRichTextShortcutsAndToolbar(summary);
       }

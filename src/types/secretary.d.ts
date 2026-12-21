@@ -2530,6 +2530,8 @@ export interface NoteEditorBridgeApi {
   syncAiControls?: (next: NoteEditorAiControlsState) => void;
   syncNestedNote?: (next: NestedNoteState) => void;
   syncImageStrip?: (items: NoteImageStripItem[]) => void;
+  /** Renders pending state now, so that classic code can focus or measure right after a change. */
+  flush?: () => void;
 }
 
 export interface AttachContextBridgePayload {
