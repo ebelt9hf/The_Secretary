@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, beforeAll } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
+globalThis.formatLocalDateValue ??= (date) => date.toLocaleDateString('en-CA'); // js/app-utils.js
+
 describe('StorageAPI Dual-Engine with Firebase (js/app-storage.js)', () => {
   let virtualFS = new Map();
 

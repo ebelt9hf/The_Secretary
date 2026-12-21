@@ -3,6 +3,8 @@ import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { eventBus, installGlobalEventBus } from '../../src/services/eventBus';
 import { initEventBusSubscriptions } from '../../src/services/eventBusSubscriptions';
 
+globalThis.formatLocalDateValue ??= (date) => date.toLocaleDateString('en-CA'); // js/app-utils.js
+
 describe('FirebaseSyncService Engine (js/app-firebase-sync.js)', () => {
   let cleanupBusSubs = null;
 

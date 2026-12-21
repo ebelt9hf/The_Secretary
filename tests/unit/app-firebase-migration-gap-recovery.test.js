@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, beforeAll } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
+globalThis.formatLocalDateValue ??= (date) => date.toLocaleDateString('en-CA'); // js/app-utils.js
+
 describe('Firebase Migration, Note Merging & Zero-Disk Dependency', () => {
   let virtualFS = new Map();
 

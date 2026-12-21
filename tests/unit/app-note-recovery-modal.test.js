@@ -438,4 +438,13 @@ describe('Orphan Note Recovery (Local, Firebase, IndexedDB, Memory), Duplicate D
     const statusBadge = document.querySelector('#recovered-note-row-0 .recovered-note-status');
     expect(statusBadge.style.display).toBe('inline-flex');
   });
+
+  it('takes the local day of a note without a date, also shortly before and after midnight', () => {
+    for (const time of [new Date(2026, 11, 1, 0, 30), new Date(2026, 11, 1, 23, 30)]) {
+      const recovered = { id: 'note-a', title: 'Offer', updatedAt: time.getTime() };
+      const existing = { id: 'note-b', title: 'Offer', date: '2026-12-01' };
+      expect(findRecoveredNoteDuplicate(recovered, [existing])).toMatchObject({ id: 'note-b' });
+      expect(findRecoveredNoteDuplicate({ id: 'note-c', title: 'Offer', modified: '2026-12-01' }, [existing])).toMatchObject({ id: 'note-b' });
+    }
+  });
 });

@@ -4347,7 +4347,7 @@ const FirebaseSyncService = {
         id: cleanId,
         path: note.path || `notes/${cleanId}.html`,
         title: note.title || 'Untitled',
-        date: note.date || new Date().toISOString().slice(0, 10),
+        date: note.date || formatLocalDateValue(new Date()),
         // Newer than a replaced note, so that other devices take it over
         updatedAt: Math.max(note.updatedAt || Date.now(), (this.state.manifestCache.get(cleanId)?.updatedAt || 0) + 1),
         tags: Array.isArray(note.tags) ? note.tags : [],
@@ -4544,7 +4544,7 @@ const FirebaseSyncService = {
         id: cleanId,
         path: note.path || `notes/${cleanId}.html`,
         title: resolvedTitle,
-        date: note.date || new Date().toISOString().slice(0, 10),
+        date: note.date || formatLocalDateValue(new Date()),
         updatedAt: now,
         tags: Array.isArray(note.tags) ? note.tags : [],
         workstream: note.workstream || '',

@@ -65,7 +65,7 @@ const StorageMigration = {
 
     const changes = {
       title,
-      date: parsedNew.date || parsedOrig.date || new Date().toISOString().slice(0, 10),
+      date: parsedNew.date || parsedOrig.date || formatLocalDateValue(new Date()),
       group_tags,
       major_topic_tags,
       topic_tags,
@@ -308,7 +308,7 @@ const StorageMigration = {
       notesToMigrate.push({
         ...item,
         title,
-        date: item.date || parsed.date || new Date().toISOString().slice(0, 10),
+        date: item.date || parsed.date || formatLocalDateValue(new Date()),
         tags: (item.tags && item.tags.length) ? item.tags : (parsed.tags || []),
         workstream: item.workstream || parsed.workstream || '',
         contentHtml: html || ''
@@ -612,7 +612,7 @@ const StorageMigration = {
           id,
           title,
           contentHtml: localHtml,
-          date: lNote.date || parsed.date || new Date().toISOString().slice(0, 10),
+          date: lNote.date || parsed.date || formatLocalDateValue(new Date()),
           tags: lNote.tags || parsed.tags || [],
           workstream: lNote.workstream || parsed.workstream || '',
           updatedAt: lNote.updatedAt || Date.now()
@@ -628,7 +628,7 @@ const StorageMigration = {
               id,
               title,
               contentHtml: localHtml,
-              date: lNote.date || parsed.date || remoteNote.date || new Date().toISOString().slice(0, 10),
+              date: lNote.date || parsed.date || remoteNote.date || formatLocalDateValue(new Date()),
               tags: lNote.tags || parsed.tags || remoteNote.tags || [],
               workstream: lNote.workstream || parsed.workstream || remoteNote.workstream || '',
               updatedAt: Date.now()
@@ -988,7 +988,7 @@ const StorageMigration = {
           id: cleanId,
           path: item.path || `notes/${cleanId}.html`,
           title,
-          date: item.date || parsed.date || new Date().toISOString().slice(0, 10),
+          date: item.date || parsed.date || formatLocalDateValue(new Date()),
           tags: (item.tags && item.tags.length) ? item.tags : (parsed.tags || []),
           workstream: item.workstream || parsed.workstream || '',
           contentHtml: backupHtml
@@ -1006,7 +1006,7 @@ const StorageMigration = {
             id: cleanId,
             path: item.path || `notes/${cleanId}.html`,
             title,
-            date: parsed.date || item.date || new Date().toISOString().slice(0, 10),
+            date: parsed.date || item.date || formatLocalDateValue(new Date()),
             tags: parsed.tags || item.tags || [],
             workstream: parsed.workstream || item.workstream || '',
             contentHtml: mergedHtml
