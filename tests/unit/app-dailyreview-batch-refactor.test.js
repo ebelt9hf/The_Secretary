@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { fireEvent } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountDailyReviewForTest } from '../helpers/mount-dailyreview.tsx';
 
@@ -382,11 +383,11 @@ describe('Daily Review Batch Perfect Notes & Integrated Proposal Review (app-dai
       });
       const input = document.getElementById('dr-integrated-feedback-input');
 
-      input.value = '   ';
+      fireEvent.change(input, { target: { value: '   ' } });
       await DailyReviewController.generateIntegratedOptionC();
       expect(global.toast).toHaveBeenCalledWith('refactor.enterFeedbackPrompt', true);
 
-      input.value = 'Focus more on architecture and next steps';
+      fireEvent.change(input, { target: { value: 'Focus more on architecture and next steps' } });
       global.LLMService.refineAmendedProposal = vi.fn().mockResolvedValue({
         proposalC: '<h2>Option C</h2><p>Synthesized architecture</p>',
         meetingSummary: '<p>Synthesized summary</p>',

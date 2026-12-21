@@ -1,0 +1,110 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { fireEvent } from '@testing-library/react';
+import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountDailyReviewForTest } from '../helpers/mount-dailyreview.tsx';
+
+/**
+ * The controller hands the wizard's state to React and does not touch these elements itself.
+ * Fails if a patch is not rendered at once, or if React stops showing part of the state.
+ */
+describe('Daily Review view state (app-dailyreview.js to DailyReviewOverlay)', () => {
+  const el = (id) => document.getElementById(id);
+  let controller;
+  let mounted;
+
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    global.t = (key) => key;
+    global.toast = vi.fn();
+    mounted = mountDailyReviewForTest();
+    loadScriptsIntoGlobal(['js/app-state.js', 'js/app-utils.js', 'js/app-dailyreview.js', 'js/app-retro.js']);
+    controller = global.DailyReviewController;
+    controller.step3NotePaneVisible = true;
+  });
+
+  afterEach(() => {
+    mounted.unmount();
+    vi.restoreAllMocks();
+    delete window.AppBridge;
+  });
+
+  it('shows a step before the controller measures it, so the saved pane width applies', () => {
+    const split = el('dr-step3-split-container');
+    split.getBoundingClientRect = () => ({ width: el('dr-step-3').style.display === 'none' ? 0 : 1200 });
+    controller.step3NotePaneWidth = 400;
+
+    controller.setView({ activeStepId: 'dr-step-3' });
+    controller.toggleStep3EditorPane(true);
+    expect(el('dr-step3-notes-pane').style.width).toBe('400px');
+
+    controller.toggleStep3EditorPane();
+    expect(el('dr-step3-notes-pane').style.display).toBe('none');
+    expect(el('dr-step3-notes-pane').classList.contains('collapsed')).toBe(true);
+    expect(split.classList.contains('left-collapsed')).toBe(true);
+    expect(el('btn-dr-step3-note-toggle').textContent).toBe('+');
+  });
+
+  it('resizes the notes pane by dragging and saves the width', () => {
+    el('dr-step3-split-container').getBoundingClientRect = () => ({ width: 1200 });
+    const pane = el('dr-step3-notes-pane');
+    pane.getBoundingClientRect = () => ({ width: parseInt(pane.style.width || '320', 10) });
+
+    fireEvent.mouseDown(el('dr-step3-resize-handle'), { clientX: 100 });
+    expect(el('dr-step3-resize-handle').classList.contains('dragging')).toBe(true);
+    fireEvent.mouseMove(document, { clientX: 150 });
+    expect(pane.style.width).toBe('370px');
+    fireEvent.mouseUp(document);
+    expect(el('dr-step3-resize-handle').classList.contains('dragging')).toBe(false);
+    expect(localStorage.getItem('secretary_dr_step3_left_width')).toBe('370');
+  });
+
+  it('locks the embedded editor while the note is open in its own window', () => {
+    const open = vi.fn();
+    window.AppBridge = { noteWindow: { isNoteOpen: () => true, open } };
+    controller.todayNotes = [{ id: 'n1', path: 'notes/n1.html' }];
+    controller.updateNoteEditorLockState('notes/n1.html');
+
+    const container = el('dr-note-review-editor-container');
+    expect(container.classList.contains('dr-note-locked-external')).toBe(true);
+    fireEvent.click(container.querySelector('#dr-note-focus-window-btn'));
+    expect(open).toHaveBeenCalledWith('n1', 'notes/n1.html');
+
+    controller.updateNoteEditorLockState(null);
+    expect(container.classList.contains('dr-note-locked-external')).toBe(false);
+    expect(el('dr-note-open-window-banner')).toBeNull();
+  });
+
+  it('changes the review date from the controlled input', () => {
+    controller.setReviewDate('2026-09-04', { rerender: false });
+    mounted.act(() => {});
+    fireEvent.change(el('dr-target-date'), { target: { value: '2026-09-07' } });
+    expect(controller.getReviewDateValue()).toBe('2026-09-07');
+    expect(el('dr-target-date').value).toBe('2026-09-07');
+  });
+
+  it('prefills the task and note dialogs through their draft repositories', () => {
+    global.openModal = vi.fn();
+    controller.setReviewDate('2026-09-04', { rerender: false });
+    controller.routeStashToTodo('s1', 'Call Ann');
+    controller.routeStashToNote('s2', 'Idea');
+    expect(window.SecretaryUI.newTodoDraft.get('text')).toBe('Call Ann');
+    expect(window.SecretaryUI.newNoteDraft.get('content')).toBe('Idea');
+    expect(window.SecretaryUI.newNoteDraft.get('date')).toBe('2026-09-04');
+  });
+
+  it('marks the overlay open on resume and closed on pause', async () => {
+    vi.spyOn(controller, 'loadStep').mockResolvedValue();
+    await controller.resume();
+    expect(window.SecretaryUI.overlays.get('dailyReview')).toBe(true);
+    controller.pause();
+    expect(window.SecretaryUI.overlays.get('dailyReview')).toBe(false);
+  });
+
+  it('inserts a note without a real title into the summary', async () => {
+    controller.todayNotes = [{ id: 'n1', path: 'notes/n1.html', title: 'Untitled', summary: 'Short' }];
+    vi.spyOn(controller, 'autosaveAISummaryNote').mockResolvedValue();
+    await controller.insertNoteIntoSummary('notes/n1.html');
+    expect(el('dr-ai-summary-content').innerHTML).toContain('<strong>Untitled</strong>: Short');
+  });
+});

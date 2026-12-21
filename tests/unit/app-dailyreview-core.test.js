@@ -265,9 +265,6 @@ describe('OOO Auto-Review & Wizard Prevention (app-utils.js & app-dailyreview.js
     const mounted = mountDailyReviewForTest();
     unmountDailyReview = mounted.unmount;
 
-    const dateInput = document.getElementById('dr-target-date');
-    dateInput.value = '2026-09-04';
-
     const utilsCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-utils.js'), 'utf8');
     const utilsRunner = new Function(`
       ${utilsCode}
@@ -376,6 +373,8 @@ describe('OOO Auto-Review & Wizard Prevention (app-utils.js & app-dailyreview.js
       ];
 
       DailyReviewController.loadStep = vi.fn();
+      DailyReviewController.reviewDateValue = '2026-09-04';
+      DailyReviewController.reviewDate = new Date(2026, 8, 4);
       await DailyReviewController.startForSelectedDate();
 
       expect(global.toast).toHaveBeenCalledWith(

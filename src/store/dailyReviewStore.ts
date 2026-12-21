@@ -60,6 +60,126 @@ const DEFAULT_GUIDED_TOUR_STATE: DailyReviewGuidedTourState = {
   steps: [],
 };
 
+export type DailyReviewStepDomId =
+  | 'dr-step-date-select'
+  | 'dr-step-1'
+  | 'dr-step-2'
+  | 'dr-step-3'
+  | 'dr-step-ai';
+
+export type DailyReviewStep5Tab = 'note' | 'list' | 'workstreams';
+
+export type DailyReviewIntegratedTab = 'A' | 'B' | 'C' | 'original' | 'scratchpad';
+
+/** Word count and reading time shown after a proposal tab's description. */
+export interface DailyReviewProposalMetrics {
+  words: number;
+  diffPercent: number;
+  readMin: number;
+}
+
+/** A note that is open in its own window: the review locks its embedded editor. */
+export interface DailyReviewNoteLock {
+  host: 'step3' | 'step5';
+  noteId: string | null;
+  notePath: string;
+}
+
+/**
+ * Everything the wizard shows that `DailyReviewController` (js/app-dailyreview.js) decides:
+ * the controller patches it through `__secretaryDailyReviewBridge.patchView`, React renders it.
+ * Empty texts fall back to the default wording in the component.
+ */
+export interface DailyReviewViewState {
+  activeStepId: DailyReviewStepDomId;
+  stepTitle: string;
+  headerDesc: string;
+  // Step 3 (notes review)
+  step3NotePaneVisible: boolean;
+  step3NotePaneWidth: number | null;
+  step3ResizeDragging: boolean;
+  step3EmptyMessageVisible: boolean;
+  batchProgressVisible: boolean;
+  batchProgressPercent: number;
+  batchProgressStatus: string;
+  batchRunning: boolean;
+  noteLock: DailyReviewNoteLock | null;
+  integratedProposalVisible: boolean;
+  proposalReadyBannerVisible: boolean;
+  integratedTab: DailyReviewIntegratedTab;
+  proposalCVisible: boolean;
+  integratedTabDesc: string;
+  integratedTabMetrics: DailyReviewProposalMetrics | null;
+  integratedScratchpadHtml: string;
+  feedbackDrawerOpen: boolean;
+  feedbackText: string;
+  generatingOptionC: boolean;
+  // Step 5 (daily summary)
+  step5Tab: DailyReviewStep5Tab;
+  aiLoadingVisible: boolean;
+  aiLoadingTitle: string;
+  aiLoadingDetails: string;
+  aiLoadingPercent: number;
+  aiEditorVisible: boolean;
+  aiEditorDimmed: boolean;
+  aiSummaryTitle: string;
+  aiSummaryHtml: string;
+  suggestionsPanelVisible: boolean;
+  suggestWorkstreamsChecked: boolean;
+  wsSyncVisible: boolean;
+  wsSyncComplete: boolean;
+  wsSyncPercent: number;
+  wsSyncText: string;
+}
+
+export const DEFAULT_DR_VIEW_STATE: DailyReviewViewState = {
+  activeStepId: 'dr-step-date-select',
+  stepTitle: '',
+  headerDesc: '',
+  step3NotePaneVisible: true,
+  step3NotePaneWidth: null,
+  step3ResizeDragging: false,
+  step3EmptyMessageVisible: false,
+  batchProgressVisible: false,
+  batchProgressPercent: 0,
+  batchProgressStatus: '',
+  batchRunning: false,
+  noteLock: null,
+  integratedProposalVisible: false,
+  proposalReadyBannerVisible: false,
+  integratedTab: 'A',
+  proposalCVisible: false,
+  integratedTabDesc: '',
+  integratedTabMetrics: null,
+  integratedScratchpadHtml: '',
+  feedbackDrawerOpen: false,
+  feedbackText: '',
+  generatingOptionC: false,
+  step5Tab: 'note',
+  aiLoadingVisible: false,
+  aiLoadingTitle: '',
+  aiLoadingDetails: '',
+  aiLoadingPercent: 0,
+  aiEditorVisible: true,
+  aiEditorDimmed: false,
+  aiSummaryTitle: '',
+  aiSummaryHtml: '',
+  suggestionsPanelVisible: true,
+  suggestWorkstreamsChecked: true,
+  wsSyncVisible: false,
+  wsSyncComplete: false,
+  wsSyncPercent: 0,
+  wsSyncText: '',
+};
+
+/** What the controller can call on `__secretaryDailyReviewBridge` for the view state. */
+export interface DailyReviewViewBridgeApi {
+  patchView: (patch: Partial<DailyReviewViewState>) => void;
+  getView: () => DailyReviewViewState;
+}
+
+let viewState: DailyReviewViewState = { ...DEFAULT_DR_VIEW_STATE };
+
 let state: DailyReviewFooterState = { ...DEFAULT_STATE };
 let guidedTourState: DailyReviewGuidedTourState = { ...DEFAULT_GUIDED_TOUR_STATE };
 let reviewContext: DailyReviewContextState = { ...DEFAULT_REVIEW_CONTEXT };
@@ -74,6 +194,25 @@ const listeners = new Set<() => void>();
 
 function notify(): void {
   listeners.forEach((listener) => listener());
+}
+
+/** Replaces the given view fields; unchanged values do not re-render. */
+export function patchDrViewStore(patch: Partial<DailyReviewViewState>): void {
+  if (!patch) return;
+  let changed = false;
+  for (const key of Object.keys(patch) as Array<keyof DailyReviewViewState>) {
+    if (!Object.is(viewState[key], patch[key])) {
+      changed = true;
+      break;
+    }
+  }
+  if (!changed) return;
+  viewState = { ...viewState, ...patch };
+  notify();
+}
+
+export function getDrViewState(): DailyReviewViewState {
+  return viewState;
 }
 
 export function setDrStepStore(stepNum: number): void {
@@ -258,6 +397,7 @@ export function resetDailyReviewStore(): void {
   state = { ...DEFAULT_STATE };
   guidedTourState = { ...DEFAULT_GUIDED_TOUR_STATE };
   reviewContext = { ...DEFAULT_REVIEW_CONTEXT };
+  viewState = { ...DEFAULT_DR_VIEW_STATE };
   step5WorkstreamUpdates = null;
   step5MeetingSummaries = null;
   step1StashItems = null;
@@ -375,5 +515,16 @@ export function useDrStep3IntegratedActions(): DailyReviewIntegratedActionsState
     },
     () => step3IntegratedActions,
     () => step3IntegratedActions,
+  );
+}
+
+export function useDrViewState(): DailyReviewViewState {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => viewState,
+    () => viewState,
   );
 }
