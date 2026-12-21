@@ -297,6 +297,30 @@ describe('Todos Checklists, Recurrence & Search (app-todos-board.js)', () => {
       closeTodoOverlay();
     });
 
+    it('keeps unsaved edits when a refresh reopens the open task, and shows changes to the other fields', async () => {
+      const upd = (id) => ({ id, date: '2026-10-01', type: 'general_update', text: id });
+      const todo = { id: 'todo-a', title: 'A', context: 'old', priority: 'Q1', dueDate: '2026-10-01', updates: [upd('u1')] };
+      globalThis.todosManifest = [todo];
+      await openTodoOverlay('todo-a');
+      updateTodoEditorState({ title: 'A edited', isTitleEditing: true });
+      updateTodoDueDateDisplay('2026-12-24');
+      updateTodoEditorState({ updateText: 'mine' });
+      addTodoDatedUpdateFromUI();
+
+      Object.assign(todo, { title: 'A elsewhere', context: 'new', priority: 'Q3', eisenhowerQuadrant: 'Q3', updates: [upd('u1'), upd('u2')] });
+      openTodoOverlay('todo-a');
+      await openTodoOverlay('todo-a');
+
+      expect(getTodoEditorState()).toMatchObject({
+        title: 'A edited', isTitleEditing: true, dueDate: '2026-12-24', context: 'new', quadrant: 'Q3',
+      });
+      expect(getTodoEditorState().updates.map((u) => u.text)).toEqual(['u1', 'u2', 'mine']);
+      closeTodoOverlay();
+      await openTodoOverlay('todo-a');
+      expect(getTodoEditorState()).toMatchObject({ title: 'A elsewhere', dueDate: '2026-10-01' });
+      closeTodoOverlay();
+    });
+
     it('opens new todo dialog with custom owner and askedBy', async () => {
       globalThis.getAllColleagueRecords = () => [
         { id: 'me', label: 'Me' },

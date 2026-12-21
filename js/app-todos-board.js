@@ -1731,16 +1731,74 @@ function handleTodoDependsSearchKeydown(e) {
 }
 window.handleTodoDependsSearchKeydown = handleTodoDependsSearchKeydown;
 
+// The editable fields as the task had them when the editor showed them last.
+let _todoModalShownFields = null;
+
+/** The fields of the todo editor that are saved with the Save button. */
+function _readTodoModalFields() {
+  const ui = getTodoEditorUi();
+  const readPicker = (id) => (typeof readCollaboratorPicker === 'function' ? readCollaboratorPicker(id) : '');
+  return JSON.parse(JSON.stringify({
+    title: ui.title || '',
+    context: ui.context || '',
+    workstream: ui.workstream || '',
+    isRecurrenceEnabled: !!ui.isRecurrenceEnabled,
+    recurrenceFreq: ui.recurrenceFreq || '',
+    shownQuadrant: ui.quadrant || '',
+    quadrant: _todoModalQuadrant,
+    x: _todoModalEisenhowerX,
+    y: _todoModalEisenhowerY,
+    status: _todoModalStatus,
+    dueDate: _todoModalDueDate,
+    delegatedDate: _todoModalDelegatedDate,
+    dependsOn: _todoModalDependsOn,
+    updates: _todoModalUpdates,
+    owner: readPicker('todo-edit-owner-picker'),
+    askedBy: readPicker('todo-edit-asked-by-picker'),
+  }));
+}
+
+function _showTodoModalFields(fields) {
+  _todoModalQuadrant = fields.quadrant;
+  _todoModalEisenhowerX = fields.x;
+  _todoModalEisenhowerY = fields.y;
+  _todoModalStatus = fields.status;
+  _todoModalDelegatedDate = fields.delegatedDate;
+  _todoModalDependsOn = fields.dependsOn;
+  _todoModalUpdates = fields.updates;
+  updateTodoDueDateDisplay(fields.dueDate);
+  const { title, context, workstream, isRecurrenceEnabled, recurrenceFreq, shownQuadrant, status } = fields;
+  setTodoEditorUi({ title, context, workstream, isRecurrenceEnabled, recurrenceFreq, quadrant: shownQuadrant, status });
+  _populateTodoModalPickers(fields.owner, fields.askedBy);
+}
+
+function _populateTodoModalPickers(owner, askedBy) {
+  if (typeof populateCollaboratorPicker !== 'function') return;
+  populateCollaboratorPicker('todo-edit-owner-picker', owner, {
+    allowEmpty: false,
+    includeMe: true,
+    createOnType: true,
+  });
+  populateCollaboratorPicker('todo-edit-asked-by-picker', askedBy, {
+    allowEmpty: true,
+    includeMe: true,
+    createOnType: true,
+    placeholder: t('todo.askedByPlaceholder') || 'Select requester...',
+  });
+}
+
 async function openTodoOverlay(todoId, maybeOptions = {}) {
   if (typeof document === 'undefined' || !document || typeof document.getElementById !== 'function') return;
   closeTodoContextMenu();
   const todo = getTodoById(todoId);
   if (!todo) { toast(t('common.todoNotFound'), true); return; }
-  // refreshTodoViews() reopens the open task: keep the subtask and update being typed.
+  // refreshTodoViews() reopens the open task: keep what is being typed and all unsaved edits.
   const current = getTodoEditorUi();
-  const drafts = _todoOverlayFile === todoId && isTodoEditOverlayOpen()
-    ? { newChecklistText: current.newChecklistText, updateText: current.updateText }
+  const isRefresh = _todoOverlayFile === todoId && isTodoEditOverlayOpen();
+  const drafts = isRefresh
+    ? { newChecklistText: current.newChecklistText, updateText: current.updateText, isTitleEditing: current.isTitleEditing }
     : {};
+  const edited = isRefresh && _todoModalShownFields ? _readTodoModalFields() : null;
   _todoOverlayFile = todoId;
   _todoOverlayPriority = todo.priority;
   _todoModalQuadrant = todo.priority === 'Done' ? 'Done' : (getTodoQuadrant(todo) || 'Q2');
@@ -1776,23 +1834,17 @@ async function openTodoOverlay(todoId, maybeOptions = {}) {
   });
 
   const currentWorkstream = todo.workstream || (Array.isArray(todo.major_topic_tags) && todo.major_topic_tags[0]) || '';
-  await populateTodoWorkstreamDropdown(currentWorkstream);
+  populateTodoWorkstreamDropdown(currentWorkstream); // not awaited: a second refresh must not see half of the fields
 
   updateTodoDueDateDisplay(todo.dueDate || '');
   setTodoModalStatus(isDone ? 'done' : isWontDo ? 'wont_do' : isWip ? 'wip' : 'pending');
 
-  if (typeof populateCollaboratorPicker === 'function') {
-    populateCollaboratorPicker('todo-edit-owner-picker', todo.ownerId || todo.owner || 'me', {
-      allowEmpty: false,
-      includeMe: true,
-      createOnType: true,
-    });
-    populateCollaboratorPicker('todo-edit-asked-by-picker', todo.askedById || todo.askedBy || '', {
-      allowEmpty: true,
-      includeMe: true,
-      createOnType: true,
-      placeholder: t('todo.askedByPlaceholder') || 'Select requester...',
-    });
+  _populateTodoModalPickers(todo.ownerId || todo.owner || 'me', todo.askedById || todo.askedBy || '');
+
+  const shownBefore = _todoModalShownFields;
+  _todoModalShownFields = _readTodoModalFields();
+  if (edited && typeof mergeEdits === 'function') {
+    _showTodoModalFields(mergeEdits(shownBefore, edited, _todoModalShownFields));
   }
 
   renderTodoAssocNotes('');
