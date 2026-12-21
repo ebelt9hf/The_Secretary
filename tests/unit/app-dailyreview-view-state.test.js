@@ -93,6 +93,23 @@ describe('Daily Review view state (app-dailyreview.js to DailyReviewOverlay)', (
     expect(window.SecretaryUI.newNoteDraft.get('date')).toBe('2026-09-04');
   });
 
+  it('adds suggestions to one translated section of the summary', () => {
+    const spanish = {
+      'dailyreview.summarySectionPending': 'Temas pendientes o nuevos a abordar',
+      'dailyreview.workSession': 'Sesión de trabajo',
+      'team.taskFallback': 'Tarea',
+    };
+    global.t = window.t = (key) => spanish[key] || key;
+    vi.spyOn(controller, 'scheduleAutosaveAISummaryNote').mockImplementation(() => {});
+    controller.aiSummaryHtml = '<p>Resumen</p>';
+    controller.appendSuggestionToSummaryText('Llamar a Ana', 'todo');
+    controller.appendSuggestionToSummaryText('Preparar', 'session');
+    expect(controller.aiSummaryHtml.match(/<h3/g)).toHaveLength(1);
+    expect(controller.aiSummaryHtml).toContain('Temas pendientes o nuevos a abordar');
+    expect(controller.aiSummaryHtml).toContain('Sesión de trabajo');
+    expect(controller.aiSummaryHtml).toContain('Tarea');
+  });
+
   describe('a stash item sent to the new task dialog', () => {
     let dialog;
     let createNewTodo;

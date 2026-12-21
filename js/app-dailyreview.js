@@ -1756,7 +1756,7 @@ const DailyReviewController = {
     if (!event) return;
 
     if (typeof generateNoteId !== 'function') {
-      toast("Error: generateNoteId is not defined", true);
+      toast(t('common.error'), true);
       return;
     }
 
@@ -3160,7 +3160,7 @@ const DailyReviewController = {
       toast((typeof t === 'function' && t('refactor.reperfectReady')) || 'Option C generated!');
     } catch (err) {
       console.error('Failed generating Option C in integrated review', err);
-      toast(`Error: ${err.message}`, true);
+      toast(`${t('common.error')}: ${err.message}`, true);
     } finally {
       this.setView({ generatingOptionC: false });
     }
@@ -3377,7 +3377,7 @@ const DailyReviewController = {
             toast(t('dailyreview.compilationCancelled') || "Génération annulée.");
           } else {
             console.error("Error during Daily Review Step 5 AI compilation:", e);
-            toast("Erreur lors de la génération du résumé: " + e.message, true);
+            toast(t('dailyreview.aiSummaryFailed', { message: e.message }), true);
           }
           this.setView({ aiLoadingVisible: false, aiEditorVisible: true, aiEditorDimmed: false });
           await this.mountStep5NoteEditor();
@@ -3771,13 +3771,7 @@ Directives de priorité :
         if (options.signal && options.signal.aborted) throw new DOMException('Aborted', 'AbortError');
 
         // Show progress details
-        if (activeLang === 'de') {
-          this.setView({ aiLoadingDetails: `Analysiere und aktualisiere Notizblock (Schritt ${iteration} / ${maxResearchIterations + 1})...` });
-        } else if (activeLang === 'en') {
-          this.setView({ aiLoadingDetails: `Analyzing and updating scratchpad (Step ${iteration} / ${maxResearchIterations + 1})...` });
-        } else {
-          this.setView({ aiLoadingDetails: `Analyse et mise à jour du scratchpad (Étape ${iteration} / ${maxResearchIterations + 1})...` });
-        }
+        this.setView({ aiLoadingDetails: t('dailyreview.aiUpdatingScratchpad', { step: iteration, total: maxResearchIterations + 1 }) });
 
         // Build history / user prompt
         let userContent = "";
@@ -4012,7 +4006,7 @@ ${Object.keys(activeNoteDetails).length > 0 ? Object.entries(activeNoteDetails).
           const idx = parseInt(rawIdx, 10);
           if (Number.isInteger(idx) && idx >= 0 && idx < this.todayNotes.length) {
             const note = this.todayNotes[idx];
-            this.setView({ aiLoadingDetails: activeLang === 'de' ? `Lese Details der Notiz "${note.title}"...` : (activeLang === 'en' ? `Reading details of note "${note.title}"...` : `Lecture des détails de la note "${note.title}"...`) });
+            this.setView({ aiLoadingDetails: t('dailyreview.aiReadingNote', { title: note.title }) });
             try {
               const html = await StorageAPI.readNoteContent(note.path);
               const parsedHtml = (typeof parseNoteHTML === 'function') ? parseNoteHTML(html) : { mainHTML: html };
@@ -4054,13 +4048,8 @@ ${Object.keys(activeNoteDetails).length > 0 ? Object.entries(activeNoteDetails).
       if (!completed) {
         if (options.signal && options.signal.aborted) throw new DOMException('Aborted', 'AbortError');
 
-        if (activeLang === 'de') {
-          this.setView({ aiLoadingDetails: `Erstelle die endgültige Zusammenfassung (Schritt ${maxResearchIterations + 1} / ${maxResearchIterations + 1})...` });
-        } else if (activeLang === 'en') {
-          this.setView({ aiLoadingDetails: `Generating final summary (Step ${maxResearchIterations + 1} / ${maxResearchIterations + 1})...` });
-        } else {
-          this.setView({ aiLoadingDetails: `Rédaction du résumé final (Étape ${maxResearchIterations + 1} / ${maxResearchIterations + 1})...` });
-        }
+        const lastStep = maxResearchIterations + 1;
+        this.setView({ aiLoadingDetails: t('dailyreview.aiFinalizingSummary', { step: lastStep, total: lastStep }) });
 
         // Build a forced finalization prompt
         let finalUserContent = "";
@@ -4339,7 +4328,7 @@ Réponds UNIQUEMENT avec :
       }
     } catch (e) {
       console.error('Failed to generate daily summary AI', e);
-      toast("La génération du résumé par l'IA a échoué: " + e.message, true);
+      toast(t('dailyreview.aiSummaryFailed', { message: e.message }), true);
     } finally {
       this.setView({ aiLoadingVisible: false, aiEditorDimmed: false });
       await this.autosaveAISummaryNote();
@@ -4425,7 +4414,8 @@ Réponds UNIQUEMENT avec :
     
     for (const h of headings) {
       const text = h.textContent.toLowerCase();
-      if (text.includes('pending/new topics') || 
+      if (text.includes(t('dailyreview.summarySectionPending').toLowerCase()) ||
+          text.includes('pending/new topics') || 
           text.includes('sujets en attente') || 
           text.includes('offene/neue themen') || 
           text.includes('en attente/nouveaux') ||
@@ -4435,15 +4425,8 @@ Réponds UNIQUEMENT avec :
       }
     }
 
-    const activeLang = (typeof getAppLanguage === 'function') ? getAppLanguage() : 'fr';
-    let typeLabel = 'Tâche';
-    if (type === 'workstream') {
-      typeLabel = activeLang === 'fr' ? 'Axe de travail' : activeLang === 'de' ? 'Themenfeld' : 'Workstream';
-    } else if (type === 'session') {
-      typeLabel = activeLang === 'fr' ? 'Session de travail' : activeLang === 'de' ? 'Arbeitssitzung' : 'Work session';
-    } else {
-      typeLabel = activeLang === 'fr' ? 'Tâche' : activeLang === 'de' ? 'Aufgabe' : 'Todo';
-    }
+    const typeLabelKeys = { workstream: 'todo.workstreamLabel', session: 'dailyreview.workSession' };
+    const typeLabel = t(typeLabelKeys[type] || 'team.taskFallback');
 
     const newListItemHtml = `<li><strong>${typeLabel}</strong> : ${title}</li>`;
 
@@ -4471,7 +4454,7 @@ Réponds UNIQUEMENT avec :
         pendingHeading.insertAdjacentElement('afterend', newList);
       }
     } else {
-      const sectionHeading = activeLang === 'fr' ? 'Sujets en attente/nouveaux à aborder' : activeLang === 'de' ? 'Offene/Neue Themen anzugehen' : 'Pending/New Topics to Tackle';
+      const sectionHeading = t('dailyreview.summarySectionPending');
       
       const newSection = document.createElement('div');
       newSection.innerHTML = `<h3 style="margin-top: 1rem; margin-bottom: 0.5rem;">${sectionHeading}</h3><ul>${newListItemHtml}</ul>`;
@@ -4688,7 +4671,7 @@ Réponds UNIQUEMENT avec :
       return true;
     } catch (e) {
       console.error('Failed to save daily summary note', e);
-      toast("Erreur lors de la sauvegarde du résumé quotidien : " + e.message, true);
+      toast(t('common.saveFailed', { message: e.message }), true);
       return false;
     }
   },
@@ -4983,11 +4966,7 @@ Réponds UNIQUEMENT avec :
         todoId: item.todoId || '',
       };
       this._syncStep5SuggestionsToReact('list');
-      const activeLang = (typeof getAppLanguage === 'function') ? getAppLanguage() : 'fr';
-      const toastPlanText = activeLang === 'fr'
-        ? `Planifié le ${dateStr} de ${startTime} à ${endTime}`
-        : (activeLang === 'de' ? `Geplant am ${dateStr} von ${startTime} bis ${endTime}` : `Planned on ${dateStr} from ${startTime} to ${endTime}`);
-      toast(toastPlanText);
+      toast(t('dailyreview.plannedToast', { date: dateStr, start: startTime, end: endTime }));
       this.appendSuggestionToSummaryText(item.title, 'session');
     } catch (e) {
       toast(e.message, true);

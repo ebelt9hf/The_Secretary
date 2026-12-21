@@ -841,10 +841,10 @@ export function DailyReviewOverlay(): React.ReactElement {
                             }}
                           >
                             <span>
-                              {`📊 ${metrics.words} words (${metrics.diffPercent > 0 ? '+' : ''}${metrics.diffPercent}%)`}
+                              {`📊 ${t('refactor.metricWords', '{count} words ({change}%)', { count: metrics.words, change: `${metrics.diffPercent > 0 ? '+' : ''}${metrics.diffPercent}` })}`}
                             </span>
                             {' • '}
-                            <span>{`⏱ ~${metrics.readMin} min read`}</span>
+                            <span>{`⏱ ${t('refactor.metricReadTime', '~{minutes} min read', { minutes: metrics.readMin })}`}</span>
                           </span>
                         </>
                       )}

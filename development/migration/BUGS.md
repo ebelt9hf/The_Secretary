@@ -15,6 +15,3 @@ Shared list for everyone working on the React migration.
 
 ## Calendar scripts
 - PowerShell 7.0 to 7.4 has no `-DateKind`, so date strings in unknown fields of `planner-proposals.json` may be rewritten in ISO form. (read)
-
-## Found by agent A
-- `js/app-dailyreview.js`: progress details of the daily summary ("Analyzing and updating scratchpad...") exist only in German, English and French, some error toasts only in French, and the proposal metrics ("words", "min read") only in English. Needs new translation keys. (read)

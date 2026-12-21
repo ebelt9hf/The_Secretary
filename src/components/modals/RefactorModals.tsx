@@ -591,10 +591,10 @@ export function RefactorModals(): React.ReactElement {
                 }}
               >
                 <span>
-                  {`📊 ${tabMetrics.words} words (${tabMetrics.diffPercent > 0 ? '+' : ''}${tabMetrics.diffPercent}%)`}
+                  {`📊 ${t('refactor.metricWords', '{count} words ({change}%)', { count: tabMetrics.words, change: `${tabMetrics.diffPercent > 0 ? '+' : ''}${tabMetrics.diffPercent}` })}`}
                 </span>
                 {' • '}
-                <span>{`⏱ ~${tabMetrics.readMinutes} min read`}</span>
+                <span>{`⏱ ${t('refactor.metricReadTime', '~{minutes} min read', { minutes: tabMetrics.readMinutes })}`}</span>
               </span>
             </>
           )}
