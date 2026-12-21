@@ -3123,21 +3123,6 @@ async function createNewTodo() {
     ['title', 'text', 'context', 'dueDate', 'owner', 'askedBy'].forEach(key => draft.set(key, ''));
     toast(t('common.todoAddedToPriority', { priority }));
     await handleTodoScheduling(todoId, todo.title, scheduleOption);
-
-    if (window.AIChatController && AIChatController.activeSuggestionRoute) {
-      const { msgIdx, actIdx } = AIChatController.activeSuggestionRoute;
-      const msg = AIChatController.messages[msgIdx];
-      if (msg && msg.parsed && Array.isArray(msg.parsed.suggested_actions)) {
-        const action = msg.parsed.suggested_actions[actIdx];
-        if (action) {
-          action.accepted = true;
-          action.createdId = todoId;
-          AIChatController.saveCurrentConversation();
-          AIChatController.renderMessages();
-        }
-      }
-      AIChatController.activeSuggestionRoute = null;
-    }
   } catch (e) { toast(t('common.createTodoFailed', { message: e.message }), true); }
 }
 if (typeof window !== 'undefined') {

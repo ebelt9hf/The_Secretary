@@ -321,6 +321,29 @@ describe('Todos Checklists, Recurrence & Search (app-todos-board.js)', () => {
       closeTodoOverlay();
     });
 
+    it('shows a todo suggested in the chat, and marks it as accepted only when it is saved', async () => {
+      loadScriptsIntoGlobal(['js/app-chat.js']);
+      const action = { action: 'create_todo', properties: { title: 'Call Ann', context: 'About the offer', due_date: '2026-12-24' } };
+      AIChatController.messages = [{ parsed: { suggested_actions: [action] } }];
+      vi.spyOn(AIChatController, 'saveCurrentConversation').mockImplementation(() => {});
+      vi.spyOn(AIChatController, 'renderMessages').mockImplementation(() => {});
+
+      AIChatController.handleSuggestionDblClick(0, 0);
+      await vi.waitFor(() => expect(getTodoEditorState()).toMatchObject({
+        title: 'Call Ann', context: 'About the offer', dueDate: '2026-12-24',
+      }));
+      closeTodoOverlay();
+      await openNewTodoDialog({ title: 'Something else' });
+      await saveTodoFromOverlay();
+      expect(action.accepted).toBeUndefined();
+
+      AIChatController.handleSuggestionDblClick(0, 0);
+      await vi.waitFor(() => expect(getTodoEditorState().dueDate).toBe('2026-12-24'));
+      await saveTodoFromOverlay();
+      expect(todosManifest.at(-1)).toMatchObject({ title: 'Call Ann', dueDate: '2026-12-24' });
+      expect(action).toMatchObject({ accepted: true, createdId: todosManifest.at(-1).id });
+    });
+
     it('opens new todo dialog with custom owner and askedBy', async () => {
       globalThis.getAllColleagueRecords = () => [
         { id: 'me', label: 'Me' },

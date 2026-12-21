@@ -2020,6 +2020,15 @@ const AIChatController = {
     return { date: dateStr, startTime, endTime, id: newEvent.id };
   },
 
+  markSuggestionAccepted(msgIdx, actIdx, createdId) {
+    const action = this.messages[msgIdx]?.parsed?.suggested_actions?.[actIdx];
+    if (!action) return;
+    action.accepted = true;
+    action.createdId = createdId;
+    this.saveCurrentConversation();
+    this.renderMessages();
+  },
+
   resolveScheduleDate(dateInput) {
     const today = new Date();
     let target = new Date();
@@ -2089,22 +2098,15 @@ const AIChatController = {
       // The suggestion is not yet accepted, open the creation modal with prefilled data
       if (type === 'create_todo') {
         if (typeof openNewTodoDialog === 'function') {
-          AIChatController.activeSuggestionRoute = { msgIdx, actIdx };
           openNewTodoDialog({
+            title: props.title || '',
+            context: props.context || props.description || '',
+            dueDate: props.dueDate || props.due_date || '',
             priority: props.priority || 'Medium',
             ownerId: props.assignee || props.owner || (typeof settings !== 'undefined' && settings ? settings.username : '') || 'me',
-            focusTitle: true
+            focusTitle: true,
+            onCreated: (todo) => this.markSuggestionAccepted(msgIdx, actIdx, todo.id)
           });
-          const titleInput = document.getElementById('nt-title');
-          const textInput = document.getElementById('nt-text');
-          const contextInput = document.getElementById('nt-context');
-          const dueDateInput = document.getElementById('nt-due-date');
-          if (titleInput) titleInput.value = props.title || '';
-          if (textInput) textInput.value = props.title || '';
-          if (contextInput) contextInput.value = props.context || props.description || '';
-          if (dueDateInput && (props.dueDate || props.due_date)) {
-            dueDateInput.value = props.dueDate || props.due_date;
-          }
         } else {
           toast("New todo dialog function not found.", true);
         }

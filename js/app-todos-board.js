@@ -1279,8 +1279,11 @@ async function openNewTodoDialog(options = {}) {
     eisenhowerY = null,
     title = '',
     context = '',
+    dueDate = '',
     workstream = '',
+    onCreated = null, // called with the task once it is saved, not if the dialog is cancelled
   } = options;
+  _todoModalOnCreated = onCreated;
 
   _todoModalQuadrant = eisenhowerQuadrant || (priority && ['Q1','Q2','Q3','Q4'].includes(priority) ? priority : 'Q2');
   if (typeof eisenhowerX === 'number' && typeof eisenhowerY === 'number') {
@@ -1314,7 +1317,7 @@ async function openNewTodoDialog(options = {}) {
 
   await populateTodoWorkstreamDropdown(workstream);
 
-  updateTodoDueDateDisplay('');
+  updateTodoDueDateDisplay(/^\d{4}-\d{2}-\d{2}$/.test(dueDate) ? dueDate : '');
   setTodoModalStatus('pending');
 
   if (typeof populateCollaboratorPicker === 'function') {
@@ -1369,6 +1372,7 @@ let _todoModalQuadrant = 'Q2';
 
 let _todoModalInitialWorkstream = '';
 let _todoModalChecklistTodo = null;
+let _todoModalOnCreated = null;
 
 // ═══ Todo editor state ═══
 // React renders #todo-edit-overlay and #todo-matrix-picker-overlay (src/components/todo-editor/)
@@ -2091,6 +2095,7 @@ async function saveTodoFromOverlay() {
       todosManifest = [...todosManifest, newTodo];
       await saveTodosManifest();
       if (typeof StateBus !== 'undefined') StateBus.emit('todo:created', { todo: newTodo });
+      _todoModalOnCreated?.(newTodo);
       toast(t('common.todoCreated') || 'Todo created');
     }
 
@@ -3734,6 +3739,7 @@ function closeTodoOverlay() {
   _todoOverlayFile = null;
   _todoOverlayPriority = null;
   _todoModalChecklistTodo = null;
+  _todoModalOnCreated = null;
   if (typeof refreshTodoViews === 'function') refreshTodoViews();
 }
 
