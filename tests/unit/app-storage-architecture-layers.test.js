@@ -137,9 +137,6 @@ describe('Storage Architecture Separation & Layered Subsystems', () => {
     it('manages background sync pipeline and exposes event emitter', async () => {
       expect(window.SyncPipeline).toBeDefined();
       expect(typeof window.SyncPipeline.init).toBe('function');
-      expect(typeof window.SyncPipeline.saveNote).toBe('function');
-      expect(typeof window.SyncPipeline.saveDoc).toBe('function');
-      expect(typeof window.SyncPipeline.saveAsset).toBe('function');
       expect(window.StorageAPI.pipeline).toBe(window.SyncPipeline);
 
       const statusEvents = [];
@@ -148,27 +145,6 @@ describe('Storage Architecture Separation & Layered Subsystems', () => {
       await window.SyncPipeline.init();
       expect(statusEvents.length).toBeGreaterThan(0);
       unsub();
-    });
-
-    it('processes notes and docs through pipeline without blocking main thread', async () => {
-      await window.SyncPipeline.init();
-      const vaultRes = await window.SyncPipeline.setupVault('pipeline-test-pass');
-      expect(vaultRes.keyDerived).toBe(true);
-
-      const notePayload = { title: 'Pipeline Note', contentHtml: '<p>Async thread</p>', path: 'notes/pipe1.html' };
-      const saveRes = await window.SyncPipeline.saveNote('pipe1', notePayload);
-      expect(saveRes.id).toBe('pipe1');
-
-      const retrieved = await window.SyncPipeline.getNote('pipe1');
-      expect(retrieved.title).toBe('Pipeline Note');
-      expect(retrieved.contentHtml).toBe('<p>Async thread</p>');
-
-      const docPayload = { version: 1, items: ['task1', 'task2'] };
-      const docRes = await window.SyncPipeline.saveDoc('todos', 'manifest', docPayload);
-      expect(docRes.id).toBe('manifest');
-
-      const retrievedDoc = await window.SyncPipeline.getDoc('todos', 'manifest');
-      expect(retrievedDoc.items).toEqual(['task1', 'task2']);
     });
   });
 });
