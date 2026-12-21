@@ -88,7 +88,6 @@ describe('Daily Review Workstream Agent Integration', () => {
     endTimers();
     unmountDailyReview?.();
     unmountDailyReview = null;
-    document.getElementById('prefs-ai-suggest-workstreams')?.remove();
     vi.restoreAllMocks();
     delete global.DailyReviewController;
     delete global.WorkstreamMemoryEngine;
@@ -405,12 +404,6 @@ describe('Daily Review Workstream Agent Integration', () => {
   });
 
   it('toggleSuggestWorkstreams updates settings, React checkboxes, and suggested workstreams section visibility', () => {
-    const prefsCb = document.createElement('input');
-    prefsCb.type = 'checkbox';
-    prefsCb.id = 'prefs-ai-suggest-workstreams';
-    prefsCb.checked = true;
-    document.body.appendChild(prefsCb);
-
     global.settings = { ai: { suggestWorkstreams: true } };
     DailyReviewController.suggestedWorkstreams = [
       { topic_name: 'Platform Security', scope: 'Auth hardening' }
@@ -427,7 +420,6 @@ describe('Daily Review Workstream Agent Integration', () => {
     });
 
     expect(global.settings.ai.suggestWorkstreams).toBe(false);
-    expect(prefsCb.checked).toBe(false);
     expect(document.getElementById('dr-toggle-suggest-ws').checked).toBe(false);
     expect(document.getElementById('dr-ai-regen-suggest-workstreams').checked).toBe(false);
     expect(document.querySelector('.dr-suggested-workstreams-section').style.display).toBe('none');
@@ -437,7 +429,6 @@ describe('Daily Review Workstream Agent Integration', () => {
     });
 
     expect(global.settings.ai.suggestWorkstreams).toBe(true);
-    expect(prefsCb.checked).toBe(true);
     expect(document.getElementById('dr-toggle-suggest-ws').checked).toBe(true);
     expect(document.getElementById('dr-ai-regen-suggest-workstreams').checked).toBe(true);
     expect(document.querySelector('.dr-suggested-workstreams-section').style.display).toBe('flex');

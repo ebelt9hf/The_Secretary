@@ -5107,9 +5107,6 @@ Réponds UNIQUEMENT avec :
     if (!window.settings.ai) window.settings.ai = {};
     window.settings.ai.suggestWorkstreams = !!enabled;
 
-    const prefsCb = document.getElementById('prefs-ai-suggest-workstreams');
-    if (prefsCb) prefsCb.checked = !!enabled;
-
     this.setView({ suggestWorkstreamsChecked: !!enabled });
 
     const drBridgeWs = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;

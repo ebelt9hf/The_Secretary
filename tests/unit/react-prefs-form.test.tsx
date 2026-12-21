@@ -184,7 +184,7 @@ describe('Preferences form', () => {
     expect(app.settings.folder.last).toBeNull();
   });
 
-  it('shows the passphrase and reconcile controls from the cloud repository, and keeps values js/app-cloud-account.js writes', () => {
+  it('shows the passphrase and reconcile controls from the cloud repository', () => {
     render(<PrefsPanel />);
     expect(byId('prefs-sync-remember-row').style.display).toBe('none');
 
@@ -195,8 +195,7 @@ describe('Preferences form', () => {
     expect(byId('prefs-sync-remember-row').style.display).toBe('flex');
     expect(byId('prefs-sync-remember-pass').checked).toBe(true);
 
-    byId('prefs-sync-remember-pass').checked = false;
-    act(() => app.switchPrefsTab('sync'));
+    act(() => window.SecretaryUI.cloudSync.set('isPassphraseRemembered', false));
     expect(byId('prefs-sync-remember-pass').checked).toBe(false);
   });
 });
