@@ -3401,6 +3401,14 @@ function openPlanEventModal(prefill = {}) {
   const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
   if (!dialogsBridge || typeof dialogsBridge.openEventModal !== 'function') return;
 
+  // The people and tag widgets keep their values in the DOM, not in the form values.
+  const readFormState = (values) => JSON.stringify([
+    values,
+    typeof readCollaboratorMultiPicker === 'function' ? readCollaboratorMultiPicker('pe-collaborators-list') : [],
+    ...['pe-group-tags', 'pe-major-tags', 'pe-topic-tags'].map(id => (typeof readTagEditor === 'function' ? readTagEditor(id) : []))
+  ]);
+  let savedFormState = null;
+
   dialogsBridge.openEventModal({
     eventId: event.id,
     isEdit,
@@ -3603,6 +3611,7 @@ function openPlanEventModal(prefill = {}) {
       if (typeof populatePlannerEventWorkstreamEditor === 'function') {
         populatePlannerEventWorkstreamEditor(event);
       }
+      savedFormState = readFormState(initVals);
       const handlers = [];
       ['pe-group-tags', 'pe-major-tags', 'pe-topic-tags'].forEach(id => {
         const el = document.getElementById(id);
@@ -3939,7 +3948,12 @@ function openPlanEventModal(prefill = {}) {
       }
     },
     onBackdropClick: async (values) => {
-      if (isEdit && !event._isDraft) return true;
+      if (isEdit && !event._isDraft) {
+        if (savedFormState === null || readFormState(values) === savedFormState) return true;
+        const choice = await showUnsavedChangesDialog();
+        if (choice === 'save') document.querySelector('#planner-dynamic-modal .modal-actions .btn-save')?.click();
+        return choice === 'discard';
+      }
       const rawType = values.type || event.type || 'call';
       const type = /^[a-z]+$/.test(rawType) ? rawType : 'call';
       const date = /^\d{4}-\d{2}-\d{2}$/.test(values.date || '') ? values.date : formatLocalDateValue(new Date());

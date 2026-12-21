@@ -213,6 +213,54 @@ describe('planner events', () => {
       delete window.DailyReviewController;
     });
 
+    describe('leaving an existing event with Escape or a click outside', () => {
+      const dialog = () => document.querySelector('#planner-dynamic-modal');
+      const editTitle = () =>
+        fireEvent.change(dialog().querySelector('#pe-title'), { target: { value: 'Edited' } });
+      const escape = () => fireEvent.keyDown(window, { key: 'Escape' });
+      let ask;
+
+      beforeEach(() => {
+        ask = vi.spyOn(globalThis, 'showUnsavedChangesDialog').mockResolvedValue('cancel');
+        window.plannerEvents = [
+          { id: 'a', type: 'work', title: 'A', date: '2026-11-12', startTime: '10:00', endTime: '11:00' },
+        ];
+        openPlanEventModal(plannerEvents[0]);
+      });
+
+      it('closes without asking when nothing was edited', async () => {
+        escape();
+        await vi.waitFor(() => expect(dialog()).toBeNull());
+        expect(ask).not.toHaveBeenCalled();
+      });
+
+      it.each([['Escape', escape], ['a click outside', () => fireEvent.click(dialog())]])(
+        'asks after %s and keeps the edited event open on cancel',
+        async (_name, leave) => {
+          editTitle();
+          leave();
+          await vi.waitFor(() => expect(ask).toHaveBeenCalledOnce());
+          await new Promise((r) => setTimeout(r, 0));
+          expect(dialog().querySelector('#pe-title').value).toBe('Edited');
+        },
+      );
+
+      it('discards or saves as chosen', async () => {
+        editTitle();
+        ask.mockResolvedValue('discard');
+        escape();
+        await vi.waitFor(() => expect(dialog()).toBeNull());
+        expect(plannerEvents[0].title).toBe('A');
+
+        openPlanEventModal(plannerEvents[0]);
+        editTitle();
+        ask.mockResolvedValue('save');
+        escape();
+        await vi.waitFor(() => expect(plannerEvents[0].title).toBe('Edited'));
+        await vi.waitFor(() => expect(dialog()).toBeNull());
+      });
+    });
+
     it('replaces an edited event where it was', async () => {
       window.plannerEvents = ['a', 'b', 'c'].map((id) => ({
         id, type: 'work', title: id, date: '2026-11-12', startTime: '10:00', endTime: '11:00',

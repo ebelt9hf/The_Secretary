@@ -261,7 +261,8 @@ export function PlannerEventModal({
 
     if (typeof payload.onBackdropClick === 'function') {
       try {
-        await payload.onBackdropClick(valuesRef.current);
+        const handled = await payload.onBackdropClick(valuesRef.current);
+        if (handled === false) return;
       } catch (err) {
         console.warn('Error during planner escape handling:', err);
       }
@@ -309,6 +310,7 @@ export function PlannerEventModal({
 
   const handleBackdropClick = async (event: React.MouseEvent<HTMLDivElement>): Promise<void> => {
     if (event.target !== overlayRef.current) return;
+    event.stopPropagation(); // the global backdrop handler (app-overlay-modals.js) would close or ask as well
     if (typeof payload.onBackdropClick === 'function') {
       try {
         const handled = await payload.onBackdropClick(valuesRef.current);

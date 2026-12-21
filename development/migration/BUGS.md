@@ -21,9 +21,6 @@ Shared list for everyone working on the React migration.
 - Unused vault code in `js/app-sync-worker.js` still has the unsafe passphrase rotation. Delete it or keep it unused. (read)
 - Older app versions can still damage a vault by changing the passphrase. Raise `app_info.minVersion` on the server with the release. (not code)
 
-## Planner (`js/app-planner.js`)
-- Escape on an edited existing event closes it without asking. (read)
-
 ## Dates (several files)
 - Doubtful UTC dates left as they are: `modified` day stamps compared between devices; fallback dates in `app-firebase-sync.js` (~4273, ~4470), `app-sync-worker.js` (~332), `storage-migration.js`; `_extractRecoveredDate` in `app-notes.js` (~2305). (read)
 
