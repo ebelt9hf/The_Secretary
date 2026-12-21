@@ -202,6 +202,14 @@ if (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted !==
     }, { withGlobals: false }),
     startScreen: createRepository({
       resumeFolderName: null,             // folder that can be reopened with one click, or null
+      step: 'welcome',                    // 'welcome' | 'setup'
+      isBusy: true,                       // until the app knows whether it opens a workspace by itself
+      statusText: '',
+      isProgressVisible: false,
+      progressPercent: 0,
+      progressText: '',
+      isUrlCopied: false,                 // true for a moment after the app's link was copied
+      workspaceLabel: '',                 // name of the open workspace, shown in the notes toolbar
     }, { withGlobals: false }),
     refactor: createRepository({
       isPreviewVisible: false,

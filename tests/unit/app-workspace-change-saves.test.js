@@ -241,16 +241,14 @@ describe('Signing out of the cloud', () => {
   });
 
   it.each([
-    ['a folder', '#btn-open-folder', 'new', () => ids('/new', 'planner.json')],
-    ['the demo', '#btn-demo', 'Demo Workspace (Sandbox)', async () => {
+    ['a folder', () => openLocalFolderFromLanding(), 'new', () => ids('/new', 'planner.json')],
+    ['the demo', () => startDemoWorkspaceFromLanding(), 'Demo Workspace (Sandbox)', async () => {
       return JSON.parse(await readFile('planner.json')).events.map((entry) => entry.id);
     }],
-  ])('saves again after opening %s from the landing screen', async (_name, button, opened, savedIds) => {
+  ])('saves again after opening %s from the landing screen', async (_name, open, opened, savedIds) => {
     openVault();
     await confirmStandardSignOutUI();
-    document.body.insertAdjacentHTML('beforeend', '<button id="btn-open-folder"></button><button id="btn-demo"></button>');
-    document.getElementById('btn-demo').onclick = () => startDemoWorkspaceFromLanding();
-    document.querySelector(button).click();
+    open();
     await vi.waitFor(() => {
       expect(rootHandle?.name).toBe(opened);
       expect(plannerLoadState).toBe('ready');

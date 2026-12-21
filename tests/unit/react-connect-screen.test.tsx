@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import React from 'react';
-import { render, fireEvent, cleanup } from '@testing-library/react';
+import { act, render, fireEvent, cleanup } from '@testing-library/react';
 import { ConnectScreen } from '../../src/components/ConnectScreen';
+import { startScreenRepository } from '../../src/store/ui/startScreenRepository';
+import '../helpers/install-secretary-ui.js';
 
 /**
  * Unit Tests: React ConnectScreen (Landing & Storage Selection)
@@ -9,7 +11,7 @@ import { ConnectScreen } from '../../src/components/ConnectScreen';
  * 4-Point Audit:
  * 1. Protected Behavior:
  *    - ConnectScreen portals into `#screen-connect` with `data-react-connect-screen="true"` on `#screen-connect-card`.
- *    - Preserves welcome and setup DOM IDs, initial `display: none` states via `initHiddenDisplay`, declarative `<option>` elements on `#landing-language-select`, and reads `<meta name="secretary-version">` into `#connect-version-hint`.
+ *    - Preserves welcome and setup DOM IDs, initial `display: none` states from `SecretaryUI.startScreen`, declarative `<option>` elements on `#landing-language-select`, and reads `<meta name="secretary-version">` into `#connect-version-hint`.
  *    - Dispatches button/select handlers cleanly (`showLandingStep`, `changeLandingLanguage`, `startDemoWorkspaceFromLanding`, `openCustomFirebaseSetupFromLanding`, `openManagedFirebaseSetupFromLanding`, `PwaManager.promptInstall`).
  * 2. Regression Target:
  *    - Fails if any landing control loses its DOM ID, initial hidden style, localized `title` tooltip, or callback wiring, or if `<meta name="secretary-version">` stops populating `#connect-version-hint`.
@@ -156,6 +158,65 @@ describe('React ConnectScreen', () => {
       const el = document.getElementById(id)!;
       expect(el.title).toBeTruthy();
       expect(el.title).not.toBe(el.textContent?.trim());
+    }
+  });
+
+  it('renders loading, progress, step and resume button from SecretaryUI.startScreen', () => {
+    const resumeSpy = vi.fn();
+    const openSpy = vi.fn();
+    window.resumeSavedFolder = resumeSpy;
+    window.openLocalFolderFromLanding = openSpy;
+    (window as { showDirectoryPicker?: unknown }).showDirectoryPicker = () => {};
+    const el = (id: string) => document.getElementById(id)!;
+    document.body.innerHTML = '';
+    render(<ConnectScreen />);
+    expect(el('screen-connect').className).toBe('loading');
+
+    try {
+      act(() => {
+        startScreenRepository.set('statusText', 'Loading folder');
+        startScreenRepository.set('isProgressVisible', true);
+        startScreenRepository.set('progressPercent', 40);
+        startScreenRepository.set('progressText', 'Loading tasks');
+      });
+      expect(el('connect-status-hint').textContent).toBe('Loading folder');
+      expect(el('startup-progress-wrap').style.display).toBe('flex');
+      expect(el('startup-progress-fill').style.width).toBe('40%');
+      expect(el('startup-progress-pct').textContent).toBe('40%');
+      expect(el('startup-progress-step').textContent).toBe('Loading tasks');
+      expect(document.querySelector('#startup-progress-icon .icon-spin')).not.toBeNull();
+
+      // The scripts hide the whole screen themselves; a new render must not bring it back.
+      el('screen-connect').style.display = 'none';
+      act(() => {
+        startScreenRepository.set('progressPercent', 100);
+        startScreenRepository.set('isBusy', false);
+        startScreenRepository.set('step', 'setup');
+        startScreenRepository.set('resumeFolderName', 'MyNotes');
+      });
+      expect(el('screen-connect').style.display).toBe('none');
+      expect(el('screen-connect').hasAttribute('aria-busy')).toBe(false);
+      expect(el('screen-connect').className).toBe('');
+      expect(document.querySelector('#startup-progress-icon .icon-ready')).not.toBeNull();
+      expect(el('landing-step-welcome').style.display).toBe('none');
+      expect(el('landing-step-setup').style.display).toBe('flex');
+      expect(el('screen-connect-card').className).toBe('is-setup-step');
+      expect(el('landing-resume-wrap').style.display).toBe('');
+      expect(el('landing-divider').style.display).toBe('');
+      expect(el('btn-resume-folder-name').textContent).toBe('MyNotes');
+
+      fireEvent.click(el('btn-resume-folder'));
+      fireEvent.click(el('btn-open-folder'));
+      expect(resumeSpy).toHaveBeenCalledTimes(1);
+      expect(openSpy).toHaveBeenCalledTimes(1);
+
+      // Preferences > forget the saved folder
+      act(() => startScreenRepository.set('resumeFolderName', null));
+      expect(el('landing-resume-wrap').style.display).toBe('none');
+      expect(el('landing-divider').style.display).toBe('none');
+    } finally {
+      delete window.resumeSavedFolder;
+      delete window.openLocalFolderFromLanding;
     }
   });
 });

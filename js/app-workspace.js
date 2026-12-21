@@ -2,6 +2,7 @@
 
 const SECRETARY_FOLDER_PICKER_ID = 'secretary-last-folder';
 let rememberedFolderHandle = null;
+let _resumableFolderHandle = null; // the folder behind the start screen's resume button
 
 /**
  * When opening a folder or the demo from the landing screen. After signing out, the app would
@@ -64,15 +65,11 @@ async function showSecretaryFolderPicker(startInHandle = null) {
 }
 
 function updateStartupProgress(pct, stepText) {
-  const wrap = document.getElementById('startup-progress-wrap');
-  if (wrap) wrap.style.display = 'flex';
-  const fill = document.getElementById('startup-progress-fill');
   const clampedPct = Math.min(100, Math.max(0, Math.round(pct)));
-  if (fill) fill.style.width = `${clampedPct}%`;
-  const pctEl = document.getElementById('startup-progress-pct');
-  if (pctEl) pctEl.textContent = `${clampedPct}%`;
-  const stepEl = document.getElementById('startup-progress-step');
-  if (stepEl && stepText) stepEl.textContent = stepText;
+  const { startScreen } = SecretaryUI;
+  startScreen.set('isProgressVisible', true);
+  startScreen.set('progressPercent', clampedPct);
+  if (stepText) startScreen.set('progressText', stepText);
 
   // Mirror startup progress to native Windows taskbar
   if (clampedPct >= 100) {
@@ -80,40 +77,20 @@ function updateStartupProgress(pct, stepText) {
   } else {
     window.AppBridge?.setProgressBar(clampedPct / 100);
   }
-
-  const iconEl = document.getElementById('startup-progress-icon');
-  if (iconEl && window.AppIcons) {
-    if (clampedPct >= 100) {
-      iconEl.innerHTML = window.AppIcons.get('checkCircle', { size: 13, className: 'icon-ready' });
-    } else {
-      iconEl.innerHTML = window.AppIcons.get('spinner', { size: 13, className: 'icon-spin' });
-    }
-  }
 }
 
 function setLandingBusy(isBusy, message = '') {
-  const screen = document.getElementById('screen-connect');
-  const status = document.getElementById('connect-status-hint');
-  const wrap = document.getElementById('startup-progress-wrap');
-  if (screen) {
-    screen.classList.toggle('loading', !!isBusy);
-    if (isBusy) screen.setAttribute('aria-busy', 'true');
-    else screen.removeAttribute('aria-busy');
-  }
-  if (status) status.textContent = isBusy ? (message || (typeof t === 'function' ? t('common.loading') : 'Loading…')) : '';
-  if (wrap) {
-    wrap.style.display = isBusy ? 'flex' : 'none';
-  }
+  const { startScreen } = SecretaryUI;
+  startScreen.set('isBusy', !!isBusy);
+  startScreen.set('statusText', isBusy ? (message || (typeof t === 'function' ? t('common.loading') : 'Loading…')) : '');
+  startScreen.set('isProgressVisible', !!isBusy);
 }
 
 function setStartupState(nextState) {
   startupState = nextState;
-  const nameEl = document.getElementById('folder-name');
-  if (!nameEl) return;
   const base = (typeof rootHandle !== 'undefined' && rootHandle?.name) || settings?.folder?.last || '';
   if (!base) return;
-  if (startupState === 'BOOT_HYDRATING') nameEl.textContent = `${base} · Indexing...`;
-  else nameEl.textContent = base;
+  SecretaryUI.startScreen.set('workspaceLabel', startupState === 'BOOT_HYDRATING' ? `${base} · Indexing...` : base);
 }
 
 // The first workspace that this window opens can be the one of the other windows, such as after a reload
@@ -223,8 +200,7 @@ async function mountFolder(handle, { usesFolderStorage = false } = {}) {
         _unsubscribeElectronSync = unsub;
       }
     }
-    const folderNameEl = document.getElementById('folder-name');
-    if (folderNameEl) folderNameEl.textContent = handle.name;
+    SecretaryUI.startScreen.set('workspaceLabel', handle.name);
 
     const isVirtualWorkspace = Boolean(handle?.isVirtual || handle?.isDemo || handle?.name === 'Demo Workspace (Sandbox)');
     if (isVirtualWorkspace) {
@@ -681,45 +657,8 @@ async function checkSavedFolder() {
     if (_hasActiveOrMountingWorkspace()) return;
     setLandingBusy(false);
     // fallback: show resume button — permission will be requested on click (requires gesture)
-    const resumeWrap = document.getElementById('landing-resume-wrap');
-    if (resumeWrap) resumeWrap.style.display = '';
-    const btn = document.getElementById('btn-resume-folder');
-    const btnLabel = document.getElementById('btn-resume-folder-label');
-    if (btnLabel) btnLabel.textContent = t('landing.resumeAction') || t('landing.resume');
-    const btnName = document.getElementById('btn-resume-folder-name');
-    if (btnName) btnName.textContent = handle.name;
-    if (btn) btn.title = t('landing.resumeTitle');
-    const divider = document.getElementById('landing-divider');
-    if (divider) divider.style.display = '';
-    const btnOpen = document.getElementById('btn-open-folder');
-    if (btnOpen) btnOpen.classList.remove('landing-btn-open-hero');
-
-    if (btn) {
-      btn.onclick = async () => {
-        try {
-          let perm = 'prompt';
-          if (typeof handle.requestPermission === 'function') {
-            perm = await handle.requestPermission({ mode: 'readwrite' });
-          }
-          if (perm === 'granted') {
-            updateStartupProgress(3, (typeof t === 'function' ? t('landing.loadingFolder') : null) || 'Loading folder…');
-            await saveHandleIDB(handle);
-            await mountFolder(handle, { usesFolderStorage: true });
-            return;
-          }
-        } catch (e) {
-          if (e.name !== 'AbortError') console.warn('Resume permission request failed', e);
-        }
-
-        try {
-          const pickedHandle = await showSecretaryFolderPicker(handle);
-          await mountFolder(pickedHandle, { usesFolderStorage: true });
-          await saveHandleIDB(pickedHandle);
-        } catch (e) {
-          if (e.name !== 'AbortError') toast(t('common.couldNotResume', { message: e.message }), true);
-        }
-      };
-    }
+    _resumableFolderHandle = handle;
+    SecretaryUI.startScreen.set('resumeFolderName', handle.name);
   } catch (e) {
     console.warn('checkSavedFolder failed:', e);
     if (!_hasActiveOrMountingWorkspace()) {
@@ -728,12 +667,40 @@ async function checkSavedFolder() {
   }
 }
 
-document.addEventListener('click', async e => {
-  const btnOpenFolder = e.target?.closest ? e.target.closest('#btn-open-folder') : null;
-  if (!btnOpenFolder) return;
+/** Reopens the folder of the resume button. Must run on a click: the browser asks for permission. */
+async function resumeSavedFolder() {
+  const handle = _resumableFolderHandle;
+  if (!handle) return;
+  try {
+    let perm = 'prompt';
+    if (typeof handle.requestPermission === 'function') {
+      perm = await handle.requestPermission({ mode: 'readwrite' });
+    }
+    if (perm === 'granted') {
+      updateStartupProgress(3, (typeof t === 'function' ? t('landing.loadingFolder') : null) || 'Loading folder…');
+      await saveHandleIDB(handle);
+      await mountFolder(handle, { usesFolderStorage: true });
+      return;
+    }
+  } catch (e) {
+    if (e.name !== 'AbortError') console.warn('Resume permission request failed', e);
+  }
+
+  try {
+    const pickedHandle = await showSecretaryFolderPicker(handle);
+    await mountFolder(pickedHandle, { usesFolderStorage: true });
+    await saveHandleIDB(pickedHandle);
+  } catch (e) {
+    if (e.name !== 'AbortError') toast(t('common.couldNotResume', { message: e.message }), true);
+  }
+}
+window.resumeSavedFolder = resumeSavedFolder;
+
+/** The "open a local folder" button of the start screen. */
+async function openLocalFolderFromLanding() {
   if (typeof isLocalFolderOptionAvailable === 'function' ? !isLocalFolderOptionAvailable() : (typeof window.showDirectoryPicker === 'undefined' && !window.AppBridge?.fs?.hasNativeFS())) {
     if (typeof window.copyWebAppUrl === 'function') {
-      window.copyWebAppUrl(btnOpenFolder);
+      window.copyWebAppUrl();
     }
     const msg = (typeof isSafariBrowser === 'function' && isSafariBrowser())
       ? (typeof t === 'function' ? t('landing.safariUnsupportedToast') : 'Local folder storage is not supported in Safari. Please choose a Cloud Vault option or use Google Chrome or the Desktop App.')
@@ -752,20 +719,18 @@ document.addEventListener('click', async e => {
   } catch (err) {
     if (err.name !== 'AbortError') toast(t('common.couldNotOpenFolder', { message: err.message }), true);
   }
-});
+}
+window.openLocalFolderFromLanding = openLocalFolderFromLanding;
 
-function copyWebAppUrl(btn) {
+let _urlCopiedTimer = null;
+
+function copyWebAppUrl() {
   const url = window.location.href.split('#')[0];
   if (navigator.clipboard?.writeText) {
     navigator.clipboard.writeText(url).then(() => {
-      const origText = btn.innerHTML;
-      const tCopied = typeof t === 'function' ? t('landing.urlCopied') : 'Link Copied!';
-      btn.innerHTML = `<span>${escH(tCopied)}</span>`;
-      btn.classList.add('btn-success');
-      setTimeout(() => {
-        btn.innerHTML = origText;
-        btn.classList.remove('btn-success');
-      }, 2500);
+      SecretaryUI.startScreen.set('isUrlCopied', true);
+      clearTimeout(_urlCopiedTimer);
+      _urlCopiedTimer = setTimeout(() => SecretaryUI.startScreen.set('isUrlCopied', false), 2500);
     }).catch(() => {});
   }
 }
@@ -777,6 +742,8 @@ function openCustomFirebaseSetupFromLanding() {
   } else if (typeof window.openModal === 'function') {
     window.openModal('modal-cloud-sync-setup');
   }
+  SecretaryUI.cloudSync.set('isCustomConfigOpen', true);
+  // Until CloudSyncSetupModal renders isCustomConfigOpen (step 3.5, agent F)
   const body = document.getElementById('sync-custom-firebase-body');
   if (body) body.style.display = 'block';
   if (typeof switchSyncSetupTab === 'function') switchSyncSetupTab('signup');
@@ -793,6 +760,8 @@ function openManagedFirebaseSetupFromLanding() {
   } else if (typeof window.openModal === 'function') {
     window.openModal('modal-cloud-sync-setup');
   }
+  SecretaryUI.cloudSync.set('isCustomConfigOpen', false);
+  // Until CloudSyncSetupModal renders isCustomConfigOpen (step 3.5, agent F)
   const body = document.getElementById('sync-custom-firebase-body');
   if (body) body.style.display = 'none';
   if (typeof switchSyncSetupTab === 'function') switchSyncSetupTab('signup');
@@ -830,13 +799,10 @@ window.isLocalFolderOptionAvailable = isLocalFolderOptionAvailable;
 
 function renderBrowserCompatibilityOptions() {
   if (_hasActiveOrMountingWorkspace()) return;
-  const screenConnect = document.getElementById('screen-connect');
-  if (!screenConnect) return;
+  if (!document.getElementById('screen-connect')) return;
 
-  screenConnect.classList.remove('loading');
-  screenConnect.removeAttribute('aria-busy');
-  const status = document.getElementById('connect-status-hint');
-  if (status) status.textContent = '';
+  SecretaryUI.startScreen.set('isBusy', false);
+  SecretaryUI.startScreen.set('statusText', '');
 
   const setupStep = document.getElementById('landing-step-setup');
   // If the 2-step setup layout exists, the 3 storage options belong on Step 2 (landing-step-setup),
@@ -851,26 +817,7 @@ function renderBrowserCompatibilityOptions() {
 window.renderBrowserCompatibilityOptions = renderBrowserCompatibilityOptions;
 
 function showLandingStep(step) {
-  const welcomeStep = document.getElementById('landing-step-welcome');
-  const setupStep = document.getElementById('landing-step-setup');
-  const btnBack = document.getElementById('btn-landing-back');
-  const card = document.getElementById('screen-connect-card');
-
-  if (step === 'setup') {
-    if (welcomeStep) welcomeStep.style.display = 'none';
-    if (setupStep) setupStep.style.display = 'flex';
-    if (btnBack) btnBack.style.display = 'inline-flex';
-    if (card) {
-      card.classList.add('is-setup-step');
-    }
-  } else {
-    if (welcomeStep) welcomeStep.style.display = 'flex';
-    if (setupStep) setupStep.style.display = 'none';
-    if (btnBack) btnBack.style.display = 'none';
-    if (card) {
-      card.classList.remove('is-setup-step');
-    }
-  }
+  SecretaryUI.startScreen.set('step', step === 'setup' ? 'setup' : 'welcome');
 }
 window.showLandingStep = showLandingStep;
 

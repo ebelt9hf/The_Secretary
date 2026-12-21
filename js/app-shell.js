@@ -583,9 +583,7 @@ document.addEventListener('keydown', e => {
       DailyReviewController.confirmQuit();
       return;
     }
-    const setupStep = document.getElementById('landing-step-setup');
-    const connectCard = document.getElementById('screen-connect-card');
-    if (setupStep && setupStep.style.display !== 'none' && connectCard && connectCard.classList.contains('is-setup-step')) {
+    if (document.getElementById('screen-connect') && SecretaryUI.startScreen.get('step') === 'setup') {
       if (typeof showLandingStep === 'function') {
         showLandingStep('welcome');
         return;

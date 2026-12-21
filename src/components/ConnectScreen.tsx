@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { getSupportedLanguages, useI18n } from '../bridge/useI18n';
 import { useBrowserCompatVisible } from '../store/appChromeStore';
+import { startScreenRepository } from '../store/ui/startScreenRepository';
 import { AppVersionBanner } from './AppVersionBanner';
-import { initHiddenDisplay } from './ui/imperativeRefs';
 import {
   AlertCircleIcon,
   ChevronLeftIcon,
@@ -20,6 +20,14 @@ function readMetaVersion(): string {
   if (typeof document === 'undefined') return '';
   return document.querySelector('meta[name="secretary-version"]')?.getAttribute('content')?.trim() || '';
 }
+
+function hasNoteLink(): boolean {
+  const hash = typeof window === 'undefined' ? '' : window.location?.hash || '';
+  return !hash.includes('tab=') && /[#&](note|path)=([^&]+)/.test(hash);
+}
+
+/** Always rendered hidden: js/app-pwa.js shows the install button through the DOM. */
+const HIDDEN_UNTIL_INSTALLABLE: React.CSSProperties = { display: 'none' };
 
 /**
  * Local Folder card copy for the current browser: available, or unavailable with a
@@ -58,9 +66,9 @@ function getLocalFolderCardCopy() {
 }
 
 /**
- * React Landing / Storage Selection screen portaled into `#screen-connect`.
- * Keeps `#screen-connect` and `#landing-language-select` DOM contracts compatible with
- * startup folder probing, PWA install detection, and non-Chromium compatibility fallback.
+ * Start screen (`#screen-connect`). `js/app-workspace.js` reports the progress of opening a
+ * workspace through `SecretaryUI.startScreen`. The scripts still show and hide the whole screen
+ * through `style.display`, so this component must not set a `style` on it.
  */
 export function ConnectScreen(): React.ReactElement {
   const { lang, t } = useI18n();
@@ -69,26 +77,21 @@ export function ConnectScreen(): React.ReactElement {
   const showBrowserCompat = useBrowserCompatVisible();
   const localCard = getLocalFolderCardCopy();
 
-  useLayoutEffect(() => {
-    if (!showBrowserCompat || typeof document === 'undefined') return;
-    for (const id of ['btn-open-folder', 'btn-resume-folder', 'landing-divider']) {
-      const el = document.getElementById(id);
-      if (el) el.style.display = 'none';
-    }
-  }, [showBrowserCompat]);
+  const isSetupStep = startScreenRepository.useValue('step') === 'setup';
+  const isBusy = startScreenRepository.useValue('isBusy');
+  const statusText = startScreenRepository.useValue('statusText');
+  const isProgressVisible = startScreenRepository.useValue('isProgressVisible');
+  const progressPercent = startScreenRepository.useValue('progressPercent');
+  const progressText = startScreenRepository.useValue('progressText');
+  const resumeFolderName = startScreenRepository.useValue('resumeFolderName');
+  const isUrlCopied = startScreenRepository.useValue('isUrlCopied');
+  const canResume = resumeFolderName !== null;
+  const [isNoteLinkDetected] = useState(hasNoteLink);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     window.PwaManager?.updateInstallUI?.();
     window.updateLandingVersionBanner?.();
-
-    const hash = window.location?.hash || '';
-    if (!hash.includes('tab=') && /[#&](note|path)=([^&]+)/.test(hash)) {
-      const hint = document.querySelector('.connect-note-hint');
-      if (hint) {
-        hint.textContent = typeof window.t === 'function' ? window.t('common.noteLinkDetected') : t('common.noteLinkDetected');
-      }
-    }
 
     if (
       typeof window.isLocalFolderOptionAvailable === 'function' &&
@@ -102,24 +105,20 @@ export function ConnectScreen(): React.ReactElement {
     }
   }, [t]);
 
-  const initConnectHost = useCallback((el: HTMLDivElement | null) => {
-    if (el && !el.dataset.reactConnectHostInit) {
-      el.dataset.reactConnectHostInit = '1';
-      el.className = 'loading';
-    }
-  }, []);
-
   const versionHintText = appVersion
     ? t('landing.versionHint', 'Version {version}', { version: appVersion })
     : t('landing.versionHint', 'Version {version}', { version: '' }).trim();
 
   return (
-    <div id="screen-connect" ref={initConnectHost}>
+    <div id="screen-connect" className={isBusy ? 'loading' : undefined} aria-busy={isBusy || undefined}>
       <div className="landing-drag-strip" />
       <div
         id="screen-connect-card"
         data-react-connect-screen="true"
-        className={showBrowserCompat ? 'has-browser-options' : undefined}
+        className={
+          [showBrowserCompat && 'has-browser-options', isSetupStep && 'is-setup-step'].filter(Boolean).join(' ') ||
+          undefined
+        }
       >
         {/* Landing Top Navigation & Language Selector Bar */}
         <div className="landing-topbar" id="landing-topbar">
@@ -127,7 +126,7 @@ export function ConnectScreen(): React.ReactElement {
             type="button"
             className="landing-btn-back"
             id="btn-landing-back"
-            ref={initHiddenDisplay}
+            style={{ display: isSetupStep ? 'inline-flex' : 'none' }}
             onClick={() => window.showLandingStep?.('welcome')}
             title={t('landing.backTooltip')}
             data-i18n-title="landing.backTooltip"
@@ -170,7 +169,11 @@ export function ConnectScreen(): React.ReactElement {
         </div>
 
         {/* Step 1: Welcome Screen */}
-        <div id="landing-step-welcome" className="landing-step-view">
+        <div
+          id="landing-step-welcome"
+          className="landing-step-view"
+          style={{ display: isSetupStep ? 'none' : 'flex' }}
+        >
           <div className="landing-logo-wrap">
             <img
               className="landing-logo"
@@ -187,48 +190,72 @@ export function ConnectScreen(): React.ReactElement {
           </p>
           <AppVersionBanner variant="landing" />
 
-          <p className="connect-note-hint" />
-          <p className="connect-status-hint" id="connect-status-hint" aria-live="polite" />
+          <p className="connect-note-hint">{isNoteLinkDetected ? t('common.noteLinkDetected') : null}</p>
+          <p className="connect-status-hint" id="connect-status-hint" aria-live="polite">
+            {statusText}
+          </p>
 
           {/* Startup progress bar container */}
           <div
             id="startup-progress-wrap"
-            ref={initHiddenDisplay}
+            style={{ display: isProgressVisible ? 'flex' : 'none' }}
             className="startup-progress-container"
             aria-live="polite"
           >
             <div className="startup-progress-track">
-              <div id="startup-progress-fill" className="startup-progress-fill" />
+              <div
+                id="startup-progress-fill"
+                className="startup-progress-fill"
+                style={{ width: `${progressPercent}%` }}
+              />
             </div>
             <div className="startup-progress-info">
               <div className="startup-progress-status">
                 <span id="startup-progress-icon" className="startup-progress-icon">
-                  <svg
-                    className="icon-spin"
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    aria-hidden="true"
-                  >
-                    <line x1="12" y1="2" x2="12" y2="6" />
-                    <line x1="12" y1="18" x2="12" y2="22" />
-                    <line x1="4.93" y1="4.93" x2="7.76" y2="7.76" />
-                    <line x1="16.24" y1="16.24" x2="19.07" y2="19.07" />
-                    <line x1="2" y1="12" x2="6" y2="12" />
-                    <line x1="18" y1="12" x2="22" y2="12" />
-                    <line x1="4.93" y1="19.07" x2="7.76" y2="16.24" />
-                    <line x1="16.24" y1="7.76" x2="19.07" y2="4.93" />
-                  </svg>
+                  {progressPercent >= 100 ? (
+                    <svg
+                      className="icon-ready"
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                      <polyline points="22 4 12 14.01 9 11.01" />
+                    </svg>
+                  ) : (
+                    <svg
+                      className="icon-spin"
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      aria-hidden="true"
+                    >
+                      <line x1="12" y1="2" x2="12" y2="6" />
+                      <line x1="12" y1="18" x2="12" y2="22" />
+                      <line x1="4.93" y1="4.93" x2="7.76" y2="7.76" />
+                      <line x1="16.24" y1="16.24" x2="19.07" y2="19.07" />
+                      <line x1="2" y1="12" x2="6" y2="12" />
+                      <line x1="18" y1="12" x2="22" y2="12" />
+                      <line x1="4.93" y1="19.07" x2="7.76" y2="16.24" />
+                      <line x1="16.24" y1="7.76" x2="19.07" y2="4.93" />
+                    </svg>
+                  )}
                 </span>
                 <span id="startup-progress-step" className="startup-progress-step">
-                  {t('landing.loadingWorkspace')}
+                  {progressText || t('landing.loadingWorkspace')}
                 </span>
               </div>
               <span id="startup-progress-pct" className="startup-progress-pct">
-                0%
+                {`${progressPercent}%`}
               </span>
             </div>
           </div>
@@ -272,16 +299,18 @@ export function ConnectScreen(): React.ReactElement {
                   <div className="browser-option-action">
                     <button
                       type="button"
-                      className="landing-card-btn landing-card-btn-primary"
+                      className={`landing-card-btn landing-card-btn-primary${isUrlCopied ? ' btn-success' : ''}`}
                       id="btn-copy-chrome-url"
-                      onClick={(e) => window.copyWebAppUrl?.(e.currentTarget)}
+                      onClick={() => window.copyWebAppUrl?.()}
                       title={t(
                         'landing.optionChromeDesc',
                         'Copy the web app link to clipboard to open in Chrome',
                       )}
                     >
-                      <CopyIcon size={13} />
-                      <span>{t('landing.optionChromeBtn', 'Copy Web App Link')}</span>
+                      {isUrlCopied ? null : <CopyIcon size={13} />}
+                      <span>
+                        {isUrlCopied ? t('landing.urlCopied') : t('landing.optionChromeBtn', 'Copy Web App Link')}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -389,11 +418,17 @@ export function ConnectScreen(): React.ReactElement {
 
           {/* Action buttons container */}
           <div className="landing-actions-container">
-            <div id="landing-resume-wrap" ref={initHiddenDisplay} className="landing-resume-wrap">
+            <div
+              id="landing-resume-wrap"
+              className="landing-resume-wrap"
+              style={canResume ? undefined : { display: 'none' }}
+            >
               <button
                 type="button"
                 className="landing-btn-resume"
                 id="btn-resume-folder"
+                style={showBrowserCompat ? { display: 'none' } : undefined}
+                onClick={() => void window.resumeSavedFolder?.()}
                 title={t('landing.resumeTitle')}
                 data-i18n-title="landing.resumeTitle"
               >
@@ -402,9 +437,11 @@ export function ConnectScreen(): React.ReactElement {
                 </div>
                 <div className="landing-btn-resume-content">
                   <span className="landing-btn-resume-label" id="btn-resume-folder-label">
-                    {t('landing.resume')}
+                    {t('landing.resumeAction')}
                   </span>
-                  <span className="landing-btn-resume-folder" id="btn-resume-folder-name" />
+                  <span className="landing-btn-resume-folder" id="btn-resume-folder-name">
+                    {resumeFolderName}
+                  </span>
                 </div>
                 <div className="landing-btn-resume-arrow">
                   <svg
@@ -464,7 +501,7 @@ export function ConnectScreen(): React.ReactElement {
               type="button"
               className="landing-btn-install"
               id="btn-landing-install"
-              ref={initHiddenDisplay}
+              style={HIDDEN_UNTIL_INSTALLABLE}
               onClick={() => window.PwaManager?.promptInstall?.()}
               title={t('pwa.installTooltip')}
               data-i18n-title="pwa.installTooltip"
@@ -482,7 +519,11 @@ export function ConnectScreen(): React.ReactElement {
         </div>
 
         {/* Step 2: Storage Setup Screen */}
-        <div id="landing-step-setup" ref={initHiddenDisplay} className="landing-step-view landing-step-setup">
+        <div
+          id="landing-step-setup"
+          className="landing-step-view landing-step-setup"
+          style={{ display: isSetupStep ? 'flex' : 'none' }}
+        >
           <div className="landing-setup-header">
             <h2 className="landing-setup-title" data-i18n="landing.setupTitle">
               {t('landing.setupTitle')}
@@ -516,6 +557,8 @@ export function ConnectScreen(): React.ReactElement {
                   type="button"
                   className={`landing-card-btn ${localCard.isAvailable ? 'landing-card-btn-primary' : 'is-disabled'}`}
                   id="btn-open-folder"
+                  style={showBrowserCompat ? { display: 'none' } : undefined}
+                  onClick={() => void window.openLocalFolderFromLanding?.()}
                   disabled={!localCard.isAvailable}
                   aria-disabled={localCard.isAvailable ? undefined : true}
                   title={t(localCard.tooltip)}
@@ -645,7 +688,11 @@ export function ConnectScreen(): React.ReactElement {
           </div>
 
           <div className="landing-setup-footer">
-            <span className="landing-divider" id="landing-divider" ref={initHiddenDisplay}>
+            <span
+              className="landing-divider"
+              id="landing-divider"
+              style={canResume && !showBrowserCompat ? undefined : { display: 'none' }}
+            >
               <span>{t('landing.dividerOr')}</span>
             </span>
             <div className="landing-kbd-hint">

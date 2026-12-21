@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, beforeAll, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import '../helpers/install-secretary-ui.js';
 
 describe('Firebase Multi-Step Progressive Setup & Diagnostic UI', () => {
   let mockBridge;

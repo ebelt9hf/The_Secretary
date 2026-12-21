@@ -396,7 +396,17 @@ export interface UiValues {
     customConfigJson: string;
     isCustomConfigOpen: boolean;
   };
-  startScreen: { resumeFolderName: string | null };
+  startScreen: {
+    resumeFolderName: string | null;
+    step: 'welcome' | 'setup';
+    isBusy: boolean;
+    statusText: string;
+    isProgressVisible: boolean;
+    progressPercent: number;
+    progressText: string;
+    isUrlCopied: boolean;
+    workspaceLabel: string;
+  };
   templatePicker: { lang: string; isMerge: boolean; isMergeVisible: boolean };
   refactor: {
     isPreviewVisible: boolean;
@@ -3413,7 +3423,9 @@ declare global {
     populatePrefs?: () => void;
     updateCloudSyncUI?: (statusObj?: unknown) => void;
     dismissAppVersionBanner?: () => void;
-    copyWebAppUrl?: (btn?: HTMLElement | null) => void;
+    copyWebAppUrl?: () => void;
+    openLocalFolderFromLanding?: () => Promise<void> | void;
+    resumeSavedFolder?: () => Promise<void> | void;
     selectPrefsAiProvider?: (providerId: string) => void;
     openAiProviderLink?: (providerId: string) => void;
     openCalendarProviderPortal?: (provider: 'outlook' | 'google' | 'apple' | string) => void;

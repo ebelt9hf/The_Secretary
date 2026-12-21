@@ -45,9 +45,6 @@ _runWhenReactMounted(function initHashRouting() {
   if (m || isPreloaded) {
     _isFocusedMode = true;
     document.body.classList.add('focused-note-mode');
-    // Update connect screen hint
-    const hint = document.querySelector('.connect-note-hint');
-    if (hint && m) hint.textContent = t('common.noteLinkDetected');
   }
 });
 

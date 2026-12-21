@@ -80,7 +80,7 @@ describe('PWA & Startup Resilience', () => {
   it('recovers landing screen from loading state when mountFolder throws during checkSavedFolder', async () => {
     const appInitCode = fs.readFileSync(path.join(rootDir, 'js/app-workspace.js'), 'utf8');
     const startIdx = appInitCode.indexOf('function _withStartupTimeout(');
-    const endIdx = appInitCode.indexOf('document.addEventListener(\'click\', async e => {');
+    const endIdx = appInitCode.indexOf('/** Reopens the folder of the resume button.');
     expect(startIdx).toBeGreaterThan(-1);
     expect(endIdx).toBeGreaterThan(startIdx);
 
@@ -125,20 +125,10 @@ describe('PWA & Startup Resilience', () => {
     vi.useFakeTimers();
     const appInitCode = fs.readFileSync(path.join(rootDir, 'js/app-workspace.js'), 'utf8');
     const startIdx = appInitCode.indexOf('function _withStartupTimeout(');
-    const endIdx = appInitCode.indexOf('document.addEventListener(\'click\', async e => {');
+    const endIdx = appInitCode.indexOf('/** Reopens the folder of the resume button.');
 
     const setLandingBusy = vi.fn();
-    const resumeWrap = { style: { display: 'none' } };
-    const btn = { title: '', onclick: null };
-    const elements = {
-      'landing-resume-wrap': resumeWrap,
-      'btn-resume-folder': btn,
-      'btn-resume-folder-label': { textContent: '' },
-      'btn-resume-folder-name': { textContent: '' },
-      'landing-divider': { style: { display: 'none' } },
-      'btn-open-folder': { classList: { remove: vi.fn() } },
-      'btn-open-folder-text': { textContent: '' }
-    };
+    const startScreen = { set: vi.fn() };
 
     const sandbox = {
       console,
@@ -153,8 +143,9 @@ describe('PWA & Startup Resilience', () => {
       },
       document: {
         body: { classList: { contains: () => false } },
-        getElementById: (id) => elements[id] || null
+        getElementById: () => null
       },
+      SecretaryUI: { startScreen },
       location: { hash: '' },
       settings: { storageEngine: 'filesystem', folder: {} },
       applyLocalizedUI: vi.fn(),
@@ -180,8 +171,7 @@ describe('PWA & Startup Resilience', () => {
 
     expect(sandbox.mountFolder).not.toHaveBeenCalled();
     expect(setLandingBusy).toHaveBeenCalledWith(false);
-    expect(resumeWrap.style.display).toBe('');
-    expect(elements['btn-resume-folder-name'].textContent).toBe('MyNotes');
+    expect(startScreen.set).toHaveBeenCalledWith('resumeFolderName', 'MyNotes');
   });
 
   it('registers service worker in PwaManager.init even when running in standalone mode', () => {

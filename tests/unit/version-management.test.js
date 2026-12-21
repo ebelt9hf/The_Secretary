@@ -9,6 +9,7 @@ import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { readExpandedHtml } from '../helpers/load-html.js';
 import { ConnectScreen } from '../../src/components/ConnectScreen';
 import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
+import '../helpers/install-secretary-ui.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

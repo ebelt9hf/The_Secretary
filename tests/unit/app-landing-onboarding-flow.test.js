@@ -20,64 +20,11 @@ describe('Landing Screen Onboarding & Language Flow', () => {
   });
 
   beforeEach(() => {
-    document.body.innerHTML = `
-      <div id="screen-connect" class="loading">
-        <div id="screen-connect-card">
-          <div class="landing-topbar" id="landing-topbar">
-            <button type="button" class="landing-btn-back" id="btn-landing-back" onclick="showLandingStep('welcome')" style="display:none;">Back</button>
-            <div class="landing-lang-wrapper" id="landing-lang-wrapper">
-              <select id="landing-language-select" class="landing-lang-select" onchange="changeLandingLanguage(this.value)"></select>
-            </div>
-          </div>
-          <div id="landing-step-welcome" class="landing-step-view">
-            <h1>Secretary</h1>
-            <p class="landing-desc" data-i18n="landing.description">Browse, edit, and manage your notes</p>
-            <div id="startup-progress-wrap" class="startup-progress-container" style="display:none;">
-              <div class="startup-progress-track">
-                <div id="startup-progress-fill" class="startup-progress-fill"></div>
-              </div>
-              <div class="startup-progress-info">
-                <div class="startup-progress-status">
-                  <span id="startup-progress-icon" class="startup-progress-icon"></span>
-                  <span id="startup-progress-step" class="startup-progress-step">Initializing workspace…</span>
-                </div>
-                <span id="startup-progress-pct" class="startup-progress-pct">0%</span>
-              </div>
-            </div>
-            <div class="landing-actions-container">
-              <button id="btn-landing-setup" onclick="showLandingStep('setup')"><span data-i18n="landing.getStarted">Set Up Workspace</span></button>
-              <div id="landing-resume-wrap" style="display:none">
-                <button id="btn-resume-folder"><span id="btn-resume-folder-label">Resume workspace</span><span id="btn-resume-folder-name"></span></button>
-              </div>
-            </div>
-          </div>
-          <div id="landing-step-setup" class="landing-step-view landing-step-setup" style="display:none;">
-            <h2 class="landing-setup-title" data-i18n="landing.setupTitle">Choose Workspace Storage</h2>
-            <p class="landing-setup-subtitle" data-i18n="landing.setupDesc">Select how and where you want Secretary to store and sync your notes</p>
-            <div class="landing-storage-grid">
-              <div class="landing-storage-card landing-storage-card-local is-recommended" id="landing-card-local">
-                <span class="landing-card-badge is-primary" data-i18n="landing.recommendedBadge">Recommended</span>
-                <h3 data-i18n="landing.localOptionTitle">Local Folder</h3>
-                <p data-i18n="landing.localOptionDesc">Direct disk access</p>
-                <button id="btn-open-folder"><span id="btn-open-folder-text" data-i18n="landing.localOptionBtn">Open Local Folder</span></button>
-              </div>
-              <div class="landing-storage-card landing-storage-card-cloud">
-                <h3 data-i18n="landing.cloudOptionTitle">Encrypted Cloud Vault</h3>
-                <p data-i18n="landing.cloudOptionDesc">End-to-end encrypted storage</p>
-                <button id="btn-landing-cloud-link"><span data-i18n="landing.cloudOptionBtn">Connect Cloud Vault</span></button>
-              </div>
-              <div class="landing-storage-card landing-storage-card-demo">
-                <h3 data-i18n="landing.sandboxOptionTitle">Quick Start / Demo</h3>
-                <p data-i18n="landing.sandboxOptionDesc">Explore sample notes</p>
-                <button id="btn-landing-sandbox"><span data-i18n="landing.sandboxOptionBtn">Launch Demo Workspace</span></button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div id="screen-main"></div>
-      <select id="prefs-language"></select>
-    `;
+    document.body.innerHTML = '<div id="screen-main"></div>';
+    for (const [key, value] of Object.entries({ step: 'welcome', isBusy: true, statusText: '', isProgressVisible: false, progressPercent: 0, progressText: '', resumeFolderName: null, workspaceLabel: '' })) {
+      SecretaryUI.startScreen.set(key, value);
+    }
+    render(React.createElement(ConnectScreen));
     localStorage.clear();
   });
 
@@ -158,7 +105,7 @@ describe('Landing Screen Onboarding & Language Flow', () => {
     });
 
     it('transitions to Step 2 (Setup Screen) when showLandingStep("setup") is called', () => {
-      showLandingStep('setup');
+      act(() => showLandingStep('setup'));
       const welcomeStep = document.getElementById('landing-step-welcome');
       const setupStep = document.getElementById('landing-step-setup');
       const btnBack = document.getElementById('btn-landing-back');
@@ -171,8 +118,8 @@ describe('Landing Screen Onboarding & Language Flow', () => {
     });
 
     it('returns to Step 1 (Welcome Screen) when showLandingStep("welcome") is called', () => {
-      showLandingStep('setup');
-      showLandingStep('welcome');
+      act(() => showLandingStep('setup'));
+      act(() => showLandingStep('welcome'));
       const welcomeStep = document.getElementById('landing-step-welcome');
       const setupStep = document.getElementById('landing-step-setup');
       const btnBack = document.getElementById('btn-landing-back');
@@ -187,10 +134,10 @@ describe('Landing Screen Onboarding & Language Flow', () => {
 
   describe('Workspace Storage Options in Step 2', () => {
     it('presents 3 distinct storage options on Step 2', () => {
-      showLandingStep('setup');
+      act(() => showLandingStep('setup'));
       const localCard = document.querySelector('.landing-storage-card-local');
       const cloudCard = document.querySelector('.landing-storage-card-cloud');
-      const demoCard = document.querySelector('.landing-storage-card-demo');
+      const demoCard = document.getElementById('landing-demo-banner');
       
       expect(localCard).toBeTruthy();
       expect(cloudCard).toBeTruthy();
@@ -298,7 +245,7 @@ describe('Landing Screen Onboarding & Language Flow', () => {
 
   describe('Startup Progress Bar & Workspace Initialization Flow', () => {
     it('hides startup progress bar when landing screen is not busy and workspace is not yet setup', () => {
-      setLandingBusy(false);
+      act(() => setLandingBusy(false));
       const wrap = document.getElementById('startup-progress-wrap');
       expect(wrap.style.display).toBe('none');
       const setupBtn = document.getElementById('btn-landing-setup');
@@ -306,7 +253,7 @@ describe('Landing Screen Onboarding & Language Flow', () => {
     });
 
     it('shows startup progress bar and updates fill and percent when updateStartupProgress is called', () => {
-      updateStartupProgress(45, 'Preloading notes…');
+      act(() => updateStartupProgress(45, 'Preloading notes…'));
       const wrap = document.getElementById('startup-progress-wrap');
       const fill = document.getElementById('startup-progress-fill');
       const pct = document.getElementById('startup-progress-pct');
@@ -325,13 +272,13 @@ describe('Landing Screen Onboarding & Language Flow', () => {
       globalThis.loadPlanner = async () => {};
       globalThis.toast = () => {};
 
-      showLandingStep('setup');
+      act(() => showLandingStep('setup'));
       expect(document.getElementById('landing-step-setup').style.display).toBe('flex');
       expect(document.getElementById('landing-step-welcome').style.display).toBe('none');
 
       // Create dummy virtual handle to mount
       const demoHandle = createDemoVirtualDirectoryHandle();
-      await mountFolder(demoHandle);
+      await act(() => mountFolder(demoHandle));
 
       // Welcome step should be restored, progress bar displayed during load, and main screen activated
       expect(document.getElementById('landing-step-welcome').style.display).toBe('flex');
@@ -487,6 +434,52 @@ describe('Landing Screen Onboarding & Language Flow', () => {
       }
     });
 
+    describe('resume button', () => {
+      const originals = {};
+      const names = ['loadHandleIDB', 'saveHandleIDB', 'mountFolder', 'showSecretaryFolderPicker', 'rootHandle', 'startupState', '_isMountingFolder', 'rememberedFolderHandle'];
+
+      beforeEach(() => {
+        for (const name of names) originals[name] = globalThis[name];
+        globalThis.rootHandle = null;
+        globalThis.startupState = 'BOOT_MINIMAL';
+        globalThis._isMountingFolder = false;
+        globalThis.saveHandleIDB = vi.fn(async () => {});
+        globalThis.mountFolder = vi.fn(async () => {});
+      });
+
+      afterEach(() => {
+        for (const name of names) globalThis[name] = originals[name];
+      });
+
+      async function offerFolder(answer) {
+        const handle = { name: 'MyNotes', queryPermission: async () => 'prompt', requestPermission: vi.fn(async () => answer) };
+        globalThis.loadHandleIDB = async () => handle;
+        await act(() => checkSavedFolder());
+        expect(globalThis.mountFolder).not.toHaveBeenCalled();
+        expect(document.getElementById('btn-resume-folder-name').textContent).toBe('MyNotes');
+        return handle;
+      }
+
+      it('remembers and opens the folder once access is granted', async () => {
+        const handle = await offerFolder('granted');
+        await act(async () => { document.getElementById('btn-resume-folder').click(); });
+        expect(handle.requestPermission).toHaveBeenCalledWith({ mode: 'readwrite' });
+        expect(globalThis.saveHandleIDB).toHaveBeenCalledWith(handle);
+        expect(globalThis.mountFolder).toHaveBeenCalledWith(handle, { usesFolderStorage: true });
+      });
+
+      it('offers the folder picker when access is denied', async () => {
+        const handle = await offerFolder('denied');
+        const picked = { name: 'Other' };
+        globalThis.showSecretaryFolderPicker = vi.fn(async () => picked);
+        await act(async () => { document.getElementById('btn-resume-folder').click(); });
+        expect(globalThis.showSecretaryFolderPicker).toHaveBeenCalledWith(handle);
+        expect(globalThis.mountFolder).toHaveBeenCalledTimes(1);
+        expect(globalThis.mountFolder).toHaveBeenCalledWith(picked, { usesFolderStorage: true });
+        expect(globalThis.saveHandleIDB).toHaveBeenCalledWith(picked);
+      });
+    });
+
     it('verifies app.html and ConnectScreen contain LCP optimizations for landing logo icon.svg', () => {
       const fs = require('fs');
       const html = fs.readFileSync('app.html', 'utf8');
@@ -533,6 +526,7 @@ describe('Landing Screen Onboarding & Language Flow', () => {
 
       openCustomFirebaseSetupFromLanding();
       expect(openedModalId).toBe('modal-cloud-sync-setup');
+      expect(SecretaryUI.cloudSync.get('isCustomConfigOpen')).toBe(true);
       const body = document.getElementById('sync-custom-firebase-body');
       expect(body.style.display).toBe('block');
     });
@@ -553,33 +547,32 @@ describe('Landing Screen Onboarding & Language Flow', () => {
 
       openManagedFirebaseSetupFromLanding();
       expect(openedModalId).toBe('modal-cloud-sync-setup');
+      expect(SecretaryUI.cloudSync.get('isCustomConfigOpen')).toBe(false);
       const body = document.getElementById('sync-custom-firebase-body');
       expect(body.style.display).toBe('none');
     });
 
     it('navigates back to welcome step when Escape is pressed on Step 2 and no modal is active', () => {
-      showLandingStep('setup');
+      act(() => showLandingStep('setup'));
       const card = document.getElementById('screen-connect-card');
       expect(card.classList.contains('is-setup-step')).toBe(true);
 
       const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
-      document.dispatchEvent(event);
+      act(() => { document.dispatchEvent(event); });
 
       expect(card.classList.contains('is-setup-step')).toBe(false);
       expect(document.getElementById('landing-step-welcome').style.display).toBe('flex');
       expect(document.getElementById('landing-step-setup').style.display).toBe('none');
     });
 
-    it('safely calls copyWebAppUrl when btn-open-folder is clicked without File System Access API', () => {
+    it('copies the link of the app instead of opening a folder without File System Access API', () => {
       const origPicker = window.showDirectoryPicker;
       try {
         let copyCalled = false;
         window.copyWebAppUrl = () => { copyCalled = true; };
         delete window.showDirectoryPicker;
 
-        const btnOpen = document.getElementById('btn-open-folder');
-        expect(btnOpen).toBeTruthy();
-        btnOpen.click();
+        openLocalFolderFromLanding();
 
         expect(copyCalled).toBe(true);
       } finally {
@@ -620,7 +613,7 @@ describe('Landing Screen Onboarding & Language Flow', () => {
 
         document.body.innerHTML = '';
         render(React.createElement(ConnectScreen));
-        showLandingStep('setup');
+        act(() => showLandingStep('setup'));
 
         const localCard = document.getElementById('landing-card-local');
         expect(localCard).toBeTruthy();
@@ -677,7 +670,7 @@ describe('Landing Screen Onboarding & Language Flow', () => {
 
         document.body.innerHTML = '';
         render(React.createElement(ConnectScreen));
-        showLandingStep('setup');
+        act(() => showLandingStep('setup'));
 
         const localCard = document.getElementById('landing-card-local');
         expect(localCard).toBeTruthy();
