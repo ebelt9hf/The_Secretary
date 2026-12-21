@@ -764,9 +764,8 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
       const initCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-prefs.js'), 'utf8');
       const promptsCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-prompts.js'), 'utf8');
 
-      const textarea = document.createElement('textarea');
-      textarea.id = 'prefs-external-agent-prompt';
-      document.body.appendChild(textarea);
+      const setAgentPrompt = vi.fn();
+      window.__secretaryPrefsScheduleBridge = { setAgentPrompt };
 
       const runFunc = new Function(`
         window.toast = vi.fn();
@@ -782,19 +781,16 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
 
       const initScope = runFunc();
       initScope.updateExternalAgentPromptDisplay();
+      delete window.__secretaryPrefsScheduleBridge;
 
-      expect(textarea.value).toContain('# External AI Agent Guidelines: Extracting Calendar Events from Email into Secretary');
-      expect(textarea.value).toContain('planner-proposals.json');
-      expect(textarea.value).toContain('on behalf of user "Etienne"');
+      const prompt = setAgentPrompt.mock.calls[0][0];
+      expect(prompt).toContain('# External AI Agent Guidelines: Extracting Calendar Events from Email into Secretary');
+      expect(prompt).toContain('planner-proposals.json');
+      expect(prompt).toContain('on behalf of user "Etienne"');
     });
 
     it('copies external agent guidelines to clipboard on button click', async () => {
       const initCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-prefs.js'), 'utf8');
-      const textarea = document.createElement('textarea');
-      textarea.id = 'prefs-external-agent-prompt';
-      textarea.value = 'Sample Guidelines Content';
-      document.body.appendChild(textarea);
-
       const writeTextMock = vi.fn().mockResolvedValue(undefined);
       Object.defineProperty(navigator, 'clipboard', {
         value: {
@@ -815,7 +811,7 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
       `);
 
       const initScope = runFunc();
-      await initScope.copyExternalAgentPrompt();
+      await initScope.copyExternalAgentPrompt('Sample Guidelines Content');
 
       expect(writeTextMock).toHaveBeenCalledWith('Sample Guidelines Content');
       expect(initScope.toast).toHaveBeenCalledWith('Guidelines copied!');

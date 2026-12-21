@@ -9,24 +9,38 @@ import {
   CodeIcon,
   CopyIcon,
   ExternalLinkIcon,
+  EyeIcon,
   InfoCircleIcon,
   LayersIcon,
   MonitorIcon,
   SparklesIcon,
   ZapIcon,
 } from '../ui/Icons';
-import { PasswordField } from '../ui/ModalPrimitives';
-import { initHiddenDisplay, initReadOnly, initTextOnce } from '../ui/imperativeRefs';
 import { PrefsSection } from '../ui/PrefsPrimitives';
+import type { AiPrefsValues } from '../../types/secretary';
+import { getSettings, useSettings } from '../../store/domain/settingsStore';
 import {
   clearDiscoveredAiModels,
+  getAiPrefsValues,
+  patchBulkSummaryStore,
+  patchPrefsForm,
+  reloadApiKeyStore,
+  setAiSchemaStore,
   setAiConnectionTestState,
   setDiscoveredAiModels,
   setPrefsAiProvidersStore,
+  setScanningModelsStore,
   setSelectedAiProviderStore,
+  useActivePrefsTab,
   useAiConnectionTestState,
+  useAiSchema,
+  useApiKeyRevision,
+  useBulkSummary,
   useDiscoveredAiModels,
+  useExternalAgentPrompt,
+  useIsScanningModels,
   usePrefsAiProviders,
+  usePrefsForm,
 } from '../../store/prefsStore';
 
 function renderPrefsAiProviderIcon(providerId: string): React.ReactNode {
@@ -48,6 +62,18 @@ function renderPrefsAiProviderIcon(providerId: string): React.ReactNode {
   }
 }
 
+/** The same picture as `togglePassVisibility` in js/app-prefs.js. */
+function EyeOffIcon(): React.ReactElement {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+      <line x1="1" y1="1" x2="23" y2="23" />
+    </svg>
+  );
+}
+
+const readApiKey = (): string => getSettings()?.ai?.apiKey || '';
+
 /**
  * Preferences AI Assistant section (`#prefs-sec-ai`):
  * provider presets, endpoint/model discovery, API key input with eye toggle,
@@ -60,6 +86,37 @@ export function PrefsAISection(): React.ReactElement {
   const { providers, selectedProvider } = usePrefsAiProviders();
   const [copiedError, setCopiedError] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
+  const activeTab = useActivePrefsTab();
+  const form = usePrefsForm();
+  const isSuggestWorkstreamsOn = useSettings()?.ai?.suggestWorkstreams !== false;
+  const isScanning = useIsScanningModels();
+  const schema = useAiSchema();
+  const agentPrompt = useExternalAgentPrompt();
+  const bulkSummary = useBulkSummary();
+  const [bulkWeeks, setBulkWeeks] = useState('4');
+
+  // The key stays in the settings and in this component; no store gets a copy.
+  const [apiKey, setApiKey] = useState(readApiKey);
+  const [isKeyVisible, setIsKeyVisible] = useState(false);
+  const apiKeyRevision = useApiKeyRevision();
+  const [shownKeyRevision, setShownKeyRevision] = useState(apiKeyRevision);
+  if (shownKeyRevision !== apiKeyRevision) {
+    setShownKeyRevision(apiKeyRevision);
+    setApiKey(readApiKey());
+  }
+  const toggleKeyTitle = t('common.togglePasswordVisibility', 'Toggle password visibility');
+
+  /** Saves the form as shown, with the change the user just made. */
+  const saveChange = (change: AiPrefsValues): void => {
+    window.prefsAiSettingChanged?.({ ...getAiPrefsValues(), ...change });
+  };
+
+  const getConnection = () => ({
+    provider: form.aiProvider,
+    endpoint: form.aiEndpoint,
+    model: form.aiModel,
+    apiKey,
+  });
 
   useLayoutEffect(() => {
     window.__secretaryPrefsAiBridge = {
@@ -69,6 +126,10 @@ export function PrefsAISection(): React.ReactElement {
       setProviders: (nextProviders, nextSelected) =>
         setPrefsAiProvidersStore(nextProviders, nextSelected),
       setSelectedProvider: (nextSelected) => setSelectedAiProviderStore(nextSelected),
+      reloadApiKey: reloadApiKeyStore,
+      setScanning: setScanningModelsStore,
+      setSchema: setAiSchemaStore,
+      patchBulkSummary: patchBulkSummaryStore,
     };
 
     return () => {
@@ -85,11 +146,8 @@ export function PrefsAISection(): React.ReactElement {
   }, [aiTestState]);
 
   const handleSelectDiscoveredModel = (modelName: string): void => {
-    const input = document.getElementById('prefs-ai-model') as HTMLInputElement | null;
-    if (input) {
-      input.value = modelName;
-      window.prefsAiSettingChanged?.();
-    }
+    patchPrefsForm({ aiModel: modelName });
+    saveChange({ model: modelName });
     clearDiscoveredAiModels();
   };
 
@@ -125,7 +183,12 @@ export function PrefsAISection(): React.ReactElement {
           : 'setup-wizard-test-badge';
 
   return (
-    <PrefsSection id="prefs-sec-ai" title={t('prefs.tabAi', 'AI Assistant')} titleI18n="prefs.tabAi">
+    <PrefsSection
+      id="prefs-sec-ai"
+      style={{ display: activeTab === 'ai' ? 'block' : 'none' }}
+      title={t('prefs.tabAi', 'AI Assistant')}
+      titleI18n="prefs.tabAi"
+    >
       <p className="setup-wizard-step-intro" style={{ marginBottom: '1rem' }} data-i18n="setupWizard.step3Desc">
         {t(
           'setupWizard.step3Desc',
@@ -141,7 +204,11 @@ export function PrefsAISection(): React.ReactElement {
             name="prefs-ai-enabled"
             type="checkbox"
             className="setup-wizard-checkbox"
-            onChange={() => window.prefsAiSettingChanged?.()}
+            checked={form.aiEnabled}
+            onChange={(e) => {
+              patchPrefsForm({ aiEnabled: e.target.checked });
+              saveChange({ enabled: e.target.checked });
+            }}
             title={t('setupWizard.enableAiTooltip', 'Toggle AI Assistant features in workspace')}
           />
           <span className="setup-wizard-toggle-slider" />
@@ -152,7 +219,10 @@ export function PrefsAISection(): React.ReactElement {
       </div>
 
       {/* Providers Container */}
-      <div id="prefs-ai-providers-container" className="setup-wizard-providers-container">
+      <div
+        id="prefs-ai-providers-container"
+        className={`setup-wizard-providers-container${form.aiEnabled ? '' : ' is-disabled'}`}
+      >
         <label
           className="setup-wizard-label"
           htmlFor="prefs-ai-provider"
@@ -220,8 +290,12 @@ export function PrefsAISection(): React.ReactElement {
         <select
           id="prefs-ai-provider"
           name="prefs-ai-provider"
-          ref={initHiddenDisplay}
-          onChange={(e) => window.prefsAiProviderChanged?.(e.target.value)}
+          style={{ display: 'none' }}
+          value={form.aiProvider}
+          onChange={(e) => {
+            patchPrefsForm({ aiProvider: e.target.value });
+            window.prefsAiProviderChanged?.(e.target.value);
+          }}
           title={t(
             'setupWizard.providerTooltip',
             'Choose a provider preset for your local LLM endpoint',
@@ -250,8 +324,11 @@ export function PrefsAISection(): React.ReactElement {
               name="prefs-ai-endpoint"
               type="text"
               className="setup-wizard-input"
-              onChange={() => window.prefsAiSettingChanged?.()}
-              onInput={() => window.prefsAiSettingChanged?.()}
+              value={form.aiEndpoint}
+              onChange={(e) => {
+                patchPrefsForm({ aiEndpoint: e.target.value });
+                saveChange({ endpoint: e.target.value });
+              }}
               placeholder={t('setupWizard.endpointPlaceholder', 'e.g. http://127.0.0.1:1234/v1')}
               title={t(
                 'setupWizard.endpointTooltip',
@@ -274,8 +351,11 @@ export function PrefsAISection(): React.ReactElement {
                 type="text"
                 className="setup-wizard-input"
                 style={{ flex: 1 }}
-                onChange={() => window.prefsAiSettingChanged?.()}
-                onInput={() => window.prefsAiSettingChanged?.()}
+                value={form.aiModel}
+                onChange={(e) => {
+                  patchPrefsForm({ aiModel: e.target.value });
+                  saveChange({ model: e.target.value });
+                }}
                 placeholder={t('setupWizard.modelPlaceholder', 'e.g. qwen2.5-coder-7b-instruct')}
                 title={t('setupWizard.modelTooltip', 'Model identifier to send with requests')}
               />
@@ -283,7 +363,8 @@ export function PrefsAISection(): React.ReactElement {
                 type="button"
                 className="btn btn-secondary btn-sm"
                 id="btn-scan-models"
-                onClick={() => window.scanLocalModelsFromUI?.()}
+                disabled={isScanning}
+                onClick={() => window.scanLocalModelsFromUI?.(getConnection())}
                 title={t('setupWizard.scanModelsTooltip', 'Auto-discover models from local endpoint')}
                 data-i18n-title="setupWizard.scanModelsTooltip"
                 data-i18n="setupWizard.scanModels"
@@ -342,16 +423,32 @@ export function PrefsAISection(): React.ReactElement {
           >
             {t('setupWizard.apiKeyLabel', 'API Key / Token')}
           </label>
-          <PasswordField
-            id="prefs-ai-key"
-            name="prefs-ai-key"
-            autoComplete="off"
-            className="setup-wizard-input"
-            placeholder={t('setupWizard.apiKeyPlaceholder', 'Enter API key if required...')}
-            title={t('setupWizard.apiKeyTooltip', 'API key for authentication with this provider')}
-            onChange={() => window.prefsAiSettingChanged?.()}
-            onInput={() => window.prefsAiSettingChanged?.()}
-          />
+          <div className="sc-modal-password-wrap">
+            <input
+              id="prefs-ai-key"
+              name="prefs-ai-key"
+              type={isKeyVisible ? 'text' : 'password'}
+              autoComplete="off"
+              className="setup-wizard-input"
+              placeholder={t('setupWizard.apiKeyPlaceholder', 'Enter API key if required...')}
+              title={t('setupWizard.apiKeyTooltip', 'API key for authentication with this provider')}
+              value={apiKey}
+              onChange={(e) => {
+                setApiKey(e.target.value);
+                saveChange({ apiKey: e.target.value });
+              }}
+            />
+            <button
+              type="button"
+              className="sc-modal-eye-btn"
+              onClick={() => setIsKeyVisible(!isKeyVisible)}
+              title={toggleKeyTitle}
+              data-i18n-title="common.togglePasswordVisibility"
+              aria-label={toggleKeyTitle}
+            >
+              {isKeyVisible ? <EyeOffIcon /> : <EyeIcon size={15} />}
+            </button>
+          </div>
         </div>
 
         <div className="setup-wizard-test-row" style={{ marginTop: '0.5rem' }}>
@@ -360,7 +457,7 @@ export function PrefsAISection(): React.ReactElement {
             id="btn-test-ai-connection"
             className="setup-wizard-btn setup-wizard-btn-test"
             disabled={isTesting}
-            onClick={() => window.testLocalLLMConnection?.()}
+            onClick={() => window.testLocalLLMConnection?.(getConnection())}
             title={t(
               'setupWizard.testConnectionTooltip',
               'Send a ping request to check if Secretary can communicate with the AI endpoint',
@@ -495,8 +592,11 @@ export function PrefsAISection(): React.ReactElement {
               id="prefs-ai-language"
               name="prefs-ai-language"
               className="setup-wizard-select"
-              defaultValue="auto"
-              onChange={() => window.prefsAiSettingChanged?.()}
+              value={form.aiLanguage}
+              onChange={(e) => {
+                patchPrefsForm({ aiLanguage: e.target.value });
+                saveChange({ language: e.target.value });
+              }}
               title={t('prefs.aiLanguageHint', 'Choose the language constraint for the local AI agent')}
             >
               <option value="auto">
@@ -521,8 +621,11 @@ export function PrefsAISection(): React.ReactElement {
               id="prefs-ai-return-preset"
               name="prefs-ai-return-preset"
               className="setup-wizard-select"
-              defaultValue="full"
-              onChange={() => window.prefsAiSettingChanged?.()}
+              value={form.aiReturnPreset}
+              onChange={(e) => {
+                patchPrefsForm({ aiReturnPreset: e.target.value });
+                saveChange({ returnPreset: e.target.value });
+              }}
               title={t('prefs.aiReturnPresetHint', 'Choose the return preset for the local AI agent')}
             >
               <option value="full">
@@ -549,7 +652,8 @@ export function PrefsAISection(): React.ReactElement {
               name="prefs-ai-suggest-workstreams"
               type="checkbox"
               className="setup-wizard-checkbox"
-              onChange={() => window.prefsAiSettingChanged?.()}
+              checked={isSuggestWorkstreamsOn}
+              onChange={(e) => saveChange({ suggestWorkstreams: e.target.checked })}
               title={t(
                 'dailyreview.toggleSuggestWorkstreamsTooltip',
                 'Toggle AI suggestions for workstream creation',
@@ -574,7 +678,8 @@ export function PrefsAISection(): React.ReactElement {
             <textarea
               id="prefs-ai-schema-display"
               name="prefs-ai-schema-display"
-              ref={initReadOnly}
+              readOnly
+              value={schema}
               style={{
                 fontFamily: "'Fira Code',monospace",
                 fontSize: '.72rem',
@@ -594,7 +699,7 @@ export function PrefsAISection(): React.ReactElement {
               type="button"
               className="btn"
               id="btn-copy-ai-schema"
-              onClick={() => window.copyAiJsonSchema?.()}
+              onClick={() => window.copyAiJsonSchema?.(schema)}
               title={t(
                 'prefs.copySchemaTooltip',
                 'Copy AI structured output JSON schema to clipboard',
@@ -682,7 +787,8 @@ export function PrefsAISection(): React.ReactElement {
             <textarea
               id="prefs-external-agent-prompt-ai"
               name="prefs-external-agent-prompt-ai"
-              ref={initReadOnly}
+              readOnly
+              value={agentPrompt}
               style={{
                 fontFamily: "'Fira Code',monospace",
                 fontSize: '.72rem',
@@ -702,7 +808,7 @@ export function PrefsAISection(): React.ReactElement {
               type="button"
               className="btn"
               id="btn-copy-agent-prompt-ai"
-              onClick={() => window.copyExternalAgentPrompt?.()}
+              onClick={() => window.copyExternalAgentPrompt?.(agentPrompt)}
               title={t(
                 'prefs.copyAgentPromptTooltip',
                 'Copy external agent mail-to-planner instructions to clipboard',
@@ -743,7 +849,12 @@ export function PrefsAISection(): React.ReactElement {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '.6rem', flex: 1 }}>
             <div
               id="bulk-summary-controls"
-              style={{ display: 'flex', alignItems: 'center', gap: '.6rem', flexWrap: 'wrap' }}
+              style={{
+                display: bulkSummary.isRunning ? 'none' : 'flex',
+                alignItems: 'center',
+                gap: '.6rem',
+                flexWrap: 'wrap',
+              }}
             >
               <span style={{ fontSize: '.82rem' }}>
                 {t('prefs.bulkSummaryPrefix', 'Generate AI meeting summaries from the last')}
@@ -752,7 +863,8 @@ export function PrefsAISection(): React.ReactElement {
                 id="bulk-summary-weeks"
                 name="bulk-summary-weeks"
                 type="number"
-                defaultValue={4}
+                value={bulkWeeks}
+                onChange={(e) => setBulkWeeks(e.target.value)}
                 min={1}
                 max={52}
                 style={{
@@ -772,7 +884,7 @@ export function PrefsAISection(): React.ReactElement {
                 type="button"
                 className="btn"
                 id="btn-run-bulk-summaries"
-                onClick={() => window.runBulkAISummaries?.()}
+                onClick={() => window.runBulkAISummaries?.({ weeks: bulkWeeks })}
                 title={t(
                   'prefs.bulkSummaryRunTooltip',
                   'Automatically generate summaries for all notes from recent weeks',
@@ -783,8 +895,13 @@ export function PrefsAISection(): React.ReactElement {
             </div>
             <div
               id="bulk-summary-progress-container"
-              ref={initHiddenDisplay}
-              style={{ flexDirection: 'column', gap: '.4rem', width: '100%', maxWidth: '400px' }}
+              style={{
+                display: bulkSummary.isRunning ? 'flex' : 'none',
+                flexDirection: 'column',
+                gap: '.4rem',
+                width: '100%',
+                maxWidth: '400px',
+              }}
             >
               <div
                 style={{
@@ -794,11 +911,9 @@ export function PrefsAISection(): React.ReactElement {
                   fontSize: '.78rem',
                 }}
               >
-                <span
-                  id="bulk-summary-progress-text"
-                  ref={initTextOnce(t('prefs.bulkSummaryProgress', 'Generating...'))}
-                  style={{ fontWeight: 600 }}
-                />
+                <span id="bulk-summary-progress-text" style={{ fontWeight: 600 }}>
+                  {bulkSummary.text || t('prefs.bulkSummaryProgress', 'Generating...')}
+                </span>
                 <button
                   type="button"
                   className="btn btn-danger"
@@ -814,7 +929,7 @@ export function PrefsAISection(): React.ReactElement {
                 <div
                   id="bulk-summary-progress-bar"
                   className="progress-fill"
-                  style={{ width: '0%', transition: 'width 0.2s ease' }}
+                  style={{ width: `${bulkSummary.percent}%`, transition: 'width 0.2s ease' }}
                 />
               </div>
             </div>

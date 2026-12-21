@@ -1,6 +1,16 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
-import { PrefsSection, SettingRow } from '../ui/PrefsPrimitives';
+import { PrefsSection, SettingRow, UnlistedOption } from '../ui/PrefsPrimitives';
+import { patchPrefsForm, useActivePrefsTab, usePrefsForm } from '../../store/prefsStore';
+
+const ACCENT_PRESETS = [
+  { color: '#4f46e5', name: 'Indigo' },
+  { color: '#10b981', name: 'Emerald' },
+  { color: '#f59e0b', name: 'Amber' },
+  { color: '#f43f5e', name: 'Rose' },
+  { color: '#8b5cf6', name: 'Violet' },
+  { color: '#06b6d4', name: 'Cyan' },
+] as const;
 
 /**
  * Preferences Appearance section (`#prefs-sec-appearance`):
@@ -8,16 +18,30 @@ import { PrefsSection, SettingRow } from '../ui/PrefsPrimitives';
  */
 export function PrefsAppearanceSection(): React.ReactElement {
   const { t } = useI18n();
+  const activeTab = useActivePrefsTab();
+  const form = usePrefsForm();
+
+  const changeAccent = (accent: string): void => {
+    patchPrefsForm({ accent });
+    window.prefsAccentChanged?.(accent);
+  };
 
   return (
-    <PrefsSection id="prefs-sec-appearance" title={t('prefs.appearance', 'Appearance')}>
+    <PrefsSection
+      id="prefs-sec-appearance"
+      style={{ display: activeTab === 'appearance' ? 'block' : 'none' }}
+      title={t('prefs.appearance', 'Appearance')}
+    >
       <SettingRow label={t('prefs.theme', 'Theme')} htmlFor="prefs-theme">
         <select
           id="prefs-theme"
           name="prefs-theme"
           className="prefs-input"
-          defaultValue="system"
-          onChange={(e) => window.prefsThemeChanged?.(e.target.value)}
+          value={form.theme}
+          onChange={(e) => {
+            patchPrefsForm({ theme: e.target.value });
+            window.prefsThemeChanged?.(e.target.value);
+          }}
           title={t('prefs.themeHint', 'Choose the app theme')}
         >
           <option value="system">{t('setupWizard.themeSystem', 'System (Auto)')}</option>
@@ -37,27 +61,27 @@ export function PrefsAppearanceSection(): React.ReactElement {
             id="prefs-accent-color"
             name="prefs-accent-color"
             type="color"
-            defaultValue="#4f46e5"
+            value={form.accent}
             className="prefs-input"
             style={{ width: '40px', height: '32px', padding: '2px', cursor: 'pointer' }}
-            onChange={(e) => window.prefsAccentChanged?.(e.target.value)}
+            onChange={(e) => changeAccent(e.target.value)}
             title={t('setupWizard.accentTooltip', 'Pick accent color')}
           />
           <select
             id="prefs-accent-preset"
             name="prefs-accent-preset"
             className="prefs-input"
-            defaultValue="#4f46e5"
+            value={form.accent}
             style={{ maxWidth: '130px' }}
-            onChange={(e) => window.prefsAccentChanged?.(e.target.value)}
+            onChange={(e) => changeAccent(e.target.value)}
             title={t('setupWizard.accentLabel', 'Choose accent preset')}
           >
-            <option value="#4f46e5">Indigo</option>
-            <option value="#10b981">Emerald</option>
-            <option value="#f59e0b">Amber</option>
-            <option value="#f43f5e">Rose</option>
-            <option value="#8b5cf6">Violet</option>
-            <option value="#06b6d4">Cyan</option>
+            <UnlistedOption value={form.accent} listed={ACCENT_PRESETS.map((preset) => preset.color)} />
+            {ACCENT_PRESETS.map((preset) => (
+              <option key={preset.color} value={preset.color}>
+                {preset.name}
+              </option>
+            ))}
           </select>
         </div>
       </SettingRow>
@@ -71,8 +95,11 @@ export function PrefsAppearanceSection(): React.ReactElement {
           id="prefs-lane-sorting"
           name="prefs-lane-sorting"
           className="prefs-input"
-          defaultValue="recent"
-          onChange={(e) => window.prefsLaneSortChanged?.(e.target.value)}
+          value={form.laneSort}
+          onChange={(e) => {
+            patchPrefsForm({ laneSort: e.target.value });
+            window.prefsLaneSortChanged?.(e.target.value);
+          }}
           title={t('prefs.laneSorting', 'Choose how lanes are ordered')}
         >
           <option value="recent">{t('prefs.newestFirst', 'Newest first')}</option>
@@ -93,7 +120,11 @@ export function PrefsAppearanceSection(): React.ReactElement {
             max={104}
             className="prefs-input"
             style={{ maxWidth: '72px' }}
-            onChange={(e) => window.prefsWeekCutoffChanged?.(Number(e.target.value))}
+            value={form.weekCutoffWeeks}
+            onChange={(e) => {
+              patchPrefsForm({ weekCutoffWeeks: e.target.value });
+              window.prefsWeekCutoffChanged?.(Number(e.target.value));
+            }}
             title={t(
               'prefs.olderNotesThreshold',
               'Choose how many weeks before notes move to Older Notes',

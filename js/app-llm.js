@@ -51,10 +51,9 @@ if (typeof window !== 'undefined') {
   window.LLMModelDiscoveryEngine = LLMModelDiscoveryEngine;
 }
 
-async function scanLocalModelsFromUI() {
-  const endpoint = (document.getElementById('prefs-ai-endpoint')?.value || '').trim();
-  const apiKey = (document.getElementById('prefs-ai-key')?.value || '').trim();
-  const btn = document.getElementById('btn-scan-models');
+async function scanLocalModelsFromUI(form = {}) {
+  const endpoint = (form.endpoint || '').trim();
+  const apiKey = (form.apiKey || '').trim();
 
   if (!endpoint) {
     if (typeof toast === 'function') toast(t('setupWizard.endpointRequired') || 'Endpoint URL required to scan models.', true);
@@ -63,7 +62,7 @@ async function scanLocalModelsFromUI() {
 
   const aiBridge = typeof window !== 'undefined' ? window.__secretaryPrefsAiBridge : null;
 
-  if (btn) btn.disabled = true;
+  aiBridge?.setScanning?.(true);
   try {
     const res = await LLMModelDiscoveryEngine.discoverModels(endpoint, apiKey);
     if (res.models && res.models.length > 0) {
@@ -75,7 +74,7 @@ async function scanLocalModelsFromUI() {
   } catch (err) {
     if (typeof toast === 'function') toast(err.message || 'Failed to scan models.', true);
   } finally {
-    if (btn) btn.disabled = false;
+    aiBridge?.setScanning?.(false);
   }
 }
 if (typeof window !== 'undefined') {
@@ -2416,10 +2415,10 @@ RÈGLES IMPORTANTES :
   },
 
   async testConnection(options = {}) {
-    const formProvider = (typeof document !== 'undefined' && document.getElementById('prefs-ai-provider')?.value)?.trim();
-    const formEndpoint = (typeof document !== 'undefined' && document.getElementById('prefs-ai-endpoint')?.value)?.trim();
-    const formModel = (typeof document !== 'undefined' && document.getElementById('prefs-ai-model')?.value)?.trim();
-    const formApiKey = (typeof document !== 'undefined' && document.getElementById('prefs-ai-key')?.value)?.trim();
+    const formProvider = options.provider?.trim();
+    const formEndpoint = options.endpoint?.trim();
+    const formModel = options.model?.trim();
+    const formApiKey = options.apiKey?.trim();
 
     const aiSettings = (typeof settings !== 'undefined' && settings.ai) ? settings.ai : {};
     const provider = String(formProvider || aiSettings.provider || 'custom').toLowerCase();
@@ -5675,7 +5674,7 @@ async function analyzeCurrentNoteWithLLM() {
   }
 }
 
-async function testLocalLLMConnection() {
+async function testLocalLLMConnection({ provider, endpoint, model, apiKey } = {}) {
   const aiBridge = typeof window !== 'undefined' ? window.__secretaryPrefsAiBridge : null;
 
   if (aiBridge && typeof aiBridge.setTestState === 'function') {
@@ -5683,7 +5682,7 @@ async function testLocalLLMConnection() {
   }
 
   try {
-    const result = await LLMService.testConnection();
+    const result = await LLMService.testConnection({ provider, endpoint, model, apiKey });
 
     if (aiBridge && typeof aiBridge.setTestState === 'function') {
       aiBridge.setTestState({
@@ -5732,36 +5731,15 @@ async function testLocalLLMConnection() {
   }
 }
 
-function copyAiTestError(btnEl) {
-  const resultContainer = document.getElementById('prefs-ai-test-result');
-  const details = resultContainer?._lastErrorDetails || '';
-  if (details) {
-    navigator.clipboard.writeText(details).then(() => {
-      toast(t('llm.errorCopied') || 'Error copied to clipboard!');
-      if (btnEl) {
-        const originalText = btnEl.innerHTML;
-        btnEl.textContent = '✓ ' + (t('llm.errorCopied') || 'Copied');
-        setTimeout(() => {
-          if (btnEl) btnEl.innerHTML = originalText;
-        }, 2000);
-      }
-    }).catch(() => {
-      toast(t('llm.errorCopied') || 'Error copied to clipboard!');
-    });
-  }
-}
-window.copyAiTestError = copyAiTestError;
-
 let _cancelBulkSummaries = false;
 
-async function runBulkAISummaries() {
+async function runBulkAISummaries({ weeks: requestedWeeks = 4 } = {}) {
   if (!LLMService.isEnabled()) {
     toast(llmText('llm.bulkDisabled', 'Local AI is disabled. Enable it in Preferences.'), true);
     return;
   }
 
-  const weeksInput = document.getElementById('bulk-summary-weeks');
-  const weeks = parseInt(weeksInput?.value || '4');
+  const weeks = parseInt(requestedWeeks || '4');
   if (isNaN(weeks) || weeks < 1) {
     toast(llmText('llm.bulkInvalidWeeks', 'Invalid number of weeks.'), true);
     return;
@@ -5793,14 +5771,8 @@ async function runBulkAISummaries() {
   const confirmed = await showConfirmDialog(msg, { confirmLabel, cancelLabel });
   if (!confirmed) return;
 
-  const controlsEl = document.getElementById('bulk-summary-controls');
-  const progressContainerEl = document.getElementById('bulk-summary-progress-container');
-  const progressTextEl = document.getElementById('bulk-summary-progress-text');
-  const progressBarEl = document.getElementById('bulk-summary-progress-bar');
-
-  if (controlsEl) controlsEl.style.display = 'none';
-  if (progressContainerEl) progressContainerEl.style.display = 'flex';
-  if (progressBarEl) progressBarEl.style.width = '0%';
+  const showProgress = (state) => window.__secretaryPrefsAiBridge?.patchBulkSummary?.(state);
+  showProgress({ isRunning: true, percent: 0 });
 
   _cancelBulkSummaries = false;
   let processedCount = 0;
@@ -5811,13 +5783,13 @@ async function runBulkAISummaries() {
       break;
     }
 
-    if (progressTextEl) {
-      progressTextEl.textContent = llmText('llm.bulkGeneratingProgress', 'Generating: {processed}/{total} ({title})', {
+    showProgress({
+      text: llmText('llm.bulkGeneratingProgress', 'Generating: {processed}/{total} ({title})', {
         processed: processedCount,
         total: candidateNotes.length,
         title: note.title || llmText('llm.untitled', 'Untitled')
-      });
-    }
+      })
+    });
 
     try {
       const html = (typeof StorageAPI !== 'undefined' && typeof StorageAPI.readNoteContent === 'function') ? await StorageAPI.readNoteContent(note.path) : await readFile(note.path);
@@ -5852,7 +5824,7 @@ async function runBulkAISummaries() {
 
     processedCount++;
     const pct = Math.round((processedCount / candidateNotes.length) * 100);
-    if (progressBarEl) progressBarEl.style.width = `${pct}%`;
+    showProgress({ percent: pct });
   }
 
   if (successCount > 0) {
@@ -5863,8 +5835,7 @@ async function runBulkAISummaries() {
     }
   }
 
-  if (controlsEl) controlsEl.style.display = 'flex';
-  if (progressContainerEl) progressContainerEl.style.display = 'none';
+  showProgress({ isRunning: false });
 
   if (_cancelBulkSummaries) {
     toast(llmText('llm.bulkCancelledToast', 'Generation cancelled. {count} summaries generated.', { count: successCount }));
@@ -5875,8 +5846,7 @@ async function runBulkAISummaries() {
 
 function cancelBulkAISummaries() {
   _cancelBulkSummaries = true;
-  const progressTextEl = document.getElementById('bulk-summary-progress-text');
-  if (progressTextEl) progressTextEl.textContent = llmText('llm.bulkCancelling', 'Cancelling...');
+  window.__secretaryPrefsAiBridge?.patchBulkSummary?.({ text: llmText('llm.bulkCancelling', 'Cancelling...') });
 }
 
 function applyInlineDiffsToMarkdown(md, note) {

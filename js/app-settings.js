@@ -61,6 +61,8 @@ function saveLocalSettings() {
     const sanitized = _sanitizeSettingsForStorage(settings);
     localStorage.setItem('secretaryLocalSettings', JSON.stringify(sanitized));
   } catch (e) { console.warn('Could not save local settings', e); }
+  // The settings change in place; this tells React.
+  if (typeof SecretaryState !== 'undefined') SecretaryState.settings.touch();
 }
 
 let _themeMediaListenerBound = false;

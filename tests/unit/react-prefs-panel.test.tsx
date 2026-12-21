@@ -3,6 +3,7 @@ import React from 'react';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
 import { resetPrefsStore } from '../../src/store/prefsStore';
+import '../helpers/load-app-state.js';
 
 /**
  * Unit Tests: React PrefsPanel & Modular Preference Sections
@@ -11,7 +12,7 @@ import { resetPrefsStore } from '../../src/store/prefsStore';
  * 1. Protected Behavior:
  *    - PrefsPanel portals into `#prefs-panel` with `data-react-prefs-panel="true"` and renders `<PrefsTabsNav inline />` inside `#prefs-tabs-bar`.
  *    - Mounts all sections (`Appearance`, `Schedule` with deduplicated `<WatchedFolderCard />`, `General` with `#prefs-sec-user-info` before `#prefs-sec-profile`, `AI` with `<PasswordField id="prefs-ai-key" />`, `System` with `#prefs-sec-about` & `#prefs-about-version`, `#prefs-sec-sync`).
- *    - Renders `<option>` elements declaratively for `#prefs-language`, `#prefs-working-language`, and `#prefs-ai-language`, and initializes hidden sections via `initHiddenDisplay`.
+ *    - Renders `<option>` elements declaratively for `#prefs-language`, `#prefs-working-language`, and `#prefs-ai-language`, and shows only the sections of the active tab.
  *    - Invokes mount hydration (`PwaManager.updateInstallUI`, `updateCloudSyncUI`, `populatePrefs`) and wires preference callbacks and tooltips.
  * 2. Regression Target:
  *    - Fails if any section, tab button, watched folder card, PasswordField, version display, callback, or localized tooltip (`title != textContent`) regresses.
@@ -92,7 +93,6 @@ describe('React PrefsPanel', () => {
 
     // Hidden-by-default sections & panels
     for (const id of [
-      'prefs-sec-user-info',
       'prefs-sec-sync',
       'prefs-cal-pane-folder',
       'prefs-cal-pane-agent',
@@ -102,6 +102,8 @@ describe('React PrefsPanel', () => {
     ]) {
       expect(document.getElementById(id)?.style.display).toBe('none');
     }
+
+    expect(document.getElementById('prefs-sec-user-info')?.style.display).toBe('block');
 
     expect(pwaUpdateSpy).toHaveBeenCalledTimes(1);
     expect(cloudUpdateSpy).toHaveBeenCalledTimes(1);

@@ -625,6 +625,63 @@ export type PrefsTabId = 'general' | 'appearance' | 'schedule' | 'ai' | 'sync' |
 
 export interface PrefsBridgeApi {
   setActiveTab: (tabId: PrefsTabId) => void;
+  /** Shows stored settings in the form. */
+  syncForm: (values: Partial<PrefsFormValues>) => void;
+}
+
+/** What the preferences form shows. The API key is not part of it; `PrefsAISection` keeps it. */
+export interface PrefsFormValues {
+  theme: string;
+  accent: string;
+  laneSort: string;
+  weekCutoffWeeks: string;
+  workStartTime: string;
+  workEndTime: string;
+  workingDays: number[];
+  defaultPlannerDuration: string;
+  username: string;
+  workingLanguage: string;
+  /** Name of the saved folder, or null if there is none. */
+  folderName: string | null;
+  aiEnabled: boolean;
+  aiProvider: string;
+  aiEndpoint: string;
+  aiModel: string;
+  aiLanguage: string;
+  aiReturnPreset: string;
+}
+
+/** Changed AI settings; missing fields keep their stored value. */
+export interface AiPrefsValues {
+  enabled?: boolean;
+  provider?: string;
+  endpoint?: string;
+  apiKey?: string;
+  model?: string;
+  language?: string;
+  returnPreset?: string;
+  suggestWorkstreams?: boolean;
+}
+
+/** What `savePrefs` stores; missing fields keep their stored value. */
+export interface PrefsSaveValues {
+  theme?: string;
+  laneSort?: string;
+  weekCutoffWeeks?: string;
+  workStartTime?: string;
+  workEndTime?: string;
+  workingDays?: number[];
+  defaultPlannerDuration?: string;
+  username?: string;
+  language?: string;
+  ai?: AiPrefsValues;
+}
+
+export interface BulkSummaryState {
+  isRunning: boolean;
+  /** Progress text; empty until the first note starts. */
+  text: string;
+  percent: number;
 }
 
 export interface AiConnectionTestState {
@@ -711,6 +768,25 @@ export interface PrefsScheduleBridgeApi {
   syncCalendarFeeds: (feeds: CalendarFeedViewItem[], pendingProposalsCount?: number) => void;
   setGuideOpen: (isOpen: boolean) => void;
   setGuideTab: (tab: CalendarGuideTabId) => void;
+  setSyncTab: (tab: CalendarSyncTabId) => void;
+  setExternalStatus: (status: CalendarExternalStatus) => void;
+  setAgentPrompt: (prompt: string) => void;
+}
+
+export type CalendarSyncTabId = 'feeds' | 'folder' | 'agent';
+
+/** `CalendarSyncService.getExternalStatus()` */
+export interface CalendarExternalStatus {
+  /** Folder or file with results of an external agent, or null. */
+  linked: { type: 'folder' | 'file'; name: string; count: number } | null;
+  folderType: 'notes' | 'custom' | 'none';
+  folderName: string;
+  isFolderResettable: boolean;
+  /** Absolute path of the watched folder; empty if it is not known. */
+  folderPath: string;
+  isWindowsCommand: boolean;
+  command: string;
+  isRunSupported: boolean;
 }
 
 export interface PrefsAiBridgeApi {
@@ -719,6 +795,20 @@ export interface PrefsAiBridgeApi {
   clearDiscoveredModels: () => void;
   setProviders: (providers: PrefsAiProviderItem[], selectedProvider: string) => void;
   setSelectedProvider: (selectedProvider: string) => void;
+  /** Reads the API key from the settings again. */
+  reloadApiKey: () => void;
+  /** True while the endpoint is asked for its models. */
+  setScanning: (isScanning: boolean) => void;
+  setSchema: (schema: string) => void;
+  patchBulkSummary: (state: Partial<BulkSummaryState>) => void;
+}
+
+/** The AI connection as entered in the form. */
+export interface AiConnectionFormValues {
+  provider?: string;
+  endpoint?: string;
+  model?: string;
+  apiKey?: string;
 }
 
 export interface NotesWorkstreamBarState {
@@ -3424,16 +3514,16 @@ declare global {
     prefsAccentChanged?: (val: string) => void;
     prefsLaneSortChanged?: (val: string) => void;
     prefsWeekCutoffChanged?: (val: number) => void;
-    prefsWorkTimeChanged?: () => void;
-    prefsWorkingDaysChanged?: () => void;
-    prefsDefaultDurationChanged?: () => void;
+    prefsWorkTimeChanged?: (values?: { start?: string; end?: string }) => void;
+    prefsWorkingDaysChanged?: (days?: number[]) => void;
+    prefsDefaultDurationChanged?: (minutes?: string | number) => void;
     switchCalendarSyncTab?: (tab: 'feeds' | 'folder' | 'agent' | string) => void;
-    addCalendarFeedFromPrefs?: () => void;
-    toggleCalendarGuidePrefs?: () => void;
+    addCalendarFeedFromPrefs?: (feed: { name: string; url: string }) => Promise<boolean> | void;
+    toggleCalendarGuidePrefs?: (isOpen?: boolean) => void;
     switchPrefsCalendarGuide?: (provider: 'outlook' | 'google' | 'apple' | string) => void;
     copyWatchedFolderPath?: () => void;
-    copyLocalCalendarSyncCmd?: () => void;
-    copyExternalAgentPrompt?: () => void;
+    copyLocalCalendarSyncCmd?: (command: string) => void;
+    copyExternalAgentPrompt?: (prompt?: string) => void;
     CalendarSyncService?: {
       linkExternalAgentFolder?: () => void;
       resetWatchedFolderToDefault?: () => void;
@@ -3456,13 +3546,12 @@ declare global {
     prefsUsernameChanged?: (val: string) => void;
     prefsLanguageChanged?: (val: string) => void;
     prefsWorkingLanguageChanged?: (val: string) => void;
-    prefsAiSettingChanged?: () => void;
+    prefsAiSettingChanged?: (values?: AiPrefsValues) => void;
     prefsAiProviderChanged?: (val: string) => void;
-    scanLocalModelsFromUI?: () => void;
-    prefsAiSettingChanged?: () => void;
-    testLocalLLMConnection?: () => void;
-    copyAiJsonSchema?: () => void;
-    runBulkAISummaries?: () => void;
+    scanLocalModelsFromUI?: (form: AiConnectionFormValues) => void;
+    testLocalLLMConnection?: (form: AiConnectionFormValues) => void;
+    copyAiJsonSchema?: (schema?: string) => void;
+    runBulkAISummaries?: (options?: { weeks?: string | number }) => void;
     cancelBulkAISummaries?: () => void;
     rebuildAll?: () => void;
     startTutorial?: () => void;
@@ -3477,7 +3566,7 @@ declare global {
     reconcileMigrationBackupUI?: () => void;
     revertToFilesystemUI?: () => void;
     loadSettingsFromFolderUI?: () => void;
-    savePrefs?: () => void;
+    savePrefs?: (values?: PrefsSaveValues) => Promise<void> | void;
     createNewNote?: () => Promise<void> | void;
     createNewTodo?: () => Promise<void> | void;
     updateNewTodoPinColor?: (priority: string) => void;

@@ -2,10 +2,11 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
-import { render, cleanup } from '@testing-library/react';
+import { act, render, cleanup } from '@testing-library/react';
 import { execSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import '../helpers/load-app-state.js';
 import { readExpandedHtml } from '../helpers/load-html.js';
 import { ConnectScreen } from '../../src/components/ConnectScreen';
 import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
@@ -116,11 +117,11 @@ describe('Version Management and Main Branch Parity', () => {
         'js/app-init.js'
       ]);
 
-      window.switchPrefsTab('system');
+      act(() => window.switchPrefsTab('system'));
       expect(document.getElementById('prefs-sec-about').style.display).toBe('block');
       expect(document.getElementById('prefs-about-version').textContent).toBe('4.0.101');
 
-      window.switchPrefsTab('general');
+      act(() => window.switchPrefsTab('general'));
       expect(document.getElementById('prefs-sec-about').style.display).toBe('none');
     } finally {
       mount.unmount();

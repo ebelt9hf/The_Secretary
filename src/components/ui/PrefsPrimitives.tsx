@@ -3,6 +3,7 @@ import React from 'react';
 export interface PrefsSectionProps {
   id: string;
   sectionRef?: (el: HTMLElement | null) => void;
+  style?: React.CSSProperties;
   className?: string;
   title?: React.ReactNode;
   titleI18n?: string;
@@ -18,6 +19,7 @@ export interface PrefsSectionProps {
 export function PrefsSection({
   id,
   sectionRef,
+  style,
   className,
   title,
   titleI18n,
@@ -33,6 +35,7 @@ export function PrefsSection({
       className={className ? `prefs-section ${className}` : 'prefs-section'}
       id={id}
       ref={sectionRef}
+      style={style}
     >
       {title &&
         (icon ? (
@@ -73,6 +76,17 @@ export interface SettingRowProps {
   hintClassName?: string;
   hintStyle?: React.CSSProperties;
   children: React.ReactNode;
+}
+
+/** Adds a blank option for a value that a select does not list, so that it is not shown as another one. */
+export function UnlistedOption({
+  value,
+  listed,
+}: {
+  value: string;
+  listed: readonly string[];
+}): React.ReactElement | null {
+  return listed.includes(value) ? null : <option value={value} hidden />;
 }
 
 /** Standardized Preferences setting row (`.prefs-row`) with optional label/subsection header and hint. */

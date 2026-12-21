@@ -4902,9 +4902,8 @@ window.unmountAiLane = function() {
 
 let bulkSummaryAbortController = null;
 
-window.runBulkAISummaries = async function() {
-  const weeksInput = document.getElementById('bulk-summary-weeks');
-  const numWeeks = parseInt(weeksInput ? weeksInput.value : '4') || 4;
+window.runBulkAISummaries = async function({ weeks } = {}) {
+  const numWeeks = parseInt(weeks) || 4;
   
   const isAIEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
   if (!isAIEnabled) {
@@ -4912,10 +4911,7 @@ window.runBulkAISummaries = async function() {
     return;
   }
 
-  const controls = document.getElementById('bulk-summary-controls');
-  const progressContainer = document.getElementById('bulk-summary-progress-container');
-  const progressBar = document.getElementById('bulk-summary-progress-bar');
-  const progressText = document.getElementById('bulk-summary-progress-text');
+  const showProgress = (state) => window.__secretaryPrefsAiBridge?.patchBulkSummary?.(state);
 
   // Filter notes from manifest
   const now = new Date();
@@ -4941,15 +4937,15 @@ window.runBulkAISummaries = async function() {
     return;
   }
 
-  if (controls) controls.style.display = 'none';
-  if (progressContainer) progressContainer.style.display = 'flex';
-  if (progressBar) progressBar.style.width = '0%';
+  showProgress({ isRunning: true, percent: 0 });
 
   bulkSummaryAbortController = new AbortController();
 
   await AIChatController.generateNoteSummaries(notesToProcess, (n, completed, total) => {
-    if (progressText) progressText.textContent = `Génération pour "${n.title}" (${completed + 1} / ${total})...`;
-    if (progressBar) progressBar.style.width = `${(completed / total) * 100}%`;
+    showProgress({
+      text: `Génération pour "${n.title}" (${completed + 1} / ${total})...`,
+      percent: (completed / total) * 100
+    });
   }, bulkSummaryAbortController.signal);
 
   if (bulkSummaryAbortController && bulkSummaryAbortController.signal.aborted) {
@@ -4959,8 +4955,7 @@ window.runBulkAISummaries = async function() {
   }
 
   bulkSummaryAbortController = null;
-  if (controls) controls.style.display = 'flex';
-  if (progressContainer) progressContainer.style.display = 'none';
+  showProgress({ isRunning: false });
 };
 
 window.cancelBulkAISummaries = function() {

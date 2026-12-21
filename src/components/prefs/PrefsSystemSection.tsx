@@ -2,11 +2,33 @@ import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { useCloudSyncUiState } from '../../store/appChromeStore';
 import { openAppModal } from '../../store/modalStore';
+import { useActivePrefsTab, usePrefsForm } from '../../store/prefsStore';
+import { cloudSyncRepository } from '../../store/ui/cloudSyncRepository';
 import { CloudCheckIcon, FolderIcon, RefreshIcon, UserIcon } from '../ui/Icons';
 import { PasswordField } from '../ui/ModalPrimitives';
-import { initHiddenDisplay, initTextOnce } from '../ui/imperativeRefs';
 import { PrefsSection, SettingRow } from '../ui/PrefsPrimitives';
 import { buildCloudSyncVisual } from '../cloudSyncDisplay';
+
+/** js/app-pwa.js shows and hides these elements, so this object must not change. */
+const PWA_HIDDEN_STYLE: React.CSSProperties = { display: 'none' };
+const PWA_STATUS_STYLE: React.CSSProperties = { display: 'none', color: 'var(--success)', fontSize: '0.85rem' };
+
+/** Memoized: until js/app-cloud-account.js uses the repository, a new render would undo the value it sets. */
+const RememberPassphraseCheckbox = React.memo(function RememberPassphraseCheckbox(): React.ReactElement {
+  const { t } = useI18n();
+  const isRemembered = cloudSyncRepository.useValue('isPassphraseRemembered');
+
+  return (
+    <input
+      id="prefs-sync-remember-pass"
+      name="prefs-sync-remember-pass"
+      type="checkbox"
+      checked={isRemembered}
+      onChange={(e) => window.toggleRememberPassphraseUI?.(e.target.checked)}
+      title={t('sync.rememberPassTooltip', 'Toggle automatic vault unlocking on this device')}
+    />
+  );
+});
 
 /**
  * Preferences System & Cloud Sync sections:
@@ -20,6 +42,11 @@ export function PrefsSystemSection({
 }): React.ReactElement {
   const { t } = useI18n();
   const cloudSync = useCloudSyncUiState();
+  const activeTab = useActivePrefsTab();
+  const { folderName: savedFolderName } = usePrefsForm();
+  const isRememberRowVisible = cloudSyncRepository.useValue('isRememberPassphraseVisible');
+  const isReconcileVisible = cloudSyncRepository.useValue('isReconcileVisible');
+  const systemStyle: React.CSSProperties = { display: activeTab === 'system' ? 'block' : 'none' };
   const cloudVisual = buildCloudSyncVisual(cloudSync, t);
   const isFirebase = Boolean(cloudSync && cloudSync.engine === 'firebase');
   const folderName = cloudSync?.folderName || 'Local Folder';
@@ -59,6 +86,7 @@ export function PrefsSystemSection({
     <>
       <PrefsSection
         id="prefs-sec-maintenance"
+        style={systemStyle}
         title={t('prefs.maintenanceTitle', 'Index & Maintenance')}
         titleI18n="prefs.maintenanceTitle"
       >
@@ -97,6 +125,7 @@ export function PrefsSystemSection({
 
       <PrefsSection
         id="prefs-sec-help"
+        style={systemStyle}
         title={t('prefs.helpAndTutorial', 'Help & Tutorial')}
         titleI18n="prefs.helpAndTutorial"
       >
@@ -186,7 +215,7 @@ export function PrefsSystemSection({
               type="button"
               className="btn"
               id="btn-prefs-pwa-install"
-              ref={initHiddenDisplay}
+              style={PWA_HIDDEN_STYLE}
               onClick={() => window.PwaManager?.promptInstall?.()}
               title={t('pwa.installTooltip', 'Install Secretary as a standalone desktop application')}
               data-i18n-title="pwa.installTooltip"
@@ -196,8 +225,7 @@ export function PrefsSystemSection({
             </button>
             <span
               id="prefs-pwa-installed-status"
-              ref={initHiddenDisplay}
-              style={{ color: 'var(--success)', fontSize: '0.85rem' }}
+              style={PWA_STATUS_STYLE}
               data-i18n="pwa.standaloneRunning"
             >
               {t('pwa.standaloneRunning', 'Running in standalone window')}
@@ -206,7 +234,7 @@ export function PrefsSystemSection({
         </SettingRow>
       </PrefsSection>
 
-      <PrefsSection id="prefs-sec-about" title={t('prefs.aboutTitle', 'About')} titleI18n="prefs.aboutTitle">
+      <PrefsSection id="prefs-sec-about" style={systemStyle} title={t('prefs.aboutTitle', 'About')} titleI18n="prefs.aboutTitle">
         <SettingRow
           label={t('prefs.versionLabel', 'Application Version')}
           labelId="prefs-about-version-label"
@@ -215,24 +243,23 @@ export function PrefsSystemSection({
         >
           <span
             id="prefs-about-version"
-            ref={initTextOnce(appVersion)}
             style={{
               fontFamily: 'var(--font-mono, monospace)',
               fontWeight: 600,
               color: 'var(--text)',
             }}
-          />
+          >
+            {appVersion}
+          </span>
         </SettingRow>
       </PrefsSection>
 
-      <PrefsSection id="prefs-sec-folder" title={t('prefs.folder', 'Folder')} titleI18n="prefs.folder">
+      <PrefsSection id="prefs-sec-folder" style={systemStyle} title={t('prefs.folder', 'Folder')} titleI18n="prefs.folder">
         <SettingRow label={t('prefs.savedFolder', 'Saved folder')} labelI18n="prefs.savedFolder" labelAsSpan>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <span
-              id="prefs-folder-name"
-              ref={initTextOnce(t('prefs.notSet', 'Not set'))}
-              style={{ color: '#6b7280' }}
-            />
+            <span id="prefs-folder-name" style={{ color: '#6b7280' }}>
+              {savedFolderName || t('prefs.notSet', 'Not set')}
+            </span>
             <button
               type="button"
               className="btn"
@@ -259,7 +286,7 @@ export function PrefsSystemSection({
 
       <PrefsSection
         id="prefs-sec-sync"
-        sectionRef={initHiddenDisplay}
+        style={{ display: activeTab === 'sync' ? 'block' : 'none' }}
         title={t('prefs.syncSectionTitle', 'Cloud Sync & Storage Engine')}
         titleI18n="prefs.syncSectionTitle"
       >
@@ -628,7 +655,6 @@ export function PrefsSystemSection({
             </label>
             <span
               id="prefs-sync-code-badge"
-              ref={initTextOnce('Cloud Pairing')}
               style={{
                 fontSize: '0.72rem',
                 padding: '2px 8px',
@@ -639,7 +665,9 @@ export function PrefsSystemSection({
                 border: '1px solid rgba(99,102,241,0.3)',
                 whiteSpace: 'nowrap',
               }}
-            />
+            >
+              Cloud Pairing
+            </span>
           </div>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', width: '100%' }}>
             <input
@@ -710,7 +738,6 @@ export function PrefsSystemSection({
             </label>
             <span
               id="prefs-sync-pass-badge"
-              ref={initTextOnce('AES-256-GCM')}
               style={{
                 fontSize: '0.72rem',
                 padding: '2px 8px',
@@ -721,7 +748,9 @@ export function PrefsSystemSection({
                 border: '1px solid rgba(16,185,129,0.3)',
                 whiteSpace: 'nowrap',
               }}
-            />
+            >
+              AES-256-GCM
+            </span>
           </div>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', width: '100%' }}>
             <PasswordField
@@ -778,8 +807,8 @@ export function PrefsSystemSection({
 
         <SettingRow
           id="prefs-sync-remember-row"
-          rowRef={initHiddenDisplay}
           style={{
+            display: isRememberRowVisible ? 'flex' : 'none',
             flexDirection: 'column',
             alignItems: 'flex-start',
             gap: '8px',
@@ -813,16 +842,7 @@ export function PrefsSystemSection({
               )}
               data-i18n-title="sync.rememberPassTooltip"
             >
-              <input
-                id="prefs-sync-remember-pass"
-                name="prefs-sync-remember-pass"
-                type="checkbox"
-                onChange={(e) => window.toggleRememberPassphraseUI?.(e.target.checked)}
-                title={t(
-                  'sync.rememberPassTooltip',
-                  'Toggle automatic vault unlocking on this device',
-                )}
-              />
+              <RememberPassphraseCheckbox />
               <span style={{ fontSize: '0.85rem', fontWeight: 500 }} data-i18n="sync.rememberPassOption">
                 {t('sync.rememberPassOption', 'Remember on this device')}
               </span>
@@ -878,7 +898,7 @@ export function PrefsSystemSection({
               type="button"
               className="btn"
               id="btn-prefs-reconcile-backup"
-              style={cloudSync && !isFirebase ? { display: 'none' } : undefined}
+              style={cloudSync && !isFirebase && !isReconcileVisible ? { display: 'none' } : undefined}
               onClick={() => window.reconcileMigrationBackupUI?.()}
               title={t(
                 'sync.reconcileBackupTooltip',

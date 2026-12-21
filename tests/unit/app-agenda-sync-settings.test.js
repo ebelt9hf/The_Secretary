@@ -1,6 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import React from 'react';
+import { act, cleanup, render } from '@testing-library/react';
+import '../helpers/load-app-state.js';
+import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
+import { resetPrefsStore } from '../../src/store/prefsStore';
 
 /**
  * 4-Point Unit Test Audit:
@@ -18,6 +23,13 @@ import path from 'path';
  * 4. Production Code Footprint:
  *    - Exercises public interfaces of CalendarSyncService, AppPrompts, switchCalendarSyncTab, and updateExternalAgentPromptDisplay without test-only flags.
  */
+
+/** Shows the real preferences panel. Rendered before js/app-prefs.js runs, which fills it through its bridges. */
+function renderPrefsPanel() {
+  resetPrefsStore();
+  document.body.innerHTML = '<div id="prefs-panel"></div>';
+  render(React.createElement(PrefsPanel));
+}
 
 describe('Streamlined Agenda Calendar Synchronization & Watched Folder Engine', () => {
   let CalendarSyncService;
@@ -69,9 +81,11 @@ describe('Streamlined Agenda Calendar Synchronization & Watched Folder Engine', 
   });
 
   afterEach(() => {
-    delete window.rootHandle;
+    cleanup();
+    delete window.populatePrefs;
+    window.rootHandle = null;
     delete window.StorageAPI;
-    delete window.settings;
+    window.settings = {};
     delete window.CalendarSyncService;
     delete window.AppPrompts;
     document.body.innerHTML = '';
@@ -159,20 +173,17 @@ describe('Streamlined Agenda Calendar Synchronization & Watched Folder Engine', 
 
     it('updates absolute path and command dynamically when custom watched folder path is entered', async () => {
       CalendarSyncService._platformOverride = 'win';
-      document.body.innerHTML = `
-        <input id="prefs-watched-folder-path-input" value="" />
-        <input id="prefs-local-sync-cmd" value="" />
-      `;
+      renderPrefsPanel();
 
-      await CalendarSyncService.setWatchedFolderPath('D:\\Shared\\CorporateNotes');
+      await act(() => CalendarSyncService.setWatchedFolderPath('D:\\Shared\\CorporateNotes'));
       expect(CalendarSyncService.getWatchedFolderPath()).toBe('D:\\Shared\\CorporateNotes');
 
       const cmd = CalendarSyncService.getLocalSyncCommand('', 'win', true);
       expect(cmd).toBe('powershell.exe -ExecutionPolicy Bypass -File "D:\\Shared\\CorporateNotes\\sync_local_calendar.ps1"');
 
       // Test live input typing
-      CalendarSyncService.handleCustomFolderPathInput('E:\\Projects\\Notes');
-      expect(document.getElementById('prefs-local-sync-cmd').value).toBe('powershell.exe -ExecutionPolicy Bypass -File "E:\\Projects\\Notes\\sync_local_calendar.ps1"');
+      act(() => CalendarSyncService.handleCustomFolderPathInput('E:\\Projects\\Notes'));
+      expect(document.getElementById('prefs-local-sync-cmd').textContent).toBe('powershell.exe -ExecutionPolicy Bypass -File "E:\\Projects\\Notes\\sync_local_calendar.ps1"');
     });
 
     it('places sync_local_calendar.ps1 and sync_local_calendar.sh directly into watched folder handle', async () => {
@@ -237,16 +248,7 @@ describe('Streamlined Agenda Calendar Synchronization & Watched Folder Engine', 
     it('switches between feeds, folder, and agent tabs while updating aria-selected and display', () => {
       const initCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-prefs.js'), 'utf8');
 
-      // Create tab buttons and panes
-      document.body.innerHTML = `
-        <button id="prefs-sync-tab-feeds" class="setup-wizard-tab-btn active" role="tab" aria-selected="true"></button>
-        <button id="prefs-sync-tab-folder" class="setup-wizard-tab-btn" role="tab" aria-selected="false"></button>
-        <button id="prefs-sync-tab-agent" class="setup-wizard-tab-btn" role="tab" aria-selected="false"></button>
-        <div id="prefs-cal-pane-feeds" style="display:block;"></div>
-        <div id="prefs-cal-pane-folder" style="display:none;"></div>
-        <div id="prefs-cal-pane-agent" style="display:none;"></div>
-        <textarea id="prefs-external-agent-prompt"></textarea>
-      `;
+      renderPrefsPanel();
 
       window.CalendarSyncService = CalendarSyncService;
       window.AppPrompts = AppPrompts;
@@ -254,7 +256,7 @@ describe('Streamlined Agenda Calendar Synchronization & Watched Folder Engine', 
       const initScope = fnInit(window, window);
 
       // Switch to folder tab
-      initScope.switchCalendarSyncTab('folder');
+      act(() => initScope.switchCalendarSyncTab('folder'));
 
       expect(document.getElementById('prefs-sync-tab-folder').classList.contains('active')).toBe(true);
       expect(document.getElementById('prefs-sync-tab-folder').getAttribute('aria-selected')).toBe('true');
@@ -263,7 +265,7 @@ describe('Streamlined Agenda Calendar Synchronization & Watched Folder Engine', 
       expect(document.getElementById('prefs-cal-pane-feeds').style.display).toBe('none');
 
       // Switch to agent tab
-      initScope.switchCalendarSyncTab('agent');
+      act(() => initScope.switchCalendarSyncTab('agent'));
 
       expect(document.getElementById('prefs-sync-tab-agent').classList.contains('active')).toBe(true);
       expect(document.getElementById('prefs-cal-pane-agent').style.display).toBe('block');
@@ -275,34 +277,40 @@ describe('Streamlined Agenda Calendar Synchronization & Watched Folder Engine', 
     });
 
     it('updates watched folder UI labels when status changes', () => {
-      document.body.innerHTML = `
-        <div id="prefs-watched-folder-name"></div>
-        <div id="prefs-watched-folder-badge"></div>
-        <div id="prefs-watched-folder-desc"></div>
-        <button id="btn-reset-watched-folder" style="display:none;"></button>
-        <button id="btn-change-watched-folder"><span>Change</span></button>
-        <input id="prefs-watched-folder-path-input" value="" />
-        <input id="prefs-local-sync-cmd" value="" />
-        <div id="prefs-agent-watched-folder-notice"></div>
-        <button id="btn-cmd-platform-win"></button>
-        <button id="btn-cmd-platform-mac"></button>
-      `;
+      renderPrefsPanel();
 
       window.StorageAPI.getStorageEngine.mockReturnValue('filesystem');
       window.rootHandle = { name: 'MainVault' };
       CalendarSyncService._externalFolderHandle = null;
 
-      CalendarSyncService.updateExternalStatusUI();
+      act(() => CalendarSyncService.updateExternalStatusUI());
 
       expect(document.getElementById('prefs-watched-folder-name').textContent).toBe('📁 MainVault');
       expect(document.getElementById('btn-reset-watched-folder').style.display).toBe('none');
 
       // Now set custom folder
       CalendarSyncService._externalFolderHandle = { name: 'CustomWatch' };
-      CalendarSyncService.updateExternalStatusUI();
+      act(() => CalendarSyncService.updateExternalStatusUI());
 
       expect(document.getElementById('prefs-watched-folder-name').textContent).toBe('📁 CustomWatch');
       expect(document.getElementById('btn-reset-watched-folder').style.display).toBe('inline-flex');
+
+      // Both panes show the same folder type
+      const badge = document.getElementById('prefs-watched-folder-badge').textContent;
+      expect(badge).toContain('Custom');
+      expect(document.getElementById('prefs-agent-watched-folder-badge').textContent).toBe(badge);
+    });
+
+    it('keeps the number of waiting proposals when the folder status is shown again', () => {
+      renderPrefsPanel();
+      window.StorageAPI.getStorageEngine.mockReturnValue('filesystem');
+      CalendarSyncService._externalFolderHandle = null;
+      CalendarSyncService._externalLoadedInfo = null;
+
+      act(() => window.__secretaryPrefsScheduleBridge.syncCalendarFeeds([], 3));
+      act(() => CalendarSyncService.updateExternalStatusUI());
+
+      expect(document.getElementById('prefs-local-proposals-status').textContent).toContain('3');
     });
   });
 });

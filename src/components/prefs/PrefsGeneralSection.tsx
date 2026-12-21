@@ -1,9 +1,9 @@
-import React, { useLayoutEffect } from 'react';
+import React from 'react';
 import { getSupportedLanguages, useI18n } from '../../bridge/useI18n';
 import { useCloudSyncUiState } from '../../store/appChromeStore';
 import { openAppModal } from '../../store/modalStore';
+import { patchPrefsForm, useActivePrefsTab, usePrefsForm } from '../../store/prefsStore';
 import { LinkIcon, MailIcon, ShieldIcon, TrashIcon, UserIcon } from '../ui/Icons';
-import { initHiddenDisplay } from '../ui/imperativeRefs';
 import { PrefsSection, SettingRow } from '../ui/PrefsPrimitives';
 
 /**
@@ -23,13 +23,10 @@ export function PrefsGeneralSection(): React.ReactElement {
     linkedProviders.some((p) => p.providerId === 'password') ||
     (Boolean(user?.email) && !user?.isAnonymous && !hasGoogle);
 
-  useLayoutEffect(() => {
-    if (!cloudSync || typeof document === 'undefined') return;
-    const sec = document.getElementById('prefs-sec-user-info');
-    if (!sec) return;
-    const activeTab = cloudSync.activePrefsTab || 'general';
-    sec.style.display = activeTab === 'general' || (activeTab === 'sync' && isFirebase) ? 'block' : 'none';
-  }, [cloudSync, isFirebase]);
+  const activeTab = useActivePrefsTab();
+  const form = usePrefsForm();
+  const generalDisplay = activeTab === 'general' ? 'block' : 'none';
+  const isUserInfoVisible = activeTab === 'general' || (activeTab === 'sync' && isFirebase);
 
   const avatarText = cloudSync
     ? isFirebase
@@ -97,7 +94,7 @@ export function PrefsGeneralSection(): React.ReactElement {
       {/* User Information & Multi-Provider Authentication Section */}
       <PrefsSection
         id="prefs-sec-user-info"
-        sectionRef={initHiddenDisplay}
+        style={{ display: isUserInfoVisible ? 'block' : 'none' }}
         icon={<UserIcon size={18} className="app-icon" />}
         title={t('sync.userInfoSectionTitle', 'User Information & Authentication')}
         titleI18n="sync.userInfoSectionTitle"
@@ -695,6 +692,7 @@ export function PrefsGeneralSection(): React.ReactElement {
       {/* Collaborator Profile */}
       <PrefsSection
         id="prefs-sec-profile"
+        style={{ display: generalDisplay }}
         title={t('prefs.collaboratorProfile', 'Collaborator Profile')}
       >
         <SettingRow
@@ -707,7 +705,11 @@ export function PrefsGeneralSection(): React.ReactElement {
             type="text"
             className="prefs-input"
             style={{ maxWidth: '200px' }}
-            onChange={(e) => window.prefsUsernameChanged?.(e.target.value)}
+            value={form.username}
+            onChange={(e) => {
+              patchPrefsForm({ username: e.target.value });
+              window.prefsUsernameChanged?.(e.target.value);
+            }}
             placeholder={t('setupWizard.userNamePlaceholder', 'e.g. Alex')}
             title={t('setupWizard.userNameTooltip', 'Your name as an alias for "me"')}
           />
@@ -717,6 +719,7 @@ export function PrefsGeneralSection(): React.ReactElement {
       {/* Language Selection */}
       <PrefsSection
         id="prefs-sec-language"
+        style={{ display: generalDisplay }}
         title={t('prefs.language', 'Language')}
         titleI18n="prefs.language"
       >
@@ -756,7 +759,11 @@ export function PrefsGeneralSection(): React.ReactElement {
             id="prefs-working-language"
             name="prefs-working-language"
             className="prefs-input"
-            onChange={(e) => window.prefsWorkingLanguageChanged?.(e.target.value)}
+            value={form.workingLanguage}
+            onChange={(e) => {
+              patchPrefsForm({ workingLanguage: e.target.value });
+              window.prefsWorkingLanguageChanged?.(e.target.value);
+            }}
             title={t(
               'prefs.workingLanguageTooltip',
               'Choose the working language for note templates and 1-on-1 notes',

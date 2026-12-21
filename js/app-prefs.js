@@ -4,41 +4,7 @@ let activePrefsTab = 'general';
 
 function switchPrefsTab(tabId) {
   activePrefsTab = tabId;
-  if (window.__secretaryPrefsBridge && typeof window.__secretaryPrefsBridge.setActiveTab === 'function') {
-    window.__secretaryPrefsBridge.setActiveTab(tabId);
-  }
-  document.querySelectorAll('.prefs-tab-btn').forEach(btn => {
-    const isCurrent = (btn.dataset.tab === tabId);
-    btn.classList.toggle('active', isCurrent);
-    btn.setAttribute('aria-selected', isCurrent ? 'true' : 'false');
-  });
-  const sections = {
-    general: ['prefs-sec-user-info', 'prefs-sec-profile', 'prefs-sec-language'],
-    appearance: ['prefs-sec-appearance'],
-    schedule: ['prefs-sec-schedule'],
-    ai: ['prefs-sec-ai'],
-    sync: ['prefs-sec-sync', 'prefs-sec-user-info'],
-    system: ['prefs-sec-folder', 'prefs-sec-maintenance', 'prefs-sec-help', 'prefs-sec-about']
-  };
-  const aboutVerEl = document.getElementById('prefs-about-version');
-  if (aboutVerEl) {
-    const ver = document.getElementById('connect-version-hint')?.getAttribute('data-version');
-    if (ver) aboutVerEl.textContent = ver;
-  }
-  Object.entries(sections).forEach(([tId, secIds]) => {
-    const isCurrent = (tId === tabId);
-    secIds.forEach(id => {
-      const el = document.getElementById(id);
-      if (el) {
-        if (id === 'prefs-sec-user-info') {
-          const isFirebase = window.FirebaseSyncService?.state?.engine === 'firebase';
-          el.style.display = (tabId === 'general' || (tabId === 'sync' && isFirebase)) ? 'block' : 'none';
-        } else {
-          el.style.display = isCurrent ? 'block' : 'none';
-        }
-      }
-    });
-  });
+  window.__secretaryPrefsBridge?.setActiveTab?.(tabId);
 }
 window.switchPrefsTab = switchPrefsTab;
 
@@ -71,10 +37,7 @@ function prefsAccentChanged(val) {
   applySettings();
   broadcastSync({ type: 'SETTINGS_UPDATED', settings });
   saveFolderSettingsDebounced();
-  const colorEl = document.getElementById('prefs-accent-color');
-  const presetEl = document.getElementById('prefs-accent-preset');
-  if (colorEl) colorEl.value = val;
-  if (presetEl) presetEl.value = val;
+  window.__secretaryPrefsBridge?.syncForm?.({ accent: val });
 }
 function prefsUsernameChanged(val) {
   settings.username = val.trim();
@@ -202,10 +165,7 @@ function selectPrefsAiProvider(providerId) {
   if (!settings.ai) settings.ai = {};
   const prevProvider = settings.ai.provider;
   settings.ai.provider = providerId;
-
-  // Sync hidden select element
-  const sel = document.getElementById('prefs-ai-provider');
-  if (sel) sel.value = providerId;
+  window.__secretaryPrefsBridge?.syncForm?.({ aiProvider: providerId });
 
   const providers = getPrefsAiProviders();
   const found = providers.find(p => p.id === providerId);
@@ -214,9 +174,8 @@ function selectPrefsAiProvider(providerId) {
     if (found.model) settings.ai.model = found.model;
     if (found.apiKey !== undefined) settings.ai.apiKey = found.apiKey;
 
-    const epEl = document.getElementById('prefs-ai-endpoint'); if (epEl) epEl.value = settings.ai.endpoint;
-    const mdEl = document.getElementById('prefs-ai-model'); if (mdEl) mdEl.value = settings.ai.model;
-    const keyEl = document.getElementById('prefs-ai-key'); if (keyEl) keyEl.value = settings.ai.apiKey;
+    window.__secretaryPrefsBridge?.syncForm?.({ aiEndpoint: settings.ai.endpoint, aiModel: settings.ai.model });
+    window.__secretaryPrefsAiBridge?.reloadApiKey?.();
   }
 
   saveLocalSettings();
@@ -236,24 +195,25 @@ function openAiProviderLink(providerId) {
 window.selectPrefsAiProvider = selectPrefsAiProvider;
 window.openAiProviderLink = openAiProviderLink;
 
-function prefsAiSettingChanged() {
+/**
+ * Copies the values of the AI form into the settings; fields that are missing stay as they are.
+ * The form passes `apiKey` only when the user edits the key, so that a key loaded in the meantime is kept.
+ */
+function applyAiPrefsValues(values = {}) {
   if (!settings.ai) settings.ai = {};
-  const enabledCb = document.getElementById('prefs-ai-enabled');
-  if (enabledCb) settings.ai.enabled = !!enabledCb.checked;
+  const ai = settings.ai;
+  if (values.enabled !== undefined) ai.enabled = !!values.enabled;
+  if (values.provider !== undefined) ai.provider = values.provider || ai.provider || 'custom';
+  if (values.endpoint !== undefined) ai.endpoint = String(values.endpoint).trim();
+  if (values.apiKey !== undefined) ai.apiKey = String(values.apiKey).trim();
+  if (values.model !== undefined) ai.model = String(values.model).trim();
+  if (values.language !== undefined) ai.language = values.language || 'auto';
+  if (values.returnPreset !== undefined) ai.returnPreset = values.returnPreset || 'full';
+  if (values.suggestWorkstreams !== undefined) ai.suggestWorkstreams = !!values.suggestWorkstreams;
+}
 
-  const providersContainer = document.getElementById('prefs-ai-providers-container');
-  if (providersContainer) {
-    providersContainer.classList.toggle('is-disabled', !settings.ai.enabled);
-  }
-
-  settings.ai.provider = document.getElementById('prefs-ai-provider')?.value || settings.ai.provider || 'custom';
-  settings.ai.endpoint = document.getElementById('prefs-ai-endpoint')?.value?.trim() || '';
-  settings.ai.apiKey   = document.getElementById('prefs-ai-key')?.value?.trim() || '';
-  settings.ai.model    = document.getElementById('prefs-ai-model')?.value?.trim() || '';
-  settings.ai.language = document.getElementById('prefs-ai-language')?.value || 'auto';
-  settings.ai.returnPreset = document.getElementById('prefs-ai-return-preset')?.value || 'full';
-  const suggestWsCb = document.getElementById('prefs-ai-suggest-workstreams');
-  if (suggestWsCb) settings.ai.suggestWorkstreams = !!suggestWsCb.checked;
+function prefsAiSettingChanged(values) {
+  applyAiPrefsValues(values);
   saveLocalSettings();
   saveFolderSettingsDebounced();
   renderPrefsAiProviderCards();
@@ -293,121 +253,12 @@ function detectAiProviderFromEndpoint(endpoint) {
   return 'custom';
 }
 
-function updateAiProviderHelperVisibility() {
-  const provider = document.getElementById('prefs-ai-provider')?.value || settings.ai?.provider || 'custom';
-  const keyBtn = document.getElementById('btn-prefs-ai-key-helper');
-  const localBtn = document.getElementById('btn-prefs-ai-local-helper');
-  
-  if (keyBtn) {
-    keyBtn.style.display = ['openai', 'anthropic', 'groq', 'google'].includes(provider) ? 'inline-block' : 'none';
-  }
-  if (localBtn) {
-    localBtn.style.display = ['lmstudio', 'ollama', 'custom'].includes(provider) ? 'inline-block' : 'none';
-  }
-}
-
-function openAiKeyHelper() {
-  const provider = document.getElementById('prefs-ai-provider')?.value || settings.ai?.provider || 'custom';
-  let url = 'https://platform.openai.com/api-keys';
-  if (provider === 'anthropic') url = 'https://console.anthropic.com/settings/keys';
-  if (provider === 'groq') url = 'https://console.groq.com/keys';
-  if (provider === 'google') url = 'https://aistudio.google.com/app/apikey';
-  window.open(url, '_blank');
-}
-
-function openAiLocalSetupHelper() {
-  const provider = document.getElementById('prefs-ai-provider')?.value || settings.ai?.provider || 'custom';
-  let url = 'https://lmstudio.ai';
-  if (provider === 'ollama') url = 'https://ollama.com';
-  window.open(url, '_blank');
-}
-
 function prefsAiProviderChanged(provider) {
   if (!settings.ai) settings.ai = {};
   settings.ai.provider = provider || 'custom';
-  updateAiProviderHelperVisibility();
   saveLocalSettings();
   saveFolderSettingsDebounced();
   renderPrefsAiProviderCards();
-}
-
-function applyAiProviderPreset() {
-  if (!settings.ai) settings.ai = {};
-  const provider = document.getElementById('prefs-ai-provider')?.value || settings.ai.provider || 'custom';
-
-  if (provider === 'lmstudio') {
-    settings.ai.provider = 'lmstudio';
-    settings.ai.endpoint = 'http://127.0.0.1:1234/v1';
-    if (!settings.ai.model || !settings.ai.model.trim()) settings.ai.model = 'qwen2.5-coder-7b-instruct';
-    if (!settings.ai.apiKey || !settings.ai.apiKey.trim()) settings.ai.apiKey = 'lm-studio';
-    saveLocalSettings();
-    saveFolderSettingsDebounced();
-    renderPrefs();
-    toast(t('common.lmStudioPresetApplied') || 'LM Studio preset applied!');
-    return;
-  }
-  
-  if (provider === 'ollama') {
-    settings.ai.provider = 'ollama';
-    settings.ai.endpoint = 'http://127.0.0.1:11434/v1';
-    if (!settings.ai.model || !settings.ai.model.trim()) settings.ai.model = 'llama3.1';
-    if (!settings.ai.apiKey || !settings.ai.apiKey.trim()) settings.ai.apiKey = 'ollama';
-    saveLocalSettings();
-    saveFolderSettingsDebounced();
-    renderPrefs();
-    toast('Ollama preset applied!');
-    return;
-  }
-
-  if (provider === 'openai') {
-    settings.ai.provider = 'openai';
-    settings.ai.endpoint = 'https://api.openai.com/v1';
-    settings.ai.model = 'gpt-4o';
-    saveLocalSettings();
-    saveFolderSettingsDebounced();
-    renderPrefs();
-    toast(t('common.openAiPresetApplied') || 'OpenAI preset applied!');
-    return;
-  }
-
-  if (provider === 'anthropic') {
-    settings.ai.provider = 'anthropic';
-    settings.ai.endpoint = 'https://api.anthropic.com/v1';
-    settings.ai.model = 'claude-3-5-sonnet-20241022';
-    saveLocalSettings();
-    saveFolderSettingsDebounced();
-    renderPrefs();
-    toast(t('common.anthropicPresetApplied') || 'Anthropic preset applied!');
-    return;
-  }
-
-  if (provider === 'groq') {
-    settings.ai.provider = 'groq';
-    settings.ai.endpoint = 'https://api.groq.com/openai/v1';
-    settings.ai.model = 'llama-3.3-70b-versatile';
-    saveLocalSettings();
-    saveFolderSettingsDebounced();
-    renderPrefs();
-    toast('Groq preset applied!');
-    return;
-  }
-
-  if (provider === 'google') {
-    settings.ai.provider = 'google';
-    settings.ai.endpoint = 'https://generativelanguage.googleapis.com/v1beta/openai/';
-    settings.ai.model = 'gemini-2.0-flash-exp';
-    saveLocalSettings();
-    saveFolderSettingsDebounced();
-    renderPrefs();
-    toast('Google Gemini preset applied!');
-    return;
-  }
-
-  settings.ai.provider = 'custom';
-  saveLocalSettings();
-  saveFolderSettingsDebounced();
-  renderPrefs();
-  toast(t('common.customEndpointModeSelected'));
 }
 
 function toggleAiFeatureEnabled() {
@@ -427,9 +278,9 @@ async function runFirstStartSetupIfNeeded() {
     SetupWizardController.open();
   }
 }
-function prefsWorkTimeChanged() {
-  const s = document.getElementById('prefs-work-start')?.value || '09:00';
-  const e = document.getElementById('prefs-work-end')?.value   || '18:30';
+function prefsWorkTimeChanged({ start = workStartTime, end = workEndTime } = {}) {
+  const s = start || '09:00';
+  const e = end || '18:30';
   workStartTime = s;
   workEndTime   = e;
   try { localStorage.setItem('secretaryWorkStart', s); } catch(ex) {}
@@ -444,8 +295,8 @@ function prefsWorkTimeChanged() {
     renderPlanner();
   }
 }
-function prefsDefaultDurationChanged() {
-  const d = parseInt(document.getElementById('prefs-default-duration')?.value || '30') || 30;
+function prefsDefaultDurationChanged(minutes = defaultPlannerDuration) {
+  const d = parseInt(minutes) || 30;
   defaultPlannerDuration = d;
   try { localStorage.setItem('secretaryDefaultDuration', String(d)); } catch(ex) {}
   if (!settings.ui) settings.ui = {};
@@ -453,7 +304,7 @@ function prefsDefaultDurationChanged() {
   saveLocalSettings();
   saveFolderSettingsDebounced();
 }
-function prefsLaneSortChanged(val) { if (!settings.ui) settings.ui = {}; settings.ui.laneSort = val; saveLocalSettings(); saveFolderSettingsDebounced(); try { localStorage.setItem('secretaryLaneSort', val); } catch(e) {} laneSortMode = val; const laneSortSel = document.getElementById('prefs-lane-sorting'); if (laneSortSel && laneSortSel.value !== val) laneSortSel.value = val; renderBoard(); }
+function prefsLaneSortChanged(val) { if (!settings.ui) settings.ui = {}; settings.ui.laneSort = val; saveLocalSettings(); saveFolderSettingsDebounced(); try { localStorage.setItem('secretaryLaneSort', val); } catch(e) {} laneSortMode = val; window.__secretaryPrefsBridge?.syncForm?.({ laneSort: val }); renderBoard(); }
 function prefsWeekCutoffChanged(val) {
   const v = Math.max(1, Math.min(104, parseInt(val) || 8));
   weekCutoffWeeks = v;
@@ -479,17 +330,7 @@ async function clearSavedFolder() {
     rememberedFolderHandle = null;
     saveLocalSettings();
     toast(t('common.forgotSavedFolder'));
-    const resumeWrap = document.getElementById('landing-resume-wrap');
-    if (resumeWrap) resumeWrap.style.display = 'none';
-    const divider = document.getElementById('landing-divider');
-    if (divider) divider.style.display = 'none';
-    const btnOpen = document.getElementById('btn-open-folder');
-    if (btnOpen) btnOpen.classList.add('landing-btn-open-hero');
-    const btnResume = document.getElementById('btn-resume-folder');
-    if (btnResume) {
-      btnResume.style.display = 'none';
-      btnResume.onclick = null;
-    }
+    window.SecretaryUI?.startScreen?.set('resumeFolderName', null);
   } catch (e) { toast(t('common.couldNotClearSavedFolder', { message: e.message }), true); }
 }
 
@@ -521,88 +362,32 @@ async function loadSettingsFromFolderUI() {
   } catch (e) { toast(t('common.loadFailed', { message: e.message }), true); }
 }
 
-function gatherPrefsFromDOM() {
+/**
+ * Copies the values of the preferences form into the settings. The form leaves out fields it has not
+ * received yet, and those keep their stored value: its defaults must never replace saved settings.
+ * rememberPassphrase is not part of it; only toggleRememberPassphraseUI and the keychain change it.
+ */
+function applyPrefsValues(values = {}) {
   if (!settings.ui) settings.ui = {};
   if (!settings.ui.colors) settings.ui.colors = {};
-  if (!settings.ai) settings.ai = {};
   if (!settings.folder) settings.folder = {};
 
-  const themeEl = document.getElementById('prefs-theme');
-  if (themeEl) settings.ui.theme = themeEl.value;
-
-  const mappings = {
-    bg: 'pref-color-bg',
-    text: 'pref-color-text',
-    accent: 'pref-color-accent',
-    cardBg: 'pref-color-cardBg',
-    cardBgAlt: 'pref-color-cardBgAlt',
-    todoRankBg: 'pref-color-todoRankBg',
-    todoRankText: 'pref-color-todoRankText'
-  };
-  Object.entries(mappings).forEach(([k, id]) => {
-    const el = document.getElementById(id);
-    if (el) settings.ui.colors[k] = el.value;
-  });
-
-  const laneSortEl = document.getElementById('prefs-lane-sorting');
-  if (laneSortEl) settings.ui.laneSort = laneSortEl.value;
-
-  const weekCutoffEl = document.getElementById('prefs-week-cutoff');
-  if (weekCutoffEl) settings.ui.weekCutoffWeeks = parseInt(weekCutoffEl.value) || 8;
-
-  const wsEl = document.getElementById('prefs-work-start');
-  if (wsEl) settings.ui.workStartTime = wsEl.value;
-  const weEl = document.getElementById('prefs-work-end');
-  if (weEl) settings.ui.workEndTime = weEl.value;
-
-  const selectedDays = [];
-  [1, 2, 3, 4, 5, 6, 0].forEach(day => {
-    const cb = document.getElementById(`pref-wd-${day}`);
-    if (cb && cb.checked) selectedDays.push(day);
-  });
-  settings.ui.workingDays = selectedDays;
-  plannerWorkingDays = selectedDays;
-
-  const ddEl = document.getElementById('prefs-default-duration');
-  if (ddEl) settings.ui.defaultPlannerDuration = parseInt(ddEl.value) || 30;
-
-  const usernameEl = document.getElementById('prefs-username');
-  if (usernameEl) settings.username = usernameEl.value.trim();
-
-  // rememberPassphrase is managed exclusively by toggleRememberPassphraseUI / the keychain save path
-  // (never inferred from the checkbox, which may not reflect a successful save).
-
-
-
-  const langSel = document.getElementById('prefs-language');
-  if (langSel) settings.language = langSel.value;
-
-  const aiEnabledEl = document.getElementById('prefs-ai-enabled');
-  if (aiEnabledEl) settings.ai.enabled = aiEnabledEl.checked;
-
-  const providerEl = document.getElementById('prefs-ai-provider');
-  if (providerEl) settings.ai.provider = providerEl.value;
-
-  const endpointEl = document.getElementById('prefs-ai-endpoint');
-  if (endpointEl) settings.ai.endpoint = endpointEl.value.trim();
-
-  const apiKeyEl = document.getElementById('prefs-ai-key');
-  if (apiKeyEl) settings.ai.apiKey = apiKeyEl.value.trim();
-
-  const modelEl = document.getElementById('prefs-ai-model');
-  if (modelEl) settings.ai.model = modelEl.value.trim();
-
-  const aiLangEl = document.getElementById('prefs-ai-language');
-  if (aiLangEl) settings.ai.language = aiLangEl.value;
-
-  const returnPresetEl = document.getElementById('prefs-ai-return-preset');
-  if (returnPresetEl) settings.ai.returnPreset = returnPresetEl.value;
-
-  const suggestWsEl = document.getElementById('prefs-ai-suggest-workstreams');
-  if (suggestWsEl) settings.ai.suggestWorkstreams = suggestWsEl.checked;
+  if (values.theme !== undefined) settings.ui.theme = values.theme;
+  if (values.laneSort !== undefined) settings.ui.laneSort = values.laneSort;
+  if (values.weekCutoffWeeks !== undefined) settings.ui.weekCutoffWeeks = parseInt(values.weekCutoffWeeks) || 8;
+  if (values.workStartTime !== undefined) settings.ui.workStartTime = values.workStartTime;
+  if (values.workEndTime !== undefined) settings.ui.workEndTime = values.workEndTime;
+  if (Array.isArray(values.workingDays)) {
+    settings.ui.workingDays = [...values.workingDays];
+    plannerWorkingDays = settings.ui.workingDays;
+  }
+  if (values.defaultPlannerDuration !== undefined) settings.ui.defaultPlannerDuration = parseInt(values.defaultPlannerDuration) || 30;
+  if (values.username !== undefined) settings.username = values.username.trim();
+  if (values.language !== undefined) settings.language = values.language;
+  applyAiPrefsValues(values.ai);
 }
 
-async function savePrefs() {
+async function savePrefs(values) {
   try {
     const oldUsername = settings.username || '';
     const oldLang = settings.language || '';
@@ -612,7 +397,7 @@ async function savePrefs() {
     const oldWorkEnd = (settings.ui && settings.ui.workEndTime) || '';
     const oldWorkingDays = (settings.ui && settings.ui.workingDays || []).join(',');
 
-    gatherPrefsFromDOM();
+    applyPrefsValues(values);
     saveLocalSettings();
     applySettings();
 
@@ -669,83 +454,37 @@ async function savePrefs() {
   } catch (e) { toast(t('common.saveFailed', { message: e.message }), true); }
 }
 
-function normalizeToHexColor(colorStr) {
-  if (!colorStr) return '';
-  colorStr = colorStr.trim();
-  if (/^#[0-9a-fA-F]{6}$/.test(colorStr)) return colorStr.toLowerCase();
-  if (/^#[0-9a-fA-F]{3}$/.test(colorStr)) {
-    return ('#' + colorStr[1] + colorStr[1] + colorStr[2] + colorStr[2] + colorStr[3] + colorStr[3]).toLowerCase();
-  }
-  const rgb = colorStr.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*[\d.]+)?\)$/i);
-  if (rgb) {
-    const r = parseInt(rgb[1]).toString(16).padStart(2, '0');
-    const g = parseInt(rgb[2]).toString(16).padStart(2, '0');
-    const b = parseInt(rgb[3]).toString(16).padStart(2, '0');
-    return `#${r}${g}${b}`;
-  }
-  if (typeof document !== 'undefined') {
-    const temp = document.createElement('div');
-    temp.style.color = colorStr;
-    document.body.appendChild(temp);
-    const computedColor = getComputedStyle(temp).color;
-    temp.remove();
-    const resolvedRgb = computedColor.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*[\d.]+)?\)$/i);
-    if (resolvedRgb) {
-      const r = parseInt(resolvedRgb[1]).toString(16).padStart(2, '0');
-      const g = parseInt(resolvedRgb[2]).toString(16).padStart(2, '0');
-      const b = parseInt(resolvedRgb[3]).toString(16).padStart(2, '0');
-      return `#${r}${g}${b}`;
-    }
-  }
-  return '';
-}
-
-function renderPrefs() {
-  const el = document.getElementById('prefs-panel');
-  if (!el) return;
-  const themeSel = document.getElementById('prefs-theme'); if (themeSel) themeSel.value = (settings.ui && settings.ui.theme) || 'system';
-  const folderNameEl = document.getElementById('prefs-folder-name'); if (folderNameEl) folderNameEl.textContent = rootHandle ? rootHandle.name : (settings.folder && settings.folder.last) ? settings.folder.last : t('prefs.notSet');
-  
-  const accentVal = (settings.ui && settings.ui.accent) || '#4f46e5';
-  const accentColorEl = document.getElementById('prefs-accent-color'); if (accentColorEl) accentColorEl.value = accentVal;
-  const accentPresetEl = document.getElementById('prefs-accent-preset'); if (accentPresetEl) accentPresetEl.value = accentVal;
-
-  const usernameEl = document.getElementById('prefs-username'); if (usernameEl) usernameEl.value = settings.username || '';
-  const langSel = document.getElementById('prefs-language'); if (langSel) langSel.value = settings.language || (typeof getBrowserLanguageCode === 'function' ? getBrowserLanguageCode() : 'en');
-  const workingLangSel = document.getElementById('prefs-working-language'); if (workingLangSel) workingLangSel.value = settings.workingLanguage || 'en';
-  const laneSortSel = document.getElementById('prefs-lane-sorting'); if (laneSortSel) laneSortSel.value = (settings.ui && settings.ui.laneSort) || laneSortMode || 'recent';
-  const weekCutoffEl = document.getElementById('prefs-week-cutoff'); if (weekCutoffEl) weekCutoffEl.value = (settings.ui && settings.ui.weekCutoffWeeks) || weekCutoffWeeks || 8;
-  // Work time settings
-  const wsEl = document.getElementById('prefs-work-start'); if (wsEl) wsEl.value = (settings.ui && settings.ui.workStartTime) || workStartTime || '09:00';
-  const weEl = document.getElementById('prefs-work-end');   if (weEl) weEl.value = (settings.ui && settings.ui.workEndTime)   || workEndTime   || '18:30';
-  const ddEl = document.getElementById('prefs-default-duration'); if (ddEl) ddEl.value = (settings.ui && settings.ui.defaultPlannerDuration) || defaultPlannerDuration || 30;
-  
-  [1, 2, 3, 4, 5, 6, 0].forEach(day => {
-    const cb = document.getElementById(`pref-wd-${day}`);
-    if (cb) cb.checked = plannerWorkingDays.includes(day);
-  });
-
+/** Shows the current settings in the preferences form. Only reads them. The API key stays in the settings. */
+function syncPrefsForm() {
+  const ui = settings.ui || {};
   const ai = settings.ai || {};
   const aiProvider = ai.provider || detectAiProviderFromEndpoint(ai.endpoint);
-  const aiProviderEl = document.getElementById('prefs-ai-provider');
-  if (aiProviderEl) aiProviderEl.value = aiProvider;
-  
-  const aiEnabled = !!ai.enabled;
-  const aiEnabledHiddenEl = document.getElementById('prefs-ai-enabled');
-  if (aiEnabledHiddenEl) aiEnabledHiddenEl.checked = aiEnabled;
+  window.__secretaryPrefsBridge?.syncForm?.({
+    theme: ui.theme || 'system',
+    accent: ui.accent || '#4f46e5',
+    laneSort: ui.laneSort || laneSortMode || 'recent',
+    weekCutoffWeeks: String(ui.weekCutoffWeeks || weekCutoffWeeks || 8),
+    workStartTime: ui.workStartTime || workStartTime || '09:00',
+    workEndTime: ui.workEndTime || workEndTime || '18:30',
+    workingDays: [1, 2, 3, 4, 5, 6, 0].filter(day => plannerWorkingDays.includes(day)),
+    defaultPlannerDuration: String(ui.defaultPlannerDuration || defaultPlannerDuration || 30),
+    username: settings.username || '',
+    workingLanguage: settings.workingLanguage || 'en',
+    folderName: (rootHandle ? rootHandle.name : settings.folder?.last) || null,
+    aiEnabled: !!ai.enabled,
+    aiProvider,
+    aiEndpoint: ai.endpoint || 'http://localhost:1234/v1',
+    aiModel: ai.model || (aiProvider === 'lmstudio' ? 'local-model' : 'qwen2.5-coder-7b-instruct'),
+    aiLanguage: ai.language || 'auto',
+    aiReturnPreset: ai.returnPreset || 'full',
+  });
+  window.__secretaryPrefsAiBridge?.reloadApiKey?.();
+}
+window.populatePrefs = syncPrefsForm;
 
-  const aiProvidersContainer = document.getElementById('prefs-ai-providers-container');
-  if (aiProvidersContainer) {
-    aiProvidersContainer.classList.toggle('is-disabled', !aiEnabled);
-  }
-
-  const aiEndpointEl = document.getElementById('prefs-ai-endpoint'); if (aiEndpointEl) aiEndpointEl.value = ai.endpoint || 'http://localhost:1234/v1';
-  const aiKeyEl = document.getElementById('prefs-ai-key'); if (aiKeyEl) aiKeyEl.value = ai.apiKey || '';
-  const aiModelEl = document.getElementById('prefs-ai-model'); if (aiModelEl) aiModelEl.value = ai.model || (aiProvider === 'lmstudio' ? 'local-model' : 'qwen2.5-coder-7b-instruct');
-  const aiLanguageEl = document.getElementById('prefs-ai-language'); if (aiLanguageEl) aiLanguageEl.value = ai.language || 'auto';
-  const aiPresetEl = document.getElementById('prefs-ai-return-preset'); if (aiPresetEl) aiPresetEl.value = ai.returnPreset || 'full';
-  const aiSuggestWsEl = document.getElementById('prefs-ai-suggest-workstreams'); if (aiSuggestWsEl) aiSuggestWsEl.checked = ai.suggestWorkstreams !== false;
-  
+function renderPrefs() {
+  if (!document.getElementById('prefs-panel')) return; // note windows have no preferences
+  syncPrefsForm();
   refreshRememberPassphraseControl();
 
   renderPrefsAiProviderCards();
@@ -819,18 +558,12 @@ function getAiJsonSchema(preset) {
 }
 
 function updateAiJsonSchemaDisplay() {
-  const preset = document.getElementById('prefs-ai-return-preset')?.value || 'full';
-  const textarea = document.getElementById('prefs-ai-schema-display');
-  if (textarea) {
-    textarea.value = getAiJsonSchema(preset);
-  }
+  window.__secretaryPrefsAiBridge?.setSchema?.(getAiJsonSchema(settings.ai?.returnPreset || 'full'));
 }
 
-async function copyAiJsonSchema() {
-  const textarea = document.getElementById('prefs-ai-schema-display');
-  if (!textarea) return;
+async function copyAiJsonSchema(schema = getAiJsonSchema(settings.ai?.returnPreset || 'full')) {
   try {
-    await navigator.clipboard.writeText(textarea.value);
+    await navigator.clipboard.writeText(schema);
     toast(t('prefs.schemaCopied') || 'JSON Schema copied to clipboard!');
   } catch (err) {
     toast(t('common.copyFailed', { message: err.message }), true);
@@ -841,19 +574,7 @@ let _currentCalendarSyncTab = 'feeds';
 
 function switchCalendarSyncTab(tabId) {
   _currentCalendarSyncTab = tabId || 'feeds';
-  const tabs = ['feeds', 'folder', 'agent'];
-  tabs.forEach(t => {
-    const tabBtn = document.getElementById(`prefs-sync-tab-${t}`);
-    const pane = document.getElementById(`prefs-cal-pane-${t}`);
-    const isActive = (t === _currentCalendarSyncTab);
-    if (tabBtn) {
-      tabBtn.classList.toggle('active', isActive);
-      tabBtn.setAttribute('aria-selected', isActive ? 'true' : 'false');
-    }
-    if (pane) {
-      pane.style.display = isActive ? 'block' : 'none';
-    }
-  });
+  window.__secretaryPrefsScheduleBridge?.setSyncTab?.(_currentCalendarSyncTab);
 
   if (_currentCalendarSyncTab === 'folder' && typeof CalendarSyncService !== 'undefined') {
     CalendarSyncService.updateExternalStatusUI();
@@ -862,14 +583,7 @@ function switchCalendarSyncTab(tabId) {
   }
 }
 
-function updateExternalAgentPromptDisplay() {
-  const textareas = [
-    document.getElementById('prefs-external-agent-prompt'),
-    document.getElementById('prefs-external-agent-prompt-ai'),
-    document.getElementById('wizard-external-agent-prompt')
-  ].filter(Boolean);
-  if (!textareas.length) return;
-
+function buildExternalAgentPrompt() {
   const activeUserName = (typeof settings !== 'undefined' && settings && settings.username) ||
     (typeof window !== 'undefined' && window.settings && window.settings.username) || '';
   const wsPath = (typeof CalendarSyncService !== 'undefined' && typeof CalendarSyncService.getWatchedFolderPath === 'function' && CalendarSyncService.getWatchedFolderPath())
@@ -894,14 +608,16 @@ function updateExternalAgentPromptDisplay() {
   } else {
     promptVal = `# External AI Agent Guidelines: Extracting Calendar Events from Email into Secretary\n\nTarget file: planner-proposals.json in the root workspace.\nAlways append new proposals to planner-proposals.json without deleting existing entries.\nInclude event timezone (e.g. "timezone": "Europe/Paris" or "America/New_York") so Secretary imports it into your local time.\nAsk user for their mail application if unknown.`;
   }
-  textareas.forEach(t => t.value = promptVal);
+  return promptVal;
 }
 
-async function copyExternalAgentPrompt() {
-  const textarea = document.getElementById('prefs-external-agent-prompt') || document.getElementById('prefs-external-agent-prompt-ai');
-  if (!textarea) return;
+function updateExternalAgentPromptDisplay() {
+  window.__secretaryPrefsScheduleBridge?.setAgentPrompt?.(buildExternalAgentPrompt());
+}
+
+async function copyExternalAgentPrompt(prompt = buildExternalAgentPrompt()) {
   try {
-    await navigator.clipboard.writeText(textarea.value);
+    await navigator.clipboard.writeText(prompt);
     toast(t('prefs.agentPromptCopied') || 'External agent guidelines copied to clipboard!');
   } catch (err) {
     toast(t('common.copyFailed', { message: err.message }), true);
@@ -916,15 +632,9 @@ window.copyExternalAgentPrompt = copyExternalAgentPrompt;
 
 // ── Calendar Sync Helpers ──
 function renderCalendarSyncPrefs() {
-  const statusEl = document.getElementById('prefs-local-proposals-status');
   const pendingCount = (typeof plannerProposals !== 'undefined' && Array.isArray(plannerProposals))
     ? plannerProposals.filter(p => p && p.status === 'pending' && (typeof isPlannerProposalInPast !== 'function' || !isPlannerProposalInPast(p)) && !((typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents) ? plannerEvents : []).some(e => e && e.proposalId === p.id))).length
     : 0;
-  if (statusEl) {
-    const txtTemplate = (typeof t === 'function' ? t('prefs.proposalsWaiting') : '{count} proposal(s) waiting for review');
-    statusEl.textContent = txtTemplate.replace('{count}', pendingCount);
-  }
-
   if (typeof CalendarSyncService !== 'undefined') {
     CalendarSyncService.updateExternalStatusUI();
   }
@@ -944,31 +654,28 @@ function renderCalendarSyncPrefs() {
   window.__secretaryPrefsScheduleBridge?.syncCalendarFeeds?.(feeds, pendingCount);
 }
 
-async function addCalendarFeedFromPrefs() {
-  const nameInput = document.getElementById('prefs-feed-name-input');
-  const urlInput = document.getElementById('prefs-feed-url-input');
-  if (!urlInput || !nameInput) return;
-
-  const url = (urlInput.value || '').trim();
-  const name = (nameInput.value || '').trim() || 'Work Calendar';
+/** Returns true once the feed was added, so that the form can clear its fields. */
+async function addCalendarFeedFromPrefs(feed = {}) {
+  const url = (feed.url || '').trim();
+  const name = (feed.name || '').trim() || 'Work Calendar';
 
   if (!url) {
     if (typeof toast === 'function') toast('Please enter a valid calendar URL', true);
-    return;
+    return false;
   }
 
   try {
     if (typeof CalendarSyncService !== 'undefined') {
       await CalendarSyncService.addFeed({ name, url });
-      nameInput.value = '';
-      urlInput.value = '';
       renderCalendarSyncPrefs();
       if (typeof toast === 'function') toast(t('prefs.feedSyncSuccess', { count: 'all', name }) || `Calendar feed "${name}" added and synced!`);
+      return true;
     }
   } catch (err) {
     console.error('Failed to add calendar feed:', err);
     if (typeof toast === 'function') toast(err.message || 'Failed to add calendar feed', true);
   }
+  return false;
 }
 
 async function removeCalendarFeedFromPrefs(feedId) {
@@ -1015,10 +722,8 @@ async function copyWatchedFolderPath() {
 }
 window.copyWatchedFolderPath = copyWatchedFolderPath;
 
-async function copyLocalCalendarSyncCmd() {
-  const cmdInput = document.getElementById('prefs-local-sync-cmd');
-  if (!cmdInput) return;
-  const cmd = (cmdInput.value || cmdInput.textContent || cmdInput.dataset?.cmd || '').trim();
+async function copyLocalCalendarSyncCmd(command = '') {
+  const cmd = command.trim();
   if (!cmd) {
     const msg = (typeof t === 'function' ? t('prefs.noObservedFolderToast') : 'No observed folder configured');
     if (typeof toast === 'function') toast(msg, true);
@@ -1036,10 +741,8 @@ window.copyLocalCalendarSyncCmd = copyLocalCalendarSyncCmd;
 let _currentPrefsGuideTab = 'outlook';
 let _prefsGuideOpen = false;
 
-function toggleCalendarGuidePrefs() {
-  const container = document.getElementById('prefs-calendar-guide-container');
-  const isCurrentlyOpen = container ? container.style.display === 'block' : _prefsGuideOpen;
-  _prefsGuideOpen = !isCurrentlyOpen;
+function toggleCalendarGuidePrefs(isOpen = !_prefsGuideOpen) {
+  _prefsGuideOpen = isOpen;
   window.__secretaryPrefsScheduleBridge?.setGuideOpen?.(_prefsGuideOpen);
   if (_prefsGuideOpen) {
     switchPrefsCalendarGuide(_currentPrefsGuideTab || 'outlook');
@@ -1069,12 +772,8 @@ window.copyLocalCalendarSyncCmd = copyLocalCalendarSyncCmd;
 window.toggleCalendarGuidePrefs = toggleCalendarGuidePrefs;
 window.switchPrefsCalendarGuide = switchPrefsCalendarGuide;
 
-function prefsWorkingDaysChanged() {
-  const selected = [];
-  [1, 2, 3, 4, 5, 6, 0].forEach(day => {
-    const cb = document.getElementById(`pref-wd-${day}`);
-    if (cb && cb.checked) selected.push(day);
-  });
+function prefsWorkingDaysChanged(days = plannerWorkingDays) {
+  const selected = [...days];
   plannerWorkingDays = selected;
   try { localStorage.setItem('secretaryWorkingDays', JSON.stringify(selected)); } catch(e) {}
   if (!settings.ui) settings.ui = {};

@@ -6,6 +6,7 @@ import { render, cleanup } from '@testing-library/react';
 import { CloudSyncModals } from '../../src/components/modals/CloudSyncModals';
 import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import '../helpers/load-app-state.js';
 
 describe('Passphrase Autofill & Remember Integration', () => {
   beforeAll(() => {

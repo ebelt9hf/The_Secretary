@@ -1,11 +1,18 @@
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import type {
   AiConnectionTestState,
+  AiPrefsValues,
+  BulkSummaryState,
+  CalendarExternalStatus,
   CalendarFeedViewItem,
   CalendarGuideTabId,
+  CalendarSyncTabId,
   PrefsAiProviderItem,
+  PrefsFormValues,
+  PrefsSaveValues,
   PrefsTabId,
 } from '../types/secretary';
+import { getSettings } from './domain/settingsStore';
 
 export const DEFAULT_PREFS_AI_PROVIDERS: PrefsAiProviderItem[] = [
   {
@@ -80,6 +87,27 @@ export const DEFAULT_PREFS_AI_PROVIDERS: PrefsAiProviderItem[] = [
   },
 ];
 
+/** Shown until the settings arrive. Never saved: `getPrefsSaveValues` leaves these out. */
+const PREFS_FORM_DEFAULTS: PrefsFormValues = {
+  theme: 'system',
+  accent: '#4f46e5',
+  laneSort: 'recent',
+  weekCutoffWeeks: '',
+  workStartTime: '09:00',
+  workEndTime: '18:30',
+  workingDays: [1, 2, 3, 4, 5],
+  defaultPlannerDuration: '60',
+  username: '',
+  workingLanguage: 'en',
+  folderName: null,
+  aiEnabled: false,
+  aiProvider: 'custom',
+  aiEndpoint: '',
+  aiModel: '',
+  aiLanguage: 'auto',
+  aiReturnPreset: 'full',
+};
+
 let activePrefsTab: PrefsTabId = 'general';
 let aiTestState: AiConnectionTestState = { status: 'idle' };
 let discoveredAiModels: string[] | null = null;
@@ -89,6 +117,14 @@ let calendarFeeds: CalendarFeedViewItem[] = [];
 let calendarGuideOpen = false;
 let calendarGuideTab: CalendarGuideTabId = 'outlook';
 let calendarPendingProposalsCount = 0;
+let calendarSyncTab: CalendarSyncTabId = 'feeds';
+let calendarExternalStatus: CalendarExternalStatus | null = null;
+let externalAgentPrompt = '';
+let prefsForm: Partial<PrefsFormValues> = {};
+let apiKeyRevision = 0;
+let isScanningModels = false;
+let aiSchema = '';
+let bulkSummary: BulkSummaryState = { isRunning: false, text: '', percent: 0 };
 
 const listeners = new Set<() => void>();
 
@@ -155,7 +191,90 @@ export function setCalendarGuideTabStore(tab: CalendarGuideTabId): void {
   notify();
 }
 
+/** Changes fields of the form: the settings that were loaded, or what the user entered. */
+export function patchPrefsForm(values: Partial<PrefsFormValues>): void {
+  prefsForm = { ...prefsForm, ...values };
+  notify();
+}
+
+/** Daily review changes this setting too, so it is read from the settings and not kept in the form. */
+export function isSuggestWorkstreamsOn(): boolean {
+  return getSettings()?.ai?.suggestWorkstreams !== false;
+}
+
+/** The AI part of the form, without the API key. Empty until the form has received the settings. */
+export function getAiPrefsValues(): AiPrefsValues {
+  if (prefsForm.aiEndpoint === undefined) return {};
+  return {
+    suggestWorkstreams: isSuggestWorkstreamsOn(),
+    enabled: prefsForm.aiEnabled,
+    provider: prefsForm.aiProvider,
+    endpoint: prefsForm.aiEndpoint,
+    model: prefsForm.aiModel,
+    language: prefsForm.aiLanguage,
+    returnPreset: prefsForm.aiReturnPreset,
+  };
+}
+
+/** Everything the Save button stores. Fields the form has not received yet are undefined. */
+export function getPrefsSaveValues(): PrefsSaveValues {
+  return {
+    theme: prefsForm.theme,
+    laneSort: prefsForm.laneSort,
+    weekCutoffWeeks: prefsForm.weekCutoffWeeks,
+    workStartTime: prefsForm.workStartTime,
+    workEndTime: prefsForm.workEndTime,
+    workingDays: prefsForm.workingDays,
+    defaultPlannerDuration: prefsForm.defaultPlannerDuration,
+    username: prefsForm.username,
+    ai: getAiPrefsValues(),
+  };
+}
+
+/** Makes the API key field read the key from the settings again. The key itself is never stored here. */
+export function reloadApiKeyStore(): void {
+  apiKeyRevision += 1;
+  notify();
+}
+
+export function setScanningModelsStore(isScanning: boolean): void {
+  isScanningModels = isScanning;
+  notify();
+}
+
+export function setAiSchemaStore(schema: string): void {
+  aiSchema = schema;
+  notify();
+}
+
+export function patchBulkSummaryStore(state: Partial<BulkSummaryState>): void {
+  bulkSummary = { ...bulkSummary, ...state };
+  notify();
+}
+
+export function setCalendarSyncTabStore(tab: CalendarSyncTabId): void {
+  calendarSyncTab = tab;
+  notify();
+}
+
+export function setCalendarExternalStatusStore(status: CalendarExternalStatus): void {
+  calendarExternalStatus = status;
+  notify();
+}
+
+export function setExternalAgentPromptStore(prompt: string): void {
+  externalAgentPrompt = prompt;
+  notify();
+}
+
 export function resetPrefsStore(): void {
+  calendarSyncTab = 'feeds';
+  calendarExternalStatus = null;
+  externalAgentPrompt = '';
+  isScanningModels = false;
+  aiSchema = '';
+  bulkSummary = { isRunning: false, text: '', percent: 0 };
+  prefsForm = {};
   activePrefsTab = 'general';
   aiTestState = { status: 'idle' };
   discoveredAiModels = null;
@@ -210,4 +329,39 @@ export function useCalendarSyncPrefsState(): {
     () => calendarPendingProposalsCount,
   );
   return { feeds, guideOpen, guideTab, pendingProposalsCount };
+}
+
+export function usePrefsForm(): PrefsFormValues {
+  const form = useSyncExternalStore(subscribe, () => prefsForm, () => prefsForm);
+  return useMemo(() => ({ ...PREFS_FORM_DEFAULTS, ...form }), [form]);
+}
+
+/** Grows whenever the API key field has to read the key from the settings again. */
+export function useApiKeyRevision(): number {
+  return useSyncExternalStore(subscribe, () => apiKeyRevision, () => apiKeyRevision);
+}
+
+export function useIsScanningModels(): boolean {
+  return useSyncExternalStore(subscribe, () => isScanningModels, () => isScanningModels);
+}
+
+export function useAiSchema(): string {
+  return useSyncExternalStore(subscribe, () => aiSchema, () => aiSchema);
+}
+
+export function useBulkSummary(): BulkSummaryState {
+  return useSyncExternalStore(subscribe, () => bulkSummary, () => bulkSummary);
+}
+
+export function useCalendarSyncTab(): CalendarSyncTabId {
+  return useSyncExternalStore(subscribe, () => calendarSyncTab, () => calendarSyncTab);
+}
+
+/** Null until the calendar sync service has reported. */
+export function useCalendarExternalStatus(): CalendarExternalStatus | null {
+  return useSyncExternalStore(subscribe, () => calendarExternalStatus, () => calendarExternalStatus);
+}
+
+export function useExternalAgentPrompt(): string {
+  return useSyncExternalStore(subscribe, () => externalAgentPrompt, () => externalAgentPrompt);
 }

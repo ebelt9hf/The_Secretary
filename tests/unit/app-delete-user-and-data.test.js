@@ -10,8 +10,10 @@ import { eventBus, installGlobalEventBus } from '../../src/services/eventBus';
 import { initEventBusSubscriptions } from '../../src/services/eventBusSubscriptions';
 import { resetAppChromeStore } from '../../src/store/appChromeStore';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import '../helpers/load-app-state.js';
 
 describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-user-and-data.test.js)', () => {
+  const testWindow = globalThis.window;
   let cleanupBusSubs = null;
 
   beforeEach(() => {
@@ -22,6 +24,7 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
   });
 
   afterEach(() => {
+    globalThis.window = testWindow; // some tests replace it
     if (cleanupBusSubs) {
       cleanupBusSubs();
       cleanupBusSubs = null;
