@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
 import {
   calculateGanttTimeBounds,
   clusterScatterItems,
@@ -167,5 +167,28 @@ describe('todosBoardSelectors pure domain helpers (1.1a)', () => {
       latestUpdateText: '2026-12-05: Waiting on Bob',
     });
     expect(groups[0].rows[0].milestoneFlags).toHaveLength(1);
+  });
+});
+
+describe('Weeks of the delegated timeline', () => {
+  const { process } = globalThis as unknown as { process: { env: Record<string, string | undefined> } };
+  const timeZone = process.env.TZ;
+  afterEach(() => {
+    if (timeZone === undefined) delete process.env.TZ;
+    else process.env.TZ = timeZone;
+  });
+
+  it.each(['Europe/Paris', 'America/New_York', 'UTC'])('are different weeks from Monday to Sunday in %s', (zone) => {
+    process.env.TZ = zone;
+    // More than a year, with clock changes in spring and autumn
+    const { weeks, todayStr } = calculateGanttTimeBounds([{ id: 'a', title: 'A', priority: 'High', delegatedDate: '2025-06-04', dueDate: '2027-02-10' }], 'fit', new Date(2026, 11, 21, 0, 30));
+    expect(todayStr).toBe('2026-12-21');
+    expect(new Set(weeks.map((week) => week.startDateStr)).size).toBe(weeks.length);
+    const weekday = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay();
+    expect(weeks.filter((week) => weekday(week.startDateStr) !== 1 || weekday(week.endDateStr) !== 0)).toEqual([]);
+    const current = weeks.filter((week) => week.isCurrentWeek);
+    expect(current.map((week) => [week.startDateStr, week.key])).toEqual([['2026-12-21', 'W52']]);
+    const numbers = Object.fromEntries(weeks.map((week) => [week.startDateStr, week.weekNum]));
+    expect(numbers).toMatchObject({ '2025-12-22': 52, '2025-12-29': 1, '2026-10-26': 44, '2026-12-28': 53, '2027-01-04': 1 });
   });
 });

@@ -499,13 +499,18 @@ export function filterGanttTasks(
   return list;
 }
 
+/** The user's calendar day. toISOString() would give the day in UTC. */
+function toLocalDateStr(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export function calculateGanttTimeBounds(
   todos: readonly TodoSelectorEntry[],
   scale: GanttTimeScale = '8w',
   baseNow: Date = new Date(),
 ): GanttTimeBounds {
   const now = new Date(baseNow);
-  const todayStr = now.toISOString().slice(0, 10);
+  const todayStr = toLocalDateStr(now);
   const todayTs = now.getTime();
 
   const currentMon = new Date(now);
@@ -578,14 +583,17 @@ export function calculateGanttTimeBounds(
 
   const weeks: GanttWeekColumn[] = [];
   for (let i = 0; i < numWeeks; i++) {
-    const wStart = new Date(minTime + i * 7 * DAY_MS);
-    const wEnd = new Date(wStart.getTime() + 6 * DAY_MS);
+    // By calendar day: a week in which the clocks change is an hour shorter or longer
+    const wStart = new Date(minTime);
+    wStart.setDate(wStart.getDate() + i * 7);
+    const wEnd = new Date(wStart);
+    wEnd.setDate(wEnd.getDate() + 6);
 
     const thu = new Date(wStart);
     thu.setDate(wStart.getDate() + 3);
     const firstThursday = new Date(thu.getFullYear(), 0, 4);
     const weekNum = Math.ceil(
-      ((thu.getTime() - firstThursday.getTime()) / DAY_MS + firstThursday.getDay() + 1) / 7,
+      ((thu.getTime() - firstThursday.getTime()) / DAY_MS + (firstThursday.getDay() || 7) + 1) / 7,
     );
 
     const startMonth = MONTH_NAMES[wStart.getMonth()];
@@ -605,8 +613,8 @@ export function calculateGanttTimeBounds(
       dateRangeStr,
       startTs: wStart.getTime(),
       endTs: wEnd.getTime() + DAY_MS - 1,
-      startDateStr: wStart.toISOString().slice(0, 10),
-      endDateStr: wEnd.toISOString().slice(0, 10),
+      startDateStr: toLocalDateStr(wStart),
+      endDateStr: toLocalDateStr(wEnd),
       isCurrent,
       isCurrentWeek: isCurrent,
       key: `W${weekNum}`,

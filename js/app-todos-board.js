@@ -2481,13 +2481,16 @@ function calculateGanttTimeBounds(todos = [], scale = (typeof ganttTimeScale !==
   const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const weeks = [];
   for (let i = 0; i < numWeeks; i++) {
-    const wStart = new Date(minTime + i * 7 * 86400000);
-    const wEnd = new Date(wStart.getTime() + 6 * 86400000);
+    // By calendar day: a week in which the clocks change is an hour shorter or longer
+    const wStart = new Date(minTime);
+    wStart.setDate(wStart.getDate() + i * 7);
+    const wEnd = new Date(wStart);
+    wEnd.setDate(wEnd.getDate() + 6);
 
     const thu = new Date(wStart);
     thu.setDate(wStart.getDate() + 3);
     const firstThursday = new Date(thu.getFullYear(), 0, 4);
-    const weekNum = Math.ceil((((thu - firstThursday) / 86400000) + firstThursday.getDay() + 1) / 7);
+    const weekNum = Math.ceil((((thu - firstThursday) / 86400000) + (firstThursday.getDay() || 7) + 1) / 7);
 
     const startMonth = monthNames[wStart.getMonth()];
     const endMonth = monthNames[wEnd.getMonth()];

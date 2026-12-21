@@ -162,7 +162,7 @@ export function DelegatedGanttView({ gantt, callbacks }: DelegatedGanttViewProps
             <div className="delegated-week-scale-wrap">
               {gantt.weeks.map((w) => (
                 <div
-                  key={w.key}
+                  key={w.startDateStr}
                   className={`delegated-week-col-header${w.isCurrentWeek ? ' is-current-week' : ''}`}
                   style={{ flex: 1 }}
                 >
@@ -348,7 +348,7 @@ export function DelegatedGanttView({ gantt, callbacks }: DelegatedGanttViewProps
                               <div className="delegated-timeline-grid-bg">
                                 {gantt.weeks.map((w) => (
                                   <div
-                                    key={`${row.todoId}-${w.key}`}
+                                    key={w.startDateStr}
                                     className={`delegated-week-grid-cell${w.isCurrentWeek ? ' is-current-week' : ''}`}
                                     style={{ flex: 1 }}
                                     title={t(
