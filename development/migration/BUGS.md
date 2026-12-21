@@ -8,6 +8,7 @@ Shared list for everyone working on the React migration.
 
 ## Cloud vault
 - Older app versions can still damage a vault by changing the passphrase. Raise `app_info.minVersion` on the server with the release. (not code)
+- The magic link flow keeps the typed passphrase base64-encoded, not encrypted, in `sessionStorage` (`secretary_magic_link_pending_pass`, `js/app-cloud-account.js`). Needs a decision: ask for it again after the link was opened. (read)
 
 ## Calendar scripts
 - PowerShell 7.0 to 7.4 has no `-DateKind`, so date strings in unknown fields of `planner-proposals.json` may be rewritten in another ISO form of the same moment. A fix has to be tried with PowerShell 7.4 first. (read)
