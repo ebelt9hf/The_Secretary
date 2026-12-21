@@ -1,3 +1,4 @@
+import './load-app-state.js';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { DailyReviewOverlay } from '../../src/components/daily-review/DailyReviewOverlay';

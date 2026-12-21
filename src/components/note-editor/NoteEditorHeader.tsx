@@ -1,13 +1,124 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
-import { initCollapsedMetaButton, initHiddenDisplay } from './noteEditorCallbacks';
-import { OverlayIconButton } from '../ui/OverlayPrimitives';
+import { initHiddenDisplay } from './noteEditorCallbacks';
+import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
+
+interface HeaderIconButtonProps {
+  id: string;
+  title: string;
+  onClick: () => void;
+  variant?: 'default' | 'danger' | 'close';
+  visible?: boolean;
+  /** `display` while visible ('' keeps the stylesheet's). */
+  visibleDisplay?: string;
+  extraClassName?: string;
+  children: React.ReactNode;
+}
+
+/** Same markup as OverlayIconButton, with its visibility and extra classes rendered from state. */
+function HeaderIconButton({
+  id,
+  title,
+  onClick,
+  variant = 'default',
+  visible = true,
+  visibleDisplay = '',
+  extraClassName = '',
+  children,
+}: HeaderIconButtonProps): React.ReactElement {
+  const variantClass = variant === 'default' ? '' : ` overlay-icon-btn--${variant}`;
+  const display = visible ? visibleDisplay : 'none';
+  return (
+    <button
+      type="button"
+      id={id}
+      className={`topbar-icon-btn overlay-icon-btn${variantClass}${extraClassName ? ` ${extraClassName}` : ''}`}
+      onClick={onClick}
+      title={title}
+      style={display ? { display } : undefined}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Label of the daily review "validate" button, without the leading check mark of the translations. */
+function stripCheckMark(text: string): string {
+  return text.replace(/^✓\s*/, '');
+}
+
+/** Save state text in `#overlay-save-indicator`, with a retry button after an error. */
+function SaveIndicator({ hidden }: { hidden: boolean }): React.ReactElement {
+  const { t } = useI18n();
+  const indicator = noteEditorRepository.useValue('saveIndicator');
+  const state = indicator?.state || '';
+  return (
+    <span
+      id="overlay-save-indicator"
+      className={state ? `save-indicator ${state}` : 'save-indicator'}
+      title={state === 'error' ? indicator.tooltip : ''}
+      style={{ flexShrink: 0, ...(hidden ? { display: 'none' } : {}) }}
+    >
+      {state === 'error' ? (
+        <>
+          <span className="save-indicator-text">{indicator.label}</span>
+          <span className="save-indicator-interval" style={{ marginLeft: '4px' }}>
+            {indicator.interval}
+          </span>
+          <button
+            type="button"
+            id="overlay-save-retry-btn"
+            className="save-indicator-retry-btn"
+            title={t('common.saveIndicatorRetryTooltip', 'Retry saving the note now')}
+            data-i18n-title="common.saveIndicatorRetryTooltip"
+            onClick={(e) =>
+              (window as unknown as { retrySaveNote?: (e?: unknown) => void }).retrySaveNote?.(e.nativeEvent)
+            }
+          >
+            <svg
+              width="11"
+              height="11"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="23 4 23 10 17 10" />
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+            </svg>
+            <span>{t('common.saveIndicatorRetry', 'Retry')}</span>
+          </button>
+        </>
+      ) : state === 'saving' || state === 'saved' ? (
+        indicator.label
+      ) : null}
+    </span>
+  );
+}
 
 /**
  * Top header bar of the Note Editor Overlay (`#overlay-header`).
  */
 export function NoteEditorHeader(): React.ReactElement {
   const { t } = useI18n();
+  const isViewMode = noteEditorRepository.useValue('isViewMode');
+  const isMetaCollapsed = noteEditorRepository.useValue('isMetaCollapsed');
+  const isBackVisible = noteEditorRepository.useValue('isBackVisible');
+  const isDeleteVisible = noteEditorRepository.useValue('isDeleteVisible');
+  const isNewWindowVisible = noteEditorRepository.useValue('isNewWindowVisible');
+  const isValidateVisible = noteEditorRepository.useValue('isValidateVisible');
+  const isCloseVisible = noteEditorRepository.useValue('isCloseVisible');
+  const isNoteReviewed = noteEditorRepository.useValue('isNoteReviewed');
+  const metaTitlePreview = noteEditorRepository.useValue('metaTitlePreview');
+  const metaToggleTitle = isMetaCollapsed ? t('editor.editInfo', 'Edit Info') : t('editor.hideInfo', 'Hide Info');
+  const validateLabel = stripCheckMark(
+    isNoteReviewed
+      ? t('dailyreview.reviewedState', '✓ Note revue')
+      : t('dailyreview.markReviewed', '✓ Marquer comme revue'),
+  );
 
   return (
     <div
@@ -37,7 +148,6 @@ export function NoteEditorHeader(): React.ReactElement {
           data-react-note-overlay-header="true"
         >
           <button
-            ref={initHiddenDisplay}
             type="button"
             id="overlay-back-btn"
             className="overlay-icon-btn"
@@ -46,7 +156,7 @@ export function NoteEditorHeader(): React.ReactElement {
               window.closeNoteOverlay?.();
             }}
             title={t('editor.backTooltip', 'Back')}
-            style={{ marginRight: '.4rem', flexShrink: 0 }}
+            style={{ marginRight: '.4rem', flexShrink: 0, ...(isBackVisible ? {} : { display: 'none' }) }}
           >
             <svg
               width="16"
@@ -88,23 +198,29 @@ export function NoteEditorHeader(): React.ReactElement {
               AI
             </button>
             <button
-              ref={initCollapsedMetaButton}
               type="button"
               id="btn-overlay-toggle-meta"
-              className="overlay-meta-btn"
+              className={`overlay-meta-btn ${isMetaCollapsed ? 'collapsed' : 'active'}`}
               onClick={() => window.toggleMetadataCollapse?.()}
-              title={t('editor.editInfo', 'Edit Info')}
+              title={metaToggleTitle}
+              aria-expanded={isMetaCollapsed ? 'false' : 'true'}
             >
               <span className="overlay-meta-btn-text">{t('editor.metaInfoLabel', 'Info')}</span>
-              <span className="overlay-meta-btn-icon" id="edit-meta-chevron">
+              <span
+                className={`overlay-meta-btn-icon${isMetaCollapsed ? ' collapsed' : ''}`}
+                id="edit-meta-chevron"
+              >
                 ▾
               </span>
             </button>
           </div>
 
-          <span className="edit-meta-title-preview" id="edit-meta-title-preview" style={{ flex: 1 }} />
+          <span className="edit-meta-title-preview" id="edit-meta-title-preview" style={{ flex: 1 }}>
+            {metaTitlePreview}
+          </span>
+          {/* Written by js/app-llm.js (updateMetadataSummaryProposalUI): wave 2. */}
           <span ref={initHiddenDisplay} id="edit-meta-proposal-indicator" className="meta-proposal-indicator" />
-          <span id="overlay-save-indicator" className="save-indicator" style={{ flexShrink: 0 }} />
+          <SaveIndicator hidden={isViewMode} />
         </div>
 
         <div
@@ -112,8 +228,8 @@ export function NoteEditorHeader(): React.ReactElement {
           style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}
           onClick={(e) => e.stopPropagation()}
         >
-          <OverlayIconButton
-            buttonRef={initHiddenDisplay}
+          <HeaderIconButton
+            visible={isViewMode}
             id="overlay-edit-btn"
             onClick={() => window.enterOverlayEditMode?.()}
             title={t('editor.editNoteTooltip', 'Edit note')}
@@ -132,10 +248,10 @@ export function NoteEditorHeader(): React.ReactElement {
               <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
               <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
             </svg>
-          </OverlayIconButton>
+          </HeaderIconButton>
 
-          <OverlayIconButton
-            buttonRef={initHiddenDisplay}
+          <HeaderIconButton
+            visible={isDeleteVisible}
             id="overlay-delete-note-btn"
             variant="danger"
             onClick={() => window.deleteCurrentNote?.()}
@@ -158,13 +274,19 @@ export function NoteEditorHeader(): React.ReactElement {
               <path d="M14 11v6" />
               <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
             </svg>
-          </OverlayIconButton>
+          </HeaderIconButton>
 
-          <OverlayIconButton
-            buttonRef={initHiddenDisplay}
+          <HeaderIconButton
+            visible={isValidateVisible}
+            visibleDisplay="inline-flex"
+            extraClassName={isNoteReviewed ? 'reviewed' : ''}
             id="overlay-validate-note-btn"
             onClick={() => window.DailyReviewController?.markCurrentNoteAsReviewed?.()}
-            title={t('dailyreview.markReviewedTooltip', 'Validate note')}
+            title={
+              isNoteReviewed
+                ? t('dailyreview.noteValidatedToast', 'Note marquée comme revue !')
+                : t('dailyreview.markReviewedTooltip', 'Validate note')
+            }
           >
             <svg
               width="16"
@@ -179,8 +301,8 @@ export function NoteEditorHeader(): React.ReactElement {
             >
               <polyline points="20 6 9 17 4 12" />
             </svg>
-            <span className="validate-note-label" />
-          </OverlayIconButton>
+            <span className="validate-note-label">{validateLabel}</span>
+          </HeaderIconButton>
 
           <button
             type="button"
@@ -234,8 +356,8 @@ export function NoteEditorHeader(): React.ReactElement {
             </svg>
           </button>
 
-          <OverlayIconButton
-            buttonRef={initHiddenDisplay}
+          <HeaderIconButton
+            visible={isNewWindowVisible}
             id="overlay-newwindow-btn"
             onClick={() => window.openNoteInNewWindow?.()}
             title={t('editor.openInNewWindowTooltip', 'Open in new window')}
@@ -255,9 +377,10 @@ export function NoteEditorHeader(): React.ReactElement {
               <polyline points="15 3 21 3 21 9" />
               <line x1="10" y1="14" x2="21" y2="3" />
             </svg>
-          </OverlayIconButton>
+          </HeaderIconButton>
 
-          <OverlayIconButton
+          <HeaderIconButton
+            visible={isCloseVisible}
             id="overlay-close-note-btn"
             variant="close"
             onClick={() => window.closeNoteOverlay?.(true)}
@@ -277,7 +400,7 @@ export function NoteEditorHeader(): React.ReactElement {
               <line x1="18" y1="6" x2="6" y2="18" />
               <line x1="6" y1="6" x2="18" y2="18" />
             </svg>
-          </OverlayIconButton>
+          </HeaderIconButton>
         </div>
       </div>
     </div>

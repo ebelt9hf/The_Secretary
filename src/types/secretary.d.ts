@@ -302,6 +302,10 @@ export interface OpenNote extends Omit<RetroNoteEntry, 'path'> {
 }
 
 /** The values each repository in `window.SecretaryUI` holds (js/app-state.js). */
+export type NoteEditorFormatKey =
+  | 'bold' | 'italic' | 'underline' | 'strike' | 'h1' | 'h2' | 'h3' | 'p' | 'quote' | 'code'
+  | 'highlight' | 'ul' | 'ol' | 'checklist' | 'hasActiveStyle';
+
 export interface UiValues {
   navigation: {
     activeTab: string;
@@ -344,6 +348,24 @@ export interface UiValues {
     isReloadBannerVisible: boolean;
     isConflictBannerVisible: boolean;
     isValidateVisible: boolean;
+    // Agent D's own keys.
+    isViewMode: boolean;
+    isMetaNoAnim: boolean;
+    isBusy: boolean;
+    isPanelFaded: boolean;
+    isBackVisible: boolean;
+    isDeleteVisible: boolean;
+    isNewWindowVisible: boolean;
+    isCloseVisible: boolean;
+    isNoteReviewed: boolean;
+    metaTitlePreview: string;
+    saveIndicator: { state: string; label: string; interval: string; tooltip: string };
+    overlayZIndex: string;
+    zoomLabel: string;
+    formatStates: Partial<Record<NoteEditorFormatKey, boolean>>;
+    isSummaryFocused: boolean;
+    formatPopover: { top: number; left: number } | null;
+    insertPopover: { top: number; left: number } | null;
   };
   newNoteDraft: { title: string; date: string; content: string; group: string; major: string; topic: string };
   newTodoDraft: {

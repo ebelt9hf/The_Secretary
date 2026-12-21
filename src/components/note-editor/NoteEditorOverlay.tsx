@@ -12,20 +12,19 @@ import {
   useNoteEditorHost,
 } from '../../store/noteEditorHostStore';
 import type { NoteEditorHost } from '../../types/secretary';
-import { initHiddenDisplay } from './noteEditorCallbacks';
+import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
+import { overlaysRepository } from '../../store/ui/overlaysRepository';
 import { NoteEditorHeader } from './NoteEditorHeader';
 import { NoteEditorMetadata } from './NoteEditorMetadata';
 import { NoteEditorBanners } from './NoteEditorBanners';
 import { NoteEditorToolbar } from './NoteEditorToolbar';
 import { NoteEditorBody } from './NoteEditorBody';
 import { NoteInspectorPanel } from './NoteInspectorPanel';
-import { OverlayBackdrop, OverlayPanel } from '../ui/OverlayPrimitives';
+import { OverlayPanel } from '../ui/OverlayPrimitives';
 
-const NOTE_OVERLAY_INITIAL_STYLE: Partial<CSSStyleDeclaration> = {
-  display: 'none',
+const NOTE_OVERLAY_BASE_STYLE: React.CSSProperties = {
   position: 'fixed',
   inset: '0',
-  zIndex: '1000',
   background: 'rgba(0,0,0,.45)',
   alignItems: 'stretch',
   justifyContent: 'center',
@@ -45,6 +44,9 @@ function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactE
   const { t } = useI18n();
   const nestedNote = useNestedNoteState();
   const nestedBodyRef = useRef<HTMLDivElement | null>(null);
+  const isViewMode = noteEditorRepository.useValue('isViewMode');
+  const isBusy = noteEditorRepository.useValue('isBusy');
+  const isPanelFaded = noteEditorRepository.useValue('isPanelFaded');
 
   useLayoutEffect(() => {
     window.bindNoteEditorDomEvents?.();
@@ -56,6 +58,11 @@ function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactE
     window.renderLatexInElement?.(nestedBodyRef.current);
     nestedBodyRef.current.scrollTop = 0;
   }, [nestedNote.visible, nestedNote.loading, nestedNote.error, nestedNote.bodyHtml]);
+
+  const panelClassName = [isViewMode ? 'overlay-view-mode' : '', isBusy ? 'overlay-busy' : '']
+    .filter(Boolean)
+    .join(' ');
+  const fadedStyle: React.CSSProperties | undefined = isPanelFaded ? { opacity: 0.1 } : undefined;
 
   const embeddedPanelStyle: React.CSSProperties | undefined = isEmbedded
     ? {
@@ -85,7 +92,11 @@ function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactE
     : undefined;
 
   return (
-    <OverlayPanel dataAttrs={{ 'data-react-note-editor': 'true' }} style={embeddedPanelStyle}>
+    <OverlayPanel
+      className={panelClassName || undefined}
+      dataAttrs={{ 'data-react-note-editor': 'true' }}
+      style={embeddedPanelStyle || fadedStyle ? { ...embeddedPanelStyle, ...fadedStyle } : undefined}
+    >
       <NoteEditorHeader />
       <div className="overlay-main-layout" style={embeddedMainLayoutStyle}>
         <div
@@ -219,6 +230,8 @@ function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactE
  */
 export function NoteEditorOverlay(): React.ReactElement {
   const host = useNoteEditorHost();
+  const isOpen = overlaysRepository.useValue('noteEdit');
+  const zIndex = noteEditorRepository.useValue('overlayZIndex');
 
   useLayoutEffect(() => {
     window.__secretaryNoteEditorBridge = {
@@ -255,15 +268,22 @@ export function NoteEditorOverlay(): React.ReactElement {
 
   return (
     <>
-      <OverlayBackdrop
-        id="note-edit-overlay"
-        initialClassName="note-edit-overlay"
-        initialStyle={NOTE_OVERLAY_INITIAL_STYLE}
-        ariaLabelledBy="edit-title"
-        onClick={(e) => window.overlayBackdropClick?.(e.nativeEvent)}
-      >
-        {host === 'overlay' ? content : null}
-      </OverlayBackdrop>
+      {typeof document !== 'undefined' && document.body
+        ? createPortal(
+            <div
+              id="note-edit-overlay"
+              className={isOpen ? 'note-edit-overlay active' : 'note-edit-overlay'}
+              style={{ ...NOTE_OVERLAY_BASE_STYLE, display: isOpen ? 'flex' : 'none', zIndex: zIndex || 1000 }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="edit-title"
+              onClick={(e) => window.overlayBackdropClick?.(e.nativeEvent)}
+            >
+              {host === 'overlay' ? content : null}
+            </div>,
+            document.body,
+          )
+        : null}
       {host !== 'overlay' && embeddedTarget ? createPortal(content, embeddedTarget) : null}
     </>
   );

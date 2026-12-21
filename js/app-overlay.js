@@ -1,4 +1,48 @@
 // ── Secretary: Note Overlay / Editor ──
+
+// State that React renders (js/app-state.js, development/migration/3.4-contract.md). These helpers
+// do nothing when the repositories are missing (unit tests that load only some scripts).
+function _uiRepo(name) {
+  const ui = (typeof window !== 'undefined' && window.SecretaryUI) || globalThis.SecretaryUI;
+  return (ui && ui[name]) || null;
+}
+function setNoteEditorUI(key, value) {
+  const repo = _uiRepo('noteEditor');
+  if (repo && repo.get(key) !== value) repo.set(key, value);
+}
+function getNoteEditorUI(key) {
+  const repo = _uiRepo('noteEditor');
+  return repo ? repo.get(key) : undefined;
+}
+function setOverlaysUI(key, value) {
+  const repo = _uiRepo('overlays');
+  if (repo && repo.get(key) !== value) repo.set(key, value);
+}
+/** Hides #note-edit-overlay (NoteEditorOverlay renders overlays.noteEdit and noteEditor.overlayZIndex). */
+function _hideNoteEditOverlay() {
+  setOverlaysUI('noteEdit', false);
+  setNoteEditorUI('overlayZIndex', '');
+}
+function isNoteEditorViewMode() {
+  return !!getNoteEditorUI('isViewMode');
+}
+function isNoteEditOverlayOpen() {
+  const repo = _uiRepo('overlays');
+  return !!(repo && repo.get('noteEdit'));
+}
+/** Title and date of the open note, as typed in the editor header. */
+function getNoteEditorTitle() {
+  return String(getNoteEditorUI('title') || '');
+}
+function getNoteEditorDate() {
+  return String(getNoteEditorUI('date') || '');
+}
+if (typeof window !== 'undefined') {
+  window.getNoteEditorTitle = getNoteEditorTitle;
+  window.getNoteEditorDate = getNoteEditorDate;
+  window.isNoteEditOverlayOpen = isNoteEditOverlayOpen;
+}
+
 function _getPlannerBlocksSummaryText(noteId) {
   const plannerReady = typeof plannerLoadState !== 'undefined' ? (plannerLoadState !== 'loading' && plannerLoadState !== 'idle') : true;
   if (!plannerReady) return '';
@@ -162,12 +206,10 @@ async function deleteCurrentNote() {
     }
     if (!hidden) {
       progressController = showNoteDeletionProgress(deletedTitle);
-      const overlayPanel = document.querySelector('.overlay-panel');
-      if (overlayPanel) overlayPanel.style.opacity = '0.1';
+      setNoteEditorUI('isPanelFaded', true);
     }
   } else {
-    const overlay = document.getElementById('note-edit-overlay');
-    if (overlay) overlay.style.display = 'none';
+    _hideNoteEditOverlay();
     editMode = false;
     toast(t('trash.noteMovedToTrash') || t('common.noteDeleted'));
   }
@@ -386,16 +428,43 @@ async function finalizeReviewedNoteSnapshot(noteSnapshot) {
   }
 }
 
+// The title rename hint (#title-rename-hint) stays hidden: the file path no longer follows the title.
 function updateTitleRenameHint() {
-  const hint = document.getElementById('title-rename-hint');
-  if (hint) hint.style.display = 'none';
   _updateMetaTitlePreview();
+}
+
+/**
+ * Publishes the header fields to SecretaryUI.noteEditor. The title, date and tag editors are still
+ * written by other scripts through the DOM (js/app-init.js, js/app-board.js, js/app-utils.js), so
+ * the DOM stays their source until wave 2 and the repository mirrors it.
+ */
+function _syncNoteEditorFieldsUI() {
+  const titleEl = document.getElementById('edit-title');
+  const dateEl = document.getElementById('edit-date');
+  if (titleEl) setNoteEditorUI('title', String(titleEl.value || ''));
+  if (dateEl) setNoteEditorUI('date', String(dateEl.value || ''));
+  _syncNoteEditorTagsUI();
+}
+
+const _NOTE_EDITOR_TAG_KEYS = {
+  'editor-group': 'groupTags',
+  'editor-major': 'majorTags',
+  'editor-topic': 'topicTags',
+  'editor-extra': 'extraTags',
+};
+function _syncNoteEditorTagsUI() {
+  Object.keys(_NOTE_EDITOR_TAG_KEYS).forEach((id) => {
+    if (!document.getElementById(id)) return;
+    const next = readTagEditor(id);
+    const prev = getNoteEditorUI(_NOTE_EDITOR_TAG_KEYS[id]);
+    const same = Array.isArray(prev) && prev.length === next.length && prev.every((v, i) => v === next[i]);
+    if (!same) setNoteEditorUI(_NOTE_EDITOR_TAG_KEYS[id], next);
+  });
 }
 
 // Update the metadata-collapsed header's title preview text
 function _updateMetaTitlePreview() {
-  const preview = document.getElementById('edit-meta-title-preview');
-  if (!preview) return;
+  _syncNoteEditorFieldsUI();
   const title = document.getElementById('edit-title')?.value?.trim() || '';
   const dateEl = document.getElementById('edit-date')?.value || '';
   const groupTags = readTagEditor('editor-group');
@@ -412,41 +481,12 @@ function _updateMetaTitlePreview() {
     // When no workstream is present, show group tags
     parts.push(groupTags.join(', '));
   }
-  preview.textContent = parts.join(' · ');
+  setNoteEditorUI('metaTitlePreview', parts.join(' · '));
 }
 
-// Apply current metadataCollapsed state to DOM
+// Publish the metadataCollapsed state (js/app-state.js); NoteEditorHeader and NoteEditorMetadata render it.
 function _applyMetadataCollapseState() {
-  const wrap    = document.getElementById('edit-meta-wrap');
-  const chevron = document.getElementById('edit-meta-chevron');
-  const btn     = document.getElementById('btn-overlay-toggle-meta');
-  if (!wrap) return;
-  const hint = document.getElementById('edit-meta-toggle-hint');
-  if (metadataCollapsed) {
-    wrap.classList.add('collapsed');
-    if (chevron) chevron.classList.add('collapsed');
-    if (hint) hint.textContent = t('editor.editInfo') || 'Edit Info';
-    if (btn) {
-      btn.classList.add('collapsed');
-      btn.classList.remove('active');
-      btn.title = t('editor.editInfo') || 'Edit Info';
-      btn.setAttribute('aria-expanded', 'false');
-      const textEl = btn.querySelector('.overlay-meta-btn-text');
-      if (textEl) textEl.textContent = t('editor.metaInfoLabel') || 'Info';
-    }
-  } else {
-    wrap.classList.remove('collapsed');
-    if (chevron) chevron.classList.remove('collapsed');
-    if (hint) hint.textContent = t('editor.hideInfo') || 'Hide Info';
-    if (btn) {
-      btn.classList.remove('collapsed');
-      btn.classList.add('active');
-      btn.title = t('editor.hideInfo') || 'Hide Info';
-      btn.setAttribute('aria-expanded', 'true');
-      const textEl = btn.querySelector('.overlay-meta-btn-text');
-      if (textEl) textEl.textContent = t('editor.metaInfoLabel') || 'Info';
-    }
-  }
+  setNoteEditorUI('isMetaCollapsed', !!metadataCollapsed);
   if (typeof updateMetadataSummaryProposalUI === 'function') {
     updateMetadataSummaryProposalUI(currentNote);
   }
@@ -454,8 +494,7 @@ function _applyMetadataCollapseState() {
 
 // Toggle metadata collapse
 function toggleMetadataCollapse() {
-  const panel = document.querySelector('.overlay-panel');
-  if (panel && panel.classList.contains('overlay-view-mode')) return;
+  if (isNoteEditorViewMode()) return;
   metadataCollapsed = !metadataCollapsed;
   try { localStorage.setItem('secretaryMetaCollapsed', metadataCollapsed ? '1' : '0'); } catch(e) {}
   _applyMetadataCollapseState();
@@ -517,96 +556,47 @@ function getNextRetryDelayMs(retryCount) {
   return delays[idx];
 }
 
+/**
+ * Publishes the save state that NoteEditorHeader renders in #overlay-save-indicator:
+ * '' | 'saving' | 'saved' | 'error' | 'closing'. For 'error', the label, retry interval and
+ * tooltip are computed here.
+ */
 function setSaveIndicator(state, options = {}) {
-  const el = document.getElementById('overlay-save-indicator');
-  if (!el) return;
-  el.className = 'save-indicator' + (state ? ' '+state : '');
+  const tr = (key, params, fallback) => (typeof t === 'function' ? t(key, params) : fallback);
+  const next = { state: state || '', label: '', interval: '', tooltip: '' };
   if (state === 'saving') {
-    el.title = '';
-    el.textContent = typeof t === 'function' ? t('common.saveIndicatorSaving') : 'Saving...';
+    next.label = tr('common.saveIndicatorSaving', undefined, 'Saving...');
   } else if (state === 'saved') {
-    el.title = '';
-    el.textContent = typeof t === 'function' ? t('common.saveIndicatorSaved') : 'Saved ✓';
+    next.label = tr('common.saveIndicatorSaved', undefined, 'Saved ✓');
     setTimeout(() => {
-      if (el.textContent === (typeof t === 'function' ? t('common.saveIndicatorSaved') : 'Saved ✓')) {
-        el.textContent = '';
-        el.className = 'save-indicator';
+      if (getNoteEditorUI('saveIndicator')?.state === 'saved') {
+        setNoteEditorUI('saveIndicator', { state: '', label: '', interval: '', tooltip: '' });
       }
     }, 2000);
   } else if (state === 'error') {
-    el.innerHTML = '';
     const errorInfo = options?.errorInfo || _lastNoteSaveError || { type: 'file', message: '' };
     const retryCount = options?.retryCount || _noteSaveRetryCount || 1;
     const delayMs = options?.delayMs || getNextRetryDelayMs(retryCount);
     const seconds = Math.max(1, Math.round(delayMs / 1000));
-
     const isNetwork = errorInfo.type === 'network';
+    const detailMessage = errorInfo.message || '';
 
     let primaryLabel = isNetwork
-      ? (typeof t === 'function' ? t('common.saveErrorNetwork') : 'Network issue')
-      : (typeof t === 'function' ? t('common.saveErrorFile') : 'File issue');
-
-    let detailMessage = errorInfo.message || '';
+      ? tr('common.saveErrorNetwork', undefined, 'Network issue')
+      : tr('common.saveErrorFile', undefined, 'File issue');
     if (!isNetwork && retryCount >= 3 && detailMessage) {
       primaryLabel = `${primaryLabel}: ${detailMessage}`;
     }
-
-    const textSpan = document.createElement('span');
-    textSpan.className = 'save-indicator-text';
-    textSpan.textContent = primaryLabel;
-
-    const intervalHint = document.createElement('span');
-    intervalHint.className = 'save-indicator-interval';
-    intervalHint.style.marginLeft = '4px';
-    intervalHint.textContent = typeof t === 'function'
-      ? t('common.saveRetryingInterval', { seconds: String(seconds) })
-      : `(${seconds}s)`;
-
-    let tooltipText = isNetwork
-      ? (typeof t === 'function' ? t('common.saveErrorNetworkTooltip', { seconds: String(seconds) }) : `Network connectivity issue detected. Retrying automatically in ${seconds}s...`)
-      : (detailMessage ? `${typeof t === 'function' ? t('common.saveErrorFileTooltip', { seconds: String(seconds) }) : 'File storage issue'}: ${detailMessage}` : (typeof t === 'function' ? t('common.saveErrorFileTooltip', { seconds: String(seconds) }) : `File storage issue detected. Retrying automatically in ${seconds}s...`));
-
-    el.title = tooltipText;
-
-    const retryBtn = document.createElement('button');
-    retryBtn.type = 'button';
-    retryBtn.id = 'overlay-save-retry-btn';
-    retryBtn.className = 'save-indicator-retry-btn';
-
-    try {
-      const retryIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      retryIcon.setAttribute('width', '11');
-      retryIcon.setAttribute('height', '11');
-      retryIcon.setAttribute('viewBox', '0 0 24 24');
-      retryIcon.setAttribute('fill', 'none');
-      retryIcon.setAttribute('stroke', 'currentColor');
-      retryIcon.setAttribute('stroke-width', '2.2');
-      retryIcon.setAttribute('stroke-linecap', 'round');
-      retryIcon.setAttribute('stroke-linejoin', 'round');
-      retryIcon.setAttribute('aria-hidden', 'true');
-      retryIcon.innerHTML = '<polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>';
-      retryBtn.appendChild(retryIcon);
-    } catch (iconErr) {}
-
-    const labelSpan = document.createElement('span');
-    labelSpan.textContent = typeof t === 'function' ? t('common.saveIndicatorRetry') : 'Retry';
-    retryBtn.appendChild(labelSpan);
-
-    retryBtn.title = typeof t === 'function' ? t('common.saveIndicatorRetryTooltip') : 'Retry saving the note now';
-    retryBtn.setAttribute('data-i18n-title', 'common.saveIndicatorRetryTooltip');
-    retryBtn.onclick = (e) => {
-      if (typeof retrySaveNote === 'function') {
-        retrySaveNote(e);
-      }
-    };
-
-    el.appendChild(textSpan);
-    el.appendChild(intervalHint);
-    el.appendChild(retryBtn);
-  } else {
-    el.title = '';
-    el.textContent = '';
+    next.label = primaryLabel;
+    next.interval = tr('common.saveRetryingInterval', { seconds: String(seconds) }, `(${seconds}s)`);
+    if (isNetwork) {
+      next.tooltip = tr('common.saveErrorNetworkTooltip', { seconds: String(seconds) }, `Network connectivity issue detected. Retrying automatically in ${seconds}s...`);
+    } else {
+      const fileTooltip = tr('common.saveErrorFileTooltip', { seconds: String(seconds) }, `File storage issue detected. Retrying automatically in ${seconds}s...`);
+      next.tooltip = detailMessage ? `${fileTooltip}: ${detailMessage}` : fileTooltip;
+    }
   }
+  setNoteEditorUI('saveIndicator', next);
 }
 
 function flushTagEditorInputs() {
@@ -1324,7 +1314,7 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
     }
   }
   
-  if (currentNote && overlay.style.display !== 'none' && path !== currentNote.path && !isPop) {
+  if (currentNote && isNoteEditOverlayOpen() && path !== currentNote.path && !isPop) {
     const saveOk = await autoSaveNote({ silent: true, isFinal: true });
     if (!saveOk) {
       toast(t('common.saveFailed', { message: 'Current note could not be saved before switching.' }), true);
@@ -1333,14 +1323,11 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
     if (!_isFocusedMode) {
       overlayStack.push(currentNote.path);
     }
-  } else if (!currentNote || overlay.style.display === 'none' || _isFocusedMode) {
+  } else if (!currentNote || !isNoteEditOverlayOpen() || _isFocusedMode) {
     overlayStack = [];
   }
 
-  const backBtn = document.getElementById('overlay-back-btn');
-  if (backBtn) {
-    backBtn.style.display = (!_isFocusedMode && overlayStack.length > 0) ? '' : 'none';
-  }
+  setNoteEditorUI('isBackVisible', !_isFocusedMode && overlayStack.length > 0);
 
   clearAutoSave();
   dismissReloadBanner(); // always hide the "updated in another window" banner on fresh open
@@ -1485,7 +1472,7 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
     // Rebuild the action bar from the now-updated DOM so priorities/done-state are current
     const existingBar = _previewContent?.querySelector('.note-todo-bar');
     if (existingBar) existingBar.remove();
-    const isEdit = !document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+    const isEdit = !isNoteEditorViewMode();
     const bar = buildTodoActionBarEl(_previewContent?.innerHTML || '', isEdit);
     if (bar && _previewContent) _previewContent.insertBefore(bar, _previewContent.firstChild);
   });
@@ -1501,11 +1488,10 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
   } else {
     metadataCollapsed = window.innerHeight < 750;
   }
-  const metaWrap = document.getElementById('edit-meta-wrap');
-  if (metaWrap) metaWrap.classList.add('no-anim');
+  setNoteEditorUI('isMetaNoAnim', true);
   _applyMetadataCollapseState();
   requestAnimationFrame(() => {
-    if (metaWrap) metaWrap.classList.remove('no-anim');
+    setNoteEditorUI('isMetaNoAnim', false);
   });
   // Update title preview in collapsed header
   _updateMetaTitlePreview();
@@ -1521,9 +1507,9 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
   const plannerModal = document.getElementById('planner-dynamic-modal');
   const todoOverlay = document.getElementById('todo-edit-overlay');
   if ((plannerModal && plannerModal.classList.contains('active')) || (todoOverlay && todoOverlay.style.display !== 'none')) {
-    overlay.style.zIndex = '3500';
+    setNoteEditorUI('overlayZIndex', '3500');
   } else {
-    overlay.style.zIndex = '1000';
+    setNoteEditorUI('overlayZIndex', '1000');
   }
 
   _isNoteLoading = false;
@@ -1531,9 +1517,8 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
   if (typeof window !== 'undefined') window._lastNoteOpenedAt = _lastNoteOpenedAt;
   if (typeof globalThis !== 'undefined') globalThis._lastNoteOpenedAt = _lastNoteOpenedAt;
 
-  overlay.classList.remove('closing');
-  overlay.classList.add('active');
-  overlay.style.display = 'flex';
+  setNoteEditorUI('isPanelFaded', false);
+  setOverlaysUI('noteEdit', true);
   updateUrlHash();
   updateNoteWindowTitle(currentNote);
   if (window.AppBridge?.noteWindow?.notifyActiveNote && currentNote) {
@@ -1884,9 +1869,6 @@ function insertTextIntoNoteEditor(text) {
 window.insertTextIntoNoteEditor = insertTextIntoNoteEditor;
 
 function updateReviewNoteButtonState() {
-  const btn = document.getElementById('btn-review-note');
-  const overlayValidateBtn = document.getElementById('overlay-validate-note-btn');
-  const closeBtn = document.getElementById('overlay-close-note-btn');
   if (!currentNote) return;
 
   const hostMode = (typeof window !== 'undefined' && window.__secretaryNoteEditorBridge?.getHost)
@@ -1902,32 +1884,10 @@ function updateReviewNoteButtonState() {
         && activeTab === 'daily-review'
       );
 
-  const isReviewed = !!currentNote.reviewed;
-  const reviewedText = typeof t === 'function' ? (t('dailyreview.reviewedState') || '✓ Note revue') : '✓ Note revue';
-  const unreviewedText = typeof t === 'function' ? (t('dailyreview.markReviewed') || '✓ Marquer comme revue') : '✓ Marquer comme revue';
-  const tooltipText = typeof t === 'function' ? (t('dailyreview.markReviewedTooltip') || 'Marquer cette note comme revue pour la revue quotidienne') : 'Marquer cette note comme revue pour la revue quotidienne';
-  const toastTitle = typeof t === 'function' ? (t('dailyreview.noteValidatedToast') || 'Note marquée comme revue !') : 'Note marquée comme revue !';
-
-  if (btn) {
-    btn.style.display = 'none';
-  }
-
-  if (overlayValidateBtn) {
-    overlayValidateBtn.style.display = isDailyReviewActive ? 'inline-flex' : 'none';
-    overlayValidateBtn.classList.toggle('reviewed', isReviewed);
-    overlayValidateBtn.title = isReviewed ? toastTitle : tooltipText;
-    const cleanLabel = (isReviewed ? reviewedText : unreviewedText).replace(/^✓\s*/, '');
-    const labelSpan = overlayValidateBtn.querySelector('.validate-note-label');
-    if (labelSpan) {
-      labelSpan.textContent = cleanLabel;
-    } else {
-      overlayValidateBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> <span>${escH(cleanLabel)}</span>`;
-    }
-  }
-
-  if (closeBtn) {
-    closeBtn.style.display = isDailyReviewActive ? 'none' : '';
-  }
+  // NoteEditorHeader renders the validate button's label and tooltip from isNoteReviewed.
+  setNoteEditorUI('isNoteReviewed', !!currentNote.reviewed);
+  setNoteEditorUI('isValidateVisible', !!isDailyReviewActive);
+  setNoteEditorUI('isCloseVisible', !isDailyReviewActive);
 }
 
 async function toggleCurrentNoteReviewed() {
@@ -2651,47 +2611,20 @@ async function scheduleBlockForCurrentNote() {
 }
 
 function setOverlayViewMode(isView) {
-  const panel = document.querySelector('.overlay-panel');
-  if (!panel) return;
-  
+  // The rich text areas stay DOM-driven (out of step 3.4); NoteEditorOverlay, NoteEditorHeader and
+  // NoteEditorToolbar render the rest from isViewMode.
   const textarea = document.getElementById('edit-textarea');
   const summaryArea = document.getElementById('edit-summary');
-  const toolbar = document.getElementById('edit-toolbar');
-  const toolbarWrapper = toolbar?.closest('.edit-toolbar-wrapper');
-
-  if (isView) {
-    panel.classList.add('overlay-view-mode');
-    if (textarea) textarea.contentEditable = 'false';
-    if (summaryArea) summaryArea.contentEditable = 'false';
-    if (toolbar) toolbar.style.display = 'none';
-    if (toolbarWrapper) toolbarWrapper.style.display = 'none';
-    if (typeof renderLatexInElement === 'function') {
-      if (textarea) renderLatexInElement(textarea);
-      if (summaryArea) renderLatexInElement(summaryArea);
-    }
-  } else {
-    panel.classList.remove('overlay-view-mode');
-    if (textarea) textarea.contentEditable = 'true';
-    if (summaryArea) summaryArea.contentEditable = 'true';
-    if (toolbar) toolbar.style.display = '';
-    if (toolbarWrapper) toolbarWrapper.style.display = '';
-    if (typeof renderLatexInElement === 'function') {
-      if (textarea) renderLatexInElement(textarea);
-      if (summaryArea) renderLatexInElement(summaryArea);
-    }
+  if (textarea) textarea.contentEditable = isView ? 'false' : 'true';
+  if (summaryArea) summaryArea.contentEditable = isView ? 'false' : 'true';
+  setNoteEditorUI('isViewMode', !!isView);
+  if (typeof renderLatexInElement === 'function') {
+    if (textarea) renderLatexInElement(textarea);
+    if (summaryArea) renderLatexInElement(summaryArea);
   }
-  
-  const editBtn   = document.getElementById('overlay-edit-btn');
-  const viewHdr   = document.getElementById('overlay-view-header');
-  const saveInd   = document.getElementById('overlay-save-indicator');
-  if (editBtn)  editBtn.style.display  = isView ? '' : 'none';
-  if (saveInd)  saveInd.style.display  = isView ? 'none' : '';
-  if (viewHdr)  viewHdr.style.display  = isView ? '' : 'none';
-  
-  const deleteNoteBtn = document.getElementById('overlay-delete-note-btn');
-  if (deleteNoteBtn) deleteNoteBtn.style.display = (currentNote?.path) ? '' : 'none';
-  const newWinBtn = document.getElementById('overlay-newwindow-btn');
-  if (newWinBtn) newWinBtn.style.display = (currentNote?.id && !_isFocusedMode) ? '' : 'none';
+
+  setNoteEditorUI('isDeleteVisible', !!currentNote?.path);
+  setNoteEditorUI('isNewWindowVisible', !!(currentNote?.id && !_isFocusedMode));
   if (typeof updateLLMToolbarVisibility === 'function') updateLLMToolbarVisibility();
 
   // Apply metadata collapse/view state
@@ -2869,7 +2802,7 @@ async function insertLinkedTodo(todo) {
 async function openNoteInNewWindow() {
   if (!currentNote) return;
 
-  const wasEditing = !document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+  const wasEditing = !isNoteEditorViewMode();
   if (wasEditing || !currentNote.path) {
     const saveOk = await autoSaveNote({ silent: true, isFinal: true });
     if (!saveOk) {
@@ -2927,6 +2860,7 @@ async function reloadNoteFromDisk() {
       populateTagEditor('editor-extra', currentNote.extra_tags, 'extra');
     }
     if (typeof populateWorkstreamEditor === 'function') populateWorkstreamEditor(currentNote);
+    _updateMetaTitlePreview();
     syncPreview();
     updateNoteWindowTitle(currentNote);
     if (typeof renderInspectorPanel === 'function') renderInspectorPanel().catch(() => {});
@@ -2940,8 +2874,7 @@ async function reloadNoteFromDisk() {
 }
 
 function dismissReloadBanner() {
-  const banner = document.getElementById('overlay-reload-banner');
-  if (banner) banner.classList.remove('visible');
+  setNoteEditorUI('isReloadBannerVisible', false);
 }
 
 let _noteCloseInProgress = false;
@@ -3005,13 +2938,11 @@ async function closeNoteOverlay(forceCloseAll = false) {
 
   let progress = null;
   let progressTimer = null;
-  let panelEl = null;
 
   try {
     flushTagEditorInputs();
 
-    panelEl = document.querySelector('#note-edit-overlay .overlay-panel');
-    if (panelEl) panelEl.classList.add('overlay-busy');
+    setNoteEditorUI('isBusy', true);
     setSaveIndicator('closing');
     if (typeof unmountAiLane === 'function') {
       unmountAiLane();
@@ -3038,11 +2969,9 @@ async function closeNoteOverlay(forceCloseAll = false) {
       document.removeEventListener('click', _dismissDecisionPicker);
     }
     closeLinkNotePicker();
-    const hint = document.getElementById('title-rename-hint');
-    if (hint) hint.style.display = 'none';
 
     // Only run final save if user was in edit mode (not just viewing) AND has unsaved changes AND note still exists
-    const wasEditing = !document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+    const wasEditing = !isNoteEditorViewMode();
     const curManifest = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : ((typeof window !== 'undefined' && Array.isArray(window.manifest)) ? window.manifest : []);
     const noteStillExists = currentNote?.path ? curManifest.some(m => m.path === currentNote.path) : true;
     const hasUnsavedChanges = hasUnsavedNoteOverlayChanges();
@@ -3088,12 +3017,7 @@ async function closeNoteOverlay(forceCloseAll = false) {
     }
 
     if (!_isFocusedMode) {
-      const overlay = document.getElementById('note-edit-overlay');
-      if (overlay) {
-        overlay.style.display = 'none';
-        overlay.classList.remove('active', 'closing');
-        overlay.style.zIndex = '';
-      }
+      _hideNoteEditOverlay();
     }
     editMode = false;
     currentNote = null;
@@ -3141,12 +3065,7 @@ async function closeNoteOverlay(forceCloseAll = false) {
         document.body.style.overflow = '';
         const screenMain = document.getElementById('screen-main');
         if (screenMain) screenMain.style.overflow = '';
-        const overlay = document.getElementById('note-edit-overlay');
-        if (overlay) {
-          overlay.style.display = 'none';
-          overlay.classList.remove('active', 'closing');
-          overlay.style.zIndex = '';
-        }
+        _hideNoteEditOverlay();
         if (typeof renderBoard === 'function') {
           renderBoard();
         }
@@ -3168,7 +3087,7 @@ async function closeNoteOverlay(forceCloseAll = false) {
   } finally {
     if (progressTimer) clearTimeout(progressTimer);
     if (progress) progress.close();
-    if (panelEl) panelEl.classList.remove('overlay-busy');
+    setNoteEditorUI('isBusy', false);
     setSaveIndicator('');
     _noteCloseInProgress = false;
   }
@@ -3197,8 +3116,7 @@ function _noteArraysEqual(a, b) {
 
 function hasUnsavedNoteOverlayChanges() {
   if (_isNoteLoading || !currentNote || (typeof _isDeleting !== 'undefined' && _isDeleting)) return false;
-  const panel = document.querySelector('.overlay-panel');
-  if (panel && panel.classList.contains('overlay-view-mode')) return false;
+  if (isNoteEditorViewMode()) return false;
 
   const title = document.getElementById('edit-title')?.value?.trim() || '';
   const date = document.getElementById('edit-date')?.value?.trim() || '';
@@ -6039,7 +5957,7 @@ function handleEditorRowRightClick(e) {
   }
 
   // If in view mode, switch to edit mode first
-  const isViewMode = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+  const isViewMode = isNoteEditorViewMode();
   if (isViewMode) {
     if (typeof enterOverlayEditMode === 'function') {
       enterOverlayEditMode();
@@ -6265,7 +6183,7 @@ function bindNoteEditorDomEvents() {
           if (href.startsWith('#todo-')) id = href.replace('#todo-', '');
         }
         if (!id) return;
-        const isViewMode = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+        const isViewMode = isNoteEditorViewMode();
         if (isViewMode) openTodoFromMarker(id);
         else openTodoFromMarkerEditMode(id);
         return;
@@ -6353,7 +6271,7 @@ function bindNoteEditorDomEvents() {
 
       const mathMarker = e.target.closest('.note-math, .note-math-block');
       if (mathMarker) {
-        const isView = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+        const isView = isNoteEditorViewMode();
         if (!isView) {
           e.stopPropagation();
           e.preventDefault();
@@ -6362,7 +6280,7 @@ function bindNoteEditorDomEvents() {
         }
       }
 
-      const isViewMode = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+      const isViewMode = isNoteEditorViewMode();
       if (isViewMode) {
         if (e.target.closest('a, .note-todo, button')) return;
         enterOverlayEditMode();
@@ -6414,7 +6332,7 @@ function bindNoteEditorDomEvents() {
 
       const mathMarker = e.target.closest('.note-math, .note-math-block');
       if (mathMarker) {
-        const isView = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+        const isView = isNoteEditorViewMode();
         if (!isView) {
           e.stopPropagation();
           e.preventDefault();
@@ -6445,7 +6363,7 @@ function bindNoteEditorDomEvents() {
         }
       }
 
-      const isViewMode = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+      const isViewMode = isNoteEditorViewMode();
       if (isViewMode) {
         if (e.target.closest('a, .note-todo, .note-decision-wrapper, button, .fmt-btn')) return;
         enterOverlayEditMode();
@@ -9419,13 +9337,11 @@ const ConflictResolverController = {
   },
 
   showBanner() {
-    const banner = document.getElementById('overlay-conflict-banner');
-    if (banner) banner.style.display = 'flex';
+    setNoteEditorUI('isConflictBannerVisible', true);
   },
 
   hideBanner() {
-    const banner = document.getElementById('overlay-conflict-banner');
-    if (banner) banner.style.display = 'none';
+    setNoteEditorUI('isConflictBannerVisible', false);
   },
 
   dismissBanner() {

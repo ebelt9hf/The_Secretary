@@ -3,7 +3,7 @@ import { useI18n } from '../../bridge/useI18n';
 import { CloseIcon } from '../ui/Icons';
 import { useNoteImageStrip } from '../../store/noteEditorHostStore';
 import { useNoteEditorOverlaysState } from '../../store/noteEditorOverlaysStore';
-import { initCollapsedClass, initHiddenDisplay } from './noteEditorCallbacks';
+import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
 import {
   NoteAssociatedBlocksContent,
   NoteMainBlockContent,
@@ -18,28 +18,39 @@ export function NoteEditorMetadata(): React.ReactElement {
   const { t } = useI18n();
   const imageStrip = useNoteImageStrip();
   const { plannerBlocks } = useNoteEditorOverlaysState();
+  const isMetaCollapsed = noteEditorRepository.useValue('isMetaCollapsed');
+  const isMetaNoAnim = noteEditorRepository.useValue('isMetaNoAnim');
+  const wrapClassName = ['edit-meta-wrap', isMetaCollapsed ? 'collapsed' : '', isMetaNoAnim ? 'no-anim' : '']
+    .filter(Boolean)
+    .join(' ');
+  // Associated blocks show while the planner loads and when the note has some.
+  const showPlannerBlocks =
+    !!plannerBlocks && (!plannerBlocks.ready || plannerBlocks.associatedBlocks.length > 0);
+  const showImages = imageStrip.synced && imageStrip.items.length > 0;
 
   return (
-    <div ref={initCollapsedClass} className="edit-meta-wrap" id="edit-meta-wrap">
+    <div className={wrapClassName} id="edit-meta-wrap">
       <div className="edit-fields" id="edit-fields-collapsible">
         <div className="field-row">
           <span className="field-label" id="label-edit-title">
             {t('editor.titleLabel', 'Title')}
           </span>
+          {/* Uncontrolled: js/app-init.js and js/app-board.js still write its value (wave 2). */}
           <input
             className="field-input"
             id="edit-title"
             name="edit-title"
             type="text"
+            onChange={(e) => noteEditorRepository.set('title', e.currentTarget.value)}
             placeholder={t('omnibar.placeholderNote', 'Note title...')}
             title={t('editor.clickAndTypeTitle', 'Click and type the note title')}
           />
         </div>
 
+        {/* Always hidden since titles no longer rename the file; kept for its id. */}
         <div
-          ref={initHiddenDisplay}
           id="title-rename-hint"
-          style={{ paddingLeft: 'calc(75px + .8rem)', marginTop: '-2px', marginBottom: '2px' }}
+          style={{ display: 'none', paddingLeft: 'calc(75px + .8rem)', marginTop: '-2px', marginBottom: '2px' }}
         >
           <span
             style={{
@@ -66,6 +77,7 @@ export function NoteEditorMetadata(): React.ReactElement {
               id="edit-date"
               name="edit-date"
               type="date"
+              onChange={(e) => noteEditorRepository.set('date', e.currentTarget.value)}
               style={{ maxWidth: '160px' }}
               title={t('editor.clickAndChooseDate', 'Click to choose the note date')}
             />
@@ -114,18 +126,10 @@ export function NoteEditorMetadata(): React.ReactElement {
         </div>
 
         <div
-          ref={initHiddenDisplay}
           className="field-row"
           id="overlay-planner-blocks-row"
           style={{
-            ...(plannerBlocks
-              ? {
-                  display:
-                    !plannerBlocks.ready || plannerBlocks.associatedBlocks.length > 0
-                      ? 'flex'
-                      : 'none',
-                }
-              : {}),
+            display: showPlannerBlocks ? 'flex' : 'none',
             alignItems: 'flex-start',
             marginTop: '0.6rem',
           }}
@@ -143,13 +147,10 @@ export function NoteEditorMetadata(): React.ReactElement {
         </div>
 
         <div
-          ref={initHiddenDisplay}
           className="field-row"
           id="overlay-images-row"
           style={{
-            ...(imageStrip.synced
-              ? { display: imageStrip.items.length > 0 ? 'flex' : 'none' }
-              : {}),
+            display: showImages ? 'flex' : 'none',
             alignItems: 'flex-start',
             marginTop: '0.6rem',
             paddingTop: '0.6rem',

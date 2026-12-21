@@ -970,7 +970,7 @@ window.convertToSyncCall = async function(collaboratorName) {
   }
 
   // 4. Update view metadata elements just in case we are in view mode
-  const isViewMode = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+  const isViewMode = (typeof isNoteEditorViewMode === 'function' && isNoteEditorViewMode());
   if (isViewMode) {
     setOverlayViewMode(true);
   }
@@ -1579,7 +1579,7 @@ function insertLinkedNoteWikiLink(note) {
   const ta = document.getElementById('edit-textarea');
   if (!ta) return;
   
-  const isViewMode = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+  const isViewMode = (typeof isNoteEditorViewMode === 'function' && isNoteEditorViewMode());
   if (isViewMode) {
     enterOverlayEditMode();
   }

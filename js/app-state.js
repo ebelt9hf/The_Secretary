@@ -141,6 +141,24 @@ if (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted !==
       isReloadBannerVisible: false,
       isConflictBannerVisible: false,
       isValidateVisible: false,
+      // Agent D's own keys (note editor header, toolbar and overlay host).
+      isViewMode: false,                // view mode: read-only body, toolbar hidden
+      isMetaNoAnim: false,              // true while the metadata collapse must not animate
+      isBusy: false,                    // panel class overlay-busy while the note closes
+      isPanelFaded: false,              // panel faded while a dedicated note window deletes its note
+      isBackVisible: false,
+      isDeleteVisible: false,
+      isNewWindowVisible: false,
+      isCloseVisible: true,
+      isNoteReviewed: false,
+      metaTitlePreview: '',
+      saveIndicator: { state: '', label: '', interval: '', tooltip: '' },
+      overlayZIndex: '',                // '' | '1000' | '3500'
+      zoomLabel: '100%',
+      formatStates: {},                 // { bold, italic, …, ul, ol, checklist, hasActiveStyle }
+      isSummaryFocused: false,          // restricts some toolbar buttons
+      formatPopover: null,              // null | { top, left } while 'Aa' is open
+      insertPopover: null,              // null | { top, left } while 'Insert' is open
     }, { withGlobals: false }),
     newNoteDraft: createRepository({
       title: '',
