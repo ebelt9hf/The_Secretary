@@ -3065,27 +3065,31 @@ window.handleTodoScheduling = async function (todoId, todoTitle, scheduleOption)
 }
 
 async function createNewTodo() {
-  const scheduleOption = document.getElementById('nt-schedule')?.value || 'none';
-  const titleInput = document.getElementById('nt-title');
-  const textInput = document.getElementById('nt-text');
-  const text = textInput ? textInput.value.trim() : '';
-  const priority = document.getElementById('nt-priority')?.value || 'Medium';
+  const draft = SecretaryUI.newTodoDraft;
+  // The dialog shows these defaults while the draft has no value (see WorkspaceModals).
+  const scheduleOption = draft.get('schedule') || 'next-slot';
+  const priority = draft.get('priority') || 'Q2';
+  const text = String(draft.get('text') || '').trim();
   const ownerIdFromPicker = (typeof readCollaboratorPicker === 'function')
     ? readCollaboratorPicker('nt-owner-picker')
-    : 'me';
-  const ownerId = String(ownerIdFromPicker || '').trim() || 'me';
+    : '';
+  const ownerId = String(ownerIdFromPicker || draft.get('owner') || '').trim() || 'me';
   const owner = (typeof getColleagueLabelById === 'function')
     ? getColleagueLabelById(ownerId, ownerId)
     : ownerId;
   const askedByIdFromPicker = (typeof readCollaboratorPicker === 'function')
     ? readCollaboratorPicker('nt-asked-by-picker')
     : '';
-  const askedById = String(askedByIdFromPicker || '').trim();
-  const dueDate = document.getElementById('nt-due-date')?.value || '';
-  const context = document.getElementById('nt-context')?.value?.trim() || '';
-  const titleFromInput = titleInput ? titleInput.value.trim() : '';
+  const askedById = String(askedByIdFromPicker || draft.get('askedBy') || '').trim();
+  const dueDate = draft.get('dueDate') || '';
+  const context = String(draft.get('context') || '').trim();
+  const titleFromInput = String(draft.get('title') || '').trim();
   const titleForCreation = titleFromInput || text;
-  if (!titleForCreation) { toast(t('common.taskTextRequired'), true); if (textInput) textInput.focus(); return; }
+  if (!titleForCreation) {
+    toast(t('common.taskTextRequired'), true);
+    document.getElementById('nt-text')?.focus();
+    return;
+  }
 
   // Creating new todo
   const date = formatLocalDateValue(new Date());
@@ -3109,7 +3113,7 @@ async function createNewTodo() {
     await saveTodosManifest();
     if (typeof refreshTodoViews === 'function') refreshTodoViews();
     closeModal('modal-new-todo');
-    ['nt-title', 'nt-text', 'nt-context', 'nt-due-date'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    ['title', 'text', 'context', 'dueDate', 'owner', 'askedBy'].forEach(key => draft.set(key, ''));
     toast(t('common.todoAddedToPriority', { priority }));
     await handleTodoScheduling(todoId, todo.title, scheduleOption);
 

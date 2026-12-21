@@ -3339,29 +3339,24 @@ function openEditDecisionModal(dec, options = {}) {
     }
   }
 
-  const modal = document.getElementById('modal-edit-decision');
-  if (!modal) return;
-
-  const titleEl = document.getElementById('ed-dialog-title');
-  if (titleEl) {
-    titleEl.textContent = dec.isNew
-      ? (t('team.addDecisionModalTitle') || 'Ajouter une décision')
-      : (t('team.editDecisionModalTitle') || 'Modifier la décision');
-  }
-
-  const idInput = document.getElementById('ed-decision-id');
-  const textInput = document.getElementById('ed-text');
-  const statusSelect = document.getElementById('ed-status');
-  const authoritySelect = document.getElementById('ed-authority');
-  const impactSelect = document.getElementById('ed-impact');
-  const rationaleArea = document.getElementById('ed-rationale');
-
-  if (idInput) idInput.value = dec.id || dec.text || '';
-  if (textInput) textInput.value = dec.text || '';
-  if (statusSelect) statusSelect.value = dec.status || 'proposed';
-  if (authoritySelect) authoritySelect.value = dec.authority || 'team';
-  if (impactSelect) impactSelect.value = dec.impact || 'high';
-  if (rationaleArea) rationaleArea.value = dec.rationale || dec.context || '';
+  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryCollabDialogsBridge : null;
+  if (!dialogsBridge) return;
+  dialogsBridge.openDecisionEditModal({
+    isNew: Boolean(dec.isNew),
+    decisionId: dec.id || dec.text || '',
+    text: dec.text || '',
+    status: dec.status || 'proposed',
+    authority: dec.authority || 'team',
+    impact: dec.impact || 'high',
+    rationale: dec.rationale || dec.context || '',
+    // From the note editor overlay, the dialog goes above it (see WorkspaceModals).
+    isAboveNoteEditor: editingDecisionMode === 'note',
+    assocNotes: _decisionModalNoteLinks(),
+    searchNotes: _searchDecisionModalNotes,
+    onAddNote: _addDecisionModalNote,
+    onRemoveNote: _removeDecisionModalNote,
+    onOpenNote: _openDecisionModalNote,
+  });
 
   // Major Topic: multi-tag autocomplete reusing the note editor's tag editor (filtering dropdown).
   const majorTags = (Array.isArray(dec.major_topic_tags) && dec.major_topic_tags.length)
@@ -3371,144 +3366,61 @@ function openEditDecisionModal(dec, options = {}) {
     populateTagEditor('ed-major-topic', majorTags, 'major');
   }
 
-  // Setup Note Linking Search
-  setupDecisionNotePicker();
-
-  // Associated notes (bloc-modal style)
-  renderDecisionModalAssocNotes();
-
-  // When opened from the note editor overlay (z-index 1000), lift the modal above it. Kept below the
-  // tag-suggest dropdown (10050) and confirm dialog (99999) so those still render on top.
-  modal.style.zIndex = editingDecisionMode === 'note' ? '5000' : '';
-
-  if (typeof openModal === 'function') {
-    openModal('modal-edit-decision');
-  } else {
-    modal.classList.add('active');
-  }
+  if (typeof openModal === 'function') openModal('modal-edit-decision');
 }
 window.openEditDecisionModal = openEditDecisionModal;
 
-function setupDecisionNotePicker() {
-  const searchInput = document.getElementById('ed-linked-notes-search');
-  const dropdown = document.getElementById('ed-linked-notes-list');
-  if (!searchInput || !dropdown) return;
-
-  searchInput.value = '';
-  dropdown.style.display = 'none';
-  dropdown.innerHTML = '';
-
-  const updateDropdown = () => {
-    const query = searchInput.value.trim().toLowerCase();
-    const existingPaths = new Set(editingDecisionAssocNotes.map(n => n.notePath));
-    const allNotes = Array.isArray(manifest) ? manifest : [];
-    const filtered = allNotes.filter(m => {
-      if (!m || !m.path || existingPaths.has(m.path)) return false;
-      if (!query) return true;
-      const titleMatch = (m.title || '').toLowerCase().includes(query);
-      const pathMatch = (m.path || '').toLowerCase().includes(query);
-      const dateMatch = (m.date || '').toLowerCase().includes(query);
-      return titleMatch || pathMatch || dateMatch;
-    }).slice(0, 15);
-
-    if (!filtered.length) {
-      dropdown.innerHTML = `<div style="padding:8px 12px; font-size:0.8rem; color:var(--text-muted); text-align:center;">${escH(t('team.noNotesFound') || 'Aucune note trouvée')}</div>`;
-      dropdown.style.display = 'block';
-      return;
-    }
-
-    dropdown.innerHTML = '';
-    filtered.forEach(m => {
-      const item = document.createElement('div');
-      item.className = 'planner-dropdown-item';
-      item.style.cssText = 'padding:6px 10px; cursor:pointer; font-size:0.82rem; display:flex; align-items:center; justify-content:space-between; gap:6px; border-bottom:1px solid var(--card-border); transition:background 0.15s;';
-      item.innerHTML = `
-        <span style="display:flex; align-items:center; gap:6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500; color:var(--text);">
-          <span>📄</span>
-          <span>${escH(m.title || m.path.split('/').pop().replace('.html', ''))}</span>
-        </span>
-        <span style="font-size:0.72rem; color:var(--text-muted); flex-shrink:0;">${escH(m.date || '')}</span>
-      `;
-      item.addEventListener('mouseenter', () => item.style.background = 'var(--card-bg-hover)');
-      item.addEventListener('mouseleave', () => item.style.background = 'transparent');
-      item.addEventListener('click', (e) => {
-        e.stopPropagation();
-        editingDecisionAssocNotes.push({
-          notePath: m.path,
-          noteTitle: m.title || m.path.split('/').pop().replace('.html', ''),
-          date: m.date || '',
-          isNewLink: true
-        });
-        // If it was in removed list, un-remove it
-        editingDecisionRemovedNotes = editingDecisionRemovedNotes.filter(r => r.notePath !== m.path);
-        searchInput.value = '';
-        dropdown.style.display = 'none';
-        renderDecisionModalAssocNotes();
-      });
-      dropdown.appendChild(item);
-    });
-    dropdown.style.display = 'block';
-  };
-
-  searchInput.onfocus = () => updateDropdown();
-  searchInput.oninput = () => updateDropdown();
-
-  // Close dropdown on click outside
-  const onDocClick = (e) => {
-    const wrap = document.getElementById('ed-linked-notes-search-wrap');
-    if (wrap && !wrap.contains(e.target)) {
-      dropdown.style.display = 'none';
-    }
-  };
-  if (window._decisionNotePickerDocClick) {
-    document.removeEventListener('click', window._decisionNotePickerDocClick);
-  }
-  window._decisionNotePickerDocClick = onDocClick;
-  document.addEventListener('click', onDocClick);
+function _decisionNoteTitle(note) {
+  return note.title || note.path.split('/').pop().replace('.html', '');
 }
 
-function renderDecisionModalAssocNotes() {
-  const field = document.getElementById('ed-assoc-notes-field');
-  const container = document.getElementById('ed-assoc-notes-container');
-  if (!field || !container) return;
+function _decisionModalNoteLinks() {
+  return editingDecisionAssocNotes.map(n => ({
+    notePath: n.notePath || '',
+    noteTitle: n.noteTitle || '',
+    date: n.date || '',
+  }));
+}
 
-  container.innerHTML = '';
-  if (!editingDecisionAssocNotes.length) {
-    const empty = document.createElement('div');
-    empty.style.cssText = 'font-size:0.78rem; color:var(--text-muted); font-style:italic; padding:4px 0;';
-    empty.textContent = t('team.noNotesAssociated') || 'Aucune note associée. Utilisez la recherche ci-dessus pour associer des notes.';
-    container.appendChild(empty);
-    return;
+function _syncDecisionModalNotes() {
+  window.__secretaryCollabDialogsBridge?.updateDecisionEditModal({ assocNotes: _decisionModalNoteLinks() });
+}
+
+/** Notes that the decision dialog's search box offers: not linked yet, matching the query. */
+function _searchDecisionModalNotes(rawQuery) {
+  const query = String(rawQuery || '').trim().toLowerCase();
+  const existingPaths = new Set(editingDecisionAssocNotes.map(n => n.notePath));
+  const allNotes = Array.isArray(manifest) ? manifest : [];
+  return allNotes.filter(m => {
+    if (!m || !m.path || existingPaths.has(m.path)) return false;
+    if (!query) return true;
+    const titleMatch = (m.title || '').toLowerCase().includes(query);
+    const pathMatch = (m.path || '').toLowerCase().includes(query);
+    const dateMatch = (m.date || '').toLowerCase().includes(query);
+    return titleMatch || pathMatch || dateMatch;
+  }).slice(0, 15).map(m => ({ notePath: m.path, noteTitle: _decisionNoteTitle(m), date: m.date || '' }));
+}
+
+function _addDecisionModalNote(note) {
+  if (!note || !note.notePath) return;
+  editingDecisionAssocNotes.push({ ...note, isNewLink: true });
+  // If it was in removed list, un-remove it
+  editingDecisionRemovedNotes = editingDecisionRemovedNotes.filter(r => r.notePath !== note.notePath);
+  _syncDecisionModalNotes();
+}
+
+function _removeDecisionModalNote(idx) {
+  const removed = editingDecisionAssocNotes.splice(idx, 1)[0];
+  if (removed && !removed.isNewLink) {
+    editingDecisionRemovedNotes.push(removed);
   }
+  _syncDecisionModalNotes();
+}
 
-  editingDecisionAssocNotes.forEach((e, idx) => {
-    const box = document.createElement('div');
-    box.className = 'planner-bloc-box note-type assoc-note';
-    box.title = t('planner.openNote') || 'Open Note';
-    box.style.cssText = 'margin-bottom:2px;';
-    box.innerHTML = `
-      <span class="bloc-icon">🔗</span>
-      <span class="title-text">${escH(e.noteTitle || 'Untitled')}</span>
-      <span class="meta-text">${escH(e.date || '')}</span>
-      <button type="button" class="remove-btn" title="${t('planner.removeToChange') || 'Remove'}">✕</button>
-    `;
-    box.addEventListener('click', (ev) => {
-      if (ev.target.closest('.remove-btn')) return;
-      if (e.notePath) {
-        if (typeof openDecisionNoteOverlay === 'function') openDecisionNoteOverlay(e.notePath);
-        else if (typeof openNoteOverlay === 'function') openNoteOverlay(e.notePath);
-      }
-    });
-    box.querySelector('.remove-btn').addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      const removed = editingDecisionAssocNotes.splice(idx, 1)[0];
-      if (removed && !removed.isNewLink) {
-        editingDecisionRemovedNotes.push(removed);
-      }
-      renderDecisionModalAssocNotes();
-    });
-    container.appendChild(box);
-  });
+function _openDecisionModalNote(notePath) {
+  if (!notePath) return;
+  if (typeof openDecisionNoteOverlay === 'function') openDecisionNoteOverlay(notePath);
+  else if (typeof openNoteOverlay === 'function') openNoteOverlay(notePath);
 }
 
 async function saveDecisionFromModal() {
@@ -3518,23 +3430,19 @@ async function saveDecisionFromModal() {
     return;
   }
 
-  const textInput = document.getElementById('ed-text');
-  const statusSelect = document.getElementById('ed-status');
-  const authoritySelect = document.getElementById('ed-authority');
-  const impactSelect = document.getElementById('ed-impact');
-  const rationaleArea = document.getElementById('ed-rationale');
+  const form = window.__secretaryCollabDialogsBridge?.getDecisionEditModal() || {};
   const majorTags = (typeof readTagEditor === 'function') ? readTagEditor('ed-major-topic') : [];
 
-  const textVal = textInput ? textInput.value.trim() : '';
+  const textVal = String(form.text || '').trim();
   if (!textVal) {
     if (typeof toast === 'function') toast(t('team.decisionTitleRequired') || 'Veuillez saisir un intitulé de décision.');
     return;
   }
 
-  const statusVal = statusSelect ? statusSelect.value : 'active';
-  const authorityVal = authoritySelect ? authoritySelect.value : 'team';
-  const impactVal = impactSelect ? impactSelect.value : 'high';
-  const rationaleVal = rationaleArea ? rationaleArea.value.trim() : '';
+  const statusVal = form.status || 'active';
+  const authorityVal = form.authority || 'team';
+  const impactVal = form.impact || 'high';
+  const rationaleVal = String(form.rationale || '').trim();
 
   // ── Note-backed decision opened from note editor: write attributes back to the inline span and persist via the editor. ──
   if (editingDecisionMode === 'note' && editingDecisionElement) {
@@ -4709,15 +4617,9 @@ function openDeleteWorkstreamModal(topicName) {
     return;
   }
 
-  const msgEl = document.getElementById('delete-ws-confirm-msg');
-  if (msgEl) {
-    const rawMsg = (typeof t === 'function' ? t('workstream.deleteModalMessage', { name: topicName }) : '') || `Are you sure you want to delete the workstream "${topicName}"?`;
-    msgEl.textContent = rawMsg;
-  }
-
-  const confirmBtn = document.getElementById('btn-confirm-delete-ws');
-  if (confirmBtn) {
-    confirmBtn.onclick = async () => {
+  window.__secretaryCollabDialogsBridge?.openDeleteWorkstreamModal({
+    topicName,
+    onConfirm: async () => {
       if (typeof closeModal === 'function') closeModal('modal-delete-workstream');
       if (typeof WorkstreamMemoryEngine !== 'undefined') {
         await WorkstreamMemoryEngine.deleteTopicMemory(topicName);
@@ -4726,8 +4628,8 @@ function openDeleteWorkstreamModal(topicName) {
         if (typeof renderTeamPanel === 'function') renderTeamPanel();
         if (typeof renderNotesWorkstreamBar === 'function') renderNotesWorkstreamBar();
       }
-    };
-  }
+    },
+  });
 
   if (typeof openModal === 'function') {
     openModal('modal-delete-workstream');
@@ -6450,26 +6352,15 @@ async function createSyncNoteForCollaborator(name) {
   
   const content = `# ${strings.agendaPoints}\n${agendaMarkdown}${delegationMarkdown}\n# ${strings.meetingNotes}\n- \n`;
   
-  // Open modal and prefill
-  const modal = document.getElementById('modal-new-note');
-  if (!modal) return;
-  modal.classList.add('active');
-  
-  const titleEl = document.getElementById('nn-title');
-  if (titleEl) titleEl.value = `Sync Point @${name}`;
-  
-  const dateEl = document.getElementById('nn-date');
-  if (dateEl) dateEl.value = dateStr;
-  
-  const groupEl = document.getElementById('nn-group');
-  if (groupEl) groupEl.value = 'Sync';
-  
-  const topicEl = document.getElementById('nn-topic');
-  if (topicEl) topicEl.value = name;
-  
-  const contentEl = document.getElementById('nn-content');
-  if (contentEl) contentEl.value = content;
-  
+  // Prefill and open the new note dialog
+  const draft = SecretaryUI.newNoteDraft;
+  draft.set('title', `Sync Point @${name}`);
+  draft.set('date', dateStr);
+  draft.set('group', 'Sync');
+  draft.set('topic', name);
+  draft.set('content', content);
+  if (typeof openModal === 'function') openModal('modal-new-note');
+
   // Update preview
   showMdTab('write');
 }

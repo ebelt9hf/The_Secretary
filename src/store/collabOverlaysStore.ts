@@ -17,6 +17,57 @@ import type {
   WorkstreamSynthesisModalState,
 } from '../types/secretary';
 
+/** A note linked to the decision in the decision dialog (`#modal-edit-decision`). */
+export interface DecisionNoteLink {
+  notePath: string;
+  noteTitle: string;
+  date: string;
+}
+
+/** The decision dialog (`#modal-edit-decision`), written by js/app-collab.js. */
+export interface DecisionEditModalState {
+  /** Changes on each opening, so the note search starts empty. */
+  session: number;
+  isNew: boolean;
+  decisionId: string;
+  text: string;
+  status: string;
+  authority: string;
+  impact: string;
+  rationale: string;
+  /** Opened from the note editor, so the dialog must sit above it. */
+  isAboveNoteEditor: boolean;
+  assocNotes: DecisionNoteLink[];
+  /** Notes that can still be linked, for the search box. */
+  searchNotes: (query: string) => DecisionNoteLink[];
+  onAddNote: (note: DecisionNoteLink) => void;
+  onRemoveNote: (index: number) => void;
+  onOpenNote: (notePath: string) => void;
+}
+
+/** The fields of the decision dialog that the user edits. */
+export type DecisionEditFormField = 'text' | 'status' | 'authority' | 'impact' | 'rationale';
+
+/** The workstream deletion dialog (`#modal-delete-workstream`), written by js/app-collab.js. */
+export interface DeleteWorkstreamModalState {
+  topicName: string;
+  onConfirm: () => void;
+}
+
+/** What js/app-collab.js calls (`window.__secretaryCollabDialogsBridge`). */
+export interface CollabDialogsBridgeApi {
+  openDecisionEditModal: (next: Omit<DecisionEditModalState, 'session'>) => void;
+  updateDecisionEditModal: (next: Partial<Omit<DecisionEditModalState, 'session'>>) => void;
+  getDecisionEditModal: () => DecisionEditModalState | null;
+  openDeleteWorkstreamModal: (next: DeleteWorkstreamModalState) => void;
+}
+
+declare global {
+  interface Window {
+    __secretaryCollabDialogsBridge?: CollabDialogsBridgeApi;
+  }
+}
+
 export interface CollabOverlaysState {
   autocomplete: EditorAutocompleteState | null;
   progress: CollabProgressState | null;
@@ -33,6 +84,8 @@ export interface CollabOverlaysState {
   meetingPrepBriefingModal: MeetingPrepBriefingModalState | null;
   scheduleMeetingModal: ScheduleMeetingModalState | null;
   postMeetingSyncModal: PostMeetingSyncModalState | null;
+  decisionEditModal: DecisionEditModalState | null;
+  deleteWorkstreamModal: DeleteWorkstreamModalState | null;
 }
 
 const DEFAULT_STATE: CollabOverlaysState = {
@@ -51,6 +104,8 @@ const DEFAULT_STATE: CollabOverlaysState = {
   meetingPrepBriefingModal: null,
   scheduleMeetingModal: null,
   postMeetingSyncModal: null,
+  decisionEditModal: null,
+  deleteWorkstreamModal: null,
 };
 
 let state: CollabOverlaysState = { ...DEFAULT_STATE };
@@ -280,18 +335,50 @@ export function closePostMeetingSyncModalStore(): void {
   notify();
 }
 
+let decisionEditSession = 0;
+
+export function openDecisionEditModalStore(next: Omit<DecisionEditModalState, 'session'>): void {
+  decisionEditSession += 1;
+  state = { ...state, decisionEditModal: { ...next, session: decisionEditSession } };
+  notify();
+}
+
+export function updateDecisionEditModalStore(
+  next: Partial<Omit<DecisionEditModalState, 'session'>>,
+): void {
+  if (!state.decisionEditModal) return;
+  state = { ...state, decisionEditModal: { ...state.decisionEditModal, ...next } };
+  notify();
+}
+
+export function setDecisionEditFieldStore(field: DecisionEditFormField, value: string): void {
+  updateDecisionEditModalStore({ [field]: value });
+}
+
+export function getDecisionEditModalStore(): DecisionEditModalState | null {
+  return state.decisionEditModal;
+}
+
+export function openDeleteWorkstreamModalStore(next: DeleteWorkstreamModalState): void {
+  state = { ...state, deleteWorkstreamModal: next };
+  notify();
+}
+
 export function resetCollabOverlaysStore(): void {
   state = { ...DEFAULT_STATE };
   notify();
 }
 
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 export function useCollabOverlaysState(): CollabOverlaysState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => state,
-    () => state,
-  );
+  return useSyncExternalStore(subscribe, () => state, () => state);
+}
+
+/** One part of the state, so a component re-renders only when that part changes. */
+export function useCollabOverlaysSelector<T>(select: (current: CollabOverlaysState) => T): T {
+  return useSyncExternalStore(subscribe, () => select(state), () => select(state));
 }
