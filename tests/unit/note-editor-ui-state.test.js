@@ -50,6 +50,17 @@ describe('Note editor state published by js/app-overlay.js', () => {
     expect(ui('noteEditor', 'metaTitlePreview')).toBe('Weekly sync · 2026-12-21 · Corporate');
   });
 
+  it('changing only the date saves the note and updates the title preview', () => {
+    bindNoteEditorDomEvents();
+    globalThis.autoSaveNote = vi.fn().mockResolvedValue(true);
+    const date = document.getElementById('edit-date');
+    date.value = '2026-12-24';
+    date.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(ui('noteEditor', 'metaTitlePreview')).toBe('Weekly sync · 2026-12-24');
+    vi.advanceTimersByTime(2000);
+    expect(globalThis.autoSaveNote).toHaveBeenCalled();
+  });
+
   it('banners are booleans', () => {
     ConflictResolverController.showBanner();
     SecretaryUI.noteEditor.set('isReloadBannerVisible', true);

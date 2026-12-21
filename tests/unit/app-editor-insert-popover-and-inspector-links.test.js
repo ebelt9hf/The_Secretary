@@ -50,7 +50,7 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
     cleanup();
   });
 
-  it('shows the overlay again after js/app-dailyreview.js hid it through the DOM', async () => {
+  it('shows the overlay again after js/app-dailyreview.js hid it', async () => {
     globalThis.StorageAPI = {
       getNoteFromCache: () => null,
       readNoteContent: async () => '<!DOCTYPE html><html><body><main><p>Hi</p></main></body></html>',
@@ -61,7 +61,8 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
     const overlay = document.getElementById('note-edit-overlay');
     await open('notes/a.html');
     expect(overlay.style.display).toBe('flex');
-    overlay.style.display = 'none';
+    act(() => SecretaryUI.overlays.set('noteEdit', false));
+    expect(overlay.style.display).toBe('none');
     expect(isNoteEditOverlayOpen()).toBe(false);
     await open('notes/a.html');
     expect(overlay.style.display).toBe('flex');

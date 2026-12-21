@@ -82,6 +82,13 @@ const DailyReviewController = {
     }
   },
 
+  /** Shows or hides the note editor's overlay dialog, and renders it before returning. */
+  setNoteEditOverlayVisible(isVisible) {
+    if (typeof SecretaryUI === 'undefined' || !SecretaryUI.overlays) return;
+    SecretaryUI.overlays.set('noteEdit', !!isVisible);
+    if (typeof window !== 'undefined') window.__secretaryNoteEditorBridge?.flush?.();
+  },
+
   setAISummaryTitle(title) {
     this.aiSummaryTitle = typeof title === 'string' ? title : '';
     this.setView({ aiSummaryTitle: this.aiSummaryTitle });
@@ -178,8 +185,7 @@ const DailyReviewController = {
     this.setReviewDate(reviewDateValue || defaultReviewDate, { rerender: false });
     
     // Hide main edit overlay if open
-    const editOverlay = document.getElementById('note-edit-overlay');
-    if (editOverlay) editOverlay.style.display = 'none';
+    this.setNoteEditOverlayVisible(false);
 
     this.initOpenNotesListener();
     this.setOverlayOpen(true);
@@ -781,10 +787,7 @@ const DailyReviewController = {
     }
 
     // Hide the standalone overlay popover dialog wrapper so it doesn't cover Step 5 as a white screen
-    const overlay = document.getElementById('note-edit-overlay');
-    if (overlay) {
-      overlay.style.display = 'none';
-    }
+    this.setNoteEditOverlayVisible(false);
   },
 
   async openStandaloneNoteReader(notePath) {
@@ -792,8 +795,7 @@ const DailyReviewController = {
     this.restoreStep3NoteEditor();
     await openNoteOverlay(notePath, null, null, false, null, { viewMode: true, sameWindow: true });
     if (typeof setOverlayViewMode === 'function') setOverlayViewMode(true);
-    const overlay = document.getElementById('note-edit-overlay');
-    if (overlay) overlay.style.display = 'flex';
+    this.setNoteEditOverlayVisible(true);
   },
 
   async insertNoteIntoSummary(notePath) {
@@ -2359,8 +2361,7 @@ const DailyReviewController = {
       this.updateNoteEditorLockState(path);
       
       // Intercept overlay and force it to stay hidden as overlay dialog
-      const overlay = document.getElementById('note-edit-overlay');
-      if (overlay) overlay.style.display = 'none';
+      this.setNoteEditOverlayVisible(false);
     }
 
     // If this note already has a ready proposal, show integrated proposal review

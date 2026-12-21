@@ -23,6 +23,7 @@ describe('Daily Review Workstream Agent Integration', () => {
   let mockEngine;
   let unmountDailyReview;
   let act;
+  let endTimers;
   const timers = [];
 
   beforeEach(() => {
@@ -57,8 +58,19 @@ describe('Daily Review Workstream Agent Integration', () => {
     global.WorkstreamMemoryEngine = mockEngine;
     window.WorkstreamMemoryEngine = mockEngine;
 
+    let hasEnded = false;
+    endTimers = () => {
+      hasEnded = true;
+      timers.splice(0).forEach((timer) => clearTimeout(timer)); // also clears intervals
+    };
+    const track = (schedule) => (...args) => {
+      if (hasEnded) return 0;
+      const timer = schedule(...args);
+      timers.push(timer);
+      return timer;
+    };
     const code = fs.readFileSync(path.resolve(__dirname, '../../js/app-dailyreview.js'), 'utf8');
-    const fn = new Function('window', 'document', 'StorageAPI', 'StashService', 'LLMService', 'WorkstreamMemoryEngine', 'setTimeout', code + '\nreturn DailyReviewController;');
+    const fn = new Function('window', 'document', 'StorageAPI', 'StashService', 'LLMService', 'WorkstreamMemoryEngine', 'setTimeout', 'setInterval', code + '\nreturn DailyReviewController;');
     DailyReviewController = fn(
       global,
       document,
@@ -66,17 +78,14 @@ describe('Daily Review Workstream Agent Integration', () => {
       { list: async () => [] },
       { isEnabled: () => true, chat: async () => ({ parsed: {} }), extractJsonPayloadFromText: () => ({ parsed: {} }) },
       mockEngine,
-      (...args) => {
-        const timer = setTimeout(...args);
-        timers.push(timer);
-        return timer;
-      }
+      track(setTimeout),
+      track(setInterval)
     );
   });
 
   afterEach(() => {
-    // Otherwise a delayed AI compilation runs after the test, without the test's globals.
-    timers.splice(0).forEach((timer) => clearTimeout(timer));
+    // Otherwise a delayed check runs after the test, without the test's globals.
+    endTimers();
     unmountDailyReview?.();
     unmountDailyReview = null;
     document.getElementById('prefs-ai-suggest-workstreams')?.remove();

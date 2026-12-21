@@ -35,6 +35,7 @@ describe('Note Generation Progress Localization & Editor Reload Banner Isolation
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    SecretaryUI.noteEditor.set('isReloadBannerVisible', false);
     StorageAPI.clearNoteCache();
     StorageAPI.setStorageEngine('filesystem');
     globalThis.rootHandle = { kind: 'directory', name: 'vault' };
@@ -126,7 +127,6 @@ describe('Note Generation Progress Localization & Editor Reload Banner Isolation
     };
 
     globalThis.window.document = globalThis.document;
-    globalThis._mockBannerClasses = bannerClasses;
   });
 
   afterEach(() => {
@@ -189,7 +189,7 @@ describe('Note Generation Progress Localization & Editor Reload Banner Isolation
 
     await refreshOpenNoteIfChanged('focus');
 
-    expect(_mockBannerClasses.has('visible')).toBe(false);
+    expect(SecretaryUI.noteEditor.get('isReloadBannerVisible')).toBe(false);
   });
 
   /**
@@ -216,7 +216,7 @@ describe('Note Generation Progress Localization & Editor Reload Banner Isolation
 
     await refreshOpenNoteIfChanged('focus');
 
-    expect(_mockBannerClasses.has('visible')).toBe(false);
+    expect(SecretaryUI.noteEditor.get('isReloadBannerVisible')).toBe(false);
   });
 
   /**
@@ -245,7 +245,7 @@ describe('Note Generation Progress Localization & Editor Reload Banner Isolation
 
     await refreshOpenNoteIfChanged('focus');
 
-    expect(_mockBannerClasses.has('visible')).toBe(false);
+    expect(SecretaryUI.noteEditor.get('isReloadBannerVisible')).toBe(false);
     expect(currentNote.group_tags).toContain('Clients');
     expect(currentNote.originalHTML).toBe(tagUpdatedHTML);
   });
@@ -274,7 +274,7 @@ describe('Note Generation Progress Localization & Editor Reload Banner Isolation
 
     await refreshOpenNoteIfChanged('focus');
 
-    expect(_mockBannerClasses.has('visible')).toBe(true);
+    expect(SecretaryUI.noteEditor.get('isReloadBannerVisible')).toBe(true);
   });
 
   /**
@@ -307,7 +307,7 @@ describe('Note Generation Progress Localization & Editor Reload Banner Isolation
       }
     });
 
-    expect(_mockBannerClasses.has('visible')).toBe(false);
+    expect(SecretaryUI.noteEditor.get('isReloadBannerVisible')).toBe(false);
   });
 
   /**
@@ -532,8 +532,6 @@ describe('Note Generation Progress Localization & Editor Reload Banner Isolation
     globalThis._lastNoteOpenedAt = 0;
 
     const invalidateSpy = vi.spyOn(StorageAPI, 'invalidateNoteCache');
-    const banner = document.getElementById('overlay-reload-banner');
-    banner.classList.remove('active');
 
     await handleSyncMessage({
       data: {
@@ -548,7 +546,7 @@ describe('Note Generation Progress Localization & Editor Reload Banner Isolation
 
     expect(invalidateSpy).not.toHaveBeenCalled();
     expect(StorageAPI.getNoteFromCache(notePath)).toBe('<html><body>cached</body></html>');
-    expect(banner.classList.contains('active')).toBe(false);
+    expect(SecretaryUI.noteEditor.get('isReloadBannerVisible')).toBe(false);
 
     globalThis._lastNoteOpenedAt = Date.now();
     await handleSyncMessage({
@@ -562,6 +560,6 @@ describe('Note Generation Progress Localization & Editor Reload Banner Isolation
     });
 
     expect(invalidateSpy).not.toHaveBeenCalled();
-    expect(banner.classList.contains('active')).toBe(false);
+    expect(SecretaryUI.noteEditor.get('isReloadBannerVisible')).toBe(false);
   });
 });

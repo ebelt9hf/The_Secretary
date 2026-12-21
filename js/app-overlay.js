@@ -33,16 +33,7 @@ function _hideNoteEditOverlay() {
 function isNoteEditorViewMode() {
   return !!getNoteEditorUI('isViewMode');
 }
-/**
- * js/app-dailyreview.js still hides the overlay through the DOM. Takes that over into the state;
- * otherwise the next opened note would change nothing and stay hidden. Remove with those writes.
- */
-function _adoptLegacyOverlayHide() {
-  if (typeof window === 'undefined' || !window.__secretaryNoteEditorBridge) return;
-  if (document.getElementById('note-edit-overlay')?.style.display === 'none') _hideNoteEditOverlay();
-}
 function isNoteEditOverlayOpen() {
-  _adoptLegacyOverlayHide();
   const repo = _uiRepo('overlays');
   return !!(repo && repo.get('noteEdit'));
 }
@@ -1528,7 +1519,6 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
   const leftPane = document.getElementById('edit-pane-left');
   if (leftPane) leftPane.style.display = 'flex';
 
-  _adoptLegacyOverlayHide();
   const plannerModal = document.getElementById('planner-dynamic-modal');
   const todoOverlay = document.getElementById('todo-edit-overlay');
   if ((plannerModal && plannerModal.classList.contains('active')) || (todoOverlay && todoOverlay.style.display !== 'none')) {
@@ -6190,6 +6180,15 @@ function bindNoteEditorDomEvents() {
         const val = document.getElementById('edit-title')?.value?.trim();
         document.title = (val || (typeof t === 'function' ? t('common.untitled') : 'Untitled')) + ' — ' + (typeof t === 'function' ? t('app.name') : 'Secretary');
       }
+    });
+  }
+
+  const dateInput = document.getElementById('edit-date');
+  if (dateInput && dateInput.dataset.noteEditorBound !== '1') {
+    dateInput.dataset.noteEditorBound = '1';
+    dateInput.addEventListener('input', () => {
+      scheduleAutoSave();
+      _updateMetaTitlePreview();
     });
   }
 
