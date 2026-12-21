@@ -128,6 +128,15 @@ describe('Daily Review view state (app-dailyreview.js to DailyReviewOverlay)', (
       expect(global.StashService.delete).toHaveBeenCalledWith('s1');
     });
 
+    it('opens the dialog with its Owner and Requested by pickers filled', () => {
+      globalThis.populateCollaboratorPicker = vi.fn();
+      controller.routeStashToTodo('s1', 'Call Ann');
+      expect(globalThis.populateCollaboratorPicker.mock.calls.map(([id, selected]) => [id, selected])).toEqual([
+        ['nt-owner-picker', 'me'], ['nt-asked-by-picker', ''],
+      ]);
+      delete globalThis.populateCollaboratorPicker;
+    });
+
     it('is deleted while the dialog is still closing', async () => {
       await window.createNewTodo();
       expect(global.StashService.delete).toHaveBeenCalledWith('s1');

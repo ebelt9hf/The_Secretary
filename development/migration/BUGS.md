@@ -20,7 +20,6 @@ Shared list for everyone working on the React migration.
 - `js/app-dailyreview.js`: progress details of the daily summary ("Analyzing and updating scratchpad...") exist only in German, English and French, some error toasts only in French, and the proposal metrics ("words", "min read") only in English. Needs new translation keys. (read)
 
 ## Found by agent E
-- New todo dialog (`modal-new-todo`): nothing calls `populateCollaboratorPicker` for `nt-owner-picker` and `nt-asked-by-picker`, so Owner and Requested by are empty boxes. (read)
 - `js/app-chat.js` (~2098): accepting a todo suggestion writes the `nt-*` fields, but `openNewTodoDialog` opens the todo editor (`todo-edit-*`), so the suggested title, context and due date do not show there. (read)
 
 ## Found by agent C

@@ -1691,6 +1691,10 @@ const DailyReviewController = {
       SecretaryUI.newTodoDraft.set('title', '');
     }
 
+    if (typeof populateCollaboratorPicker === 'function') {
+      populateCollaboratorPicker('nt-owner-picker', 'me', { allowEmpty: false });
+      populateCollaboratorPicker('nt-asked-by-picker', '', { allowEmpty: true });
+    }
     openModal('modal-new-todo');
   },
 
