@@ -32,3 +32,6 @@ Shared list for everyone working on the React migration.
 
 ## Calendar scripts
 - PowerShell 7.0 to 7.4 has no `-DateKind`, so date strings in unknown fields of `planner-proposals.json` may be rewritten in ISO form. (read)
+
+## Found by agent B
+- `refreshTodoViews()` (`js/app-utils.js`) reopens the open task, so a refresh from elsewhere (chat, planner, another view) discards unsaved edits of the title, description, due date and other fields. The half-typed subtask and update are kept. (read)
