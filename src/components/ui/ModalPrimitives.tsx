@@ -1,6 +1,6 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
-import { CloseIcon, EyeIcon } from './Icons';
+import { CloseIcon, EyeIcon, EyeOffIcon } from './Icons';
 
 export interface ModalCloseButtonProps {
   id?: string;
@@ -138,6 +138,8 @@ export interface PasswordFieldProps {
   inputStyle?: React.CSSProperties;
   value?: string;
   readOnly?: boolean;
+  /** Set it together with `onToggle` to control the visibility from React state. */
+  isVisible?: boolean;
   required?: boolean;
   minLength?: number;
   toggleButtonId?: string;
@@ -163,6 +165,7 @@ export function PasswordField({
   inputStyle,
   value,
   readOnly,
+  isVisible = false,
   required,
   minLength,
   toggleButtonId,
@@ -184,7 +187,7 @@ export function PasswordField({
         id={id}
         name={name || id}
         ref={inputRef}
-        type="password"
+        type={isVisible ? 'text' : 'password'}
         autoComplete={autoComplete}
         placeholder={placeholder}
         className={className}
@@ -214,7 +217,7 @@ export function PasswordField({
         data-i18n-title={toggleI18nTitle}
         aria-label={resolvedToggleTitle}
       >
-        <EyeIcon size={15} />
+        {isVisible ? <EyeOffIcon /> : <EyeIcon size={15} />}
       </button>
     </div>
   );

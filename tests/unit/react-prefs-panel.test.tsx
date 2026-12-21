@@ -146,6 +146,29 @@ describe('React PrefsPanel', () => {
     expect(window.savePrefs).toHaveBeenCalledTimes(1);
   });
 
+  it('shows and hides the vault passphrase with the eye button', () => {
+    render(<PrefsPanel />);
+    const input = document.getElementById('prefs-sync-pass-input') as HTMLInputElement;
+    const button = document.getElementById('btn-prefs-sync-pass-visibility')!;
+    expect(input.type).toBe('password');
+    fireEvent.click(button);
+    expect(input.type).toBe('text');
+    fireEvent.click(button);
+    expect(input.type).toBe('password');
+  });
+
+  it('disables the reconcile button and shows its progress while it runs', () => {
+    render(<PrefsPanel />);
+    const button = document.getElementById('btn-prefs-reconcile-backup') as HTMLButtonElement;
+    const label = button.textContent;
+    act(() => window.SecretaryUI.cloudSync.set('reconcileProgress', 'Note 3 of 9'));
+    expect(button.disabled).toBe(true);
+    expect(button.textContent).toBe('Note 3 of 9');
+    act(() => window.SecretaryUI.cloudSync.set('reconcileProgress', ''));
+    expect(button.disabled).toBe(false);
+    expect(button.textContent).toBe(label);
+  });
+
   it('provides distinct localized hover tooltips on interactive controls', () => {
     render(<PrefsPanel />);
 

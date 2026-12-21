@@ -512,7 +512,6 @@ describe('Landing Screen Onboarding & Language Flow', () => {
     it('opens cloud sync modal with custom firebase section when openCustomFirebaseSetupFromLanding is called', () => {
       document.body.innerHTML += `
         <div class="modal-overlay" id="modal-cloud-sync-setup" style="display:none;">
-          <div id="sync-custom-firebase-body" style="display:none;"></div>
           <textarea id="sync-custom-firebase-json"></textarea>
           <input id="sync-setup-passphrase" />
         </div>
@@ -527,14 +526,11 @@ describe('Landing Screen Onboarding & Language Flow', () => {
       openCustomFirebaseSetupFromLanding();
       expect(openedModalId).toBe('modal-cloud-sync-setup');
       expect(SecretaryUI.cloudSync.get('isCustomConfigOpen')).toBe(true);
-      const body = document.getElementById('sync-custom-firebase-body');
-      expect(body.style.display).toBe('block');
     });
 
     it('opens cloud sync modal with managed vault section when openManagedFirebaseSetupFromLanding is called', () => {
       document.body.innerHTML += `
         <div class="modal-overlay" id="modal-cloud-sync-setup" style="display:none;">
-          <div id="sync-custom-firebase-body" style="display:block;"></div>
           <input id="sync-setup-passphrase" />
         </div>
       `;
@@ -548,8 +544,6 @@ describe('Landing Screen Onboarding & Language Flow', () => {
       openManagedFirebaseSetupFromLanding();
       expect(openedModalId).toBe('modal-cloud-sync-setup');
       expect(SecretaryUI.cloudSync.get('isCustomConfigOpen')).toBe(false);
-      const body = document.getElementById('sync-custom-firebase-body');
-      expect(body.style.display).toBe('none');
     });
 
     it('navigates back to welcome step when Escape is pressed on Step 2 and no modal is active', () => {

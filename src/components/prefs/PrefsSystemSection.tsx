@@ -13,8 +13,7 @@ import { buildCloudSyncVisual } from '../cloudSyncDisplay';
 const PWA_HIDDEN_STYLE: React.CSSProperties = { display: 'none' };
 const PWA_STATUS_STYLE: React.CSSProperties = { display: 'none', color: 'var(--success)', fontSize: '0.85rem' };
 
-/** Memoized: until js/app-cloud-account.js uses the repository, a new render would undo the value it sets. */
-const RememberPassphraseCheckbox = React.memo(function RememberPassphraseCheckbox(): React.ReactElement {
+function RememberPassphraseCheckbox(): React.ReactElement {
   const { t } = useI18n();
   const isRemembered = cloudSyncRepository.useValue('isPassphraseRemembered');
 
@@ -28,7 +27,42 @@ const RememberPassphraseCheckbox = React.memo(function RememberPassphraseCheckbo
       title={t('sync.rememberPassTooltip', 'Toggle automatic vault unlocking on this device')}
     />
   );
-});
+}
+
+/** The passphrase of the open vault, hidden until the user clicks the eye button. */
+function VaultPassphraseField(): React.ReactElement {
+  const { t } = useI18n();
+  const cloudSync = useCloudSyncUiState();
+  const [isVisible, setVisible] = React.useState(false);
+
+  return (
+    <PasswordField
+      id="prefs-sync-pass-input"
+      name="prefs-sync-pass-input"
+      readOnly
+      isVisible={isVisible}
+      value={cloudSync?.passphraseValue ?? ''}
+      wrapperStyle={{ flex: 1 }}
+      className="prefs-input"
+      inputStyle={{
+        width: '100%',
+        paddingRight: '36px',
+        fontFamily: 'monospace',
+        fontWeight: 500,
+        letterSpacing: '1px',
+        background: 'var(--card-bg-alt)',
+      }}
+      placeholder={cloudSync?.passphrasePlaceholder || '••••••••••••'}
+      title={t('sync.passphrasePlaceholder', 'Your client-side master encryption passphrase')}
+      i18nTitle="sync.passphrasePlaceholder"
+      toggleButtonId="btn-prefs-sync-pass-visibility"
+      onToggle={() => {
+        if (!isVisible && !cloudSync?.passphraseValue) window.updateCloudSyncUI?.(); // loads it again
+        setVisible(!isVisible);
+      }}
+    />
+  );
+}
 
 /**
  * Preferences System & Cloud Sync sections:
@@ -46,6 +80,7 @@ export function PrefsSystemSection({
   const { folderName: savedFolderName } = usePrefsForm();
   const isRememberRowVisible = cloudSyncRepository.useValue('isRememberPassphraseVisible');
   const isReconcileVisible = cloudSyncRepository.useValue('isReconcileVisible');
+  const reconcileProgress = cloudSyncRepository.useValue('reconcileProgress');
   const systemStyle: React.CSSProperties = { display: activeTab === 'system' ? 'block' : 'none' };
   const cloudVisual = buildCloudSyncVisual(cloudSync, t);
   const isFirebase = Boolean(cloudSync && cloudSync.engine === 'firebase');
@@ -753,30 +788,7 @@ export function PrefsSystemSection({
             </span>
           </div>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', width: '100%' }}>
-            <PasswordField
-              id="prefs-sync-pass-input"
-              name="prefs-sync-pass-input"
-              readOnly
-              value={cloudSync?.passphraseValue ?? ''}
-              wrapperStyle={{ flex: 1 }}
-              className="prefs-input"
-              inputStyle={{
-                width: '100%',
-                paddingRight: '36px',
-                fontFamily: 'monospace',
-                fontWeight: 500,
-                letterSpacing: '1px',
-                background: 'var(--card-bg-alt)',
-              }}
-              placeholder={cloudSync?.passphrasePlaceholder || '••••••••••••'}
-              title={t(
-                'sync.passphrasePlaceholder',
-                'Your client-side master encryption passphrase',
-              )}
-              i18nTitle="sync.passphrasePlaceholder"
-              toggleButtonId="btn-prefs-sync-pass-visibility"
-              onToggle={() => window.togglePassphraseVisibilityUI?.()}
-            />
+            <VaultPassphraseField />
             <button
               type="button"
               className="btn btn-secondary"
@@ -899,6 +911,7 @@ export function PrefsSystemSection({
               className="btn"
               id="btn-prefs-reconcile-backup"
               style={cloudSync && !isFirebase && !isReconcileVisible ? { display: 'none' } : undefined}
+              disabled={Boolean(reconcileProgress)}
               onClick={() => window.reconcileMigrationBackupUI?.()}
               title={t(
                 'sync.reconcileBackupTooltip',
@@ -907,7 +920,7 @@ export function PrefsSystemSection({
               data-i18n-title="sync.reconcileBackupTooltip"
               data-i18n="sync.reconcileBackupBtn"
             >
-              {t('sync.reconcileBackupBtn', 'Reconcile Backup Notes')}
+              {reconcileProgress || t('sync.reconcileBackupBtn', 'Reconcile Backup Notes')}
             </button>
             <button
               type="button"

@@ -196,6 +196,7 @@ if (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted !==
       isRememberPassphraseVisible: false, // the "remember passphrase" row in the preferences
       isPassphraseRemembered: false,
       isReconcileVisible: false,          // the "reconcile backup" button in the preferences
+      reconcileProgress: '',              // shown on that button while it runs, else empty
       setupEmail: '',
       customConfigJson: '',
       isCustomConfigOpen: false,

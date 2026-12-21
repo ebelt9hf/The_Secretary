@@ -35,9 +35,7 @@ describe('Browser Compatibility & 3 Storage Options (tests/unit/app-browser-comp
       <div id="screen-connect" class="loading"></div>
       <div id="screen-main"></div>
       <div class="modal-overlay" id="modal-cloud-sync-setup" style="display:none">
-        <div id="sync-custom-firebase-body" style="display:none">
-          <textarea id="sync-custom-firebase-json"></textarea>
-        </div>
+        <textarea id="sync-custom-firebase-json"></textarea>
         <input type="password" id="sync-setup-passphrase" />
         <input type="text" id="sync-setup-sync-code" />
         <button id="btn-submit-cloud-sync" data-mode="new"></button>
@@ -91,8 +89,7 @@ describe('Browser Compatibility & 3 Storage Options (tests/unit/app-browser-comp
     window.openCustomFirebaseSetupFromLanding();
 
     expect(globalThis.openModal).toHaveBeenCalledWith('modal-cloud-sync-setup');
-    const customBody = document.getElementById('sync-custom-firebase-body');
-    expect(customBody.style.display).toBe('block');
+    expect(SecretaryUI.cloudSync.get('isCustomConfigOpen')).toBe(true);
   });
 
   it('openManagedFirebaseSetupFromLanding opens setup modal with default Etienne managed Firebase configuration', () => {
@@ -102,8 +99,7 @@ describe('Browser Compatibility & 3 Storage Options (tests/unit/app-browser-comp
     window.openManagedFirebaseSetupFromLanding();
 
     expect(globalThis.openModal).toHaveBeenCalledWith('modal-cloud-sync-setup');
-    const customBody = document.getElementById('sync-custom-firebase-body');
-    expect(customBody.style.display).toBe('none');
+    expect(SecretaryUI.cloudSync.get('isCustomConfigOpen')).toBe(false);
   });
 
   it('copyWebAppUrl copies current URL and updates button state', async () => {

@@ -392,6 +392,7 @@ export interface UiValues {
     isRememberPassphraseVisible: boolean;
     isPassphraseRemembered: boolean;
     isReconcileVisible: boolean;
+    reconcileProgress: string;
     setupEmail: string;
     customConfigJson: string;
     isCustomConfigOpen: boolean;
@@ -3574,7 +3575,6 @@ declare global {
     changeStorageEngineUI?: (val: string) => void;
     triggerSyncNowUI?: () => void;
     copySyncCodeUI?: () => void;
-    togglePassphraseVisibilityUI?: () => void;
     copyPassphraseUI?: () => void;
     toggleRememberPassphraseUI?: (checked: boolean) => void;
     reconcileMigrationBackupUI?: () => void;

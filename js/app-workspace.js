@@ -743,9 +743,6 @@ function openCustomFirebaseSetupFromLanding() {
     window.openModal('modal-cloud-sync-setup');
   }
   SecretaryUI.cloudSync.set('isCustomConfigOpen', true);
-  // Until CloudSyncSetupModal renders isCustomConfigOpen (step 3.5, agent F)
-  const body = document.getElementById('sync-custom-firebase-body');
-  if (body) body.style.display = 'block';
   if (typeof switchSyncSetupTab === 'function') switchSyncSetupTab('signup');
   if (typeof setCloudSyncStep === 'function') setCloudSyncStep('config');
   if (typeof updateCustomFirebaseStatusUI === 'function') updateCustomFirebaseStatusUI();
@@ -761,9 +758,6 @@ function openManagedFirebaseSetupFromLanding() {
     window.openModal('modal-cloud-sync-setup');
   }
   SecretaryUI.cloudSync.set('isCustomConfigOpen', false);
-  // Until CloudSyncSetupModal renders isCustomConfigOpen (step 3.5, agent F)
-  const body = document.getElementById('sync-custom-firebase-body');
-  if (body) body.style.display = 'none';
   if (typeof switchSyncSetupTab === 'function') switchSyncSetupTab('signup');
   _cloudSyncCameFromConfig = false;
   if (window.FirebaseSyncService?.requiresInviteCode?.()) {

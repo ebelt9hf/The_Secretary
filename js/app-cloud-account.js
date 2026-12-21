@@ -1488,17 +1488,10 @@ async function submitCloudSyncPasswordRotate({ currentPassphrase, newPassphrase,
 window.submitCloudSyncPasswordRotate = submitCloudSyncPasswordRotate;
 
 async function reconcileMigrationBackupUI() {
-  const btn = document.getElementById('btn-prefs-reconcile-backup');
-  const origText = btn ? btn.textContent : '';
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = typeof t === 'function' ? t('sync.reconcileRunning') : 'Reconciling...';
-  }
+  setCloudSyncValue('reconcileProgress', typeof t === 'function' ? t('sync.reconcileRunning') : 'Reconciling...');
   try {
     const res = await window.StorageAPI.reconcileMigrationBackup({ force: true }, (progress) => {
-      if (btn && progress && progress.message) {
-        btn.textContent = progress.message;
-      }
+      if (progress?.message) setCloudSyncValue('reconcileProgress', progress.message);
     });
     await reloadListsFromVault();
     updateCloudSyncUI();
@@ -1512,10 +1505,7 @@ async function reconcileMigrationBackupUI() {
       showToast((typeof t === 'function' ? t('sync.reconcileFailed') : 'Reconciliation failed') + ': ' + (e.message || ''), true);
     }
   } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = typeof t === 'function' ? t('sync.reconcileBackupBtn') : (origText || 'Reconcile Backup Notes');
-    }
+    setCloudSyncValue('reconcileProgress', '');
   }
 }
 window.reconcileMigrationBackupUI = reconcileMigrationBackupUI;
