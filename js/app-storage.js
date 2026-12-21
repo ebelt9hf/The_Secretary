@@ -81,6 +81,15 @@ function mergeProposals(current, changes) {
   return { ...details, proposals: [...merged, ...added] };
 }
 
+/** True if `merged` has a proposal, or marks one as processed, that `copy` does not. */
+function hasProposalNews(merged, copy) {
+  const isProcessed = (entry) => /^(accepted|dismissed)$/i.test(String(entry?.status).trim());
+  const known = new Map(mergeProposals({ proposals: [] }, copy).proposals.map((entry) => [entry?.id, entry]));
+  return merged.proposals.some((entry) => (
+    entry?.id && (!known.has(entry.id) || (isProcessed(entry) && !isProcessed(known.get(entry.id))))
+  ));
+}
+
 /** False for a list, or data made of lists, without any entry. */
 function hasEntries(data) {
   if (!data) return false;
@@ -1159,7 +1168,17 @@ const StorageAPI = {
 
   async readPlannerProposals() {
     await this._proposalsQueue;
-    return await this._readPlannerProposals();
+    const { proposals, isNewForVault } = await this._readPlannerProposals();
+    if (isNewForVault) {
+      // An agent added them to the folder: send them to the other devices now.
+      this.writePlannerProposals(proposals).catch((e) => console.warn('Could not send new proposals to the vault:', e));
+    }
+    return proposals;
+  },
+
+  /** Changes that could not be written to an unreadable file. They also survive a restart. */
+  _unsentProposalsId() {
+    return `unsent-proposals:${this._workspaceKey()}`;
   },
 
   async _readPlannerProposals() {
@@ -1174,17 +1193,23 @@ const StorageAPI = {
     let copy = null;
     if (isInCloud && !isUnsaved && !this._isVaultLocked()) {
       copy = await window.FirebaseSyncService.getDoc('planner', 'proposals');
+    } else if (!isInCloud && !isUnsaved && hasFile) {
+      copy = (await VaultIDBStorage.getRecord('docs', this._unsentProposalsId()).catch(() => null))?.data;
     } else if (isInCloud || isUnsaved || !hasFile) {
       copy = await this.readDocEntity('planner', 'proposals', 'planner-proposals.json', null);
     }
-    return mergeProposals(hasFile ? file : null, copy);
+    const proposals = mergeProposals(hasFile ? file : null, copy);
+    // Without a cloud copy it may just not have arrived yet, so nothing is sent then.
+    const isNewForVault = isInCloud && !isUnsaved && !this._isVaultLocked() && hasFile && isProposalsData(copy)
+      && hasProposalNews(proposals, copy);
+    return { proposals, isNewForVault };
   },
 
   /** Adds new proposals and drafts, and marks processed ones. Everything else that is stored stays as it is. */
   async writePlannerProposals(changes) {
     const load = this.startLoad();
     const run = this._proposalsQueue.then(async () => {
-      const merged = mergeProposals(await this._readPlannerProposals(), changes);
+      const merged = mergeProposals((await this._readPlannerProposals()).proposals, changes);
       if (this.isWorkspaceLeft(load)) return;
       await this.writeDocEntity('planner', 'proposals', 'planner-proposals.json', merged);
     });
@@ -1445,6 +1470,7 @@ const StorageAPI = {
                     : this._writeDataFile(item.path, item.payload, item.content));
                   if (this.getStorageEngine() !== 'firebase') {
                     await writeToFile();
+                    if (isProposals) await VaultIDBStorage.deleteRecord('docs', this._unsentProposalsId()).catch(() => {});
                   } else {
                     const isSettings = item.docKind === 'settings';
                     if (!isSettings && (item.vaultLocked || this._isVaultLocked())) {
@@ -1576,8 +1602,15 @@ const StorageAPI = {
 
               const errorInfo = this.classifyConnectorError(err);
               this.setConnectorStatus('error', errorInfo);
-              this.notifyConnectorError(errorInfo);
-              if (item.retries >= 3) {
+              // An agent may leave planner-proposals.json unreadable for long: keep trying, with three notices at most.
+              const isProposals = item.path === 'planner-proposals.json';
+              if (item.retries <= 3) this.notifyConnectorError(errorInfo);
+              if (isProposals && item.retries === 1 && this.getStorageEngine() !== 'firebase') {
+                await VaultIDBStorage.putRecord('docs', {
+                  id: this._unsentProposalsId(), kind: 'unsent-proposals', data: item.payload, updatedAt: Date.now()
+                }).catch(() => {});
+              }
+              if (item.retries >= 3 && !isProposals) {
                 console.error(`[StorageAPI] Permanent failure for sync queue item ${key} after 3 attempts:`, err);
                 if (this._syncQueue.get(key) === item) {
                   this._syncQueue.delete(key);

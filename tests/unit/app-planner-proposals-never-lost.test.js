@@ -150,8 +150,55 @@ describe.each(['filesystem', 'firebase'])('Proposals with the %s engine', (engin
   });
 });
 
+describe('A change made while the file cannot be read', () => {
+  beforeEach(async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.useFakeTimers();
+    setFile(proposal('a'), proposal('b'));
+    await loadPlannerProposals();
+    file = '{ "proposals": [ half written';
+    await dismissPlannerProposal('a');
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('is written once the file is readable again, however long that takes', async () => {
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    expect(file).toBe('{ "proposals": [ half written');
+    setFile(proposal('a'), proposal('b'), proposal('late'));
+    await vi.advanceTimersByTimeAsync(40 * 1000);
+    expect(inFile().map((entry) => [entry.id, entry.status])).toEqual([['a', 'dismissed'], ['b', 'pending'], ['late', 'pending']]);
+  });
+
+  it('is still known after a restart', async () => {
+    StorageAPI.clearSyncQueue();
+    setPlannerProposals([]);
+    setFile(proposal('a'), proposal('b'));
+    await loadPlannerProposals();
+    expect(pending()).toEqual(['b']);
+    await dismissPlannerProposal('b');
+    expect(inFile().map((entry) => entry.status)).toEqual(['dismissed', 'dismissed']);
+  });
+});
+
 describe('Proposals while the vault is in use', () => {
   beforeEach(() => { sync.state.engine = 'firebase'; });
+
+  it('sends what an agent adds to the file to the vault, once', async () => {
+    setFile(proposal('a'));
+    vaultDoc = { version: 1, proposals: [proposal('in-vault'), proposal('a', { title: 'Edited elsewhere' })] };
+    const putDoc = vi.spyOn(sync, 'putDoc');
+    await loadPlannerProposals();
+    await StorageAPI._proposalsQueue;
+    expect(putDoc).not.toHaveBeenCalled();
+
+    appendByAgent(proposal('late'));
+    await loadPlannerProposals();
+    await vi.waitFor(() => expect(vaultDoc.proposals.map((entry) => entry.id).sort()).toEqual(['a', 'in-vault', 'late']));
+    await loadPlannerProposals();
+    await StorageAPI._proposalsQueue;
+    expect(putDoc).toHaveBeenCalledOnce();
+  });
 
   it('shows those of the file and of the vault, and keeps both', async () => {
     setFile(proposal('shared'), proposal('in-file'));
