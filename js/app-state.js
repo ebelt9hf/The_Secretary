@@ -191,6 +191,18 @@ if (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted !==
       isMerge: false,
       isMergeVisible: false,
     }, { withGlobals: false }),
+    // Step 3.5. Owners and keys: development/migration/3.5-contract.md. Never put a passphrase here.
+    cloudSync: createRepository({
+      isRememberPassphraseVisible: false, // the "remember passphrase" row in the preferences
+      isPassphraseRemembered: false,
+      isReconcileVisible: false,          // the "reconcile backup" button in the preferences
+      setupEmail: '',
+      customConfigJson: '',
+      isCustomConfigOpen: false,
+    }, { withGlobals: false }),
+    startScreen: createRepository({
+      resumeFolderName: null,             // folder that can be reopened with one click, or null
+    }, { withGlobals: false }),
     refactor: createRepository({
       isPreviewVisible: false,
       // Agent C (js/app-llm-refactor.js): the Perfect Note modals and the editor's progress banner.

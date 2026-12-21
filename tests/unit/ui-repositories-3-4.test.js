@@ -10,9 +10,12 @@ const REPOSITORIES = {
   shareExport: ['text', 'emailPreview', 'isCopied', 'isHistoryEmpty'],
   templatePicker: ['lang', 'isMerge', 'isMergeVisible'],
   refactor: ['isPreviewVisible'],
+  cloudSync: ['isRememberPassphraseVisible', 'isPassphraseRemembered', 'isReconcileVisible', 'setupEmail',
+    'customConfigJson', 'isCustomConfigOpen'],
+  startScreen: ['resumeFolderName'],
 };
 
-describe('Step 3.4 UI repositories (js/app-state.js)', () => {
+describe('Step 3.4 and 3.5 UI repositories (js/app-state.js)', () => {
   beforeAll(() => loadScriptsIntoGlobal(['js/app-state.js']));
 
   it.each(Object.entries(REPOSITORIES))('%s has the agreed keys and no globals', (name, keys) => {

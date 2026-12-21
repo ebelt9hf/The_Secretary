@@ -381,6 +381,16 @@ export interface UiValues {
     askedBy: string;
   };
   shareExport: { text: string; emailPreview: string; isCopied: boolean; isHistoryEmpty: boolean };
+  // Step 3.5 (development/migration/3.5-contract.md)
+  cloudSync: {
+    isRememberPassphraseVisible: boolean;
+    isPassphraseRemembered: boolean;
+    isReconcileVisible: boolean;
+    setupEmail: string;
+    customConfigJson: string;
+    isCustomConfigOpen: boolean;
+  };
+  startScreen: { resumeFolderName: string | null };
   templatePicker: { lang: string; isMerge: boolean; isMergeVisible: boolean };
   refactor: {
     isPreviewVisible: boolean;
