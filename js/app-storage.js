@@ -772,6 +772,12 @@ const StorageAPI = {
 
   async _sendLockedNote(sync, { docId, data }, listEntry) {
     if (data.action === 'delete') return await sync.deleteNote(docId);
+    // The vault's text may come from another device, so it stays in the note's history.
+    const stored = await sync.getNote(docId);
+    const storedHtml = String(stored?.contentHtml || stored?.html || '').trim();
+    if (storedHtml && storedHtml !== String(data.content || '').trim()) {
+      await this.saveSnapshot(data.path || `notes/${docId}.html`, storedHtml, 'conflict-declined-remote');
+    }
     const inVault = (sync.getManifest() || []).find((entry) => entry.id === docId);
     const details = inVault || (listEntry && this._noteDetails(listEntry)) || {};
     return await sync.queueSyncNote({

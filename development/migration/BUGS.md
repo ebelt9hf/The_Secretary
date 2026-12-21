@@ -6,9 +6,8 @@ Shared list for everyone working on the React migration.
 - **If the bug is in a file you own for your task, fix it** (with a test) and remove its line here.
 - Remove a line when its bug is fixed elsewhere too.
 
-## Cloud vault (`js/app-firebase-sync.js`, `js/app-storage.js`, `js/app-init.js`)
-- The same note text edited while locked and on another device: the last write wins. (read)
+## Cloud vault
 - Older app versions can still damage a vault by changing the passphrase. Raise `app_info.minVersion` on the server with the release. (not code)
 
 ## Calendar scripts
-- PowerShell 7.0 to 7.4 has no `-DateKind`, so date strings in unknown fields of `planner-proposals.json` may be rewritten in ISO form. (read)
+- PowerShell 7.0 to 7.4 has no `-DateKind`, so date strings in unknown fields of `planner-proposals.json` may be rewritten in another ISO form of the same moment. A fix has to be tried with PowerShell 7.4 first. (read)

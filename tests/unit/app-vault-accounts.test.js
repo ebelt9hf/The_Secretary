@@ -129,6 +129,19 @@ describe('Another account on the same device', () => {
     expect(await sync.getDoc('todos', 'manifest')).toEqual([{ id: 'locked-todo' }]);
   });
 
+  it('keeps the text of the vault in the history when a note edited while locked replaces it', async () => {
+    const stored = (await sync.getNote('anna-note')).contentHtml;
+    const path = 'notes/anna-note.html';
+    sync.lockVault();
+    await StorageAPI._keepLockedEdit('note', 'anna-note', { action: 'save', path, content: '<p>edited while locked</p>', meta: { title: 'anna-note' } });
+    await signInAndOpen('anna', ANNA);
+    await StorageAPI.sendLockedEdits();
+    expect((await sync.getNote('anna-note')).contentHtml).toBe('<p>edited while locked</p>');
+    const [snapshot] = await StorageAPI.listSnapshots(path);
+    expect(snapshot.reason).toBe('conflict-declined-remote');
+    expect(JSON.stringify(await sync.getDoc('history', `${StorageAPI._getHistoryKey(path)}_${snapshot.id}`))).toContain(JSON.stringify(stored).slice(1, -1));
+  });
+
   it('keeps nothing of a download that was still running', async () => {
     let finish;
     cloud.vault('anna').notes.late = cloud.vault('anna').notes['anna-note'];
