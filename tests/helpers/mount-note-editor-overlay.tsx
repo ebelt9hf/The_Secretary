@@ -1,4 +1,5 @@
 import React, { act } from 'react';
+import './install-secretary-ui.js';
 import { createRoot, type Root } from 'react-dom/client';
 import { NoteEditorOverlay } from '../../src/components/note-editor/NoteEditorOverlay';
 import { NoteEditorOverlaysHost } from '../../src/components/note-editor/NoteEditorOverlaysHost';

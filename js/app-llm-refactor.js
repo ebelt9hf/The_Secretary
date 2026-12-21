@@ -105,6 +105,17 @@ window.setupUncertaintyHoverCards = function(containerEl) {
 };
 
 /* ── 🌟 Perfect Note Refactoring Controller & Modals ── */
+// React renders the modals and the editor's progress banner from SecretaryUI.refactor
+// (keys: js/app-state.js, development/migration/3.4-contract.md).
+function refactorUIGet(key) {
+  const repo = (typeof SecretaryUI !== 'undefined' && SecretaryUI) ? SecretaryUI.refactor : null;
+  return repo ? repo.get(key) : undefined;
+}
+function refactorUISet(key, value) {
+  const repo = (typeof SecretaryUI !== 'undefined' && SecretaryUI) ? SecretaryUI.refactor : null;
+  if (repo) repo.set(key, value);
+}
+
 const RefactorModalController = {
   activeNote: null,
   activeNoteContent: '',
@@ -147,6 +158,39 @@ const RefactorModalController = {
     }
   },
 
+  _currentNoteTags(note) {
+    const currentWorkstreams = (typeof getNoteWorkstreams === 'function' && note)
+      ? getNoteWorkstreams(note)
+      : (note?.workstreams || (typeof note?.workstream === 'string' ? note.workstream.split(',').map(s => s.trim()).filter(Boolean) : []));
+    const currentGroup = note?.group || (Array.isArray(note?.group_tags) && note.group_tags.length ? note.group_tags.join(', ') : '') || '';
+    const currentTopic = note?.topic || (Array.isArray(note?.topic_tags) && note.topic_tags.length ? note.topic_tags.join(', ') : '') || '';
+    return { currentWorkstreams, currentGroup, currentTopic };
+  },
+
+  /** The tags banner of the proposals modal (React renders it from the bridge store). */
+  _syncModalTagsBanner(note, proposal = this, isAccepted = this.acceptedTagChanges) {
+    const bridge = typeof window !== 'undefined' ? window.__secretaryRefactorModalBridge : null;
+    if (!bridge || typeof bridge.syncTagsBanner !== 'function') return;
+    const proposedWorkstreams = Array.isArray(proposal.proposedWorkstreams) ? proposal.proposedWorkstreams : [];
+    const proposedGroup = proposal.proposedGroup || null;
+    const proposedTopic = proposal.proposedTopic || null;
+    if (proposedWorkstreams.length === 0 && !proposedGroup && !proposedTopic) {
+      bridge.syncTagsBanner(null);
+      return;
+    }
+    const { currentWorkstreams, currentGroup, currentTopic } = this._currentNoteTags(note);
+    bridge.syncTagsBanner({
+      currentWorkstreams: Array.isArray(currentWorkstreams) ? [...currentWorkstreams] : [],
+      currentGroup,
+      currentTopic,
+      proposedWorkstreams: [...proposedWorkstreams],
+      proposedGroup,
+      proposedTopic,
+      tagChangeReason: proposal.tagChangeReason || '',
+      accepted: !!isAccepted,
+    });
+  },
+
   renderTagsBanner(container, options = {}) {
     if (!container) return;
     const note = options.note || this.activeNote || (typeof currentNote !== 'undefined' ? currentNote : null);
@@ -159,33 +203,12 @@ const RefactorModalController = {
     const proposedTopic = proposal.proposedTopic || null;
     const tagChangeReason = proposal.tagChangeReason || '';
 
-    // Extract current tags from note
-    const currentWorkstreams = (typeof getNoteWorkstreams === 'function' && note)
-      ? getNoteWorkstreams(note)
-      : (note?.workstreams || (typeof note?.workstream === 'string' ? note.workstream.split(',').map(s => s.trim()).filter(Boolean) : []));
-    const currentGroup = note?.group || (Array.isArray(note?.group_tags) && note.group_tags.length ? note.group_tags.join(', ') : '') || '';
-    const currentTopic = note?.topic || (Array.isArray(note?.topic_tags) && note.topic_tags.length ? note.topic_tags.join(', ') : '') || '';
-
     if (container.id === 'refactor-tags-container') {
-      const bridge = typeof window !== 'undefined' ? window.__secretaryRefactorModalBridge : null;
-      if (bridge && typeof bridge.syncTagsBanner === 'function') {
-        if (proposedWorkstreams.length === 0 && !proposedGroup && !proposedTopic) {
-          bridge.syncTagsBanner(null);
-        } else {
-          bridge.syncTagsBanner({
-            currentWorkstreams: Array.isArray(currentWorkstreams) ? [...currentWorkstreams] : [],
-            currentGroup,
-            currentTopic,
-            proposedWorkstreams: [...proposedWorkstreams],
-            proposedGroup,
-            proposedTopic,
-            tagChangeReason,
-            accepted: isAccepted,
-          });
-        }
-      }
+      this._syncModalTagsBanner(note, proposal, isAccepted);
       return;
     }
+
+    const { currentWorkstreams, currentGroup, currentTopic } = this._currentNoteTags(note);
 
     if (proposedWorkstreams.length === 0 && !proposedGroup && !proposedTopic) {
       container.style.display = 'none';
@@ -350,35 +373,21 @@ const RefactorModalController = {
     }
   },
 
+  /**
+   * Shows the agent's progress: in the proposals modal while it is open, else in the note editor
+   * (both rendered by React from `progress`) and in the Daily Review step 3.
+   */
   updateRefactorProgress(pct, statusMsg, thinkingText = '', customTitle = null) {
-    const editorProgressWrap = document.getElementById('note-editor-ai-progress');
-    const editorProgressBar = document.getElementById('note-editor-ai-progress-bar');
-    const editorStatusEl = document.getElementById('note-editor-ai-progress-status');
-    const editorTitleEl = document.getElementById('note-editor-ai-progress-title');
-    const editorPctEl = document.getElementById('note-editor-ai-progress-pct');
-    const editorCancelBtn = document.getElementById('btn-note-editor-ai-cancel');
-    const editorThinkingEl = document.getElementById('note-editor-ai-progress-thinking');
-
     const drProgressWrap = document.getElementById('dr-step3-progress-container');
     const drProgressBar = document.getElementById('dr-step3-progress-bar');
     const drStatusEl = document.getElementById('dr-step3-progress-status');
     const drTitleEl = document.getElementById('dr-step3-progress-title');
     const drCancelBtn = document.getElementById('btn-dr-step3-cancel-refactor');
 
-    const modalBanner = document.getElementById('refactor-modal-progress-banner');
-    const modalText = document.getElementById('refactor-modal-progress-text');
-    const modalBar = document.getElementById('refactor-modal-progress-bar');
-
-    const modalEl = document.getElementById('modal-refactor-proposals');
-    const isModalVisible = !!(modalEl && modalEl.style.display !== 'none' && (modalEl.classList.contains('active') || modalEl.style.visibility !== 'hidden'));
+    const isModalVisible = !!refactorUIGet('isProposalsOpen');
 
     if (pct === false || pct === null) {
-      if (modalBanner) modalBanner.style.display = 'none';
-      if (editorProgressWrap) editorProgressWrap.style.display = 'none';
-      if (editorThinkingEl) {
-        editorThinkingEl.style.display = 'none';
-        editorThinkingEl.innerHTML = '';
-      }
+      refactorUISet('progress', null);
       if (drProgressWrap) drProgressWrap.style.display = 'none';
       return;
     }
@@ -388,51 +397,22 @@ const RefactorModalController = {
     const cancelText = t('refactor.cancelButton') || 'Annuler';
     const cancelTooltip = t('refactor.cancelRefactorTooltip') || 'Cancel note refactoring process';
 
-    if (modalBanner) {
-      if (isModalVisible) {
-        modalBanner.style.display = 'flex';
-        if (modalText && statusMsg) modalText.textContent = statusMsg;
-        if (modalBar) modalBar.style.width = `${clampedPct}%`;
-      } else {
-        modalBanner.style.display = 'none';
-      }
+    let thinkingHtml = '';
+    if (!isModalVisible && thinkingText && String(thinkingText).trim()) {
+      thinkingHtml = (typeof LLMService !== 'undefined' && typeof LLMService.renderThinkingAccordionHTML === 'function')
+        ? LLMService.renderThinkingAccordionHTML(thinkingText, {
+            isOpen: false,
+            title: t('chat.thinkingProcess') || 'Thought process'
+          })
+        : escH(String(thinkingText));
     }
-
-    if (editorProgressWrap) {
-      if (isModalVisible) {
-        editorProgressWrap.style.display = 'none';
-        if (editorThinkingEl) {
-          editorThinkingEl.style.display = 'none';
-          editorThinkingEl.innerHTML = '';
-        }
-      } else {
-        editorProgressWrap.style.display = 'flex';
-        if (editorTitleEl) editorTitleEl.textContent = titleText;
-        if (editorProgressBar) editorProgressBar.style.width = `${clampedPct}%`;
-        if (editorPctEl) editorPctEl.textContent = `${clampedPct}%`;
-        if (editorStatusEl && statusMsg) editorStatusEl.textContent = statusMsg;
-        if (editorCancelBtn) {
-          editorCancelBtn.textContent = `✕ ${cancelText}`;
-          editorCancelBtn.title = cancelTooltip;
-        }
-        if (editorThinkingEl) {
-          if (thinkingText && String(thinkingText).trim()) {
-            editorThinkingEl.style.display = 'block';
-            if (typeof LLMService !== 'undefined' && typeof LLMService.renderThinkingAccordionHTML === 'function') {
-              editorThinkingEl.innerHTML = LLMService.renderThinkingAccordionHTML(thinkingText, {
-                isOpen: false,
-                title: t('chat.thinkingProcess') || 'Thought process'
-              });
-            } else {
-              editorThinkingEl.textContent = thinkingText;
-            }
-          } else {
-            editorThinkingEl.style.display = 'none';
-            editorThinkingEl.innerHTML = '';
-          }
-        }
-      }
-    }
+    const previous = refactorUIGet('progress');
+    refactorUISet('progress', {
+      pct: clampedPct,
+      title: titleText,
+      status: statusMsg || (previous && previous.status) || '',
+      thinkingHtml,
+    });
 
     if (drProgressWrap) {
       if (isModalVisible) {
@@ -512,15 +492,14 @@ const RefactorModalController = {
     this.clarificationQuestions = [];
     this.clarificationAnswers = {};
 
-    const feedbackInput = document.getElementById('refactor-feedback-input');
-    if (feedbackInput) feedbackInput.value = '';
+    refactorUISet('feedbackText', '');
     this.toggleFeedbackDrawer(false);
 
+    // The proposal itself stays a rich text area that the browser edits.
     const pEl = document.getElementById('refactor-proposal-html');
     if (pEl) pEl.innerHTML = '';
 
-    const tabCBtn = document.getElementById('tab-proposal-c');
-    if (tabCBtn) tabCBtn.style.display = 'none';
+    refactorUISet('isOptionCAvailable', false);
 
     const refactorBtn = document.getElementById('btn-ai-refactor');
     const oldBtnHtml = refactorBtn ? refactorBtn.innerHTML : '';
@@ -590,8 +569,7 @@ const RefactorModalController = {
       toast(`Refactor failed: ${err.message}`, true);
       if (typeof setAiActionState === 'function') setAiActionState('idle');
     } finally {
-      const isModalActive = (document.getElementById('modal-refactor-proposals')?.style.display !== 'none' && document.getElementById('modal-refactor-proposals')?.classList.contains('active')) ||
-        (document.getElementById('modal-refactor-clarifications')?.style.display !== 'none' && document.getElementById('modal-refactor-clarifications')?.classList.contains('active'));
+      const isModalActive = !!refactorUIGet('isProposalsOpen') || !!refactorUIGet('isClarificationsOpen');
       if (!isModalActive) {
         this.setRefactorLockState(false);
       }
@@ -664,50 +642,27 @@ const RefactorModalController = {
       );
     }
 
-    const titleEl = document.getElementById('refactor-clarifications-title-text');
-    if (titleEl) titleEl.textContent = t('refactor.clarificationTitle') || 'Points of Clarification';
-    const descEl = document.getElementById('refactor-clarifications-desc');
-    if (descEl) descEl.textContent = t('refactor.clarificationSubtitle') || 'The assistant detected some points that need clarification to build the perfect note:';
-    const skipBtn = document.getElementById('btn-refactor-skip');
-    if (skipBtn) {
-      skipBtn.textContent = t('refactor.skipClarifications') || '⏭ Skip & Refactor directly';
-      skipBtn.title = t('refactor.skipClarificationsTooltip') || 'Proceed directly to structured proposals without providing additional details';
-    }
-    const submitBtn = document.getElementById('btn-refactor-submit');
-    if (submitBtn) {
-      submitBtn.textContent = t('refactor.submitAnswers') || '✓ Submit Answers & Refactor';
-      submitBtn.title = t('refactor.submitAnswersTooltip') || 'Submit your answers to refine and generate structured proposals';
-    }
-
-    const modal = document.getElementById('modal-refactor-clarifications');
-    if (modal) {
-      modal.style.display = 'flex';
-      modal.classList.add('active');
-      this._bindModalKeys(modal, () => this.closeClarificationsModal(), () => this.submitClarifications());
-      const firstInp = modal.querySelector('input');
-      if (firstInp) setTimeout(() => firstInp.focus(), 80);
-    }
+    refactorUISet('clarificationAnswers', {});
+    refactorUISet('isClarificationsOpen', true);
+    this._bindModalKeys('clarifications', () => this.submitClarifications());
+    setTimeout(() => {
+      const firstInp = document.getElementById('modal-refactor-clarifications')?.querySelector('input');
+      if (firstInp) firstInp.focus();
+    }, 80);
   },
 
   closeClarificationsModal() {
-    const modal = document.getElementById('modal-refactor-clarifications');
-    if (modal) {
-      modal.style.display = 'none';
-      modal.classList.remove('active');
-    }
+    refactorUISet('isClarificationsOpen', false);
     this._unbindModalKeys();
-    const isProposalsActive = document.getElementById('modal-refactor-proposals')?.classList.contains('active');
-    if (!isProposalsActive) {
+    if (!refactorUIGet('isProposalsOpen')) {
       this.setRefactorLockState(false);
     }
   },
 
   async submitClarifications() {
     const answers = {};
-    const inputs = document.querySelectorAll('#refactor-questions-list .refactor-question-input');
-    inputs.forEach(inp => {
-      const qId = inp.dataset.questionId;
-      const val = (inp.value || '').trim();
+    Object.entries(refactorUIGet('clarificationAnswers') || {}).forEach(([qId, value]) => {
+      const val = String(value || '').trim();
       if (qId && val) answers[qId] = val;
     });
 
@@ -816,9 +771,6 @@ const RefactorModalController = {
   },
 
   showProposalsModal() {
-    const modal = document.getElementById('modal-refactor-proposals');
-    if (!modal) return;
-
     const refactorBridge = typeof window !== 'undefined' ? window.__secretaryRefactorModalBridge : null;
 
     // Set topic memory badge
@@ -831,15 +783,7 @@ const RefactorModalController = {
     }
 
     // Render Proposed Workstream & Tags Recommendations Banner
-    const tagsContainer = document.getElementById('refactor-tags-container');
-    if (tagsContainer) {
-      this.renderTagsBanner(tagsContainer, {
-        note: this.activeNote,
-        proposal: this,
-        accepted: this.acceptedTagChanges,
-        onToggle: 'RefactorModalController.toggleAcceptTags(this)'
-      });
-    }
+    this._syncModalTagsBanner(this.activeNote, this, this.acceptedTagChanges);
 
     // Render New Topic Split Callout Banner if detected
     if (refactorBridge && typeof refactorBridge.syncTopicSplits === 'function') {
@@ -856,94 +800,7 @@ const RefactorModalController = {
       );
     }
 
-    // Set labels & localized tooltips
-    const titleEl = document.getElementById('refactor-proposals-title-text');
-    if (titleEl) titleEl.textContent = t('refactor.proposalsTitle') || 'Perfect Note Proposals';
-    const tabABtn = document.getElementById('tab-proposal-a');
-    if (tabABtn) {
-      const targetIcon = typeof AppIcons !== 'undefined' ? AppIcons.get('target', { size: 13 }) : '';
-      tabABtn.innerHTML = `${targetIcon} <span>${escH(t('refactor.proposalA') || 'Proposal A (Executive)')}</span>`;
-      tabABtn.title = t('refactor.proposalATooltip') || 'View Executive / Action-Oriented proposal with clear headings and bulleted decisions';
-    }
-    const tabBBtn = document.getElementById('tab-proposal-b');
-    if (tabBBtn) {
-      const fileTextIcon = typeof AppIcons !== 'undefined' ? AppIcons.get('fileText', { size: 13 }) : '';
-      tabBBtn.innerHTML = `${fileTextIcon} <span>${escH(t('refactor.proposalB') || 'Proposal B (Comprehensive)')}</span>`;
-      tabBBtn.title = t('refactor.proposalBTooltip') || 'View Comprehensive / Contextual proposal preserving all nuances and discussion detail';
-    }
-    const tabCBtn = document.getElementById('tab-proposal-c');
-    if (tabCBtn) {
-      const sparklesIcon = typeof AppIcons !== 'undefined' ? AppIcons.get('sparkles', { size: 13 }) : '';
-      tabCBtn.innerHTML = `${sparklesIcon} <span>${escH(t('refactor.proposalC') || 'Option C (Custom)')}</span>`;
-      tabCBtn.title = t('refactor.proposalCTooltip') || 'View Custom synthesized version incorporating your specific feedback';
-      tabCBtn.style.display = this.proposalC ? 'inline-flex' : 'none';
-    }
-    const tabOrigBtn = document.getElementById('tab-original');
-    if (tabOrigBtn) {
-      const notesIcon = typeof AppIcons !== 'undefined' ? AppIcons.get('notes', { size: 13 }) : '';
-      tabOrigBtn.innerHTML = `${notesIcon} <span>${escH(t('refactor.tabOriginal') || 'Original Note')}</span>`;
-      tabOrigBtn.title = t('refactor.tabOriginalTooltip') || 'View and edit original note before AI refactoring';
-    }
-    const tabScratchpadBtn = document.getElementById('tab-scratchpad');
-    if (tabScratchpadBtn) {
-      const brainIcon = typeof AppIcons !== 'undefined' ? AppIcons.get('brain', { size: 13 }) : '';
-      tabScratchpadBtn.innerHTML = `${brainIcon} <span>${escH(t('refactor.scratchpadTab') || 'Agent Scratchpad')}</span>`;
-      tabScratchpadBtn.title = t('refactor.scratchpadTooltip') || 'View internal agent research log, retrieved topic context, and structuring rationale';
-    }
-
-    const declineBtn = document.getElementById('btn-refactor-decline');
-    if (declineBtn) {
-      declineBtn.textContent = t('refactor.declineBoth') || 'Request Option C';
-      declineBtn.title = t('refactor.declineBothTooltip') || 'Decline these proposals and provide custom instructions for Option C';
-    }
-    const copyBtn = document.getElementById('btn-refactor-copy');
-    if (copyBtn) {
-      copyBtn.textContent = t('refactor.copyProposal') || 'Copy';
-      copyBtn.title = t('refactor.copyProposalTooltip') || 'Copy selected proposal to clipboard';
-    }
-    const reperfectBtn = document.getElementById('btn-refactor-reperfect');
-    if (reperfectBtn) {
-      reperfectBtn.textContent = t('refactor.reperfectProposal') || 'Re-perfect with Edits';
-      reperfectBtn.title = t('refactor.reperfectProposalTooltip') || 'Re-perfect this proposal incorporating your manual edits';
-    }
-    const feedbackLabel = document.getElementById('refactor-feedback-label');
-    if (feedbackLabel) feedbackLabel.textContent = t('refactor.feedbackTitle') || 'Option C Instructions:';
-    const feedbackInput = document.getElementById('refactor-feedback-input');
-    if (feedbackInput) {
-      feedbackInput.placeholder = t('refactor.feedbackPlaceholder') || 'e.g., Make it more concise, emphasize deadlines...';
-      if (!feedbackInput._boundEnter) {
-        feedbackInput._boundEnter = true;
-        feedbackInput.addEventListener('keydown', (ev) => {
-          if (ev.key === 'Enter') {
-            ev.preventDefault();
-            this.generateOptionC();
-          }
-        });
-      }
-    }
-    const presetSelect = document.getElementById('refactor-feedback-preset');
-    if (presetSelect) {
-      presetSelect.title = t('refactor.presetTooltip') || 'Choose a quick refinement preset or customize below';
-      const promptOpt = presetSelect.querySelector('option[value=""]');
-      if (promptOpt) promptOpt.textContent = t('refactor.presetPrompt') || '⚡ Quick refinement preset...';
-      const optConcise = presetSelect.querySelector('option[value="More concise & shorter bullets"]');
-      if (optConcise) optConcise.textContent = t('refactor.presetConcise') || '⚡ More concise & shorter bullets';
-      const optDeadlines = presetSelect.querySelector('option[value="Emphasize deadlines, owners & dates"]');
-      if (optDeadlines) optDeadlines.textContent = t('refactor.presetDeadlines') || '🎯 Emphasize deadlines & owners';
-      const optChronological = presetSelect.querySelector('option[value="Organize chronologically by agenda"]');
-      if (optChronological) optChronological.textContent = t('refactor.presetChronological') || '📅 Chronological meeting flow';
-      const optDecisions = presetSelect.querySelector('option[value="Highlight strategic decisions and blockers"]');
-      if (optDecisions) optDecisions.textContent = t('refactor.presetDecisions') || '⚖️ Focus on strategic decisions';
-      const optBullets = presetSelect.querySelector('option[value="Bullet points only (no paragraphs)"]');
-      if (optBullets) optBullets.textContent = t('refactor.presetBulletsOnly') || '📋 Bullet points only';
-      const optExec = presetSelect.querySelector('option[value="Executive tone with bold takeaways"]');
-      if (optExec) optExec.textContent = t('refactor.presetExecutive') || '👔 Executive summary tone';
-    }
-    const genCBtn = document.getElementById('btn-generate-option-c');
-    if (genCBtn) {
-      genCBtn.textContent = `✨ ${t('refactor.generateOptionC') || 'Generate Option C'}`;
-      genCBtn.title = t('refactor.generateOptionCTooltip') || 'Generate custom Option C according to your instructions';
-    }
+    refactorUISet('isOptionCAvailable', !!this.proposalC);
 
     const previewPane = document.getElementById('refactor-proposal-preview-pane');
     if (previewPane && !previewPane._boundRefactorInput) {
@@ -959,9 +816,6 @@ const RefactorModalController = {
         else if (this.activeTab === 'C') this.proposalC = html;
         else if (this.activeTab === 'original') this.originalHtml = html;
         this.updateReperfectButtonState();
-        if (this.activeTab === 'original') {
-          this.updateApplyButtonState();
-        }
       });
       if (typeof attachRichTextShortcutsAndToolbar === 'function') {
         attachRichTextShortcutsAndToolbar(previewPane);
@@ -985,9 +839,8 @@ const RefactorModalController = {
     this.activeTab = null;
     this.toggleFeedbackDrawer(false);
     this.switchTab('A');
-    modal.style.display = 'flex';
-    modal.classList.add('active');
-    this._bindModalKeys(modal, () => this.closeProposalsModal(), () => this.applyCurrentProposal());
+    refactorUISet('isProposalsOpen', true);
+    this._bindModalKeys('proposals', () => this.applyCurrentProposal());
   },
 
   async confirmCreateTopicSplit(topicName, initialSummary) {
@@ -1011,21 +864,9 @@ const RefactorModalController = {
       return;
     }
 
-    const input = document.getElementById('refactor-feedback-input');
-    const feedback = (input?.value || '').trim();
+    const feedback = String(refactorUIGet('feedbackText') || '').trim();
 
-    const reperfectBtn = document.getElementById('btn-refactor-reperfect');
-    const declineBtn = document.getElementById('btn-refactor-decline');
-    const applyBtn = document.getElementById('btn-refactor-apply');
-    const copyBtn = document.getElementById('btn-refactor-copy');
-
-    if (reperfectBtn) {
-      reperfectBtn.disabled = true;
-      reperfectBtn.innerHTML = `<span class="spinner" style="display:inline-block; width:12px; height:12px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin 0.8s linear infinite; margin-right:4px;"></span> ${t('refactor.refiningAmended') || 'Re-perfecting...'}`;
-    }
-    if (declineBtn) declineBtn.disabled = true;
-    if (applyBtn) applyBtn.disabled = true;
-    if (copyBtn) copyBtn.disabled = true;
+    refactorUISet('busyAction', 'reperfect');
 
     toast(`✨ ${t('refactor.refiningAmended') || 'Re-perfecting proposal with your edits...'}`);
     this.setRefactorLockState(true);
@@ -1056,8 +897,7 @@ const RefactorModalController = {
         this.hasUserEditedTab.C = false;
       }
 
-      const tabC = document.getElementById('tab-proposal-c');
-      if (tabC) tabC.style.display = 'inline-flex';
+      refactorUISet('isOptionCAvailable', true);
 
       this.toggleFeedbackDrawer(false);
       this.switchTab('C');
@@ -1069,13 +909,7 @@ const RefactorModalController = {
     } finally {
       this.setRefactorLockState(false);
       this.updateRefactorProgress(false);
-      if (reperfectBtn) {
-        reperfectBtn.disabled = false;
-        reperfectBtn.textContent = t('refactor.reperfectProposal') || 'Re-perfect with Edits';
-      }
-      if (declineBtn) declineBtn.disabled = false;
-      if (applyBtn) applyBtn.disabled = false;
-      if (copyBtn) copyBtn.disabled = false;
+      refactorUISet('busyAction', null);
       this.updateReperfectButtonState();
     }
   },
@@ -1085,13 +919,8 @@ const RefactorModalController = {
       try { this.currentAbortController.abort(); } catch (_e) {}
     }
     this._unbindModalKeys();
-    const modal = document.getElementById('modal-refactor-proposals');
-    if (modal) {
-      modal.style.display = 'none';
-      modal.classList.remove('active');
-    }
-    const feedbackInput = document.getElementById('refactor-feedback-input');
-    if (feedbackInput) feedbackInput.value = '';
+    refactorUISet('isProposalsOpen', false);
+    refactorUISet('feedbackText', '');
     this.toggleFeedbackDrawer(false);
     this.proposalC = '';
     this.proposalActionsC = null;
@@ -1100,30 +929,35 @@ const RefactorModalController = {
     this.meetingSummaryB = '';
     this.meetingSummaryC = '';
     this.hasUserEditedTab = { A: false, B: false, C: false, original: false };
-    const tabCBtn = document.getElementById('tab-proposal-c');
-    if (tabCBtn) tabCBtn.style.display = 'none';
+    refactorUISet('isOptionCAvailable', false);
 
     const pEl = document.getElementById('refactor-proposal-html');
     if (pEl) pEl.innerHTML = '';
     this.activeTab = null;
+    refactorUISet('activeTab', null);
+    refactorUISet('isPreviewVisible', false);
+    refactorUISet('isTabEdited', false);
+    refactorUISet('actionsReview', null);
     this.setRefactorLockState(false);
     if (typeof setAiActionState === 'function') {
       setAiActionState('idle');
     }
   },
 
-  _bindModalKeys(modalEl, onEscape, onCtrlEnter) {
+  /**
+   * Keyboard shortcuts of the open modal: Ctrl+Enter, and the tab keys of the proposals modal.
+   * The modal itself closes on Escape and on a click on its backdrop (see RefactorModals.tsx).
+   */
+  _bindModalKeys(kind, onCtrlEnter) {
     this._unbindModalKeys();
     this._boundKeyHandler = (e) => {
+      if (e.defaultPrevented) return; // e.g. Ctrl+Enter in a clarification answer submits once
       const isEditing = e.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
 
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        if (onEscape) onEscape();
-      } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         if (onCtrlEnter) onCtrlEnter();
-      } else if (modalEl && modalEl.id === 'modal-refactor-proposals' && !isEditing) {
+      } else if (kind === 'proposals' && !isEditing) {
         if (e.key === '1' || e.key === 'a' || e.key === 'A') {
           this.switchTab('A');
         } else if (e.key === '2' || e.key === 'b' || e.key === 'B') {
@@ -1138,14 +972,6 @@ const RefactorModalController = {
       }
     };
     window.addEventListener('keydown', this._boundKeyHandler);
-
-    if (modalEl) {
-      modalEl.onclick = (e) => {
-        if (e.target === modalEl) {
-          if (onEscape) onEscape();
-        }
-      };
-    }
   },
 
   _unbindModalKeys() {
@@ -1167,46 +993,9 @@ const RefactorModalController = {
     return (currentHtml || '').trim() !== (baseline || '').trim();
   },
 
+  /** "Re-perfect with Edits" shows, and "Keep Original" becomes "Apply Original", once the shown tab is edited. */
   updateReperfectButtonState() {
-    const reperfectBtn = document.getElementById('btn-refactor-reperfect');
-    if (!reperfectBtn) return;
-    if (this.activeTab === 'scratchpad' || !this.isCurrentTabEdited()) {
-      reperfectBtn.style.display = 'none';
-    } else {
-      reperfectBtn.style.display = 'inline-flex';
-      reperfectBtn.textContent = t('refactor.reperfectProposal') || 'Re-perfect with Edits';
-      reperfectBtn.title = t('refactor.reperfectProposalTooltip') || 'Re-perfect this proposal incorporating your manual edits';
-    }
-  },
-
-  updateDeclineButtonLabel() {
-    const declineBtn = document.getElementById('btn-refactor-decline');
-    if (!declineBtn) return;
-    if (this.activeTab === 'C') {
-      declineBtn.textContent = t('refactor.regenerateOptionC') || 'Refine Option C';
-      declineBtn.title = t('refactor.regenerateOptionCTooltip') || 'Open guidance panel to regenerate Option C';
-    } else {
-      declineBtn.textContent = t('refactor.declineBoth') || 'Request Option C';
-      declineBtn.title = t('refactor.declineBothTooltip') || 'Decline these proposals and provide custom instructions for Option C';
-    }
-  },
-
-  updateApplyButtonState() {
-    const applyBtn = document.getElementById('btn-refactor-apply');
-    if (!applyBtn) return;
-
-    if (this.activeTab === 'original') {
-      if (this.isCurrentTabEdited()) {
-        applyBtn.textContent = t('refactor.applyOriginal') || '✓ Apply Original';
-        applyBtn.title = t('refactor.applyOriginalTooltip') || 'Apply modified original note to editor';
-      } else {
-        applyBtn.textContent = t('refactor.keepOriginal') || '✓ Keep Original';
-        applyBtn.title = t('refactor.keepOriginalTooltip') || 'Keep original note unchanged and close dialog';
-      }
-    } else {
-      applyBtn.textContent = t('refactor.applyProposal') || '✓ Apply Proposal';
-      applyBtn.title = t('refactor.applyProposalTooltip') || 'Apply selected proposal to note editor (creates automatic backup snapshot)';
-    }
+    refactorUISet('isTabEdited', this.activeTab !== 'scratchpad' && this.isCurrentTabEdited());
   },
 
   switchTab(tabKey) {
@@ -1220,51 +1009,25 @@ const RefactorModalController = {
     }
 
     this.activeTab = tabKey;
-
-    const tabs = ['A', 'B', 'C', 'original', 'scratchpad'];
-    tabs.forEach(k => {
-      let btnId = '';
-      if (k === 'scratchpad') btnId = 'tab-scratchpad';
-      else if (k === 'original') btnId = 'tab-original';
-      else btnId = `tab-proposal-${k.toLowerCase()}`;
-      const btn = document.getElementById(btnId);
-      if (btn) btn.classList.toggle('active', k === tabKey);
-    });
+    refactorUISet('activeTab', tabKey);
+    refactorUISet('isPreviewVisible', tabKey !== 'scratchpad');
 
     const previewPane = document.getElementById('refactor-proposal-preview-pane');
-    const scratchpadPane = document.getElementById('refactor-scratchpad-pane');
-    const toolbarEl = document.getElementById('refactor-modal-toolbar');
-    const descEl = document.getElementById('refactor-tab-desc');
-    const applyBtn = document.getElementById('btn-refactor-apply');
 
     if (tabKey === 'scratchpad') {
-      if (previewPane) previewPane.style.display = 'none';
-      if (scratchpadPane) scratchpadPane.style.display = 'block';
-      if (toolbarEl) toolbarEl.style.display = 'none';
-      if (descEl) descEl.textContent = t('refactor.scratchpadDesc') || 'Internal agent research log, retrieved topic context, and structuring rationale.';
-      if (applyBtn) applyBtn.style.display = 'none';
+      refactorUISet('tabMetrics', null);
       this.updateReperfectButtonState();
       this.renderScratchpadView();
     } else {
-      if (previewPane) previewPane.style.display = 'block';
-      if (scratchpadPane) scratchpadPane.style.display = 'none';
-      if (toolbarEl) toolbarEl.style.display = 'flex';
-      if (applyBtn) applyBtn.style.display = '';
-
       let html = '';
-      let descText = '';
       if (tabKey === 'A') {
         html = this.proposalA;
-        descText = t('refactor.proposalADesc') || 'Action-oriented structure with clear headings, bold takeaways, and bulleted decisions.';
       } else if (tabKey === 'B') {
         html = this.proposalB;
-        descText = t('refactor.proposalBDesc') || 'Comprehensive discussion flow preserving all context, nuance, and thematic details.';
       } else if (tabKey === 'C') {
         html = this.proposalC;
-        descText = t('refactor.proposalCDesc') || 'Custom synthesized version incorporating your specific feedback and instructions.';
       } else if (tabKey === 'original') {
         html = this.originalHtml !== undefined && this.originalHtml !== null ? this.originalHtml : this.originalHtmlSnapshot;
-        descText = t('refactor.originalDesc') || 'Original raw note before AI refactoring. You can edit, copy, or restore.';
       }
 
       // Populate HTML into container
@@ -1280,7 +1043,7 @@ const RefactorModalController = {
 
         if (typeof resolveNoteImages === 'function' && html && html.includes('_assets/')) {
           resolveNoteImages(html).then(resolved => {
-            if (htmlContainer && LLMService.activeTab === tabKey) {
+            if (htmlContainer && this.activeTab === tabKey) {
               htmlContainer.innerHTML = resolved;
               if (!this.hasUserEditedTab?.[tabKey] && this.tabBaselineHtml) {
                 this.tabBaselineHtml[tabKey] = resolved;
@@ -1293,9 +1056,7 @@ const RefactorModalController = {
         }
       }
 
-      this.updateApplyButtonState();
       this.updateReperfectButtonState();
-      this.updateDeclineButtonLabel();
 
       // Compute word count comparison metrics
       const rawWords = (this.activeNoteContent || '').trim().split(/\s+/).filter(Boolean).length;
@@ -1303,10 +1064,7 @@ const RefactorModalController = {
       const proposalWords = strippedProposal ? strippedProposal.split(' ').filter(Boolean).length : 0;
       const diffPercent = rawWords > 0 ? Math.round(((proposalWords - rawWords) / rawWords) * 100) : 0;
       const readMin = Math.max(1, Math.round(proposalWords / 200));
-
-      const metricsHtml = `<span style="display:inline-flex; align-items:center; gap:6px; margin-left:8px; font-size:0.78rem; font-weight:600; opacity:0.85;"><span>📊 ${proposalWords} words (${diffPercent > 0 ? '+' : ''}${diffPercent}%)</span> • <span>⏱ ~${readMin} min read</span></span>`;
-
-      if (descEl) descEl.innerHTML = `${escH(descText)} ${metricsHtml}`;
+      refactorUISet('tabMetrics', { words: proposalWords, diffPercent, readMinutes: readMin });
 
       if (typeof setupUncertaintyHoverCards === 'function') {
         setupUncertaintyHoverCards(previewPane || htmlContainer);
@@ -1316,13 +1074,10 @@ const RefactorModalController = {
     }
   },
 
+  /** The proposed decisions, todos and links under the proposal, which the user reviews before applying. */
   renderActionsReviewPanel(tabKey) {
-    const container = document.getElementById('refactor-actions-review-container');
-    if (!container) return;
-
     if (tabKey === 'original') {
-      container.style.display = 'none';
-      container.innerHTML = '';
+      refactorUISet('actionsReview', null);
       return;
     }
 
@@ -1342,123 +1097,29 @@ const RefactorModalController = {
     const { decisions = [], todos = [], colleagues = [], notes = [] } = actions || {};
 
     if (decisions.length === 0 && todos.length === 0 && colleagues.length === 0 && notes.length === 0) {
-      container.style.display = 'none';
-      container.innerHTML = '';
+      refactorUISet('actionsReview', null);
       return;
     }
 
-    container.style.display = 'block';
-
-    let markup = `
-      <div class="refactor-actions-review-panel" contenteditable="false" style="background:var(--card-bg-alt); border:1px solid var(--card-border); border-radius:10px; padding:12px 14px;">
-        <div style="font-weight:700; font-size:0.88rem; color:var(--accent); margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;" contenteditable="false">
-          <span contenteditable="false">⚡ ${t('refactor.proposedActionsHeader') || 'Proposed Actions & Decisions Review'}</span>
-          <span style="font-size:0.75rem; color:var(--text-muted); font-weight:normal;" contenteditable="false">${t('refactor.reviewBeforeApplying') || 'Review & edit before applying'}</span>
-        </div>
-    `;
-
-    // Decisions List
-    if (decisions.length > 0) {
-      markup += `
-        <div style="margin-bottom:12px;" contenteditable="false">
-          <div style="font-weight:700; font-size:0.8rem; color:var(--text); margin-bottom:6px;" contenteditable="false">🎯 ${t('refactor.proposedDecisions') || 'Proposed Decisions'} (${decisions.length})</div>
-          <div style="display:flex; flex-direction:column; gap:6px;" contenteditable="false">
-      `;
-      decisions.forEach((dec, idx) => {
-        markup += `
-          <div style="display:flex; align-items:center; gap:8px; background:var(--card-bg); border:1px solid var(--card-border); border-radius:6px; padding:6px 10px;" contenteditable="false">
-            <input type="checkbox" class="refactor-check-dec" data-idx="${idx}" checked id="refactor-dec-chk-${tabKey}-${idx}" style="cursor:pointer;" />
-            <span class="note-decision-badge" contenteditable="false" style="font-size:0.68rem;">🎯 Decision</span>
-            <input type="text" id="refactor-dec-input-${tabKey}-${idx}" name="refactor-dec-input-${tabKey}-${idx}" class="refactor-dec-input field-input" data-idx="${idx}" value="${escA(dec.text || '')}" style="flex:1; font-size:0.82rem; padding:2px 6px; border:1px solid var(--card-border); border-radius:4px; background:var(--card-bg-alt); color:var(--text);" title="${escA(dec.text || 'Decision')}" />
-          </div>
-        `;
-      });
-      markup += `</div></div>`;
-    }
-
-    // Todos List
-    if (todos.length > 0) {
-      markup += `
-        <div style="margin-bottom:12px;" contenteditable="false">
-          <div style="font-weight:700; font-size:0.8rem; color:var(--text); margin-bottom:6px;" contenteditable="false">📋 ${t('refactor.proposedTodos') || 'Proposed Todos & Action Items'} (${todos.length})</div>
-          <div style="display:flex; flex-direction:column; gap:8px;" contenteditable="false">
-      `;
-      todos.forEach((todo, idx) => {
-        const imp = todo.importance || todo.priority || 'Medium';
-        const urg = todo.urgency || 'Medium';
-
-        markup += `
-          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; background:var(--card-bg); border:1px solid var(--card-border); border-radius:8px; padding:8px 10px;" contenteditable="false">
-            <input type="checkbox" class="refactor-check-todo" data-idx="${idx}" checked id="refactor-todo-chk-${tabKey}-${idx}" style="cursor:pointer;" />
-            <input type="text" id="refactor-todo-title-${tabKey}-${idx}" name="refactor-todo-title-${tabKey}-${idx}" class="refactor-todo-title field-input" data-idx="${idx}" value="${escA(todo.title || '')}" placeholder="Action item title..." style="flex:2; min-width:180px; font-size:0.82rem; padding:4px 8px; border:1px solid var(--card-border); border-radius:4px; background:var(--card-bg-alt); color:var(--text);" title="${escA(todo.title || 'Action item title')}" />
-            
-            <div style="display:flex; align-items:center; gap:4px;" contenteditable="false">
-              <span style="font-size:0.72rem; color:var(--text-muted); font-weight:600;" contenteditable="false">👤</span>
-              <div id="refactor-todo-owner-picker-${tabKey}-${idx}" class="tag-input-container refactor-todo-owner-picker" data-idx="${idx}" style="min-width:140px; font-size:0.78rem; padding:2px 4px; border:1px solid var(--card-border); border-radius:4px; background:var(--card-bg-alt); color:var(--text); display:inline-flex; align-items:center;"></div>
-            </div>
-
-            <div style="display:flex; align-items:center; gap:4px;" contenteditable="false">
-              <span style="font-size:0.72rem; color:var(--text-muted); font-weight:600;" contenteditable="false">⚡ Imp:</span>
-              <select id="refactor-todo-imp-${tabKey}-${idx}" name="refactor-todo-imp-${tabKey}-${idx}" class="refactor-todo-imp field-select" data-idx="${idx}" style="font-size:0.78rem; padding:3px 6px; border-radius:4px; border:1px solid var(--card-border); background:var(--card-bg); color:var(--text);" title="${escA(t('refactor.importance') || 'Importance')}">
-                <option value="High" ${imp === 'High' ? 'selected' : ''}>High</option>
-                <option value="Medium" ${imp === 'Medium' ? 'selected' : ''}>Medium</option>
-                <option value="Low" ${imp === 'Low' ? 'selected' : ''}>Low</option>
-              </select>
-            </div>
-
-            <div style="display:flex; align-items:center; gap:4px;" contenteditable="false">
-              <span style="font-size:0.72rem; color:var(--text-muted); font-weight:600;" contenteditable="false">⏳ Urg:</span>
-              <select id="refactor-todo-urg-${tabKey}-${idx}" name="refactor-todo-urg-${tabKey}-${idx}" class="refactor-todo-urg field-select" data-idx="${idx}" style="font-size:0.78rem; padding:3px 6px; border-radius:4px; border:1px solid var(--card-border); background:var(--card-bg); color:var(--text);" title="${escA(t('refactor.urgency') || 'Urgency')}">
-                <option value="High" ${urg === 'High' ? 'selected' : ''}>High</option>
-                <option value="Medium" ${urg === 'Medium' ? 'selected' : ''}>Medium</option>
-                <option value="Low" ${urg === 'Low' ? 'selected' : ''}>Low</option>
-              </select>
-            </div>
-          </div>
-        `;
-      });
-      markup += `</div></div>`;
-    }
-
-    // Linked Colleagues & Notes
-    if (colleagues.length > 0 || notes.length > 0) {
-      markup += `<div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; border-top:1px dashed var(--card-border); padding-top:8px; margin-top:6px;" contenteditable="false">`;
-      if (colleagues.length > 0) {
-        markup += `<span style="font-size:0.78rem; font-weight:600; color:var(--text-muted);" contenteditable="false">👤 ${t('refactor.linkedColleagues') || 'Colleagues'}:</span>`;
-        colleagues.forEach(c => {
-          const name = typeof c === 'string' ? c : c.name;
-          markup += `<span class="note-todo-badge owner-tag" style="font-size:0.72rem;" contenteditable="false">@${escH(name.replace(/^@/, ''))}</span>`;
-        });
-      }
-      if (notes.length > 0) {
-        markup += `<span style="font-size:0.78rem; font-weight:600; color:var(--text-muted); margin-left:8px;" contenteditable="false">📝 ${t('refactor.linkedNotes') || 'Notes'}:</span>`;
-        notes.forEach(n => {
-          const title = typeof n === 'string' ? n : n.title;
-          markup += `<span class="badge" style="font-size:0.72rem; background:var(--card-bg); border:1px solid var(--card-border); border-radius:10px; padding:1px 7px;" contenteditable="false">[[${escH(title)}]]</span>`;
-        });
-      }
-      markup += `</div>`;
-    }
-
-    markup += `</div>`;
-    container.innerHTML = markup;
-
-    // Populate collaborator pickers for proposed todos
-    if (todos.length > 0 && typeof populateCollaboratorPicker === 'function') {
-      todos.forEach((todo, idx) => {
-        const pickerId = `refactor-todo-owner-picker-${tabKey}-${idx}`;
-        const initialOwner = (typeof resolveColleagueId === 'function')
+    // As in a select without a matching option, an unknown level becomes the first one.
+    const toLevel = value => (['High', 'Medium', 'Low'].includes(value) ? value : 'High');
+    this._actionsReviewId = (this._actionsReviewId || 0) + 1;
+    refactorUISet('actionsReview', {
+      id: this._actionsReviewId, // new rows (and owner pickers) for each list, also on the same tab
+      tabKey,
+      decisions: decisions.map(dec => ({ text: dec.text || '', checked: true })),
+      todos: todos.map(todo => ({
+        title: todo.title || '',
+        importance: toLevel(todo.importance || todo.priority || 'Medium'),
+        urgency: toLevel(todo.urgency || 'Medium'),
+        owner: (typeof resolveColleagueId === 'function')
           ? (resolveColleagueId(todo.owner, { allowCreate: false, allowMe: true }) || 'me')
-          : (todo.owner || 'me');
-        populateCollaboratorPicker(pickerId, initialOwner, {
-          allowEmpty: false,
-          includeMe: true,
-          createOnType: true,
-          placeholder: t('todo.todoOwnerPlaceholder') || 'Select collaborator...',
-          title: t('todo.clickToTypeOwner') || 'Select collaborator'
-        });
-      });
-    }
+          : (todo.owner || 'me'),
+        checked: true,
+      })),
+      colleagues: colleagues.map(c => String((typeof c === 'string' ? c : c?.name) || '').replace(/^@/, '')).filter(Boolean),
+      notes: notes.map(n => String((typeof n === 'string' ? n : n?.title) || '')).filter(Boolean),
+    });
   },
 
   renderScratchpadView() {
@@ -1524,70 +1185,28 @@ const RefactorModalController = {
   },
 
   toggleFeedbackDrawer(show) {
-    const drawer = document.getElementById('refactor-feedback-drawer');
-    if (!drawer) return;
-    if (show === undefined) {
-      const isVisible = drawer.style.display !== 'none';
-      drawer.style.display = isVisible ? 'none' : 'flex';
-    } else {
-      drawer.style.display = show ? 'flex' : 'none';
-    }
-    if (drawer.style.display !== 'none') {
-      const input = document.getElementById('refactor-feedback-input');
-      if (input) input.focus();
-      const feedbackLabel = document.getElementById('refactor-feedback-label');
-      const genCBtn = document.getElementById('btn-generate-option-c');
-      if (this.activeTab === 'C') {
-        if (feedbackLabel) feedbackLabel.textContent = t('refactor.feedbackTitleC') || 'Option C Refinement:';
-        if (genCBtn) {
-          genCBtn.textContent = `✨ ${t('refactor.regenerateOptionC') || 'Update Option C'}`;
-          genCBtn.title = t('refactor.regenerateOptionCTooltip') || 'Regenerate Option C according to your updated instructions';
-        }
-      } else {
-        if (feedbackLabel) feedbackLabel.textContent = t('refactor.feedbackTitle') || 'Option C Instructions:';
-        if (genCBtn) {
-          genCBtn.textContent = `✨ ${t('refactor.generateOptionC') || 'Generate Option C'}`;
-          genCBtn.title = t('refactor.generateOptionCTooltip') || 'Generate custom Option C according to your instructions';
-        }
-      }
-    }
+    const isOpen = show === undefined ? !refactorUIGet('isFeedbackDrawerOpen') : !!show;
+    refactorUISet('isFeedbackDrawerOpen', isOpen);
   },
 
   onFeedbackPresetSelected(presetValue) {
     if (!presetValue) return;
-    const input = document.getElementById('refactor-feedback-input');
-    if (!input) return;
-    const current = (input.value || '').trim();
+    const current = String(refactorUIGet('feedbackText') || '').trim();
     if (!current) {
-      input.value = presetValue;
+      refactorUISet('feedbackText', presetValue);
     } else if (!current.includes(presetValue)) {
-      input.value = `${current}, ${presetValue}`;
+      refactorUISet('feedbackText', `${current}, ${presetValue}`);
     }
-    input.focus();
   },
 
   async generateOptionC() {
-    const input = document.getElementById('refactor-feedback-input');
-    const feedback = (input?.value || '').trim();
+    const feedback = String(refactorUIGet('feedbackText') || '').trim();
     if (!feedback) {
       toast(t('refactor.enterFeedbackPrompt') || 'Please enter some feedback or select guidance chips.', true);
       return;
     }
 
-    const genBtn = document.getElementById('btn-generate-option-c');
-    const reperfectBtn = document.getElementById('btn-refactor-reperfect');
-    const declineBtn = document.getElementById('btn-refactor-decline');
-    const applyBtn = document.getElementById('btn-refactor-apply');
-    const copyBtn = document.getElementById('btn-refactor-copy');
-
-    if (genBtn) {
-      genBtn.disabled = true;
-      genBtn.textContent = `⏳ ${t('refactor.generatingOptionC') || 'Generating Option C...'}`;
-    }
-    if (reperfectBtn) reperfectBtn.disabled = true;
-    if (declineBtn) declineBtn.disabled = true;
-    if (applyBtn) applyBtn.disabled = true;
-    if (copyBtn) copyBtn.disabled = true;
+    refactorUISet('busyAction', 'optionC');
 
     if (this.currentAbortController) {
       this.currentAbortController.abort();
@@ -1621,11 +1240,10 @@ const RefactorModalController = {
         this.tabBaselineHtml.C = this.proposalC;
       }
 
-      const tabC = document.getElementById('tab-proposal-c');
-      if (tabC) tabC.style.display = 'inline-flex';
+      refactorUISet('isOptionCAvailable', true);
 
       this.toggleFeedbackDrawer(false);
-      if (input) input.value = '';
+      refactorUISet('feedbackText', '');
       this.switchTab('C');
       toast('✨ Option C is ready!');
     } catch (err) {
@@ -1635,18 +1253,7 @@ const RefactorModalController = {
     } finally {
       this.setRefactorLockState(false);
       this.updateRefactorProgress(false);
-      if (genBtn) {
-        genBtn.disabled = false;
-        if (this.activeTab === 'C') {
-          genBtn.textContent = `✨ ${t('refactor.regenerateOptionC') || 'Update Option C'}`;
-        } else {
-          genBtn.textContent = `✨ ${t('refactor.generateOptionC') || 'Generate Option C'}`;
-        }
-      }
-      if (reperfectBtn) reperfectBtn.disabled = false;
-      if (declineBtn) declineBtn.disabled = false;
-      if (applyBtn) applyBtn.disabled = false;
-      if (copyBtn) copyBtn.disabled = false;
+      refactorUISet('busyAction', null);
       this.updateReperfectButtonState();
     }
   },
@@ -1666,9 +1273,6 @@ const RefactorModalController = {
       else if (this.activeTab === 'C') this.proposalC = html;
       else if (this.activeTab === 'original') this.originalHtml = html;
       this.updateReperfectButtonState();
-      if (this.activeTab === 'original') {
-        this.updateApplyButtonState();
-      }
     }
   },
 
@@ -1763,12 +1367,13 @@ const RefactorModalController = {
       const majorAttr = (typeof encodeTagListToStorage === 'function' && noteMajorTags.length) ? encodeTagListToStorage(noteMajorTags) : noteMajorTags.join(', ');
       const primaryTopic = noteMajorTags[0] || (this.topicMemories && this.topicMemories[0]?.majorTopic) || '';
 
-      const decChecks = document.querySelectorAll('#refactor-actions-review-container .refactor-check-dec');
-      decChecks.forEach(chk => {
-        if (!chk.checked) return;
-        const idx = chk.dataset.idx;
-        const input = document.querySelector(`#refactor-actions-review-container .refactor-dec-input[data-idx="${idx}"]`);
-        const decText = input ? (input.value || '').trim() : '';
+      // What the user kept and edited in the review panel under the proposal
+      const review = refactorUIGet('actionsReview');
+      const reviewed = review && review.tabKey === this.activeTab ? review : { decisions: [], todos: [] };
+
+      reviewed.decisions.forEach(dec => {
+        if (!dec.checked) return;
+        const decText = String(dec.text || '').trim();
         if (decText) {
           createdDecisionsCount++;
           const chipHtml = `<span class="note-decision-wrapper note-decision-draft" data-decision-status="active" data-decision-text="${escA(decText)}"${majorAttr ? ` data-decision-major="${escA(majorAttr)}"` : ''}${primaryTopic ? ` data-decision-topic="${escA(primaryTopic)}"` : ''} contenteditable="false"><strong class="pill-decision pill-decision-active" contenteditable="false">!decision:active</strong> <span class="note-decision-text" contenteditable="true">${escH(decText)}</span></span>`;
@@ -1809,28 +1414,22 @@ const RefactorModalController = {
         }
       });
 
-      const todoChecks = document.querySelectorAll('#refactor-actions-review-container .refactor-check-todo');
-      todoChecks.forEach(chk => {
-        if (!chk.checked) return;
-        const idx = chk.dataset.idx;
-        const titleInp = document.querySelector(`#refactor-actions-review-container .refactor-todo-title[data-idx="${idx}"]`);
-        const impSel = document.querySelector(`#refactor-actions-review-container .refactor-todo-imp[data-idx="${idx}"]`);
-        const urgSel = document.querySelector(`#refactor-actions-review-container .refactor-todo-urg[data-idx="${idx}"]`);
-
+      reviewed.todos.forEach((todo, idx) => {
+        if (!todo.checked) return;
+        // The owner picker is a shared widget (js/app-overlay.js) that keeps its own value.
         const pickerContainerId = `refactor-todo-owner-picker-${this.activeTab}-${idx}`;
         const ownerVal = (typeof readCollaboratorPicker === 'function') ? readCollaboratorPicker(pickerContainerId) : '';
-        const fallbackOwnerInp = document.querySelector(`#refactor-actions-review-container .refactor-todo-owner[data-idx="${idx}"]`);
-        const ownerRaw = ownerVal || (fallbackOwnerInp ? fallbackOwnerInp.value : '') || 'me';
+        const ownerRaw = ownerVal || todo.owner || 'me';
 
-        const rawTitle = titleInp ? (titleInp.value || '').trim() : '';
+        const rawTitle = String(todo.title || '').trim();
         if (rawTitle) {
           createdTodosCount++;
           const ownerId = (typeof resolveColleagueId === 'function') ? (resolveColleagueId(ownerRaw, { allowCreate: false, allowMe: true }) || 'me') : ownerRaw;
           const ownerDisplayName = (typeof getColleagueLabelById === 'function') ? getColleagueLabelById(ownerId, ownerId === 'me' ? 'me' : ownerRaw) : (ownerId === 'me' ? 'me' : ownerRaw);
           const ownerBadgeLabel = ownerDisplayName ? (ownerDisplayName === 'me' ? '@me' : `@${ownerDisplayName.replace(/^@/, '')}`) : '';
 
-          const imp = impSel ? impSel.value : 'Medium';
-          const urg = urgSel ? urgSel.value : 'Medium';
+          const imp = todo.importance || 'Medium';
+          const urg = todo.urgency || 'Medium';
           const title = formatTodoTitleWithMetadata(rawTitle, ownerDisplayName, urg);
           // Check if an existing open todo already matches by ID or clean title
           let matchedManifestTodo = null;

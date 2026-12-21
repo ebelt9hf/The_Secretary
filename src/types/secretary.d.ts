@@ -359,7 +359,45 @@ export interface UiValues {
   };
   shareExport: { text: string; emailPreview: string; isCopied: boolean; isHistoryEmpty: boolean };
   templatePicker: { lang: string; isMerge: boolean; isMergeVisible: boolean };
-  refactor: { isPreviewVisible: boolean };
+  refactor: {
+    isPreviewVisible: boolean;
+    isClarificationsOpen: boolean;
+    clarificationAnswers: Record<string, string>;
+    isProposalsOpen: boolean;
+    activeTab: RefactorTabKey | null;
+    isOptionCAvailable: boolean;
+    tabMetrics: RefactorTabMetrics | null;
+    isTabEdited: boolean;
+    isFeedbackDrawerOpen: boolean;
+    feedbackText: string;
+    busyAction: 'reperfect' | 'optionC' | null;
+    actionsReview: RefactorActionsReview | null;
+    progress: RefactorProgress | null;
+  };
+}
+
+export type RefactorTabKey = 'A' | 'B' | 'C' | 'original' | 'scratchpad';
+
+export interface RefactorTabMetrics {
+  words: number;
+  diffPercent: number;
+  readMinutes: number;
+}
+
+export interface RefactorActionsReview {
+  id: number;
+  tabKey: string;
+  decisions: Array<{ text: string; checked: boolean }>;
+  todos: Array<{ title: string; importance: string; urgency: string; owner: string; checked: boolean }>;
+  colleagues: string[];
+  notes: string[];
+}
+
+export interface RefactorProgress {
+  pct: number;
+  title: string;
+  status: string;
+  thinkingHtml: string;
 }
 
 export interface StateRepository<Values> {

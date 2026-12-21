@@ -1,4 +1,5 @@
 import React, { act } from 'react';
+import './install-secretary-ui.js';
 import { createRoot, type Root } from 'react-dom/client';
 import { UncertaintyHoverPopover } from '../../src/components/UncertaintyHoverPopover';
 import { RefactorModals } from '../../src/components/modals/RefactorModals';

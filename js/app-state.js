@@ -174,6 +174,19 @@ if (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted !==
     }, { withGlobals: false }),
     refactor: createRepository({
       isPreviewVisible: false,
+      // Agent C (js/app-llm-refactor.js): the Perfect Note modals and the editor's progress banner.
+      isClarificationsOpen: false,
+      clarificationAnswers: {},         // { [questionId]: answer }
+      isProposalsOpen: false,
+      activeTab: null,                  // 'A' | 'B' | 'C' | 'original' | 'scratchpad' | null
+      isOptionCAvailable: false,        // shows the Option C tab
+      tabMetrics: null,                 // { words, diffPercent, readMinutes } of the shown proposal
+      isTabEdited: false,               // the shown proposal differs from what the agent wrote
+      isFeedbackDrawerOpen: false,
+      feedbackText: '',
+      busyAction: null,                 // null | 'reperfect' | 'optionC'
+      actionsReview: null,              // { id, tabKey, decisions, todos, colleagues, notes } of the shown proposal
+      progress: null,                   // { pct, title, status, thinkingHtml } while the agent works
     }, { withGlobals: false }),
   };
 })();

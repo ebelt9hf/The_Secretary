@@ -1,19 +1,25 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
-import { initHiddenDisplay } from './noteEditorCallbacks';
+import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
+import { refactorRepository } from '../../store/ui/refactorRepository';
 
 /**
  * Status banners and AI refactoring progress bar in Note Editor Overlay:
- * - `#overlay-reload-banner`
- * - `#overlay-conflict-banner`
- * - `#note-editor-ai-progress`
+ * - `#overlay-reload-banner` and `#overlay-conflict-banner` (`SecretaryUI.noteEditor`)
+ * - `#note-editor-ai-progress` (`SecretaryUI.refactor.progress`, hidden while the proposals modal
+ *   shows the progress itself)
  */
 export function NoteEditorBanners(): React.ReactElement {
   const { t } = useI18n();
+  const isReloadBannerVisible = noteEditorRepository.useValue('isReloadBannerVisible');
+  const isConflictBannerVisible = noteEditorRepository.useValue('isConflictBannerVisible');
+  const progress = refactorRepository.useValue('progress');
+  const isProposalsOpen = refactorRepository.useValue('isProposalsOpen');
+  const editorProgress = isProposalsOpen ? null : progress;
 
   return (
     <>
-      <div id="overlay-reload-banner">
+      <div id="overlay-reload-banner" className={isReloadBannerVisible ? 'visible' : undefined}>
         <span id="overlay-reload-warn-text">
           <svg
             width="14"
@@ -55,7 +61,11 @@ export function NoteEditorBanners(): React.ReactElement {
         </button>
       </div>
 
-      <div ref={initHiddenDisplay} id="overlay-conflict-banner" className="note-conflict-banner">
+      <div
+        id="overlay-conflict-banner"
+        className="note-conflict-banner"
+        style={{ display: isConflictBannerVisible ? 'flex' : 'none' }}
+      >
         <span id="overlay-conflict-warn-text" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
           <svg
             width="15"
@@ -102,7 +112,11 @@ export function NoteEditorBanners(): React.ReactElement {
         </div>
       </div>
 
-      <div ref={initHiddenDisplay} id="note-editor-ai-progress" className="note-editor-ai-progress">
+      <div
+        id="note-editor-ai-progress"
+        className="note-editor-ai-progress"
+        style={{ display: editorProgress ? 'flex' : 'none' }}
+      >
         <div className="note-editor-ai-progress-header">
           <div className="note-editor-ai-progress-title-wrap">
             <span className="note-editor-ai-progress-icon">
@@ -121,12 +135,12 @@ export function NoteEditorBanners(): React.ReactElement {
               </svg>
             </span>
             <span className="note-editor-ai-progress-title" id="note-editor-ai-progress-title">
-              Restructuration en cours...
+              {editorProgress?.title ?? ''}
             </span>
           </div>
           <div className="note-editor-ai-progress-actions">
             <span className="note-editor-ai-progress-pct" id="note-editor-ai-progress-pct">
-              0%
+              {`${editorProgress?.pct ?? 0}%`}
             </span>
             <button
               type="button"
@@ -135,17 +149,26 @@ export function NoteEditorBanners(): React.ReactElement {
               onClick={() => window.RefactorModalController?.cancelRefactor?.()}
               title={t('refactor.cancelRefactorTooltip', 'Cancel note refactoring process')}
             >
-              {t('common.cancel', 'Cancel')}
+              {`✕ ${t('refactor.cancelButton', 'Cancel')}`}
             </button>
           </div>
         </div>
         <div className="note-editor-ai-progress-track">
-          <div id="note-editor-ai-progress-bar" className="note-editor-ai-progress-fill" />
+          <div
+            id="note-editor-ai-progress-bar"
+            className="note-editor-ai-progress-fill"
+            style={{ width: `${editorProgress?.pct ?? 0}%` }}
+          />
         </div>
         <div className="note-editor-ai-progress-status" id="note-editor-ai-progress-status">
-          Analyse de la note et contexte...
+          {editorProgress?.status ?? ''}
         </div>
-        <div ref={initHiddenDisplay} className="note-editor-ai-progress-thinking" id="note-editor-ai-progress-thinking" />
+        <div
+          className="note-editor-ai-progress-thinking"
+          id="note-editor-ai-progress-thinking"
+          style={{ display: editorProgress?.thinkingHtml ? 'block' : 'none' }}
+          dangerouslySetInnerHTML={{ __html: editorProgress?.thinkingHtml ?? '' }}
+        />
       </div>
     </>
   );

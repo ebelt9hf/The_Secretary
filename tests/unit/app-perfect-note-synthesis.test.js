@@ -260,97 +260,60 @@ describe('Perfect Note Informal Notes, Image Injection & Verification Fixes', ()
       htmlContainer.remove();
     });
 
-    it('toggles formatting toolbar visibility between editable proposal tabs and scratchpad', () => {
-      const modal = document.createElement('div');
-      modal.id = 'modal-refactor-proposals';
-      const toolbar = document.createElement('div');
-      toolbar.id = 'refactor-modal-toolbar';
-      toolbar.style.display = 'flex';
-      const previewPane = document.createElement('div');
-      previewPane.id = 'refactor-proposal-preview-pane';
-      const scratchpadPane = document.createElement('div');
-      scratchpadPane.id = 'refactor-scratchpad-pane';
-      const descEl = document.createElement('div');
-      descEl.id = 'refactor-tab-desc';
-      const htmlContainer = document.createElement('div');
-      htmlContainer.id = 'refactor-proposal-html';
-
-      document.body.appendChild(modal);
-      document.body.appendChild(toolbar);
-      document.body.appendChild(previewPane);
-      document.body.appendChild(scratchpadPane);
-      document.body.appendChild(descEl);
-      document.body.appendChild(htmlContainer);
-
+    it('shows the preview for editable proposal tabs and hides it for the scratchpad', () => {
+      const state = window.SecretaryUI.refactor;
       RefactorModalController.proposalA = '<p>Executive Proposal A</p>';
       RefactorModalController.proposalB = '<p>Comprehensive Proposal B</p>';
       RefactorModalController.scratchpadLog = [{ step: 1, title: 'Analysis', content: 'Rationale' }];
 
-      // Switch to Proposal A -> toolbar is visible
-      RefactorModalController.switchTab('A');
-      expect(toolbar.style.display).toBe('flex');
-      expect(previewPane.style.display).toBe('block');
-      expect(scratchpadPane.style.display).toBe('none');
-
-      // Switch to Scratchpad -> toolbar is hidden
-      RefactorModalController.switchTab('scratchpad');
-      expect(toolbar.style.display).toBe('none');
-      expect(previewPane.style.display).toBe('none');
-      expect(scratchpadPane.style.display).toBe('block');
-
-      // Switch back to Proposal B -> toolbar is visible again
-      RefactorModalController.switchTab('B');
-      expect(toolbar.style.display).toBe('flex');
-      expect(previewPane.style.display).toBe('block');
-
-      modal.remove();
-      toolbar.remove();
-      previewPane.remove();
-      scratchpadPane.remove();
-      descEl.remove();
-      htmlContainer.remove();
+      for (const [tab, isPreviewVisible] of [['A', true], ['scratchpad', false], ['B', true]]) {
+        RefactorModalController.switchTab(tab);
+        expect(state.get('activeTab')).toBe(tab);
+        expect(state.get('isPreviewVisible')).toBe(isPreviewVisible);
+      }
+      expect(state.get('tabMetrics').words).toBe(3);
     });
 
-    it('shows Re-perfect with Edits button only when the user makes a change', () => {
-      const reperfectBtn = document.createElement('button');
-      reperfectBtn.id = 'btn-refactor-reperfect';
-      reperfectBtn.style.display = 'none';
+    it('marks the tab as edited only when the user makes a change', () => {
+      const state = window.SecretaryUI.refactor;
       const htmlContainer = document.createElement('div');
       htmlContainer.id = 'refactor-proposal-html';
-      const previewPane = document.createElement('div');
-      previewPane.id = 'refactor-proposal-preview-pane';
-      const descEl = document.createElement('div');
-      descEl.id = 'refactor-tab-desc';
-
-      document.body.appendChild(reperfectBtn);
       document.body.appendChild(htmlContainer);
-      document.body.appendChild(previewPane);
-      document.body.appendChild(descEl);
 
       RefactorModalController.proposalA = '<p>Original Executive Proposal A</p>';
       RefactorModalController.hasUserEditedTab = { A: false, B: false, C: false, original: false };
       RefactorModalController.tabBaselineHtml = { A: '<p>Original Executive Proposal A</p>' };
 
-      // Initially on Tab A: pristine, button must be hidden
       RefactorModalController.switchTab('A');
-      RefactorModalController.updateReperfectButtonState();
-      expect(RefactorModalController.isCurrentTabEdited()).toBe(false);
-      expect(reperfectBtn.style.display).toBe('none');
+      expect(state.get('isTabEdited')).toBe(false);
 
-      // User simulates typing an edit
       htmlContainer.innerHTML = '<p>Original Executive Proposal A with custom edits</p>';
       RefactorModalController.hasUserEditedTab.A = true;
       RefactorModalController.updateReperfectButtonState();
-      expect(RefactorModalController.isCurrentTabEdited()).toBe(true);
-      expect(reperfectBtn.style.display).toBe('inline-flex');
+      expect(state.get('isTabEdited')).toBe(true);
 
-      // User reverts changes back to baseline
       htmlContainer.innerHTML = '<p>Original Executive Proposal A</p>';
       RefactorModalController.updateReperfectButtonState();
-      reperfectBtn.remove();
+      expect(state.get('isTabEdited')).toBe(false);
       htmlContainer.remove();
-      previewPane.remove();
-      descEl.remove();
+    });
+
+    it('shows asset images in the proposal once they are loaded', async () => {
+      const htmlContainer = document.createElement('div');
+      htmlContainer.id = 'refactor-proposal-html';
+      document.body.appendChild(htmlContainer);
+      const resolveImages = globalThis.resolveNoteImages;
+      globalThis.resolveNoteImages = vi.fn(async () => '<p>loaded</p>');
+      try {
+        RefactorModalController.hasUserEditedTab = { A: false };
+        RefactorModalController.activeTab = null;
+        RefactorModalController.proposalA = '<img src="_assets/a.png">';
+        RefactorModalController.switchTab('A');
+        await vi.waitFor(() => expect(htmlContainer.innerHTML).toBe('<p>loaded</p>'));
+      } finally {
+        globalThis.resolveNoteImages = resolveImages;
+        htmlContainer.remove();
+      }
     });
 
     it('routes proposals to DailyReviewController.renderIntegratedProposalView when inside Daily Review step 3', () => {
@@ -652,15 +615,7 @@ describe('Perfect Note Agent - Task Deduplication and Linking (app-llm.js)', () 
         decisions: []
       };
 
-      const container = document.getElementById('refactor-actions-review-container');
-      container.innerHTML = `
-        <div class="refactor-action-item">
-          <input type="checkbox" class="refactor-check-todo" checked data-idx="0" />
-          <input type="text" class="refactor-todo-title" data-idx="0" value="Prepare Q3 roadmap" />
-          <select class="refactor-todo-imp" data-idx="0"><option value="High" selected>High</option></select>
-          <select class="refactor-todo-urg" data-idx="0"><option value="High" selected>High</option></select>
-        </div>
-      `;
+      RefactorModalController.renderActionsReviewPanel('A');
 
       const editor = document.getElementById('edit-textarea');
       await RefactorModalController.applyCurrentProposal();
@@ -801,22 +756,19 @@ describe('Perfect Note Todo & Action Item Tag Formatting (app-llm.js)', () => {
 
   describe('RefactorModalController Option C & State Reset', () => {
     it('resets feedback input and proposal C state when closing modal', () => {
-      document.body.innerHTML = `
-        <div id="modal-refactor-proposals" style="display: flex;"></div>
-        <input id="refactor-feedback-input" value="Make it concise" />
-        <div id="refactor-feedback-drawer" style="display: flex;"></div>
-        <button id="tab-proposal-c" style="display: block;"></button>
-        <div id="refactor-proposal-html"></div>
-      `;
-
+      const state = window.SecretaryUI.refactor;
+      state.set('isProposalsOpen', true);
+      state.set('feedbackText', 'Make it concise');
+      state.set('isFeedbackDrawerOpen', true);
+      state.set('isOptionCAvailable', true);
       RefactorModalController.proposalC = '<p>Draft C</p>';
+
       RefactorModalController.closeProposalsModal();
 
-      const fakeInput = document.getElementById('refactor-feedback-input');
-      const fakeDrawer = document.getElementById('refactor-feedback-drawer');
-
-      expect(fakeInput.value).toBe('');
-      expect(fakeDrawer.style.display).toBe('none');
+      expect(state.get('isProposalsOpen')).toBe(false);
+      expect(state.get('feedbackText')).toBe('');
+      expect(state.get('isFeedbackDrawerOpen')).toBe(false);
+      expect(state.get('isOptionCAvailable')).toBe(false);
       expect(RefactorModalController.proposalC).toBe('');
     });
   });

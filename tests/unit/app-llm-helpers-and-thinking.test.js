@@ -7,6 +7,7 @@ import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 describe('AI Progress Bar & Thinking Process Integration', () => {
   beforeAll(() => {
     loadScriptsIntoGlobal([
+      'js/app-state.js',
       'js/app-utils.js',
       'js/translations.js',
       'js/app-i18n.js',
@@ -15,75 +16,30 @@ describe('AI Progress Bar & Thinking Process Integration', () => {
     ]);
   });
 
+  // How React shows this state: react-refactor-modals.test.tsx.
+  const refactorState = () => window.SecretaryUI.refactor;
+
   beforeEach(() => {
-    document.body.innerHTML = `
-      <div id="note-editor-ai-progress" class="note-editor-ai-progress" style="display:none;">
-        <div class="note-editor-ai-progress-header">
-          <span class="note-editor-ai-progress-title" id="note-editor-ai-progress-title"></span>
-          <span class="note-editor-ai-progress-pct" id="note-editor-ai-progress-pct">0%</span>
-          <button id="btn-note-editor-ai-cancel">Cancel</button>
-        </div>
-        <div class="note-editor-ai-progress-track">
-          <div id="note-editor-ai-progress-bar" style="width:0%;"></div>
-        </div>
-        <div class="note-editor-ai-progress-status" id="note-editor-ai-progress-status"></div>
-        <div class="note-editor-ai-progress-thinking" id="note-editor-ai-progress-thinking" style="display:none;"></div>
-      </div>
-      <div id="ws-synthesis-console-stream"></div>
-    `;
+    refactorState().set('isProposalsOpen', false);
+    refactorState().set('progress', null);
   });
 
   describe('RefactorModalController.updateRefactorProgress', () => {
-    it('updates percentage, status message, custom title and thinking process container', () => {
+    it('updates percentage, status message, custom title and thinking process', () => {
       RefactorModalController.updateRefactorProgress(45, 'Parsing note details...', '<think>Extracting action items</think>', 'Reviewing note...');
 
-      const wrap = document.getElementById('note-editor-ai-progress');
-      const bar = document.getElementById('note-editor-ai-progress-bar');
-      const pct = document.getElementById('note-editor-ai-progress-pct');
-      const title = document.getElementById('note-editor-ai-progress-title');
-      const status = document.getElementById('note-editor-ai-progress-status');
-      const thinking = document.getElementById('note-editor-ai-progress-thinking');
-
-      expect(wrap.style.display).toBe('flex');
-      expect(bar.style.width).toBe('45%');
-      expect(pct.textContent).toBe('45%');
-      expect(title.textContent).toBe('Reviewing note...');
-      expect(status.textContent).toBe('Parsing note details...');
-      expect(thinking.style.display).toBe('block');
-      expect(thinking.innerHTML).toContain('Extracting action items');
+      expect(refactorState().get('progress')).toMatchObject({
+        pct: 45, title: 'Reviewing note...', status: 'Parsing note details...',
+      });
+      expect(refactorState().get('progress').thinkingHtml).toContain('Extracting action items');
     });
 
-    it('hides progress bar and thinking element when pct is false', () => {
+    it('keeps the last status when an update has none, and clears the progress when pct is false', () => {
       RefactorModalController.updateRefactorProgress(50, 'Working...', 'Thinking...');
+      RefactorModalController.updateRefactorProgress(60);
+      expect(refactorState().get('progress')).toMatchObject({ pct: 60, status: 'Working...', thinkingHtml: '' });
       RefactorModalController.updateRefactorProgress(false);
-
-      const wrap = document.getElementById('note-editor-ai-progress');
-      const thinking = document.getElementById('note-editor-ai-progress-thinking');
-
-      expect(wrap.style.display).toBe('none');
-      expect(thinking.style.display).toBe('none');
-      expect(thinking.innerHTML).toBe('');
-    });
-
-    it('shows in-modal progress banner and hides background note editor progress when proposals modal is active', () => {
-      document.body.innerHTML += `
-        <div id="modal-refactor-proposals" class="active" style="display:block;">
-          <div id="refactor-modal-progress-banner" style="display:none;">
-            <span id="refactor-modal-progress-text"></span>
-            <div id="refactor-modal-progress-bar" style="width:0%;"></div>
-          </div>
-        </div>
-      `;
-
-      RefactorModalController.updateRefactorProgress(40, 'Generating Option C...');
-
-      const modalBanner = document.getElementById('refactor-modal-progress-banner');
-      const modalText = document.getElementById('refactor-modal-progress-text');
-      const editorWrap = document.getElementById('note-editor-ai-progress');
-
-      expect(modalBanner.style.display).toBe('flex');
-      expect(modalText.textContent).toBe('Generating Option C...');
-      expect(editorWrap.style.display).toBe('none');
+      expect(refactorState().get('progress')).toBeNull();
     });
   });
 
