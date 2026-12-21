@@ -1,3 +1,4 @@
+import './load-app-state.js';
 import React, { act } from 'react';
 import './install-secretary-ui.js';
 import { createRoot, type Root } from 'react-dom/client';

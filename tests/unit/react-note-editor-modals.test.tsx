@@ -1,3 +1,4 @@
+import '../helpers/load-app-state.js';
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
@@ -88,11 +89,11 @@ describe('NoteEditorModals React Modules', () => {
       'Feedback',
     ]);
 
+    window.SecretaryUI.templatePicker.set('isMerge', true);
     fireEvent.click(cards[0]);
     expect(onSelectTemplate).toHaveBeenCalledWith('1on1', 'en', true);
 
-    const checkbox = document.getElementById('template-picker-merge-checkbox') as HTMLInputElement;
-    checkbox.checked = false;
+    window.SecretaryUI.templatePicker.set('isMerge', false);
     fireEvent.click(cards[1]);
     expect(onSelectTemplate).toHaveBeenCalledWith('standup', 'en', false);
   });

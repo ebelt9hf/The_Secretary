@@ -263,6 +263,7 @@ describe('Note Window in Browser Environment', () => {
     };
     globalThis.manifest = [{ id: 'note-close-1', path: 'notes/note-close-1.html', title: 'Original Title' }];
     globalThis.hasUnsavedNoteOverlayChanges = vi.fn().mockReturnValue(true);
+    SecretaryUI.overlays.set('noteEdit', true);
 
     const origRenderInspectorPanel = globalThis.renderInspectorPanel;
     const inspectorSpy = vi.fn().mockImplementation(async () => {
@@ -291,7 +292,7 @@ describe('Note Window in Browser Environment', () => {
 
       expect(inspectorSpy).not.toHaveBeenCalled();
       expect(document.getElementById('note-close-progress-overlay')).toBeNull();
-      expect(document.getElementById('note-edit-overlay').style.display).toBe('none');
+      expect(SecretaryUI.overlays.get('noteEdit')).toBe(false);
       expect(globalThis._noteCloseInProgress).toBe(false);
     } finally {
       globalThis.renderInspectorPanel = origRenderInspectorPanel;
@@ -377,7 +378,7 @@ describe('Note Window in Browser Environment', () => {
       expect(bridgeOpenSpy).toHaveBeenCalledWith('note-web-1', 'notes/note-web-1.html');
       expect(openSpy).toHaveBeenCalledTimes(1);
       expect(openSpy.mock.calls[0][0]).toContain('#note=note-web-1');
-      expect(document.getElementById('note-edit-overlay').style.display).toBe('none');
+      expect(SecretaryUI.overlays.get('noteEdit')).toBe(false);
     } finally {
       window.matchMedia = origMatchMedia;
     }
@@ -454,7 +455,7 @@ describe('Note Window in Browser Environment', () => {
     try {
       await globalThis.openNoteOverlay('notes/note-fallback-1.html');
       expect(globalThis.StorageAPI.readNoteContent).toHaveBeenCalledWith('notes/note-fallback-1.html');
-      expect(document.getElementById('note-edit-overlay').style.display).toBe('flex');
+      expect(SecretaryUI.overlays.get('noteEdit')).toBe(true);
     } finally {
       window.matchMedia = origMatchMedia;
     }

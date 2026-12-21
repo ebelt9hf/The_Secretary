@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
-import { render, cleanup, fireEvent } from '@testing-library/react';
+import { render, cleanup, fireEvent, act } from '@testing-library/react';
 import { NoteEditorOverlay } from '../../src/components/note-editor/NoteEditorOverlay';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
@@ -14,6 +14,7 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
     loadScriptsIntoGlobal([
       'js/app-state.js',
       'js/app-utils.js',
+      'js/app-notes.js',
       'js/app-collab.js',
       'js/app-overlay.js',
       'js/app-llm.js',
@@ -47,6 +48,25 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it('shows the overlay again after js/app-dailyreview.js hid it through the DOM', async () => {
+    globalThis.StorageAPI = {
+      getNoteFromCache: () => null,
+      readNoteContent: async () => '<!DOCTYPE html><html><body><main><p>Hi</p></main></body></html>',
+    };
+    globalThis.currentNote = null;
+    window.open = vi.fn().mockReturnValue(null);
+    const open = (path) => act(async () => { await openNoteOverlay(path, null, null, false, null, { sameWindow: true }); });
+    const overlay = document.getElementById('note-edit-overlay');
+    await open('notes/a.html');
+    expect(overlay.style.display).toBe('flex');
+    overlay.style.display = 'none';
+    expect(isNoteEditOverlayOpen()).toBe(false);
+    await open('notes/a.html');
+    expect(overlay.style.display).toBe('flex');
+    expect(overlay.style.zIndex).toBe('1000');
+    globalThis.currentNote = null;
   });
 
   describe('Insert Items Popover & Progressive Disclosure', () => {
@@ -84,21 +104,21 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
       const popover = document.getElementById('insert-items-popover');
 
       // 1. Open popover
-      toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() });
+      act(() => { toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() }); });
       expect(popover.style.display).toBe('flex');
       expect(insertBtn.classList.contains('active')).toBe(true);
       expect(insertBtn.getAttribute('aria-expanded')).toBe('true');
 
       // 2. Close popover via toggle
-      toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() });
+      act(() => { toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() }); });
       expect(popover.style.display).toBe('none');
       expect(insertBtn.classList.contains('active')).toBe(false);
       expect(insertBtn.getAttribute('aria-expanded')).toBe('false');
 
       // 3. Close popover via closeInsertItemsPopover()
-      toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() });
+      act(() => { toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() }); });
       expect(popover.style.display).toBe('flex');
-      closeInsertItemsPopover();
+      act(() => { closeInsertItemsPopover(); });
       expect(popover.style.display).toBe('none');
       expect(insertBtn.classList.contains('active')).toBe(false);
     });
@@ -108,7 +128,7 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
       const popover = document.getElementById('insert-items-popover');
 
       // Add Todo
-      toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() });
+      act(() => { toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() }); });
       expect(popover.style.display).toBe('flex');
       globalThis.toggleTodoPriority = vi.fn();
       const todoBtn = document.getElementById('todo-btn-add');
@@ -117,7 +137,7 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
       expect(popover.style.display).toBe('none');
 
       // Add Decision
-      toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() });
+      act(() => { toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() }); });
       expect(popover.style.display).toBe('flex');
       globalThis.toggleDecision = vi.fn();
       const decisionBtn = document.getElementById('decision-btn-add');
@@ -126,7 +146,7 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
       expect(popover.style.display).toBe('none');
 
       // Add Horizontal Rule / Line
-      toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() });
+      act(() => { toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() }); });
       expect(popover.style.display).toBe('flex');
       globalThis.insertMd = vi.fn();
       const hrBtn = document.getElementById('hr-btn-add');
@@ -135,7 +155,7 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
       expect(popover.style.display).toBe('none');
 
       // Link Todo
-      toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() });
+      act(() => { toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() }); });
       expect(popover.style.display).toBe('flex');
       globalThis.showLinkTodoPicker = vi.fn();
       const linkBtn = document.getElementById('todo-link-btn');
@@ -144,7 +164,7 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
       expect(popover.style.display).toBe('none');
 
       // Apply Template
-      toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() });
+      act(() => { toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() }); });
       expect(popover.style.display).toBe('flex');
       globalThis.openNoteTemplatePicker = vi.fn();
       const templateBtn = document.getElementById('btn-apply-template');

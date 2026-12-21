@@ -16,6 +16,7 @@ import type {
   RecoveredNotesModalState,
   TemplatePickerState,
 } from '../../types/secretary';
+import { templatePickerRepository } from '../../store/ui/templatePickerRepository';
 import { CloseIcon, DocIcon } from '../ui/Icons';
 
 function flushSyncCall(fn: () => void): void {
@@ -23,14 +24,6 @@ function flushSyncCall(fn: () => void): void {
     flushSync(fn);
   } catch {
     fn();
-  }
-}
-
-function closeRecoveryModalOverlay(modalId: string, overlayEl?: HTMLElement | null): void {
-  closeAppModal(modalId);
-  if (overlayEl && !document.getElementById(modalId)) {
-    overlayEl.style.display = 'none';
-    overlayEl.classList.remove('active');
   }
 }
 
@@ -60,10 +53,7 @@ export function TemplatePickerGridContent(): React.ReactElement | null {
             onMouseEnter={() => setHoveredId(tpl.id)}
             onMouseLeave={() => setHoveredId((prev) => (prev === tpl.id ? null : prev))}
             onClick={() => {
-              const mergeCheckbox = document.getElementById(
-                'template-picker-merge-checkbox',
-              ) as HTMLInputElement | null;
-              const shouldMerge = mergeCheckbox ? mergeCheckbox.checked : false;
+              const shouldMerge = templatePickerRepository.get('isMerge');
               templatePicker.onSelectTemplate(tpl.id, templatePicker.activeLang, shouldMerge);
             }}
             style={{
@@ -259,7 +249,7 @@ export function NoteRecoveryModalsHost(): React.ReactElement {
         data-react-modal="true"
         onClick={(e) => {
           if (e.target === e.currentTarget) {
-            closeRecoveryModalOverlay('recovered-notes-modal', e.currentTarget);
+            closeAppModal('recovered-notes-modal');
           }
         }}
       >
@@ -277,7 +267,7 @@ export function NoteRecoveryModalsHost(): React.ReactElement {
               type="button"
               className="recovery-modal-close-x"
               id="recovered-notes-close-x"
-              onClick={() => closeRecoveryModalOverlay('recovered-notes-modal')}
+              onClick={() => closeAppModal('recovered-notes-modal')}
               title={t('recovery.closeBtnTooltip', 'Close recovered notes dialog')}
             >
               <CloseIcon size={15} />
@@ -385,7 +375,7 @@ export function NoteRecoveryModalsHost(): React.ReactElement {
               type="button"
               className="btn"
               id="recovered-notes-close-btn"
-              onClick={() => closeRecoveryModalOverlay('recovered-notes-modal')}
+              onClick={() => closeAppModal('recovered-notes-modal')}
               title={t('recovery.closeBtnTooltip', 'Close recovered notes dialog')}
             >
               {t('recovery.closeBtn', 'Close')}
@@ -400,7 +390,7 @@ export function NoteRecoveryModalsHost(): React.ReactElement {
         data-react-modal="true"
         onClick={(e) => {
           if (e.target === e.currentTarget) {
-            closeRecoveryModalOverlay('recovered-bloc-picker-modal', e.currentTarget);
+            closeAppModal('recovered-bloc-picker-modal');
           }
         }}
       >
@@ -413,7 +403,7 @@ export function NoteRecoveryModalsHost(): React.ReactElement {
               type="button"
               className="recovery-modal-close-x"
               id="recovered-bloc-picker-close-x"
-              onClick={() => closeRecoveryModalOverlay('recovered-bloc-picker-modal')}
+              onClick={() => closeAppModal('recovered-bloc-picker-modal')}
               title={t('recovery.closeBtnTooltip', 'Close dialog')}
             >
               <CloseIcon size={15} />
@@ -518,7 +508,7 @@ export function NoteRecoveryModalsHost(): React.ReactElement {
               type="button"
               className="btn"
               id="recovered-bloc-picker-close-btn"
-              onClick={() => closeRecoveryModalOverlay('recovered-bloc-picker-modal')}
+              onClick={() => closeAppModal('recovered-bloc-picker-modal')}
               title={t('recovery.closeBtnTooltip', 'Close dialog')}
             >
               {t('recovery.closeBtn', 'Close')}

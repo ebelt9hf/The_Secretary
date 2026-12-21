@@ -122,7 +122,11 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
     const previewMatch = appOverlayCode.match(/function _updateMetaTitlePreview\(\)\s*\{([\s\S]*?)\n\}/);
     expect(previewMatch).toBeTruthy();
 
-    const updatePreview = new Function(previewMatch[1]);
+    let preview = '';
+    const updatePreview = () => new Function('_syncNoteEditorFieldsUI', 'setNoteEditorUI', previewMatch[1])(
+      () => {},
+      (key, value) => { if (key === 'metaTitlePreview') preview = value; },
+    );
 
     document.getElementById('edit-title').value = 'Meeting with Client';
     document.getElementById('edit-date').value = '2026-09-03';
@@ -131,17 +135,16 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
     // Case 1: No workstream -> Title · Date · Group
     globalThis.currentNote.workstream = '';
     updatePreview();
-    const previewEl = document.getElementById('edit-meta-title-preview');
-    expect(previewEl.textContent).toBe('Meeting with Client · 2026-09-03 · Corporate');
-    expect(previewEl.textContent).not.toContain('📅');
+    expect(preview).toBe('Meeting with Client · 2026-09-03 · Corporate');
+    expect(preview).not.toContain('📅');
 
     // Case 2: With workstream -> Title · Date · Workstream (no group tag)
     globalThis.currentNote.workstream = 'Strategic Initiatives';
     updatePreview();
-    expect(previewEl.textContent).toBe('Meeting with Client · 2026-09-03 · Strategic Initiatives');
-    expect(previewEl.textContent).not.toContain('Corporate');
-    expect(previewEl.textContent).not.toContain('📅');
-    expect(previewEl.textContent).not.toContain('🌊');
+    expect(preview).toBe('Meeting with Client · 2026-09-03 · Strategic Initiatives');
+    expect(preview).not.toContain('Corporate');
+    expect(preview).not.toContain('📅');
+    expect(preview).not.toContain('🌊');
   });
 
   it('renders main block chip in row 2 and associated blocks in row 6', () => {

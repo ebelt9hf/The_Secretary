@@ -970,7 +970,7 @@ window.convertToSyncCall = async function(collaboratorName) {
   }
 
   // 4. Update view metadata elements just in case we are in view mode
-  const isViewMode = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+  const isViewMode = (typeof isNoteEditorViewMode === 'function' && isNoteEditorViewMode());
   if (isViewMode) {
     setOverlayViewMode(true);
   }
@@ -1123,6 +1123,7 @@ async function openNestedNote(path) {
   if (!editorBridge || typeof editorBridge.syncNestedNote !== 'function') return;
 
   currentNestedNotePath = path;
+  setOverlaysUI('nestedNote', true);
   const loadingTitle = t('common.loading') || 'Loading…';
 
   editorBridge.syncNestedNote({
@@ -1195,6 +1196,7 @@ function closeNestedNoteOverlay() {
     });
   }
   currentNestedNotePath = null;
+  setOverlaysUI('nestedNote', false);
 }
 if (typeof window !== 'undefined') {
   window.openNestedNote = openNestedNote;
@@ -1579,7 +1581,7 @@ function insertLinkedNoteWikiLink(note) {
   const ta = document.getElementById('edit-textarea');
   if (!ta) return;
   
-  const isViewMode = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+  const isViewMode = (typeof isNoteEditorViewMode === 'function' && isNoteEditorViewMode());
   if (isViewMode) {
     enterOverlayEditMode();
   }
@@ -1812,97 +1814,6 @@ async function generateNoteSummaryWithAI() {
     }
   }
 }
-
-function setupToolbarScrollButtons() {
-  if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
-  const toolbar = document.getElementById('edit-toolbar');
-  if (!toolbar || toolbar.dataset.scrollBound === '1') return;
-  toolbar.dataset.scrollBound = '1';
-
-  // Wrap in container if not already wrapped
-  let wrapper = toolbar.parentElement;
-  if (!wrapper.classList.contains('edit-toolbar-wrapper')) {
-    wrapper = document.createElement('div');
-    wrapper.className = 'edit-toolbar-wrapper';
-
-    toolbar.parentNode.insertBefore(wrapper, toolbar);
-    wrapper.appendChild(toolbar);
-  }
-
-  let btnLeft = wrapper.querySelector('#toolbar-scroll-left-btn');
-  if (!btnLeft) {
-    btnLeft = document.createElement('button');
-    btnLeft.id = 'toolbar-scroll-left-btn';
-    btnLeft.className = 'toolbar-scroll-btn scroll-left';
-    btnLeft.type = 'button';
-    btnLeft.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`;
-    btnLeft.title = t('editor.scrollLeft') || 'Scroll left';
-    btnLeft.addEventListener('click', () => {
-      toolbar.scrollBy({ left: -150, behavior: 'smooth' });
-    });
-    wrapper.appendChild(btnLeft);
-  }
-
-  let btnRight = wrapper.querySelector('#toolbar-scroll-right-btn');
-  if (!btnRight) {
-    btnRight = document.createElement('button');
-    btnRight.id = 'toolbar-scroll-right-btn';
-    btnRight.className = 'toolbar-scroll-btn scroll-right';
-    btnRight.type = 'button';
-    btnRight.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`;
-    btnRight.title = t('editor.scrollRight') || 'Scroll right';
-    btnRight.addEventListener('click', () => {
-      toolbar.scrollBy({ left: 150, behavior: 'smooth' });
-    });
-    wrapper.appendChild(btnRight);
-  }
-
-  // Map vertical mouse wheel down to scroll right, and up to scroll left
-  toolbar.addEventListener('wheel', (e) => {
-    if (e.deltaY !== 0) {
-      e.preventDefault();
-      toolbar.scrollLeft += e.deltaY;
-    }
-  }, { passive: false });
-  
-  const updateButtons = () => {
-    const scrollLeft = toolbar.scrollLeft;
-    const scrollWidth = toolbar.scrollWidth;
-    const clientWidth = toolbar.clientWidth;
-    
-    const canScrollLeft = scrollLeft > 2;
-    const canScrollRight = scrollLeft < scrollWidth - clientWidth - 2;
-    const hasOverflow = scrollWidth > clientWidth;
-    
-    if (hasOverflow && canScrollLeft) {
-      btnLeft.classList.add('visible');
-    } else {
-      btnLeft.classList.remove('visible');
-    }
-    
-    if (hasOverflow && canScrollRight) {
-      btnRight.classList.add('visible');
-    } else {
-      btnRight.classList.remove('visible');
-    }
-  };
-  
-  toolbar.addEventListener('scroll', updateButtons);
-  
-  // Use ResizeObserver to detect layout size changes
-  if (window.ResizeObserver) {
-    const observer = new ResizeObserver(updateButtons);
-    observer.observe(toolbar);
-  } else {
-    window.addEventListener('resize', updateButtons);
-  }
-  
-  // Run once initially
-  setTimeout(updateButtons, 50);
-}
-
-// Initialize toolbar scroll buttons initially
-setTimeout(setupToolbarScrollButtons, 100);
 
 function cleanHtmlBeforeSave(html) {
   if (!html) return html;

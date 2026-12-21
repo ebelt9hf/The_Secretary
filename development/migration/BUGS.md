@@ -45,3 +45,7 @@ Shared list for everyone working on the React migration.
 
 ## Found while merging wave 1
 - `js/app-planner.js` (~3919): a stash item sent to the planner is not forgotten when that dialog is cancelled, so the next event created during the daily review deletes it. (read)
+
+## Found by agent D
+- `js/app-overlay.js`: `updateToolbarActiveStates` also runs for the refactor preview, workstream summary and scratchpad editors, but shows the result only on the note editor's toolbar; their own `FormatToolbar` never shows active formats. (read)
+- `js/app-overlay.js`: changing only the date in the note editor schedules no autosave and does not update the collapsed title preview; the date is saved on the next edit or on close. (read)

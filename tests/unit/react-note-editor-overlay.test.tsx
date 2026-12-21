@@ -1,9 +1,28 @@
+import '../helpers/load-app-state.js';
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import '../helpers/install-secretary-ui.js';
 import { NoteEditorOverlay } from '../../src/components/note-editor/NoteEditorOverlay';
 import { resetNoteEditorHostStore } from '../../src/store/noteEditorHostStore';
+
+const NOTE_EDITOR_UI_DEFAULTS = {
+  isMetaCollapsed: false,
+  isViewMode: false,
+  isBackVisible: false,
+  isValidateVisible: false,
+  isCloseVisible: true,
+  formatPopover: null,
+  insertPopover: null,
+} as const;
+
+function resetNoteEditorUi(): void {
+  for (const [key, value] of Object.entries(NOTE_EDITOR_UI_DEFAULTS)) {
+    window.SecretaryUI.noteEditor.set(key as keyof typeof NOTE_EDITOR_UI_DEFAULTS, value as never);
+  }
+  window.SecretaryUI.overlays.set('noteEdit', false);
+  window.SecretaryUI.overlays.set('nestedNote', false);
+}
 
 /**
  * 4-Point Audit:
@@ -32,6 +51,7 @@ describe('NoteEditorOverlay React Module', () => {
       <div id="dr-step5-editor-container"></div>
     `;
     resetNoteEditorHostStore();
+    resetNoteEditorUi();
     window.t = (key: string, fallback?: Record<string, string | number> | string) =>
       typeof fallback === 'string' ? fallback : key;
   });
@@ -41,7 +61,6 @@ describe('NoteEditorOverlay React Module', () => {
     resetNoteEditorHostStore();
     vi.restoreAllMocks();
     delete window.__secretaryNoteEditorBridge;
-    delete window.StateBus;
     delete window.bindNoteEditorDomEvents;
     delete window._setupEditorToolbarFocusListeners;
     delete window.closeNoteOverlay;
@@ -84,7 +103,7 @@ describe('NoteEditorOverlay React Module', () => {
     document.body.innerHTML = '';
   });
 
-  it('portals full editor tree, triggers bindNoteEditorDomEvents, and preserves imperative DOM state', () => {
+  it('portals full editor tree, triggers bindNoteEditorDomEvents, and renders its state from SecretaryUI.noteEditor', () => {
     const bindNoteEditorDomEvents = vi.fn();
     const setupFocusListeners = vi.fn();
     window.bindNoteEditorDomEvents = bindNoteEditorDomEvents;
@@ -110,8 +129,9 @@ describe('NoteEditorOverlay React Module', () => {
     const summaryEl = document.getElementById('edit-summary') as HTMLDivElement;
     const textareaEl = document.getElementById('edit-textarea') as HTMLDivElement;
 
-    expect(metaWrap.classList.contains('collapsed')).toBe(true);
-    expect(metaBtn.classList.contains('collapsed')).toBe(true);
+    expect(metaWrap.classList.contains('collapsed')).toBe(false);
+    expect(metaBtn.classList.contains('active')).toBe(true);
+    expect(metaBtn.getAttribute('aria-expanded')).toBe('true');
     expect(editBtn.style.display).toBe('none');
     expect(aaPopover.style.display).toBe('none');
     expect(insertPopover.style.display).toBe('none');
@@ -119,24 +139,68 @@ describe('NoteEditorOverlay React Module', () => {
     expect(summaryEl.getAttribute('contenteditable')).toBe('true');
     expect(textareaEl.getAttribute('contenteditable')).toBe('true');
 
-    // Simulate imperative DOM state mutations that must survive i18n re-renders
-    metaWrap.classList.remove('collapsed');
-    metaBtn.classList.remove('collapsed');
-    editBtn.style.display = 'inline-flex';
-    aaPopover.style.display = 'block';
+    // The rich text areas stay DOM-driven and keep their content across re-renders.
     summaryEl.innerHTML = '<p>Keep summary content</p>';
     textareaEl.innerHTML = '<p>Keep body content</p>';
 
     act(() => {
+      window.SecretaryUI.noteEditor.set('isMetaCollapsed', true);
+      window.SecretaryUI.noteEditor.set('isViewMode', true);
+      window.SecretaryUI.noteEditor.set('formatPopover', { top: 40, left: 20 });
+      window.SecretaryUI.noteEditor.set('metaTitlePreview', 'Weekly sync · 2026-12-20');
       window.StateBus?.emit?.('i18n:change', { lang: 'en' });
     });
 
-    expect(metaWrap.classList.contains('collapsed')).toBe(false);
-    expect(metaBtn.classList.contains('collapsed')).toBe(false);
-    expect(editBtn.style.display).toBe('inline-flex');
-    expect(aaPopover.style.display).toBe('block');
+    expect(metaWrap.classList.contains('collapsed')).toBe(true);
+    expect(metaBtn.classList.contains('collapsed')).toBe(true);
+    expect(metaBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(document.getElementById('edit-meta-chevron')!.classList.contains('collapsed')).toBe(true);
+    expect(document.getElementById('edit-meta-title-preview')!.textContent).toBe('Weekly sync · 2026-12-20');
+    expect(editBtn.style.display).toBe('');
+    expect(document.getElementById('overlay-save-indicator')!.style.display).toBe('none');
+    expect(aaPopover.style.display).toBe('flex');
+    expect(aaPopover.style.top).toBe('40px');
+    expect(document.getElementById('btn-format-aa')!.getAttribute('aria-expanded')).toBe('true');
     expect(summaryEl.innerHTML).toBe('<p>Keep summary content</p>');
     expect(textareaEl.innerHTML).toBe('<p>Keep body content</p>');
+  });
+
+  it('renders the save indicator states, with a retry button after an error', () => {
+    const retrySaveNote = vi.fn();
+    (window as unknown as { retrySaveNote: () => void }).retrySaveNote = retrySaveNote;
+    render(<NoteEditorOverlay />);
+    const indicator = document.getElementById('overlay-save-indicator')!;
+
+    act(() => {
+      window.SecretaryUI.noteEditor.set('saveIndicator', { state: 'saving', label: 'Saving...', interval: '', tooltip: '' });
+    });
+    expect(indicator.className).toBe('save-indicator saving');
+    expect(indicator.textContent).toBe('Saving...');
+
+    act(() => {
+      window.SecretaryUI.noteEditor.set('saveIndicator', {
+        state: 'error',
+        label: 'Network issue',
+        interval: '(2s)',
+        tooltip: 'Retrying in 2s',
+      });
+    });
+    expect(indicator.className).toBe('save-indicator error');
+    expect(indicator.title).toBe('Retrying in 2s');
+    expect(indicator.textContent).toContain('Network issue');
+    expect(indicator.textContent).toContain('(2s)');
+    const retryBtn = document.getElementById('overlay-save-retry-btn') as HTMLButtonElement;
+    expect(retryBtn.title).toBe('Retry saving the note now');
+    expect(retryBtn.textContent).toBe('Retry');
+    fireEvent.click(retryBtn);
+    expect(retrySaveNote).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      window.SecretaryUI.noteEditor.set('saveIndicator', { state: '', label: '', interval: '', tooltip: '' });
+    });
+    expect(indicator.className).toBe('save-indicator');
+    expect(indicator.textContent).toBe('');
+    delete (window as unknown as { retrySaveNote?: unknown }).retrySaveNote;
   });
 
   it('delegates header, banner, toolbar, AI, and nested note actions to window callbacks', () => {
@@ -304,13 +368,11 @@ describe('NoteEditorOverlay React Module', () => {
     const toolbarEl = document.getElementById('edit-toolbar') as HTMLElement;
     const editBtn = document.getElementById('overlay-edit-btn') as HTMLElement;
 
-    panel.classList.add('overlay-view-mode');
     summaryEl.contentEditable = 'false';
     textareaEl.contentEditable = 'false';
-    toolbarEl.style.display = 'none';
-    editBtn.style.display = '';
 
     act(() => {
+      window.SecretaryUI.noteEditor.set('isViewMode', true);
       window.StateBus?.emit?.('i18n:change', { lang: 'en' });
     });
 
@@ -514,7 +576,7 @@ describe('NoteEditorOverlay React Module', () => {
     expect(strip.children.length).toBe(0);
   });
 
-  it('portals #note-edit-overlay directly to document.body, preserves imperative classes/display across i18n updates, and delegates backdrop clicks', () => {
+  it('portals #note-edit-overlay directly to document.body, renders its open state from SecretaryUI.overlays, and delegates backdrop clicks', () => {
     const overlayBackdropClick = vi.fn();
     window.overlayBackdropClick = overlayBackdropClick;
 
@@ -528,15 +590,20 @@ describe('NoteEditorOverlay React Module', () => {
     expect(backdrop.style.display).toBe('none');
     expect(backdrop.classList.contains('note-edit-overlay')).toBe(true);
 
-    // Imperative open state must survive React re-renders
-    backdrop.style.display = 'flex';
-    backdrop.classList.add('active', 'view-mode');
     act(() => {
+      window.SecretaryUI.overlays.set('noteEdit', true);
+      window.SecretaryUI.noteEditor.set('overlayZIndex', '3500');
       window.StateBus?.emit?.('i18n:change', { lang: 'fr' });
     });
     expect(backdrop.style.display).toBe('flex');
+    expect(backdrop.style.zIndex).toBe('3500');
     expect(backdrop.classList.contains('active')).toBe(true);
-    expect(backdrop.classList.contains('view-mode')).toBe(true);
+
+    // flush renders at once, so classic code can focus the title right after opening
+    act(() => window.SecretaryUI.overlays.set('noteEdit', false));
+    window.SecretaryUI.overlays.set('noteEdit', true);
+    window.__secretaryNoteEditorBridge!.flush!();
+    expect(backdrop.style.display).toBe('flex');
 
     // Clicking inside panel does not bubble to backdrop
     const panel = backdrop.querySelector('.overlay-panel') as HTMLElement;

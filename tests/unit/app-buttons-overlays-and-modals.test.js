@@ -1,3 +1,4 @@
+import '../helpers/load-app-state.js';
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
