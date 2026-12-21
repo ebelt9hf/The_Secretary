@@ -1,9 +1,12 @@
-import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
+import { describe, it, expect, beforeEach, beforeAll, afterEach, vi } from 'vitest';
+import { act, fireEvent } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountCloudDialogsForTest } from '../helpers/mount-cloud-dialogs.tsx';
 
 describe('Firebase Cloud Sync & Local Workspace Conflict Resolution', () => {
   let virtualFS = new Map();
   let mockBridge;
+  let unmountDialogs;
 
   beforeAll(() => {
     globalThis.window = globalThis.window || {};
@@ -126,37 +129,6 @@ describe('Firebase Cloud Sync & Local Workspace Conflict Resolution', () => {
 
     // Set up DOM
     document.body.innerHTML = `
-      <div class="modal-overlay" id="modal-cloud-sync-setup" style="display:none;">
-        <input type="email" id="sync-setup-email" value="test@example.com">
-        <input type="password" id="sync-setup-auth-password" value="secret123">
-        <input type="password" id="sync-setup-passphrase" value="TestPassphrase-2026!">
-        <button id="btn-submit-cloud-sync" data-mode="signin"></button>
-      </div>
-
-      <div class="modal-overlay" id="modal-sync-conflict-resolution" style="display:none;">
-        <span id="sync-conflict-local-notes-badge"></span>
-        <span id="sync-conflict-local-todos-badge"></span>
-        <span id="sync-conflict-local-planner-badge"></span>
-        <span id="sync-conflict-remote-notes-badge"></span>
-        <span id="sync-conflict-remote-todos-badge"></span>
-        <span id="sync-conflict-remote-planner-badge"></span>
-        <span id="sync-conflict-summary-text"></span>
-
-        <label class="sync-conflict-option-card selected" id="card-strategy-merge">
-          <input type="radio" name="sync-conflict-strategy" id="strategy-radio-merge" value="merge" checked>
-          <input type="radio" name="sync-conflict-priority" id="priority-local" value="local" checked>
-          <input type="radio" name="sync-conflict-priority" id="priority-remote" value="remote">
-        </label>
-        <label class="sync-conflict-option-card" id="card-strategy-overwrite-cloud">
-          <input type="radio" name="sync-conflict-strategy" id="strategy-radio-overwrite-cloud" value="overwrite_cloud">
-        </label>
-        <label class="sync-conflict-option-card" id="card-strategy-overwrite-local">
-          <input type="radio" name="sync-conflict-strategy" id="strategy-radio-overwrite-local" value="overwrite_local">
-        </label>
-
-        <button id="btn-submit-sync-conflict"></button>
-      </div>
-
       <div id="screen-connect" style="display:none;"></div>
       <div id="prefs-sync-account-email"></div>
       <div id="prefs-sync-status-text"></div>
@@ -166,7 +138,10 @@ describe('Firebase Cloud Sync & Local Workspace Conflict Resolution', () => {
         <option value="firebase">Firebase</option>
       </select>
     `;
+    unmountDialogs = mountCloudDialogsForTest();
   });
+
+  afterEach(() => unmountDialogs());
 
   it('detects no conflict when local workspace is empty', async () => {
     const pass = 'TestPassphrase-2026!';
@@ -338,28 +313,29 @@ describe('Firebase Cloud Sync & Local Workspace Conflict Resolution', () => {
       onlyRemoteNotesCount: 10
     };
 
-    const modalPromise = window.showSyncConflictModalUI(conflictMock);
+    let modalPromise;
+    act(() => { modalPromise = window.showSyncConflictModalUI(conflictMock); });
 
     expect(document.getElementById('sync-conflict-local-notes-badge').textContent).toContain('12');
     expect(document.getElementById('sync-conflict-remote-notes-badge').textContent).toContain('20');
     expect(document.getElementById('sync-conflict-summary-text').textContent).toContain('10');
 
     // Switch strategy to overwrite_cloud
-    window.selectConflictStrategyUI('overwrite_cloud');
+    act(() => window.selectConflictStrategyUI('overwrite_cloud'));
     expect(document.getElementById('card-strategy-overwrite-cloud').classList.contains('selected')).toBe(true);
     expect(document.getElementById('strategy-radio-overwrite-cloud').checked).toBe(true);
 
     // Switch strategy to overwrite_local
-    window.selectConflictStrategyUI('overwrite_local');
+    act(() => window.selectConflictStrategyUI('overwrite_local'));
     expect(document.getElementById('card-strategy-overwrite-local').classList.contains('selected')).toBe(true);
     expect(document.getElementById('strategy-radio-overwrite-local').checked).toBe(true);
 
     // Switch back to merge with local priority
-    window.selectConflictStrategyUI('merge');
-    document.getElementById('priority-local').checked = true;
+    act(() => window.selectConflictStrategyUI('merge'));
+    expect(document.getElementById('priority-local').checked).toBe(true);
 
     // Apply resolution
-    window.applySyncConflictResolutionUI();
+    fireEvent.click(document.getElementById('btn-submit-sync-conflict'));
     const resolution = await modalPromise;
     expect(resolution).toEqual({ cancelled: false, strategy: 'merge_local_priority' });
   });
@@ -371,8 +347,9 @@ describe('Firebase Cloud Sync & Local Workspace Conflict Resolution', () => {
       remote: { noteCount: 1, todoCount: 0, plannerCount: 0 }
     };
 
-    const modalPromise = window.showSyncConflictModalUI(conflictMock);
-    window.cancelSyncConflictModalUI();
+    let modalPromise;
+    act(() => { modalPromise = window.showSyncConflictModalUI(conflictMock); });
+    act(() => window.cancelSyncConflictModalUI());
 
     const resolution = await modalPromise;
     expect(resolution).toEqual({ cancelled: true });

@@ -174,8 +174,8 @@ describe('Firebase & Storage Stability Refactor Tests', () => {
         await new Promise((r) => setTimeout(r, 50));
       });
 
-      const p1 = globalThis.submitLinkEmailUI();
-      const p2 = globalThis.submitLinkEmailUI();
+      const p1 = globalThis.submitLinkEmailUI({ email: 'test@example.com', password: 'secret123' });
+      const p2 = globalThis.submitLinkEmailUI({ email: 'test@example.com', password: 'secret123' });
       await Promise.all([p1, p2]);
 
       expect(callCount).toBe(1);
@@ -189,8 +189,8 @@ describe('Firebase & Storage Stability Refactor Tests', () => {
         await new Promise((r) => setTimeout(r, 50));
       });
 
-      const p1 = globalThis.submitPasswordResetUI();
-      const p2 = globalThis.submitPasswordResetUI();
+      const p1 = globalThis.submitPasswordResetUI({ email: 'test@example.com' });
+      const p2 = globalThis.submitPasswordResetUI({ email: 'test@example.com' });
       await Promise.all([p1, p2]);
 
       expect(callCount).toBe(1);

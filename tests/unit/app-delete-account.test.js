@@ -32,8 +32,7 @@ beforeAll(() => {
 beforeEach(async () => {
   localStorage.clear();
   VaultIDBStorage._openDatabase(VaultIDBStorage.BASE_DB_NAME);
-  document.body.innerHTML = `<div id="screen-main" class="active"></div><div id="screen-connect"></div>
-    <input id="delete-user-confirm-input" value="DELETE"><button id="btn-confirm-delete-user"></button>`;
+  document.body.innerHTML = `<div id="screen-main" class="active"></div><div id="screen-connect"></div>`;
   window._isFocusedMode = true;
   for (const name of ['showToast', 'openModal', 'closeModal']) window[name] = globalThis[name] = vi.fn();
   window.showAlertDialog = globalThis.showAlertDialog = vi.fn(async () => {});
@@ -72,8 +71,16 @@ afterEach(() => {
 });
 
 describe('Deleting the user account', () => {
+  it.each([undefined, '', 'delete', 'DELETE it'])('does nothing if %s was typed instead of DELETE', async (confirmation) => {
+    expect(await confirmDeleteUserAndDataUI({ confirmation })).toBe(false);
+    expect(await confirmDeleteUserAndDataUI()).toBe(false);
+    expect(cloud.vaults.has('anna')).toBe(true);
+    expect(await localNotes()).toEqual(['plan']);
+    expect(StorageAPI.wipeAllLocalData).not.toHaveBeenCalled();
+  });
+
   it('deletes the cloud data, the account and its local data, but nothing of another account', async () => {
-    await confirmDeleteUserAndDataUI();
+    await confirmDeleteUserAndDataUI({ confirmation: 'DELETE' });
 
     expect(cloud.vaults.has('anna')).toBe(false);
     expect([...cloud.accounts]).toEqual(['ben']);
@@ -88,34 +95,34 @@ describe('Deleting the user account', () => {
 
   it('keeps everything and can be tried again when the cloud does not delete the data', async () => {
     cloud.failing.add('deleteUserData');
-    await confirmDeleteUserAndDataUI();
+    await confirmDeleteUserAndDataUI({ confirmation: 'DELETE' });
     expect(showAlertDialog).toHaveBeenCalledWith(t('sync.deleteAccountDataFailed'));
     expect(Object.keys(cloud.vault('anna').notes)).toEqual(['plan']);
     expect(cloud.accounts.has('anna')).toBe(true);
     await expectLocalDataKept();
 
     cloud.failing.clear();
-    await confirmDeleteUserAndDataUI();
+    await confirmDeleteUserAndDataUI({ confirmation: 'DELETE' });
     expect(cloud.accounts.has('anna')).toBe(false);
     expect(toasts()).toContain(t('confirm.deleteUserSuccessToast'));
   });
 
   it('says when only the account is left, and can then be tried again', async () => {
     cloud.failing.add('deleteCurrentUser');
-    await confirmDeleteUserAndDataUI();
+    await confirmDeleteUserAndDataUI({ confirmation: 'DELETE' });
     expect(showAlertDialog).toHaveBeenCalledWith(t('sync.deleteAccountOnlyDataDeleted'));
     expect(cloud.vaults.has('anna')).toBe(false);
     await expectLocalDataKept();
 
     cloud.failing.clear();
-    await confirmDeleteUserAndDataUI();
+    await confirmDeleteUserAndDataUI({ confirmation: 'DELETE' });
     expect(cloud.accounts.has('anna')).toBe(false);
     expect(cloud.vaults.has('anna')).toBe(false);
   });
 
   it('asks to sign in again before anything is deleted', async () => {
     cloud.isSignInRecent = false;
-    await confirmDeleteUserAndDataUI();
+    await confirmDeleteUserAndDataUI({ confirmation: 'DELETE' });
     expect(showAlertDialog).toHaveBeenCalledWith(t('sync.deleteAccountSignInAgain'));
     expect(Object.keys(cloud.vault('anna').notes)).toEqual(['plan']);
     expect(sync.state.isUnlocked).toBe(true);
@@ -124,7 +131,7 @@ describe('Deleting the user account', () => {
 
   it('asks to sign in again when the account is signed out', async () => {
     await sync.signOut();
-    await confirmDeleteUserAndDataUI();
+    await confirmDeleteUserAndDataUI({ confirmation: 'DELETE' });
     expect(showAlertDialog).toHaveBeenCalledWith(t('sync.deleteAccountSignInAgain'));
     expect(cloud.accounts.has('anna')).toBe(true);
     await expectLocalDataKept();
@@ -138,7 +145,7 @@ describe('Deleting the user account', () => {
     sync.state.userId = guest;
     cloud.vault(guest).notes.draft = { meta: { id: 'draft' } };
     cloud.isSignInRecent = false;
-    await confirmDeleteUserAndDataUI();
+    await confirmDeleteUserAndDataUI({ confirmation: 'DELETE' });
     expect(cloud.vaults.has(guest)).toBe(false);
     expect(cloud.user).toBeNull();
     expect(toasts()).toContain(t('confirm.deleteUserSuccessToast'));
@@ -153,7 +160,7 @@ describe('With a folder', () => {
   });
 
   it('says that the files stay after deleting the account', async () => {
-    await confirmDeleteUserAndDataUI();
+    await confirmDeleteUserAndDataUI({ confirmation: 'DELETE' });
     expect(toasts()).toBe(t('confirm.deleteUserFolderKeptToast', { folder: 'My notes' }));
     expect(toasts()).toContain('My notes');
   });
@@ -162,7 +169,7 @@ describe('With a folder', () => {
     localStorage.clear();
     VaultIDBStorage._openDatabase(VaultIDBStorage.BASE_DB_NAME);
     await sync.signOut();
-    await confirmDeleteUserAndDataUI();
+    await confirmDeleteUserAndDataUI({ confirmation: 'DELETE' });
     expect(toasts()).toBe(t('confirm.logOffFolderKeptToast', { folder: 'My notes' }));
   });
 

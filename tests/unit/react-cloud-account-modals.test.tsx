@@ -3,28 +3,12 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { CloudSyncModals } from '../../src/components/modals/CloudSyncModals';
 import { AccountModals } from '../../src/components/modals/AccountModals';
+import {
+  resetCloudSyncDialogsStore,
+  updateCloudSyncDialog,
+} from '../../src/store/cloudSyncDialogsStore';
 import '../../src/bridge/stateBus';
-
-/**
- * 4-Point Audit:
- * 1. Protected Behavior:
- *    - CloudSyncModals portals all 8 cloud sync/conflict/password/unlock modals with
- *      [data-react-modal="true"], preserves one-time initHiddenDisplay / initSelectedCard /
- *      initTextOnce DOM overrides across React i18n:change re-renders, keeps childless
- *      imperative hosts empty, and delegates form submissions and button actions to window globals.
- *    - AccountModals portals all 4 cloud-exit / logoff / delete-user modals with one-time
- *      initDisabled persistence on #btn-confirm-delete-user and delegates user lifecycle actions.
- * 2. Regression Target:
- *    - Fails if any modal root fails to portal, imperative display/selected/disabled overrides are
- *      overwritten on i18n:change, form submits fail to preventDefault and invoke handlers, or
- *      button/input handlers detach.
- * 3. Coverage Overlap & Redundancy:
- *    - Sole dedicated happy-dom React unit suite for CloudSyncModals and AccountModals (paired
- *      with integration/autofill suites in app-passphrase-remember.test.js and live E2E in
- *      tests/e2e/react-modals.spec.js).
- * 4. Production Code Footprint:
- *    - Zero test-only flags; cleans up React mounts, DOM, and window globals in afterEach.
- */
+import '../helpers/load-app-state.js';
 
 const CLOUD_AND_ACCOUNT_HOST_IDS = [
   'modal-cloud-sync-setup',
@@ -43,9 +27,8 @@ const CLOUD_AND_ACCOUNT_HOST_IDS = [
 
 describe('CloudSyncModals & AccountModals React Modules', () => {
   beforeEach(() => {
-    document.body.innerHTML = CLOUD_AND_ACCOUNT_HOST_IDS.map(
-      (id) => `<div class="modal-overlay" id="${id}"></div>`,
-    ).join('\n');
+    document.body.innerHTML = '';
+    resetCloudSyncDialogsStore();
     window.t = (key: string, fallback?: Record<string, string | number> | string) =>
       typeof fallback === 'string' ? fallback : key;
   });
@@ -63,13 +46,12 @@ describe('CloudSyncModals & AccountModals React Modules', () => {
     delete window.resolveCloudExitDialog;
     delete window.confirmLogOffWithLocalWipeUI;
     delete window.confirmStandardSignOutUI;
-    delete window.onDeleteUserConfirmInputChange;
     delete window.confirmDeleteUserAndDataUI;
     delete window.t;
     document.body.innerHTML = '';
   });
 
-  it('portals all CloudSyncModals, preserves imperative DOM state on i18n updates, and delegates submits', () => {
+  it('portals all CloudSyncModals, keeps their state on i18n updates, and passes what was entered to the scripts', () => {
     const submitCloudSyncSetup = vi.fn();
     const submitPasswordResetUI = vi.fn();
     const submitLinkEmailUI = vi.fn();
@@ -90,7 +72,6 @@ describe('CloudSyncModals & AccountModals React Modules', () => {
       expect(document.querySelector(`#${id} [data-react-modal="true"]`)).not.toBeNull();
     }
 
-    // Imperatively managed nodes preserve mutations across i18n:change
     const authStep = document.getElementById('sync-step-auth') as HTMLElement;
     const errorBox = document.getElementById('sync-connect-error-alert') as HTMLElement;
     const mergeCard = document.getElementById('card-strategy-merge') as HTMLElement;
@@ -100,11 +81,10 @@ describe('CloudSyncModals & AccountModals React Modules', () => {
     expect(errorBox.style.display).toBe('none');
     expect(mergeCard.classList.contains('selected')).toBe(true);
 
-    authStep.style.display = 'block';
-    errorBox.style.display = 'block';
-    mergeCard.classList.remove('selected');
-    overwriteCloudCard.classList.add('selected');
-
+    act(() => {
+      updateCloudSyncDialog('setup', { step: 'auth', error: { type: 'network', detail: '' } });
+      updateCloudSyncDialog('conflict', { strategy: 'overwrite_cloud' });
+    });
     act(() => {
       window.StateBus?.emit?.('i18n:change', { lang: 'de' });
     });
@@ -117,7 +97,20 @@ describe('CloudSyncModals & AccountModals React Modules', () => {
     // Verify childless hosts
     expect(document.getElementById('conflict-local-preview')?.children.length).toBe(0);
     expect(document.getElementById('conflict-remote-preview')?.children.length).toBe(0);
-    expect(document.getElementById('sync-reset-password-msg')?.children.length).toBe(0);
+
+    const type = (id: string, value: string) =>
+      fireEvent.change(document.getElementById(id)!, { target: { value } });
+    type('sync-setup-email', 'setup@example.com');
+    type('sync-setup-auth-password', 'account-password');
+    type('sync-setup-passphrase', 'setup-passphrase');
+    type('sync-setup-sync-code', 'SEC-1');
+    type('sync-reset-password-email', 'reset@example.com');
+    type('link-email-input', 'link@example.com');
+    type('link-password-input', 'link-password');
+    type('sync-unlock-passphrase', 'unlock-passphrase');
+    type('sync-rotate-current-pass', 'old');
+    type('sync-rotate-new-pass', 'new');
+    type('sync-rotate-confirm-pass', 'confirmed');
 
     // Verify form submit and conflict buttons
     fireEvent.submit(document.getElementById('form-cloud-sync-setup')!);
@@ -129,27 +122,36 @@ describe('CloudSyncModals & AccountModals React Modules', () => {
     fireEvent.click(document.getElementById('btn-conflict-pick-b')!);
     fireEvent.click(document.getElementById('btn-conflict-keep-both')!);
 
-    expect(submitCloudSyncSetup).toHaveBeenCalledTimes(1);
-    expect(submitPasswordResetUI).toHaveBeenCalledTimes(1);
-    expect(submitLinkEmailUI).toHaveBeenCalledTimes(1);
-    expect(submitCloudSyncUnlock).toHaveBeenCalledTimes(1);
-    expect(submitCloudSyncPasswordRotate).toHaveBeenCalledTimes(1);
+    expect(submitCloudSyncSetup.mock.calls).toEqual([[{
+      mode: 'signin',
+      email: 'setup@example.com',
+      accountPassword: 'account-password',
+      passphrase: 'setup-passphrase',
+      syncCode: 'SEC-1',
+      customConfigJson: '',
+      isRemembered: false,
+      isNotShownAgain: false,
+    }]]);
+    expect(submitPasswordResetUI.mock.calls).toEqual([[{ email: 'reset@example.com' }]]);
+    expect(submitLinkEmailUI.mock.calls).toEqual([[{ email: 'link@example.com', password: 'link-password' }]]);
+    expect(submitCloudSyncUnlock.mock.calls).toEqual([[{ passphrase: 'unlock-passphrase', isRemembered: false }]]);
+    expect(submitCloudSyncPasswordRotate.mock.calls).toEqual([
+      [{ currentPassphrase: 'old', newPassphrase: 'new', confirmedPassphrase: 'confirmed' }],
+    ]);
     expect(resolveConflict).toHaveBeenCalledWith('keep_local');
     expect(resolveConflict).toHaveBeenCalledWith('keep_remote');
     expect(resolveConflict).toHaveBeenCalledWith('keep_both');
   });
 
-  it('portals all AccountModals, preserves initDisabled across i18n updates, and delegates lifecycle actions', () => {
+  it('portals all AccountModals, deletes the account only after DELETE was typed, and delegates lifecycle actions', () => {
     const resolveCloudExitDialog = vi.fn();
     const confirmLogOffWithLocalWipeUI = vi.fn();
     const confirmStandardSignOutUI = vi.fn();
-    const onDeleteUserConfirmInputChange = vi.fn();
     const confirmDeleteUserAndDataUI = vi.fn();
 
     window.resolveCloudExitDialog = resolveCloudExitDialog;
     window.confirmLogOffWithLocalWipeUI = confirmLogOffWithLocalWipeUI;
     window.confirmStandardSignOutUI = confirmStandardSignOutUI;
-    window.onDeleteUserConfirmInputChange = onDeleteUserConfirmInputChange;
     window.confirmDeleteUserAndDataUI = confirmDeleteUserAndDataUI;
 
     render(<AccountModals />);
@@ -163,24 +165,22 @@ describe('CloudSyncModals & AccountModals React Modules', () => {
     ) as HTMLButtonElement;
     expect(deleteConfirmBtn.disabled).toBe(true);
 
-    // Simulate imperative enable when user types DELETE, then emit i18n:change
-    fireEvent.input(document.getElementById('delete-user-confirm-input')!, {
-      target: { value: 'DELETE' },
-    });
-    expect(onDeleteUserConfirmInputChange).toHaveBeenCalledWith('DELETE');
-
-    deleteConfirmBtn.disabled = false;
-    act(() => {
-      window.StateBus?.emit?.('i18n:change', { lang: 'es' });
-    });
-    expect(deleteConfirmBtn.disabled).toBe(false);
+    const typeConfirmation = (value: string) =>
+      fireEvent.change(document.getElementById('delete-user-confirm-input')!, { target: { value } });
+    for (const [value, isDisabled] of [['del', true], ['delete', true], ['other', true], ['DELETE ', false]] as const) {
+      typeConfirmation(value);
+      expect(deleteConfirmBtn.disabled).toBe(isDisabled);
+    }
+    act(() => updateCloudSyncDialog('deleteUser', { isDeleting: true }));
+    expect(deleteConfirmBtn.disabled).toBe(true);
+    act(() => updateCloudSyncDialog('deleteUser', { isDeleting: false }));
 
     fireEvent.click(deleteConfirmBtn);
     fireEvent.click(document.getElementById('btn-logoff-keep-cache')!);
     fireEvent.click(document.getElementById('btn-logoff-wipe-local-main')!);
     fireEvent.click(document.querySelector('#modal-cloud-exit-confirm .btn-save')!);
 
-    expect(confirmDeleteUserAndDataUI).toHaveBeenCalledTimes(1);
+    expect(confirmDeleteUserAndDataUI.mock.calls).toEqual([[{ confirmation: 'DELETE ' }]]);
     expect(confirmStandardSignOutUI).toHaveBeenCalledTimes(1);
     expect(confirmLogOffWithLocalWipeUI).toHaveBeenCalledTimes(1);
     expect(resolveCloudExitDialog).toHaveBeenCalledWith('close');

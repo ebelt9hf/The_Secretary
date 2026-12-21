@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import '../../src/store/cloudSyncDialogsStore.ts';
 
 const PASS = 'a-long-test-passphrase';
 const unreadable = async () => { throw new Error('PERMISSION_DENIED'); };
@@ -36,11 +37,8 @@ beforeEach(async () => {
   localStorage.clear();
   sessionStorage.clear();
   Object.values(VaultIDBStorage._memFallback).forEach((store) => store.clear());
-  document.body.innerHTML = `<div id="screen-main" class="active"></div><div id="screen-connect" style="display:none"></div>
-    <input id="sync-setup-email" value="test@example.com"><input id="sync-setup-auth-password" value="secret123">
-    <input id="sync-setup-passphrase" value=""><input id="sync-setup-sync-code" value="">
-    <button id="btn-submit-cloud-sync" data-mode="signin"></button>
-    <input id="sync-unlock-passphrase"><div id="sync-unlock-error"></div>`;
+  document.body.innerHTML = `<div id="screen-main" class="active"></div><div id="screen-connect" style="display:none"></div>`;
+  typedPassphrase = '';
   window._isFocusedMode = true;
   window.AppBridge = { fs: nativeFS, setProgressBar: () => {} };
   window.showToast = globalThis.showToast = vi.fn();
@@ -83,15 +81,14 @@ afterEach(() => {
 
 /** The account has a vault, made on another device. This device does not know its key data. */
 const giveAccountVault = async () => { cloudMeta = (await CryptoEngine.setupVault(PASS)).vaultMeta; return cloudMeta; };
-const type = (passphrase) => { document.getElementById('sync-setup-passphrase').value = passphrase; };
-const submit = (mode) => {
-  document.getElementById('btn-submit-cloud-sync').setAttribute('data-mode', mode);
-  return submitCloudSyncSetup();
-};
+let typedPassphrase = '';
+const type = (passphrase) => { typedPassphrase = passphrase; };
+const submit = (mode) => submitCloudSyncSetup({
+  mode, email: 'test@example.com', accountPassword: 'secret123', passphrase: typedPassphrase, syncCode: '',
+});
 const unlockInDialog = async (passphrase) => {
   await vi.waitFor(() => expect(openModal).toHaveBeenCalledWith('modal-cloud-sync-unlock'));
-  document.getElementById('sync-unlock-passphrase').value = passphrase;
-  await submitCloudSyncUnlock();
+  await submitCloudSyncUnlock({ passphrase });
 };
 
 describe('Creating a vault', () => {
@@ -182,7 +179,7 @@ describe('Signing up with a folder open', () => {
 });
 
 describe.each([
-  ['Google', async (passphrase) => { type(passphrase); await submitCloudSyncGoogle(); }],
+  ['Google', async (passphrase) => { type(passphrase); await submitCloudSyncGoogle({ passphrase: typedPassphrase }); }],
   ['an email link', async (passphrase) => {
     localStorage.setItem('secretary_email_link_email', 'test@example.com');
     sessionStorage.setItem('secretary_magic_link_pending_pass', btoa(encodeURIComponent(passphrase)));

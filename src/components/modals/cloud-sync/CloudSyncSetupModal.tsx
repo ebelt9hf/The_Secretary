@@ -1219,7 +1219,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 type="button"
                 className="btn btn-secondary sync-social-btn"
                 id="btn-sync-google"
-                onClick={() => 
+                onClick={() =>
                   window.submitCloudSyncGoogle?.({
                     passphrase: passphrase.value,
                     isRemembered: dialog.isRemembered,
@@ -1325,7 +1325,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                   <button
                     type="button"
                     id="btn-sync-send-magic-link"
-                    onClick={() => 
+                    onClick={() =>
                       window.submitCloudSyncMagicLink?.({ email, passphrase: passphrase.value })
                     }
                     style={{

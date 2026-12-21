@@ -98,46 +98,6 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
     expect(storageCode).toContain('wipeAllLocalData');
   });
 
-  it('enables the delete confirmation button only when DELETE is typed', () => {
-    const window = new Window();
-    globalThis.window = window;
-    globalThis.document = window.document;
-
-    const input = window.document.createElement('input');
-    input.id = 'delete-user-confirm-input';
-    const btn = window.document.createElement('button');
-    btn.id = 'btn-confirm-delete-user';
-    btn.disabled = true;
-
-    window.document.body.appendChild(input);
-    window.document.body.appendChild(btn);
-
-    const onInputHandler = () => {
-      btn.disabled = input.value.trim() !== 'DELETE';
-    };
-    input.addEventListener('input', onInputHandler);
-
-    input.value = 'del';
-    onInputHandler();
-    expect(btn.disabled).toBe(true);
-
-    input.value = 'delete';
-    onInputHandler();
-    expect(btn.disabled).toBe(true);
-
-    input.value = 'DELETE';
-    onInputHandler();
-    expect(btn.disabled).toBe(false);
-
-    input.value = 'DELETE ';
-    onInputHandler();
-    expect(btn.disabled).toBe(false);
-
-    input.value = 'other';
-    onInputHandler();
-    expect(btn.disabled).toBe(true);
-  });
-
   it('includes proper modals and danger zone card in rendered AccountModals and PrefsPanel', () => {
     document.body.innerHTML = '';
     const accountMount = render(React.createElement(AccountModals));
@@ -300,15 +260,7 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
     globalThis.window = window;
     globalThis.document = window.document;
 
-    const input = window.document.createElement('input');
-    input.id = 'delete-user-confirm-input';
-    input.value = 'DELETE';
-    window.document.body.appendChild(input);
-
-    const btn = window.document.createElement('button');
-    btn.id = 'btn-confirm-delete-user';
-    window.document.body.appendChild(btn);
-
+    globalThis.updateCloudDialog = vi.fn();
     const toasts = [];
     globalThis.showToast = vi.fn((msg, isErr) => toasts.push({ msg, isErr }));
     globalThis.t = vi.fn((key) => key);
@@ -328,13 +280,13 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
     globalThis._getFolderThatStays = () => '';
 
     const appInitCode = fs.readFileSync(path.join(process.cwd(), 'js/app-cloud-account.js'), 'utf-8');
-    const match = appInitCode.match(/async function confirmDeleteUserAndDataUI\(\)\s*\{[\s\S]*?\n\}\nwindow\.confirmDeleteUserAndDataUI = confirmDeleteUserAndDataUI;/);
+    const match = appInitCode.match(/async function confirmDeleteUserAndDataUI\([^)]*\)\s*\{[\s\S]*?\n\}\nwindow\.confirmDeleteUserAndDataUI = confirmDeleteUserAndDataUI;/);
     expect(match).not.toBeNull();
 
     const evalFn = new Function(match[0] + '; return confirmDeleteUserAndDataUI;');
     const confirmDeleteUserAndDataUI = evalFn();
 
-    const res = await confirmDeleteUserAndDataUI();
+    const res = await confirmDeleteUserAndDataUI({ confirmation: 'DELETE' });
     expect(res).toBe(true);
     expect(deleteVaultMock).toHaveBeenCalled();
     expect(wipeMock).toHaveBeenCalledWith({ clearEntireLocalStorage: true, keepOtherAccounts: true });

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, beforeAll, afterEach, vi } from 'vitest';
-import { act } from '@testing-library/react';
+import { act, fireEvent } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountCloudDialogsForTest } from '../helpers/mount-cloud-dialogs.tsx';
 import { mountCloudSyncChromeForTest } from '../helpers/mount-app-chrome.tsx';
 
 describe('Firebase Email & Password Authentication and Account UI', () => {
@@ -8,6 +9,7 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
   let originalSyncService;
   let originalUpdateCloudSyncUI;
   let unmountChrome;
+  let unmountDialogs;
 
   beforeAll(() => {
     globalThis.window = globalThis.window || {};
@@ -30,50 +32,10 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     window.FirebaseSyncService = originalSyncService;
     globalThis.updateCloudSyncUI = originalUpdateCloudSyncUI;
     // Set up basic DOM structure
-    document.body.innerHTML = `
-      <div class="modal-overlay" id="modal-cloud-sync-setup" style="display:none;">
-        <input type="text" id="sync-setup-username" name="username" autocomplete="username" value="Secretary Vault">
-        <button id="tab-sync-signin"></button>
-        <button id="tab-sync-signup"></button>
-        <button id="tab-sync-link"></button>
-        <button id="tab-sync-guest"></button>
-        <div id="sync-setup-auth-fields" style="display:none;">
-          <input type="email" id="sync-setup-email" value="">
-          <a id="sync-setup-forgot-pass-link" style="display:none;"></a>
-          <input type="password" id="sync-setup-auth-password" value="">
-          <button id="btn-sync-setup-auth-pass-visibility"></button>
-          <small id="sync-setup-auth-pass-hint"></small>
-        </div>
-        <div id="sync-setup-code-container" style="display:none;">
-          <input type="text" id="sync-setup-sync-code" value="">
-          <button id="btn-sync-setup-regen"></button>
-          <button id="btn-sync-setup-copy"></button>
-          <small id="sync-setup-code-hint"></small>
-        </div>
-        <div id="sync-setup-passphrase-container">
-          <input type="password" id="sync-setup-passphrase" value="">
-          <span id="sync-setup-pass-badge"></span>
-          <button id="btn-sync-setup-pass-visibility"></button>
-          <button id="btn-sync-setup-pass-regen"></button>
-          <button id="btn-sync-setup-pass-copy"></button>
-          <div id="sync-setup-pass-clarity-card"></div>
-          <small id="sync-setup-pass-hint"></small>
-        </div>
-        <input type="checkbox" id="sync-setup-remember-pass">
-        <input type="checkbox" id="sync-setup-dont-show-again">
-        <button id="btn-submit-cloud-sync" data-mode="signin">Sign In & Sync</button>
-      </div>
-
-      <div class="modal-overlay" id="modal-cloud-password-reset" style="display:none;">
-        <input type="email" id="sync-reset-password-email" value="">
-        <div id="sync-reset-password-msg" style="display:none;"></div>
-        <button id="btn-submit-password-reset"></button>
-      </div>
-
-      <div id="prefs-panel"></div>
-    `;
+    document.body.innerHTML = '<div id="prefs-panel"></div>';
 
     unmountChrome = mountCloudSyncChromeForTest();
+    unmountDialogs = mountCloudDialogsForTest();
 
     mockBridge = {
       app: {},
@@ -155,7 +117,7 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
 
   it('switchSyncSetupTab switches fields correctly between signin, signup, link, and guest', () => {
     // Test signin mode
-    globalThis.switchSyncSetupTab('signin');
+    act(() => globalThis.switchSyncSetupTab('signin'));
     expect(document.getElementById('sync-setup-auth-fields').style.display).toBe('block');
     expect(document.getElementById('sync-setup-forgot-pass-link').style.display).toBe('inline');
     expect(document.getElementById('sync-setup-code-container').style.display).toBe('none');
@@ -165,7 +127,7 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     expect(document.getElementById('sync-setup-username').disabled).toBe(true);
 
     // Test signup mode
-    globalThis.switchSyncSetupTab('signup');
+    act(() => globalThis.switchSyncSetupTab('signup'));
     expect(document.getElementById('sync-setup-auth-fields').style.display).toBe('block');
     expect(document.getElementById('sync-setup-forgot-pass-link').style.display).toBe('none');
     expect(document.getElementById('sync-setup-code-container').style.display).toBe('none');
@@ -175,14 +137,14 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     expect(document.getElementById('sync-setup-username').disabled).toBe(true);
 
     // Test link mode
-    globalThis.switchSyncSetupTab('link');
+    act(() => globalThis.switchSyncSetupTab('link'));
     expect(document.getElementById('sync-setup-auth-fields').style.display).toBe('none');
     expect(document.getElementById('sync-setup-code-container').style.display).toBe('block');
     expect(document.getElementById('btn-submit-cloud-sync').getAttribute('data-mode')).toBe('link');
     expect(document.getElementById('sync-setup-username').disabled).toBe(false);
 
     // Test guest mode
-    globalThis.switchSyncSetupTab('guest');
+    act(() => globalThis.switchSyncSetupTab('guest'));
     expect(document.getElementById('sync-setup-auth-fields').style.display).toBe('none');
     expect(document.getElementById('sync-setup-code-container').style.display).toBe('block');
     expect(document.getElementById('btn-submit-cloud-sync').getAttribute('data-mode')).toBe('guest');
@@ -192,6 +154,7 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
   afterEach(() => {
     unmountChrome?.();
     unmountChrome = null;
+    unmountDialogs();
   });
 
   it('updateCloudSyncUI updates preferences account display and buttons for signed-in, guest, and logged-out states', () => {
@@ -238,8 +201,12 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
       sendPasswordReset: vi.fn().mockResolvedValue(true)
     };
 
-    document.getElementById('sync-reset-password-email').value = 'forgot@example.com';
-    await globalThis.submitPasswordResetUI();
+    act(() => globalThis.openPasswordResetModalUI('forgot@example.com'));
+    expect(document.getElementById('sync-reset-password-email').value).toBe('forgot@example.com');
+    await act(async () => fireEvent.submit(document.getElementById('form-cloud-password-reset')));
+    const message = document.getElementById('sync-reset-password-msg');
+    expect(message.style.display).toBe('block');
+    expect(message.textContent).toBe('sync.resetEmailSentToast');
 
     expect(window.FirebaseSyncService.sendPasswordReset).toHaveBeenCalledWith('forgot@example.com');
     expect(globalThis.showToast).toHaveBeenCalled();
@@ -255,8 +222,7 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     globalThis.showToast = vi.fn();
     globalThis.updateCloudSyncUI = vi.fn();
 
-    document.getElementById('sync-setup-passphrase').value = 'my-super-strong-passphrase-123';
-    await globalThis.submitCloudSyncGoogle();
+    await globalThis.submitCloudSyncGoogle({ passphrase: 'my-super-strong-passphrase-123' });
 
     expect(window.FirebaseSyncService.signInWithGoogle).toHaveBeenCalled();
     expect(window.FirebaseSyncService.unlockVault).toHaveBeenCalledWith('my-super-strong-passphrase-123', undefined);
@@ -272,13 +238,11 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     globalThis.showToast = vi.fn();
 
     // Invalid email
-    document.getElementById('sync-setup-email').value = 'invalid';
-    await globalThis.submitCloudSyncMagicLink();
+    await globalThis.submitCloudSyncMagicLink({ email: 'invalid' });
     expect(window.FirebaseSyncService.sendSignInLink).not.toHaveBeenCalled();
 
     // Valid email
-    document.getElementById('sync-setup-email').value = 'magic@example.com';
-    await globalThis.submitCloudSyncMagicLink();
+    await globalThis.submitCloudSyncMagicLink({ email: 'magic@example.com' });
     expect(window.FirebaseSyncService.sendSignInLink).toHaveBeenCalledWith('magic@example.com');
     expect(globalThis.showToast).toHaveBeenCalled();
   });
@@ -309,34 +273,26 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
   it('submitCloudSyncSetup in link mode validates inputs and shows toast error', async () => {
     const toastSpy = vi.fn();
     window.showToast = toastSpy;
-    document.getElementById('btn-submit-cloud-sync').setAttribute('data-mode', 'link');
 
     // Missing sync code
-    document.getElementById('sync-setup-sync-code').value = '';
-    document.getElementById('sync-setup-passphrase').value = 'valid-passphrase-123';
-    await globalThis.submitCloudSyncSetup();
+    await globalThis.submitCloudSyncSetup({ mode: 'link', syncCode: '', passphrase: 'valid-passphrase-123' });
     expect(toastSpy).toHaveBeenCalledWith('sync.syncCodeRequired', true);
 
     // Short passphrase
     toastSpy.mockClear();
-    document.getElementById('sync-setup-sync-code').value = 'SEC-TEST-1234';
-    document.getElementById('sync-setup-passphrase').value = 'short';
-    await globalThis.submitCloudSyncSetup();
+    await globalThis.submitCloudSyncSetup({ mode: 'link', syncCode: 'SEC-TEST-1234', passphrase: 'short' });
     expect(toastSpy).toHaveBeenCalledWith('sync.passphraseTooShort', true);
   });
 
   it('submitCloudSyncSetup in link mode links existing vault and displays error toast on failure', async () => {
     const toastSpy = vi.fn();
     window.showToast = toastSpy;
-    document.getElementById('btn-submit-cloud-sync').setAttribute('data-mode', 'link');
-    document.getElementById('sync-setup-sync-code').value = 'SEC-TEST-9999';
-    document.getElementById('sync-setup-passphrase').value = 'super-secret-passphrase';
 
     window.FirebaseSyncService = {
       linkExistingVault: vi.fn().mockRejectedValue(new Error('Sync Code not found in cloud'))
     };
 
-    await globalThis.submitCloudSyncSetup();
+    await globalThis.submitCloudSyncSetup({ mode: 'link', syncCode: 'SEC-TEST-9999', passphrase: 'super-secret-passphrase' });
     expect(window.FirebaseSyncService.linkExistingVault).toHaveBeenCalledWith(
       'SEC-TEST-9999',
       'super-secret-passphrase',
@@ -347,10 +303,7 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
   });
 
   it('submitCloudSyncSetup auto-applies custom Firebase config from textarea', async () => {
-    const customTextarea = document.createElement('textarea');
-    customTextarea.id = 'sync-custom-firebase-json';
-    customTextarea.value = '{"apiKey": "AIzaSyCustomKey", "projectId": "custom-vault"}';
-    document.body.appendChild(customTextarea);
+    const customConfigJson = '{"apiKey": "AIzaSyCustomKey", "projectId": "custom-vault"}';
 
     window.FirebaseSyncService = {
       parseFirebaseConfigString: vi.fn().mockReturnValue({ apiKey: 'AIzaSyCustomKey', projectId: 'custom-vault' }),
@@ -361,11 +314,8 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     globalThis.updateCloudSyncUI = vi.fn();
     window.showToast = vi.fn();
 
-    document.getElementById('btn-submit-cloud-sync').setAttribute('data-mode', 'link');
-    document.getElementById('sync-setup-sync-code').value = 'SEC-CUSTOM-111';
-    document.getElementById('sync-setup-passphrase').value = 'valid-passphrase-123';
 
-    await globalThis.submitCloudSyncSetup();
+    await globalThis.submitCloudSyncSetup({ mode: 'link', syncCode: 'SEC-CUSTOM-111', passphrase: 'valid-passphrase-123', customConfigJson });
 
     expect(window.FirebaseSyncService.parseFirebaseConfigString).toHaveBeenCalledWith('{"apiKey": "AIzaSyCustomKey", "projectId": "custom-vault"}');
     expect(window.FirebaseSyncService.setCustomFirebaseConfig).toHaveBeenCalledWith({ apiKey: 'AIzaSyCustomKey', projectId: 'custom-vault' });
@@ -398,11 +348,8 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     globalThis.updateCloudSyncUI = vi.fn();
     window.showToast = vi.fn();
 
-    document.getElementById('btn-submit-cloud-sync').setAttribute('data-mode', 'link');
-    document.getElementById('sync-setup-sync-code').value = 'SEC-PROG-123';
-    document.getElementById('sync-setup-passphrase').value = 'valid-passphrase-123';
 
-    await globalThis.submitCloudSyncSetup();
+    await globalThis.submitCloudSyncSetup({ mode: 'link', syncCode: 'SEC-PROG-123', passphrase: 'valid-passphrase-123' });
 
     expect(globalThis.showMigrationProgressDialog).toHaveBeenCalled();
     expect(dialogUpdateSpy).toHaveBeenCalledWith('Connecting...', 20);
@@ -430,12 +377,8 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     globalThis.updateCloudSyncUI = vi.fn();
     window.showToast = vi.fn();
 
-    document.getElementById('btn-submit-cloud-sync').setAttribute('data-mode', 'signin');
-    document.getElementById('sync-setup-email').value = 'user@test.com';
-    document.getElementById('sync-setup-auth-password').value = 'secure-password';
-    document.getElementById('sync-setup-passphrase').value = 'valid-passphrase-123';
 
-    await globalThis.submitCloudSyncSetup();
+    await globalThis.submitCloudSyncSetup({ mode: 'signin', email: 'user@test.com', accountPassword: 'secure-password', passphrase: 'valid-passphrase-123' });
 
     expect(dialogUpdateSpy).toHaveBeenCalledWith(expect.any(String), 95);
     expect(dialogUpdateSpy).toHaveBeenCalledWith(expect.any(String), 100);
@@ -464,12 +407,8 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     globalThis.updateCloudSyncUI = vi.fn();
     window.showToast = vi.fn();
 
-    document.getElementById('btn-submit-cloud-sync').setAttribute('data-mode', 'signup');
-    document.getElementById('sync-setup-email').value = 'newuser@test.com';
-    document.getElementById('sync-setup-auth-password').value = 'secure-password';
-    document.getElementById('sync-setup-passphrase').value = 'valid-passphrase-123';
 
-    await globalThis.submitCloudSyncSetup();
+    await globalThis.submitCloudSyncSetup({ mode: 'signup', email: 'newuser@test.com', accountPassword: 'secure-password', passphrase: 'valid-passphrase-123' });
 
     expect(dialogUpdateSpy).toHaveBeenCalledWith('Encrypting...', 50);
     expect(dialogUpdateSpy).toHaveBeenCalledWith(expect.any(String), 100);
@@ -530,20 +469,12 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     });
 
     it('submitLinkEmailUI validates inputs and calls linkEmail', async () => {
-      // Add modal inputs to document
-      const container = document.createElement('div');
-      container.innerHTML = `
-        <input id="link-email-input" value="test@example.com">
-        <input id="link-password-input" value="123456">
-      `;
-      document.body.appendChild(container);
-
       window.FirebaseSyncService.linkEmail = vi.fn().mockResolvedValue({});
       globalThis.closeModal = vi.fn();
       globalThis.updateCloudSyncUI = vi.fn();
       window.showToast = vi.fn();
 
-      await globalThis.submitLinkEmailUI();
+      await globalThis.submitLinkEmailUI({ email: 'test@example.com', password: '123456' });
       expect(window.FirebaseSyncService.linkEmail).toHaveBeenCalledWith('test@example.com', '123456');
       expect(globalThis.closeModal).toHaveBeenCalledWith('modal-cloud-link-email');
       expect(globalThis.updateCloudSyncUI).toHaveBeenCalled();

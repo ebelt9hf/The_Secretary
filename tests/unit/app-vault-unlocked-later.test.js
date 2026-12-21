@@ -69,9 +69,7 @@ const fillStores = () => {
 };
 
 const unlock = async () => {
-  document.body.innerHTML += '<input id="sync-unlock-passphrase">';
-  document.getElementById('sync-unlock-passphrase').value = 'right';
-  await submitCloudSyncUnlock();
+  await submitCloudSyncUnlock({ passphrase: 'right' });
   expect(vault.state.isUnlocked).toBe(true);
 };
 const openLocked = async () => {
