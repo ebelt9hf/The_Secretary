@@ -5,12 +5,17 @@ import { DailyReviewStep3NotesList } from './DailyReviewStep3NotesList';
 import { DailyReviewStep5Suggestions } from './DailyReviewStep5Suggestions';
 import { useI18n } from '../../bridge/useI18n';
 import {
+  patchDrViewStore,
   useDrReviewContext,
   useDrStep1StashItems,
   useDrStep3IntegratedActions,
   useDrStep3IntegratedQuestions,
   useDrStep5MeetingSummaries,
   useDrStep5WorkstreamUpdates,
+  useDrViewState,
+  type DailyReviewIntegratedTab,
+  type DailyReviewStep5Tab,
+  type DailyReviewStepDomId,
 } from '../../store/dailyReviewStore';
 import { FormatToolbar } from '../ui/FormatToolbar';
 import {
@@ -22,21 +27,97 @@ import {
   SparklesIcon,
   ZapIcon,
 } from '../ui/Icons';
-import {
-  composeRefs,
-  initActiveClass,
-  initContentEditableFalse,
-  initContentEditableTrue,
-  initFlexColDisplay,
-  initHiddenDisplay,
-  initTextOnce,
-  initZeroWidth,
-} from '../ui/imperativeRefs';
+import { initHiddenDisplay } from '../ui/imperativeRefs';
 
-const initDateStepActive = initActiveClass('dr-step-container');
-const initProposalATabActive = initActiveClass('refactor-tab-btn');
-const initStep5TabActive = initActiveClass('dr-step5-tab-btn');
-const initStep5NoteContentActive = initActiveClass('dr-step5-tab-content');
+/** Controller methods only this overlay calls; the shared `Window` type does not list them. */
+interface DailyReviewOverlayControllerApi {
+  setReviewDate?: (value: string, options?: { rerender?: boolean }) => unknown;
+  startStep3Resize?: (event: MouseEvent) => void;
+  focusLockedNoteWindow?: () => void;
+  showActiveNoteProposal?: () => void;
+  setAISummaryTitle?: (title: string) => void;
+}
+
+function controller():
+  | (NonNullable<Window['DailyReviewController']> & DailyReviewOverlayControllerApi)
+  | undefined {
+  return window.DailyReviewController as
+    | (NonNullable<Window['DailyReviewController']> & DailyReviewOverlayControllerApi)
+    | undefined;
+}
+
+function tabClass(base: string, active: boolean): string {
+  return active ? `${base} active` : base;
+}
+
+type TranslateFn = ReturnType<typeof useI18n>['t'];
+
+/** Shown in an embedded editor while its note is open in a separate window. */
+function NoteOpenInWindowBanner({ t }: { t: TranslateFn }): React.ReactElement {
+  return (
+    <div
+      id="dr-note-open-window-banner"
+      className="dr-note-open-window-banner"
+      style={{ order: -1 }}
+    >
+      <div className="dr-note-open-banner-icon" aria-hidden="true">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+        </svg>
+      </div>
+      <div className="dr-note-open-banner-body">
+        <div className="dr-note-open-banner-title">
+          {t('dailyreview.noteOpenInWindowBannerTitle', 'Note ouverte dans une fenêtre dédiée')}
+        </div>
+        <div className="dr-note-open-banner-msg">
+          {t(
+            'dailyreview.noteOpenInWindowBannerMsg',
+            "Cette note est actuellement ouverte dans une autre fenêtre. L'édition est verrouillée ici pour éviter les conflits.",
+          )}
+        </div>
+      </div>
+      <button
+        type="button"
+        className="btn btn-secondary dr-note-open-focus-btn"
+        id="dr-note-focus-window-btn"
+        title={t(
+          'dailyreview.noteOpenInWindowFocusBtnTooltip',
+          'Mettre au premier plan la fenêtre où cette note est ouverte',
+        )}
+        onClick={(event) => {
+          event.preventDefault();
+          controller()?.focusLockedNoteWindow?.();
+        }}
+      >
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+          <polyline points="15 3 21 3 21 9" />
+          <line x1="10" y1="14" x2="21" y2="3" />
+        </svg>
+        <span>{t('dailyreview.noteOpenInWindowFocusBtn', 'Basculer vers la fenêtre')}</span>
+      </button>
+    </div>
+  );
+}
 
 function formatReviewDate(reviewDateValue: string): string {
   const [year, month, day] = reviewDateValue.split('-').map(Number);
@@ -63,6 +144,15 @@ export function DailyReviewOverlay(): React.ReactElement {
   const step3Actions = useDrStep3IntegratedActions();
   const step5MeetingSummaries = useDrStep5MeetingSummaries();
   const step5WorkstreamUpdates = useDrStep5WorkstreamUpdates();
+  const view = useDrViewState();
+  const stepClass = (id: DailyReviewStepDomId): string =>
+    tabClass('dr-step-container', view.activeStepId === id);
+  const stepDisplay = (id: DailyReviewStepDomId): 'flex' | 'none' =>
+    view.activeStepId === id ? 'flex' : 'none';
+  const isStep5Tab = (tab: DailyReviewStep5Tab): boolean => view.step5Tab === tab;
+  const isIntegratedTab = (tab: DailyReviewIntegratedTab): boolean => view.integratedTab === tab;
+  const isScratchpad = view.integratedTab === 'scratchpad';
+  const metrics = view.integratedTabMetrics;
 
   const initOverlayHost = useCallback((el: HTMLDivElement | null) => {
     if (!el || el.dataset.reactDrHostInit) return;
@@ -88,10 +178,9 @@ export function DailyReviewOverlay(): React.ReactElement {
                 }}
               >
                 <CalendarIcon size={18} />
-                <span
-                  id="dr-step-title"
-                  ref={initTextOnce(t('topbar.dailyReview', 'Daily Review'))}
-                />
+                <span id="dr-step-title">
+                  {view.stepTitle || t('topbar.dailyReview', 'Daily Review')}
+                </span>
               </span>
               <div
                 className="dr-step-date"
@@ -105,7 +194,9 @@ export function DailyReviewOverlay(): React.ReactElement {
                 {reviewDateDisplay}
               </div>
             </div>
-            <div className="dr-header-desc" id="dr-header-desc" />
+            <div className="dr-header-desc" id="dr-header-desc">
+              {view.headerDesc}
+            </div>
           </div>
 
           <div className="dr-header-actions">
@@ -140,7 +231,11 @@ export function DailyReviewOverlay(): React.ReactElement {
 
         <div className="dr-body">
           {/* Step 0: Date Selection */}
-          <div id="dr-step-date-select" ref={initDateStepActive}>
+          <div
+            id="dr-step-date-select"
+            className={stepClass('dr-step-date-select')}
+            style={{ display: stepDisplay('dr-step-date-select') }}
+          >
             <div
               className="dr-step-panel"
               style={{ justifyContent: 'center', alignItems: 'center', padding: '2rem', flex: 1 }}
@@ -180,6 +275,12 @@ export function DailyReviewOverlay(): React.ReactElement {
                     style={{ padding: '6px 12px', fontSize: '0.95rem', fontFamily: 'inherit' }}
                     title={t('dailyreview.reviewDateTitle', 'Choose the date to review')}
                     aria-label={t('dailyreview.reviewDateAria', 'Review date')}
+                    value={reviewDateValue}
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        controller()?.setReviewDate?.(e.target.value, { rerender: false });
+                      }
+                    }}
                   />
                 </div>
                 <button
@@ -200,7 +301,11 @@ export function DailyReviewOverlay(): React.ReactElement {
           </div>
 
           {/* Step 2: Inbox / Stash Routing */}
-          <div className="dr-step-container" id="dr-step-1">
+          <div
+            className={stepClass('dr-step-1')}
+            id="dr-step-1"
+            style={{ display: stepDisplay('dr-step-1') }}
+          >
             <div
               className="dr-step-panel"
               style={{
@@ -280,7 +385,11 @@ export function DailyReviewOverlay(): React.ReactElement {
           </div>
 
           {/* Step 3: Planner QA & Day Summary */}
-          <div className="dr-step-container" id="dr-step-2">
+          <div
+            className={stepClass('dr-step-2')}
+            id="dr-step-2"
+            style={{ display: stepDisplay('dr-step-2') }}
+          >
             <div
               className="dr-step-panel"
               style={{
@@ -320,7 +429,11 @@ export function DailyReviewOverlay(): React.ReactElement {
           </div>
 
           {/* Step 4: Notes & Decisions Review */}
-          <div className="dr-step-container" id="dr-step-3">
+          <div
+            className={stepClass('dr-step-3')}
+            id="dr-step-3"
+            style={{ display: stepDisplay('dr-step-3') }}
+          >
             <div
               className="dr-step-panel"
               style={{
@@ -364,8 +477,11 @@ export function DailyReviewOverlay(): React.ReactElement {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <button
                     type="button"
-                    className="btn btn-primary dr-batch-btn"
+                    className={
+                      view.batchRunning ? 'btn btn-primary dr-batch-btn loading' : 'btn btn-primary dr-batch-btn'
+                    }
                     id="btn-dr-batch-perfect"
+                    disabled={view.batchRunning}
                     onClick={() => window.DailyReviewController?.startBatchPerfectNotes?.()}
                     data-i18n-title="dailyreview.batchConvertTooltip"
                     title={t(
@@ -384,7 +500,11 @@ export function DailyReviewOverlay(): React.ReactElement {
               </div>
 
               <div
-                className="dr-split-container"
+                className={
+                  view.step3NotePaneVisible
+                    ? 'dr-split-container'
+                    : 'dr-split-container left-collapsed'
+                }
                 id="dr-step3-split-container"
                 style={{ flex: 1, minHeight: 0 }}
               >
@@ -392,21 +512,35 @@ export function DailyReviewOverlay(): React.ReactElement {
                   type="button"
                   className="dr-step3-toggle-btn"
                   id="btn-dr-step3-note-toggle"
-                  ref={initTextOnce('-')}
                   onClick={() => window.DailyReviewController?.toggleStep3EditorPane?.()}
-                  title={t('dailyreview.step3EditorCollapseTitle', 'Toggle notes navigation pane')}
-                />
+                  title={
+                    view.step3NotePaneVisible
+                      ? t('dailyreview.step3EditorCollapseTitle', 'Toggle notes navigation pane')
+                      : t('dailyreview.step3EditorExpandTitle')
+                  }
+                >
+                  {view.step3NotePaneVisible ? '-' : '+'}
+                </button>
                 <div
-                  className="dr-split-left"
+                  className={view.step3NotePaneVisible ? 'dr-split-left' : 'dr-split-left collapsed'}
                   id="dr-step3-notes-pane"
-                  ref={initFlexColDisplay}
-                  style={{ flex: '0 0 320px', overflow: 'hidden' }}
+                  style={{
+                    display: view.step3NotePaneVisible ? 'flex' : 'none',
+                    flexDirection: 'column',
+                    flex:
+                      view.step3NotePaneWidth !== null
+                        ? `0 0 ${view.step3NotePaneWidth}px`
+                        : '0 0 320px',
+                    width:
+                      view.step3NotePaneWidth !== null ? `${view.step3NotePaneWidth}px` : undefined,
+                    overflow: 'hidden',
+                  }}
                 >
                   <div
                     id="dr-batch-progress-container"
                     className="dr-batch-progress-box"
-                    ref={initHiddenDisplay}
                     style={{
+                      display: view.batchProgressVisible ? 'block' : 'none',
                       padding: '8px 12px',
                       margin: '0.6rem 0.6rem 0 0.6rem',
                       background: 'var(--card-bg-alt)',
@@ -425,9 +559,11 @@ export function DailyReviewOverlay(): React.ReactElement {
                     >
                       <span
                         id="dr-batch-progress-status"
-                        ref={initTextOnce(t('dailyreview.batchProgress', 'Batch perfecting notes...'))}
                         style={{ fontWeight: 600, color: 'var(--text)' }}
-                      />
+                      >
+                        {view.batchProgressStatus ||
+                          t('dailyreview.batchProgress', 'Batch perfecting notes...')}
+                      </span>
                       <button
                         type="button"
                         className="btn btn-secondary"
@@ -453,8 +589,8 @@ export function DailyReviewOverlay(): React.ReactElement {
                     >
                       <div
                         id="dr-batch-progress-bar"
-                        ref={initZeroWidth}
                         style={{
+                          width: `${view.batchProgressPercent}%`,
                           height: '100%',
                           background: 'var(--accent)',
                           transition: 'width 0.3s ease',
@@ -477,7 +613,16 @@ export function DailyReviewOverlay(): React.ReactElement {
                   </div>
                 </div>
 
-                <div className="dr-step3-resize-handle" id="dr-step3-resize-handle" />
+                <div
+                  className={
+                    view.step3ResizeDragging
+                      ? 'dr-step3-resize-handle dragging'
+                      : 'dr-step3-resize-handle'
+                  }
+                  id="dr-step3-resize-handle"
+                  style={{ display: view.step3NotePaneVisible ? 'block' : 'none' }}
+                  onMouseDown={(event) => controller()?.startStep3Resize?.(event.nativeEvent)}
+                />
 
                 <div
                   className="dr-split-right"
@@ -492,17 +637,78 @@ export function DailyReviewOverlay(): React.ReactElement {
                 >
                   <div
                     id="dr-note-review-editor-container"
-                    className="dr-note-review-editor-container"
-                    ref={initFlexColDisplay}
-                    style={{ flex: 1, minHeight: 0 }}
-                  />
+                    className={
+                      view.noteLock?.host === 'step3'
+                        ? 'dr-note-review-editor-container dr-note-locked-external'
+                        : 'dr-note-review-editor-container'
+                    }
+                    style={{
+                      display: view.integratedProposalVisible ? 'none' : 'flex',
+                      flexDirection: 'column',
+                      gap: 0,
+                      flex: 1,
+                      minHeight: 0,
+                    }}
+                  >
+                    {view.noteLock?.host === 'step3' && <NoteOpenInWindowBanner t={t} />}
+                    {view.proposalReadyBannerVisible && (
+                      <div
+                        id="dr-switch-to-proposal-banner"
+                        style={{
+                          order: -1,
+                          background: 'rgba(99,102,241,0.12)',
+                          borderBottom: '1px solid rgba(99,102,241,0.3)',
+                          padding: '8px 12px',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '8px',
+                          fontSize: '0.84rem',
+                          fontWeight: 600,
+                        }}
+                      >
+                        <span style={{ color: 'var(--accent)' }}>
+                          {`✨ ${t('dailyreview.statusReady', 'Perfect Note proposal ready')}`}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          style={{ fontSize: '0.75rem', padding: '3px 10px' }}
+                          onClick={() => controller()?.showActiveNoteProposal?.()}
+                          data-i18n-title="dailyreview.viewProposalTooltip"
+                          title={t(
+                            'dailyreview.viewProposalTooltip',
+                            'Switch to Perfect Note proposal',
+                          )}
+                        >
+                          {t('dailyreview.viewProposalBtn', 'View Perfect Note Proposal')}
+                        </button>
+                      </div>
+                    )}
+                    {view.step3EmptyMessageVisible && (
+                      <div
+                        style={{
+                          display: 'flex',
+                          flex: 1,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          color: 'var(--text-muted)',
+                          fontSize: '1.1rem',
+                          padding: '24px',
+                          textAlign: 'center',
+                        }}
+                      >
+                        {t('dailyreview.noNotesToReview')}
+                      </div>
+                    )}
+                  </div>
 
                   {/* Integrated Perfect Note Proposal Review Container */}
                   <div
                     id="dr-integrated-proposal-container"
                     className="dr-integrated-proposal-container"
-                    ref={initHiddenDisplay}
                     style={{
+                      display: view.integratedProposalVisible ? 'flex' : 'none',
                       flex: 1,
                       flexDirection: 'column',
                       gap: '0.5rem',
@@ -535,8 +741,8 @@ export function DailyReviewOverlay(): React.ReactElement {
                       >
                         <button
                           type="button"
+                          className={tabClass('refactor-tab-btn', isIntegratedTab('A'))}
                           id="dr-tab-proposal-a"
-                          ref={initProposalATabActive}
                           onClick={() => window.DailyReviewController?.switchIntegratedTab?.('A')}
                           data-i18n-title="refactor.proposalATooltip"
                           title={t('refactor.proposalATooltip', 'Proposal A (Executive)')}
@@ -545,7 +751,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                         </button>
                         <button
                           type="button"
-                          className="refactor-tab-btn"
+                          className={tabClass('refactor-tab-btn', isIntegratedTab('B'))}
                           id="dr-tab-proposal-b"
                           onClick={() => window.DailyReviewController?.switchIntegratedTab?.('B')}
                           data-i18n-title="refactor.proposalBTooltip"
@@ -555,9 +761,9 @@ export function DailyReviewOverlay(): React.ReactElement {
                         </button>
                         <button
                           type="button"
-                          className="refactor-tab-btn"
+                          className={tabClass('refactor-tab-btn', isIntegratedTab('C'))}
                           id="dr-tab-proposal-c"
-                          ref={initHiddenDisplay}
+                          style={{ display: view.proposalCVisible ? 'inline-flex' : 'none' }}
                           onClick={() => window.DailyReviewController?.switchIntegratedTab?.('C')}
                           data-i18n-title="refactor.proposalCTooltip"
                           title={t('refactor.proposalCTooltip', 'Option C (Custom)')}
@@ -566,7 +772,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                         </button>
                         <button
                           type="button"
-                          className="refactor-tab-btn"
+                          className={tabClass('refactor-tab-btn', isIntegratedTab('original'))}
                           id="dr-tab-original"
                           onClick={() =>
                             window.DailyReviewController?.switchIntegratedTab?.('original')
@@ -578,7 +784,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                         </button>
                         <button
                           type="button"
-                          className="refactor-tab-btn"
+                          className={tabClass('refactor-tab-btn', isScratchpad)}
                           id="dr-tab-scratchpad"
                           onClick={() =>
                             window.DailyReviewController?.switchIntegratedTab?.('scratchpad')
@@ -618,7 +824,31 @@ export function DailyReviewOverlay(): React.ReactElement {
                         background: 'var(--card-bg-alt)',
                         flexShrink: 0,
                       }}
-                    />
+                    >
+                      {view.integratedTabDesc}
+                      {metrics && (
+                        <>
+                          {' '}
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              marginLeft: '8px',
+                              fontSize: '0.78rem',
+                              fontWeight: 600,
+                              opacity: 0.85,
+                            }}
+                          >
+                            <span>
+                              {`📊 ${metrics.words} words (${metrics.diffPercent > 0 ? '+' : ''}${metrics.diffPercent}%)`}
+                            </span>
+                            {' • '}
+                            <span>{`⏱ ~${metrics.readMin} min read`}</span>
+                          </span>
+                        </>
+                      )}
+                    </div>
 
                     <div
                       id="dr-integrated-tags-container"
@@ -685,7 +915,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                         borderRadius: '8px',
                         background: 'var(--card-bg-alt)',
                         border: '1px solid var(--card-border)',
-                        display: 'flex',
+                        display: isScratchpad ? 'none' : 'flex',
                         alignItems: 'center',
                         gap: '4px',
                         flexWrap: 'nowrap',
@@ -715,8 +945,10 @@ export function DailyReviewOverlay(): React.ReactElement {
                       <div
                         id="dr-integrated-preview-pane"
                         className="refactor-preview-scroll"
-                        ref={initContentEditableTrue}
+                        contentEditable
+                        suppressContentEditableWarning
                         style={{
+                          display: isScratchpad ? 'none' : 'block',
                           flex: 1,
                           overflowY: 'auto',
                           padding: '1.2rem',
@@ -926,8 +1158,8 @@ export function DailyReviewOverlay(): React.ReactElement {
                       <div
                         id="dr-integrated-scratchpad-pane"
                         className="refactor-preview-scroll"
-                        ref={initHiddenDisplay}
                         style={{
+                          display: isScratchpad ? 'block' : 'none',
                           flex: 1,
                           overflowY: 'auto',
                           padding: '1.2rem',
@@ -939,7 +1171,10 @@ export function DailyReviewOverlay(): React.ReactElement {
                           fontSize: '0.88rem',
                         }}
                       >
-                        <div id="dr-integrated-scratchpad-content" />
+                        <div
+                          id="dr-integrated-scratchpad-content"
+                          dangerouslySetInnerHTML={{ __html: view.integratedScratchpadHtml }}
+                        />
                       </div>
                     </div>
 
@@ -1003,6 +1238,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                           type="button"
                           className="btn btn-primary"
                           id="btn-dr-integrated-apply"
+                          style={isScratchpad ? { display: 'none' } : undefined}
                           onClick={() => window.DailyReviewController?.applyIntegratedProposal?.()}
                           data-i18n-title="dailyreview.applyAndNextTooltip"
                           title={t(
@@ -1019,8 +1255,8 @@ export function DailyReviewOverlay(): React.ReactElement {
 
                     <div
                       id="dr-integrated-feedback-drawer"
-                      ref={initHiddenDisplay}
                       style={{
+                        display: view.feedbackDrawerOpen ? 'flex' : 'none',
                         marginTop: '6px',
                         padding: '10px 12px',
                         border: '1px solid var(--card-border)',
@@ -1063,6 +1299,8 @@ export function DailyReviewOverlay(): React.ReactElement {
                           name="dr-integrated-feedback-input"
                           type="text"
                           className="field-input"
+                          value={view.feedbackText}
+                          onChange={(e) => patchDrViewStore({ feedbackText: e.target.value })}
                           style={{
                             flex: 1,
                             padding: '6px 10px',
@@ -1085,15 +1323,20 @@ export function DailyReviewOverlay(): React.ReactElement {
                           type="button"
                           className="btn btn-primary"
                           id="btn-dr-integrated-gen-c"
+                          disabled={view.generatingOptionC}
                           onClick={() =>
                             window.DailyReviewController?.generateIntegratedOptionC?.()
                           }
                           data-i18n-title="refactor.generateOptionCTooltip"
                           title={t('refactor.generateOptionCTooltip', 'Generate custom Option C')}
                         >
-                          <span data-i18n="refactor.generateOptionC">
-                            {t('refactor.generateOptionC', 'Generate Option C')}
-                          </span>
+                          {view.generatingOptionC ? (
+                            t('refactor.generatingOptionC', 'Generating Option C...')
+                          ) : (
+                            <span data-i18n="refactor.generateOptionC">
+                              {t('refactor.generateOptionC', 'Generate Option C')}
+                            </span>
+                          )}
                         </button>
                       </div>
                     </div>
@@ -1104,12 +1347,16 @@ export function DailyReviewOverlay(): React.ReactElement {
           </div>
 
           {/* Step 5: AI Daily Synthesis & Routing */}
-          <div className="dr-step-container" id="dr-step-ai">
+          <div
+            className={stepClass('dr-step-ai')}
+            id="dr-step-ai"
+            style={{ display: stepDisplay('dr-step-ai') }}
+          >
             <div
               className="dr-step-panel"
               id="dr-ai-left-panel"
               style={{
-                flex: 1.8,
+                flex: aiEnabled ? '1.8' : '1 1 100%',
                 padding: '1.2rem',
                 display: 'flex',
                 flexDirection: 'column',
@@ -1152,8 +1399,8 @@ export function DailyReviewOverlay(): React.ReactElement {
 
               <div
                 id="dr-ai-loading"
-                ref={initHiddenDisplay}
                 style={{
+                  display: view.aiLoadingVisible ? 'flex' : 'none',
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1167,7 +1414,6 @@ export function DailyReviewOverlay(): React.ReactElement {
                 />
                 <span
                   id="dr-ai-loading-title"
-                  ref={initTextOnce(t('dailyreview.aiLoadingText', 'Generating synthesis...'))}
                   style={{
                     fontSize: '1.05rem',
                     fontWeight: 600,
@@ -1175,7 +1421,9 @@ export function DailyReviewOverlay(): React.ReactElement {
                     marginBottom: '0.5rem',
                     textAlign: 'center',
                   }}
-                />
+                >
+                  {view.aiLoadingTitle || t('dailyreview.aiLoadingText', 'Generating synthesis...')}
+                </span>
                 <div
                   style={{
                     width: '100%',
@@ -1189,8 +1437,8 @@ export function DailyReviewOverlay(): React.ReactElement {
                 >
                   <div
                     id="dr-ai-loading-progress-bar"
-                    ref={initZeroWidth}
                     style={{
+                      width: `${view.aiLoadingPercent}%`,
                       height: '100%',
                       background: 'var(--accent)',
                       transition: 'width 0.3s ease',
@@ -1205,7 +1453,9 @@ export function DailyReviewOverlay(): React.ReactElement {
                     textAlign: 'center',
                   }}
                   id="dr-ai-loading-details"
-                />
+                >
+                  {view.aiLoadingDetails}
+                </div>
                 <button
                   type="button"
                   className="btn btn-secondary"
@@ -1223,40 +1473,52 @@ export function DailyReviewOverlay(): React.ReactElement {
 
               <div
                 id="dr-ai-editor"
-                ref={initFlexColDisplay}
-                style={{ gap: '0.4rem', flex: 1, minHeight: 0 }}
+                style={{
+                  display: view.aiEditorVisible ? 'flex' : 'none',
+                  flexDirection: 'column',
+                  opacity: view.aiEditorDimmed ? 0.3 : 1,
+                  gap: '0.4rem',
+                  flex: 1,
+                  minHeight: 0,
+                }}
               >
                 <input
                   id="dr-ai-summary-title"
                   name="dr-ai-summary-title"
                   type="text"
-                  ref={initHiddenDisplay}
+                  style={{ display: 'none' }}
+                  value={view.aiSummaryTitle}
+                  onChange={(e) => controller()?.setAISummaryTitle?.(e.target.value)}
                   placeholder={t('dailyreview.noteTitlePlaceholder')}
                   aria-label={t('dailyreview.noteTitleLabel', 'Daily summary note title')}
                 />
                 <div
                   id="dr-ai-summary-content"
-                  ref={initHiddenDisplay}
+                  style={{ display: 'none' }}
                   data-placeholder={t('dailyreview.markdownContentPlaceholder')}
+                  dangerouslySetInnerHTML={{ __html: view.aiSummaryHtml }}
                 />
 
                 <div
                   id="dr-workstream-sync-banner"
-                  className="dr-ws-sync-banner"
-                  ref={initHiddenDisplay}
+                  className={
+                    view.wsSyncComplete ? 'dr-ws-sync-banner dr-ws-sync-complete' : 'dr-ws-sync-banner'
+                  }
+                  style={{ display: view.wsSyncVisible ? 'flex' : 'none' }}
                   role="status"
                   aria-live="polite"
                 >
                   <div className="dr-ws-sync-header">
                     <div className="dr-ws-sync-info">
-                      <span className="dr-ws-sync-spinner" id="dr-ws-sync-spinner" />
                       <span
-                        id="dr-ws-sync-status-text"
-                        className="dr-ws-sync-text"
-                        ref={initTextOnce(
-                          t('dailyreview.workstreamAgentSyncing', 'Updating workstream folders...'),
-                        )}
+                        className="dr-ws-sync-spinner"
+                        id="dr-ws-sync-spinner"
+                        style={view.wsSyncComplete ? { display: 'none' } : undefined}
                       />
+                      <span id="dr-ws-sync-status-text" className="dr-ws-sync-text">
+                        {view.wsSyncText ||
+                          t('dailyreview.workstreamAgentSyncing', 'Updating workstream folders...')}
+                      </span>
                     </div>
                     <button
                       type="button"
@@ -1278,7 +1540,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                     <div
                       id="dr-ws-sync-progress-bar"
                       className="dr-ws-sync-progress"
-                      ref={initZeroWidth}
+                      style={{ width: `${view.wsSyncPercent}%` }}
                     />
                   </div>
                 </div>
@@ -1298,8 +1560,8 @@ export function DailyReviewOverlay(): React.ReactElement {
                 >
                   <button
                     type="button"
+                    className={tabClass('dr-step5-tab-btn', isStep5Tab('note'))}
                     id="dr-tab-summary-note"
-                    ref={initStep5TabActive}
                     onClick={() => window.switchStep5Tab?.('note')}
                     title={t('dailyreview.summaryNoteTooltip', 'Edit daily summary note')}
                     data-i18n-title="dailyreview.summaryNoteTooltip"
@@ -1311,7 +1573,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                   </button>
                   <button
                     type="button"
-                    className="dr-step5-tab-btn"
+                    className={tabClass('dr-step5-tab-btn', isStep5Tab('list'))}
                     id="dr-tab-summaries-list"
                     onClick={() => window.switchStep5Tab?.('list')}
                     title={t('dailyreview.summariesListTooltip', 'View list of note summaries')}
@@ -1325,8 +1587,9 @@ export function DailyReviewOverlay(): React.ReactElement {
                   </button>
                   <button
                     type="button"
-                    className="dr-step5-tab-btn"
+                    className={tabClass('dr-step5-tab-btn', isStep5Tab('workstreams'))}
                     id="dr-tab-workstream-updates"
+                    style={aiEnabled ? undefined : { display: 'none' }}
                     onClick={() => window.switchStep5Tab?.('workstreams')}
                     title={t(
                       'dailyreview.workstreamUpdatesTabTooltip',
@@ -1349,22 +1612,46 @@ export function DailyReviewOverlay(): React.ReactElement {
                 </div>
 
                 <div
+                  className="dr-step5-tab-content active"
                   id="dr-step5-tab-note"
-                  ref={composeRefs(initStep5NoteContentActive, initFlexColDisplay)}
-                  style={{ flex: 1, minHeight: 0, width: '100%' }}
+                  style={{
+                    display: isStep5Tab('note') ? 'flex' : 'none',
+                    flexDirection: 'column',
+                    flex: 1,
+                    minHeight: 0,
+                    width: '100%',
+                  }}
                 >
                   <div
                     id="dr-step5-editor-container"
-                    className="dr-note-review-editor-container"
-                    style={{ flex: 1, minHeight: 0, width: '100%' }}
-                  />
+                    className={
+                      view.noteLock?.host === 'step5'
+                        ? 'dr-note-review-editor-container dr-note-locked-external'
+                        : 'dr-note-review-editor-container'
+                    }
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 0,
+                      flex: 1,
+                      minHeight: 0,
+                      width: '100%',
+                    }}
+                  >
+                    {view.noteLock?.host === 'step5' && <NoteOpenInWindowBanner t={t} />}
+                  </div>
                 </div>
 
                 <div
                   className="dr-step5-tab-content"
                   id="dr-step5-tab-list"
-                  ref={initHiddenDisplay}
-                  style={{ flexDirection: 'column', flex: 1, minHeight: 0, width: '100%' }}
+                  style={{
+                    display: isStep5Tab('list') ? 'flex' : 'none',
+                    flexDirection: 'column',
+                    flex: 1,
+                    minHeight: 0,
+                    width: '100%',
+                  }}
                 >
                   <div
                     id="dr-ai-meeting-summaries-label"
@@ -1484,8 +1771,13 @@ export function DailyReviewOverlay(): React.ReactElement {
                 <div
                   className="dr-step5-tab-content"
                   id="dr-step5-tab-workstreams"
-                  ref={initHiddenDisplay}
-                  style={{ flexDirection: 'column', flex: 1, minHeight: 0, width: '100%' }}
+                  style={{
+                    display: isStep5Tab('workstreams') ? 'flex' : 'none',
+                    flexDirection: 'column',
+                    flex: 1,
+                    minHeight: 0,
+                    width: '100%',
+                  }}
                 >
                   <div
                     id="dr-ai-workstream-updates-label"
@@ -1681,7 +1973,7 @@ export function DailyReviewOverlay(): React.ReactElement {
               className="dr-step-panel"
               id="dr-ai-suggestions-panel"
               style={{
-                display: 'flex',
+                display: view.suggestionsPanelVisible ? 'flex' : 'none',
                 flexDirection: 'column',
                 gap: '0.6rem',
                 flex: 1.1,
@@ -1707,12 +1999,9 @@ export function DailyReviewOverlay(): React.ReactElement {
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                   <ZapIcon size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-                  <span
-                    id="dr-ai-suggestions-title"
-                    ref={initTextOnce(
-                      t('dailyreview.aiSuggestionsTitle', 'AI Suggested Actions'),
-                    )}
-                  />
+                  <span id="dr-ai-suggestions-title">
+                    {t('dailyreview.aiSuggestionsTitle', 'AI Suggested Actions')}
+                  </span>
                 </span>
                 <label
                   className="dr-toggle-ws-label"
@@ -1735,7 +2024,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                     id="dr-toggle-suggest-ws"
                     name="dr-toggle-suggest-ws"
                     type="checkbox"
-                    defaultChecked
+                    checked={view.suggestWorkstreamsChecked}
                     onChange={(e) =>
                       window.DailyReviewController?.toggleSuggestWorkstreams?.(e.target.checked)
                     }

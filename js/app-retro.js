@@ -495,8 +495,8 @@ window.isEndOfDayReviewWindow = function() {
   if (typeof activeTab !== 'undefined' && activeTab === 'daily-review') {
     return false;
   }
-  const drOverlay = document.getElementById('daily-review-overlay');
-  if (drOverlay && drOverlay.style.display !== 'none' && window.DailyReviewController && DailyReviewController.currentStep > 0) {
+  const drOpen = typeof SecretaryUI !== 'undefined' && SecretaryUI.overlays && SecretaryUI.overlays.get('dailyReview');
+  if (drOpen && window.DailyReviewController && DailyReviewController.currentStep > 0) {
     return false;
   }
 

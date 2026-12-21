@@ -1,10 +1,13 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { useI18n } from '../bridge/useI18n';
 import {
   closeDrGuidedTourStore,
   getDrRegenContextValue,
+  getDrViewState,
   getDrRegenSuggestWorkstreamsValue,
   openDrGuidedTourStore,
+  patchDrViewStore,
   setDrButtonsDisabledStore,
   setDrNextModeStore,
   setDrRegenContextStore,
@@ -21,7 +24,9 @@ import {
   syncDrStep5SuggestionsStore,
   syncDrStep5WorkstreamUpdatesStore,
   useDailyReviewFooterState,
+  type DailyReviewViewBridgeApi,
 } from '../store/dailyReviewStore';
+import type { DailyReviewBridgeApi } from '../types/secretary';
 
 const SPINNER_STYLE: React.CSSProperties = {
   width: '13px',
@@ -49,7 +54,7 @@ export function DailyReviewFooter({
   const wasPopoverOpenRef = useRef(false);
 
   useLayoutEffect(() => {
-    window.__secretaryDailyReviewBridge = {
+    const bridge: DailyReviewBridgeApi & DailyReviewViewBridgeApi = {
       setStep: setDrStepStore,
       setButtonsDisabled: setDrButtonsDisabledStore,
       setNextMode: setDrNextModeStore,
@@ -68,7 +73,11 @@ export function DailyReviewFooter({
       syncStep3IntegratedQuestions: syncDrStep3IntegratedQuestionsStore,
       syncStep3IntegratedActions: syncDrStep3IntegratedActionsStore,
       syncReviewContext: syncDrReviewContextStore,
+      // Rendered at once: the controller measures and fills these elements right after a patch
+      patchView: (patch) => flushSync(() => patchDrViewStore(patch)),
+      getView: getDrViewState,
     };
+    window.__secretaryDailyReviewBridge = bridge;
 
     return () => {
       delete window.__secretaryDailyReviewBridge;
