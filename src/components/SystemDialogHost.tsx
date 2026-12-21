@@ -3,6 +3,7 @@ import { useI18n } from '../bridge/useI18n';
 import {
   type ActiveDialogRequest,
   openAlertDialog,
+  openChoiceDialog,
   openConfirmDialog,
   openPromptDialog,
   openUnsavedChangesDialog,
@@ -36,7 +37,7 @@ function SystemDialogInner({ dialog }: SystemDialogInnerProps): React.ReactEleme
   const handleCancel = () => {
     if (dialog.kind === 'confirm') {
       settle(false);
-    } else if (dialog.kind === 'prompt') {
+    } else if (dialog.kind === 'prompt' || dialog.kind === 'choice') {
       settle(null);
     } else if (dialog.kind === 'unsavedChanges') {
       settle('cancel');
@@ -52,6 +53,8 @@ function SystemDialogInner({ dialog }: SystemDialogInnerProps): React.ReactEleme
       settle(promptValueRef.current);
     } else if (dialog.kind === 'unsavedChanges') {
       settle('save');
+    } else if (dialog.kind === 'choice') {
+      settle(dialog.choices[0]?.value);
     } else {
       settle(undefined);
     }
@@ -134,7 +137,26 @@ function SystemDialogInner({ dialog }: SystemDialogInnerProps): React.ReactEleme
       }}
     >
       <div className="dialog-box" role="dialog" aria-modal="true">
+        {options.title && <h2 className="dialog-title">{options.title}</h2>}
         <div className="dialog-message">{messageText}</div>
+
+        {dialog.kind === 'choice' && (
+          <div className="dialog-choices">
+            {dialog.choices.map((choice, index) => (
+              <button
+                key={choice.value}
+                ref={index === 0 ? primaryBtnRef : undefined}
+                type="button"
+                className={`dialog-choice${choice.isDanger ? ' is-danger' : ''}`}
+                title={choice.label}
+                onClick={() => settle(choice.value)}
+              >
+                <span className="dialog-choice-label">{choice.label}</span>
+                {choice.description && <span className="dialog-choice-description">{choice.description}</span>}
+              </button>
+            ))}
+          </div>
+        )}
 
         {dialog.kind === 'prompt' && (
           <input
@@ -190,7 +212,7 @@ function SystemDialogInner({ dialog }: SystemDialogInnerProps): React.ReactEleme
             >
               {confirmLabel}
             </button>
-          ) : (
+          ) : dialog.kind === 'choice' ? null : (
             <button
               ref={primaryBtnRef}
               type="button"
@@ -221,6 +243,7 @@ export function SystemDialogHost(): React.ReactElement | null {
       showPrompt: openPromptDialog,
       showAlert: openAlertDialog,
       showUnsavedChanges: openUnsavedChangesDialog,
+      showChoice: openChoiceDialog,
     };
 
     return () => {

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 export interface SystemDialogOptions {
+  title?: string;
   isDanger?: boolean;
   message?: string;
   cancelLabel?: string;
@@ -49,11 +50,28 @@ export interface UnsavedChangesDialogRequest {
   resolve: (value: UnsavedChangesChoice) => void;
 }
 
+export interface DialogChoice {
+  value: string;
+  label: string;
+  description?: string;
+  isDanger?: boolean;
+}
+
+export interface ChoiceDialogRequest {
+  id: number;
+  kind: 'choice';
+  message: string;
+  choices: DialogChoice[];
+  options: SystemDialogOptions;
+  resolve: (value: string | null) => void;
+}
+
 export type ActiveDialogRequest =
   | ConfirmDialogRequest
   | PromptDialogRequest
   | AlertDialogRequest
-  | UnsavedChangesDialogRequest;
+  | UnsavedChangesDialogRequest
+  | ChoiceDialogRequest;
 
 let queue: ActiveDialogRequest[] = [];
 let nextId = 1;
@@ -131,6 +149,17 @@ export function openUnsavedChangesDialog(
   });
 }
 
+/** The first choice is the default. Resolves to null if the dialog is cancelled. */
+export function openChoiceDialog(
+  message: string,
+  choices: DialogChoice[],
+  options: SystemDialogOptions = {},
+): Promise<string | null> {
+  return new Promise((resolve) => {
+    enqueue({ id: nextId++, kind: 'choice', message, choices, options, resolve });
+  });
+}
+
 export function resolveActiveDialog(
   value?: boolean | string | null,
   expectedId?: number,
@@ -144,7 +173,7 @@ export function resolveActiveDialog(
 
   if (active.kind === 'confirm') {
     active.resolve(Boolean(value));
-  } else if (active.kind === 'prompt') {
+  } else if (active.kind === 'prompt' || active.kind === 'choice') {
     active.resolve(typeof value === 'string' ? value : null);
   } else if (active.kind === 'unsavedChanges') {
     const choice: UnsavedChangesChoice =

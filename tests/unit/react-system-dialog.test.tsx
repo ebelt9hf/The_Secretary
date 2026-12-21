@@ -49,6 +49,37 @@ describe('SystemDialogHost & dialogStore', () => {
     expect(window.__secretaryDialogBridge).toBeUndefined();
   });
 
+  it('offers choices, resolves with the chosen value, and with null when cancelled', async () => {
+    const { container, getByText, queryByText } = render(<SystemDialogHost />);
+    const choices = [
+      { value: 'keep', label: 'Keep', description: 'Stays here' },
+      { value: 'delete', label: 'Delete', isDanger: true },
+    ];
+    const open = () => {
+      let result!: Promise<string | null>;
+      act(() => {
+        result = window.__secretaryDialogBridge!.showChoice('What now?', choices, { title: 'Deleted', cancelLabel: 'Later' });
+      });
+      return result;
+    };
+    let result = open();
+    expect(getByText('Deleted')).toBeTruthy();
+    expect(getByText('Stays here')).toBeTruthy();
+    expect(document.activeElement?.textContent).toContain('Keep');
+    expect(queryByText('OK')).toBeNull();
+    fireEvent.click(getByText('Delete'));
+    expect(await result).toBe('delete');
+
+    result = open();
+    fireEvent.click(getByText('Later'));
+    expect(await result).toBeNull();
+
+    result = open();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(await result).toBeNull();
+    expect(container.querySelector('.dialog-box')).toBeNull();
+  });
+
   it('resolves confirm dialog true/false via buttons, Escape, Enter, backdrop, and applies isDanger + custom labels', async () => {
     const { container } = render(<SystemDialogHost />);
     const bridge = window.__secretaryDialogBridge!;

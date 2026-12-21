@@ -294,6 +294,7 @@ describe('Domain Event Bus & Subscriptions', () => {
         showPrompt: vi.fn(),
         showAlert: vi.fn(),
         showUnsavedChanges: vi.fn(),
+        showChoice: vi.fn(),
       };
       const resolveSpy = vi.fn();
 

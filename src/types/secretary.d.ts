@@ -94,6 +94,7 @@ export interface ToastBridgeApi {
 }
 
 export interface DialogBridgeOptions {
+  title?: string;
   isDanger?: boolean;
   message?: string;
   cancelLabel?: string;
@@ -118,6 +119,11 @@ export interface DialogBridgeApi {
   showUnsavedChanges: (
     options?: DialogBridgeOptions,
   ) => Promise<'cancel' | 'discard' | 'save'>;
+  showChoice: (
+    message: string,
+    choices: { value: string; label: string; description?: string; isDanger?: boolean }[],
+    options?: DialogBridgeOptions,
+  ) => Promise<string | null>;
 }
 
 export interface MigrationProgressHandle {

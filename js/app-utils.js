@@ -1453,6 +1453,11 @@ function hasDialogUnsavedChanges(container) {
   return _serializeDialogFormState(container) !== baseline;
 }
 
+/** `choices` are { value, label, description, isDanger }, the first is the default. Resolves to null if cancelled. */
+function showChoiceDialog(message, choices, options = {}) {
+  return window.__secretaryDialogBridge?.showChoice?.(message, choices, options) ?? Promise.resolve(null);
+}
+
 function showUnsavedChangesDialog(options = {}) {
   if (typeof window !== 'undefined' && typeof window.__secretaryDialogBridge?.showUnsavedChanges === 'function') {
     return window.__secretaryDialogBridge.showUnsavedChanges(options);
