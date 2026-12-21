@@ -39,6 +39,12 @@ beforeEach(async () => {
   window.showAlertDialog = globalThis.showAlertDialog = vi.fn(async () => {});
   currentNote = null;
   rootHandle = null;
+  // A new device: its data must not outlive the cloud of the previous test
+  VaultIDBStorage._openDatabase(VaultIDBStorage.BASE_DB_NAME);
+  VaultIDBStorage._closedMemFallbacks.clear();
+  Object.values(VaultIDBStorage._memFallback).forEach((store) => store.clear());
+  Object.assign(sync.state, { vaultMeta: null, userId: 'default_user' });
+  sync._authUid = null;
   cloud = createFakeCloud();
   window.FirebaseBridge = globalThis.FirebaseBridge = cloud.bridge;
   for (const key of ['vaultMeta', 'vaultOwner', 'vaultId', 'rememberPassphrase']) delete settings[key];

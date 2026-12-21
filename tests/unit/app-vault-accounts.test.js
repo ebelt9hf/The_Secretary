@@ -49,8 +49,8 @@ beforeEach(() => {
   window.showToast = globalThis.showToast = vi.fn();
   localStorage.clear();
   for (const key of ['vaultMeta', 'vaultOwner', 'vaultId', 'rememberPassphrase']) delete settings[key];
-  VaultIDBStorage._closedMemFallbacks.clear();
   restartApp();
+  VaultIDBStorage._closedMemFallbacks.clear();
   Object.values(VaultIDBStorage._memFallback).forEach((store) => store.clear());
   cloud = createFakeCloud();
   window.FirebaseBridge = globalThis.FirebaseBridge = cloud.bridge;

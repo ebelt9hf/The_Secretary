@@ -57,6 +57,10 @@ window.changeStorageEngineUI = changeStorageEngineUI;
 
 async function triggerSyncNowUI() {
   if (window.FirebaseSyncService) {
+    if (await window.FirebaseSyncService.isCloudVaultDeleted?.().catch(() => false)) {
+      await askAboutDeletedCloudData();
+      return;
+    }
     await window.FirebaseSyncService.flushQueue();
     updateCloudSyncUI();
     if (typeof showToast === 'function') showToast(typeof t === 'function' ? t('sync.syncedToast') : 'Synced with cloud');
@@ -257,11 +261,13 @@ async function askNewVaultPassphrase() {
 /**
  * After signing in: unlocks the account's vault, or creates one only if the account has none. With
  * `canAsk`, a missing or wrong passphrase is asked for. Resolves to the passphrase used, or to null
- * if the user cancelled.
+ * if the user cancelled. If the vault was deleted from the cloud, the user decides about this device's
+ * copy: only if they want it in the cloud again, the vault stays open. `onQuestion` is called before that.
  */
-async function openAccountVault(pass, { canAsk = false } = {}) {
+async function openAccountVault(pass, { canAsk = false, onQuestion = null } = {}) {
   const sync = window.FirebaseSyncService;
   const cloudMeta = await sync.readAccountVaultMeta?.();
+  const isDeleted = cloudMeta === null && Boolean(await sync.isCloudVaultDeleted?.());
   if (canAsk && pass.length < 10 && !cloudMeta && !(await sync.loadPersistedVaultMeta())) {
     pass = await askNewVaultPassphrase();
     if (!pass) return null;
@@ -279,8 +285,163 @@ async function openAccountVault(pass, { canAsk = false } = {}) {
     pass = await unlockVaultWithDialog(cloudMeta, Boolean(pass));
     if (!pass) return null;
   }
+  if (isDeleted) {
+    onQuestion?.();
+    const answer = await askAboutDeletedCloudData();
+    if (answer === 'upload') return pass;
+    if (!answer && StorageAPI.getStorageEngine() !== 'firebase') sync.lockVault(); // asks again after the next sign-in
+    return null;
+  }
   if (cloudMeta === null) await sync.publishVaultMeta();
   return pass;
+}
+
+// ── Cloud data deleted on another device ──
+let _deletedCloudDataQuestion = null;
+
+/**
+ * The vault must be unlocked. Asks what to do with this device's copy and does it. Resolves to 'folder',
+ * 'browser', 'deleted' or 'upload', or to null if nothing has changed.
+ */
+function askAboutDeletedCloudData() {
+  _deletedCloudDataQuestion ??= _answerDeletedCloudData().finally(() => { _deletedCloudDataQuestion = null; });
+  return _deletedCloudDataQuestion;
+}
+window.askAboutDeletedCloudData = askAboutDeletedCloudData;
+
+/** While the app is used. Only the main window asks. */
+window.noticeDeletedCloudData = (message) => {
+  const isMainWindow = !_isFocusedMode && !document.body.matches('.secretary-window-standalone, .chat-window-mode');
+  if (isMainWindow) askAboutDeletedCloudData();
+  else showToast(message, true);
+};
+
+async function _answerDeletedCloudData() {
+  const sync = window.FirebaseSyncService;
+  sync._isDeletionNoticed = true;
+  closeModal('modal-cloud-sync-setup');
+  const canUseFolder = hasWorkspaceFolder() || isLocalFolderOptionAvailable();
+  const choice = await showChoiceDialog(t('sync.deletedQuestion', await sync.countLocalData()), [
+    { value: 'keep', label: t('sync.deletedKeep'), description: t(canUseFolder ? 'sync.deletedKeepFolderHint' : 'sync.deletedKeepBrowserHint') },
+    { value: 'delete', label: t('sync.deletedDelete'), description: t('sync.deletedDeleteHint'), isDanger: true },
+    { value: 'upload', label: t('sync.deletedUpload'), description: t('sync.deletedUploadHint') },
+  ], { title: t('sync.deletedTitle'), cancelLabel: t('sync.deletedLater') });
+  try {
+    if (choice === 'keep') return await (canUseFolder ? moveDeletedVaultToFolder() : keepDeletedVaultInBrowser());
+    if (choice === 'delete') return await deleteVaultOfThisDevice();
+    if (choice === 'upload') {
+      await sync.restoreCloudVault();
+      showToast(t('sync.deletedUploading'));
+      return 'upload';
+    }
+  } catch (e) {
+    if (e?.name !== 'AbortError') {
+      console.error('Deciding about the deleted cloud data failed:', e);
+      await showAlertDialog(e.message);
+    }
+  } finally {
+    updateCloudSyncUI();
+  }
+  return null;
+}
+
+/** Copies the vault into its folder, or into one that the user picks, and stops using the cloud. */
+async function moveDeletedVaultToFolder() {
+  const sync = window.FirebaseSyncService;
+  // The folder of another workspace must not get the vault's data
+  const isVaultFolder = StorageAPI.getStorageEngine() === 'firebase' && hasWorkspaceFolder();
+  const previous = rootHandle;
+  const picked = isVaultFolder ? null : await showSecretaryFolderPicker();
+  if (!(await closeOtherWindowsUI())) return null;
+  const progress = showMigrationProgressDialog(t('sync.revertProgressTitle'), t('sync.revertProgressStarting'));
+  const copyVault = async () => {
+    await StorageAPI.sendLockedEdits();
+    const result = await StorageAPI.revertToFilesystem((step) => progress.update(step.message, step.percent), { isCloudDeleted: true });
+    await sync.forgetDeletedVault();
+    delete settings.vaultMeta;
+    delete settings.vaultOwner;
+    delete settings.vaultId;
+    settings.storageEngine = 'filesystem';
+    return result;
+  };
+  try {
+    await sync.waitForDownload(15000);
+    await StorageAPI.flushPendingSaves();
+    if (isVaultFolder) await changeWorkspaceStorage(copyVault);
+    else await _copyVaultToNewFolder(picked, previous, copyVault);
+  } finally {
+    progress.close();
+  }
+  showToast(t('sync.deletedKeptInFolder', { folder: rootHandle.name }));
+  return 'folder';
+}
+
+/** If it fails, the previous workspace is opened again. */
+async function _copyVaultToNewFolder(folder, previous, copyVault) {
+  const nativeFS = window.AppBridge?.fs;
+  const engine = StorageAPI.getStorageEngine();
+  if (previous) {
+    // Nothing of the open workspace may get into the new folder
+    if (currentNote) await closeNoteOverlay({ forceCloseAll: true, skipSave: true });
+    StorageAPI.clearNoteCache();
+    StorageAPI.closeWorkspace();
+  }
+  try {
+    rootHandle = folder;
+    const opened = await nativeFS?.setWorkspacePath?.(folder.path || null, { isTemporary: false, isReopened: false });
+    if (!opened && nativeFS?.hasNativeFS?.()) throw new Error(t('common.couldNotOpenFolder', { message: folder.name }));
+    for (const file of ['secretary-settings.json', 'notes/manifest.json', 'todos/manifest.json', 'planner.json']) {
+      if (await fileExists(file)) throw new Error(t('sync.deletedFolderInUse'));
+    }
+    await copyVault();
+    await StorageAPI.writeSettings(settings); // opening the folder reads them
+  } catch (e) {
+    rootHandle = null;
+    StorageAPI.setStorageEngine(engine);
+    if (previous) await mountFolder(previous);
+    else await nativeFS?.setWorkspacePath?.(null, { isTemporary: false, isReopened: false });
+    throw e;
+  }
+  await mountFolder(folder);
+  await saveHandleIDB(folder);
+}
+
+/** For browsers that cannot write to folders. */
+async function keepDeletedVaultInBrowser() {
+  const sync = window.FirebaseSyncService;
+  await sync.keepDeletedVaultLocally();
+  const wantsCopy = await showConfirmDialog(t('sync.deletedKeptInBrowser'), {
+    confirmLabel: t('sync.deletedDownload'),
+    cancelLabel: t('sync.deletedNoDownload')
+  });
+  if (wantsCopy) {
+    const data = await sync.exportToFilesystem({ keepLocalVault: true });
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `secretary-copy-${formatLocalDateValue(new Date())}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+  return 'browser';
+}
+
+async function deleteVaultOfThisDevice() {
+  const isConfirmed = await showConfirmDialog(t('sync.deletedDeleteConfirm'), {
+    confirmLabel: t('sync.deletedDelete'),
+    cancelLabel: t('editor.cancel'),
+    isDanger: true
+  });
+  if (!isConfirmed || !(await closeOtherWindowsUI())) return null;
+  const sync = window.FirebaseSyncService;
+  // Signing in can happen while a folder is open that has nothing to do with the vault
+  const isOtherWorkspaceOpen = hasWorkspaceFolder() && StorageAPI.getStorageEngine() !== 'firebase';
+  await StorageAPI.flushPendingSaves();
+  await sync.deleteLocalVault();
+  await sync.signOut();
+  if (!isOtherWorkspaceOpen) await StorageAPI.wipeAllLocalData({ clearEntireLocalStorage: true, keepOtherAccounts: true });
+  showToast(t('sync.deletedDone'));
+  return 'deleted';
 }
 
 /**
@@ -521,7 +682,7 @@ async function submitCloudSyncSetup() {
         }
 
         // 2. Unlock or initialize vault with Master Passphrase
-        await openAccountVault(pass);
+        if (!(await openAccountVault(pass, { onQuestion: () => progressDialog?.close() }))) return;
 
         if (progressDialog) {
           progressDialog.update(typeof t === 'function' ? t('sync.linkingFinalizing') : 'Finalizing synchronization…', 95);

@@ -1272,7 +1272,11 @@ const StorageMigration = {
   },
 
   // ── Revert / Export from Firebase back to Filesystem ──
-  async revertToFilesystem(onProgress = null) {
+  /**
+   * With `isCloudDeleted`, this device has the only copy: if not all of it reaches the folder, this throws
+   * and the vault stays in use.
+   */
+  async revertToFilesystem(onProgress = null, { isCloudDeleted = false } = {}) {
     if (typeof window === 'undefined' || !window.FirebaseSyncService) {
       throw new Error('FirebaseSyncService is not available');
     }
@@ -1441,6 +1445,7 @@ const StorageMigration = {
     }
     const manifestVerified = Array.isArray(onDiskManifest) && onDiskManifest.length >= Math.min(manifest.length, writtenNotes);
 
+    const previousEngine = storage?.getStorageEngine?.();
     if (storage?.setStorageEngine) {
       storage.setStorageEngine('filesystem');
     }
@@ -1451,6 +1456,10 @@ const StorageMigration = {
       const isImage = typeof asset?.data === 'string' && asset.data.startsWith('data:');
       if (isImage) await writeFile(`notes/_assets/${asset.id.split('/').pop()}`, asset.data);
       else isComplete = false;
+    }
+    if (isCloudDeleted && !isComplete) {
+      storage?.setStorageEngine?.(previousEngine);
+      throw new Error(t('sync.deletedKeepIncomplete'));
     }
     await window.FirebaseSyncService.clearLocalVault?.();
     window.FirebaseSyncService._exportedVault = isComplete ? window.FirebaseSyncService.state?.userId : null;

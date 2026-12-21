@@ -841,10 +841,7 @@ const FirebaseSyncService = {
     this.state.userId = user.uid;
     this.state.userEmail = user.email || email;
     this.state.isAnonymous = false;
-    if (this.state.isUnlocked) {
-      this.listenRemoteVault();
-      this.listenRemoteDocs();
-    }
+    if (this.state.isUnlocked) this.listenRemoteVault();
     this._notifyStatus();
   },
 
@@ -2338,11 +2335,14 @@ const FirebaseSyncService = {
 
   // ── Cloud data deleted on another device ──
   // If the cloud had a vault for the account and has none now, nothing is uploaded: that would bring
-  // parts of it back. The changes stay on this device.
+  // parts of it back. The changes stay on this device until the user decides (askAboutDeletedCloudData).
   _cloudVaultUser: null, // the account that had a vault when the cloud was last read
 
   async _rememberCloudVault(userId) {
     if (this._cloudVaultUser === userId) return;
+    // While signing in, the data of the previous account is still open. readAccountVaultMeta() calls again.
+    const owner = VaultIDBStorage.getAccount?.();
+    if (userId && owner && owner.userId !== userId) return;
     this._cloudVaultUser = userId;
     this._isDeletionNoticed = false;
     try {
@@ -2351,15 +2351,113 @@ const FirebaseSyncService = {
     } catch (e) {}
   },
 
+  async _hadCloudVault(userId) {
+    if (this._cloudVaultUser !== userId) {
+      this._cloudVaultUser = await VaultIDBStorage.getMeta('cloud_vault_user').catch(() => null);
+    }
+    return Boolean(userId) && this._cloudVaultUser === userId;
+  },
+
   /** Throws if the cloud had a vault for this account before, and `cloudMeta` says that it has none now. */
   async _assertVaultNotDeleted(userId, cloudMeta) {
-    if (cloudMeta) return;
-    this._cloudVaultUser ??= await VaultIDBStorage.getMeta('cloud_vault_user').catch(() => null);
-    if (this._cloudVaultUser !== userId) return;
+    if (cloudMeta || !(await this._hadCloudVault(userId))) return;
     const error = this._vaultError('vault-deleted', 'sync.vaultDeletedElsewhere');
-    if (!this._isDeletionNoticed && typeof toast === 'function') toast(error.message, true);
-    this._isDeletionNoticed = true;
+    if (!this._isDeletionNoticed) {
+      this._isDeletionNoticed = true;
+      const isKept = (await VaultIDBStorage.getMeta('cloud_deletion_kept').catch(() => null)) === userId;
+      if (!isKept) window.noticeDeletedCloudData?.(error.message);
+    }
     throw error;
+  },
+
+  /** True if this device still has a vault that was deleted from the cloud. Throws if the cloud cannot be read. */
+  async isCloudVaultDeleted() {
+    const { userId } = this.state;
+    if (!this._isCloudVault() || !(await this._hadCloudVault(userId)) || !(await this._readOwnVaultMeta())) return false;
+    return !(await this._readCloudVaultMeta(userId));
+  },
+
+  /** The user keeps the data in this browser: nothing is uploaded, and they are not asked at every start. */
+  async keepDeletedVaultLocally() {
+    await VaultIDBStorage.saveMeta('cloud_deletion_kept', this.state.userId);
+  },
+
+  /** Only when the user asks for it: puts the vault with all data of this device into the cloud again. */
+  async restoreCloudVault() {
+    const { userId, vaultMeta } = this.state;
+    if (!this._isOnline()) throw new Error(t('sync.networkTimeout'));
+    await this._createCloudVaultMeta(userId, vaultMeta);
+    this._isDeletionNoticed = false;
+    await VaultIDBStorage.deleteMeta('cloud_deletion_kept');
+    await VaultIDBStorage.saveMeta('cloud_restore_user', userId); // continues after a restart
+    await this._uploadAllLocalData();
+  },
+
+  /** Queues everything and uploads it in the background. What fails is tried again like any other change. */
+  async _uploadAllLocalData() {
+    const { userId, pendingQueue } = this.state;
+    await this._loadAllLocalNotes();
+    for (const { contentHtml, html, meta, body, ...note } of await this.getAllNotes()) {
+      const text = contentHtml ?? html ?? '';
+      pendingQueue.set(note.id, {
+        id: note.id,
+        metaPayload: { ...note, bodyHash: this._hashContent(text), deleted: false },
+        contentHtml: text,
+        bodyChanged: true,
+        updatedAt: note.updatedAt || Date.now(),
+        deleted: false
+      });
+    }
+    this.state.pendingDocsQueue ??= new Map();
+    this.state.pendingAssetsQueue ??= new Map();
+    for (const [store, queue] of [['docs', this.state.pendingDocsQueue], ['assets', this.state.pendingAssetsQueue]]) {
+      for (const record of await VaultIDBStorage.getAllRecords(store)) {
+        // Records without "__" are copies for this device only
+        if (record.deleted || (store === 'docs' && !record.id.includes('__')) || queue.has(record.id)) continue;
+        if (record.data !== undefined || record.ciphertext) queue.set(record.id, record);
+      }
+    }
+    this.flushQueue().then(async () => {
+      if (this.state.userId === userId && !this.hasPendingCloudWrites()) await VaultIDBStorage.deleteMeta('cloud_restore_user');
+    }).catch(() => {});
+  },
+
+  /** Unlocking loads only recent notes, the others come from the cloud. */
+  async _loadAllLocalNotes() {
+    for (const note of await VaultIDBStorage.getAllNotes()) {
+      if (note?.id && this._isVaultNoteRecord(note) && !this.state.localCache.has(note.id)) this.state.localCache.set(note.id, note);
+    }
+  },
+
+  /** What this device has, to show before the user decides about it. */
+  async countLocalData() {
+    const notes = (await VaultIDBStorage.getAllNotes()).filter((note) => this._isVaultNoteRecord(note) && !note.deleted && !note.meta?.deleted);
+    const todos = await this.getDoc('todos', 'manifest');
+    return { notes: notes.length, todos: Array.isArray(todos) ? todos.length : 0 };
+  },
+
+  /** Deletes the account's data from this device only. Nothing is sent. */
+  async deleteLocalVault() {
+    clearTimeout(this.state.syncTimer);
+    this.lockVault();
+    await this._waitForOpenTasks();
+    await this.purgeLocalSessionAndQuit(true);
+    await VaultIDBStorage.deleteDatabase();
+    this._cloudVaultUser = null;
+  },
+
+  /** After everything was copied into a folder: this device no longer uses the vault. */
+  async forgetDeletedVault() {
+    clearTimeout(this.state.syncTimer);
+    for (const queue of ['pendingQueue', 'pendingDocsQueue', 'pendingAssetsQueue']) this.state[queue]?.clear();
+    this.lockVault();
+    await this._waitForOpenTasks();
+    await VaultIDBStorage.clearWAL();
+    await VaultIDBStorage.deleteMeta('cloud_deletion_kept');
+    await this._rememberCloudVault(null);
+    this.state.vaultMeta = null;
+    await this.signOut();
+    this.state.status = this.STATUS.DISCONNECTED;
   },
 
   /** Saves the key data only if the cloud has none, so that another device's vault is never replaced. */
@@ -2388,10 +2486,14 @@ const FirebaseSyncService = {
   /** Call after signing in. Like _readCloudVaultMeta(), for the signed-in account. */
   async readAccountVaultMeta() {
     if (!(await this.ensureBridgeInitialized())) return null;
-    const cloudMeta = await this._readCloudVaultMeta(this._authUid || this.state.userId);
+    const userId = this._authUid || this.state.userId;
+    const owner = VaultIDBStorage.getAccount?.();
+    const cloudMeta = await this._readCloudVaultMeta(userId);
     await this._openAccountData(cloudMeta);
-    // Whoever signs in again after a deletion may use this device's data for a new vault
-    if (!cloudMeta) await this._rememberCloudVault(null);
+    // An account that this device already had a vault for had it in the cloud, too
+    const hadVault = owner?.userId === userId && !owner.isGuest && Boolean(await this._readOwnVaultMeta());
+    this._cloudVaultUser = null; // that of the account whose data was open before
+    if (cloudMeta || hadVault) await this._rememberCloudVault(userId);
     return cloudMeta;
   },
 
@@ -2624,13 +2726,18 @@ const FirebaseSyncService = {
     setTimeout(() => {
       if (this.state.isUnlocked) {
         this.repairManifestTitles().catch(() => {});
-        if (this.hasPendingCloudWrites()) {
-          this.flushQueue().catch(() => {});
-        }
+        this._continueAfterUnlock().catch(() => {});
       }
     }, 300);
     this._notifyStatus('Vault unlocked');
     return true;
+  },
+
+  async _continueAfterUnlock() {
+    const isRestoring = (await VaultIDBStorage.getMeta('cloud_restore_user')) === this.state.userId;
+    if (isRestoring && !this.isAwaitingDownload()) await this._uploadAllLocalData();
+    else if (this.hasPendingCloudWrites()) await this.flushQueue();
+    else await this._checkForChangedPassphrase();
   },
 
   lockVault() {
@@ -4644,6 +4751,7 @@ const FirebaseSyncService = {
   },
 
   async exportToFilesystem({ keepLocalVault = false } = {}) {
+    await this._loadAllLocalNotes();
     const allNotes = await this.getAllNotes();
     const manifestEntries = allNotes.map(n => ({
       id: n.id,

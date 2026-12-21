@@ -58,6 +58,12 @@ beforeEach(async () => {
   files = new Map();
   failingPath = null;
   currentNote = null;
+  // A new device: its data must not outlive the cloud of the previous test
+  VaultIDBStorage._openDatabase(VaultIDBStorage.BASE_DB_NAME);
+  VaultIDBStorage._closedMemFallbacks.clear();
+  Object.values(VaultIDBStorage._memFallback).forEach((store) => store.clear());
+  Object.assign(sync.state, { vaultMeta: null, userId: 'default_user' });
+  sync._authUid = null;
   cloud = createFakeCloud();
   window.FirebaseBridge = globalThis.FirebaseBridge = cloud.bridge;
   for (const key of ['vaultMeta', 'vaultOwner', 'vaultId', 'rememberPassphrase']) delete settings[key];
@@ -104,13 +110,138 @@ describe('Cloud data deleted on another device', () => {
     expect(cloud.vaults.get('anna')?.notes ?? {}).toEqual({});
   });
 
-  it('can be replaced with the data of this device by signing in again', async () => {
+  const answer = (...choices) => {
+    window.showChoiceDialog = globalThis.showChoiceDialog = vi.fn(async () => choices.shift() ?? null);
+    return globalThis.showChoiceDialog;
+  };
+  const signInAgain = async () => {
+    await sync.signInWithEmail('anna@example.com', 'account-password');
+    return await openAccountVault(PASS);
+  };
+  const localNotes = async () => (await VaultIDBStorage.getAllNotes()).filter((note) => !note.deleted).map((note) => note.id);
+  const expectNothingInCloud = () => expect(cloud.vaults.get('anna') ?? { meta: null, notes: {}, docs: {}, assets: {} })
+    .toEqual({ meta: null, notes: {}, docs: {}, assets: {} });
+
+  beforeEach(() => {
+    // Notes that are not recent are not in memory after unlocking
+    sync.state.localCache.delete('plan');
+    window.showConfirmDialog = globalThis.showConfirmDialog = vi.fn(async () => true);
     cloud.vaults.delete('anna');
+  });
+
+  it('is not brought back by signing in again, until the user decides', async () => {
     await edit();
-    await openAccountVault(PASS);
+    const question = answer(null);
+    expect(await signInAgain()).toBeNull();
+    expect(question).toHaveBeenCalledTimes(1);
+    expect(question.mock.calls[0][1].map(({ value }) => value)).toEqual(['keep', 'delete', 'upload']);
     await sync.flushQueue();
-    expect(cloud.vault('anna').meta).toBeTruthy();
-    expect(Object.keys(cloud.vault('anna').notes)).toContain('later');
+    expectNothingInCloud();
+    expect(await localNotes()).toEqual(expect.arrayContaining(['plan', 'later']));
+
+    await signInAgain();
+    expect(question).toHaveBeenCalledTimes(2);
+    expectNothingInCloud();
+  });
+
+  it('is noticed by a device that has not remembered its vault', async () => {
+    await VaultIDBStorage.deleteMeta('cloud_vault_user');
+    sync._cloudVaultUser = null;
+    const question = answer(null);
+    await signInAgain();
+    expect(question).toHaveBeenCalledTimes(1);
+    expectNothingInCloud();
+  });
+
+  it('comes back completely if the user wants that', async () => {
+    await edit();
+    answer('upload');
+    expect(await signInAgain()).toBe(PASS);
+    await sync.flushQueue();
+    const { meta, notes, assets } = cloud.vault('anna');
+    expect(meta).toBeTruthy();
+    expect(Object.keys(notes)).toEqual(expect.arrayContaining(['plan', 'later']));
+    expect(notes.plan.body.ciphertext).toBeTruthy();
+    expect(Object.keys(assets)).toContain('image.png');
+    expect(await sync.isCloudVaultDeleted()).toBe(false);
+  });
+
+  it('continues an upload that was interrupted', async () => {
+    cloud.failing.add('saveNoteMeta');
+    answer('upload');
+    await signInAgain();
+    await sync.flushQueue().catch(() => {});
+    expect(Object.keys(cloud.vault('anna').notes)).toEqual([]);
+    cloud.failing.clear();
+    sync.lockVault();
+    sync.state.pendingQueue.clear();
+    await sync.unlockVault(PASS);
+    await vi.waitFor(() => expect(Object.keys(cloud.vault('anna').notes)).toContain('plan'), { timeout: 3000 });
+    await vi.waitFor(async () => expect(await VaultIDBStorage.getMeta('cloud_restore_user')).toBeNull());
+  });
+
+  it('moves to the folder with the notes that were not in memory, and is not uploaded any more', async () => {
+    await edit();
+    answer('keep');
+    expect(await askAboutDeletedCloudData()).toBe('folder');
+    expect(files.get('notes/plan.html')).toContain('text');
+    expect(files.get('notes/later.html')).toContain('later');
+    expect(files.get('notes/_assets/image.png')).toBe(IMAGE);
+    expect(StorageAPI.getStorageEngine()).toBe('filesystem');
+    expect(json('secretary-settings.json').storageEngine).toBe('filesystem');
+    expect(await StorageAPI.hasUnsentEdits()).toBe(false);
+    expectNothingInCloud();
+  });
+
+  it('keeps the vault of this device if not all of it could be copied', async () => {
+    failingPath = 'notes/plan.html';
+    answer('keep');
+    expect(await askAboutDeletedCloudData()).toBeNull();
+    expect(showAlertDialog).toHaveBeenCalled();
+    expect(StorageAPI.getStorageEngine()).toBe('firebase');
+    expect(await localNotes()).toContain('plan');
+    expect(sync.state.isUnlocked).toBe(true);
+  });
+
+  it('keeps the vault of this device if a part of it cannot be read', async () => {
+    sync._unreadableRecords.set('note:broken', {});
+    answer('keep');
+    expect(await askAboutDeletedCloudData()).toBeNull();
+    sync._unreadableRecords.clear();
+    expect(showAlertDialog).toHaveBeenCalledWith(t('sync.deletedKeepIncomplete'));
+    expect(StorageAPI.getStorageEngine()).toBe('firebase');
+    expect(await localNotes()).toContain('plan');
+  });
+
+  it('is copied into a picked folder, but never over another workspace', async () => {
+    await mountFolder({ name: 'Firebase Cloud Vault' });
+    window.isLocalFolderOptionAvailable = globalThis.isLocalFolderOptionAvailable = () => true;
+    window.showSecretaryFolderPicker = globalThis.showSecretaryFolderPicker = vi.fn(async () => ({ name: 'new', path: '/new' }));
+    window.saveHandleIDB = globalThis.saveHandleIDB = vi.fn(async () => {});
+    files = new Map([['notes/manifest.json', '[{"id":"other"}]']]);
+    answer('keep', 'keep');
+    expect(await askAboutDeletedCloudData()).toBeNull();
+    expect(showAlertDialog).toHaveBeenCalledWith(t('sync.deletedFolderInUse'));
+    expect(files.get('notes/manifest.json')).toBe('[{"id":"other"}]');
+    expect(await localNotes()).toContain('plan');
+    expect(rootHandle.name).toBe('Firebase Cloud Vault');
+
+    files = new Map();
+    expect(await askAboutDeletedCloudData()).toBe('folder');
+    expect(files.get('notes/plan.html')).toContain('text');
+    expect(rootHandle.name).toBe('new');
+    expectNothingInCloud();
+  });
+
+  it('is deleted from this device only after a second question', async () => {
+    showConfirmDialog.mockResolvedValueOnce(false);
+    answer('delete', 'delete');
+    expect(await askAboutDeletedCloudData()).toBeNull();
+    expect(await localNotes()).toContain('plan');
+    expect(await askAboutDeletedCloudData()).toBe('deleted');
+    expect(await localNotes()).toEqual([]);
+    expect(sync.state.isUnlocked).toBe(false);
+    expectNothingInCloud();
   });
 });
 

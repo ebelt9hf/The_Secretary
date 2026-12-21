@@ -2926,8 +2926,8 @@ const StorageAPI = {
     return await this._getMigrator()._archiveLocalFilesAfterMigration(backupDir, data);
   },
 
-  async revertToFilesystem(onProgress = null) {
-    return await this._getMigrator().revertToFilesystem(onProgress);
+  async revertToFilesystem(onProgress = null, options = {}) {
+    return await this._getMigrator().revertToFilesystem(onProgress, options);
   },
 
   /** Finish saves that are waiting or running, while their data and workspace are still there. */
