@@ -178,7 +178,6 @@ describe('UI Buttons - Topbar, Navigation & Window Controls', () => {
 
       await triggerClick(plannerTab);
       expect(globalThis.activeTab).toBe('planner');
-      expect(plannerTab.classList.contains('active')).toBe(true);
     });
 
     it('switches to todos tab on tab-todos-mode click', async () => {
@@ -187,7 +186,6 @@ describe('UI Buttons - Topbar, Navigation & Window Controls', () => {
 
       await triggerClick(todosTab);
       expect(globalThis.activeTab).toBe('todos');
-      expect(todosTab.classList.contains('active')).toBe(true);
     });
 
     it('switches to retro tab on tab-retro click', async () => {
@@ -196,7 +194,6 @@ describe('UI Buttons - Topbar, Navigation & Window Controls', () => {
 
       await triggerClick(retroTab);
       expect(globalThis.activeTab).toBe('retro');
-      expect(retroTab.classList.contains('active')).toBe(true);
     });
 
     it('switches to notes tab on tab-notes click', async () => {
@@ -206,7 +203,6 @@ describe('UI Buttons - Topbar, Navigation & Window Controls', () => {
 
       await triggerClick(notesTab);
       expect(globalThis.activeTab).toBe('notes');
-      expect(notesTab.classList.contains('active')).toBe(true);
     });
 
     it('switches to decisions / workstreams tab on tab-decisions click', async () => {
@@ -215,7 +211,6 @@ describe('UI Buttons - Topbar, Navigation & Window Controls', () => {
 
       await triggerClick(decTab);
       expect(globalThis.activeTab).toBe('decisions');
-      expect(decTab.classList.contains('active')).toBe(true);
     });
 
     it('switches to team tab on tab-team click', async () => {
@@ -224,7 +219,6 @@ describe('UI Buttons - Topbar, Navigation & Window Controls', () => {
 
       await triggerClick(teamTab);
       expect(globalThis.activeTab).toBe('team');
-      expect(teamTab.classList.contains('active')).toBe(true);
     });
 
     it('handles daily review start button click', () => {
@@ -299,15 +293,12 @@ describe('UI Buttons - Topbar, Navigation & Window Controls', () => {
 
       triggerClick(pillMajor);
       expect(globalThis.laneAxis).toBe('major');
-      expect(pillMajor.classList.contains('active')).toBe(true);
 
       triggerClick(pillWeek);
       expect(globalThis.laneAxis).toBe('week');
-      expect(pillWeek.classList.contains('active')).toBe(true);
 
       triggerClick(pillGroup);
       expect(globalThis.laneAxis).toBe('group');
-      expect(pillGroup.classList.contains('active')).toBe(true);
     });
 
     it('handles search option toggle buttons (content, case, regex)', () => {

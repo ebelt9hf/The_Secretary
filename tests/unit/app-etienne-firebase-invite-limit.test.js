@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, beforeAll, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
-import '../helpers/install-secretary-ui.js';
 
 describe('Etienne Firebase Invite Code Limit & Verification', () => {
   let originalSyncService;

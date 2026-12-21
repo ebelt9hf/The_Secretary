@@ -447,28 +447,44 @@ describe('Notes Tab Enhancements (Infinite Scroll, Today Button, OOO Exclusion, 
 
   describe('5. Notes Filter Isolation across Tabs & Group Filter Inclusion', () => {
     it('hides notes filter-bar and workstream-bar when switching to other tabs', () => {
-      const filterBar = document.getElementById('filter-bar');
-      const wsBar = document.getElementById('notes-workstream-bar');
-      
-      // Simulate notes tab open filter
+      for (const id of ['topbar-sub-row', 'filter-bar', 'notes-workstream-bar', 'notes-breadcrumb-bar', 'notes-scroll-hud']) {
+        document.getElementById(id)?.remove();
+      }
       globalThis.activeTab = 'notes';
       globalThis.boardMode = 'notes';
-      filterBar.style.display = 'block';
-      wsBar.style.display = 'flex';
+      const unmountToolbar = mountNotesToolbarForTest();
+      render(React.createElement(NotesChrome));
+      const display = (id) => document.getElementById(id).style.display;
+      try {
+        for (const [tab, mode] of [['planner', 'notes'], ['todos', 'todos']]) {
+          act(() => toggleFilterBar());
+          expect(display('filter-bar')).toBe('block');
+          expect(display('notes-workstream-bar')).toBe('flex');
 
-      // Switch to planner
-      globalThis.activeTab = 'planner';
-      updateSubRowVisibility();
-      expect(filterBar.style.display).toBe('none');
-      expect(wsBar.style.display).toBe('none');
+          act(() => {
+            globalThis.activeTab = tab;
+            globalThis.boardMode = mode;
+            updateSubRowVisibility();
+          });
+          expect(display('filter-bar')).toBe('none');
+          expect(display('notes-workstream-bar')).toBe('none');
+          expect(display('topbar-sub-row')).toBe('none');
 
-      // Switch to todos
-      globalThis.activeTab = 'todos';
-      globalThis.boardMode = 'todos';
-      filterBar.style.display = 'block';
-      updateSubRowVisibility();
-      expect(filterBar.style.display).toBe('none');
-      expect(wsBar.style.display).toBe('none');
+          // Back on the notes the filter bar stays closed
+          act(() => {
+            globalThis.activeTab = 'notes';
+            globalThis.boardMode = 'notes';
+            updateSubRowVisibility();
+          });
+          expect(display('filter-bar')).toBe('none');
+          expect(display('notes-workstream-bar')).toBe('flex');
+        }
+      } finally {
+        cleanup();
+        unmountToolbar();
+        resetNotesChromeStore();
+        delete window.__secretaryNotesChromeBridge;
+      }
     });
 
     it('includes group tags in renderFilterBarChips alongside workstream, major, and topic', () => {
@@ -489,6 +505,7 @@ describe('Notes Tab Enhancements (Infinite Scroll, Today Button, OOO Exclusion, 
         globalThis.boardMode = 'notes';
 
         act(() => {
+          toggleFilterBar();
           renderFilterBarChips();
         });
         const chipsEl = document.getElementById('filter-bar-chips');
@@ -505,19 +522,25 @@ describe('Notes Tab Enhancements (Infinite Scroll, Today Button, OOO Exclusion, 
     it('toggles group filter correctly and updates activeFilter chip', () => {
       globalThis.activeTab = 'notes';
       globalThis.boardMode = 'notes';
-      setFilter('group', 'Core Team');
-
-      expect(globalThis.activeGroup).toBe('Core Team');
-      expect(globalThis.activeFilter).toEqual({ type: 'group', value: 'Core Team' });
-
+      for (const id of ['topbar-sub-row', 'active-filter-chip-container']) document.getElementById(id)?.remove();
+      const unmountToolbar = mountNotesToolbarForTest();
       const chipCt = document.getElementById('active-filter-chip-container');
-      expect(chipCt.innerHTML).toContain('Core Team');
+      try {
+        act(() => { setFilter('group', 'Core Team'); });
+        expect(globalThis.activeGroup).toBe('Core Team');
+        expect(globalThis.activeFilter).toEqual({ type: 'group', value: 'Core Team' });
+        expect(chipCt.textContent).toContain('Core Team');
+        expect(chipCt.style.display).toBe('');
 
-      // Clicking same group toggles back to All
-      setFilter('group', 'Core Team');
-      expect(globalThis.activeGroup).toBe('All');
-      expect(globalThis.activeFilter).toBeNull();
-      expect(chipCt.innerHTML).toBe('');
+        // Clicking same group toggles back to All
+        act(() => { setFilter('group', 'Core Team'); });
+        expect(globalThis.activeGroup).toBe('All');
+        expect(globalThis.activeFilter).toBeNull();
+        expect(chipCt.innerHTML).toBe('');
+        expect(chipCt.style.display).toBe('none');
+      } finally {
+        unmountToolbar();
+      }
     });
   });
 });

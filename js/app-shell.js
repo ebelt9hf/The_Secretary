@@ -13,90 +13,19 @@
   }
 })();
 
+/**
+ * Refreshes the toolbars of the notes board after a change of tab or lane axis. React shows them
+ * only on the notes board (`useIsNotesBoard` in src/store/notesToolbarStore.ts).
+ */
 function updateSubRowVisibility() {
-  const isNotes = (activeTab === 'notes' || (typeof activeTab === 'undefined' && boardMode === 'notes'))
-    && boardMode === 'notes'
-    && activeTab !== 'prefs'
-    && activeTab !== 'planner'
-    && activeTab !== 'team'
-    && activeTab !== 'decisions'
-    && activeTab !== 'retro'
-    && activeTab !== 'daily-review'
-    && activeTab !== 'todos'
-    && activeTab !== 'chat';
-  const isTodos = boardMode === 'todos' && activeTab !== 'prefs' && activeTab !== 'planner' && activeTab !== 'team' && activeTab !== 'decisions' && activeTab !== 'retro' && activeTab !== 'daily-review' && activeTab !== 'chat';
-  const subRow  = document.getElementById('topbar-sub-row');
-  if (subRow) subRow.style.display = isNotes ? '' : 'none';
-
-  const filterBar = document.getElementById('filter-bar');
-  if (filterBar && !isNotes) {
-    filterBar.style.display = 'none';
-    if (window.__secretaryNotesToolbarBridge && typeof window.__secretaryNotesToolbarBridge.hideFilterBar === 'function') {
-      window.__secretaryNotesToolbarBridge.hideFilterBar();
-    }
+  const toolbar = window.__secretaryNotesToolbarBridge;
+  toolbar?.syncLaneAxis?.(laneAxis, weekSubGrouping);
+  if (activeTab !== 'notes' || boardMode !== 'notes') {
+    toolbar?.hideFilterBar?.();
+    return;
   }
-
-  const notesViewSwitcher = document.getElementById('notes-view-switcher');
-  const mapZoomCtrl       = document.getElementById('map-zoom-ctrl');
-  const notesTodayBtn     = document.getElementById('btn-notes-today');
-  if (notesViewSwitcher) notesViewSwitcher.style.display = isNotes ? '' : 'none';
-  if (mapZoomCtrl)       mapZoomCtrl.style.display       = 'none';
-  if (notesTodayBtn) {
-    notesTodayBtn.style.display = isNotes ? '' : 'none';
-    notesTodayBtn.title = (typeof t === 'function' ? t('notes.todayBtnTooltip') : 'Jump to today in notes timeline');
-  }
-
-  const notesWsBar = document.getElementById('notes-workstream-bar');
-  if (notesWsBar) {
-    if (!isNotes) {
-      notesWsBar.style.display = 'none';
-    } else {
-      notesWsBar.style.display = 'flex';
-      if (typeof renderNotesWorkstreamBar === 'function') renderNotesWorkstreamBar();
-    }
-  }
-
-  const axisPills = document.getElementById('axis-pills');
-  const weekCtrl  = document.getElementById('week-subgroup-ctrl');
-  if (axisPills) axisPills.style.display = 'none';
-  if (weekCtrl)  weekCtrl.style.display  = 'none';
-
-  const searchGroup = document.getElementById('notes-search-group');
-  const breadcrumbBar = document.getElementById('notes-breadcrumb-bar');
-  if (searchGroup) searchGroup.style.display = isNotes ? '' : 'none';
-  if (breadcrumbBar) {
-    if (!isNotes) breadcrumbBar.style.display = 'none';
-    else if (typeof renderNotesBreadcrumbBar === 'function') renderNotesBreadcrumbBar();
-  }
-
-  const showDoneBtn  = document.getElementById('btn-show-done');
-  const clearDoneBtn = document.getElementById('btn-clear-done');
-  if (showDoneBtn) showDoneBtn.style.display = 'none';
-  if (clearDoneBtn) clearDoneBtn.style.display = 'none';
-
-  const filterBarBtn = document.getElementById('btn-filter-bar');
-  const filterChipCt = document.getElementById('active-filter-chip-container');
-  if (filterBarBtn) {
-    filterBarBtn.style.display = isNotes ? '' : 'none';
-    const isFilterBarOpen = document.getElementById('filter-bar')?.style.display === 'block';
-    filterBarBtn.title = isFilterBarOpen ? t('board.hideFilterBarTooltip') : t('board.showFilterBarTooltip');
-  }
-  if (filterChipCt) {
-    filterChipCt.style.display = isNotes ? '' : 'none';
-    if (!isNotes) filterChipCt.innerHTML = '';
-  }
-
-  // Legacy Axis pills active state
-  ['group', 'major', 'week'].forEach(axis => {
-    const pill = document.getElementById(`axis-pill-${axis}`);
-    if (pill) pill.classList.toggle('active', laneAxis === axis);
-  });
-  const select = document.getElementById('week-subgroup-select');
-  if (select && select.value !== weekSubGrouping) select.value = weekSubGrouping;
-
-  // Prefs icon active state
-  const prefsIcon = document.getElementById('btn-prefs-icon');
-  if (prefsIcon) prefsIcon.classList.toggle('active', activeTab === 'prefs');
+  if (typeof renderNotesWorkstreamBar === 'function') renderNotesWorkstreamBar();
+  if (typeof renderNotesBreadcrumbBar === 'function') renderNotesBreadcrumbBar();
 }
 
 let _lastDependencyLoadingHintAt = 0;
@@ -143,22 +72,6 @@ async function switchTab(tab) {
   }
 
   activeTab = tab;
-  document.getElementById('tab-notes')?.classList.toggle('active', tab === 'notes');
-  document.getElementById('tab-todos-mode')?.classList.toggle('active', tab === 'todos');
-  document.getElementById('tab-planner')?.classList.toggle('active', tab === 'planner');
-  document.getElementById('tab-decisions')?.classList.toggle('active', tab === 'decisions');
-  document.getElementById('tab-team')?.classList.toggle('active', tab === 'team');
-  document.getElementById('tab-retro')?.classList.toggle('active', tab === 'retro');
-  document.getElementById('tab-daily-review-btn')?.classList.toggle('active', tab === 'daily-review');
-  // Note: btn-topbar-ai active state is managed by toggleFloatingChat, not the tab system
-
-  if (tab !== 'notes') {
-    const filterBar = document.getElementById('filter-bar');
-    if (filterBar) filterBar.style.display = 'none';
-    const notesWsBar = document.getElementById('notes-workstream-bar');
-    if (notesWsBar) notesWsBar.style.display = 'none';
-  }
-
   if (typeof window.updateRetroFlashAndHoverState === 'function') {
     window.updateRetroFlashAndHoverState();
   }
@@ -309,11 +222,6 @@ async function switchTab(tab) {
 
 function toggleShowDone() {
   showDoneTodos = !showDoneTodos;
-  const btn = document.getElementById('btn-show-done');
-  if (btn) {
-    btn.classList.toggle('active', showDoneTodos);
-    btn.title = showDoneTodos ? t('board.hideDoneTooltip') : t('board.showDoneTooltip');
-  }
   renderBoard();
 }
 

@@ -1,12 +1,12 @@
-import React, { useCallback, useEffect, useLayoutEffect } from 'react';
+import React, { useEffect, useLayoutEffect } from 'react';
 import { useI18n } from '../bridge/useI18n';
-import { initHiddenDisplay } from './ui/imperativeRefs';
 import {
   syncBreadcrumbBarStore,
   syncScrollHudStore,
   syncWorkstreamBarStore,
   useNotesChromeState,
 } from '../store/notesChromeStore';
+import { useIsNotesBoard } from '../store/notesToolbarStore';
 
 const WORKSTREAM_SVG = (
   <svg
@@ -81,12 +81,24 @@ const CHEVRON_DOWN_SVG = (
   </svg>
 );
 
+const BREADCRUMB_BAR_STYLE: React.CSSProperties = {
+  margin: '0.5rem 1rem 0.75rem',
+  padding: '0.55rem 1rem',
+  background: 'color-mix(in srgb, var(--card-bg) 96%, transparent)',
+  backdropFilter: 'blur(12px)',
+  WebkitBackdropFilter: 'blur(12px)',
+  border: '1px solid var(--border-color)',
+  borderRadius: 'var(--radius-md, 8px)',
+  boxShadow: 'var(--shadow-sm)',
+  fontSize: '0.82rem',
+  fontWeight: 600,
+  color: 'var(--text-muted)',
+};
+
 /**
  * Registers `window.__secretaryNotesChromeBridge` and runs initial hydration effects.
  */
 export function NotesChromeBridgeHost(): null {
-  const { scrollHud } = useNotesChromeState();
-
   useLayoutEffect(() => {
     window.__secretaryNotesChromeBridge = {
       syncWorkstreamBar: syncWorkstreamBarStore,
@@ -104,16 +116,6 @@ export function NotesChromeBridgeHost(): null {
     window.renderNotesBreadcrumbBar?.();
   }, []);
 
-  useEffect(() => {
-    const hud = document.getElementById('notes-scroll-hud');
-    if (!hud) return;
-    hud.style.display = scrollHud.active ? 'inline-flex' : 'none';
-    if (scrollHud.topPos !== null) {
-      hud.style.top = `${Math.round(scrollHud.topPos)}px`;
-    }
-    hud.classList.toggle('visible', scrollHud.visible);
-  }, [scrollHud]);
-
   return null;
 }
 
@@ -123,10 +125,15 @@ export function NotesChromeBridgeHost(): null {
 export function NotesWorkstreamBar(): React.ReactElement {
   const { workstreamBar } = useNotesChromeState();
   const { t } = useI18n();
+  const isVisible = useIsNotesBoard() && workstreamBar.visible;
   const isAllWsActive = !workstreamBar.activeWorkstream;
 
   return (
-    <div id="notes-workstream-bar" className="notes-workstream-bar" ref={initHiddenDisplay}>
+    <div
+      id="notes-workstream-bar"
+      className="notes-workstream-bar"
+      style={{ display: isVisible ? 'flex' : 'none' }}
+    >
       <div id="notes-workstream-bar-inner" className="notes-workstream-bar-inner">
         <span className="notes-ws-bar-label" data-react-notes-ws-bar="true">
           {WORKSTREAM_SVG} <span>{t('notes.workstreamsBarTitle', 'Workstreams')}:</span>
@@ -166,29 +173,7 @@ export function NotesMainChrome(): React.ReactElement {
   const { breadcrumbBar, scrollHud } = useNotesChromeState();
   const { t } = useI18n();
 
-  const initBreadcrumbHost = useCallback((el: HTMLDivElement | null) => {
-    if (!el || el.dataset.reactBreadcrumbHostInit) return;
-    el.dataset.reactBreadcrumbHostInit = '1';
-    el.style.display = 'none';
-    el.style.margin = '0.5rem 1rem 0.75rem';
-    el.style.padding = '0.55rem 1rem';
-    el.style.background = 'color-mix(in srgb, var(--card-bg) 96%, transparent)';
-    el.style.backdropFilter = 'blur(12px)';
-    (el.style as CSSStyleDeclaration & { webkitBackdropFilter?: string }).webkitBackdropFilter = 'blur(12px)';
-    el.style.border = '1px solid var(--border-color)';
-    el.style.borderRadius = 'var(--radius-md, 8px)';
-    el.style.boxShadow = 'var(--shadow-sm)';
-    el.style.fontSize = '0.82rem';
-    el.style.fontWeight = '600';
-    el.style.color = 'var(--text-muted)';
-  }, []);
-
-  const initScrollHudHost = useCallback((el: HTMLDivElement | null) => {
-    if (!el || el.dataset.reactScrollHudHostInit) return;
-    el.dataset.reactScrollHudHostInit = '1';
-    el.className = 'notes-scroll-hud';
-    el.style.display = 'none';
-  }, []);
+  const isBreadcrumbVisible = useIsNotesBoard() && breadcrumbBar.visible;
 
   const breadcrumbTooltip = t('notes.breadcrumbTooltip', 'Select group or section');
 
@@ -207,7 +192,11 @@ export function NotesMainChrome(): React.ReactElement {
 
   return (
     <>
-      <div id="notes-breadcrumb-bar" className="notes-breadcrumb-bar" ref={initBreadcrumbHost}>
+      <div
+        id="notes-breadcrumb-bar"
+        className="notes-breadcrumb-bar"
+        style={{ ...BREADCRUMB_BAR_STYLE, display: isBreadcrumbVisible ? 'flex' : 'none' }}
+      >
         <button
           type="button"
           className="breadcrumb-item"
@@ -279,7 +268,14 @@ export function NotesMainChrome(): React.ReactElement {
         )}
       </div>
 
-      <div id="notes-scroll-hud" ref={initScrollHudHost}>
+      <div
+        id="notes-scroll-hud"
+        className={`notes-scroll-hud${scrollHud.visible ? ' visible' : ''}`}
+        style={{
+          display: scrollHud.active ? 'inline-flex' : 'none',
+          top: scrollHud.topPos === null ? undefined : `${Math.round(scrollHud.topPos)}px`,
+        }}
+      >
         <button
           type="button"
           className="notes-scroll-hud-btn"

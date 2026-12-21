@@ -1,8 +1,7 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { useI18n } from '../bridge/useI18n';
-import { initHiddenDisplay } from './ui/imperativeRefs';
 import type { FilterBarSnapshot } from '../types/secretary';
-import { useNotesToolbarState } from '../store/notesToolbarStore';
+import { useIsNotesBoard, useNotesToolbarState } from '../store/notesToolbarStore';
 
 const EMPTY_SNAPSHOT: FilterBarSnapshot = {
   isNotes: true,
@@ -19,25 +18,16 @@ const EMPTY_SNAPSHOT: FilterBarSnapshot = {
  */
 export function FilterBar(): React.ReactElement {
   const { filterBarOpen, filterRefreshTick } = useNotesToolbarState();
+  const isVisible = useIsNotesBoard() && filterBarOpen;
   const { t } = useI18n();
 
   const snapshot: FilterBarSnapshot =
-    typeof window !== 'undefined' && typeof window.getFilterBarSnapshot === 'function'
+    isVisible && typeof window.getFilterBarSnapshot === 'function'
       ? window.getFilterBarSnapshot()
       : EMPTY_SNAPSHOT;
 
   // Keep filterRefreshTick referenced to ensure clean re-reads when filters change
   void filterRefreshTick;
-
-  useEffect(() => {
-    const bar = document.getElementById('filter-bar');
-    if (!bar) return;
-    if (!snapshot.isNotes) {
-      bar.style.display = 'none';
-      return;
-    }
-    bar.style.display = filterBarOpen ? 'block' : 'none';
-  }, [filterBarOpen, snapshot.isNotes]);
 
   const isFiltered = Boolean(
     snapshot.activeFilter || (snapshot.activeGroup && snapshot.activeGroup !== 'All'),
@@ -59,7 +49,7 @@ export function FilterBar(): React.ReactElement {
   };
 
   return (
-    <div id="filter-bar" className="filter-bar" ref={initHiddenDisplay}>
+    <div id="filter-bar" className="filter-bar" style={{ display: isVisible ? 'block' : 'none' }}>
       <div id="filter-bar-chips">
         <div data-react-filter-bar="true">
         {snapshot.workstreams.length > 0 && (

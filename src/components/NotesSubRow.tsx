@@ -1,27 +1,62 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useEffect } from 'react';
 import { useI18n } from '../bridge/useI18n';
 import { openTrashBin } from '../hooks/useSecretaryUI';
-import { initHiddenDisplay } from './ui/imperativeRefs';
 import {
   setSearchQuery,
+  useActiveFilter,
+  useActiveGroup,
   useSearchCaseSensitive,
   useSearchInContent,
   useSearchQuery,
   useSearchRegex,
 } from '../store/filterStore';
+import { startScreenRepository } from '../store/ui/startScreenRepository';
 import { useNotesViewMode } from '../store/navigationStore';
 import {
   refreshFilterBarStore,
   setNotesToolbarState,
   toggleNotesFilterBarStore,
+  useIsNotesBoard,
   useNotesToolbarState,
 } from '../store/notesToolbarStore';
 
-/** The folder name that was already shown before this toolbar replaced the static markup. */
-function readInitialFolderName(): string {
-  const subRow = document.getElementById('topbar-sub-row');
-  if (!subRow || subRow.dataset.reactSlotCleared === 'true') return '';
-  return document.getElementById('folder-name')?.textContent || '';
+/** What the board is filtered by. A click removes the filter. */
+function ActiveFilterChip(): React.ReactElement {
+  const isNotesBoard = useIsNotesBoard();
+  const activeFilter = useActiveFilter();
+  const activeGroup = useActiveGroup();
+  const { t } = useI18n();
+
+  let value = '';
+  let typeLabel = '';
+  if (activeFilter) {
+    value = activeFilter.value;
+    if (activeFilter.type === 'group') typeLabel = t('axis.groups', 'Group');
+    else if (activeFilter.type === 'major') typeLabel = t('week.major', 'Major');
+    else if (activeFilter.type === 'workstream') typeLabel = t('board.filterWorkstream', 'Workstream');
+    else typeLabel = t('week.topic', 'Topic');
+  } else if (activeGroup && activeGroup !== 'All') {
+    value = activeGroup;
+    typeLabel = t('axis.groups', 'Group');
+  }
+  const isVisible = isNotesBoard && Boolean(typeLabel);
+
+  return (
+    <span id="active-filter-chip-container" style={isVisible ? undefined : { display: 'none' }}>
+      {isVisible && (
+        <button
+          type="button"
+          className="active-filter-chip"
+          onClick={() => void window.clearFilter?.()}
+          title={t('board.clearActiveFilterTooltip', 'Click to clear the active filter: {value}', {
+            value: `${typeLabel}: ${value}`,
+          })}
+        >
+          {value} ×
+        </button>
+      )}
+    </span>
+  );
 }
 
 /**
@@ -35,32 +70,22 @@ export function NotesSubRow(): React.ReactElement {
   const searchInContent = useSearchInContent();
   const searchCaseSensitive = useSearchCaseSensitive();
   const searchRegex = useSearchRegex();
-  const { filterBarOpen } = useNotesToolbarState();
+  const { filterBarOpen, searchMatchText, laneAxis, weekSubGrouping } = useNotesToolbarState();
+  const isNotesBoard = useIsNotesBoard();
+  const workspaceLabel = startScreenRepository.useValue('workspaceLabel');
   const { t } = useI18n();
-
-  const initialFolderNameRef = useRef<string | null>(null);
-  if (initialFolderNameRef.current === null) {
-    initialFolderNameRef.current = readInitialFolderName();
-  }
-
-  const initFolderName = useCallback((el: HTMLSpanElement | null) => {
-    if (el && !el.dataset.reactFolderInit) {
-      el.dataset.reactFolderInit = '1';
-      if (initialFolderNameRef.current) {
-        el.textContent = initialFolderNameRef.current;
-      }
-    }
-  }, []);
 
   useEffect(() => {
     window.__secretaryNotesToolbarBridge = {
       toggleFilterBar: () => toggleNotesFilterBarStore(),
       refreshFilterBar: () => refreshFilterBarStore(),
       hideFilterBar: () => setNotesToolbarState({ filterBarOpen: false }),
+      setSearchMatchText: (text) => setNotesToolbarState({ searchMatchText: text }),
+      syncLaneAxis: (axis, subGrouping) =>
+        setNotesToolbarState({ laneAxis: axis, weekSubGrouping: subGrouping }),
     };
 
     window.updateSubRowVisibility?.();
-    window.updateActiveFilterChip?.();
 
     return () => {
       delete window.__secretaryNotesToolbarBridge;
@@ -74,8 +99,14 @@ export function NotesSubRow(): React.ReactElement {
     }, 0);
   };
 
+  const axisPillClass = (axis: string) => `axis-pill${laneAxis === axis ? ' active' : ''}`;
+
   return (
-    <div className="topbar-row topbar-sub-row" id="topbar-sub-row">
+    <div
+      className="topbar-row topbar-sub-row"
+      id="topbar-sub-row"
+      style={isNotesBoard ? undefined : { display: 'none' }}
+    >
       <div className="notes-view-tabs" id="notes-view-switcher" data-react-notes-toolbar="true">
         <button
           type="button"
@@ -156,10 +187,10 @@ export function NotesSubRow(): React.ReactElement {
         <span>{t('planner.today', 'Today')}</span>
       </button>
 
-      <div ref={initHiddenDisplay} className="axis-pills" id="axis-pills">
+      <div style={{ display: 'none' }} className="axis-pills" id="axis-pills">
         <button
           type="button"
-          className="axis-pill active"
+          className={axisPillClass('group')}
           id="axis-pill-group"
           onClick={() => window.setLaneAxis?.('group')}
           title={t('axis.groups', 'Groups')}
@@ -168,7 +199,7 @@ export function NotesSubRow(): React.ReactElement {
         </button>
         <button
           type="button"
-          className="axis-pill"
+          className={axisPillClass('major')}
           id="axis-pill-major"
           onClick={() => window.setLaneAxis?.('major')}
           title={t('week.major', 'Major')}
@@ -177,7 +208,7 @@ export function NotesSubRow(): React.ReactElement {
         </button>
         <button
           type="button"
-          className="axis-pill"
+          className={axisPillClass('week')}
           id="axis-pill-week"
           onClick={() => window.setLaneAxis?.('week')}
           title={t('retro.today', 'Weeks')}
@@ -186,11 +217,11 @@ export function NotesSubRow(): React.ReactElement {
         </button>
       </div>
 
-      <div ref={initHiddenDisplay} className="week-subgroup-ctrl" id="week-subgroup-ctrl">
+      <div style={{ display: 'none' }} className="week-subgroup-ctrl" id="week-subgroup-ctrl">
         <select
           id="week-subgroup-select"
           name="week-subgroup-select"
-          defaultValue="day"
+          value={weekSubGrouping}
           onChange={(e) => window.setWeekSubGrouping?.(e.target.value)}
           title={t('subrow.filterTooltip', 'Toggle the search filter bar layout')}
         >
@@ -204,7 +235,13 @@ export function NotesSubRow(): React.ReactElement {
       <span className="spacer" />
 
       <div className="topbar-search-group" id="notes-search-group">
-        <span ref={initHiddenDisplay} id="search-match-count" className="search-match-count" />
+        <span
+          id="search-match-count"
+          className="search-match-count"
+          style={{ display: searchMatchText ? 'inline' : 'none' }}
+        >
+          {searchMatchText}
+        </span>
         <input
           type="search"
           id="note-search"
@@ -328,11 +365,13 @@ export function NotesSubRow(): React.ReactElement {
         <span>{t('graph.title', 'Graph')}</span>
       </button>
 
-      <span id="active-filter-chip-container" />
-      <span ref={initHiddenDisplay} id="lane-axis-label">
-        {t('axis.groups', 'Groups')}
+      <ActiveFilterChip />
+      <span style={{ display: 'none' }} id="lane-axis-label">
+        {laneAxis === 'group' ? t('axis.groups') : laneAxis === 'major' ? t('axis.topics') : t('axis.weeks')}
       </span>
-      <span ref={initFolderName} className="topbar-folder" id="folder-name" />
+      <span className="topbar-folder" id="folder-name">
+        {workspaceLabel}
+      </span>
     </div>
   );
 }

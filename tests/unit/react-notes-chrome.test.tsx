@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { NotesChrome } from '../../src/components/NotesChrome';
 import { resetNotesChromeStore } from '../../src/store/notesChromeStore';
+import '../helpers/install-secretary-ui.js';
 
 /**
  * 4-Point Audit:
@@ -65,6 +66,7 @@ describe('NotesChrome React Module', () => {
       });
     });
 
+    expect(document.getElementById('notes-workstream-bar')?.style.display).toBe('flex');
     const inner = document.getElementById('notes-workstream-bar-inner');
     expect(inner?.querySelector('[data-react-notes-ws-bar="true"]')).not.toBeNull();
     const buttons = inner?.querySelectorAll('button.notes-ws-chip') || [];
@@ -106,6 +108,7 @@ describe('NotesChrome React Module', () => {
     });
 
     const breadcrumbBar = document.getElementById('notes-breadcrumb-bar');
+    expect(breadcrumbBar?.style.display).toBe('flex');
     const crumbs = breadcrumbBar?.querySelectorAll('button.breadcrumb-item') || [];
     expect(crumbs.length).toBe(4);
     expect(crumbs[1].textContent).toContain('Product');
@@ -131,5 +134,37 @@ describe('NotesChrome React Module', () => {
 
     fireEvent.click(hudBtn!);
     expect(scrollToTodayNotes).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides the bars on other tabs, and fades the scroll HUD out where it is', () => {
+    const { SecretaryUI } = window;
+    const display = (id: string) => document.getElementById(id)?.style.display;
+    render(<NotesChrome />);
+    act(() => {
+      window.__secretaryNotesChromeBridge?.syncWorkstreamBar({ visible: true, workstreams: [], activeWorkstream: null });
+      window.__secretaryNotesChromeBridge?.syncBreadcrumbBar({
+        visible: true,
+        activeGroup: 'Product',
+        groupColorText: null,
+        activeFilterValue: null,
+        readerTargetValue: null,
+      });
+      window.__secretaryNotesChromeBridge?.syncScrollHud({ visible: true, active: true, label: 'Dec', isToday: false, topPos: 90 });
+    });
+    try {
+      act(() => SecretaryUI.navigation.set('activeTab', 'planner'));
+      expect(display('notes-workstream-bar')).toBe('none');
+      expect(display('notes-breadcrumb-bar')).toBe('none');
+      act(() => SecretaryUI.navigation.set('activeTab', 'notes'));
+      expect(display('notes-workstream-bar')).toBe('flex');
+      expect(display('notes-breadcrumb-bar')).toBe('flex');
+
+      act(() => window.__secretaryNotesChromeBridge?.syncScrollHud({ visible: false, active: true, label: '', isToday: false, topPos: null }));
+      const hud = document.getElementById('notes-scroll-hud');
+      expect(hud?.className).toBe('notes-scroll-hud');
+      expect(hud?.style.top).toBe('90px');
+    } finally {
+      SecretaryUI.navigation.set('activeTab', 'notes');
+    }
   });
 });

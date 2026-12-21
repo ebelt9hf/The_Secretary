@@ -79,7 +79,8 @@ export function syncScrollHudStore(next: NotesScrollHudState): void {
       active: Boolean(next.active),
       label: String(next.label || ''),
       isToday: Boolean(next.isToday),
-      topPos: typeof next.topPos === 'number' ? next.topPos : null,
+      // Without a new position it stays where it is, so that it does not jump while it fades out
+      topPos: typeof next.topPos === 'number' ? next.topPos : state.scrollHud.topPos,
     },
   };
   notify();

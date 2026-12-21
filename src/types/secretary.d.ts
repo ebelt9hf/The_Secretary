@@ -516,6 +516,9 @@ export interface NotesToolbarBridgeApi {
   toggleFilterBar: () => void;
   refreshFilterBar: () => void;
   hideFilterBar: () => void;
+  /** Shows how many notes the search found; an empty text hides it. */
+  setSearchMatchText: (text: string) => void;
+  syncLaneAxis: (laneAxis: string, weekSubGrouping: string) => void;
 }
 
 export interface OmnibarTypeItem {
@@ -3242,7 +3245,6 @@ declare global {
     setLaneAxis?: (axis: string) => void;
     setWeekSubGrouping?: (val: string) => void;
     updateSubRowVisibility?: () => void;
-    updateActiveFilterChip?: () => void;
     renderNotesWorkstreamBar?: () => void;
     renderNotesBreadcrumbBar?: () => void;
     renderBoard?: () => Promise<void> | void;

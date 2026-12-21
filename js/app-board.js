@@ -514,9 +514,7 @@ async function renderWeekAxisBoard(board, items) {
   // Week axis: no DnD — date is read-only via week lane
   initLaneHScroll();
   initCardPreviews();
-  updateActiveFilterChip();
-  const filterBar = document.getElementById('filter-bar');
-  if (filterBar && filterBar.style.display !== 'none') renderFilterBarChips();
+  renderFilterBarChips();
   renderGroupNav();
 }
 
@@ -601,7 +599,6 @@ function setFilter(type, value) {
   }
   if (typeof renderNotesWorkstreamBar === 'function') renderNotesWorkstreamBar();
   renderFilterBarChips();
-  updateActiveFilterChip();
   return renderBoard();
 }
 
@@ -679,7 +676,6 @@ function clearFilter() {
   activeFilter = null;
   if (typeof renderNotesWorkstreamBar === 'function') renderNotesWorkstreamBar();
   renderFilterBarChips();
-  updateActiveFilterChip();
   renderBoard();
 }
 
@@ -1441,17 +1437,9 @@ async function renderBoard() {
   let items = await getFilteredNotes();
 
   // Update dynamic search match count
-  const countEl = document.getElementById('search-match-count');
-  if (countEl) {
-    if (searchQuery) {
-      const matchText = t('board.notesFound', { count: items.length });
-      countEl.textContent = matchText;
-      countEl.style.display = 'inline';
-    } else {
-      countEl.textContent = '';
-      countEl.style.display = 'none';
-    }
-  }
+  window.__secretaryNotesToolbarBridge?.setSearchMatchText?.(
+    searchQuery ? t('board.notesFound', { count: items.length }) : ''
+  );
 
   // Dispatch to Notes tab view modes (Map, Tree, Reader)
   if (notesViewMode === 'map') { await renderChronologicalMapView(board, items); return; }
@@ -1571,10 +1559,7 @@ async function renderBoard() {
   attachNotesBoardDnD();
   initLaneHScroll();
   initCardPreviews();
-  updateActiveFilterChip();
-  // Keep filter bar chips in sync if bar is open
-  const filterBar = document.getElementById('filter-bar');
-  if (filterBar && filterBar.style.display !== 'none') renderFilterBarChips();
+  renderFilterBarChips();
   renderGroupNav();
 }
 
@@ -1659,8 +1644,6 @@ function toggleLaneAxis() {
   laneAxis = axes[(axes.indexOf(laneAxis) + 1) % axes.length];
   laneSubcols = {};
   try { localStorage.setItem('secretaryLaneAxis', laneAxis); } catch(e) {}
-  const lbl = document.getElementById('lane-axis-label');
-  if (lbl) lbl.textContent = laneAxis === 'group' ? t('axis.groups') : laneAxis === 'major' ? t('axis.topics') : t('axis.weeks');
   if (typeof updateSubRowVisibility === 'function') updateSubRowVisibility();
   renderBoard();
 }
@@ -1672,8 +1655,6 @@ function setLaneAxis(axis) {
   laneAxis = axis;
   laneSubcols = {};
   try { localStorage.setItem('secretaryLaneAxis', axis); } catch(e) {}
-  const lbl = document.getElementById('lane-axis-label');
-  if (lbl) lbl.textContent = axis === 'group' ? t('axis.groups') : axis === 'major' ? t('axis.topics') : t('axis.weeks');
   if (typeof updateSubRowVisibility === 'function') updateSubRowVisibility();
   renderBoard();
 }
@@ -1681,6 +1662,7 @@ function setLaneAxis(axis) {
 function setWeekSubGrouping(val) {
   weekSubGrouping = val;
   try { localStorage.setItem('secretaryWeekSubGrouping', val); } catch(e) {}
+  window.__secretaryNotesToolbarBridge?.syncLaneAxis?.(laneAxis, weekSubGrouping);
   renderBoard();
 }
 
@@ -2162,34 +2144,6 @@ async function navDoubleClickLane(laneVal) {
   scrollToLane(laneVal);
 }
 
-function updateActiveFilterChip() {
-  const container = document.getElementById('active-filter-chip-container');
-  if (!container) return;
-  const isNotes = (typeof activeTab === 'undefined' || activeTab === 'notes')
-    && (typeof boardMode === 'undefined' || boardMode === 'notes');
-  if (!isNotes) {
-    container.innerHTML = '';
-    container.style.display = 'none';
-    return;
-  }
-  if (activeFilter) {
-    const typeLabel = activeFilter.type === 'group' ? (t('axis.groups') || 'Group')
-      : activeFilter.type === 'major' ? (t('week.major') || 'Major')
-      : activeFilter.type === 'workstream' ? (t('board.filterWorkstream') || 'Workstream')
-      : (t('week.topic') || 'Topic');
-    const filterLabel = `${typeLabel}: ${activeFilter.value}`;
-    container.style.display = '';
-    container.innerHTML = `<button class="active-filter-chip" onclick="clearFilter()" title="${escA(t('board.clearActiveFilterTooltip', { value: filterLabel }))}">${escH(activeFilter.value)} ×</button>`;
-  } else if (activeGroup && activeGroup !== 'All') {
-    const filterLabel = `${t('axis.groups') || 'Group'}: ${activeGroup}`;
-    container.style.display = '';
-    container.innerHTML = `<button class="active-filter-chip" onclick="clearFilter()" title="${escA(t('board.clearActiveFilterTooltip', { value: filterLabel }))}">${escH(activeGroup)} ×</button>`;
-  } else {
-    container.innerHTML = '';
-    container.style.display = 'none';
-  }
-}
-
 function newNoteInLane() {
   openNoteOverlay(null);
 }
@@ -2280,9 +2234,6 @@ function getMapMilestoneInfo(dateStr, zoomLevel = mapZoomLevel) {
 
 // ── Notes Breadcrumb & Navigation Scrubber ────────────────────────────────────
 function renderNotesBreadcrumbBar() {
-  const bar = document.getElementById('notes-breadcrumb-bar');
-  if (!bar) return;
-
   const isNotes = boardMode === 'notes'
     && activeTab !== 'prefs'
     && activeTab !== 'planner'
@@ -2298,7 +2249,6 @@ function renderNotesBreadcrumbBar() {
   const hasTarget      = notesReaderTarget && notesReaderTarget.value;
 
   if (!isNotes || !isReaderView || (!hasGroupFilter && !hasTagFilter && !hasTarget)) {
-    bar.style.display = 'none';
     if (window.__secretaryNotesChromeBridge && typeof window.__secretaryNotesChromeBridge.syncBreadcrumbBar === 'function') {
       window.__secretaryNotesChromeBridge.syncBreadcrumbBar({
         visible: false,
@@ -2310,8 +2260,6 @@ function renderNotesBreadcrumbBar() {
     }
     return;
   }
-
-  bar.style.display = 'flex';
 
   if (window.__secretaryNotesChromeBridge && typeof window.__secretaryNotesChromeBridge.syncBreadcrumbBar === 'function') {
     window.__secretaryNotesChromeBridge.syncBreadcrumbBar({
@@ -2742,7 +2690,6 @@ async function renderChronologicalMapView(board, items) {
 
   setupBoardInteractions();
   if (typeof initCardPreviews === 'function') initCardPreviews();
-  updateActiveFilterChip();
   if (typeof renderFilterBarChips === 'function') renderFilterBarChips();
   renderNotesBreadcrumbBar();
   if (typeof updateNotesScrollIndicator === 'function') updateNotesScrollIndicator();
@@ -3094,7 +3041,6 @@ async function renderNotesTreeView(board, items) {
 
   setupBoardInteractions();
   initCardPreviews();
-  updateActiveFilterChip();
   if (typeof renderFilterBarChips === 'function') renderFilterBarChips();
   renderNotesBreadcrumbBar();
 }
@@ -3335,7 +3281,6 @@ async function renderIntegratedReaderView(board, items) {
   }
 
   setupBoardInteractions();
-  updateActiveFilterChip();
   if (typeof renderFilterBarChips === 'function') renderFilterBarChips();
   if (typeof renderNotesWorkstreamBar === 'function') renderNotesWorkstreamBar();
   renderNotesBreadcrumbBar();
@@ -3635,10 +3580,6 @@ function initNotesScrollIndicator() {
 
 // ── Notes Workstream Filter Bar ──────────────────────────────────────────────
 function renderNotesWorkstreamBar() {
-  const bar = document.getElementById('notes-workstream-bar');
-  const inner = document.getElementById('notes-workstream-bar-inner');
-  if (!bar || !inner) return;
-
   const isNotes = (typeof activeTab === 'undefined' || activeTab === 'notes')
     && (typeof boardMode === 'undefined' || boardMode === 'notes')
     && activeTab !== 'prefs'
@@ -3651,7 +3592,6 @@ function renderNotesWorkstreamBar() {
     && activeTab !== 'chat';
 
   if (!isNotes) {
-    bar.style.display = 'none';
     if (window.__secretaryNotesChromeBridge && typeof window.__secretaryNotesChromeBridge.syncWorkstreamBar === 'function') {
       window.__secretaryNotesChromeBridge.syncWorkstreamBar({
         visible: false,
@@ -3661,8 +3601,6 @@ function renderNotesWorkstreamBar() {
     }
     return;
   }
-
-  bar.style.display = 'flex';
 
   const workstreams = (typeof getKnownWorkstreamsList === 'function')
     ? getKnownWorkstreamsList(manifest)
@@ -3690,7 +3628,6 @@ if (typeof window !== 'undefined') {
   window.clearFilter = clearFilter;
   window.setLaneAxis = setLaneAxis;
   window.setWeekSubGrouping = setWeekSubGrouping;
-  window.updateActiveFilterChip = updateActiveFilterChip;
   window.renderNotesWorkstreamBar = renderNotesWorkstreamBar;
   window.renderNotesBreadcrumbBar = renderNotesBreadcrumbBar;
   window.isDailySummaryNote = isDailySummaryNote;

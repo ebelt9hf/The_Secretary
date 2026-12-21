@@ -85,23 +85,12 @@ describe('React Notes Sub-Row & Filter Bar (NotesSubRow & FilterBar)', () => {
     document.body.innerHTML = '';
   });
 
-  it('preserves imperative folder name across re-renders, toggles Map/Reader and search options, and triggers toolbar actions', () => {
-    const { rerender } = render(
-      <>
-        <NotesSubRow />
-        <FilterBar />
-      </>,
-    );
+  it('shows the workspace name, toggles Map/Reader and search options, and triggers toolbar actions', () => {
+    render(<NotesSubRow />);
 
-    const folderNameEl = document.getElementById('folder-name')!;
-    folderNameEl.textContent = 'My Workspace';
-    rerender(
-      <>
-        <NotesSubRow />
-        <FilterBar />
-      </>,
-    );
+    act(() => window.SecretaryUI.startScreen.set('workspaceLabel', 'My Workspace'));
     expect(document.getElementById('folder-name')?.textContent).toBe('My Workspace');
+    act(() => window.SecretaryUI.startScreen.set('workspaceLabel', ''));
     const searchInput = document.getElementById('note-search') as HTMLInputElement;
     expect(searchInput).not.toBeNull();
     expect(searchInput.getAttribute('name')).toBe('note-search');
@@ -163,5 +152,30 @@ describe('React Notes Sub-Row & Filter Bar (NotesSubRow & FilterBar)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(window.clearFilter).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders search count, lane axis and visibility from state', () => {
+    const { navigation } = window.SecretaryUI;
+    const el = (id: string) => document.getElementById(id)!;
+    render(<NotesSubRow />);
+    expect(el('search-match-count').style.display).toBe('none');
+    act(() => {
+      window.__secretaryNotesToolbarBridge?.setSearchMatchText('3 notes');
+      window.__secretaryNotesToolbarBridge?.syncLaneAxis('week', 'major');
+    });
+    expect(el('search-match-count').textContent).toBe('3 notes');
+    expect(el('search-match-count').style.display).toBe('inline');
+    expect(el('axis-pill-group').className).toBe('axis-pill');
+    expect(el('axis-pill-week').className).toBe('axis-pill active');
+    expect((el('week-subgroup-select') as HTMLSelectElement).value).toBe('major');
+    expect(el('lane-axis-label').textContent).toBe('axis.weeks');
+
+    try {
+      expect(el('topbar-sub-row').style.display).toBe('');
+      act(() => navigation.set('activeTab', 'planner'));
+      expect(el('topbar-sub-row').style.display).toBe('none');
+    } finally {
+      navigation.set('activeTab', 'notes');
+    }
   });
 });
