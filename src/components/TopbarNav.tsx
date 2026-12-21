@@ -6,24 +6,8 @@ import { useActiveTab } from '../store/navigationStore';
 import { useCloudSyncUiState } from '../store/appChromeStore';
 import { buildCloudSyncVisual } from './cloudSyncDisplay';
 
-function readInitialDomState(): {
-  installDisplay: string;
-  dailyReviewDisplay: string;
-} {
-  if (typeof document === 'undefined') {
-    return { installDisplay: 'none', dailyReviewDisplay: 'none' };
-  }
-  const row = document.getElementById('topbar-main-row');
-  if (!row || row.dataset.reactSlotCleared === 'true') {
-    return { installDisplay: 'none', dailyReviewDisplay: 'none' };
-  }
-  const installEl = document.getElementById('btn-install-app');
-  const dailyEl = document.getElementById('tab-daily-review-btn');
-  return {
-    installDisplay: installEl ? installEl.style.display || 'none' : 'none',
-    dailyReviewDisplay: dailyEl ? dailyEl.style.display || 'none' : 'none',
-  };
-}
+/** `js/app-pwa.js` shows the install button through the DOM, so this value must never change. */
+const HIDDEN_UNTIL_INSTALLABLE: React.CSSProperties = { display: 'none' };
 
 /**
  * React Primary Topbar Navigation Shell portaled into #topbar-main-row.
@@ -35,27 +19,9 @@ export function TopbarNav(): React.ReactElement {
   const cloudSync = useCloudSyncUiState();
   const cloudVisual = buildCloudSyncVisual(cloudSync, t);
 
-  const initialSnapshotRef = useRef<ReturnType<typeof readInitialDomState> | null>(null);
-  if (initialSnapshotRef.current === null) {
-    initialSnapshotRef.current = readInitialDomState();
-  }
-
   const aiBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  const initInstallBtn = useCallback((el: HTMLButtonElement | null) => {
-    if (el && !el.dataset.reactDisplayInit) {
-      el.dataset.reactDisplayInit = '1';
-      el.style.display = initialSnapshotRef.current?.installDisplay || 'none';
-    }
-  }, []);
-
-  const initDailyReviewBtn = useCallback((el: HTMLButtonElement | null) => {
-    if (el && !el.dataset.reactDisplayInit) {
-      el.dataset.reactDisplayInit = '1';
-      el.style.display = initialSnapshotRef.current?.dailyReviewDisplay || 'none';
-    }
-  }, []);
-
+  // js/app-chat.js sets the active state of the AI button when the chat opens or closes.
   const setAiBtnRef = useCallback((el: HTMLButtonElement | null) => {
     aiBtnRef.current = el;
     if (el) {
@@ -239,7 +205,7 @@ export function TopbarNav(): React.ReactElement {
       </button>
 
       <button
-        ref={initDailyReviewBtn}
+        style={{ display: 'none' }}
         type="button"
         className={`tab-btn${activeTab === 'daily-review' ? ' active' : ''}`}
         id="tab-daily-review-btn"
@@ -272,7 +238,7 @@ export function TopbarNav(): React.ReactElement {
       </button>
 
       <button
-        ref={initInstallBtn}
+        style={HIDDEN_UNTIL_INSTALLABLE}
         type="button"
         className="topbar-icon-btn"
         id="btn-install-app"
