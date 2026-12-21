@@ -120,17 +120,17 @@ const newTodoDraft = newTodoDraftRepository as unknown as DraftRepository<NewTod
 type InputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>;
 
 function NewNoteInput({ field, ...props }: InputProps & { field: NewNoteDraftField }): React.ReactElement {
-  return <input {...props} {...useDraftField(newNoteDraft, field)} />;
+  return <input {...props} id={props.id} name={props.name} {...useDraftField(newNoteDraft, field)} />;
 }
 
 function NewNoteContent(
   props: Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'>,
 ): React.ReactElement {
-  return <textarea {...props} {...useDraftField(newNoteDraft, 'content')} />;
+  return <textarea {...props} id={props.id} name={props.name} {...useDraftField(newNoteDraft, 'content')} />;
 }
 
 function NewTodoInput({ field, ...props }: InputProps & { field: NewTodoDraftField }): React.ReactElement {
-  return <input {...props} {...useDraftField(newTodoDraft, field)} />;
+  return <input {...props} id={props.id} name={props.name} {...useDraftField(newTodoDraft, field)} />;
 }
 
 /** The new todo dialog shows Q2 while the draft has no priority (js/app-notes.js reads the same). */
@@ -410,7 +410,7 @@ function DecisionIdInput(): React.ReactElement {
 }
 
 function DecisionTextInput(props: InputProps): React.ReactElement {
-  return <input {...props} {...useDecisionField('text')} />;
+  return <input {...props} id={props.id} name={props.name} {...useDecisionField('text')} />;
 }
 
 function DecisionSelect({
@@ -419,13 +419,13 @@ function DecisionSelect({
 }: Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'value' | 'onChange'> & {
   field: DecisionEditFormField;
 }): React.ReactElement {
-  return <select {...props} {...useDecisionField(field)} />;
+  return <select {...props} id={props.id} name={props.name} {...useDecisionField(field)} />;
 }
 
 function DecisionRationale(
   props: Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'>,
 ): React.ReactElement {
-  return <textarea {...props} {...useDecisionField('rationale')} />;
+  return <textarea {...props} id={props.id} name={props.name} {...useDecisionField('rationale')} />;
 }
 
 /** Text of the workstream deletion dialog, for the workstream that js/app-collab.js chose. */

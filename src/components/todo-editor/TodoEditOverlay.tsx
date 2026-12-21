@@ -519,6 +519,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
                 >
                   <input
                     type="checkbox"
+                    name={`todo-checklist-item-${item.id}`}
                     checked={item.done}
                     disabled={busy}
                     title={t('todo.toggleSubtask', 'Toggle subtask')}
