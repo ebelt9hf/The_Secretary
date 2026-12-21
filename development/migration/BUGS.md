@@ -32,3 +32,6 @@ Shared list for everyone working on the React migration.
 
 ## Calendar scripts
 - PowerShell 7.0 to 7.4 has no `-DateKind`, so date strings in unknown fields of `planner-proposals.json` may be rewritten in ISO form. (read)
+
+## Found by agent C
+- `js/app-llm.js` (`syncAiEditorButtonState`): hides `btn-note-editor-ai-cancel` whenever the LLM is enabled, also while it refactors, so the note editor's progress banner has no Cancel button. (read)
