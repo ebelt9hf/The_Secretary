@@ -32,3 +32,7 @@ Shared list for everyone working on the React migration.
 
 ## Calendar scripts
 - PowerShell 7.0 to 7.4 has no `-DateKind`, so date strings in unknown fields of `planner-proposals.json` may be rewritten in ISO form. (read)
+
+## Found by agent D
+- `js/app-overlay.js`: `updateToolbarActiveStates` also runs for the refactor preview, workstream summary and scratchpad editors, but shows the result only on the note editor's toolbar; their own `FormatToolbar` never shows active formats. (read)
+- `js/app-overlay.js`: changing only the date in the note editor schedules no autosave and does not update the collapsed title preview; the date is saved on the next edit or on close. (read)

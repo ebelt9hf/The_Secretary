@@ -74,6 +74,7 @@ export function NoteEditorToolbar(): React.ReactElement {
   const isViewMode = noteEditorRepository.useValue('isViewMode');
   const zoomLabel = noteEditorRepository.useValue('zoomLabel');
   const formatStates = noteEditorRepository.useValue('formatStates');
+  const hasTodoTag = noteEditorRepository.useValue('hasTodoTag');
   const isSummaryFocused = noteEditorRepository.useValue('isSummaryFocused');
   const formatPopover = noteEditorRepository.useValue('formatPopover');
   const insertPopover = noteEditorRepository.useValue('insertPopover');
@@ -437,7 +438,7 @@ export function NoteEditorToolbar(): React.ReactElement {
               <button
                 type="button"
                 id="todo-btn-add"
-                className="popover-action-item"
+                className={`popover-action-item${hasTodoTag ? ' active' : ''}`}
                 disabled={isSummaryFocused}
                 onClick={() => {
                   window.toggleTodoPriority?.('Medium');

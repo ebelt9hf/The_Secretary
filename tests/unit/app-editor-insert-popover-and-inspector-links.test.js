@@ -14,6 +14,7 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
     loadScriptsIntoGlobal([
       'js/app-state.js',
       'js/app-utils.js',
+      'js/app-notes.js',
       'js/app-collab.js',
       'js/app-overlay.js',
       'js/app-llm.js',
@@ -47,6 +48,25 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it('shows the overlay again after js/app-dailyreview.js hid it through the DOM', async () => {
+    globalThis.StorageAPI = {
+      getNoteFromCache: () => null,
+      readNoteContent: async () => '<!DOCTYPE html><html><body><main><p>Hi</p></main></body></html>',
+    };
+    globalThis.currentNote = null;
+    window.open = vi.fn().mockReturnValue(null);
+    const open = (path) => act(async () => { await openNoteOverlay(path, null, null, false, null, { sameWindow: true }); });
+    const overlay = document.getElementById('note-edit-overlay');
+    await open('notes/a.html');
+    expect(overlay.style.display).toBe('flex');
+    overlay.style.display = 'none';
+    expect(isNoteEditOverlayOpen()).toBe(false);
+    await open('notes/a.html');
+    expect(overlay.style.display).toBe('flex');
+    expect(overlay.style.zIndex).toBe('1000');
+    globalThis.currentNote = null;
   });
 
   describe('Insert Items Popover & Progressive Disclosure', () => {

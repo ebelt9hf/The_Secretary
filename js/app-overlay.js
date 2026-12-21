@@ -33,7 +33,16 @@ function _hideNoteEditOverlay() {
 function isNoteEditorViewMode() {
   return !!getNoteEditorUI('isViewMode');
 }
+/**
+ * js/app-dailyreview.js still hides the overlay through the DOM. Takes that over into the state;
+ * otherwise the next opened note would change nothing and stay hidden. Remove with those writes.
+ */
+function _adoptLegacyOverlayHide() {
+  if (typeof window === 'undefined' || !window.__secretaryNoteEditorBridge) return;
+  if (document.getElementById('note-edit-overlay')?.style.display === 'none') _hideNoteEditOverlay();
+}
 function isNoteEditOverlayOpen() {
+  _adoptLegacyOverlayHide();
   const repo = _uiRepo('overlays');
   return !!(repo && repo.get('noteEdit'));
 }
@@ -1519,6 +1528,7 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
   const leftPane = document.getElementById('edit-pane-left');
   if (leftPane) leftPane.style.display = 'flex';
 
+  _adoptLegacyOverlayHide();
   const plannerModal = document.getElementById('planner-dynamic-modal');
   const todoOverlay = document.getElementById('todo-edit-overlay');
   if ((plannerModal && plannerModal.classList.contains('active')) || (todoOverlay && todoOverlay.style.display !== 'none')) {
@@ -8418,19 +8428,7 @@ async function toggleTodoPriority(level) {
 
 function updateTodoButtonsState() {
   const existing = readTagEditor('editor-extra');
-  const btnAdd = document.getElementById('todo-btn-add');
-  if (btnAdd) {
-    const hasTodo = existing.some(t => t.startsWith('TODO '));
-    btnAdd.classList.toggle('active', hasTodo);
-  }
-  const btnHigh = document.getElementById('todo-btn-high');
-  const btnMed = document.getElementById('todo-btn-med');
-  const btnWip = document.getElementById('todo-btn-wip');
-  const btnLow = document.getElementById('todo-btn-low');
-  if (btnHigh) btnHigh.classList.toggle('active', existing.includes('TODO HIGH'));
-  if (btnMed) btnMed.classList.toggle('active', existing.includes('TODO MED'));
-  if (btnWip) btnWip.classList.toggle('active', existing.includes('TODO WIP'));
-  if (btnLow) btnLow.classList.toggle('active', existing.includes('TODO LOW'));
+  setNoteEditorUI('hasTodoTag', existing.some(t => t.startsWith('TODO ')));
 }
 async function toggleDecision() {
   const ta = document.getElementById('edit-textarea');

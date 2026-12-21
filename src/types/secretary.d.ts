@@ -363,6 +363,7 @@ export interface UiValues {
     overlayZIndex: string;
     zoomLabel: string;
     formatStates: Partial<Record<NoteEditorFormatKey, boolean>>;
+    hasTodoTag: boolean;
     isSummaryFocused: boolean;
     formatPopover: { top: number; left: number } | null;
     insertPopover: { top: number; left: number } | null;

@@ -598,6 +598,12 @@ describe('NoteEditorOverlay React Module', () => {
     expect(backdrop.style.zIndex).toBe('3500');
     expect(backdrop.classList.contains('active')).toBe(true);
 
+    // flush renders at once, so classic code can focus the title right after opening
+    act(() => window.SecretaryUI.overlays.set('noteEdit', false));
+    window.SecretaryUI.overlays.set('noteEdit', true);
+    window.__secretaryNoteEditorBridge!.flush!();
+    expect(backdrop.style.display).toBe('flex');
+
     // Clicking inside panel does not bubble to backdrop
     const panel = backdrop.querySelector('.overlay-panel') as HTMLElement;
     fireEvent.click(panel);

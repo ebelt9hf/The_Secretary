@@ -156,6 +156,7 @@ if (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted !==
       overlayZIndex: '',                // '' | '1000' | '3500'
       zoomLabel: '100%',
       formatStates: {},                 // { bold, italic, …, ul, ol, checklist, hasActiveStyle }
+      hasTodoTag: false,                // marks the 'Task' entry of the Insert menu
       isSummaryFocused: false,          // restricts some toolbar buttons
       formatPopover: null,              // null | { top, left } while 'Aa' is open
       insertPopover: null,              // null | { top, left } while 'Insert' is open
