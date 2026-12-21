@@ -91,74 +91,38 @@ window.showMigrationProgressDialog = showMigrationProgressDialog;
 
 let _syncConflictResolver = null;
 
+function answerSyncConflict(answer) {
+  const resolve = _syncConflictResolver;
+  _syncConflictResolver = null;
+  resolve?.(answer);
+}
+
 function selectConflictStrategyUI(strategy) {
-  const cards = document.querySelectorAll('.sync-conflict-option-card');
-  cards.forEach(c => c.classList.remove('selected'));
-  const targetCard = document.getElementById(`card-strategy-${strategy === 'merge' ? 'merge' : (strategy === 'overwrite_cloud' ? 'overwrite-cloud' : 'overwrite-local')}`);
-  if (targetCard) targetCard.classList.add('selected');
-  const radio = document.getElementById(`strategy-radio-${strategy === 'merge' ? 'merge' : (strategy === 'overwrite_cloud' ? 'overwrite-cloud' : 'overwrite-local')}`);
-  if (radio) radio.checked = true;
+  updateCloudDialog('conflict', { strategy });
 }
 window.selectConflictStrategyUI = selectConflictStrategyUI;
 
 function showSyncConflictModalUI(conflictInfo) {
   return new Promise((resolve) => {
     _syncConflictResolver = resolve;
-
-    // Update Local Badges
-    const lNotes = document.getElementById('sync-conflict-local-notes-badge');
-    const lTodos = document.getElementById('sync-conflict-local-todos-badge');
-    const lPlanner = document.getElementById('sync-conflict-local-planner-badge');
-    if (lNotes) lNotes.textContent = `${conflictInfo.local.noteCount} ${typeof t === 'function' ? t('sync.conflictBadgeNotes') : 'Notes'}`;
-    if (lTodos) lTodos.textContent = `${conflictInfo.local.todoCount} ${typeof t === 'function' ? t('sync.conflictBadgeTodos') : 'Todos'}`;
-    if (lPlanner) lPlanner.textContent = `${conflictInfo.local.plannerCount} ${typeof t === 'function' ? t('sync.conflictBadgeEvents') : 'Events'}`;
-
-    // Update Remote Badges
-    const rNotes = document.getElementById('sync-conflict-remote-notes-badge');
-    const rTodos = document.getElementById('sync-conflict-remote-todos-badge');
-    const rPlanner = document.getElementById('sync-conflict-remote-planner-badge');
-    if (rNotes) rNotes.textContent = `${conflictInfo.remote.noteCount} ${typeof t === 'function' ? t('sync.conflictBadgeNotes') : 'Notes'}`;
-    if (rTodos) rTodos.textContent = `${conflictInfo.remote.todoCount} ${typeof t === 'function' ? t('sync.conflictBadgeTodos') : 'Todos'}`;
-    if (rPlanner) rPlanner.textContent = `${conflictInfo.remote.plannerCount} ${typeof t === 'function' ? t('sync.conflictBadgeEvents') : 'Events'}`;
-
-    // Update Summary text
-    const sumText = document.getElementById('sync-conflict-summary-text');
-    if (sumText) {
-      const shared = conflictInfo.sharedNotesCount || 0;
-      const onlyLoc = conflictInfo.onlyLocalNotesCount || 0;
-      const onlyRem = conflictInfo.onlyRemoteNotesCount || 0;
-      const diff = conflictInfo.differingNotesCount || 0;
-      sumText.textContent = `${shared} ${typeof t === 'function' ? t('sync.conflictSummaryShared') : 'Shared Notes'} (${diff} ${typeof t === 'function' ? t('sync.conflictSummaryDiffering') : 'modified in both'}) • ${onlyLoc} ${typeof t === 'function' ? t('sync.conflictSummaryOnlyLocal') : 'Local only'} • ${onlyRem} ${typeof t === 'function' ? t('sync.conflictSummaryOnlyRemote') : 'Cloud only'}`;
-    }
-
-    selectConflictStrategyUI('merge');
+    updateCloudDialog('conflict', { info: conflictInfo, strategy: 'merge' });
     if (typeof openModal === 'function') openModal('modal-sync-conflict-resolution');
   });
 }
 window.showSyncConflictModalUI = showSyncConflictModalUI;
 
-function applySyncConflictResolutionUI() {
-  const selectedRadio = document.querySelector('input[name="sync-conflict-strategy"]:checked');
-  let chosenStrategy = selectedRadio ? selectedRadio.value : 'merge';
-  if (chosenStrategy === 'merge') {
-    const priorityRadio = document.querySelector('input[name="sync-conflict-priority"]:checked');
-    const priority = priorityRadio ? priorityRadio.value : 'local';
-    chosenStrategy = priority === 'remote' ? 'merge_remote_priority' : 'merge_local_priority';
-  }
+function applySyncConflictResolutionUI({ strategy = 'merge', priority = 'local' } = {}) {
+  const chosenStrategy = strategy === 'merge'
+    ? (priority === 'remote' ? 'merge_remote_priority' : 'merge_local_priority')
+    : strategy;
+  answerSyncConflict({ cancelled: false, strategy: chosenStrategy });
   if (typeof closeModal === 'function') closeModal('modal-sync-conflict-resolution');
-  if (_syncConflictResolver) {
-    _syncConflictResolver({ cancelled: false, strategy: chosenStrategy });
-    _syncConflictResolver = null;
-  }
 }
 window.applySyncConflictResolutionUI = applySyncConflictResolutionUI;
 
 function cancelSyncConflictModalUI() {
   if (typeof closeModal === 'function') closeModal('modal-sync-conflict-resolution');
-  if (_syncConflictResolver) {
-    _syncConflictResolver({ cancelled: true });
-    _syncConflictResolver = null;
-  }
+  answerSyncConflict({ cancelled: true });
 }
 window.cancelSyncConflictModalUI = cancelSyncConflictModalUI;
 
@@ -220,12 +184,15 @@ function unlockVaultWithDialog(vaultMeta, isWrongPassphrase) {
   return new Promise((resolve) => {
     _passphraseRequest = { vaultMeta, resolve };
     openModal('modal-cloud-sync-unlock');
-    const errEl = document.getElementById('sync-unlock-error');
-    if (errEl) {
-      errEl.textContent = t('sync.incorrectPassphrase');
-      errEl.style.display = isWrongPassphrase ? 'block' : 'none';
-    }
+    updateCloudDialog('unlock', { error: isWrongPassphrase ? t('sync.incorrectPassphrase') : '' });
   });
+}
+
+function answerPassphraseRequest(pass) {
+  const request = _passphraseRequest;
+  _passphraseRequest = null;
+  request?.resolve(pass);
+  return Boolean(request);
 }
 
 /** The vault was locked, because another device changed its passphrase. */
@@ -239,11 +206,8 @@ function askForChangedPassphrase() {
 window.askForChangedPassphrase = askForChangedPassphrase;
 
 function showUnlockError() {
-  const errEl = document.getElementById('sync-unlock-error');
-  if (!errEl) return;
   const { isPassphraseChanged } = window.FirebaseSyncService.state;
-  errEl.textContent = t(isPassphraseChanged ? 'sync.passphraseChangedElsewhere' : 'sync.incorrectPassphrase');
-  errEl.style.display = 'block';
+  updateCloudDialog('unlock', { error: t(isPassphraseChanged ? 'sync.passphraseChangedElsewhere' : 'sync.incorrectPassphrase') });
 }
 
 /** Shows a generated passphrase before it is used, so that the user can keep or change it. Null if cancelled. */
@@ -575,7 +539,17 @@ async function finalizeCloudSyncSessionUI({
 }
 window.finalizeCloudSyncSessionUI = finalizeCloudSyncSessionUI;
 
-async function submitCloudSyncSetup() {
+/** Takes what the user entered in the setup dialog. `mode` is 'signin', 'signup', 'link' or 'guest'. */
+async function submitCloudSyncSetup({
+  mode = 'signin',
+  email: typedEmail = '',
+  accountPassword = '',
+  passphrase = '',
+  syncCode: typedSyncCode = '',
+  customConfigJson = '',
+  isRemembered: rememberPass = false,
+  isNotShownAgain = false
+} = {}) {
   if (_isSubmittingCloudSync) return;
   _isSubmittingCloudSync = true;
 
@@ -589,22 +563,12 @@ async function submitCloudSyncSetup() {
     }
   };
 
-  const submitBtn = document.getElementById('btn-submit-cloud-sync');
-  setElementLoadingState(submitBtn, true);
-
-  const mode = submitBtn?.getAttribute('data-mode') || 'signin';
-  const emailInput = document.getElementById('sync-setup-email');
-  const authPassInput = document.getElementById('sync-setup-auth-password');
-  const passInput = document.getElementById('sync-setup-passphrase');
-  const syncCodeInput = document.getElementById('sync-setup-sync-code');
-  const dontShow = document.getElementById('sync-setup-dont-show-again')?.checked;
-  const rememberPass = document.getElementById('sync-setup-remember-pass')?.checked;
+  updateCloudDialog('setup', { isSubmitting: true });
 
   try {
     // Auto-apply custom Firebase configuration if user pasted JSON into the custom config area
-    const customJsonEl = document.getElementById('sync-custom-firebase-json');
-    if (customJsonEl && customJsonEl.value.trim()) {
-      const parsed = window.FirebaseSyncService?.parseFirebaseConfigString?.(customJsonEl.value);
+    if (customConfigJson.trim()) {
+      const parsed = window.FirebaseSyncService?.parseFirebaseConfigString?.(customConfigJson);
       if (parsed && parsed.apiKey) {
         window.FirebaseSyncService.setCustomFirebaseConfig(parsed);
         if (typeof updateCustomFirebaseStatusUI === 'function') updateCustomFirebaseStatusUI();
@@ -618,13 +582,12 @@ async function submitCloudSyncSetup() {
       return;
     }
 
-    const email = emailInput?.value?.trim() || '';
-    const authPass = authPassInput?.value?.trim() || '';
-    const rawPass = passInput?.value || '';
-    const pass = window.CryptoEngine?.cleanPassphrase ? window.CryptoEngine.cleanPassphrase(rawPass) : rawPass.trim();
-    const syncCode = syncCodeInput?.value?.trim() || '';
+    const email = typedEmail.trim();
+    const authPass = accountPassword.trim();
+    const pass = window.CryptoEngine?.cleanPassphrase ? window.CryptoEngine.cleanPassphrase(passphrase) : passphrase.trim();
+    const syncCode = typedSyncCode.trim();
 
-    if (dontShow && typeof settings !== 'undefined') {
+    if (isNotShownAgain && typeof settings !== 'undefined') {
       settings.disableCloudSyncPrompt = true;
     }
 
@@ -836,7 +799,7 @@ async function submitCloudSyncSetup() {
     notify((typeof t === 'function' ? t('sync.setupFailed') : 'Setup failed') + ': ' + msg, true);
   } finally {
     _isSubmittingCloudSync = false;
-    setElementLoadingState(submitBtn, false);
+    updateCloudDialog('setup', { isSubmitting: false });
   }
 }
 window.submitCloudSyncSetup = submitCloudSyncSetup;
@@ -849,7 +812,7 @@ async function continueInVault(pass, { rememberPass, toastMessage }) {
   await finalizeCloudSyncSessionUI({ pass, rememberPass, toastMessage, closeModalId: null });
 }
 
-async function submitCloudSyncGoogle() {
+async function submitCloudSyncGoogle({ passphrase = '', isRemembered: rememberPass = false } = {}) {
   clearCloudSyncDiagnosticError();
   if (window.FirebaseSyncService?.requiresInviteCode?.()) {
     if (typeof showToast === 'function') {
@@ -858,9 +821,7 @@ async function submitCloudSyncGoogle() {
     if (typeof setCloudSyncStep === 'function') setCloudSyncStep('invite');
     return;
   }
-  const passInput = document.getElementById('sync-setup-passphrase');
-  const rememberPass = document.getElementById('sync-setup-remember-pass')?.checked;
-  const typedPass = window.CryptoEngine?.cleanPassphrase ? window.CryptoEngine.cleanPassphrase(passInput?.value || '') : (passInput?.value || '').trim();
+  const typedPass = window.CryptoEngine?.cleanPassphrase ? window.CryptoEngine.cleanPassphrase(passphrase) : passphrase.trim();
 
   try {
     await window.FirebaseSyncService.signInWithGoogle();
@@ -878,7 +839,7 @@ async function submitCloudSyncGoogle() {
 }
 window.submitCloudSyncGoogle = submitCloudSyncGoogle;
 
-async function submitCloudSyncMagicLink() {
+async function submitCloudSyncMagicLink({ email: typedEmail = '', passphrase = '' } = {}) {
   if (window.FirebaseSyncService?.requiresInviteCode?.()) {
     if (typeof showToast === 'function') {
       showToast(typeof t === 'function' ? t('sync.inviteCodeRequired') : 'An invite code is required to use Etienne\'s Cloud Vault', true);
@@ -886,21 +847,19 @@ async function submitCloudSyncMagicLink() {
     if (typeof setCloudSyncStep === 'function') setCloudSyncStep('invite');
     return;
   }
-  const emailInput = document.getElementById('sync-setup-email');
-  const email = emailInput?.value?.trim() || '';
+  const email = typedEmail.trim();
 
   if (!email || !email.includes('@')) {
     if (typeof showToast === 'function') {
       showToast(typeof t === 'function' ? t('sync.emailRequired') : 'Please enter a valid email address', true);
     }
-    if (emailInput) emailInput.focus();
+    document.getElementById('sync-setup-email')?.focus();
     return;
   }
 
-  const passInput = document.getElementById('sync-setup-passphrase');
-  if (passInput?.value && typeof sessionStorage !== 'undefined') {
+  if (passphrase && typeof sessionStorage !== 'undefined') {
     try {
-      const encPass = btoa(encodeURIComponent(passInput.value));
+      const encPass = btoa(encodeURIComponent(passphrase));
       sessionStorage.setItem('secretary_magic_link_pending_pass', encPass);
     } catch (e) {}
   }
@@ -963,14 +922,8 @@ async function handleLogOffUI() {
   // Not by rootHandle: a vault has one as well
   const isDataSavedLocally = StorageAPI.getStorageEngine() !== 'firebase';
 
-  const confirmModal = document.getElementById('modal-logoff-confirm');
-  if (confirmModal && typeof openModal === 'function') {
-    const folderNote = document.getElementById('logoff-folder-note');
-    if (folderNote) folderNote.style.display = _getFolderThatStays() ? '' : 'none';
-    const keepCacheCard = document.getElementById('logoff-keep-cache-card');
-    const keepCacheBtn = document.getElementById('btn-logoff-keep-cache');
-    if (keepCacheCard) keepCacheCard.style.display = isDataSavedLocally ? 'none' : '';
-    if (keepCacheBtn) keepCacheBtn.style.display = isDataSavedLocally ? 'none' : '';
+  if (document.getElementById('modal-logoff-confirm') && typeof openModal === 'function') {
+    updateCloudDialog('logOff', { isFolderNoteVisible: Boolean(_getFolderThatStays()), isKeepCacheVisible: !isDataSavedLocally });
     openModal('modal-logoff-confirm');
     return true;
   }
@@ -1107,36 +1060,20 @@ async function confirmLogOffWithLocalWipeUI() {
 window.confirmLogOffWithLocalWipeUI = confirmLogOffWithLocalWipeUI;
 
 function openDeleteUserConfirmModalUI() {
-  const input = document.getElementById('delete-user-confirm-input');
-  if (input) input.value = '';
-  const btn = document.getElementById('btn-confirm-delete-user');
-  if (btn) btn.disabled = true;
-  const folderNote = document.getElementById('delete-user-folder-note');
-  if (folderNote) folderNote.style.display = _getFolderThatStays() ? 'flex' : 'none';
+  updateCloudDialog('deleteUser', { confirmation: '', isFolderNoteVisible: Boolean(_getFolderThatStays()) });
   if (typeof openModal === 'function') {
     openModal('modal-delete-user-confirm');
-    if (input) {
-      setTimeout(() => input.focus(), 60);
-    }
+    setTimeout(() => document.getElementById('delete-user-confirm-input')?.focus(), 60);
   }
 }
 window.openDeleteUserConfirmModalUI = openDeleteUserConfirmModalUI;
 
-function onDeleteUserConfirmInputChange(val) {
-  const btn = document.getElementById('btn-confirm-delete-user');
-  if (btn) {
-    btn.disabled = ((val || '').trim() !== 'DELETE');
-  }
-}
-window.onDeleteUserConfirmInputChange = onDeleteUserConfirmInputChange;
-
-async function confirmDeleteUserAndDataUI() {
-  const input = document.getElementById('delete-user-confirm-input');
-  if (input && input.value.trim() !== 'DELETE') return false;
+/** `confirmation` is what the user typed. Nothing is deleted unless it is DELETE. */
+async function confirmDeleteUserAndDataUI({ confirmation = '' } = {}) {
+  if (confirmation.trim() !== 'DELETE') return false;
   if (!(await closeOtherWindowsUI())) return false;
 
-  const btn = document.getElementById('btn-confirm-delete-user');
-  if (btn) btn.disabled = true;
+  updateCloudDialog('deleteUser', { isDeleting: true });
 
   try {
     const folder = _getFolderThatStays();
@@ -1160,7 +1097,7 @@ async function confirmDeleteUserAndDataUI() {
     await showAlertDialog(err.message);
     return false;
   } finally {
-    if (btn) btn.disabled = false;
+    updateCloudDialog('deleteUser', { isDeleting: false });
   }
 }
 window.confirmDeleteUserAndDataUI = confirmDeleteUserAndDataUI;
@@ -1188,15 +1125,7 @@ async function linkCloudSyncGoogleUI() {
 window.linkCloudSyncGoogleUI = linkCloudSyncGoogleUI;
 
 function openLinkEmailModalUI() {
-  const emailInput = document.getElementById('link-email-input');
-  const passInput = document.getElementById('link-password-input');
-  const authUser = window.FirebaseSyncService ? window.FirebaseSyncService.getAuthUser() : null;
-  if (emailInput) {
-    emailInput.value = authUser?.email || '';
-  }
-  if (passInput) {
-    passInput.value = '';
-  }
+  updateCloudDialog('linkEmail', { email: window.FirebaseSyncService?.getAuthUser()?.email || '' });
   if (typeof openModal === 'function') {
     openModal('modal-cloud-link-email');
   }
@@ -1205,14 +1134,10 @@ window.openLinkEmailModalUI = openLinkEmailModalUI;
 
 let _isSubmittingLinkEmail = false;
 
-async function submitLinkEmailUI() {
+async function submitLinkEmailUI({ email: typedEmail = '', password = '' } = {}) {
   if (_isSubmittingLinkEmail) return;
   _isSubmittingLinkEmail = true;
-
-  const emailInput = document.getElementById('link-email-input');
-  const passInput = document.getElementById('link-password-input');
-  const email = emailInput?.value?.trim();
-  const password = passInput?.value;
+  const email = typedEmail.trim();
 
   try {
     if (!email || !email.includes('@')) {
@@ -1315,154 +1240,73 @@ async function unlinkAuthProviderUI(providerId) {
 window.unlinkAuthProviderUI = unlinkAuthProviderUI;
 
 function openPasswordResetModalUI(email = '') {
-  const emailInput = document.getElementById('sync-reset-password-email');
-  const msgEl = document.getElementById('sync-reset-password-msg');
-  if (msgEl) {
-    msgEl.style.display = 'none';
-    msgEl.textContent = '';
-  }
-  if (emailInput) {
-    emailInput.value = email || '';
-  }
+  updateCloudDialog('passwordReset', { email: email || '', message: null });
   if (typeof openModal === 'function') {
     openModal('modal-cloud-password-reset');
   }
 }
 window.openPasswordResetModalUI = openPasswordResetModalUI;
 
-function openPasswordResetFromSetupUI() {
-  const setupEmail = document.getElementById('sync-setup-email')?.value || '';
-  openPasswordResetModalUI(setupEmail);
+function openPasswordResetFromSetupUI(email = '') {
+  openPasswordResetModalUI(email);
 }
 window.openPasswordResetFromSetupUI = openPasswordResetFromSetupUI;
 
 let _isSubmittingPasswordReset = false;
 
-async function submitPasswordResetUI() {
+async function submitPasswordResetUI({ email: typedEmail = '' } = {}) {
   if (_isSubmittingPasswordReset) return;
   _isSubmittingPasswordReset = true;
 
-  const email = document.getElementById('sync-reset-password-email')?.value?.trim();
-  const msgEl = document.getElementById('sync-reset-password-msg');
+  const email = typedEmail.trim();
+  const showMessage = (text, isError) => updateCloudDialog('passwordReset', { message: { text, isError } });
 
   try {
     if (!email || !email.includes('@')) {
-      if (msgEl) {
-        msgEl.textContent = typeof t === 'function' ? t('sync.emailRequired') : 'Please enter a valid email address';
-        msgEl.style.background = 'rgba(239,68,68,0.12)';
-        msgEl.style.color = '#ef4444';
-        msgEl.style.display = 'block';
-      }
+      showMessage(typeof t === 'function' ? t('sync.emailRequired') : 'Please enter a valid email address', true);
       return;
     }
 
     if (window.FirebaseSyncService) {
       await window.FirebaseSyncService.sendPasswordReset(email);
-      if (msgEl) {
-        msgEl.textContent = typeof t === 'function' ? t('sync.resetEmailSentToast') : 'Password reset email sent! Check your inbox.';
-        msgEl.style.background = 'rgba(16,185,129,0.12)';
-        msgEl.style.color = '#10b981';
-        msgEl.style.display = 'block';
-      }
-      if (typeof showToast === 'function') {
-        showToast(typeof t === 'function' ? t('sync.resetEmailSentToast') : 'Password reset email sent! Check your inbox.');
-      }
+      const sentText = typeof t === 'function' ? t('sync.resetEmailSentToast') : 'Password reset email sent! Check your inbox.';
+      showMessage(sentText, false);
+      if (typeof showToast === 'function') showToast(sentText);
       setTimeout(() => {
         if (typeof closeModal === 'function') closeModal('modal-cloud-password-reset');
       }, 2000);
     }
   } catch (err) {
-    if (msgEl) {
-      msgEl.textContent = (typeof t === 'function' ? t('sync.resetEmailFailedToast') : 'Failed to send reset email') + ': ' + (err.message || '');
-      msgEl.style.background = 'rgba(239,68,68,0.12)';
-      msgEl.style.color = '#ef4444';
-      msgEl.style.display = 'block';
-    }
+    showMessage((typeof t === 'function' ? t('sync.resetEmailFailedToast') : 'Failed to send reset email') + ': ' + (err.message || ''), true);
   } finally {
     _isSubmittingPasswordReset = false;
   }
 }
 window.submitPasswordResetUI = submitPasswordResetUI;
 
+/** Shows or hides the form for an own Firebase project, and goes to its step. */
 function toggleCustomFirebaseSetupUI() {
-  const body = document.getElementById('sync-custom-firebase-body');
-  if (!body) return;
-  const isHidden = body.style.display === 'none' || !body.style.display;
-  body.style.display = isHidden ? 'block' : 'none';
-  if (isHidden) {
+  const isOpen = !window.SecretaryUI?.cloudSync.get('isCustomConfigOpen');
+  setCloudSyncValue('isCustomConfigOpen', isOpen);
+  if (isOpen) {
+    if (_cloudSyncCurrentStep !== 'config') setCloudSyncStep('config');
     updateCustomFirebaseStatusUI();
   }
 }
 window.toggleCustomFirebaseSetupUI = toggleCustomFirebaseSetupUI;
 
 function updateCustomFirebaseStatusUI() {
-  const pill = document.getElementById('sync-custom-firebase-status-pill');
-  const textarea = document.getElementById('sync-custom-firebase-json');
+  updateCloudDialog('setup', { backend: getCloudBackend() });
   const customCfg = window.FirebaseSyncService?.getCustomFirebaseConfig?.();
-
-  if (customCfg) {
-    if (pill) {
-      pill.textContent = customCfg.projectId ? `Custom (${customCfg.projectId})` : (typeof t === 'function' ? t('sync.customFirebaseActive') : 'Custom Project');
-      pill.style.background = 'rgba(16, 185, 129, 0.15)';
-      pill.style.color = '#10b981';
-    }
-    if (textarea && !textarea.value) {
-      textarea.value = JSON.stringify(customCfg, null, 2);
-    }
-  } else {
-    if (pill) {
-      pill.textContent = typeof t === 'function' ? t('sync.customFirebaseStatusDefault') : "Etienne's Firebase Project";
-      pill.style.background = 'rgba(59, 130, 246, 0.12)';
-      pill.style.color = '#3b82f6';
-    }
-  }
-
-  const inviteVerifiedBadge = document.getElementById('sync-invite-verified-badge');
-  const inviteRequiredBadge = document.getElementById('sync-invite-required-badge');
-  if (inviteVerifiedBadge && inviteRequiredBadge) {
-    if (!customCfg && window.FirebaseSyncService?.isEtienneFirebase?.()) {
-      const hasInvite = !!window.FirebaseSyncService?.hasValidInviteCode?.();
-      inviteVerifiedBadge.style.display = hasInvite ? 'inline-block' : 'none';
-      inviteRequiredBadge.style.display = hasInvite ? 'none' : 'inline-block';
-    } else {
-      inviteVerifiedBadge.style.display = 'none';
-      inviteRequiredBadge.style.display = 'none';
-    }
+  if (customCfg && !window.SecretaryUI?.cloudSync.get('customConfigJson')) {
+    setCloudSyncValue('customConfigJson', JSON.stringify(customCfg, null, 2));
   }
 }
 window.updateCustomFirebaseStatusUI = updateCustomFirebaseStatusUI;
 
-function saveCustomFirebaseConfigUI() {
-  const textarea = document.getElementById('sync-custom-firebase-json');
-  if (!textarea || !textarea.value.trim()) {
-    if (typeof showToast === 'function') {
-      showToast(typeof t === 'function' ? t('sync.customFirebaseEmpty') : 'Please paste your Firebase configuration JSON', true);
-    }
-    return;
-  }
-
-  const parsed = window.FirebaseSyncService?.parseFirebaseConfigString?.(textarea.value);
-  if (!parsed || !parsed.apiKey) {
-    if (typeof showToast === 'function') {
-      showToast(typeof t === 'function' ? t('sync.customFirebaseInvalid') : 'Invalid Firebase configuration. Must include apiKey and projectId.', true);
-    }
-    return;
-  }
-
-  const success = window.FirebaseSyncService.setCustomFirebaseConfig(parsed);
-  if (success) {
-    updateCustomFirebaseStatusUI();
-    if (typeof showToast === 'function') {
-      showToast(typeof t === 'function' ? t('sync.customFirebaseSaved') : 'Custom Firebase configuration applied successfully!');
-    }
-  }
-}
-window.saveCustomFirebaseConfigUI = saveCustomFirebaseConfigUI;
-
 function resetCustomFirebaseConfigUI() {
   window.FirebaseSyncService?.clearCustomFirebaseConfig?.();
-  const textarea = document.getElementById('sync-custom-firebase-json');
-  if (textarea) textarea.value = '';
+  setCloudSyncValue('customConfigJson', '');
   updateCustomFirebaseStatusUI();
   if (typeof showToast === 'function') {
     showToast(typeof t === 'function' ? t('sync.customFirebaseReset') : "Reverted to Etienne's Firebase project.");
@@ -1470,41 +1314,33 @@ function resetCustomFirebaseConfigUI() {
 }
 window.resetCustomFirebaseConfigUI = resetCustomFirebaseConfigUI;
 
-async function submitCloudSyncUnlock(forceSave = false) {
-  const rawPass = document.getElementById('sync-unlock-passphrase')?.value || '';
-  const pass = window.CryptoEngine?.cleanPassphrase ? window.CryptoEngine.cleanPassphrase(rawPass) : rawPass.trim();
-  const errEl = document.getElementById('sync-unlock-error');
-  const rememberCb = document.getElementById('sync-unlock-remember-pass');
-  const shouldSave = forceSave || (rememberCb ? rememberCb.checked : false);
-
+/** With `isRemembered: false`, a passphrase that was saved on this device is removed. */
+async function submitCloudSyncUnlock({ passphrase = '', isRemembered } = {}) {
+  const pass = window.CryptoEngine?.cleanPassphrase ? window.CryptoEngine.cleanPassphrase(passphrase) : passphrase.trim();
   if (!pass) return;
 
   const success = _passphraseRequest
     ? await window.FirebaseSyncService.unlockVault(pass, _passphraseRequest.vaultMeta)
     : await window.FirebaseSyncService.unlockVault(pass);
   if (success) {
-    if (shouldSave) {
-      if (rememberCb) rememberCb.checked = true;
+    if (isRemembered) {
       const saved = await window.FirebaseSyncService.savePassphraseLocally(pass);
       if (!saved && typeof showToast === 'function') {
         showToast(typeof t === 'function' ? t('sync.passphraseStorageUnavailable') : 'Secure passphrase storage is not available on this device', true);
       }
-    } else if (rememberCb && !rememberCb.checked) {
+    } else if (isRemembered === false) {
       const cleared = await window.FirebaseSyncService.clearSavedPassphrase();
       if (!cleared && typeof showToast === 'function') {
         showToast(typeof t === 'function' ? t('sync.passphraseClearFailed') : 'Could not remove the saved passphrase', true);
       }
     }
 
-    if (errEl) errEl.style.display = 'none';
+    // Closing the dialog cancels a request that is still open
+    const isRequested = answerPassphraseRequest(pass);
+    updateCloudDialog('unlock', { error: '' });
     if (typeof closeModal === 'function') closeModal('modal-cloud-sync-unlock');
     updateCloudSyncUI();
-    if (_passphraseRequest) {
-      const { resolve } = _passphraseRequest;
-      _passphraseRequest = null;
-      resolve(pass);
-      return;
-    }
+    if (isRequested) return;
     await reloadListsFromVault();
     if (typeof showToast === 'function') showToast(typeof t === 'function' ? t('sync.unlockedToast') : 'Vault unlocked');
   } else {
@@ -1517,8 +1353,7 @@ async function cancelCloudSyncUnlock() {
   if (typeof closeModal === 'function') {
     closeModal('modal-cloud-sync-unlock');
   }
-  _passphraseRequest?.resolve(null);
-  _passphraseRequest = null;
+  answerPassphraseRequest(null);
   // When the vault is locked and engine is firebase, the user cannot work in this instance without the passphrase.
   // Take them back to the welcome/workspace selection screen so they can choose a local folder or another workspace.
   if (window.FirebaseSyncService?.state?.engine === 'firebase' && !window.FirebaseSyncService?.state?.isUnlocked) {
@@ -1545,7 +1380,6 @@ window.cancelCloudSyncUnlock = cancelCloudSyncUnlock;
 
 async function toggleRememberPassphraseUI(checked) {
   const svc = window.FirebaseSyncService;
-  const cb = document.getElementById('prefs-sync-remember-pass');
   const toast = (key, fallback, isError) => {
     if (typeof showToast === 'function') showToast(typeof t === 'function' ? t(key) : fallback, !!isError);
   };
@@ -1553,46 +1387,38 @@ async function toggleRememberPassphraseUI(checked) {
 
   if (!checked) {
     const cleared = await svc.clearSavedPassphrase();
-    if (cleared) {
-      toast('sync.passphraseForgotten', 'Saved passphrase removed from this device');
-    } else {
-      // Deletion failed: do not claim success; reflect that a copy may remain.
-      if (cb) cb.checked = true;
-      toast('sync.passphraseClearFailed', 'Could not remove the saved passphrase', true);
-    }
+    // Deletion failed: do not claim success; reflect that a copy may remain.
+    setCloudSyncValue('isPassphraseRemembered', !cleared);
+    if (cleared) toast('sync.passphraseForgotten', 'Saved passphrase removed from this device');
+    else toast('sync.passphraseClearFailed', 'Could not remove the saved passphrase', true);
     return;
   }
 
-  if (!(await svc.isPassphraseStorageAvailable())) {
-    if (cb) cb.checked = false;
+  const isAvailable = await svc.isPassphraseStorageAvailable();
+  setCloudSyncValue('isPassphraseRemembered', false);
+  if (!isAvailable) {
     toast('sync.passphraseStorageUnavailable', 'Secure passphrase storage is not available on this device', true);
     return;
   }
   // The passphrase is not kept in memory: ask for it again, and persist only after a successful unlock.
-  if (cb) cb.checked = false;
-  const remCb = document.getElementById('sync-unlock-remember-pass');
   if (typeof openModal === 'function') openModal('modal-cloud-sync-unlock');
-  if (remCb) remCb.checked = true;
+  updateCloudDialog('unlock', { isRemembered: true });
 }
 window.toggleRememberPassphraseUI = toggleRememberPassphraseUI;
 
 async function refreshRememberPassphraseControl() {
-  const rememberRow = document.getElementById('prefs-sync-remember-row');
-  const rememberCb = document.getElementById('prefs-sync-remember-pass');
   const svc = window.FirebaseSyncService;
-  if (!rememberRow || !rememberCb) return;
-  const engine = svc && svc.state ? svc.state.engine : null;
-  if (engine !== 'firebase' || !svc || typeof svc.isPassphraseStorageAvailable !== 'function') {
-    rememberRow.style.display = 'none';
+  if (svc?.state?.engine !== 'firebase' || typeof svc.isPassphraseStorageAvailable !== 'function') {
+    setCloudSyncValue('isRememberPassphraseVisible', false);
     return;
   }
   try {
-    const available = await svc.isPassphraseStorageAvailable();
-    rememberRow.style.display = available ? 'flex' : 'none';
-    if (available) rememberCb.checked = !!(await svc.hasSavedPassphrase());
+    const available = Boolean(await svc.isPassphraseStorageAvailable());
+    setCloudSyncValue('isRememberPassphraseVisible', available);
+    if (available) setCloudSyncValue('isPassphraseRemembered', Boolean(await svc.hasSavedPassphrase()));
   } catch (e) {
     console.warn('Failed to refresh remember-passphrase control', e);
-    rememberRow.style.display = 'none';
+    setCloudSyncValue('isRememberPassphraseVisible', false);
   }
 }
 window.refreshRememberPassphraseControl = refreshRememberPassphraseControl;
@@ -1612,21 +1438,17 @@ function openPassphraseRotateUI() {
 }
 window.openPassphraseRotateUI = openPassphraseRotateUI;
 
-async function submitCloudSyncPasswordRotate() {
-  const rawOldPass = document.getElementById('sync-rotate-current-pass')?.value || '';
-  const rawNewPass = document.getElementById('sync-rotate-new-pass')?.value || '';
-  const rawConfirmPass = document.getElementById('sync-rotate-confirm-pass')?.value || '';
+let _isRotatingPassphrase = false;
+
+async function submitCloudSyncPasswordRotate({ currentPassphrase, newPassphrase, confirmedPassphrase } = {}) {
   const clean = (s) => (window.CryptoEngine?.cleanPassphrase ? window.CryptoEngine.cleanPassphrase(s) : (typeof s === 'string' ? s.trim() : ''));
-  const oldPass = clean(rawOldPass);
-  const newPass = clean(rawNewPass);
-  const confirmPass = clean(rawConfirmPass);
-  const errEl = document.getElementById('sync-rotate-error');
+  const oldPass = clean(currentPassphrase || '');
+  const newPass = clean(newPassphrase || '');
+  const confirmPass = clean(confirmedPassphrase || '');
+  const showError = (error) => updateCloudDialog('rotate', { error });
 
   if (window.FirebaseSyncService?.state?.engine !== 'firebase') {
-    if (errEl) {
-      errEl.textContent = typeof t === 'function' ? t('sync.rotateRequiresCloudVault') : 'Changing the passphrase is only available when the encrypted Firebase Cloud Vault is active.';
-      errEl.style.display = 'block';
-    }
+    showError(typeof t === 'function' ? t('sync.rotateRequiresCloudVault') : 'Changing the passphrase is only available when the encrypted Firebase Cloud Vault is active.');
     return;
   }
   if (!window.FirebaseSyncService?.state?.isUnlocked) {
@@ -1636,44 +1458,31 @@ async function submitCloudSyncPasswordRotate() {
   }
 
   if (!oldPass || !newPass) {
-    if (errEl) {
-      errEl.textContent = typeof t === 'function' ? t('sync.fillAllFields') : 'Please fill in all fields';
-      errEl.style.display = 'block';
-    }
+    showError(typeof t === 'function' ? t('sync.fillAllFields') : 'Please fill in all fields');
     return;
   }
   if (newPass.length < 10) {
-    if (errEl) {
-      errEl.textContent = typeof t === 'function' ? t('sync.passphraseTooShort') : 'New passphrase must be at least 10 characters';
-      errEl.style.display = 'block';
-    }
+    showError(typeof t === 'function' ? t('sync.passphraseTooShort') : 'New passphrase must be at least 10 characters');
     return;
   }
   if (newPass !== confirmPass) {
-    if (errEl) {
-      errEl.textContent = typeof t === 'function' ? t('sync.passwordsDoNotMatch') : 'New passphrases do not match';
-      errEl.style.display = 'block';
-    }
+    showError(typeof t === 'function' ? t('sync.passwordsDoNotMatch') : 'New passphrases do not match');
     return;
   }
 
-  const submitBtn = document.getElementById('btn-sync-rotate-submit');
-  if (submitBtn?.disabled) return;
-  if (submitBtn) submitBtn.disabled = true;
-  if (errEl) errEl.style.display = 'none';
+  if (_isRotatingPassphrase) return;
+  _isRotatingPassphrase = true;
+  updateCloudDialog('rotate', { isBusy: true, error: '' });
   try {
     await window.FirebaseSyncService.rotatePassphrase(oldPass, newPass);
-    if (errEl) errEl.style.display = 'none';
     if (typeof closeModal === 'function') closeModal('modal-cloud-sync-password-rotate');
     updateCloudSyncUI();
     if (typeof showToast === 'function') showToast(typeof t === 'function' ? t('sync.passwordRotatedToast') : 'Passphrase changed');
   } catch (err) {
-    if (errEl) {
-      errEl.textContent = err.message;
-      errEl.style.display = 'block';
-    }
+    showError(err.message);
   } finally {
-    if (submitBtn) submitBtn.disabled = false;
+    _isRotatingPassphrase = false;
+    updateCloudDialog('rotate', { isBusy: false });
   }
 }
 window.submitCloudSyncPasswordRotate = submitCloudSyncPasswordRotate;
@@ -1764,12 +1573,7 @@ async function revertToFilesystemUI() {
 window.revertToFilesystemUI = revertToFilesystemUI;
 
 function showRevertCleanupModalUI(result = {}) {
-  const notesCount = result?.notesCount || result?.writtenNotes || 0;
-  const countMsgEl = document.getElementById('revert-cleanup-count-msg');
-  if (countMsgEl) {
-    const baseText = typeof t === 'function' ? t('sync.revertVerifiedAllNotes') : 'All notes and documents verified on local disk';
-    countMsgEl.textContent = `${baseText} (${notesCount} ${typeof t === 'function' ? t('sync.notesVerified') : 'notes verified'})`;
-  }
+  updateCloudDialog('revert', { notesCount: result?.notesCount || result?.writtenNotes || 0 });
   if (typeof openModal === 'function') {
     openModal('modal-revert-cleanup');
   }
@@ -1777,8 +1581,7 @@ function showRevertCleanupModalUI(result = {}) {
 window.showRevertCleanupModalUI = showRevertCleanupModalUI;
 
 async function confirmDeleteCloudDataUI() {
-  const btn = document.getElementById('btn-revert-delete-cloud');
-  if (btn) btn.disabled = true;
+  updateCloudDialog('revert', { isDeleting: true });
 
   try {
     await window.FirebaseSyncService.deleteRemoteVault();
@@ -1793,7 +1596,7 @@ async function confirmDeleteCloudDataUI() {
       showToast((typeof t === 'function' ? t('sync.deleteCloudFailed') : 'Failed to delete cloud data') + ': ' + (err.message || ''), true);
     }
   } finally {
-    if (btn) btn.disabled = false;
+    updateCloudDialog('revert', { isDeleting: false });
   }
 }
 window.confirmDeleteCloudDataUI = confirmDeleteCloudDataUI;

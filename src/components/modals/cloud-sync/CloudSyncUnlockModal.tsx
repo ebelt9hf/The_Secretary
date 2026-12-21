@@ -1,14 +1,18 @@
 import React from 'react';
 import { useI18n } from '../../../bridge/useI18n';
-import { initHiddenDisplay } from '../../ui/imperativeRefs';
 import { LockIcon } from '../../ui/Icons';
-import { PasswordField } from '../../ui/ModalPrimitives';
 import { DialogButton } from '../../ui/ConfirmModal';
 import { FormModal } from '../../ui/FormModal';
+import { updateCloudSyncDialog, useCloudSyncDialog } from '../../../store/cloudSyncDialogsStore';
+import { RememberPassphraseCheckbox, SecretField, useSecretField, VaultUsernameField } from './SecretField';
 
 /** Cloud Sync Unlock Modal * */
 export function CloudSyncUnlockModal(): React.ReactElement {
   const { t } = useI18n();
+  const dialog = useCloudSyncDialog('unlock');
+  const passphrase = useSecretField(dialog.closeCount);
+  const unlock = (isRemembered: boolean) =>
+    window.submitCloudSyncUnlock?.({ passphrase: passphrase.value, isRemembered });
 
   return (
     <FormModal
@@ -33,7 +37,7 @@ export function CloudSyncUnlockModal(): React.ReactElement {
       descriptionI18n="sync.unlockDesc"
       descriptionStyle={{ margin: '0.2rem 0 1rem 0', fontSize: '0.88rem', lineHeight: 1.5 }}
       formId="form-cloud-sync-unlock"
-      onSubmit={() => window.submitCloudSyncUnlock?.()}
+      onSubmit={() => unlock(dialog.isRemembered)}
       actions={
         <>
           <DialogButton
@@ -50,7 +54,8 @@ export function CloudSyncUnlockModal(): React.ReactElement {
             label="Save & Unlock"
             tooltipKey="sync.saveAndUnlockTooltip"
             tooltip="Unlock and remember passphrase on this device"
-            onClick={() => window.submitCloudSyncUnlock?.(true)}
+            onClick={() => unlock(true)}
+            style={dialog.isPassphraseStorageAvailable ? undefined : { display: 'none' }}
           />
           <DialogButton
             variant="primary"
@@ -64,31 +69,13 @@ export function CloudSyncUnlockModal(): React.ReactElement {
         </>
       }
     >
-      {/* Hidden username input for browser password managers and autofill support */}
-      <input
-        id="sync-unlock-username"
-        name="username"
-        type="text"
-        autoComplete="username"
-        defaultValue="Secretary Vault"
-        style={{
-          position: 'absolute',
-          width: '1px',
-          height: '1px',
-          padding: 0,
-          margin: '-1px',
-          overflow: 'hidden',
-          clip: 'rect(0,0,0,0)',
-          border: 0,
-        }}
-        tabIndex={-1}
-        aria-hidden="true"
-      />
+      <VaultUsernameField id="sync-unlock-username" username={dialog.username} />
       <div className="form-field" style={{ marginBottom: '14px' }}>
         <label htmlFor="sync-unlock-passphrase" data-i18n="sync.masterPasswordLabel">
           {t('sync.masterPasswordLabel', 'Master Passphrase')}
         </label>
-        <PasswordField
+        <SecretField
+          field={passphrase}
           id="sync-unlock-passphrase"
           name="password"
           autoComplete="current-password"
@@ -100,51 +87,23 @@ export function CloudSyncUnlockModal(): React.ReactElement {
         />
         <span
           id="sync-unlock-error"
-          ref={initHiddenDisplay}
           style={{
+            display: dialog.error ? 'block' : 'none',
             color: 'var(--color-high, #ef4444)',
             fontSize: '0.8rem',
             marginTop: '4px',
           }}
-        />
-        <label
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            cursor: 'pointer',
-            fontSize: '0.83rem',
-            fontWeight: 'normal',
-            textTransform: 'none',
-            color: 'var(--text)',
-            marginTop: '10px',
-          }}
-          title={t(
-            'sync.rememberPassphraseTooltip',
-            'Save passphrase locally to automatically unlock vault on startup',
-          )}
-          data-i18n-title="sync.rememberPassphraseTooltip"
         >
-          <input
-            id="sync-unlock-remember-pass"
-            name="sync-unlock-remember-pass"
-            type="checkbox"
-            style={{
-              width: '16px',
-              height: '16px',
-              margin: 0,
-              flexShrink: 0,
-              accentColor: 'var(--accent)',
-            }}
-            title={t(
-              'sync.rememberPassphraseTooltip',
-              'Save passphrase locally to automatically unlock vault on startup',
-            )}
-          />
-          <span data-i18n="sync.rememberPassphraseLabel">
-            {t('sync.rememberPassphraseLabel', 'Remember passphrase on this device')}
-          </span>
-        </label>
+          {dialog.error}
+        </span>
+        <RememberPassphraseCheckbox
+          id="sync-unlock-remember-pass"
+          isRemembered={dialog.isRemembered}
+          isAvailable={dialog.isPassphraseStorageAvailable}
+          onChange={(isRemembered) => updateCloudSyncDialog('unlock', { isRemembered })}
+          size="16px"
+          labelStyle={{ fontSize: '0.83rem', marginTop: '10px' }}
+        />
       </div>
     </FormModal>
   );

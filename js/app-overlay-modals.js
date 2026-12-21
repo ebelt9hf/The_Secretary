@@ -1,22 +1,5 @@
 // Extracted companion module from js/app-overlay.js (lines 11442-14906)
 // ═══ Modals ═══
-/** Hides "remember passphrase" controls when the OS keychain is unavailable (e.g. plain browser). */
-async function applyPassphraseStorageAvailability(elementIds) {
-  let available = false;
-  try {
-    available = !!(window.FirebaseSyncService && await window.FirebaseSyncService.isPassphraseStorageAvailable());
-  } catch (e) {
-    available = false;
-  }
-  elementIds.forEach((elId) => {
-    const el = document.getElementById(elId);
-    if (!el) return;
-    const target = el.tagName === 'INPUT' ? (el.closest('label') || el) : el;
-    target.style.display = available ? '' : 'none';
-    if (!available && el.type === 'checkbox') el.checked = false;
-  });
-}
-
 function openModal(id)  {
   const modal = document.getElementById(id);
   if (!modal) return;
@@ -27,45 +10,7 @@ function openModal(id)  {
   modal.style.display = 'flex';
   modal.classList.remove('closing');
   modal.classList.add('active');
-  if (id === 'modal-cloud-sync-setup') {
-    if (typeof switchSyncSetupTab === 'function') switchSyncSetupTab('signin');
-    const syncInput = document.getElementById('sync-setup-sync-code');
-    if (syncInput && (!syncInput.value || syncInput.getAttribute('data-linked') === 'true')) {
-      syncInput.value = window.FirebaseSyncService?.getSyncCode() || window.FirebaseSyncService?.generateSyncCode() || '';
-      syncInput.removeAttribute('data-linked');
-    }
-    const userInput = document.getElementById('sync-setup-username');
-    if (userInput) {
-      userInput.value = window.FirebaseSyncService?.getSyncCode() || 'Secretary Vault';
-    }
-    applyPassphraseStorageAvailability(['sync-setup-remember-pass']);
-    if (typeof updateCustomFirebaseStatusUI === 'function') updateCustomFirebaseStatusUI();
-  }
-  if (id === 'modal-cloud-sync-unlock') {
-    const userInput = document.getElementById('sync-unlock-username');
-    if (userInput) {
-      userInput.value = window.FirebaseSyncService?.getSyncCode() || 'Secretary Vault';
-    }
-    const remCb = document.getElementById('sync-unlock-remember-pass');
-    if (remCb) {
-      remCb.checked = typeof settings === 'object' && settings?.rememberPassphrase !== false;
-    }
-    applyPassphraseStorageAvailability(['sync-unlock-remember-pass', 'btn-sync-unlock-save']);
-    const passInput = document.getElementById('sync-unlock-passphrase');
-    if (passInput) {
-      setTimeout(() => passInput.focus(), 60);
-    }
-  }
-  if (id === 'modal-cloud-sync-password-rotate') {
-    const userInput = document.getElementById('sync-rotate-username');
-    if (userInput) {
-      userInput.value = window.FirebaseSyncService?.getSyncCode() || 'Secretary Vault';
-    }
-    const curPass = document.getElementById('sync-rotate-current-pass');
-    if (curPass) {
-      setTimeout(() => curPass.focus(), 60);
-    }
-  }
+  if (typeof prepareCloudDialog === 'function') prepareCloudDialog(id);
   if (typeof rememberDialogFormState === 'function') rememberDialogFormState(modal);
 }
 window.openModal = openModal;
@@ -77,6 +22,7 @@ function closeModal(id) {
     resolveCloudExitDialog('cancel');
   }
   if (modal.classList.contains('closing')) return;
+  if (typeof onCloudDialogClosed === 'function') onCloudDialogClosed(id);
   if (modal._closeTimer) clearTimeout(modal._closeTimer);
   modal.classList.add('closing');
   modal._closeTimer = setTimeout(() => {
@@ -98,6 +44,7 @@ function _closeModalOverlayElement(overlay) {
   }
   if (typeof removePlannerCreatePreview === 'function') removePlannerCreatePreview();
   if (overlay.classList.contains('closing')) return;
+  if (typeof onCloudDialogClosed === 'function') onCloudDialogClosed(overlay.id);
   if (overlay._closeTimer) clearTimeout(overlay._closeTimer);
   overlay.classList.add('closing');
   overlay._closeTimer = setTimeout(() => {

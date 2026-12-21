@@ -1,15 +1,19 @@
 import React from 'react';
 import { useI18n } from '../../../bridge/useI18n';
-import { initHiddenDisplay } from '../../ui/imperativeRefs';
 import { RefreshIcon } from '../../ui/Icons';
-import { PasswordField } from '../../ui/ModalPrimitives';
 import { DialogButton } from '../../ui/ConfirmModal';
 import { FormModal } from '../../ui/FormModal';
+import { useCloudSyncDialog } from '../../../store/cloudSyncDialogsStore';
 import { closeAppModal } from '../../../store/modalStore';
+import { SecretField, useSecretField, VaultUsernameField } from './SecretField';
 
 /** Cloud Sync Password Rotation Modal * */
 export function CloudPasswordRotateModal(): React.ReactElement {
   const { t } = useI18n();
+  const dialog = useCloudSyncDialog('rotate');
+  const current = useSecretField(dialog.closeCount);
+  const next = useSecretField(dialog.closeCount);
+  const confirmed = useSecretField(dialog.closeCount);
 
   return (
     <FormModal
@@ -30,7 +34,13 @@ export function CloudPasswordRotateModal(): React.ReactElement {
       descriptionI18n="sync.rotatePasswordDesc"
       descriptionStyle={{ margin: '0.2rem 0 1rem 0', fontSize: '0.88rem', lineHeight: 1.5 }}
       formId="form-cloud-sync-rotate"
-      onSubmit={() => window.submitCloudSyncPasswordRotate?.()}
+      onSubmit={() =>
+        window.submitCloudSyncPasswordRotate?.({
+          currentPassphrase: current.value,
+          newPassphrase: next.value,
+          confirmedPassphrase: confirmed.value,
+        })
+      }
       actions={
         <>
           <DialogButton
@@ -40,43 +50,27 @@ export function CloudPasswordRotateModal(): React.ReactElement {
             tooltip="Close dialog without changing passphrase"
             onClick={() => closeAppModal('modal-cloud-sync-password-rotate')}
           />
-          <DialogButton
-            variant="primary"
+          <button
             type="submit"
             id="btn-sync-rotate-submit"
-            labelKey="sync.changePasswordBtn"
-            label="Change Passphrase"
-            tooltipKey="sync.changePasswordBtnTooltip"
-            tooltip="Change the passphrase of your vault"
-          />
+            className="btn btn-primary"
+            disabled={dialog.isBusy}
+            title={t('sync.changePasswordBtnTooltip', 'Change the passphrase of your vault')}
+            data-i18n="sync.changePasswordBtn"
+            data-i18n-title="sync.changePasswordBtnTooltip"
+          >
+            {t('sync.changePasswordBtn', 'Change Passphrase')}
+          </button>
         </>
       }
     >
-      {/* Hidden username input for browser password managers and autofill support */}
-      <input
-        id="sync-rotate-username"
-        name="username"
-        type="text"
-        autoComplete="username"
-        defaultValue="Secretary Vault"
-        style={{
-          position: 'absolute',
-          width: '1px',
-          height: '1px',
-          padding: 0,
-          margin: '-1px',
-          overflow: 'hidden',
-          clip: 'rect(0,0,0,0)',
-          border: 0,
-        }}
-        tabIndex={-1}
-        aria-hidden="true"
-      />
+      <VaultUsernameField id="sync-rotate-username" username={dialog.username} />
       <div className="form-field" style={{ marginBottom: '10px' }}>
         <label htmlFor="sync-rotate-current-pass" data-i18n="sync.currentPasswordLabel">
           {t('sync.currentPasswordLabel', 'Current Passphrase')}
         </label>
-        <PasswordField
+        <SecretField
+          field={current}
           id="sync-rotate-current-pass"
           name="current-password"
           autoComplete="current-password"
@@ -90,7 +84,8 @@ export function CloudPasswordRotateModal(): React.ReactElement {
         <label htmlFor="sync-rotate-new-pass" data-i18n="sync.newPasswordLabel">
           {t('sync.newPasswordLabel', 'New Passphrase')}
         </label>
-        <PasswordField
+        <SecretField
+          field={next}
           id="sync-rotate-new-pass"
           name="new-password"
           autoComplete="new-password"
@@ -106,7 +101,8 @@ export function CloudPasswordRotateModal(): React.ReactElement {
         <label htmlFor="sync-rotate-confirm-pass" data-i18n="sync.confirmPasswordLabel">
           {t('sync.confirmPasswordLabel', 'Confirm New Passphrase')}
         </label>
-        <PasswordField
+        <SecretField
+          field={confirmed}
           id="sync-rotate-confirm-pass"
           name="confirm-password"
           autoComplete="new-password"
@@ -119,13 +115,15 @@ export function CloudPasswordRotateModal(): React.ReactElement {
         />
         <span
           id="sync-rotate-error"
-          ref={initHiddenDisplay}
           style={{
+            display: dialog.error ? 'block' : 'none',
             color: 'var(--color-high, #ef4444)',
             fontSize: '0.8rem',
             marginTop: '4px',
           }}
-        />
+        >
+          {dialog.error}
+        </span>
       </div>
     </FormModal>
   );

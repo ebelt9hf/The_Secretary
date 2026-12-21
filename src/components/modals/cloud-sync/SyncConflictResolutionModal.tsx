@@ -1,6 +1,5 @@
 import React from 'react';
 import { useI18n } from '../../../bridge/useI18n';
-import { initSelectedCard, initTextOnce } from '../../ui/imperativeRefs';
 import {
   CloudIcon,
   GitBranchIcon,
@@ -9,10 +8,21 @@ import {
 } from '../../ui/Icons';
 import { ModalHeader } from '../../ui/ModalPrimitives';
 import { Modal } from '../../ui/Modal';
+import {
+  updateCloudSyncDialog,
+  useCloudSyncDialog,
+  type SyncConflictStrategy,
+} from '../../../store/cloudSyncDialogsStore';
 
 /** Cloud Sync Conflict & Smart Reconciliation Modal * */
 export function SyncConflictResolutionModal(): React.ReactElement {
   const { t } = useI18n();
+  const { info, strategy, priority } = useCloudSyncDialog('conflict');
+  const notes = t('sync.conflictBadgeNotes', 'Notes');
+  const todos = t('sync.conflictBadgeTodos', 'Todos');
+  const events = t('sync.conflictBadgeEvents', 'Events');
+  const cardClass = (value: SyncConflictStrategy) =>
+    strategy === value ? 'sync-conflict-option-card selected' : 'sync-conflict-option-card';
 
   return (
     <Modal
@@ -66,22 +76,25 @@ export function SyncConflictResolutionModal(): React.ReactElement {
             </span>
             <span
               id="sync-conflict-local-notes-badge"
-              ref={initTextOnce('0 Notes')}
               className="sync-conflict-stat-badge"
-            />
+            >
+              {info?.local.noteCount ?? 0} {notes}
+            </span>
           </div>
           <div className="sync-conflict-stat-badges">
             <span
               id="sync-conflict-local-todos-badge"
-              ref={initTextOnce('0 Todos')}
               style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}
-            />
+            >
+              {info?.local.todoCount ?? 0} {todos}
+            </span>
             <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>•</span>
             <span
               id="sync-conflict-local-planner-badge"
-              ref={initTextOnce('0 Events')}
               style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}
-            />
+            >
+              {info?.local.plannerCount ?? 0} {events}
+            </span>
           </div>
         </div>
 
@@ -95,29 +108,36 @@ export function SyncConflictResolutionModal(): React.ReactElement {
             </span>
             <span
               id="sync-conflict-remote-notes-badge"
-              ref={initTextOnce('0 Notes')}
               className="sync-conflict-stat-badge"
-            />
+            >
+              {info?.remote.noteCount ?? 0} {notes}
+            </span>
           </div>
           <div className="sync-conflict-stat-badges">
             <span
               id="sync-conflict-remote-todos-badge"
-              ref={initTextOnce('0 Todos')}
               style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}
-            />
+            >
+              {info?.remote.todoCount ?? 0} {todos}
+            </span>
             <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>•</span>
             <span
               id="sync-conflict-remote-planner-badge"
-              ref={initTextOnce('0 Events')}
               style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}
-            />
+            >
+              {info?.remote.plannerCount ?? 0} {events}
+            </span>
           </div>
         </div>
       </div>
 
       <div className="sync-conflict-summary-banner" id="sync-conflict-summary-banner">
         <InfoCircleIcon size={14} />
-        <span id="sync-conflict-summary-text" ref={initTextOnce('Analyzing differences...')} />
+        <span id="sync-conflict-summary-text">
+          {info
+            ? `${info.sharedNotesCount || 0} ${t('sync.conflictSummaryShared', 'Shared Notes')} (${info.differingNotesCount || 0} ${t('sync.conflictSummaryDiffering', 'modified in both')}) • ${info.onlyLocalNotesCount || 0} ${t('sync.conflictSummaryOnlyLocal', 'Local only')} • ${info.onlyRemoteNotesCount || 0} ${t('sync.conflictSummaryOnlyRemote', 'Cloud only')}`
+            : 'Analyzing differences...'}
+        </span>
       </div>
 
       {/* Strategy Selection Cards */}
@@ -127,8 +147,7 @@ export function SyncConflictResolutionModal(): React.ReactElement {
         aria-label="Conflict Resolution Strategies"
       >
         <label
-          className="sync-conflict-option-card"
-          ref={initSelectedCard}
+          className={cardClass('merge')}
           id="card-strategy-merge"
           onClick={() => window.selectConflictStrategyUI?.('merge')}
           title={t('sync.strategyMergeTooltip', 'Select Smart Merge strategy')}
@@ -138,8 +157,9 @@ export function SyncConflictResolutionModal(): React.ReactElement {
             name="sync-conflict-strategy"
             type="radio"
             value="merge"
+            checked={strategy === 'merge'}
+            onChange={() => window.selectConflictStrategyUI?.('merge')}
             className="sync-conflict-radio"
-            defaultChecked
             title={t('sync.strategyMergeTooltip', 'Select Smart Merge strategy')}
             data-i18n-title="sync.strategyMergeTooltip"
           />
@@ -172,7 +192,8 @@ export function SyncConflictResolutionModal(): React.ReactElement {
                   name="sync-conflict-priority"
                   type="radio"
                   value="local"
-                  defaultChecked
+                  checked={priority === 'local'}
+                  onChange={() => updateCloudSyncDialog('conflict', { priority: 'local' })}
                   title={t(
                     'sync.priorityLocalTooltip',
                     'If the same note was edited in both places, use local version',
@@ -195,6 +216,8 @@ export function SyncConflictResolutionModal(): React.ReactElement {
                   name="sync-conflict-priority"
                   type="radio"
                   value="remote"
+                  checked={priority === 'remote'}
+                  onChange={() => updateCloudSyncDialog('conflict', { priority: 'remote' })}
                   title={t(
                     'sync.priorityRemoteTooltip',
                     'If the same note was edited in both places, use cloud version',
@@ -209,7 +232,7 @@ export function SyncConflictResolutionModal(): React.ReactElement {
         </label>
 
         <label
-          className="sync-conflict-option-card"
+          className={cardClass('overwrite_cloud')}
           id="card-strategy-overwrite-cloud"
           onClick={() => window.selectConflictStrategyUI?.('overwrite_cloud')}
           title={t('sync.strategyOverwriteCloudTooltip', 'Select Overwrite Cloud strategy')}
@@ -219,6 +242,8 @@ export function SyncConflictResolutionModal(): React.ReactElement {
             name="sync-conflict-strategy"
             type="radio"
             value="overwrite_cloud"
+            checked={strategy === 'overwrite_cloud'}
+            onChange={() => window.selectConflictStrategyUI?.('overwrite_cloud')}
             className="sync-conflict-radio"
             title={t('sync.strategyOverwriteCloudTooltip', 'Select Overwrite Cloud strategy')}
             data-i18n-title="sync.strategyOverwriteCloudTooltip"
@@ -245,7 +270,7 @@ export function SyncConflictResolutionModal(): React.ReactElement {
         </label>
 
         <label
-          className="sync-conflict-option-card"
+          className={cardClass('overwrite_local')}
           id="card-strategy-overwrite-local"
           onClick={() => window.selectConflictStrategyUI?.('overwrite_local')}
           title={t('sync.strategyOverwriteLocalTooltip', 'Select Overwrite Local strategy')}
@@ -255,6 +280,8 @@ export function SyncConflictResolutionModal(): React.ReactElement {
             name="sync-conflict-strategy"
             type="radio"
             value="overwrite_local"
+            checked={strategy === 'overwrite_local'}
+            onChange={() => window.selectConflictStrategyUI?.('overwrite_local')}
             className="sync-conflict-radio"
             title={t('sync.strategyOverwriteLocalTooltip', 'Select Overwrite Local strategy')}
             data-i18n-title="sync.strategyOverwriteLocalTooltip"
@@ -304,7 +331,7 @@ export function SyncConflictResolutionModal(): React.ReactElement {
           type="button"
           className="btn btn-primary"
           id="btn-submit-sync-conflict"
-          onClick={() => window.applySyncConflictResolutionUI?.()}
+          onClick={() => window.applySyncConflictResolutionUI?.({ strategy, priority })}
           data-i18n="sync.applyResolutionBtn"
           data-i18n-title="sync.applyResolutionBtnTooltip"
           title={t(

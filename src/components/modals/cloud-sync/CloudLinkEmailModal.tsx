@@ -1,14 +1,17 @@
 import React from 'react';
 import { useI18n } from '../../../bridge/useI18n';
 import { MailIcon } from '../../ui/Icons';
-import { PasswordField } from '../../ui/ModalPrimitives';
 import { DialogButton } from '../../ui/ConfirmModal';
 import { FormModal } from '../../ui/FormModal';
+import { updateCloudSyncDialog, useCloudSyncDialog } from '../../../store/cloudSyncDialogsStore';
 import { closeAppModal } from '../../../store/modalStore';
+import { SecretField, useSecretField } from './SecretField';
 
 /** Link Email & Password Modal * */
 export function CloudLinkEmailModal(): React.ReactElement {
   const { t } = useI18n();
+  const { email, closeCount } = useCloudSyncDialog('linkEmail');
+  const password = useSecretField(closeCount);
 
   return (
     <FormModal
@@ -28,7 +31,7 @@ export function CloudLinkEmailModal(): React.ReactElement {
       )}
       descriptionI18n="sync.linkEmailModalDesc"
       formId="form-cloud-link-email"
-      onSubmit={() => window.submitLinkEmailUI?.()}
+      onSubmit={() => window.submitLinkEmailUI?.({ email, password: password.value })}
       actions={
         <>
           <DialogButton
@@ -62,6 +65,8 @@ export function CloudLinkEmailModal(): React.ReactElement {
           id="link-email-input"
           name="link-email"
           type="email"
+          value={email}
+          onChange={(e) => updateCloudSyncDialog('linkEmail', { email: e.target.value })}
           autoComplete="username"
           placeholder={t('sync.emailPlaceholder', 'you@example.com')}
           className="prefs-input"
@@ -79,7 +84,8 @@ export function CloudLinkEmailModal(): React.ReactElement {
         >
           {t('sync.accountPasswordLabel', 'Account Password')}
         </label>
-        <PasswordField
+        <SecretField
+          field={password}
           id="link-password-input"
           name="link-password"
           autoComplete="new-password"

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { closeAppModal } from '../../store/modalStore';
-import { initDisabled } from '../ui/imperativeRefs';
+import { updateCloudSyncDialog, useCloudSyncDialog } from '../../store/cloudSyncDialogsStore';
 import {
   CloudIcon,
   InfoCircleIcon,
@@ -22,6 +22,8 @@ import { ConfirmModal, DialogButton } from '../ui/ConfirmModal';
  */
 export function AccountModals(): React.ReactElement {
   const { t } = useI18n();
+  const logOff = useCloudSyncDialog('logOff');
+  const deleteUser = useCloudSyncDialog('deleteUser');
 
   const handleCloseExit = () => {
     if (typeof window.resolveCloudExitDialog === 'function') {
@@ -213,6 +215,7 @@ export function AccountModals(): React.ReactElement {
               tooltipKey="confirm.logOffKeepCacheTooltip"
               tooltip="Sign out from cloud session while keeping local offline cache on this device"
               onClick={() => window.confirmStandardSignOutUI?.()}
+              style={logOff.isKeepCacheVisible ? undefined : { display: 'none' }}
             />
             <DialogButton
               variant="danger"
@@ -227,7 +230,11 @@ export function AccountModals(): React.ReactElement {
         }
       >
         <div className="sc-modal-stack">
-          <div id="logoff-keep-cache-card" className="sc-modal-card">
+          <div
+            id="logoff-keep-cache-card"
+            className="sc-modal-card"
+            style={logOff.isKeepCacheVisible ? undefined : { display: 'none' }}
+          >
             <div
               className="sc-modal-card-title"
               style={{ fontSize: '0.86rem' }}
@@ -267,7 +274,7 @@ export function AccountModals(): React.ReactElement {
             <div
               id="logoff-folder-note"
               className="sc-modal-card-desc"
-              style={{ fontSize: '0.79rem' }}
+              style={{ fontSize: '0.79rem', display: logOff.isFolderNoteVisible ? undefined : 'none' }}
               data-i18n="confirm.folderFilesStay"
             >
               {t('confirm.folderFilesStay', 'The files in your folder are not deleted.')}
@@ -303,16 +310,23 @@ export function AccountModals(): React.ReactElement {
         actions={
           <>
             {cancelButton(closeDeleteUser)}
-            <DialogButton
-              variant="danger"
+            <button
+              type="button"
               id="btn-confirm-delete-user"
-              buttonRef={initDisabled}
-              labelKey="confirm.deleteUserConfirmBtn"
-              label="Permanently Delete User & All Data"
-              tooltipKey="confirm.deleteUserConfirmTooltip"
-              tooltip="Confirm permanent deletion of account and all data"
-              onClick={() => window.confirmDeleteUserAndDataUI?.()}
-            />
+              className="btn btn-danger"
+              disabled={deleteUser.isDeleting || deleteUser.confirmation.trim() !== 'DELETE'}
+              onClick={() =>
+                window.confirmDeleteUserAndDataUI?.({ confirmation: deleteUser.confirmation })
+              }
+              title={t(
+                'confirm.deleteUserConfirmTooltip',
+                'Confirm permanent deletion of account and all data',
+              )}
+              data-i18n="confirm.deleteUserConfirmBtn"
+              data-i18n-title="confirm.deleteUserConfirmTooltip"
+            >
+              {t('confirm.deleteUserConfirmBtn', 'Permanently Delete User & All Data')}
+            </button>
           </>
         }
       >
@@ -346,7 +360,12 @@ export function AccountModals(): React.ReactElement {
           </div>
           <div
             id="delete-user-folder-note"
-            style={{ display: 'none', alignItems: 'flex-start', gap: '6px', color: 'var(--text)' }}
+            style={{
+              display: deleteUser.isFolderNoteVisible ? 'flex' : 'none',
+              alignItems: 'flex-start',
+              gap: '6px',
+              color: 'var(--text)',
+            }}
           >
             <span style={{ fontWeight: 700 }}>•</span>
             <span data-i18n="confirm.folderFilesStay">
@@ -376,7 +395,8 @@ export function AccountModals(): React.ReactElement {
               'Type DELETE to enable permanent deletion',
             )}
             data-i18n-title="confirm.deleteUserTypePrompt"
-            onInput={(e) => window.onDeleteUserConfirmInputChange?.(e.currentTarget.value)}
+            value={deleteUser.confirmation}
+            onChange={(e) => updateCloudSyncDialog('deleteUser', { confirmation: e.target.value })}
           />
         </div>
       </ConfirmModal>

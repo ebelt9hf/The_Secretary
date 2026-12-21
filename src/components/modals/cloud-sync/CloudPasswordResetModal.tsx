@@ -1,14 +1,15 @@
 import React from 'react';
 import { useI18n } from '../../../bridge/useI18n';
-import { initHiddenDisplay } from '../../ui/imperativeRefs';
 import { LockIcon } from '../../ui/Icons';
 import { DialogButton } from '../../ui/ConfirmModal';
 import { FormModal } from '../../ui/FormModal';
+import { updateCloudSyncDialog, useCloudSyncDialog } from '../../../store/cloudSyncDialogsStore';
 import { closeAppModal } from '../../../store/modalStore';
 
 /** Cloud Password Reset Modal * */
 export function CloudPasswordResetModal(): React.ReactElement {
   const { t } = useI18n();
+  const { email, message } = useCloudSyncDialog('passwordReset');
 
   return (
     <FormModal
@@ -27,7 +28,7 @@ export function CloudPasswordResetModal(): React.ReactElement {
       )}
       descriptionI18n="sync.resetPasswordModalDesc"
       formId="form-cloud-password-reset"
-      onSubmit={() => window.submitPasswordResetUI?.()}
+      onSubmit={() => window.submitPasswordResetUI?.({ email })}
       actions={
         <>
           <DialogButton
@@ -57,6 +58,8 @@ export function CloudPasswordResetModal(): React.ReactElement {
           id="sync-reset-password-email"
           name="reset-email"
           type="email"
+          value={email}
+          onChange={(e) => updateCloudSyncDialog('passwordReset', { email: e.target.value })}
           autoComplete="email"
           placeholder={t('sync.emailPlaceholder', 'you@example.com')}
           className="prefs-input"
@@ -69,14 +72,18 @@ export function CloudPasswordResetModal(): React.ReactElement {
       </div>
       <div
         id="sync-reset-password-msg"
-        ref={initHiddenDisplay}
         style={{
+          display: message ? 'block' : 'none',
+          background: message?.isError ? 'rgba(239,68,68,0.12)' : 'rgba(16,185,129,0.12)',
+          color: message?.isError ? '#ef4444' : '#10b981',
           fontSize: '0.8rem',
           padding: '8px 10px',
           borderRadius: '6px',
           marginBottom: '12px',
         }}
-      />
+      >
+        {message?.text}
+      </div>
     </FormModal>
   );
 }
