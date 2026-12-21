@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { useI18n } from '../bridge/useI18n';
 import type { PrefsTabId } from '../types/secretary';
-import { setActivePrefsTabStore, useActivePrefsTab } from '../store/prefsStore';
+import { patchPrefsForm, setActivePrefsTabStore, useActivePrefsTab } from '../store/prefsStore';
 import { TabBar } from './ui/TabBar';
 
 interface PrefsTabDef {
@@ -120,6 +120,7 @@ export function PrefsTabsNav({
   useEffect(() => {
     window.__secretaryPrefsBridge = {
       setActiveTab: setActivePrefsTabStore,
+      syncForm: patchPrefsForm,
     };
 
     return () => {

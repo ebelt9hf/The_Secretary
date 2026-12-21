@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { PrefsTabsNav } from '../PrefsTabsNav';
 import { useI18n } from '../../bridge/useI18n';
 import { SettingsIcon } from '../ui/Icons';
@@ -7,6 +7,10 @@ import { PrefsScheduleSection } from './PrefsScheduleSection';
 import { PrefsGeneralSection } from './PrefsGeneralSection';
 import { PrefsAISection } from './PrefsAISection';
 import { PrefsSystemSection } from './PrefsSystemSection';
+import { getPrefsSaveValues } from '../../store/prefsStore';
+
+/** js/app-shell.js shows and hides the panel, so this object must not change. */
+const PANEL_STYLE: React.CSSProperties = { display: 'none', padding: '1rem', flex: '1', overflowY: 'auto' };
 
 function readAppVersion(): string {
   if (typeof document === 'undefined') return '';
@@ -23,7 +27,7 @@ function readAppVersion(): string {
  * with legacy settings persistence and Firebase Sync UI.
  */
 export function PrefsPanel(): React.ReactElement {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const [appVersion] = useState<string>(() => readAppVersion());
 
   useEffect(() => {
@@ -33,17 +37,8 @@ export function PrefsPanel(): React.ReactElement {
     window.populatePrefs?.();
   }, []);
 
-  const initPrefsHost = useCallback((el: HTMLDivElement | null) => {
-    if (!el || el.dataset.reactPrefsHostInit) return;
-    el.dataset.reactPrefsHostInit = '1';
-    el.style.display = 'none';
-    el.style.padding = '1rem';
-    el.style.flex = '1';
-    el.style.overflowY = 'auto';
-  }, []);
-
   return (
-    <div id="prefs-panel" className="prefs-panel" ref={initPrefsHost}>
+    <div id="prefs-panel" className="prefs-panel" style={PANEL_STYLE}>
       <div data-react-prefs-panel="true">
         <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <SettingsIcon size={20} className="app-icon" />
@@ -74,7 +69,7 @@ export function PrefsPanel(): React.ReactElement {
           <button
             type="button"
             className="btn btn-save"
-            onClick={() => window.savePrefs?.()}
+            onClick={() => window.savePrefs?.({ ...getPrefsSaveValues(), language: lang })}
             title={t('prefs.saveSettings', 'Save the current preferences')}
             data-i18n-title="prefs.saveSettings"
             data-i18n="prefs.save"

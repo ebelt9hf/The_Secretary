@@ -725,19 +725,7 @@
       const config = this.getConfig();
       config.watchedFolderPath = this._customFolderPath;
       this.saveConfig(config).catch(() => {});
-      const cmdInput = (typeof document !== 'undefined') ? document.getElementById('prefs-local-sync-cmd') : null;
-      if (cmdInput) {
-        const cmd = this.getLocalSyncCommand(this._customFolderPath, this._platformOverride, true);
-        if ('value' in cmdInput && cmdInput.tagName === 'INPUT') {
-          cmdInput.value = cmd;
-        } else {
-          cmdInput.textContent = cmd;
-        }
-        if (cmdInput.dataset) cmdInput.dataset.cmd = cmd;
-      }
-      if (typeof updateExternalAgentPromptDisplay === 'function') {
-        updateExternalAgentPromptDisplay();
-      }
+      this.updateExternalStatusUI();
     },
 
     /**
@@ -1688,221 +1676,37 @@ Write-Host "✨ Sync complete!"
     },
 
     /**
-     * Updates UI badge and indicator for linked folder / loaded file.
+     * What the preferences show about the watched folder, the linked results and the sync command.
+     */
+    getExternalStatus() {
+      const info = this.getWatchedFolderInfo();
+      const folderPath = (this.getWatchedFolderPath() || '').trim();
+      const loaded = this._externalLoadedInfo;
+      let linked = null;
+      if (this._externalFolderHandle) {
+        linked = { type: 'folder', name: this._externalFolderHandle.name, count: loaded?.count || 0 };
+      } else if (loaded) {
+        linked = { type: 'file', name: loaded.name, count: loaded.count };
+      }
+      return {
+        linked,
+        folderType: info.type,
+        folderName: info.name,
+        isFolderResettable: info.type === 'custom' && info.mode === 'local',
+        folderPath,
+        isWindowsCommand: (this._platformOverride === 'win') || (this._platformOverride !== 'mac' && this.isWindows()),
+        command: this.getLocalSyncCommand(folderPath, this._platformOverride, true),
+        isRunSupported: Boolean(typeof window !== 'undefined' && window.AppBridge?.calendarSync?.isSupported?.())
+      };
+    },
+
+    /**
+     * Shows the current status in the preferences and, while it is open, in the setup wizard.
      */
     updateExternalStatusUI() {
-      if (typeof document === 'undefined') return;
-      const statusEls = [
-        document.getElementById('prefs-local-proposals-status'),
-        document.getElementById('wizard-local-proposals-status')
-      ].filter(Boolean);
-      const linkedBoxes = [
-        document.getElementById('prefs-external-agent-linked-box'),
-        document.getElementById('wizard-external-agent-linked-box')
-      ].filter(Boolean);
-      const linkedLabels = [
-        document.getElementById('prefs-external-agent-linked-label'),
-        document.getElementById('wizard-external-agent-linked-label')
-      ].filter(Boolean);
-
-      if (this._externalFolderHandle) {
-        linkedBoxes.forEach(el => el.style.display = 'flex');
-        const labelText = `📁 ${this._externalFolderHandle.name} (${this._externalLoadedInfo?.count || 0})`;
-        linkedLabels.forEach(el => el.textContent = labelText);
-        const count = this._externalLoadedInfo?.count || 0;
-        const text = (typeof t === 'function') ? t('prefs.externalActiveBadge', { count }) : `${count} active`;
-        statusEls.forEach(el => {
-          el.textContent = text;
-          el.style.background = 'var(--accent)';
-          el.style.color = '#fff';
-        });
-      } else if (this._externalLoadedInfo) {
-        linkedBoxes.forEach(el => el.style.display = 'flex');
-        const labelText = `📄 ${this._externalLoadedInfo.name} (${this._externalLoadedInfo.count})`;
-        linkedLabels.forEach(el => el.textContent = labelText);
-        const count = this._externalLoadedInfo.count;
-        const text = (typeof t === 'function') ? t('prefs.externalImportedBadge', { count }) : `${count} imported`;
-        statusEls.forEach(el => {
-          el.textContent = text;
-          el.style.background = 'var(--accent)';
-          el.style.color = '#fff';
-        });
-      } else {
-        linkedBoxes.forEach(el => el.style.display = 'none');
-        const text = (typeof t === 'function') ? t('prefs.externalZeroProposals') : '0 proposals';
-        statusEls.forEach(el => {
-          el.textContent = text;
-          el.style.background = 'var(--bg-tag)';
-          el.style.color = 'var(--text-muted)';
-        });
-      }
-
-      // Watched folder card updates in Settings > Agenda and Setup Wizard
-      const info = this.getWatchedFolderInfo();
-      const folderNameEls = [
-        document.getElementById('prefs-watched-folder-name'),
-        document.getElementById('wizard-watched-folder-name')
-      ].filter(Boolean);
-      const folderBadgeEls = [
-        document.getElementById('prefs-watched-folder-badge'),
-        document.getElementById('wizard-watched-folder-badge')
-      ].filter(Boolean);
-      const folderDescEl = document.getElementById('prefs-watched-folder-desc');
-      const resetBtns = [
-        document.getElementById('btn-reset-watched-folder'),
-        document.getElementById('wizard-btn-reset-watched-folder')
-      ].filter(Boolean);
-      const changeBtn = document.getElementById('btn-change-watched-folder');
-      const agentNoticeEls = [
-        document.getElementById('prefs-agent-watched-folder-notice'),
-        document.getElementById('wizard-agent-watched-folder-notice')
-      ].filter(Boolean);
-      const pathInputs = [
-        document.getElementById('prefs-watched-folder-path-input'),
-        document.getElementById('wizard-watched-folder-path-input')
-      ].filter(Boolean);
-      const cmdInputs = [
-        document.getElementById('prefs-local-sync-cmd'),
-        document.getElementById('wizard-local-sync-cmd')
-      ].filter(Boolean);
-
-      const isWin = (this._platformOverride === 'win') || (this._platformOverride !== 'mac' && this.isWindows());
-      const winCmdBtns = [
-        document.getElementById('btn-cmd-platform-win'),
-        document.getElementById('wizard-btn-cmd-platform-win')
-      ].filter(Boolean);
-      const macCmdBtns = [
-        document.getElementById('btn-cmd-platform-mac'),
-        document.getElementById('wizard-btn-cmd-platform-mac')
-      ].filter(Boolean);
-      winCmdBtns.forEach(btn => {
-        btn.classList.toggle('active', isWin);
-        btn.setAttribute('aria-selected', isWin ? 'true' : 'false');
-      });
-      macCmdBtns.forEach(btn => {
-        btn.classList.toggle('active', !isWin);
-        btn.setAttribute('aria-selected', !isWin ? 'true' : 'false');
-      });
-
-      const folderPath = this.getWatchedFolderPath();
-      pathInputs.forEach(input => {
-        if (document.activeElement !== input) {
-          input.value = folderPath || '';
-        }
-      });
-
-      const hasObservedPath = Boolean(folderPath && folderPath.trim());
-
-      // Update observed folder path display across Tab 2, Tab 3, and Setup Wizard
-      const pathDisplays = [
-        document.getElementById('prefs-watched-folder-path-display'),
-        document.getElementById('prefs-agent-watched-folder-path-display'),
-        document.getElementById('wizard-watched-folder-path-display')
-      ].filter(Boolean);
-      pathDisplays.forEach(el => {
-        el.textContent = hasObservedPath ? `📁 ${folderPath}` : '';
-        el.title = folderPath || '';
-      });
-
-      // Toggle observed folder path containers vs empty notices in both tabs
-      const pathContainers = [
-        document.getElementById('prefs-watched-folder-path-container'),
-        document.getElementById('prefs-agent-watched-folder-path-container')
-      ].filter(Boolean);
-      const emptyNotices = [
-        document.getElementById('prefs-watched-folder-empty-notice'),
-        document.getElementById('prefs-agent-watched-folder-empty-notice')
-      ].filter(Boolean);
-      pathContainers.forEach(el => { el.style.display = hasObservedPath ? 'flex' : 'none'; });
-      emptyNotices.forEach(el => { el.style.display = hasObservedPath ? 'none' : 'block'; });
-
-      // Tab 2: Hide script path / command when no path is observed; show notice
-      const scriptContentBox = document.getElementById('prefs-sync-script-content-box');
-      const scriptEmptyNotice = document.getElementById('prefs-sync-script-empty-notice');
-      if (scriptContentBox) scriptContentBox.style.display = hasObservedPath ? 'block' : 'none';
-      if (scriptEmptyNotice) scriptEmptyNotice.style.display = hasObservedPath ? 'none' : 'block';
-
-      // Tab 3: Hide agent disk path / instructions when no path is observed; show notice
-      const agentContentBox = document.getElementById('prefs-agent-instructions-content-box');
-      const agentEmptyNotice = document.getElementById('prefs-agent-instructions-empty-notice');
-      if (agentContentBox) agentContentBox.style.display = hasObservedPath ? 'block' : 'none';
-      if (agentEmptyNotice) agentEmptyNotice.style.display = hasObservedPath ? 'none' : 'block';
-
-      const cmd = this.getLocalSyncCommand(folderPath, this._platformOverride, true);
-      cmdInputs.forEach(el => {
-        if ('value' in el && el.tagName === 'INPUT') {
-          el.value = cmd;
-        } else {
-          el.textContent = cmd;
-        }
-        if (el.dataset) el.dataset.cmd = cmd;
-        el.title = cmd || (typeof t === 'function' ? t('prefs.localSyncCmdTooltip') : 'Command to run local calendar sync in Terminal');
-      });
-
-      if (folderNameEls.length) {
-        if (info.type === 'notes') {
-          folderNameEls.forEach(el => { el.textContent = `📁 ${info.name}`; });
-          folderBadgeEls.forEach(el => {
-            el.textContent = (typeof t === 'function') ? t('prefs.watchedFolderNotesDefault') : 'Notes Folder (Default)';
-            el.style.background = 'var(--bg-tag)';
-            el.style.color = 'var(--accent)';
-          });
-          if (folderDescEl) {
-            folderDescEl.textContent = (typeof t === 'function') ? t('prefs.watchedFolderNotesDesc') : 'In local mode, your notes folder is the default watched folder. Sync scripts and planner-proposals.json reside directly here.';
-          }
-          resetBtns.forEach(btn => { btn.style.display = 'none'; });
-          if (changeBtn) {
-            const btnSpan = changeBtn.querySelector('span');
-            if (btnSpan) btnSpan.textContent = (typeof t === 'function') ? t('prefs.changeWatchedFolderBtn') : 'Change Watched Folder';
-          }
-        } else if (info.type === 'custom') {
-          folderNameEls.forEach(el => { el.textContent = `📁 ${info.name}`; });
-          folderBadgeEls.forEach(el => {
-            el.textContent = (typeof t === 'function') ? t('prefs.watchedFolderCustomLabel') : 'Custom Watched Folder';
-            el.style.background = 'var(--accent)';
-            el.style.color = '#fff';
-          });
-          if (folderDescEl) {
-            folderDescEl.textContent = (typeof t === 'function') ? t('prefs.watchedFolderCustomDesc') : 'This custom folder is monitored for planner-proposals.json events generated by scripts or agents.';
-          }
-          resetBtns.forEach(btn => { btn.style.display = (info.mode === 'local') ? 'inline-flex' : 'none'; });
-          if (changeBtn) {
-            const btnSpan = changeBtn.querySelector('span');
-            if (btnSpan) btnSpan.textContent = (typeof t === 'function') ? t('prefs.changeWatchedFolderBtn') : 'Change Watched Folder';
-          }
-        } else {
-          // Firebase mode with no folder selected
-          folderNameEls.forEach(el => { el.textContent = (typeof t === 'function') ? t('prefs.watchedFolderNoneLabel') : 'No local folder connected'; });
-          folderBadgeEls.forEach(el => {
-            el.textContent = (typeof t === 'function') ? t('prefs.watchedFolderNoneBadge') : 'Selection required';
-            el.style.background = 'rgba(239,68,68,0.15)';
-            el.style.color = 'var(--danger)';
-          });
-          if (folderDescEl) {
-            folderDescEl.textContent = (typeof t === 'function') ? t('prefs.watchedFolderNoneDesc') : 'In Firebase mode, select a local folder to watch for calendar proposals and store sync scripts.';
-          }
-          resetBtns.forEach(btn => { btn.style.display = 'none'; });
-          if (changeBtn) {
-            const btnSpan = changeBtn.querySelector('span');
-            if (btnSpan) btnSpan.textContent = (typeof t === 'function') ? t('prefs.selectWatchedFolderBtn') : 'Select Watched Folder';
-          }
-        }
-      }
-
-      if (agentNoticeEls.length) {
-        const folderDisplayName = info.name || (typeof t === 'function' ? t('prefs.watchedFolderNoneLabel') : 'Secretary Workspace');
-        const noticeText = (typeof t === 'function')
-          ? t('prefs.agentWatchedFolderNotice', { folder: folderDisplayName })
-          : `Guidelines configured to write directly into watched folder: ${folderDisplayName}`;
-        agentNoticeEls.forEach(el => { el.textContent = noticeText; });
-      }
-
-      const runBtn = document.getElementById('btn-run-local-sync');
-      if (runBtn) {
-        const isSupported = typeof window !== 'undefined' && window.AppBridge?.calendarSync?.isSupported?.();
-        runBtn.style.display = isSupported ? 'inline-flex' : 'none';
-      }
-
+      if (typeof window === 'undefined') return;
+      window.__secretaryPrefsScheduleBridge?.setExternalStatus?.(this.getExternalStatus());
+      if (window.SetupWizardController?.isOpen) window.SetupWizardController.render?.();
       if (typeof updateExternalAgentPromptDisplay === 'function') {
         updateExternalAgentPromptDisplay();
       }

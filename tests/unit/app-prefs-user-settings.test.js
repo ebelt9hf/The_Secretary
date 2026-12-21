@@ -1,8 +1,11 @@
-import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
+import { describe, it, expect, beforeEach, beforeAll, afterEach } from 'vitest';
 import React from 'react';
-import { render, cleanup } from '@testing-library/react';
+import { act, render, cleanup } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import '../helpers/load-app-state.js';
 import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
+import { resetAppChromeStore, setCloudSyncUiStore } from '../../src/store/appChromeStore';
+import { resetPrefsStore } from '../../src/store/prefsStore';
 
 describe('Preferences User Settings Tab & User Info Promotion', () => {
   beforeAll(() => {
@@ -18,21 +21,19 @@ describe('Preferences User Settings Tab & User Info Promotion', () => {
   });
 
   beforeEach(() => {
-    document.body.innerHTML = `
-      <div id="prefs-panel">
-        <button id="prefs-tab-general-btn" class="active">User Settings</button>
-        <button id="prefs-tab-sync-btn">Cloud Sync</button>
-        <div id="prefs-sec-user-info" style="display:none;"></div>
-        <div id="prefs-sec-profile" style="display:none;"></div>
-        <div id="prefs-sec-language" style="display:none;"></div>
-        <div id="prefs-sec-sync" style="display:none;"></div>
-        <div id="prefs-sec-storage" style="display:none;"></div>
-        <div id="prefs-sec-display" style="display:none;"></div>
-      </div>
-    `;
+    resetPrefsStore();
+    resetAppChromeStore();
+    document.body.innerHTML = '<div id="prefs-panel"></div>';
+    render(React.createElement(PrefsPanel));
     globalThis.activePrefsTab = 'general';
     globalThis.settings = { storageEngine: 'filesystem' };
-    window.FirebaseSyncService = { state: { engine: 'filesystem' } };
+  });
+
+  afterEach(() => {
+    cleanup();
+    resetPrefsStore();
+    resetAppChromeStore();
+    document.body.innerHTML = '';
   });
 
   it('translates prefs.tabGeneral to "User Settings" across all 15 supported languages', () => {
@@ -50,7 +51,7 @@ describe('Preferences User Settings Tab & User Info Promotion', () => {
   });
 
   it('switchPrefsTab("general") shows user info, profile, and language sections in general tab', () => {
-    switchPrefsTab('general');
+    act(() => switchPrefsTab('general'));
 
     const userInfo = document.getElementById('prefs-sec-user-info');
     const profile = document.getElementById('prefs-sec-profile');
@@ -65,7 +66,7 @@ describe('Preferences User Settings Tab & User Info Promotion', () => {
 
   it('switchPrefsTab switches cleanly between general (user settings) and sync tabs', () => {
     // In local mode, sync tab only shows sync section, not cloud user info
-    switchPrefsTab('sync');
+    act(() => switchPrefsTab('sync'));
     const userInfo = document.getElementById('prefs-sec-user-info');
     const sync = document.getElementById('prefs-sec-sync');
     const profile = document.getElementById('prefs-sec-profile');
@@ -75,32 +76,23 @@ describe('Preferences User Settings Tab & User Info Promotion', () => {
     expect(profile.style.display).toBe('none');
 
     // In firebase mode, sync tab also shows user info
-    window.FirebaseSyncService = { state: { engine: 'firebase' } };
-    switchPrefsTab('sync');
+    act(() => setCloudSyncUiStore({ engine: 'firebase' }));
     expect(userInfo.style.display).toBe('block');
 
     // Switching back to general always shows user info
-    switchPrefsTab('general');
+    act(() => switchPrefsTab('general'));
     expect(sync.style.display).toBe('none');
     expect(userInfo.style.display).toBe('block');
     expect(profile.style.display).toBe('block');
   });
 
   it('positions prefs-sec-user-info before prefs-sec-profile in rendered PrefsPanel DOM structure', () => {
-    document.body.innerHTML = '<div id="prefs-panel"></div>';
-    const mount = render(React.createElement(PrefsPanel));
-    try {
-      const userInfo = document.getElementById('prefs-sec-user-info');
-      const profile = document.getElementById('prefs-sec-profile');
+    const userInfo = document.getElementById('prefs-sec-user-info');
+    const profile = document.getElementById('prefs-sec-profile');
 
-      expect(userInfo).not.toBeNull();
-      expect(profile).not.toBeNull();
-      const rel = userInfo.compareDocumentPosition(profile);
-      expect((rel & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).toBe(true);
-    } finally {
-      mount.unmount();
-      cleanup();
-      document.body.innerHTML = '';
-    }
+    expect(userInfo).not.toBeNull();
+    expect(profile).not.toBeNull();
+    const rel = userInfo.compareDocumentPosition(profile);
+    expect((rel & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).toBe(true);
   });
 });

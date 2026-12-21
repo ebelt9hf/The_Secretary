@@ -1,58 +1,22 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import React from 'react';
+import { act, cleanup, render } from '@testing-library/react';
+import '../helpers/load-app-state.js';
+import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
+import { resetPrefsStore } from '../../src/store/prefsStore';
 
 describe('Calendar Observed Folder Path & Script Command Engine', () => {
   let CalendarSyncService;
   let copyWatchedFolderPath;
-  let copyLocalCalendarSyncCmd;
   let updateExternalAgentPromptDisplay;
 
   beforeEach(() => {
     vi.restoreAllMocks();
 
-    // DOM Setup mimicking app.html Settings tabs
-    document.body.innerHTML = `
-      <!-- Tab 2: Watched Folder & Script -->
-      <div id="prefs-cal-pane-folder">
-        <span id="prefs-watched-folder-badge" class="badge"></span>
-        <div id="prefs-watched-folder-name"></div>
-        <p id="prefs-watched-folder-desc"></p>
-        <div id="prefs-watched-folder-path-container" style="display:none;">
-          <div id="prefs-watched-folder-path-display"></div>
-          <button type="button" id="btn-copy-watched-folder-path"></button>
-        </div>
-        <div id="prefs-watched-folder-empty-notice" style="display:none;"></div>
-        <button id="btn-change-watched-folder"><span>Change</span></button>
-        <button id="btn-reset-watched-folder" style="display:none;"><span>Reset</span></button>
-
-        <div id="prefs-sync-script-empty-notice" style="display:none;"></div>
-        <div id="prefs-sync-script-content-box" style="display:none;">
-          <button id="btn-cmd-platform-win"></button>
-          <button id="btn-cmd-platform-mac"></button>
-          <div id="prefs-local-sync-cmd"></div>
-          <button id="btn-copy-local-sync-cmd"></button>
-        </div>
-      </div>
-
-      <!-- Tab 3: External AI Agent -->
-      <div id="prefs-cal-pane-agent">
-        <span id="prefs-agent-watched-folder-badge" class="badge"></span>
-        <div id="prefs-agent-watched-folder-path-container" style="display:none;">
-          <div id="prefs-agent-watched-folder-path-display"></div>
-          <button type="button" id="btn-copy-agent-watched-folder-path"></button>
-        </div>
-        <div id="prefs-agent-watched-folder-empty-notice" style="display:none;"></div>
-        <button id="btn-change-agent-watched-folder"><span>Change</span></button>
-
-        <div id="prefs-agent-instructions-empty-notice" style="display:none;"></div>
-        <div id="prefs-agent-instructions-content-box" style="display:none;">
-          <div id="prefs-agent-watched-folder-notice"></div>
-          <textarea id="prefs-external-agent-prompt"></textarea>
-          <button id="btn-copy-agent-prompt"></button>
-        </div>
-      </div>
-    `;
+    resetPrefsStore();
+    document.body.innerHTML = '<div id="prefs-panel"></div>';
 
     window.settings = {
       calendarSync: {
@@ -106,35 +70,23 @@ describe('Calendar Observed Folder Path & Script Command Engine', () => {
     };
     window.copyWatchedFolderPath = copyWatchedFolderPath;
 
-    copyLocalCalendarSyncCmd = async () => {
-      const cmdEl = document.getElementById('prefs-local-sync-cmd');
-      if (!cmdEl) return;
-      const cmd = (cmdEl.value || cmdEl.textContent || cmdEl.dataset?.cmd || '').trim();
-      if (!cmd) {
-        window.toast(window.t('prefs.noObservedFolderToast'), true);
-        return;
-      }
-      try {
-        await navigator.clipboard.writeText(cmd);
-        window.toast(window.t('prefs.localScriptCopied'));
-      } catch (err) {
-        window.toast(`Copy failed: ${err.message}`, true);
-      }
-    };
-    window.copyLocalCalendarSyncCmd = copyLocalCalendarSyncCmd;
-
     updateExternalAgentPromptDisplay = () => {
-      const textarea = document.getElementById('prefs-external-agent-prompt');
-      if (!textarea) return;
       const wsPath = CalendarSyncService.getWatchedFolderPath();
       const watchedInfo = CalendarSyncService.getWatchedFolderInfo();
-      textarea.value = window.AppPrompts.buildExternalAgentEmailProposalPrompt({
+      window.__secretaryPrefsScheduleBridge.setAgentPrompt(window.AppPrompts.buildExternalAgentEmailProposalPrompt({
         workspacePath: wsPath,
         watchedFolderName: wsPath || watchedInfo?.name || '',
         isDefaultLocal: Boolean(watchedInfo?.isDefault)
-      });
+      }));
     };
     window.updateExternalAgentPromptDisplay = updateExternalAgentPromptDisplay;
+
+    // The copy button passes the command it shows to the function in js/app-prefs.js
+    const prefsCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-prefs.js'), 'utf8');
+    const copyFn = prefsCode.match(/async function copyLocalCalendarSyncCmd[\s\S]*?\n}\n/)[0];
+    window.copyLocalCalendarSyncCmd = new Function('t', 'toast', `${copyFn}; return copyLocalCalendarSyncCmd;`)(window.t, (...args) => window.toast(...args));
+
+    render(React.createElement(PrefsPanel));
 
     // Mock clipboard API
     if (!navigator.clipboard) {
@@ -145,12 +97,13 @@ describe('Calendar Observed Folder Path & Script Command Engine', () => {
   });
 
   afterEach(() => {
+    cleanup();
     vi.restoreAllMocks();
   });
 
   describe('1. Copying Observed Folder Path Button', () => {
     it('successfully copies the active observed folder path to clipboard and displays localized toast', async () => {
-      CalendarSyncService.setDetectedWorkspacePath('/Users/etienne/Notes');
+      act(() => { CalendarSyncService.setDetectedWorkspacePath('/Users/etienne/Notes'); });
       expect(CalendarSyncService.getWatchedFolderPath()).toBe('/Users/etienne/Notes');
 
       await copyWatchedFolderPath();
@@ -181,7 +134,7 @@ describe('Calendar Observed Folder Path & Script Command Engine', () => {
       CalendarSyncService._detectedWorkspacePath = null;
       window.settings.folder = {};
 
-      CalendarSyncService.updateExternalStatusUI();
+      act(() => CalendarSyncService.updateExternalStatusUI());
 
       // Tab 2 assertions: Script content box is hidden, empty notice shown
       const scriptBox = document.getElementById('prefs-sync-script-content-box');
@@ -211,10 +164,10 @@ describe('Calendar Observed Folder Path & Script Command Engine', () => {
 
   describe('3. Real Script & Agent Disk Path Display When Path is Observed', () => {
     it('displays authentic Windows path without fake C:\\path\\to placeholders when observed folder is set', () => {
-      CalendarSyncService.setDetectedWorkspacePath('C:\\Users\\Etienne\\SecretaryWorkspace');
-      CalendarSyncService.setPlatformOverride('win');
+      act(() => { CalendarSyncService.setDetectedWorkspacePath('C:\\Users\\Etienne\\SecretaryWorkspace'); });
+      act(() => { CalendarSyncService.setPlatformOverride('win'); });
 
-      CalendarSyncService.updateExternalStatusUI();
+      act(() => CalendarSyncService.updateExternalStatusUI());
 
       // Path containers are visible in both tabs
       expect(document.getElementById('prefs-watched-folder-path-container').style.display).toBe('flex');
@@ -235,10 +188,10 @@ describe('Calendar Observed Folder Path & Script Command Engine', () => {
     });
 
     it('displays authentic macOS Bash path when observed folder is set', () => {
-      CalendarSyncService.setDetectedWorkspacePath('/Users/etienne/Projects/Secretary');
-      CalendarSyncService.setPlatformOverride('mac');
+      act(() => { CalendarSyncService.setDetectedWorkspacePath('/Users/etienne/Projects/Secretary'); });
+      act(() => { CalendarSyncService.setPlatformOverride('mac'); });
 
-      CalendarSyncService.updateExternalStatusUI();
+      act(() => CalendarSyncService.updateExternalStatusUI());
 
       const cmdEl = document.getElementById('prefs-local-sync-cmd');
       expect(cmdEl.textContent).toBe('bash "/Users/etienne/Projects/Secretary/sync_local_calendar.sh"');
@@ -249,9 +202,9 @@ describe('Calendar Observed Folder Path & Script Command Engine', () => {
     });
 
     it('uses authentic script location on disk when Electron detected script path is present', () => {
-      CalendarSyncService.setDetectedWorkspacePath('/Users/etienne/MyNotes');
-      CalendarSyncService.setDetectedScriptPath('/Applications/Secretary.app/Contents/Resources/development/sync_local_calendar.sh');
-      CalendarSyncService.setPlatformOverride('mac');
+      act(() => { CalendarSyncService.setDetectedWorkspacePath('/Users/etienne/MyNotes'); });
+      act(() => { CalendarSyncService.setDetectedScriptPath('/Applications/Secretary.app/Contents/Resources/development/sync_local_calendar.sh'); });
+      act(() => { CalendarSyncService.setPlatformOverride('mac'); });
 
       const cmd = CalendarSyncService.getLocalSyncCommand('', 'mac', true);
       expect(cmd).toBe('bash "/Applications/Secretary.app/Contents/Resources/development/sync_local_calendar.sh" "/Users/etienne/MyNotes"');
@@ -260,7 +213,7 @@ describe('Calendar Observed Folder Path & Script Command Engine', () => {
 
   describe('4. Dual-Tab Synchronization & Non-Editable Terminal Command Copying', () => {
     it('synchronizes observed path across both Tab 2 and Tab 3 simultaneously when path changes', async () => {
-      await CalendarSyncService.setWatchedFolderPath('/Volumes/Encrypted/PersonalNotes');
+      await act(() => CalendarSyncService.setWatchedFolderPath('/Volumes/Encrypted/PersonalNotes'));
 
       expect(document.getElementById('prefs-watched-folder-path-display').textContent).toBe('📁 /Volumes/Encrypted/PersonalNotes');
       expect(document.getElementById('prefs-agent-watched-folder-path-display').textContent).toBe('📁 /Volumes/Encrypted/PersonalNotes');
@@ -270,11 +223,11 @@ describe('Calendar Observed Folder Path & Script Command Engine', () => {
     });
 
     it('copies the command cleanly from non-editable text content and triggers copy toast', async () => {
-      CalendarSyncService.setDetectedWorkspacePath('/Users/etienne/Notes');
-      CalendarSyncService.setPlatformOverride('mac');
-      CalendarSyncService.updateExternalStatusUI();
+      act(() => { CalendarSyncService.setDetectedWorkspacePath('/Users/etienne/Notes'); });
+      act(() => { CalendarSyncService.setPlatformOverride('mac'); });
+      act(() => CalendarSyncService.updateExternalStatusUI());
 
-      await copyLocalCalendarSyncCmd();
+      await act(async () => document.getElementById('btn-copy-local-sync-cmd').click());
 
       expect(navigator.clipboard.writeText).toHaveBeenCalledWith('bash "/Users/etienne/Notes/sync_local_calendar.sh"');
       expect(window.toast).toHaveBeenCalledWith('Command copied to clipboard!');

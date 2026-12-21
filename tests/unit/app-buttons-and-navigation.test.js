@@ -651,33 +651,17 @@ describe('UI Buttons - Preferences & Settings Panel', () => {
   });
 
   describe('Preferences Tabs Switching', () => {
-    it('switches between all 5 preferences tabs', () => {
-      const generalBtn = document.getElementById('prefs-tab-general-btn');
-      const appearanceBtn = document.getElementById('prefs-tab-appearance-btn');
-      const scheduleBtn = document.getElementById('prefs-tab-schedule-btn');
-      const aiBtn = document.getElementById('prefs-tab-ai-btn');
-      const systemBtn = document.getElementById('prefs-tab-system-btn');
-
-      triggerClick(appearanceBtn);
-      expect(document.getElementById('prefs-sec-appearance').style.display).toBe('block');
-      expect(document.getElementById('prefs-sec-language').style.display).toBe('none');
-      expect(appearanceBtn.classList.contains('active')).toBe(true);
-
-      triggerClick(scheduleBtn);
-      expect(document.getElementById('prefs-sec-schedule').style.display).toBe('block');
-      expect(scheduleBtn.classList.contains('active')).toBe(true);
-
-      triggerClick(aiBtn);
-      expect(document.getElementById('prefs-sec-ai').style.display).toBe('block');
-      expect(aiBtn.classList.contains('active')).toBe(true);
-
-      triggerClick(systemBtn);
-      expect(document.getElementById('prefs-sec-maintenance').style.display).toBe('block');
-      expect(systemBtn.classList.contains('active')).toBe(true);
-
-      triggerClick(generalBtn);
-      expect(document.getElementById('prefs-sec-language').style.display).toBe('block');
-      expect(generalBtn.classList.contains('active')).toBe(true);
+    it('tells the preferences panel which of the 5 tabs to show', () => {
+      const setActiveTab = vi.fn();
+      window.__secretaryPrefsBridge = { setActiveTab, syncForm: vi.fn() };
+      try {
+        for (const tab of ['appearance', 'schedule', 'ai', 'system', 'general']) {
+          triggerClick(document.getElementById(`prefs-tab-${tab}-btn`));
+          expect(setActiveTab).toHaveBeenLastCalledWith(tab);
+        }
+      } finally {
+        delete window.__secretaryPrefsBridge;
+      }
     });
   });
 
