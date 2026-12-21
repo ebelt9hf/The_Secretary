@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { getTodoEditorState, updateTodoEditorState } from '../../src/store/todosOverlaysStore';
 import { mountTodosOverlaysForTest } from '../helpers/mount-todos-overlays.tsx';
 
 describe('Delegated Tasks & Gantt Timeline View', () => {
@@ -269,13 +270,7 @@ describe('Delegated Tasks & Gantt Timeline View', () => {
 
   describe('Modal Dated Updates Management', () => {
     it('adds, renders, and removes dated updates in modal state', () => {
-      document.body.innerHTML = `
-        <div id="todo-edit-updates-container"></div>
-        <input type="date" id="todo-edit-delegated-date">
-        <input type="date" id="todo-edit-update-date" value="2026-09-18">
-        <select id="todo-edit-update-type"><option value="sync_meeting" selected>Sync</option></select>
-        <input type="text" id="todo-edit-update-text" value="Discussed blockers">
-      `;
+      updateTodoEditorState({ updateDate: '2026-09-18', updateType: 'sync_meeting', updateText: 'Discussed blockers' });
 
       global._todoModalDelegatedDate = '2026-09-10';
       global._todoModalUpdates = [];
@@ -290,12 +285,12 @@ describe('Delegated Tasks & Gantt Timeline View', () => {
       expect(global._todoModalUpdates[0].type).toBe('sync_meeting');
       expect(global._todoModalUpdates[0].date).toBe('2026-09-18');
 
-      const container = document.getElementById('todo-edit-updates-container');
-      expect(container.innerHTML).toContain('Discussed blockers');
+      expect(getTodoEditorState().updates).toEqual([{ date: '2026-09-18', type: 'sync_meeting', text: 'Discussed blockers' }]);
+      expect(getTodoEditorState().updateText).toBe('');
 
       removeTodoDatedUpdate(0);
       expect(global._todoModalUpdates.length).toBe(0);
-      expect(container.innerHTML).toContain(t('todo.noUpdatesLogged'));
+      expect(getTodoEditorState().updates).toEqual([]);
     });
   });
 

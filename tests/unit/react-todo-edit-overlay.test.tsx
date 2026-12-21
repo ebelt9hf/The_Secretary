@@ -1,33 +1,37 @@
 import React from 'react';
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { TodoEditOverlay } from '../../src/components/todo-editor/TodoEditOverlay';
 import { TodoMatrixPickerModal } from '../../src/components/todo-editor/TodoMatrixPickerModal';
 import '../../src/bridge/stateBus';
+import { resetTodoEditorStore, updateTodoEditorState } from '../../src/store/todosOverlaysStore';
+import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 /**
  * 4-Point Audit:
  * 1. Protected Behavior:
- *    - TodoEditOverlay portals the full Todo Edit Overlay (#todo-edit-overlay) with one-time
- *      callback refs (initHiddenDisplay, initReadOnly, initWorkstreamSelect, initStatusIcon,
- *      initTextOnce) preserving imperative DOM mutations across React re-renders (i18n:change),
- *      childless dynamic containers, and legacy action delegation.
- *    - TodoMatrixPickerModal portals #todo-matrix-picker-overlay with SVG quadrant gradients,
- *      labels, dot marker, and Cancel/Apply Position controls.
+ *    - TodoEditOverlay and TodoMatrixPickerModal render from SecretaryUI.overlays and the todo editor
+ *      store, and js/app-todos-board.js drives them only through these.
  * 2. Regression Target:
- *    - Fails if any Todo overlay / Matrix Picker ID, input name/id pairing, callback-ref
- *      persistence across i18n updates, or window handler wiring breaks.
+ *    - Fails if a field, list, visibility, busy state or handler of the two overlays is not wired.
  * 3. Coverage Overlap & Redundancy:
- *    - Dedicated happy-dom unit suite for TodoEditOverlay and TodoMatrixPickerModal (paired
- *      with button contract coverage in app-buttons-overlays-and-modals.test.js and live E2E
- *      in tests/e2e/react-overlay-chrome.spec.js).
+ *    - Button contracts: app-buttons-overlays-and-modals.test.js. Live: e2e/react-overlay-chrome.spec.js.
  * 4. Production Code Footprint:
- *    - Zero test-only flags; cleans up DOM, React trees, and window globals in afterEach.
+ *    - Zero test-only flags; cleans up React trees, stores and window globals in afterEach.
  */
 
+const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
 describe('TodoEditOverlay & TodoMatrixPickerModal React Modules', () => {
+  beforeAll(() => {
+    loadScriptsIntoGlobal(['js/app-state.js']);
+  });
+
   beforeEach(() => {
     document.body.innerHTML = '';
+    resetTodoEditorStore();
+    window.SecretaryUI.overlays.set('todoEdit', false);
+    window.SecretaryUI.overlays.set('todoMatrixPicker', false);
     window.t = (key: string, fallback?: Record<string, string | number> | string) =>
       typeof fallback === 'string' ? fallback : key;
   });
@@ -54,7 +58,7 @@ describe('TodoEditOverlay & TodoMatrixPickerModal React Modules', () => {
     document.body.innerHTML = '';
   });
 
-  it('portals full Todo Edit Overlay and preserves imperative state across i18n updates', () => {
+  it('portals full Todo Edit Overlay and keeps its state across i18n updates', () => {
     const deleteTodoFromOverlay = vi.fn();
     const openTodoMergePanel = vi.fn();
     const requestCloseTodoOverlay = vi.fn();
@@ -96,20 +100,23 @@ describe('TodoEditOverlay & TodoMatrixPickerModal React Modules', () => {
     expect(recControls.style.display).toBe('none');
     expect(mergePanel.style.display).toBe('none');
 
-    // Simulate imperative mutations from app-todos-board.js
-    titleInp.readOnly = false;
-    todoDeleteBtn.style.display = 'inline-flex';
-    recControls.style.display = 'flex';
-    mergePanel.style.display = 'block';
+    act(() => {
+      updateTodoEditorState({
+        isTitleEditing: true,
+        isExistingTodo: true,
+        isRecurrenceEnabled: true,
+        isMergePanelOpen: true,
+      });
+    });
+    expect(document.activeElement).toBe(byId('todo-edit-merge-search'));
 
     act(() => {
       window.StateBus?.emit?.('i18n:change', { lang: 'fr' });
     });
 
-    // Imperative mutations survive React re-renders
     expect(titleInp.readOnly).toBe(false);
     expect(todoDeleteBtn.style.display).toBe('inline-flex');
-    expect(recControls.style.display).toBe('flex');
+    expect(recControls.style.display).toBe('inline-flex');
     expect(mergePanel.style.display).toBe('block');
 
     fireEvent.click(document.getElementById('todo-edit-title-btn')!);
@@ -130,7 +137,7 @@ describe('TodoEditOverlay & TodoMatrixPickerModal React Modules', () => {
     expect(openSingleTodoMatrixPicker).toHaveBeenCalledTimes(1);
     expect(toggleTodoStatusCombo).toHaveBeenCalledTimes(1);
     expect(selectTodoModalStatus).toHaveBeenCalledWith('wip');
-    expect(onTodoRecurrenceToggle).toHaveBeenCalledWith(true);
+    expect(onTodoRecurrenceToggle).toHaveBeenCalledWith(false);
     expect(deleteTodoFromOverlay).toHaveBeenCalledTimes(1);
     expect(openTodoMergePanel).toHaveBeenCalledTimes(1);
     expect(requestCloseTodoOverlay).toHaveBeenCalledTimes(1);
@@ -162,7 +169,7 @@ describe('TodoEditOverlay & TodoMatrixPickerModal React Modules', () => {
     expect(confirmSingleTodoMatrixPicker).toHaveBeenCalledTimes(1);
   });
 
-  it('portals #todo-edit-overlay and #todo-matrix-picker-overlay to document.body, preserves imperative classes across re-renders, and handles backdrop clicks safely', () => {
+  it('portals #todo-edit-overlay and #todo-matrix-picker-overlay to document.body, follows the open state, and handles backdrop clicks safely', () => {
     const closeTodoOverlay = vi.fn();
     const closeSingleTodoMatrixPicker = vi.fn();
     window.closeTodoOverlay = closeTodoOverlay;
@@ -191,12 +198,11 @@ describe('TodoEditOverlay & TodoMatrixPickerModal React Modules', () => {
     expect(matrixBackdrop.classList.contains('eisenhower-quadrant-overlay-backdrop')).toBe(true);
     expect(matrixBackdrop.style.display).toBe('none');
 
-    // Simulate imperative mutations from app-todos-board.js
-    todoBackdrop.style.display = 'flex';
-    todoBackdrop.style.zIndex = '4050';
-    todoBackdrop.classList.add('active');
-    matrixBackdrop.style.display = 'flex';
-    matrixBackdrop.classList.add('visible');
+    act(() => {
+      updateTodoEditorState({ zIndex: '4050' });
+      window.SecretaryUI.overlays.set('todoEdit', true);
+      window.SecretaryUI.overlays.set('todoMatrixPicker', true);
+    });
 
     act(() => {
       window.StateBus?.emit?.('i18n:change', { lang: 'de' });
@@ -204,7 +210,6 @@ describe('TodoEditOverlay & TodoMatrixPickerModal React Modules', () => {
 
     expect(todoBackdrop.style.display).toBe('flex');
     expect(todoBackdrop.style.zIndex).toBe('4050');
-    expect(todoBackdrop.classList.contains('active')).toBe(true);
     expect(matrixBackdrop.style.display).toBe('flex');
     expect(matrixBackdrop.classList.contains('visible')).toBe(true);
 

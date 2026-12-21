@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { getTodoEditorState, updateTodoEditorState } from '../../src/store/todosOverlaysStore';
 
 describe('A task taken out of the workstream of its note', () => {
   let stored;
@@ -15,8 +16,7 @@ describe('A task taken out of the workstream of its note', () => {
   });
 
   beforeEach(async () => {
-    document.body.innerHTML = `
-      <div id="todo-edit-overlay"></div><input id="todo-edit-title"><select id="todo-edit-workstream"></select>`;
+    document.body.innerHTML = '';
     manifest = [
       { id: 'n1', path: 'notes/n1.html', title: 'Note', workstream: 'Alpha' },
       { id: 'n2', path: 'notes/n2.html', title: 'Other note', workstream: 'Gamma' },
@@ -43,18 +43,15 @@ describe('A task taken out of the workstream of its note', () => {
 
   it('stays out when the workstream is cleared in the task dialog', async () => {
     await openTodoOverlay('todo-1');
-    const select = document.getElementById('todo-edit-workstream');
-    expect(select.value).toBe('Alpha');
-    select.value = '';
+    expect(getTodoEditorState().workstream).toBe('Alpha');
+    updateTodoEditorState({ workstream: '' });
     await saveTodoFromOverlay();
     await expectOutsideAfterReload();
   });
 
   it('leaves the old workstream when another one is chosen in the task dialog', async () => {
     await openTodoOverlay('todo-1');
-    const select = document.getElementById('todo-edit-workstream');
-    select.insertAdjacentHTML('beforeend', '<option value="Beta">Beta</option>');
-    select.value = 'Beta';
+    updateTodoEditorState({ workstream: 'Beta' });
     await saveTodoFromOverlay();
     expect(stored[0]).toMatchObject({ workstream: 'Beta', major_topic_tags: ['Beta'] });
   });

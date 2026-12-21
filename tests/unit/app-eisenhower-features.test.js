@@ -1,6 +1,9 @@
 import { act } from 'react';
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import React from 'react';
+import { render } from '@testing-library/react';
+import { TodoEditOverlay } from '../../src/components/todo-editor/TodoEditOverlay';
 import { mountWorkspaceBoardForTest } from '../helpers/mount-workspace-board.tsx';
 
 describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegated Filters, Popover Positioning', () => {
@@ -530,26 +533,19 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
       input.remove();
     });
 
-    it('synchronously focuses title input with initial typed text when openNewTodoDialog opens', () => {
+    it('focuses title input with initial typed text when openNewTodoDialog opens', async () => {
       global.openNewTodoDialog = originalOpenNewTodoDialog;
-      document.body.innerHTML += `
-        <div id="todo-edit-overlay" style="display:none;">
-          <input id="todo-edit-title" type="text" readonly />
-          <select id="todo-edit-quadrant"><option value="Q1">Q1</option><option value="Q2">Q2</option></select>
-          <select id="todo-edit-workstream"></select>
-          <textarea id="todo-edit-context"></textarea>
-        </div>
-      `;
+      const view = render(React.createElement(TodoEditOverlay));
 
       try {
-        openNewTodoDialog({
+        await act(() => openNewTodoDialog({
           priority: 'High',
           eisenhowerQuadrant: 'Q1',
           eisenhowerX: 20,
           eisenhowerY: 30,
           title: 'B',
           focusTitle: true
-        });
+        }));
 
         const overlay = document.getElementById('todo-edit-overlay');
         const titleInp = document.getElementById('todo-edit-title');
@@ -558,6 +554,8 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
         expect(titleInp.readOnly).toBe(false);
         expect(document.activeElement).toBe(titleInp);
       } finally {
+        closeTodoOverlay();
+        view.unmount();
         global.openNewTodoDialog = originalOpenNewTodoDialog;
       }
     });
