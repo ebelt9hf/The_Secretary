@@ -170,6 +170,18 @@ describe('A change made while the file cannot be read', () => {
     expect(inFile().map((entry) => [entry.id, entry.status])).toEqual([['a', 'dismissed'], ['b', 'pending'], ['late', 'pending']]);
   });
 
+  it('is not written into the next workspace, but still when its own is open again', async () => {
+    rootHandle = { name: 'other', path: '/other' };
+    setFile(proposal('of-other'));
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    expect(inFile()).toEqual([proposal('of-other')]);
+
+    rootHandle = { name: 'folder', path: '/folder' };
+    setFile(proposal('a'), proposal('b'));
+    await loadPlannerProposals();
+    expect(pending()).toEqual(['b']);
+  });
+
   it('is still known after a restart', async () => {
     StorageAPI.clearSyncQueue();
     setPlannerProposals([]);

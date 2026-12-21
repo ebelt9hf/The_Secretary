@@ -1183,8 +1183,12 @@ const StorageAPI = {
   },
 
   /** Changes that could not be written to an unreadable file. They also survive a restart. */
-  _unsentProposalsId() {
-    return `unsent-proposals:${this._workspaceKey()}`;
+  _unsentProposalsId(workspace = this._workspaceKey()) {
+    return `unsent-proposals:${workspace}`;
+  },
+
+  _idb() {
+    return typeof VaultIDBStorage !== 'undefined' ? VaultIDBStorage : null;
   },
 
   async _readPlannerProposals() {
@@ -1200,7 +1204,7 @@ const StorageAPI = {
     if (isInCloud && !isUnsaved && !this._isVaultLocked()) {
       copy = await window.FirebaseSyncService.getDoc('planner', 'proposals');
     } else if (!isInCloud && !isUnsaved && hasFile) {
-      copy = (await VaultIDBStorage.getRecord('docs', this._unsentProposalsId()).catch(() => null))?.data;
+      copy = (await this._idb()?.getRecord('docs', this._unsentProposalsId()).catch(() => null))?.data;
     } else if (isInCloud || isUnsaved || !hasFile) {
       copy = await this.readDocEntity('planner', 'proposals', 'planner-proposals.json', null);
     }
@@ -1406,6 +1410,7 @@ const StorageAPI = {
       }
     }
     item.vaultLocked = this._isVaultLocked();
+    item.workspace = this._workspaceKey();
     this._syncRevCounter = (this._syncRevCounter || 0) + 1;
     item.revId = this._syncRevCounter;
     item.abortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -1466,7 +1471,9 @@ const StorageAPI = {
           for (const key of keys) {
             const item = this._syncQueue.get(key);
             if (!item) continue;
-            if (item.superseded) {
+            // Kept until its file is readable again, so it can outlast its workspace (see _unsentProposalsId)
+            const isOfLeftWorkspace = item.path === 'planner-proposals.json' && item.workspace !== this._workspaceKey();
+            if (item.superseded || isOfLeftWorkspace) {
               if (this._syncQueue.get(key) === item) {
                 this._syncQueue.delete(key);
               }
@@ -1485,7 +1492,7 @@ const StorageAPI = {
                     : this._writeDataFile(item.path, item.payload, item.content));
                   if (this.getStorageEngine() !== 'firebase') {
                     await writeToFile();
-                    if (isProposals) await VaultIDBStorage.deleteRecord('docs', this._unsentProposalsId()).catch(() => {});
+                    if (isProposals) await this._idb()?.deleteRecord('docs', this._unsentProposalsId(item.workspace)).catch(() => {});
                   } else {
                     const isSettings = item.docKind === 'settings';
                     if (!isSettings && (item.vaultLocked || this._isVaultLocked())) {
@@ -1607,7 +1614,7 @@ const StorageAPI = {
               // Automatic emergency historic point preservation:
               // If write failed (e.g. disk locked, EBUSY, permission error), archive the user's
               // work into .history/<key>/rev-<timestamp>.html so no data is ever lost.
-              if (item.action === 'save' && item.content) {
+              if (item.action === 'save' && item.content && item.retries <= 3) {
                 try {
                   await this.saveSnapshot(item.path, item.content, 'save-failed');
                 } catch (snapErr) {
@@ -1621,8 +1628,8 @@ const StorageAPI = {
               const isProposals = item.path === 'planner-proposals.json';
               if (item.retries <= 3) this.notifyConnectorError(errorInfo);
               if (isProposals && item.retries === 1 && this.getStorageEngine() !== 'firebase') {
-                await VaultIDBStorage.putRecord('docs', {
-                  id: this._unsentProposalsId(), kind: 'unsent-proposals', data: item.payload, updatedAt: Date.now()
+                await this._idb()?.putRecord('docs', {
+                  id: this._unsentProposalsId(item.workspace), kind: 'unsent-proposals', data: item.payload, updatedAt: Date.now()
                 }).catch(() => {});
               }
               if (item.retries >= 3 && !isProposals) {
