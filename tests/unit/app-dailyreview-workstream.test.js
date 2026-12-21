@@ -23,6 +23,7 @@ describe('Daily Review Workstream Agent Integration', () => {
   let mockEngine;
   let unmountDailyReview;
   let act;
+  const timers = [];
 
   beforeEach(() => {
     global.t = (key) => key;
@@ -57,18 +58,25 @@ describe('Daily Review Workstream Agent Integration', () => {
     window.WorkstreamMemoryEngine = mockEngine;
 
     const code = fs.readFileSync(path.resolve(__dirname, '../../js/app-dailyreview.js'), 'utf8');
-    const fn = new Function('window', 'document', 'StorageAPI', 'StashService', 'LLMService', 'WorkstreamMemoryEngine', code + '\nreturn DailyReviewController;');
+    const fn = new Function('window', 'document', 'StorageAPI', 'StashService', 'LLMService', 'WorkstreamMemoryEngine', 'setTimeout', code + '\nreturn DailyReviewController;');
     DailyReviewController = fn(
       global,
       document,
       { readNotesManifest: async () => [], readNoteContent: async () => '' },
       { list: async () => [] },
       { isEnabled: () => true, chat: async () => ({ parsed: {} }), extractJsonPayloadFromText: () => ({ parsed: {} }) },
-      mockEngine
+      mockEngine,
+      (...args) => {
+        const timer = setTimeout(...args);
+        timers.push(timer);
+        return timer;
+      }
     );
   });
 
   afterEach(() => {
+    // Otherwise a delayed AI compilation runs after the test, without the test's globals.
+    timers.splice(0).forEach((timer) => clearTimeout(timer));
     unmountDailyReview?.();
     unmountDailyReview = null;
     document.getElementById('prefs-ai-suggest-workstreams')?.remove();

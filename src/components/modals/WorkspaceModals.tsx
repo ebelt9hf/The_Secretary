@@ -59,11 +59,13 @@ const NEW_TODO_FIELDS = [
 
 function resetNewNoteDraft(): void {
   NEW_NOTE_FIELDS.forEach((field) => newNoteDraftRepository.set(field, ''));
+  window.DailyReviewController?.forgetRoutedStash?.('modal-new-note');
 }
 
 function resetNewTodoDraft(): void {
   NEW_TODO_FIELDS.forEach((field) => newTodoDraftRepository.set(field, ''));
   window.updateNewTodoPinColor?.('Q2');
+  window.DailyReviewController?.forgetRoutedStash?.('modal-new-todo');
 }
 
 /** Calls `onClosed` once a legacy-driven dialog has closed, whichever way (save, cancel, Escape, backdrop). */

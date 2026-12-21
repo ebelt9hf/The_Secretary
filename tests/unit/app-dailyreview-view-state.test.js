@@ -93,6 +93,65 @@ describe('Daily Review view state (app-dailyreview.js to DailyReviewOverlay)', (
     expect(window.SecretaryUI.newNoteDraft.get('date')).toBe('2026-09-04');
   });
 
+  describe('a stash item sent to the new task dialog', () => {
+    let dialog;
+    let createNewTodo;
+
+    beforeEach(() => {
+      dialog = document.createElement('div');
+      dialog.id = 'modal-new-todo';
+      document.body.append(dialog);
+      global.openModal = (id) => document.getElementById(id)?.classList.add('active');
+      global.StashService = { delete: vi.fn().mockResolvedValue(), list: async () => [] };
+      vi.spyOn(controller, 'loadStep').mockResolvedValue();
+      // As closeModal: the dialog keeps `active` during its closing animation.
+      createNewTodo = vi.fn(async () => dialog.classList.add('closing'));
+      window.createNewTodo = createNewTodo;
+      controller.interceptorsHooked = false;
+      controller.hookInterceptors();
+      controller.routeStashToTodo('s1', 'Call Ann');
+    });
+
+    afterEach(() => {
+      controller.unhookInterceptors();
+      dialog.remove();
+      delete window.createNewTodo;
+      delete global.StashService;
+    });
+
+    it('is deleted once the task is created, even if the dialog closes first', async () => {
+      createNewTodo.mockImplementation(async () => {
+        dialog.classList.remove('active');
+        controller.forgetRoutedStash('modal-new-todo');
+      });
+      await window.createNewTodo();
+      expect(global.StashService.delete).toHaveBeenCalledWith('s1');
+    });
+
+    it('is deleted while the dialog is still closing', async () => {
+      await window.createNewTodo();
+      expect(global.StashService.delete).toHaveBeenCalledWith('s1');
+    });
+
+    it('stays when the dialog stays open because nothing was created', async () => {
+      createNewTodo.mockResolvedValue();
+      await window.createNewTodo();
+      expect(global.StashService.delete).not.toHaveBeenCalled();
+    });
+
+    it('stays when the dialog is cancelled and another task is created later', async () => {
+      controller.forgetRoutedStash('modal-new-todo');
+      await window.createNewTodo();
+      expect(global.StashService.delete).not.toHaveBeenCalled();
+    });
+
+    it('stays when it was sent to the planner instead', async () => {
+      controller.routeStashToBloc('s2', 'Focus');
+      await window.createNewTodo();
+      expect(global.StashService.delete).not.toHaveBeenCalled();
+    });
+  });
+
   it('marks the overlay open on resume and closed on pause', async () => {
     vi.spyOn(controller, 'loadStep').mockResolvedValue();
     await controller.resume();

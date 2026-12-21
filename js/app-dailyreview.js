@@ -22,6 +22,7 @@ const DailyReviewController = {
   todayNotes: [],
   activeNotePath: null,
   activeRoutingStashId: null,
+  activeRoutingModalId: null, // dialog the stash item was sent to; null for the planner
   reviewDate: null,
   reviewDateValue: null,
   plannerQASignature: null,
@@ -1409,33 +1410,37 @@ const DailyReviewController = {
   hookInterceptors() {
     if (this.interceptorsHooked) return;
     
-    // Wrap createNewTodo
     if (window.createNewTodo) {
       this.originalCreateNewTodo = window.createNewTodo;
-      window.createNewTodo = async (...args) => {
-        const res = await this.originalCreateNewTodo.apply(window, args);
-        const modal = document.getElementById('modal-new-todo');
-        if (this.activeRoutingStashId && (!modal || modal.style.display === 'none')) {
-          await this.onRoutingSuccess();
-        }
-        return res;
-      };
+      window.createNewTodo = (...args) =>
+        this._createFromDialog(this.originalCreateNewTodo, args, 'modal-new-todo');
     }
-
-    // Wrap createNewNote
     if (window.createNewNote) {
       this.originalCreateNewNote = window.createNewNote;
-      window.createNewNote = async (...args) => {
-        const res = await this.originalCreateNewNote.apply(window, args);
-        const modal = document.getElementById('modal-new-note');
-        if (this.activeRoutingStashId && (!modal || modal.style.display === 'none')) {
-          await this.onRoutingSuccess();
-        }
-        return res;
-      };
+      window.createNewNote = (...args) =>
+        this._createFromDialog(this.originalCreateNewNote, args, 'modal-new-note');
     }
 
     this.interceptorsHooked = true;
+  },
+
+  /** Runs a dialog's create function, then deletes the stash item that was sent to that dialog. */
+  async _createFromDialog(create, args, modalId) {
+    // Read first: closing the dialog forgets the item (forgetRoutedStash).
+    const stashId = this.activeRoutingModalId === modalId ? this.activeRoutingStashId : null;
+    const res = await create.apply(window, args);
+    // The dialog stays open when nothing was created, for example without a title.
+    const modal = document.getElementById(modalId);
+    const isClosed = !modal || !modal.classList.contains('active') || modal.classList.contains('closing');
+    if (stashId && isClosed) await this.onRoutingSuccess(stashId);
+    return res;
+  },
+
+  /** The dialog closed: a later task or note no longer belongs to the stash item sent to it. */
+  forgetRoutedStash(modalId) {
+    if (this.activeRoutingModalId !== modalId) return;
+    this.activeRoutingStashId = null;
+    this.activeRoutingModalId = null;
   },
 
   unhookInterceptors() {
@@ -1448,10 +1453,13 @@ const DailyReviewController = {
   /**
    * Action trigger when routing successfully completes
    */
-  async onRoutingSuccess() {
-    if (!this.activeRoutingStashId) return;
-    await StashService.delete(this.activeRoutingStashId);
-    this.activeRoutingStashId = null;
+  async onRoutingSuccess(stashId = this.activeRoutingStashId) {
+    if (!stashId) return;
+    await StashService.delete(stashId);
+    if (this.activeRoutingStashId === stashId) {
+      this.activeRoutingStashId = null;
+      this.activeRoutingModalId = null;
+    }
     toast(t('common.saved') || 'Saved');
     await this.loadStep(2);
   },
@@ -1673,6 +1681,7 @@ const DailyReviewController = {
 
   routeStashToTodo(id, text) {
     this.activeRoutingStashId = id;
+    this.activeRoutingModalId = 'modal-new-todo';
     
     // Prefill dialog fields
     if (typeof SecretaryUI !== 'undefined' && SecretaryUI.newTodoDraft) {
@@ -1685,6 +1694,7 @@ const DailyReviewController = {
 
   routeStashToNote(id, text) {
     this.activeRoutingStashId = id;
+    this.activeRoutingModalId = 'modal-new-note';
 
     if (typeof SecretaryUI !== 'undefined' && SecretaryUI.newNoteDraft) {
       SecretaryUI.newNoteDraft.set('content', text);
@@ -1697,6 +1707,7 @@ const DailyReviewController = {
 
   routeStashToBloc(id, text) {
     this.activeRoutingStashId = id;
+    this.activeRoutingModalId = null;
     if (typeof openPlanEventModal === 'function') {
       openPlanEventModal({ title: text });
     }

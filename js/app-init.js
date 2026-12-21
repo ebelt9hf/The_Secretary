@@ -625,8 +625,7 @@ async function refreshOpenNoteIfChanged(reason = 'focus') {
         return;
       }
 
-      const banner = document.getElementById('overlay-reload-banner');
-      if (banner) banner.classList.add('visible');
+      SecretaryUI.noteEditor.set('isReloadBannerVisible', true);
     }
   } catch (e) {
     console.warn(`Focused-note refresh failed (${reason})`, e);
@@ -4561,8 +4560,7 @@ async function handleSyncMessage(e) {
           }
         } catch (err) {}
 
-        const banner = document.getElementById('overlay-reload-banner');
-        if (banner) banner.classList.add('visible');
+        SecretaryUI.noteEditor.set('isReloadBannerVisible', true);
       }
     }
   }

@@ -36,10 +36,12 @@ Shared list for everyone working on the React migration.
 ## Found by agent E
 - New todo dialog (`modal-new-todo`): nothing calls `populateCollaboratorPicker` for `nt-owner-picker` and `nt-asked-by-picker`, so Owner and Requested by are empty boxes. (read)
 - `js/app-chat.js` (~2098): accepting a todo suggestion writes the `nt-*` fields, but `openNewTodoDialog` opens the todo editor (`todo-edit-*`), so the suggested title, context and due date do not show there. (read)
-- `js/app-dailyreview.js` (`hookInterceptors`): a routed stash item is deleted only if the dialog's `style.display` is `none`, but `closeModal` sets it to an empty string, so the item stays. (read)
 
 ## Found by agent C
 - `js/app-llm.js` (`syncAiEditorButtonState`): hides `btn-note-editor-ai-cancel` whenever the LLM is enabled, also while it refactors, so the note editor's progress banner has no Cancel button. (read)
 
 ## Found by agent B
 - `refreshTodoViews()` (`js/app-utils.js`) reopens the open task, so a refresh from elsewhere (chat, planner, another view) discards unsaved edits of the title, description, due date and other fields. The half-typed subtask and update are kept. (read)
+
+## Found while merging wave 1
+- `js/app-planner.js` (~3919): a stash item sent to the planner is not forgotten when that dialog is cancelled, so the next event created during the daily review deletes it. (read)

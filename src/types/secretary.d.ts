@@ -3141,6 +3141,7 @@ declare global {
       toggleSuggestWorkstreams?: (enabled: boolean) => void;
       markCurrentNoteAsReviewed?: () => void;
       cancelRoutedTodoCreation?: () => void;
+      forgetRoutedStash?: (modalId: string) => void;
       startBatchPerfectNotes?: () => Promise<void> | void;
       cancelBatchPerfectNotes?: () => void;
       toggleStep3EditorPane?: () => void;
@@ -3290,6 +3291,7 @@ declare global {
       toggleSuggestWorkstreams?: (enabled: boolean) => void;
       markCurrentNoteAsReviewed?: () => void;
       cancelRoutedTodoCreation?: () => void;
+      forgetRoutedStash?: (modalId: string) => void;
       startBatchPerfectNotes?: () => Promise<void> | void;
       cancelBatchPerfectNotes?: () => void;
       toggleStep3EditorPane?: () => void;
