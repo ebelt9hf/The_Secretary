@@ -63,7 +63,8 @@ describe('End-to-End Backend Live Data Pipeline (tests/unit/app-backend-live-dat
     window.FirebaseBridge = {
       init: () => true,
       ensureAuth: async () => ({ uid: 'user_live_pipeline' }),
-      getVaultMeta: async () => null,
+      getVaultMeta: async () => cloudDb.get('vaultMeta') || null,
+      createVaultMeta(...args) { return this.saveVaultMeta(...args); },
       saveVaultMeta: async (uid, meta) => {
         cloudDb.set('vaultMeta', meta);
         return true;

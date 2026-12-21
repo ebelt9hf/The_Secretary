@@ -19,7 +19,7 @@ import {
   getIdTokenResult,
   deleteUser
 } from 'firebase/auth';
-import { getDatabase, ref, set, get, onValue, remove, child, forceWebSockets } from 'firebase/database';
+import { getDatabase, ref, set, get, onValue, remove, child, runTransaction, forceWebSockets } from 'firebase/database';
 
 export const FirebaseBridge = {
   app: null,
@@ -324,6 +324,17 @@ export const FirebaseBridge = {
     };
     await set(metaRef, payload);
     return true;
+  },
+
+  /** Saves the key data of a new vault. Resolves to false if the account has some, also if another device is just saving it. */
+  async createVaultMeta(userId, meta) {
+    if (!this.db || !userId || !meta) throw new Error('Firebase is not connected');
+    const { committed } = await runTransaction(
+      ref(this.db, `users/${userId}/vault_meta`),
+      (current) => (current === null ? meta : undefined),
+      { applyLocally: false }
+    );
+    return committed;
   },
 
   async deleteUserVault(userId) {

@@ -37,8 +37,9 @@ describe('Clean 2-Tier Firebase Delta Sync (tests/unit/app-firebase-2tier-sync.t
     window.FirebaseBridge = {
       init: () => true,
       ensureAuth: async () => ({ uid: 'user_2tier' }),
-      getVaultMeta: async () => null,
-      saveVaultMeta: async () => true,
+      getVaultMeta() { return Promise.resolve(this.savedMeta || null); },
+      createVaultMeta(...args) { return this.saveVaultMeta(...args); },
+      async saveVaultMeta(_user, meta) { this.savedMeta = meta; return true; },
       saveNote: async (uid, noteId, record) => {
         savedNoteRecord = record;
         return true;
@@ -121,8 +122,9 @@ describe('Clean 2-Tier Firebase Delta Sync (tests/unit/app-firebase-2tier-sync.t
     window.FirebaseBridge = {
       init: () => true,
       ensureAuth: async () => ({ uid: 'user_delta' }),
-      getVaultMeta: async () => null,
-      saveVaultMeta: async () => true,
+      getVaultMeta() { return Promise.resolve(this.savedMeta || null); },
+      createVaultMeta(...args) { return this.saveVaultMeta(...args); },
+      async saveVaultMeta(_user, meta) { this.savedMeta = meta; return true; },
       saveNoteMeta: async (uid, noteId, record) => {
         savedMeta = { noteId, record };
         return true;

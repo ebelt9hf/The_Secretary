@@ -64,6 +64,7 @@ beforeEach(async () => {
     isSignInWithEmailLink: () => true,
     signInWithEmailLink: async () => ({ uid: 'user-1' }),
     getVaultMeta: vi.fn(async () => cloudMeta),
+    createVaultMeta(...args) { return this.saveVaultMeta(...args); },
     saveVaultMeta: vi.fn(async (_user, meta) => { cloudMeta = meta; return true; }),
     getAllNotes: async () => [],
     listenVault: (_user, onNotes) => { onNotes({}); return () => {}; },
@@ -110,6 +111,14 @@ describe('Creating a vault', () => {
     expect(await VaultIDBStorage.getPendingWAL()).toHaveLength(1);
     expect(sync.state).toMatchObject({ isUnlocked: false, vaultMeta: null });
     expect(await VaultIDBStorage.getMeta('vault_meta')).toBeFalsy();
+  });
+
+  it('is refused if another device creates one at the same moment', async () => {
+    let otherMeta;
+    FirebaseBridge.createVaultMeta = async () => { otherMeta = await giveAccountVault(); return false; };
+    await expect(sync.setupVault('another-passphrase')).rejects.toMatchObject({ code: 'vault-exists' });
+    expect(cloudMeta).toBe(otherMeta);
+    expect(sync.state).toMatchObject({ isUnlocked: false, vaultMeta: null });
   });
 
   it('works for an account without one, and changing the passphrase still works', async () => {

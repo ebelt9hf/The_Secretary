@@ -2328,10 +2328,53 @@ const FirebaseSyncService = {
     const bridge = this._getBridge();
     try {
       if (bridge.db === null) throw new Error('Firebase is not connected'); // it would answer "none"
-      return (await bridge.getVaultMeta(userId)) || null;
+      const cloudMeta = (await bridge.getVaultMeta(userId)) || null;
+      if (cloudMeta) await this._rememberCloudVault(userId);
+      return cloudMeta;
     } catch (e) {
       throw this._vaultError('vault-unreadable', 'sync.vaultCheckFailed', e);
     }
+  },
+
+  // ── Cloud data deleted on another device ──
+  // If the cloud had a vault for the account and has none now, nothing is uploaded: that would bring
+  // parts of it back. The changes stay on this device.
+  _cloudVaultUser: null, // the account that had a vault when the cloud was last read
+
+  async _rememberCloudVault(userId) {
+    if (this._cloudVaultUser === userId) return;
+    this._cloudVaultUser = userId;
+    this._isDeletionNoticed = false;
+    try {
+      if (userId) await VaultIDBStorage.saveMeta('cloud_vault_user', userId);
+      else await VaultIDBStorage.deleteMeta('cloud_vault_user');
+    } catch (e) {}
+  },
+
+  /** Throws if the cloud had a vault for this account before, and `cloudMeta` says that it has none now. */
+  async _assertVaultNotDeleted(userId, cloudMeta) {
+    if (cloudMeta) return;
+    this._cloudVaultUser ??= await VaultIDBStorage.getMeta('cloud_vault_user').catch(() => null);
+    if (this._cloudVaultUser !== userId) return;
+    const error = this._vaultError('vault-deleted', 'sync.vaultDeletedElsewhere');
+    if (!this._isDeletionNoticed && typeof toast === 'function') toast(error.message, true);
+    this._isDeletionNoticed = true;
+    throw error;
+  },
+
+  /** Saves the key data only if the cloud has none, so that another device's vault is never replaced. */
+  async _createCloudVaultMeta(userId, vaultMeta) {
+    let isCreated = false;
+    try {
+      isCreated = await this._getBridge().createVaultMeta(userId, vaultMeta);
+    } catch (e) {
+      throw this._vaultError('vault-not-saved', 'sync.vaultCheckFailed', e);
+    }
+    // After a lost answer Firebase tries again and then finds this device's own key data
+    if (!isCreated && (await this._readCloudVaultMeta(userId))?.salt !== vaultMeta.salt) {
+      throw this._vaultError('vault-exists', 'sync.vaultExists');
+    }
+    await this._rememberCloudVault(userId);
   },
 
   async _saveCloudVaultMeta(userId, vaultMeta) {
@@ -2347,12 +2390,14 @@ const FirebaseSyncService = {
     if (!(await this.ensureBridgeInitialized())) return null;
     const cloudMeta = await this._readCloudVaultMeta(this._authUid || this.state.userId);
     await this._openAccountData(cloudMeta);
+    // Whoever signs in again after a deletion may use this device's data for a new vault
+    if (!cloudMeta) await this._rememberCloudVault(null);
     return cloudMeta;
   },
 
   /** For a vault that is unlocked with key data the cloud does not have: without it, the data is lost for other devices. */
   async publishVaultMeta() {
-    await this._saveCloudVaultMeta(this.state.userId, this.state.vaultMeta);
+    await this._createCloudVaultMeta(this.state.userId, this.state.vaultMeta);
   },
 
   /**
@@ -2376,7 +2421,7 @@ const FirebaseSyncService = {
     const { vaultMeta, key } = await CryptoEngine.setupVault(passphrase);
     vaultMeta.schemaVersion = this.SCHEMA_VERSION;
     vaultMeta.appVersion = this.getCurrentVersion();
-    if (hasCloud) await this._saveCloudVaultMeta(userId, vaultMeta);
+    if (hasCloud) await this._createCloudVaultMeta(userId, vaultMeta);
 
     // Only now the vault exists, so that local data may be replaced
     await this._openAccountData(null, { isNewVault: true });
@@ -2478,6 +2523,7 @@ const FirebaseSyncService = {
     const cloudMeta = await this._readCloudVaultMeta(this.state.userId);
     // Nothing to compare with if it was changed or locked here in the meantime
     if (!this.state.isUnlocked || this.state.vaultMeta?.salt !== salt) return !this.state.isUnlocked;
+    await this._assertVaultNotDeleted(this.state.userId, cloudMeta);
     return this._lockIfPassphraseChanged(cloudMeta);
   },
 
@@ -2638,6 +2684,7 @@ const FirebaseSyncService = {
       if (!this.state.isUnlocked || this._lockIfPassphraseChanged(cloudMeta)) {
         throw this._vaultError('passphrase-changed', 'sync.passphraseChangedElsewhere');
       }
+      await this._assertVaultNotDeleted(userId, cloudMeta);
       vaultMeta = cloudMeta || vaultMeta;
     }
     if (!(await CryptoEngine.verifyPassphrase(oldPass, vaultMeta)).valid) {
@@ -4139,6 +4186,7 @@ const FirebaseSyncService = {
     await this._confirmedByCloud(this._getBridge()?.deleteUserData(userId));
     this._exportedVault = null;
     this.state.vaultMeta = null;
+    await this._rememberCloudVault(null);
     try {
       await VaultIDBStorage.clearStore('notes');
       await VaultIDBStorage.clearStore('docs');

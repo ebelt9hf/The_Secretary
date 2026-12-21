@@ -11,8 +11,6 @@ Shared list for everyone working on the React migration.
 
 ## Cloud vault (`js/app-firebase-sync.js`, `js/app-storage.js`, `js/app-init.js`)
 - Settings are not read again after unlocking; the cloud copy can hold another computer's folder path. (read)
-- Two devices creating a vault at the same moment: the last one wins (needs a Firebase transaction in the bridge). (read)
-- After the cloud data is deleted, a device that still has the vault open may upload its data again; the dialog does not mention other devices. (read)
 - The same note text edited while locked and on another device: the last write wins. (read)
 - Unused vault code in `js/app-sync-worker.js` still has the unsafe passphrase rotation. Delete it or keep it unused. (read)
 - Older app versions can still damage a vault by changing the passphrase. Raise `app_info.minVersion` on the server with the release. (not code)

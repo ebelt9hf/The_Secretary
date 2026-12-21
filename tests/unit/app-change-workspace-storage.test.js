@@ -104,6 +104,7 @@ beforeEach(async () => {
     ensureAuth: async () => ({ uid: 'user-1' }),
     getUserId: () => 'user-1',
     getVaultMeta: async () => cloudMeta,
+    createVaultMeta(...args) { return this.saveVaultMeta(...args); },
     saveVaultMeta: async (_user, meta) => { cloudMeta = meta; return true; },
     getAllNotes: async () => [],
     listenVault: (_user, onNotes) => { onNotes({}); return () => {}; },

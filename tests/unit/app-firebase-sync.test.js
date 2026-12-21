@@ -337,8 +337,9 @@ describe('FirebaseSyncService Engine (js/app-firebase-sync.js)', () => {
     window.FirebaseBridge = {
       init: () => true,
       ensureAuth: async () => ({ uid: 'user_123' }),
-      saveVaultMeta: async () => true,
-      getVaultMeta: async () => null,
+      createVaultMeta(...args) { return this.saveVaultMeta(...args); },
+      async saveVaultMeta(_user, meta) { this.savedMeta = meta; return true; },
+      getVaultMeta() { return Promise.resolve(this.savedMeta || null); },
       saveNote: async (uid, noteId, record) => {
         savedNotes.set(noteId, record);
         return true;
@@ -959,8 +960,9 @@ describe('FirebaseSyncService Engine (js/app-firebase-sync.js)', () => {
       window.FirebaseBridge = {
         init: () => true,
         ensureAuth: async () => ({ uid: 'user_wire_test' }),
-        getVaultMeta: async () => null,
-        saveVaultMeta: async () => true,
+        getVaultMeta() { return Promise.resolve(this.savedMeta || null); },
+        createVaultMeta(...args) { return this.saveVaultMeta(...args); },
+        async saveVaultMeta(_user, meta) { this.savedMeta = meta; return true; },
         saveNote: async (uid, noteId, record) => {
           savedCloudRecord = record;
           return true;

@@ -82,6 +82,38 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('Cloud data deleted on another device', () => {
+  const edit = () => sync.queueSyncNote({ id: 'later', title: 'Later', path: 'notes/later.html', contentHtml: '<p>later</p>' }, 0);
+
+  it('is not brought back by this device, which keeps its changes', async () => {
+    cloud.vaults.delete('anna');
+    await edit();
+    await edit();
+    expect(cloud.vaults.get('anna')?.notes ?? {}).toEqual({});
+    expect(sync.state.isUnlocked).toBe(true);
+    expect(sync.hasPendingCloudWrites()).toBe(true);
+    expect(sync.state.lastError).toBe(t('sync.vaultDeletedElsewhere'));
+    await expect(sync.rotatePassphrase(PASS, 'another-long-passphrase')).rejects.toThrow();
+    expect(cloud.vaults.get('anna')?.meta ?? null).toBeNull();
+  });
+
+  it('is still known after a restart', async () => {
+    sync._cloudVaultUser = null;
+    cloud.vaults.delete('anna');
+    await edit();
+    expect(cloud.vaults.get('anna')?.notes ?? {}).toEqual({});
+  });
+
+  it('can be replaced with the data of this device by signing in again', async () => {
+    cloud.vaults.delete('anna');
+    await edit();
+    await openAccountVault(PASS);
+    await sync.flushQueue();
+    expect(cloud.vault('anna').meta).toBeTruthy();
+    expect(Object.keys(cloud.vault('anna').notes)).toContain('later');
+  });
+});
+
 describe('Deleting the cloud data after the export to the folder', () => {
   it('deletes only the own vault, and only when asked to', async () => {
     await revertToFilesystemUI();

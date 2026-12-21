@@ -234,7 +234,7 @@ async function handleMainWindowCloseRequest() {
   );
 
   if (hasUnsavedOverlay || savingInProgress || purgeLocal || isSyncing) {
-    return await executeSaveAndExitWithProgressBar({ purgeLocal, isSyncing, isLossAccepted, isUnsentLossAccepted });
+    return (await executeSaveAndExitWithProgressBar({ purgeLocal, isSyncing, isLossAccepted, isUnsentLossAccepted })) !== false;
   } else {
     _isExiting = true;
     if (window.electronAPI?.closeAppConfirmed) {

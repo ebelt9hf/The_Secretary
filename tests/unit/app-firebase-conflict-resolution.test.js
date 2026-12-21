@@ -106,6 +106,7 @@ describe('Firebase Cloud Sync & Local Workspace Conflict Resolution', () => {
       getUserId: vi.fn().mockReturnValue('user_test_conflict'),
       getUser: vi.fn().mockReturnValue({ uid: 'user_test_conflict', email: 'test@example.com' }),
       getVaultMeta: vi.fn().mockResolvedValue(null),
+      createVaultMeta(...args) { return this.saveVaultMeta(...args); },
       saveVaultMeta: vi.fn().mockResolvedValue(true),
       getNotesManifest: vi.fn().mockResolvedValue([]),
       saveNotesManifest: vi.fn().mockResolvedValue(true),

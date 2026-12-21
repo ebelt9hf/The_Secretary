@@ -38,6 +38,11 @@ export function createFakeCloud() {
     linkEmail: async () => { cloud.user = { ...cloud.user, isAnonymous: false }; return cloud.user; },
     getVaultMeta: async (uid) => copy(own(uid, 'getVaultMeta').meta),
     saveVaultMeta: async (uid, meta) => { own(uid, 'saveVaultMeta').meta = copy(meta); return true; },
+    createVaultMeta: async (uid, meta) => {
+      if (own(uid, 'saveVaultMeta').meta) return false;
+      cloud.vault(uid).meta = copy(meta);
+      return true;
+    },
     getAllNotes: async (uid) => Object.entries(own(uid, 'getAllNotes').notes).map(([id, note]) => ({ id, ...copy(note) })),
     getNote: async (uid, id) => copy(own(uid, 'getNote').notes[id] || null),
     getNoteBody: async (uid, id) => copy(own(uid, 'getNoteBody').notes[id]?.body || null),
