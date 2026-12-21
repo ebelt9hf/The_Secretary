@@ -1,4 +1,4 @@
-import React, { useLayoutEffect } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import {
   setRefactorTagsAcceptedStore,
@@ -13,15 +13,9 @@ import {
   useRefactorTopicMemoryNames,
   useRefactorTopicSplits,
 } from '../../store/refactorModalStore';
-import {
-  composeRefs,
-  initActiveClass,
-  initContentEditableFalse,
-  initContentEditableTrue,
-  initHiddenDisplay,
-  initTextOnce,
-  initZeroWidth,
-} from '../ui/imperativeRefs';
+import { refactorRepository } from '../../store/ui/refactorRepository';
+import type { RefactorTabKey } from '../../types/secretary';
+import { RefactorActionsReview } from './RefactorActionsReview';
 import {
   BrainIcon,
   CheckIcon,
@@ -35,12 +29,50 @@ import {
 import { FormatToolbar } from '../ui/FormatToolbar';
 import { Modal } from '../ui/Modal';
 
-const initActiveRefactorTab = initActiveClass('refactor-tab-btn');
+const closeClarifications = (): void => window.RefactorModalController?.closeClarificationsModal?.();
+const closeProposals = (): void => window.RefactorModalController?.closeProposalsModal?.();
+
+const TAB_DESCRIPTIONS: Record<RefactorTabKey, [string, string]> = {
+  A: [
+    'refactor.proposalADesc',
+    'Action-oriented structure with clear headings, bold takeaways, and bulleted decisions.',
+  ],
+  B: [
+    'refactor.proposalBDesc',
+    'Comprehensive discussion flow preserving all context, nuance, and thematic details.',
+  ],
+  C: [
+    'refactor.proposalCDesc',
+    'Custom synthesized version incorporating your specific feedback and instructions.',
+  ],
+  original: [
+    'refactor.originalDesc',
+    'Original raw note before AI refactoring. You can edit, copy, or restore.',
+  ],
+  scratchpad: [
+    'refactor.scratchpadDesc',
+    'Internal agent research log, retrieved topic context, and structuring rationale.',
+  ],
+};
+
+const spinnerStyle: React.CSSProperties = {
+  display: 'inline-block',
+  width: '12px',
+  height: '12px',
+  border: '2px solid currentColor',
+  borderRightColor: 'transparent',
+  borderRadius: '50%',
+  animation: 'spin 0.8s linear infinite',
+  marginRight: '4px',
+};
 
 /**
  * React portals for AI Refactor Modals:
  * - #modal-refactor-clarifications
  * - #modal-refactor-proposals (preserving max-width: 94vw; max-height: 90vh responsive boundaries)
+ *
+ * js/app-llm-refactor.js drives them through `SecretaryUI.refactor` and the bridge store. The
+ * proposal itself (`#refactor-proposal-html`) stays a rich text area that the browser edits.
  */
 export function RefactorModals(): React.ReactElement {
   const { t } = useI18n();
@@ -49,6 +81,24 @@ export function RefactorModals(): React.ReactElement {
   const topicSplits = useRefactorTopicSplits();
   const tagsBanner = useRefactorTagsBanner();
   const scratchpad = useRefactorScratchpad();
+  const isClarificationsOpen = refactorRepository.useValue('isClarificationsOpen');
+  const clarificationAnswers = refactorRepository.useValue('clarificationAnswers');
+  const isProposalsOpen = refactorRepository.useValue('isProposalsOpen');
+  const activeTab = refactorRepository.useValue('activeTab');
+  const isPreviewVisible = refactorRepository.useValue('isPreviewVisible');
+  const isOptionCAvailable = refactorRepository.useValue('isOptionCAvailable');
+  const tabMetrics = refactorRepository.useValue('tabMetrics');
+  const isTabEdited = refactorRepository.useValue('isTabEdited');
+  const isFeedbackDrawerOpen = refactorRepository.useValue('isFeedbackDrawerOpen');
+  const feedbackText = refactorRepository.useValue('feedbackText');
+  const busyAction = refactorRepository.useValue('busyAction');
+  const actionsReview = refactorRepository.useValue('actionsReview');
+  const progress = refactorRepository.useValue('progress');
+  const feedbackInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (isFeedbackDrawerOpen) feedbackInputRef.current?.focus();
+  }, [isFeedbackDrawerOpen]);
 
   useLayoutEffect(() => {
     window.__secretaryRefactorModalBridge = {
@@ -70,12 +120,21 @@ export function RefactorModals(): React.ReactElement {
   const proposedTagsLabel = t('refactor.proposedTags', 'Proposed Changes');
   const groupLabel = t('refactor.groupLabel', 'Group');
   const topicLabel = t('refactor.topicLabel', 'Topic');
+  const shownTab: RefactorTabKey = activeTab ?? 'A';
+  const tabClass = (tab: RefactorTabKey): string =>
+    shownTab === tab ? 'refactor-tab-btn active' : 'refactor-tab-btn';
+  const isBusy = busyAction !== null;
+  const isOptionCTab = activeTab === 'C';
+  const isOriginalTab = activeTab === 'original';
+  const isModalProgressVisible = Boolean(progress) && isProposalsOpen;
 
   return (
     <>
       {/* Clarification Questions Modal */}
       <Modal
         slotId="modal-refactor-clarifications"
+        isOpen={isClarificationsOpen}
+        onClose={closeClarifications}
         className="refactor-clarification-modal"
         overlayStyle={{ display: 'none', zIndex: '10005' }}
         overlayRole="dialog"
@@ -126,7 +185,7 @@ export function RefactorModals(): React.ReactElement {
             type="button"
             className="btn"
             style={{ padding: '4px 8px', fontSize: '0.85rem', lineHeight: 1 }}
-            onClick={() => window.RefactorModalController?.closeClarificationsModal?.()}
+            onClick={closeClarifications}
             data-i18n-title="common.closeTooltip"
             title={t('common.closeTooltip', 'Close dialog')}
           >
@@ -161,6 +220,13 @@ export function RefactorModals(): React.ReactElement {
                 name={`refactor-question-input-${q.id}`}
                 className="refactor-question-input"
                 data-question-id={q.id}
+                value={clarificationAnswers[q.id] ?? ''}
+                onChange={(ev) =>
+                  refactorRepository.set('clarificationAnswers', {
+                    ...refactorRepository.get('clarificationAnswers'),
+                    [q.id]: ev.currentTarget.value,
+                  })
+                }
                 placeholder={t(
                   'refactor.answerPlaceholder',
                   'Type clarification details or answer...',
@@ -236,6 +302,8 @@ export function RefactorModals(): React.ReactElement {
       {/* Perfect Note Proposals Modal */}
       <Modal
         slotId="modal-refactor-proposals"
+        isOpen={isProposalsOpen}
+        onClose={closeProposals}
         className="refactor-proposals-modal"
         overlayStyle={{ display: 'none', zIndex: '10005' }}
         overlayRole="dialog"
@@ -363,8 +431,7 @@ export function RefactorModals(): React.ReactElement {
         >
           <button
             type="button"
-            ref={initActiveRefactorTab}
-            className="refactor-tab-btn"
+            className={tabClass('A')}
             id="tab-proposal-a"
             onClick={() => window.RefactorModalController?.switchTab?.('A')}
             data-i18n-title="refactor.proposalATooltip"
@@ -396,7 +463,7 @@ export function RefactorModals(): React.ReactElement {
           </button>
           <button
             type="button"
-            className="refactor-tab-btn"
+            className={tabClass('B')}
             id="tab-proposal-b"
             onClick={() => window.RefactorModalController?.switchTab?.('B')}
             data-i18n-title="refactor.proposalBTooltip"
@@ -428,9 +495,9 @@ export function RefactorModals(): React.ReactElement {
           </button>
           <button
             type="button"
-            ref={initHiddenDisplay}
-            className="refactor-tab-btn"
+            className={tabClass('C')}
             id="tab-proposal-c"
+            style={{ display: isOptionCAvailable ? 'inline-flex' : 'none' }}
             onClick={() => window.RefactorModalController?.switchTab?.('C')}
             data-i18n-title="refactor.proposalCTooltip"
             title={t(
@@ -460,7 +527,7 @@ export function RefactorModals(): React.ReactElement {
           </button>
           <button
             type="button"
-            className="refactor-tab-btn"
+            className={tabClass('original')}
             id="tab-original"
             onClick={() => window.RefactorModalController?.switchTab?.('original')}
             data-i18n-title="refactor.tabOriginalTooltip"
@@ -478,7 +545,7 @@ export function RefactorModals(): React.ReactElement {
           </button>
           <button
             type="button"
-            className="refactor-tab-btn"
+            className={tabClass('scratchpad')}
             id="tab-scratchpad"
             onClick={() => window.RefactorModalController?.switchTab?.('scratchpad')}
             data-i18n-title="refactor.scratchpadTooltip"
@@ -499,9 +566,6 @@ export function RefactorModals(): React.ReactElement {
         {/* Subtitle / Focus description banner */}
         <div
           id="refactor-tab-desc"
-          ref={initTextOnce(
-            'Action-oriented structure with clear headings, bold takeaways, and bulleted decisions.',
-          )}
           style={{
             fontSize: '0.82rem',
             color: 'var(--text-muted)',
@@ -510,13 +574,37 @@ export function RefactorModals(): React.ReactElement {
             background: 'var(--card-bg-alt)',
             flexShrink: 0,
           }}
-        />
+        >
+          {t(...TAB_DESCRIPTIONS[shownTab])}
+          {tabMetrics && shownTab !== 'scratchpad' && (
+            <>
+              {' '}
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  marginLeft: '8px',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  opacity: 0.85,
+                }}
+              >
+                <span>
+                  {`📊 ${tabMetrics.words} words (${tabMetrics.diffPercent > 0 ? '+' : ''}${tabMetrics.diffPercent}%)`}
+                </span>
+                {' • '}
+                <span>{`⏱ ~${tabMetrics.readMinutes} min read`}</span>
+              </span>
+            </>
+          )}
+        </div>
 
         {/* Progress Banner */}
         <div
           id="refactor-modal-progress-banner"
-          ref={initHiddenDisplay}
           style={{
+            display: isModalProgressVisible ? 'flex' : 'none',
             alignItems: 'center',
             gap: '10px',
             padding: '8px 12px',
@@ -544,9 +632,10 @@ export function RefactorModals(): React.ReactElement {
           />
           <span
             id="refactor-modal-progress-text"
-            ref={initTextOnce('Generating Option C...')}
             style={{ flex: 1 }}
-          />
+          >
+            {progress?.status ?? ''}
+          </span>
           <div
             style={{
               width: '120px',
@@ -559,8 +648,8 @@ export function RefactorModals(): React.ReactElement {
           >
             <div
               id="refactor-modal-progress-bar"
-              ref={initZeroWidth}
               style={{
+                width: `${progress?.pct ?? 0}%`,
                 height: '100%',
                 background: 'var(--accent)',
                 transition: 'width 0.2s ease',
@@ -815,7 +904,6 @@ export function RefactorModals(): React.ReactElement {
             borderRadius: '8px',
             background: 'var(--card-bg-alt)',
             border: '1px solid var(--card-border)',
-            display: 'flex',
             alignItems: 'center',
             gap: '4px',
             flexWrap: 'nowrap',
@@ -824,6 +912,7 @@ export function RefactorModals(): React.ReactElement {
             scrollbarWidth: 'none',
             flexShrink: 0,
             minHeight: '30px',
+            display: isPreviewVisible ? 'flex' : 'none',
           }}
         >
           <FormatToolbar
@@ -846,9 +935,11 @@ export function RefactorModals(): React.ReactElement {
           {/* Live Note Preview */}
           <div
             id="refactor-proposal-preview-pane"
-            ref={initContentEditableTrue}
+            contentEditable
+            suppressContentEditableWarning
             className="refactor-preview-scroll"
             style={{
+              display: isPreviewVisible ? 'block' : 'none',
               flex: 1,
               overflowY: 'auto',
               padding: '1.2rem',
@@ -867,21 +958,24 @@ export function RefactorModals(): React.ReactElement {
             <div id="refactor-proposal-html" />
             <div
               id="refactor-actions-review-container"
-              ref={composeRefs(initHiddenDisplay, initContentEditableFalse)}
+              contentEditable={false}
               style={{
+                display: actionsReview ? 'block' : 'none',
                 marginTop: '16px',
                 borderTop: '1px solid var(--card-border)',
                 paddingTop: '12px',
               }}
-            />
+            >
+              {actionsReview && <RefactorActionsReview key={actionsReview.id} review={actionsReview} />}
+            </div>
           </div>
 
           {/* Scratchpad & Insights Viewer */}
           <div
             id="refactor-scratchpad-pane"
-            ref={initHiddenDisplay}
             className="refactor-preview-scroll"
             style={{
+              display: activeTab === 'scratchpad' ? 'block' : 'none',
               flex: 1,
               overflowY: 'auto',
               padding: '1.2rem',
@@ -1008,8 +1102,8 @@ export function RefactorModals(): React.ReactElement {
           {/* Inline Feedback Drawer for Option C */}
           <div
             id="refactor-feedback-drawer"
-            ref={initHiddenDisplay}
             style={{
+              display: isFeedbackDrawerOpen ? 'flex' : 'none',
               marginTop: '8px',
               padding: '10px 12px',
               border: '1px solid var(--card-border)',
@@ -1039,17 +1133,20 @@ export function RefactorModals(): React.ReactElement {
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {t('refactor.feedbackTitle', 'Option C Instructions:')}
+                    {isOptionCTab
+                    ? t('refactor.feedbackTitleC', 'Option C Refinement:')
+                    : t('refactor.feedbackTitle', 'Option C Instructions:')}
                 </label>
                 <select
                   id="refactor-feedback-preset"
                   name="refactor-feedback-preset"
                   className="field-select"
-                  onChange={(e) =>
+                  onChange={(e) => {
                     window.RefactorModalController?.onFeedbackPresetSelected?.(
                       e.currentTarget.value,
-                    )
-                  }
+                    );
+                    feedbackInputRef.current?.focus();
+                  }}
                   data-i18n-title="refactor.presetTooltip"
                   title={t(
                     'refactor.presetTooltip',
@@ -1120,10 +1217,19 @@ export function RefactorModals(): React.ReactElement {
             </div>
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
               <input
+                ref={feedbackInputRef}
                 id="refactor-feedback-input"
                 name="refactor-feedback-input"
                 type="text"
                 className="field-input"
+                value={feedbackText}
+                onChange={(e) => refactorRepository.set('feedbackText', e.currentTarget.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void window.RefactorModalController?.generateOptionC?.();
+                  }
+                }}
                 style={{
                   flex: 1,
                   padding: '6px 10px',
@@ -1146,19 +1252,35 @@ export function RefactorModals(): React.ReactElement {
                 type="button"
                 className="btn btn-primary"
                 id="btn-generate-option-c"
+                disabled={busyAction === 'optionC'}
                 onClick={() => window.RefactorModalController?.generateOptionC?.()}
                 data-i18n="refactor.generateOptionC"
                 data-i18n-title="refactor.generateOptionCTooltip"
-                title={t(
-                  'refactor.generateOptionCTooltip',
-                  'Generate custom Option C according to your instructions',
-                )}
+                title={
+                  isOptionCTab
+                    ? t(
+                        'refactor.regenerateOptionCTooltip',
+                        'Regenerate Option C according to your updated instructions',
+                      )
+                    : t(
+                        'refactor.generateOptionCTooltip',
+                        'Generate custom Option C according to your instructions',
+                      )
+                }
                 style={{ whiteSpace: 'nowrap', padding: '6px 14px', fontSize: '0.84rem' }}
               >
-                <span className="ui-icon-wrap">
-                  <SparklesIcon size={14} />
-                </span>{' '}
-                {t('refactor.generateOptionC', 'Generate Option C')}
+                {busyAction === 'optionC' ? (
+                  `⏳ ${t('refactor.generatingOptionC', 'Generating Option C...')}`
+                ) : (
+                  <>
+                    <span className="ui-icon-wrap">
+                      <SparklesIcon size={14} />
+                    </span>{' '}
+                    {isOptionCTab
+                      ? t('refactor.regenerateOptionC', 'Update Option C')
+                      : t('refactor.generateOptionC', 'Generate Option C')}
+                  </>
+                )}
               </button>
             </div>
           </div>
@@ -1179,22 +1301,30 @@ export function RefactorModals(): React.ReactElement {
             type="button"
             className="btn btn-secondary"
             id="btn-refactor-decline"
+            disabled={isBusy}
             onClick={() => window.RefactorModalController?.toggleFeedbackDrawer?.(true)}
             data-i18n="refactor.declineBoth"
             data-i18n-title="refactor.declineBothTooltip"
-            title={t(
-              'refactor.declineBothTooltip',
-              'Decline these proposals and provide custom instructions for Option C',
-            )}
+            title={
+              isOptionCTab
+                ? t('refactor.regenerateOptionCTooltip', 'Open guidance panel to regenerate Option C')
+                : t(
+                    'refactor.declineBothTooltip',
+                    'Decline these proposals and provide custom instructions for Option C',
+                  )
+            }
           >
-            {t('refactor.declineBoth', 'Request Option C')}
+            {isOptionCTab
+              ? t('refactor.regenerateOptionC', 'Refine Option C')
+              : t('refactor.declineBoth', 'Request Option C')}
           </button>
           <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
             <button
               type="button"
-              ref={initHiddenDisplay}
               className="btn"
               id="btn-refactor-reperfect"
+              style={{ display: isTabEdited ? 'inline-flex' : 'none' }}
+              disabled={isBusy}
               onClick={() => window.RefactorModalController?.reperfectWithEdits?.()}
               data-i18n="refactor.reperfectProposal"
               data-i18n-title="refactor.reperfectProposalTooltip"
@@ -1203,12 +1333,19 @@ export function RefactorModals(): React.ReactElement {
                 'Re-perfect this proposal incorporating your manual edits',
               )}
             >
-              {t('refactor.reperfectProposal', 'Re-perfect with Edits')}
+              {busyAction === 'reperfect' ? (
+                <>
+                  <span className="spinner" style={spinnerStyle} />{' '}
+                  {t('refactor.refiningAmended', 'Re-perfecting...')}
+                </>
+              ) : (
+                t('refactor.reperfectProposal', 'Re-perfect with Edits')
+              )}
             </button>
             <button
               type="button"
               className="btn"
-              onClick={() => window.RefactorModalController?.closeProposalsModal?.()}
+              onClick={closeProposals}
               data-i18n="common.cancel"
               data-i18n-title="refactor.cancelTooltip"
               title={t('refactor.cancelTooltip', 'Cancel and keep current note')}
@@ -1219,6 +1356,7 @@ export function RefactorModals(): React.ReactElement {
               type="button"
               className="btn"
               id="btn-refactor-copy"
+              disabled={isBusy}
               onClick={() => window.RefactorModalController?.copyCurrentProposal?.()}
               data-i18n="refactor.copyProposal"
               data-i18n-title="refactor.copyProposalTooltip"
@@ -1230,18 +1368,30 @@ export function RefactorModals(): React.ReactElement {
               type="button"
               className="btn btn-primary"
               id="btn-refactor-apply"
+              style={{ display: isPreviewVisible ? undefined : 'none' }}
+              disabled={isBusy}
               onClick={() => window.RefactorModalController?.applyCurrentProposal?.()}
               data-i18n="refactor.applyProposal"
               data-i18n-title="refactor.applyProposalTooltip"
-              title={t(
-                'refactor.applyProposalTooltip',
-                'Apply selected proposal to note editor (creates automatic backup snapshot)',
-              )}
+              title={
+                !isOriginalTab
+                  ? t(
+                      'refactor.applyProposalTooltip',
+                      'Apply selected proposal to note editor (creates automatic backup snapshot)',
+                    )
+                  : isTabEdited
+                    ? t('refactor.applyOriginalTooltip', 'Apply modified original note to editor')
+                    : t('refactor.keepOriginalTooltip', 'Keep original note unchanged and close dialog')
+              }
             >
               <span className="ui-icon-wrap">
                 <CheckIcon size={14} strokeWidth={2.5} />
               </span>{' '}
-              {t('refactor.applyProposal', 'Apply Proposal')}
+              {!isOriginalTab
+                ? t('refactor.applyProposal', 'Apply Proposal')
+                : isTabEdited
+                  ? t('refactor.applyOriginal', 'Apply Original')
+                  : t('refactor.keepOriginal', 'Keep Original')}
             </button>
           </div>
         </div>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
+import '../helpers/install-secretary-ui.js';
 import { WorkspaceModals } from '../../src/components/modals/WorkspaceModals';
 import { RefactorModals } from '../../src/components/modals/RefactorModals';
 import '../../src/bridge/stateBus';
@@ -130,7 +131,7 @@ describe('WorkspaceModals & RefactorModals React Modules', () => {
     expect(closeNoteImageLightbox).toHaveBeenCalledTimes(1);
   });
 
-  it('portals RefactorModals with 94vw/90vh bounds, format toolbar delegation, and ref persistence', () => {
+  it('portals RefactorModals with 94vw/90vh bounds, format toolbar delegation, and tabs rendered from state', () => {
     const formatProposal = vi.fn();
     const switchTab = vi.fn();
     window.RefactorModalController = {
@@ -156,10 +157,10 @@ describe('WorkspaceModals & RefactorModals React Modules', () => {
     expect(scratchpadPane.style.display).toBe('none');
     expect(tabA.classList.contains('active')).toBe(true);
 
-    // Simulate switching tab C visible & active
-    tabC.style.display = 'inline-flex';
-    tabA.classList.remove('active');
-    tabB.classList.add('active');
+    act(() => {
+      window.SecretaryUI.refactor.set('isOptionCAvailable', true);
+      window.SecretaryUI.refactor.set('activeTab', 'B');
+    });
 
     act(() => {
       window.StateBus?.emit?.('i18n:change', { lang: 'de' });
