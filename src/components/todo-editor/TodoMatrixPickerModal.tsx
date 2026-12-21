@@ -1,27 +1,30 @@
 import React from 'react';
-import { OverlayBackdrop, OverlayCloseButton, OverlayPanel } from '../ui/OverlayPrimitives';
+import { OverlayCloseButton, OverlayPanel } from '../ui/OverlayPrimitives';
 import { useI18n } from '../../bridge/useI18n';
-import { initTextOnce } from '../ui/imperativeRefs';
 import { MapPinIcon } from '../ui/Icons';
-
-const initPickerLabel = initTextOnce('Task');
-
-const MATRIX_PICKER_INITIAL_STYLE: Partial<CSSStyleDeclaration> = {
-  display: 'none',
-  zIndex: '2000',
-};
+import { overlaysRepository } from '../../store/ui/overlaysRepository';
+import { useTodoMatrixPickerState } from '../../store/todosOverlaysStore';
+import { TodoOverlayHost } from './TodoOverlayHost';
 
 /**
  * Interactive Single-Todo Eisenhower Matrix Picker modal (#todo-matrix-picker-overlay).
+ * Open while `SecretaryUI.overlays.todoMatrixPicker` is true; the dot's position comes from the
+ * todo editor store, which js/app-todos-board.js updates while the user drags.
  */
-export function TodoMatrixPickerModal(): React.ReactElement {
+export function TodoMatrixPickerModal(): React.ReactElement | null {
   const { t } = useI18n();
+  const isOpen = overlaysRepository.useValue('todoMatrixPicker');
+  const picker = useTodoMatrixPickerState();
+  const hasPosition = picker.x !== null && picker.y !== null;
+  const coordsText = hasPosition
+    ? `${picker.quadrant} (${picker.actionTitle}) — ${t('todo.urgency', 'Urgency')}: ${(100 - (picker.x ?? 0)).toFixed(0)}%, ${t('todo.important', 'Importance')}: ${(100 - (picker.y ?? 0)).toFixed(0)}%`
+    : '';
 
   return (
-    <OverlayBackdrop
+    <TodoOverlayHost
       id="todo-matrix-picker-overlay"
-      initialClassName="eisenhower-quadrant-overlay-backdrop"
-      initialStyle={MATRIX_PICKER_INITIAL_STYLE}
+      className={isOpen ? 'eisenhower-quadrant-overlay-backdrop visible' : 'eisenhower-quadrant-overlay-backdrop'}
+      style={{ display: isOpen ? 'flex' : 'none', zIndex: isOpen ? '9999' : '2000' }}
       ariaLabelledBy="todo-matrix-picker-title"
       onBackdropClick={() => window.closeSingleTodoMatrixPicker?.()}
     >
@@ -46,7 +49,11 @@ export function TodoMatrixPickerModal(): React.ReactElement {
       </div>
 
       <div className="overlay-body todo-matrix-picker-body">
-        <div className="todo-matrix-picker-canvas" id="todo-matrix-picker-canvas">
+        <div
+          className="todo-matrix-picker-canvas"
+          id="todo-matrix-picker-canvas"
+          onPointerDown={(e) => window.startSingleTodoMatrixPickerDrag?.(e.nativeEvent)}
+        >
           <svg
             width="100%"
             height="100%"
@@ -106,7 +113,7 @@ export function TodoMatrixPickerModal(): React.ReactElement {
               pointerEvents: 'none',
             }}
           >
-            {`Q1 - ${t('todo.q1Short', 'Do First')}`}
+            {`⚡ Q1 - ${t('todo.q1Short', 'Do First')}`}
           </div>
           <div
             id="mp-q2-label"
@@ -120,7 +127,7 @@ export function TodoMatrixPickerModal(): React.ReactElement {
               pointerEvents: 'none',
             }}
           >
-            {`Q2 - ${t('todo.q2Short', 'Schedule')}`}
+            {`☕ Q2 - ${t('todo.q2Short', 'Schedule')}`}
           </div>
           <div
             id="mp-q3-label"
@@ -134,7 +141,7 @@ export function TodoMatrixPickerModal(): React.ReactElement {
               pointerEvents: 'none',
             }}
           >
-            {`Q3 - ${t('todo.q3Short', 'Delegate')}`}
+            {`💬 Q3 - ${t('todo.q3Short', 'Delegate')}`}
           </div>
           <div
             id="mp-q4-label"
@@ -148,12 +155,17 @@ export function TodoMatrixPickerModal(): React.ReactElement {
               pointerEvents: 'none',
             }}
           >
-            {`Q4 - ${t('todo.q4Short', 'Eliminate')}`}
+            {`🌱 Q4 - ${t('todo.q4Short', 'Eliminate')}`}
           </div>
           <div
+            key={picker.snapCount}
             id="todo-matrix-picker-dot"
-            className="matrix-picker-dot"
+            className={picker.isSnapped ? 'matrix-picker-dot snapped' : 'matrix-picker-dot'}
             style={{
+              ...(hasPosition
+                ? { left: `${(picker.x ?? 0).toFixed(1)}%`, top: `${(picker.y ?? 0).toFixed(1)}%` }
+                : {}),
+              ...(picker.color ? { color: picker.color } : {}),
               position: 'absolute',
               transform: 'translate(-50%, -50%)',
               display: 'flex',
@@ -176,12 +188,11 @@ export function TodoMatrixPickerModal(): React.ReactElement {
                 width: '8px',
                 height: '8px',
                 borderRadius: '50%',
-                background: 'currentColor',
+                background: picker.color || 'currentColor',
               }}
             />
             <span
               id="todo-matrix-picker-label"
-              ref={initPickerLabel}
               style={{
                 fontSize: '0.8rem',
                 fontWeight: 600,
@@ -191,7 +202,9 @@ export function TodoMatrixPickerModal(): React.ReactElement {
                 textOverflow: 'ellipsis',
                 color: 'var(--text, #f8fafc)',
               }}
-            />
+            >
+              {picker.label}
+            </span>
           </div>
         </div>
 
@@ -212,7 +225,9 @@ export function TodoMatrixPickerModal(): React.ReactElement {
               color: 'var(--text-muted, #94a3b8)',
               fontWeight: 500,
             }}
-          />
+          >
+            {coordsText}
+          </div>
           <div style={{ display: 'flex', gap: '8px' }}>
             <button
               type="button"
@@ -243,6 +258,6 @@ export function TodoMatrixPickerModal(): React.ReactElement {
         </div>
       </div>
       </OverlayPanel>
-    </OverlayBackdrop>
+    </TodoOverlayHost>
   );
 }
