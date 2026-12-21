@@ -3916,8 +3916,8 @@ function openPlanEventModal(prefill = {}) {
         if (typeof toast === 'function') {
           toast(isProposal ? (t('planner.proposalAccepted') || 'Proposed event added to planner') : (isEdit ? t('planner.eventUpdated') : t('planner.eventPlanned')));
         }
-        if (typeof window !== 'undefined' && window.DailyReviewController && window.DailyReviewController.activeRoutingStashId && typeof window.DailyReviewController.onRoutingSuccess === 'function') {
-          await window.DailyReviewController.onRoutingSuccess();
+        if (prefill._stashId && typeof window.DailyReviewController?.onRoutingSuccess === 'function') {
+          await window.DailyReviewController.onRoutingSuccess(prefill._stashId);
         }
         if (type === 'ooo' && event.allDay) {
           setTimeout(() => promptCancelOverlappingBlocs(event), 150);

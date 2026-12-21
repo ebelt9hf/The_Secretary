@@ -43,8 +43,5 @@ Shared list for everyone working on the React migration.
 ## Found by agent B
 - `refreshTodoViews()` (`js/app-utils.js`) reopens the open task, so a refresh from elsewhere (chat, planner, another view) discards unsaved edits of the title, description, due date and other fields. The half-typed subtask and update are kept. (read)
 
-## Found while merging wave 1
-- `js/app-planner.js` (~3919): a stash item sent to the planner is not forgotten when that dialog is cancelled, so the next event created during the daily review deletes it. (read)
-
 ## Found by agent D
 - `js/app-overlay.js`: `updateToolbarActiveStates` also runs for the refactor preview, workstream summary and scratchpad editors, but shows the result only on the note editor's toolbar; their own `FormatToolbar` never shows active formats. (read)

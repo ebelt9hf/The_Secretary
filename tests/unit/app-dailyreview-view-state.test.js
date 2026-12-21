@@ -149,6 +149,7 @@ describe('Daily Review view state (app-dailyreview.js to DailyReviewOverlay)', (
       controller.routeStashToBloc('s2', 'Focus');
       await window.createNewTodo();
       expect(global.StashService.delete).not.toHaveBeenCalled();
+      expect(controller.activeRoutingStashId).toBeNull();
     });
   });
 

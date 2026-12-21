@@ -22,7 +22,7 @@ const DailyReviewController = {
   todayNotes: [],
   activeNotePath: null,
   activeRoutingStashId: null,
-  activeRoutingModalId: null, // dialog the stash item was sent to; null for the planner
+  activeRoutingModalId: null, // dialog the stash item was sent to (the planner dialog holds the id itself)
   reviewDate: null,
   reviewDateValue: null,
   plannerQASignature: null,
@@ -1455,7 +1455,7 @@ const DailyReviewController = {
   /**
    * Action trigger when routing successfully completes
    */
-  async onRoutingSuccess(stashId = this.activeRoutingStashId) {
+  async onRoutingSuccess(stashId) {
     if (!stashId) return;
     await StashService.delete(stashId);
     if (this.activeRoutingStashId === stashId) {
@@ -1708,10 +1708,11 @@ const DailyReviewController = {
   },
 
   routeStashToBloc(id, text) {
-    this.activeRoutingStashId = id;
+    // The planner dialog holds the id itself, so that no other event can delete the item.
+    this.activeRoutingStashId = null;
     this.activeRoutingModalId = null;
     if (typeof openPlanEventModal === 'function') {
-      openPlanEventModal({ title: text });
+      openPlanEventModal({ title: text, _stashId: id });
     }
   },
 

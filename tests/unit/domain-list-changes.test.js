@@ -196,6 +196,23 @@ describe('planner events', () => {
       expect(savedIds()).toEqual(ids(plannerEvents));
     });
 
+    it('deletes a stash item only when the event created from it is saved', async () => {
+      window.DailyReviewController = { onRoutingSuccess: vi.fn() };
+      const times = { date: '2026-11-12', startTime: '10:00', endTime: '11:00', type: 'work' };
+
+      openPlanEventModal({ title: 'From the stash', ...times, _stashId: 's1' });
+      closePlannerDynamicModal();
+      openPlanEventModal({ title: 'Another event', ...times });
+      save();
+      await vi.waitFor(() => expect(document.querySelector('#planner-dynamic-modal')).toBeNull());
+      expect(window.DailyReviewController.onRoutingSuccess).not.toHaveBeenCalled();
+
+      openPlanEventModal({ title: 'From the stash', ...times, _stashId: 's1' });
+      save();
+      await vi.waitFor(() => expect(window.DailyReviewController.onRoutingSuccess).toHaveBeenCalledWith('s1'));
+      delete window.DailyReviewController;
+    });
+
     it('replaces an edited event where it was', async () => {
       window.plannerEvents = ['a', 'b', 'c'].map((id) => ({
         id, type: 'work', title: id, date: '2026-11-12', startTime: '10:00', endTime: '11:00',
