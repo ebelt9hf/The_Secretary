@@ -101,18 +101,46 @@ async function closeOtherWindowsToQuit() {
   }
 }
 
-/** Resolves to false if this window has changes that it cannot save and the user wants to keep them. */
+/** Asks whether to quit although changes cannot be saved. */
+function confirmQuitWithoutSaving() {
+  return showConfirmDialog(t('confirm.closeUnsavedWindow'), {
+    confirmLabel: t('confirm.closeUnsavedWindowConfirm'),
+    cancelLabel: t('confirm.closeAppCancel'),
+    isDanger: true
+  });
+}
+
+/**
+ * Resolves to 'saved', to 'lossAccepted' if the user quits although this window cannot save its changes,
+ * or to false if they want to keep them.
+ */
 async function saveThisWindowToQuit() {
   // A save that hangs must not keep the app from quitting
   const isSaved = await _withStartupTimeout(saveBeforeWindowCloses(), 15000, false).catch((e) => {
     console.warn('Saving before quitting failed:', e);
     return false;
   });
-  return isSaved || await showConfirmDialog(t('confirm.closeUnsavedWindow'), {
-    confirmLabel: t('confirm.closeUnsavedWindowConfirm'),
-    cancelLabel: t('confirm.closeAppCancel'),
-    isDanger: true
-  });
+  if (isSaved) return 'saved';
+  return (await confirmQuitWithoutSaving()) ? 'lossAccepted' : false;
+}
+
+/** Saves the lists again before quitting. Resolves to false if one could not be saved. */
+async function saveListsToQuit() {
+  let isSaved = true;
+  const saves = [
+    () => (typeof saveManifest === 'function' ? saveManifest({ force: true }) : null),
+    () => (typeof saveTodosManifest === 'function' ? saveTodosManifest() : null),
+    () => (typeof savePlanner === 'function' ? savePlanner() : null),
+  ];
+  for (const save of saves) {
+    try {
+      await save();
+    } catch (e) {
+      console.warn('Saving a list before quitting failed:', e);
+      isSaved = false;
+    }
+  }
+  return isSaved;
 }
 
 async function handleMainWindowCloseRequest() {
@@ -179,11 +207,18 @@ async function handleMainWindowCloseRequest() {
   }
 
   const purgeLocal = exitAction === 'close_and_delete';
+  let isLossAccepted = false;
+  let isUnsentLossAccepted = false;
   _isExiting = true; // ignore further requests to close meanwhile
   try {
-    if (!(await saveThisWindowToQuit())) return false;
+    const saved = await saveThisWindowToQuit();
+    if (!saved) return false;
+    isLossAccepted = saved === 'lossAccepted';
     if (!(await closeOtherWindowsToQuit())) return false;
-    if (purgeLocal && !(await confirmLosingUnsentChanges())) return false;
+    if (purgeLocal) {
+      if (!(await confirmLosingUnsentChanges())) return false;
+      isUnsentLossAccepted = !!(await StorageAPI.hasUnsentEdits?.());
+    }
   } finally {
     _isExiting = false;
   }
@@ -199,7 +234,7 @@ async function handleMainWindowCloseRequest() {
   );
 
   if (hasUnsavedOverlay || savingInProgress || purgeLocal || isSyncing) {
-    await executeSaveAndExitWithProgressBar({ purgeLocal, isSyncing });
+    return await executeSaveAndExitWithProgressBar({ purgeLocal, isSyncing, isLossAccepted, isUnsentLossAccepted });
   } else {
     _isExiting = true;
     if (window.electronAPI?.closeAppConfirmed) {
@@ -214,7 +249,9 @@ async function handleMainWindowCloseRequest() {
 }
 window.handleMainWindowCloseRequest = handleMainWindowCloseRequest;
 
+/** Every step has a time limit. Resolves to false if the user stays because something could not be saved. */
 async function executeSaveAndExitWithProgressBar(options = {}) {
+  let isStaying = false;
   _isExiting = true;
   const isSyncingMode = !!(options.isSyncing || (window.FirebaseSyncService && (
     (typeof window.FirebaseSyncService.hasPendingCloudWrites === 'function' && window.FirebaseSyncService.hasPendingCloudWrites()) ||
@@ -226,7 +263,7 @@ async function executeSaveAndExitWithProgressBar(options = {}) {
     ? ((typeof t === 'function' ? t('sync.statusSyncing') : null) || 'Syncing changes with cloud...')
     : ((typeof t === 'function' ? t('editor.closingAppMessage') : null) || 'Please wait while all changes are saved to disk...');
 
-  const progress = showAppCloseProgressDialog(initialMsg);
+  let progress = showAppCloseProgressDialog(initialMsg);
   progress.update(initialMsg, 15);
 
   try {
@@ -239,14 +276,11 @@ async function executeSaveAndExitWithProgressBar(options = {}) {
     }
     progress.update((typeof t === 'function' ? t('editor.closingSaveStep') : null) || 'Saving notes...', 60);
 
-    if (typeof saveManifest === 'function') {
-      try { await saveManifest({ force: true }); } catch (e) {}
-    }
-    if (typeof saveTodosManifest === 'function') {
-      try { await saveTodosManifest(); } catch (e) {}
-    }
-    if (typeof savePlanner === 'function') {
-      try { await savePlanner(); } catch (e) {}
+    if (!(await _withStartupTimeout(saveListsToQuit(), 9000, false)) && !options.isLossAccepted) {
+      progress.close();
+      isStaying = !(await confirmQuitWithoutSaving());
+      if (isStaying) return false;
+      progress = showAppCloseProgressDialog(initialMsg);
     }
 
     if (typeof finalizeSaves === 'function') {
@@ -262,7 +296,8 @@ async function executeSaveAndExitWithProgressBar(options = {}) {
           progress.update((typeof t === 'function' ? t('sync.statusSyncing') : null) || 'Syncing changes with cloud...', 80);
           try {
             if (typeof window.FirebaseSyncService.flushQueue === 'function') {
-              await window.FirebaseSyncService.flushQueue();
+              // What is not sent in time stays in this device's journal
+              await _withStartupTimeout(window.FirebaseSyncService.flushQueue(), 8000);
             }
           } catch (e) {
             console.warn('Failed to flush cloud queue on exit:', e);
@@ -275,10 +310,18 @@ async function executeSaveAndExitWithProgressBar(options = {}) {
       }
     }
 
+    if (options.purgeLocal && !options.isUnsentLossAccepted && window.FirebaseSyncService?.hasPendingCloudWrites?.()) {
+      progress.close();
+      isStaying = !(await confirmLosingUnsentChanges());
+      if (isStaying) return false;
+      progress = showAppCloseProgressDialog(initialMsg);
+    }
+
     if (options.purgeLocal && window.FirebaseSyncService && typeof window.FirebaseSyncService.purgeLocalSessionAndQuit === 'function') {
       progress.update((typeof t === 'function' ? t('confirm.cloudExitPurgeOptionTitle') : null) || 'Deleting local copies...', 95);
       try {
-        await window.FirebaseSyncService.purgeLocalSessionAndQuit();
+        // Everything was sent above, or the user accepted to lose it.
+        await _withStartupTimeout(window.FirebaseSyncService.purgeLocalSessionAndQuit(true), 15000);
       } catch (e) {
         console.warn('Failed to purge local session on exit:', e);
       }
@@ -291,7 +334,9 @@ async function executeSaveAndExitWithProgressBar(options = {}) {
   } finally {
     progress.close();
     _isExiting = false;
-    if (window.electronAPI?.closeAppConfirmed) {
+    if (isStaying) {
+      // Keep the app open
+    } else if (window.electronAPI?.closeAppConfirmed) {
       window.electronAPI.closeAppConfirmed();
     } else if (window.AppBridge?.windowControls?.closeAppConfirmed) {
       window.AppBridge.windowControls.closeAppConfirmed();
@@ -299,6 +344,7 @@ async function executeSaveAndExitWithProgressBar(options = {}) {
       window.close();
     }
   }
+  return true;
 }
 
 window.addEventListener('beforeunload', (e) => {
@@ -334,7 +380,9 @@ window.addEventListener('beforeunload', (e) => {
     }
     e.preventDefault();
     e.returnValue = '';
-    
+
+    // The browser asks, and this page only goes on if the user stays. The desktop app does not ask.
+    if (!window.electronAPI) return;
     setTimeout(() => {
       const stillPending = window.FirebaseSyncService && (
         (typeof window.FirebaseSyncService.hasPendingCloudWrites === 'function' && window.FirebaseSyncService.hasPendingCloudWrites()) ||

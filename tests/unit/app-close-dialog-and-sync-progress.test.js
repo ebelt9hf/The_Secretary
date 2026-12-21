@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, beforeAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 describe('App Close Dialog & Sync Progress Engine (app-exit.js)', () => {
@@ -129,6 +129,55 @@ describe('App Close Dialog & Sync Progress Engine (app-exit.js)', () => {
       expect(ask.mock.calls[0][0].message).toBe(globalThis.t('confirm.closeUnsavedWindow'));
       expect(await requestClose(ask)).toEqual({ isClosing: true, hasQuit: true });
     });
+  });
+
+  describe('with lists that cannot be saved while the progress shows', () => {
+    const hasQuit = () => window.electronAPI.closeAppConfirmed.mock.calls.length > 0;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      globalThis.saveManifest = () => new Promise(() => {});
+      window.electronAPI = { closeAppConfirmed: vi.fn(), closeOtherWindowsToQuit: async () => true };
+      window.showAppCloseProgressDialog = () => ({ update: vi.fn(), close: vi.fn() });
+      window.FirebaseSyncService = {
+        state: { engine: 'filesystem', status: 'synced', syncTimer: 1 },
+        hasPendingCloudWrites: () => true,
+        flushQueue: () => new Promise(() => {}),
+      };
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      delete globalThis.saveManifest;
+    });
+
+    it.each([[true, true], [false, false]])('asks whether to quit anyway (%s)', async (answer, quits) => {
+      window.showConfirmDialog = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(answer);
+      const closing = window.handleMainWindowCloseRequest();
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(await closing).toBe(quits);
+      expect(window.showConfirmDialog).toHaveBeenLastCalledWith(globalThis.t('confirm.closeUnsavedWindow'), expect.anything());
+      expect(window.showConfirmDialog).toHaveBeenCalledTimes(2);
+      expect(hasQuit()).toBe(quits);
+    });
+  });
+
+  it('does not close the browser tab after the user chose to stay', async () => {
+    vi.useFakeTimers();
+    try {
+      delete window.electronAPI;
+      window.close = vi.fn();
+      window.showAppCloseProgressDialog = vi.fn();
+      window.FirebaseSyncService = { state: { status: 'syncing', syncTimer: 1 }, hasPendingCloudWrites: () => true };
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(window.showAppCloseProgressDialog).not.toHaveBeenCalled();
+      expect(window.close).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   describe('with a note in this window that cannot be saved', () => {

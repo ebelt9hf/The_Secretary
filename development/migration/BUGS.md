@@ -7,8 +7,6 @@ Shared list for everyone working on the React migration.
 - Remove a line when its bug is fixed elsewhere too.
 
 ## Quitting and windows (`js/app-init.js`, `electron/main.js`)
-- Quitting can still hang: `saveManifest`, `saveTodosManifest`, `savePlanner`, `flushQueue` and `purgeLocalSessionAndQuit` have no time limit while the app closes. (read)
-- Browser: after "Stay" at the leave-page prompt, the closing progress dialog still shows and `window.close()` runs about 150 ms later. (read)
 - The start-screen folder pickers switch to folder storage before the desktop app has accepted the folder. (read)
 
 ## Cloud vault (`js/app-firebase-sync.js`, `js/app-storage.js`, `js/app-init.js`)
