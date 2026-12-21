@@ -1443,7 +1443,7 @@ function _computeTodoOverlayZIndex() {
 
 function setTodoOverlayBusy(isBusy, state = 'saving') {
   setTodoEditorUi({ isBusy: !!isBusy, busyState: state });
-  // The owner and requester pickers are built by populateCollaboratorPicker (js/app-collab.js).
+  // The owner and requester pickers are built by populateCollaboratorPicker (js/app-overlay.js).
   ['todo-edit-owner-picker', 'todo-edit-asked-by-picker'].forEach(id => {
     const picker = document.getElementById(id);
     if (!picker) return;
@@ -1736,6 +1736,11 @@ async function openTodoOverlay(todoId, maybeOptions = {}) {
   closeTodoContextMenu();
   const todo = getTodoById(todoId);
   if (!todo) { toast(t('common.todoNotFound'), true); return; }
+  // refreshTodoViews() reopens the open task: keep the subtask and update being typed.
+  const current = getTodoEditorUi();
+  const drafts = _todoOverlayFile === todoId && isTodoEditOverlayOpen()
+    ? { newChecklistText: current.newChecklistText, updateText: current.updateText }
+    : {};
   _todoOverlayFile = todoId;
   _todoOverlayPriority = todo.priority;
   _todoModalQuadrant = todo.priority === 'Done' ? 'Done' : (getTodoQuadrant(todo) || 'Q2');
@@ -1767,6 +1772,7 @@ async function openTodoOverlay(todoId, maybeOptions = {}) {
     isRecurrenceEnabled: !!(todo.recurrence && todo.recurrence.enabled),
     recurrenceFreq: todo.recurrence?.freq || 'weekly',
     isExistingTodo: true,
+    ...drafts,
   });
 
   const currentWorkstream = todo.workstream || (Array.isArray(todo.major_topic_tags) && todo.major_topic_tags[0]) || '';

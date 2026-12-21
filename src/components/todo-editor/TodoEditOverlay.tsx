@@ -125,7 +125,7 @@ const OVERLAY_BASE_STYLE: React.CSSProperties = {
  * Todo View/Edit Overlay (#todo-edit-overlay). Open while `SecretaryUI.overlays.todoEdit` is true;
  * every field, list and visibility comes from the todo editor store, which js/app-todos-board.js
  * fills. Inputs write their value to the store and call the board's handlers for side effects.
- * The owner and requester pickers are still built by `populateCollaboratorPicker` (js/app-collab.js).
+ * The owner and requester pickers are still built by `populateCollaboratorPicker` (js/app-overlay.js).
  */
 export function TodoEditOverlay(): React.ReactElement | null {
   const { t } = useI18n();
