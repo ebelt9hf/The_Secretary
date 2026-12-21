@@ -301,15 +301,6 @@ describe('Delegated Tasks & Gantt Timeline View', () => {
 
   describe('1-on-1 Sync Note Template Integration', () => {
     it('formats active delegated tasks with expected return date and latest checkpoint', async () => {
-      document.body.innerHTML = `
-        <div id="modal-new-note"></div>
-        <input id="nn-title">
-        <input id="nn-date">
-        <input id="nn-group">
-        <input id="nn-topic">
-        <textarea id="nn-content"></textarea>
-      `;
-
       if (!global.collaboratorsMap) global.collaboratorsMap = {};
       global.collaboratorsMap['Alice'] = {
         agenda: [{ text: 'Project roadmap', noteTitle: 'Roadmap Note' }],
@@ -330,10 +321,16 @@ describe('Delegated Tasks & Gantt Timeline View', () => {
       ];
 
       global.showMdTab = vi.fn();
+      const openModal = vi.fn();
+      global.openModal = openModal;
 
       await createSyncNoteForCollaborator('Alice');
 
-      const content = document.getElementById('nn-content').value;
+      expect(openModal).toHaveBeenCalledWith('modal-new-note');
+      expect(SecretaryUI.newNoteDraft.get('title')).toBe('Sync Point @Alice');
+      expect(SecretaryUI.newNoteDraft.get('group')).toBe('Sync');
+      expect(SecretaryUI.newNoteDraft.get('topic')).toBe('Alice');
+      const content = SecretaryUI.newNoteDraft.get('content');
       expect(content).toContain('@Alice Project roadmap');
       expect(content).toContain('Implement Auth Service');
       expect(content).toContain('(Expected: 2026-09-28)');

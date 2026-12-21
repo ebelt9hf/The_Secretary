@@ -1,12 +1,6 @@
-import React, { useCallback, useEffect } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal, flushSync } from 'react-dom';
 import { useI18n } from '../../bridge/useI18n';
-import {
-  initActiveClass,
-  initHiddenDisplay,
-  initReadOnly,
-  initTextOnce,
-} from '../ui/imperativeRefs';
 import {
   BarChartIcon,
   ClockIcon,
@@ -22,6 +16,26 @@ import { ModalHeader } from '../ui/ModalPrimitives';
 import { DialogButton } from '../ui/ConfirmModal';
 import { Modal, ModalFooter } from '../ui/Modal';
 import { closeAppModal } from '../../store/modalStore';
+import {
+  type DecisionEditFormField,
+  type DecisionNoteLink,
+  getDecisionEditModalStore,
+  openDecisionEditModalStore,
+  openDeleteWorkstreamModalStore,
+  setDecisionEditFieldStore,
+  updateDecisionEditModalStore,
+  useCollabOverlaysSelector,
+} from '../../store/collabOverlaysStore';
+import {
+  type ShareTab,
+  reportLegacyValueWrites,
+  setShareTabStore,
+  useShareTab,
+} from '../../store/noteDialogsStore';
+import { newNoteDraftRepository } from '../../store/ui/newNoteDraftRepository';
+import { newTodoDraftRepository } from '../../store/ui/newTodoDraftRepository';
+import { shareExportRepository } from '../../store/ui/shareExportRepository';
+import { templatePickerRepository } from '../../store/ui/templatePickerRepository';
 import { AttachContextModal } from './AttachContextModal';
 import { CollabDetailsContent } from '../collab/CollabDetailsContent';
 import { LabelManagerContent } from '../board/LabelManagerContent';
@@ -30,8 +44,604 @@ import {
   TemplatePickerGridContent,
 } from '../note-editor/NoteEditorModalsContent';
 
-const initActiveShareTab = initActiveClass('prefs-tab-btn');
-const initDeleteWsMsg = initTextOnce('Are you sure you want to delete this workstream?');
+function withFlush(fn: () => void): void {
+  try {
+    flushSync(fn);
+  } catch {
+    fn();
+  }
+}
+
+const NEW_NOTE_FIELDS = ['title', 'date', 'content', 'group', 'major', 'topic'] as const;
+const NEW_TODO_FIELDS = [
+  'title', 'text', 'context', 'dueDate', 'priority', 'schedule', 'owner', 'askedBy',
+] as const;
+
+function resetNewNoteDraft(): void {
+  NEW_NOTE_FIELDS.forEach((field) => newNoteDraftRepository.set(field, ''));
+}
+
+function resetNewTodoDraft(): void {
+  NEW_TODO_FIELDS.forEach((field) => newTodoDraftRepository.set(field, ''));
+  window.updateNewTodoPinColor?.('Q2');
+}
+
+/** Calls `onClosed` once a legacy-driven dialog has closed, whichever way (save, cancel, Escape, backdrop). */
+function useOnModalClosed(id: string, onClosed: () => void): void {
+  useEffect(() => {
+    const host = document.getElementById(id);
+    if (!host) return undefined;
+    let wasActive = host.classList.contains('active');
+    const observer = new MutationObserver(() => {
+      const isActive = host.classList.contains('active');
+      if (wasActive && !isActive) onClosed();
+      wasActive = isActive;
+    });
+    observer.observe(host, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, [id, onClosed]);
+}
+
+type NewNoteDraftField = 'title' | 'date' | 'content' | 'group' | 'major' | 'topic';
+type NewTodoDraftField = 'title' | 'text' | 'context' | 'dueDate';
+
+interface DraftRepository<Field extends string> {
+  get: (key: Field) => unknown;
+  set: (key: Field, value: string) => void;
+  useValue: (key: Field) => unknown;
+}
+
+/** Props of a text field rendered from a draft repository (value, change handler and ref). */
+function useDraftField<Field extends string>(repository: DraftRepository<Field>, field: Field) {
+  const value = repository.useValue(field);
+  const write = useCallback(
+    (next: string) => {
+      if (repository.get(field) !== next) repository.set(field, next);
+    },
+    [repository, field],
+  );
+  const ref = useCallback(
+    (el: HTMLInputElement | HTMLTextAreaElement | null) => reportLegacyValueWrites(el, write),
+    [write],
+  );
+  return {
+    value: typeof value === 'string' ? value : '',
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      write(e.currentTarget.value),
+    ref,
+  };
+}
+
+const newNoteDraft = newNoteDraftRepository as unknown as DraftRepository<NewNoteDraftField>;
+const newTodoDraft = newTodoDraftRepository as unknown as DraftRepository<NewTodoDraftField>;
+
+type InputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>;
+
+function NewNoteInput({ field, ...props }: InputProps & { field: NewNoteDraftField }): React.ReactElement {
+  return <input {...props} {...useDraftField(newNoteDraft, field)} />;
+}
+
+function NewNoteContent(
+  props: Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'>,
+): React.ReactElement {
+  return <textarea {...props} {...useDraftField(newNoteDraft, 'content')} />;
+}
+
+function NewTodoInput({ field, ...props }: InputProps & { field: NewTodoDraftField }): React.ReactElement {
+  return <input {...props} {...useDraftField(newTodoDraft, field)} />;
+}
+
+/** The new todo dialog shows Q2 while the draft has no priority (js/app-notes.js reads the same). */
+function NewTodoPrioritySelect({ title, children }: { title: string; children: React.ReactNode }): React.ReactElement {
+  const priority = newTodoDraftRepository.useValue('priority') || 'Q2';
+  return (
+    <select
+      id="nt-priority"
+      name="nt-priority"
+      value={priority}
+      title={title}
+      onChange={(e) => {
+        const next = e.currentTarget.value;
+        newTodoDraftRepository.set('priority', next);
+        window.updateNewTodoPinColor?.(next);
+      }}
+    >
+      {children}
+    </select>
+  );
+}
+
+/** The new todo dialog shows "next-slot" while the draft has no schedule (js/app-notes.js reads the same). */
+function NewTodoScheduleSelect({ title, children }: { title: string; children: React.ReactNode }): React.ReactElement {
+  const schedule = newTodoDraftRepository.useValue('schedule') || 'next-slot';
+  return (
+    <select
+      id="nt-schedule"
+      name="nt-schedule"
+      value={schedule}
+      title={title}
+      onChange={(e) => newTodoDraftRepository.set('schedule', e.currentTarget.value)}
+    >
+      {children}
+    </select>
+  );
+}
+
+const DECISION_FIELD_STYLE: React.CSSProperties = {
+  width: '100%',
+  boxSizing: 'border-box',
+  padding: '0.5rem',
+  borderRadius: 'var(--radius-md)',
+  border: '1px solid var(--card-border)',
+  background: 'var(--bg)',
+  color: 'var(--text)',
+};
+
+function useDecisionField(field: DecisionEditFormField) {
+  const value = useCollabOverlaysSelector((s) => s.decisionEditModal?.[field] ?? '');
+  return {
+    value,
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+      setDecisionEditFieldStore(field, e.currentTarget.value),
+  };
+}
+
+/** Search box and list of the notes linked to the decision (`#modal-edit-decision`). */
+function DecisionNoteLinks(): React.ReactElement {
+  const { t } = useI18n();
+  const modal = useCollabOverlaysSelector((s) => s.decisionEditModal);
+  const session = modal?.session ?? 0;
+  const [query, setQuery] = useState('');
+  const [isListOpen, setListOpen] = useState(false);
+  const [hoveredPath, setHoveredPath] = useState<string | null>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+
+  // Each opening starts with an empty, closed search
+  useEffect(() => {
+    setQuery('');
+    setListOpen(false);
+  }, [session]);
+
+  useEffect(() => {
+    if (!isListOpen) return undefined;
+    const onDocClick = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setListOpen(false);
+    };
+    document.addEventListener('click', onDocClick);
+    return () => document.removeEventListener('click', onDocClick);
+  }, [isListOpen]);
+
+  const candidates: DecisionNoteLink[] = isListOpen && modal ? modal.searchNotes(query) : [];
+  const assocNotes = modal?.assocNotes ?? [];
+
+  return (
+    <div className="form-field" id="ed-assoc-notes-field">
+      <label
+        id="ed-assoc-notes-label"
+        htmlFor="ed-linked-notes-search"
+        data-i18n="decision.assocNotesLabel"
+      >
+        {t('decision.assocNotesLabel', 'Notes associées')}
+      </label>
+      <div
+        id="ed-linked-notes-search-wrap"
+        ref={wrapRef}
+        style={{ width: '100%', position: 'relative', marginBottom: '0.4rem' }}
+      >
+        <input
+          id="ed-linked-notes-search"
+          name="ed-linked-notes-search"
+          type="text"
+          className="field-input"
+          autoComplete="off"
+          value={query}
+          onFocus={() => setListOpen(true)}
+          onChange={(e) => {
+            setQuery(e.currentTarget.value);
+            setListOpen(true);
+          }}
+          placeholder={t('decision.assocNotesSearchPlaceholder', 'Associer une note...')}
+          style={{
+            width: '100%',
+            boxSizing: 'border-box',
+            padding: '0.45rem 0.6rem',
+            borderRadius: 'var(--radius-md)',
+            border: '1px solid var(--card-border)',
+            background: 'var(--bg)',
+            color: 'var(--text)',
+            fontSize: '0.85rem',
+          }}
+          title={t(
+            'decision.assocNotesSearchTooltip',
+            'Rechercher une note pour associer cette décision',
+          )}
+          data-i18n-placeholder="decision.assocNotesSearchPlaceholder"
+          data-i18n-title="decision.assocNotesSearchTooltip"
+        />
+        <div
+          id="ed-linked-notes-list"
+          className="planner-dropdown-list"
+          style={{
+            display: isListOpen ? 'block' : 'none',
+            position: 'absolute',
+            top: '100%',
+            left: 0,
+            right: 0,
+            maxHeight: '180px',
+            overflowY: 'auto',
+            background: 'var(--card-bg-alt)',
+            border: '1px solid var(--card-border)',
+            borderRadius: '6px',
+            zIndex: 10000,
+            boxShadow: 'var(--shadow-lg)',
+          }}
+        >
+          {isListOpen && candidates.length === 0 ? (
+            <div
+              style={{
+                padding: '8px 12px',
+                fontSize: '0.8rem',
+                color: 'var(--text-muted)',
+                textAlign: 'center',
+              }}
+            >
+              {t('team.noNotesFound', 'Aucune note trouvée')}
+            </div>
+          ) : null}
+          {candidates.map((note) => (
+            <div
+              key={note.notePath}
+              className="planner-dropdown-item"
+              style={{
+                padding: '6px 10px',
+                cursor: 'pointer',
+                fontSize: '0.82rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '6px',
+                borderBottom: '1px solid var(--card-border)',
+                transition: 'background 0.15s',
+                background: hoveredPath === note.notePath ? 'var(--card-bg-hover)' : 'transparent',
+              }}
+              onMouseEnter={() => setHoveredPath(note.notePath)}
+              onMouseLeave={() => setHoveredPath(null)}
+              onClick={(e) => {
+                e.stopPropagation();
+                modal?.onAddNote(note);
+                setQuery('');
+                setListOpen(false);
+              }}
+            >
+              <span
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                  fontWeight: 500,
+                  color: 'var(--text)',
+                }}
+              >
+                <span>📄</span>
+                <span>{note.noteTitle}</span>
+              </span>
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', flexShrink: 0 }}>
+                {note.date}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div
+        id="ed-assoc-notes-container"
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '4px',
+          maxHeight: '150px',
+          overflowY: 'auto',
+        }}
+      >
+        {modal && assocNotes.length === 0 ? (
+          <div
+            style={{
+              fontSize: '0.78rem',
+              color: 'var(--text-muted)',
+              fontStyle: 'italic',
+              padding: '4px 0',
+            }}
+          >
+            {t(
+              'team.noNotesAssociated',
+              'Aucune note associée. Utilisez la recherche ci-dessus pour associer des notes.',
+            )}
+          </div>
+        ) : null}
+        {assocNotes.map((note, idx) => (
+          <div
+            key={`${note.notePath}-${idx}`}
+            className="planner-bloc-box note-type assoc-note"
+            title={t('planner.openNote', 'Open Note')}
+            style={{ marginBottom: '2px' }}
+            onClick={() => {
+              if (note.notePath) modal?.onOpenNote(note.notePath);
+            }}
+          >
+            <span className="bloc-icon">🔗</span>
+            <span className="title-text">{note.noteTitle || 'Untitled'}</span>
+            <span className="meta-text">{note.date}</span>
+            <button
+              type="button"
+              className="remove-btn"
+              title={t('planner.removeToChange', 'Remove')}
+              onClick={(e) => {
+                e.stopPropagation();
+                modal?.onRemoveNote(idx);
+              }}
+            >
+              ✕
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DecisionDialogTitle(): React.ReactElement {
+  const { t } = useI18n();
+  const isNew = useCollabOverlaysSelector((s) => Boolean(s.decisionEditModal?.isNew));
+  const key = isNew ? 'team.addDecisionModalTitle' : 'team.editDecisionModalTitle';
+  return (
+    <span id="ed-dialog-title" data-i18n={key}>
+      {isNew ? t(key, 'Ajouter une décision') : t(key, 'Modifier la décision')}
+    </span>
+  );
+}
+
+function DecisionIdInput(): React.ReactElement {
+  const decisionId = useCollabOverlaysSelector((s) => s.decisionEditModal?.decisionId ?? '');
+  return <input type="hidden" id="ed-decision-id" name="ed-decision-id" value={decisionId} />;
+}
+
+function DecisionTextInput(props: InputProps): React.ReactElement {
+  return <input {...props} {...useDecisionField('text')} />;
+}
+
+function DecisionSelect({
+  field,
+  ...props
+}: Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'value' | 'onChange'> & {
+  field: DecisionEditFormField;
+}): React.ReactElement {
+  return <select {...props} {...useDecisionField(field)} />;
+}
+
+function DecisionRationale(
+  props: Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'>,
+): React.ReactElement {
+  return <textarea {...props} {...useDecisionField('rationale')} />;
+}
+
+/** Text of the workstream deletion dialog, for the workstream that js/app-collab.js chose. */
+function DeleteWorkstreamMessage(): React.ReactElement {
+  const { t } = useI18n();
+  const topicName = useCollabOverlaysSelector((s) => s.deleteWorkstreamModal?.topicName ?? '');
+  return (
+    <p
+      id="delete-ws-confirm-msg"
+      style={{
+        margin: '0.8rem 0 0.5rem 0',
+        fontSize: '0.92rem',
+        color: 'var(--text)',
+        lineHeight: 1.5,
+      }}
+    >
+      {topicName
+        ? t(
+            'workstream.deleteModalMessage',
+            'Are you sure you want to delete the workstream "{name}"?',
+            { name: topicName },
+          )
+        : 'Are you sure you want to delete this workstream?'}
+    </p>
+  );
+}
+
+function ShareTabButton({
+  tab,
+  id,
+  labelKey,
+  label,
+  tooltipKey,
+  tooltip,
+}: {
+  tab: ShareTab;
+  id: string;
+  labelKey: string;
+  label: string;
+  tooltipKey: string;
+  tooltip: string;
+}): React.ReactElement {
+  const { t } = useI18n();
+  const activeTab = useShareTab();
+  return (
+    <button
+      type="button"
+      className={activeTab === tab ? 'prefs-tab-btn active' : 'prefs-tab-btn'}
+      id={id}
+      onClick={() => {
+        setShareTabStore(tab);
+        window.switchShareTab?.(tab);
+      }}
+      title={t(tooltipKey, tooltip)}
+      data-i18n={labelKey}
+      data-i18n-title={tooltipKey}
+    >
+      {t(labelKey, label)}
+    </button>
+  );
+}
+
+const writeShareText = (next: string): void => {
+  if (shareExportRepository.get('text') !== next) shareExportRepository.set('text', next);
+};
+const reportShareTextWrites = (el: HTMLTextAreaElement | null): void =>
+  reportLegacyValueWrites(el, writeShareText);
+
+/** Formatted text, or the email preview on the email tab (`#modal-note-share`). */
+function ShareExportOutput(): React.ReactElement {
+  const { t } = useI18n();
+  const activeTab = useShareTab();
+  const text = shareExportRepository.useValue('text');
+  const emailPreview = shareExportRepository.useValue('emailPreview');
+  const isEmail = activeTab === 'email';
+  return (
+    <div style={{ flex: 1, overflowY: 'auto', marginBottom: '14px' }}>
+      <textarea
+        id="share-export-text"
+        name="share-export-text"
+        ref={reportShareTextWrites}
+        readOnly
+        value={text}
+        title={t('share.modalTitle', 'Formatted note export text')}
+        style={{
+          display: isEmail ? 'none' : 'block',
+          width: '100%',
+          height: '220px',
+          fontFamily: 'var(--font-mono, monospace)',
+          fontSize: '0.82rem',
+          padding: '10px',
+          borderRadius: '6px',
+          border: '1px solid var(--card-border)',
+          background: 'var(--card-bg-alt)',
+          color: 'var(--text)',
+          resize: 'none',
+          boxSizing: 'border-box',
+        }}
+      />
+      <div
+        id="share-export-email-preview"
+        // HTML built by NoteShareFormatter.formatForEmail (js/app-overlay.js), as before
+        dangerouslySetInnerHTML={{ __html: emailPreview }}
+        style={{
+          display: isEmail ? 'block' : 'none',
+          width: '100%',
+          height: '220px',
+          overflowY: 'auto',
+          padding: '12px',
+          borderRadius: '6px',
+          border: '1px solid var(--card-border)',
+          background: 'var(--card-bg)',
+          color: 'var(--text)',
+          boxSizing: 'border-box',
+        }}
+      />
+    </div>
+  );
+}
+
+function ShareCopiedHint(): React.ReactElement {
+  const { t } = useI18n();
+  const isCopied = shareExportRepository.useValue('isCopied');
+  return (
+    <span
+      id="share-copied-hint"
+      style={{ display: isCopied ? 'inline' : 'none', fontSize: '0.8rem', color: 'var(--accent)' }}
+      data-i18n="share.copiedSuccess"
+    >
+      {t('share.copiedSuccess', 'Copied to clipboard!')}
+    </span>
+  );
+}
+
+function NoteHistoryEmptyHint(): React.ReactElement {
+  const { t } = useI18n();
+  const isHistoryEmpty = shareExportRepository.useValue('isHistoryEmpty');
+  return (
+    <div
+      id="note-history-empty-hint"
+      style={{
+        display: isHistoryEmpty ? 'block' : 'none',
+        padding: '2rem',
+        textAlign: 'center',
+        color: 'var(--text-muted)',
+      }}
+      data-i18n="history.empty"
+    >
+      {t('history.empty', 'No prior snapshots recorded for this note yet.')}
+    </div>
+  );
+}
+
+/** The template picker shows English while no language is chosen (`#template-picker-lang-select`). */
+function TemplatePickerLanguageSelect({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}): React.ReactElement {
+  const lang = templatePickerRepository.useValue('lang') || 'en';
+  return (
+    <select
+      id="template-picker-lang-select"
+      name="template-picker-lang-select"
+      className="prefs-input"
+      style={{ padding: '4px 8px', fontSize: '0.82rem', minWidth: '110px' }}
+      value={lang}
+      onChange={(e) => {
+        const next = e.currentTarget.value;
+        templatePickerRepository.set('lang', next);
+        window.onTemplatePickerLanguageChange?.(next);
+      }}
+      title={title}
+      data-i18n-title="templates.languageSelectTooltip"
+    >
+      {children}
+    </select>
+  );
+}
+
+function TemplatePickerMergeOption(): React.ReactElement {
+  const { t } = useI18n();
+  const isMerge = templatePickerRepository.useValue('isMerge');
+  const isMergeVisible = templatePickerRepository.useValue('isMergeVisible');
+  const tooltip = t(
+    'templates.mergeWithExistingTooltip',
+    'Merge template sections into existing note content instead of overwriting',
+  );
+  return (
+    <label
+      id="template-picker-merge-container"
+      style={{
+        display: isMergeVisible ? 'inline-flex' : 'none',
+        alignItems: 'center',
+        gap: '6px',
+        fontSize: '0.82rem',
+        cursor: 'pointer',
+        color: 'var(--text)',
+      }}
+      title={tooltip}
+      data-i18n-title="templates.mergeWithExistingTooltip"
+    >
+      <input
+        id="template-picker-merge-checkbox"
+        name="template-picker-merge-checkbox"
+        type="checkbox"
+        checked={isMerge}
+        onChange={(e) => templatePickerRepository.set('isMerge', e.currentTarget.checked)}
+        title={tooltip}
+      />
+      <span data-i18n="templates.mergeWithExisting">
+        {t('templates.mergeWithExisting', 'Merge with existing note content')}
+      </span>
+    </label>
+  );
+}
 
 /**
  * React portals for Workspace, Note Action, Decision, Collaborator, Template, Share,
@@ -51,6 +661,50 @@ export function WorkspaceModals(): React.ReactElement {
     window.bindNoteEditorDomEvents?.();
   }, []);
 
+  // Classic scripts fill a dialog and open it in one go, and openModal() reads the fields at once to
+  // know later whether the user changed them. So a write must be on screen when `set` returns.
+  // The fields subscribe before this parent does, so their updates are already waiting here.
+  useEffect(() => {
+    const renderNow = () => withFlush(() => {});
+    const stops = [
+      newNoteDraftRepository,
+      newTodoDraftRepository,
+      shareExportRepository,
+      templatePickerRepository,
+    ].map((repository) => repository.subscribe(renderNow));
+    return () => stops.forEach((stop) => stop());
+  }, []);
+
+  useLayoutEffect(() => {
+    window.__secretaryCollabDialogsBridge = {
+      openDecisionEditModal: (next) => withFlush(() => openDecisionEditModalStore(next)),
+      updateDecisionEditModal: (next) => withFlush(() => updateDecisionEditModalStore(next)),
+      getDecisionEditModal: () => getDecisionEditModalStore(),
+      openDeleteWorkstreamModal: (next) => withFlush(() => openDeleteWorkstreamModalStore(next)),
+    };
+    return () => {
+      delete window.__secretaryCollabDialogsBridge;
+    };
+  }, []);
+
+  // Opened from the note editor overlay (z-index 1000), the decision dialog goes above it. It stays
+  // below the tag-suggest dropdown (10050) and the confirm dialog (99999) so those still show on top.
+  const isDecisionAboveNoteEditor = useCollabOverlaysSelector((s) =>
+    Boolean(s.decisionEditModal?.isAboveNoteEditor),
+  );
+  useLayoutEffect(() => {
+    const host = document.getElementById('modal-edit-decision');
+    if (host) host.style.zIndex = isDecisionAboveNoteEditor ? '5000' : '';
+  }, [isDecisionAboveNoteEditor]);
+
+  const confirmDeleteWorkstream = useCollabOverlaysSelector(
+    (s) => s.deleteWorkstreamModal?.onConfirm,
+  );
+
+  // Callers prefill a draft before they open its dialog, so it is cleared on closing, never on opening
+  useOnModalClosed('modal-new-note', resetNewNoteDraft);
+  useOnModalClosed('modal-new-todo', resetNewTodoDraft);
+
   const optionalText = t('todo.optional', '(optional)');
 
   return (
@@ -66,7 +720,8 @@ export function WorkspaceModals(): React.ReactElement {
         </h2>
         <div className="form-field">
           <label htmlFor="nn-title">{t('editor.noteTitle', 'Title')}</label>
-          <input
+          <NewNoteInput
+            field="title"
             id="nn-title"
             name="nn-title"
             type="text"
@@ -76,7 +731,8 @@ export function WorkspaceModals(): React.ReactElement {
         </div>
         <div className="form-field">
           <label htmlFor="nn-date">{t('editor.noteDate', 'Date')}</label>
-          <input
+          <NewNoteInput
+            field="date"
             id="nn-date"
             name="nn-date"
             type="date"
@@ -85,7 +741,8 @@ export function WorkspaceModals(): React.ReactElement {
         </div>
         <div className="form-field">
           <label htmlFor="nn-group">{t('editor.groupTag', 'Group tag')}</label>
-          <input
+          <NewNoteInput
+            field="group"
             id="nn-group"
             name="nn-group"
             type="text"
@@ -100,7 +757,8 @@ export function WorkspaceModals(): React.ReactElement {
         </div>
         <div className="form-field">
           <label htmlFor="nn-major">{t('editor.majorTopicTag', 'Major Topic tag')}</label>
-          <input
+          <NewNoteInput
+            field="major"
             id="nn-major"
             name="nn-major"
             type="text"
@@ -112,7 +770,8 @@ export function WorkspaceModals(): React.ReactElement {
         </div>
         <div className="form-field">
           <label htmlFor="nn-topic">{t('editor.topicTag', 'Topic tag')}</label>
-          <input
+          <NewNoteInput
+            field="topic"
             id="nn-topic"
             name="nn-topic"
             type="text"
@@ -128,7 +787,7 @@ export function WorkspaceModals(): React.ReactElement {
           <span className="md-tab-hint" style={{ marginBottom: '6px', display: 'block' }}>
             **bold** &nbsp;*italic* &nbsp;- bullet &nbsp;# heading
           </span>
-          <textarea
+          <NewNoteContent
             id="nn-content"
             name="nn-content"
             placeholder={t(
@@ -215,7 +874,8 @@ export function WorkspaceModals(): React.ReactElement {
               {t('todo.usedAsFileName', '(used as file name)')}
             </span>
           </label>
-          <input
+          <NewTodoInput
+            field="title"
             id="nt-title"
             name="nt-title"
             type="text"
@@ -225,7 +885,8 @@ export function WorkspaceModals(): React.ReactElement {
         </div>
         <div className="form-field">
           <label htmlFor="nt-text">{t('todo.description', 'Description')}</label>
-          <input
+          <NewTodoInput
+            field="text"
             id="nt-text"
             name="nt-text"
             type="text"
@@ -235,25 +896,22 @@ export function WorkspaceModals(): React.ReactElement {
         </div>
         <div className="form-field">
           <label htmlFor="nt-priority">{t('todo.quadrant', 'Eisenhower Quadrant')}</label>
-          <select
-            id="nt-priority"
-            name="nt-priority"
-            defaultValue="Q2"
+          <NewTodoPrioritySelect
             title={t('todo.clickToChoosePriority', 'Click to choose Eisenhower Quadrant')}
-            onChange={(e) => window.updateNewTodoPinColor?.(e.currentTarget.value)}
           >
             <option value="Q1">{`Q1 - ${t('todo.q1', 'Do First (Urgent & Important)')}`}</option>
             <option value="Q2">{`Q2 - ${t('todo.q2', 'Schedule (Important, Not Urgent)')}`}</option>
             <option value="Q3">{`Q3 - ${t('todo.q3', 'Delegate (Urgent, Not Important)')}`}</option>
             <option value="Q4">{`Q4 - ${t('todo.q4', 'Eliminate (Not Urgent & Not Important)')}`}</option>
-          </select>
+          </NewTodoPrioritySelect>
         </div>
         <div className="form-field">
           <label htmlFor="nt-due-date">
             {t('todo.dueDate', 'Due date')}{' '}
             <span style={{ color: '#bbb', fontWeight: 'normal' }}>{optionalText}</span>
           </label>
-          <input
+          <NewTodoInput
+            field="dueDate"
             id="nt-due-date"
             name="nt-due-date"
             type="date"
@@ -289,7 +947,8 @@ export function WorkspaceModals(): React.ReactElement {
             {t('todo.context', 'Context')}{' '}
             <span style={{ color: '#bbb', fontWeight: 'normal' }}>{optionalText}</span>
           </label>
-          <input
+          <NewTodoInput
+            field="context"
             id="nt-context"
             name="nt-context"
             type="text"
@@ -301,10 +960,7 @@ export function WorkspaceModals(): React.ReactElement {
           <label id="nt-schedule-label" htmlFor="nt-schedule">
             {t('todo.scheduleLabel', 'Planifier la tâche')}
           </label>
-          <select
-            id="nt-schedule"
-            name="nt-schedule"
-            defaultValue="next-slot"
+          <NewTodoScheduleSelect
             title={t('todo.scheduleWorkSession', "Planifier cette tâche dans l'agenda")}
           >
             <option value="next-slot">
@@ -314,7 +970,7 @@ export function WorkspaceModals(): React.ReactElement {
               {t('todo.scheduleOpenModal', "Ouvrir l'éditeur de bloc")}
             </option>
             <option value="none">{t('todo.scheduleNone', 'Ne pas planifier')}</option>
-          </select>
+          </NewTodoScheduleSelect>
         </div>
         <div className="modal-actions">
           <button
@@ -385,17 +1041,15 @@ export function WorkspaceModals(): React.ReactElement {
       >
         <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <ScaleIcon className="app-icon" size={20} />{' '}
-          <span id="ed-dialog-title" data-i18n="team.editDecisionModalTitle">
-            {t('team.editDecisionModalTitle', 'Modifier la décision')}
-          </span>
+          <DecisionDialogTitle />
         </h2>
-        <input type="hidden" id="ed-decision-id" name="ed-decision-id" />
+        <DecisionIdInput />
 
         <div className="form-field">
           <label htmlFor="ed-text" data-i18n="decision.titleLabel">
             {t('decision.titleLabel', 'Décision')}
           </label>
-          <input
+          <DecisionTextInput
             id="ed-text"
             name="ed-text"
             type="text"
@@ -411,7 +1065,8 @@ export function WorkspaceModals(): React.ReactElement {
             <label htmlFor="ed-status" data-i18n="decision.statusLabel">
               {t('decision.statusLabel', 'Statut')}
             </label>
-            <select
+            <DecisionSelect
+              field="status"
               id="ed-status"
               name="ed-status"
               title={t('decision.statusSelectTooltip', 'Sélectionner le statut de la décision')}
@@ -426,13 +1081,14 @@ export function WorkspaceModals(): React.ReactElement {
               <option value="superseded" data-i18n="team.statusSuperseded">
                 {t('team.statusSuperseded', 'Remplacée')}
               </option>
-            </select>
+            </DecisionSelect>
           </div>
           <div className="form-field">
             <label htmlFor="ed-authority" data-i18n="decision.authorityLabel">
               {t('decision.authorityLabel', 'Autorité')}
             </label>
-            <select
+            <DecisionSelect
+              field="authority"
               id="ed-authority"
               name="ed-authority"
               title={t('decision.authoritySelectTooltip', "Sélectionner le niveau d'autorité")}
@@ -444,7 +1100,7 @@ export function WorkspaceModals(): React.ReactElement {
               <option value="manager" data-i18n="team.managerBadge">
                 {t('team.managerBadge', 'Manager / Direction')}
               </option>
-            </select>
+            </DecisionSelect>
           </div>
         </div>
 
@@ -453,7 +1109,8 @@ export function WorkspaceModals(): React.ReactElement {
             <label htmlFor="ed-impact" data-i18n="decision.impactLabel">
               {t('decision.impactLabel', 'Impact')}
             </label>
-            <select
+            <DecisionSelect
+              field="impact"
               id="ed-impact"
               name="ed-impact"
               title={t('decision.impactSelectTooltip', "Sélectionner le niveau d'impact")}
@@ -468,7 +1125,7 @@ export function WorkspaceModals(): React.ReactElement {
               <option value="low" data-i18n="team.impactLow">
                 {t('team.impactLow', 'Impact Faible')}
               </option>
-            </select>
+            </DecisionSelect>
           </div>
           <div className="form-field">
             <div className="form-label" data-i18n="decision.majorTopicLabel">
@@ -491,19 +1148,11 @@ export function WorkspaceModals(): React.ReactElement {
           <label htmlFor="ed-rationale" data-i18n="decision.rationaleLabel">
             {t('decision.rationaleLabel', 'Contexte & Rationale')}
           </label>
-          <textarea
+          <DecisionRationale
             id="ed-rationale"
             name="ed-rationale"
             rows={3}
-            style={{
-              width: '100%',
-              boxSizing: 'border-box',
-              padding: '0.5rem',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--card-border)',
-              background: 'var(--bg)',
-              color: 'var(--text)',
-            }}
+            style={DECISION_FIELD_STYLE}
             placeholder={t(
               'decision.rationalePlaceholder',
               'Notes explicatives, contexte, arbitrage...',
@@ -517,72 +1166,7 @@ export function WorkspaceModals(): React.ReactElement {
           />
         </div>
 
-        <div className="form-field" id="ed-assoc-notes-field">
-          <label
-            id="ed-assoc-notes-label"
-            htmlFor="ed-linked-notes-search"
-            data-i18n="decision.assocNotesLabel"
-          >
-            {t('decision.assocNotesLabel', 'Notes associées')}
-          </label>
-          <div
-            id="ed-linked-notes-search-wrap"
-            style={{ width: '100%', position: 'relative', marginBottom: '0.4rem' }}
-          >
-            <input
-              id="ed-linked-notes-search"
-              name="ed-linked-notes-search"
-              type="text"
-              className="field-input"
-              autoComplete="off"
-              placeholder={t('decision.assocNotesSearchPlaceholder', 'Associer une note...')}
-              style={{
-                width: '100%',
-                boxSizing: 'border-box',
-                padding: '0.45rem 0.6rem',
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--card-border)',
-                background: 'var(--bg)',
-                color: 'var(--text)',
-                fontSize: '0.85rem',
-              }}
-              title={t(
-                'decision.assocNotesSearchTooltip',
-                'Rechercher une note pour associer cette décision',
-              )}
-              data-i18n-placeholder="decision.assocNotesSearchPlaceholder"
-              data-i18n-title="decision.assocNotesSearchTooltip"
-            />
-            <div
-              id="ed-linked-notes-list"
-              ref={initHiddenDisplay}
-              className="planner-dropdown-list"
-              style={{
-                position: 'absolute',
-                top: '100%',
-                left: 0,
-                right: 0,
-                maxHeight: '180px',
-                overflowY: 'auto',
-                background: 'var(--card-bg-alt)',
-                border: '1px solid var(--card-border)',
-                borderRadius: '6px',
-                zIndex: 10000,
-                boxShadow: 'var(--shadow-lg)',
-              }}
-            />
-          </div>
-          <div
-            id="ed-assoc-notes-container"
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '4px',
-              maxHeight: '150px',
-              overflowY: 'auto',
-            }}
-          />
-        </div>
+        <DecisionNoteLinks />
 
         <div
           className="modal-actions"
@@ -882,14 +1466,8 @@ export function WorkspaceModals(): React.ReactElement {
             >
               {t('templates.languageLabel', 'Language:')}
             </label>
-            <select
-              id="template-picker-lang-select"
-              name="template-picker-lang-select"
-              className="prefs-input"
-              style={{ padding: '4px 8px', fontSize: '0.82rem', minWidth: '110px' }}
-              onChange={(e) => window.onTemplatePickerLanguageChange?.(e.currentTarget.value)}
+            <TemplatePickerLanguageSelect
               title={t('templates.languageSelectTooltip', 'Choose the language for templates')}
-              data-i18n-title="templates.languageSelectTooltip"
             >
               <option value="en">English</option>
               <option value="de">Deutsch</option>
@@ -906,7 +1484,7 @@ export function WorkspaceModals(): React.ReactElement {
               <option value="sv">Svenska</option>
               <option value="tr">Türkçe</option>
               <option value="uk">Українська</option>
-            </select>
+            </TemplatePickerLanguageSelect>
           </div>
         </div>
 
@@ -936,36 +1514,7 @@ export function WorkspaceModals(): React.ReactElement {
             gap: '8px',
           }}
         >
-          <label
-            id="template-picker-merge-container"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontSize: '0.82rem',
-              cursor: 'pointer',
-              color: 'var(--text)',
-            }}
-            title={t(
-              'templates.mergeWithExistingTooltip',
-              'Merge template sections into existing note content instead of overwriting',
-            )}
-            data-i18n-title="templates.mergeWithExistingTooltip"
-          >
-            <input
-              id="template-picker-merge-checkbox"
-              name="template-picker-merge-checkbox"
-              type="checkbox"
-              defaultChecked
-              title={t(
-                'templates.mergeWithExistingTooltip',
-                'Merge template sections into existing note content instead of overwriting',
-              )}
-            />
-            <span data-i18n="templates.mergeWithExisting">
-              {t('templates.mergeWithExisting', 'Merge with existing note content')}
-            </span>
-          </label>
+          <TemplatePickerMergeOption />
           <div className="modal-actions" style={{ margin: 0 }}>
             <button
               type="button"
@@ -1007,77 +1556,32 @@ export function WorkspaceModals(): React.ReactElement {
           onClose={() => closeAppModal('modal-note-share')}
         />
         <div className="prefs-tabs" style={{ marginBottom: '12px' }}>
-          <button
-            type="button"
-            ref={initActiveShareTab}
-            className="prefs-tab-btn"
+          <ShareTabButton
+            tab="slack"
             id="share-tab-slack-btn"
-            onClick={() => window.switchShareTab?.('slack')}
-            title={t('share.slackTabTooltip', 'Format for Slack and Microsoft Teams')}
-            data-i18n="share.slackTab"
-            data-i18n-title="share.slackTabTooltip"
-          >
-            {t('share.slackTab', 'Slack & Teams')}
-          </button>
-          <button
-            type="button"
-            className="prefs-tab-btn"
+            labelKey="share.slackTab"
+            label="Slack & Teams"
+            tooltipKey="share.slackTabTooltip"
+            tooltip="Format for Slack and Microsoft Teams"
+          />
+          <ShareTabButton
+            tab="email"
             id="share-tab-email-btn"
-            onClick={() => window.switchShareTab?.('email')}
-            title={t('share.emailTabTooltip', 'Format for Email')}
-            data-i18n="share.emailTab"
-            data-i18n-title="share.emailTabTooltip"
-          >
-            {t('share.emailTab', 'Email (Rich Text)')}
-          </button>
-          <button
-            type="button"
-            className="prefs-tab-btn"
+            labelKey="share.emailTab"
+            label="Email (Rich Text)"
+            tooltipKey="share.emailTabTooltip"
+            tooltip="Format for Email"
+          />
+          <ShareTabButton
+            tab="markdown"
             id="share-tab-md-btn"
-            onClick={() => window.switchShareTab?.('markdown')}
-            title={t('share.markdownTabTooltip', 'Format for clean Markdown')}
-            data-i18n="share.markdownTab"
-            data-i18n-title="share.markdownTabTooltip"
-          >
-            {t('share.markdownTab', 'Clean Markdown')}
-          </button>
-        </div>
-        <div style={{ flex: 1, overflowY: 'auto', marginBottom: '14px' }}>
-          <textarea
-            id="share-export-text"
-            name="share-export-text"
-            ref={initReadOnly}
-            title={t('share.modalTitle', 'Formatted note export text')}
-            style={{
-              width: '100%',
-              height: '220px',
-              fontFamily: 'var(--font-mono, monospace)',
-              fontSize: '0.82rem',
-              padding: '10px',
-              borderRadius: '6px',
-              border: '1px solid var(--card-border)',
-              background: 'var(--card-bg-alt)',
-              color: 'var(--text)',
-              resize: 'none',
-              boxSizing: 'border-box',
-            }}
-          />
-          <div
-            id="share-export-email-preview"
-            ref={initHiddenDisplay}
-            style={{
-              width: '100%',
-              height: '220px',
-              overflowY: 'auto',
-              padding: '12px',
-              borderRadius: '6px',
-              border: '1px solid var(--card-border)',
-              background: 'var(--card-bg)',
-              color: 'var(--text)',
-              boxSizing: 'border-box',
-            }}
+            labelKey="share.markdownTab"
+            label="Clean Markdown"
+            tooltipKey="share.markdownTabTooltip"
+            tooltip="Format for clean Markdown"
           />
         </div>
+        <ShareExportOutput />
         <div
           className="modal-actions"
           style={{
@@ -1111,14 +1615,7 @@ export function WorkspaceModals(): React.ReactElement {
             </button>
           </div>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginLeft: 'auto' }}>
-            <span
-              id="share-copied-hint"
-              ref={initHiddenDisplay}
-              style={{ fontSize: '0.8rem', color: 'var(--accent)' }}
-              data-i18n="share.copiedSuccess"
-            >
-              {t('share.copiedSuccess', 'Copied to clipboard!')}
-            </span>
+            <ShareCopiedHint />
             <button
               type="button"
               className="btn"
@@ -1168,14 +1665,7 @@ export function WorkspaceModals(): React.ReactElement {
           titleI18n="history.modalTitle"
           onClose={() => closeAppModal('modal-note-history')}
         />
-        <div
-          id="note-history-empty-hint"
-          ref={initHiddenDisplay}
-          style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}
-          data-i18n="history.empty"
-        >
-          {t('history.empty', 'No prior snapshots recorded for this note yet.')}
-        </div>
+        <NoteHistoryEmptyHint />
         <div
           id="note-history-list"
           style={{
@@ -1239,16 +1729,7 @@ export function WorkspaceModals(): React.ReactElement {
           titleI18n="workstream.deleteModalTitle"
           onClose={() => closeAppModal('modal-delete-workstream')}
         />
-        <p
-          id="delete-ws-confirm-msg"
-          ref={initDeleteWsMsg}
-          style={{
-            margin: '0.8rem 0 0.5rem 0',
-            fontSize: '0.92rem',
-            color: 'var(--text)',
-            lineHeight: 1.5,
-          }}
-        />
+        <DeleteWorkstreamMessage />
         <p
           className="form-hint"
           style={{
@@ -1279,6 +1760,7 @@ export function WorkspaceModals(): React.ReactElement {
             label="Delete"
             tooltipKey="workstream.deleteConfirmBtnTooltip"
             tooltip="Confirm permanent deletion of this workstream"
+            onClick={confirmDeleteWorkstream}
           />
         </ModalFooter>
       </Modal>

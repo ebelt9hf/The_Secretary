@@ -39,6 +39,7 @@ describe('Note Templates Working Language & Header Preview Engine', () => {
     };
 
     loadScriptsIntoGlobal([
+      'js/app-state.js',
       'js/app-utils.js',
       'js/translations.js',
       'js/app-i18n.js',
@@ -257,10 +258,10 @@ describe('Note Templates Working Language & Header Preview Engine', () => {
 
       await createSyncNoteForCollaborator('Alice');
 
-      const contentEl = document.getElementById('nn-content');
-      expect(contentEl.value).toContain('# Agenda / Points to Discuss');
-      expect(contentEl.value).toContain('# Meeting Notes');
-      expect(contentEl.value).toContain('@Alice Review sprint deliverables');
+      const content = SecretaryUI.newNoteDraft.get('content');
+      expect(content).toContain('# Agenda / Points to Discuss');
+      expect(content).toContain('# Meeting Notes');
+      expect(content).toContain('@Alice Review sprint deliverables');
     });
 
     it('generates 1-on-1 sync note in configured working language (French)', async () => {
@@ -271,9 +272,9 @@ describe('Note Templates Working Language & Header Preview Engine', () => {
 
       await createSyncNoteForCollaborator('Bob');
 
-      const contentEl = document.getElementById('nn-content');
-      expect(contentEl.value).toContain('# Ordre du jour / Points à discuter');
-      expect(contentEl.value).toContain('# Notes de réunion');
+      const content = SecretaryUI.newNoteDraft.get('content');
+      expect(content).toContain('# Ordre du jour / Points à discuter');
+      expect(content).toContain('# Notes de réunion');
     });
   });
 

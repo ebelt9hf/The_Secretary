@@ -80,9 +80,24 @@ function normalizeTodoEntry(entry) {
   return todo;
 }
 
+const _workstreamNamesIn = value => String(value || '').split(',').map(name => name.trim()).filter(Boolean);
+
+/** Whether a task is in a workstream; its `workstream` can list several, separated by commas. */
+function isTodoInWorkstream(todo, workstream) {
+  const name = String(workstream || '').trim().toLowerCase();
+  return Boolean(name) && _workstreamNamesIn(todo && todo.workstream).some(n => n.toLowerCase() === name);
+}
+
+/** Renames one workstream of a task and keeps its other ones. */
+function renameTodoWorkstream(todo, from, to) {
+  const source = String(from || '').trim().toLowerCase();
+  const names = _workstreamNamesIn(todo.workstream).map(name => name.toLowerCase() === source ? to : name);
+  todo.workstream = [...new Set(names)].join(', ');
+}
+
 /** Takes a task out of a workstream (or of several, separated by commas) so that it stays out. */
 function removeTodoFromWorkstream(todo, workstream) {
-  const namesIn = value => String(value || '').split(',').map(name => name.trim()).filter(Boolean);
+  const namesIn = _workstreamNamesIn;
   const removed = new Set(namesIn(workstream).map(name => name.toLowerCase()));
   const isRemoved = name => removed.has(name.toLowerCase());
   todo.workstream = namesIn(todo.workstream).filter(name => !isRemoved(name)).join(', ');
@@ -1617,8 +1632,8 @@ async function syncLabelRenameAcrossEntities(type, fromLabel, toLabel) {
         todosChanged = true;
       }
       if (type === 'major' || field === 'major_topic_tags') {
-        if (td.workstream === source) {
-          td.workstream = target;
+        if (isTodoInWorkstream(td, source)) {
+          renameTodoWorkstream(td, source, target);
           todosChanged = true;
         }
       }
@@ -1658,7 +1673,7 @@ async function syncLabelRemovalAcrossEntities(type, label) {
         td[field] = normalizeLabelList(td[field].filter(tag => tag !== source));
         todosChanged = true;
       }
-      if ((type === 'major' || field === 'major_topic_tags') && td.workstream === source) {
+      if ((type === 'major' || field === 'major_topic_tags') && isTodoInWorkstream(td, source)) {
         removeTodoFromWorkstream(td, source);
         todosChanged = true;
       }
@@ -1699,7 +1714,7 @@ async function syncLabelPromotionAcrossEntities(sourceType, label, targetType, t
       if (!td) return;
       const hasSource = Array.isArray(td[sourceField]) && td[sourceField].includes(source);
       // Before the label moves, as this also removes the task's label
-      if (sourceType === 'major' && targetType !== 'major' && td.workstream === source) {
+      if (sourceType === 'major' && targetType !== 'major' && isTodoInWorkstream(td, source)) {
         removeTodoFromWorkstream(td, source);
         todosChanged = true;
       }
@@ -1708,8 +1723,8 @@ async function syncLabelPromotionAcrossEntities(sourceType, label, targetType, t
         td[targetField] = normalizeLabelList([...(td[targetField] || []), target]);
         todosChanged = true;
       }
-      if (sourceType === 'major' && targetType === 'major' && td.workstream === source) {
-        td.workstream = target;
+      if (sourceType === 'major' && targetType === 'major' && isTodoInWorkstream(td, source)) {
+        renameTodoWorkstream(td, source, target);
         todosChanged = true;
       } else if (targetType === 'major' && Array.isArray(td.major_topic_tags) && td.major_topic_tags.includes(target) && !td.workstream) {
         td.workstream = target;
@@ -1753,8 +1768,8 @@ async function syncLabelSplitAcrossEntities(sourceType, sourceLabel, bucketMappi
         td[field] = normalizeLabelList(td[field].map(tag => tag === source ? target : tag));
         todosChanged = true;
       }
-      if (sourceType === 'major' && td.workstream === source) {
-        td.workstream = target;
+      if (sourceType === 'major' && isTodoInWorkstream(td, source)) {
+        renameTodoWorkstream(td, source, target);
         todosChanged = true;
       }
     });
@@ -3057,27 +3072,31 @@ window.handleTodoScheduling = async function (todoId, todoTitle, scheduleOption)
 }
 
 async function createNewTodo() {
-  const scheduleOption = document.getElementById('nt-schedule')?.value || 'none';
-  const titleInput = document.getElementById('nt-title');
-  const textInput = document.getElementById('nt-text');
-  const text = textInput ? textInput.value.trim() : '';
-  const priority = document.getElementById('nt-priority')?.value || 'Medium';
+  const draft = SecretaryUI.newTodoDraft;
+  // The dialog shows these defaults while the draft has no value (see WorkspaceModals).
+  const scheduleOption = draft.get('schedule') || 'next-slot';
+  const priority = draft.get('priority') || 'Q2';
+  const text = String(draft.get('text') || '').trim();
   const ownerIdFromPicker = (typeof readCollaboratorPicker === 'function')
     ? readCollaboratorPicker('nt-owner-picker')
-    : 'me';
-  const ownerId = String(ownerIdFromPicker || '').trim() || 'me';
+    : '';
+  const ownerId = String(ownerIdFromPicker || draft.get('owner') || '').trim() || 'me';
   const owner = (typeof getColleagueLabelById === 'function')
     ? getColleagueLabelById(ownerId, ownerId)
     : ownerId;
   const askedByIdFromPicker = (typeof readCollaboratorPicker === 'function')
     ? readCollaboratorPicker('nt-asked-by-picker')
     : '';
-  const askedById = String(askedByIdFromPicker || '').trim();
-  const dueDate = document.getElementById('nt-due-date')?.value || '';
-  const context = document.getElementById('nt-context')?.value?.trim() || '';
-  const titleFromInput = titleInput ? titleInput.value.trim() : '';
+  const askedById = String(askedByIdFromPicker || draft.get('askedBy') || '').trim();
+  const dueDate = draft.get('dueDate') || '';
+  const context = String(draft.get('context') || '').trim();
+  const titleFromInput = String(draft.get('title') || '').trim();
   const titleForCreation = titleFromInput || text;
-  if (!titleForCreation) { toast(t('common.taskTextRequired'), true); if (textInput) textInput.focus(); return; }
+  if (!titleForCreation) {
+    toast(t('common.taskTextRequired'), true);
+    document.getElementById('nt-text')?.focus();
+    return;
+  }
 
   // Creating new todo
   const date = formatLocalDateValue(new Date());
@@ -3101,7 +3120,7 @@ async function createNewTodo() {
     await saveTodosManifest();
     if (typeof refreshTodoViews === 'function') refreshTodoViews();
     closeModal('modal-new-todo');
-    ['nt-title', 'nt-text', 'nt-context', 'nt-due-date'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    ['title', 'text', 'context', 'dueDate', 'owner', 'askedBy'].forEach(key => draft.set(key, ''));
     toast(t('common.todoAddedToPriority', { priority }));
     await handleTodoScheduling(todoId, todo.title, scheduleOption);
 

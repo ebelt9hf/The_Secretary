@@ -515,6 +515,7 @@ describe('UI Buttons - Todo Edit Overlay & Interactive Matrix Picker', () => {
 // ═══════════════════════════════════════════════════
 describe('UI Buttons - Modals & Dialogs (React Modals)', () => {
   beforeAll(() => {
+    loadScriptsIntoGlobal(['js/app-state.js']);
     document.body.innerHTML = '<div id="screen-main"></div>';
 
     globalThis.t = (k) => k;
@@ -918,7 +919,9 @@ describe('UI Buttons - Modals & Dialogs (React Modals)', () => {
       expect(globalThis.closeModal).toHaveBeenCalledWith('modal-delete-workstream');
 
       const confirmSpy = vi.fn();
-      confirmBtn.onclick = confirmSpy;
+      act(() => {
+        window.__secretaryCollabDialogsBridge.openDeleteWorkstreamModal({ topicName: 'Apollo', onConfirm: confirmSpy });
+      });
       triggerClick(confirmBtn);
       expect(confirmSpy).toHaveBeenCalledTimes(1);
     });
