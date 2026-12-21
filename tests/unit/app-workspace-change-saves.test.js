@@ -141,6 +141,16 @@ describe('Switching to another workspace', () => {
     expect(ids('/new', 'planner.json')).toEqual(['event-after-error']);
   });
 
+  it('leaves the vault for a picked folder only once the desktop app has accepted it', async () => {
+    window.FirebaseSyncService = { STATUS: {}, state: { engine: 'firebase', isUnlocked: false }, loadPersistedVaultMeta: async () => {} };
+    settings.storageEngine = 'firebase';
+    vi.spyOn(nativeFS, 'setWorkspacePath').mockResolvedValueOnce(null);
+    await expect(mountFolder({ name: 'new', path: '/new' }, { usesFolderStorage: true })).rejects.toThrow();
+    expect([settings.storageEngine, StorageAPI.getStorageEngine()]).toEqual(['firebase', 'firebase']);
+    await mountFolder({ name: 'new', path: '/new' }, { usesFolderStorage: true });
+    expect([settings.storageEngine, StorageAPI.getStorageEngine()]).toEqual(['filesystem', 'filesystem']);
+  });
+
   it('closes the workspace when the desktop app cannot switch to the folder', async () => {
     vi.spyOn(nativeFS, 'setWorkspacePath').mockResolvedValueOnce(null);
     await expect(mountFolder({ name: 'new', path: '/new' })).rejects.toThrow();

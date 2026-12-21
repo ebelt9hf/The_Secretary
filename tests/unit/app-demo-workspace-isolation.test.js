@@ -59,8 +59,9 @@ describe('Demo workspace isolation & Unlock modal cancel workflow', () => {
     };
 
     let mountedHandle = null;
-    globalThis.mountFolder = vi.fn(async (h) => {
+    globalThis.mountFolder = vi.fn(async (h, { usesFolderStorage }) => {
       mountedHandle = h;
+      if (usesFolderStorage) useFolderStorage();
     });
 
     await window.startDemoWorkspaceFromLanding();

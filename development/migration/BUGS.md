@@ -6,9 +6,6 @@ Shared list for everyone working on the React migration.
 - **If the bug is in a file you own for your task, fix it** (with a test) and remove its line here.
 - Remove a line when its bug is fixed elsewhere too.
 
-## Quitting and windows (`js/app-init.js`, `electron/main.js`)
-- The start-screen folder pickers switch to folder storage before the desktop app has accepted the folder. (read)
-
 ## Cloud vault (`js/app-firebase-sync.js`, `js/app-storage.js`, `js/app-init.js`)
 - Settings are not read again after unlocking; the cloud copy can hold another computer's folder path. (read)
 - The same note text edited while locked and on another device: the last write wins. (read)

@@ -4,7 +4,7 @@ const SECRETARY_FOLDER_PICKER_ID = 'secretary-last-folder';
 let rememberedFolderHandle = null;
 
 /**
- * Before opening a folder or the demo from the landing screen. After signing out, the app would
+ * When opening a folder or the demo from the landing screen. After signing out, the app would
  * otherwise still use the locked vault and drop every save. A folder that belongs to a vault
  * switches back to it when its settings are loaded.
  */
@@ -121,7 +121,8 @@ let _hasOpenedWorkspace = false;
 
 /** Mount a directory handle: load data and switch to the main screen. */
 // ═══ App Init ═══
-async function mountFolder(handle) {
+/** With `usesFolderStorage`, the app leaves the vault once the desktop app has accepted the folder. */
+async function mountFolder(handle, { usesFolderStorage = false } = {}) {
   if (rootHandle) await StorageAPI.closeOtherWindows?.();
   _isMountingFolder = true;
   if (typeof showLandingStep === 'function') {
@@ -172,6 +173,7 @@ async function mountFolder(handle) {
       // Loads that started until now have read the previous folder.
       storage?.blockListSavesUntilLoaded?.();
     }
+    if (usesFolderStorage) useFolderStorage();
     _hasOpenedWorkspace = true;
     rememberedFolderHandle = handle;
     if (typeof settings !== 'undefined' && settings) {
@@ -702,8 +704,7 @@ async function checkSavedFolder() {
           if (perm === 'granted') {
             updateStartupProgress(3, (typeof t === 'function' ? t('landing.loadingFolder') : null) || 'Loading folder…');
             await saveHandleIDB(handle);
-            useFolderStorage();
-            await mountFolder(handle);
+            await mountFolder(handle, { usesFolderStorage: true });
             return;
           }
         } catch (e) {
@@ -712,8 +713,7 @@ async function checkSavedFolder() {
 
         try {
           const pickedHandle = await showSecretaryFolderPicker(handle);
-          useFolderStorage();
-          await mountFolder(pickedHandle);
+          await mountFolder(pickedHandle, { usesFolderStorage: true });
           await saveHandleIDB(pickedHandle);
         } catch (e) {
           if (e.name !== 'AbortError') toast(t('common.couldNotResume', { message: e.message }), true);
@@ -747,8 +747,7 @@ document.addEventListener('click', async e => {
   }
   try {
     const handle = await showSecretaryFolderPicker();
-    useFolderStorage();
-    await mountFolder(handle);
+    await mountFolder(handle, { usesFolderStorage: true });
     await saveHandleIDB(handle);   // remember for next time
   } catch (err) {
     if (err.name !== 'AbortError') toast(t('common.couldNotOpenFolder', { message: err.message }), true);

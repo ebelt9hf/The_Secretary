@@ -384,10 +384,9 @@ window.createDemoVirtualDirectoryHandle = createDemoVirtualDirectoryHandle;
 
 window.startDemoWorkspaceFromLanding = async function() {
   try {
-    useFolderStorage();
     const demoHandle = createDemoVirtualDirectoryHandle();
     if (typeof mountFolder === 'function') {
-      await mountFolder(demoHandle);
+      await mountFolder(demoHandle, { usesFolderStorage: true });
     }
     const msg = typeof t === 'function' ? t('landing.demoWorkspaceToast') : 'Demo workspace loaded! Explore sample notes, tasks, and planner.';
     if (typeof showToast === 'function') {
