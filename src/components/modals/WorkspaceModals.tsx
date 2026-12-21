@@ -631,6 +631,20 @@ export function WorkspaceModals(): React.ReactElement {
     window.bindNoteEditorDomEvents?.();
   }, []);
 
+  // Classic scripts fill a dialog and open it in one go, and openModal() reads the fields at once to
+  // know later whether the user changed them. So a write must be on screen when `set` returns.
+  // The fields subscribe before this parent does, so their updates are already waiting here.
+  useEffect(() => {
+    const renderNow = () => withFlush(() => {});
+    const stops = [
+      newNoteDraftRepository,
+      newTodoDraftRepository,
+      shareExportRepository,
+      templatePickerRepository,
+    ].map((repository) => repository.subscribe(renderNow));
+    return () => stops.forEach((stop) => stop());
+  }, []);
+
   useLayoutEffect(() => {
     window.__secretaryCollabDialogsBridge = {
       openDecisionEditModal: (next) => withFlush(() => openDecisionEditModalStore(next)),

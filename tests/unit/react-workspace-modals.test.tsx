@@ -249,6 +249,15 @@ describe('WorkspaceModals renders its dialogs from state', () => {
     expect(field<HTMLInputElement>('nn-date').value).toBe('2026-12-21');
   });
 
+  it('shows a prefilled draft before openModal() reads the fields for its unsaved-changes check', () => {
+    render(<WorkspaceModals />);
+    // No act(): the classic scripts read the fields in the same task
+    window.SecretaryUI.newNoteDraft.set('title', 'Sync Point @Alice');
+    window.SecretaryUI.templatePicker.set('isMerge', true);
+    expect(field<HTMLInputElement>('nn-title').value).toBe('Sync Point @Alice');
+    expect(field<HTMLInputElement>('template-picker-merge-checkbox').checked).toBe(true);
+  });
+
   it('keeps the new todo fields and SecretaryUI.newTodoDraft in step, with Q2 and next-slot by default', () => {
     render(<WorkspaceModals />);
     expect(field<HTMLSelectElement>('nt-priority').value).toBe('Q2');
