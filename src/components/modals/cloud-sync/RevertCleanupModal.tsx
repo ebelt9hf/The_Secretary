@@ -1,6 +1,5 @@
 import React from 'react';
 import { useI18n } from '../../../bridge/useI18n';
-import { initTextOnce } from '../../ui/imperativeRefs';
 import {
   CheckCircleIcon,
   CheckIcon,
@@ -8,11 +7,13 @@ import {
 import { ModalHeader } from '../../ui/ModalPrimitives';
 import { DialogButton } from '../../ui/ConfirmModal';
 import { Modal, ModalFooter } from '../../ui/Modal';
+import { useCloudSyncDialog } from '../../../store/cloudSyncDialogsStore';
 import { closeAppModal } from '../../../store/modalStore';
 
 /** Local Export Verification & Cloud Data Cleanup Modal * */
 export function RevertCleanupModal(): React.ReactElement {
   const { t } = useI18n();
+  const { notesCount, isDeleting } = useCloudSyncDialog('revert');
 
   return (
     <Modal
@@ -57,13 +58,10 @@ export function RevertCleanupModal(): React.ReactElement {
           }}
         >
           <CheckIcon size={16} />
-          <span
-            id="revert-cleanup-count-msg"
-            ref={initTextOnce(
-              t('sync.revertVerifiedAllNotes', 'All notes and documents verified on local disk'),
-            )}
-            data-i18n="sync.revertVerifiedAllNotes"
-          />
+          <span id="revert-cleanup-count-msg" data-i18n="sync.revertVerifiedAllNotes">
+            {t('sync.revertVerifiedAllNotes', 'All notes and documents verified on local disk')}
+            {notesCount !== null && ` (${notesCount} ${t('sync.notesVerified', 'notes verified')})`}
+          </span>
         </div>
         <div
           style={{ fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.45 }}
@@ -127,16 +125,22 @@ export function RevertCleanupModal(): React.ReactElement {
           tooltip="Keep remote encrypted data in Firebase as backup"
           onClick={() => window.keepCloudBackupUI?.()}
         />
-        <DialogButton
-          className="btn"
+        <button
+          type="button"
           id="btn-revert-delete-cloud"
-          labelKey="sync.deleteCloudDataBtn"
-          label="Delete Cloud Data"
-          tooltipKey="sync.deleteCloudDataTooltip"
-          tooltip="Permanently delete your remote encrypted vault data from Firebase"
-          onClick={() => window.confirmDeleteCloudDataUI?.()}
+          className="btn"
           style={{ background: '#ef4444', color: '#fff', borderColor: '#dc2626' }}
-        />
+          disabled={isDeleting}
+          onClick={() => window.confirmDeleteCloudDataUI?.()}
+          title={t(
+            'sync.deleteCloudDataTooltip',
+            'Permanently delete your remote encrypted vault data from Firebase',
+          )}
+          data-i18n="sync.deleteCloudDataBtn"
+          data-i18n-title="sync.deleteCloudDataTooltip"
+        >
+          {t('sync.deleteCloudDataBtn', 'Delete Cloud Data')}
+        </button>
       </ModalFooter>
     </Modal>
   );

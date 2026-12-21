@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vite
 import React from 'react';
 import { render, fireEvent, cleanup, act } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import '../../src/store/cloudSyncDialogsStore.ts';
 import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
 import { mountCloudSyncChromeForTest } from '../helpers/mount-app-chrome.tsx';
 
@@ -32,10 +33,6 @@ describe('Master passphrase UI in local filesystem mode', () => {
   beforeEach(() => {
     document.body.innerHTML = `
       <div id="prefs-panel"></div>
-      <div id="sync-rotate-error" style="display:none;"></div>
-      <input id="sync-rotate-current-pass" value="old-passphrase-123">
-      <input id="sync-rotate-new-pass" value="new-passphrase-456">
-      <input id="sync-rotate-confirm-pass" value="new-passphrase-456">
     `;
     globalThis.activePrefsTab = 'general';
     globalThis.openModal = vi.fn();
@@ -97,11 +94,9 @@ describe('Master passphrase UI in local filesystem mode', () => {
   it('submitCloudSyncPasswordRotate shows a localized message instead of calling rotate in local mode', async () => {
     const rotate = vi.fn();
     window.FirebaseSyncService = { state: { engine: 'filesystem', isUnlocked: false }, rotatePassphrase: rotate };
-    await submitCloudSyncPasswordRotate();
+    await submitCloudSyncPasswordRotate({ currentPassphrase: 'old-passphrase-123', newPassphrase: 'new-passphrase-456', confirmedPassphrase: 'new-passphrase-456' });
     expect(rotate).not.toHaveBeenCalled();
-    const errEl = document.getElementById('sync-rotate-error');
-    expect(errEl.style.display).toBe('block');
-    expect(errEl.textContent).toBe(t('sync.rotateRequiresCloudVault'));
+    expect(window.__secretaryCloudSyncDialogs.get('rotate').error).toBe(t('sync.rotateRequiresCloudVault'));
   });
 
   it('wires every Change Passphrase button in PrefsPanel through openPassphraseRotateUI', () => {

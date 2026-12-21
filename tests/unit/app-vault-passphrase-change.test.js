@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import '../../src/store/cloudSyncDialogsStore.ts';
 import { createFakeCloud } from '../helpers/fake-cloud.js';
 
 const OLD = 'the-old-passphrase';
@@ -70,9 +71,7 @@ beforeEach(async () => {
   window.showToast = globalThis.showToast = vi.fn();
   window.openModal = globalThis.openModal = vi.fn();
   window.closeModal = globalThis.closeModal = vi.fn();
-  document.body.innerHTML = `<input id="sync-unlock-passphrase"><div id="sync-unlock-error"></div>
-    <input id="sync-rotate-current-pass"><input id="sync-rotate-new-pass"><input id="sync-rotate-confirm-pass">
-    <div id="sync-rotate-error"></div>`;
+  document.body.innerHTML = '';
   cloud = createFakeCloud();
   window.FirebaseBridge = globalThis.FirebaseBridge = cloud.bridge;
   useNewDevice();
@@ -210,16 +209,14 @@ describe('Another device, unlocked with the old passphrase', () => {
     expect(vault.notes.mine).toBeUndefined();
     expect(sync.state.isUnlocked).toBe(false);
     expect(openModal).toHaveBeenCalledWith('modal-cloud-sync-unlock');
-    const error = document.getElementById('sync-unlock-error');
-    expect(error.textContent).toBe(t('sync.passphraseChangedElsewhere'));
+    const error = () => window.__secretaryCloudSyncDialogs.get('unlock').error;
+    expect(error()).toBe(t('sync.passphraseChangedElsewhere'));
 
-    document.getElementById('sync-unlock-passphrase').value = OLD;
-    await submitCloudSyncUnlock();
+    await submitCloudSyncUnlock({ passphrase: OLD });
     expect(sync.state.isUnlocked).toBe(false);
-    expect(error.textContent).toBe(t('sync.passphraseChangedElsewhere'));
+    expect(error()).toBe(t('sync.passphraseChangedElsewhere'));
 
-    document.getElementById('sync-unlock-passphrase').value = NEW;
-    await submitCloudSyncUnlock();
+    await submitCloudSyncUnlock({ passphrase: NEW });
     expect(sync.state.isUnlocked).toBe(true);
     await sync.flushQueue();
     expect(vault.notes.mine).toBeTruthy();
@@ -304,20 +301,17 @@ describe('A record that cannot be decrypted', () => {
 
 describe('The dialog', () => {
   const submit = async (oldPass) => {
-    document.getElementById('sync-rotate-current-pass').value = oldPass;
-    document.getElementById('sync-rotate-new-pass').value = NEW;
-    document.getElementById('sync-rotate-confirm-pass').value = NEW;
-    await submitCloudSyncPasswordRotate();
+    await submitCloudSyncPasswordRotate({ currentPassphrase: oldPass, newPassphrase: NEW, confirmedPassphrase: NEW });
   };
 
   it('reports success only if the passphrase was changed', async () => {
-    const error = document.getElementById('sync-rotate-error');
+    const error = () => window.__secretaryCloudSyncDialogs.get('rotate').error;
     cloud.failing.add('saveVaultMeta');
     await submit(OLD);
-    expect(error.textContent).toBe(t('sync.vaultCheckFailed'));
+    expect(error()).toBe(t('sync.vaultCheckFailed'));
     cloud.failing.clear();
     await submit('a-wrong-passphrase');
-    expect(error.textContent).toBe(t('sync.incorrectPassphrase'));
+    expect(error()).toBe(t('sync.incorrectPassphrase'));
     expect(closeModal).not.toHaveBeenCalled();
     expect(showToast).not.toHaveBeenCalled();
     await submit(OLD);

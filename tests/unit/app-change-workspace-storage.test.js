@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import '../../src/store/cloudSyncDialogsStore.ts';
 
 const PASS = 'a-long-test-passphrase';
 const PROPOSALS = [{ id: 'agent-1', title: 'Review', date: '2026-12-02', startTime: '14:00', endTime: '15:00', type: 'work', status: 'pending' }];
@@ -210,12 +211,8 @@ describe('Switching between the vault and the folder', () => {
 
 describe.each(['signin', 'link'])('Connecting an open folder to a vault (%s)', (mode) => {
   const connect = async () => {
-    document.body.insertAdjacentHTML('beforeend', `
-      <input id="sync-setup-email" value="test@example.com"><input id="sync-setup-auth-password" value="secret123">
-      <input id="sync-setup-passphrase" value="${PASS}"><input id="sync-setup-code" value="SEC-TEST"><input id="sync-setup-sync-code" value="SEC-TEST">
-      <button id="btn-submit-cloud-sync" data-mode="${mode}"></button>`);
     sync.signInWithEmail = async () => ({ uid: 'user-1' });
-    await submitCloudSyncSetup();
+    await submitCloudSyncSetup({ mode, email: 'test@example.com', accountPassword: 'secret123', passphrase: PASS, syncCode: 'SEC-TEST' });
     await loadLists();
   };
 
@@ -346,11 +343,9 @@ describe('Settings of the vault', () => {
 describe('Logging off', () => {
   const isKeepOffered = async () => {
     document.body.insertAdjacentHTML('beforeend', `
-      <div id="modal-logoff-confirm" class="modal-overlay"><div id="logoff-keep-cache-card"></div><button id="btn-logoff-keep-cache"></button></div>`);
+      <div id="modal-logoff-confirm" class="modal-overlay"></div>`);
     await handleLogOffUI();
-    const isShown = (id) => document.getElementById(id).style.display !== 'none';
-    expect(isShown('logoff-keep-cache-card')).toBe(isShown('btn-logoff-keep-cache'));
-    return isShown('btn-logoff-keep-cache');
+    return window.__secretaryCloudSyncDialogs.get('logOff').isKeepCacheVisible;
   };
 
   it.each([
