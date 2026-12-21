@@ -1249,8 +1249,6 @@ function updateNewTodoPinColor(priorityValue) {
 window.updateNewTodoPinColor = updateNewTodoPinColor;
 
 async function populateTodoWorkstreamDropdown(selectedWorkstream = '') {
-  const wsSel = document.getElementById('todo-edit-workstream');
-  if (!wsSel) return;
   let wsOptions = (typeof getKnownWorkstreamsList === 'function')
     ? getKnownWorkstreamsList()
     : [];
@@ -1261,11 +1259,9 @@ async function populateTodoWorkstreamDropdown(selectedWorkstream = '') {
     wsOptions = [currentWs, ...wsOptions];
   }
 
-  const defaultLabel = t('todo.unassignedWorkstream') || '-- None / Unassigned --';
-  wsSel.innerHTML = `<option value="">${escH(defaultLabel)}</option>` +
-    wsOptions.map(name => `<option value="${escA(name)}">${escH(name)}</option>`).join('');
-  wsSel.value = matchedOpt || currentWs;
-  wsSel.dataset.initialWorkstream = wsSel.value;
+  const value = matchedOpt || currentWs;
+  _todoModalInitialWorkstream = value;
+  setTodoEditorUi({ workstreamOptions: Array.from(new Set(wsOptions)), workstream: value });
 }
 window.populateTodoWorkstreamDropdown = populateTodoWorkstreamDropdown;
 
@@ -1298,37 +1294,23 @@ async function openNewTodoDialog(options = {}) {
     _todoModalEisenhowerY = defCoords.y;
   }
 
-  const overlay = document.getElementById('todo-edit-overlay');
-  if (!overlay) return;
-
-  const noteOverlay = document.getElementById('note-edit-overlay');
-  const noteOverlayVisible = noteOverlay && noteOverlay.style.display !== 'none';
-  const noteZ = noteOverlayVisible ? (parseInt(noteOverlay.style.zIndex || window.getComputedStyle(noteOverlay).zIndex || '1000', 10) || 1000) : 0;
-  const plannerModal = document.getElementById('planner-dynamic-modal');
-  const plannerVisible = plannerModal && plannerModal.style.display !== 'none' && plannerModal.classList.contains('active');
-  if (noteOverlayVisible) {
-    overlay.style.zIndex = String(Math.max(noteZ + 50, 4000));
-  } else if (plannerVisible) {
-    overlay.style.zIndex = '3000';
-  } else {
-    overlay.style.zIndex = '1001';
-  }
-
-  const titleInp = document.getElementById('todo-edit-title');
-  if (titleInp) titleInp.value = title;
-
-  overlay.style.display = 'flex';
+  _todoModalDependsOn = [];
+  _todoModalDelegatedDate = options.delegatedDate || '';
+  _todoModalUpdates = [];
+  _todoModalChecklistTodo = null;
+  _selectedMergeCandidateId = null;
+  setTodoEditorUi({
+    ..._blankTodoEditorForm(),
+    zIndex: _computeTodoOverlayZIndex(),
+    title,
+    quadrant: _todoModalQuadrant,
+    context,
+    isExistingTodo: false,
+  });
+  _setTodoOverlayOpen('todoEdit', true);
   setTodoOverlayBusy(false);
 
-  if (focusTitle && titleInp) {
-    enableTodoModalTitleEdit();
-  } else if (titleInp) {
-    titleInp.readOnly = true;
-    titleInp.classList.remove('is-editing');
-  }
-
-  const quadSel = document.getElementById('todo-edit-quadrant');
-  if (quadSel) quadSel.value = _todoModalQuadrant;
+  if (focusTitle) enableTodoModalTitleEdit();
 
   await populateTodoWorkstreamDropdown(workstream);
 
@@ -1349,42 +1331,22 @@ async function openNewTodoDialog(options = {}) {
     });
   }
 
-  const contextTxt = document.getElementById('todo-edit-context');
-  if (contextTxt) contextTxt.value = context;
-
-  _todoModalDependsOn = [];
-  const depSearch = document.getElementById('todo-edit-depends-search');
-  if (depSearch) depSearch.value = '';
-  const depList = document.getElementById('todo-edit-depends-list');
-  if (depList) depList.style.display = 'none';
   renderTodoDepends('');
-
-  _todoModalDelegatedDate = options.delegatedDate || '';
-  _todoModalUpdates = [];
-  const delDateInp = document.getElementById('todo-edit-delegated-date');
-  if (delDateInp) delDateInp.value = _todoModalDelegatedDate;
   renderTodoUpdatesInModal();
-
-  const mergeBtn = document.getElementById('todo-edit-merge-btn');
-  if (mergeBtn) mergeBtn.style.display = 'none';
-  closeTodoMergePanel();
-
-  const deleteBtn = document.getElementById('todo-edit-delete-btn');
-  if (deleteBtn) deleteBtn.style.display = 'none';
 }
 
 function enableTodoModalTitleEdit() {
+  setTodoEditorUi({ isTitleEditing: true });
   const titleInp = document.getElementById('todo-edit-title');
   if (!titleInp) return;
-  titleInp.readOnly = false;
-  titleInp.classList.add('is-editing');
+  // React may not have shown the overlay yet: focus again once it has.
   titleInp.focus();
-  const len = (titleInp.value || '').length;
+  const len = String(getTodoEditorUi().title || '').length;
   try { titleInp.setSelectionRange(len, len); } catch (e) {}
   setTimeout(() => {
     if (typeof document !== 'undefined' && document.activeElement !== titleInp) {
       titleInp.focus();
-      const curLen = (titleInp.value || '').length;
+      const curLen = String(getTodoEditorUi().title || '').length;
       try { titleInp.setSelectionRange(curLen, curLen); } catch (e) {}
     }
   }, 0);
@@ -1392,10 +1354,7 @@ function enableTodoModalTitleEdit() {
 window.enableTodoModalTitleEdit = enableTodoModalTitleEdit;
 
 function finishTodoModalTitleEdit() {
-  const titleInp = document.getElementById('todo-edit-title');
-  if (!titleInp) return;
-  titleInp.readOnly = true;
-  titleInp.classList.remove('is-editing');
+  setTodoEditorUi({ isTitleEditing: false });
 }
 window.finishTodoModalTitleEdit = finishTodoModalTitleEdit;
 
@@ -1408,23 +1367,90 @@ let _todoModalEisenhowerX = 50;
 let _todoModalEisenhowerY = 50;
 let _todoModalQuadrant = 'Q2';
 
+let _todoModalInitialWorkstream = '';
+let _todoModalChecklistTodo = null;
+
+// ═══ Todo editor state ═══
+// React renders #todo-edit-overlay and #todo-matrix-picker-overlay (src/components/todo-editor/)
+// from the store in src/store/todosOverlaysStore.ts. Whether each is open: SecretaryUI.overlays.
+function _todoEditorStore() {
+  return (typeof window !== 'undefined' && window.__secretaryTodoEditor) || null;
+}
+
+function getTodoEditorUi() {
+  const store = _todoEditorStore();
+  return store ? store.get() : {};
+}
+window.getTodoEditorUi = getTodoEditorUi;
+
+function setTodoEditorUi(patch) {
+  const store = _todoEditorStore();
+  if (store) store.update(patch);
+}
+
+function setTodoMatrixPickerUi(patch) {
+  const store = _todoEditorStore();
+  if (store) store.updateMatrixPicker(patch);
+}
+
+function _setTodoOverlayOpen(key, isOpen) {
+  const overlays = globalThis.SecretaryUI && globalThis.SecretaryUI.overlays;
+  if (overlays && overlays.get(key) !== isOpen) overlays.set(key, isOpen);
+}
+
+function isTodoEditOverlayOpen() {
+  const overlays = globalThis.SecretaryUI && globalThis.SecretaryUI.overlays;
+  return !!(overlays && overlays.get('todoEdit'));
+}
+window.isTodoEditOverlayOpen = isTodoEditOverlayOpen;
+
+/** Form fields as they are when the editor opens, before the task's own values. */
+function _blankTodoEditorForm() {
+  return {
+    isBusy: false,
+    isTitleEditing: false,
+    isStatusComboOpen: false,
+    checklist: [],
+    checklistProgress: '',
+    newChecklistText: '',
+    isRecurrenceEnabled: false,
+    recurrenceFreq: 'weekly',
+    updateText: '',
+    assocNotesQuery: '',
+    isAssocNotesListOpen: false,
+    assocNoteChips: [],
+    assocNoteOptions: [],
+    dependsQuery: '',
+    isDependsListOpen: false,
+    isMergePanelOpen: false,
+    mergeQuery: '',
+    mergeCandidates: [],
+    mergePreview: null,
+  };
+}
+
+/** Above the note editor or the planner's dialog when the todo editor opens from them. */
+function _computeTodoOverlayZIndex() {
+  const noteOverlay = document.getElementById('note-edit-overlay');
+  const noteOverlayVisible = noteOverlay && noteOverlay.style.display !== 'none';
+  const noteZ = noteOverlayVisible ? (parseInt(noteOverlay.style.zIndex || window.getComputedStyle(noteOverlay).zIndex || '1000', 10) || 1000) : 0;
+  const plannerModal = document.getElementById('planner-dynamic-modal');
+  const plannerVisible = plannerModal && plannerModal.style.display !== 'none' && plannerModal.classList.contains('active');
+  if (noteOverlayVisible) return String(Math.max(noteZ + 50, 4000));
+  if (plannerVisible) return '3000';
+  return '1001';
+}
+
 function setTodoOverlayBusy(isBusy, state = 'saving') {
-  const overlay = document.getElementById('todo-edit-overlay');
-  if (!overlay) return;
-  const panel = overlay.querySelector('.overlay-panel');
-  const indicator = document.getElementById('todo-overlay-indicator');
-  const controls = overlay.querySelectorAll('button, input, select, textarea');
-
-  if (panel) panel.classList.toggle('overlay-busy', !!isBusy);
-  controls.forEach(el => {
-    if (el.id === 'todo-overlay-indicator') return;
-    if ('disabled' in el) el.disabled = !!isBusy;
+  setTodoEditorUi({ isBusy: !!isBusy, busyState: state });
+  // The owner and requester pickers are built by populateCollaboratorPicker (js/app-overlay.js).
+  ['todo-edit-owner-picker', 'todo-edit-asked-by-picker'].forEach(id => {
+    const picker = document.getElementById(id);
+    if (!picker) return;
+    picker.querySelectorAll('button, input, select, textarea').forEach(el => {
+      if ('disabled' in el) el.disabled = !!isBusy;
+    });
   });
-
-  if (indicator) {
-    indicator.className = 'save-indicator' + (isBusy ? ` ${state}` : '');
-    indicator.textContent = isBusy ? t('common.saveIndicatorSaving') : '';
-  }
 }
 
 function getEisenhowerQuadrantLabel(quad) {
@@ -1439,22 +1465,7 @@ function getEisenhowerQuadrantLabel(quad) {
 
 function updateTodoDueDateDisplay(dateStr) {
   _todoModalDueDate = dateStr || '';
-  const dueInp = document.getElementById('todo-edit-due-date');
-  if (dueInp) dueInp.value = _todoModalDueDate;
-  const textEl = document.getElementById('todo-due-display-text');
-  const clearBtn = document.getElementById('todo-due-clear-btn');
-  if (textEl) {
-    if (_todoModalDueDate) {
-      textEl.textContent = `📅 ${t('todo.dueDate') || 'Due'}: ${_todoModalDueDate}`;
-      textEl.classList.remove('is-empty');
-    } else {
-      textEl.textContent = t('todo.notSet') || 'Not set';
-      textEl.classList.add('is-empty');
-    }
-  }
-  if (clearBtn) {
-    clearBtn.style.display = _todoModalDueDate ? 'inline-block' : 'none';
-  }
+  setTodoEditorUi({ dueDate: _todoModalDueDate });
 }
 
 function triggerTodoDatePicker() {
@@ -1493,26 +1504,18 @@ function getTodoStatusIconSvg(status, size = 14) {
 window.getTodoStatusIconSvg = getTodoStatusIconSvg;
 
 function openTodoStatusCombo() {
-  const combo = document.getElementById('todo-status-combo');
-  const trigger = document.getElementById('todo-status-combo-trigger');
-  if (combo) combo.classList.add('is-open');
-  if (trigger) trigger.setAttribute('aria-expanded', 'true');
+  setTodoEditorUi({ isStatusComboOpen: true });
 }
 window.openTodoStatusCombo = openTodoStatusCombo;
 
 function closeTodoStatusCombo() {
-  const combo = document.getElementById('todo-status-combo');
-  const trigger = document.getElementById('todo-status-combo-trigger');
-  if (combo) combo.classList.remove('is-open');
-  if (trigger) trigger.setAttribute('aria-expanded', 'false');
+  setTodoEditorUi({ isStatusComboOpen: false });
 }
 window.closeTodoStatusCombo = closeTodoStatusCombo;
 
 function toggleTodoStatusCombo(event) {
   if (event) event.stopPropagation();
-  const combo = document.getElementById('todo-status-combo');
-  if (!combo) return;
-  if (combo.classList.contains('is-open')) {
+  if (getTodoEditorUi().isStatusComboOpen) {
     closeTodoStatusCombo();
   } else {
     openTodoStatusCombo();
@@ -1528,66 +1531,18 @@ window.selectTodoModalStatus = selectTodoModalStatus;
 
 function setTodoModalStatus(status) {
   _todoModalStatus = status || 'pending';
-  const statusSelect = document.getElementById('todo-edit-status');
-  const tooltipKeyMap = {
-    pending: 'todo.statusPendingTooltip',
-    wip: 'todo.statusWipTooltip',
-    done: 'todo.statusDoneTooltip',
-    wont_do: 'todo.statusWontDoTooltip'
-  };
-  const labelKeyMap = {
-    pending: { key: 'todo.statusPending', fallback: 'Pending' },
-    wip: { key: 'todo.statusInProgress', fallback: 'In Progress' },
-    done: { key: 'todo.statusDone', fallback: 'Done' },
-    wont_do: { key: 'todo.statusWontDo', fallback: "Won't Do" }
-  };
-  const tKey = tooltipKeyMap[_todoModalStatus] || 'todo.statusPendingTooltip';
-  const translatedTitle = (typeof t === 'function' && t(tKey) !== tKey) ? t(tKey) : '';
-
-  if (statusSelect) {
-    statusSelect.value = _todoModalStatus;
-    statusSelect.setAttribute('data-status', _todoModalStatus);
-    if (translatedTitle) statusSelect.title = translatedTitle;
-  }
-
-  const combo = document.getElementById('todo-status-combo');
-  if (combo) {
-    combo.setAttribute('data-status', _todoModalStatus);
-    const iconEl = document.getElementById('todo-status-combo-icon');
-    if (iconEl) iconEl.innerHTML = getTodoStatusIconSvg(_todoModalStatus, 14);
-    const labelEl = document.getElementById('todo-status-combo-label');
-    const lblMeta = labelKeyMap[_todoModalStatus] || labelKeyMap.pending;
-    if (labelEl) {
-      labelEl.textContent = (typeof t === 'function' && t(lblMeta.key) !== lblMeta.key) ? t(lblMeta.key) : lblMeta.fallback;
-    }
-    const trigger = document.getElementById('todo-status-combo-trigger');
-    if (trigger && translatedTitle) trigger.title = translatedTitle;
-    combo.querySelectorAll('.todo-status-combo-option').forEach(opt => {
-      const optStatus = opt.getAttribute('data-status');
-      opt.classList.toggle('active', optStatus === _todoModalStatus);
-      const optIcon = opt.querySelector('.todo-status-combo-icon');
-      if (optIcon) optIcon.innerHTML = getTodoStatusIconSvg(optStatus, 14);
-    });
-  }
-
-  const group = document.getElementById('todo-status-segmented-group');
-  if (group) {
-    group.querySelectorAll('.todo-status-seg-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.getAttribute('data-status') === _todoModalStatus);
-    });
-  }
-  const quadSel = document.getElementById('todo-edit-quadrant');
+  const patch = { status: _todoModalStatus };
   if (_todoModalStatus === 'done') {
-    if (quadSel) quadSel.value = 'Done';
-  } else {
-    if (quadSel && quadSel.value === 'Done') {
-      quadSel.value = _todoModalQuadrant && _todoModalQuadrant !== 'Done' ? _todoModalQuadrant : 'Q2';
-    }
+    patch.quadrant = 'Done';
+  } else if (getTodoEditorUi().quadrant === 'Done') {
+    patch.quadrant = _todoModalQuadrant && _todoModalQuadrant !== 'Done' ? _todoModalQuadrant : 'Q2';
   }
+  setTodoEditorUi(patch);
 }
 
 function onTodoModalQuadrantChanged(val) {
   _todoModalQuadrant = val;
+  setTodoEditorUi({ quadrant: val });
   if (val === 'Done') {
     setTodoModalStatus('done');
   } else {
@@ -1607,228 +1562,171 @@ function _todoAssocNotesTodo() {
   return _todoOverlayFile ? getTodoById(_todoOverlayFile) : null;
 }
 
+function _findTodoAssocNote(noteId) {
+  return (typeof getNoteById === 'function') ? getNoteById(noteId) : (manifest || []).find(n => n.id === noteId);
+}
+
 function renderTodoAssocNotes(query = '') {
-  const container = document.getElementById('todo-edit-assoc-notes-container');
-  const listContainer = document.getElementById('todo-edit-assoc-notes-list');
-  if (!container) return;
   const todo = _todoAssocNotesTodo();
   const ids = (todo && Array.isArray(todo.linkedNoteIds)) ? todo.linkedNoteIds.slice() : [];
   const primary = String(todo?.noteId || '').trim();
 
-  // Chips: the task's primary/origin note (📝, not removable here) followed by associated notes (🔗).
-  container.innerHTML = '';
+  // Chips: the task's primary/origin note (not removable here) followed by associated notes.
   const chipIds = [];
   if (primary) chipIds.push(primary);
   ids.forEach(id => { if (id && !chipIds.includes(id)) chipIds.push(id); });
 
+  const assocNoteChips = [];
   chipIds.forEach(noteId => {
-    const note = (typeof getNoteById === 'function') ? getNoteById(noteId) : (manifest || []).find(n => n.id === noteId);
+    const note = _findTodoAssocNote(noteId);
     if (!note) return;
-    const isPrimary = noteId === primary;
-    const box = document.createElement('div');
-    box.className = 'planner-bloc-box note-type assoc-note';
-    box.title = t('planner.openNote') || 'Open Note';
-    box.innerHTML = `
-      <span class="bloc-icon">${isPrimary ? '📝' : '🔗'}</span>
-      <span class="title-text">${escH(note.title || 'Untitled')}</span>
-      <span class="meta-text">${escH(note.date || '')}</span>
-      ${isPrimary ? '' : `<button type="button" class="remove-btn" title="${t('planner.removeToChange') || 'Remove'}">✕</button>`}
-    `;
-    box.addEventListener('click', (e) => {
-      if (e.target.closest('.remove-btn')) return;
-      if (note.path && typeof openNoteOverlay === 'function') openNoteOverlay(note.path);
-    });
-    const rm = box.querySelector('.remove-btn');
-    if (rm) rm.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      const tdo = _todoAssocNotesTodo();
-      if (!tdo || !Array.isArray(tdo.linkedNoteIds)) return;
-      tdo.linkedNoteIds = tdo.linkedNoteIds.filter(x => x !== noteId);
-      await saveTodosManifest();
-      renderTodoAssocNotes(query);
-    });
-    container.appendChild(box);
+    assocNoteChips.push({ noteId, title: note.title || 'Untitled', date: note.date || '', isPrimary: noteId === primary });
   });
 
-  if (!listContainer) return;
   const fl = String(query || '').toLowerCase().trim();
   const taken = new Set(chipIds);
-  const notes = (manifest || [])
+  const assocNoteOptions = (manifest || [])
     .filter(n => n && n.id && !taken.has(n.id))
     .filter(n => !fl || (n.title || '').toLowerCase().includes(fl))
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
-    .slice(0, 50);
-  listContainer.innerHTML = '';
-  if (notes.length === 0) {
-    listContainer.innerHTML = `<div style="font-size:0.75rem;color:var(--text-muted);font-style:italic;padding:0.4rem 0.6rem;">${escH(t('planner.noNotesFound') || 'No notes found.')}</div>`;
-    return;
-  }
-  notes.forEach(note => {
-    const item = document.createElement('div');
-    item.className = 'planner-dropdown-item';
-    const leftPart = document.createElement('div');
-    leftPart.style.cssText = 'display:flex; flex-direction:column; gap:2px;';
-    const title = document.createElement('span');
-    title.style.cssText = 'font-weight:500;';
-    title.textContent = note.title || 'Untitled';
-    const meta = document.createElement('span');
-    meta.className = 'item-meta';
-    meta.textContent = note.date || '';
-    leftPart.appendChild(title);
-    leftPart.appendChild(meta);
-    item.appendChild(leftPart);
-    item.addEventListener('click', async () => {
-      const tdo = _todoAssocNotesTodo();
-      if (!tdo) return;
-      if (!Array.isArray(tdo.linkedNoteIds)) tdo.linkedNoteIds = [];
-      if (!tdo.linkedNoteIds.includes(note.id)) tdo.linkedNoteIds.push(note.id);
-      await saveTodosManifest();
-      const searchInput = document.getElementById('todo-edit-assoc-notes-search');
-      if (searchInput) searchInput.value = '';
-      listContainer.style.display = 'none';
-      renderTodoAssocNotes('');
-    });
-    listContainer.appendChild(item);
-  });
+    .slice(0, 50)
+    .map(n => ({ id: n.id, title: n.title || 'Untitled', date: n.date || '' }));
+
+  setTodoEditorUi({ assocNoteChips, assocNoteOptions });
 }
 window.renderTodoAssocNotes = renderTodoAssocNotes;
 
+function openTodoAssocNote(noteId) {
+  const note = _findTodoAssocNote(noteId);
+  if (note && note.path && typeof openNoteOverlay === 'function') openNoteOverlay(note.path);
+}
+window.openTodoAssocNote = openTodoAssocNote;
+
+async function removeTodoAssocNote(noteId) {
+  const tdo = _todoAssocNotesTodo();
+  if (!tdo || !Array.isArray(tdo.linkedNoteIds)) return;
+  tdo.linkedNoteIds = tdo.linkedNoteIds.filter(x => x !== noteId);
+  await saveTodosManifest();
+  renderTodoAssocNotes(getTodoEditorUi().assocNotesQuery || '');
+}
+window.removeTodoAssocNote = removeTodoAssocNote;
+
+async function addTodoAssocNote(noteId) {
+  const tdo = _todoAssocNotesTodo();
+  if (!tdo) return;
+  if (!Array.isArray(tdo.linkedNoteIds)) tdo.linkedNoteIds = [];
+  if (!tdo.linkedNoteIds.includes(noteId)) tdo.linkedNoteIds.push(noteId);
+  await saveTodosManifest();
+  setTodoEditorUi({ assocNotesQuery: '', isAssocNotesListOpen: false });
+  renderTodoAssocNotes('');
+}
+window.addTodoAssocNote = addTodoAssocNote;
+
 function showTodoAssocNotesDropdown() {
-  const listContainer = document.getElementById('todo-edit-assoc-notes-list');
-  if (!listContainer) return;
-  listContainer.style.display = 'block';
-  const query = document.getElementById('todo-edit-assoc-notes-search')?.value || '';
-  renderTodoAssocNotes(query);
+  setTodoEditorUi({ isAssocNotesListOpen: true });
+  renderTodoAssocNotes(getTodoEditorUi().assocNotesQuery || '');
 }
 window.showTodoAssocNotesDropdown = showTodoAssocNotesDropdown;
 
 function filterTodoAssocNotes() {
-  const query = document.getElementById('todo-edit-assoc-notes-search')?.value || '';
-  renderTodoAssocNotes(query);
+  renderTodoAssocNotes(getTodoEditorUi().assocNotesQuery || '');
 }
 window.filterTodoAssocNotes = filterTodoAssocNotes;
 
-// Close the associate-notes dropdown when clicking outside it.
+// Close the associate-notes and prerequisites dropdowns when clicking outside them.
 document.addEventListener('mousedown', (e) => {
-  if (!e.target.closest || !e.target.closest('#todo-edit-assoc-notes-search, #todo-edit-assoc-notes-list')) {
-    const listContainer = document.getElementById('todo-edit-assoc-notes-list');
-    if (listContainer) listContainer.style.display = 'none';
+  const ui = getTodoEditorUi();
+  if (!ui.isAssocNotesListOpen && !ui.isDependsListOpen) return;
+  const inside = (selector) => !!(e.target && e.target.closest && e.target.closest(selector));
+  const patch = {};
+  if (ui.isAssocNotesListOpen && !inside('#todo-edit-assoc-notes-search, #todo-edit-assoc-notes-list')) {
+    patch.isAssocNotesListOpen = false;
   }
-  if (!e.target.closest || !e.target.closest('#todo-edit-depends-search, #todo-edit-depends-list')) {
-    const depList = document.getElementById('todo-edit-depends-list');
-    if (depList) depList.style.display = 'none';
+  if (ui.isDependsListOpen && !inside('#todo-edit-depends-search, #todo-edit-depends-list')) {
+    patch.isDependsListOpen = false;
   }
+  if (Object.keys(patch).length > 0) setTodoEditorUi(patch);
 });
 
 let _todoModalDependsOn = [];
 
 function renderTodoDepends(query = '') {
-  const container = document.getElementById('todo-edit-depends-container');
-  const listContainer = document.getElementById('todo-edit-depends-list');
-  if (!container) return;
-
-  container.innerHTML = '';
   const currentTodoId = _todoOverlayFile || '';
+  const quadInfo = (todo) => {
+    const quad = (typeof getTodoQuadrant === 'function') ? getTodoQuadrant(todo) : (todo.eisenhowerQuadrant || 'Q2');
+    const quadMeta = (typeof getQuadrantMeta === 'function') ? getQuadrantMeta(quad) : { color: '#6366f1' };
+    return { quad, color: quadMeta.color };
+  };
 
+  const dependsChips = [];
   _todoModalDependsOn.forEach(depId => {
     const depTodo = (typeof getTodoById === 'function') ? getTodoById(depId) : (todosManifest || []).find(t => t.id === depId);
     if (!depTodo) return;
-    const isDone = depTodo.priority === 'Done';
-    const quad = (typeof getTodoQuadrant === 'function') ? getTodoQuadrant(depTodo) : (depTodo.eisenhowerQuadrant || 'Q2');
-    const quadMeta = (typeof getQuadrantMeta === 'function') ? getQuadrantMeta(quad) : { color: '#6366f1' };
-
-    const box = document.createElement('div');
-    box.className = 'planner-bloc-box note-type assoc-note' + (isDone ? ' is-done' : '');
-    box.title = `${t('todo.prerequisite') || 'Prerequisite'}: ${getCleanTaskTitle(depTodo)} (${isDone ? 'Done' : quad})`;
-    box.innerHTML = `
-      <span class="bloc-icon" style="color:${quadMeta.color}">${isDone ? '✅' : '🔒'}</span>
-      <span class="title-text" style="${isDone ? 'text-decoration:line-through;opacity:0.7;' : ''}">${escH(getCleanTaskTitle(depTodo))}</span>
-      <span class="meta-text" style="color:${quadMeta.color};font-weight:600;">${escH(quad)}</span>
-      <button type="button" class="remove-btn" title="${t('planner.removeToChange') || 'Remove'}">✕</button>
-    `;
-    const rm = box.querySelector('.remove-btn');
-    if (rm) rm.addEventListener('click', (e) => {
-      e.stopPropagation();
-      _todoModalDependsOn = _todoModalDependsOn.filter(x => x !== depId);
-      renderTodoDepends(query);
-    });
-    container.appendChild(box);
+    const { quad, color } = quadInfo(depTodo);
+    dependsChips.push({ id: depId, title: getCleanTaskTitle(depTodo), quadrant: quad, color, isDone: depTodo.priority === 'Done' });
   });
 
-  if (!listContainer) return;
   const fl = String(query || '').toLowerCase().trim();
   const taken = new Set(_todoModalDependsOn);
   if (currentTodoId) taken.add(currentTodoId);
 
-  const candidateTodos = (todosManifest || [])
+  const dependsOptions = (todosManifest || [])
     .filter(t => t && t.id && !taken.has(t.id) && (typeof isUserTask === 'function' ? isUserTask(t) : true))
     .filter(t => !fl || getCleanTaskTitle(t).toLowerCase().includes(fl))
     .filter(t => {
       if (!currentTodoId) return true;
       return typeof TaskGraphEngine !== 'undefined' ? TaskGraphEngine.validateNoCircularDependency(currentTodoId, t.id) : true;
     })
-    .slice(0, 30);
-
-  listContainer.innerHTML = '';
-  if (candidateTodos.length === 0) {
-    listContainer.innerHTML = `<div style="font-size:0.75rem;color:var(--text-muted);font-style:italic;padding:0.4rem 0.6rem;">${escH(t('todo.noMatchingPrereqs') || 'No available prerequisite tasks found.')}</div>`;
-    return;
-  }
-
-  candidateTodos.forEach(cand => {
-    const quad = (typeof getTodoQuadrant === 'function') ? getTodoQuadrant(cand) : (cand.eisenhowerQuadrant || 'Q2');
-    const quadMeta = (typeof getQuadrantMeta === 'function') ? getQuadrantMeta(quad) : { color: '#6366f1' };
-    const item = document.createElement('div');
-    item.className = 'planner-dropdown-item';
-    item.innerHTML = `
-      <div style="display:flex; flex-direction:column; gap:2px; flex:1;">
-        <span style="font-weight:500;">${escH(getCleanTaskTitle(cand))}</span>
-        <span class="item-meta" style="color:${quadMeta.color};font-weight:600;">${escH(quad)} · ${escH(cand.priority || 'Medium')}</span>
-      </div>
-    `;
-    item.addEventListener('click', () => {
-      if (!_todoModalDependsOn.includes(cand.id)) {
-        _todoModalDependsOn.push(cand.id);
-      }
-      const searchInput = document.getElementById('todo-edit-depends-search');
-      if (searchInput) searchInput.value = '';
-      listContainer.style.display = 'none';
-      renderTodoDepends('');
+    .slice(0, 30)
+    .map(cand => {
+      const { quad, color } = quadInfo(cand);
+      return { id: cand.id, title: getCleanTaskTitle(cand), quadrant: quad, color, priority: cand.priority || 'Medium' };
     });
-    listContainer.appendChild(item);
-  });
+
+  setTodoEditorUi({ dependsChips, dependsOptions });
 }
 window.renderTodoDepends = renderTodoDepends;
 
+function addTodoDependency(todoId) {
+  if (!_todoModalDependsOn.includes(todoId)) {
+    _todoModalDependsOn.push(todoId);
+  }
+  setTodoEditorUi({ dependsQuery: '', isDependsListOpen: false });
+  renderTodoDepends('');
+}
+window.addTodoDependency = addTodoDependency;
+
+function removeTodoDependency(todoId) {
+  _todoModalDependsOn = _todoModalDependsOn.filter(x => x !== todoId);
+  renderTodoDepends(getTodoEditorUi().dependsQuery || '');
+}
+window.removeTodoDependency = removeTodoDependency;
+
 function showTodoDependsDropdown() {
-  const listContainer = document.getElementById('todo-edit-depends-list');
-  if (!listContainer) return;
-  listContainer.style.display = 'block';
-  const query = document.getElementById('todo-edit-depends-search')?.value || '';
-  renderTodoDepends(query);
+  setTodoEditorUi({ isDependsListOpen: true });
+  renderTodoDepends(getTodoEditorUi().dependsQuery || '');
 }
 window.showTodoDependsDropdown = showTodoDependsDropdown;
 
 function filterTodoDepends() {
-  const query = document.getElementById('todo-edit-depends-search')?.value || '';
-  renderTodoDepends(query);
+  renderTodoDepends(getTodoEditorUi().dependsQuery || '');
 }
 window.filterTodoDepends = filterTodoDepends;
 
 function handleTodoDependsSearchKeydown(e) {
-  const listContainer = document.getElementById('todo-edit-depends-list');
-  if (!listContainer) return;
-
   if (e.key === 'ArrowDown') {
     e.preventDefault();
-    listContainer.style.display = 'block';
-    const firstItem = listContainer.querySelector('.planner-dropdown-item');
-    if (firstItem) {
-      firstItem.focus();
-      firstItem.scrollIntoView({ block: 'nearest' });
-    }
+    setTodoEditorUi({ isDependsListOpen: true });
+    // Once React has shown the list.
+    setTimeout(() => {
+      const firstItem = document.querySelector('#todo-edit-depends-list .planner-dropdown-item');
+      if (firstItem) {
+        firstItem.focus();
+        firstItem.scrollIntoView({ block: 'nearest' });
+      }
+    }, 0);
   } else if (e.key === 'Escape') {
-    listContainer.style.display = 'none';
+    setTodoEditorUi({ isDependsListOpen: false });
   }
 }
 window.handleTodoDependsSearchKeydown = handleTodoDependsSearchKeydown;
@@ -1838,6 +1736,11 @@ async function openTodoOverlay(todoId, maybeOptions = {}) {
   closeTodoContextMenu();
   const todo = getTodoById(todoId);
   if (!todo) { toast(t('common.todoNotFound'), true); return; }
+  // refreshTodoViews() reopens the open task: keep the subtask and update being typed.
+  const current = getTodoEditorUi();
+  const drafts = _todoOverlayFile === todoId && isTodoEditOverlayOpen()
+    ? { newChecklistText: current.newChecklistText, updateText: current.updateText }
+    : {};
   _todoOverlayFile = todoId;
   _todoOverlayPriority = todo.priority;
   _todoModalQuadrant = todo.priority === 'Done' ? 'Done' : (getTodoQuadrant(todo) || 'Q2');
@@ -1853,35 +1756,29 @@ async function openTodoOverlay(todoId, maybeOptions = {}) {
   }
   _todoModalDependsOn = Array.isArray(todo.depends_on) ? [...todo.depends_on] : [];
 
-  const overlay = document.getElementById('todo-edit-overlay');
-  if (!overlay) return;
+  const isDone = todo.priority === 'Done';
+  const isWontDo = typeof isTodoWontDo === 'function' ? isTodoWontDo(todo) : (todo.status === 'wont_do');
+  const isWip = isTodoWip(todo);
 
-  const noteOverlay = document.getElementById('note-edit-overlay');
-  const noteOverlayVisible = noteOverlay && noteOverlay.style.display !== 'none';
-  const noteZ = noteOverlayVisible ? (parseInt(noteOverlay.style.zIndex || window.getComputedStyle(noteOverlay).zIndex || '1000', 10) || 1000) : 0;
-  const plannerModal = document.getElementById('planner-dynamic-modal');
-  const plannerVisible = plannerModal && plannerModal.style.display !== 'none' && plannerModal.classList.contains('active');
-  if (noteOverlayVisible) {
-    overlay.style.zIndex = String(Math.max(noteZ + 50, 4000));
-  } else if (plannerVisible) {
-    overlay.style.zIndex = '3000';
-  } else {
-    overlay.style.zIndex = '1001';
-  }
-
-  const titleInp = document.getElementById('todo-edit-title');
-  if (titleInp) titleInp.value = getCleanTaskTitle(todo);
-
-  const quadSel = document.getElementById('todo-edit-quadrant');
-  if (quadSel) quadSel.value = _todoModalQuadrant;
+  _todoModalDelegatedDate = todo.delegatedDate || '';
+  _todoModalUpdates = Array.isArray(todo.updates) ? JSON.parse(JSON.stringify(todo.updates)) : [];
+  _selectedMergeCandidateId = null;
+  setTodoEditorUi({
+    ..._blankTodoEditorForm(),
+    zIndex: _computeTodoOverlayZIndex(),
+    title: getCleanTaskTitle(todo),
+    quadrant: _todoModalQuadrant,
+    context: todo.context || '',
+    isRecurrenceEnabled: !!(todo.recurrence && todo.recurrence.enabled),
+    recurrenceFreq: todo.recurrence?.freq || 'weekly',
+    isExistingTodo: true,
+    ...drafts,
+  });
 
   const currentWorkstream = todo.workstream || (Array.isArray(todo.major_topic_tags) && todo.major_topic_tags[0]) || '';
   await populateTodoWorkstreamDropdown(currentWorkstream);
 
   updateTodoDueDateDisplay(todo.dueDate || '');
-  const isDone = todo.priority === 'Done';
-  const isWontDo = typeof isTodoWontDo === 'function' ? isTodoWontDo(todo) : (todo.status === 'wont_do');
-  const isWip = isTodoWip(todo);
   setTodoModalStatus(isDone ? 'done' : isWontDo ? 'wont_do' : isWip ? 'wip' : 'pending');
 
   if (typeof populateCollaboratorPicker === 'function') {
@@ -1898,128 +1795,48 @@ async function openTodoOverlay(todoId, maybeOptions = {}) {
     });
   }
 
-  const contextTxt = document.getElementById('todo-edit-context');
-  if (contextTxt) contextTxt.value = todo.context || '';
-
-  const assocSearch = document.getElementById('todo-edit-assoc-notes-search');
-  if (assocSearch) assocSearch.value = '';
-  const assocList = document.getElementById('todo-edit-assoc-notes-list');
-  if (assocList) assocList.style.display = 'none';
   renderTodoAssocNotes('');
-
-  const depSearch = document.getElementById('todo-edit-depends-search');
-  if (depSearch) depSearch.value = '';
-  const depList = document.getElementById('todo-edit-depends-list');
-  if (depList) depList.style.display = 'none';
   renderTodoDepends('');
-
-  const deleteBtn = document.getElementById('todo-edit-delete-btn');
-  if (deleteBtn) deleteBtn.style.display = 'inline-flex';
-
-  // Populate Checklist & Recurrence
   renderTodoChecklistInModal(todo);
-  const recToggle = document.getElementById('todo-edit-recurrence-enabled');
-  const recControls = document.getElementById('todo-edit-recurrence-controls');
-  const recFreq = document.getElementById('todo-edit-recurrence-freq');
-  if (recToggle) {
-    const hasRec = !!(todo.recurrence && todo.recurrence.enabled);
-    recToggle.checked = hasRec;
-    if (recControls) recControls.style.display = hasRec ? 'inline-flex' : 'none';
-    if (recFreq && todo.recurrence?.freq) recFreq.value = todo.recurrence.freq;
-  }
-
-  // Populate Delegation & Dated Updates
-  _todoModalDelegatedDate = todo.delegatedDate || '';
-  _todoModalUpdates = Array.isArray(todo.updates) ? JSON.parse(JSON.stringify(todo.updates)) : [];
-  const delDateInp = document.getElementById('todo-edit-delegated-date');
-  if (delDateInp) delDateInp.value = _todoModalDelegatedDate;
   renderTodoUpdatesInModal();
 
-  const mergeBtn = document.getElementById('todo-edit-merge-btn');
-  if (mergeBtn) mergeBtn.style.display = 'inline-flex';
-  closeTodoMergePanel();
-
-  overlay.style.display = 'flex';
+  _setTodoOverlayOpen('todoEdit', true);
   setTodoOverlayBusy(false);
-
-  if (titleInp) {
-    titleInp.readOnly = true;
-    titleInp.classList.remove('is-editing');
-  }
 }
 
 function renderTodoChecklistInModal(todo) {
-  const container = document.getElementById('todo-edit-checklist-items');
-  const badge = document.getElementById('todo-edit-checklist-badge');
-  if (!container) return;
-
-  container.innerHTML = '';
+  _todoModalChecklistTodo = todo || null;
   const list = Array.isArray(todo?.checklist) ? todo.checklist : [];
   const progress = typeof TodoChecklistEngine !== 'undefined' ? TodoChecklistEngine.getProgress(todo) : { total: 0, completed: 0, text: '0/0' };
-
-  if (badge) {
-    badge.textContent = progress.total > 0 ? `(${progress.text})` : '';
-  }
-
-  list.forEach(item => {
-    const row = document.createElement('div');
-    row.style.display = 'flex';
-    row.style.alignItems = 'center';
-    row.style.gap = '8px';
-    row.style.padding = '4px 6px';
-    row.style.borderRadius = '4px';
-    row.style.background = 'var(--card-bg)';
-    row.style.border = '1px solid var(--card-border)';
-
-    const chk = document.createElement('input');
-    chk.type = 'checkbox';
-    chk.checked = !!item.done;
-    chk.title = t('todo.toggleSubtask') || 'Toggle subtask';
-    chk.onchange = () => {
-      if (typeof TodoChecklistEngine !== 'undefined') {
-        TodoChecklistEngine.toggleItem(todo.id, item.id, chk.checked);
-        renderTodoChecklistInModal(todo);
-      }
-    };
-
-    const span = document.createElement('span');
-    span.style.flex = '1';
-    span.style.fontSize = '0.84rem';
-    span.style.color = 'var(--text)';
-    if (item.done) {
-      span.style.textDecoration = 'line-through';
-      span.style.color = 'var(--text-muted)';
-    }
-    span.textContent = item.text;
-
-    const delBtn = document.createElement('button');
-    delBtn.type = 'button';
-    delBtn.className = 'btn btn-secondary btn-sm';
-    delBtn.style.padding = '1px 6px';
-    delBtn.style.fontSize = '0.7rem';
-    delBtn.title = t('common.delete') || 'Delete';
-    delBtn.textContent = '✕';
-    delBtn.onclick = () => {
-      if (typeof TodoChecklistEngine !== 'undefined') {
-        TodoChecklistEngine.removeItem(todo.id, item.id);
-        renderTodoChecklistInModal(todo);
-      }
-    };
-
-    row.appendChild(chk);
-    row.appendChild(span);
-    row.appendChild(delBtn);
-    container.appendChild(row);
+  setTodoEditorUi({
+    checklist: list.map((item, idx) => ({ id: String(item.id ?? `item-${idx}`), text: item.text || '', done: !!item.done })),
+    checklistProgress: progress.total > 0 ? progress.text : '',
   });
 }
 window.renderTodoChecklistInModal = renderTodoChecklistInModal;
 
+function toggleTodoChecklistItemFromUI(itemId, done) {
+  const todo = _todoModalChecklistTodo;
+  if (!todo || typeof TodoChecklistEngine === 'undefined') return;
+  TodoChecklistEngine.toggleItem(todo.id, itemId, !!done);
+  renderTodoChecklistInModal(todo);
+}
+window.toggleTodoChecklistItemFromUI = toggleTodoChecklistItemFromUI;
+
+function removeTodoChecklistItemFromUI(itemId) {
+  const todo = _todoModalChecklistTodo;
+  if (!todo || typeof TodoChecklistEngine === 'undefined') return;
+  TodoChecklistEngine.removeItem(todo.id, itemId);
+  renderTodoChecklistInModal(todo);
+}
+window.removeTodoChecklistItemFromUI = removeTodoChecklistItemFromUI;
+
 function addTodoChecklistItemFromUI() {
-  const input = document.getElementById('todo-edit-new-checklist-input');
-  if (!input || !input.value.trim() || !_todoOverlayFile) return;
+  const text = String(getTodoEditorUi().newChecklistText || '').trim();
+  if (!text || !_todoOverlayFile) return;
   if (typeof TodoChecklistEngine !== 'undefined') {
-    TodoChecklistEngine.addItem(_todoOverlayFile, input.value.trim());
-    input.value = '';
+    TodoChecklistEngine.addItem(_todoOverlayFile, text);
+    setTodoEditorUi({ newChecklistText: '' });
     const todo = getTodoById(_todoOverlayFile);
     if (todo) renderTodoChecklistInModal(todo);
   }
@@ -2027,8 +1844,7 @@ function addTodoChecklistItemFromUI() {
 window.addTodoChecklistItemFromUI = addTodoChecklistItemFromUI;
 
 function onTodoRecurrenceToggle(enabled) {
-  const controls = document.getElementById('todo-edit-recurrence-controls');
-  if (controls) controls.style.display = enabled ? 'inline-flex' : 'none';
+  setTodoEditorUi({ isRecurrenceEnabled: !!enabled });
 }
 window.onTodoRecurrenceToggle = onTodoRecurrenceToggle;
 
@@ -2064,25 +1880,27 @@ function enterTodoEditMode() {
 }
 
 async function saveTodoFromOverlay() {
-  const titleInp = document.getElementById('todo-edit-title');
-  const quadSel = document.getElementById('todo-edit-quadrant');
-  const wsSel = document.getElementById('todo-edit-workstream');
-  const contextTxt = document.getElementById('todo-edit-context');
+  const ui = getTodoEditorUi();
   const ownerPicker = document.getElementById('todo-edit-owner-picker');
   const askedByPicker = document.getElementById('todo-edit-asked-by-picker');
 
-  const rawTitleVal = titleInp ? titleInp.value.trim() : '';
+  const rawTitleVal = String(ui.title || '').trim();
   const titleVal = (typeof cleanTaskTitleText === 'function') ? cleanTaskTitleText(rawTitleVal) : rawTitleVal;
   if (!titleVal) {
     toast(t('common.titleRequired') || 'Title is required', true);
-    if (titleInp) titleInp.focus();
+    document.getElementById('todo-edit-title')?.focus();
     return;
   }
 
   setTodoOverlayBusy(true);
   try {
-    const selectedQuad = quadSel ? quadSel.value : 'Q2';
-    const selectedWs = wsSel ? wsSel.value.trim() : '';
+    const selectedQuad = ui.quadrant || 'Q2';
+    const selectedWs = String(ui.workstream || '').trim();
+    const contextVal = ui.context || '';
+    const recurrence = ui.isRecurrenceEnabled
+      ? { enabled: true, freq: ui.recurrenceFreq || 'weekly', interval: 1 }
+      : null;
+    const delegatedDateVal = ui.delegatedDate || '';
     const isDone = _todoModalStatus === 'done' || selectedQuad === 'Done';
     const isWontDo = _todoModalStatus === 'wont_do';
     const isWip = _todoModalStatus === 'wip' && !isDone && !isWontDo;
@@ -2103,10 +1921,10 @@ async function saveTodoFromOverlay() {
       if (typeof _todoModalEisenhowerY === 'number') todo.eisenhowerY = _todoModalEisenhowerY;
       todo.dueDate = _todoModalDueDate;
       todo.status = isWontDo ? 'wont_do' : (isWip ? 'WIP' : '');
-      todo.context = contextTxt ? contextTxt.value : '';
+      todo.context = contextVal;
       todo.depends_on = Array.from(new Set(_todoModalDependsOn));
 
-      const initialWs = wsSel?.dataset.initialWorkstream || '';
+      const initialWs = _todoModalInitialWorkstream || '';
       if (selectedWs !== initialWs) removeTodoFromWorkstream(todo, initialWs);
       todo.workstream = selectedWs;
       if (selectedWs) {
@@ -2139,22 +1957,15 @@ async function saveTodoFromOverlay() {
       }
 
       // Recurrence settings
-      const recToggle = document.getElementById('todo-edit-recurrence-enabled');
-      const recFreq = document.getElementById('todo-edit-recurrence-freq');
-      if (recToggle && recToggle.checked) {
-        todo.recurrence = {
-          enabled: true,
-          freq: recFreq ? recFreq.value : 'weekly',
-          interval: 1
-        };
+      if (recurrence) {
+        todo.recurrence = recurrence;
       } else {
         delete todo.recurrence;
       }
 
       // Delegation & Dated Updates
-      const delegatedDateInput = document.getElementById('todo-edit-delegated-date');
-      if (delegatedDateInput && delegatedDateInput.value) {
-        todo.delegatedDate = delegatedDateInput.value;
+      if (delegatedDateVal) {
+        todo.delegatedDate = delegatedDateVal;
       } else if (_todoModalDelegatedDate) {
         todo.delegatedDate = _todoModalDelegatedDate;
       } else if (isTodoDelegated(todo) && !todo.delegatedDate) {
@@ -2202,7 +2013,7 @@ async function saveTodoFromOverlay() {
         status: isWontDo ? 'wont_do' : (isWip ? 'WIP' : ''),
         workstream: selectedWs,
         major_topic_tags: selectedWs ? [selectedWs] : [],
-        context: contextTxt ? contextTxt.value : '',
+        context: contextVal,
         depends_on: Array.from(new Set(_todoModalDependsOn)),
         created: formatLocalDateValue(new Date()),
       };
@@ -2211,8 +2022,7 @@ async function saveTodoFromOverlay() {
         newTodo.askedById = askedByPickerId;
       }
 
-      const delegatedDateInput = document.getElementById('todo-edit-delegated-date');
-      const delDateVal = (delegatedDateInput && delegatedDateInput.value) ? delegatedDateInput.value : (_todoModalDelegatedDate || '');
+      const delDateVal = delegatedDateVal || _todoModalDelegatedDate || '';
       if (delDateVal) {
         newTodo.delegatedDate = delDateVal;
       } else if (isTodoDelegated(newTodo)) {
@@ -2222,14 +2032,8 @@ async function saveTodoFromOverlay() {
         newTodo.updates = [..._todoModalUpdates];
       }
 
-      const recToggle = document.getElementById('todo-edit-recurrence-enabled');
-      const recFreq = document.getElementById('todo-edit-recurrence-freq');
-      if (recToggle && recToggle.checked) {
-        newTodo.recurrence = {
-          enabled: true,
-          freq: recFreq ? recFreq.value : 'weekly',
-          interval: 1
-        };
+      if (recurrence) {
+        newTodo.recurrence = recurrence;
       }
 
       todosManifest = [...todosManifest, newTodo];
@@ -2254,69 +2058,23 @@ function onTodoDelegatedDateChanged(val) {
 window.onTodoDelegatedDateChanged = onTodoDelegatedDateChanged;
 
 function renderTodoUpdatesInModal() {
-  const container = document.getElementById('todo-edit-updates-container');
-  const delegatedDateInp = document.getElementById('todo-edit-delegated-date');
-  const updateDateInp = document.getElementById('todo-edit-update-date');
-  if (delegatedDateInp) {
-    delegatedDateInp.value = _todoModalDelegatedDate || '';
-  }
-  if (updateDateInp && !updateDateInp.value) {
-    updateDateInp.value = formatLocalDateValue(new Date());
-  }
-  if (!container) return;
-
-  container.innerHTML = '';
-  if (!_todoModalUpdates || _todoModalUpdates.length === 0) {
-    container.innerHTML = `<div style="font-size:0.78rem; color:var(--text-muted); padding:4px;">${escH(t('todo.noUpdatesLogged') || 'No updates logged yet.')}</div>`;
-    return;
-  }
-
-  _todoModalUpdates.forEach((upd, idx) => {
-    const row = document.createElement('div');
-    row.style.cssText = `
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 4px 8px;
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      border-radius: 6px;
-      font-size: 0.8rem;
-    `;
-
-    let badgeColor = 'var(--accent)';
-    let badgeText = t('todo.updateTypeGeneral') || 'Update';
-    if (upd.type === 'feedback_received') {
-      badgeColor = '#10b981';
-      badgeText = t('todo.updateTypeFeedbackReceived') || 'Feedback';
-    } else if (upd.type === 'awaiting_feedback') {
-      badgeColor = '#f59e0b';
-      badgeText = t('todo.updateTypeAwaitingFeedback') || 'Awaiting';
-    } else if (upd.type === 'sync_meeting') {
-      badgeColor = '#8b5cf6';
-      badgeText = t('todo.updateTypeSyncMeeting') || '1-on-1 Sync';
-    }
-
-    row.innerHTML = `
-      <span style="font-size:0.75rem; color:var(--text-muted);">${escH(upd.date || '—')}</span>
-      <span style="font-size:0.72rem; padding:1px 5px; border-radius:4px; background:${badgeColor}22; color:${badgeColor}; font-weight:600;">${escH(badgeText)}</span>
-      <span style="flex:1; color:var(--text);">${escH(upd.text || '')}</span>
-      <button type="button" class="btn btn-secondary btn-sm" style="padding:0px 5px; font-size:0.7rem;" onclick="removeTodoDatedUpdate(${idx})" title="${escA(t('common.delete') || 'Delete')}">✕</button>
-    `;
-
-    container.appendChild(row);
+  setTodoEditorUi({
+    delegatedDate: _todoModalDelegatedDate || '',
+    updateDate: getTodoEditorUi().updateDate || formatLocalDateValue(new Date()),
+    updates: (Array.isArray(_todoModalUpdates) ? _todoModalUpdates : []).map(upd => ({
+      date: upd.date || '',
+      type: upd.type || 'general_update',
+      text: upd.text || '',
+    })),
   });
 }
 window.renderTodoUpdatesInModal = renderTodoUpdatesInModal;
 
 function addTodoDatedUpdateFromUI() {
-  const dateInp = document.getElementById('todo-edit-update-date');
-  const typeInp = document.getElementById('todo-edit-update-type');
-  const textInp = document.getElementById('todo-edit-update-text');
-
-  const uDate = dateInp ? dateInp.value : '';
-  const uType = typeInp ? typeInp.value : 'general_update';
-  const uText = textInp ? textInp.value.trim() : '';
+  const ui = getTodoEditorUi();
+  const uDate = ui.updateDate || '';
+  const uType = ui.updateType || 'general_update';
+  const uText = String(ui.updateText || '').trim();
 
   if (!uText) {
     toast(t('common.fillRequiredFields') || 'Please enter update details', true);
@@ -2332,7 +2090,7 @@ function addTodoDatedUpdateFromUI() {
     created: new Date().toISOString()
   });
 
-  if (textInp) textInp.value = '';
+  setTodoEditorUi({ updateText: '' });
   renderTodoUpdatesInModal();
 }
 window.addTodoDatedUpdateFromUI = addTodoDatedUpdateFromUI;
@@ -2347,58 +2105,37 @@ window.removeTodoDatedUpdate = removeTodoDatedUpdate;
 
 // ═══ Todo Fusion Engine ═══
 function openTodoMergePanel() {
-  const panel = document.getElementById('todo-edit-merge-panel');
-  const searchInp = document.getElementById('todo-edit-merge-search');
-  const preview = document.getElementById('todo-edit-merge-preview');
   _selectedMergeCandidateId = null;
-  if (panel) {
-    panel.style.display = 'block';
-    if (preview) preview.style.display = 'none';
-    if (searchInp) {
-      searchInp.value = '';
-      searchInp.focus();
-    }
-    filterTodoMergeCandidates('');
-  }
+  // React focuses the search field when the panel opens.
+  setTodoEditorUi({ isMergePanelOpen: true, mergePreview: null, mergeQuery: '' });
+  filterTodoMergeCandidates('');
 }
 window.openTodoMergePanel = openTodoMergePanel;
 
 function closeTodoMergePanel() {
-  const panel = document.getElementById('todo-edit-merge-panel');
-  const preview = document.getElementById('todo-edit-merge-preview');
   _selectedMergeCandidateId = null;
-  if (panel) panel.style.display = 'none';
-  if (preview) preview.style.display = 'none';
+  setTodoEditorUi({ isMergePanelOpen: false, mergePreview: null });
 }
 window.closeTodoMergePanel = closeTodoMergePanel;
 
 function filterTodoMergeCandidates(query = '') {
-  const listEl = document.getElementById('todo-edit-merge-candidates-list');
-  if (!listEl) return;
   const currentId = _todoOverlayFile;
   const q = (query || '').toLowerCase().trim();
 
-  const candidates = (todosManifest || []).filter(t => t && t.id !== currentId && (
+  const mergeCandidates = (todosManifest || []).filter(t => t && t.id !== currentId && (
     !q ||
     (t.title || '').toLowerCase().includes(q) ||
     (t.owner || '').toLowerCase().includes(q) ||
     (t.workstream || '').toLowerCase().includes(q)
-  )).slice(0, 15);
+  )).slice(0, 15).map(c => ({
+    id: c.id,
+    title: getCleanTaskTitle(c),
+    owner: c.owner || '',
+    priority: c.priority || '',
+    workstream: c.workstream || '',
+  }));
 
-  if (candidates.length === 0) {
-    listEl.innerHTML = `<div style="padding:6px 10px; font-size:0.78rem; color:var(--text-muted);">${escH(t('todo.mergeNoCandidates') || 'No matching tasks found')}</div>`;
-    return;
-  }
-
-  listEl.innerHTML = candidates.map(c => `
-    <div class="planner-dropdown-item" style="padding:6px 10px; font-size:0.8rem; cursor:pointer; display:flex; justify-content:space-between; align-items:center;" onclick="selectTodoMergeCandidate('${escA(c.id)}')">
-      <div style="display:flex; flex-direction:column; gap:2px;">
-        <span style="font-weight:600; color:var(--text);">${escH(getCleanTaskTitle(c))}</span>
-        <span style="font-size:0.72rem; color:var(--text-muted);">@${escH(c.owner || 'me')} • ${escH(c.priority || 'Medium')} ${c.workstream ? '• ' + escH(c.workstream) : ''}</span>
-      </div>
-      <button type="button" class="btn btn-secondary btn-sm" style="font-size:0.72rem; padding:2px 6px;" title="${escA(t('todo.mergeSelectTooltip') || 'Select for merge')}">${escH(t('todo.mergeSelect') || 'Select')}</button>
-    </div>
-  `).join('');
+  setTodoEditorUi({ mergeCandidates });
 }
 window.filterTodoMergeCandidates = filterTodoMergeCandidates;
 
@@ -2408,20 +2145,16 @@ function selectTodoMergeCandidate(candidateId) {
   if (!candidate || !currentTodo) return;
 
   _selectedMergeCandidateId = candidateId;
-  const preview = document.getElementById('todo-edit-merge-preview');
-  const previewContent = document.getElementById('todo-edit-merge-preview-content');
-
-  if (preview && previewContent) {
-    const combinedChecklistCount = (Array.isArray(currentTodo.checklist) ? currentTodo.checklist.length : 0) + (Array.isArray(candidate.checklist) ? candidate.checklist.length : 0);
-    const combinedUpdatesCount = (Array.isArray(_todoModalUpdates) ? _todoModalUpdates.length : 0) + (Array.isArray(candidate.updates) ? candidate.updates.length : 0);
-
-    previewContent.innerHTML = `
-      <div><strong>${escH(t('todo.mergeSourceTask') || 'Merging:')}</strong> "${escH(getCleanTaskTitle(candidate))}"</div>
-      <div><strong>${escH(t('todo.mergeTargetTask') || 'Into:')}</strong> "${escH(getCleanTaskTitle(currentTodo))}"</div>
-      <div style="margin-top:4px;">✓ ${combinedChecklistCount} ${escH(t('todo.mergeChecklistCombined') || 'subtasks combined')} • ✓ ${combinedUpdatesCount} ${escH(t('todo.mergeUpdatesCombined') || 'updates combined')} • ✓ ${escH(t('todo.mergeNotesRewritten') || 'Vault notes & calendar links updated')}</div>
-    `;
-    preview.style.display = 'block';
-  }
+  const combinedChecklistCount = (Array.isArray(currentTodo.checklist) ? currentTodo.checklist.length : 0) + (Array.isArray(candidate.checklist) ? candidate.checklist.length : 0);
+  const combinedUpdatesCount = (Array.isArray(_todoModalUpdates) ? _todoModalUpdates.length : 0) + (Array.isArray(candidate.updates) ? candidate.updates.length : 0);
+  setTodoEditorUi({
+    mergePreview: {
+      sourceTitle: getCleanTaskTitle(candidate),
+      targetTitle: getCleanTaskTitle(currentTodo),
+      checklistCount: combinedChecklistCount,
+      updatesCount: combinedUpdatesCount,
+    },
+  });
 }
 window.selectTodoMergeCandidate = selectTodoMergeCandidate;
 
@@ -2458,8 +2191,7 @@ async function confirmExecuteTodoMerge() {
       else if (!primaryTodo.context.includes(secondaryTodo.context)) {
         primaryTodo.context = `${primaryTodo.context}\n\n---\nMerged from [${getCleanTaskTitle(secondaryTodo)}]:\n${secondaryTodo.context}`;
       }
-      const contextTxt = document.getElementById('todo-edit-context');
-      if (contextTxt) contextTxt.value = primaryTodo.context;
+      setTodoEditorUi({ context: primaryTodo.context });
     }
 
     // 3. Merge updates
@@ -3834,9 +3566,6 @@ let _tempMatrixQuad = 'Q2';
 let _matrixPickerDragging = false;
 
 function openSingleTodoMatrixPicker() {
-  const overlay = document.getElementById('todo-matrix-picker-overlay');
-  if (!overlay) return;
-
   const currentQuad = _todoModalQuadrant && _todoModalQuadrant !== 'Done' ? _todoModalQuadrant : 'Q2';
   if (typeof _todoModalEisenhowerX === 'number' && typeof _todoModalEisenhowerY === 'number') {
     _tempMatrixX = _todoModalEisenhowerX;
@@ -3849,161 +3578,95 @@ function openSingleTodoMatrixPicker() {
     _tempMatrixY = defCoords.y;
   }
 
-  const modalTitle = document.getElementById('todo-matrix-picker-title');
-  if (modalTitle) modalTitle.textContent = t('todo.positionInMatrix') || 'Position in Eisenhower Matrix';
-
-  const pickerBtn = document.getElementById('todo-matrix-picker-btn');
-  if (pickerBtn) {
-    const labelSpan = pickerBtn.querySelector('[data-i18n="todo.interactiveMatrixPicker"]');
-    if (labelSpan) {
-      labelSpan.textContent = t('todo.interactiveMatrixPicker') || 'Interactive Matrix';
-    } else {
-      pickerBtn.textContent = `📍 ${t('todo.interactiveMatrixPicker') || 'Interactive Matrix'}`;
-    }
-    pickerBtn.title = t('todo.positionInMatrix') || 'Position in Eisenhower Matrix';
-  }
-
-  const confirmBtn = document.getElementById('todo-matrix-picker-confirm-btn');
-  if (confirmBtn) {
-    confirmBtn.textContent = t('todo.applyPosition') || 'Apply Position';
-    confirmBtn.title = t('todo.applyPositionTooltip') || 'Apply position and Eisenhower quadrant';
-  }
-
-  const cancelBtn = document.getElementById('todo-matrix-picker-cancel-btn');
-  if (cancelBtn) {
-    cancelBtn.textContent = t('common.cancel') || 'Cancel';
-    cancelBtn.title = t('todo.cancelMatrixPickerTooltip') || 'Cancel position changes and close matrix picker';
-  }
-
-  const closeBtn = document.getElementById('todo-matrix-picker-close-btn');
-  if (closeBtn) {
-    closeBtn.title = t('todo.closeMatrixPickerTooltip') || 'Close matrix picker';
-  }
-
-  const q1Label = document.getElementById('mp-q1-label');
-  if (q1Label) q1Label.textContent = `⚡ Q1 - ${getQuadrantMeta('Q1').shortLabel}`;
-  const q2Label = document.getElementById('mp-q2-label');
-  if (q2Label) q2Label.textContent = `☕ Q2 - ${getQuadrantMeta('Q2').shortLabel}`;
-  const q3Label = document.getElementById('mp-q3-label');
-  if (q3Label) q3Label.textContent = `💬 Q3 - ${getQuadrantMeta('Q3').shortLabel}`;
-  const q4Label = document.getElementById('mp-q4-label');
-  if (q4Label) q4Label.textContent = `🌱 Q4 - ${getQuadrantMeta('Q4').shortLabel}`;
-
-  const titleInp = document.getElementById('todo-edit-title');
-  const taskTitle = (titleInp ? titleInp.value.trim() : '') || (t('todo.tasks') || 'Task');
-
-  const labelEl = document.getElementById('todo-matrix-picker-label');
-  if (labelEl) labelEl.textContent = truncateTaskText(taskTitle, 20);
-
+  const taskTitle = String(getTodoEditorUi().title || '').trim() || (t('todo.tasks') || 'Task');
+  setTodoMatrixPickerUi({ label: truncateTaskText(taskTitle, 20), isSnapped: false });
   updateSingleTodoMatrixPickerDisplay();
-  initSingleTodoMatrixCanvasEvents();
-
-  overlay.style.zIndex = '9999';
-  overlay.classList.add('visible');
-  overlay.style.display = 'flex';
+  _setTodoOverlayOpen('todoMatrixPicker', true);
 }
 
 function updateSingleTodoMatrixPickerDisplay() {
-  const canvas = document.getElementById('todo-matrix-picker-canvas');
-  const dot = document.getElementById('todo-matrix-picker-dot');
-  const bullet = document.getElementById('todo-matrix-picker-bullet');
-  const coordsText = document.getElementById('todo-matrix-picker-coords-text');
-  if (!canvas || !dot) return;
-
   _tempMatrixQuad = (_tempMatrixX < 50) ? (_tempMatrixY < 50 ? 'Q1' : 'Q3') : (_tempMatrixY < 50 ? 'Q2' : 'Q4');
   const meta = getQuadrantMeta(_tempMatrixQuad);
+  setTodoMatrixPickerUi({
+    x: _tempMatrixX,
+    y: _tempMatrixY,
+    quadrant: _tempMatrixQuad,
+    color: meta.color,
+    actionTitle: meta.actionTitle,
+  });
+}
 
-  dot.style.left = `${_tempMatrixX.toFixed(1)}%`;
-  dot.style.top = `${_tempMatrixY.toFixed(1)}%`;
-  dot.style.color = meta.color;
-  if (bullet) bullet.style.backgroundColor = meta.color;
+function _setMatrixPickerPointFromEvent(e) {
+  const canvas = document.getElementById('todo-matrix-picker-canvas');
+  if (!canvas) return;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const px = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+  const py = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+  _tempMatrixX = Math.max(5, Math.min(95, (px / rect.width) * 100));
+  _tempMatrixY = Math.max(5, Math.min(95, (py / rect.height) * 100));
+  updateSingleTodoMatrixPickerDisplay();
+}
 
-  if (coordsText) {
-    const uLabel = t('todo.urgency') || 'Urgency';
-    const iLabel = t('todo.important') || 'Importance';
-    coordsText.textContent = `${_tempMatrixQuad} (${meta.actionTitle}) — ${uLabel}: ${(100 - _tempMatrixX).toFixed(0)}%, ${iLabel}: ${(100 - _tempMatrixY).toFixed(0)}%`;
+function _handleMatrixPickerPointerMove(e) {
+  if (!_matrixPickerDragging) return;
+  _setMatrixPickerPointFromEvent(e);
+}
+
+function _handleMatrixPickerPointerUp() {
+  _matrixPickerDragging = false;
+  window.removeEventListener('pointermove', _handleMatrixPickerPointerMove);
+  window.removeEventListener('pointerup', _handleMatrixPickerPointerUp);
+
+  // Magnetic snap to quadrant center if close (< 6%)
+  const snapCenters = [25, 75];
+  let didSnap = false;
+  for (const cx of snapCenters) {
+    if (Math.abs(_tempMatrixX - cx) < 6) {
+      if (_tempMatrixX !== cx) didSnap = true;
+      _tempMatrixX = cx;
+    }
+  }
+  for (const cy of snapCenters) {
+    if (Math.abs(_tempMatrixY - cy) < 6) {
+      if (_tempMatrixY !== cy) didSnap = true;
+      _tempMatrixY = cy;
+    }
+  }
+  updateSingleTodoMatrixPickerDisplay();
+
+  if (didSnap) {
+    // A new snapCount replays the dot's snap animation.
+    const store = _todoEditorStore();
+    const snapCount = store ? (store.getMatrixPicker().snapCount || 0) + 1 : 1;
+    setTodoMatrixPickerUi({ isSnapped: true, snapCount });
+    setTimeout(() => {
+      const current = _todoEditorStore();
+      if (current && current.getMatrixPicker().snapCount === snapCount) setTodoMatrixPickerUi({ isSnapped: false });
+    }, 400);
   }
 }
 
-function initSingleTodoMatrixCanvasEvents() {
-  const canvas = document.getElementById('todo-matrix-picker-canvas');
-  if (!canvas || canvas.hasAttribute('data-events-bound')) return;
-  canvas.setAttribute('data-events-bound', 'true');
-
-  const handlePointerMove = (e) => {
-    if (!_matrixPickerDragging) return;
-    const rect = canvas.getBoundingClientRect();
-    const px = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
-    const py = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
-    _tempMatrixX = Math.max(5, Math.min(95, (px / rect.width) * 100));
-    _tempMatrixY = Math.max(5, Math.min(95, (py / rect.height) * 100));
-    updateSingleTodoMatrixPickerDisplay();
-  };
-
-  const handlePointerUp = () => {
-    _matrixPickerDragging = false;
-    window.removeEventListener('pointermove', handlePointerMove);
-    window.removeEventListener('pointerup', handlePointerUp);
-
-    // Magnetic snap to quadrant center if close (< 6%)
-    const snapCenters = [25, 75];
-    let didSnap = false;
-    for (const cx of snapCenters) {
-      if (Math.abs(_tempMatrixX - cx) < 6) {
-        if (_tempMatrixX !== cx) didSnap = true;
-        _tempMatrixX = cx;
-      }
-    }
-    for (const cy of snapCenters) {
-      if (Math.abs(_tempMatrixY - cy) < 6) {
-        if (_tempMatrixY !== cy) didSnap = true;
-        _tempMatrixY = cy;
-      }
-    }
-    updateSingleTodoMatrixPickerDisplay();
-
-    if (didSnap) {
-      const dot = document.getElementById('todo-matrix-picker-dot');
-      if (dot) {
-        dot.classList.remove('snapped');
-        void dot.offsetWidth;
-        dot.classList.add('snapped');
-        setTimeout(() => dot.classList.remove('snapped'), 400);
-      }
-    }
-  };
-
-  canvas.addEventListener('pointerdown', (e) => {
-    _matrixPickerDragging = true;
-    const rect = canvas.getBoundingClientRect();
-    const px = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
-    const py = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
-    _tempMatrixX = Math.max(5, Math.min(95, (px / rect.width) * 100));
-    _tempMatrixY = Math.max(5, Math.min(95, (py / rect.height) * 100));
-    updateSingleTodoMatrixPickerDisplay();
-
-    window.addEventListener('pointermove', handlePointerMove);
-    window.addEventListener('pointerup', handlePointerUp);
-  });
+/** Pointer down on the picker's canvas: moves the dot there and follows the pointer until released. */
+function startSingleTodoMatrixPickerDrag(e) {
+  _matrixPickerDragging = true;
+  _setMatrixPickerPointFromEvent(e);
+  window.addEventListener('pointermove', _handleMatrixPickerPointerMove);
+  window.addEventListener('pointerup', _handleMatrixPickerPointerUp);
 }
+window.startSingleTodoMatrixPickerDrag = startSingleTodoMatrixPickerDrag;
 
 function confirmSingleTodoMatrixPicker() {
   _todoModalEisenhowerX = _tempMatrixX;
   _todoModalEisenhowerY = _tempMatrixY;
   _todoModalQuadrant = _tempMatrixQuad;
-
-  const quadSel = document.getElementById('todo-edit-quadrant');
-  if (quadSel) quadSel.value = _tempMatrixQuad;
+  setTodoEditorUi({ quadrant: _tempMatrixQuad });
 
   closeSingleTodoMatrixPicker();
 }
 
 function closeSingleTodoMatrixPicker() {
-  const overlay = document.getElementById('todo-matrix-picker-overlay');
-  if (overlay) {
-    overlay.classList.remove('visible');
-    overlay.style.display = 'none';
-  }
+  _setTodoOverlayOpen('todoMatrixPicker', false);
   _matrixPickerDragging = false;
 }
 
@@ -4014,13 +3677,11 @@ function requestCloseTodoOverlay() {
 function closeTodoOverlay() {
   closeTodoContextMenu();
   setTodoOverlayBusy(false);
-  const overlay = document.getElementById('todo-edit-overlay');
-  if (overlay) {
-    overlay.style.display = 'none';
-    overlay.style.zIndex = '';
-  }
+  setTodoEditorUi({ zIndex: '', isStatusComboOpen: false, isTitleEditing: false });
+  _setTodoOverlayOpen('todoEdit', false);
   _todoOverlayFile = null;
   _todoOverlayPriority = null;
+  _todoModalChecklistTodo = null;
   if (typeof refreshTodoViews === 'function') refreshTodoViews();
 }
 
@@ -4691,8 +4352,7 @@ function initScatterplotDragAndDrop() {
       }
       if (_eisenhowerDraftDot && _eisenhowerDraftDot.parentElement) {
         if (isEditableKeyTarget(ev.target) || isEditableKeyTarget(document.activeElement)) return;
-        const todoOverlay = document.getElementById('todo-edit-overlay');
-        if (todoOverlay && todoOverlay.style.display === 'flex') return;
+        if (isTodoEditOverlayOpen()) return;
         if (!ev.ctrlKey && !ev.metaKey && !ev.altKey && ev.key && ev.key.length === 1 && ev.key !== ' ') {
           ev.preventDefault();
           openNewTodoFromDraftDot(ev.key);

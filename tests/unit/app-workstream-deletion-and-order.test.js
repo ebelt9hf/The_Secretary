@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { getTodoEditorState } from '../../src/store/todosOverlaysStore';
 
 describe('Workstream Deletion, Ordering & AI Suggestions', () => {
   beforeAll(() => {
@@ -111,8 +112,6 @@ describe('Workstream Deletion, Ordering & AI Suggestions', () => {
     });
 
     it('populates Todo workstream dropdown matching authoritative Workstreams Tab order and ignores archived memories', async () => {
-      document.body.innerHTML = '<select id="todo-edit-workstream"></select>';
-
       globalThis._topicMemoriesIndexCache = {
         topics: [
           { topicName: 'Alpha Core', status: 'active', pinned: true },
@@ -123,8 +122,7 @@ describe('Workstream Deletion, Ordering & AI Suggestions', () => {
 
       await populateTodoWorkstreamDropdown();
 
-      const sel = document.getElementById('todo-edit-workstream');
-      const options = Array.from(sel.querySelectorAll('option')).map(o => o.value).filter(Boolean);
+      const options = getTodoEditorState().workstreamOptions;
 
       expect(options).toEqual(['Alpha Core', 'Beta Service']);
       expect(options).not.toContain('Gamma Legacy');

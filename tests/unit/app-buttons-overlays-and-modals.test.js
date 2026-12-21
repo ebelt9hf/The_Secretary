@@ -343,6 +343,7 @@ describe('UI Buttons - Todo Edit Overlay & Interactive Matrix Picker', () => {
     loadScriptsIntoGlobal([
       'js/translations.js',
       'js/app-i18n.js',
+      'js/app-state.js',
       'js/app-utils.js',
       'js/app-todos-board.js'
     ]);

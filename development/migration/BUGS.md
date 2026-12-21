@@ -40,3 +40,6 @@ Shared list for everyone working on the React migration.
 
 ## Found by agent C
 - `js/app-llm.js` (`syncAiEditorButtonState`): hides `btn-note-editor-ai-cancel` whenever the LLM is enabled, also while it refactors, so the note editor's progress banner has no Cancel button. (read)
+
+## Found by agent B
+- `refreshTodoViews()` (`js/app-utils.js`) reopens the open task, so a refresh from elsewhere (chat, planner, another view) discards unsaved edits of the title, description, due date and other fields. The half-typed subtask and update are kept. (read)
