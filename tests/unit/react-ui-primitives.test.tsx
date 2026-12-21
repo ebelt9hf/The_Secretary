@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, fireEvent, cleanup } from '@testing-library/react';
+import { render, fireEvent, cleanup, act } from '@testing-library/react';
 import {
   composeRefs,
   initActiveClass,
@@ -25,6 +25,7 @@ import {
   PasswordField,
 } from '../../src/components/ui/ModalPrimitives';
 import { FormatToolbar } from '../../src/components/ui/FormatToolbar';
+import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 /**
  * 4-Point Audit:
@@ -212,7 +213,7 @@ describe('Shared React UI Primitives (imperativeRefs, Icons, ModalPrimitives, Fo
 
   it('renders all 19 FormatToolbar controls, delegates commands, and prevents mousedown blur', () => {
     const onFormat = vi.fn();
-    const { container } = render(<FormatToolbar id="test-toolbar" onFormat={onFormat} />);
+    const { container } = render(<FormatToolbar id="test-toolbar" editorId="test-editor" onFormat={onFormat} />);
 
     const buttons = container.querySelectorAll('#test-toolbar button.fmt-btn');
     expect(buttons.length).toBe(19);
@@ -231,5 +232,25 @@ describe('Shared React UI Primitives (imperativeRefs, Icons, ModalPrimitives, Fo
     const mousedown = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
     boldBtn.dispatchEvent(mousedown);
     expect(mousedown.defaultPrevented).toBe(true);
+  });
+
+  it('shows the active formats of its own editor in the FormatToolbar', () => {
+    loadScriptsIntoGlobal(['js/app-state.js', 'js/app-utils.js', 'js/app-overlay.js']);
+    const { container } = render(
+      <>
+        <FormatToolbar id="test-toolbar" editorId="test-editor" onFormat={() => {}} />
+        <div id="test-editor" dangerouslySetInnerHTML={{ __html: '<p><strong>bold</strong> plain</p>' }} />
+        <p id="other"><b>elsewhere</b></p>
+      </>,
+    );
+    const select = (node: Node) => act(() => {
+      window.getSelection()!.selectAllChildren(node);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    const active = () => [...container.querySelectorAll('#test-toolbar .on')].map((button) => button.className);
+    select(container.querySelector('strong')!);
+    expect(active()).toEqual(['fmt-btn fmt-bold on']);
+    select(container.querySelector('#other b')!);
+    expect(active()).toEqual([]);
   });
 });

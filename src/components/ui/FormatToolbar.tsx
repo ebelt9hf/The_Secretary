@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import type { NoteEditorFormatKey } from '../../types/secretary';
 import {
   BoldIcon,
   BulletListIcon,
@@ -18,6 +19,8 @@ import {
 
 export interface FormatToolbarProps {
   id: string;
+  /** Id of the editor whose active formats the buttons show. */
+  editorId: string;
   onFormat: (command: string) => void;
   className?: string;
 }
@@ -28,10 +31,31 @@ export interface FormatToolbarProps {
  */
 export function FormatToolbar({
   id,
+  editorId,
   onFormat,
   className = 'md-format-toolbar',
 }: FormatToolbarProps): React.ReactElement {
   const { t } = useI18n();
+  const [activeFormats, setActiveFormats] = useState('');
+
+  const showActiveFormats = useCallback(() => {
+    const editor = document.getElementById(editorId);
+    const formats = (editor && window.getActiveFormats?.(editor)) || {};
+    setActiveFormats(Object.entries(formats).filter(([, isOn]) => isOn).map(([key]) => key).join(' '));
+  }, [editorId]);
+
+  useEffect(() => {
+    document.addEventListener('selectionchange', showActiveFormats);
+    return () => document.removeEventListener('selectionchange', showActiveFormats);
+  }, [showActiveFormats]);
+
+  const buttonClass = (key: NoteEditorFormatKey, extra = '') =>
+    `fmt-btn${extra ? ` ${extra}` : ''}${activeFormats.split(' ').includes(key) ? ' on' : ''}`;
+  // Formatting text that stays selected fires no selectionchange
+  const format = (command: string) => {
+    onFormat(command);
+    showActiveFormats();
+  };
 
   return (
     <div
@@ -44,28 +68,28 @@ export function FormatToolbar({
     >
       <button
         type="button"
-        className="fmt-btn fmt-h1"
+        className={buttonClass('h1', 'fmt-h1')}
         title={t('editor.h1Tooltip', 'Heading 1')}
         data-i18n-title="editor.h1Tooltip"
-        onClick={() => onFormat('h1set')}
+        onClick={() => format('h1set')}
       >
         H1
       </button>
       <button
         type="button"
-        className="fmt-btn fmt-h2"
+        className={buttonClass('h2', 'fmt-h2')}
         title={t('editor.h2Tooltip', 'Heading 2')}
         data-i18n-title="editor.h2Tooltip"
-        onClick={() => onFormat('h2set')}
+        onClick={() => format('h2set')}
       >
         H2
       </button>
       <button
         type="button"
-        className="fmt-btn fmt-h3"
+        className={buttonClass('h3', 'fmt-h3')}
         title={t('editor.h3Tooltip', 'Heading 3')}
         data-i18n-title="editor.h3Tooltip"
-        onClick={() => onFormat('h3')}
+        onClick={() => format('h3')}
       >
         H3
       </button>
@@ -74,46 +98,46 @@ export function FormatToolbar({
 
       <button
         type="button"
-        className="fmt-btn fmt-bold"
+        className={buttonClass('bold', 'fmt-bold')}
         title={t('editor.boldTooltip', 'Bold')}
         data-i18n-title="editor.boldTooltip"
-        onClick={() => onFormat('bold')}
+        onClick={() => format('bold')}
       >
         <BoldIcon />
       </button>
       <button
         type="button"
-        className="fmt-btn fmt-italic"
+        className={buttonClass('italic', 'fmt-italic')}
         title={t('editor.italicTooltip', 'Italic')}
         data-i18n-title="editor.italicTooltip"
-        onClick={() => onFormat('italic')}
+        onClick={() => format('italic')}
       >
         <ItalicIcon />
       </button>
       <button
         type="button"
-        className="fmt-btn fmt-underline"
+        className={buttonClass('underline', 'fmt-underline')}
         title={t('editor.underlineTooltip', 'Underline')}
         data-i18n-title="editor.underlineTooltip"
-        onClick={() => onFormat('underline')}
+        onClick={() => format('underline')}
       >
         <UnderlineIcon />
       </button>
       <button
         type="button"
-        className="fmt-btn fmt-strike"
+        className={buttonClass('strike', 'fmt-strike')}
         title={t('editor.strikeTooltip', 'Strikethrough')}
         data-i18n-title="editor.strikeTooltip"
-        onClick={() => onFormat('strike')}
+        onClick={() => format('strike')}
       >
         <StrikeIcon />
       </button>
       <button
         type="button"
-        className="fmt-btn fmt-highlight fmt-highlight-prominent"
+        className={buttonClass('highlight', 'fmt-highlight fmt-highlight-prominent')}
         title={t('editor.highlightTooltip', 'Highlight')}
         data-i18n-title="editor.highlightTooltip"
-        onClick={() => onFormat('mark')}
+        onClick={() => format('mark')}
       >
         <HighlightIcon />
       </button>
@@ -122,10 +146,10 @@ export function FormatToolbar({
 
       <button
         type="button"
-        className="fmt-btn fmt-code"
+        className={buttonClass('code', 'fmt-code')}
         title={t('editor.codeTooltip', 'Inline code')}
         data-i18n-title="editor.codeTooltip"
-        onClick={() => onFormat('code')}
+        onClick={() => format('code')}
       >
         `
       </button>
@@ -134,16 +158,16 @@ export function FormatToolbar({
         className="fmt-btn"
         title={t('editor.codeblockTooltip', 'Code block')}
         data-i18n-title="editor.codeblockTooltip"
-        onClick={() => onFormat('codeblock')}
+        onClick={() => format('codeblock')}
       >
         <CodeIcon />
       </button>
       <button
         type="button"
-        className="fmt-btn fmt-quote"
+        className={buttonClass('quote', 'fmt-quote')}
         title={t('editor.blockquoteTooltip', 'Blockquote')}
         data-i18n-title="editor.blockquoteTooltip"
-        onClick={() => onFormat('blockquote')}
+        onClick={() => format('blockquote')}
       >
         <QuoteIcon />
       </button>
@@ -152,7 +176,7 @@ export function FormatToolbar({
         className="fmt-btn fmt-clear"
         title={t('editor.clearFormattingTooltip', 'Clear formatting')}
         data-i18n-title="editor.clearFormattingTooltip"
-        onClick={() => onFormat('clear')}
+        onClick={() => format('clear')}
       >
         <ClearFormattingIcon />
       </button>
@@ -161,28 +185,28 @@ export function FormatToolbar({
 
       <button
         type="button"
-        className="fmt-btn"
+        className={buttonClass('ul')}
         title={t('editor.ulTooltip', 'Bullet list')}
         data-i18n-title="editor.ulTooltip"
-        onClick={() => onFormat('ul')}
+        onClick={() => format('ul')}
       >
         <BulletListIcon />
       </button>
       <button
         type="button"
-        className="fmt-btn"
+        className={buttonClass('ol')}
         title={t('editor.olTooltip', 'Numbered list')}
         data-i18n-title="editor.olTooltip"
-        onClick={() => onFormat('ol')}
+        onClick={() => format('ol')}
       >
         <NumberedListIcon />
       </button>
       <button
         type="button"
-        className="fmt-btn fmt-checklist"
+        className={buttonClass('checklist', 'fmt-checklist')}
         title={t('editor.checklistTooltip', 'Checklist')}
         data-i18n-title="editor.checklistTooltip"
-        onClick={() => onFormat('checklist')}
+        onClick={() => format('checklist')}
       >
         <ChecklistIcon />
       </button>
@@ -194,7 +218,7 @@ export function FormatToolbar({
         className="fmt-btn"
         title={t('editor.hrTooltip', 'Horizontal rule')}
         data-i18n-title="editor.hrTooltip"
-        onClick={() => onFormat('hr')}
+        onClick={() => format('hr')}
       >
         —
       </button>
@@ -203,7 +227,7 @@ export function FormatToolbar({
         className="fmt-btn"
         title={t('editor.linkTooltip', 'Insert link')}
         data-i18n-title="editor.linkTooltip"
-        onClick={() => onFormat('link')}
+        onClick={() => format('link')}
       >
         <LinkIcon />
       </button>
@@ -212,7 +236,7 @@ export function FormatToolbar({
         className="fmt-btn"
         title={t('editor.tableTooltip', 'Table')}
         data-i18n-title="editor.tableTooltip"
-        onClick={() => onFormat('table')}
+        onClick={() => format('table')}
       >
         <TableIcon />
       </button>
@@ -221,7 +245,7 @@ export function FormatToolbar({
         className="fmt-btn fmt-math"
         title={t('editor.mathTooltip', 'LaTeX formula')}
         data-i18n-title="editor.mathTooltip"
-        onClick={() => onFormat('math')}
+        onClick={() => format('math')}
       >
         <span className="fmt-math-fx">fx</span>
       </button>

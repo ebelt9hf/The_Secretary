@@ -917,6 +917,7 @@ export function RefactorModals(): React.ReactElement {
         >
           <FormatToolbar
             id="refactor-modal-format-toolbar"
+            editorId="refactor-proposal-preview-pane"
             onFormat={(cmd) => window.RefactorModalController?.formatProposal?.(cmd)}
           />
         </div>

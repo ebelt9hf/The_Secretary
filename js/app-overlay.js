@@ -6417,20 +6417,14 @@ function _clearToolbarFormatStates() {
   _setToolbarFormatStates({ hasActiveStyle: !!getNoteEditorUI('formatStates')?.hasActiveStyle });
 }
 
-// Update active states of formatting toolbar buttons on selection change
-function updateToolbarActiveStates() {
-  const ta = _lastFocusedEditor || document.getElementById('edit-textarea');
-  if (!ta) return;
-
+/** The formats at the selection in the editor `ta`, or null if the selection is not in it. */
+function getActiveFormats(ta) {
   const selection = window.getSelection();
   const anchorNode = selection?.anchorNode || null;
   const focusNode = selection?.focusNode || null;
   const inEditor = !!(selection && selection.rangeCount > 0 && anchorNode && focusNode && ta.contains(anchorNode) && ta.contains(focusNode));
 
-  if (!inEditor) {
-    _clearToolbarFormatStates();
-    return;
-  }
+  if (!inEditor) return null;
 
   const isCollapsed = !!selection.isCollapsed;
   const anchorBold = _isNodeWithinSelector(anchorNode, ta, 'strong, b');
@@ -6485,7 +6479,7 @@ function updateToolbarActiveStates() {
   isOl = isCollapsed ? !!anchorOl : !!anchorOl && !!focusOl && anchorOl === focusOl;
 
   const hasFormatActive = isH1 || isH2 || isH3 || isBold || isItalic || isUnderline || isStrike || isCode || isMark || isBlockquote;
-  _setToolbarFormatStates({
+  return {
     bold: !!isBold,
     italic: !!isItalic,
     underline: !!isUnderline,
@@ -6501,7 +6495,18 @@ function updateToolbarActiveStates() {
     ol: isOl,
     checklist: !!isChecklist,
     hasActiveStyle: !!hasFormatActive,
-  });
+  };
+}
+window.getActiveFormats = getActiveFormats; // FormatToolbar.tsx shows them for the editor it belongs to
+
+/** Shows the active formats on the toolbar of the note editor. */
+function updateToolbarActiveStates() {
+  const ta = _lastFocusedEditor || document.getElementById('edit-textarea');
+  if (!ta) return;
+  const isNoteEditor = ta.id === 'edit-textarea' || ta.id === 'edit-summary';
+  const formats = isNoteEditor ? getActiveFormats(ta) : null;
+  if (formats) _setToolbarFormatStates(formats);
+  else _clearToolbarFormatStates();
 }
 
 // NoteEditorToolbar renders both popovers and their buttons from formatPopover and insertPopover.

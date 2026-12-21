@@ -928,6 +928,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                     >
                       <FormatToolbar
                         id="dr-integrated-format-toolbar"
+                        editorId="dr-integrated-preview-pane"
                         onFormat={(cmd) => window.DailyReviewController?.formatProposal?.(cmd)}
                       />
                     </div>

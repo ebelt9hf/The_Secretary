@@ -18,6 +18,3 @@ Shared list for everyone working on the React migration.
 
 ## Found by agent A
 - `js/app-dailyreview.js`: progress details of the daily summary ("Analyzing and updating scratchpad...") exist only in German, English and French, some error toasts only in French, and the proposal metrics ("words", "min read") only in English. Needs new translation keys. (read)
-
-## Found by agent D
-- `js/app-overlay.js`: `updateToolbarActiveStates` also runs for the refactor preview, workstream summary and scratchpad editors, but shows the result only on the note editor's toolbar; their own `FormatToolbar` never shows active formats. (read)

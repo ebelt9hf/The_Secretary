@@ -3370,6 +3370,8 @@ declare global {
     openNoteHistoryModal?: () => void;
     openNoteInNewWindow?: () => void;
     bindNoteEditorDomEvents?: () => void;
+    /** js/app-overlay.js: the formats at the selection, or null if it is outside the editor. */
+    getActiveFormats?: (editor: HTMLElement) => Partial<Record<NoteEditorFormatKey, boolean>> | null;
     _setupEditorToolbarFocusListeners?: () => void;
     openNestedNote?: (path: string) => Promise<void> | void;
     reloadNoteFromDisk?: () => void;
