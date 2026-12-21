@@ -37,6 +37,14 @@ function isNoteEditOverlayOpen() {
   const repo = _uiRepo('overlays');
   return !!(repo && repo.get('noteEdit'));
 }
+/** Writes to another SecretaryUI repository (shareExport, templatePicker, newNoteDraft). */
+function _setUI(repoName, values) {
+  const repo = _uiRepo(repoName);
+  if (!repo) return;
+  Object.keys(values).forEach((key) => {
+    if (repo.get(key) !== values[key]) repo.set(key, values[key]);
+  });
+}
 /** Title and date of the open note, as typed in the editor header. */
 function getNoteEditorTitle() {
   return String(getNoteEditorUI('title') || '');
@@ -1577,10 +1585,6 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
 // ═══ Note Templates UI Handlers ═══
 function openNoteTemplatePicker(defaultLang) {
   const initialLang = defaultLang || (typeof getWorkingLanguage === 'function' ? getWorkingLanguage() : 'en');
-  const langSel = document.getElementById('template-picker-lang-select');
-  if (langSel) {
-    langSel.value = initialLang;
-  }
 
   // Detect whether note has existing text/content
   const ta = document.getElementById('edit-textarea');
@@ -1591,14 +1595,11 @@ function openNoteTemplatePicker(defaultLang) {
     hasExistingContent = cleanText.length > 0;
   }
 
-  const mergeContainer = document.getElementById('template-picker-merge-container');
-  const mergeCheckbox = document.getElementById('template-picker-merge-checkbox');
-  if (mergeCheckbox) {
-    mergeCheckbox.checked = hasExistingContent;
-  }
-  if (mergeContainer) {
-    mergeContainer.style.display = hasExistingContent ? 'inline-flex' : 'none';
-  }
+  _setUI('templatePicker', {
+    lang: initialLang,
+    isMerge: hasExistingContent,
+    isMergeVisible: hasExistingContent,
+  });
 
   renderTemplatePickerGrid(initialLang);
   openModal('modal-template-picker');
@@ -1613,7 +1614,7 @@ window.onTemplatePickerLanguageChange = onTemplatePickerLanguageChange;
 function renderTemplatePickerGrid(lang) {
   if (typeof NoteTemplateManager === 'undefined') return;
 
-  const activeLang = lang || document.getElementById('template-picker-lang-select')?.value || (typeof getWorkingLanguage === 'function' ? getWorkingLanguage() : 'en');
+  const activeLang = lang || _uiRepo('templatePicker')?.get('lang') || (typeof getWorkingLanguage === 'function' ? getWorkingLanguage() : 'en');
   const templates = NoteTemplateManager.getTemplates(activeLang);
 
   const modalsBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorModalsBridge : null;
@@ -1683,13 +1684,10 @@ async function renderNoteHistoryList() {
   if (!currentNote || !currentNote.path) return;
 
   const snapshots = await StorageAPI.listSnapshots(currentNote.path);
-  const emptyHint = document.getElementById('note-history-empty-hint');
 
   const modalsBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorModalsBridge : null;
   if (modalsBridge && typeof modalsBridge.syncNoteHistory === 'function') {
-    if (emptyHint) {
-      emptyHint.style.display = (!snapshots || snapshots.length === 0) ? 'block' : 'none';
-    }
+    _setUI('shareExport', { isHistoryEmpty: !snapshots || snapshots.length === 0 });
     const mapped = (snapshots || []).map((snap) => {
       const dateStr = snap.timestamp ? new Date(snap.timestamp).toLocaleString() : snap.dateStr;
       let localizedReason = snap.reason || 'snapshot';
@@ -1781,53 +1779,32 @@ function openNoteShareModal() {
 }
 window.openNoteShareModal = openNoteShareModal;
 
+// WorkspaceModals renders the active tab and shows the text or, on the email tab, the preview.
 function switchShareTab(tab) {
   _activeShareTab = tab;
-  ['slack', 'email', 'markdown'].forEach(tKey => {
-    const btn = document.getElementById(`share-tab-${tKey}-btn`);
-    if (btn) btn.classList.toggle('active', tKey === tab);
-  });
-
-  const textarea = document.getElementById('share-export-text');
-  const emailPreview = document.getElementById('share-export-email-preview');
   const defaultTitle = typeof t === 'function' ? (t('common.note') || 'Note') : 'Note';
   const data = window._currentShareNoteData || { title: defaultTitle, mainHTML: '' };
 
   if (tab === 'slack') {
-    if (textarea) {
-      textarea.style.display = 'block';
-      textarea.value = NoteShareFormatter.formatForSlack(data.title, data.mainHTML);
-    }
-    if (emailPreview) emailPreview.style.display = 'none';
+    _setUI('shareExport', { text: NoteShareFormatter.formatForSlack(data.title, data.mainHTML), emailPreview: '' });
   } else if (tab === 'email') {
     const emailHTML = NoteShareFormatter.formatForEmail(data.title, data.mainHTML);
-    if (textarea) {
-      textarea.style.display = 'none';
-      textarea.value = emailHTML;
-    }
-    if (emailPreview) {
-      emailPreview.style.display = 'block';
-      emailPreview.innerHTML = emailHTML;
-    }
+    _setUI('shareExport', { text: emailHTML, emailPreview: emailHTML });
   } else if (tab === 'markdown') {
-    if (textarea) {
-      textarea.style.display = 'block';
-      textarea.value = NoteShareFormatter.formatForMarkdown(data.title, data.mainHTML);
-    }
-    if (emailPreview) emailPreview.style.display = 'none';
+    _setUI('shareExport', { text: NoteShareFormatter.formatForMarkdown(data.title, data.mainHTML), emailPreview: '' });
   }
 }
 window.switchShareTab = switchShareTab;
 
+let _shareCopiedTimer = null;
+
 async function copyFormattedShareText() {
-  const textarea = document.getElementById('share-export-text');
-  const hint = document.getElementById('share-copied-hint');
-  const text = textarea ? textarea.value : '';
+  const text = _uiRepo('shareExport')?.get('text') || '';
 
   try {
     if (_activeShareTab === 'email' && navigator.clipboard && typeof ClipboardItem !== 'undefined') {
       const blobHTML = new Blob([text], { type: 'text/html' });
-      const blobText = new Blob([textarea.value], { type: 'text/plain' });
+      const blobText = new Blob([text], { type: 'text/plain' });
       await navigator.clipboard.write([
         new ClipboardItem({
           'text/html': blobHTML,
@@ -1838,10 +1815,9 @@ async function copyFormattedShareText() {
       await navigator.clipboard.writeText(text);
     }
 
-    if (hint) {
-      hint.style.display = 'inline';
-      setTimeout(() => { hint.style.display = 'none'; }, 2500);
-    }
+    _setUI('shareExport', { isCopied: true });
+    clearTimeout(_shareCopiedTimer);
+    _shareCopiedTimer = setTimeout(() => _setUI('shareExport', { isCopied: false }), 2500);
     toast(t('share.copiedSuccess') || 'Copied to clipboard!');
   } catch (err) {
     toast(t('common.copyFailed', { message: err.message }), true);
@@ -3098,14 +3074,7 @@ async function closeNoteOverlay(forceCloseAll = false) {
   }
   if (typeof window !== 'undefined' && window._restoreRecoveredNotesModalOnClose) {
     window._restoreRecoveredNotesModalOnClose = false;
-    const recModal = document.getElementById('recovered-notes-modal');
-    if (recModal) {
-      if (typeof openModal === 'function') openModal('recovered-notes-modal');
-      else {
-        recModal.style.display = 'flex';
-        recModal.classList.add('active');
-      }
-    }
+    if (document.getElementById('recovered-notes-modal')) openModal('recovered-notes-modal');
   }
   if (window.syncFloatingChatContext) window.syncFloatingChatContext();
 }
@@ -9156,17 +9125,21 @@ async function showNewNote() {
 
 
 async function createNewNote() {
-  const title = document.getElementById('nn-title')?.value?.trim() || '';
-  const date  = document.getElementById('nn-date')?.value?.trim() || '';
-  const group = document.getElementById('nn-group')?.value?.trim() || '';
-  const major = document.getElementById('nn-major')?.value?.trim() || '';
-  const topic = document.getElementById('nn-topic')?.value?.trim() || '';
+  const draft = _uiRepo('newNoteDraft');
+  const field = (key) => String(draft?.get(key) || '').trim();
+  const title = field('title');
+  const date  = field('date');
+  const group = field('group');
+  const major = field('major');
+  const topic = field('topic');
+  // The task helpers edit the textarea itself (text and cursor); the draft then takes the result.
   const nnContent = document.getElementById('nn-content');
   if (nnContent) {
     normalizeRawTodoTagsInTextAndAdjustCursor(nnContent);
     await processDoneCommandsInText(nnContent.value, nnContent);
   }
-  const md    = nnContent ? nnContent.value.trim() : '';
+  if (nnContent) _setUI('newNoteDraft', { content: nnContent.value });
+  const md    = field('content');
 
   if (!title) { toast(t('common.titleRequired'), true); return; }
   if (!date)  { toast(t('common.dateRequired'),  true); return; }
@@ -9226,7 +9199,7 @@ async function createNewNote() {
     }
 
     closeModal('modal-new-note');
-    ['nn-title','nn-content','nn-major'].forEach(id => document.getElementById(id).value = '');
+    _setUI('newNoteDraft', { title: '', content: '', major: '' });
     await openNoteOverlay(path);
     if (activeTab !== 'notes') await switchTab('notes');
     toast(t('common.noteCreated'));

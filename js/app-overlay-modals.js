@@ -1123,6 +1123,7 @@ async function openNestedNote(path) {
   if (!editorBridge || typeof editorBridge.syncNestedNote !== 'function') return;
 
   currentNestedNotePath = path;
+  setOverlaysUI('nestedNote', true);
   const loadingTitle = t('common.loading') || 'Loading…';
 
   editorBridge.syncNestedNote({
@@ -1195,6 +1196,7 @@ function closeNestedNoteOverlay() {
     });
   }
   currentNestedNotePath = null;
+  setOverlaysUI('nestedNote', false);
 }
 if (typeof window !== 'undefined') {
   window.openNestedNote = openNestedNote;
