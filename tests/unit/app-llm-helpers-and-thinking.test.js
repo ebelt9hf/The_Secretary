@@ -192,3 +192,16 @@ describe('LLMModelDiscoveryEngine (Local AI Model Auto-Discovery)', () => {
     expect(LLMModelDiscoveryEngine.parseOpenAICompatibleModels({ data: 'not an array' })).toEqual([]);
   });
 });
+
+describe('AI progress banner of the note editor', () => {
+  it('keeps its Cancel button while the AI refactors the note', () => {
+    document.body.innerHTML = '<button id="btn-note-editor-ai-cancel"></button>';
+    window.__secretaryNoteEditorBridge = { syncAiControls: () => {} };
+    const isEnabled = vi.spyOn(LLMService, 'isEnabled').mockReturnValue(true);
+    setAiActionState('refactoring');
+    expect(document.getElementById('btn-note-editor-ai-cancel').style.display).toBe('');
+    setAiActionState('idle');
+    isEnabled.mockRestore();
+    delete window.__secretaryNoteEditorBridge;
+  });
+});

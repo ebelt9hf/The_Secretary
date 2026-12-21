@@ -5217,7 +5217,6 @@ window.getAiActionState = function() { return currentAiActionState; };
 
 function syncAiEditorButtonState() {
   const fbtn = document.getElementById('btn-ai-analyze-floating');
-  const cancelRefactorBtn = document.getElementById('btn-note-editor-ai-cancel') || document.getElementById('btn-dr-step3-cancel-refactor') || document.getElementById('btn-ai-cancel-refactor');
   const enabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
   const editorBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorBridge : null;
   const checkIconSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
@@ -5251,9 +5250,6 @@ function syncAiEditorButtonState() {
         fbtn.innerHTML = `${checkIconSvg} ${t('editor.aiCheck') || 'AI Check'}`;
         fbtn.title = t('editor.aiFloatingBtnTooltip') || 'Open Secretary AI floating assistant';
       }
-    }
-    if (cancelRefactorBtn && enabled) {
-      cancelRefactorBtn.style.display = 'none';
     }
   }
 }
