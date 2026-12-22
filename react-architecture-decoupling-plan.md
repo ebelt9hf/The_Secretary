@@ -173,9 +173,9 @@ Establish a clean one-way architecture: **React UI -> Typed Services -> Storage/
   - [ ] 3.8a Migrate remaining global `js/app-*.js` scripts to ES modules imported by `src/`, removing `<script src="js/app-*.js">` tags and `window.*` exports.
   - [ ] 3.8b Replace the 34 micro-bridge stores in `src/store/` with a compact set of cohesive domain + UI stores; remove all `__secretary*Bridge` definitions from `src/` and `src/types/secretary.d.ts`.
 - [ ] 3.9 **Add Automated Architecture Guardrail Tests (`tests/unit/architecture-boundaries.test.js`)**
-  - [ ] 3.9a Assert zero `document.` / `.innerHTML` / `toast(` / `openModal(` / `renderBoard(` references inside `src/services/` and pure core modules.
-  - [ ] 3.9b Assert zero `dangerouslySetInnerHTML` outside an explicit sanitized-rich-content allowlist, zero `imperativeRefs` imports, and zero `window.__secretary*Bridge` references.
-  - [ ] 3.9c Assert `app.html`, `note-window.html`, and `secretary-window.html` contain zero inline `onclick=`/`onchange=`/`oninput=`/`ondblclick=` attributes.
+  - [x] 3.9a Assert zero `document.` / `.innerHTML` / `toast(` / `openModal(` / `renderBoard(` references inside `src/services/` and pure core modules.
+  - [ ] 3.9b Assert zero `dangerouslySetInnerHTML` outside an explicit sanitized-rich-content allowlist, zero `imperativeRefs` imports, and zero `window.__secretary*Bridge` references. *(Allowlist, `imperativeRefs`, and component persistence/IPC guards added; `window.__secretary*Bridge` check awaits 3.8.)*
+  - [x] 3.9c Assert `app.html`, `note-window.html`, and `secretary-window.html` contain zero inline `onclick=`/`onchange=`/`oninput=`/`ondblclick=` attributes.
 
 ---
 
@@ -218,3 +218,4 @@ Establish a clean one-way architecture: **React UI -> Typed Services -> Storage/
 - 2026-12-22: [3.6e] Extracted pure `src/services/retroService.ts` and deduplicated ISO week & time-allocation logic between `RetroPanel.tsx` and `js/app-retro.js` (`retro-service.test.ts` and `react-retro-panel.test.tsx` passing).
 - 2026-12-22: [3.6f, 3.6 complete] Isolated `contenteditable` DOM boundary in `src/components/note-editor/useRichTextEditor.ts` (adopted in `NoteEditorBody.tsx`) and extracted pure `src/services/noteEditorService.ts` (`note-editor-service.test.ts` passing).
 - 2026-12-22: [3.7a, 3.7 complete] Added `src/services/platformGateway.ts` and routed `TrashBinModal`, `FocusPipHud`, `RetroPanel`, `TopbarNav`, `NoteEditorHeader`, `CloudSyncSetupModal`, and `passphraseStrength` through it with zero direct `StorageAPI` / `FirebaseSyncService` / `AppBridge` calls in React components.
+- 2026-12-22: [3.9a, 3.9c, partial 3.9b] Added `tests/unit/architecture-boundaries.test.js` enforcing zero DOM/UI calls in pure `src/services/`, zero `imperativeRefs` imports, zero direct `StorageAPI`/`FirebaseSyncService`/`AppBridge` references in `src/components/`, allowlisted `dangerouslySetInnerHTML`, and zero inline HTML handlers in entry shells. Step 3.8 (migrating the 47 classic `js/app-*.js` scripts to ES modules and retiring the 39 `window.__secretary*Bridge` definitions) and the final `window.__secretary*Bridge` check in 3.9b remain open.
