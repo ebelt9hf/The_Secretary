@@ -1,6 +1,15 @@
 // @ts-nocheck
-import { noteEditorStoreBridge } from '../store/noteEditorHostStore';
-import { dailyReviewStoreBridge } from '../store/dailyReviewStore';
+import {
+  getMainEditorElement,
+  getNoteEditorHostContainer,
+  getSummaryEditorElement,
+  noteEditorStoreBridge,
+} from '../store/noteEditorHostStore';
+import { setNoteInspectorCollapsed } from '../store/noteInspectorStore';
+import { dailyReviewStoreBridge, getDrElement } from '../store/dailyReviewStore';
+import { getPlannerPanelElement, setPlannerEmbeddedInDailyReview } from '../store/plannerStore';
+import { isPlannerEventModalOpen } from '../store/plannerDialogsStore';
+import { isAppModalClosedOrClosing } from '../store/modalStore';
 
 'use strict';
 
@@ -142,7 +151,7 @@ const DailyReviewController = {
       return;
     }
 
-    const overlay = document.getElementById('daily-review-overlay');
+    const overlay = getDrElement('overlay');
     if (!overlay) return;
 
     this.originalTab = (typeof activeTab === 'string' && activeTab !== 'daily-review')
@@ -151,7 +160,7 @@ const DailyReviewController = {
     this.reviewSessionStartTime = Date.now();
 
     // Save original planner DOM parent if not saved yet
-    const planner = document.getElementById('planner-panel');
+    const planner = getPlannerPanelElement();
     if (planner && !this.plannerOriginalParent) {
       this.plannerOriginalParent = planner.parentElement;
     }
@@ -270,7 +279,8 @@ const DailyReviewController = {
     }
 
     // Restore planner to its original parent
-    const planner = document.getElementById('planner-panel');
+    setPlannerEmbeddedInDailyReview(false);
+    const planner = getPlannerPanelElement();
     if (planner && this.plannerOriginalParent) {
       this.plannerOriginalParent.appendChild(planner);
       
@@ -360,7 +370,7 @@ const DailyReviewController = {
   },
 
   mountStep3NoteEditor() {
-    const editorContainer = document.getElementById('dr-note-review-editor-container');
+    const editorContainer = getNoteEditorHostContainer('daily-review-step3');
     if (!editorContainer) return;
 
     this.setView({ step3EmptyMessageVisible: false });
@@ -373,7 +383,7 @@ const DailyReviewController = {
     if (typeof relatedNotesOpen !== 'undefined') {
       relatedNotesOpen = false;
     }
-    document.getElementById('overlay-right-panel')?.classList.add('collapsed');
+    setNoteInspectorCollapsed(true);
     this.setStep3OverlayActionMode(true);
     this.hideStep3NotePreviewPane();
     if (typeof updateLLMToolbarVisibility === 'function') updateLLMToolbarVisibility();
@@ -435,11 +445,12 @@ const DailyReviewController = {
   },
 
   updateNoteEditorLockState(notePath, targetContainerId = 'dr-note-review-editor-container') {
-    const editorContainer = document.getElementById(targetContainerId);
-    const textarea = document.getElementById('edit-textarea');
-    const summaryArea = document.getElementById('edit-summary');
-
     const host = targetContainerId === 'dr-step5-editor-container' ? 'step5' : 'step3';
+    const editorContainer = getNoteEditorHostContainer(
+      host === 'step5' ? 'daily-review-step5' : 'daily-review-step3',
+    );
+    const textarea = getMainEditorElement();
+    const summaryArea = getSummaryEditorElement();
 
     if (!notePath || !editorContainer) {
       this.lockedNoteWindow = null;
@@ -707,7 +718,7 @@ const DailyReviewController = {
   },
 
   async mountStep5NoteEditor() {
-    const editorContainer = document.getElementById('dr-step5-editor-container');
+    const editorContainer = getNoteEditorHostContainer('daily-review-step5');
     if (!editorContainer) return;
 
     const noteEditorBridge = noteEditorStoreBridge;
@@ -718,14 +729,8 @@ const DailyReviewController = {
     if (typeof relatedNotesOpen !== 'undefined') {
       relatedNotesOpen = false;
     }
-    document.getElementById('overlay-right-panel')?.classList.add('collapsed');
+    setNoteInspectorCollapsed(true);
     this.setStep3OverlayActionMode(false);
-
-    // Hide validate note button specifically in Step 5
-    const validateBtn = document.getElementById('overlay-validate-note-btn');
-    if (validateBtn) {
-      validateBtn.style.setProperty('display', 'none', 'important');
-    }
 
     if (!this.todayNotes || this.todayNotes.length === 0) {
       this.todayNotes = this.collectTodayNotes();
@@ -745,13 +750,11 @@ const DailyReviewController = {
     }
 
     // Ensure validate button stays hidden after openNoteOverlay runs
-    if (validateBtn) {
-      validateBtn.style.setProperty('display', 'none', 'important');
-    }
+    this.setStep3OverlayActionMode(false);
 
     // Auto-fill summary content if note is empty or AI is disabled
     const isAIEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
-    const editArea = document.getElementById('edit-textarea');
+    const editArea = getMainEditorElement();
     const isDefaultTemplate = editArea && (
       (typeof getDefaultNoteTemplateHTML === 'function' && editArea.innerHTML.trim() === getDefaultNoteTemplateHTML().trim()) ||
       (typeof getDefaultNoteTemplateHTML === 'function' && typeof DOMParser !== 'undefined' && (editArea.textContent.replace(/\s+/g, ' ').trim() === (new DOMParser().parseFromString(getDefaultNoteTemplateHTML(), 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim()))
@@ -805,7 +808,7 @@ const DailyReviewController = {
       } catch (e) {}
     }
 
-    const editArea = document.getElementById('edit-textarea');
+    const editArea = getMainEditorElement();
     const noteId = note.id || (note.path ? note.path.replace(/^notes\//i, '').replace(/\.html$/i, '') : '');
     const isDummy = (t, id) => !t || t === id || t === 'Untitled' || t === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(t) || /^note[-_]/.test(t);
     const displayTitle = (!isDummy(note.title, noteId) ? note.title : (parsed?.title && !isDummy(parsed.title, noteId) ? parsed.title : (note.title || note.path)));
@@ -1184,7 +1187,7 @@ const DailyReviewController = {
     this.setView({ step3NotePaneVisible: visible });
     if (!visible) return;
 
-    const split = document.getElementById('dr-step3-split-container');
+    const split = getDrElement('step3SplitContainer');
     const bodyWidth = split ? split.getBoundingClientRect().width : 0;
     if (!bodyWidth) return;
     const desiredWidth = this.step3NotePaneWidth || this.getStep3NotePaneDefaultWidth();
@@ -1197,8 +1200,8 @@ const DailyReviewController = {
   /** Starts dragging the Step 3 resize handle (called by React on mousedown). */
   startStep3Resize(event) {
     if (this.step3NotePaneVisible === false || !event) return;
-    const pane = document.getElementById('dr-step3-notes-pane');
-    const split = document.getElementById('dr-step3-split-container');
+    const pane = getDrElement('step3NotesPane');
+    const split = getDrElement('step3SplitContainer');
     if (!pane || !split) return;
 
     this.bindStep3ResizeListeners();
@@ -1214,7 +1217,7 @@ const DailyReviewController = {
   moveStep3Resize(event) {
     const drag = this._step3Resize;
     if (!drag) return;
-    const split = document.getElementById('dr-step3-split-container');
+    const split = getDrElement('step3SplitContainer');
     if (!split) return;
 
     const splitWidth = split.getBoundingClientRect().width;
@@ -1231,7 +1234,7 @@ const DailyReviewController = {
     if (!this._step3Resize) return;
     this._step3Resize = null;
     this.setView({ step3ResizeDragging: false });
-    const pane = document.getElementById('dr-step3-notes-pane');
+    const pane = getDrElement('step3NotesPane');
     const width = pane ? pane.getBoundingClientRect().width : 0;
     if (width > 0) this.saveStep3NotePaneWidth(width);
   },
@@ -1350,24 +1353,7 @@ const DailyReviewController = {
   },
 
   updatePlannerQAStatusUI() {
-    const statusEl = document.getElementById('dr-planner-qa-status');
-    const doneBtn = document.getElementById('btn-dr-planner-qa-done');
-    const currentSig = this.buildPlannerQASignature();
-    this.plannerQASignature = currentSig;
-
-    const changedAfterDone = !!this.plannerQADoneSignature && this.plannerQADoneSignature !== currentSig;
-    const isDone = !!this.plannerQADoneSignature && !changedAfterDone;
-
-    if (statusEl) {
-      if (!this.plannerQADoneSignature) statusEl.textContent = t('dailyreview.plannerQaPending');
-      else if (changedAfterDone) statusEl.textContent = t('dailyreview.plannerQaChanged');
-      else statusEl.textContent = t('dailyreview.plannerQaValidated');
-    }
-
-    if (doneBtn) {
-      doneBtn.textContent = isDone ? t('dailyreview.plannerQaDone') : t('dailyreview.plannerQaDoneBtn');
-      doneBtn.classList.toggle('btn-save', true);
-    }
+    this.plannerQASignature = this.buildPlannerQASignature();
   },
 
   markPlannerQAComplete() {
@@ -1407,8 +1393,7 @@ const DailyReviewController = {
     const stashId = this.activeRoutingModalId === modalId ? this.activeRoutingStashId : null;
     const res = await create.apply(window, args);
     // The dialog stays open when nothing was created, for example without a title.
-    const modal = document.getElementById(modalId);
-    const isClosed = !modal || !modal.classList.contains('active') || modal.classList.contains('closing');
+    const isClosed = isAppModalClosedOrClosing(modalId);
     if (stashId && isClosed) await this.onRoutingSuccess(stashId);
     return res;
   },
@@ -1699,11 +1684,12 @@ const DailyReviewController = {
    * Render Step 2: Calendar adjustments
    */
   renderStep2() {
-    const container = document.getElementById('dr-planner-qa-content');
-    const planner = document.getElementById('planner-panel');
+    const container = getDrElement('plannerQaContent');
+    const planner = getPlannerPanelElement();
     if (!container || !planner) return;
 
     // Move planner inside container
+    setPlannerEmbeddedInDailyReview(true);
     container.appendChild(planner);
     planner.style.display = 'flex';
     planner.style.flex = '1 1 auto';
@@ -2357,11 +2343,7 @@ const DailyReviewController = {
     this.updateStep3DeleteButtonState();
   },
 
-  updateStep3DeleteButtonState() {
-    const deleteBtn = document.getElementById('btn-dr-delete-note');
-    if (!deleteBtn) return;
-    deleteBtn.disabled = !(this.activeNotePath && typeof currentNote !== 'undefined' && currentNote && currentNote.path);
-  },
+  updateStep3DeleteButtonState() {},
 
   setStep3NoteItemState(notePath, { finalizing = false, reviewed = null } = {}) {
     if (!notePath) return;
@@ -2383,25 +2365,7 @@ const DailyReviewController = {
     return !!(found && found.reviewed);
   },
 
-  updateMarkReviewedButtonState() {
-    const markReviewedBtn = document.getElementById('btn-dr-mark-reviewed');
-    if (!markReviewedBtn) return;
-
-    const allReviewed = this.todayNotes.every(note => this.isNoteReviewed(note));
-
-    if (allReviewed) {
-      markReviewedBtn.textContent = t('dailyreview.nextBtn');
-      markReviewedBtn.disabled = false;
-    } else {
-      markReviewedBtn.textContent = t('dailyreview.markReviewed');
-      const currentNoteObj = (typeof manifest !== 'undefined' ? manifest : []).find(n => n.path === this.activeNotePath);
-      if (currentNoteObj && currentNoteObj.reviewed) {
-        markReviewedBtn.disabled = true;
-      } else {
-        markReviewedBtn.disabled = false;
-      }
-    }
-  },
+  updateMarkReviewedButtonState() {},
 
   async toggleNoteReviewed(notePath, isReviewed) {
     const activeNote = typeof currentNote !== 'undefined' ? currentNote : null;
@@ -2464,13 +2428,8 @@ const DailyReviewController = {
       this.updateMarkReviewedButtonState();
       
       if (activeNote && activeNote.path === notePath) {
-        const validateBtn = document.getElementById('overlay-validate-note-btn');
-        if (validateBtn) {
-          if (isReviewed) {
-            validateBtn.classList.add('reviewed');
-          } else {
-            validateBtn.classList.remove('reviewed');
-          }
+        if (typeof SecretaryUI !== 'undefined' && SecretaryUI.noteEditor) {
+          SecretaryUI.noteEditor.set('isNoteReviewed', Boolean(isReviewed));
         }
       }
 
@@ -2598,7 +2557,7 @@ const DailyReviewController = {
       try {
         let noteHtml = '';
         if (this.activeNotePath === note.path) {
-          const editor = document.getElementById('edit-textarea');
+          const editor = getMainEditorElement();
           noteHtml = editor?.innerHTML || (typeof currentNote !== 'undefined' ? currentNote?.mainHTML : '') || '';
         }
         if (!noteHtml && typeof StorageAPI !== 'undefined' && typeof StorageAPI.readNoteContent === 'function') {
@@ -2739,7 +2698,7 @@ const DailyReviewController = {
     this.setView({ integratedProposalVisible: true, proposalReadyBannerVisible: false });
 
     // Workstream & Tags recommendation banner
-    const tagsContainer = document.getElementById('dr-integrated-tags-container');
+    const tagsContainer = getDrElement('integratedTagsContainer');
     if (tagsContainer) {
       if (typeof RefactorModalController !== 'undefined' && typeof RefactorModalController.renderTagsBanner === 'function') {
         const activeNoteObj = (typeof currentNote !== 'undefined' && currentNote && currentNote.path === this.activeNotePath)
@@ -2765,7 +2724,7 @@ const DailyReviewController = {
         : [],
     );
 
-    const previewPane = document.getElementById('dr-integrated-preview-pane');
+    const previewPane = getDrElement('integratedPreviewPane');
     if (previewPane && typeof attachRichTextShortcutsAndToolbar === 'function') {
       attachRichTextShortcutsAndToolbar(previewPane);
     }
@@ -2794,7 +2753,7 @@ const DailyReviewController = {
   },
 
   formatProposal(cmd) {
-    const previewPane = document.getElementById('dr-integrated-preview-pane');
+    const previewPane = getDrElement('integratedPreviewPane');
     if (!previewPane) return;
     previewPane.focus();
     if (typeof formatRichTextInEditor === 'function') {
@@ -2809,7 +2768,7 @@ const DailyReviewController = {
     if (!proposal) return;
 
     // Save any inline edits from previous tab if switching away
-    const currentContainer = document.getElementById('dr-integrated-proposal-html');
+    const currentContainer = getDrElement('integratedProposalHtml');
     if (currentContainer && this.integratedActiveTab && this.integratedActiveTab !== 'scratchpad' && this.integratedActiveTab !== tabKey) {
       if (this.integratedActiveTab === 'A') proposal.proposalA = currentContainer.innerHTML;
       else if (this.integratedActiveTab === 'B') proposal.proposalB = currentContainer.innerHTML;
@@ -2820,7 +2779,7 @@ const DailyReviewController = {
     proposal.activeTab = tabKey;
     this.integratedActiveTab = tabKey;
 
-    const previewPane = document.getElementById('dr-integrated-preview-pane');
+    const previewPane = getDrElement('integratedPreviewPane');
 
     if (tabKey === 'scratchpad') {
       this.setView({
@@ -2859,7 +2818,7 @@ const DailyReviewController = {
         integratedTabMetrics: { words: proposalWords, diffPercent, readMin }
       });
 
-      const htmlContainer = document.getElementById('dr-integrated-proposal-html');
+      const htmlContainer = getDrElement('integratedProposalHtml');
       if (htmlContainer) {
         const syncResolved = (typeof resolveNoteImagesSync === 'function') ? resolveNoteImagesSync(html) : html;
         htmlContainer.innerHTML = syncResolved;
@@ -2965,7 +2924,7 @@ const DailyReviewController = {
     if (!proposal) return;
 
     let chosenHtml = '';
-    const currentContainer = document.getElementById('dr-integrated-proposal-html');
+    const currentContainer = getDrElement('integratedProposalHtml');
     if (currentContainer && currentContainer.innerHTML) {
       chosenHtml = currentContainer.innerHTML;
     } else {
@@ -2994,7 +2953,7 @@ const DailyReviewController = {
     const chosenSummary = (proposal.activeTab === 'A' ? proposal.meetingSummaryA : proposal.activeTab === 'B' ? proposal.meetingSummaryB : proposal.activeTab === 'C' ? proposal.meetingSummaryC : proposal.meetingSummary) || proposal.meetingSummary;
 
     // Update active in-memory currentNote if open
-    const editor = document.getElementById('edit-textarea');
+    const editor = getMainEditorElement();
     if (typeof currentNote !== 'undefined' && currentNote && currentNote.path === notePath) {
       currentNote.mainHTML = chosenHtml;
       if (chosenSummary) {
@@ -3142,7 +3101,7 @@ const DailyReviewController = {
   },
 
   copyIntegratedProposal() {
-    const htmlContainer = document.getElementById('dr-integrated-proposal-html');
+    const htmlContainer = getDrElement('integratedProposalHtml');
     const html = htmlContainer ? htmlContainer.innerHTML : '';
     if (!html) return;
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -4354,7 +4313,7 @@ ${pcFinal.only}
         
         const contentHTML = (typeof mdToPreviewHTML === 'function') ? mdToPreviewHTML(reply) : `<p>${reply.replace(/\n/g, '<br>')}</p>`;
         this.setAISummaryContent(contentHTML);
-        const editArea = document.getElementById('edit-textarea');
+        const editArea = getMainEditorElement();
         if (editArea) {
           editArea.innerHTML = contentHTML;
         }
@@ -4445,7 +4404,7 @@ ${pcFinal.only}
   },
 
   appendSuggestionToSummaryText(title, type) {
-    const editArea = document.getElementById('edit-textarea');
+    const editArea = getMainEditorElement();
 
     let html = this.aiSummaryHtml || '';
     
@@ -4525,7 +4484,7 @@ ${pcFinal.only}
   },
 
   async autosaveAISummaryNote() {
-    const editArea = document.getElementById('edit-textarea');
+    const editArea = getMainEditorElement();
     
     const reviewDateStr = this.getReviewDateValue();
     const defaultTitle = this.getDefaultDailySummaryTitle();
@@ -4600,7 +4559,7 @@ ${pcFinal.only}
   },
 
   handleRegenerateClick() {
-    const editArea = document.getElementById('edit-textarea');
+    const editArea = getMainEditorElement();
     const hasSummary = (editArea && editArea.textContent.trim().length > 0) || this.getAISummaryText().length > 0;
     
     const drBridgeRegen = dailyReviewStoreBridge;
@@ -4637,7 +4596,7 @@ ${pcFinal.only}
   },
 
   async saveAISummaryNote() {
-    const editArea = document.getElementById('edit-textarea');
+    const editArea = getMainEditorElement();
     
     const reviewDateStr = this.getReviewDateValue();
     const defaultTitle = this.getDefaultDailySummaryTitle();
@@ -5028,8 +4987,7 @@ ${pcFinal.only}
       openPlanEventModal(ev);
       if (index !== undefined && index !== null) {
         const checkInterval = setInterval(() => {
-          const modal = document.getElementById('planner-dynamic-modal');
-          if (!modal) {
+          if (!isPlannerEventModalOpen()) {
             clearInterval(checkInterval);
             const updatedEv = Array.isArray(plannerEvents) ? plannerEvents.find(e => e && e.id === eventId) : null;
             if (updatedEv) {

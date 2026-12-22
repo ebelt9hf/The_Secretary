@@ -330,6 +330,10 @@ export function openPlannerRecurrencePopoverStore(): void {
   emit();
 }
 
+export function isPlannerEventModalOpen(): boolean {
+  return Boolean(snapshot.eventModal);
+}
+
 export function resetPlannerDialogsStore(): void {
   if (snapshot.scopePrompt) {
     snapshot.scopePrompt.resolve(null);
