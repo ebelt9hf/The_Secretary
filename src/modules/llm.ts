@@ -1,5 +1,20 @@
 // @ts-nocheck
-import { noteEditorStoreBridge } from '../store/noteEditorHostStore';
+import {
+  getMainEditorElement,
+  getNoteEditOverlayElement,
+  getSummaryEditorElement,
+  isNoteEditOverlayOpen,
+  noteEditorStoreBridge,
+} from '../store/noteEditorHostStore';
+import {
+  getChatThinkingEffortValue,
+  getFloatingChatWindowEl,
+  setChatThinkingEffortStore,
+} from '../store/chatPanelStore';
+import {
+  getNoteInspectorState,
+  setNoteInspectorTabsVisible,
+} from '../store/noteInspectorStore';
 import { inlineCorrectionMenuStoreBridge } from '../store/inlineCorrectionMenuStore';
 import { prefsAiStoreBridge } from '../store/prefsStore';
 import { getLanguageName } from '../services/constants';
@@ -394,7 +409,7 @@ const _defaultLLMService = {
     const sources = [
       options.noteHtml,
       options.html,
-      typeof getCleanEditorText === 'function' ? (document.getElementById('edit-textarea')?.innerHTML || '') : '',
+      typeof getCleanEditorText === 'function' ? (getMainEditorElement()?.innerHTML || '') : '',
       noteContent,
       note?.content,
       note?.summary,
@@ -3414,108 +3429,47 @@ function getDefaultThinkingEffortValue() {
 }
 
 function setPromptThinkingEffort(scopeType, value, scopeId = undefined) {
-  const scopeKey = String(scopeType || 'note').trim().toLowerCase() === 'chat'
+  const isChatScope = String(scopeType || 'note').trim().toLowerCase() === 'chat';
+  const scopeKey = isChatScope
     ? getPromptThinkingEffortScopeKeyForChat(scopeId)
     : getPromptThinkingEffortScopeKeyForEditor();
   const normalized = setStoredPromptThinkingEffort(scopeKey, value);
 
-  const selectEl = document.getElementById(String(scopeType || 'note').trim().toLowerCase() === 'chat'
-    ? 'chat-thinking-effort-select'
-    : 'edit-ai-thinking-effort-select');
-  if (selectEl) selectEl.value = normalized;
+  if (isChatScope) {
+    setChatThinkingEffortStore(normalized);
+  }
 
   return normalized;
 }
 
 function getPromptThinkingEffort(selectId, scopeType = 'note', fallback = 'high') {
-  const selectEl = document.getElementById(selectId);
-  if (selectEl && String(selectEl.value || '').trim() !== '') {
-    return normalizeThinkingEffortValue(selectEl.value);
+  const isChatScope = String(scopeType || 'note').trim().toLowerCase() === 'chat'
+    || selectId === 'chat-thinking-effort-select';
+  if (isChatScope) {
+    const storeValue = getChatThinkingEffortValue();
+    if (String(storeValue || '').trim() !== '') {
+      return normalizeThinkingEffortValue(storeValue);
+    }
   }
-  const scopeKey = String(scopeType || 'note').trim().toLowerCase() === 'chat'
+  const scopeKey = isChatScope
     ? getPromptThinkingEffortScopeKeyForChat()
     : getPromptThinkingEffortScopeKeyForEditor();
   return getStoredPromptThinkingEffort(scopeKey, fallback);
 }
 
 function fillReviewNotePrompt(note = currentNote) {
-  const input = document.getElementById('edit-ai-lane-input');
-  if (!input) return;
-
-  const promptText = llmText(
-    'llm.reviewNotePrompt',
-    'Fais un résumé de la note, et propose des améliorations, corrections ou questions si nécessaire.'
-  );
-
-  input.value = promptText;
-  input.focus();
-  input.selectionStart = promptText.length;
-  input.selectionEnd = promptText.length;
-  input.style.height = 'auto';
-  input.style.height = `${input.scrollHeight}px`;
+  void note;
 }
 
-function syncLLMEditorControls() {
-  const laneTitle = document.getElementById('edit-ai-lane-title');
-  if (laneTitle) laneTitle.textContent = llmText('llm.conversationTitle', 'LLM conversation');
-
-  const closeBtn = document.getElementById('edit-ai-lane-close-btn');
-  if (closeBtn) closeBtn.textContent = llmText('llm.close', 'Close');
-
-  const reviewBtn = document.getElementById('edit-ai-review-prompt-btn');
-  if (reviewBtn) {
-    reviewBtn.textContent = llmText('llm.reviewNote', 'Revoir la note');
-    reviewBtn.title = llmText('llm.reviewNoteTooltip', 'Insert a prompt to review this note');
-    reviewBtn.onclick = () => fillReviewNotePrompt();
-  }
-
-  const effortSelect = document.getElementById('edit-ai-thinking-effort-select');
-  const effortTools = document.querySelector('.edit-ai-lane-tools');
-  const editorScopeKey = getPromptThinkingEffortScopeKeyForEditor();
-  if (effortTools) effortTools.style.display = supportsThinkingEffort() ? '' : 'none';
-  if (effortSelect && supportsThinkingEffort()) {
-    populateThinkingEffortSelect(effortSelect, editorScopeKey, getDefaultThinkingEffortValue());
-  }
-
-  const input = document.getElementById('edit-ai-lane-input');
-  if (input) {
-    input.placeholder = llmText('llm.followUpPlaceholder', 'Ask a follow-up to local LLM...');
-    if (!input._hasAutoGrowListener) {
-      input._hasAutoGrowListener = true;
-      input.addEventListener('input', (e) => {
-        const textarea = e.target;
-        textarea.style.height = 'auto';
-        textarea.style.height = `${textarea.scrollHeight}px`;
-      });
-    }
-    if (!input._hasEnterListener) {
-      input._hasEnterListener = true;
-      input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
-          e.preventDefault();
-          if (getActiveAiRequest()) stopActiveAiRequest();
-          else sendAiConversationReply();
-        }
-      });
-    }
-  }
-
-  const sendBtn = document.getElementById('edit-ai-lane-send');
-  if (sendBtn) {
-    sendBtn.textContent = getActiveAiRequest() ? llmText('llm.stop', 'Stop') : llmText('llm.send', 'Send');
-  }
-
-  const suggestionsCloseBtn = document.getElementById('edit-ai-suggestions-close-btn');
-  if (suggestionsCloseBtn) suggestionsCloseBtn.textContent = llmText('llm.close', 'Close');
-}
+function syncLLMEditorControls() {}
 
 
 function getAiLaneContainer() {
-  return document.getElementById('edit-ai-lane');
+  return null;
 }
 
 function getAiLaneMessagesContainer() {
-  return document.getElementById('edit-ai-lane-messages');
+  return null;
 }
 
 function getAiStateKey(note = currentNote) {
@@ -3582,13 +3536,7 @@ function stopActiveAiRequest(note = currentNote) {
 }
 
 function updateAiRequestControls(note = currentNote) {
-  const active = !!getActiveAiRequest(note);
-
-  const sendBtn = document.getElementById('edit-ai-lane-send');
-  if (sendBtn) {
-    sendBtn.textContent = active ? llmText('llm.stop', 'Stop') : llmText('llm.send', 'Send');
-    sendBtn.onclick = active ? () => stopActiveAiRequest(note) : () => sendAiConversationReply();
-  }
+  void note;
 }
 
 function isSameAiNote(noteA, noteB = currentNote) {
@@ -3603,7 +3551,7 @@ function unmountAiLane() {}
 
 function openAiConversationInInspector() {
   if (typeof toggleFloatingChat === 'function') {
-    const el = document.getElementById('floating-secretary-chat');
+    const el = getFloatingChatWindowEl();
     if (!el || !el.classList.contains('is-open')) {
       toggleFloatingChat();
     }
@@ -4017,7 +3965,7 @@ function normalizeTextCorrectionProps(props) {
 
 function getTextCorrectionPreviewMeta(card) {
   const props = normalizeTextCorrectionProps(card?.properties);
-  const textarea = document.getElementById('edit-textarea');
+  const textarea = getMainEditorElement();
   // Search against visible text (innerText) so the LLM's plain-text target_string matches
   const source = (textarea?.textContent || textarea?.innerText || '').replace(/\r\n/g, '\n');
   const match = findTextCorrectionMatch(source, props);
@@ -4464,7 +4412,7 @@ function writeEditorHTML(textarea, htmlValue) {
  * The LLM summary is already HTML (no Markdown conversion needed).
  */
 function writeSummaryMetadataHTML(htmlValue) {
-  const summaryEl = document.getElementById('edit-summary');
+  const summaryEl = getSummaryEditorElement();
   if (!summaryEl) return false;
   const cleaned = sanitizeLLMHTML(String(htmlValue || '').trim());
   if (summaryEl.innerHTML === cleaned) return true;
@@ -4902,8 +4850,7 @@ function ensureAiLaneVisible() {
   if (!lane) return;
   lane.style.display = 'flex';
 
-  const panel = document.getElementById('overlay-right-panel');
-  const isCollapsed = panel ? panel.classList.contains('collapsed') : false;
+  const isCollapsed = getNoteInspectorState().collapsed;
 
   if (activeInspectorTab !== 'D' || isCollapsed) {
     openAiConversationInInspector();
@@ -4914,14 +4861,6 @@ function closeAiConversationLane() {
   const lane = getAiLaneContainer();
   if (!lane) return;
   stopActiveAiRequest();
-  const panel = document.getElementById('overlay-right-panel');
-  if (panel && panel.contains(lane)) {
-    activeInspectorTab = 'A';
-    if (typeof renderInspectorPanel === 'function') {
-      renderInspectorPanel();
-    }
-    return;
-  }
   lane.style.display = 'none';
 }
 
@@ -5046,7 +4985,7 @@ function renderAiConversationLane(note = currentNote) {
   messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
-async function sendAiConversationReply() {
+async function sendAiConversationReply(explicitMessage = '') {
   let note = currentNote;
   try {
     if (!LLMService.isEnabled()) {
@@ -5058,13 +4997,11 @@ async function sendAiConversationReply() {
       return;
     }
 
-    const inputEl = document.getElementById('edit-ai-lane-input');
     const effort = 'medium';
-    const sendBtn = document.getElementById('edit-ai-lane-send');
-    const userMessage = String(inputEl?.value || '').trim();
+    const userMessage = String(explicitMessage || '').trim();
     if (!userMessage) return;
 
-    const textArea = document.getElementById('edit-textarea');
+    const textArea = getMainEditorElement();
     // Send plain text to LLM so target_string in corrections matches what the user sees
     const noteContent = (textArea?.innerText || textArea?.textContent || '').trim();
 
@@ -5075,7 +5012,6 @@ async function sendAiConversationReply() {
       state.lastPayload = { type: 'conversation', message: userMessage };
     } catch (e) { }
     openAiConversationInInspector();
-    if (inputEl) inputEl.value = '';
 
     const requestController = new AbortController();
     setActiveAiRequest(note, {
@@ -5143,13 +5079,6 @@ async function sendAiConversationReply() {
     if (isSameAiNote(note)) {
       renderAiConversationLane(note);
     }
-    const sendBtn = document.getElementById('edit-ai-lane-send');
-    if (sendBtn) sendBtn.disabled = false;
-    const inputEl = document.getElementById('edit-ai-lane-input');
-    if (inputEl) {
-      inputEl.style.height = 'auto';
-      inputEl.style.height = `${inputEl.scrollHeight}px`;
-    }
   }
 }
 
@@ -5175,10 +5104,7 @@ async function retryLastAiAction(note = currentNote) {
     }
 
     if (last.type === 'conversation') {
-      // Restore the message into the input so sendAiConversationReply reuses it.
-      const inputEl = document.getElementById('edit-ai-lane-input');
-      if (inputEl) inputEl.value = String(last.message || '');
-      await sendAiConversationReply();
+      await sendAiConversationReply(String(last.message || ''));
       return;
     }
 
@@ -5199,10 +5125,8 @@ window.setAiActionState = setAiActionState;
 window.getAiActionState = function() { return currentAiActionState; };
 
 function syncAiEditorButtonState() {
-  const fbtn = document.getElementById('btn-ai-analyze-floating');
   const enabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
   const editorBridge = noteEditorStoreBridge;
-  const checkIconSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
 
   if (editorBridge && typeof editorBridge.syncAiControls === 'function') {
     editorBridge.syncAiControls({
@@ -5211,47 +5135,29 @@ function syncAiEditorButtonState() {
       llmEnabled: enabled,
       ...(!enabled ? { showRefactor: false, showSummary: false } : {}),
     });
-    if (fbtn) {
-      if (!enabled) {
-        fbtn.disabled = false;
-        fbtn.innerHTML = `${checkIconSvg} ${t('editor.aiCheck') || 'AI Check'}`;
-        fbtn.title = llmText('llm.enableButtonTitle', 'Enable local LLM first');
-      } else if (currentAiActionState === 'analyzing') {
-        fbtn.disabled = true;
-        fbtn.innerHTML = `<span class="spinner" style="display:inline-block; width:12px; height:12px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin 0.8s linear infinite; margin-right:4px;"></span> ${llmText('llm.analyzingButton', 'Analyzing...')}`;
-        fbtn.title = t('editor.aiCheckInProgressTooltip') || 'AI note verification in progress...';
-      } else if (currentAiActionState === 'summarizing') {
-        fbtn.disabled = true;
-        fbtn.innerHTML = `${checkIconSvg} ${t('editor.aiCheck') || 'AI Check'}`;
-        fbtn.title = t('editor.aiAnalyzeDisabledDuringSummary') || 'Disabled during summary generation';
-      } else if (currentAiActionState === 'refactoring') {
-        fbtn.disabled = true;
-        fbtn.innerHTML = `${checkIconSvg} ${t('editor.aiCheck') || 'AI Check'}`;
-        fbtn.title = t('editor.aiAnalyzeDisabledDuringRefactor') || 'Disabled during note refactoring';
-      } else {
-        fbtn.disabled = false;
-        fbtn.innerHTML = `${checkIconSvg} ${t('editor.aiCheck') || 'AI Check'}`;
-        fbtn.title = t('editor.aiFloatingBtnTooltip') || 'Open Secretary AI floating assistant';
-      }
-    }
   }
 }
 
 function updateLLMToolbarVisibility() {
-  const btn = document.getElementById('btn-ai-analyze');
-  const refactorBtn = document.getElementById('btn-ai-refactor');
-  const summaryBtn = document.getElementById('btn-generate-summary-ai');
-  if (!btn && !refactorBtn && !summaryBtn) return;
-  const overlay = document.getElementById('note-edit-overlay');
-  const inOverlay = overlay && (
-    overlay.style.display === 'flex' ||
-    overlay.classList.contains('active') ||
-    document.body.classList.contains('focused-note-mode') ||
-    document.body.classList.contains('note-window-standalone') ||
-    (typeof currentNote !== 'undefined' && currentNote && overlay.style.display !== 'none')
+  const overlay = getNoteEditOverlayElement();
+  const inOverlay = Boolean(
+    isNoteEditOverlayOpen() ||
+    (overlay && (
+      overlay.style.display === 'flex' ||
+      overlay.classList.contains('active') ||
+      document.body.classList.contains('focused-note-mode') ||
+      document.body.classList.contains('note-window-standalone') ||
+      (typeof currentNote !== 'undefined' && currentNote && overlay.style.display !== 'none')
+    ))
   );
-  const inDailyReview = document.getElementById('daily-review-panel')?.style.display === 'flex';
-  const isViewMode = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+  const inDailyReview = Boolean(
+    (typeof SecretaryUI !== 'undefined' && (
+      SecretaryUI.overlays?.get?.('dailyReview') ||
+      SecretaryUI.navigation?.get?.('activeTab') === 'daily-review'
+    )) ||
+    (typeof DailyReviewController !== 'undefined' && DailyReviewController.active)
+  );
+  const isViewMode = Boolean(typeof SecretaryUI !== 'undefined' && SecretaryUI.noteEditor?.get?.('isViewMode'));
   const isAiEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
   const shouldShow = !!((inOverlay || inDailyReview) && !isViewMode);
 
@@ -5269,10 +5175,7 @@ function updateLLMToolbarVisibility() {
   }
 
   // Toggle editor preview tabs based on whether LLM service is enabled
-  const tabsHeader = document.querySelector('.inspector-tabs');
-  if (tabsHeader) {
-    tabsHeader.style.display = (isAiEnabled || !isViewMode) ? 'flex' : 'none';
-  }
+  setNoteInspectorTabsVisible(isAiEnabled || !isViewMode);
 
   if (typeof syncLLMEditorControls === 'function') {
     syncLLMEditorControls();
@@ -5424,7 +5327,7 @@ function applyAiSuggestion(index, note = currentNote) {
   const state = getAiState(note);
   const cards = Array.isArray(state.proposalCards) ? state.proposalCards : [];
   const card = cards[index];
-  const textarea = document.getElementById('edit-textarea');
+  const textarea = getMainEditorElement();
   if (!card || !textarea) return false;
 
   try {
@@ -5554,7 +5457,6 @@ async function analyzeCurrentNoteWithLLM() {
       return;
     }
 
-    const textArea = document.getElementById('edit-textarea');
     // Send plain text to LLM so target_string in corrections matches what the user sees
     discardAllPendingProposals(note);
     let noteContent = getCleanEditorText();
@@ -5909,7 +5811,7 @@ function applyInlineDiffsToMarkdown(md, note) {
 }
 
 function refreshEditorAndPreviewWithCorrections(note = currentNote) {
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (ta) {
     // 1. Remove existing inline-correction-wrapper elements to revert to clean text state
     ta.querySelectorAll('.inline-correction-wrapper').forEach(el => {
@@ -6147,7 +6049,7 @@ window.applyInlineProposal = function (index, note = currentNote) {
   states[index] = 'applied';
   state.proposalStates = states;
 
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (ta) {
     let htmlBlock = '';
     if (card.action === 'create_todo') {
@@ -6257,7 +6159,7 @@ window.rejectInlineProposal = function (index, note = currentNote) {
   states[index] = 'dropped';
   state.proposalStates = states;
 
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (ta) {
     const isRich = ta.contentEditable === 'true';
     if (isRich) {
@@ -7124,7 +7026,7 @@ window.applyMetadataSummaryProposal = applyMetadataSummaryProposal;
 window.rejectMetadataSummaryProposal = rejectMetadataSummaryProposal;
 
 function getCleanEditorText() {
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (!ta) return '';
   const clone = ta.cloneNode(true);
   
@@ -7162,7 +7064,7 @@ function getCleanEditorText() {
 window.getCleanEditorText = getCleanEditorText;
 
 function discardAllPendingProposals(note = currentNote) {
-  const textarea = document.getElementById('edit-textarea');
+  const textarea = getMainEditorElement();
   if (!textarea) return;
   
   const state = getAiState(note);
@@ -7196,7 +7098,7 @@ function discardAllPendingProposals(note = currentNote) {
 window.discardAllPendingProposals = discardAllPendingProposals;
 
 function insertInlineProposals(note = currentNote) {
-  const textarea = document.getElementById('edit-textarea');
+  const textarea = getMainEditorElement();
   if (!textarea) return;
 
   const state = getAiState(note);
@@ -7338,7 +7240,7 @@ window.acceptInlineProposal = function(target, note = currentNote) {
   const index = typeof target === 'number' ? target : parseInt(target?.getAttribute?.('data-card-index') || target, 10);
   if (isNaN(index)) return;
 
-  const textarea = document.getElementById('edit-textarea');
+  const textarea = getMainEditorElement();
   if (!textarea) return;
 
   const state = getAiState(note);
@@ -7434,7 +7336,7 @@ window.rejectInlineProposal = function(target, note = currentNote) {
   const index = typeof target === 'number' ? target : parseInt(target?.getAttribute?.('data-card-index') || target, 10);
   if (isNaN(index)) return;
 
-  const textarea = document.getElementById('edit-textarea');
+  const textarea = getMainEditorElement();
   if (!textarea) return;
 
   const state = getAiState(note);

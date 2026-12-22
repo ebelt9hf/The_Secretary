@@ -91,30 +91,40 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('locks editor and summary and auto-collapses metadata when refactor lock state is true', () => {
-    installLlmRefactorModule();
-    const RefactorModalController = window.RefactorModalController;
+    document.body.innerHTML = '';
+    const { act, unmount } = mountNoteEditorOverlayForTest();
+    try {
+      installLlmRefactorModule();
+      const RefactorModalController = window.RefactorModalController;
 
-    // Initially editable
-    const editor = document.getElementById('edit-textarea');
-    const summary = document.getElementById('edit-summary');
-    expect(editor.getAttribute('contenteditable')).toBe('true');
-    expect(summary.getAttribute('contenteditable')).toBe('true');
+      // Initially editable
+      const editor = document.getElementById('edit-textarea');
+      const summary = document.getElementById('edit-summary');
+      expect(editor.getAttribute('contenteditable')).toBe('true');
+      expect(summary.getAttribute('contenteditable')).toBe('true');
 
-    // Trigger lock
-    RefactorModalController.setRefactorLockState(true);
+      // Trigger lock
+      act(() => {
+        RefactorModalController.setRefactorLockState(true);
+      });
 
-    expect(editor.getAttribute('contenteditable')).toBe('false');
-    expect(editor.classList.contains('editor-locked')).toBe(true);
-    expect(summary.getAttribute('contenteditable')).toBe('false');
-    expect(summary.classList.contains('editor-locked')).toBe(true);
-    expect(globalThis.toggleMetadataCollapse).toHaveBeenCalled();
+      expect(editor.getAttribute('contenteditable')).toBe('false');
+      expect(editor.classList.contains('editor-locked')).toBe(true);
+      expect(summary.getAttribute('contenteditable')).toBe('false');
+      expect(summary.classList.contains('editor-locked')).toBe(true);
+      expect(globalThis.toggleMetadataCollapse).toHaveBeenCalled();
 
-    // Trigger unlock
-    RefactorModalController.setRefactorLockState(false);
-    expect(editor.getAttribute('contenteditable')).toBe('true');
-    expect(editor.classList.contains('editor-locked')).toBe(false);
-    expect(summary.getAttribute('contenteditable')).toBe('true');
-    expect(summary.classList.contains('editor-locked')).toBe(false);
+      // Trigger unlock
+      act(() => {
+        RefactorModalController.setRefactorLockState(false);
+      });
+      expect(editor.getAttribute('contenteditable')).toBe('true');
+      expect(editor.classList.contains('editor-locked')).toBe(false);
+      expect(summary.getAttribute('contenteditable')).toBe('true');
+      expect(summary.classList.contains('editor-locked')).toBe(false);
+    } finally {
+      unmount();
+    }
   });
 
   it('updates title preview without calendar emojis and omits group tag when workstream is present', () => {

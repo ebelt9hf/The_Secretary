@@ -25,6 +25,25 @@ const DEFAULT_STATE: RefactorModalState = {
 
 const store = createExternalStore<RefactorModalState>({ ...DEFAULT_STATE });
 
+let refactorPreviewPaneElement: HTMLDivElement | null = null;
+let refactorProposalHtmlElement: HTMLDivElement | null = null;
+
+export function registerRefactorPreviewPaneElement(el: HTMLDivElement | null): void {
+  refactorPreviewPaneElement = el;
+}
+
+export function getRefactorPreviewPaneElement(): HTMLDivElement | null {
+  return refactorPreviewPaneElement;
+}
+
+export function registerRefactorProposalHtmlElement(el: HTMLDivElement | null): void {
+  refactorProposalHtmlElement = el;
+}
+
+export function getRefactorProposalHtmlElement(): HTMLDivElement | null {
+  return refactorProposalHtmlElement;
+}
+
 export function syncRefactorClarificationQuestionsStore(
   next: RefactorQuestionItem[] | null,
 ): void {
@@ -81,6 +100,8 @@ export function syncRefactorScratchpadStore(next: RefactorScratchpadSnapshot | n
 }
 
 export function resetRefactorModalStore(): void {
+  refactorPreviewPaneElement = null;
+  refactorProposalHtmlElement = null;
   store.setState({ ...DEFAULT_STATE });
 }
 

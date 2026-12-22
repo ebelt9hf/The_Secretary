@@ -5,6 +5,7 @@ const DEFAULT_INSPECTOR_STATE: NoteInspectorState = {
   synced: false,
   visible: false,
   collapsed: false,
+  tabsVisible: true,
   currentNoteId: '',
   activeTab: 'A',
   aiEnabled: false,
@@ -30,8 +31,10 @@ const DEFAULT_INSPECTOR_STATE: NoteInspectorState = {
 const store = createExternalStore<NoteInspectorState>({ ...DEFAULT_INSPECTOR_STATE });
 
 export function setNoteInspectorState(next: NoteInspectorState): void {
+  const prevTabsVisible = store.getState().tabsVisible;
   store.setState({
     ...next,
+    tabsVisible: next.tabsVisible !== undefined ? next.tabsVisible : prevTabsVisible,
     blocAssocEvents: Array.isArray(next.blocAssocEvents) ? [...next.blocAssocEvents] : [],
     backlinks: Array.isArray(next.backlinks) ? [...next.backlinks] : [],
     outgoingMentions: Array.isArray(next.outgoingMentions) ? [...next.outgoingMentions] : [],
@@ -50,6 +53,17 @@ export function setNoteInspectorState(next: NoteInspectorState): void {
 
 export function resetNoteInspectorStore(): void {
   store.setState({ ...DEFAULT_INSPECTOR_STATE });
+}
+
+export function setNoteInspectorTabsVisible(visible: boolean): void {
+  const prev = store.getState();
+  const nextVisible = Boolean(visible);
+  if (prev.tabsVisible === nextVisible) return;
+  store.patchState({ tabsVisible: nextVisible });
+}
+
+export function getNoteInspectorState(): NoteInspectorState {
+  return store.getState();
 }
 
 export const useNoteInspectorState = store.useStore;

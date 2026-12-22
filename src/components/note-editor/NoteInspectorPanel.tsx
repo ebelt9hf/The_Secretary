@@ -809,6 +809,7 @@ function InspectorTabC({ state }: { state: NoteInspectorState }): React.ReactEle
 export function NoteInspectorPanel(): React.ReactElement {
   const { t } = useI18n();
   const state = useNoteInspectorState();
+  const showInspectorTabs = state.tabsVisible !== false;
 
   useEffect(() => {
     if (!state.synced || !state.visible || state.collapsed) return;
@@ -905,7 +906,7 @@ export function NoteInspectorPanel(): React.ReactElement {
                 <div
                   className="inspector-tabs"
                   style={{
-                    display: 'flex',
+                    display: showInspectorTabs ? 'flex' : 'none',
                     borderBottom: '1px solid var(--card-border)',
                     background: 'var(--card-bg)',
                   }}

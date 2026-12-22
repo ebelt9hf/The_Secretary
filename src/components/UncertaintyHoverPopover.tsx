@@ -5,6 +5,7 @@ import {
   cancelUncertaintyPopoverHide,
   closeUncertaintyPopover,
   openUncertaintyPopover,
+  registerUncertaintyPopoverElement,
   scheduleUncertaintyPopoverHide,
   useUncertaintyPopoverState,
 } from '../store/uncertaintyPopoverStore';
@@ -32,6 +33,7 @@ export function UncertaintyHoverPopover(): React.ReactElement | null {
 
   return createPortal(
     <div
+      ref={registerUncertaintyPopoverElement}
       id="uncertainty-hover-popover"
       className="uncertainty-hover-card"
       data-react-uncertainty-popover="true"

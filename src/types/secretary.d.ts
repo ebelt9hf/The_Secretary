@@ -2850,6 +2850,7 @@ export interface NoteInspectorState {
   synced: boolean;
   visible: boolean;
   collapsed: boolean;
+  tabsVisible?: boolean;
   currentNoteId: string;
   activeTab: NoteInspectorTabId;
   aiEnabled: boolean;

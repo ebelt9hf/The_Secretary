@@ -1,7 +1,11 @@
 import React, { useLayoutEffect } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { notifyToast } from '../../hooks/useSecretaryUI';
-import { registerMainEditorElement, useNoteEditorAiControls } from '../../store/noteEditorHostStore';
+import {
+  registerMainEditorElement,
+  registerSummaryEditorElement,
+  useNoteEditorAiControls,
+} from '../../store/noteEditorHostStore';
 import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
 import { useRichTextEditor } from './useRichTextEditor';
 
@@ -74,10 +78,12 @@ export function NoteEditorBody(): React.ReactElement {
 
   useLayoutEffect(() => {
     registerMainEditorElement(mainEditor.getElement());
+    registerSummaryEditorElement(summaryEditor.getElement());
     return () => {
       registerMainEditorElement(null);
+      registerSummaryEditorElement(null);
     };
-  }, [mainEditor]);
+  }, [mainEditor, summaryEditor]);
 
   const bodyPlaceholderAttr = {
     placeholder: t(
