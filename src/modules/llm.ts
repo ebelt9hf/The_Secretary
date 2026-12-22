@@ -2,6 +2,12 @@
 import { noteEditorStoreBridge } from '../store/noteEditorHostStore';
 import { inlineCorrectionMenuStoreBridge } from '../store/inlineCorrectionMenuStore';
 import { prefsAiStoreBridge } from '../store/prefsStore';
+import { getLanguageName } from '../services/constants';
+import {
+  extractJsonPayloadFromText as extractJsonPayloadFromService,
+  getChatCompletionsUrl as getChatCompletionsUrlFromService,
+} from '../services/llmService';
+import { getNoteWorkstreamNames, getPrimaryNoteWorkstream } from '../services/collabService';
 
 /**
  * Secretary - Local Model Auto-Discovery Engine
@@ -156,18 +162,7 @@ const _defaultLLMService = {
   },
 
   getChatCompletionsUrl(cfg) {
-    const endpoint = String(cfg?.endpoint || '').trim();
-    if (!endpoint) return '';
-    const provider = String(cfg?.provider || '').toLowerCase();
-    if (provider === 'anthropic') {
-      if (endpoint.endsWith('/v1/messages')) return endpoint;
-      if (endpoint.endsWith('/v1')) return `${endpoint}/messages`;
-      return `${endpoint}/v1/messages`;
-    }
-    if (/\/chat\/completions$/i.test(endpoint) || /\/api\/chat$/i.test(endpoint) || /\/api\/generate$/i.test(endpoint)) {
-      return endpoint;
-    }
-    return `${endpoint}/chat/completions`;
+    return getChatCompletionsUrlFromService(cfg?.endpoint, cfg?.provider);
   },
 
   getConfig() {
@@ -2245,27 +2240,10 @@ ${seriesContext}
     const aiSettings = settings.ai || {};
     const aiLanguage = aiSettings.language || 'auto';
 
-    const langNames = {
-      en: 'English',
-      de: 'Deutsch (German)',
-      fr: 'Français (French)',
-      cs: 'Čeština (Czech)',
-      es: 'Español (Spanish)',
-      hu: 'Magyar (Hungarian)',
-      it: 'Italiano (Italian)',
-      nl: 'Nederlands (Dutch)',
-      pl: 'Polski (Polish)',
-      pt: 'Português (Portuguese)',
-      ro: 'Română (Romanian)',
-      ru: 'Русский (Russian)',
-      sv: 'Svenska (Swedish)',
-      tr: 'Türkçe (Turkish)',
-      uk: 'Українська (Ukrainian)'
-    };
-
     let laneLanguageInstruction = '';
-    if (aiLanguage && aiLanguage !== 'auto' && langNames[aiLanguage]) {
-      laneLanguageInstruction = `- Toujours répondre en ${langNames[aiLanguage]}. Si tu produis du JSON, tous les champs textuels doivent être rédigés en ${langNames[aiLanguage]}.`;
+    if (aiLanguage && aiLanguage !== 'auto') {
+      const targetLangName = getLanguageName(aiLanguage);
+      laneLanguageInstruction = `- Toujours répondre en ${targetLangName}. Si tu produis du JSON, tous les champs textuels doivent être rédigés en ${targetLangName}.`;
     } else {
       laneLanguageInstruction = '- Répondre dans la même langue que la question de l’utilisateur (ou celle de la note).';
     }
@@ -2640,7 +2618,7 @@ RÈGLES IMPORTANTES :
       : [];
     const currentWorkstreams = (typeof getNoteWorkstreams === 'function' && note)
       ? getNoteWorkstreams(note)
-      : (note?.workstreams || (typeof note?.workstream === 'string' ? note.workstream.split(',').map(s => s.trim()).filter(Boolean) : []));
+      : (note ? getNoteWorkstreamNames(note) : []);
     const currentGroup = note?.group || (Array.isArray(note?.group_tags) ? note.group_tags.join(', ') : '') || '';
     const currentTopic = note?.topic || (Array.isArray(note?.topic_tags) ? note.topic_tags.join(', ') : '') || '';
 
@@ -3262,7 +3240,7 @@ ${n.contentSnippet ? `Content Excerpt:\n${n.contentSnippet}` : ''}`).join('\n\n'
         : (typeof getAppLanguage === 'function' ? getAppLanguage() : 'en');
     }
 
-    const langName = (typeof APP_LANGUAGE_NAMES !== 'undefined' && APP_LANGUAGE_NAMES[targetLang]) ? APP_LANGUAGE_NAMES[targetLang] : (targetLang === 'fr' ? 'French' : targetLang === 'de' ? 'German' : targetLang === 'es' ? 'Spanish' : targetLang === 'it' ? 'Italian' : 'English');
+    const langName = getLanguageName(targetLang);
 
     const systemPrompt = (typeof AppPrompts !== 'undefined' && AppPrompts.buildWorkstreamMemorySystemPrompt)
       ? AppPrompts.buildWorkstreamMemorySystemPrompt({ targetLang, topicName })
@@ -5474,7 +5452,7 @@ function applyAiSuggestion(index, note = currentNote) {
         const date = formatLocalDateValue(new Date());
         const noteWs = (note && typeof getNoteWorkstreamName === 'function')
           ? getNoteWorkstreamName(note)
-          : (note?.workstream || (Array.isArray(note?.workstreams) ? note.workstreams[0] : '') || '');
+          : getPrimaryNoteWorkstream(note);
         const newTodo = {
           id: todoId,
           title: title,
@@ -6212,7 +6190,7 @@ window.applyInlineProposal = function (index, note = currentNote) {
       const date = formatLocalDateValue(new Date());
       const noteWs = (note && typeof getNoteWorkstreamName === 'function')
         ? getNoteWorkstreamName(note)
-        : (note?.workstream || (Array.isArray(note?.workstreams) ? note.workstreams[0] : '') || '');
+        : getPrimaryNoteWorkstream(note);
       const newTodo = {
         id: todoId,
         title: text,
@@ -7393,7 +7371,7 @@ window.acceptInlineProposal = function(target, note = currentNote) {
         const date = formatLocalDateValue(new Date());
         const noteWs = (note && typeof getNoteWorkstreamName === 'function')
           ? getNoteWorkstreamName(note)
-          : (note?.workstream || (Array.isArray(note?.workstreams) ? note.workstreams[0] : '') || '');
+          : getPrimaryNoteWorkstream(note);
         const newTodo = {
           id: todoId,
           title: title,

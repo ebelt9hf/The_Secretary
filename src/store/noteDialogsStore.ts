@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 
 /**
  * State of the note and todo dialogs in `WorkspaceModals` that is not in a `SecretaryUI` repository.
@@ -14,31 +14,17 @@ interface NoteDialogsState {
   shareTab: ShareTab;
 }
 
-const DEFAULT_STATE: NoteDialogsState = { shareTab: 'slack' };
-
-let state: NoteDialogsState = { ...DEFAULT_STATE };
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  listeners.forEach((listener) => listener());
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+const store = createExternalStore<NoteDialogsState>({ shareTab: 'slack' });
 
 export function setShareTabStore(shareTab: ShareTab): void {
-  if (state.shareTab === shareTab) return;
-  state = { ...state, shareTab };
-  notify();
+  if (store.getState().shareTab === shareTab) return;
+  store.patchState({ shareTab });
 }
 
 export function resetNoteDialogsStore(): void {
-  state = { ...DEFAULT_STATE };
-  notify();
+  store.setState({ shareTab: 'slack' });
 }
 
 export function useShareTab(): ShareTab {
-  return useSyncExternalStore(subscribe, () => state.shareTab, () => state.shareTab);
+  return store.useSelector((s) => s.shareTab);
 }

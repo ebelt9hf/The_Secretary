@@ -4,6 +4,7 @@
  * Replaces legacy `js/app-utils.js`.
  */
 import { showToast, showToastAction } from "../store/toastStore";
+import { toLocalDateStr } from "../services/dateTime";
 import {
   openAlertDialog,
   openChoiceDialog,
@@ -523,11 +524,7 @@ export function parseLocalDateValue(value) {
 
 export function formatLocalDateValue(value) {
   const d = parseLocalDateValue(value);
-  if (!d) return '';
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return d ? toLocalDateStr(d) : '';
 }
 
 export function getStartOfDay(date = new Date()) {

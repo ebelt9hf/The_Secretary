@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 import type { TrashItem } from '../types/secretary';
 
 export interface TrashBinStoreState {
@@ -8,93 +8,58 @@ export interface TrashBinStoreState {
   refreshTick: number;
 }
 
-let state: TrashBinStoreState = {
+const store = createExternalStore<TrashBinStoreState>({
   isOpen: false,
   items: [],
   loading: false,
   refreshTick: 0,
-};
-
-const listeners = new Set<() => void>();
-
-function emit(): void {
-  for (const listener of listeners) {
-    listener();
-  }
-}
+});
 
 export function openTrashBin(): void {
-  state = {
-    ...state,
+  store.setState((prev) => ({
+    ...prev,
     isOpen: true,
-    refreshTick: state.refreshTick + 1,
-  };
-  emit();
+    refreshTick: prev.refreshTick + 1,
+  }));
 }
 
 export function refreshTrashBin(): void {
-  state = {
-    ...state,
-    refreshTick: state.refreshTick + 1,
-  };
-  emit();
+  store.setState((prev) => ({
+    ...prev,
+    refreshTick: prev.refreshTick + 1,
+  }));
 }
 
 export function closeTrashBin(): void {
-  if (!state.isOpen) return;
-  state = {
-    ...state,
-    isOpen: false,
-  };
-  emit();
+  if (!store.getState().isOpen) return;
+  store.patchState({ isOpen: false });
 }
 
 export function setTrashBinItems(items: TrashItem[]): void {
-  state = {
-    ...state,
+  store.patchState({
     items: Array.isArray(items) ? items : [],
     loading: false,
-  };
-  emit();
+  });
 }
 
 export function setTrashBinLoading(loading: boolean): void {
-  state = {
-    ...state,
-    loading,
-  };
-  emit();
+  store.patchState({ loading });
 }
 
 export function triggerTrashBinRefresh(): void {
-  state = {
-    ...state,
-    refreshTick: state.refreshTick + 1,
-  };
-  emit();
+  store.setState((prev) => ({
+    ...prev,
+    refreshTick: prev.refreshTick + 1,
+  }));
 }
 
 export function resetTrashBinStore(): void {
-  state = {
+  store.setState({
     isOpen: false,
     items: [],
     loading: false,
     refreshTick: 0,
-  };
-  emit();
+  });
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function getSnapshot(): TrashBinStoreState {
-  return state;
-}
-
-export function useTrashBinState(): TrashBinStoreState {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
+export const useTrashBinState = store.useStore;

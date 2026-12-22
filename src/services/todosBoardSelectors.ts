@@ -1,4 +1,5 @@
 import type { RetroTodoEntry } from '../types/secretary';
+import { toLocalDateStr } from './dateTime';
 
 export type TodoQuadrantKey = 'Q1' | 'Q2' | 'Q3' | 'Q4';
 export type GanttTimeScale = '4w' | '8w' | '12w' | 'fit';
@@ -500,10 +501,6 @@ export function filterGanttTasks(
 }
 
 /** The user's calendar day. toISOString() would give the day in UTC. */
-function toLocalDateStr(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
 export function calculateGanttTimeBounds(
   todos: readonly TodoSelectorEntry[],
   scale: GanttTimeScale = '8w',

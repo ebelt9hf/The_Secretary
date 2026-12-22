@@ -2,6 +2,7 @@
 import { uncertaintyPopoverStoreBridge } from '../store/uncertaintyPopoverStore';
 import { refactorModalStoreBridge } from '../store/refactorModalStore';
 import { dailyReviewStoreBridge } from '../store/dailyReviewStore';
+import { getNoteWorkstreamNames } from '../services/collabService';
 
 // Extracted companion module from js/app-llm.js (lines 8512-10603)
 /* ── 🌟 Inline Uncertainty Highlight & Hover Actions Engine ── */
@@ -166,7 +167,7 @@ const RefactorModalController = {
   _currentNoteTags(note) {
     const currentWorkstreams = (typeof getNoteWorkstreams === 'function' && note)
       ? getNoteWorkstreams(note)
-      : (note?.workstreams || (typeof note?.workstream === 'string' ? note.workstream.split(',').map(s => s.trim()).filter(Boolean) : []));
+      : (note ? getNoteWorkstreamNames(note) : []);
     const currentGroup = note?.group || (Array.isArray(note?.group_tags) && note.group_tags.length ? note.group_tags.join(', ') : '') || '';
     const currentTopic = note?.topic || (Array.isArray(note?.topic_tags) && note.topic_tags.length ? note.topic_tags.join(', ') : '') || '';
     return { currentWorkstreams, currentGroup, currentTopic };

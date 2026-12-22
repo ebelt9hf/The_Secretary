@@ -8,23 +8,7 @@
  * with universal dynamic support for all 15 supported European languages.
  */
 
-const CANONICAL_LANGUAGE_NAMES = {
-  en: 'English',
-  de: 'Deutsch (German)',
-  fr: 'Français (French)',
-  cs: 'Čeština (Czech)',
-  es: 'Español (Spanish)',
-  hu: 'Magyar (Hungarian)',
-  it: 'Italiano (Italian)',
-  nl: 'Nederlands (Dutch)',
-  pl: 'Polski (Polish)',
-  pt: 'Português (Portuguese)',
-  ro: 'Română (Romanian)',
-  ru: 'Русский (Russian)',
-  sv: 'Svenska (Swedish)',
-  tr: 'Türkçe (Turkish)',
-  uk: 'Українська (Ukrainian)'
-};
+import { CANONICAL_LANGUAGE_NAMES } from '../services/constants';
 
 const AppPrompts = {
   /**

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { getSecurePassphraseApi } from '../services/platformGateway';
 /**
  * Firebase End-to-End Encrypted Cloud Sync Engine.
  * Replaces legacy `js/app-firebase-sync.js`.
@@ -2024,7 +2025,7 @@ export const FirebaseSyncService = {
   // ── Remembered passphrase: OS keychain only (Electron safeStorage). ──
   // Never persisted in the browser (IndexedDB/localStorage) and never held in memory after unlock.
   _securePassphraseAPI() {
-    return (typeof window !== 'undefined' && window.electronAPI && window.electronAPI.securePassphrase) || null;
+    return getSecurePassphraseApi();
   },
 
   async isPassphraseStorageAvailable() {

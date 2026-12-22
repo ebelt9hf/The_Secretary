@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { getLanguageNamesMap } from '../services/constants';
 
 // ── Secretary: Workstream & Topic Memory Engine ──
 // Manages persistent, evolving Topic / Workstream Memory files with 30-day auto-archiving,
@@ -1255,23 +1256,7 @@ function getWorkstreamAiLanguageInfo(contextSampleText = '') {
     }
   }
   lang = String(lang).toLowerCase().split('-')[0];
-  const langNames = (typeof APP_LANGUAGE_NAMES !== 'undefined') ? APP_LANGUAGE_NAMES : {
-    en: 'English',
-    de: 'Deutsch (German)',
-    fr: 'Français (French)',
-    cs: 'Čeština (Czech)',
-    es: 'Español (Spanish)',
-    hu: 'Magyar (Hungarian)',
-    it: 'Italiano (Italian)',
-    nl: 'Nederlands (Dutch)',
-    pl: 'Polski (Polish)',
-    pt: 'Português (Portuguese)',
-    ro: 'Română (Romanian)',
-    ru: 'Русский (Russian)',
-    sv: 'Svenska (Swedish)',
-    tr: 'Türkçe (Turkish)',
-    uk: 'Українська (Ukrainian)'
-  };
+  const langNames = getLanguageNamesMap();
   const langCode = langNames[lang] ? lang : 'en';
   return {
     code: langCode,

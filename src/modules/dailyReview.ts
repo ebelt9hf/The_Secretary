@@ -3830,124 +3830,162 @@ Directives de priorité :
           ? `\n${eventsSectionLabel}:\n${calendarEventsFormatted}\n`
           : '';
 
-        if (activeLang === 'de') {
-          userContent = `Tageszusammenfassung für den: ${reviewDateDisplay}
-Hier ist die Liste der Besprechungen heute:
-${meetingsListFormatted || 'Keine Besprechungen heute.'}
+        const promptCopyByLang = {
+          de: {
+            header: `Tageszusammenfassung für den: ${reviewDateDisplay}\nHier ist die Liste der Besprechungen heute:\n${meetingsListFormatted || 'Keine Besprechungen heute.'}`,
+            prevSummaries: 'Zusammenfassungen der Vortage (zur Verfolgung des Projektfortschritts und offener Themen):',
+            scratchpad: 'Bisheriges Scratchpad:',
+            draftSummary: 'Aktueller Entwurf der Zusammenfassung:',
+            noDraft: 'Noch kein Entwurf.',
+            draftSuggestions: 'Aktueller Entwurf der Aufgaben (Suggestions):',
+            noSuggestions: 'Noch keine Entwürfe.',
+            noteDetails: 'Zusätzliche Detaildaten gelesener Notizen:',
+            noNotes: 'Keine zusätzlichen Notizen eingelesen.',
+            existingCtx: (s, ctx) => `\n\nBestehende Zusammenfassung: ${s}\nBenutzeranweisungen: ${ctx}`,
+            lastTurn: '\n\n⚠️ WICHTIG: Dies ist dein LETZTER Erkundungsschritt. Im nächsten Schritt wirst du zwingend gebeten, die Zusammenfassung zu finalisieren. Nutze diesen Schritt, um dein Scratchpad und deine Entwürfe final zu konsolidieren.',
+            formatsHeader: 'Antworte mit einem einzigen JSON-Objekt in einem der folgenden Formate:',
+            readStep: '1. Um mehr Details zu einer Notiz zu lesen:',
+            readIndex: 'Index',
+            updateStep: '2. Um dein Scratchpad und deine Entwürfe zu aktualisieren:',
+            finalizeStep: '3. Um die Zusammenfassung abzuschließen:',
+            finalIntro: 'Du hast alle Erkundungsschritte abgeschlossen.',
+            finalScratchpad: 'Letzter Stand deines Scratchpads:',
+            finalDraftSummary: 'Letzter Entwurf der Zusammenfassung:',
+            finalNoDraft: 'Kein Entwurf vorhanden.',
+            finalDraftSuggestions: 'Letzter Entwurf der Suggestions:',
+            finalNoSuggestions: 'Keine Suggestions vorhanden.',
+            finalMandatory: '🚨 OBLIGATORISCH: Dies ist dein LETZTER Schritt. Du MUSST jetzt die Zusammenfassung abschließen. Andere Aktionen sind nicht mehr erlaubt.',
+            finalOnly: 'Antworte NUR mit:',
+            scratchpadVal: 'Deine Notizen',
+            draftSumVal: 'Entwurf Zusammenfassung',
+            draftSugVal: 'Entwurf Suggestions',
+            wsName: 'Workstream-Name',
+            facts: 'Extrahierte Fakten...',
+            topicName: 'Name',
+            why: 'Warum...',
+            finalSumVal: 'Endgültige Zusammenfassung (in Markdown)',
+            finalSugVal: 'Endgültige Suggestions',
+            completeSumVal: 'Vollständige Zusammenfassung in Markdown',
+            allSugVal: 'Alle vorgeschlagenen Aufgaben',
+          },
+          en: {
+            header: `Daily summary for date: ${reviewDateDisplay}\nMeetings list:\n${meetingsListFormatted || 'No meetings today.'}`,
+            prevSummaries: 'Previous daily summaries (for tracking project progress and pending items):',
+            scratchpad: 'Current Scratchpad:',
+            draftSummary: 'Current Draft Summary:',
+            noDraft: 'None.',
+            draftSuggestions: 'Current Draft Suggestions:',
+            noSuggestions: 'None.',
+            noteDetails: 'Additional note texts read:',
+            noNotes: 'No additional note content loaded.',
+            existingCtx: (s, ctx) => `\n\nExisting summary: ${s}\nUser instructions: ${ctx}`,
+            lastTurn: '\n\n⚠️ IMPORTANT: This is your LAST research step. On the next step, you will be required to finalize the summary. Use this step to consolidate your draft into its final form.',
+            formatsHeader: 'Respond with a single JSON object using one of these formats:',
+            readStep: '1. To read full text of a note:',
+            readIndex: 'index',
+            updateStep: '2. To update scratchpad and drafts:',
+            finalizeStep: '3. To finalize summary:',
+            finalIntro: 'You have completed all research steps.',
+            finalScratchpad: 'Final scratchpad state:',
+            finalDraftSummary: 'Final draft summary:',
+            finalNoDraft: 'No draft available.',
+            finalDraftSuggestions: 'Final draft suggestions:',
+            finalNoSuggestions: 'No suggestions yet.',
+            finalMandatory: '🚨 MANDATORY: This is your LAST step. You MUST now finalize the summary. No other actions are permitted.',
+            finalOnly: 'Respond ONLY with:',
+            scratchpadVal: 'Your notes',
+            draftSumVal: 'Draft summary',
+            draftSugVal: 'Draft suggestions',
+            wsName: 'Workstream Name',
+            facts: 'Extracted facts...',
+            topicName: 'Name',
+            why: 'Why...',
+            finalSumVal: 'Final daily summary (in Markdown)',
+            finalSugVal: 'Final suggestions',
+            completeSumVal: 'Complete summary in Markdown',
+            allSugVal: 'All suggested tasks',
+          },
+          fr: {
+            header: `Résumé quotidien de la journée : ${reviewDateDisplay}\nListe des réunions de la journée :\n${meetingsListFormatted || 'Aucune réunion aujourd\'hui.'}`,
+            prevSummaries: 'Résumés quotidiens des jours précédents (pour suivre le progrès des projets et les sujets en attente) :',
+            scratchpad: 'Scratchpad actuel :',
+            draftSummary: 'Brouillon du résumé actuel :',
+            noDraft: 'Aucun.',
+            draftSuggestions: 'Brouillon des suggestions actuel :',
+            noSuggestions: 'Aucun.',
+            noteDetails: 'Contenus détaillés des notes lues :',
+            noNotes: 'Aucun contenu additionnel lu.',
+            existingCtx: (s, ctx) => `\n\nRésumé existant : ${s}\nInstructions de l'utilisateur : ${ctx}`,
+            lastTurn: '\n\n⚠️ IMPORTANT : Ceci est ton DERNIER tour d\'exploration. Au prochain tour, tu devras obligatoirement finaliser le résumé. Profite de ce tour pour consolider tes brouillons dans leur forme finale.',
+            formatsHeader: 'Réponds avec un unique objet JSON dans l\'un de ces formats :',
+            readStep: '1. Pour lire le texte complet d\'une note :',
+            readIndex: 'index',
+            updateStep: '2. Pour mettre à jour le scratchpad et les brouillons :',
+            finalizeStep: '3. Pour finaliser le résumé :',
+            finalIntro: 'Tu as terminé tous les tours d\'exploration.',
+            finalScratchpad: 'État final de ton scratchpad :',
+            finalDraftSummary: 'Brouillon final du résumé :',
+            finalNoDraft: 'Aucun brouillon disponible.',
+            finalDraftSuggestions: 'Brouillon final des suggestions :',
+            finalNoSuggestions: 'Aucune suggestion encore.',
+            finalMandatory: '🚨 OBLIGATOIRE : Ceci est ton DERNIER tour. Tu DOIS maintenant finaliser le résumé. Aucune autre action n\'est autorisée.',
+            finalOnly: 'Réponds UNIQUEMENT avec :',
+            scratchpadVal: 'Vos notes',
+            draftSumVal: 'Brouillon du résumé',
+            draftSugVal: 'Brouillon des suggestions',
+            wsName: 'Nom Workstream',
+            facts: 'Faits extraits...',
+            topicName: 'Nom',
+            why: 'Pourquoi...',
+            finalSumVal: 'Résumé final en Markdown',
+            finalSugVal: 'Suggestions finales',
+            completeSumVal: 'Résumé complet en Markdown',
+            allSugVal: 'Toutes les suggestions de tâches',
+          },
+        };
+        const pc = promptCopyByLang[activeLang] || promptCopyByLang.fr;
+        const buildWsSchema = (sumKey, sugKey, sumVal, sugVal, wsUpdatesKey, sugWsKey) =>
+          `"${sumKey}": "${sumVal}", "${sugKey}": "${sugVal}", "${wsUpdatesKey}": [{"workstream": "${pc.wsName}", "updates": "${pc.facts}", "is_untagged_source": boolean}], "${sugWsKey}": [{"topic_name": "${pc.topicName}", "scope": "Périmètre...", "reason": "${pc.why}", "tags": {"group": "...", "major": "...", "topic": "..."}}]`;
+
+        const noteDetailsText = Object.keys(activeNoteDetails).length > 0
+          ? Object.entries(activeNoteDetails).map(([idx, text]) => `Note [${idx}] Details:\n${text}`).join('\n\n')
+          : pc.noNotes;
+
+        userContent = `${pc.header}
 ${calendarEventsSection}
 ${timeBlocksSection}
 ${workstreamCatalogContext}
 ${existingTodosContext ? `${existingTodosContext}\n` : ''}
-${prevSummariesContext ? `Zusammenfassungen der Vortage (zur Verfolgung des Projektfortschritts und offener Themen):\n${prevSummariesContext}\n` : ''}
+${prevSummariesContext ? `${pc.prevSummaries}\n${prevSummariesContext}\n` : ''}
 
-Bisheriges Scratchpad:
+${pc.scratchpad}
 ${scratchpad}
 
-Aktueller Entwurf der Zusammenfassung:
-${draftSummary || 'Noch kein Entwurf.'}
+${pc.draftSummary}
+${draftSummary || pc.noDraft}
 
-Aktueller Entwurf der Aufgaben (Suggestions):
-${draftSuggestions || 'Noch keine Entwürfe.'}
+${pc.draftSuggestions}
+${draftSuggestions || pc.noSuggestions}
 
-Zusätzliche Detaildaten gelesener Notizen:
-${Object.keys(activeNoteDetails).length > 0 ? Object.entries(activeNoteDetails).map(([idx, text]) => `Note [${idx}] Details:\n${text}`).join('\n\n') : 'Keine zusätzlichen Notizen eingelesen.'}`;
+${pc.noteDetails}
+${noteDetailsText}`;
 
-          if (options.context) {
-            userContent += `\n\nBestehende Zusammenfassung: ${existingSummaryText}\nBenutzeranweisungen: ${options.context}`;
-          }
-
-          if (isLastResearchTurn) {
-            userContent += `\n\n⚠️ WICHTIG: Dies ist dein LETZTER Erkundungsschritt. Im nächsten Schritt wirst du zwingend gebeten, die Zusammenfassung zu finalisieren. Nutze diesen Schritt, um dein Scratchpad und deine Entwürfe final zu konsolidieren.`;
-          }
-
-          userContent += `\n\nAntworte mit einem einzigen JSON-Objekt in einem der folgenden Formate:
-1. Um mehr Details zu einer Notiz zu lesen:
-{"action": "read_note_detail", "properties": {"note_index": Index}}
-
-2. Um dein Scratchpad und deine Entwürfe zu aktualisieren:
-{"action": "update_scratchpad", "properties": {"scratchpad_content": "Deine Notizen", "draft_summary": "Entwurf Zusammenfassung", "draft_suggestions": "Entwurf Suggestions", "draft_workstream_updates": [{"workstream": "Workstream-Name", "updates": "Extrahierte Fakten...", "is_untagged_source": boolean}], "draft_suggested_workstreams": [{"topic_name": "Name", "scope": "Périmètre...", "reason": "Warum...", "tags": {"group": "...", "major": "...", "topic": "..."}}]}}
-
-3. Um die Zusammenfassung abzuschließen:
-{"action": "finalize_summary", "properties": {"final_summary": "Endgültige Zusammenfassung (in Markdown)", "final_suggestions": "Endgültige Suggestions", "workstream_updates": [{"workstream": "Workstream-Name", "updates": "Extrahierte Fakten...", "is_untagged_source": boolean}], "suggested_workstreams": [{"topic_name": "Name", "scope": "Périmètre...", "reason": "Warum...", "tags": {"group": "...", "major": "...", "topic": "..."}}]}}`;
-        } else if (activeLang === 'en') {
-          userContent = `Daily summary for date: ${reviewDateDisplay}
-Meetings list:
-${meetingsListFormatted || 'No meetings today.'}
-${calendarEventsSection}
-${timeBlocksSection}
-${workstreamCatalogContext}
-${existingTodosContext ? `${existingTodosContext}\n` : ''}
-${prevSummariesContext ? `Previous daily summaries (for tracking project progress and pending items):\n${prevSummariesContext}\n` : ''}
-
-Current Scratchpad:
-${scratchpad}
-
-Current Draft Summary:
-${draftSummary || 'None.'}
-
-Current Draft Suggestions:
-${draftSuggestions || 'None.'}
-
-Additional note texts read:
-${Object.keys(activeNoteDetails).length > 0 ? Object.entries(activeNoteDetails).map(([idx, text]) => `Note [${idx}] Details:\n${text}`).join('\n\n') : 'No additional note content loaded.'}`;
-
-          if (options.context) {
-            userContent += `\n\nExisting summary: ${existingSummaryText}\nUser instructions: ${options.context}`;
-          }
-
-          if (isLastResearchTurn) {
-            userContent += `\n\n⚠️ IMPORTANT: This is your LAST research step. On the next step, you will be required to finalize the summary. Use this step to consolidate your draft into its final form.`;
-          }
-
-          userContent += `\n\nRespond with a single JSON object using one of these formats:
-1. To read full text of a note:
-{"action": "read_note_detail", "properties": {"note_index": index}}
-
-2. To update scratchpad and drafts:
-{"action": "update_scratchpad", "properties": {"scratchpad_content": "Your notes", "draft_summary": "Draft summary", "draft_suggestions": "Draft suggestions", "draft_workstream_updates": [{"workstream": "Workstream Name", "updates": "Extracted facts...", "is_untagged_source": boolean}], "draft_suggested_workstreams": [{"topic_name": "Name", "scope": "Périmètre...", "reason": "Why...", "tags": {"group": "...", "major": "...", "topic": "..."}}]}}
-
-3. To finalize summary:
-{"action": "finalize_summary", "properties": {"final_summary": "Final daily summary (in Markdown)", "final_suggestions": "Final suggestions", "workstream_updates": [{"workstream": "Workstream Name", "updates": "Extracted facts...", "is_untagged_source": boolean}], "suggested_workstreams": [{"topic_name": "Name", "scope": "Périmètre...", "reason": "Why...", "tags": {"group": "...", "major": "...", "topic": "..."}}]}}`;
-        } else {
-          userContent = `Résumé quotidien de la journée : ${reviewDateDisplay}
-Liste des réunions de la journée :
-${meetingsListFormatted || 'Aucune réunion aujourd\'hui.'}
-${calendarEventsSection}
-${timeBlocksSection}
-${workstreamCatalogContext}
-${existingTodosContext ? `${existingTodosContext}\n` : ''}
-${prevSummariesContext ? `Résumés quotidiens des jours précédents (pour suivre le progrès des projets et les sujets en attente) :\n${prevSummariesContext}\n` : ''}
-
-Scratchpad actuel :
-${scratchpad}
-
-Brouillon du résumé actuel :
-${draftSummary || 'Aucun.'}
-
-Brouillon des suggestions actuel :
-${draftSuggestions || 'Aucun.'}
-
-Contenus détaillés des notes lues :
-${Object.keys(activeNoteDetails).length > 0 ? Object.entries(activeNoteDetails).map(([idx, text]) => `Note [${idx}] Détails :\n${text}`).join('\n\n') : 'Aucun contenu additionnel lu.'}`;
-
-          if (options.context) {
-            userContent += `\n\nRésumé existant : ${existingSummaryText}\nInstructions de l'utilisateur : ${options.context}`;
-          }
-
-          if (isLastResearchTurn) {
-            userContent += `\n\n⚠️ IMPORTANT : Ceci est ton DERNIER tour d'exploration. Au prochain tour, tu devras obligatoirement finaliser le résumé. Profite de ce tour pour consolider tes brouillons dans leur forme finale.`;
-          }
-
-          userContent += `\n\nRéponds avec un unique objet JSON dans l'un de ces formats :
-1. Pour lire le texte complet d'une note :
-{"action": "read_note_detail", "properties": {"note_index": index}}
-
-2. Pour mettre à jour le scratchpad et les brouillons :
-{"action": "update_scratchpad", "properties": {"scratchpad_content": "Vos notes", "draft_summary": "Brouillon du résumé", "draft_suggestions": "Brouillon des suggestions", "draft_workstream_updates": [{"workstream": "Nom Workstream", "updates": "Faits extraits...", "is_untagged_source": boolean}], "draft_suggested_workstreams": [{"topic_name": "Nom", "scope": "Périmètre...", "reason": "Pourquoi...", "tags": {"group": "...", "major": "...", "topic": "..."}}]}}
-
-3. Pour finaliser le résumé :
-{"action": "finalize_summary", "properties": {"final_summary": "Résumé final en Markdown", "final_suggestions": "Suggestions finales", "workstream_updates": [{"workstream": "Nom Workstream", "updates": "Faits extraits...", "is_untagged_source": boolean}], "suggested_workstreams": [{"topic_name": "Nom", "scope": "Périmètre...", "reason": "Pourquoi...", "tags": {"group": "...", "major": "...", "topic": "..."}}]}}`;
+        if (options.context) {
+          userContent += pc.existingCtx(existingSummaryText, options.context);
         }
+        if (isLastResearchTurn) {
+          userContent += pc.lastTurn;
+        }
+
+        userContent += `\n\n${pc.formatsHeader}
+${pc.readStep}
+{"action": "read_note_detail", "properties": {"note_index": ${pc.readIndex}}}
+
+${pc.updateStep}
+{"action": "update_scratchpad", "properties": {"scratchpad_content": "${pc.scratchpadVal}", ${buildWsSchema('draft_summary', 'draft_suggestions', pc.draftSumVal, pc.draftSugVal, 'draft_workstream_updates', 'draft_suggested_workstreams')}}}
+
+${pc.finalizeStep}
+{"action": "finalize_summary", "properties": {${buildWsSchema('final_summary', 'final_suggestions', pc.finalSumVal, pc.finalSugVal, 'workstream_updates', 'suggested_workstreams')}}}`;
 
         const messages = [
           { role: 'system', content: systemInstruction },
@@ -4027,56 +4065,86 @@ ${Object.keys(activeNoteDetails).length > 0 ? Object.entries(activeNoteDetails).
         this.setView({ aiLoadingDetails: t('dailyreview.aiFinalizingSummary', { step: lastStep, total: lastStep }) });
 
         // Build a forced finalization prompt
-        let finalUserContent = "";
-        if (activeLang === 'de') {
-          finalUserContent = `Du hast alle Erkundungsschritte abgeschlossen.
+        const pcFinal = ({
+          de: {
+            intro: 'Du hast alle Erkundungsschritte abgeschlossen.',
+            scratchpad: 'Letzter Stand deines Scratchpads:',
+            draftSummary: 'Letzter Entwurf der Zusammenfassung:',
+            noDraft: 'Kein Entwurf vorhanden.',
+            draftSuggestions: 'Letzter Entwurf der Suggestions:',
+            noSuggestions: 'Keine Suggestions vorhanden.',
+            mandatory: '🚨 OBLIGATORISCH: Dies ist dein LETZTER Schritt. Du MUSST jetzt die Zusammenfassung abschließen. Andere Aktionen sind nicht mehr erlaubt.',
+            only: 'Antworte NUR mit:',
+            sumVal: 'Vollständige Zusammenfassung in Markdown',
+            sugVal: 'Alle vorgeschlagenen Aufgaben',
+            wsName: 'Workstream-Name',
+            facts: 'Fakten...',
+            topicName: 'Name',
+            why: 'Warum...',
+          },
+          en: {
+            intro: 'You have completed all research steps.',
+            scratchpad: 'Final scratchpad state:',
+            draftSummary: 'Final draft summary:',
+            noDraft: 'No draft available.',
+            draftSuggestions: 'Final draft suggestions:',
+            noSuggestions: 'No suggestions yet.',
+            mandatory: '🚨 MANDATORY: This is your LAST step. You MUST now finalize the summary. No other actions are permitted.',
+            only: 'Respond ONLY with:',
+            sumVal: 'Complete summary in Markdown',
+            sugVal: 'All suggested tasks',
+            wsName: 'Workstream Name',
+            facts: 'Facts...',
+            topicName: 'Name',
+            why: 'Why...',
+          },
+          fr: {
+            intro: 'Tu as terminé tous les tours d\'exploration.',
+            scratchpad: 'État final de ton scratchpad :',
+            draftSummary: 'Brouillon final du résumé :',
+            noDraft: 'Aucun brouillon disponible.',
+            draftSuggestions: 'Brouillon final des suggestions :',
+            noSuggestions: 'Aucune suggestion encore.',
+            mandatory: '🚨 OBLIGATOIRE : Ceci est ton DERNIER tour. Tu DOIS maintenant finaliser le résumé. Aucune autre action n\'est autorisée.',
+            only: 'Réponds UNIQUEMENT avec :',
+            sumVal: 'Résumé complet en Markdown',
+            sugVal: 'Toutes les suggestions de tâches',
+            wsName: 'Nom Workstream',
+            facts: 'Faits...',
+            topicName: 'Nom',
+            why: 'Pourquoi...',
+          },
+        }[activeLang]) || {
+          intro: 'Tu as terminé tous les tours d\'exploration.',
+          scratchpad: 'État final de ton scratchpad :',
+          draftSummary: 'Brouillon final du résumé :',
+          noDraft: 'Aucun brouillon disponible.',
+          draftSuggestions: 'Brouillon final des suggestions :',
+          noSuggestions: 'Aucune suggestion encore.',
+          mandatory: '🚨 OBLIGATOIRE : Ceci est ton DERNIER tour. Tu DOIS maintenant finaliser le résumé. Aucune autre action n\'est autorisée.',
+          only: 'Réponds UNIQUEMENT avec :',
+          sumVal: 'Résumé complet en Markdown',
+          sugVal: 'Toutes les suggestions de tâches',
+          wsName: 'Nom Workstream',
+          facts: 'Faits...',
+          topicName: 'Nom',
+          why: 'Pourquoi...',
+        };
+        const finalUserContent = `${pcFinal.intro}
 
-Letzter Stand deines Scratchpads:
+${pcFinal.scratchpad}
 ${scratchpad}
 
-Letzter Entwurf der Zusammenfassung:
-${draftSummary || 'Kein Entwurf vorhanden.'}
+${pcFinal.draftSummary}
+${draftSummary || pcFinal.noDraft}
 
-Letzter Entwurf der Suggestions:
-${draftSuggestions || 'Keine Suggestions vorhanden.'}
+${pcFinal.draftSuggestions}
+${draftSuggestions || pcFinal.noSuggestions}
 
-🚨 OBLIGATORISCH: Dies ist dein LETZTER Schritt. Du MUSST jetzt die Zusammenfassung abschließen. Andere Aktionen sind nicht mehr erlaubt.
+${pcFinal.mandatory}
 
-Antworte NUR mit:
-{"action": "finalize_summary", "properties": {"final_summary": "Vollständige Zusammenfassung in Markdown", "final_suggestions": "Alle vorgeschlagenen Aufgaben", "workstream_updates": [{"workstream": "Workstream-Name", "updates": "Fakten...", "is_untagged_source": boolean}], "suggested_workstreams": [{"topic_name": "Name", "scope": "Périmètre...", "reason": "Warum...", "tags": {"group": "...", "major": "...", "topic": "..."}}]}}`;
-        } else if (activeLang === 'en') {
-          finalUserContent = `You have completed all research steps.
-
-Final scratchpad state:
-${scratchpad}
-
-Final draft summary:
-${draftSummary || 'No draft available.'}
-
-Final draft suggestions:
-${draftSuggestions || 'No suggestions yet.'}
-
-🚨 MANDATORY: This is your LAST step. You MUST now finalize the summary. No other actions are permitted.
-
-Respond ONLY with:
-{"action": "finalize_summary", "properties": {"final_summary": "Complete summary in Markdown", "final_suggestions": "All suggested tasks", "workstream_updates": [{"workstream": "Workstream Name", "updates": "Facts...", "is_untagged_source": boolean}], "suggested_workstreams": [{"topic_name": "Name", "scope": "Périmètre...", "reason": "Why...", "tags": {"group": "...", "major": "...", "topic": "..."}}]}}`;
-        } else {
-          finalUserContent = `Tu as terminé tous les tours d'exploration.
-
-État final de ton scratchpad :
-${scratchpad}
-
-Brouillon final du résumé :
-${draftSummary || 'Aucun brouillon disponible.'}
-
-Brouillon final des suggestions :
-${draftSuggestions || 'Aucune suggestion encore.'}
-
-🚨 OBLIGATOIRE : Ceci est ton DERNIER tour. Tu DOIS maintenant finaliser le résumé. Aucune autre action n'est autorisée.
-
-Réponds UNIQUEMENT avec :
-{"action": "finalize_summary", "properties": {"final_summary": "Résumé complet en Markdown", "final_suggestions": "Toutes les suggestions de tâches", "workstream_updates": [{"workstream": "Nom Workstream", "updates": "Faits...", "is_untagged_source": boolean}], "suggested_workstreams": [{"topic_name": "Nom", "scope": "Périmètre...", "reason": "Pourquoi...", "tags": {"group": "...", "major": "...", "topic": "..."}}]}}`;
-        }
+${pcFinal.only}
+{"action": "finalize_summary", "properties": {"final_summary": "${pcFinal.sumVal}", "final_suggestions": "${pcFinal.sugVal}", "workstream_updates": [{"workstream": "${pcFinal.wsName}", "updates": "${pcFinal.facts}", "is_untagged_source": boolean}], "suggested_workstreams": [{"topic_name": "${pcFinal.topicName}", "scope": "Périmètre...", "reason": "${pcFinal.why}", "tags": {"group": "...", "major": "...", "topic": "..."}}]}}`;
 
         const finalResponse = await LLMService.chat(
           [{ role: 'system', content: systemInstruction }, { role: 'user', content: finalUserContent }],

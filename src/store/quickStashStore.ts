@@ -1,59 +1,29 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 
 interface QuickStashStoreState {
   isOpen: boolean;
   openCount: number;
 }
 
-let state: QuickStashStoreState = {
+const store = createExternalStore<QuickStashStoreState>({
   isOpen: false,
   openCount: 0,
-};
-
-const listeners = new Set<() => void>();
-
-function emit(): void {
-  for (const listener of listeners) {
-    listener();
-  }
-}
+});
 
 export function openQuickStash(): void {
-  state = {
+  store.setState((prev) => ({
     isOpen: true,
-    openCount: state.openCount + 1,
-  };
-  emit();
+    openCount: prev.openCount + 1,
+  }));
 }
 
 export function closeQuickStash(): void {
-  if (!state.isOpen) return;
-  state = {
-    ...state,
-    isOpen: false,
-  };
-  emit();
+  if (!store.getState().isOpen) return;
+  store.patchState({ isOpen: false });
 }
 
 export function resetQuickStashStore(): void {
-  state = {
-    isOpen: false,
-    openCount: 0,
-  };
-  emit();
+  store.setState({ isOpen: false, openCount: 0 });
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function getSnapshot(): QuickStashStoreState {
-  return state;
-}
-
-export function useQuickStashState(): QuickStashStoreState {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
+export const useQuickStashState = store.useStore;

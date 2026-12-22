@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { createExternalStore } from './createExternalStore';
 import type {
   NoteEditorModalsBridge,
   NoteHistoryState,
@@ -15,71 +15,39 @@ export interface NoteEditorModalsStoreState {
   recoveredBlocPicker: RecoveredBlocPickerState | null;
 }
 
-let state: NoteEditorModalsStoreState = {
+const store = createExternalStore<NoteEditorModalsStoreState>({
   templatePicker: null,
   noteHistory: null,
   recoveredNotes: null,
   recoveredBlocPicker: null,
-};
-
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  listeners.forEach((listener) => listener());
-}
+});
 
 export function syncTemplatePickerStore(next: TemplatePickerState | null): void {
-  state = {
-    ...state,
-    templatePicker: next,
-  };
-  notify();
+  store.patchState({ templatePicker: next });
 }
 
 export function syncNoteHistoryStore(next: NoteHistoryState | null): void {
-  state = {
-    ...state,
-    noteHistory: next,
-  };
-  notify();
+  store.patchState({ noteHistory: next });
 }
 
 export function syncRecoveredNotesStore(next: RecoveredNotesModalState | null): void {
-  state = {
-    ...state,
-    recoveredNotes: next,
-  };
-  notify();
+  store.patchState({ recoveredNotes: next });
 }
 
 export function syncRecoveredBlocPickerStore(next: RecoveredBlocPickerState | null): void {
-  state = {
-    ...state,
-    recoveredBlocPicker: next,
-  };
-  notify();
+  store.patchState({ recoveredBlocPicker: next });
 }
 
 export function resetNoteEditorModalsStore(): void {
-  state = {
+  store.setState({
     templatePicker: null,
     noteHistory: null,
     recoveredNotes: null,
     recoveredBlocPicker: null,
-  };
-  notify();
+  });
 }
 
-export function useNoteEditorModalsState(): NoteEditorModalsStoreState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => state,
-    () => state,
-  );
-}
+export const useNoteEditorModalsState = store.useStore;
 
 function flushSyncModalsCall(fn: () => void): void {
   try {

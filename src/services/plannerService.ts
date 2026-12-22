@@ -4,6 +4,10 @@
  * Zero DOM or UI dependencies.
  */
 
+import { minutesToTime, timeToMinutes } from './dateTime';
+
+export { minutesToTime, timeToMinutes };
+
 export const PLANNER_SWIPE_THRESHOLD_PX = 42;
 export const PLANNER_SWIPE_GESTURE_GAP_MS = 180;
 
@@ -143,22 +147,6 @@ export function computePlannerWheelSwipe(
     return { direction, handled: true };
   }
   return { direction: 0, handled: true };
-}
-
-export function timeToMinutes(hhmm: string | null | undefined): number | null {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim());
-  if (!match) return null;
-  const hours = Number(match[1]);
-  const mins = Number(match[2]);
-  if (hours < 0 || hours > 24 || mins < 0 || mins > 59) return null;
-  return hours * 60 + mins;
-}
-
-export function minutesToTime(totalMinutes: number): string {
-  const clamped = Math.max(0, Math.min(24 * 60, Math.round(totalMinutes)));
-  const h = Math.floor(clamped / 60);
-  const m = clamped % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
 export function getEventDurationMinutes(event: PlannerTimeBlock): number {

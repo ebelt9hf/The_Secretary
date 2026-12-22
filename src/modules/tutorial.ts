@@ -4,6 +4,8 @@
  */
 
 import { setSetupWizardViewState, setTutorialOverlayState } from '../store/tutorialStore';
+import { getLanguageNamesMap } from '../services/constants';
+import { getChatCompletionsUrl } from '../services/llmService';
 import type {
   SetupWizardCorporateCalendarState,
   SetupWizardProviderOption,
@@ -613,27 +615,7 @@ export const SetupWizardController = {
   ],
 
   getLanguageOptions(): SetupWizardViewState['languageOptions'] {
-    const w = host();
-    const langNames: Record<string, string> =
-      typeof w.APP_LANGUAGE_NAMES === 'object' && w.APP_LANGUAGE_NAMES && Object.keys(w.APP_LANGUAGE_NAMES).length > 0
-        ? w.APP_LANGUAGE_NAMES
-        : {
-            en: 'English',
-            de: 'Deutsch',
-            fr: 'Français',
-            es: 'Español',
-            it: 'Italiano',
-            pt: 'Português',
-            nl: 'Nederlands',
-            pl: 'Polski',
-            ru: 'Русский',
-            uk: 'Українська',
-            sv: 'Svenska',
-            tr: 'Türkçe',
-            cs: 'Čeština',
-            ro: 'Română',
-            hu: 'Magyar',
-          };
+    const langNames = getLanguageNamesMap();
     const langFlags: Record<string, string> = {
       en: '🇬🇧',
       de: '🇩🇪',
@@ -1156,7 +1138,7 @@ export const SetupWizardController = {
           typeof w.LLMService.normalizeEndpoint === 'function'
             ? w.LLMService.normalizeEndpoint(endpoint, provider)
             : endpoint;
-        const completionsUrl = requestUrl.replace(/\/+$/, '') + '/chat/completions';
+        const completionsUrl = getChatCompletionsUrl(requestUrl, provider);
 
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;

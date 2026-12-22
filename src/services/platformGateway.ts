@@ -19,6 +19,28 @@ interface PlatformWindowGlobals {
       textKey: string;
     };
   };
+  electronAPI?: {
+    notifyNoteWindowReady?: () => void;
+    closeWindow?: () => void;
+    minimizeWindow?: () => void;
+    toggleMaximizeWindow?: () => void;
+    closeOtherWindows?: () => Promise<boolean>;
+    closeOtherWindowsToQuit?: (options?: unknown) => Promise<boolean>;
+    closeAppConfirmed?: () => void;
+    onMainWindowCloseRequest?: (cb: () => void) => void;
+    onRequestSave?: (cb: (options?: unknown) => void) => void;
+    notifySaveComplete?: (isSaved: boolean) => void;
+    onFlashWindowUpward?: (cb: () => void) => void;
+    onChatWindowStateChange?: (cb: (isOpen: boolean) => void) => void;
+    isChatWindowOpen?: () => Promise<boolean>;
+    securePassphrase?: Record<string, unknown>;
+    secureSecrets?: {
+      isAvailable?: () => Promise<boolean>;
+      get?: (key: string) => Promise<string | null>;
+      save?: (key: string, val: string) => Promise<void>;
+      clear?: (key: string) => Promise<void>;
+    };
+  };
   AppBridge?: {
     isElectron?: boolean;
     windowControls?: {
@@ -89,4 +111,20 @@ export function closeCurrentWindow(): void {
 
 export function showPlatformNotification(title: string, body: string): void {
   getPlatformWindow()?.AppBridge?.notifications?.show?.(title, { body });
+}
+
+export function getElectronApi(): PlatformWindowGlobals['electronAPI'] | undefined {
+  return getPlatformWindow()?.electronAPI;
+}
+
+export function notifyNoteWindowReady(): void {
+  getElectronApi()?.notifyNoteWindowReady?.();
+}
+
+export function closeElectronWindow(): void {
+  getElectronApi()?.closeWindow?.();
+}
+
+export function getSecurePassphraseApi(): NonNullable<PlatformWindowGlobals['electronAPI']>['securePassphrase'] | null {
+  return getElectronApi()?.securePassphrase ?? null;
 }

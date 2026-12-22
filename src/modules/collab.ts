@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { collabStoreBridge } from '../store/collabStore';
 import { collabDialogsStoreBridge, collabOverlaysStoreBridge } from '../store/collabOverlaysStore';
+import { markdownToHtml, sanitizeHtml as sanitizeHtmlFromService } from '../services/richText';
 
 // ── Secretary: Collaborative & Backlinks Features ──
 
@@ -4121,19 +4122,17 @@ async function _saveWorkstreamScratchpad(topicName, memory, finalContent) {
 
 function openEditScratchpadModal(topicName, memory) {
   const initialText = (memory?.scratchpad || '').trim();
-  let initialHtml = initialText;
-  if (initialText && !initialText.includes('<') && (initialText.includes('#') || initialText.includes('*') || initialText.includes('-'))) {
-    if (typeof marked !== 'undefined' && typeof marked.parse === 'function') {
-      initialHtml = marked.parse(initialText);
-    }
-  }
+  const initialHtml =
+    initialText && !initialText.includes('<') && (initialText.includes('#') || initialText.includes('*') || initialText.includes('-'))
+      ? markdownToHtml(initialText)
+      : initialText;
 
   const overlaysBridge = collabOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.openScratchpadModal === 'function') {
     overlaysBridge.openScratchpadModal({
       topicName,
       initialHtml: initialHtml || '',
-      sanitizeHtml: (raw) => (typeof sanitizeHTML === 'function' ? sanitizeHTML(raw || '') : (raw || '')),
+      sanitizeHtml: (raw) => sanitizeHtmlFromService(raw || ''),
       onAttachRichText: (editorEl) => {
         if (typeof attachRichTextShortcutsAndToolbar === 'function' && editorEl) {
           attachRichTextShortcutsAndToolbar(editorEl);
@@ -5061,8 +5060,7 @@ function _buildRegisterNoteWeekGroups(projectNotes, manualAssocList) {
     if (n.summary) {
       summaryHtml = n.summary;
     } else if (typeof cachedPreviews !== 'undefined' && cachedPreviews[n.path]) {
-      const raw = cachedPreviews[n.path];
-      summaryHtml = (typeof marked !== 'undefined' && typeof marked.parse === 'function') ? marked.parse(raw) : escH(raw);
+      summaryHtml = markdownToHtml(cachedPreviews[n.path]);
     }
     const isManuallyAssoc = manualAssocList.some(an => {
       if (!an) return false;

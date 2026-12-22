@@ -5,13 +5,12 @@
  */
 
 import type { RetroPlannerEvent, RetroTimeAllocation, RetroWeekBounds } from '../types/secretary';
+import { timeToMinutes } from './dateTime';
 
 export type RetroAllocationCategory = 'deep' | 'sync' | 'call' | 'ooo' | 'admin';
 
 export function parseTimeMinutes(timeStr?: string): number {
-  if (!timeStr) return 0;
-  const [h, m] = timeStr.split(':').map(Number);
-  return (h || 0) * 60 + (m || 0);
+  return timeToMinutes(timeStr) ?? 0;
 }
 
 export function retroCategorizeEvent(ev: RetroPlannerEvent): RetroAllocationCategory {

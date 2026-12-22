@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 
 export interface RetroHoverPayload {
   top: number;
@@ -21,17 +21,10 @@ const INITIAL_STATE: RetroHoverState = {
   estimateMinutes: null,
 };
 
-let currentState: RetroHoverState = { ...INITIAL_STATE };
-const listeners = new Set<() => void>();
-
-function emit(): void {
-  for (const listener of listeners) {
-    listener();
-  }
-}
+const store = createExternalStore<RetroHoverState>({ ...INITIAL_STATE });
 
 export function showRetroHover(payload: RetroHoverPayload): void {
-  currentState = {
+  store.setState({
     visible: true,
     top: payload.top,
     left: payload.left,
@@ -39,35 +32,16 @@ export function showRetroHover(payload: RetroHoverPayload): void {
     unreviewedCount: Number(payload.unreviewedCount || 0),
     estimateMinutes:
       typeof payload.estimateMinutes === 'number' ? payload.estimateMinutes : null,
-  };
-  emit();
+  });
 }
 
 export function hideRetroHover(): void {
-  if (!currentState.visible) return;
-  currentState = {
-    ...currentState,
-    visible: false,
-  };
-  emit();
+  if (!store.getState().visible) return;
+  store.patchState({ visible: false });
 }
 
 export function resetRetroHoverStore(): void {
-  currentState = { ...INITIAL_STATE };
-  emit();
+  store.setState({ ...INITIAL_STATE });
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function getSnapshot(): RetroHoverState {
-  return currentState;
-}
-
-export function useRetroHoverState(): RetroHoverState {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
+export const useRetroHoverState = store.useStore;

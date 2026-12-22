@@ -4,6 +4,7 @@
  * Replaces legacy `js/app-shell.js`.
  */
 import { setNotesToolbarState } from '../store/notesToolbarStore';
+import { closeElectronWindow, getElectronApi } from '../services/platformGateway';
 
 // App shell: tabs, layout refresh, global keyboard shortcuts and draggable windows.
 
@@ -370,8 +371,8 @@ document.addEventListener('keydown', e => {
         closeNoteOverlay();
       } else if (window.AppBridge?.windowControls?.close) {
         window.AppBridge.windowControls.close();
-      } else if (window.electronAPI?.closeWindow) {
-        window.electronAPI.closeWindow();
+      } else if (getElectronApi()?.closeWindow) {
+        closeElectronWindow();
       }
       return;
     }

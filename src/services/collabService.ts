@@ -149,6 +149,15 @@ export function getNoteWorkstreamNames(note: {
   return out;
 }
 
+export function getPrimaryNoteWorkstream(note: {
+  workstream?: string;
+  workstreams?: string[];
+  major_topic_tags?: string[];
+} | null | undefined): string {
+  if (!note) return '';
+  return getNoteWorkstreamNames(note)[0] || '';
+}
+
 export function filterDecisionsByQueryAndStatus<T extends DecisionDomainItem>(
   decisions: readonly T[],
   options: { query?: string; status?: string; workstream?: string } = {},

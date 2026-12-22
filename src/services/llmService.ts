@@ -83,12 +83,27 @@ export function computeRefactorMetrics(
   return { words: proposalWords, diffPercent, readMinutes };
 }
 
-export function getChatCompletionsUrl(endpoint: string | null | undefined): string {
+export function getChatCompletionsUrl(
+  endpoint: string | null | undefined,
+  provider?: string | null,
+): string {
   const base = String(endpoint || '')
     .trim()
     .replace(/\/+$/, '');
   if (!base) return '';
-  if (/\/chat\/completions$/i.test(base)) return base;
+  const normProvider = String(provider || '').toLowerCase();
+  if (normProvider === 'anthropic') {
+    if (base.endsWith('/v1/messages')) return base;
+    if (base.endsWith('/v1')) return `${base}/messages`;
+    return `${base}/v1/messages`;
+  }
+  if (
+    /\/chat\/completions$/i.test(base) ||
+    /\/api\/chat$/i.test(base) ||
+    /\/api\/generate$/i.test(base)
+  ) {
+    return base;
+  }
   if (/\/v1$/i.test(base)) return `${base}/chat/completions`;
   return `${base}/v1/chat/completions`;
 }

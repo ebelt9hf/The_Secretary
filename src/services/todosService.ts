@@ -47,6 +47,14 @@ export interface CreateTodoDto {
   nowDate?: string;
 }
 
+export function normalizeTodoDueDate(
+  props: { dueDate?: unknown; due_date?: unknown; deadline?: unknown } | null | undefined,
+): string {
+  if (!props) return '';
+  const raw = props.dueDate ?? props.due_date ?? props.deadline ?? '';
+  return typeof raw === 'string' ? raw : String(raw || '');
+}
+
 export function mergeTodoEntries<T extends Record<string, unknown>>(
   base: T | null | undefined,
   override: Partial<T> | null | undefined,

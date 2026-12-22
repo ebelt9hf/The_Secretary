@@ -2,6 +2,7 @@
 // ── Secretary: Planner Mode ──
 // Replaces legacy `js/app-planner.js`.
 import { plannerStoreBridge } from '../store/plannerStore';
+import { parseTimeToMinutes as timeToMinutes } from '../services/dateTime';
 import { plannerDialogsStoreBridge } from '../store/plannerDialogsStore';
 import {
   closePlannerContextMenuStore,
@@ -1612,19 +1613,6 @@ function renderPlannerEventsForDayHTML(dateStr) {
   }
 
   return html;
-}
-
-// Convert "HH:MM" to absolute minutes in day
-function timeToMinutes(timeStr, isEndTime = false) {
-  if (!timeStr) return NaN;
-  const parts = String(timeStr).split(':');
-  if (parts.length < 2) return NaN;
-  const h = parseInt(parts[0], 10);
-  const m = parseInt(parts[1], 10);
-  if (isNaN(h) || isNaN(m)) return NaN;
-  if (isEndTime && h === 0 && m === 0) return 1440;
-  if (h === 24 && m === 0) return 1440;
-  return h * 60 + m;
 }
 
 function plannerEventSupportsNoteAction(event) {

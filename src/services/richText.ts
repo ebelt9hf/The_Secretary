@@ -1,5 +1,9 @@
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export function escapeHtml(text: string): string {
+  return String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 /**
@@ -17,6 +21,19 @@ export function markdownToHtml(markdown: string): string {
     return sanitizeHtml(String(window.marked.parse(markdown)));
   }
   return escapeHtml(markdown).replace(/\n/g, '<br>');
+}
+
+/** Render Markdown (with optional LaTeX preprocessing) to HTML using `marked.parse` if loaded. */
+export function renderMarkdownWithLatex(markdown: string): string {
+  const raw = String(markdown || '');
+  const w = typeof window !== 'undefined'
+    ? (window as unknown as { preprocessLatexMath?: (s: string) => string })
+    : undefined;
+  const pre = typeof w?.preprocessLatexMath === 'function' ? w.preprocessLatexMath(raw) : raw;
+  if (typeof window !== 'undefined' && typeof window.marked?.parse === 'function') {
+    return String(window.marked.parse(pre));
+  }
+  return escapeHtml(pre).replace(/\n/g, '<br>');
 }
 
 /**

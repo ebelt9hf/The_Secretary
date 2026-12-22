@@ -94,24 +94,8 @@ function getRuntimeSnapshot(): RetroRuntimeSnapshot {
   };
 }
 
-function formatLocalDateFallback(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-function sanitizeSummaryHtml(html: string): string {
-  if (typeof window !== 'undefined') {
-    if (typeof window.sanitizeHTML === 'function') {
-      return window.sanitizeHTML(html);
-    }
-    if (window.DOMPurify?.sanitize) {
-      return window.DOMPurify.sanitize(html);
-    }
-  }
-  return html;
-}
+import { toLocalDateStr as formatLocalDateFallback } from '../services/dateTime';
+import { sanitizeHtml as sanitizeSummaryHtml } from '../services/richText';
 
 function isSummaryCandidate(n: RetroNoteEntry): boolean {
   if (Array.isArray(n.major_topic_tags) && n.major_topic_tags.includes('Daily Summary')) return true;

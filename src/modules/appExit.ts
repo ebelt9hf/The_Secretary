@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { closeElectronWindow, getElectronApi } from '../services/platformGateway';
 /**
  * Window close, save-on-exit, and cloud exit confirmation.
  * Replaces legacy `js/app-exit.js`.
@@ -96,7 +97,7 @@ window.showCloudExitConfirmDialog = showCloudExitConfirmDialog;
 /** Resolves to false if another window could not save and the user wants to keep it. */
 export async function closeOtherWindowsToQuit() {
   try {
-    return await window.electronAPI?.closeOtherWindowsToQuit?.({
+    return await getElectronApi()?.closeOtherWindowsToQuit?.({
       message: t('confirm.closeUnsavedWindow'),
       quitLabel: t('confirm.closeUnsavedWindowConfirm'),
       stayLabel: t('confirm.closeAppCancel')
@@ -169,8 +170,8 @@ export async function handleMainWindowCloseRequest() {
   ));
 
   if (isStandalone) {
-    if (window.electronAPI?.closeWindow) {
-      window.electronAPI.closeWindow();
+    if (getElectronApi()?.closeWindow) {
+      closeElectronWindow();
     } else {
       window.close();
     }
@@ -248,8 +249,8 @@ export async function handleMainWindowCloseRequest() {
     return (await execFn({ purgeLocal, isSyncing, isLossAccepted, isUnsentLossAccepted })) !== false;
   } else {
     globalThis._isExiting = true;
-    if (window.electronAPI?.closeAppConfirmed) {
-      window.electronAPI.closeAppConfirmed();
+    if (getElectronApi()?.closeAppConfirmed) {
+      getElectronApi().closeAppConfirmed();
     } else if (window.AppBridge?.windowControls?.closeAppConfirmed) {
       window.AppBridge.windowControls.closeAppConfirmed();
     } else {
@@ -348,8 +349,8 @@ export async function executeSaveAndExitWithProgressBar(options = {}) {
     globalThis._isExiting = false;
     if (isStaying) {
       // Keep the app open
-    } else if (window.electronAPI?.closeAppConfirmed) {
-      window.electronAPI.closeAppConfirmed();
+    } else if (getElectronApi()?.closeAppConfirmed) {
+      getElectronApi().closeAppConfirmed();
     } else if (window.AppBridge?.windowControls?.closeAppConfirmed) {
       window.AppBridge.windowControls.closeAppConfirmed();
     } else {
@@ -394,7 +395,7 @@ window.addEventListener('beforeunload', (e) => {
     e.returnValue = '';
 
     // The browser asks, and this page only goes on if the user stays. The desktop app does not ask.
-    if (!window.electronAPI) return;
+    if (!getElectronApi()) return;
     setTimeout(() => {
       const stillPending = window.FirebaseSyncService && (
         (typeof window.FirebaseSyncService.hasPendingCloudWrites === 'function' && window.FirebaseSyncService.hasPendingCloudWrites()) ||
@@ -410,8 +411,8 @@ window.addEventListener('beforeunload', (e) => {
   }
 });
 
-if (window.electronAPI?.onMainWindowCloseRequest) {
-  window.electronAPI.onMainWindowCloseRequest(() => {
+if (getElectronApi()?.onMainWindowCloseRequest) {
+  getElectronApi().onMainWindowCloseRequest(() => {
     handleMainWindowCloseRequest();
   });
 }
@@ -429,15 +430,15 @@ export async function saveBeforeWindowCloses({ sendToCloud = false } = {}) {
   return true;
 }
 
-if (window.electronAPI?.onRequestSave) {
-  window.electronAPI.onRequestSave(async (options) => {
+if (getElectronApi()?.onRequestSave) {
+  getElectronApi().onRequestSave(async (options) => {
     let isSaved = false;
     try {
       isSaved = await saveBeforeWindowCloses(options);
     } catch (e) {
       console.warn('Saving before the window closes failed:', e);
     }
-    window.electronAPI.notifySaveComplete?.(isSaved);
+    getElectronApi()?.notifySaveComplete?.(isSaved);
   });
 }
 

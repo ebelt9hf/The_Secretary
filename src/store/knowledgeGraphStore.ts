@@ -1,59 +1,29 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 
 export interface KnowledgeGraphStoreState {
   isOpen: boolean;
   openCount: number;
 }
 
-let state: KnowledgeGraphStoreState = {
+const store = createExternalStore<KnowledgeGraphStoreState>({
   isOpen: false,
   openCount: 0,
-};
-
-const listeners = new Set<() => void>();
-
-function emit(): void {
-  for (const listener of listeners) {
-    listener();
-  }
-}
+});
 
 export function openKnowledgeGraph(): void {
-  state = {
+  store.setState((prev) => ({
     isOpen: true,
-    openCount: state.openCount + 1,
-  };
-  emit();
+    openCount: prev.openCount + 1,
+  }));
 }
 
 export function closeKnowledgeGraph(): void {
-  if (!state.isOpen) return;
-  state = {
-    ...state,
-    isOpen: false,
-  };
-  emit();
+  if (!store.getState().isOpen) return;
+  store.patchState({ isOpen: false });
 }
 
 export function resetKnowledgeGraphStore(): void {
-  state = {
-    isOpen: false,
-    openCount: 0,
-  };
-  emit();
+  store.setState({ isOpen: false, openCount: 0 });
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function getSnapshot(): KnowledgeGraphStoreState {
-  return state;
-}
-
-export function useKnowledgeGraphState(): KnowledgeGraphStoreState {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
+export const useKnowledgeGraphState = store.useStore;

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 import type { PlannerContextMenuPayload } from '../types/secretary';
 
 export interface PlannerContextMenuState {
@@ -11,47 +11,30 @@ const DEFAULT_STATE: PlannerContextMenuState = {
   revision: 0,
 };
 
-let currentState: PlannerContextMenuState = { ...DEFAULT_STATE };
-const listeners = new Set<() => void>();
-
-function emit(): void {
-  listeners.forEach((listener) => listener());
-}
+const store = createExternalStore<PlannerContextMenuState>({ ...DEFAULT_STATE });
 
 export function openPlannerContextMenuStore(payload: PlannerContextMenuPayload): void {
-  currentState = {
+  store.setState((prev) => ({
     menu: {
       anchorX: typeof payload.anchorX === 'number' && Number.isFinite(payload.anchorX) ? payload.anchorX : 8,
       anchorY: typeof payload.anchorY === 'number' && Number.isFinite(payload.anchorY) ? payload.anchorY : 8,
       enableArrowNav: !!payload.enableArrowNav,
       items: Array.isArray(payload.items) ? payload.items : [],
     },
-    revision: currentState.revision + 1,
-  };
-  emit();
+    revision: prev.revision + 1,
+  }));
 }
 
 export function closePlannerContextMenuStore(): void {
-  if (!currentState.menu) return;
-  currentState = {
+  if (!store.getState().menu) return;
+  store.setState((prev) => ({
     menu: null,
-    revision: currentState.revision + 1,
-  };
-  emit();
+    revision: prev.revision + 1,
+  }));
 }
 
 export function resetPlannerContextMenuStore(): void {
-  currentState = { ...DEFAULT_STATE };
-  emit();
+  store.setState({ ...DEFAULT_STATE });
 }
 
-export function usePlannerContextMenuState(): PlannerContextMenuState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => currentState,
-    () => currentState,
-  );
-}
+export const usePlannerContextMenuState = store.useStore;

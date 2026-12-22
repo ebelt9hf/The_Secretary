@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { appChromeStoreBridge } from '../store/appChromeStore';
+import { notifyNoteWindowReady } from '../services/platformGateway';
 /**
  * Workspace mounting, folder picker, landing screen, and electron open-note handling.
  * Replaces legacy `js/app-workspace.js`.
@@ -908,9 +909,7 @@ export async function handleElectronOpenNote({ noteId, path } = {}) {
       window.AppBridge.noteWindow.notifyActiveNote(currentNote.id, currentNote.path);
     }
   }
-  if (window.electronAPI?.notifyNoteWindowReady) {
-    window.electronAPI.notifyNoteWindowReady();
-  }
+  notifyNoteWindowReady();
 }
 window.handleElectronOpenNote = handleElectronOpenNote;
 

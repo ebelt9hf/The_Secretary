@@ -3,6 +3,10 @@ import { chatPanelStoreBridge } from '../store/chatPanelStore';
 import { attachContextStoreBridge } from '../store/attachContextStore';
 import { appChromeStoreBridge } from '../store/appChromeStore';
 import { prefsAiStoreBridge } from '../store/prefsStore';
+import { renderMarkdownWithLatex } from '../services/richText';
+import { getPrimaryNoteWorkstream } from '../services/collabService';
+import { normalizeTodoDueDate } from '../services/todosService';
+import { getElectronApi } from '../services/platformGateway';
 
 /**
  * Secretary - AI Chat & Agentic Tool Resolver Controller
@@ -544,9 +548,7 @@ const AIChatController = {
     });
 
     // Parse markdown (safe fallback if marked is not available)
-    let bodyHTML = (typeof marked !== 'undefined' && typeof marked.parse === 'function')
-      ? marked.parse(typeof preprocessLatexMath === 'function' ? preprocessLatexMath(result) : result)
-      : (typeof preprocessLatexMath === 'function' ? preprocessLatexMath(result) : result);
+    let bodyHTML = renderMarkdownWithLatex(result);
 
     // Linkify Notes in HTML and markdown
     bodyHTML = bodyHTML.replace(/<a\s+([^>]*?)href=["'](notes\/[^"']+|note:[^"']+)["']([^>]*?)>(.*?)<\/a>/gi, (match, pre, href, post, text) => {
@@ -1247,10 +1249,7 @@ const AIChatController = {
           : ((typeof currentNote !== 'undefined' && currentNote) ? currentNote : null);
         const resolvedWs = props.workstream || (targetNote
           ? ((typeof getNoteWorkstreamName === 'function' ? getNoteWorkstreamName(targetNote) : '')
-             || (typeof window !== 'undefined' && typeof window.getNoteWorkstreamName === 'function' ? window.getNoteWorkstreamName(targetNote) : '')
-             || (typeof globalThis !== 'undefined' && typeof globalThis.getNoteWorkstreamName === 'function' ? globalThis.getNoteWorkstreamName(targetNote) : '')
-             || targetNote.workstream
-             || (Array.isArray(targetNote.workstreams) ? targetNote.workstreams[0] : '') || '')
+             || getPrimaryNoteWorkstream(targetNote))
           : '');
 
         const todo = {
@@ -1267,7 +1266,7 @@ const AIChatController = {
           askedById: (typeof resolveColleagueId === 'function') ? (resolveColleagueId(reporterUser, { allowCreate: true }) || '') : '',
           assignmentStatus: isExternalAssignee ? 'pending_communication' : 'unassigned',
           assignmentConfirmed: !isExternalAssignee,
-          dueDate: props.dueDate || props.due_date || '',
+          dueDate: normalizeTodoDueDate(props),
           noteId: targetNoteId,
           noteTodoMarkerId: todoId,
           workstream: resolvedWs || '',
@@ -1329,8 +1328,8 @@ const AIChatController = {
               todo.assignmentConfirmed = true;
             }
           }
-          if (props.dueDate !== undefined || props.due_date !== undefined) {
-            todo.dueDate = props.dueDate || props.due_date;
+          if (props.dueDate !== undefined || props.due_date !== undefined || props.deadline !== undefined) {
+            todo.dueDate = normalizeTodoDueDate(props);
           }
           if (props.context !== undefined || props.description !== undefined) {
             todo.context = props.context || props.description;
@@ -2107,7 +2106,7 @@ const AIChatController = {
           openNewTodoDialog({
             title: props.title || '',
             context: props.context || props.description || '',
-            dueDate: props.dueDate || props.due_date || '',
+            dueDate: normalizeTodoDueDate(props),
             priority: props.priority || 'Medium',
             ownerId: props.assignee || props.owner || (typeof settings !== 'undefined' && settings ? settings.username : '') || 'me',
             focusTitle: true,
@@ -5018,8 +5017,8 @@ function toggleFloatingChat() {
 
   // If in chat window mode, clicking close inside the header closes the window!
   if (document.body.classList.contains('chat-window-mode') || document.body.classList.contains('secretary-window-standalone')) {
-    if (window.electronAPI?.closeWindow) {
-      window.electronAPI.closeWindow();
+    if (getElectronApi()?.closeWindow) {
+      getElectronApi().closeWindow();
       return;
     }
     try { window.close(); } catch (e) {}
@@ -5116,8 +5115,8 @@ function toggleFloatingChat() {
 
 function minimizeFloatingChat() {
   if (document.body.classList.contains('chat-window-mode') || document.body.classList.contains('secretary-window-standalone')) {
-    if (window.electronAPI?.minimizeWindow) {
-      window.electronAPI.minimizeWindow();
+    if (getElectronApi()?.minimizeWindow) {
+      getElectronApi().minimizeWindow();
       return;
     }
   }
@@ -5158,8 +5157,8 @@ function toggleMaximizeFloatingChat(el) {
       window.AppBridge.windowControls.toggleMaximize();
       return;
     }
-    if (window.electronAPI?.toggleMaximizeWindow) {
-      window.electronAPI.toggleMaximizeWindow();
+    if (getElectronApi()?.toggleMaximizeWindow) {
+      getElectronApi().toggleMaximizeWindow();
       return;
     }
   }
@@ -5238,19 +5237,19 @@ window.openFloatingChatFromOmnibar = openFloatingChatFromOmnibar;
 window.syncFloatingChatContext = syncFloatingChatContext;
 
 // Listen for Electron IPC events for upward flashing & state sync
-if (typeof window !== 'undefined' && window.electronAPI) {
-  if (typeof window.electronAPI.onFlashWindowUpward === 'function') {
-    window.electronAPI.onFlashWindowUpward(() => {
+if (typeof window !== 'undefined' && getElectronApi()) {
+  if (typeof getElectronApi().onFlashWindowUpward === 'function') {
+    getElectronApi().onFlashWindowUpward(() => {
       triggerChatFlashUpward();
     });
   }
-  if (typeof window.electronAPI.onChatWindowStateChange === 'function') {
-    window.electronAPI.onChatWindowStateChange((isOpen) => {
+  if (typeof getElectronApi().onChatWindowStateChange === 'function') {
+    getElectronApi().onChatWindowStateChange((isOpen) => {
       updateAiButtons(isOpen);
     });
   }
-  if (typeof window.electronAPI.isChatWindowOpen === 'function') {
-    window.electronAPI.isChatWindowOpen().then((isOpen) => {
+  if (typeof getElectronApi().isChatWindowOpen === 'function') {
+    getElectronApi().isChatWindowOpen().then((isOpen) => {
       updateAiButtons(isOpen);
     }).catch(() => {});
   }

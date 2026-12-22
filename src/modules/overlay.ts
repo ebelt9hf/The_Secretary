@@ -3,6 +3,7 @@ import { noteEditorStoreBridge } from '../store/noteEditorHostStore';
 import { noteEditorModalsStoreBridge } from '../store/noteEditorModalsStore';
 import { noteEditorOverlaysStoreBridge } from '../store/noteEditorOverlaysStore';
 import { installOverlayMediaModule } from './overlayMedia';
+import { notifyNoteWindowReady } from '../services/platformGateway';
 
 // ── Secretary: Note Overlay / Editor ──
 
@@ -1544,9 +1545,7 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
   if (window.AppBridge?.noteWindow?.notifyActiveNote && currentNote) {
     window.AppBridge.noteWindow.notifyActiveNote(currentNote.id, currentNote.path);
   }
-  if (window.electronAPI?.notifyNoteWindowReady) {
-    window.electronAPI.notifyNoteWindowReady();
-  }
+  notifyNoteWindowReady();
   const titleInputEl = document.getElementById('edit-title');
   if (titleInputEl && !titleInputEl._boundLiveTitleSync) {
     titleInputEl._boundLiveTitleSync = true;

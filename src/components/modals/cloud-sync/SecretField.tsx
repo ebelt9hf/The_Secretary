@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useState } from 'react';
 import { useI18n } from '../../../bridge/useI18n';
-import { EyeIcon, EyeOffIcon } from '../../ui/Icons';
+import { PasswordField } from '../../ui/ModalPrimitives';
 
 /** A passphrase or password. It exists only in this state and is gone when the dialog closes. */
 export interface SecretFieldState {
@@ -38,7 +38,7 @@ export interface SecretFieldProps {
   wrapperStyle?: React.CSSProperties;
 }
 
-/** Password input with an eye button. Same markup as `PasswordField`, but its value and visibility are state. */
+/** Password input with an eye button. Delegates markup to `PasswordField`, managing value and visibility in React state. */
 export function SecretField({
   field,
   id,
@@ -56,35 +56,27 @@ export function SecretField({
   wrapperStyle,
 }: SecretFieldProps): React.ReactElement {
   return (
-    <div className="sc-modal-password-wrap" style={wrapperStyle}>
-      <input
-        id={id}
-        name={name}
-        type={field.isVisible ? 'text' : 'password'}
-        autoComplete={autoComplete}
-        placeholder={placeholder}
-        className="prefs-input"
-        style={inputStyle}
-        value={field.value}
-        required={required}
-        minLength={minLength}
-        title={title}
-        data-i18n-title={i18nTitle}
-        data-i18n-placeholder={i18nPlaceholder}
-        onChange={(e) => field.setValue(e.target.value)}
-      />
-      <button
-        type="button"
-        id={toggleButtonId}
-        className="sc-modal-eye-btn"
-        onClick={() => field.setVisible(!field.isVisible)}
-        title={toggleTitle}
-        data-i18n-title="common.togglePasswordVisibility"
-        aria-label={toggleTitle}
-      >
-        {field.isVisible ? <EyeOffIcon /> : <EyeIcon size={15} />}
-      </button>
-    </div>
+    <PasswordField
+      id={id}
+      name={name}
+      isVisible={field.isVisible}
+      autoComplete={autoComplete}
+      placeholder={placeholder}
+      i18nPlaceholder={i18nPlaceholder}
+      className="prefs-input"
+      inputStyle={inputStyle}
+      wrapperStyle={wrapperStyle}
+      value={field.value}
+      required={required}
+      minLength={minLength}
+      title={title}
+      i18nTitle={i18nTitle}
+      toggleButtonId={toggleButtonId}
+      toggleTitle={toggleTitle}
+      toggleI18nTitle="common.togglePasswordVisibility"
+      onChange={(e) => field.setValue(e.target.value)}
+      onToggle={() => field.setVisible(!field.isVisible)}
+    />
   );
 }
 

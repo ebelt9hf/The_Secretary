@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { getElectronApi } from '../services/platformGateway';
 /**
  * StorageAPI Backend Persistence & Sync Queue Engine.
  * Replaces legacy `js/app-storage.js`.
@@ -626,7 +627,7 @@ export const StorageAPI = {
    * of them has changes that it cannot save.
    */
   async closeOtherWindows() {
-    const isClosed = await window.electronAPI?.closeOtherWindows?.();
+    const isClosed = await getElectronApi()?.closeOtherWindows?.();
     if (isClosed === false) throw new Error(t('common.otherWindowNotSaved'));
   },
 
@@ -1295,11 +1296,11 @@ export const StorageAPI = {
 
   async _hydrateSecureSecrets(settings) {
     if (!settings || typeof settings !== 'object') return;
-    if (typeof window !== 'undefined' && window.electronAPI?.secureSecrets?.isAvailable) {
+    if (typeof window !== 'undefined' && getElectronApi()?.secureSecrets?.isAvailable) {
       try {
-        const isAvail = await window.electronAPI.secureSecrets.isAvailable();
+        const isAvail = await getElectronApi().secureSecrets.isAvailable();
         if (isAvail) {
-          const storedKey = await window.electronAPI.secureSecrets.get('ai.apiKey');
+          const storedKey = await getElectronApi().secureSecrets.get('ai.apiKey');
           if (storedKey) {
             settings.ai = settings.ai || {};
             settings.ai.apiKey = storedKey;
@@ -1363,15 +1364,15 @@ export const StorageAPI = {
 
   async writeSettings(settings) {
     let settingsToWrite = settings;
-    if (typeof window !== 'undefined' && window.electronAPI?.secureSecrets?.isAvailable) {
+    if (typeof window !== 'undefined' && getElectronApi()?.secureSecrets?.isAvailable) {
       try {
-        const isAvail = await window.electronAPI.secureSecrets.isAvailable();
+        const isAvail = await getElectronApi().secureSecrets.isAvailable();
         if (isAvail) {
           const aiKey = settings.ai?.apiKey;
           if (aiKey && aiKey !== '[SECURED_IN_OS_KEYCHAIN]') {
-            await window.electronAPI.secureSecrets.save('ai.apiKey', aiKey);
+            await getElectronApi().secureSecrets.save('ai.apiKey', aiKey);
           } else if (aiKey === '') {
-            await window.electronAPI.secureSecrets.clear('ai.apiKey');
+            await getElectronApi().secureSecrets.clear('ai.apiKey');
           }
           const cloned = JSON.parse(JSON.stringify(settings));
           if (cloned.ai) {

@@ -5,31 +5,14 @@ import type { PlannerContinueWorkPayload } from '../../types/secretary';
 import { DialogButton } from '../ui/ConfirmModal';
 import { CloseIcon } from '../ui/Icons';
 import { useEscapeToClose } from '../../hooks/useEscapeToClose';
+import {
+  calcDurationMinutes as calcDurationMins,
+  minutesToTime,
+  parseTimeToMinutes as timeToMinutesLocal,
+} from '../../services/dateTime';
 
 const DURATION_PRESETS = [15, 30, 45, 60, 90, 120, 180] as const;
-
-function timeToMinutesLocal(timeStr: string): number {
-  const parts = String(timeStr || '').split(':');
-  if (parts.length !== 2) return Number.NaN;
-  const h = parseInt(parts[0], 10);
-  const m = parseInt(parts[1], 10);
-  if (!Number.isFinite(h) || !Number.isFinite(m)) return Number.NaN;
-  return h * 60 + m;
-}
-
-function minutesToTimeLocal(totalMins: number): string {
-  const clamped = Math.max(0, Math.min(24 * 60 - 1, Math.round(totalMins)));
-  const h = Math.floor(clamped / 60);
-  const m = clamped % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
-
-function calcDurationMins(startTime: string, endTime: string): number {
-  const s = timeToMinutesLocal(startTime);
-  const e = timeToMinutesLocal(endTime);
-  if (!Number.isFinite(s) || !Number.isFinite(e)) return 0;
-  return e - s;
-}
+const minutesToTimeLocal = (totalMins: number) => minutesToTime(totalMins, 1439);
 
 interface PlannerContinueWorkModalProps {
   payload: PlannerContinueWorkPayload & { requestId: number };

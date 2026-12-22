@@ -34,20 +34,10 @@ import {
   ZapIcon,
 } from '../ui/Icons';
 import { CollabModalBackdrop } from './CollabModals';
+import { minutesToTime, parseTimeToMinutes } from '../../services/dateTime';
 
-function minsToTimeStr(mins: number): string {
-  const clamped = Math.max(0, Math.min(1439, Math.round(mins)));
-  const h = Math.floor(clamped / 60);
-  const m = clamped % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
-
-function parseTimeStrToMins(timeStr: string): number {
-  const parts = String(timeStr || '')
-    .split(':')
-    .map(Number);
-  return (parts[0] || 0) * 60 + (parts[1] || 0);
-}
+const minsToTimeStr = (mins: number) => minutesToTime(mins, 1439);
+const parseTimeStrToMins = (timeStr: string) => parseTimeToMinutes(timeStr) || 0;
 
 /**
  * 4-step interactive Workstream AI Synthesis modal with progress bar, streaming activity log,

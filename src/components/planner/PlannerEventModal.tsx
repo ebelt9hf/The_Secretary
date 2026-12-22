@@ -14,6 +14,13 @@ import { CloseIcon, ClockIcon, DocIcon, RefreshIcon, SettingsIcon, TrashIcon } f
 import { PickerList } from '../ui/SearchableCombobox';
 import { formatPlannerRecurrenceSummary, PlannerRecurrencePopover } from './PlannerRecurrencePopover';
 import { useEscapeToClose } from '../../hooks/useEscapeToClose';
+import {
+  calcDurationMinutes as calcDurationMins,
+  minutesToTime,
+  parseTimeToMinutes as parseTimeToMins,
+} from '../../services/dateTime';
+
+const minsToTimeStr = (mins: number) => minutesToTime(mins, 1439);
 
 interface PlannerEventModalProps {
   payload: PlannerEventModalPayload & { requestId: number };
@@ -23,27 +30,6 @@ interface PlannerEventModalProps {
 
 const STANDARD_DURATIONS = [15, 30, 45, 60, 90, 120, 180] as const;
 const EVENT_TYPES = ['call', 'sync', 'prep', 'work', 'todo', 'personal', 'ooo', 'custom'] as const;
-
-function parseTimeToMins(timeStr: string): number {
-  if (!timeStr || !timeStr.includes(':')) return NaN;
-  const [h, m] = timeStr.split(':').map((n) => parseInt(n, 10));
-  if (Number.isNaN(h) || Number.isNaN(m)) return NaN;
-  return h * 60 + m;
-}
-
-function minsToTimeStr(mins: number): string {
-  const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.round(mins)));
-  const h = Math.floor(clamped / 60);
-  const m = clamped % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
-
-function calcDurationMins(start: string, end: string, fallback = 30): number {
-  const s = parseTimeToMins(start);
-  const e = parseTimeToMins(end);
-  if (Number.isNaN(s) || Number.isNaN(e) || e <= s) return fallback;
-  return e - s;
-}
 
 function EventTypeIcon({ type, size = 13 }: { type: string; size?: number }): React.ReactElement {
   switch (type) {

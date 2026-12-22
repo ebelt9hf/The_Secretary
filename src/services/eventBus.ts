@@ -4,6 +4,9 @@ export interface DomainEventMap {
   'planner:changed': { reason?: string; eventId?: string; source?: string };
   'collab:changed': { reason?: string; collaboratorId?: string; source?: string };
   'settings:changed': { key: string; value?: unknown };
+  'i18n:change': { lang: string };
+  'notegraph:rebuilt': { noteGraphIndex: unknown };
+  'planner:autobalanced': Record<string, unknown>;
   'sync:status': { status: unknown; source?: string };
   'sync:conflict': { conflict: unknown };
   'app:toast': {

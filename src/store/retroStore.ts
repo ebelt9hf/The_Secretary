@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 
 export interface RetroStoreState {
   selectedDateMs: number;
@@ -6,71 +6,48 @@ export interface RetroStoreState {
   isWeekNavigation: boolean;
 }
 
-let state: RetroStoreState = {
+const store = createExternalStore<RetroStoreState>({
   selectedDateMs: Date.now(),
   refreshTick: 0,
   isWeekNavigation: false,
-};
-
-const listeners = new Set<() => void>();
-
-function emit(): void {
-  for (const listener of listeners) {
-    listener();
-  }
-}
+});
 
 export function navigateRetroWeekStore(offsetDays: number): void {
-  const nextDate = offsetDays === 0 ? new Date() : new Date(state.selectedDateMs);
-  if (offsetDays !== 0) {
-    nextDate.setDate(nextDate.getDate() + offsetDays);
-  }
-  state = {
-    selectedDateMs: nextDate.getTime(),
-    refreshTick: state.refreshTick + 1,
-    isWeekNavigation: true,
-  };
-  emit();
+  store.setState((prev) => {
+    const nextDate = offsetDays === 0 ? new Date() : new Date(prev.selectedDateMs);
+    if (offsetDays !== 0) {
+      nextDate.setDate(nextDate.getDate() + offsetDays);
+    }
+    return {
+      selectedDateMs: nextDate.getTime(),
+      refreshTick: prev.refreshTick + 1,
+      isWeekNavigation: true,
+    };
+  });
 }
 
 export function requestRetroRefresh(options?: { isWeekNavigation?: boolean }): void {
-  state = {
-    ...state,
-    refreshTick: state.refreshTick + 1,
+  store.setState((prev) => ({
+    ...prev,
+    refreshTick: prev.refreshTick + 1,
     isWeekNavigation: Boolean(options?.isWeekNavigation),
-  };
-  emit();
+  }));
 }
 
 export function setRetroDateStore(date: Date): void {
-  state = {
+  store.setState((prev) => ({
     selectedDateMs: date.getTime(),
-    refreshTick: state.refreshTick + 1,
+    refreshTick: prev.refreshTick + 1,
     isWeekNavigation: false,
-  };
-  emit();
+  }));
 }
 
 export function resetRetroStore(baseDate = new Date()): void {
-  state = {
+  store.setState({
     selectedDateMs: baseDate.getTime(),
     refreshTick: 0,
     isWeekNavigation: false,
-  };
-  emit();
+  });
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function getSnapshot(): RetroStoreState {
-  return state;
-}
-
-export function useRetroStore(): RetroStoreState {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
+export const useRetroStore = store.useStore;
