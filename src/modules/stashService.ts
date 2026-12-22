@@ -1,11 +1,11 @@
-'use strict';
-
+// @ts-nocheck
 /**
  * Secretary - Stash Data Service Layer
- * Encapsulates all read/write logic for raw captured thoughts.
- * Uses StorageAPI layer for data access, allowing easy transition to a database in the future.
+ * Replaces legacy `js/app-stash-service.js`.
  */
-const StashService = {
+import { closeQuickStash, openQuickStash } from '../store/quickStashStore';
+
+export const StashService = {
   /**
    * Retrieves all items currently in the stash.
    * @returns {Promise<Array<{id: string, filename: string, text: string, created: string}>>}
@@ -115,24 +115,21 @@ const QuickStashController = {
   },
 
   openModal() {
-    if (typeof window !== 'undefined' && window.__secretaryQuickStashBridge && typeof window.__secretaryQuickStashBridge.openModal === 'function') {
-      window.__secretaryQuickStashBridge.openModal();
-    }
+    openQuickStash();
   },
 
   closeModal() {
-    if (typeof window !== 'undefined' && window.__secretaryQuickStashBridge && typeof window.__secretaryQuickStashBridge.closeModal === 'function') {
-      window.__secretaryQuickStashBridge.closeModal();
-    }
+    closeQuickStash();
   },
 
   async saveFromUI() {
-    if (typeof window !== 'undefined' && window.__secretaryQuickStashBridge && typeof window.__secretaryQuickStashBridge.saveFromUI === 'function') {
-      return window.__secretaryQuickStashBridge.saveFromUI();
-    }
+    // Handled inside QuickStashModal
   },
 
+  _initialized: false,
   init() {
+    if (this._initialized || typeof window === 'undefined') return;
+    this._initialized = true;
     window.addEventListener('keydown', (e) => {
       if (this.isQuickStashShortcut(e)) {
         e.preventDefault();
@@ -142,8 +139,14 @@ const QuickStashController = {
   }
 };
 
-if (typeof window !== 'undefined') {
-  window.QuickStashController = QuickStashController;
+export function installStashServiceModule(): void {
+  const g = (typeof window !== 'undefined' ? window : globalThis) as unknown as Record<string, unknown>;
+  g.StashService = StashService;
+  g.QuickStashController = QuickStashController;
+  if (typeof globalThis !== 'undefined') {
+    (globalThis as unknown as Record<string, unknown>).StashService = StashService;
+    (globalThis as unknown as Record<string, unknown>).QuickStashController = QuickStashController;
+  }
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => QuickStashController.init());

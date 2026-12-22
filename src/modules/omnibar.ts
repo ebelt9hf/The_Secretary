@@ -1,17 +1,52 @@
-'use strict';
-
+// @ts-nocheck
 /**
  * Secretary - Super Modern Omnibar & Command Palette Engine
- * Features:
- * - Raycast/Spotlight-grade live workspace search (Notes, Tasks, Decisions, Planner Events, Tabs).
- * - Full command palette (/todo, /block, /note, /call, /dec, /stash, /secretary, /nav).
- * - Inline dynamic ghost suggestions with synchronized horizontal scroll.
- * - Bidirectional Tab / Shift+Tab option cycling.
- * - Keyboard navigation (↑/↓/Enter/Cmd+Enter/Esc) with smooth spring micro-animations.
- * - Multi-lingual natural date, time, and duration parser.
- * - Command history navigation.
- * - Full ARIA combobox accessibility.
+ * Replaces legacy `js/app-omnibar.js`.
  */
+import { flushSync } from 'react-dom';
+import {
+  hideOmnibarResultsStore,
+  setOmnibarGhostStore,
+  setOmnibarParamBadgesStore,
+  setOmnibarPreviewCardStore,
+  setOmnibarResultsStore,
+  setOmnibarSegmentedBarStore,
+  setOmnibarSegmentedTextStore,
+  setOmnibarTypeMenuItemsStore,
+  setOmnibarTypeMenuOpenStore,
+  syncOmnibarShellStore,
+} from '../store/omnibarStore';
+
+let _omnibarFlushing = false;
+function runWithFlush(fn: () => void): void {
+  if (_omnibarFlushing) {
+    fn();
+    return;
+  }
+  _omnibarFlushing = true;
+  try {
+    flushSync(fn);
+  } catch {
+    fn();
+  } finally {
+    _omnibarFlushing = false;
+  }
+}
+
+const _omnibarStoreBridge = {
+  syncShell: (patch) => runWithFlush(() => syncOmnibarShellStore(patch)),
+  renderResults: (query, results, selectedIndex) =>
+    runWithFlush(() => setOmnibarResultsStore(query, results, selectedIndex)),
+  renderPreviewCard: (card) => runWithFlush(() => setOmnibarPreviewCardStore(card)),
+  hideResults: () => runWithFlush(() => hideOmnibarResultsStore()),
+  renderTypeMenu: (types, selectedType) =>
+    runWithFlush(() => setOmnibarTypeMenuItemsStore(types, selectedType)),
+  setTypeMenuOpen: (isOpen) => runWithFlush(() => setOmnibarTypeMenuOpenStore(isOpen)),
+  setGhost: (ghost) => runWithFlush(() => setOmnibarGhostStore(ghost)),
+  setParamBadges: (badges) => runWithFlush(() => setOmnibarParamBadgesStore(badges)),
+  setSegmentedBar: (segmented) => runWithFlush(() => setOmnibarSegmentedBarStore(segmented)),
+  setSegmentedText: (value) => runWithFlush(() => setOmnibarSegmentedTextStore(value)),
+};
 const OmnibarController = {
   isOpen: false,
   selectedType: 'stash',
@@ -30,9 +65,7 @@ const OmnibarController = {
   },
 
   _getBridge() {
-    return typeof window !== 'undefined' && window.__secretaryOmnibarBridge
-      ? window.__secretaryOmnibarBridge
-      : null;
+    return _omnibarStoreBridge;
   },
 
   _getPlaceholderForType(typeId) {
@@ -2720,5 +2753,11 @@ const OmnibarController = {
   }
 };
 
-window.OmnibarController = OmnibarController;
-OmnibarController.init();
+export function installOmnibarModule(): void {
+  const g = (typeof window !== 'undefined' ? window : globalThis) as unknown as Record<string, unknown>;
+  g.OmnibarController = OmnibarController;
+  if (typeof globalThis !== 'undefined') {
+    (globalThis as unknown as Record<string, unknown>).OmnibarController = OmnibarController;
+  }
+  OmnibarController.init();
+}

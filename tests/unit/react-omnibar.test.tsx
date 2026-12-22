@@ -2,7 +2,18 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { OmnibarModal } from '../../src/components/OmnibarUI';
-import { resetOmnibarStore } from '../../src/store/omnibarStore';
+import {
+  hideOmnibarResultsStore,
+  resetOmnibarStore,
+  setOmnibarGhostStore,
+  setOmnibarParamBadgesStore,
+  setOmnibarPreviewCardStore,
+  setOmnibarResultsStore,
+  setOmnibarSegmentedBarStore,
+  setOmnibarTypeMenuItemsStore,
+  setOmnibarTypeMenuOpenStore,
+  syncOmnibarShellStore,
+} from '../../src/store/omnibarStore';
 
 /**
  * Unit Tests: React Omnibar Command Palette UI (OmnibarModal & omnibarStore)
@@ -58,7 +69,6 @@ describe('React Omnibar UI (src/components/OmnibarUI.tsx)', () => {
     cleanup();
     resetOmnibarStore();
     vi.restoreAllMocks();
-    delete window.__secretaryOmnibarBridge;
     delete window.OmnibarController;
     delete window.t;
     document.body.innerHTML = '';
@@ -73,7 +83,7 @@ describe('React Omnibar UI (src/components/OmnibarUI.tsx)', () => {
     expect(overlay.style.display).toBe('none');
 
     act(() => {
-      window.__secretaryOmnibarBridge?.syncShell({
+      syncOmnibarShellStore({
         isOpen: true,
         isClosing: false,
         segmentedMode: true,
@@ -104,14 +114,14 @@ describe('React Omnibar UI (src/components/OmnibarUI.tsx)', () => {
     render(<OmnibarModal />);
 
     act(() => {
-      window.__secretaryOmnibarBridge?.renderTypeMenu(
+      setOmnibarTypeMenuItemsStore(
         [
           { id: 'stash', icon: '📥', label: 'Stash', shortcut: '/stash', preview: 'Stash' },
           { id: 'search', icon: '🔍', label: 'Search', shortcut: '/search', preview: 'Search' },
         ],
         'stash',
       );
-      window.__secretaryOmnibarBridge?.setTypeMenuOpen(true);
+      setOmnibarTypeMenuOpenStore(true);
     });
 
     const menu = document.getElementById('omnibar-type-menu')!;
@@ -132,8 +142,8 @@ describe('React Omnibar UI (src/components/OmnibarUI.tsx)', () => {
     render(<OmnibarModal />);
 
     act(() => {
-      window.__secretaryOmnibarBridge?.setGhost({ prefix: '/tod', suffix: 'o now ' });
-      window.__secretaryOmnibarBridge?.setParamBadges([
+      setOmnibarGhostStore({ prefix: '/tod', suffix: 'o now ' });
+      setOmnibarParamBadgesStore([
         { label: '<urgency>', title: 'Task urgency', isActive: false, isFilled: true },
         { label: '<label>', title: 'Task title', isActive: true, isFilled: false },
       ]);
@@ -161,8 +171,8 @@ describe('React Omnibar UI (src/components/OmnibarUI.tsx)', () => {
     render(<OmnibarModal />);
 
     act(() => {
-      window.__secretaryOmnibarBridge?.syncShell({ isOpen: true, segmentedMode: true });
-      window.__secretaryOmnibarBridge?.setSegmentedBar({
+      syncOmnibarShellStore({ isOpen: true, segmentedMode: true });
+      setOmnibarSegmentedBarStore({
         visible: true,
         activeSectionIndex: 2,
         comboOpen: true,
@@ -228,7 +238,7 @@ describe('React Omnibar UI (src/components/OmnibarUI.tsx)', () => {
     render(<OmnibarModal />);
 
     act(() => {
-      window.__secretaryOmnibarBridge?.renderPreviewCard({
+      setOmnibarPreviewCardStore({
         typeIcon: '✅',
         typeLabel: 'New Task',
         urgencyBadge: { className: 'badge-now', text: 'NOW' },
@@ -251,7 +261,7 @@ describe('React Omnibar UI (src/components/OmnibarUI.tsx)', () => {
     render(<OmnibarModal />);
 
     act(() => {
-      window.__secretaryOmnibarBridge?.renderResults(
+      setOmnibarResultsStore(
         'react',
         [
           { title: 'React Migration Plan', meta: 'Notes', icon: '📝', cat: 'Notes', type: 'note' },
@@ -271,12 +281,12 @@ describe('React Omnibar UI (src/components/OmnibarUI.tsx)', () => {
     expect(window.OmnibarController?.selectResultIndex).toHaveBeenCalledWith(0);
 
     act(() => {
-      window.__secretaryOmnibarBridge?.renderResults('missing', [], 0);
+      setOmnibarResultsStore('missing', [], 0);
     });
     expect(screen.getByText('No matching notes or actions found')).toBeDefined();
 
     act(() => {
-      window.__secretaryOmnibarBridge?.hideResults();
+      hideOmnibarResultsStore();
     });
     expect(resultsEl.style.display).toBe('none');
   });

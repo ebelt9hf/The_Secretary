@@ -26,6 +26,9 @@ import { installCloudSetupModule } from '../../src/modules/cloudSetup';
 import { installCloudAccountModule } from '../../src/modules/cloudAccount';
 import { installCalendarSyncModule } from '../../src/modules/calendarSync';
 import { installPrefsModule } from '../../src/modules/prefs';
+import { installStashServiceModule } from '../../src/modules/stashService';
+import { installFocusModule } from '../../src/modules/focus';
+import { installOmnibarModule } from '../../src/modules/omnibar';
 
 export interface EsModuleShimEntry {
   legacyPath: string;
@@ -230,6 +233,27 @@ export const ES_MODULE_SHIMS: EsModuleShimEntry[] = [
     migratedPath: 'src/modules/prefs.ts',
     install: () => {
       installPrefsModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-stash-service.js',
+    migratedPath: 'src/modules/stashService.ts',
+    install: () => {
+      installStashServiceModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-focus.js',
+    migratedPath: 'src/modules/focus.ts',
+    install: () => {
+      installFocusModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-omnibar.js',
+    migratedPath: 'src/modules/omnibar.ts',
+    install: () => {
+      installOmnibarModule();
     },
   },
 ];

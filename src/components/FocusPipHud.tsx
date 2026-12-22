@@ -3,11 +3,9 @@ import { useI18n } from '../bridge/useI18n';
 import { closeCurrentWindow, showPlatformNotification } from '../services/platformGateway';
 import {
   clearFocusPipCelebration,
-  startFocusPip,
   stopFocusPip,
   tickFocusPip,
   toggleFocusPipRunning,
-  triggerFocusPipCelebration,
   useFocusPipState,
 } from '../store/focusPipStore';
 
@@ -31,26 +29,6 @@ export function FocusPipHud(): React.ReactElement {
     stopFocusPip();
     closeCurrentWindow();
   }, []);
-
-  useEffect(() => {
-    window.__secretaryFocusPipBridge = {
-      renderFocusPipHud: (label?: string) => {
-        notifiedZeroRef.current = false;
-        startFocusPip(label || '');
-      },
-      toggleFocusPipTimer: () => {
-        toggleFocusPipRunning();
-      },
-      closeFocusPipWindow: handleClose,
-      triggerCelebration: () => {
-        triggerFocusPipCelebration();
-      },
-    };
-
-    return () => {
-      delete window.__secretaryFocusPipBridge;
-    };
-  }, [handleClose]);
 
   useEffect(() => {
     if (!active || !isRunning || secondsRemaining <= 0) return;

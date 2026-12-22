@@ -47,7 +47,6 @@ describe('React Quick Stash Capture Modal (src/components/QuickStashModal.tsx)',
     cleanup();
     resetQuickStashStore();
     vi.restoreAllMocks();
-    delete window.__secretaryQuickStashBridge;
     delete window.t;
     delete window.toast;
     delete window.renderStashList;

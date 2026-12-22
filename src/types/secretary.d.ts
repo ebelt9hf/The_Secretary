@@ -3814,13 +3814,10 @@ declare global {
     __secretaryEscapeStack?: Array<{ isOnTop: () => boolean }>;
     __secretaryToastBridge?: ToastBridgeApi;
     __secretaryLinkNotePickerBridge?: LinkNotePickerBridgeApi;
-    __secretaryQuickStashBridge?: QuickStashBridgeApi;
     __secretaryKnowledgeGraphBridge?: KnowledgeGraphBridgeApi;
     __secretaryTrashBinBridge?: TrashBinBridgeApi;
-    __secretaryFocusPipBridge?: FocusPipBridgeApi;
     __secretaryNotesToolbarBridge?: NotesToolbarBridgeApi;
     __secretaryAppChromeBridge?: AppChromeBridgeApi;
-    __secretaryOmnibarBridge?: OmnibarBridgeApi;
     __secretaryPrefsAiBridge?: PrefsAiBridgeApi;
     __secretaryNotesChromeBridge?: NotesChromeBridgeApi;
     __secretaryPlannerBridge?: PlannerBridgeApi;

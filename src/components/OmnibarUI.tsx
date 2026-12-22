@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { createPortal, flushSync } from 'react-dom';
+import { createPortal } from 'react-dom';
 import { useI18n } from '../bridge/useI18n';
 import type {
   OmnibarPreviewCard,
@@ -8,30 +8,13 @@ import type {
   OmnibarSegmentedBarState,
 } from '../types/secretary';
 import {
-  hideOmnibarResultsStore,
-  setOmnibarGhostStore,
-  setOmnibarParamBadgesStore,
-  setOmnibarPreviewCardStore,
-  setOmnibarResultsStore,
-  setOmnibarSegmentedBarStore,
   setOmnibarSegmentedTextStore,
-  setOmnibarTypeMenuItemsStore,
-  setOmnibarTypeMenuOpenStore,
-  syncOmnibarShellStore,
   useOmnibarState,
 } from '../store/omnibarStore';
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 const WEEKDAY_LABELS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] as const;
 const QUICK_TIMES = ['09:00', '10:00', '11:00', '13:00', '14:00', '15:00', '15:30', '16:00', '17:00'] as const;
-
-function runWithFlush(fn: () => void): void {
-  try {
-    flushSync(fn);
-  } catch {
-    fn();
-  }
-}
 
 function formatIsoDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -354,27 +337,6 @@ export function OmnibarModal(): React.ReactPortal | null {
   const { t } = useI18n();
   const ghostLayerRef = useRef<HTMLDivElement | null>(null);
   const resultsRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    window.__secretaryOmnibarBridge = {
-      syncShell: (patch) => runWithFlush(() => syncOmnibarShellStore(patch)),
-      renderResults: (query, results, selectedIndex) =>
-        runWithFlush(() => setOmnibarResultsStore(query, results, selectedIndex)),
-      renderPreviewCard: (card) => runWithFlush(() => setOmnibarPreviewCardStore(card)),
-      hideResults: () => runWithFlush(() => hideOmnibarResultsStore()),
-      renderTypeMenu: (types, selectedType) =>
-        runWithFlush(() => setOmnibarTypeMenuItemsStore(types, selectedType)),
-      setTypeMenuOpen: (isOpen) => runWithFlush(() => setOmnibarTypeMenuOpenStore(isOpen)),
-      setGhost: (ghost) => runWithFlush(() => setOmnibarGhostStore(ghost)),
-      setParamBadges: (badges) => runWithFlush(() => setOmnibarParamBadgesStore(badges)),
-      setSegmentedBar: (segmented) => runWithFlush(() => setOmnibarSegmentedBarStore(segmented)),
-      setSegmentedText: (value) => runWithFlush(() => setOmnibarSegmentedTextStore(value)),
-    };
-
-    return () => {
-      delete window.__secretaryOmnibarBridge;
-    };
-  }, []);
 
   useEffect(() => {
     if (state.mode !== 'results' || !resultsRef.current) return;

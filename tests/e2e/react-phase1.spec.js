@@ -71,13 +71,11 @@ test.describe('Phase 1 React Modules E2E Verification', () => {
     const bridgeState = await page.evaluate(() => ({
       mounted: window.__SECRETARY_REACT_MOUNTED__ === true,
       hasToastBridge: Boolean(window.__secretaryToastBridge),
-      hasQuickStashBridge: Boolean(window.__secretaryQuickStashBridge),
       hasGraphBridge: Boolean(window.__secretaryKnowledgeGraphBridge),
     }));
 
     expect(bridgeState.mounted).toBe(true);
     expect(bridgeState.hasToastBridge).toBe(true);
-    expect(bridgeState.hasQuickStashBridge).toBe(true);
     expect(bridgeState.hasGraphBridge).toBe(true);
 
     expect(pageErrors).toEqual([]);

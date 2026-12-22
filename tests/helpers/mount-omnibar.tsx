@@ -22,6 +22,5 @@ export function mountOmnibarForTest(): () => void {
     root = null;
     host.remove();
     resetOmnibarStore();
-    delete window.__secretaryOmnibarBridge;
   };
 }

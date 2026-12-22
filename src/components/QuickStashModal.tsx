@@ -84,18 +84,6 @@ export function QuickStashModal(): React.ReactElement {
   }, [t]);
 
   useEffect(() => {
-    window.__secretaryQuickStashBridge = {
-      openModal: openQuickStash,
-      closeModal: handleClose,
-      saveFromUI: handleSave,
-    };
-
-    return () => {
-      delete window.__secretaryQuickStashBridge;
-    };
-  }, [handleClose, handleSave]);
-
-  useEffect(() => {
     if (!isOpen) return;
     setDraft('');
     const focusTimer = setTimeout(() => {

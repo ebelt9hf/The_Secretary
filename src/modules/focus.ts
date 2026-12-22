@@ -1,3 +1,15 @@
+// @ts-nocheck
+/**
+ * Focus Lane Mode, inline focus editor, tag drag-and-drop, and Mini PiP HUD controller.
+ * Replaces legacy `js/app-focus.js`.
+ */
+import {
+  startFocusPip,
+  stopFocusPip,
+  toggleFocusPipRunning,
+  triggerFocusPipCelebration,
+} from '../store/focusPipStore';
+
 // ── Secretary: Focus / Lane Expanded View ──
 function openLaneFocus(laneVal) {
   expandedLaneVal    = laneVal;
@@ -998,25 +1010,18 @@ function openFocusPipMode() {
 }
 
 function renderFocusPipHud() {
-  if (typeof window !== 'undefined' && window.__secretaryFocusPipBridge && typeof window.__secretaryFocusPipBridge.renderFocusPipHud === 'function') {
-    const activeTitle = (typeof currentFocusNote !== 'undefined' && currentFocusNote?.title)
-      ? currentFocusNote.title
-      : ((typeof activeFocusLaneVal !== 'undefined' && activeFocusLaneVal) ? getFocusLaneTitle(activeFocusLaneVal) : '');
-    window.__secretaryFocusPipBridge.renderFocusPipHud(activeTitle || '');
-  }
+  const activeTitle = (typeof currentFocusNote !== 'undefined' && currentFocusNote?.title)
+    ? currentFocusNote.title
+    : ((typeof activeFocusLaneVal !== 'undefined' && activeFocusLaneVal) ? getFocusLaneTitle(activeFocusLaneVal) : '');
+  startFocusPip(activeTitle || '');
 }
 
 function toggleFocusPipTimer() {
-  if (typeof window !== 'undefined' && window.__secretaryFocusPipBridge && typeof window.__secretaryFocusPipBridge.toggleFocusPipTimer === 'function') {
-    window.__secretaryFocusPipBridge.toggleFocusPipTimer();
-  }
+  toggleFocusPipRunning();
 }
 
 function closeFocusPipWindow() {
-  if (typeof window !== 'undefined' && window.__secretaryFocusPipBridge && typeof window.__secretaryFocusPipBridge.closeFocusPipWindow === 'function') {
-    window.__secretaryFocusPipBridge.closeFocusPipWindow();
-    return;
-  }
+  stopFocusPip();
   if (window.AppBridge?.windowControls?.close) {
     window.AppBridge.windowControls.close();
   } else {
@@ -1025,8 +1030,83 @@ function closeFocusPipWindow() {
 }
 
 function _triggerFocusCelebration() {
-  if (typeof window !== 'undefined' && window.__secretaryFocusPipBridge && typeof window.__secretaryFocusPipBridge.triggerCelebration === 'function') {
-    window.__secretaryFocusPipBridge.triggerCelebration();
+  triggerFocusPipCelebration();
+}
+
+export function installFocusModule(): void {
+  focusTreeClickTimers = {};
+  const g = (typeof window !== 'undefined' ? window : globalThis) as unknown as Record<string, unknown>;
+  const defaults: Record<string, unknown> = {
+    expandedLaneVal: null,
+    focusModeFullScreen: false,
+    focusSelectedPaths: null,
+    focusNoteCache: {},
+    focusSaveTimers: {},
+    focusNotesListCollapsed: true,
+    focusDrawerOpen: false,
+  };
+  for (const [k, v] of Object.entries(defaults)) {
+    if (typeof g[k] === 'undefined') g[k] = v;
+    if (typeof globalThis !== 'undefined' && typeof (globalThis as unknown as Record<string, unknown>)[k] === 'undefined') {
+      (globalThis as unknown as Record<string, unknown>)[k] = g[k];
+    }
+  }
+  const exportsObj: Record<string, unknown> = {
+    openLaneFocus,
+    closeLaneFocus,
+    toggleFocusFullScreen,
+    persistFocusPaneState,
+    getFocusSidePaneMode,
+    openFocusSidePane,
+    closeFocusSidePane,
+    flushAllFocusTextareas,
+    getFocusLaneNotes,
+    getFocusLaneTitle,
+    buildFocusNotesTreeHTML,
+    initFocusTreeEvents,
+    buildFocusNotesTreeData,
+    renderExpandedLaneView,
+    loadFocusNoteContents,
+    wireFocusPreviewTodoClicks,
+    adjustTagButtonAnimation,
+    toggleFocusNotesList,
+    toggleFocusDrawer,
+    focusTreeNodeClick,
+    focusTreeNodeDblClick,
+    focusApplyFilter,
+    focusToggleTreeNode,
+    toggleFocusNoteCard,
+    openFocusTagInput,
+    handleCardHeaderClick,
+    applyBoardCardPreviewData,
+    openCardTagInput,
+    _showInlineTagInput,
+    addTagToNote,
+    initCardPreviews,
+    loadCardPreview,
+    autoResizeFocusTextarea,
+    onFocusNoteInput,
+    saveFocusNote,
+    insertFocusMd,
+    focusNoteToggle,
+    focusTagDragStart,
+    focusTagDropOver,
+    focusTagDropLeave,
+    focusTagDrop,
+    focusApplyTagToNode,
+    openFocusPipMode,
+    renderFocusPipHud,
+    toggleFocusPipTimer,
+    closeFocusPipWindow,
+    _triggerFocusCelebration,
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== 'undefined') {
+      g[k] = v;
+      if (typeof globalThis !== 'undefined') {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
   }
 }
 
