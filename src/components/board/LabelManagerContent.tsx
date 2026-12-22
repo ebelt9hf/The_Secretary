@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
-import { useBoardOverlaysState } from '../../store/boardOverlaysStore';
+import {
+  registerLabelManagerHandlers,
+  useBoardOverlaysState,
+} from '../../store/boardOverlaysStore';
 import type { LabelManagerSuggestionItem } from '../../types/secretary';
 
 interface SuggestionDropdownState {
@@ -49,6 +52,11 @@ export function LabelManagerContent(): React.ReactElement | null {
   const { t } = useI18n();
   const shellRef = useRef<HTMLDivElement | null>(null);
   const activeInputRef = useRef<HTMLInputElement | null>(null);
+  const renameInputRef = useRef<HTMLInputElement | null>(null);
+  const mergeInputRef = useRef<HTMLInputElement | null>(null);
+  const promoteTypeRef = useRef<HTMLSelectElement | null>(null);
+  const promoteLabelRef = useRef<HTMLInputElement | null>(null);
+  const splitInputsRef = useRef<Map<string, HTMLInputElement>>(new Map());
   const dirtyInputsRef = useRef<Record<string, boolean>>({});
   const [dropdown, setDropdown] = useState<SuggestionDropdownState | null>(null);
 
@@ -57,6 +65,67 @@ export function LabelManagerContent(): React.ReactElement | null {
     activeInputRef.current = null;
     setDropdown(null);
   }, [labelManager]);
+
+  useEffect(() => {
+    if (!labelManager) {
+      registerLabelManagerHandlers(null);
+      return;
+    }
+    registerLabelManagerHandlers({
+      readFormValues: () => {
+        const splitMappings: Record<string, string> = {};
+        splitInputsRef.current.forEach((input, bucket) => {
+          splitMappings[bucket || '(Untagged)'] = input.value.trim();
+        });
+        return {
+          renameTarget: renameInputRef.current?.value.trim() ?? '',
+          mergeTarget: mergeInputRef.current?.value.trim() ?? '',
+          promoteType: promoteTypeRef.current?.value ?? labelManager.promoteType,
+          promoteLabel: promoteLabelRef.current?.value.trim() ?? '',
+          splitMappings,
+        };
+      },
+      focusPrimaryInput: () => {
+        const target =
+          shellRef.current?.querySelector<HTMLInputElement>('.lm-picker-input, .lm-split-target') ??
+          null;
+        if (target && typeof target.focus === 'function') {
+          target.focus();
+          if (typeof target.select === 'function') target.select();
+        }
+      },
+      pickSuggestion: (nextLabel: string, inputId?: string) => {
+        let target: HTMLInputElement | null = null;
+        if (inputId === 'lm-rename-target') target = renameInputRef.current;
+        else if (inputId === 'lm-merge-target') target = mergeInputRef.current;
+        else if (inputId === 'lm-promote-label') target = promoteLabelRef.current;
+        else if (inputId) {
+          splitInputsRef.current.forEach((el) => {
+            if (el.id === inputId) target = el;
+          });
+        }
+        if (!target) return;
+        target.value = nextLabel;
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+        target.focus();
+        if (typeof target.select === 'function') target.select();
+      },
+      closeDropdown: () => {
+        setDropdown(null);
+      },
+    });
+    return () => registerLabelManagerHandlers(null);
+  }, [labelManager]);
+
+  useEffect(() => {
+    if (!labelManager || labelManager.tab !== 'merge') return;
+    if (labelManager.mergeTargetValue === undefined) return;
+    const input = mergeInputRef.current;
+    if (!input) return;
+    input.value = labelManager.mergeTargetValue;
+    input.focus();
+    if (typeof input.select === 'function') input.select();
+  }, [labelManager?.tab, labelManager?.mergeTargetValue, labelManager?.mergeTargetNonce]);
 
   useEffect(() => {
     if (!dropdown) return;
@@ -213,6 +282,7 @@ export function LabelManagerContent(): React.ReactElement | null {
               </label>
               <input
                 key={`${fieldKeyPrefix}:rename`}
+                ref={renameInputRef}
                 className="lm-input lm-picker-input"
                 id="lm-rename-target"
                 name="lm-rename-target"
@@ -244,14 +314,15 @@ export function LabelManagerContent(): React.ReactElement | null {
                 {t('editor.labelManagerMergeInto', 'Merge into existing label')}
               </label>
               <input
-                key={`${fieldKeyPrefix}:merge`}
+                key={`${fieldKeyPrefix}:merge:${labelManager.mergeTargetNonce ?? 0}`}
+                ref={mergeInputRef}
                 className="lm-input lm-picker-input"
                 id="lm-merge-target"
                 name="lm-merge-target"
                 data-suggest-type={type}
                 data-lm-role="merge"
                 type="text"
-                defaultValue=""
+                defaultValue={labelManager.mergeTargetValue ?? ''}
                 placeholder={t('common.typeOrClickSuggestion', 'Type or pick a suggestion...')}
                 title={t('common.typeOrClickSuggestion', 'Type or pick a suggestion...')}
                 autoComplete="off"
@@ -274,6 +345,7 @@ export function LabelManagerContent(): React.ReactElement | null {
                 </label>
                 <select
                   key={`${fieldKeyPrefix}:promote-type`}
+                  ref={promoteTypeRef}
                   className="lm-input"
                   id="lm-promote-type"
                   name="lm-promote-type"
@@ -298,6 +370,7 @@ export function LabelManagerContent(): React.ReactElement | null {
                 </label>
                 <input
                   key={`${fieldKeyPrefix}:promote-label:${promoteType}`}
+                  ref={promoteLabelRef}
                   className="lm-input lm-picker-input"
                   id="lm-promote-label"
                   name="lm-promote-label"
@@ -364,13 +437,17 @@ export function LabelManagerContent(): React.ReactElement | null {
                         </div>
                       </div>
                       <input
-                        className="lm-input lm-picker-input lm-split-target"
                         id={b.safeId}
                         name={b.safeId}
+                        className="lm-input lm-picker-input lm-split-target"
                         data-bucket={b.bucket}
                         data-suggest-type={type}
                         type="text"
                         defaultValue={label}
+                        ref={(el) => {
+                          if (el) splitInputsRef.current.set(b.bucket, el);
+                          else splitInputsRef.current.delete(b.bucket);
+                        }}
                         placeholder={t(
                           'common.typeOrClickSuggestion',
                           'Type or pick a suggestion...',

@@ -5,8 +5,12 @@ import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } 
 import React from 'react';
 import { render, cleanup, act } from '@testing-library/react';
 import { NotesChrome } from '../../src/components/NotesChrome';
+import { registerAppMainElement } from '../../src/store/appChromeStore';
 import { resetNotesChromeStore } from '../../src/store/notesChromeStore';
-import { setWorkspaceBoardModeWithFlush } from '../../src/store/workspaceBoardStore';
+import {
+  setWorkspaceBoardModeWithFlush,
+  syncNotesBoardWithFlush,
+} from '../../src/store/workspaceBoardStore';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountWorkspaceBoardForTest } from '../helpers/mount-workspace-board.tsx';
 import { mountNotesToolbarForTest } from '../helpers/mount-notes-toolbar.tsx';
@@ -318,6 +322,7 @@ describe('Notes Tab Enhancements (Infinite Scroll, Today Button, OOO Exclusion, 
       <div id="active-filter-chip-container"></div>
       <div id="notes-breadcrumb-bar"></div>
     `;
+    registerAppMainElement(document.getElementById('app-main'));
 
     globalThis.boardMode = 'notes';
     globalThis.activeTab = 'notes';
@@ -573,6 +578,7 @@ describe('Notes Scrollbar Timeline HUD & Today Indicator', () => {
         </div>
       </div>
     `;
+    registerAppMainElement(document.getElementById('app-main'));
     global.activeTab = 'notes';
     global.boardMode = 'notes';
     global.notesViewMode = 'map';
@@ -1080,53 +1086,87 @@ describe('Notes Tab View Modes & Timeline Zoom Engine', () => {
 
   describe('scrollToReaderNote TOC Navigation', () => {
     it('scrolls appMain container even when appMain.scrollTop is 0', () => {
-      document.body.innerHTML = `
-        <div id="app-main">
-          <div id="reader-note-0" class="reader-note-card"></div>
-          <div id="reader-note-1" class="reader-note-card"></div>
-        </div>
-      `;
+      document.body.innerHTML = `<div id="app-main"></div>`;
       const appMain = document.getElementById('app-main');
-      appMain.scrollTop = 0;
-      let scrollToCalled = false;
-      let targetScroll = null;
-      appMain.scrollTo = (options) => {
-        scrollToCalled = true;
-        targetScroll = options;
-      };
+      registerAppMainElement(appMain);
+      const unmountBoard = mountWorkspaceBoardForTest();
+      try {
+        act(() => {
+          syncNotesBoardWithFlush({
+            kind: 'reader',
+            targetTitle: 'Reader',
+            hasFilterTarget: false,
+            notes: [
+              { path: 'n0.html', title: 'Note 0', isDaily: false },
+              { path: 'n1.html', title: 'Note 1', isDaily: false },
+            ],
+            onScrollToNote: () => {},
+            onEditNote: () => {},
+            onClearFilter: () => {},
+          });
+        });
 
-      const el1 = document.getElementById('reader-note-1');
-      el1.getBoundingClientRect = () => ({ top: 400, bottom: 600, height: 200 });
-      appMain.getBoundingClientRect = () => ({ top: 0, bottom: 800, height: 800 });
+        appMain.scrollTop = 0;
+        let scrollToCalled = false;
+        let targetScroll = null;
+        appMain.scrollTo = (options) => {
+          scrollToCalled = true;
+          targetScroll = options;
+        };
 
-      scrollToReaderNote(1);
+        const el1 = document.getElementById('reader-note-1');
+        el1.getBoundingClientRect = () => ({ top: 400, bottom: 600, height: 200 });
+        appMain.getBoundingClientRect = () => ({ top: 0, bottom: 800, height: 800 });
 
-      expect(scrollToCalled).toBe(true);
-      expect(targetScroll.top).toBe(384); // (400 - 0) - 16 offset = 384
+        act(() => {
+          scrollToReaderNote(1);
+        });
+
+        expect(scrollToCalled).toBe(true);
+        expect(targetScroll.top).toBe(384); // (400 - 0) - 16 offset = 384
+      } finally {
+        unmountBoard();
+        registerAppMainElement(null);
+      }
     });
 
     it('sets programmatic scroll flag to prevent intermediate observer interrupts', () => {
-      document.body.innerHTML = `
-        <div id="app-main">
-          <div class="reader-toc-sidebar">
-            <button id="reader-toc-item-0" class="reader-toc-item"></button>
-            <button id="reader-toc-item-1" class="reader-toc-item"></button>
-          </div>
-          <div id="reader-note-0" class="reader-note-card"></div>
-          <div id="reader-note-1" class="reader-note-card"></div>
-        </div>
-      `;
+      document.body.innerHTML = `<div id="app-main"></div>`;
       const appMain = document.getElementById('app-main');
-      appMain.scrollTo = () => {};
-      const el1 = document.getElementById('reader-note-1');
-      el1.getBoundingClientRect = () => ({ top: 400, bottom: 600, height: 200 });
-      appMain.getBoundingClientRect = () => ({ top: 0, bottom: 800, height: 800 });
+      registerAppMainElement(appMain);
+      const unmountBoard = mountWorkspaceBoardForTest();
+      try {
+        act(() => {
+          syncNotesBoardWithFlush({
+            kind: 'reader',
+            targetTitle: 'Reader',
+            hasFilterTarget: false,
+            notes: [
+              { path: 'n0.html', title: 'Note 0', isDaily: false },
+              { path: 'n1.html', title: 'Note 1', isDaily: false },
+            ],
+            onScrollToNote: () => {},
+            onEditNote: () => {},
+            onClearFilter: () => {},
+          });
+        });
 
-      scrollToReaderNote(1);
+        appMain.scrollTo = () => {};
+        const el1 = document.getElementById('reader-note-1');
+        el1.getBoundingClientRect = () => ({ top: 400, bottom: 600, height: 200 });
+        appMain.getBoundingClientRect = () => ({ top: 0, bottom: 800, height: 800 });
 
-      const item1 = document.getElementById('reader-toc-item-1');
-      expect(item1.classList.contains('active')).toBe(true);
-      expect(typeof isReaderProgrammaticScroll !== 'undefined' && isReaderProgrammaticScroll).toBe(true);
+        act(() => {
+          scrollToReaderNote(1);
+        });
+
+        const item1 = document.getElementById('reader-toc-item-1');
+        expect(item1.classList.contains('active')).toBe(true);
+        expect(typeof isReaderProgrammaticScroll !== 'undefined' && isReaderProgrammaticScroll).toBe(true);
+      } finally {
+        unmountBoard();
+        registerAppMainElement(null);
+      }
     });
   });
 

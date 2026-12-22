@@ -1,6 +1,9 @@
 import React, { useEffect } from 'react';
 import { useI18n } from '../bridge/useI18n';
-import { useNotesChromeState } from '../store/notesChromeStore';
+import {
+  registerNotesScrollHudElement,
+  useNotesChromeState,
+} from '../store/notesChromeStore';
 import { useIsNotesBoard } from '../store/notesToolbarStore';
 
 const WORKSTREAM_SVG = (
@@ -253,6 +256,7 @@ export function NotesMainChrome(): React.ReactElement {
 
       <div
         id="notes-scroll-hud"
+        ref={registerNotesScrollHudElement}
         className={`notes-scroll-hud${scrollHud.visible ? ' visible' : ''}`}
         style={{
           display: scrollHud.active ? 'inline-flex' : 'none',

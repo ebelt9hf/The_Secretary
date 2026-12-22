@@ -1,21 +1,38 @@
 // @ts-nocheck
 // ── Secretary: Notes Board ──
 import {
+  getMapScrollSentinelElement,
+  getReaderNoteElement,
+  getSwimlaneBoardElement,
+  setReaderActiveIdxStore,
+  setReaderNoteContentStore,
   setWorkspaceBoardModeWithFlush,
   syncNotesBoardWithFlush,
 } from '../store/workspaceBoardStore';
 import {
   closeBreadcrumbDropdownWithAttrs,
+  closeLabelManagerDropdownStore,
+  focusLabelManagerPrimaryInputStore,
+  getLabelManagerFormValues,
   getOpenBreadcrumbLevelSnapshot,
   openBoardContextMenuStore,
   openBreadcrumbDropdownStore,
+  pickLabelManagerSuggestionStore,
   syncLabelManagerWithFlush,
 } from '../store/boardOverlaysStore';
 import {
+  getNotesScrollHudElement,
   syncBreadcrumbBarStore,
   syncScrollHudStore,
   syncWorkstreamBarStore,
 } from '../store/notesChromeStore';
+import {
+  getAppBodyElement,
+  getAppMainElement,
+} from '../store/appChromeStore';
+import {
+  getMainEditorElement,
+} from '../store/noteEditorHostStore';
 import {
   refreshFilterBarStore,
   setNotesToolbarState,
@@ -30,16 +47,7 @@ import {
 let _draggingFromLane = null; // set on dragstart, used to block same-lane hover
 
 function attachNotesBoardDnD() {
-  // Drag events on the handle only — card itself is not draggable so dblclick works normally
-  document.querySelectorAll('#swimlane-board .sl-card-drag-handle').forEach(handle => {
-    handle.addEventListener('dragstart', noteBoardDragStart);
-    handle.addEventListener('dragend',   noteBoardDragEnd);
-  });
-  document.querySelectorAll('#swimlane-board .sl-cards[data-lane-val]').forEach(lane => {
-    lane.addEventListener('dragover',  noteBoardLaneDragOver);
-    lane.addEventListener('dragleave', noteBoardLaneDragLeave);
-    lane.addEventListener('drop',      noteBoardLaneDrop);
-  });
+  // Drag and drop handlers are bound declaratively inside NotesBoardView.tsx
 }
 
 function noteBoardDragStart(e) {
@@ -55,15 +63,14 @@ function noteBoardDragStart(e) {
 
 function noteBoardDragEnd(e) {
   _draggingFromLane = null;
-  const card = e.currentTarget.closest('.sl-card');
+  const card = e?.currentTarget?.closest?.('.sl-card');
   if (card) card.classList.remove('note-dragging');
-  document.querySelectorAll('.sl-cards.note-drag-over').forEach(el => el.classList.remove('note-drag-over'));
 }
 
 // ─── Event delegation: board-level click listener (one-time setup) ────────────
 let _boardInteractionsReady = false;
 function setupBoardInteractions() {
-  const board = document.getElementById('swimlane-board');
+  const board = getSwimlaneBoardElement();
   if (typeof initNotesScrollIndicator === 'function') {
     initNotesScrollIndicator();
   }
@@ -233,7 +240,7 @@ async function createNewNoteFromNote(path) {
     if (typeof SecretaryUI !== 'undefined' && SecretaryUI.noteEditor) {
       SecretaryUI.noteEditor.set('title', t('common.copyOf', { value: parsed.title || t('common.untitledNote') }));
     }
-    const ta = document.getElementById('edit-textarea');
+    const ta = getMainEditorElement();
     if (ta) {
       if (ta.contentEditable === 'true') ta.innerHTML = '<p><br></p>';
       else ta.value = '';
@@ -557,7 +564,7 @@ function triggerInfiniteLaneLoad(laneVal) {
 }
 
 function initLaneHScroll() {
-  const board = document.getElementById('swimlane-board');
+  const board = getSwimlaneBoardElement();
   if (!board) return;
 
   if (_laneSentinelObserver) {
@@ -665,7 +672,7 @@ function getOrderedLaneValues(notes, axis = laneAxis) {
 }
 
 function setLaneHover(laneVal) {
-  const board = document.getElementById('swimlane-board');
+  const board = getSwimlaneBoardElement();
   if (!board) return;
   board.querySelectorAll('.sl-lane.lane-hovered').forEach(el => el.classList.remove('lane-hovered'));
   if (!laneVal) return;
@@ -1136,6 +1143,7 @@ function _buildNotesBoardCallbacks() {
         openNoteOverlay(card.path, null, null, false, null, { collapseMetadata: true, fromBloc: true });
       }
     },
+    onDropNoteToLane: (path, fromVal, toVal, addOnly) => retagNoteForLane(path, fromVal, toVal, addOnly),
   };
 }
 
@@ -1442,7 +1450,7 @@ async function renderBoard() {
   if (boardMode === 'todos' && activeTab !== 'prefs') { renderTodosBoard(); renderGroupNav(); return; }
   if (activeTab !== 'notes' && boardMode !== 'todos') { renderGroupNav(); return; }
   if (expandedLaneVal != null) { await renderExpandedLaneView(); renderGroupNav(); return; }
-  const board = setWorkspaceBoardModeWithFlush('notes') || document.getElementById('swimlane-board');
+  const board = setWorkspaceBoardModeWithFlush('notes') || getSwimlaneBoardElement();
   if (!board) return;
 
   let items = await getFilteredNotes();
@@ -1596,7 +1604,7 @@ function toggleLane(laneVal) {
   try { localStorage.setItem('secretaryCollapsedLanes', JSON.stringify([...collapsedLanes])); } catch(e) {}
   renderBoard();
   if (!isMax && !isCollapsed) {
-    const main = document.getElementById('app-main');
+    const main = getAppMainElement();
     if (main) main.scrollTop = 0;
   }
 }
@@ -1612,7 +1620,7 @@ function toggleMaximizedLane(laneVal) {
   try { localStorage.setItem('secretaryCollapsedLanes', JSON.stringify([...collapsedLanes])); } catch(e) {}
   renderBoard();
   if (maximizedLanes.has(laneVal)) { // scroll to top when lane becomes maximized
-    const main = document.getElementById('app-main');
+    const main = getAppMainElement();
     if (main) main.scrollTop = 0;
   }
 }
@@ -1630,7 +1638,7 @@ function maximizeLane(laneVal) {
   collapsedLanes.delete(laneVal);
   try { localStorage.setItem('secretaryCollapsedLanes', JSON.stringify([...collapsedLanes])); } catch(e) {}
   renderBoard();
-  const main = document.getElementById('app-main');
+  const main = getAppMainElement();
   if (main) main.scrollTop = 0;
 }
 
@@ -1818,22 +1826,11 @@ function getLabelManagerBadgeStyle(type, label) {
 }
 
 function closeLabelManagerDropdown() {
-  const old = document.getElementById('lm-label-picker-dropdown');
-  if (old) old.remove();
+  closeLabelManagerDropdownStore();
 }
 
 function focusLabelManagerPrimaryInput() {
-  const modal = document.getElementById('modal-label-manager');
-  if (!modal || !labelManagerState) return;
-  let target = null;
-  target = modal.querySelector('.lm-picker-input') || modal.querySelector('.lm-split-target');
-  if (!target && labelManagerState.tab === 'split') {
-    target = modal.querySelector('.lm-split-target');
-  }
-  if (target && typeof target.focus === 'function') {
-    target.focus();
-    if (typeof target.select === 'function') target.select();
-  }
+  focusLabelManagerPrimaryInputStore();
 }
 
 function labelManagerPickSuggestion(event, label, inputId) {
@@ -1842,28 +1839,18 @@ function labelManagerPickSuggestion(event, label, inputId) {
     event.stopPropagation();
   }
   if (!labelManagerState || !label) return;
-  const target = (inputId && document.getElementById(inputId)) || null;
-  if (!target || !(target.classList.contains('lm-picker-input') || target.classList.contains('lm-split-target'))) return;
 
   if (labelManagerState.tab === 'rename' && inputId === 'lm-rename-target') {
     // Pivot to merge tab immediately!
     labelManagerState.tab = 'merge';
+    labelManagerState.mergeTargetValue = label;
+    labelManagerState.mergeTargetNonce = (labelManagerState.mergeTargetNonce || 0) + 1;
     renderLabelManager();
-    const mergeInput = document.getElementById('lm-merge-target');
-    if (mergeInput) {
-      mergeInput.value = label;
-      mergeInput.dispatchEvent(new Event('input', { bubbles: true }));
-      mergeInput.focus();
-      if (typeof mergeInput.select === 'function') mergeInput.select();
-    }
     toast(t('common.renamePivotedToMerge') || 'Label already exists; pivoted to merge.');
     return;
   }
 
-  target.value = label;
-  target.dispatchEvent(new Event('input', { bubbles: true }));
-  target.focus();
-  if (typeof target.select === 'function') target.select();
+  pickLabelManagerSuggestionStore(label, inputId);
 }
 
 function getLabelManagerSuggestionType(input) {
@@ -1929,6 +1916,8 @@ function renderLabelManager() {
       typeTitle,
       label,
       tab,
+      mergeTargetValue: labelManagerState.mergeTargetValue,
+      mergeTargetNonce: labelManagerState.mergeTargetNonce,
       usageCount: usageNotes.length,
       summaryText: t('editor.labelManagerSummary', { count: usageNotes.length, noteWord: word('note', usageNotes.length) }),
       badgeBg: typeBadgeStyle.bg,
@@ -1973,39 +1962,31 @@ function renderLabelManager() {
 async function applyLabelManagerAction() {
   if (!labelManagerState) return;
   const { type, label, tab, partitionType } = labelManagerState;
+  const formValues = getLabelManagerFormValues();
   try {
     let changed = 0;
     if (tab === 'rename') {
-      const target = document.getElementById('lm-rename-target')?.value.trim();
+      const target = formValues?.renameTarget ?? '';
       if (knownTagsForType(type).includes(target)) {
         // pivot to merge!
         labelManagerState.tab = 'merge';
+        labelManagerState.mergeTargetValue = target;
+        labelManagerState.mergeTargetNonce = (labelManagerState.mergeTargetNonce || 0) + 1;
         renderLabelManager();
-        const mergeInput = document.getElementById('lm-merge-target');
-        if (mergeInput) {
-          mergeInput.value = target;
-          mergeInput.dispatchEvent(new Event('input', { bubbles: true }));
-          mergeInput.focus();
-          if (typeof mergeInput.select === 'function') mergeInput.select();
-        }
         toast(t('common.renamePivotedToMerge') || 'Label already exists; pivoted to merge.');
         return;
       }
       changed = await renameLabelAcrossNotes(type, label, target);
     } else if (tab === 'merge') {
-      const target = document.getElementById('lm-merge-target')?.value.trim();
+      const target = formValues?.mergeTarget ?? '';
       changed = await mergeLabelAcrossNotes(type, label, target);
     } else if (tab === 'promote') {
-      const toType = document.getElementById('lm-promote-type')?.value || type;
-      const target = document.getElementById('lm-promote-label')?.value.trim() || label;
+      const toType = formValues?.promoteType || type;
+      const target = formValues?.promoteLabel || label;
       if (toType === type) throw new Error('Choose a different target type');
       changed = await promoteLabelAcrossNotes(type, label, toType, target);
     } else if (tab === 'split') {
-      const rows = [...document.querySelectorAll('.lm-split-target')];
-      const mappings = {};
-      rows.forEach(row => {
-        mappings[row.dataset.bucket || '(Untagged)'] = row.value.trim();
-      });
+      const mappings = formValues?.splitMappings || {};
       changed = await splitLabelAcrossNotes(type, label, partitionType, mappings);
     }
 
@@ -2071,7 +2052,7 @@ function cycleGroupNavState() {
 }
 
 function computeGroupNavState() {
-  const w = document.getElementById('app-body')?.offsetWidth || 0;
+  const w = getAppBodyElement()?.offsetWidth || 0;
   if (w >= 1200) return 'full';
   return 'compact';
 }
@@ -2079,7 +2060,7 @@ function computeGroupNavState() {
 let _groupNavResizeObserver = null;
 function setupGroupNavResize() {
   if (_groupNavResizeObserver) _groupNavResizeObserver.disconnect();
-  const appBody = document.getElementById('app-body');
+  const appBody = getAppBodyElement();
   if (!appBody || typeof ResizeObserver === 'undefined') return;
   _groupNavResizeObserver = new ResizeObserver(() => {
     if (activeTab === 'planner' || activeTab === 'team' || activeTab === 'retro' || activeTab === 'prefs') return;
@@ -2102,7 +2083,7 @@ function toggleLaneSortMode() {
 
 function _applyLaneScrollAndPulse(lane) {
   if (!lane) return;
-  const main = document.getElementById('app-main');
+  const main = getAppMainElement();
   if (main) {
     const mainRect = main.getBoundingClientRect();
     const laneRect = lane.getBoundingClientRect();
@@ -2117,10 +2098,12 @@ function _applyLaneScrollAndPulse(lane) {
 }
 
 function scrollToLane(laneVal) {
-  const lane = document.querySelector(`#swimlane-board .sl-lane[data-lane="${CSS.escape(laneVal)}"]`);
+  const board = getSwimlaneBoardElement();
+  const lane = board?.querySelector(`.sl-lane[data-lane="${CSS.escape(laneVal)}"]`);
   if (!lane) {
     requestAnimationFrame(() => {
-      const retryLane = document.querySelector(`#swimlane-board .sl-lane[data-lane="${CSS.escape(laneVal)}"]`);
+      const retryBoard = getSwimlaneBoardElement();
+      const retryLane = retryBoard?.querySelector(`.sl-lane[data-lane="${CSS.escape(laneVal)}"]`);
       if (retryLane) _applyLaneScrollAndPulse(retryLane);
     });
     return;
@@ -2585,10 +2568,10 @@ function initMapScrollObserver() {
     _mapSentinelObserver.disconnect();
     _mapSentinelObserver = null;
   }
-  const sentinel = document.getElementById('map-scroll-sentinel');
+  const sentinel = getMapScrollSentinelElement();
   if (!sentinel) return;
 
-  const appMain = document.getElementById('app-main');
+  const appMain = getAppMainElement();
   if (typeof IntersectionObserver !== 'undefined') {
     _mapSentinelObserver = new IntersectionObserver((entries) => {
       for (const entry of entries) {
@@ -2656,7 +2639,7 @@ async function renderChronologicalMapView(board, items) {
   const visibleKeys = milestoneKeys.slice(0, mapMilestonesLimit);
   const hasFutureNotes = plannedNotes.some(n => n.date && n.date > todayStr);
 
-  const appMain = document.getElementById('app-main');
+  const appMain = getAppMainElement();
   const isSearchActive = !!(typeof searchQuery !== 'undefined' && searchQuery && searchQuery.trim());
   const prevScrollTop = (!isSearchActive && appMain) ? appMain.scrollTop : null;
 
@@ -3070,19 +3053,13 @@ function scrollTocSidebarToItem(activeItem) {
 }
 
 function scrollToReaderNote(idx) {
-  const el = document.getElementById(`reader-note-${idx}`);
+  const el = getReaderNoteElement(idx);
   if (!el) return;
   const topOffset = 16;
-  const appMain = document.getElementById('app-main');
+  const appMain = getAppMainElement();
 
   setReaderProgrammaticScroll(true, 700);
-
-  document.querySelectorAll('.reader-toc-item').forEach(item => item.classList.remove('active'));
-  const activeItem = document.getElementById(`reader-toc-item-${idx}`);
-  if (activeItem) {
-    activeItem.classList.add('active');
-    scrollTocSidebarToItem(activeItem);
-  }
+  setReaderActiveIdxStore(idx);
 
   if (appMain) {
     const containerTop = appMain.getBoundingClientRect().top;
@@ -3114,18 +3091,15 @@ if (typeof window !== 'undefined') {
 function initReaderScrollObserver(totalNotes) {
   if (typeof IntersectionObserver === 'undefined') return;
 
-  const appMain = document.getElementById('app-main');
+  const appMain = getAppMainElement();
   const observer = new IntersectionObserver(entries => {
     if (isReaderProgrammaticScroll) return;
     for (const entry of entries) {
       if (entry.isIntersecting) {
-        const idStr = entry.target.id;
-        const idx = idStr.replace('reader-note-', '');
-        document.querySelectorAll('.reader-toc-item').forEach(item => item.classList.remove('active'));
-        const activeItem = document.getElementById(`reader-toc-item-${idx}`);
-        if (activeItem) {
-          activeItem.classList.add('active');
-          scrollTocSidebarToItem(activeItem);
+        const idxAttr = entry.target.getAttribute('data-reader-idx');
+        const idxNum = idxAttr !== null ? parseInt(idxAttr, 10) : parseInt(entry.target.id.replace('reader-note-', ''), 10);
+        if (!Number.isNaN(idxNum)) {
+          setReaderActiveIdxStore(idxNum);
         }
       }
     }
@@ -3136,7 +3110,7 @@ function initReaderScrollObserver(totalNotes) {
   });
 
   for (let idx = 0; idx < totalNotes; idx++) {
-    const card = document.getElementById(`reader-note-${idx}`);
+    const card = getReaderNoteElement(idx);
     if (card) observer.observe(card);
   }
 }
@@ -3218,12 +3192,11 @@ async function renderIntegratedReaderView(board, items) {
     onClearFilter: () => clearNotesReaderTarget(),
   });
 
+  const loadedReaderIndices = new Set();
   const loadContentForIdx = async (idx) => {
     const n = sortedNotes[idx];
-    if (!n) return;
-    const bodyEl = document.getElementById(`reader-content-${idx}`);
-    if (!bodyEl || bodyEl.dataset.loaded === 'true') return;
-    bodyEl.dataset.loaded = 'true';
+    if (!n || loadedReaderIndices.has(idx)) return;
+    loadedReaderIndices.add(idx);
     try {
       const rawHtml = await StorageAPI.readNoteContent(n.path);
       const parsed = parseNoteHTML(rawHtml);
@@ -3243,9 +3216,9 @@ async function renderIntegratedReaderView(board, items) {
           </div>
         `;
       }
-      bodyEl.innerHTML = summaryHTML + mainHTML;
+      setReaderNoteContentStore(idx, summaryHTML + mainHTML);
     } catch(e) {
-      bodyEl.innerHTML = `<em style="color:#b91c1c;font-size:0.8rem">Could not load note content</em>`;
+      setReaderNoteContentStore(idx, `<em style="color:#b91c1c;font-size:0.8rem">Could not load note content</em>`);
     }
   };
 
@@ -3268,7 +3241,7 @@ async function renderIntegratedReaderView(board, items) {
     }, { rootMargin: '400px 0px 400px 0px' });
 
     for (let idx = initialBatch; idx < sortedNotes.length; idx++) {
-      const cardEl = document.getElementById(`reader-note-${idx}`);
+      const cardEl = getReaderNoteElement(idx);
       if (cardEl) {
         cardEl.setAttribute('data-reader-idx', String(idx));
         readerObserver.observe(cardEl);
@@ -3288,7 +3261,7 @@ let _notesScrollIndicatorInitialized = false;
 let _notesScrollHudTimer = null;
 
 function getNotesScrollTimelineInfo() {
-  const appMain = document.getElementById('app-main');
+  const appMain = getAppMainElement();
   if (!appMain) return { label: '', isToday: false, isCurrentPeriod: false };
 
   const now = new Date();
@@ -3430,7 +3403,7 @@ function getNotesScrollTimelineInfo() {
 }
 
 function scrollToTodayNotes() {
-  const appMain = document.getElementById('app-main');
+  const appMain = getAppMainElement();
   if (!appMain) return;
   const todayStr = (typeof formatLocalDateValue === 'function') ? formatLocalDateValue(new Date()) : new Date().toISOString().slice(0, 10);
   const currentWeekKey = (typeof getNoteWeekKey === 'function') ? getNoteWeekKey(todayStr).key : '';
@@ -3483,7 +3456,7 @@ function scrollToTodayNotes() {
 }
 
 function updateNotesScrollIndicator() {
-  const appMain = document.getElementById('app-main');
+  const appMain = getAppMainElement();
   if (!appMain) return;
 
   const syncScrollHud = syncScrollHudStore;
@@ -3515,7 +3488,7 @@ function updateNotesScrollIndicator() {
   }
 
   const scrollRatio = Math.max(0, Math.min(1, appMain.scrollTop / scrollableHeight));
-  const hud = document.getElementById('notes-scroll-hud');
+  const hud = getNotesScrollHudElement();
   const hudHeight = (hud && hud.offsetHeight) || 30;
   const topOffset = 70;
   const bottomOffset = 40;
@@ -3555,7 +3528,7 @@ function updateNotesScrollIndicator() {
 }
 
 function initNotesScrollIndicator() {
-  const appMain = document.getElementById('app-main');
+  const appMain = getAppMainElement();
   if (!appMain) return;
 
   if (!_notesScrollIndicatorInitialized) {
