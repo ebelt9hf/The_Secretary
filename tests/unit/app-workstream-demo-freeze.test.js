@@ -1,13 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act } from 'react';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountTeamPanelForTest } from '../helpers/mount-collab-overlays.tsx';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import { installCollabModule } from '../../src/modules/collab';
+import { collabStoreBridge } from '../../src/store/collabStore';
 
 describe('Workstream / Decisions Tab Freeze & Demo Mode', () => {
   let renderRegisterView;
@@ -43,21 +39,10 @@ describe('Workstream / Decisions Tab Freeze & Demo Mode', () => {
     };
 
     // Load app-collab
-    const collabCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-collab.js'), 'utf8');
-    const fn = new Function('window', 'document', 't', 'escH', 'escA', `
-      ${collabCode}
-      return {
-        renderRegisterView,
-        renderTeamPanel,
-        setActiveCollabView: (v) => { activeCollabView = v; }
-      };
-    `);
-    const exports = fn(window, document, window.t, window.escH, window.escA);
-    renderRegisterView = exports.renderRegisterView;
-    renderTeamPanel = exports.renderTeamPanel;
-    exports.setActiveCollabView('registry');
-    window.renderRegisterView = renderRegisterView;
-    window.renderTeamPanel = renderTeamPanel;
+    installCollabModule();
+    renderRegisterView = window.renderRegisterView;
+    renderTeamPanel = window.renderTeamPanel;
+    window.activeCollabView = 'registry';
     unmountTeamPanel = mountTeamPanelForTest();
     const panel = document.getElementById('team-panel');
     if (panel) panel.style.display = 'flex';
@@ -77,8 +62,8 @@ describe('Workstream / Decisions Tab Freeze & Demo Mode', () => {
     let renderCount = 0;
 
     // Spy on syncRegisterView to detect runaway recursion
-    const originalSyncRegisterView = window.__secretaryCollabBridge.syncRegisterView;
-    vi.spyOn(window.__secretaryCollabBridge, 'syncRegisterView').mockImplementation((...args) => {
+    const originalSyncRegisterView = collabStoreBridge.syncRegisterView;
+    vi.spyOn(collabStoreBridge, 'syncRegisterView').mockImplementation((...args) => {
       renderCount++;
       if (renderCount > 10) {
         throw new Error('Infinite loop detected in renderRegisterView! renderCount exceeded 10');

@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { collabDialogsStoreBridge } from '../../src/store/collabOverlaysStore';
 
 /**
  * The new todo, decision and workstream deletion dialogs: js/app-notes.js and js/app-collab.js
@@ -18,14 +19,13 @@ describe('Note and todo dialogs state in the classic scripts', () => {
   });
 
   beforeEach(() => {
+    vi.restoreAllMocks();
     decisionModal = null;
     deleteModal = null;
-    window.__secretaryCollabDialogsBridge = {
-      openDecisionEditModal: (next) => { decisionModal = { ...next }; },
-      updateDecisionEditModal: (next) => { decisionModal = { ...decisionModal, ...next }; },
-      getDecisionEditModal: () => decisionModal,
-      openDeleteWorkstreamModal: (next) => { deleteModal = next; },
-    };
+    vi.spyOn(collabDialogsStoreBridge, 'openDecisionEditModal').mockImplementation((next) => { decisionModal = { ...next }; });
+    vi.spyOn(collabDialogsStoreBridge, 'updateDecisionEditModal').mockImplementation((next) => { decisionModal = { ...decisionModal, ...next }; });
+    vi.spyOn(collabDialogsStoreBridge, 'getDecisionEditModal').mockImplementation(() => decisionModal);
+    vi.spyOn(collabDialogsStoreBridge, 'openDeleteWorkstreamModal').mockImplementation((next) => { deleteModal = next; });
     globalThis.toast = vi.fn();
     globalThis.openModal = vi.fn();
     globalThis.closeModal = vi.fn();

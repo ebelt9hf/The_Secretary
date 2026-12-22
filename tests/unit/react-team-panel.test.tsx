@@ -3,13 +3,13 @@ import '../helpers/install-secretary-ui.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, act, cleanup } from '@testing-library/react';
 import { TeamPanel } from '../../src/components/TeamPanel';
-import { resetCollabStore } from '../../src/store/collabStore';
+import { collabStoreBridge, resetCollabStore } from '../../src/store/collabStore';
 
 /**
  * 4-Point Audit:
  * 1. Protected Behavior:
  *    - TeamPanel portals .react-team-panel-shell and the childless .collab-team-layout leaf host
- *      (#collab-team-layout-host) into #team-panel, registering window.__secretaryCollabBridge in
+ *      (#collab-team-layout-host) into #team-panel, registering collabStoreBridge in
  *      useLayoutEffect.
  *    - Calling bridge.syncView('registry' | 'org' | 'me') synchronously updates data-collab-view and
  *      returns #collab-team-layout-host so renderOrgView/renderMeView/renderRegisterView can mount without
@@ -33,7 +33,6 @@ describe('TeamPanel React Module', () => {
     cleanup();
     vi.restoreAllMocks();
     resetCollabStore();
-    delete window.__secretaryCollabBridge;
     delete window.renderTeamPanel;
     document.body.innerHTML = '';
   });
@@ -53,7 +52,7 @@ describe('TeamPanel React Module', () => {
 
     let returnedHost: HTMLElement | null = null;
     act(() => {
-      returnedHost = window.__secretaryCollabBridge?.syncView('registry') || null;
+      returnedHost = collabStoreBridge.syncView('registry') || null;
     });
 
     const host = document.getElementById('collab-team-layout-host');
@@ -63,7 +62,7 @@ describe('TeamPanel React Module', () => {
     expect(shell?.getAttribute('data-collab-view')).toBe('registry');
 
     act(() => {
-      returnedHost = window.__secretaryCollabBridge?.syncView('me') || null;
+      returnedHost = collabStoreBridge.syncView('me') || null;
     });
     expect(returnedHost).toBe(host);
     expect(shell?.getAttribute('data-collab-view')).toBe('me');

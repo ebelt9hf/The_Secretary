@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { CollabOverlaysHost } from '../../src/components/collab/CollabOverlaysHost';
 import { CollabDetailsContent } from '../../src/components/collab/CollabDetailsContent';
-import { resetCollabOverlaysStore } from '../../src/store/collabOverlaysStore';
+import { collabOverlaysStoreBridge, resetCollabOverlaysStore } from '../../src/store/collabOverlaysStore';
 import type { CollabDetailsState } from '../../src/types/secretary';
 
 /**
@@ -61,7 +61,6 @@ describe('Collab Context Menu & Details Content React Components', () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     resetCollabOverlaysStore();
-    delete window.__secretaryCollabOverlaysBridge;
   });
 
   it('opens CollabContextMenu via bridge, navigates with keyboard, executes onSelect, and closes on outside click/Escape', () => {
@@ -72,7 +71,7 @@ describe('Collab Context Menu & Details Content React Components', () => {
     render(<CollabOverlaysHost />);
 
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.openContextMenu({
+      collabOverlaysStoreBridge.openContextMenu({
         anchorX: 150,
         anchorY: 220,
         items: [
@@ -114,7 +113,7 @@ describe('Collab Context Menu & Details Content React Components', () => {
 
     // Re-open, click action
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.openContextMenu({
+      collabOverlaysStoreBridge.openContextMenu({
         anchorX: 150,
         anchorY: 220,
         items: [
@@ -135,7 +134,7 @@ describe('Collab Context Menu & Details Content React Components', () => {
 
     // Deferred outside click closes menu
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.openContextMenu({
+      collabOverlaysStoreBridge.openContextMenu({
         anchorX: 150,
         anchorY: 220,
         items: [
@@ -250,7 +249,7 @@ describe('Collab Context Menu & Details Content React Components', () => {
     };
 
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.syncCollabDetails(detailsState);
+      collabOverlaysStoreBridge.syncCollabDetails(detailsState);
     });
 
     expect(onMountTeamCombobox).toHaveBeenCalledTimes(1);

@@ -7,6 +7,10 @@ import { SystemDialogHost } from '../../src/components/SystemDialogHost';
 import { CollabOverlaysHost } from '../../src/components/collab/CollabOverlaysHost';
 import { TodosOverlaysHost } from '../../src/components/board/TodosOverlaysHost';
 import {
+  collabOverlaysStoreBridge,
+  resetCollabOverlaysStore,
+} from '../../src/store/collabOverlaysStore';
+import {
   plannerDialogsStoreBridge,
   resetPlannerDialogsStore,
 } from '../../src/store/plannerDialogsStore';
@@ -15,7 +19,7 @@ import {
 // then crashed when it closed the dialog, and it closed what was below an overlay of React as well.
 
 const escape = () => act(async () => { fireEvent.keyDown(document.body, { key: 'Escape' }); });
-const openMerge = () => act(() => window.__secretaryCollabOverlaysBridge!.openMergeModal({
+const openMerge = () => act(() => collabOverlaysStoreBridge.openMergeModal({
   primaryName: 'Alice', candidates: [{ id: 'c-1', label: 'Bob' }], onConfirm: async () => {},
 }));
 const openAutoBalance = () => act(() => plannerDialogsStoreBridge.openAutoBalance({
@@ -42,6 +46,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   resetPlannerDialogsStore();
+  resetCollabOverlaysStore();
   document.body.innerHTML = '<div id="note-edit-overlay" class="active" style="display:flex"></div>';
   closeNote = vi.spyOn(app, 'requestCloseNoteOverlay').mockImplementation(() => {});
   render(<><PlannerDialogsHost /><CollabOverlaysHost /><TodosOverlaysHost /><SystemDialogHost /></>);

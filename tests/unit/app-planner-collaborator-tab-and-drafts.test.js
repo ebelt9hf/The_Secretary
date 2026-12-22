@@ -10,6 +10,7 @@ import { resetToastStore } from '../../src/store/toastStore';
 import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
 import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
 import { installPlannerModule } from '../../src/modules/planner';
+import { installCollabModule } from '../../src/modules/collab';
 
 describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecycle', () => {
   let overlayScope;
@@ -29,7 +30,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
     unmountDialogs = mountPlannerDialogsForTest();
 
     const overlayCode = readScriptWithCompanions('js/app-overlay.js');
-    const collabCode = readScriptWithCompanions('js/app-collab.js');
+    installCollabModule();
 
     const setupCode = `
       var colleaguesDb = {
@@ -46,6 +47,8 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       window.rootHandle = null;
       window.saveColleaguesDb = vi.fn().mockResolvedValue(true);
       window.colleaguesDb = colleaguesDb;
+      window.colleaguesById = new Map();
+      window.colleaguesByNormLabel = new Map();
       window.plannerEvents = [];
       window.plannerProposals = [];
       window.todosManifest = [];
@@ -134,7 +137,6 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
         return dict[key] || key;
       };
 
-      ${collabCode}
       if (typeof initColleagues === 'function') initColleagues(colleaguesDb);
       if (typeof reindexColleaguesDb === 'function') reindexColleaguesDb();
       ${overlayCode}

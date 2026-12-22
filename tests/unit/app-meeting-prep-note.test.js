@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { collabOverlaysStoreBridge } from '../../src/store/collabOverlaysStore';
 
 describe('Meeting preparation', () => {
   let dialog;
@@ -20,11 +21,9 @@ describe('Meeting preparation', () => {
   beforeEach(async () => {
     manifest = [];
     plannerEvents = [meeting()];
-    window.__secretaryCollabOverlaysBridge = {
-      openMeetingPrepBriefingModal: (options) => { dialog = options; },
-      updateMeetingPrepBriefingModal: vi.fn(),
-      closeMeetingPrepBriefingModal: vi.fn(),
-    };
+    vi.spyOn(collabOverlaysStoreBridge, 'openMeetingPrepBriefingModal').mockImplementation((options) => { dialog = options; });
+    vi.spyOn(collabOverlaysStoreBridge, 'updateMeetingPrepBriefingModal').mockImplementation(vi.fn());
+    vi.spyOn(collabOverlaysStoreBridge, 'closeMeetingPrepBriefingModal').mockImplementation(vi.fn());
     globalThis.WorkstreamMemoryEngine = {
       generateMeetingAgendaWithAI: () => new Promise((resolve) => { finishBriefing = resolve; }),
     };
@@ -42,7 +41,6 @@ describe('Meeting preparation', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    delete window.__secretaryCollabOverlaysBridge;
     delete globalThis.WorkstreamMemoryEngine;
   });
 

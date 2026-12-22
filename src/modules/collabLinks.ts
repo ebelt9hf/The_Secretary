@@ -1,3 +1,6 @@
+// @ts-nocheck
+import { collabOverlaysStoreBridge } from '../store/collabOverlaysStore';
+
 // Extracted companion module from js/app-collab.js (lines 11882-13913)
 // ─── Bidirectional Backlinks Resolver ────────────────────────────────────────
 
@@ -463,7 +466,7 @@ function showAutocompleteSuggestions(textarea, type, query, startPos, extra = {}
   autocompleteItems = items;
   autocompleteSelectedIndex = 0;
 
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  const overlaysBridge = collabOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.showAutocomplete === 'function') {
     const coords = getCaretCoordinates(textarea, startPos);
     overlaysBridge.showAutocomplete({
@@ -476,7 +479,7 @@ function showAutocompleteSuggestions(textarea, type, query, startPos, extra = {}
 }
 
 function renderAutocompleteDropdown() {
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  const overlaysBridge = collabOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.updateAutocompleteSelection === 'function') {
     overlaysBridge.updateAutocompleteSelection(autocompleteSelectedIndex);
   }
@@ -651,7 +654,7 @@ function selectAutocompleteItem(idx) {
 }
 
 function closeAutocomplete() {
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  const overlaysBridge = collabOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.closeAutocomplete === 'function') {
     overlaysBridge.closeAutocomplete();
   }
@@ -850,7 +853,7 @@ function showCollaboratorModal(name) {
   const color = colorForGroup(cleanName);
   const col = collaboratorsMap[cleanName] || { agenda: [], delegations: [] };
 
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  const overlaysBridge = collabOverlaysStoreBridge;
   if (!overlaysBridge || typeof overlaysBridge.syncCollabDetails !== 'function') return;
 
   if (!colleaguesDb) {
@@ -1583,7 +1586,7 @@ window.mergeColleagueGlobal = async function(primaryName) {
     return;
   }
 
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  const overlaysBridge = collabOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.openMergeModal === 'function') {
     overlaysBridge.openMergeModal({
       primaryName,
@@ -1599,7 +1602,7 @@ window.mergeColleagueGlobal = async function(primaryName) {
 };
 
 function showProgressModal(titleText, statusText) {
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  const overlaysBridge = collabOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.showProgress === 'function') {
     overlaysBridge.showProgress({ title: titleText, status: statusText, percent: 0 });
   }
@@ -1607,14 +1610,14 @@ function showProgressModal(titleText, statusText) {
 }
 
 function updateProgressModal(statusText, percent) {
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  const overlaysBridge = collabOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.updateProgress === 'function') {
     overlaysBridge.updateProgress(statusText, percent);
   }
 }
 
 function hideProgressModal() {
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  const overlaysBridge = collabOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.hideProgress === 'function') {
     overlaysBridge.hideProgress();
   }
@@ -1749,3 +1752,49 @@ if (typeof window !== 'undefined') {
   window.selectAutocompleteItem = selectAutocompleteItem;
 }
 
+
+export function installCollabLinksModule(): void {
+  activeAutocompleteTextarea = null;
+  autocompleteStartPos = 0;
+  autocompleteType = '';
+  autocompleteItems = [];
+  autocompleteSelectedIndex = 0;
+  autocompleteQuery = '';
+  const g: Record<string, unknown> = typeof window !== 'undefined' ? (window as unknown as Record<string, unknown>) : (globalThis as unknown as Record<string, unknown>);
+  const exportsObj: Record<string, unknown> = {
+    getBacklinksForNote,
+    createNoteFromBacklink,
+    getCaretPositionInContentEditable,
+    setCaretPositionInContentEditable,
+    handleEditorAutocomplete,
+    showAutocompleteSuggestions,
+    renderAutocompleteDropdown,
+    selectAutocompleteItem,
+    closeAutocomplete,
+    handleAutocompleteKeydown,
+    getCaretCoordinates,
+    _mountCollabDetailsTeamCombobox,
+    _handleCollabManagerCheckboxChange,
+    _saveCollabTagsChange,
+    showCollaboratorModal,
+    escapeRegexLiteral,
+    remapCollaboratorKeyAcrossSettings,
+    _executeCollabMerge,
+    showProgressModal,
+    updateProgressModal,
+    hideProgressModal,
+    updateCollaboratorInAllNotes,
+    renameCollaboratorGlobal: g.renameCollaboratorGlobal,
+    deleteCollaboratorGlobal: g.deleteCollaboratorGlobal,
+    deleteColleagueEntirelyGlobal: g.deleteColleagueEntirelyGlobal,
+    mergeColleagueGlobal: g.mergeColleagueGlobal,
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== 'undefined') {
+      g[k] = v;
+      if (typeof globalThis !== 'undefined') {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
+}

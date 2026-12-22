@@ -5,7 +5,7 @@ import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { TeamPanel } from '../../src/components/TeamPanel';
 import { CollabMeView } from '../../src/components/collab/CollabMeView';
 import { CollabOrgView } from '../../src/components/collab/CollabOrgView';
-import { resetCollabStore } from '../../src/store/collabStore';
+import { collabStoreBridge, resetCollabStore } from '../../src/store/collabStore';
 import type { CollabMeViewState, CollabOrgViewState } from '../../src/types/secretary';
 
 /**
@@ -159,7 +159,6 @@ describe('CollabMeView, CollabOrgView & TeamPanel React Views', () => {
     cleanup();
     vi.restoreAllMocks();
     resetCollabStore();
-    delete window.__secretaryCollabBridge;
     delete window.renderTeamPanel;
     document.body.innerHTML = '';
   });
@@ -253,7 +252,7 @@ describe('CollabMeView, CollabOrgView & TeamPanel React Views', () => {
 
   it('TeamPanel cleanly switches between imperative registry host and React Org/Me views', () => {
     render(<TeamPanel />);
-    const bridge = window.__secretaryCollabBridge;
+    const bridge = collabStoreBridge;
     expect(bridge).toBeDefined();
 
     const host = bridge!.syncView('registry');

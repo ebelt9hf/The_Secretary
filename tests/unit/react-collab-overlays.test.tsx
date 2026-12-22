@@ -2,12 +2,12 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { CollabOverlaysHost } from '../../src/components/collab/CollabOverlaysHost';
-import { resetCollabOverlaysStore } from '../../src/store/collabOverlaysStore';
+import { collabOverlaysStoreBridge, resetCollabOverlaysStore } from '../../src/store/collabOverlaysStore';
 
 /**
  * 4-Point Audit:
  * 1. Protected Behavior:
- *    - `CollabOverlaysHost` registers `window.__secretaryCollabOverlaysBridge` and renders three
+ *    - `CollabOverlaysHost` registers `collabOverlaysStoreBridge` and renders three
  *      synchronous React portal overlays into `document.body`:
  *      1) `EditorAutocompleteDropdown` (`#editor-autocomplete-list`) with selection highlight,
  *         localized tooltip (`title != textContent`), and `window.selectAutocompleteItem(idx)`.
@@ -58,7 +58,6 @@ describe('CollabOverlaysHost React Component', () => {
     cleanup();
     vi.restoreAllMocks();
     resetCollabOverlaysStore();
-    delete window.__secretaryCollabOverlaysBridge;
     delete window.selectAutocompleteItem;
   });
 
@@ -69,7 +68,7 @@ describe('CollabOverlaysHost React Component', () => {
     render(<CollabOverlaysHost />);
 
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.showAutocomplete({
+      collabOverlaysStoreBridge.showAutocomplete({
         items: [{ label: '@Alice' }, { label: '@Bob' }],
         selectedIndex: 0,
         anchorLeft: 120,
@@ -89,7 +88,7 @@ describe('CollabOverlaysHost React Component', () => {
     expect(buttons?.[0].getAttribute('title')).not.toBe(buttons?.[0].textContent);
 
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.updateAutocompleteSelection(1);
+      collabOverlaysStoreBridge.updateAutocompleteSelection(1);
     });
 
     buttons = document.getElementById('editor-autocomplete-list')?.querySelectorAll('.editor-autocomplete-item');
@@ -100,7 +99,7 @@ describe('CollabOverlaysHost React Component', () => {
     expect(selectAutocompleteItem).toHaveBeenCalledWith(1);
 
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.closeAutocomplete();
+      collabOverlaysStoreBridge.closeAutocomplete();
     });
     expect(document.getElementById('editor-autocomplete-list')).toBeNull();
   });
@@ -109,7 +108,7 @@ describe('CollabOverlaysHost React Component', () => {
     render(<CollabOverlaysHost />);
 
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.showProgress({
+      collabOverlaysStoreBridge.showProgress({
         title: 'Renaming Alice...',
         status: 'Found 3 affected notes. Starting...',
         percent: 0,
@@ -122,14 +121,14 @@ describe('CollabOverlaysHost React Component', () => {
     expect((document.getElementById('progress-modal-bar') as HTMLElement)?.style.width).toBe('0%');
 
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.updateProgress('Updating note-1 (2/3)...', 67);
+      collabOverlaysStoreBridge.updateProgress('Updating note-1 (2/3)...', 67);
     });
 
     expect(document.getElementById('progress-modal-status')?.textContent).toBe('Updating note-1 (2/3)...');
     expect((document.getElementById('progress-modal-bar') as HTMLElement)?.style.width).toBe('67%');
 
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.hideProgress();
+      collabOverlaysStoreBridge.hideProgress();
     });
     expect(document.getElementById('progress-modal-overlay')).toBeNull();
   });
@@ -140,7 +139,7 @@ describe('CollabOverlaysHost React Component', () => {
     render(<CollabOverlaysHost />);
 
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.openMergeModal({
+      collabOverlaysStoreBridge.openMergeModal({
         primaryName: 'Alice',
         candidates: [
           { id: 'c-1', label: 'A. Dupont' },

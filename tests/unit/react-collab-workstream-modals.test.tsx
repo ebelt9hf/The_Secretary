@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { CollabOverlaysHost } from '../../src/components/collab/CollabOverlaysHost';
-import { resetCollabOverlaysStore } from '../../src/store/collabOverlaysStore';
+import { collabOverlaysStoreBridge, resetCollabOverlaysStore } from '../../src/store/collabOverlaysStore';
 
 /**
  * 4-Point Audit:
@@ -55,7 +55,6 @@ describe('Collab Workstream Modals (Scratchpad, Synthesis, Prep Briefing, Schedu
     cleanup();
     vi.restoreAllMocks();
     resetCollabOverlaysStore();
-    delete window.__secretaryCollabOverlaysBridge;
   });
 
   it('opens WorkstreamScratchpadModal, syncs Visual <-> Code modes, handles Tab indentation, and saves cleanly', async () => {
@@ -66,7 +65,7 @@ describe('Collab Workstream Modals (Scratchpad, Synthesis, Prep Briefing, Schedu
     render(<CollabOverlaysHost />);
 
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.openScratchpadModal({
+      collabOverlaysStoreBridge.openScratchpadModal({
         topicName: 'API V2',
         initialHtml: '<p>Initial note</p>',
         sanitizeHtml,
@@ -115,7 +114,7 @@ describe('Collab Workstream Modals (Scratchpad, Synthesis, Prep Briefing, Schedu
 
     // Open again and verify Escape closes without saving
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.openScratchpadModal({
+      collabOverlaysStoreBridge.openScratchpadModal({
         topicName: 'API V2',
         initialHtml: '',
         sanitizeHtml,
@@ -132,7 +131,7 @@ describe('Collab Workstream Modals (Scratchpad, Synthesis, Prep Briefing, Schedu
     render(<CollabOverlaysHost />);
 
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.openWorkstreamSynthesisModal({
+      collabOverlaysStoreBridge.openWorkstreamSynthesisModal({
         topicName: 'API V2',
         step: 1,
         progressPercent: 15,
@@ -152,7 +151,7 @@ describe('Collab Workstream Modals (Scratchpad, Synthesis, Prep Briefing, Schedu
     expect(document.getElementById('ws-step-1')?.classList.contains('active')).toBe(true);
 
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.updateWorkstreamSynthesisModal({
+      collabOverlaysStoreBridge.updateWorkstreamSynthesisModal({
         step: 2,
         scopingQuestions: [
           {
@@ -189,7 +188,7 @@ describe('Collab Workstream Modals (Scratchpad, Synthesis, Prep Briefing, Schedu
     render(<CollabOverlaysHost />);
 
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.openMeetingPrepBriefingModal({
+      collabOverlaysStoreBridge.openMeetingPrepBriefingModal({
         status: 'loading',
         briefing: null,
         onCopyAgenda,
@@ -211,7 +210,7 @@ describe('Collab Workstream Modals (Scratchpad, Synthesis, Prep Briefing, Schedu
       criticalTasksOrRisks: [],
     };
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.updateMeetingPrepBriefingModal({ status: 'ready', briefing });
+      collabOverlaysStoreBridge.updateMeetingPrepBriefingModal({ status: 'ready', briefing });
     });
 
     expect(document.getElementById('prep-briefing-body')?.textContent).toContain('Align roadmap');
@@ -225,7 +224,7 @@ describe('Collab Workstream Modals (Scratchpad, Synthesis, Prep Briefing, Schedu
     render(<CollabOverlaysHost />);
 
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.openScheduleMeetingModal({
+      collabOverlaysStoreBridge.openScheduleMeetingModal({
         topicName: 'API V2',
         todayStr: '2026-12-15',
         tomorrowStr: '2026-12-16',
@@ -269,7 +268,7 @@ describe('Collab Workstream Modals (Scratchpad, Synthesis, Prep Briefing, Schedu
     vi.stubEnv('TZ', timezone);
     render(<CollabOverlaysHost />);
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.openScheduleMeetingModal({
+      collabOverlaysStoreBridge.openScheduleMeetingModal({
         topicName: 'API V2',
         todayStr: '2026-12-15',
         tomorrowStr: '2026-12-16',
@@ -298,7 +297,7 @@ describe('Collab Workstream Modals (Scratchpad, Synthesis, Prep Briefing, Schedu
     render(<CollabOverlaysHost />);
 
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.openPostMeetingSyncModal({
+      collabOverlaysStoreBridge.openPostMeetingSyncModal({
         status: 'ready',
         onApply,
         data: {
@@ -330,7 +329,7 @@ describe('Collab Workstream Modals (Scratchpad, Synthesis, Prep Briefing, Schedu
   it('AssignTagGroupModal shows wildcard warning for empty selection and closes on backdrop click', () => {
     render(<CollabOverlaysHost />);
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.openAssignTagGroupModal({
+      collabOverlaysStoreBridge.openAssignTagGroupModal({
         topicName: 'API V2',
         isEditMode: false,
         initialTags: { group: '', major: '', topic: '' },

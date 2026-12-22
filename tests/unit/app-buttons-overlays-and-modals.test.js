@@ -18,6 +18,7 @@ import { AccountModals } from '../../src/components/modals/AccountModals';
 import { openTrashBin, closeTrashBin } from '../../src/store/trashBinStore';
 import { openKnowledgeGraph, resetKnowledgeGraphStore } from '../../src/store/knowledgeGraphStore';
 import { openQuickStash, resetQuickStashStore } from '../../src/store/quickStashStore';
+import { collabDialogsStoreBridge } from '../../src/store/collabOverlaysStore';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 function triggerClick(el, eventObj = new MouseEvent('click')) {
@@ -923,7 +924,7 @@ describe('UI Buttons - Modals & Dialogs (React Modals)', () => {
 
       const confirmSpy = vi.fn();
       act(() => {
-        window.__secretaryCollabDialogsBridge.openDeleteWorkstreamModal({ topicName: 'Apollo', onConfirm: confirmSpy });
+        collabDialogsStoreBridge.openDeleteWorkstreamModal({ topicName: 'Apollo', onConfirm: confirmSpy });
       });
       triggerClick(confirmBtn);
       expect(confirmSpy).toHaveBeenCalledTimes(1);

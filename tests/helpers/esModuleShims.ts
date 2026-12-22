@@ -35,6 +35,8 @@ import { installBoardModule } from '../../src/modules/board';
 import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
 import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
 import { installPlannerModule } from '../../src/modules/planner';
+import { installCollabLinksModule } from '../../src/modules/collabLinks';
+import { installCollabModule } from '../../src/modules/collab';
 
 export interface EsModuleShimEntry {
   legacyPath: string;
@@ -302,6 +304,20 @@ export const ES_MODULE_SHIMS: EsModuleShimEntry[] = [
     migratedPath: 'src/modules/planner.ts',
     install: () => {
       installPlannerModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-collab-links.js',
+    migratedPath: 'src/modules/collabLinks.ts',
+    install: () => {
+      installCollabLinksModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-collab.js',
+    migratedPath: 'src/modules/collab.ts',
+    install: () => {
+      installCollabModule();
     },
   },
 ];

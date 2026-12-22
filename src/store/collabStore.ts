@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import type {
+  CollabBridgeApi,
   CollabMeViewState,
   CollabOrgViewState,
   CollabRegisterViewState,
@@ -97,3 +99,64 @@ export function useCollabState(): CollabState {
     () => state,
   );
 }
+
+function clearImperativeHostIfTransitioningToReact(): void {
+  const prev = getCollabStateSnapshot();
+  if (!prev.meViewState && !prev.orgViewState && !prev.registerViewState) {
+    const host = document.getElementById('collab-team-layout-host');
+    if (host) {
+      host.innerHTML = '';
+    }
+  }
+}
+
+function syncCollabWithFlush(view: CollabViewMode): HTMLElement | null {
+  try {
+    flushSync(() => {
+      syncCollabViewStore(view);
+    });
+  } catch {
+    syncCollabViewStore(view);
+  }
+  return document.getElementById('collab-team-layout-host');
+}
+
+function syncCollabMeWithFlush(state: CollabMeViewState): void {
+  clearImperativeHostIfTransitioningToReact();
+  try {
+    flushSync(() => {
+      syncCollabMeViewStore(state);
+    });
+  } catch {
+    syncCollabMeViewStore(state);
+  }
+}
+
+function syncCollabOrgWithFlush(state: CollabOrgViewState): void {
+  clearImperativeHostIfTransitioningToReact();
+  try {
+    flushSync(() => {
+      syncCollabOrgViewStore(state);
+    });
+  } catch {
+    syncCollabOrgViewStore(state);
+  }
+}
+
+function syncCollabRegisterWithFlush(state: CollabRegisterViewState): void {
+  clearImperativeHostIfTransitioningToReact();
+  try {
+    flushSync(() => {
+      syncCollabRegisterViewStore(state);
+    });
+  } catch {
+    syncCollabRegisterViewStore(state);
+  }
+}
+
+export const collabStoreBridge: CollabBridgeApi = {
+  syncView: syncCollabWithFlush,
+  syncMeView: syncCollabMeWithFlush,
+  syncOrgView: syncCollabOrgWithFlush,
+  syncRegisterView: syncCollabRegisterWithFlush,
+};

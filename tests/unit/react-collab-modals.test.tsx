@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { CollabOverlaysHost } from '../../src/components/collab/CollabOverlaysHost';
-import { resetCollabOverlaysStore } from '../../src/store/collabOverlaysStore';
+import { collabOverlaysStoreBridge, resetCollabOverlaysStore } from '../../src/store/collabOverlaysStore';
 
 /**
  * 4-Point Audit:
@@ -53,7 +53,6 @@ describe('CollabModals (TeamAssignModal, TeamSettingsModal, AssociateNoteModal)'
     cleanup();
     vi.restoreAllMocks();
     resetCollabOverlaysStore();
-    delete window.__secretaryCollabOverlaysBridge;
   });
 
   it('mounts TeamAssignModal, updates live preview via combobox callback, and saves/cancels cleanly', async () => {
@@ -73,7 +72,7 @@ describe('CollabModals (TeamAssignModal, TeamSettingsModal, AssociateNoteModal)'
     render(<CollabOverlaysHost />);
 
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.openTeamAssignModal({
+      collabOverlaysStoreBridge.openTeamAssignModal({
         cleanName: 'Alice',
         initials: 'AL',
         colorBg: '#e0f2fe',
@@ -115,7 +114,7 @@ describe('CollabModals (TeamAssignModal, TeamSettingsModal, AssociateNoteModal)'
 
     // Open again and verify Escape cancels
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.openTeamAssignModal({
+      collabOverlaysStoreBridge.openTeamAssignModal({
         cleanName: 'Alice',
         initials: 'AL',
         colorBg: '#e0f2fe',
@@ -147,7 +146,7 @@ describe('CollabModals (TeamAssignModal, TeamSettingsModal, AssociateNoteModal)'
     render(<CollabOverlaysHost />);
 
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.openTeamSettingsModal({
+      collabOverlaysStoreBridge.openTeamSettingsModal({
         teamId: 'team-1',
         initialName: 'Core Team',
         initialManagerId: 'me',
@@ -188,7 +187,7 @@ describe('CollabModals (TeamAssignModal, TeamSettingsModal, AssociateNoteModal)'
     render(<CollabOverlaysHost />);
 
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.openAssociateNoteModal({
+      collabOverlaysStoreBridge.openAssociateNoteModal({
         topicName: 'React Migration',
         notes: [
           { id: 'n-1', title: 'Planner Architecture', path: 'notes/planner.md' },
@@ -227,7 +226,7 @@ describe('CollabModals (TeamAssignModal, TeamSettingsModal, AssociateNoteModal)'
 
     // Verify Escape dismisses
     act(() => {
-      window.__secretaryCollabOverlaysBridge?.openAssociateNoteModal({
+      collabOverlaysStoreBridge.openAssociateNoteModal({
         topicName: 'React Migration',
         notes: [{ id: 'n-1', title: 'Planner Architecture', path: 'notes/planner.md' }],
         onSelectNote,

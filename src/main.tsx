@@ -29,6 +29,8 @@ import { installBoardModule } from './modules/board';
 import { installPlannerProposalsModule } from './modules/plannerProposals';
 import { installPlannerAutobalanceModule } from './modules/plannerAutobalance';
 import { installPlannerModule } from './modules/planner';
+import { installCollabLinksModule } from './modules/collabLinks';
+import { installCollabModule } from './modules/collab';
 import { installI18nModule } from './modules/i18n';
 import { installCryptoEngine } from './modules/cryptoEngine';
 import { installImageOptimizer } from './modules/imageOptimizer';
@@ -92,6 +94,8 @@ export function mountSecretaryReactApp(): void {
   installPlannerProposalsModule();
   installPlannerAutobalanceModule();
   installPlannerModule();
+  installCollabLinksModule();
+  installCollabModule();
   installPopoverManager();
   installPwaManager();
   installAppIcons();

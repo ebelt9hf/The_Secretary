@@ -4,15 +4,16 @@ import { fileURLToPath } from 'url';
 import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import { act } from 'react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { installCollabModule } from '../../src/modules/collab';
 import { mountTeamPanelForTest } from '../helpers/mount-collab-overlays.tsx';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 import {
   mountWorkstreamChatForTest,
   mountWorkstreamMeetingsForTest,
   mountWorkstreamOverviewForTest,
 } from '../helpers/mount-workstream-views.tsx';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 // ═══════════════════════════════════════════════════
 // Sourced from: app-workstream-tags.test.js
@@ -35,8 +36,6 @@ describe('Workstream Tag Editor Selection', () => {
     window.makeTagChip = utils.makeTagChip;
 
     // Load app-collab helper functions
-    const collabCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-collab.js'), 'utf8');
-    
     const mockT = (key, params) => {
       if (key === 'common.clickToRemoveTag') return `Remove ${params?.tag || ''}`;
       if (key === 'common.clickToAddTag') return `Add ${params?.tag || ''}`;
@@ -44,13 +43,8 @@ describe('Workstream Tag Editor Selection', () => {
     };
     window.t = mockT;
 
-    const loadCollab = new Function('window', 'document', 't', 'escH', 'escA', `
-      ${collabCode}
-      return { setupWorkstreamSelectionTagEditor, getWsIcon };
-    `);
-
-    const collab = loadCollab(window, document, mockT, window.escH, window.escA);
-    setupWorkstreamSelectionTagEditor = collab.setupWorkstreamSelectionTagEditor;
+    installCollabModule();
+    setupWorkstreamSelectionTagEditor = window.setupWorkstreamSelectionTagEditor;
   });
 
   it('renders selected tag text only once without duplicate text in the pill', () => {

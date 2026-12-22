@@ -1,97 +1,16 @@
-import React, { useEffect, useLayoutEffect } from 'react';
-import { flushSync } from 'react-dom';
+import React, { useEffect } from 'react';
 import { useActiveTab } from '../store/navigationStore';
 import { CollabMeView } from './collab/CollabMeView';
 import { CollabOrgView } from './collab/CollabOrgView';
 import { CollabRegisterView } from './collab/CollabRegisterView';
-import type {
-  CollabMeViewState,
-  CollabOrgViewState,
-  CollabRegisterViewState,
-  CollabViewMode,
-} from '../types/secretary';
-import {
-  getCollabStateSnapshot,
-  syncCollabMeViewStore,
-  syncCollabOrgViewStore,
-  syncCollabRegisterViewStore,
-  syncCollabViewStore,
-  useCollabState,
-} from '../store/collabStore';
-
-function clearImperativeHostIfTransitioningToReact(): void {
-  const prev = getCollabStateSnapshot();
-  if (!prev.meViewState && !prev.orgViewState && !prev.registerViewState) {
-    const host = document.getElementById('collab-team-layout-host');
-    if (host) {
-      host.innerHTML = '';
-    }
-  }
-}
-
-function syncCollabWithFlush(view: CollabViewMode): HTMLElement | null {
-  try {
-    flushSync(() => {
-      syncCollabViewStore(view);
-    });
-  } catch {
-    syncCollabViewStore(view);
-  }
-  return document.getElementById('collab-team-layout-host');
-}
-
-function syncCollabMeWithFlush(state: CollabMeViewState): void {
-  clearImperativeHostIfTransitioningToReact();
-  try {
-    flushSync(() => {
-      syncCollabMeViewStore(state);
-    });
-  } catch {
-    syncCollabMeViewStore(state);
-  }
-}
-
-function syncCollabOrgWithFlush(state: CollabOrgViewState): void {
-  clearImperativeHostIfTransitioningToReact();
-  try {
-    flushSync(() => {
-      syncCollabOrgViewStore(state);
-    });
-  } catch {
-    syncCollabOrgViewStore(state);
-  }
-}
-
-function syncCollabRegisterWithFlush(state: CollabRegisterViewState): void {
-  clearImperativeHostIfTransitioningToReact();
-  try {
-    flushSync(() => {
-      syncCollabRegisterViewStore(state);
-    });
-  } catch {
-    syncCollabRegisterViewStore(state);
-  }
-}
+import { useCollabState } from '../store/collabStore';
 
 /**
  * React Team, Workstreams & Decisions Panel shell portaling into #team-panel.
- * Renders React Org, Me, and Registry views when synced via __secretaryCollabBridge.
+ * Renders React Org, Me, and Registry views via collabStoreBridge.
  */
 export function TeamPanel(): React.ReactElement {
   const collab = useCollabState();
-
-  useLayoutEffect(() => {
-    window.__secretaryCollabBridge = {
-      syncView: syncCollabWithFlush,
-      syncMeView: syncCollabMeWithFlush,
-      syncOrgView: syncCollabOrgWithFlush,
-      syncRegisterView: syncCollabRegisterWithFlush,
-    };
-
-    return () => {
-      delete window.__secretaryCollabBridge;
-    };
-  }, []);
 
   useEffect(() => {
     const panel = document.getElementById('team-panel');

@@ -6,7 +6,7 @@ import { WorkspaceModals } from '../../src/components/modals/WorkspaceModals';
 import { RefactorModals } from '../../src/components/modals/RefactorModals';
 import '../../src/bridge/stateBus';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
-import { resetCollabOverlaysStore } from '../../src/store/collabOverlaysStore';
+import { collabDialogsStoreBridge, resetCollabOverlaysStore } from '../../src/store/collabOverlaysStore';
 import { resetNoteDialogsStore } from '../../src/store/noteDialogsStore';
 
 /**
@@ -311,7 +311,7 @@ describe('WorkspaceModals renders its dialogs from state', () => {
     render(<WorkspaceModals />);
 
     act(() => {
-      window.__secretaryCollabDialogsBridge!.openDecisionEditModal({
+      collabDialogsStoreBridge.openDecisionEditModal({
         isNew: true,
         decisionId: 'd-1',
         text: 'Use Postgres',
@@ -339,7 +339,7 @@ describe('WorkspaceModals renders its dialogs from state', () => {
 
     fireEvent.change(field('ed-text'), { target: { value: 'Use SQLite' } });
     fireEvent.change(field('ed-status'), { target: { value: 'superseded' } });
-    expect(window.__secretaryCollabDialogsBridge!.getDecisionEditModal()).toMatchObject({
+    expect(collabDialogsStoreBridge.getDecisionEditModal()).toMatchObject({
       text: 'Use SQLite',
       status: 'superseded',
     });
@@ -369,14 +369,14 @@ describe('WorkspaceModals renders its dialogs from state', () => {
     fireEvent.click(document.body);
     expect(list.style.display).toBe('none');
 
-    act(() => window.__secretaryCollabDialogsBridge!.updateDecisionEditModal({ assocNotes: [] }));
+    act(() => collabDialogsStoreBridge.updateDecisionEditModal({ assocNotes: [] }));
     expect(container.querySelectorAll('.assoc-note')).toHaveLength(0);
     expect(container.textContent).toContain('Aucune note associée');
 
     // Reopened from the registry: edit title, normal stacking, empty search
     act(() => {
-      window.__secretaryCollabDialogsBridge!.openDecisionEditModal({
-        ...window.__secretaryCollabDialogsBridge!.getDecisionEditModal()!,
+      collabDialogsStoreBridge.openDecisionEditModal({
+        ...collabDialogsStoreBridge.getDecisionEditModal()!,
         isNew: false,
         isAboveNoteEditor: false,
       });
@@ -390,7 +390,7 @@ describe('WorkspaceModals renders its dialogs from state', () => {
     render(<WorkspaceModals />);
     expect(field('delete-ws-confirm-msg').textContent).toBe('Are you sure you want to delete this workstream?');
 
-    act(() => window.__secretaryCollabDialogsBridge!.openDeleteWorkstreamModal({ topicName: 'Apollo', onConfirm }));
+    act(() => collabDialogsStoreBridge.openDeleteWorkstreamModal({ topicName: 'Apollo', onConfirm }));
     expect(field('delete-ws-confirm-msg').textContent).toBe('Are you sure you want to delete the workstream "Apollo"?');
     fireEvent.click(field('btn-confirm-delete-ws'));
     expect(onConfirm).toHaveBeenCalledTimes(1);

@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import type {
   AssignTagGroupModalState,
   AssociateNoteModalState,
   CollabContextMenuState,
   CollabDetailsState,
   CollabMergeModalState,
+  CollabOverlaysBridgeApi,
   CollabProgressState,
   CreateWorkstreamModalState,
   EditorAutocompleteState,
@@ -54,18 +56,12 @@ export interface DeleteWorkstreamModalState {
   onConfirm: () => void;
 }
 
-/** What js/app-collab.js calls (`window.__secretaryCollabDialogsBridge`). */
+/** What src/modules/collab.ts calls (`collabDialogsStoreBridge`). */
 export interface CollabDialogsBridgeApi {
   openDecisionEditModal: (next: Omit<DecisionEditModalState, 'session'>) => void;
   updateDecisionEditModal: (next: Partial<Omit<DecisionEditModalState, 'session'>>) => void;
   getDecisionEditModal: () => DecisionEditModalState | null;
   openDeleteWorkstreamModal: (next: DeleteWorkstreamModalState) => void;
-}
-
-declare global {
-  interface Window {
-    __secretaryCollabDialogsBridge?: CollabDialogsBridgeApi;
-  }
 }
 
 export interface CollabOverlaysState {
@@ -382,3 +378,59 @@ export function useCollabOverlaysState(): CollabOverlaysState {
 export function useCollabOverlaysSelector<T>(select: (current: CollabOverlaysState) => T): T {
   return useSyncExternalStore(subscribe, () => select(state), () => select(state));
 }
+
+function withFlush<T extends unknown[]>(fn: (...args: T) => void): (...args: T) => void {
+  return (...args: T): void => {
+    try {
+      flushSync(() => {
+        fn(...args);
+      });
+    } catch {
+      fn(...args);
+    }
+  };
+}
+
+export const collabOverlaysStoreBridge: CollabOverlaysBridgeApi = {
+  showAutocomplete: withFlush(showEditorAutocompleteStore),
+  updateAutocompleteSelection: withFlush(updateEditorAutocompleteSelectionStore),
+  closeAutocomplete: withFlush(closeEditorAutocompleteStore),
+  showProgress: withFlush(showCollabProgressStore),
+  updateProgress: withFlush(updateCollabProgressStore),
+  hideProgress: withFlush(hideCollabProgressStore),
+  openMergeModal: withFlush(openCollabMergeModalStore),
+  closeMergeModal: withFlush(closeCollabMergeModalStore),
+  openContextMenu: withFlush(openCollabContextMenuStore),
+  closeContextMenu: withFlush(closeCollabContextMenuStore),
+  syncCollabDetails: withFlush(syncCollabDetailsStore),
+  openTeamAssignModal: withFlush(openTeamAssignModalStore),
+  closeTeamAssignModal: withFlush(closeTeamAssignModalStore),
+  openTeamSettingsModal: withFlush(openTeamSettingsModalStore),
+  closeTeamSettingsModal: withFlush(closeTeamSettingsModalStore),
+  openAssociateNoteModal: withFlush(openAssociateNoteModalStore),
+  closeAssociateNoteModal: withFlush(closeAssociateNoteModalStore),
+  openScratchpadModal: withFlush(openWorkstreamScratchpadModalStore),
+  closeScratchpadModal: withFlush(closeWorkstreamScratchpadModalStore),
+  openCreateWorkstreamModal: withFlush(openCreateWorkstreamModalStore),
+  closeCreateWorkstreamModal: withFlush(closeCreateWorkstreamModalStore),
+  openAssignTagGroupModal: withFlush(openAssignTagGroupModalStore),
+  closeAssignTagGroupModal: withFlush(closeAssignTagGroupModalStore),
+  openWorkstreamSynthesisModal: withFlush(openWorkstreamSynthesisModalStore),
+  updateWorkstreamSynthesisModal: withFlush(updateWorkstreamSynthesisModalStore),
+  closeWorkstreamSynthesisModal: withFlush(closeWorkstreamSynthesisModalStore),
+  openMeetingPrepBriefingModal: withFlush(openMeetingPrepBriefingModalStore),
+  updateMeetingPrepBriefingModal: withFlush(updateMeetingPrepBriefingModalStore),
+  closeMeetingPrepBriefingModal: withFlush(closeMeetingPrepBriefingModalStore),
+  openScheduleMeetingModal: withFlush(openScheduleMeetingModalStore),
+  closeScheduleMeetingModal: withFlush(closeScheduleMeetingModalStore),
+  openPostMeetingSyncModal: withFlush(openPostMeetingSyncModalStore),
+  updatePostMeetingSyncModal: withFlush(updatePostMeetingSyncModalStore),
+  closePostMeetingSyncModal: withFlush(closePostMeetingSyncModalStore),
+};
+
+export const collabDialogsStoreBridge: CollabDialogsBridgeApi = {
+  openDecisionEditModal: withFlush(openDecisionEditModalStore),
+  updateDecisionEditModal: withFlush(updateDecisionEditModalStore),
+  getDecisionEditModal: getDecisionEditModalStore,
+  openDeleteWorkstreamModal: withFlush(openDeleteWorkstreamModalStore),
+};

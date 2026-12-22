@@ -450,60 +450,6 @@ export function CollabOverlaysHost(): React.ReactElement | null {
     postMeetingSyncModal,
   } = useCollabOverlaysState();
 
-  useLayoutEffect(() => {
-    window.__secretaryCollabOverlaysBridge = {
-      showAutocomplete: (next) => withFlush(() => showEditorAutocompleteStore(next)),
-      updateAutocompleteSelection: (idx) =>
-        withFlush(() => updateEditorAutocompleteSelectionStore(idx)),
-      closeAutocomplete: () => withFlush(() => closeEditorAutocompleteStore()),
-      showProgress: (next) => withFlush(() => showCollabProgressStore(next)),
-      updateProgress: (status, percent) =>
-        withFlush(() => updateCollabProgressStore(status, percent)),
-      hideProgress: () => withFlush(() => hideCollabProgressStore()),
-      openMergeModal: (next) => withFlush(() => openCollabMergeModalStore(next)),
-      closeMergeModal: () => withFlush(() => closeCollabMergeModalStore()),
-      openContextMenu: (next) => withFlush(() => openCollabContextMenuStore(next)),
-      closeContextMenu: () => withFlush(() => closeCollabContextMenuStore()),
-      syncCollabDetails: (next) => withFlush(() => syncCollabDetailsStore(next)),
-      openTeamAssignModal: (next) => withFlush(() => openTeamAssignModalStore(next)),
-      closeTeamAssignModal: () => withFlush(() => closeTeamAssignModalStore()),
-      openTeamSettingsModal: (next) => withFlush(() => openTeamSettingsModalStore(next)),
-      closeTeamSettingsModal: () => withFlush(() => closeTeamSettingsModalStore()),
-      openAssociateNoteModal: (next) => withFlush(() => openAssociateNoteModalStore(next)),
-      closeAssociateNoteModal: () => withFlush(() => closeAssociateNoteModalStore()),
-      openScratchpadModal: (next) => withFlush(() => openWorkstreamScratchpadModalStore(next)),
-      closeScratchpadModal: () => withFlush(() => closeWorkstreamScratchpadModalStore()),
-      openCreateWorkstreamModal: (next) => withFlush(() => openCreateWorkstreamModalStore(next)),
-      closeCreateWorkstreamModal: () => withFlush(() => closeCreateWorkstreamModalStore()),
-      openAssignTagGroupModal: (next) => withFlush(() => openAssignTagGroupModalStore(next)),
-      closeAssignTagGroupModal: () => withFlush(() => closeAssignTagGroupModalStore()),
-      openWorkstreamSynthesisModal: (next) =>
-        withFlush(() => openWorkstreamSynthesisModalStore(next)),
-      updateWorkstreamSynthesisModal: (updater) =>
-        withFlush(() => updateWorkstreamSynthesisModalStore(updater)),
-      closeWorkstreamSynthesisModal: () =>
-        withFlush(() => closeWorkstreamSynthesisModalStore()),
-      openMeetingPrepBriefingModal: (next) =>
-        withFlush(() => openMeetingPrepBriefingModalStore(next)),
-      updateMeetingPrepBriefingModal: (next) =>
-        withFlush(() => updateMeetingPrepBriefingModalStore(next)),
-      closeMeetingPrepBriefingModal: () =>
-        withFlush(() => closeMeetingPrepBriefingModalStore()),
-      openScheduleMeetingModal: (next) =>
-        withFlush(() => openScheduleMeetingModalStore(next)),
-      closeScheduleMeetingModal: () => withFlush(() => closeScheduleMeetingModalStore()),
-      openPostMeetingSyncModal: (next) =>
-        withFlush(() => openPostMeetingSyncModalStore(next)),
-      updatePostMeetingSyncModal: (next) =>
-        withFlush(() => updatePostMeetingSyncModalStore(next)),
-      closePostMeetingSyncModal: () => withFlush(() => closePostMeetingSyncModalStore()),
-    };
-
-    return () => {
-      delete window.__secretaryCollabOverlaysBridge;
-    };
-  }, []);
-
   if (
     !autocomplete &&
     !progress &&

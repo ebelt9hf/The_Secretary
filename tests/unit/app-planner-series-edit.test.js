@@ -7,6 +7,7 @@ import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx
 import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
 import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
 import { installPlannerModule } from '../../src/modules/planner';
+import { installCollabModule } from '../../src/modules/collab';
 import { mountCollabOverlaysForTest } from '../helpers/mount-collab-overlays.tsx';
 
 describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
@@ -877,12 +878,7 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
   });
 
   it('openCreateWorkstreamModal pre-fills topicName, scope and tags from initialData', () => {
-    const collabCode = readScriptWithCompanions('js/app-collab.js');
-    const loadCollab = new Function('window', 'document', `
-      ${collabCode}
-      return { openCreateWorkstreamModal };
-    `);
-    const collab = loadCollab(window, document);
+    installCollabModule();
 
     window.manifest = [];
     window.escH = s => String(s || '');
@@ -891,7 +887,7 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
     window.WorkstreamMemoryEngine = { saveMajorTopicMemory: vi.fn() };
     const unmountCollab = mountCollabOverlaysForTest();
 
-    collab.openCreateWorkstreamModal({
+    window.openCreateWorkstreamModal({
       topicName: 'AI Platform',
       scope: 'Build out ML pipeline infrastructure',
       tags: { group: 'Engineering', major: 'AI', topic: 'Platform' }
@@ -913,6 +909,12 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
     expect(overlay.querySelector('#ws-create-tag-group .tag-pill')?.textContent).toContain('Engineering');
 
     unmountCollab();
+    delete window.normalizePlannerCollaboratorIds;
+    delete window.getPlannerCollaboratorLabelsByIds;
+    delete window.getColleagueLabelById;
+    delete globalThis.normalizePlannerCollaboratorIds;
+    delete globalThis.getPlannerCollaboratorLabelsByIds;
+    delete globalThis.getColleagueLabelById;
   });
 
   it('reproduces bug: saving recurring event correctly persists recurrenceRule, recurrenceId, and precreates occurrences', async () => {

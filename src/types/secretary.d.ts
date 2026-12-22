@@ -3817,7 +3817,6 @@ declare global {
     __secretaryKnowledgeGraphBridge?: KnowledgeGraphBridgeApi;
     __secretaryAppChromeBridge?: AppChromeBridgeApi;
     __secretaryPrefsAiBridge?: PrefsAiBridgeApi;
-    __secretaryCollabBridge?: CollabBridgeApi;
     __secretaryDailyReviewBridge?: DailyReviewBridgeApi;
     __secretaryChatPanelBridge?: ChatPanelBridgeApi;
     __secretaryNoteEditorBridge?: NoteEditorBridgeApi;
@@ -3826,7 +3825,6 @@ declare global {
     __secretaryUncertaintyPopoverBridge?: UncertaintyPopoverBridgeApi;
     __secretaryRefactorModalBridge?: RefactorModalBridgeApi;
     selectAutocompleteItem?: (idx: number) => void;
-    __secretaryCollabOverlaysBridge?: CollabOverlaysBridgeApi;
     __secretaryInlineCorrectionMenuBridge?: InlineCorrectionMenuBridgeApi;
     __secretaryNoteEditorModalsBridge?: NoteEditorModalsBridge;
     __secretaryNoteEditorOverlaysBridge?: NoteEditorOverlaysBridge;

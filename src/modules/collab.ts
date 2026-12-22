@@ -1,3 +1,7 @@
+// @ts-nocheck
+import { collabStoreBridge } from '../store/collabStore';
+import { collabDialogsStoreBridge, collabOverlaysStoreBridge } from '../store/collabOverlaysStore';
+
 // ── Secretary: Collaborative & Backlinks Features ──
 
 let collaborativeDataCache = {}; // path -> { modified, decisions: [], mentions: [], delegations: [] }
@@ -74,7 +78,7 @@ function normalizeCollaboratorKey(name) {
 }
 
 function getDefaultMeLabel() {
-  const username = (settings && typeof settings.username === 'string') ? settings.username.trim() : '';
+  const username = (typeof settings !== 'undefined' && settings && typeof settings.username === 'string') ? settings.username.trim() : '';
   return username || 'Me';
 }
 
@@ -231,11 +235,11 @@ function getTeamDisplayName(teamOrId) {
 }
 
 function reindexColleaguesDb() {
-  if (!colleaguesDb || typeof colleaguesDb !== 'object') {
-    colleaguesDb = ensureColleaguesDbShape(null);
+  if (typeof colleaguesDb === 'undefined' || !colleaguesDb || typeof colleaguesDb !== 'object') {
+    globalThis.colleaguesDb = ensureColleaguesDbShape(null);
   }
-  colleaguesById = new Map();
-  colleaguesByNormLabel = new Map();
+  globalThis.colleaguesById = new Map();
+  globalThis.colleaguesByNormLabel = new Map();
 
   // Ensure default teams exist on colleaguesDb.teams
   if (!colleaguesDb.teams) colleaguesDb.teams = [];
@@ -421,8 +425,8 @@ function getUltimateManagerId(colleagueId) {
 function getAllColleagueRecords(options = {}) {
   const includeMe = options.includeMe !== false;
   const includeHidden = options.includeHidden === true;
-  if (!colleaguesDb) {
-    colleaguesDb = ensureColleaguesDbShape(null);
+  if (typeof colleaguesDb === 'undefined' || !colleaguesDb) {
+    globalThis.colleaguesDb = ensureColleaguesDbShape(null);
     reindexColleaguesDb();
   }
   const out = [];
@@ -444,7 +448,7 @@ function normalizePlannerCollaboratorIds(values, options = {}) {
 }
 
 function pruneUnusedAutoCreatedColleagues() {
-  if (!colleaguesDb || !Array.isArray(colleaguesDb.colleagues)) return false;
+  if (typeof colleaguesDb === 'undefined' || !colleaguesDb || !Array.isArray(colleaguesDb.colleagues)) return false;
 
   const usedIds = new Set();
   const usedLabels = new Set();
@@ -535,7 +539,7 @@ function getPlannerCollaboratorLabelsByIds(ids) {
 function getColleagueLabelById(id, fallback = '') {
   const cleanId = String(id || '').trim();
   if (!cleanId) return fallback;
-  if (!colleaguesById || !(colleaguesById instanceof Map) || colleaguesById.size === 0) {
+  if (typeof colleaguesById === 'undefined' || !colleaguesById || !(colleaguesById instanceof Map) || colleaguesById.size === 0) {
     reindexColleaguesDb();
   }
   return (colleaguesById.get(cleanId) || {}).label || fallback;
@@ -547,8 +551,8 @@ function resolveColleagueId(value, options = {}) {
   const raw = String(value || '').trim();
   if (!raw) return allowMe ? 'me' : '';
 
-  if (!colleaguesDb) {
-    colleaguesDb = ensureColleaguesDbShape(null);
+  if (typeof colleaguesDb === 'undefined' || !colleaguesDb) {
+    globalThis.colleaguesDb = ensureColleaguesDbShape(null);
     reindexColleaguesDb();
   }
 
@@ -1435,7 +1439,7 @@ function onTeamGroupTabContextMenu(e, groupId) {
     if (el.id !== 'collab-card-context-menu') el.remove();
   });
 
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  const overlaysBridge = collabOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.openContextMenu === 'function') {
     overlaysBridge.openContextMenu({
       anchorX: e.clientX ?? e.pageX ?? 0,
@@ -1821,7 +1825,7 @@ function showTeamAssignDialog(colleagueName) {
     let currentTeamId = rec ? rec.teamId : (targetId === 'me' ? (colleaguesDb.me.teamId || 'team-my-own-team') : 'team-other-bucket');
     const color = colorForGroup(cleanName);
 
-    const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+    const overlaysBridge = collabOverlaysStoreBridge;
     if (overlaysBridge && typeof overlaysBridge.openTeamAssignModal === 'function') {
       let settled = false;
       const settle = (val) => {
@@ -1885,7 +1889,7 @@ function onCollaboratorCardContextMenu(e, name) {
       if (el.id !== 'collab-card-context-menu') el.remove();
     });
 
-    const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+    const overlaysBridge = collabOverlaysStoreBridge;
     if (!overlaysBridge || typeof overlaysBridge.openContextMenu !== 'function') return;
 
     const { visibleGroups, deleteViewOnlyAction } = _buildCollaboratorCardContextActions(name);
@@ -2583,8 +2587,8 @@ function renderTeamPanel() {
   const panel = document.getElementById('team-panel');
   if (!panel) return;
 
-  if (window.__secretaryCollabBridge && typeof window.__secretaryCollabBridge.syncView === 'function') {
-    const container = window.__secretaryCollabBridge.syncView(activeCollabView);
+  if (collabStoreBridge && typeof collabStoreBridge.syncView === 'function') {
+    const container = collabStoreBridge.syncView(activeCollabView);
     if (container) {
       if (activeCollabView === 'org') {
         renderOrgView(container);
@@ -2837,12 +2841,12 @@ function _buildOrgViewState(container) {
 
 function renderOrgView(container) {
   if (
-    window.__secretaryCollabBridge &&
-    typeof window.__secretaryCollabBridge.syncOrgView === 'function' &&
+    collabStoreBridge &&
+    typeof collabStoreBridge.syncOrgView === 'function' &&
     container &&
     container.id === 'collab-team-layout-host'
   ) {
-    window.__secretaryCollabBridge.syncOrgView(_buildOrgViewState(container));
+    collabStoreBridge.syncOrgView(_buildOrgViewState(container));
   }
 }
 
@@ -2918,7 +2922,7 @@ function showTeamSettingsModal(teamId) {
 
   const resolvedTeamName = getTeamDisplayName(team);
 
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  const overlaysBridge = collabOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.openTeamSettingsModal === 'function') {
     overlaysBridge.openTeamSettingsModal({
       teamId,
@@ -3045,12 +3049,12 @@ function _buildMeViewState(container) {
 
 function renderMeView(container) {
   if (
-    window.__secretaryCollabBridge &&
-    typeof window.__secretaryCollabBridge.syncMeView === 'function' &&
+    collabStoreBridge &&
+    typeof collabStoreBridge.syncMeView === 'function' &&
     container &&
     container.id === 'collab-team-layout-host'
   ) {
-    window.__secretaryCollabBridge.syncMeView(_buildMeViewState(container));
+    collabStoreBridge.syncMeView(_buildMeViewState(container));
   }
 }
 
@@ -3339,7 +3343,7 @@ function openEditDecisionModal(dec, options = {}) {
     }
   }
 
-  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryCollabDialogsBridge : null;
+  const dialogsBridge = collabDialogsStoreBridge;
   if (!dialogsBridge) return;
   dialogsBridge.openDecisionEditModal({
     isNew: Boolean(dec.isNew),
@@ -3383,7 +3387,7 @@ function _decisionModalNoteLinks() {
 }
 
 function _syncDecisionModalNotes() {
-  window.__secretaryCollabDialogsBridge?.updateDecisionEditModal({ assocNotes: _decisionModalNoteLinks() });
+  collabDialogsStoreBridge?.updateDecisionEditModal({ assocNotes: _decisionModalNoteLinks() });
 }
 
 /** Notes that the decision dialog's search box offers: not linked yet, matching the query. */
@@ -3430,7 +3434,7 @@ async function saveDecisionFromModal() {
     return;
   }
 
-  const form = window.__secretaryCollabDialogsBridge?.getDecisionEditModal() || {};
+  const form = collabDialogsStoreBridge?.getDecisionEditModal() || {};
   const majorTags = (typeof readTagEditor === 'function') ? readTagEditor('ed-major-topic') : [];
 
   const textVal = String(form.text || '').trim();
@@ -3682,7 +3686,7 @@ let workstreamLoadingName = '';
 const REGISTRY_OTHER_PROJECTS_KEY = '__OTHER_WORKSTREAM__';
 
 function _getCollabOverlaysBridge() {
-  return typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge || null : null;
+  return collabOverlaysStoreBridge;
 }
 
 function _stripWorkstreamHtml(raw) {
@@ -4124,7 +4128,7 @@ function openEditScratchpadModal(topicName, memory) {
     }
   }
 
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  const overlaysBridge = collabOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.openScratchpadModal === 'function') {
     overlaysBridge.openScratchpadModal({
       topicName,
@@ -4617,7 +4621,7 @@ function openDeleteWorkstreamModal(topicName) {
     return;
   }
 
-  window.__secretaryCollabDialogsBridge?.openDeleteWorkstreamModal({
+  collabDialogsStoreBridge?.openDeleteWorkstreamModal({
     topicName,
     onConfirm: async () => {
       if (typeof closeModal === 'function') closeModal('modal-delete-workstream');
@@ -4842,7 +4846,7 @@ async function _associateNoteWithWorkstream(topicName, note) {
 function openAssociateNoteModal(topicName) {
   const notes = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : ((typeof notesManifest !== 'undefined' && Array.isArray(notesManifest)) ? notesManifest : []);
 
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryCollabOverlaysBridge : null;
+  const overlaysBridge = collabOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.openAssociateNoteModal === 'function') {
     overlaysBridge.openAssociateNoteModal({
       topicName,
@@ -5374,12 +5378,12 @@ function renderRegisterView(container) {
   }
 
   if (
-    window.__secretaryCollabBridge &&
-    typeof window.__secretaryCollabBridge.syncRegisterView === 'function' &&
+    collabStoreBridge &&
+    typeof collabStoreBridge.syncRegisterView === 'function' &&
     container &&
     container.id === 'collab-team-layout-host'
   ) {
-    window.__secretaryCollabBridge.syncRegisterView(_buildRegisterViewState(container, prevScrollTop));
+    collabStoreBridge.syncRegisterView(_buildRegisterViewState(container, prevScrollTop));
   }
 }
 
@@ -6365,3 +6369,290 @@ async function createSyncNoteForCollaborator(name) {
   showMdTab('write');
 }
 
+
+export function installCollabModule(): void {
+  collaborativeDataCache = {};
+  collaboratorsMap = {};
+  activeCollabSubTab = 'registry';
+  collabSearchQuery = '';
+  activeCollabView = 'org';
+  selectedRegistryProject = '';
+  expandedCollaborators = new Set();
+  collabManagerSelection = new Set();
+  teamManagerPaneOpen = true;
+  decisionProjectsPaneOpen = true;
+  _teamTodosLoadingRefreshTimer = null;
+  activeTeamGroupTab = '__all__';
+  activeTeamManagerTab = 'collaborators';
+  teamPlannerPaneOpen = true;
+  teamGroupInputMode = null;
+  teamGroupInputValue = '';
+  teamTabDragGroupId = null;
+  teamGroupManagerDragId = null;
+  _colleaguesSaveTimer = null;
+  _isFetchingCatalogForRegistry = false;
+  try { teamManagerPaneOpen = (localStorage.getItem('secretaryTeamManagerPaneOpen') || '1') === '1'; } catch (e) {}
+  try { decisionProjectsPaneOpen = (localStorage.getItem('secretaryDecisionProjectsPaneOpen') || '1') === '1'; } catch (e) {}
+  try { teamPlannerPaneOpen = (localStorage.getItem('secretaryTeamPlannerPaneOpen') || '1') === '1'; } catch (e) {}
+  orgZoomLevel = 1.0;
+  try {
+    const savedZoom = localStorage.getItem('secretaryOrgZoomLevel');
+    if (savedZoom) orgZoomLevel = parseFloat(savedZoom);
+  } catch (e) {}
+  orgScrollLeft = 0;
+  orgScrollTop = 0;
+  orgHasStoredScrollPosition = false;
+  isRestoringScroll = false;
+  try {
+    const savedLeft = localStorage.getItem('secretaryOrgScrollLeft');
+    const savedTop = localStorage.getItem('secretaryOrgScrollTop');
+    if (savedLeft !== null && savedTop !== null) {
+      orgScrollLeft = parseFloat(savedLeft);
+      orgScrollTop = parseFloat(savedTop);
+      orgHasStoredScrollPosition = true;
+    }
+  } catch (e) {}
+
+  const g: Record<string, unknown> = typeof window !== 'undefined' ? (window as unknown as Record<string, unknown>) : (globalThis as unknown as Record<string, unknown>);
+  const stateBindings: Array<[string, () => unknown, (v: unknown) => void]> = [
+    ['collaborativeDataCache', () => collaborativeDataCache, (v) => { collaborativeDataCache = v; }],
+    ['collaboratorsMap', () => collaboratorsMap, (v) => { collaboratorsMap = v; }],
+    ['activeCollabSubTab', () => activeCollabSubTab, (v) => { activeCollabSubTab = v; }],
+    ['collabSearchQuery', () => collabSearchQuery, (v) => { collabSearchQuery = v; }],
+    ['activeCollabView', () => activeCollabView, (v) => { activeCollabView = v; }],
+    ['selectedRegistryProject', () => selectedRegistryProject, (v) => { selectedRegistryProject = v; }],
+    ['expandedCollaborators', () => expandedCollaborators, (v) => { expandedCollaborators = v; }],
+    ['collabManagerSelection', () => collabManagerSelection, (v) => { collabManagerSelection = v; }],
+    ['teamManagerPaneOpen', () => teamManagerPaneOpen, (v) => { teamManagerPaneOpen = v; }],
+    ['decisionProjectsPaneOpen', () => decisionProjectsPaneOpen, (v) => { decisionProjectsPaneOpen = v; }],
+    ['activeTeamGroupTab', () => activeTeamGroupTab, (v) => { activeTeamGroupTab = v; }],
+    ['activeTeamManagerTab', () => activeTeamManagerTab, (v) => { activeTeamManagerTab = v; }],
+    ['teamPlannerPaneOpen', () => teamPlannerPaneOpen, (v) => { teamPlannerPaneOpen = v; }],
+  ];
+  for (const [name, getter, setter] of stateBindings) {
+    Object.defineProperty(globalThis, name, { get: getter, set: setter, configurable: true });
+    if (typeof window !== 'undefined' && (window as unknown) !== globalThis) {
+      Object.defineProperty(window, name, { get: getter, set: setter, configurable: true });
+    }
+  }
+
+  const exportsObj: Record<string, unknown> = {
+    REGISTRY_ALL_PROJECTS_KEY,
+    COLLEAGUES_DB_PATH,
+    COLLEAGUES_MIGRATION_MARKER_PATH,
+    refreshDecisionListFromMetadataIfAvailable,
+    toggleTeamManagerPane,
+    toggleDecisionProjectsPane,
+    toggleTeamPlannerPane,
+    isTodoDataStillHydrating,
+    scheduleTeamTodosLoadingRefresh,
+    normalizeCollaboratorKey,
+    getDefaultMeLabel,
+    normalizeColleagueLabel,
+    toColleagueSlug,
+    generateColleagueId,
+    looksLikeSyntheticColleagueToken,
+    _colleagueLabelScore,
+    pickPreferredColleagueLabel,
+    scheduleColleaguesDbSave,
+    ensureColleaguesDbShape,
+    getTeamDisplayName,
+    reindexColleaguesDb,
+    getColleagueManagerId,
+    getColleagueManagerChain,
+    getColleaguePeers,
+    getColleagueDirects,
+    isColleagueImportant,
+    getUltimateManagerId,
+    getAllColleagueRecords,
+    normalizePlannerCollaboratorIds,
+    pruneUnusedAutoCreatedColleagues,
+    getPlannerCollaboratorLabelsByIds,
+    getColleagueLabelById,
+    resolveColleagueId,
+    buildCanonicalColleagueSet,
+    dedupeColleaguesWorkspaceData,
+    saveColleaguesDb,
+    mergeLegacyCollaboratorsIntoDb,
+    loadColleaguesDb,
+    migrateCollaboratorReferencesToIds,
+    ensureColleaguesWorkspaceReady,
+    getAppSettingsRef,
+    extractPlannerCollaborators,
+    comparePlannerEventsByStart,
+    getUpcomingCollaboratorPlannerEvents,
+    getPlannerSeriesInfo,
+    getPlannerEventLinkedNote,
+    openNoteFromCollaborator,
+    assignTaskToCollaborator,
+    getCollaboratorAliasMap,
+    getCollaboratorLabelsMap,
+    getCollaboratorLabels,
+    setCollaboratorLabels,
+    addCollaboratorLabel,
+    removeCollaboratorLabel,
+    renameCollaboratorLabel,
+    getCollaboratorRegistryState,
+    getCollaboratorRegistryKeySet,
+    setCollaboratorRegistryKeys,
+    markCollaboratorRegistryInitialized,
+    addCollaboratorsToRegistry,
+    collectCollaboratorBootstrapCandidates,
+    ensureCollaboratorRegistryBootstrapped,
+    normalizeCollaboratorHiddenAgainstRegistry,
+    getCollaboratorHiddenSet,
+    saveCollaboratorSettings,
+    getCollaboratorDisplayName,
+    getAllKnownCollaboratorNames,
+    isCollaboratorHidden,
+    setCollaboratorsHidden,
+    getVisibleCollaboratorNames,
+    hideCollaborator,
+    unhideCollaborator,
+    getTeamGroupsState,
+    saveTeamGroupsState,
+    getTeamGroupById,
+    normalizeTeamGroupsUiState,
+    createTeamGroup,
+    renameTeamGroup,
+    setTeamGroupHidden,
+    deleteTeamGroup,
+    moveTeamGroupBefore,
+    getCollaboratorGroupIds,
+    isCollaboratorInGroup,
+    addCollaboratorToGroup,
+    removeCollaboratorFromGroup,
+    removeCollaboratorFromAllGroups,
+    getVisibleTeamGroups,
+    getCollaboratorsForActiveTeamGroup,
+    registerContextMenuCloser,
+    onTeamGroupTabContextMenu,
+    highlightTextMatch,
+    getTeamBossInfo,
+    createTeamCombobox,
+    _getTeamAssignPreviewInfo,
+    _applyTeamAssignment,
+    _mountTeamAssignCombobox,
+    showTeamAssignDialog,
+    _buildCollaboratorCardContextActions,
+    onCollaboratorCardContextMenu,
+    indexCollaborativeData,
+    updateNoteInCollabIndex,
+    normalizeDecisionText,
+    isMeaningfulDecisionText,
+    isValidMentionPrefix,
+    parseMentionAt,
+    extractCollaboratorsFromEditorMarkdown,
+    parseNoteContentForCollab,
+    rebuildCollaborativeAggregates,
+    doesNoteMatchWorkstreamTags,
+    formatTagGroupSummary,
+    detectTagGroupHierarchy,
+    renderTeamPanel,
+    saveOrgState,
+    _buildOrgNodeCardData,
+    _buildOrgTreeNodeData,
+    _buildOrgViewState,
+    renderOrgView,
+    getTeamManagedBy,
+    _getTeamSettingsLeaderOptions,
+    _createColleagueQuickForTeam,
+    _saveTeamSettingsChanges,
+    showTeamSettingsModal,
+    _buildMeViewState,
+    renderMeView,
+    getWsIcon,
+    saveWorkstreamOrder,
+    openDecisionNoteOverlay,
+    copyDecisionToClipboard,
+    copyDecisionHashLink,
+    toggleFavoriteProject,
+    promoteProposedDecisionToActive,
+    openNewProposedDecisionDialog,
+    openExportDecisionsModal,
+    confirmExportDecisions,
+    exportDecisionsAsMarkdown,
+    exportDecisionsAsJSON,
+    exportDecisionsAsCSV,
+    _decisionNotePaths,
+    _decisionModalAssocNoteEntries,
+    openEditDecisionModal,
+    _decisionNoteTitle,
+    _decisionModalNoteLinks,
+    _syncDecisionModalNotes,
+    _searchDecisionModalNotes,
+    _addDecisionModalNote,
+    _removeDecisionModalNote,
+    _openDecisionModalNote,
+    saveDecisionFromModal,
+    deleteDecisionItem,
+    highlightDecisionFromHash,
+    createTodoFromDecision,
+    REGISTRY_OTHER_PROJECTS_KEY,
+    _getCollabOverlaysBridge,
+    _stripWorkstreamHtml,
+    _getWorkstreamNotesSource,
+    _toWorkstreamNotePreview,
+    _buildWorkstreamHierarchyNotice,
+    _suggestWorkstreamTags,
+    _refreshTeamPanelRegisterView,
+    openCreateWorkstreamModal,
+    openWorkstreamSynthesisModal,
+    _saveWorkstreamScratchpad,
+    openEditScratchpadModal,
+    getKnownWorkstreamTags,
+    setupWorkstreamSelectionTagEditor,
+    openAssignTagModal,
+    isFullTopicMemory,
+    openDeleteWorkstreamModal,
+    _withWorkstreamMemory,
+    _latestWorkstreamMemory,
+    _buildWorkstreamHeaderState,
+    WORKSTREAM_POINT_KINDS,
+    _readWorkstreamPoints,
+    _workstreamPointText,
+    _buildWorkstreamTagGroupItem,
+    _buildWorkstreamOverviewState,
+    _associateNoteWithWorkstream,
+    openAssociateNoteModal,
+    deassociateNoteFromWorkstream,
+    deassociateDecisionFromWorkstream,
+    deassociateTaskFromWorkstream,
+    doesItemMatchWorkstream,
+    _serializeRegisterDecisionItem,
+    _buildGroupedRegisterDecisions,
+    _buildRegisterNoteWeekGroups,
+    _buildRegisterViewState,
+    renderRegisterView,
+    buildWorkstreamSystemPrompt,
+    _parseCopilotReply,
+    _getCopilotLanguage,
+    _requestCopilotReply,
+    _buildWorkstreamChatState,
+    getMeetingLinkedNotes,
+    _findLinkedNotes,
+    _buildWorkstreamMeetingItem,
+    _workstreamMeetingKey,
+    _groupWorkstreamMeetingsByWeek,
+    _applySuggestedContext,
+    _buildWorkstreamMeetingsState,
+    openMeetingPrepBriefingModal,
+    openScheduleMeetingModal,
+    openPostMeetingSyncModal,
+    updateDecisionStatus,
+    persistKanbanDecisionStatus,
+    createSyncNoteForCollaborator,
+    registerCollaboratorsFromNoteHTML: g.registerCollaboratorsFromNoteHTML,
+    registerCollaboratorsFromEditedMarkdown: g.registerCollaboratorsFromEditedMarkdown,
+    openWorkstreamDossier: g.openWorkstreamDossier,
+    deleteDecisionFromModal: g.deleteDecisionFromModal,
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== 'undefined') {
+      g[k] = v;
+      if (typeof globalThis !== 'undefined') {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
+}

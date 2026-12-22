@@ -698,18 +698,6 @@ export function WorkspaceModals(): React.ReactElement {
     return () => stops.forEach((stop) => stop());
   }, []);
 
-  useLayoutEffect(() => {
-    window.__secretaryCollabDialogsBridge = {
-      openDecisionEditModal: (next) => withFlush(() => openDecisionEditModalStore(next)),
-      updateDecisionEditModal: (next) => withFlush(() => updateDecisionEditModalStore(next)),
-      getDecisionEditModal: () => getDecisionEditModalStore(),
-      openDeleteWorkstreamModal: (next) => withFlush(() => openDeleteWorkstreamModalStore(next)),
-    };
-    return () => {
-      delete window.__secretaryCollabDialogsBridge;
-    };
-  }, []);
-
   // Opened from the note editor overlay (z-index 1000), the decision dialog goes above it. It stays
   // below the tag-suggest dropdown (10050) and the confirm dialog (99999) so those still show on top.
   const isDecisionAboveNoteEditor = useCollabOverlaysSelector((s) =>

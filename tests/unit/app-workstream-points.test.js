@@ -1,9 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { fireEvent, act, cleanup } from '@testing-library/react';
-import fs from 'fs';
-import path from 'path';
 import { mountCollabOverlaysForTest } from '../helpers/mount-collab-overlays.tsx';
 import { mountWorkstreamOverviewForTest } from '../helpers/mount-workstream-views.tsx';
+import { installCollabModule } from '../../src/modules/collab';
 
 describe('Workstream Points, Milestones & Selection Groups', () => {
   let mountOverview;
@@ -65,19 +64,13 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
     window.t = mockT;
 
     // Load app-collab helper functions
-    const collabCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-collab.js'), 'utf8');
-    const loadCollab = new Function('window', 'document', 't', 'escH', 'escA', 'toast', `
-      ${collabCode}
-      return { _buildWorkstreamOverviewState, openAssignTagModal, setupWorkstreamSelectionTagEditor, getWsIcon, openCreateWorkstreamModal, detectTagGroupHierarchy, formatTagGroupSummary };
-    `);
-
-    const collab = loadCollab(window, document, mockT, window.escH, window.escA, window.toast);
+    installCollabModule();
+    window.renderRegisterView = vi.fn();
+    window.saveMajorTopicMemory = saveMajorTopicMemory;
+    window.getMajorTopicMemorySync = (topicName) => savedMemoryStore.get(topicName) || null;
     mountOverview = (topicName, mem) =>
-      mountWorkstreamOverviewForTest(collab._buildWorkstreamOverviewState(topicName, mem));
-    openAssignTagModal = collab.openAssignTagModal;
-    window.openCreateWorkstreamModal = collab.openCreateWorkstreamModal;
-    window.detectTagGroupHierarchy = collab.detectTagGroupHierarchy;
-    window.formatTagGroupSummary = collab.formatTagGroupSummary;
+      mountWorkstreamOverviewForTest(window._buildWorkstreamOverviewState(topicName, mem));
+    openAssignTagModal = window.openAssignTagModal;
   });
 
   describe('Main Points & Milestones Card', () => {

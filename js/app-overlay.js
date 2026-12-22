@@ -2198,11 +2198,12 @@ function detectWorkstreamDetailsForNote(note = currentNote, liveTags = null) {
       return { rule: { associatedNote: true }, groupIndex: -1 };
     }
 
-    // Fallback match check via doesItemMatchWorkstream
-    if (typeof doesItemMatchWorkstream === 'function' && doesItemMatchWorkstream(candidateItem, wsName, memory)) {
+    // Fallback match check via doesItemMatchWorkstream (check tags/associations only, not manual workstream assignment)
+    const tagOnlyCandidate = { ...candidateItem, workstream: '', workstreams: [] };
+    if (typeof doesItemMatchWorkstream === 'function' && doesItemMatchWorkstream(tagOnlyCandidate, wsName, memory)) {
       return { rule: { group: '*', major: '*', topic: '*' }, groupIndex: -1 };
     }
-    if (typeof window !== 'undefined' && typeof window.doesItemMatchWorkstream === 'function' && window.doesItemMatchWorkstream(candidateItem, wsName, memory)) {
+    if (typeof window !== 'undefined' && typeof window.doesItemMatchWorkstream === 'function' && window.doesItemMatchWorkstream(tagOnlyCandidate, wsName, memory)) {
       return { rule: { group: '*', major: '*', topic: '*' }, groupIndex: -1 };
     }
 

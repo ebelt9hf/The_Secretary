@@ -97,7 +97,7 @@ describe('Modal DOM Hierarchy & Tag Parity (tests/unit/app-modal-dom-hierarchy.t
   it('ensures dynamic JS <label> markup always specifies a for attribute or wraps a form control', () => {
     const jsFiles = [
       'src/modules/board.ts',
-      'js/app-collab.js',
+      'src/modules/collab.ts',
       'js/app-dailyreview.js',
       'src/modules/planner.ts',
       'src/modules/tutorial.ts'

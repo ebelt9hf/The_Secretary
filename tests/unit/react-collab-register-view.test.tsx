@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { TeamPanel } from '../../src/components/TeamPanel';
 import { CollabRegisterView } from '../../src/components/collab/CollabRegisterView';
-import { resetCollabStore } from '../../src/store/collabStore';
+import { collabStoreBridge, resetCollabStore } from '../../src/store/collabStore';
 import type {
   CollabMeViewState,
   CollabOrgViewState,
@@ -208,7 +208,6 @@ describe('CollabRegisterView & CollabDecisionViews React Module', () => {
     cleanup();
     vi.restoreAllMocks();
     resetCollabStore();
-    delete window.__secretaryCollabBridge;
     delete window.renderTeamPanel;
     document.body.innerHTML = '';
   });
@@ -362,7 +361,7 @@ describe('CollabRegisterView & CollabDecisionViews React Module', () => {
 
   it('TeamPanel switches seamlessly across React Registry, Org, and Me views', () => {
     render(<TeamPanel />);
-    const bridge = window.__secretaryCollabBridge!;
+    const bridge = collabStoreBridge!;
 
     act(() => {
       bridge.syncRegisterView(createRegisterState());

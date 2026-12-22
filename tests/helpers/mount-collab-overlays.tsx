@@ -28,7 +28,6 @@ export function mountTeamPanelForTest(): () => void {
     root = null;
     host.remove();
     resetCollabStore();
-    delete window.__secretaryCollabBridge;
   };
 }
 
@@ -59,6 +58,5 @@ export function mountCollabOverlaysForTest(): () => void {
     root = null;
     host.remove();
     resetCollabOverlaysStore();
-    delete window.__secretaryCollabOverlaysBridge;
   };
 }
