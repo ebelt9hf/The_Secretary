@@ -3,6 +3,7 @@ import path from 'path';
 import vm from 'vm';
 // For tests that do not load js/app-state.js themselves: the scripts need `SecretaryUI`.
 import './install-secretary-ui.js';
+import { ES_MODULE_SHIMS } from './esModuleShims.ts';
 
 const loadedScripts = new Set();
 
@@ -10,8 +11,10 @@ const loadedScripts = new Set();
  * Registry of classic `js/app-*.js` paths that have been migrated to ES modules under `src/`.
  * Each entry installs the module's runtime bindings synchronously when requested by legacy tests.
  */
-const esModuleShims = new Map();
-const migratedSourcePaths = new Map();
+const esModuleShims = new Map(ES_MODULE_SHIMS.map((entry) => [entry.legacyPath, entry.install]));
+const migratedSourcePaths = new Map(
+  ES_MODULE_SHIMS.map((entry) => [entry.legacyPath, entry.migratedPath]),
+);
 
 export function registerEsModuleShim(legacyRelPath, installer, migratedRelPath = null) {
   const norm = String(legacyRelPath || '').replace(/^\.\//, '');

@@ -68,7 +68,7 @@ describe('Progressive Web App (PWA) Implementation (tests/unit/app-pwa.test.js)'
     expect(appHtml).toContain('<link rel="manifest" href="manifest.webmanifest">');
     expect(appHtml).toContain('<meta name="theme-color" content="#1e1b4b">');
     expect(appHtml).toContain('<link rel="apple-touch-icon" href="icon-192.png">');
-    expect(appHtml).toContain('js/app-pwa.js');
+    expect(appHtml).toContain('/src/main.tsx');
 
     document.body.innerHTML = '';
     const topbarMount = render(React.createElement(TopbarNav));

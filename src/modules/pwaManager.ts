@@ -1,78 +1,78 @@
-// ── Secretary: Progressive Web App (PWA) Manager ──
-// Manages web app manifest lifecycle, beforeinstallprompt event handling, service worker registration,
-// and UI install button visibility across supported browsers.
+/**
+ * Progressive Web App (PWA) Manager (ES module migrated from `js/app-pwa.js`).
+ */
 
-(function(global) {
-  'use strict';
+interface BeforeInstallPromptEventLike {
+  preventDefault?: () => void;
+  prompt: () => void;
+  userChoice: Promise<{ outcome?: string }>;
+}
 
-  let deferredPrompt = null;
+const THEME_COLORS = {
+  light: '#1e1b4b',
+  dark: '#090e18',
+};
+
+export function createPwaManager() {
+  let deferredPrompt: BeforeInstallPromptEventLike | null = null;
   let isRegistered = false;
   let wcoListenerBound = false;
 
-  const THEME_COLORS = {
-    light: '#1e1b4b',
-    dark: '#090e18'
-  };
-
   const PwaManager = {
-    get isElectron() {
-      return !!(
-        global.AppBridge?.isElectron ||
-        global.electronAPI?.isElectron ||
-        (typeof navigator !== 'undefined' && /Electron/i.test(navigator.userAgent))
+    get isElectron(): boolean {
+      const g = (typeof window !== 'undefined' ? window : globalThis) as unknown as {
+        AppBridge?: { isElectron?: boolean };
+        electronAPI?: { isElectron?: boolean };
+      };
+      return Boolean(
+        g.AppBridge?.isElectron ||
+          g.electronAPI?.isElectron ||
+          (typeof navigator !== 'undefined' && /Electron/i.test(navigator.userAgent)),
       );
     },
 
-    get isStandalone() {
+    get isStandalone(): boolean {
       if (typeof window === 'undefined') return false;
-      const displayModeStandalone = !!(
+      const displayModeStandalone = Boolean(
         window.matchMedia &&
-        (
-          window.matchMedia('(display-mode: standalone)').matches ||
-          window.matchMedia('(display-mode: window-controls-overlay)').matches
-        )
+          (window.matchMedia('(display-mode: standalone)').matches ||
+            window.matchMedia('(display-mode: window-controls-overlay)').matches),
       );
-      const navigatorStandalone = !!(
-        typeof navigator !== 'undefined' &&
-        navigator.standalone === true
-      );
-      return displayModeStandalone || navigatorStandalone;
+      const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { standalone?: boolean }) : undefined;
+      return displayModeStandalone || Boolean(nav?.standalone === true);
     },
 
-    get isWindowControlsOverlay() {
+    get isWindowControlsOverlay(): boolean {
       if (this.isElectron || typeof navigator === 'undefined') return false;
-      return !!(navigator.windowControlsOverlay && navigator.windowControlsOverlay.visible);
+      const nav = navigator as Navigator & { windowControlsOverlay?: { visible?: boolean } };
+      return Boolean(nav.windowControlsOverlay?.visible);
     },
 
-    get isIOS() {
+    get isIOS(): boolean {
       if (typeof navigator === 'undefined') return false;
-      return (
-        /iPad|iPhone|iPod/.test(navigator.userAgent) &&
-        !(typeof window !== 'undefined' && window.MSStream)
-      );
+      const win = typeof window !== 'undefined' ? (window as Window & { MSStream?: unknown }) : undefined;
+      return /iPad|iPhone|iPod/.test(navigator.userAgent) && !win?.MSStream;
     },
 
-    get canPrompt() {
-      return !!deferredPrompt;
+    get canPrompt(): boolean {
+      return Boolean(deferredPrompt);
     },
 
-    get deferredPrompt() {
+    get deferredPrompt(): BeforeInstallPromptEventLike | null {
       return deferredPrompt;
     },
 
-    setDeferredPrompt(e) {
+    setDeferredPrompt(e: BeforeInstallPromptEventLike | null): void {
       deferredPrompt = e;
       this.updateUI();
     },
 
-    isInstallable() {
-      if (this.isElectron || this.isStandalone) {
-        return false;
-      }
-      return !!deferredPrompt || this.isIOS;
+    isInstallable(): boolean {
+      if (this.isElectron || this.isStandalone) return false;
+      return Boolean(deferredPrompt) || this.isIOS;
     },
 
-    syncWindowControlsOverlay() {
+    syncWindowControlsOverlay(): boolean {
       if (typeof document === 'undefined') return false;
       const active = this.isWindowControlsOverlay;
       document.documentElement?.classList.toggle('is-pwa-wco', active);
@@ -80,7 +80,7 @@
       return active;
     },
 
-    syncThemeColor(resolvedTheme) {
+    syncThemeColor(resolvedTheme?: string): string | null {
       if (typeof document === 'undefined') return null;
       let resolved = resolvedTheme;
       if (resolved !== 'dark' && resolved !== 'light') {
@@ -101,10 +101,9 @@
       return color;
     },
 
-    init() {
+    init(): void {
       if (typeof window === 'undefined') return;
 
-      // Never activate PWA install prompts or WCO inside native Electron desktop builds
       if (this.isElectron) {
         this.syncWindowControlsOverlay();
         this.updateUI();
@@ -114,67 +113,60 @@
       this.syncWindowControlsOverlay();
       this.syncThemeColor();
 
-      if (
-        !wcoListenerBound &&
-        typeof navigator !== 'undefined' &&
-        navigator.windowControlsOverlay &&
-        typeof navigator.windowControlsOverlay.addEventListener === 'function'
-      ) {
+      const nav = typeof navigator !== 'undefined'
+        ? (navigator as Navigator & {
+            windowControlsOverlay?: { addEventListener?: (t: string, fn: () => void) => void };
+          })
+        : undefined;
+      if (!wcoListenerBound && nav?.windowControlsOverlay?.addEventListener) {
         wcoListenerBound = true;
-        navigator.windowControlsOverlay.addEventListener('geometrychange', () => {
+        nav.windowControlsOverlay.addEventListener('geometrychange', () => {
           this.syncWindowControlsOverlay();
           this.updateUI();
         });
       }
 
-      // If already installed and launched in standalone mode, still keep service worker registered/updated while hiding install buttons
       if (this.isStandalone) {
-        this.registerServiceWorker();
+        void this.registerServiceWorker();
         this.updateUI();
         return;
       }
 
-      // Listen for Chromium install prompt event
       window.addEventListener('beforeinstallprompt', (e) => {
         try {
           e.preventDefault();
-        } catch (err) {}
-        deferredPrompt = e;
+        } catch {
+          // ignore
+        }
+        deferredPrompt = e as unknown as BeforeInstallPromptEventLike;
         this.updateUI();
         window.dispatchEvent(new CustomEvent('secretary:pwa-installable', { detail: { canPrompt: true } }));
       });
 
-      // Listen for completed installation event
       window.addEventListener('appinstalled', () => {
         deferredPrompt = null;
         this.updateUI();
         window.dispatchEvent(new CustomEvent('secretary:pwa-installed'));
       });
 
-      // Register Service Worker in supported web environments
-      this.registerServiceWorker();
-
-      // Initial UI update (handles iOS detection or restored state)
+      void this.registerServiceWorker();
       this.updateUI();
     },
 
-    async registerServiceWorker() {
+    async registerServiceWorker(): Promise<void> {
       if (typeof window === 'undefined' || typeof navigator === 'undefined') return;
       if (isRegistered || this.isElectron) return;
 
       if ('serviceWorker' in navigator) {
-        const isSecure = (
+        const isSecure =
           window.location.protocol === 'https:' ||
           window.location.hostname === 'localhost' ||
-          window.location.hostname === '127.0.0.1'
-        );
+          window.location.hostname === '127.0.0.1';
 
         if (isSecure) {
           try {
             const registration = await navigator.serviceWorker.register('./sw.js', { scope: './' });
             isRegistered = true;
-
-            // Check for service worker updates
             registration.addEventListener('updatefound', () => {
               const installingWorker = registration.installing;
               if (installingWorker) {
@@ -186,13 +178,16 @@
               }
             });
           } catch (err) {
-            console.warn('[Secretary PWA] Service worker registration notice:', err?.message || err);
+            console.warn(
+              '[Secretary PWA] Service worker registration notice:',
+              err instanceof Error ? err.message : err,
+            );
           }
         }
       }
     },
 
-    async promptInstall() {
+    async promptInstall(): Promise<{ outcome?: string; error?: unknown }> {
       if (this.isElectron || this.isStandalone) {
         return { outcome: 'unsupported' };
       }
@@ -210,7 +205,6 @@
         }
       }
 
-      // iOS Safari fallback: show instructional modal/toast
       if (this.isIOS) {
         this.showIOSInstallInstructions();
         return { outcome: 'ios_instructions' };
@@ -219,19 +213,21 @@
       return { outcome: 'unavailable' };
     },
 
-    showIOSInstallInstructions() {
+    showIOSInstallInstructions(): void {
       if (typeof window === 'undefined') return;
-      const msg = typeof window.t === 'function'
-        ? window.t('pwa.iosInstructions')
-        : "To install Secretary on iOS, tap the Share button in Safari and select 'Add to Home Screen'.";
-      if (typeof window.showToast === 'function') {
-        window.showToast(msg, 6000);
+      const msg =
+        typeof window.t === 'function'
+          ? window.t('pwa.iosInstructions')
+          : "To install Secretary on iOS, tap the Share button in Safari and select 'Add to Home Screen'.";
+      const win = window as unknown as { showToast?: (m: string, d?: number) => void };
+      if (typeof win.showToast === 'function') {
+        win.showToast(msg, 6000);
       } else {
         alert(msg);
       }
     },
 
-    updateUI() {
+    updateUI(): void {
       const shouldShow = this.isInstallable();
       if (typeof window !== 'undefined') {
         window.__secretaryAppChromeBridge?.setPwaState?.({
@@ -239,22 +235,17 @@
           standalone: Boolean(this.isStandalone),
         });
       }
-    }
+    },
   };
 
-  // Expose globally
-  global.PwaManager = PwaManager;
+  return PwaManager;
+}
 
-  // Auto-init on page load if in browser
+export function installPwaManager() {
+  const manager = createPwaManager();
   if (typeof window !== 'undefined') {
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', () => PwaManager.init());
-    } else {
-      PwaManager.init();
-    }
+    (window as unknown as { PwaManager: typeof manager }).PwaManager = manager;
+    manager.init();
   }
-
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = PwaManager;
-  }
-})(typeof window !== 'undefined' ? window : globalThis);
+  return manager;
+}

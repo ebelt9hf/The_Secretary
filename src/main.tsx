@@ -4,6 +4,8 @@ import { createRoot, Root } from 'react-dom/client';
 import App, { AppMode } from './App';
 import { initMarkdownService } from './services/markdownService';
 import { startSecretaryApp } from './services/bootstrapService';
+import { installPopoverManager } from './modules/popoverManager';
+import { installPwaManager } from './modules/pwaManager';
 import { installGlobalEventBus } from './services/eventBus';
 import { initEventBusSubscriptions } from './services/eventBusSubscriptions';
 import {
@@ -30,6 +32,8 @@ export function mountSecretaryReactApp(): void {
   installGlobalEventBus();
   initEventBusSubscriptions();
   initMarkdownService();
+  installPopoverManager();
+  installPwaManager();
   if (typeof window !== 'undefined') {
     window.__secretaryRetroService = {
       retroHoursBetween,

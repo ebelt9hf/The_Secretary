@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { createPwaManager } from '../../src/modules/pwaManager';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -175,36 +176,34 @@ describe('PWA & Startup Resilience', () => {
   });
 
   it('registers service worker in PwaManager.init even when running in standalone mode', () => {
-    const pwaCode = fs.readFileSync(path.join(rootDir, 'js/app-pwa.js'), 'utf8');
     const registerSpy = vi.fn().mockResolvedValue({ addEventListener: vi.fn() });
-    const sandbox = {
-      console,
-      CustomEvent: class {},
-      document: {
-        readyState: 'complete',
-        documentElement: { classList: { toggle: vi.fn() }, getAttribute: () => 'light' },
-        body: { classList: { toggle: vi.fn() } },
-        querySelector: () => null,
-        getElementById: () => null
-      },
-      navigator: {
-        userAgent: 'Mozilla/5.0 Chrome/130.0.0.0',
-        serviceWorker: { register: registerSpy }
-      },
-      window: {
-        location: { protocol: 'https:', hostname: 'example.github.io' },
-        matchMedia: () => ({ matches: true }),
-        addEventListener: vi.fn(),
-        dispatchEvent: vi.fn()
-      }
-    };
-    sandbox.window.navigator = sandbox.navigator;
-    sandbox.window.document = sandbox.document;
-    vm.createContext(sandbox);
-    vm.runInContext(pwaCode, sandbox);
+    const origMatchMedia = window.matchMedia;
+    const origSw = navigator.serviceWorker;
+    const origLoc = window.location;
 
-    expect(sandbox.window.PwaManager.isStandalone).toBe(true);
-    expect(registerSpy).toHaveBeenCalledWith('./sw.js', { scope: './' });
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: () => ({ matches: true }),
+    });
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { register: registerSpy },
+    });
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { protocol: 'https:', hostname: 'example.github.io' },
+    });
+
+    try {
+      const pwa = createPwaManager();
+      pwa.init();
+      expect(pwa.isStandalone).toBe(true);
+      expect(registerSpy).toHaveBeenCalledWith('./sw.js', { scope: './' });
+    } finally {
+      Object.defineProperty(window, 'matchMedia', { configurable: true, value: origMatchMedia });
+      Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: origSw });
+      Object.defineProperty(window, 'location', { configurable: true, value: origLoc });
+    }
   });
 
   it('ensures sw.js offline fallback uses ignoreSearch and returns Response.error() instead of undefined', () => {

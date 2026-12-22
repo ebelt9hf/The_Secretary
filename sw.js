@@ -26,7 +26,6 @@ const PRECACHE_ASSETS = [
   './js/prepaint-boot.js',
   './js/app-utils.js',
   './js/app-platform.js',
-  './js/app-pwa.js',
   './js/vendor/turndown.js',
   './js/vendor/turndown-plugin-gfm.js'
 ];
