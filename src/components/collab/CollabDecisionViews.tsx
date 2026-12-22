@@ -1,5 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import {
+  clearHighlightedDecisionInStore,
+  useHighlightedDecision,
+} from '../../store/collabStore';
 import type { CollabRegisterDecisionItem } from '../../types/secretary';
 import {
   BarChartIcon,
@@ -127,6 +131,17 @@ export function DecisionCardsView({
   onOpenNote,
 }: DecisionCardsViewProps): React.ReactElement {
   const { t } = useI18n();
+  const highlightedDecision = useHighlightedDecision();
+  const highlightedCardRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!highlightedDecision) return;
+    highlightedCardRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    const timer = window.setTimeout(() => {
+      clearHighlightedDecisionInStore(highlightedDecision.id);
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [highlightedDecision]);
 
   if (decisions.length === 0) {
     return (
@@ -139,6 +154,10 @@ export function DecisionCardsView({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem', minHeight: '460px' }}>
       {decisions.map((d, idx) => {
+        const isHighlighted = Boolean(
+          highlightedDecision &&
+            (d.id === highlightedDecision.id || (d.text || '').includes(highlightedDecision.id)),
+        );
         const cardStyle: React.CSSProperties = {
           borderRadius: '12px',
           padding: '1rem 1.1rem',
@@ -169,9 +188,12 @@ export function DecisionCardsView({
         return (
           <div
             key={`${d.id || idx}-${d.text}`}
+            id={d.id ? `dec-card-${d.id}` : undefined}
+            ref={isHighlighted ? highlightedCardRef : undefined}
+            data-dec-text={d.text}
             className={`collab-item-card decision-card-modern${
               d.status === 'proposed' ? ' decision-card-proposed' : ''
-            }`}
+            }${isHighlighted ? ' decision-card-highlight-pulse' : ''}`}
             role="article"
             tabIndex={0}
             style={cardStyle}

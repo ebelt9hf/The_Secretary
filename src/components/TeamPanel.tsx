@@ -3,7 +3,11 @@ import { useActiveTab } from '../store/navigationStore';
 import { CollabMeView } from './collab/CollabMeView';
 import { CollabOrgView } from './collab/CollabOrgView';
 import { CollabRegisterView } from './collab/CollabRegisterView';
-import { useCollabState } from '../store/collabStore';
+import {
+  registerCollabLayoutHostElement,
+  registerTeamPanelElement,
+  useCollabState,
+} from '../store/collabStore';
 
 /**
  * React Team, Workstreams & Decisions Panel shell portaling into #team-panel.
@@ -23,6 +27,7 @@ export function TeamPanel(): React.ReactElement {
   return (
     <div
       id="team-panel"
+      ref={registerTeamPanelElement}
       className="team-panel"
       style={{
         display: isTeamTab ? 'flex' : 'none',
@@ -46,6 +51,7 @@ export function TeamPanel(): React.ReactElement {
       >
         <div
           id="collab-team-layout-host"
+          ref={registerCollabLayoutHostElement}
           className="collab-team-layout"
           style={{
             flex: 1,
