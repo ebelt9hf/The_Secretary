@@ -1,4 +1,8 @@
-'use strict';
+// @ts-nocheck
+/**
+ * StorageAPI Backend Persistence & Sync Queue Engine.
+ * Replaces legacy `js/app-storage.js`.
+ */
 
 /**
  * Secretary: Data Abstraction Layer (Storage API)
@@ -15,7 +19,7 @@
  * What is missing in `base` has an unknown history, so there `current` wins. An entry that was
  * deleted in `mine` stays when it has changed in `current`.
  */
-function mergeEdits(base, mine, current) {
+export function mergeEdits(base, mine, current) {
   const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   if (isSame(mine, base)) return current;
   if (mine === undefined) return isSame(current, base) ? undefined : current;
@@ -44,7 +48,7 @@ function mergeEdits(base, mine, current) {
   return base === undefined ? current : mine;
 }
 
-function isProposalsData(data) {
+export function isProposalsData(data) {
   return data !== null && typeof data === 'object';
 }
 
@@ -52,7 +56,7 @@ function isProposalsData(data) {
  * Adds the proposals of `changes` that `current` does not have, and marks those that were processed.
  * Other fields are only taken over for drafts, because those are edited in the app.
  */
-function mergeProposals(current, changes) {
+export function mergeProposals(current, changes) {
   if (!isProposalsData(current)) return changes;
   const listOf = (data) => [data, data?.proposals, data?.events].find(Array.isArray) || [];
   const idOf = (entry) => (isProposalsData(entry) ? String(entry.id ?? entry.proposalId ?? '').trim() : '');
@@ -82,7 +86,7 @@ function mergeProposals(current, changes) {
 }
 
 /** True if `merged` has a proposal, or marks one as processed, that `copy` does not. */
-function hasProposalNews(merged, copy) {
+export function hasProposalNews(merged, copy) {
   const isProcessed = (entry) => /^(accepted|dismissed)$/i.test(String(entry?.status).trim());
   const known = new Map(mergeProposals({ proposals: [] }, copy).proposals.map((entry) => [entry?.id, entry]));
   return merged.proposals.some((entry) => (
@@ -91,13 +95,13 @@ function hasProposalNews(merged, copy) {
 }
 
 /** False for a list, or data made of lists, without any entry. */
-function hasEntries(data) {
+export function hasEntries(data) {
   if (!data) return false;
   const lists = Array.isArray(data) ? [data] : Object.values(data).filter(Array.isArray);
   return lists.length === 0 || lists.some((list) => list.length > 0);
 }
 
-const StorageAPI = {
+export const StorageAPI = {
   _storageEngine: 'filesystem',
 
   getStorageEngine() {
@@ -3115,5 +3119,23 @@ const StorageAPI = {
   }
 };
 
-window.StorageAPI = StorageAPI;
 
+
+export function installStorageApi(): void {
+  const g = (typeof window !== "undefined" ? window : globalThis) as unknown as Record<string, unknown>;
+  g.StorageAPI = StorageAPI;
+  g.mergeEdits = mergeEdits;
+  g.isProposalsData = isProposalsData;
+  g.mergeProposals = mergeProposals;
+  g.hasProposalNews = hasProposalNews;
+  g.hasEntries = hasEntries;
+  if (typeof globalThis !== "undefined") {
+    const gt = globalThis as unknown as Record<string, unknown>;
+    gt.StorageAPI = StorageAPI;
+    gt.mergeEdits = mergeEdits;
+    gt.isProposalsData = isProposalsData;
+    gt.mergeProposals = mergeProposals;
+    gt.hasProposalNews = hasProposalNews;
+    gt.hasEntries = hasEntries;
+  }
+}

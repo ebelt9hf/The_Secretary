@@ -14,6 +14,7 @@ import { installPlatformModule } from '../../src/modules/platform';
 import { installAppStateModule } from '../../src/modules/appState';
 import { installStorageMigration } from '../../src/modules/storageMigration';
 import { installUtilsModule } from '../../src/modules/utils';
+import { installStorageApi } from '../../src/modules/storageApi';
 
 export interface EsModuleShimEntry {
   legacyPath: string;
@@ -134,6 +135,13 @@ export const ES_MODULE_SHIMS: EsModuleShimEntry[] = [
     migratedPath: 'src/modules/utils.ts',
     install: () => {
       installUtilsModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-storage.js',
+    migratedPath: 'src/modules/storageApi.ts',
+    install: () => {
+      installStorageApi();
     },
   },
 ];

@@ -40,7 +40,7 @@ describe('shared lists of notes, todos, events and decisions', () => {
     const found = files.flatMap((file) =>
       findInPlaceChanges(fs.readFileSync(path.join(root, file), 'utf8'))
         // There, a local `manifest` lists the saved revisions of a note.
-        .filter(({ code }) => !(file === path.join('js', 'app-storage.js') && code.startsWith('manifest.')))
+        .filter(({ code }) => !(file === path.join('src', 'modules', 'storageApi.ts') && code.startsWith('manifest.')))
         .map(({ line, code }) => `${file}:${line} ${code}`));
 
     expect(found).toEqual([]);

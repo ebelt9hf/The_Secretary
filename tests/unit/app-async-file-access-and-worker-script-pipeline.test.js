@@ -3,10 +3,11 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 // Load dependencies
 import { installVaultIdb } from '../../src/modules/vaultIdb';
 import { installPlatformModule } from '../../src/modules/platform';
+import { installStorageApi } from '../../src/modules/storageApi';
 
 installVaultIdb();
 installPlatformModule();
-import '../../js/app-storage.js';
+installStorageApi();
 import '../../js/app-sync-worker.js';
 import { installSyncPipeline } from '../../src/modules/syncPipeline';
 import '../../js/app-calendar-sync.js';

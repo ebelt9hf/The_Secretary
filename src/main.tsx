@@ -20,6 +20,7 @@ import { installPlatformModule } from './modules/platform';
 import { installAppStateModule } from './modules/appState';
 import { installStorageMigration } from './modules/storageMigration';
 import { installUtilsModule } from './modules/utils';
+import { installStorageApi } from './modules/storageApi';
 import { installGlobalEventBus } from './services/eventBus';
 import { initEventBusSubscriptions } from './services/eventBusSubscriptions';
 
@@ -56,6 +57,7 @@ export function mountSecretaryReactApp(): void {
   installAppStateModule();
   installStorageMigration();
   installUtilsModule();
+  installStorageApi();
   let container = document.getElementById('react-root');
   if (!container) {
     container = document.createElement('div');

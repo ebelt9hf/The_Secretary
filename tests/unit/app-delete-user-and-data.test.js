@@ -95,10 +95,9 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
     expect(typeof VaultIDBStorage.deleteDatabase).toBe('function');
   });
 
-  it('provides wipeAllLocalData on StorageAPI or window', () => {
-    const storageCode = fs.readFileSync(path.join(process.cwd(), 'js/app-storage.js'), 'utf-8') +
-                        fs.readFileSync(path.join(process.cwd(), 'js/app-cloud-account.js'), 'utf-8');
-    expect(storageCode).toContain('wipeAllLocalData');
+  it('provides wipeAllLocalData on StorageAPI or window', async () => {
+    const { StorageAPI } = await import('../../src/modules/storageApi');
+    expect(typeof StorageAPI.wipeAllLocalData).toBe('function');
   });
 
   it('includes proper modals and danger zone card in rendered AccountModals and PrefsPanel', () => {

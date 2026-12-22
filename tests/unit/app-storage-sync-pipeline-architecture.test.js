@@ -5,11 +5,12 @@ import { initEventBusSubscriptions } from '../../src/services/eventBusSubscripti
 import { resetToastStore, useToastState } from '../../src/store/toastStore';
 import { resetAppChromeStore, useCloudSyncUiState } from '../../src/store/appChromeStore';
 
-// Load vaultIdb and app-storage.js
+// Load vaultIdb and storageApi
 import { installVaultIdb } from '../../src/modules/vaultIdb';
+import { installStorageApi } from '../../src/modules/storageApi';
 
 installVaultIdb();
-import '../../js/app-storage.js';
+installStorageApi();
 
 describe('Two-Tier Storage Pipeline Architecture (RAM + IndexedDB -> Connector)', () => {
   let cleanupBusSubs = null;
