@@ -87,4 +87,15 @@
   } catch (e) {
     docEl.classList.remove('theme-no-transition');
   }
+
+  if (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted !== 'function') {
+    window.__onSecretaryReactMounted = function(fn) {
+      if (typeof fn !== 'function') return;
+      if (window.__SECRETARY_REACT_MOUNTED__) {
+        fn();
+      } else {
+        (window.__secretaryReactMountQueue = window.__secretaryReactMountQueue || []).push(fn);
+      }
+    };
+  }
 })();

@@ -381,16 +381,10 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
       }
     };
 
-    // Extract deleteUserAccountAndCloudVault from app-firebase-sync.js
-    const syncCode = fs.readFileSync(path.join(process.cwd(), 'js/app-firebase-sync.js'), 'utf-8');
-    const match = syncCode.match(/async deleteUserAccountAndCloudVault\(\)\s*\{[\s\S]*?\n  \},\n\n  async _deleteCloudAccount\(userId\) \{[\s\S]*?\n  \},/);
-    expect(match).not.toBeNull();
+    const { FirebaseSyncService: RealSyncService } = await import('../../src/modules/firebaseSync');
+    syncService._deleteCloudAccount = RealSyncService._deleteCloudAccount;
 
-    const evalFn = new Function('VaultIDBStorage', 'settings', 'const obj = {' + match[0] + '}; return obj;');
-    const { deleteUserAccountAndCloudVault, _deleteCloudAccount } = evalFn(globalThis.VaultIDBStorage, globalThis.settings);
-    syncService._deleteCloudAccount = _deleteCloudAccount;
-
-    await deleteUserAccountAndCloudVault.call(syncService);
+    await RealSyncService.deleteUserAccountAndCloudVault.call(syncService);
 
     expect(bridgeDeleteDataMock).toHaveBeenCalledWith('uid_test');
     expect(bridgeDeleteUserMock).toHaveBeenCalled();

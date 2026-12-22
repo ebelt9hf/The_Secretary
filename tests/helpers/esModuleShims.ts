@@ -15,6 +15,7 @@ import { installAppStateModule } from '../../src/modules/appState';
 import { installStorageMigration } from '../../src/modules/storageMigration';
 import { installUtilsModule } from '../../src/modules/utils';
 import { installStorageApi } from '../../src/modules/storageApi';
+import { installFirebaseSync } from '../../src/modules/firebaseSync';
 
 export interface EsModuleShimEntry {
   legacyPath: string;
@@ -142,6 +143,13 @@ export const ES_MODULE_SHIMS: EsModuleShimEntry[] = [
     migratedPath: 'src/modules/storageApi.ts',
     install: () => {
       installStorageApi();
+    },
+  },
+  {
+    legacyPath: 'js/app-firebase-sync.js',
+    migratedPath: 'src/modules/firebaseSync.ts',
+    install: () => {
+      installFirebaseSync();
     },
   },
 ];

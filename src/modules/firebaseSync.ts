@@ -1,4 +1,8 @@
-'use strict';
+// @ts-nocheck
+/**
+ * Firebase End-to-End Encrypted Cloud Sync Engine.
+ * Replaces legacy `js/app-firebase-sync.js`.
+ */
 
 /**
  * Secretary: IndexedDB Persistent Storage Adapter for Firebase Vault
@@ -24,7 +28,7 @@ if (typeof VaultIDBStorage === 'undefined' && (typeof globalThis === 'undefined'
 /**
  * Inter-Window & Cross-Tab Instant Sync Bus via BroadcastChannel
  */
-function _emitFirebaseSyncEvent(eventName, payload) {
+export function _emitFirebaseSyncEvent(eventName, payload) {
   const bus =
     (typeof window !== 'undefined' && window.__secretaryEventBus) ||
     (typeof globalThis !== 'undefined' && globalThis.__secretaryEventBus);
@@ -35,7 +39,7 @@ function _emitFirebaseSyncEvent(eventName, payload) {
   return false;
 }
 
-const SyncBroadcastBus = {
+export const SyncBroadcastBus = {
   _channel: null,
   tabId: 'tab_' + Math.random().toString(36).slice(2, 9),
 
@@ -130,7 +134,7 @@ const SyncBroadcastBus = {
  * local Firestore IndexedDB persistence, queue debouncing, offline handling,
  * and migration between Filesystem and Firebase modes.
  */
-const FirebaseSyncService = {
+export const FirebaseSyncService = {
   STATUS: {
     DISCONNECTED: 'disconnected',
     CONNECTING: 'connecting',
@@ -5020,13 +5024,22 @@ const FirebaseSyncService = {
   }
 };
 
-const _vaultIDB = (typeof VaultIDBStorage !== 'undefined' ? VaultIDBStorage : (typeof window !== 'undefined' && window.VaultIDBStorage ? window.VaultIDBStorage : (typeof globalThis !== 'undefined' ? globalThis.VaultIDBStorage : null)));
-if (typeof window !== 'undefined') {
-  if (_vaultIDB) window.VaultIDBStorage = _vaultIDB;
-  window.FirebaseSyncService = FirebaseSyncService;
-}
-FirebaseSyncService.idb = _vaultIDB;
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { FirebaseSyncService, VaultIDBStorage: _vaultIDB };
-}
 
+
+export function installFirebaseSync(): void {
+  const g = (typeof window !== "undefined" ? window : globalThis) as unknown as Record<string, unknown>;
+  const vaultIdb = g.VaultIDBStorage || (typeof globalThis !== "undefined" ? (globalThis as unknown as Record<string, unknown>).VaultIDBStorage : null) || null;
+  if (vaultIdb && !g.VaultIDBStorage) {
+    g.VaultIDBStorage = vaultIdb;
+  }
+  FirebaseSyncService.idb = vaultIdb;
+  g.FirebaseSyncService = FirebaseSyncService;
+  g.SyncBroadcastBus = SyncBroadcastBus;
+  g._emitFirebaseSyncEvent = _emitFirebaseSyncEvent;
+  if (typeof globalThis !== "undefined") {
+    const gt = globalThis as unknown as Record<string, unknown>;
+    gt.FirebaseSyncService = FirebaseSyncService;
+    gt.SyncBroadcastBus = SyncBroadcastBus;
+    gt._emitFirebaseSyncEvent = _emitFirebaseSyncEvent;
+  }
+}
