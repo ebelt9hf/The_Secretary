@@ -14,6 +14,7 @@ import {
 } from '../../ui/Icons';
 import { ModalHeader } from '../../ui/ModalPrimitives';
 import { Modal } from '../../ui/Modal';
+import { generateDefaultVaultPassphrase } from '../../../services/platformGateway';
 import {
   updateCloudSyncDialog,
   useCloudSyncDialog,
@@ -154,7 +155,7 @@ function useSetupPassphrase({ closeCount, tab, tabSwitches }: CloudSetupDialogSt
     if (tab === 'signup' || tab === 'guest') {
       const isReplaced = isForExistingVault.current;
       isForExistingVault.current = false;
-      const proposed = window.FirebaseSyncService?.generateDefaultPassphrase?.();
+      const proposed = generateDefaultVaultPassphrase();
       setValue((value) => (value && !isReplaced ? value : (proposed ?? value)));
       setVisible(true);
     } else {
@@ -1541,7 +1542,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 className="btn btn-secondary"
                 id="btn-sync-setup-pass-regen"
                 onClick={() => {
-                  const next = window.FirebaseSyncService?.generateDefaultPassphrase?.();
+                  const next = generateDefaultVaultPassphrase();
                   if (next) passphrase.setValue(next);
                 }}
                 title={t(

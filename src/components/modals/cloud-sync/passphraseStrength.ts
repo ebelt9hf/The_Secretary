@@ -1,16 +1,4 @@
-declare global {
-  interface Window {
-    /** js/app-firebase-sync.js: only what the setup dialog uses. */
-    FirebaseSyncService?: {
-      generateDefaultPassphrase?: () => string;
-      evaluatePassphraseStrength?: (passphrase: string) => {
-        score: string;
-        length: number;
-        textKey: string;
-      };
-    };
-  }
-}
+import { evaluateVaultPassphraseStrength } from '../../../services/platformGateway';
 
 export interface PassphraseStrength {
   textKey: string;
@@ -29,7 +17,7 @@ const WEAK = { color: '#ef4444', background: 'rgba(239, 68, 68, 0.15)', border: 
 
 /** For the badge beside the passphrase field. */
 export function ratePassphrase(passphrase: string): PassphraseStrength {
-  const rating = window.FirebaseSyncService?.evaluatePassphraseStrength?.(passphrase) ?? {
+  const rating = evaluateVaultPassphraseStrength(passphrase) ?? {
     score: passphrase.length >= 35 ? 'ultra' : 'acceptable',
     length: passphrase.length,
     textKey: 'sync.badgeUltraSecure',

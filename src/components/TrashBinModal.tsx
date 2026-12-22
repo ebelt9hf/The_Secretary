@@ -4,6 +4,7 @@ import { TrashIcon } from './ui/Icons';
 import { ModalHeader } from './ui/ModalPrimitives';
 import { useOverlayLifecycle } from '../hooks/useOverlayLifecycle';
 import { useI18n } from '../bridge/useI18n';
+import { listTrashItems } from '../services/platformGateway';
 import {
   closeTrashBin,
   openTrashBin,
@@ -13,14 +14,10 @@ import {
 } from '../store/trashBinStore';
 
 async function loadTrashItems(): Promise<void> {
-  if (typeof window === 'undefined' || !window.StorageAPI?.listTrash) {
-    setTrashBinItems([]);
-    return;
-  }
   setTrashBinLoading(true);
   try {
-    const list = await window.StorageAPI.listTrash();
-    setTrashBinItems(Array.isArray(list) ? list : []);
+    const list = await listTrashItems();
+    setTrashBinItems(list);
   } catch (err) {
     console.warn('Failed to load trash bin items:', err);
     setTrashBinItems([]);
@@ -62,15 +59,11 @@ export function TrashBinModal(): React.ReactElement {
     let isCancelled = false;
 
     const fetchItems = async () => {
-      if (typeof window === 'undefined' || !window.StorageAPI?.listTrash) {
-        if (!isCancelled) setTrashBinItems([]);
-        return;
-      }
       setTrashBinLoading(true);
       try {
-        const list = await window.StorageAPI.listTrash();
+        const list = await listTrashItems();
         if (!isCancelled) {
-          setTrashBinItems(Array.isArray(list) ? list : []);
+          setTrashBinItems(list);
         }
       } catch (err) {
         console.warn('Failed to load trash bin items:', err);

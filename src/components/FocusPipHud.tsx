@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useI18n } from '../bridge/useI18n';
+import { closeCurrentWindow, showPlatformNotification } from '../services/platformGateway';
 import {
   clearFocusPipCelebration,
   startFocusPip,
@@ -28,15 +29,7 @@ export function FocusPipHud(): React.ReactElement {
 
   const handleClose = useCallback(() => {
     stopFocusPip();
-    if (window.AppBridge?.windowControls?.close) {
-      window.AppBridge.windowControls.close();
-    } else if (typeof window !== 'undefined' && typeof window.close === 'function') {
-      try {
-        window.close();
-      } catch {
-        // Ignore window.close restrictions in non-popup tabs
-      }
-    }
+    closeCurrentWindow();
   }, []);
 
   useEffect(() => {
@@ -77,11 +70,10 @@ export function FocusPipHud(): React.ReactElement {
 
     if (!notifiedZeroRef.current) {
       notifiedZeroRef.current = true;
-      if (window.AppBridge?.notifications?.show) {
-        window.AppBridge.notifications.show('Secretary', {
-          body: t('focus.completedNotification', 'Focus session complete! Take a break.'),
-        });
-      }
+      showPlatformNotification(
+        'Secretary',
+        t('focus.completedNotification', 'Focus session complete! Take a break.'),
+      );
     }
 
     const burstTimer = setTimeout(() => {

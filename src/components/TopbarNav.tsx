@@ -10,6 +10,7 @@ import {
   useRetroFlashActive,
 } from '../store/appChromeStore';
 import { useTutorialStore } from '../store/tutorialStore';
+import { toggleWindowMaximizeIfElectron } from '../services/platformGateway';
 import { buildCloudSyncVisual } from './cloudSyncDisplay';
 
 /**
@@ -39,11 +40,10 @@ export function TopbarNav(): React.ReactElement {
   const handleRowDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement | null;
     if (
-      window.AppBridge?.isElectron &&
       target &&
       !target.closest('button, input, select, textarea, a, .tab-item, [role="button"]')
     ) {
-      window.AppBridge.windowControls?.toggleMaximize?.();
+      toggleWindowMaximizeIfElectron();
     }
   };
 

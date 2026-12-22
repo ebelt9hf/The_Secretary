@@ -1,6 +1,7 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { useIsFloatingChatOpen } from '../../store/appChromeStore';
+import { toggleWindowMaximizeIfElectron } from '../../services/platformGateway';
 import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
 
 interface HeaderIconButtonProps {
@@ -145,11 +146,8 @@ export function NoteEditorHeader(): React.ReactElement {
         id="overlay-header"
         onDoubleClick={(e) => {
           const target = e.target as HTMLElement | null;
-          if (
-            window.AppBridge?.isElectron &&
-            !target?.closest('button, input, select, textarea, a, [role="button"]')
-          ) {
-            window.AppBridge.windowControls?.toggleMaximize?.();
+          if (!target?.closest('button, input, select, textarea, a, [role="button"]')) {
+            toggleWindowMaximizeIfElectron();
           }
         }}
         style={{ borderRadius: 'var(--radius-md) var(--radius-md) 0 0' }}

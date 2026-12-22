@@ -24,6 +24,7 @@ import {
   retroComputeTimeAllocation,
   retroHoursBetween,
 } from '../services/retroService';
+import { readCachedOrStoredNoteContent } from '../services/platformGateway';
 
 interface RetroDaySegment {
   cat: 'deep' | 'sync' | 'call' | 'ooo' | 'admin';
@@ -386,11 +387,7 @@ export function RetroPanel(): React.ReactElement {
         if (summaryNote) {
           summariesCount++;
           try {
-            const raw =
-              window.StorageAPI?.getNoteFromCache?.(summaryNote.path) ||
-              (window.StorageAPI?.readNoteContent
-                ? await window.StorageAPI.readNoteContent(summaryNote.path)
-                : '');
+            const raw = await readCachedOrStoredNoteContent(summaryNote.path);
             if (isCancelled) return;
             if (raw) {
               if (snap.parseNoteHTML) {
