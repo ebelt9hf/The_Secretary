@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { createExternalStore } from './createExternalStore';
 import type {
   NestedNoteState,
   NoteEditorAiControlsState,
@@ -33,99 +33,78 @@ const DEFAULT_IMAGE_STRIP: NoteImageStripState = {
   items: [],
 };
 
-let currentHost: NoteEditorHost = 'overlay';
-let aiControlsState: NoteEditorAiControlsState = { ...DEFAULT_AI_CONTROLS };
-let nestedNoteState: NestedNoteState = { ...DEFAULT_NESTED_NOTE };
-let imageStripState: NoteImageStripState = { ...DEFAULT_IMAGE_STRIP };
-
-const listeners = new Set<() => void>();
-
-function emit(): void {
-  for (const listener of listeners) {
-    listener();
-  }
+interface NoteEditorHostStoreState {
+  host: NoteEditorHost;
+  aiControls: NoteEditorAiControlsState;
+  nestedNote: NestedNoteState;
+  imageStrip: NoteImageStripState;
 }
 
+const store = createExternalStore<NoteEditorHostStoreState>({
+  host: 'overlay',
+  aiControls: { ...DEFAULT_AI_CONTROLS },
+  nestedNote: { ...DEFAULT_NESTED_NOTE },
+  imageStrip: { ...DEFAULT_IMAGE_STRIP },
+});
+
 export function getNoteEditorHost(): NoteEditorHost {
-  return currentHost;
+  return store.getState().host;
 }
 
 export function setNoteEditorHost(nextHost: NoteEditorHost): void {
-  if (currentHost === nextHost) return;
-  currentHost = nextHost;
-  emit();
+  if (store.getState().host === nextHost) return;
+  store.patchState({ host: nextHost });
 }
 
 export function setNoteEditorAiControls(next: NoteEditorAiControlsState): void {
-  aiControlsState = {
-    synced: next.synced,
-    actionState: next.actionState,
-    llmEnabled: next.llmEnabled,
-    showAnalyze: next.showAnalyze !== undefined ? next.showAnalyze : aiControlsState.showAnalyze,
-    showRefactor: next.showRefactor !== undefined ? next.showRefactor : aiControlsState.showRefactor,
-    showSummary: next.showSummary !== undefined ? next.showSummary : aiControlsState.showSummary,
-  };
-  emit();
+  const prev = store.getState().aiControls;
+  store.patchState({
+    aiControls: {
+      synced: next.synced,
+      actionState: next.actionState,
+      llmEnabled: next.llmEnabled,
+      showAnalyze: next.showAnalyze !== undefined ? next.showAnalyze : prev.showAnalyze,
+      showRefactor: next.showRefactor !== undefined ? next.showRefactor : prev.showRefactor,
+      showSummary: next.showSummary !== undefined ? next.showSummary : prev.showSummary,
+    },
+  });
 }
 
 export function setNestedNoteState(next: NestedNoteState): void {
-  nestedNoteState = {
-    ...next,
-    tags: Array.isArray(next.tags) ? [...next.tags] : [],
-  };
-  emit();
+  store.patchState({
+    nestedNote: {
+      ...next,
+      tags: Array.isArray(next.tags) ? [...next.tags] : [],
+    },
+  });
 }
 
 export function setNoteImageStripItems(items: NoteImageStripItem[]): void {
-  imageStripState = {
-    synced: true,
-    items: Array.isArray(items) ? [...items] : [],
-  };
-  emit();
+  store.patchState({
+    imageStrip: {
+      synced: true,
+      items: Array.isArray(items) ? [...items] : [],
+    },
+  });
 }
 
 export function resetNoteEditorHostStore(): void {
-  currentHost = 'overlay';
-  aiControlsState = { ...DEFAULT_AI_CONTROLS };
-  nestedNoteState = { ...DEFAULT_NESTED_NOTE };
-  imageStripState = { ...DEFAULT_IMAGE_STRIP };
-  emit();
+  store.setState({
+    host: 'overlay',
+    aiControls: { ...DEFAULT_AI_CONTROLS },
+    nestedNote: { ...DEFAULT_NESTED_NOTE },
+    imageStrip: { ...DEFAULT_IMAGE_STRIP },
+  });
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const useNoteEditorHost = (): NoteEditorHost => store.useSelector((s) => s.host);
 
-export function useNoteEditorHost(): NoteEditorHost {
-  return useSyncExternalStore(subscribe, getNoteEditorHost, getNoteEditorHost);
-}
+export const useNoteEditorAiControls = (): NoteEditorAiControlsState =>
+  store.useSelector((s) => s.aiControls);
 
-export function useNoteEditorAiControls(): NoteEditorAiControlsState {
-  return useSyncExternalStore(
-    subscribe,
-    () => aiControlsState,
-    () => aiControlsState,
-  );
-}
+export const useNestedNoteState = (): NestedNoteState => store.useSelector((s) => s.nestedNote);
 
-export function useNestedNoteState(): NestedNoteState {
-  return useSyncExternalStore(
-    subscribe,
-    () => nestedNoteState,
-    () => nestedNoteState,
-  );
-}
-
-export function useNoteImageStrip(): NoteImageStripState {
-  return useSyncExternalStore(
-    subscribe,
-    () => imageStripState,
-    () => imageStripState,
-  );
-}
+export const useNoteImageStrip = (): NoteImageStripState => store.useSelector((s) => s.imageStrip);
 
 export const noteEditorStoreBridge: NoteEditorBridgeApi = {
   setHost: (nextHost: NoteEditorHost) => {

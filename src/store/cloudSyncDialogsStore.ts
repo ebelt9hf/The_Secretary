@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 
 // js/app-cloud-setup.js and js/app-cloud-account.js write the state of the cloud and account dialogs
 // through `window.__secretaryCloudSyncDialogs`, and React renders it. Passphrases and passwords are
@@ -117,44 +117,30 @@ export function createCloudSyncDialogsState(): CloudSyncDialogsState {
   };
 }
 
-let state = createCloudSyncDialogsState();
-const listeners = new Set<() => void>();
-
-function setState(next: CloudSyncDialogsState): void {
-  state = next;
-  listeners.forEach((listener) => listener());
-}
+const store = createExternalStore<CloudSyncDialogsState>(createCloudSyncDialogsState());
 
 export function getCloudSyncDialog<Name extends CloudSyncDialogName>(name: Name): CloudSyncDialogsState[Name] {
-  return state[name];
+  return store.getState()[name];
 }
 
 export function updateCloudSyncDialog<Name extends CloudSyncDialogName>(
   name: Name,
   patch: Partial<CloudSyncDialogsState[Name]>,
 ): void {
-  setState({ ...state, [name]: { ...state[name], ...patch } });
+  store.setState((prev) => ({ ...prev, [name]: { ...prev[name], ...patch } }));
 }
 
 /** Empties the passphrase and password fields of a dialog. */
 export function clearCloudSyncDialogSecrets(name: 'setup' | 'unlock' | 'rotate' | 'linkEmail'): void {
-  updateCloudSyncDialog(name, { closeCount: state[name].closeCount + 1 });
+  updateCloudSyncDialog(name, { closeCount: store.getState()[name].closeCount + 1 });
 }
 
 export function resetCloudSyncDialogsStore(): void {
-  setState(createCloudSyncDialogsState());
+  store.setState(createCloudSyncDialogsState());
 }
 
 export function useCloudSyncDialog<Name extends CloudSyncDialogName>(name: Name): CloudSyncDialogsState[Name] {
-  const getSnapshot = () => state[name];
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    getSnapshot,
-    getSnapshot,
-  );
+  return store.useSelector((s) => s[name]);
 }
 
 const bridge = {

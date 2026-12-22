@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 
 export interface ToastState {
   id: number;
@@ -16,16 +16,9 @@ const INITIAL_STATE: ToastState = {
   isError: false,
 };
 
-let currentState: ToastState = { ...INITIAL_STATE };
+const store = createExternalStore<ToastState>({ ...INITIAL_STATE });
 let timer: ReturnType<typeof setTimeout> | null = null;
 let nextId = 1;
-const listeners = new Set<() => void>();
-
-function emit(): void {
-  for (const listener of listeners) {
-    listener();
-  }
-}
 
 function clearPendingTimer(): void {
   if (timer !== null) {
@@ -36,13 +29,12 @@ function clearPendingTimer(): void {
 
 export function showToast(msg: string, isError = false, duration = 3000): void {
   clearPendingTimer();
-  currentState = {
+  store.setState({
     id: nextId++,
     visible: true,
     message: String(msg ?? ''),
     isError: Boolean(isError),
-  };
-  emit();
+  });
   if (duration > 0) {
     timer = setTimeout(() => {
       dismissToast();
@@ -57,15 +49,14 @@ export function showToastAction(
   duration = 7000,
 ): void {
   clearPendingTimer();
-  currentState = {
+  store.setState({
     id: nextId++,
     visible: true,
     message: String(msg ?? ''),
     isError: false,
     actionLabel: String(actionLabel ?? ''),
     actionFn,
-  };
-  emit();
+  });
   if (duration > 0) {
     timer = setTimeout(() => {
       dismissToast();
@@ -75,31 +66,13 @@ export function showToastAction(
 
 export function dismissToast(): void {
   clearPendingTimer();
-  if (!currentState.visible) return;
-  currentState = {
-    ...currentState,
-    visible: false,
-  };
-  emit();
+  if (!store.getState().visible) return;
+  store.patchState({ visible: false });
 }
 
 export function resetToastStore(): void {
   clearPendingTimer();
-  currentState = { ...INITIAL_STATE };
-  emit();
+  store.setState({ ...INITIAL_STATE });
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function getSnapshot(): ToastState {
-  return currentState;
-}
-
-export function useToastState(): ToastState {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
+export const useToastState = store.useStore;

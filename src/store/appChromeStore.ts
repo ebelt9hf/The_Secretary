@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 import type {
   AppChromeBridgeApi,
   AppVersionBannerStatus,
@@ -27,154 +27,89 @@ const DEFAULT_STATE: AppChromeState = {
   retroFlashActive: false,
 };
 
-let state: AppChromeState = { ...DEFAULT_STATE };
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  listeners.forEach((listener) => listener());
-}
+const store = createExternalStore<AppChromeState>({ ...DEFAULT_STATE });
 
 export function setVersionBannerStore(next: AppVersionBannerStatus | null): void {
-  state = {
-    ...state,
+  store.patchState({
     versionBanner: next ? { ...next } : null,
     versionBannerDismissed: false,
-  };
-  notify();
+  });
 }
 
 export function dismissVersionBannerStore(): void {
-  if (state.versionBannerDismissed && !state.versionBanner) return;
-  state = {
-    ...state,
-    versionBannerDismissed: true,
-  };
-  notify();
+  const prev = store.getState();
+  if (prev.versionBannerDismissed && !prev.versionBanner) return;
+  store.patchState({ versionBannerDismissed: true });
 }
 
 export function setBrowserCompatVisibleStore(visible: boolean): void {
   const next = Boolean(visible);
-  if (state.browserCompatVisible === next) return;
-  state = {
-    ...state,
-    browserCompatVisible: next,
-  };
-  notify();
+  if (store.getState().browserCompatVisible === next) return;
+  store.patchState({ browserCompatVisible: next });
 }
 
 export function setCloudSyncUiStore(next: CloudSyncUiSnapshot | null): void {
-  state = {
-    ...state,
-    cloudSync: next ? { ...next } : null,
-  };
-  notify();
+  store.patchState({ cloudSync: next ? { ...next } : null });
 }
 
 export function patchCloudPassphraseStore(
   passphraseValue: string | null,
   passphrasePlaceholder?: string,
 ): void {
-  if (!state.cloudSync) return;
-  state = {
-    ...state,
+  const prev = store.getState();
+  if (!prev.cloudSync) return;
+  store.patchState({
     cloudSync: {
-      ...state.cloudSync,
+      ...prev.cloudSync,
       passphraseValue,
       ...(passphrasePlaceholder !== undefined ? { passphrasePlaceholder } : {}),
     },
-  };
-  notify();
+  });
 }
 
 export function setPwaStateStore(next: { installable: boolean; standalone: boolean }): void {
   const installable = Boolean(next.installable);
   const standalone = Boolean(next.standalone);
-  if (state.pwaInstallable === installable && state.pwaStandalone === standalone) return;
-  state = {
-    ...state,
-    pwaInstallable: installable,
-    pwaStandalone: standalone,
-  };
-  notify();
+  const prev = store.getState();
+  if (prev.pwaInstallable === installable && prev.pwaStandalone === standalone) return;
+  store.patchState({ pwaInstallable: installable, pwaStandalone: standalone });
 }
 
 export function setFloatingChatOpenStore(open: boolean): void {
   const next = Boolean(open);
-  if (state.isFloatingChatOpen === next) return;
-  state = {
-    ...state,
-    isFloatingChatOpen: next,
-  };
-  notify();
+  if (store.getState().isFloatingChatOpen === next) return;
+  store.patchState({ isFloatingChatOpen: next });
 }
 
 export function setRetroFlashActiveStore(active: boolean): void {
   const next = Boolean(active);
-  if (state.retroFlashActive === next) return;
-  state = {
-    ...state,
-    retroFlashActive: next,
-  };
-  notify();
+  if (store.getState().retroFlashActive === next) return;
+  store.patchState({ retroFlashActive: next });
 }
 
 export function resetAppChromeStore(): void {
-  state = { ...DEFAULT_STATE };
-  notify();
+  store.setState({ ...DEFAULT_STATE });
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+export const useAppChromeState = store.useStore;
 
-export function useAppChromeState(): AppChromeState {
-  return useSyncExternalStore(subscribe, () => state, () => state);
-}
+export const useCloudSyncUiState = (): CloudSyncUiSnapshot | null =>
+  store.useSelector((s) => s.cloudSync);
 
-export function useCloudSyncUiState(): CloudSyncUiSnapshot | null {
-  return useSyncExternalStore(subscribe, () => state.cloudSync, () => state.cloudSync);
-}
+export const useBrowserCompatVisible = (): boolean =>
+  store.useSelector((s) => s.browserCompatVisible);
 
-export function useBrowserCompatVisible(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => state.browserCompatVisible,
-    () => state.browserCompatVisible,
-  );
-}
+export const usePwaInstallable = (): boolean =>
+  store.useSelector((s) => s.pwaInstallable);
 
-export function usePwaInstallable(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => state.pwaInstallable,
-    () => state.pwaInstallable,
-  );
-}
+export const usePwaStandalone = (): boolean =>
+  store.useSelector((s) => s.pwaStandalone);
 
-export function usePwaStandalone(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => state.pwaStandalone,
-    () => state.pwaStandalone,
-  );
-}
+export const useIsFloatingChatOpen = (): boolean =>
+  store.useSelector((s) => s.isFloatingChatOpen);
 
-export function useIsFloatingChatOpen(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => state.isFloatingChatOpen,
-    () => state.isFloatingChatOpen,
-  );
-}
-
-export function useRetroFlashActive(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => state.retroFlashActive,
-    () => state.retroFlashActive,
-  );
-}
+export const useRetroFlashActive = (): boolean =>
+  store.useSelector((s) => s.retroFlashActive);
 
 export const appChromeStoreBridge: AppChromeBridgeApi = {
   setVersionBanner: (status) => setVersionBannerStore(status),

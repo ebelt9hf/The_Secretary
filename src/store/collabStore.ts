@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { createExternalStore } from './createExternalStore';
 import type {
   CollabBridgeApi,
   CollabMeViewState,
@@ -16,89 +16,67 @@ export interface CollabState {
   registerViewState: CollabRegisterViewState | null;
 }
 
-let state: CollabState = {
+const store = createExternalStore<CollabState>({
   activeView: 'org',
   renderCount: 0,
   meViewState: null,
   orgViewState: null,
   registerViewState: null,
-};
+});
 
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  listeners.forEach((listener) => listener());
-}
-
-export function getCollabStateSnapshot(): CollabState {
-  return state;
-}
+export const getCollabStateSnapshot = store.getState;
 
 export function syncCollabViewStore(view: CollabViewMode): void {
-  state = {
+  store.setState((prev) => ({
     activeView: view || 'org',
-    renderCount: state.renderCount + 1,
+    renderCount: prev.renderCount + 1,
     meViewState: null,
     orgViewState: null,
     registerViewState: null,
-  };
-  notify();
+  }));
 }
 
 export function syncCollabMeViewStore(meViewState: CollabMeViewState): void {
-  state = {
+  store.setState((prev) => ({
     activeView: 'me',
-    renderCount: state.renderCount + 1,
+    renderCount: prev.renderCount + 1,
     meViewState,
     orgViewState: null,
     registerViewState: null,
-  };
-  notify();
+  }));
 }
 
 export function syncCollabOrgViewStore(orgViewState: CollabOrgViewState): void {
-  state = {
+  store.setState((prev) => ({
     activeView: 'org',
-    renderCount: state.renderCount + 1,
+    renderCount: prev.renderCount + 1,
     meViewState: null,
     orgViewState,
     registerViewState: null,
-  };
-  notify();
+  }));
 }
 
 export function syncCollabRegisterViewStore(registerViewState: CollabRegisterViewState): void {
-  state = {
+  store.setState((prev) => ({
     activeView: 'registry',
-    renderCount: state.renderCount + 1,
+    renderCount: prev.renderCount + 1,
     meViewState: null,
     orgViewState: null,
     registerViewState,
-  };
-  notify();
+  }));
 }
 
 export function resetCollabStore(): void {
-  state = {
+  store.setState({
     activeView: 'org',
     renderCount: 0,
     meViewState: null,
     orgViewState: null,
     registerViewState: null,
-  };
-  notify();
+  });
 }
 
-export function useCollabState(): CollabState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => state,
-    () => state,
-  );
-}
+export const useCollabState = store.useStore;
 
 function clearImperativeHostIfTransitioningToReact(): void {
   const prev = getCollabStateSnapshot();

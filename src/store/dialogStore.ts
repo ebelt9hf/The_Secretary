@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 
 export interface SystemDialogOptions {
   title?: string;
@@ -73,19 +73,11 @@ export type ActiveDialogRequest =
   | UnsavedChangesDialogRequest
   | ChoiceDialogRequest;
 
-let queue: ActiveDialogRequest[] = [];
+const store = createExternalStore<{ queue: ActiveDialogRequest[] }>({ queue: [] });
 let nextId = 1;
-const listeners = new Set<() => void>();
-
-function emit(): void {
-  for (const listener of listeners) {
-    listener();
-  }
-}
 
 function enqueue<T extends ActiveDialogRequest>(req: T): void {
-  queue = [...queue, req];
-  emit();
+  store.setState((prev) => ({ queue: [...prev.queue, req] }));
 }
 
 export function openConfirmDialog(
@@ -164,12 +156,12 @@ export function resolveActiveDialog(
   value?: boolean | string | null,
   expectedId?: number,
 ): void {
+  const queue = store.getState().queue;
   if (queue.length === 0) return;
   const active = queue[0];
   if (expectedId !== undefined && active.id !== expectedId) return;
 
-  queue = queue.slice(1);
-  emit();
+  store.setState({ queue: queue.slice(1) });
 
   if (active.kind === 'confirm') {
     active.resolve(Boolean(value));
@@ -185,21 +177,9 @@ export function resolveActiveDialog(
 }
 
 export function resetDialogStore(): void {
-  queue = [];
-  emit();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function getSnapshot(): ActiveDialogRequest | null {
-  return queue[0] ?? null;
+  store.setState({ queue: [] });
 }
 
 export function useActiveDialog(): ActiveDialogRequest | null {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  return store.useSelector((s) => s.queue[0] ?? null);
 }
