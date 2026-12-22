@@ -1,16 +1,9 @@
 import React, { useEffect } from 'react';
 import { useI18n } from '../bridge/useI18n';
-import {
-  dismissToast,
-  showToast,
-  showToastAction,
-  useToastState,
-} from '../store/toastStore';
+import { dismissToast, useToastState } from '../store/toastStore';
 
 /**
  * React Toast notification host replacing imperative #toast DOM mutations.
- * Registers `window.__secretaryToastBridge` so legacy `toast()` and `toastAction()`
- * callers seamlessly drive the React store.
  */
 export function ToastContainer(): React.ReactElement {
   const state = useToastState();
@@ -21,16 +14,6 @@ export function ToastContainer(): React.ReactElement {
     if (legacyEl && legacyEl.getAttribute('data-react-toast') !== 'true') {
       legacyEl.remove();
     }
-
-    window.__secretaryToastBridge = {
-      showToast,
-      showToastAction,
-      dismissToast,
-    };
-
-    return () => {
-      delete window.__secretaryToastBridge;
-    };
   }, []);
 
   const handleActionClick = async (e: React.MouseEvent<HTMLButtonElement>) => {

@@ -3812,8 +3812,6 @@ declare global {
     __secretaryEventBus?: typeof eventBus;
     /** The open React overlays that Escape closes, the topmost last. */
     __secretaryEscapeStack?: Array<{ isOnTop: () => boolean }>;
-    __secretaryToastBridge?: ToastBridgeApi;
-    __secretaryKnowledgeGraphBridge?: KnowledgeGraphBridgeApi;
     selectAutocompleteItem?: (idx: number) => void;
     TutorialController?: {
       start?: () => void;

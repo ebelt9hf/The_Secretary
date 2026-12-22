@@ -239,16 +239,6 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
     closeKnowledgeGraph();
   }, [stopAnimation]);
 
-  useEffect(() => {
-    window.__secretaryKnowledgeGraphBridge = {
-      openGraphModal: openKnowledgeGraph,
-      closeGraphModal: handleClose,
-    };
-    return () => {
-      delete window.__secretaryKnowledgeGraphBridge;
-    };
-  }, [handleClose]);
-
   useOverlayLifecycle('modal-knowledge-graph', isOpen, handleClose);
 
   useEffect(() => {

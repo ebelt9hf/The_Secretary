@@ -37,7 +37,6 @@ describe('React Toast Notification System (src/components/ToastContainer.tsx)', 
     resetToastStore();
     vi.useRealTimers();
     vi.restoreAllMocks();
-    delete window.__secretaryToastBridge;
     document.body.innerHTML = '';
   });
 
@@ -53,7 +52,6 @@ describe('React Toast Notification System (src/components/ToastContainer.tsx)', 
     const toastEl = document.getElementById('toast')!;
     expect(toastEl.getAttribute('data-react-toast')).toBe('true');
     expect(toastEl.classList.contains('show')).toBe(false);
-    expect(window.__secretaryToastBridge).toBeDefined();
 
     act(() => {
       showToast('Saved note', false, 3000);
@@ -103,11 +101,11 @@ describe('React Toast Notification System (src/components/ToastContainer.tsx)', 
     expect(toastEl.classList.contains('show')).toBe(false);
   });
 
-  it('cleans up window.__secretaryToastBridge on unmount', () => {
+  it('mounts and unmounts cleanly without leaking #toast state', () => {
     const { unmount } = render(<ToastContainer />);
-    expect(window.__secretaryToastBridge).toBeDefined();
+    expect(document.getElementById('toast')).not.toBeNull();
 
     unmount();
-    expect(window.__secretaryToastBridge).toBeUndefined();
+    expect(document.getElementById('toast')).toBeNull();
   });
 });

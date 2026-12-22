@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { collabStoreBridge } from '../../src/store/collabStore';
 
 describe('Changing a task in a workstream is saved', () => {
   let stored;
@@ -20,7 +21,7 @@ describe('Changing a task in a workstream is saved', () => {
     stored = [{ id: 'todo-1', title: 'Task', priority: 'High', workstream: 'Alpha', major_topic_tags: ['Alpha', 'Beta'] }];
     vi.spyOn(StorageAPI, 'readTodosManifest').mockImplementation(async () => structuredClone(stored));
     vi.spyOn(StorageAPI, 'writeTodosManifest').mockImplementation(async (todos) => { stored = structuredClone(todos); });
-    window.__secretaryCollabBridge = { syncRegisterView: (state) => { view = state; } };
+    vi.spyOn(collabStoreBridge, 'syncRegisterView').mockImplementation((state) => { view = state; });
     await loadTodosManifest();
     selectedRegistryProject = 'Alpha';
     view = _buildRegisterViewState(document.getElementById('team-panel'), 0);

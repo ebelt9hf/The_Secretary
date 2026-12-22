@@ -62,7 +62,7 @@ describe('Architecture Boundaries (Step 3.9)', () => {
     expect(violations).toEqual([]);
   });
 
-  it('3.9b: zero imperativeRefs imports, zero direct persistence/IPC in components, and dangerouslySetInnerHTML allowlisted', () => {
+  it('3.9b: zero imperativeRefs imports, zero window.__secretary*Bridge, zero app-* script tags, zero direct persistence/IPC in components, and dangerouslySetInnerHTML allowlisted', () => {
     expect(fs.existsSync(path.join(ROOT, 'src/components/ui/imperativeRefs.ts'))).toBe(false);
 
     const srcFiles = listSourceFiles('src');
@@ -70,6 +70,21 @@ describe('Architecture Boundaries (Step 3.9)', () => {
       /imperativeRefs/.test(fs.readFileSync(path.join(ROOT, rel), 'utf-8')),
     );
     expect(imperativeImports).toEqual([]);
+
+    const windowBridgeRefs = srcFiles.filter((rel) => {
+      const codeOnly = fs
+        .readFileSync(path.join(ROOT, rel), 'utf-8')
+        .replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+      return /window\.__secretary[A-Za-z0-9]*Bridge\b/.test(codeOnly);
+    });
+    expect(windowBridgeRefs).toEqual([]);
+
+    const entryHtmlFiles = ['app.html', 'note-window.html', 'secretary-window.html'];
+    const legacyAppScriptTag = /<script\b[^>]*\bsrc=["']js\/app-[^"']+\.js/i;
+    for (const rel of entryHtmlFiles) {
+      const html = fs.readFileSync(path.join(ROOT, rel), 'utf-8');
+      expect(legacyAppScriptTag.test(html), `${rel} should not contain js/app-*.js script tags`).toBe(false);
+    }
 
     const componentFiles = listSourceFiles('src/components');
     const directPersistenceViolations = componentFiles.filter((rel) =>

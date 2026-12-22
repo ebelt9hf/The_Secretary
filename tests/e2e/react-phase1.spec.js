@@ -62,21 +62,23 @@ async function enterDemoWorkspace(page) {
 }
 
 test.describe('Phase 1 React Modules E2E Verification', () => {
-  test('mounts React root and registers phase 1 bridges cleanly on load', async ({ page }) => {
+  test('mounts React root and installs phase 1 module globals cleanly on load', async ({ page }) => {
     const { pageErrors, consoleErrors, failedLocalResponses } = attachRuntimeErrorCollectors(page);
 
     await page.goto('/app.html');
     await expect(page.locator('#react-root')).toBeAttached();
 
-    const bridgeState = await page.evaluate(() => ({
+    const mountState = await page.evaluate(() => ({
       mounted: window.__SECRETARY_REACT_MOUNTED__ === true,
-      hasToastBridge: Boolean(window.__secretaryToastBridge),
-      hasGraphBridge: Boolean(window.__secretaryKnowledgeGraphBridge),
+      hasToast: typeof window.toast === 'function',
+      hasGraph: Boolean(window.KnowledgeGraphViewer),
+      noLegacyBridges: Object.keys(window).every((k) => !/^__secretary.*Bridge$/.test(k)),
     }));
 
-    expect(bridgeState.mounted).toBe(true);
-    expect(bridgeState.hasToastBridge).toBe(true);
-    expect(bridgeState.hasGraphBridge).toBe(true);
+    expect(mountState.mounted).toBe(true);
+    expect(mountState.hasToast).toBe(true);
+    expect(mountState.hasGraph).toBe(true);
+    expect(mountState.noLegacyBridges).toBe(true);
 
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);

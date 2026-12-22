@@ -26,7 +26,6 @@ export function mountKnowledgeGraphModalForTest(): { act: typeof act; unmount: (
       root = null;
       host.remove();
       resetKnowledgeGraphStore();
-      delete window.__secretaryKnowledgeGraphBridge;
     },
   };
 }

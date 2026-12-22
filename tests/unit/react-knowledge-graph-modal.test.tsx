@@ -81,7 +81,6 @@ describe('React Knowledge Graph Modal (src/components/KnowledgeGraphModal.tsx)',
     cleanup();
     resetKnowledgeGraphStore();
     vi.restoreAllMocks();
-    delete window.__secretaryKnowledgeGraphBridge;
     delete window.KnowledgeGraphViewer;
     delete window.noteGraphIndex;
     delete window.rebuildNoteGraphIndex;
