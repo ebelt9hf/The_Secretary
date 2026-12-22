@@ -14,6 +14,7 @@ import { CloseIcon, ClockIcon, DocIcon, RefreshIcon, SettingsIcon, TrashIcon } f
 import { PickerList } from '../ui/SearchableCombobox';
 import { formatPlannerRecurrenceSummary, PlannerRecurrencePopover } from './PlannerRecurrencePopover';
 import { useEscapeToClose } from '../../hooks/useEscapeToClose';
+import { isTagSuggestDropdownOpen } from '../../store/boardOverlaysStore';
 import {
   calcDurationMinutes as calcDurationMins,
   minutesToTime,
@@ -244,7 +245,7 @@ export function PlannerEventModal({
       setRecBaseline(null);
       return;
     }
-    if (document.querySelector('.tag-suggest-dropdown')) return;
+    if (isTagSuggestDropdownOpen()) return;
 
     if (typeof payload.onBackdropClick === 'function') {
       try {

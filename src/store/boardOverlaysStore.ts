@@ -18,6 +18,16 @@ const store = createExternalStore<BoardOverlaysStoreState>({
   labelManager: null,
 });
 
+let tagSuggestDropdownOpen = false;
+
+export function setTagSuggestDropdownOpen(open: boolean): void {
+  tagSuggestDropdownOpen = open;
+}
+
+export function isTagSuggestDropdownOpen(): boolean {
+  return tagSuggestDropdownOpen;
+}
+
 export function openBoardContextMenuStore(next: BoardContextMenuState): void {
   store.patchState({ contextMenu: next });
 }

@@ -49,8 +49,7 @@ export function PlannerMoreDropdown({
     const handleOutsideClick = (event: MouseEvent): void => {
       const target = event.target as Node | null;
       if (menuRef.current && target && menuRef.current.contains(target)) return;
-      const anchor = dropdown.anchorId ? document.getElementById(dropdown.anchorId) : null;
-      if (anchor && target && (target === anchor || anchor.contains(target))) return;
+      if (dropdown.anchorId && target instanceof Element && target.closest(`#${CSS.escape(dropdown.anchorId)}`)) return;
       onClose();
     };
 
