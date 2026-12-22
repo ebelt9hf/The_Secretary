@@ -6,6 +6,21 @@ import './install-secretary-ui.js';
 
 const loadedScripts = new Set();
 
+/**
+ * Registry of classic `js/app-*.js` paths that have been migrated to ES modules under `src/`.
+ * Each entry installs the module's runtime bindings synchronously when requested by legacy tests.
+ */
+const esModuleShims = new Map();
+const migratedSourcePaths = new Map();
+
+export function registerEsModuleShim(legacyRelPath, installer, migratedRelPath = null) {
+  const norm = String(legacyRelPath || '').replace(/^\.\//, '');
+  esModuleShims.set(norm, installer);
+  if (migratedRelPath) {
+    migratedSourcePaths.set(norm, String(migratedRelPath).replace(/^\.\//, ''));
+  }
+}
+
 const COMPANION_SCRIPTS = {
   'js/app-overlay.js': ['js/app-overlay-media.js', 'js/app-overlay-modals.js'],
   'js/app-llm.js': ['js/app-llm-refactor.js'],
@@ -37,6 +52,7 @@ export function readScriptWithCompanions(relPath) {
   const projectRoot = process.cwd();
   const norm = String(relPath || '').replace(/^\.\//, '');
   const paths = [...(PRECEDING_SCRIPTS[norm] || []), norm, ...(COMPANION_SCRIPTS[norm] || [])]
+    .map((p) => migratedSourcePaths.get(p) || p)
     .filter((p) => p !== 'js/app-init.js' || fs.existsSync(path.resolve(projectRoot, p)));
   return paths.map((p) => fs.readFileSync(path.resolve(projectRoot, p), 'utf-8')).join('\n');
 }
@@ -80,6 +96,15 @@ export function loadScriptsIntoGlobal(relativePaths) {
   }
 
   for (const relPath of expandedPaths) {
+    const shimInstaller = esModuleShims.get(relPath);
+    if (shimInstaller) {
+      if (!loadedScripts.has(`esm:${relPath}`)) {
+        shimInstaller();
+        loadedScripts.add(`esm:${relPath}`);
+      }
+      continue;
+    }
+
     const fullPath = path.resolve(projectRoot, relPath);
     if (relPath === 'js/app-init.js' && !fs.existsSync(fullPath)) {
       continue;
