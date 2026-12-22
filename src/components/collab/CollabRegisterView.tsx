@@ -26,6 +26,7 @@ import {
   TagIcon,
   UsersIcon,
 } from '../ui/Icons';
+import { registerUnifiedToolbarElement } from '../../store/collabStore';
 import {
   DecisionAnalyticsView,
   DecisionCardsView,
@@ -53,6 +54,10 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
 
   const tabsStripRef = useRef<HTMLDivElement | null>(null);
   const unifiedRef = useRef<HTMLDivElement | null>(null);
+  const setUnifiedRef = useCallback((el: HTMLDivElement | null) => {
+    unifiedRef.current = el;
+    registerUnifiedToolbarElement(el);
+  }, []);
 
   const [draggedTab, setDraggedTab] = useState<string | null>(null);
   const [dropSide, setDropSide] = useState<{ target: string; side: 'left' | 'right' } | null>(null);
@@ -450,7 +455,7 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
 
       {/* 2. Unified Container */}
       <div
-        ref={unifiedRef}
+        ref={setUnifiedRef}
         className="decision-toolbar-unified"
         style={{
           flex: 1,

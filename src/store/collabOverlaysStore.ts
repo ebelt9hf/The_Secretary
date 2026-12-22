@@ -134,6 +134,10 @@ export function closeEditorAutocompleteStore(): void {
   notify();
 }
 
+export function isEditorAutocompleteOpen(): boolean {
+  return state.autocomplete !== null;
+}
+
 export function showCollabProgressStore(next: CollabProgressState): void {
   state = { ...state, progress: next };
   notify();

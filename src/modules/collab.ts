@@ -1,7 +1,25 @@
 // @ts-nocheck
-import { collabStoreBridge } from '../store/collabStore';
+import {
+  collabStoreBridge,
+  getCollabLayoutHostElement,
+  getDecisionsExportFormat,
+  getRegisterUnifiedToolbarElement,
+  getTeamPanelElement,
+  highlightDecisionInStore,
+} from '../store/collabStore';
 import { collabDialogsStoreBridge, collabOverlaysStoreBridge } from '../store/collabOverlaysStore';
+import { closeBoardContextMenuStore } from '../store/boardOverlaysStore';
+import { closeAppModal, openAppModal } from '../store/modalStore';
+import { getMainEditorElement } from '../store/noteEditorHostStore';
+import { closePlannerContextMenuStore } from '../store/plannerContextMenuStore';
+import { closeTodoContextMenuStore } from '../store/todosOverlaysStore';
 import { markdownToHtml, sanitizeHtml as sanitizeHtmlFromService } from '../services/richText';
+
+function _closeOtherContextMenus() {
+  closeBoardContextMenuStore();
+  closeTodoContextMenuStore();
+  closePlannerContextMenuStore();
+}
 
 // ── Secretary: Collaborative & Backlinks Features ──
 
@@ -1436,9 +1454,7 @@ function onTeamGroupTabContextMenu(e, groupId) {
   const group = getTeamGroupById(groupId);
   if (!group) return;
 
-  document.querySelectorAll('.note-card-context-menu, .label-nav-context-menu, .collab-card-context-menu').forEach(el => {
-    if (el.id !== 'collab-card-context-menu') el.remove();
-  });
+  _closeOtherContextMenus();
 
   const overlaysBridge = collabOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.openContextMenu === 'function') {
@@ -1886,9 +1902,7 @@ function _buildCollaboratorCardContextActions(name) {
 function onCollaboratorCardContextMenu(e, name) {
   try {
     e.preventDefault();
-    document.querySelectorAll('.note-card-context-menu, .label-nav-context-menu, .collab-card-context-menu').forEach(el => {
-      if (el.id !== 'collab-card-context-menu') el.remove();
-    });
+    _closeOtherContextMenus();
 
     const overlaysBridge = collabOverlaysStoreBridge;
     if (!overlaysBridge || typeof overlaysBridge.openContextMenu !== 'function') return;
@@ -2585,7 +2599,7 @@ function renderTeamPanel() {
   refreshDecisionListFromMetadataIfAvailable();
   if (isTodoDataStillHydrating()) scheduleTeamTodosLoadingRefresh();
 
-  const panel = document.getElementById('team-panel');
+  const panel = getTeamPanelElement();
   if (!panel) return;
 
   if (collabStoreBridge && typeof collabStoreBridge.syncView === 'function') {
@@ -3115,8 +3129,7 @@ window.copyDecisionHashLink = copyDecisionHashLink;
 function toggleFavoriteProject(major) {
   if (favoriteRegistryProjects.has(major)) favoriteRegistryProjects.delete(major);
   else favoriteRegistryProjects.add(major);
-  const container = document.querySelector('.collab-team-layout');
-  if (container) renderRegisterView(container);
+  _refreshTeamPanelRegisterView();
 }
 window.toggleFavoriteProject = toggleFavoriteProject;
 
@@ -3166,8 +3179,7 @@ async function promoteProposedDecisionToActive(decId) {
     }
   }
   if (typeof toast === 'function') toast(t('team.decisionValidated') || 'Décision validée et activée !');
-  const container = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-  if (container) renderRegisterView(container);
+  _refreshTeamPanelRegisterView();
 }
 window.promoteProposedDecisionToActive = promoteProposedDecisionToActive;
 
@@ -3194,27 +3206,17 @@ function openNewProposedDecisionDialog(defaultMajor = '') {
 window.openNewProposedDecisionDialog = openNewProposedDecisionDialog;
 
 function openExportDecisionsModal() {
-  if (typeof openModal === 'function') {
-    openModal('modal-export-decisions');
-  } else {
-    const modal = document.getElementById('modal-export-decisions');
-    if (modal) modal.classList.add('active');
-  }
+  openAppModal('modal-export-decisions');
 }
 window.openExportDecisionsModal = openExportDecisionsModal;
 
 function confirmExportDecisions() {
-  const selectedFormat = document.querySelector('input[name="export-format"]:checked')?.value || 'md';
+  const selectedFormat = getDecisionsExportFormat() || 'md';
   if (selectedFormat === 'json') exportDecisionsAsJSON();
   else if (selectedFormat === 'csv') exportDecisionsAsCSV();
   else exportDecisionsAsMarkdown();
 
-  if (typeof closeModal === 'function') {
-    closeModal('modal-export-decisions');
-  } else {
-    const modal = document.getElementById('modal-export-decisions');
-    if (modal) modal.classList.remove('active');
-  }
+  closeAppModal('modal-export-decisions');
   if (typeof toast === 'function') {
     toast(t('team.exportSuccessToast') || 'Fichier d\'exportation généré avec succès !');
   }
@@ -3430,8 +3432,7 @@ function _openDecisionModalNote(notePath) {
 
 async function saveDecisionFromModal() {
   if (!editingDecisionRef) {
-    if (typeof closeModal === 'function') closeModal('modal-edit-decision');
-    else document.getElementById('modal-edit-decision')?.classList.remove('active');
+    closeAppModal('modal-edit-decision');
     return;
   }
 
@@ -3561,14 +3562,9 @@ async function saveDecisionFromModal() {
   editingDecisionElement = null;
   editingDecisionMode = 'registry';
 
-  if (typeof closeModal === 'function') {
-    closeModal('modal-edit-decision');
-  } else {
-    document.getElementById('modal-edit-decision')?.classList.remove('active');
-  }
+  closeAppModal('modal-edit-decision');
 
-  const container = document.querySelector('.collab-team-layout');
-  if (container) renderRegisterView(container);
+  _refreshTeamPanelRegisterView();
 }
 window.saveDecisionFromModal = saveDecisionFromModal;
 
@@ -3584,7 +3580,7 @@ window.deleteDecisionFromModal = async function() {
 
   if (editingDecisionMode === 'note' && editingDecisionElement) {
     editingDecisionElement.remove();
-    const editTa = document.getElementById('edit-textarea');
+    const editTa = getMainEditorElement();
     if (editTa) {
       editTa.dispatchEvent(new Event('input', { bubbles: true }));
       if (typeof scheduleAutoSave === 'function') scheduleAutoSave();
@@ -3592,8 +3588,7 @@ window.deleteDecisionFromModal = async function() {
     editingDecisionRef = null;
     editingDecisionElement = null;
     editingDecisionMode = 'registry';
-    if (typeof closeModal === 'function') closeModal('modal-edit-decision');
-    else document.getElementById('modal-edit-decision')?.classList.remove('active');
+    closeAppModal('modal-edit-decision');
     toast(t('team.decisionDeleted') || 'Décision supprimée.');
     return;
   }
@@ -3616,12 +3611,10 @@ window.deleteDecisionFromModal = async function() {
   editingDecisionElement = null;
   editingDecisionMode = 'registry';
 
-  if (typeof closeModal === 'function') closeModal('modal-edit-decision');
-  else document.getElementById('modal-edit-decision')?.classList.remove('active');
+  closeAppModal('modal-edit-decision');
 
   if (typeof toast === 'function') toast(t('team.decisionDeleted') || 'Décision supprimée.');
-  const container = document.querySelector('.collab-team-layout');
-  if (container) renderRegisterView(container);
+  _refreshTeamPanelRegisterView();
 };
 
 async function deleteDecisionItem(dec) {
@@ -3647,8 +3640,7 @@ async function deleteDecisionItem(dec) {
   if (dIdx !== -1) decisionsList = decisionsList.toSpliced(dIdx, 1);
 
   if (typeof toast === 'function') toast(t('team.decisionDeleted') || 'Décision supprimée.');
-  const container = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-  if (container) renderRegisterView(container);
+  _refreshTeamPanelRegisterView();
 }
 window.deleteDecisionItem = deleteDecisionItem;
 
@@ -3660,12 +3652,7 @@ function highlightDecisionFromHash() {
   const decId = decodeURIComponent(match[1]);
   
   setTimeout(() => {
-    const card = document.getElementById(`dec-card-${decId}`) || Array.from(document.querySelectorAll('.decision-card-modern')).find(el => (el.dataset.decText || '').includes(decId));
-    if (card) {
-      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      card.classList.add('decision-card-highlight-pulse');
-      setTimeout(() => card.classList.remove('decision-card-highlight-pulse'), 3000);
-    }
+    highlightDecisionInStore(decId);
   }, 250);
 }
 window.highlightDecisionFromHash = highlightDecisionFromHash;
@@ -3771,7 +3758,7 @@ function _suggestWorkstreamTags(type, query, context) {
 }
 
 function _refreshTeamPanelRegisterView() {
-  const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
+  const c = getCollabLayoutHostElement();
   if (c && typeof renderRegisterView === 'function') renderRegisterView(c);
 }
 
@@ -4001,8 +3988,7 @@ async function openWorkstreamSynthesisModal(topicName, options = {}) {
     onRetry: () => (lastParams ? runSynthesisExecution(lastParams.answers, lastParams.selectedMode) : undefined),
     onViewWorkstream: () => {
       selectedRegistryProject = topicName;
-      const navBtn = document.getElementById('tab-decisions');
-      if (navBtn && typeof switchTab === 'function') switchTab('decisions');
+      if (typeof switchTab === 'function') switchTab('decisions');
       _refreshTeamPanelRegisterView();
     }
   });
@@ -4116,8 +4102,7 @@ async function _saveWorkstreamScratchpad(topicName, memory, finalContent) {
     scratchpad: finalContent
   });
   toast(`${t('common.saved') || 'Scratchpad memory updated!'}`);
-  const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-  if (c) renderRegisterView(c);
+  _refreshTeamPanelRegisterView();
 }
 
 function openEditScratchpadModal(topicName, memory) {
@@ -4605,8 +4590,7 @@ function isFullTopicMemory(mem) {
 
 function openDeleteWorkstreamModal(topicName) {
   if (!topicName) return;
-  const modal = document.getElementById('modal-delete-workstream');
-  if (!modal) {
+  if (!collabDialogsStoreBridge?.openDeleteWorkstreamModal) {
     if (confirm((typeof t === 'function' ? t('workstream.deleteModalMessage', { name: topicName }) : '') || `Delete workstream "${topicName}"?`)) {
       if (typeof WorkstreamMemoryEngine !== 'undefined') {
         WorkstreamMemoryEngine.deleteTopicMemory(topicName).then(() => {
@@ -4620,10 +4604,10 @@ function openDeleteWorkstreamModal(topicName) {
     return;
   }
 
-  collabDialogsStoreBridge?.openDeleteWorkstreamModal({
+  collabDialogsStoreBridge.openDeleteWorkstreamModal({
     topicName,
     onConfirm: async () => {
-      if (typeof closeModal === 'function') closeModal('modal-delete-workstream');
+      closeAppModal('modal-delete-workstream');
       if (typeof WorkstreamMemoryEngine !== 'undefined') {
         await WorkstreamMemoryEngine.deleteTopicMemory(topicName);
         toast(t('workstream.deletedToast') || 'Workstream memory deleted!');
@@ -4634,11 +4618,7 @@ function openDeleteWorkstreamModal(topicName) {
     },
   });
 
-  if (typeof openModal === 'function') {
-    openModal('modal-delete-workstream');
-  } else {
-    modal.classList.add('active');
-  }
+  openAppModal('modal-delete-workstream');
 }
 window.openDeleteWorkstreamModal = openDeleteWorkstreamModal;
 
@@ -4837,8 +4817,7 @@ async function _associateNoteWithWorkstream(topicName, note) {
     currentNotes.push({ id: note.id, title: note.title, path: note.path });
     await saveMajorTopicMemory(topicName, { ...memory, associatedNotes: currentNotes });
     toast(`${t('common.saved') || 'Note associated with'} "${topicName}"`);
-    const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-    if (c) renderRegisterView(c);
+    _refreshTeamPanelRegisterView();
   }
 }
 
@@ -4865,8 +4844,7 @@ async function deassociateNoteFromWorkstream(topicName, notePathOrId) {
     });
     await saveMajorTopicMemory(topicName, { ...memory, associatedNotes: updatedAssoc });
     toast(t('common.saved') || 'Note de-associated from workstream!');
-    const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-    if (c) renderRegisterView(c);
+    _refreshTeamPanelRegisterView();
   }
 }
 
@@ -4894,8 +4872,7 @@ async function deassociateDecisionFromWorkstream(topicName, decisionIdOrText) {
     }
 
     toast(t('common.saved') || 'Decision de-associated from workstream!');
-    const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-    if (c) renderRegisterView(c);
+    _refreshTeamPanelRegisterView();
   }
 }
 
@@ -4908,8 +4885,7 @@ async function deassociateTaskFromWorkstream(topicName, taskIdOrTitle) {
     removeTodoFromWorkstream(task, topicName);
     saveTodosManifest();
     toast(t('common.saved') || 'Task de-associated from workstream!');
-    const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-    if (c) renderRegisterView(c);
+    _refreshTeamPanelRegisterView();
   }
 }
 
@@ -5147,12 +5123,12 @@ function _buildRegisterViewState(container, prevScrollTop) {
     WorkstreamMemoryEngine.getTopicMemoriesCatalog().then((catalog) => {
       _isFetchingCatalogForRegistry = false;
       if (Array.isArray(catalog) && catalog.length > 0) {
-        const containerEl = document.getElementById('team-panel');
+        const containerEl = getTeamPanelElement();
         if (containerEl && containerEl.style.display !== 'none' && activeCollabView === 'registry') {
           if (typeof renderTeamPanel === 'function') {
             renderTeamPanel();
           } else {
-            renderRegisterView(containerEl);
+            _refreshTeamPanelRegisterView();
           }
         }
       }
@@ -5324,8 +5300,7 @@ function _buildRegisterViewState(container, prevScrollTop) {
         if (mem) {
           await saveMajorTopicMemory(selectedRegistryProject, { ...mem, associatedNotes: [] });
           toast(`${t('workstream.manualNotesClearedToast') || 'Manual note associations cleared!'}`);
-          const c = document.querySelector('.collab-team-layout') || document.getElementById('team-panel');
-          if (c) renderRegisterView(c);
+          _refreshTeamPanelRegisterView();
         }
       }
     },
@@ -5370,7 +5345,7 @@ function _buildRegisterViewState(container, prevScrollTop) {
 
 function renderRegisterView(container) {
   let prevScrollTop = 0;
-  const existingUnified = container?.querySelector?.('.decision-toolbar-unified') || document.querySelector('.decision-toolbar-unified');
+  const existingUnified = getRegisterUnifiedToolbarElement();
   if (existingUnified) {
     prevScrollTop = existingUnified.scrollTop;
   }
@@ -6249,7 +6224,7 @@ function updateDecisionStatus(decIdOrText, newStatus) {
     };
     toast(t('team.decisionStatusUpdated', { status: statusLabels[newStatus] || newStatus }) || `Statut mis à jour : ${statusLabels[newStatus] || newStatus}`);
   }
-  const container = document.querySelector('.collab-team-layout');
+  const container = getCollabLayoutHostElement();
   if (container) renderRegisterView(container);
 }
 window.updateDecisionStatus = updateDecisionStatus;
@@ -6293,8 +6268,7 @@ async function persistKanbanDecisionStatus(dec, decIdOrText, newStatus) {
       };
       toast(t('team.decisionStatusUpdated', { status: statusLabels[newStatus] || newStatus }) || `Statut mis à jour : ${statusLabels[newStatus] || newStatus}`);
     }
-    const container = document.querySelector('.collab-team-layout');
-    if (container) renderRegisterView(container);
+    _refreshTeamPanelRegisterView();
   } else {
     // Registry-only (non note-backed) decision: fall back to the in-memory update path.
     updateDecisionStatus(decIdOrText, newStatus);

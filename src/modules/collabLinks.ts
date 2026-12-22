@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { collabOverlaysStoreBridge } from '../store/collabOverlaysStore';
+import { collabOverlaysStoreBridge, isEditorAutocompleteOpen } from '../store/collabOverlaysStore';
 
 // Extracted companion module from js/app-collab.js (lines 11882-13913)
 // ─── Bidirectional Backlinks Resolver ────────────────────────────────────────
@@ -668,8 +668,7 @@ function closeAutocomplete() {
 
 // Intercept key events for autocomplete selection
 function handleAutocompleteKeydown(e) {
-  const dropdown = document.getElementById('editor-autocomplete-list');
-  if (!dropdown) return false;
+  if (!isEditorAutocompleteOpen()) return false;
   
   if (e.key === 'ArrowDown') {
     e.preventDefault();
@@ -1606,7 +1605,6 @@ function showProgressModal(titleText, statusText) {
   if (overlaysBridge && typeof overlaysBridge.showProgress === 'function') {
     overlaysBridge.showProgress({ title: titleText, status: statusText, percent: 0 });
   }
-  return document.getElementById('progress-modal-overlay');
 }
 
 function updateProgressModal(statusText, percent) {

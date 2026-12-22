@@ -18,6 +18,10 @@ import { Modal, ModalFooter } from '../ui/Modal';
 import { closeAppModal } from '../../store/modalStore';
 import { getContainerRefRegistrar } from '../../store/noteEditorHostStore';
 import {
+  setDecisionsExportFormat,
+  useDecisionsExportFormat,
+} from '../../store/collabStore';
+import {
   type DecisionEditFormField,
   type DecisionNoteLink,
   getDecisionEditModalStore,
@@ -727,6 +731,7 @@ export function WorkspaceModals(): React.ReactElement {
   const confirmDeleteWorkstream = useCollabOverlaysSelector(
     (s) => s.deleteWorkstreamModal?.onConfirm,
   );
+  const decisionsExportFormat = useDecisionsExportFormat();
 
   // Callers prefill a draft before they open its dialog, so it is cleared on closing, never on opening
   useOnModalClosed(newNoteModalRef, resetNewNoteDraft);
@@ -1308,7 +1313,8 @@ export function WorkspaceModals(): React.ReactElement {
               name="export-format"
               type="radio"
               value="md"
-              defaultChecked
+              checked={decisionsExportFormat === 'md'}
+              onChange={() => setDecisionsExportFormat('md')}
               style={{ accentColor: 'var(--accent)' }}
               title={t('export.markdownTitle', 'Markdown (.md)')}
             />
@@ -1359,6 +1365,8 @@ export function WorkspaceModals(): React.ReactElement {
               name="export-format"
               type="radio"
               value="json"
+              checked={decisionsExportFormat === 'json'}
+              onChange={() => setDecisionsExportFormat('json')}
               style={{ accentColor: 'var(--accent)' }}
               title={t('export.jsonTitle', 'JSON (.json)')}
             />
@@ -1407,6 +1415,8 @@ export function WorkspaceModals(): React.ReactElement {
               name="export-format"
               type="radio"
               value="csv"
+              checked={decisionsExportFormat === 'csv'}
+              onChange={() => setDecisionsExportFormat('csv')}
               style={{ accentColor: 'var(--accent)' }}
               title={t('export.csvTitle', 'CSV (.csv)')}
             />
