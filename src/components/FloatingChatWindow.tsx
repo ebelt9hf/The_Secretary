@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { FloatingChatHeader } from './FloatingChatHeader';
 import { AIChatPanel } from './AIChatPanel';
+import { registerFloatingChatRefs } from '../store/chatPanelStore';
 
 const FLOATING_CHAT_BODY_STYLE: React.CSSProperties = {
   height: 'calc(100% - 40px)',
@@ -31,6 +32,8 @@ export interface FloatingChatWindowProps {
  */
 export function FloatingChatWindow({ standalone }: FloatingChatWindowProps = {}): React.ReactPortal | null {
   const windowRef = useRef<HTMLDivElement | null>(null);
+  const headerRef = useRef<HTMLDivElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
   const initialClassNameRef = useRef<string | null>(null);
   if (initialClassNameRef.current === null) {
     initialClassNameRef.current = isStandaloneChatBody(standalone)
@@ -43,6 +46,18 @@ export function FloatingChatWindow({ standalone }: FloatingChatWindowProps = {})
     if (el && isStandaloneChatBody(standalone)) {
       el.classList.add('is-open');
     }
+    registerFloatingChatRefs({
+      windowEl: windowRef.current,
+      headerEl: headerRef.current,
+      bodyEl: bodyRef.current,
+    });
+    return () => {
+      registerFloatingChatRefs({
+        windowEl: null,
+        headerEl: null,
+        bodyEl: null,
+      });
+    };
   }, [standalone]);
 
   if (typeof document === 'undefined' || !document.body) {
@@ -65,6 +80,7 @@ export function FloatingChatWindow({ standalone }: FloatingChatWindowProps = {})
       className={initialClassNameRef.current}
     >
       <div
+        ref={headerRef}
         className="floating-chat-header"
         id="floating-chat-header"
         onDoubleClick={handleHeaderDoubleClick}
@@ -72,6 +88,7 @@ export function FloatingChatWindow({ standalone }: FloatingChatWindowProps = {})
         <FloatingChatHeader inline />
       </div>
       <div
+        ref={bodyRef}
         id="floating-chat-body"
         className="floating-chat-body chat-panel"
         style={FLOATING_CHAT_BODY_STYLE}

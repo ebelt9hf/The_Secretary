@@ -157,6 +157,7 @@ export function PlannerEventModal({
   const [linkedNotesOpen, setLinkedNotesOpen] = useState(false);
   const [linkedTodosQuery, setLinkedTodosQuery] = useState('');
   const [linkedTodosOpen, setLinkedTodosOpen] = useState(false);
+  const [wsDropdownOpen, setWsDropdownOpen] = useState(false);
 
   const [recOpen, setRecOpen] = useState(Boolean(payload.openRecurrenceOnMount));
   const [recDraft, setRecDraft] = useState<PlannerRecurrenceDraft>(() => ({
@@ -248,6 +249,10 @@ export function PlannerEventModal({
     if (typeof payload.onBackdropClick === 'function') {
       try {
         const handled = await payload.onBackdropClick(valuesRef.current);
+        if (handled === 'save') {
+          await handleSaveClick();
+          return;
+        }
         if (handled === false) return;
       } catch (err) {
         console.warn('Error during planner escape handling:', err);
@@ -300,6 +305,10 @@ export function PlannerEventModal({
     if (typeof payload.onBackdropClick === 'function') {
       try {
         const handled = await payload.onBackdropClick(valuesRef.current);
+        if (handled === 'save') {
+          await handleSaveClick();
+          return;
+        }
         if (handled === false) return;
       } catch (err) {
         console.warn('Error during planner backdrop close:', err);
@@ -319,6 +328,7 @@ export function PlannerEventModal({
     }
     if (!target.closest('#pe-linked-notes-search-wrap')) setLinkedNotesOpen(false);
     if (!target.closest('#pe-linked-todos-search-wrap')) setLinkedTodosOpen(false);
+    if (!target.closest('#pe-workstream-chip-selector')) setWsDropdownOpen(false);
   };
 
   const durMins = calcDurationMins(values.startTime, values.endTime, payload.defaultDuration ?? 30);
@@ -1081,7 +1091,28 @@ export function PlannerEventModal({
                                                 textAlign: 'left',
                                               }}
                                               onClick={() => {
-                                                const nextVals = { ...valuesRef.current, todoId: todo.id };
+                                                const cur = valuesRef.current;
+                                                const hasNoTags =
+                                                  !cur.groupTags.length &&
+                                                  !cur.majorTags.length &&
+                                                  !cur.topicTags.length;
+                                                const nextVals = {
+                                                  ...cur,
+                                                  todoId: todo.id,
+                                                  ...(hasNoTags
+                                                    ? {
+                                                        groupTags: todo.groupTags?.length
+                                                          ? [...todo.groupTags]
+                                                          : cur.groupTags,
+                                                        majorTags: todo.majorTags?.length
+                                                          ? [...todo.majorTags]
+                                                          : cur.majorTags,
+                                                        topicTags: todo.topicTags?.length
+                                                          ? [...todo.topicTags]
+                                                          : cur.topicTags,
+                                                      }
+                                                    : {}),
+                                                };
                                                 setValues(nextVals);
                                                 setTodoDropdownOpen(false);
                                                 payload.onSyncTodoTagsToWidgets?.(todo, nextVals);
@@ -1228,7 +1259,13 @@ export function PlannerEventModal({
                                       const ok = await payload.onConfirmNoteTransfer(noteOpt);
                                       if (!ok) return;
                                     }
-                                    const nextVals = { ...valuesRef.current, noteId: noteOpt.id };
+                                    const nextVals = {
+                                      ...valuesRef.current,
+                                      noteId: noteOpt.id,
+                                      groupTags: [...(noteOpt.groupTags || [])],
+                                      majorTags: [...(noteOpt.majorTags || [])],
+                                      topicTags: [...(noteOpt.topicTags || [])],
+                                    };
                                     setValues(nextVals);
                                     payload.onSyncNoteTagsToWidgets?.(noteOpt, nextVals);
                                   }}
@@ -1523,7 +1560,207 @@ export function PlannerEventModal({
                   <div className="field-col" style={{ flex: 1, minWidth: '130px' }}>
                     <span className="field-label" id="label-pe-workstream">{t('editor.workstreamLabel') || 'Workstream'}</span>
                     <div className="workstream-editor-box" id="pe-workstream-box" style={{ minHeight: '36px' }}>
-                      <div className="workstream-chip-selector" id="pe-workstream-chip-selector" />
+                      <div className="workstream-chip-selector" id="pe-workstream-chip-selector">
+                        {(() => {
+                          const detected = payload.onDetectWorkstreams?.(values) ?? [];
+                          const activeNames = detected.map((d) => d.name);
+                          const knownList = payload.knownWorkstreams ?? [];
+                          const applyWsPatch = (patch: Partial<PlannerEventFormValues> | void) => {
+                            if (!patch) return;
+                            setValues((prev) => ({
+                              ...prev,
+                              groupTags: patch.groupTags ? [...patch.groupTags] : prev.groupTags,
+                              majorTags: patch.majorTags ? [...patch.majorTags] : prev.majorTags,
+                              topicTags: patch.topicTags ? [...patch.topicTags] : prev.topicTags,
+                            }));
+                          };
+                          return (
+                            <div
+                              className="workstream-chip-wrap"
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                flexWrap: 'wrap',
+                                position: 'relative',
+                              }}
+                            >
+                              {detected.length > 0 ? (
+                                <>
+                                  {detected.map((ws) => (
+                                    <span
+                                      key={ws.name}
+                                      className={`workstream-chip active-workstream-chip ${
+                                        ws.isSelectionGroupMatch
+                                          ? 'workstream-chip-auto'
+                                          : 'workstream-chip-manual'
+                                      }`}
+                                      title={ws.tooltip}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setWsDropdownOpen((prev) => !prev);
+                                      }}
+                                    >
+                                      <span>{ws.name}</span>
+                                      {!ws.isSelectionGroupMatch ? (
+                                        <button
+                                          type="button"
+                                          className="workstream-chip-clear-btn"
+                                          title={
+                                            t('editor.clearWorkstreamTooltip') ||
+                                            `Remove ${ws.name} from block`
+                                          }
+                                          onClick={async (e) => {
+                                            e.stopPropagation();
+                                            const patch = await payload.onRemoveWorkstream?.(
+                                              ws.name,
+                                              valuesRef.current,
+                                            );
+                                            applyWsPatch(patch);
+                                          }}
+                                        >
+                                          ✕
+                                        </button>
+                                      ) : null}
+                                    </span>
+                                  ))}
+                                  <button
+                                    type="button"
+                                    className="workstream-add-btn"
+                                    title={
+                                      t('editor.addWorkstreamTooltip') ||
+                                      'Add or select workstreams'
+                                    }
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setWsDropdownOpen((prev) => !prev);
+                                    }}
+                                  >
+                                    <span style={{ fontSize: '0.85rem', fontWeight: 700 }}>+</span>{' '}
+                                    <span style={{ fontSize: '0.65rem', opacity: 0.6 }}>▾</span>
+                                  </button>
+                                </>
+                              ) : (
+                                <span
+                                  className="workstream-chip workstream-chip-empty"
+                                  title={
+                                    t('editor.addWorkstreamTooltip') ||
+                                    'Assign this block to a workstream'
+                                  }
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setWsDropdownOpen((prev) => !prev);
+                                  }}
+                                >
+                                  <span>{t('editor.noWorkstream') || 'None'}</span>{' '}
+                                  <span style={{ fontSize: '0.65rem', opacity: 0.6 }}>▾</span>
+                                </span>
+                              )}
+
+                              {wsDropdownOpen ? (
+                                <div className="workstream-dropdown-menu">
+                                  <button
+                                    type="button"
+                                    className={`workstream-dropdown-item${
+                                      activeNames.length === 0 ? ' active' : ''
+                                    }`}
+                                    title={
+                                      t('editor.clearWorkstreamTooltip') ||
+                                      'Clear all workstreams'
+                                    }
+                                    onClick={async (e) => {
+                                      e.stopPropagation();
+                                      setWsDropdownOpen(false);
+                                      const patch = await payload.onAssignWorkstream?.(
+                                        '',
+                                        valuesRef.current,
+                                      );
+                                      applyWsPatch(patch);
+                                    }}
+                                  >
+                                    {t('editor.noWorkstream') || 'None'}
+                                  </button>
+                                  {knownList.length > 0 ? (
+                                    knownList.map((wsName) => {
+                                      const isActive = activeNames.some(
+                                        (a) => a.toLowerCase() === wsName.toLowerCase(),
+                                      );
+                                      return (
+                                        <button
+                                          key={wsName}
+                                          type="button"
+                                          className={`workstream-dropdown-item${
+                                            isActive ? ' active' : ''
+                                          }`}
+                                          title={
+                                            isActive
+                                              ? t('editor.clearWorkstreamTooltip') ||
+                                                `Remove ${wsName} from block`
+                                              : t('editor.addWorkstreamTooltip') ||
+                                                `Assign ${wsName} to block`
+                                          }
+                                          onClick={async (e) => {
+                                            e.stopPropagation();
+                                            setWsDropdownOpen(false);
+                                            const patch = isActive
+                                              ? await payload.onRemoveWorkstream?.(
+                                                  wsName,
+                                                  valuesRef.current,
+                                                )
+                                              : await payload.onAssignWorkstream?.(
+                                                  wsName,
+                                                  valuesRef.current,
+                                                );
+                                            applyWsPatch(patch);
+                                          }}
+                                        >
+                                          <span>{wsName}</span>
+                                          {isActive ? (
+                                            <span style={{ marginLeft: 'auto', opacity: 0.7 }}>✓</span>
+                                          ) : null}
+                                        </button>
+                                      );
+                                    })
+                                  ) : (
+                                    <div
+                                      className="workstream-dropdown-empty"
+                                      style={{
+                                        padding: '6px 10px',
+                                        fontSize: '0.8rem',
+                                        color: 'var(--text-muted)',
+                                        fontStyle: 'italic',
+                                      }}
+                                    >
+                                      {t('editor.noKnownWorkstreams') ||
+                                        'No workstreams defined yet'}
+                                    </div>
+                                  )}
+                                  <div className="workstream-dropdown-divider" />
+                                  <button
+                                    type="button"
+                                    className="workstream-dropdown-item workstream-dropdown-create-btn"
+                                    title={
+                                      t('workstream.createTooltip') ||
+                                      'Create new workstream memory dossier'
+                                    }
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setWsDropdownOpen(false);
+                                      window.openCreateWorkstreamModal?.();
+                                    }}
+                                  >
+                                    <span>
+                                      +{' '}
+                                      {t('editor.createWorkstreamAction') ||
+                                        'Create new workstream...'}
+                                    </span>
+                                  </button>
+                                </div>
+                              ) : null}
+                            </div>
+                          );
+                        })()}
+                      </div>
                     </div>
                   </div>
                 </div>

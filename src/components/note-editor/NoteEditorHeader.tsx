@@ -1,6 +1,6 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
-import { useIsFloatingChatOpen } from '../../store/appChromeStore';
+import { registerOverlayAiButton, useIsFloatingChatOpen } from '../../store/appChromeStore';
 import { toggleWindowMaximizeIfElectron } from '../../services/platformGateway';
 import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
 
@@ -198,6 +198,7 @@ export function NoteEditorHeader(): React.ReactElement {
               Secretary
             </span>
             <button
+              ref={registerOverlayAiButton}
               type="button"
               id="btn-overlay-ai"
               className={`topbar-ai-btn${isFloatingChatOpen ? ' active' : ''}`}

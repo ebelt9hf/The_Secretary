@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useCallback, useRef } from 'react';
 import { useActiveTab } from '../../store/navigationStore';
+import { registerNoteEditorHostContainer } from '../../store/noteEditorHostStore';
 import { DailyReviewFooter } from '../DailyReviewFooter';
 import { DailyReviewGuidedTourModal } from './DailyReviewGuidedTourModal';
 import { DailyReviewStep3NotesList } from './DailyReviewStep3NotesList';
@@ -155,6 +156,15 @@ export function DailyReviewOverlay(): React.ReactElement {
   const metrics = view.integratedTabMetrics;
 
   const activeTab = useActiveTab();
+  const integratedPreviewPaneRef = useRef<HTMLDivElement>(null);
+  const registerStep3Container = useCallback(
+    (el: HTMLDivElement | null) => registerNoteEditorHostContainer('daily-review-step3', el),
+    [],
+  );
+  const registerStep5Container = useCallback(
+    (el: HTMLDivElement | null) => registerNoteEditorHostContainer('daily-review-step5', el),
+    [],
+  );
 
   return (
     <>
@@ -636,6 +646,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                   }}
                 >
                   <div
+                    ref={registerStep3Container}
                     id="dr-note-review-editor-container"
                     className={
                       view.noteLock?.host === 'step3'
@@ -928,7 +939,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                     >
                       <FormatToolbar
                         id="dr-integrated-format-toolbar"
-                        editorId="dr-integrated-preview-pane"
+                        editorRef={integratedPreviewPaneRef}
                         onFormat={(cmd) => window.DailyReviewController?.formatProposal?.(cmd)}
                       />
                     </div>
@@ -944,6 +955,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                       }}
                     >
                       <div
+                        ref={integratedPreviewPaneRef}
                         id="dr-integrated-preview-pane"
                         className="refactor-preview-scroll"
                         contentEditable
@@ -1624,6 +1636,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                   }}
                 >
                   <div
+                    ref={registerStep5Container}
                     id="dr-step5-editor-container"
                     className={
                       view.noteLock?.host === 'step5'

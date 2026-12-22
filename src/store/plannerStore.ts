@@ -2,10 +2,16 @@ import { flushSync } from 'react-dom';
 import { createExternalStore } from './createExternalStore';
 import type {
   PlannerBridgeApi,
+  PlannerCreationPreview,
+  PlannerCurrentTimeState,
+  PlannerDropPreview,
+  PlannerFocusEventRequest,
   PlannerGridState,
   PlannerInspectorState,
+  PlannerScrollRequest,
   PlannerShellState,
   PlannerSideTodoItem,
+  PlannerSwipeAnim,
 } from '../types/secretary';
 
 const DEFAULT_SHELL_STATE: PlannerShellState = {
@@ -40,6 +46,15 @@ const unassignedStore = createExternalStore<{ items: PlannerSideTodoItem[] }>({ 
 const notDoneStore = createExternalStore<{ items: PlannerSideTodoItem[] }>({ items: [] });
 const inspectorStore = createExternalStore<{ value: PlannerInspectorState | null }>({ value: null });
 const gridStore = createExternalStore<PlannerGridState>({ ...DEFAULT_GRID_STATE });
+const hudStore = createExternalStore<{ visible: boolean }>({ visible: false });
+const creationPreviewStore = createExternalStore<{ value: PlannerCreationPreview | null }>({ value: null });
+const dropPreviewStore = createExternalStore<{ value: PlannerDropPreview | null }>({ value: null });
+const currentTimeStore = createExternalStore<{ value: PlannerCurrentTimeState | null }>({ value: null });
+const scrollRequestStore = createExternalStore<{ value: PlannerScrollRequest | null }>({ value: null });
+const swipeAnimStore = createExternalStore<{ value: PlannerSwipeAnim | null }>({ value: null });
+const focusEventStore = createExternalStore<{ value: PlannerFocusEventRequest | null }>({ value: null });
+const panelMetricsStore = createExternalStore<{ width: number }>({ width: 0 });
+let _seq = 1;
 
 export function syncPlannerShellStore(next: PlannerShellState): void {
   shellStore.setState({ ...next });
@@ -54,6 +69,65 @@ export function setPlannerTabLabelsStore(tabUnassigned: string, tabNotDone: stri
 export function setPlannerSideSearchStore(sideSearchQuery: string): void {
   if (shellStore.getState().sideSearchQuery === sideSearchQuery) return;
   shellStore.patchState({ sideSearchQuery });
+}
+
+export function setPlannerPaneWidthStore(paneWidth: number): void {
+  if (shellStore.getState().paneWidth === paneWidth) return;
+  shellStore.patchState({ paneWidth });
+}
+
+export function setPlannerPanelWidthStore(width: number): void {
+  if (panelMetricsStore.getState().width === width) return;
+  panelMetricsStore.setState({ width });
+}
+
+export function getPlannerPanelWidthStore(): number {
+  return panelMetricsStore.getState().width;
+}
+
+export function setPlannerHudVisibleStore(visible: boolean): void {
+  if (hudStore.getState().visible === visible) return;
+  hudStore.setState({ visible });
+}
+
+export function setPlannerCreationPreviewStore(value: PlannerCreationPreview | null): void {
+  creationPreviewStore.setState({ value });
+}
+
+export function setPlannerDropPreviewStore(value: PlannerDropPreview | null): void {
+  const prev = dropPreviewStore.getState().value;
+  if (
+    prev === value ||
+    (prev &&
+      value &&
+      prev.dateStr === value.dateStr &&
+      prev.topPx === value.topPx &&
+      prev.heightPx === value.heightPx)
+  ) {
+    return;
+  }
+  dropPreviewStore.setState({ value });
+}
+
+export function setPlannerCurrentTimeStore(value: PlannerCurrentTimeState | null): void {
+  currentTimeStore.setState({ value });
+}
+
+export function requestPlannerInitialScrollStore(workStartMin: number, focusDateStr: string): void {
+  scrollRequestStore.setState({ value: { workStartMin, focusDateStr, seq: _seq++ } });
+}
+
+export function triggerPlannerSwipeAnimStore(direction: 'next' | 'prev'): void {
+  swipeAnimStore.setState({ value: { direction, seq: _seq++ } });
+}
+
+export function clearPlannerSwipeAnimStore(): void {
+  if (swipeAnimStore.getState().value === null) return;
+  swipeAnimStore.setState({ value: null });
+}
+
+export function requestPlannerFocusEventStore(eventId: string): void {
+  focusEventStore.setState({ value: { eventId, seq: _seq++ } });
 }
 
 export function syncPlannerUnassignedTodosStore(items: PlannerSideTodoItem[]): void {
@@ -72,12 +146,29 @@ export function syncPlannerGridStore(next: PlannerGridState): void {
   gridStore.setState(next);
 }
 
+export function getPlannerWeekTitleText(): string {
+  const wt = gridStore.getState().weekTitle;
+  if (!wt || wt.mode === 'empty') return '';
+  if (wt.mode === 'range' && wt.weekNum !== undefined) {
+    return `${wt.text} W${wt.weekNum}`;
+  }
+  return wt.text || '';
+}
+
 export function resetPlannerStore(): void {
   shellStore.setState({ ...DEFAULT_SHELL_STATE });
   unassignedStore.setState({ items: [] });
   notDoneStore.setState({ items: [] });
   inspectorStore.setState({ value: null });
   gridStore.setState({ ...DEFAULT_GRID_STATE });
+  hudStore.setState({ visible: false });
+  creationPreviewStore.setState({ value: null });
+  dropPreviewStore.setState({ value: null });
+  currentTimeStore.setState({ value: null });
+  scrollRequestStore.setState({ value: null });
+  swipeAnimStore.setState({ value: null });
+  focusEventStore.setState({ value: null });
+  panelMetricsStore.setState({ width: 0 });
 }
 
 export const usePlannerShellState = shellStore.useStore;
@@ -85,6 +176,13 @@ export const usePlannerUnassignedTodos = (): PlannerSideTodoItem[] => unassigned
 export const usePlannerNotDoneTodos = (): PlannerSideTodoItem[] => notDoneStore.useSelector((s) => s.items);
 export const usePlannerInspectorState = (): PlannerInspectorState | null => inspectorStore.useSelector((s) => s.value);
 export const usePlannerGridState = gridStore.useStore;
+export const usePlannerHudVisible = (): boolean => hudStore.useSelector((s) => s.visible);
+export const usePlannerCreationPreview = (): PlannerCreationPreview | null => creationPreviewStore.useSelector((s) => s.value);
+export const usePlannerDropPreview = (): PlannerDropPreview | null => dropPreviewStore.useSelector((s) => s.value);
+export const usePlannerCurrentTime = (): PlannerCurrentTimeState | null => currentTimeStore.useSelector((s) => s.value);
+export const usePlannerScrollRequest = (): PlannerScrollRequest | null => scrollRequestStore.useSelector((s) => s.value);
+export const usePlannerSwipeAnim = (): PlannerSwipeAnim | null => swipeAnimStore.useSelector((s) => s.value);
+export const usePlannerFocusEventRequest = (): PlannerFocusEventRequest | null => focusEventStore.useSelector((s) => s.value);
 
 function withFlush<T extends unknown[]>(fn: (...args: T) => void): (...args: T) => void {
   return (...args: T): void => {
@@ -106,4 +204,12 @@ export const plannerStoreBridge: PlannerBridgeApi = {
   syncNotDoneTodos: withFlush(syncPlannerNotDoneTodosStore),
   syncInspector: withFlush(syncPlannerInspectorStore),
   syncGrid: withFlush(syncPlannerGridStore),
+  setHudVisible: withFlush(setPlannerHudVisibleStore),
+  setCreationPreview: setPlannerCreationPreviewStore,
+  setDropPreview: withFlush(setPlannerDropPreviewStore),
+  setCurrentTime: withFlush(setPlannerCurrentTimeStore),
+  requestInitialScroll: requestPlannerInitialScrollStore,
+  triggerSwipeAnim: withFlush(triggerPlannerSwipeAnimStore),
+  requestFocusEvent: requestPlannerFocusEventStore,
+  setPaneWidth: setPlannerPaneWidthStore,
 };

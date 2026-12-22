@@ -620,7 +620,7 @@ export function NoteEditorToolbar(): React.ReactElement {
         type="button"
         id="toolbar-scroll-left-btn"
         className={`toolbar-scroll-btn scroll-left${arrows.left ? ' visible' : ''}`}
-        onClick={() => document.getElementById('edit-toolbar')?.scrollBy({ left: -150, behavior: 'smooth' })}
+        onClick={() => toolbarRef.current?.scrollBy({ left: -150, behavior: 'smooth' })}
         title={t('editor.scrollLeft', 'Scroll left')}
       >
         <svg
@@ -641,7 +641,7 @@ export function NoteEditorToolbar(): React.ReactElement {
         type="button"
         id="toolbar-scroll-right-btn"
         className={`toolbar-scroll-btn scroll-right${arrows.right ? ' visible' : ''}`}
-        onClick={() => document.getElementById('edit-toolbar')?.scrollBy({ left: 150, behavior: 'smooth' })}
+        onClick={() => toolbarRef.current?.scrollBy({ left: 150, behavior: 'smooth' })}
         title={t('editor.scrollRight', 'Scroll right')}
       >
         <svg

@@ -1,7 +1,28 @@
 // @ts-nocheck
-import { chatPanelStoreBridge } from '../store/chatPanelStore';
+import {
+  chatPanelStoreBridge,
+  getChatBodyElement,
+  getChatInputElement,
+  getChatLeftHandleEl,
+  getChatLeftSidebarEl,
+  getChatRightHandleEl,
+  getChatRightSidebarEl,
+  getChatThinkingEffortValue,
+  getFloatingChatBodyEl,
+  getFloatingChatHeaderEl,
+  getFloatingChatWindowEl,
+  isChatPanelMounted,
+  updateChatQuestionAnswerStore,
+} from '../store/chatPanelStore';
 import { attachContextStoreBridge } from '../store/attachContextStore';
-import { appChromeStoreBridge } from '../store/appChromeStore';
+import {
+  appChromeStoreBridge,
+  getOverlayAiButton,
+  getTopbarAiButton,
+} from '../store/appChromeStore';
+import { getMainEditorElement, isNoteEditOverlayOpen } from '../store/noteEditorHostStore';
+import { getPlannerWeekTitleText } from '../store/plannerStore';
+import { syncOmnibarShellStore } from '../store/omnibarStore';
 import { prefsAiStoreBridge } from '../store/prefsStore';
 import { renderMarkdownWithLatex } from '../services/richText';
 import { getPrimaryNoteWorkstream } from '../services/collabService';
@@ -158,18 +179,17 @@ const AIChatController = {
   },
 
   render() {
-    let panel = document.getElementById('floating-chat-body');
+    const panel = getChatBodyElement();
     if (!panel || panel.style.display === 'none') {
-      panel = document.getElementById('chat-panel');
+      return;
     }
-    if (!panel) return;
 
     const isAiSetup = (typeof LLMService !== 'undefined' && typeof LLMService.isSetup === 'function')
       ? LLMService.isSetup()
       : (typeof LLMService !== 'undefined' && typeof LLMService.isEnabled === 'function' ? LLMService.isEnabled() : false);
 
     const bridge = chatPanelStoreBridge;
-    if (panel.id !== 'floating-chat-body' || !bridge || typeof bridge.syncPanel !== 'function') {
+    if (!bridge || typeof bridge.syncPanel !== 'function') {
       return;
     }
 
@@ -214,11 +234,11 @@ const AIChatController = {
   },
 
   bindResizeHandles() {
-    const leftHandle = document.getElementById('chat-history-resize-handle');
-    const leftSidebar = document.getElementById('chat-history-sidebar');
-    const rightHandle = document.getElementById('chat-commands-resize-handle');
-    const rightSidebar = document.getElementById('chat-commands-sidebar');
-    const container = document.getElementById('floating-chat-body') || document.getElementById('chat-panel');
+    const leftHandle = getChatLeftHandleEl();
+    const leftSidebar = getChatLeftSidebarEl();
+    const rightHandle = getChatRightHandleEl();
+    const rightSidebar = getChatRightSidebarEl();
+    const container = getChatBodyElement() || leftSidebar?.parentElement || null;
 
     if (leftHandle && leftSidebar && container) {
       leftHandle.onmousedown = (e) => {
@@ -308,27 +328,31 @@ const AIChatController = {
   },
 
   syncThinkingControls() {
-    const effortSelect = document.getElementById('chat-thinking-effort-select');
     const supportsEffort = typeof supportsThinkingEffort === 'function' ? supportsThinkingEffort() : true;
-    const wrap = document.getElementById('chat-effort-select-wrap');
-    if (wrap) {
-      wrap.style.display = supportsEffort ? 'inline-block' : 'none';
-    }
-    if (effortSelect && typeof populateThinkingEffortSelect === 'function' && supportsEffort) {
-      const scopeKey = typeof getPromptThinkingEffortScopeKeyForChat === 'function'
-        ? getPromptThinkingEffortScopeKeyForChat(this.currentConversationId)
-        : `chat:${this.currentConversationId || 'global'}`;
-      populateThinkingEffortSelect(effortSelect, scopeKey, 'high');
-      effortSelect.value = typeof getStoredPromptThinkingEffort === 'function'
-        ? getStoredPromptThinkingEffort(scopeKey, 'high')
-        : effortSelect.value;
-    }
+    const scopeKey = typeof getPromptThinkingEffortScopeKeyForChat === 'function'
+      ? getPromptThinkingEffortScopeKeyForChat(this.currentConversationId)
+      : `chat:${this.currentConversationId || 'global'}`;
+    const options = typeof getThinkingEffortOptions === 'function'
+      ? getThinkingEffortOptions()
+      : [
+          { value: 'off', label: t('llm.thinkingEffortOff') || 'No' },
+          { value: 'low', label: t('llm.thinkingEffortLow') || 'Low' },
+          { value: 'medium', label: t('llm.thinkingEffortMedium') || 'Mid' },
+          { value: 'high', label: t('llm.thinkingEffortHigh') || 'High' },
+        ];
+    const effortValue = typeof getStoredPromptThinkingEffort === 'function'
+      ? getStoredPromptThinkingEffort(scopeKey, 'high')
+      : 'high';
 
-    const sendBtn = document.getElementById('chat-send-btn');
-    if (sendBtn) {
-      sendBtn.disabled = false;
-      sendBtn.textContent = this.isThinking ? (t('llm.stop') || 'Stop') : (t('chat.send') || 'Send');
-      sendBtn.onclick = this.isThinking ? () => this.stopCurrentRequest() : () => this.submitMessage();
+    if (typeof window !== 'undefined' && chatPanelStoreBridge?.syncThinkingControls) {
+      chatPanelStoreBridge.syncThinkingControls({
+        synced: true,
+        supportsEffort,
+        scopeKey,
+        effortValue,
+        options,
+        isThinking: Boolean(this.isThinking),
+      });
     }
   },
 
@@ -382,7 +406,7 @@ const AIChatController = {
   popoutToWindow() {
     if (window.AppBridge?.chatWindow) {
       window.AppBridge.chatWindow.open();
-      const floating = document.getElementById('floating-secretary-chat');
+      const floating = getFloatingChatWindowEl();
       if (floating && !document.body.classList.contains('chat-window-mode')) {
         floating.classList.remove('is-open');
       }
@@ -897,15 +921,14 @@ const AIChatController = {
   },
 
   renderAttachments() {
-    const container = document.getElementById('chat-attachments-container');
-    if (!container) return;
+    if (!isChatPanelMounted() && !getChatBodyElement()) return;
 
     if (!this.attachedNotes) this.attachedNotes = [];
     if (!this.attachedTasks) this.attachedTasks = [];
     if (!this.attachedEvents) this.attachedEvents = [];
 
     // Gather active suggestions
-    const isNoteOpen = document.getElementById('note-edit-overlay')?.style.display !== 'none';
+    const isNoteOpen = isNoteEditOverlayOpen();
     const suggestedNote = (isNoteOpen && typeof currentNote !== 'undefined' && currentNote && currentNote.path && !this.attachedNotes.includes(currentNote.path)) ? currentNote : null;
 
     const isPlannerActive = typeof activeTab !== 'undefined' && activeTab === 'planner';
@@ -1820,7 +1843,7 @@ const AIChatController = {
         const target = props.target_string || props.target || props.original || '';
         const replacement = props.replacement_text || props.replacement || props.corrected || target;
         
-        const ta = document.getElementById('edit-textarea');
+        const ta = getMainEditorElement();
         let applied = false;
 
         if (ta && target) {
@@ -1896,7 +1919,7 @@ const AIChatController = {
         const badgeHTML = `<strong class="pill-decision pill-decision-${escH(status)}" contenteditable="false">!decision:${escH(status)}</strong>`;
         const decisionHTML = `<span class="note-decision-wrapper note-decision-draft" data-decision-status="${escH(status)}" data-decision-text="${escH(title)}" data-decision-owner="${escH(owner)}" data-decision-reporter="${escH(reporter)}" data-decision-topic="${escH(topic)}" data-decision-context="${escH(context)}" contenteditable="false">${badgeHTML} <span class="note-decision-text" contenteditable="true">${escH(title)}</span></span>`;
 
-        const ta = document.getElementById('edit-textarea');
+        const ta = getMainEditorElement();
         if (ta) {
           if (typeof appendHTMLToEditor === 'function') {
             appendHTMLToEditor(ta, `<p>${decisionHTML}</p>`);
@@ -1928,7 +1951,7 @@ const AIChatController = {
         if (typeof insertLinkedNoteWikiLink === 'function') {
           insertLinkedNoteWikiLink({ id: finalId, path: finalPath, title: finalTitle });
         } else {
-          const ta = document.getElementById('edit-textarea');
+          const ta = getMainEditorElement();
           if (ta) {
             const openTooltip = (typeof t === 'function' ? t('editor.openNoteLinkTooltip') || 'Open linked note' : 'Open linked note') + ': ' + finalTitle;
             const linkHtml = `<a href="#" class="note-link wiki-link" data-note-id="${escA(finalId)}" data-note-path="${escA(finalPath)}" title="${escA(openTooltip)}">📝 ${escH(finalTitle)}</a>&nbsp;`;
@@ -2653,7 +2676,7 @@ const AIChatController = {
   },
 
   selectAutocompleteItemIdx(idx) {
-    const textarea = document.getElementById('chat-input-textarea');
+    const textarea = getChatInputElement();
     if (!textarea) return;
 
     const note = this.autocompleteFilteredNotes[idx];
@@ -2689,7 +2712,7 @@ const AIChatController = {
     if (this.messages.length > 0) {
       this.newConversation(true);
     }
-    const textarea = document.getElementById('chat-input-textarea');
+    const textarea = getChatInputElement();
     if (textarea) {
       textarea.value = query;
       this.submitMessage();
@@ -2697,15 +2720,20 @@ const AIChatController = {
   },
 
   async submitMessage() {
-    const textarea = document.getElementById('chat-input-textarea');
+    const textarea = getChatInputElement();
     if (!textarea) return;
 
     const text = textarea.value.trim();
     if (!text) return;
 
-    const reasoningEffort = typeof getPromptThinkingEffort === 'function'
-      ? getPromptThinkingEffort('chat-thinking-effort-select', 'chat', 'high')
-      : 'high';
+    const scopeKey = typeof getPromptThinkingEffortScopeKeyForChat === 'function'
+      ? getPromptThinkingEffortScopeKeyForChat(this.currentConversationId)
+      : `chat:${this.currentConversationId || 'global'}`;
+    const reasoningEffort = getChatThinkingEffortValue() || (
+      typeof getStoredPromptThinkingEffort === 'function'
+        ? getStoredPromptThinkingEffort(scopeKey, 'high')
+        : 'high'
+    );
 
     textarea.value = '';
     textarea.style.height = '';
@@ -2817,7 +2845,7 @@ const AIChatController = {
       try {
         const days = getPlannerDaysToDisplay();
         if (days && days.length > 0) {
-          const rangeTitle = document.getElementById('planner-week-range-title')?.textContent || '';
+          const rangeTitle = getPlannerWeekTitleText();
           let plannerContext = `Planner actif - ${rangeTitle || 'Période active'}:\n`;
           
           const formattedDays = days.map(d => formatLocalDateValue(d));
@@ -3490,7 +3518,7 @@ Directives importantes:
   },
 
   triggerQuickCommand(cmd) {
-    const textarea = document.getElementById('chat-input-textarea');
+    const textarea = getChatInputElement();
     if (!textarea) return;
 
     if (cmd === 'summarize-3') {
@@ -3548,7 +3576,7 @@ Directives importantes:
       if (shouldRender) {
         this.render();
         setTimeout(() => {
-          const textarea = document.getElementById('chat-input-textarea');
+          const textarea = getChatInputElement();
           if (textarea) textarea.focus();
         }, 50);
       }
@@ -3577,7 +3605,7 @@ Directives importantes:
       this.render();
       // Focus on the input area automatically
       setTimeout(() => {
-        const textarea = document.getElementById('chat-input-textarea');
+        const textarea = getChatInputElement();
         if (textarea) textarea.focus();
       }, 50);
     }
@@ -3644,13 +3672,9 @@ Directives importantes:
       conv.title = newTitle;
       this.saveConversationsList();
       
-      // Update header title in DOM immediately if active
+      // Update header title in store immediately if active
       if (this.currentConversationId === id) {
-        const headerH2 = document.querySelector('.chat-header-left h2');
-        if (headerH2) {
-          headerH2.textContent = '💬 ' + newTitle;
-          headerH2.title = newTitle;
-        }
+        chatPanelStoreBridge?.setConvTitle?.(newTitle);
       }
       
       // Update history list in DOM
@@ -3806,8 +3830,7 @@ Directives importantes:
   },
 
   renderHistoryList() {
-    const container = document.getElementById('chat-history-list');
-    if (!container) return;
+    if (!isChatPanelMounted() && !getChatBodyElement()) return;
 
     const query = (this.historySearchQuery || '').toLowerCase().trim();
     const filtered = this.conversations.filter(c => 
@@ -4048,9 +4071,9 @@ Renvoie uniquement le résumé en français, sans introduction ni conclusion.`
   },
 
   syncNoteThinkingControls() {
-    const effortSelect = document.getElementById('inspector-thinking-effort-select');
+    const effortSelect = this._inspectorRefs?.effortSelectEl || null;
     const supportsEffort = typeof supportsThinkingEffort === 'function' ? supportsThinkingEffort() : true;
-    const wrap = document.getElementById('inspector-effort-select-wrap');
+    const wrap = this._inspectorRefs?.effortWrapEl || null;
     if (wrap) {
       wrap.style.display = supportsEffort ? 'inline-block' : 'none';
     }
@@ -4082,7 +4105,7 @@ Renvoie uniquement le résumé en français, sans introduction ni conclusion.`
   },
 
   triggerNoteReview() {
-    const textarea = document.getElementById('inspector-chat-textarea');
+    const textarea = this._inspectorRefs?.textareaEl || null;
     if (textarea) {
       textarea.value = "Fais-moi un résumé de cette réunion s'il te plaît. Relis le texte, analyse son contenu pour en faire une synthèse claire des points clés, et propose-moi des corrections, tâches à créer ou décisions à enregistrer si nécessaire.";
       this.submitInspectorMessage();
@@ -4097,7 +4120,7 @@ Renvoie uniquement le résumé en français, sans introduction ni conclusion.`
   },
 
   async submitInspectorMessage() {
-    const textarea = document.getElementById('inspector-chat-textarea');
+    const textarea = this._inspectorRefs?.textareaEl || null;
     if (!textarea) return;
 
     const text = textarea.value.trim();
@@ -4160,7 +4183,7 @@ Renvoie uniquement le résumé en français, sans introduction ni conclusion.`
     const note = (typeof currentNote !== 'undefined') ? currentNote : null;
 
     // Build note content from the live editor
-    const textArea = document.getElementById('edit-textarea');
+    const textArea = getMainEditorElement();
     const noteContent = (textArea?.innerText || textArea?.textContent || '').trim();
 
     // Build minimal conversation history for context (last 6 turns, no system messages)
@@ -4310,7 +4333,7 @@ ${noteSection}`;
   },
 
   renderNoteMessages() {
-    const container = document.getElementById('inspector-chat-messages');
+    const container = this._inspectorRefs?.messagesEl || null;
     if (!container) return;
 
     if (this.noteMessages.length === 0) {
@@ -4506,7 +4529,7 @@ ${noteSection}`;
   },
 
   renderNoteAttachments() {
-    const container = document.getElementById('inspector-chat-attachments');
+    const container = this._inspectorRefs?.attachmentsEl || null;
     if (!container) return;
 
     let html = `
@@ -4594,25 +4617,17 @@ ${noteSection}`;
     }
   },
 
-  selectQuestionOption(btn, qIdx, value) {
-    const container = btn.parentElement;
-    container.querySelectorAll('.chat-question-option-btn').forEach(b => b.classList.remove('selected'));
-    btn.classList.add('selected');
-
+  selectQuestionOption(_btn, qIdx, value) {
     if (this.currentQuestionsState) {
       this.currentQuestionsState.answers[qIdx] = value;
     }
-
-    const input = document.getElementById(`chat-q-input-${qIdx}`);
-    if (input) {
-      input.value = value;
-    }
+    updateChatQuestionAnswerStore(qIdx, value);
   },
 
-  handleQuestionInput(qIdx) {
-    const input = document.getElementById(`chat-q-input-${qIdx}`);
-    if (input && this.currentQuestionsState) {
-      this.currentQuestionsState.answers[qIdx] = input.value;
+  handleQuestionInput(qIdx, value) {
+    if (this.currentQuestionsState && typeof value === 'string') {
+      this.currentQuestionsState.answers[qIdx] = value;
+      updateChatQuestionAnswerStore(qIdx, value);
     }
   },
 
@@ -4656,7 +4671,7 @@ ${noteSection}`;
     this.saveCurrentConversation();
     this.closeQuestionsPopup();
 
-    const textarea = document.getElementById('chat-input-textarea');
+    const textarea = getChatInputElement();
     if (textarea) {
       textarea.value = `Voici mes réponses :\n${answersText}`;
       this.submitMessage();
@@ -4861,37 +4876,92 @@ window.AIChatController = AIChatController;
 
 window.mountAiConversationLaneInInspector = function(container) {
   if (!container) return;
-  container.innerHTML = `
-    <div class="inspector-chat-container">
-      <div class="inspector-chat-header">
-        <span>🤖 Secretary</span>
-        <div style="display:flex; gap: 6px;">
-          <button class="btn btn-secondary" onclick="AIChatController.triggerNoteReview()" style="padding: 2px 6px; font-size: 0.7rem; border-radius: 4px; display: flex; align-items: center; gap: 2px;" title="Demander à Secretary d'analyser cette note et d'extraire des tâches">⚡ Revoir la note</button>
-          <button class="btn" onclick="AIChatController.clearNoteChat()" style="padding: 2px 4px; font-size: 0.7rem; border-radius: 4px;" title="Effacer la conversation">🗑️</button>
-        </div>
-      </div>
-      <div class="inspector-chat-messages" id="inspector-chat-messages">
-        <!-- Messages -->
-      </div>
-      <div class="inspector-chat-input-container">
-        <div class="inspector-chat-top-bar" id="inspector-chat-attachments">
-          <!-- Rendered by renderNoteAttachments() -->
-        </div>
+  container.innerHTML = '';
 
-        <textarea id="inspector-chat-textarea" placeholder="Demander à Secretary..." onkeydown="AIChatController.handleInspectorKeyDown(event)"></textarea>
+  const root = document.createElement('div');
+  root.className = 'inspector-chat-container';
 
-        <div class="inspector-chat-bottom-bar">
-          <!-- Effort Native Select on bottom left of bottom row -->
-          <div class="inspector-chat-effort-select-wrap" id="inspector-effort-select-wrap">
-            <span class="inspector-chat-effort-label">Effort</span>
-            <select id="inspector-thinking-effort-select" class="inspector-chat-effort-select" onchange="setPromptThinkingEffort('chat', this.value, AIChatController.currentNoteChatId); AIChatController.syncNoteThinkingControls();"></select>
-          </div>
+  const header = document.createElement('div');
+  header.className = 'inspector-chat-header';
+  const titleSpan = document.createElement('span');
+  titleSpan.textContent = '🤖 Secretary';
+  const actionsDiv = document.createElement('div');
+  actionsDiv.style.display = 'flex';
+  actionsDiv.style.gap = '6px';
 
-          <button class="inspector-chat-send-btn" onclick="AIChatController.submitInspectorMessage()">✈️</button>
-        </div>
-      </div>
-    </div>
-  `;
+  const reviewBtn = document.createElement('button');
+  reviewBtn.className = 'btn btn-secondary';
+  reviewBtn.style.cssText = 'padding: 2px 6px; font-size: 0.7rem; border-radius: 4px; display: flex; align-items: center; gap: 2px;';
+  reviewBtn.title = "Demander à Secretary d'analyser cette note et d'extraire des tâches";
+  reviewBtn.textContent = '⚡ Revoir la note';
+  reviewBtn.onclick = () => AIChatController.triggerNoteReview();
+
+  const clearBtn = document.createElement('button');
+  clearBtn.className = 'btn';
+  clearBtn.style.cssText = 'padding: 2px 4px; font-size: 0.7rem; border-radius: 4px;';
+  clearBtn.title = 'Effacer la conversation';
+  clearBtn.textContent = '🗑️';
+  clearBtn.onclick = () => AIChatController.clearNoteChat();
+
+  actionsDiv.append(reviewBtn, clearBtn);
+  header.append(titleSpan, actionsDiv);
+
+  const messagesEl = document.createElement('div');
+  messagesEl.className = 'inspector-chat-messages';
+  messagesEl.id = 'inspector-chat-messages';
+
+  const inputContainer = document.createElement('div');
+  inputContainer.className = 'inspector-chat-input-container';
+
+  const attachmentsEl = document.createElement('div');
+  attachmentsEl.className = 'inspector-chat-top-bar';
+  attachmentsEl.id = 'inspector-chat-attachments';
+
+  const textareaEl = document.createElement('textarea');
+  textareaEl.id = 'inspector-chat-textarea';
+  textareaEl.placeholder = 'Demander à Secretary...';
+  textareaEl.onkeydown = (e) => AIChatController.handleInspectorKeyDown(e);
+
+  const bottomBar = document.createElement('div');
+  bottomBar.className = 'inspector-chat-bottom-bar';
+
+  const effortWrapEl = document.createElement('div');
+  effortWrapEl.className = 'inspector-chat-effort-select-wrap';
+  effortWrapEl.id = 'inspector-effort-select-wrap';
+
+  const effortLabel = document.createElement('span');
+  effortLabel.className = 'inspector-chat-effort-label';
+  effortLabel.textContent = 'Effort';
+
+  const effortSelectEl = document.createElement('select');
+  effortSelectEl.id = 'inspector-thinking-effort-select';
+  effortSelectEl.className = 'inspector-chat-effort-select';
+  effortSelectEl.onchange = () => {
+    if (typeof setPromptThinkingEffort === 'function') {
+      setPromptThinkingEffort('chat', effortSelectEl.value, AIChatController.currentNoteChatId);
+    }
+    AIChatController.syncNoteThinkingControls();
+  };
+
+  effortWrapEl.append(effortLabel, effortSelectEl);
+
+  const sendBtn = document.createElement('button');
+  sendBtn.className = 'inspector-chat-send-btn';
+  sendBtn.textContent = '✈️';
+  sendBtn.onclick = () => AIChatController.submitInspectorMessage();
+
+  bottomBar.append(effortWrapEl, sendBtn);
+  inputContainer.append(attachmentsEl, textareaEl, bottomBar);
+  root.append(header, messagesEl, inputContainer);
+  container.appendChild(root);
+
+  AIChatController._inspectorRefs = {
+    messagesEl,
+    attachmentsEl,
+    textareaEl,
+    effortWrapEl,
+    effortSelectEl,
+  };
 };
 
 window.renderAiConversationLane = function(note) {
@@ -4906,12 +4976,11 @@ window.unmountAiLane = function() {
 };
 
 function getActiveAiButton() {
-  const overlay = document.getElementById('note-edit-overlay');
-  const overlayAi = document.getElementById('btn-overlay-ai');
-  if (overlay && overlay.style.display !== 'none' && overlayAi && overlayAi.getBoundingClientRect().width > 0) {
+  const overlayAi = getOverlayAiButton();
+  if (isNoteEditOverlayOpen() && overlayAi && overlayAi.getBoundingClientRect().width > 0) {
     return overlayAi;
   }
-  return document.getElementById('btn-topbar-ai') || overlayAi;
+  return getTopbarAiButton() || overlayAi;
 }
 
 function animateFloatingChatToButton(el, callback) {
@@ -5000,7 +5069,7 @@ function updateAiButtons(active) {
 }
 
 function triggerChatFlashUpward() {
-  const el = document.getElementById('floating-secretary-chat');
+  const el = getFloatingChatWindowEl();
   if (!el) return;
 
   el.classList.remove('chat-flash-upward');
@@ -5013,7 +5082,7 @@ function triggerChatFlashUpward() {
 }
 
 function toggleFloatingChat() {
-  const el = document.getElementById('floating-secretary-chat');
+  const el = getFloatingChatWindowEl();
 
   // If in chat window mode, clicking close inside the header closes the window!
   if (document.body.classList.contains('chat-window-mode') || document.body.classList.contains('secretary-window-standalone')) {
@@ -5051,7 +5120,7 @@ function toggleFloatingChat() {
       updateAiButtons(false);
     });
   } else {
-    const body = document.getElementById('floating-chat-body');
+    const body = getFloatingChatBodyEl();
     if (body) body.style.display = 'flex';
 
     if (isMinimized) {
@@ -5085,7 +5154,7 @@ function toggleFloatingChat() {
       el.style.right = 'auto';
     }
 
-    const header = document.getElementById('floating-chat-header');
+    const header = getFloatingChatHeaderEl();
     if (header && typeof window.makeDraggable === 'function') {
       window.makeDraggable(el, header);
     }
@@ -5121,11 +5190,11 @@ function minimizeFloatingChat() {
     }
   }
 
-  const el = document.getElementById('floating-secretary-chat');
+  const el = getFloatingChatWindowEl();
   if (!el) return;
 
   const isMinimized = !el.classList.contains('minimized');
-  const body = document.getElementById('floating-chat-body');
+  const body = getFloatingChatBodyEl();
 
   if (isMinimized) {
     animateFloatingChatToButton(el, () => {
@@ -5163,7 +5232,7 @@ function toggleMaximizeFloatingChat(el) {
     }
   }
 
-  if (!el) el = document.getElementById('floating-secretary-chat');
+  if (!el) el = getFloatingChatWindowEl();
   if (!el) return;
 
   if (el.classList.contains('minimized')) {
@@ -5171,7 +5240,7 @@ function toggleMaximizeFloatingChat(el) {
     el.style.height = el.dataset.prevHeight || '740px';
     el.style.minHeight = '480px';
     el.style.boxShadow = 'var(--shadow-lg)';
-    const body = document.getElementById('floating-chat-body');
+    const body = getFloatingChatBodyEl();
     if (body) body.style.display = 'flex';
   }
 
@@ -5203,16 +5272,13 @@ function toggleMaximizeFloatingChat(el) {
 
 function openFloatingChatFromOmnibar() {
   // Close omnibar modal first
-  const omnibarOverlay = document.getElementById('omnibar-overlay');
-  if (omnibarOverlay) {
-    omnibarOverlay.style.display = 'none';
-    if (typeof OmnibarController !== 'undefined' && typeof OmnibarController.close === 'function') {
-      OmnibarController.close();
-    }
+  if (typeof OmnibarController !== 'undefined' && typeof OmnibarController.close === 'function') {
+    OmnibarController.close();
   }
-  
+  syncOmnibarShellStore({ isOpen: false, isClosing: false });
+
   // Show floating chat if not already visible
-  const el = document.getElementById('floating-secretary-chat');
+  const el = getFloatingChatWindowEl();
   if (el && el.style.display === 'none') {
     toggleFloatingChat();
   }
@@ -5220,7 +5286,7 @@ function openFloatingChatFromOmnibar() {
 
 function syncFloatingChatContext() {
   if (typeof AIChatController !== 'undefined' && typeof AIChatController.renderAttachments === 'function') {
-    const el = document.getElementById('floating-secretary-chat');
+    const el = getFloatingChatWindowEl();
     if (el && el.style.display !== 'none') {
       AIChatController.renderAttachments();
     }

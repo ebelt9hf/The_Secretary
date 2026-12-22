@@ -97,10 +97,12 @@ describe('Version Management and Main Branch Parity', () => {
   });
 
   it('includes an About section in rendered PrefsPanel and populates version in switchPrefsTab', () => {
-    document.body.innerHTML = `
-      <span id="connect-version-hint" data-version="4.0.101">Version 4.0.101</span>
-      <div id="prefs-panel"></div>
-    `;
+    const prevMeta = document.head.querySelector('meta[name="secretary-version"]');
+    const metaEl = document.createElement('meta');
+    metaEl.setAttribute('name', 'secretary-version');
+    metaEl.setAttribute('content', '4.0.101');
+    document.head.appendChild(metaEl);
+    document.body.innerHTML = '<div id="prefs-panel"></div>';
     const mount = render(React.createElement(PrefsPanel));
     try {
       expect(document.getElementById('prefs-sec-about')).not.toBeNull();
@@ -127,6 +129,8 @@ describe('Version Management and Main Branch Parity', () => {
     } finally {
       mount.unmount();
       cleanup();
+      metaEl.remove();
+      if (prevMeta) document.head.appendChild(prevMeta);
       document.body.innerHTML = '';
     }
   });

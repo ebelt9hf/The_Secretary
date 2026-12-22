@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../bridge/useI18n';
-import { useTutorialStore } from '../store/tutorialStore';
+import { resolveTutorialTargetRect, useTutorialStore } from '../store/tutorialStore';
 import { SetupWizardModal } from './SetupWizardModal';
 
 interface PopoverGeometry {
@@ -34,20 +34,9 @@ export function TutorialOverlay(): React.ReactElement | null {
       return;
     }
 
-    const targetEl = step.selector ? document.querySelector<HTMLElement>(step.selector) : null;
-    const rect = targetEl ? targetEl.getBoundingClientRect() : null;
-    const computed = targetEl && typeof window.getComputedStyle === 'function'
-      ? window.getComputedStyle(targetEl)
-      : null;
-    const isVisible = Boolean(
-      targetEl &&
-        rect &&
-        rect.width > 0 &&
-        rect.height > 0 &&
-        (!computed || (computed.display !== 'none' && computed.visibility !== 'hidden'))
-    );
+    const rect = resolveTutorialTargetRect(step.selector);
 
-    if (!isVisible || !rect) {
+    if (!rect) {
       setGeometry(DEFAULT_GEOMETRY);
       return;
     }

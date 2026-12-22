@@ -11,16 +11,14 @@ import { useCollabState } from '../store/collabStore';
  */
 export function TeamPanel(): React.ReactElement {
   const collab = useCollabState();
+  const activeTab = useActiveTab();
+  const isTeamTab = activeTab === 'decisions' || activeTab === 'team';
 
   useEffect(() => {
-    const panel = document.getElementById('team-panel');
-    if (panel && panel.style.display !== 'none') {
+    if (isTeamTab) {
       window.renderTeamPanel?.();
     }
   }, []);
-
-  const activeTab = useActiveTab();
-  const isTeamTab = activeTab === 'decisions' || activeTab === 'team';
 
   return (
     <div

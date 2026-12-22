@@ -4,6 +4,7 @@ import { navigateTab } from '../hooks/useSecretaryUI';
 import { RetroHoverCard } from './RetroHoverCard';
 import { useActiveTab } from '../store/navigationStore';
 import {
+  registerTopbarAiButton,
   useCloudSyncUiState,
   useIsFloatingChatOpen,
   usePwaInstallable,
@@ -68,6 +69,7 @@ export function TopbarNav(): React.ReactElement {
           Secretary
         </span>
         <button
+          ref={registerTopbarAiButton}
           type="button"
           id="btn-topbar-ai"
           className={`topbar-ai-btn${isFloatingChatOpen ? ' active' : ''}`}

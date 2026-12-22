@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useLayoutEffect } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { notifyToast } from '../../hooks/useSecretaryUI';
-import { useNoteEditorAiControls } from '../../store/noteEditorHostStore';
+import { registerMainEditorElement, useNoteEditorAiControls } from '../../store/noteEditorHostStore';
 import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
 import { useRichTextEditor } from './useRichTextEditor';
 
@@ -71,6 +71,13 @@ export function NoteEditorBody(): React.ReactElement {
   const summaryProposal = noteEditorRepository.useValue('summaryProposal');
   const summaryEditor = useRichTextEditor();
   const mainEditor = useRichTextEditor();
+
+  useLayoutEffect(() => {
+    registerMainEditorElement(mainEditor.getElement());
+    return () => {
+      registerMainEditorElement(null);
+    };
+  }, [mainEditor]);
 
   const bodyPlaceholderAttr = {
     placeholder: t(

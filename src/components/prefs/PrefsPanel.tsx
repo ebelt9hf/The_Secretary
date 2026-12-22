@@ -8,16 +8,8 @@ import { PrefsGeneralSection } from './PrefsGeneralSection';
 import { PrefsAISection } from './PrefsAISection';
 import { PrefsSystemSection } from './PrefsSystemSection';
 import { getPrefsSaveValues } from '../../store/prefsStore';
+import { readAppVersion } from '../../store/appChromeStore';
 import { useActiveTab } from '../../store/navigationStore';
-
-function readAppVersion(): string {
-  if (typeof document === 'undefined') return '';
-  return (
-    document.querySelector('meta[name="secretary-version"]')?.getAttribute('content')?.trim() ||
-    document.getElementById('connect-version-hint')?.getAttribute('data-version')?.trim() ||
-    ''
-  );
-}
 
 /**
  * React Preferences Panel portaled into `#prefs-panel`.

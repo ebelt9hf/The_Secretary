@@ -35,6 +35,7 @@ const DEFAULT_IMAGE_STRIP: NoteImageStripState = {
 
 interface NoteEditorHostStoreState {
   host: NoteEditorHost;
+  hostContainers: Partial<Record<NoteEditorHost, HTMLElement | null>>;
   aiControls: NoteEditorAiControlsState;
   nestedNote: NestedNoteState;
   imageStrip: NoteImageStripState;
@@ -42,6 +43,7 @@ interface NoteEditorHostStoreState {
 
 const store = createExternalStore<NoteEditorHostStoreState>({
   host: 'overlay',
+  hostContainers: {},
   aiControls: { ...DEFAULT_AI_CONTROLS },
   nestedNote: { ...DEFAULT_NESTED_NOTE },
   imageStrip: { ...DEFAULT_IMAGE_STRIP },
@@ -54,6 +56,20 @@ export function getNoteEditorHost(): NoteEditorHost {
 export function setNoteEditorHost(nextHost: NoteEditorHost): void {
   if (store.getState().host === nextHost) return;
   store.patchState({ host: nextHost });
+}
+
+export function registerNoteEditorHostContainer(
+  host: NoteEditorHost,
+  element: HTMLElement | null,
+): void {
+  const prev = store.getState().hostContainers;
+  if (prev[host] === element) return;
+  store.patchState({
+    hostContainers: {
+      ...prev,
+      [host]: element,
+    },
+  });
 }
 
 export function setNoteEditorAiControls(next: NoteEditorAiControlsState): void {
@@ -88,9 +104,40 @@ export function setNoteImageStripItems(items: NoteImageStripItem[]): void {
   });
 }
 
+let mainEditorElement: HTMLDivElement | null = null;
+let noteEditOverlayElement: HTMLElement | null = null;
+
+export function registerMainEditorElement(el: HTMLDivElement | null): void {
+  mainEditorElement = el;
+}
+
+export function getMainEditorElement(): HTMLDivElement | null {
+  return mainEditorElement;
+}
+
+export function registerNoteEditOverlayElement(el: HTMLElement | null): void {
+  noteEditOverlayElement = el;
+}
+
+export function isNoteEditOverlayOpen(): boolean {
+  const g = typeof window !== 'undefined'
+    ? (window as unknown as { SecretaryUI?: { overlays?: { get?: (key: string) => unknown } } })
+    : null;
+  if (g?.SecretaryUI?.overlays && typeof g.SecretaryUI.overlays.get === 'function') {
+    return Boolean(g.SecretaryUI.overlays.get('noteEdit'));
+  }
+  if (noteEditOverlayElement) {
+    return noteEditOverlayElement.style.display !== 'none';
+  }
+  return false;
+}
+
 export function resetNoteEditorHostStore(): void {
+  mainEditorElement = null;
+  noteEditOverlayElement = null;
   store.setState({
     host: 'overlay',
+    hostContainers: {},
     aiControls: { ...DEFAULT_AI_CONTROLS },
     nestedNote: { ...DEFAULT_NESTED_NOTE },
     imageStrip: { ...DEFAULT_IMAGE_STRIP },
@@ -98,6 +145,9 @@ export function resetNoteEditorHostStore(): void {
 }
 
 export const useNoteEditorHost = (): NoteEditorHost => store.useSelector((s) => s.host);
+
+export const useNoteEditorHostContainer = (host: NoteEditorHost): HTMLElement | null =>
+  store.useSelector((s) => s.hostContainers[host] ?? null);
 
 export const useNoteEditorAiControls = (): NoteEditorAiControlsState =>
   store.useSelector((s) => s.aiControls);

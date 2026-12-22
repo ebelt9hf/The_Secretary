@@ -409,62 +409,89 @@ describe('Planner Recurrence Engine & Comprehensive Series Coverage', () => {
   });
 
   describe('Recurrence UI Controls: Toggles & Labels', () => {
-    it('togglePlannerRecurrenceEnabled updates content opacity and pointer events', () => {
-      const { togglePlannerRecurrenceEnabled } = loadPlannerModule();
+    it('recurrence enabled toggle updates content opacity and pointer events', () => {
+      const unmountModalDialogs = mountPlannerDialogsForTest();
+      const { openPlanEventModal, openPlannerRecurrenceOverlay } = loadPlannerModule();
 
-      document.body.innerHTML = `
-        <div id="pe-recurrence-overlay-content" style="opacity: 0.5; pointer-events: none;"></div>
-      `;
+      try {
+        act(() => {
+          openPlanEventModal({ date: '2026-09-14', startTime: '10:00', endTime: '11:00' });
+          openPlannerRecurrenceOverlay();
+        });
 
-      togglePlannerRecurrenceEnabled(true);
-      const content = document.getElementById('pe-recurrence-overlay-content');
-      expect(content.style.opacity).toBe('1');
-      expect(content.style.pointerEvents).toBe('auto');
+        const enabledInput = document.getElementById('pe-recurrence-enabled');
+        const content = document.getElementById('pe-recurrence-overlay-content');
+        expect(content.style.opacity).toBe('0.5');
+        expect(content.style.pointerEvents).toBe('none');
 
-      togglePlannerRecurrenceEnabled(false);
-      expect(content.style.opacity).toBe('0.5');
-      expect(content.style.pointerEvents).toBe('none');
+        fireEvent.click(enabledInput);
+        expect(content.style.opacity).toBe('1');
+        expect(content.style.pointerEvents).toBe('auto');
+
+        fireEvent.click(enabledInput);
+        expect(content.style.opacity).toBe('0.5');
+        expect(content.style.pointerEvents).toBe('none');
+      } finally {
+        unmountModalDialogs();
+      }
     });
 
-    it('togglePlannerRecurrenceNoEnd toggles disabled property and opacity of until input', () => {
-      const { togglePlannerRecurrenceNoEnd } = loadPlannerModule();
+    it('recurrence no-end toggle disables and dims until input', () => {
+      const unmountModalDialogs = mountPlannerDialogsForTest();
+      const { openPlanEventModal, openPlannerRecurrenceOverlay } = loadPlannerModule();
 
-      document.body.innerHTML = `
-        <input type="date" id="pe-recurrence-until" value="2026-12-31">
-      `;
+      try {
+        act(() => {
+          openPlanEventModal({ date: '2026-09-14', startTime: '10:00', endTime: '11:00' });
+          openPlannerRecurrenceOverlay();
+        });
 
-      togglePlannerRecurrenceNoEnd(true);
-      const input = document.getElementById('pe-recurrence-until');
-      expect(input.disabled).toBe(true);
-      expect(input.style.opacity).toBe('0.5');
+        const noEndInput = document.getElementById('pe-recurrence-no-end');
+        const untilInput = document.getElementById('pe-recurrence-until');
+        expect(untilInput.disabled).toBe(false);
 
-      togglePlannerRecurrenceNoEnd(false);
-      expect(input.disabled).toBe(false);
-      expect(input.style.opacity).toBe('1');
+        fireEvent.click(noEndInput);
+        expect(untilInput.disabled).toBe(true);
+        expect(untilInput.style.opacity).toBe('0.5');
+
+        fireEvent.click(noEndInput);
+        expect(untilInput.disabled).toBe(false);
+        expect(untilInput.style.opacity).toBe('1');
+      } finally {
+        unmountModalDialogs();
+      }
     });
 
-    it('updateRecurrenceButtonLabel dynamically formats label and class', () => {
-      const { updateRecurrenceButtonLabel } = loadPlannerModule();
+    it('recurrence button label dynamically formats summary and active class', () => {
+      const unmountModalDialogs = mountPlannerDialogsForTest();
+      const { openPlanEventModal, openPlannerRecurrenceOverlay } = loadPlannerModule();
 
-      document.body.innerHTML = `
-        <button type="button" class="btn" id="pe-recurrence-btn"><span>📅 Recurrence</span></button>
-        <input type="checkbox" id="pe-recurrence-enabled" checked>
-        <input type="number" id="pe-recurrence-interval" value="2">
-        <select id="pe-recurrence-unit">
-          <option value="week" selected>week</option>
-        </select>
-      `;
+      try {
+        act(() => {
+          openPlanEventModal({ date: '2026-09-14', startTime: '10:00', endTime: '11:00' });
+          openPlannerRecurrenceOverlay();
+        });
 
-      updateRecurrenceButtonLabel();
-      const btn = document.getElementById('pe-recurrence-btn');
-      expect(btn.classList.contains('btn-save')).toBe(true);
-      expect(btn.innerHTML).toContain('2');
-      expect(btn.innerHTML).toContain('week');
+        fireEvent.click(document.getElementById('pe-recurrence-enabled'));
+        fireEvent.change(document.getElementById('pe-recurrence-interval'), { target: { value: '2' } });
+        fireEvent.change(document.getElementById('pe-recurrence-unit'), { target: { value: 'week' } });
+        fireEvent.click(document.querySelector('.planner-recurrence-backdrop'));
 
-      // Disabled state
-      document.getElementById('pe-recurrence-enabled').checked = false;
-      updateRecurrenceButtonLabel();
-      expect(btn.classList.contains('btn-save')).toBe(false);
+        const btn = document.getElementById('pe-recurrence-btn');
+        expect(btn.classList.contains('btn-save')).toBe(true);
+        expect(btn.textContent).toContain('2');
+        expect(btn.textContent).toContain('week');
+
+        // Disabled state
+        act(() => {
+          openPlannerRecurrenceOverlay();
+        });
+        fireEvent.click(document.getElementById('pe-recurrence-enabled'));
+        fireEvent.click(document.querySelector('.planner-recurrence-backdrop'));
+        expect(btn.classList.contains('btn-save')).toBe(false);
+      } finally {
+        unmountModalDialogs();
+      }
     });
 
     it('backdrop click on recurrence overlay applies settings rather than discarding', () => {
@@ -1197,30 +1224,27 @@ describe('Planner Recurrence Engine & Comprehensive Series Coverage', () => {
 
       window.plannerEvents = [master, occMon1];
 
-      // Setup DOM modal state to change recurrence to Tuesday (day 2)
-      document.body.innerHTML = `
-        <div id="planner-series-modal">
-          <input type="text" id="ps-title" value="Weekly Standup">
-          <select id="ps-type"><option value="call" selected>Call</option></select>
-          <input type="time" id="ps-start-time" value="09:00">
-          <input type="time" id="ps-end-time" value="09:30">
-          <input type="checkbox" id="ps-no-end-date" checked>
-          <input type="date" id="ps-until-date" value="">
-          <input type="number" id="ps-recurrence-interval" value="1">
-          <select id="ps-recurrence-unit"><option value="week" selected>Week</option></select>
-          <div id="ps-recurrence-weekdays">
-            <button type="button" class="planner-weekday-pill" data-day="1">Mon</button>
-            <button type="button" class="planner-weekday-pill active" data-day="2">Tue</button>
-          </div>
-          <select id="ps-note-template"><option value="standard" selected>Standard</option></select>
-          <select id="ps-scope-schedule"><option value="all_history" selected>All</option></select>
-          <select id="ps-scope-tags"><option value="all_history" selected>All</option></select>
-          <select id="ps-scope-collab"><option value="all_history" selected>All</option></select>
-          <select id="ps-scope-template"><option value="all_history" selected>All</option></select>
-        </div>
-      `;
-
-      await savePlannerSeriesFromModal('rec-shift-1');
+      await savePlannerSeriesFromModal('rec-shift-1', {
+        title: 'Weekly Standup',
+        type: 'call',
+        startTime: '09:00',
+        endTime: '09:30',
+        noEndDate: true,
+        untilDate: null,
+        interval: 1,
+        unit: 'week',
+        weekdays: [2],
+        noteTemplateId: 'standard',
+        scopeSchedule: 'all_history',
+        scopeTags: 'all_history',
+        scopeCollab: 'all_history',
+        scopeTemplate: 'all_history',
+        groupTags: [],
+        majorTags: [],
+        topicTags: [],
+        collaboratorIds: [],
+        selectedEventIds: [],
+      });
 
       // Master rule must now specify Tuesday
       expect(master.recurrenceRule.weekdays).toEqual([2]);

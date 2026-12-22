@@ -89,6 +89,7 @@ export function RefactorModals(): React.ReactElement {
   const actionsReview = refactorRepository.useValue('actionsReview');
   const progress = refactorRepository.useValue('progress');
   const feedbackInputRef = useRef<HTMLInputElement>(null);
+  const previewPaneRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isFeedbackDrawerOpen) feedbackInputRef.current?.focus();
@@ -896,7 +897,7 @@ export function RefactorModals(): React.ReactElement {
         >
           <FormatToolbar
             id="refactor-modal-format-toolbar"
-            editorId="refactor-proposal-preview-pane"
+            editorRef={previewPaneRef}
             onFormat={(cmd) => window.RefactorModalController?.formatProposal?.(cmd)}
           />
         </div>
@@ -914,6 +915,7 @@ export function RefactorModals(): React.ReactElement {
         >
           {/* Live Note Preview */}
           <div
+            ref={previewPaneRef}
             id="refactor-proposal-preview-pane"
             contentEditable
             suppressContentEditableWarning

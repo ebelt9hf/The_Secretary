@@ -1,6 +1,14 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
-import type { PlannerSeriesModalPayload } from '../../types/secretary';
+import type {
+  PlannerSeriesModalPayload,
+  PlannerSeriesSaveValues,
+} from '../../types/secretary';
+import {
+  calcDurationMinutes as calcDurationMins,
+  minutesToTime,
+  parseTimeToMinutes as timeToMinutes,
+} from '../../services/dateTime';
 import {
   AlertTriangleIcon,
   CalendarIcon,
@@ -15,6 +23,23 @@ import {
   UsersIcon,
 } from '../ui/Icons';
 import { useEscapeToClose } from '../../hooks/useEscapeToClose';
+
+const STANDARD_DURATIONS = [15, 30, 45, 60, 90, 120, 180] as const;
+
+function formatLocalDate(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function canonList(arr: string[] | undefined): string[] {
+  return (arr || []).map((v) => String(v || '').trim().toLowerCase()).filter(Boolean).sort();
+}
+
+function listsEqual(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((v, i) => v === b[i]);
+}
 
 function TagSmallIcon({ size = 15 }: { size?: number }): React.ReactElement {
   return (
@@ -99,6 +124,150 @@ export function PlannerSeriesModal({
 }: PlannerSeriesModalProps): React.ReactElement {
   const { t } = useI18n();
   const overlayRef = useRef<HTMLDivElement | null>(null);
+  const upcomingDividerRef = useRef<HTMLDivElement | null>(null);
+
+  const [title, setTitle] = useState(payload.baseTitle);
+  const [type, setType] = useState(payload.baseType);
+  const [startTime, setStartTime] = useState(payload.baseStartTime);
+  const [duration, setDuration] = useState(
+    payload.isCustomDur ? 'custom' : String(payload.baseDuration),
+  );
+  const [endTime, setEndTime] = useState(payload.baseEndTime);
+  const [interval, setIntervalVal] = useState(payload.baseInterval);
+  const [unit, setUnit] = useState(payload.baseUnit);
+  const [workdaysOnly, setWorkdaysOnly] = useState(payload.workdaysOnly);
+  const [weekdays, setWeekdays] = useState<number[]>(() =>
+    payload.weekdays.filter((w) => w.selected).map((w) => w.day),
+  );
+  const [monthlyType, setMonthlyType] = useState(payload.monthlyType || 'day_of_month');
+  const [monthlyDay, setMonthlyDay] = useState(payload.monthlyDay);
+  const [monthlyWorkdayNth, setMonthlyWorkdayNth] = useState(
+    parseInt(payload.monthlyNth || '1', 10) || 1,
+  );
+  const [monthlyWeekdayNth, setMonthlyWeekdayNth] = useState(
+    parseInt(payload.monthlyNth || '1', 10) || 1,
+  );
+  const [monthlyWeekday, setMonthlyWeekday] = useState(payload.monthlyWeekday);
+  const [noEndDate, setNoEndDate] = useState(!payload.baseUntil);
+  const [untilDate, setUntilDate] = useState(payload.baseUntil);
+  const [noteTemplateId, setNoteTemplateId] = useState(payload.baseTemplateId);
+  const [groupTags, setGroupTags] = useState<string[]>(payload.baseGroupTags || []);
+  const [majorTags, setMajorTags] = useState<string[]>(payload.baseMajorTags || []);
+  const [topicTags, setTopicTags] = useState<string[]>(payload.baseTopicTags || []);
+  const [collabIds, setCollabIds] = useState<string[]>(payload.baseCollabIds || []);
+  const [globalScope, setGlobalScope] = useState('coming');
+  const [scopes, setScopes] = useState<Record<(typeof SCOPE_DIMENSIONS)[number]['key'], string>>({
+    title: 'all_history',
+    schedule: 'all_history',
+    tags: 'all_history',
+    collab: 'all_history',
+    template: 'all_history',
+  });
+  const [selectedSessionIds, setSelectedSessionIds] = useState<Set<string>>(
+    () => new Set(payload.sessions.map((s) => s.id)),
+  );
+  const prevDirtyRef = useRef<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setTitle(payload.baseTitle);
+    setType(payload.baseType);
+    setStartTime(payload.baseStartTime);
+    setDuration(payload.isCustomDur ? 'custom' : String(payload.baseDuration));
+    setEndTime(payload.baseEndTime);
+    setIntervalVal(payload.baseInterval);
+    setUnit(payload.baseUnit);
+    setWorkdaysOnly(payload.workdaysOnly);
+    setWeekdays(payload.weekdays.filter((w) => w.selected).map((w) => w.day));
+    setMonthlyType(payload.monthlyType || 'day_of_month');
+    setMonthlyDay(payload.monthlyDay);
+    setMonthlyWorkdayNth(parseInt(payload.monthlyNth || '1', 10) || 1);
+    setMonthlyWeekdayNth(parseInt(payload.monthlyNth || '1', 10) || 1);
+    setMonthlyWeekday(payload.monthlyWeekday);
+    setNoEndDate(!payload.baseUntil);
+    setUntilDate(payload.baseUntil);
+    setNoteTemplateId(payload.baseTemplateId);
+    setGroupTags(payload.baseGroupTags || []);
+    setMajorTags(payload.baseMajorTags || []);
+    setTopicTags(payload.baseTopicTags || []);
+    setCollabIds(payload.baseCollabIds || []);
+    setGlobalScope('coming');
+    setScopes({
+      title: 'all_history',
+      schedule: 'all_history',
+      tags: 'all_history',
+      collab: 'all_history',
+      template: 'all_history',
+    });
+    setSelectedSessionIds(new Set(payload.sessions.map((s) => s.id)));
+    prevDirtyRef.current = {};
+  }, [payload]);
+
+  const dirtyMap = useMemo(() => {
+    const isTitleDirty =
+      title.trim() !== (payload.baseTitle || '').trim() ||
+      type !== (payload.baseType || 'work');
+    const isScheduleDirty =
+      startTime !== (payload.baseStartTime || '09:00') ||
+      endTime !== (payload.baseEndTime || '10:00');
+    const isTagsDirty =
+      !listsEqual(canonList(payload.baseGroupTags), canonList(groupTags)) ||
+      !listsEqual(canonList(payload.baseMajorTags), canonList(majorTags)) ||
+      !listsEqual(canonList(payload.baseTopicTags), canonList(topicTags));
+    const isCollabDirty = !listsEqual(
+      canonList(payload.baseCollabIds),
+      canonList(collabIds),
+    );
+    const isTemplateDirty = noteTemplateId !== (payload.baseTemplateId || 'standard');
+    return {
+      title: isTitleDirty,
+      schedule: isScheduleDirty,
+      tags: isTagsDirty,
+      collab: isCollabDirty,
+      template: isTemplateDirty,
+    };
+  }, [title, type, startTime, endTime, groupTags, majorTags, topicTags, collabIds, noteTemplateId, payload]);
+
+  useEffect(() => {
+    const nextUpdates: Partial<Record<(typeof SCOPE_DIMENSIONS)[number]['key'], string>> = {};
+    for (const dim of SCOPE_DIMENSIONS) {
+      const wasDirty = Boolean(prevDirtyRef.current[dim.key]);
+      const isDirty = Boolean(dirtyMap[dim.key]);
+      if (!wasDirty && isDirty) {
+        nextUpdates[dim.key] = globalScope;
+      }
+      prevDirtyRef.current[dim.key] = isDirty;
+    }
+    if (Object.keys(nextUpdates).length > 0) {
+      setScopes((prev) => ({ ...prev, ...nextUpdates }));
+    }
+  }, [dirtyMap, globalScope]);
+
+  const ruleSummaryText = useMemo(() => {
+    if (typeof payload.onComputeRuleSummary === 'function') {
+      return payload.onComputeRuleSummary({
+        interval: Number(interval) || 1,
+        unit,
+        workdaysOnly,
+        weekdays,
+        monthlyType,
+        monthlyDay: Number(monthlyDay) || 1,
+        monthlyNth: monthlyType === 'nth_workday' ? monthlyWorkdayNth : monthlyWeekdayNth,
+        monthlyWeekday,
+      });
+    }
+    return payload.ruleSummaryText;
+  }, [
+    payload,
+    interval,
+    unit,
+    workdaysOnly,
+    weekdays,
+    monthlyType,
+    monthlyDay,
+    monthlyWorkdayNth,
+    monthlyWeekdayNth,
+    monthlyWeekday,
+  ]);
 
   const requestClose = (): void => {
     if (window.closePlannerSeriesModal) {
@@ -110,14 +279,131 @@ export function PlannerSeriesModal({
 
   useEffect(() => {
     const el = overlayRef.current;
+    const unmountWidgets = payload.onMountTagWidgets?.({
+      onGroupTagsChange: (tags) => setGroupTags([...tags]),
+      onMajorTagsChange: (tags) => setMajorTags([...tags]),
+      onTopicTagsChange: (tags) => setTopicTags([...tags]),
+      onCollaboratorIdsChange: (ids) => setCollabIds([...ids]),
+    });
     const unmountCleanup = el ? payload.onMount?.(el) : undefined;
+    const scrollTimer = setTimeout(() => {
+      if (
+        upcomingDividerRef.current &&
+        typeof upcomingDividerRef.current.scrollIntoView === 'function'
+      ) {
+        upcomingDividerRef.current.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
+    }, 60);
     return () => {
+      clearTimeout(scrollTimer);
+      if (typeof unmountWidgets === 'function') {
+        unmountWidgets();
+      }
       if (typeof unmountCleanup === 'function') {
         unmountCleanup();
       }
     };
   }, [payload]);
   useEscapeToClose(requestClose);
+
+  const handleStartTimeInput = (nextStart: string) => {
+    setStartTime(nextStart);
+    if (duration !== 'custom') {
+      const s = timeToMinutes(nextStart);
+      if (!Number.isNaN(s)) {
+        setEndTime(minutesToTime(s + (parseInt(duration, 10) || 30), 1439));
+      }
+    } else {
+      const dur = calcDurationMins(nextStart, endTime);
+      const isStd = STANDARD_DURATIONS.includes(dur as (typeof STANDARD_DURATIONS)[number]);
+      setDuration(isStd ? String(dur) : 'custom');
+    }
+  };
+
+  const handleDurationChange = (nextDur: string) => {
+    setDuration(nextDur);
+    if (nextDur !== 'custom') {
+      const s = timeToMinutes(startTime);
+      if (!Number.isNaN(s)) {
+        setEndTime(minutesToTime(s + (parseInt(nextDur, 10) || 30), 1439));
+      }
+    }
+  };
+
+  const handleEndTimeInput = (nextEnd: string) => {
+    setEndTime(nextEnd);
+    const dur = calcDurationMins(startTime, nextEnd);
+    const isStd = STANDARD_DURATIONS.includes(dur as (typeof STANDARD_DURATIONS)[number]);
+    setDuration(isStd ? String(dur) : 'custom');
+  };
+
+  const handleNoEndDateChange = (checked: boolean) => {
+    setNoEndDate(checked);
+    if (checked) {
+      setUntilDate('');
+    } else if (!untilDate) {
+      const d = new Date();
+      d.setMonth(d.getMonth() + 6);
+      setUntilDate(formatLocalDate(d));
+    }
+    window._togglePlannerSeriesNoEndDate?.(checked);
+  };
+
+  const handleEndDatePreset = (preset: '3m' | '6m' | '1y' | 'now') => {
+    setNoEndDate(false);
+    const d = new Date();
+    if (preset === '3m') d.setMonth(d.getMonth() + 3);
+    else if (preset === '6m') d.setMonth(d.getMonth() + 6);
+    else if (preset === '1y') d.setFullYear(d.getFullYear() + 1);
+    setUntilDate(formatLocalDate(d));
+    window._setPlannerSeriesEndDatePreset?.(preset);
+  };
+
+  const handleToggleWeekday = (day: number, btnEl: HTMLElement | null) => {
+    setWeekdays((prev) => {
+      const next = prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day];
+      next.sort((a, b) => a - b);
+      return next;
+    });
+    window._togglePlannerWeekdayPill?.(btnEl);
+  };
+
+  const handleSave = () => {
+    if (typeof payload.onSave === 'function') {
+      const saveValues: PlannerSeriesSaveValues = {
+        title: title.trim(),
+        type,
+        startTime,
+        endTime,
+        noEndDate,
+        untilDate: noEndDate ? null : untilDate || null,
+        noteTemplateId,
+        interval: Number(interval) || 1,
+        unit,
+        workdaysOnly: unit === 'day' && workdaysOnly,
+        weekdays: unit === 'week' ? [...weekdays].sort((a, b) => a - b) : [],
+        monthlyType,
+        monthlyDay: Number(monthlyDay) || 1,
+        monthlyWorkdayNth: Number(monthlyWorkdayNth) || 1,
+        monthlyWeekdayNth: Number(monthlyWeekdayNth) || 1,
+        monthlyWeekday: Number(monthlyWeekday) || 0,
+        globalScope,
+        scopeTitle: scopes.title,
+        scopeSchedule: scopes.schedule,
+        scopeTags: scopes.tags,
+        scopeCollab: scopes.collab,
+        scopeTemplate: scopes.template,
+        selectedEventIds: Array.from(selectedSessionIds),
+        groupTags: [...groupTags],
+        majorTags: [...majorTags],
+        topicTags: [...topicTags],
+        collaboratorIds: [...collabIds],
+      };
+      void payload.onSave(saveValues);
+      return;
+    }
+    void window.savePlannerSeriesFromModal?.(payload.recurrenceId);
+  };
 
   return (
     <div
@@ -141,7 +427,7 @@ export function PlannerSeriesModal({
               </span>
             </h2>
             <span className="planner-series-rule-badge" id="ps-rule-badge">
-              {payload.ruleSummaryText}
+              {ruleSummaryText}
             </span>
           </div>
           <button
@@ -189,7 +475,8 @@ export function PlannerSeriesModal({
                 id="ps-title"
                 name="ps-title"
                 className="field-input"
-                defaultValue={payload.baseTitle}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
                 placeholder={t('planner.eventTitlePlaceholder', 'Series title…')}
                 title={t('planner.titleTooltip', 'Enter title for this scheduled block')}
               />
@@ -203,7 +490,8 @@ export function PlannerSeriesModal({
                 id="ps-type"
                 name="ps-type"
                 className="field-input"
-                defaultValue={payload.baseType}
+                value={type}
+                onChange={(e) => setType(e.target.value)}
                 title={t('planner.typeTooltip', 'Select the event type for this series')}
               >
                 <option value="call">{t('planner.call', 'Call')}</option>
@@ -243,9 +531,9 @@ export function PlannerSeriesModal({
                   id="ps-start-time"
                   name="ps-start-time"
                   className="field-input"
-                  defaultValue={payload.baseStartTime}
+                  value={startTime}
                   title={t('planner.startTimeTooltip', 'Set the start time for this block')}
-                  onInput={() => window._plannerSeriesSyncDuration?.()}
+                  onChange={(e) => handleStartTimeInput(e.target.value)}
                   style={{ width: '100%' }}
                 />
               </div>
@@ -262,10 +550,9 @@ export function PlannerSeriesModal({
                   id="ps-duration"
                   name="ps-duration"
                   className="field-input"
-                  defaultValue={payload.isCustomDur ? 'custom' : String(payload.baseDuration)}
+                  value={duration}
                   title={t('planner.durationTooltip', 'Select duration for this block')}
-                  onInput={() => window._plannerSeriesSyncEndFromDuration?.()}
-                  onChange={() => window._plannerSeriesSyncEndFromDuration?.()}
+                  onChange={(e) => handleDurationChange(e.target.value)}
                   style={{ width: '100%' }}
                 >
                   <option value="15">{t('planner.duration15m', '15 min')}</option>
@@ -284,7 +571,7 @@ export function PlannerSeriesModal({
                 style={{
                   flex: 1,
                   minWidth: '100px',
-                  display: payload.isCustomDur ? 'block' : 'none',
+                  display: duration === 'custom' ? 'block' : 'none',
                 }}
               >
                 <label
@@ -299,9 +586,9 @@ export function PlannerSeriesModal({
                   id="ps-end-time"
                   name="ps-end-time"
                   className="field-input"
-                  defaultValue={payload.baseEndTime}
+                  value={endTime}
                   title={t('planner.endTimeTooltip', 'Set the end time for this block')}
-                  onInput={() => window._plannerSeriesSyncDurationFromEnd?.()}
+                  onChange={(e) => handleEndTimeInput(e.target.value)}
                   style={{ width: '100%' }}
                 />
               </div>
@@ -347,11 +634,11 @@ export function PlannerSeriesModal({
                   type="number"
                   id="ps-recurrence-interval"
                   name="ps-recurrence-interval"
-                  defaultValue={payload.baseInterval}
+                  value={interval}
                   min={1}
                   max={99}
                   className="field-input"
-                  onInput={() => window._updatePlannerSeriesRuleBadge?.()}
+                  onChange={(e) => setIntervalVal(parseInt(e.target.value, 10) || 1)}
                   style={{ width: '55px', textAlign: 'center' }}
                   title={t('planner.repeatLabel', 'Repeat interval')}
                 />
@@ -359,8 +646,11 @@ export function PlannerSeriesModal({
                   id="ps-recurrence-unit"
                   name="ps-recurrence-unit"
                   className="field-input"
-                  defaultValue={payload.baseUnit}
-                  onChange={(e) => window._togglePlannerRecurrenceUnit?.(e.target.value, 'ps')}
+                  value={unit}
+                  onChange={(e) => {
+                    setUnit(e.target.value);
+                    window._togglePlannerRecurrenceUnit?.(e.target.value, 'ps');
+                  }}
                   style={{ width: '105px' }}
                   title={t('planner.everyLabel', 'Repeat unit')}
                 >
@@ -374,7 +664,7 @@ export function PlannerSeriesModal({
               <div
                 id="ps-recurrence-daily-wrap"
                 style={{
-                  display: payload.baseUnit === 'day' ? 'flex' : 'none',
+                  display: unit === 'day' ? 'flex' : 'none',
                   alignItems: 'center',
                   gap: '0.35rem',
                   marginBottom: '0.45rem',
@@ -389,8 +679,8 @@ export function PlannerSeriesModal({
                     type="checkbox"
                     id="ps-recurrence-workdays-only"
                     name="ps-recurrence-workdays-only"
-                    defaultChecked={payload.workdaysOnly}
-                    onChange={() => window._updatePlannerSeriesRuleBadge?.()}
+                    checked={workdaysOnly}
+                    onChange={(e) => setWorkdaysOnly(e.target.checked)}
                     style={{ accentColor: 'var(--accent)' }}
                   />
                   <span style={{ fontSize: '0.8rem' }}>
@@ -402,7 +692,7 @@ export function PlannerSeriesModal({
               <div
                 id="ps-recurrence-weekly-wrap"
                 style={{
-                  display: payload.baseUnit === 'week' ? 'flex' : 'none',
+                  display: unit === 'week' ? 'flex' : 'none',
                   flexDirection: 'column',
                   gap: '0.3rem',
                   marginBottom: '0.45rem',
@@ -415,43 +705,46 @@ export function PlannerSeriesModal({
                   id="ps-recurrence-weekdays"
                   style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}
                 >
-                  {payload.weekdays.map((d) => (
-                    <button
-                      key={d.day}
-                      type="button"
-                      className={`btn btn-sm planner-weekday-pill ${d.selected ? 'active' : ''}`}
-                      data-day={d.day}
-                      onClick={(e) => window._togglePlannerWeekdayPill?.(e.currentTarget)}
-                      title={`${t('planner.weekdayToggleTooltip', 'Toggle weekday')}: ${t(
-                        d.fullKey,
-                        d.fallbackFull,
-                      )}`}
-                      style={{
-                        minWidth: '32px',
-                        padding: '2px 6px',
-                        fontSize: '0.75rem',
-                        fontWeight: 600,
-                        textAlign: 'center',
-                        borderRadius: 'var(--radius-sm, 6px)',
-                        ...(d.selected
-                          ? {
-                              background: 'var(--accent)',
-                              color: '#fff',
-                              borderColor: 'var(--accent)',
-                            }
-                          : undefined),
-                      }}
-                    >
-                      {t(d.key, d.fallback)}
-                    </button>
-                  ))}
+                  {payload.weekdays.map((d) => {
+                    const isSel = weekdays.includes(d.day);
+                    return (
+                      <button
+                        key={d.day}
+                        type="button"
+                        className={`btn btn-sm planner-weekday-pill ${isSel ? 'active' : ''}`}
+                        data-day={d.day}
+                        onClick={(e) => handleToggleWeekday(d.day, e.currentTarget)}
+                        title={`${t('planner.weekdayToggleTooltip', 'Toggle weekday')}: ${t(
+                          d.fullKey,
+                          d.fallbackFull,
+                        )}`}
+                        style={{
+                          minWidth: '32px',
+                          padding: '2px 6px',
+                          fontSize: '0.75rem',
+                          fontWeight: 600,
+                          textAlign: 'center',
+                          borderRadius: 'var(--radius-sm, 6px)',
+                          ...(isSel
+                            ? {
+                                background: 'var(--accent)',
+                                color: '#fff',
+                                borderColor: 'var(--accent)',
+                              }
+                            : undefined),
+                        }}
+                      >
+                        {t(d.key, d.fallback)}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
               <div
                 id="ps-recurrence-monthly-wrap"
                 style={{
-                  display: payload.baseUnit === 'month' ? 'flex' : 'none',
+                  display: unit === 'month' ? 'flex' : 'none',
                   flexDirection: 'column',
                   gap: '0.4rem',
                   marginBottom: '0.45rem',
@@ -468,8 +761,11 @@ export function PlannerSeriesModal({
                     id="ps-recurrence-monthly-type"
                     name="ps-recurrence-monthly-type"
                     className="field-input"
-                    defaultValue={payload.monthlyType || 'day_of_month'}
-                    onChange={(e) => window._togglePlannerMonthlyType?.(e.target.value, 'ps')}
+                    value={monthlyType}
+                    onChange={(e) => {
+                      setMonthlyType(e.target.value);
+                      window._togglePlannerMonthlyType?.(e.target.value, 'ps');
+                    }}
                     style={{ flex: 1, minWidth: '170px', fontSize: '0.78rem' }}
                     title={t('planner.monthlyPatternLabel', 'Monthly pattern')}
                   >
@@ -488,8 +784,7 @@ export function PlannerSeriesModal({
                 <div
                   id="ps-recurrence-monthly-day-sub"
                   style={{
-                    display:
-                      (payload.monthlyType || 'day_of_month') === 'day_of_month' ? 'flex' : 'none',
+                    display: monthlyType === 'day_of_month' ? 'flex' : 'none',
                     alignItems: 'center',
                     gap: '0.5rem',
                   }}
@@ -502,10 +797,10 @@ export function PlannerSeriesModal({
                     id="ps-recurrence-monthly-day"
                     name="ps-recurrence-monthly-day"
                     className="field-input"
-                    defaultValue={payload.monthlyDay}
+                    value={monthlyDay}
                     min={1}
                     max={31}
-                    onInput={() => window._updatePlannerSeriesRuleBadge?.()}
+                    onChange={(e) => setMonthlyDay(parseInt(e.target.value, 10) || 1)}
                     style={{ width: '55px', textAlign: 'center', fontSize: '0.78rem' }}
                     title={t('planner.monthlyOnDayTooltip', 'Day of the month')}
                   />
@@ -514,7 +809,7 @@ export function PlannerSeriesModal({
                 <div
                   id="ps-recurrence-monthly-nth-workday-sub"
                   style={{
-                    display: payload.monthlyType === 'nth_workday' ? 'flex' : 'none',
+                    display: monthlyType === 'nth_workday' ? 'flex' : 'none',
                     alignItems: 'center',
                     gap: '0.5rem',
                   }}
@@ -526,8 +821,8 @@ export function PlannerSeriesModal({
                     id="ps-recurrence-monthly-workday-nth"
                     name="ps-recurrence-monthly-workday-nth"
                     className="field-input"
-                    defaultValue={payload.monthlyNth || '1'}
-                    onChange={() => window._updatePlannerSeriesRuleBadge?.()}
+                    value={String(monthlyWorkdayNth)}
+                    onChange={(e) => setMonthlyWorkdayNth(parseInt(e.target.value, 10) || 1)}
                     style={{ width: '90px', fontSize: '0.78rem' }}
                     title={t('planner.monthlyOnNthWorkdayTooltip', 'Workday ordinal')}
                   >
@@ -545,7 +840,7 @@ export function PlannerSeriesModal({
                 <div
                   id="ps-recurrence-monthly-nth-weekday-sub"
                   style={{
-                    display: payload.monthlyType === 'nth_weekday' ? 'flex' : 'none',
+                    display: monthlyType === 'nth_weekday' ? 'flex' : 'none',
                     alignItems: 'center',
                     gap: '0.5rem',
                     flexWrap: 'wrap',
@@ -558,8 +853,8 @@ export function PlannerSeriesModal({
                     id="ps-recurrence-monthly-weekday-nth"
                     name="ps-recurrence-monthly-weekday-nth"
                     className="field-input"
-                    defaultValue={payload.monthlyNth || '1'}
-                    onChange={() => window._updatePlannerSeriesRuleBadge?.()}
+                    value={String(monthlyWeekdayNth)}
+                    onChange={(e) => setMonthlyWeekdayNth(parseInt(e.target.value, 10) || 1)}
                     style={{ width: '85px', fontSize: '0.78rem' }}
                     title={t('planner.monthlyOnNthWeekdayTooltip', 'Weekday ordinal')}
                   >
@@ -573,8 +868,8 @@ export function PlannerSeriesModal({
                     id="ps-recurrence-monthly-weekday"
                     name="ps-recurrence-monthly-weekday"
                     className="field-input"
-                    defaultValue={String(payload.monthlyWeekday)}
-                    onChange={() => window._updatePlannerSeriesRuleBadge?.()}
+                    value={String(monthlyWeekday)}
+                    onChange={(e) => setMonthlyWeekday(parseInt(e.target.value, 10))}
                     style={{ flex: 1, minWidth: '100px', fontSize: '0.78rem' }}
                     title={t('planner.monthlyOnNthWeekdayTooltip', 'Weekday of month')}
                   >
@@ -629,8 +924,8 @@ export function PlannerSeriesModal({
                     type="checkbox"
                     id="ps-no-end-date"
                     name="ps-no-end-date"
-                    defaultChecked={!payload.baseUntil}
-                    onChange={(e) => window._togglePlannerSeriesNoEndDate?.(e.target.checked)}
+                    checked={noEndDate}
+                    onChange={(e) => handleNoEndDateChange(e.target.checked)}
                     style={{ accentColor: 'var(--accent)' }}
                   />
                   <span>{t('planner.noEndDate', 'No end date')}</span>
@@ -643,10 +938,11 @@ export function PlannerSeriesModal({
                   id="ps-until-date"
                   name="ps-until-date"
                   className="field-input"
-                  defaultValue={payload.baseUntil}
-                  disabled={!payload.baseUntil}
+                  value={untilDate}
+                  disabled={noEndDate}
+                  onChange={(e) => setUntilDate(e.target.value)}
                   style={
-                    !payload.baseUntil
+                    noEndDate
                       ? { opacity: 0.5, flex: 1, minWidth: '130px' }
                       : { flex: 1, minWidth: '130px' }
                   }
@@ -656,7 +952,7 @@ export function PlannerSeriesModal({
                   <button
                     type="button"
                     className="btn btn-sm"
-                    onClick={() => window._setPlannerSeriesEndDatePreset?.('3m')}
+                    onClick={() => handleEndDatePreset('3m')}
                     title={t(
                       'planner.quickAdd3MonthsTooltip',
                       'Set end date to 3 months from today',
@@ -667,7 +963,7 @@ export function PlannerSeriesModal({
                   <button
                     type="button"
                     className="btn btn-sm"
-                    onClick={() => window._setPlannerSeriesEndDatePreset?.('6m')}
+                    onClick={() => handleEndDatePreset('6m')}
                     title={t(
                       'planner.quickAdd6MonthsTooltip',
                       'Set end date to 6 months from today',
@@ -678,7 +974,7 @@ export function PlannerSeriesModal({
                   <button
                     type="button"
                     className="btn btn-sm"
-                    onClick={() => window._setPlannerSeriesEndDatePreset?.('1y')}
+                    onClick={() => handleEndDatePreset('1y')}
                     title={t('planner.quickAdd1YearTooltip', 'Set end date to 1 year from today')}
                   >
                     {t('planner.quickAdd1Year', '+1y')}
@@ -686,7 +982,7 @@ export function PlannerSeriesModal({
                   <button
                     type="button"
                     className="btn btn-sm"
-                    onClick={() => window._setPlannerSeriesEndDatePreset?.('now')}
+                    onClick={() => handleEndDatePreset('now')}
                     title={t(
                       'planner.quickEndNowTooltip',
                       'Set end date to today to end future recurrence',
@@ -713,7 +1009,8 @@ export function PlannerSeriesModal({
                 id="ps-note-template"
                 name="ps-note-template"
                 className="field-input"
-                defaultValue={payload.baseTemplateId}
+                value={noteTemplateId}
+                onChange={(e) => setNoteTemplateId(e.target.value)}
                 title={t(
                   'planner.meetingNoteLayoutTooltip',
                   'Template used when generating notes for sessions in this series',
@@ -811,12 +1108,23 @@ export function PlannerSeriesModal({
                 id="ps-global-scope"
                 name="ps-global-scope"
                 className="field-input"
-                defaultValue="coming"
+                value={globalScope}
                 title={t(
                   'planner.globalScopeTooltip',
                   'Default propagation scope for modified series settings',
                 )}
-                onChange={(e) => window._applyPlannerSeriesGlobalScope?.(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setGlobalScope(val);
+                  setScopes({
+                    title: val,
+                    schedule: val,
+                    tags: val,
+                    collab: val,
+                    template: val,
+                  });
+                  window._applyPlannerSeriesGlobalScope?.(val);
+                }}
                 style={{ width: '100%', marginBottom: '0.5rem', fontWeight: 600 }}
               >
                 <option value="coming">
@@ -834,55 +1142,69 @@ export function PlannerSeriesModal({
               </select>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.78rem' }}>
-                {SCOPE_DIMENSIONS.map((dim) => (
-                  <div
-                    key={dim.key}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '0.5rem',
-                    }}
-                  >
-                    <label
-                      htmlFor={`ps-scope-${dim.key}`}
-                      style={{ color: 'var(--text-muted)' }}
-                    >
-                      {t(dim.labelKey, dim.fallback)}:
-                    </label>
-                    <select
-                      id={`ps-scope-${dim.key}`}
-                      name={`ps-scope-${dim.key}`}
-                      className="field-input"
-                      disabled
-                      defaultValue="all_history"
+                {SCOPE_DIMENSIONS.map((dim) => {
+                  const isDirty = Boolean(dirtyMap[dim.key]);
+                  return (
+                    <div
+                      key={dim.key}
                       style={{
-                        padding: '2px 6px',
-                        fontSize: '0.75rem',
-                        width: '180px',
-                        opacity: 0.55,
-                        cursor: 'not-allowed',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.5rem',
                       }}
-                      title={t(
-                        'planner.scopeDisabledNoChangesTooltip',
-                        'No changes made to this field',
-                      )}
                     >
-                      <option value="all_history">
-                        {t('planner.allSessionsHistory', 'All sessions')}
-                      </option>
-                      <option value="coming">
-                        {t('planner.allComingSessions', 'Upcoming sessions')}
-                      </option>
-                      <option value="unmodified">
-                        {t('planner.onlyUnmodifiedSessions', 'Unmodified only')}
-                      </option>
-                      <option value="selection">
-                        {t('planner.selectedSessionsOnly', 'Selected only')}
-                      </option>
-                    </select>
-                  </div>
-                ))}
+                      <label
+                        htmlFor={`ps-scope-${dim.key}`}
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        {t(dim.labelKey, dim.fallback)}:
+                      </label>
+                      <select
+                        id={`ps-scope-${dim.key}`}
+                        name={`ps-scope-${dim.key}`}
+                        className="field-input"
+                        disabled={!isDirty}
+                        value={scopes[dim.key]}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setScopes((prev) => ({ ...prev, [dim.key]: val }));
+                        }}
+                        style={{
+                          padding: '2px 6px',
+                          fontSize: '0.75rem',
+                          width: '180px',
+                          opacity: isDirty ? 1 : 0.55,
+                          cursor: isDirty ? 'pointer' : 'not-allowed',
+                        }}
+                        title={
+                          isDirty
+                            ? t(
+                                'planner.dimensionScopeTooltip',
+                                'Choose how changes to this field propagate across the series',
+                              )
+                            : t(
+                                'planner.scopeDisabledNoChangesTooltip',
+                                'No changes made to this field',
+                              )
+                        }
+                      >
+                        <option value="all_history">
+                          {t('planner.allSessionsHistory', 'All sessions')}
+                        </option>
+                        <option value="coming">
+                          {t('planner.allComingSessions', 'Upcoming sessions')}
+                        </option>
+                        <option value="unmodified">
+                          {t('planner.onlyUnmodifiedSessions', 'Unmodified only')}
+                        </option>
+                        <option value="selection">
+                          {t('planner.selectedSessionsOnly', 'Selected only')}
+                        </option>
+                      </select>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -918,7 +1240,10 @@ export function PlannerSeriesModal({
                 <button
                   type="button"
                   className="btn btn-sm"
-                  onClick={() => window._togglePlannerSeriesSessionSelection?.(true)}
+                  onClick={() => {
+                    setSelectedSessionIds(new Set(payload.sessions.map((s) => s.id)));
+                    window._togglePlannerSeriesSessionSelection?.(true);
+                  }}
                   title={t('planner.selectAllTooltip', 'Select all sessions in this series')}
                 >
                   {t('common.selectAll', 'Select all')}
@@ -926,7 +1251,10 @@ export function PlannerSeriesModal({
                 <button
                   type="button"
                   className="btn btn-sm"
-                  onClick={() => window._togglePlannerSeriesSessionSelection?.(false)}
+                  onClick={() => {
+                    setSelectedSessionIds(new Set());
+                    window._togglePlannerSeriesSessionSelection?.(false);
+                  }}
                   title={t('planner.deselectAllTooltip', 'Deselect all sessions in this series')}
                 >
                   {t('common.deselectAll', 'Deselect all')}
@@ -953,6 +1281,7 @@ export function PlannerSeriesModal({
                   <React.Fragment key={item.id}>
                     {showUpcomingDivider ? (
                       <div
+                        ref={upcomingDividerRef}
                         className="planner-series-divider planner-series-divider--upcoming"
                         id="ps-upcoming-divider"
                       >
@@ -982,7 +1311,16 @@ export function PlannerSeriesModal({
                             name={`ps-session-cb-${item.id}`}
                             className="planner-series-session-checkbox"
                             data-event-id={item.id}
-                            defaultChecked
+                            checked={selectedSessionIds.has(item.id)}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setSelectedSessionIds((prev) => {
+                                const next = new Set(prev);
+                                if (checked) next.add(item.id);
+                                else next.delete(item.id);
+                                return next;
+                              });
+                            }}
                             title={t(
                               'planner.selectSessionCheckboxTooltip',
                               'Include this session when applying selected-session changes',
@@ -1154,9 +1492,7 @@ export function PlannerSeriesModal({
               type="button"
               className="btn btn-save"
               style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-              onClick={() => {
-                void window.savePlannerSeriesFromModal?.(payload.recurrenceId);
-              }}
+              onClick={handleSave}
               title={t(
                 'planner.seriesModalSaveTooltip',
                 'Apply changes and update recurring series',

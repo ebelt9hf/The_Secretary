@@ -70,9 +70,7 @@ describe('WorkspaceModals & RefactorModals React Modules', () => {
     resetRepository('templatePicker');
     resetCollabOverlaysStore();
     resetNoteDialogsStore();
-    document.body.innerHTML =
-      MODAL_HOST_IDS.map((id) => `<div class="modal-overlay" id="${id}"></div>`).join('\n') +
-      '\n<dialog id="note-image-lightbox" class="note-image-lightbox"></dialog>';
+    document.body.innerHTML = '';
     window.t = (key: string, fallback?: Record<string, string | number> | string) =>
       typeof fallback === 'string' ? fallback : key;
   });
@@ -216,7 +214,7 @@ describe('WorkspaceModals renders its dialogs from state', () => {
     resetRepository('templatePicker');
     resetCollabOverlaysStore();
     resetNoteDialogsStore();
-    document.body.innerHTML = MODAL_HOST_IDS.map((id) => `<div class="modal-overlay" id="${id}"></div>`).join('\n');
+    document.body.innerHTML = '';
     window.t = (key: string, fallback?: Record<string, string | number> | string) =>
       typeof fallback === 'string' ? fallback : key;
   });

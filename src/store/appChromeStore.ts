@@ -87,7 +87,45 @@ export function setRetroFlashActiveStore(active: boolean): void {
   store.patchState({ retroFlashActive: next });
 }
 
+export function readAppVersion(): string {
+  if (typeof window !== 'undefined' && typeof window.__SECRETARY_APP_VERSION__ === 'string') {
+    const winVersion = window.__SECRETARY_APP_VERSION__.trim();
+    if (winVersion) return winVersion;
+  }
+  if (typeof document !== 'undefined' && document.head) {
+    const metas = document.head.getElementsByTagName('meta');
+    for (let i = 0; i < metas.length; i += 1) {
+      if (metas[i].getAttribute('name') === 'secretary-version') {
+        const content = metas[i].getAttribute('content')?.trim();
+        if (content) return content;
+      }
+    }
+  }
+  return '';
+}
+
+let topbarAiButtonEl: HTMLButtonElement | null = null;
+let overlayAiButtonEl: HTMLButtonElement | null = null;
+
+export function registerTopbarAiButton(el: HTMLButtonElement | null): void {
+  topbarAiButtonEl = el;
+}
+
+export function getTopbarAiButton(): HTMLButtonElement | null {
+  return topbarAiButtonEl;
+}
+
+export function registerOverlayAiButton(el: HTMLButtonElement | null): void {
+  overlayAiButtonEl = el;
+}
+
+export function getOverlayAiButton(): HTMLButtonElement | null {
+  return overlayAiButtonEl;
+}
+
 export function resetAppChromeStore(): void {
+  topbarAiButtonEl = null;
+  overlayAiButtonEl = null;
   store.setState({ ...DEFAULT_STATE });
 }
 
