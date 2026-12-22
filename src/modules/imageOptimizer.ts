@@ -1,59 +1,67 @@
-'use strict';
-
 /**
- * Secretary: Image Compression & Quality Engine (js/app-image-optimizer.js)
- *
- * Provides client-side image compression, format conversion (WebP),
- * quality selection (Standard 1080p vs High 4K vs Original), and smart routing
- * between inline Firestore documents (< 500KB) and Firebase Storage Blobs (> 500KB).
+ * Image Compression & Quality Engine.
+ * Replaces legacy `js/app-image-optimizer.js`.
  */
-const ImageOptimizer = {
+
+export type ImageQualityMode = 'standard' | 'high' | 'original';
+
+export interface ImageQualityPreset {
+  maxWidth: number;
+  maxHeight: number;
+  quality: number;
+  mimeType: string;
+}
+
+const INLINE_DOC_LIMIT_BYTES = 500 * 1024;
+
+export const ImageOptimizer = {
   QUALITY_PRESETS: {
     standard: {
       maxWidth: 1920,
       maxHeight: 1080,
       quality: 0.85,
-      mimeType: 'image/webp'
+      mimeType: 'image/webp',
     },
     high: {
       maxWidth: 3840,
       maxHeight: 2160,
       quality: 0.95,
-      mimeType: 'image/webp'
+      mimeType: 'image/webp',
     },
     original: {
       maxWidth: Infinity,
       maxHeight: Infinity,
       quality: 1.0,
-      mimeType: 'original'
-    }
-  },
+      mimeType: 'original',
+    },
+  } as Record<ImageQualityMode, ImageQualityPreset>,
 
-  INLINE_DOC_LIMIT_BYTES: 500 * 1024, // 500 KB limit for inline Firestore docs
+  INLINE_DOC_LIMIT_BYTES,
 
-  /**
-   * Calculates scaled dimensions maintaining aspect ratio.
-   */
-  calculateDimensions(origWidth, origHeight, maxWidth, maxHeight) {
+  calculateDimensions(
+    origWidth: number,
+    origHeight: number,
+    maxWidth: number,
+    maxHeight: number,
+  ): { width: number; height: number } {
     const w = Number(origWidth);
     const h = Number(origHeight);
-    if (!w || !h || w <= 0 || h <= 0 || isNaN(w) || isNaN(h)) {
+    if (!w || !h || w <= 0 || h <= 0 || Number.isNaN(w) || Number.isNaN(h)) {
       return {
         width: Math.min(Number(maxWidth) || 1920, 1920),
-        height: Math.min(Number(maxHeight) || 1080, 1080)
+        height: Math.min(Number(maxHeight) || 1080, 1080),
       };
     }
     const maxW = Number(maxWidth);
     const maxH = Number(maxHeight);
-    // Guard against Infinity or unconstrained dimensions to prevent canvas crash
-    if (!isFinite(maxW) && !isFinite(maxH)) {
+    if (!Number.isFinite(maxW) && !Number.isFinite(maxH)) {
       return {
         width: Math.min(Math.round(w), 16384),
-        height: Math.min(Math.round(h), 16384)
+        height: Math.min(Math.round(h), 16384),
       };
     }
-    const effectiveMaxW = isFinite(maxW) ? maxW : 16384;
-    const effectiveMaxH = isFinite(maxH) ? maxH : 16384;
+    const effectiveMaxW = Number.isFinite(maxW) ? maxW : 16384;
+    const effectiveMaxH = Number.isFinite(maxH) ? maxH : 16384;
 
     if (w <= effectiveMaxW && h <= effectiveMaxH) {
       return { width: Math.round(w), height: Math.round(h) };
@@ -61,14 +69,14 @@ const ImageOptimizer = {
     const ratio = Math.min(effectiveMaxW / w, effectiveMaxH / h);
     return {
       width: Math.max(1, Math.round(w * ratio)),
-      height: Math.max(1, Math.round(h * ratio))
+      height: Math.max(1, Math.round(h * ratio)),
     };
   },
 
-  /**
-   * Determines if a dataUrl or binary blob should be stored in Cloud Storage rather than inline in Firestore.
-   */
-  shouldRouteToBlobStorage(payload, thresholdBytes = ImageOptimizer.INLINE_DOC_LIMIT_BYTES) {
+  shouldRouteToBlobStorage(
+    payload: string | Blob | ArrayBufferLike | { size?: number; byteLength?: number } | null | undefined,
+    thresholdBytes = INLINE_DOC_LIMIT_BYTES,
+  ): boolean {
     if (!payload) return false;
     let sizeInBytes = 0;
     if (typeof payload === 'string') {
@@ -79,24 +87,24 @@ const ImageOptimizer = {
       } else {
         sizeInBytes = payload.length;
       }
-    } else if (payload && typeof payload.size === 'number') {
-      sizeInBytes = payload.size;
-    } else if (payload && payload.byteLength) {
-      sizeInBytes = payload.byteLength;
+    } else if (typeof (payload as Blob).size === 'number') {
+      sizeInBytes = (payload as Blob).size;
+    } else if ((payload as ArrayBufferView).byteLength) {
+      sizeInBytes = (payload as ArrayBufferView).byteLength;
     }
     return sizeInBytes > thresholdBytes;
   },
 
-  /**
-   * Compresses an image element, Data URL, or Blob/File using HTML5 Canvas.
-   */
-  async compressImage(imageSource, qualityMode = 'standard') {
+  async compressImage(
+    imageSource: string | Blob | HTMLImageElement | { src?: string; width?: number; height?: number; naturalWidth?: number; naturalHeight?: number },
+    qualityMode: ImageQualityMode = 'standard',
+  ): Promise<string> {
     const preset = this.QUALITY_PRESETS[qualityMode] || this.QUALITY_PRESETS.standard;
     if (qualityMode === 'original') {
       if (typeof imageSource === 'string') return imageSource;
       if (imageSource instanceof Blob) return await this.blobToDataUrl(imageSource);
       if (typeof HTMLElement !== 'undefined' && imageSource instanceof HTMLElement && imageSource.tagName === 'IMG') {
-        return imageSource.src;
+        return (imageSource as HTMLImageElement).src;
       }
     }
 
@@ -105,61 +113,61 @@ const ImageOptimizer = {
       img.naturalWidth || img.width,
       img.naturalHeight || img.height,
       preset.maxWidth,
-      preset.maxHeight
+      preset.maxHeight,
     );
 
-    let canvas;
+    let canvas: HTMLCanvasElement | OffscreenCanvas;
     if (typeof document !== 'undefined') {
       canvas = document.createElement('canvas');
     } else if (typeof OffscreenCanvas !== 'undefined') {
       canvas = new OffscreenCanvas(width, height);
     } else {
-      // Fallback in node environment without DOM
-      return typeof imageSource === 'string' ? imageSource : await this.blobToDataUrl(imageSource);
+      return typeof imageSource === 'string' ? imageSource : await this.blobToDataUrl(imageSource as Blob);
     }
 
     canvas.width = width;
     canvas.height = height;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
     if (!ctx) {
-      return typeof imageSource === 'string' ? imageSource : await this.blobToDataUrl(imageSource);
+      return typeof imageSource === 'string' ? imageSource : await this.blobToDataUrl(imageSource as Blob);
     }
 
-    ctx.drawImage(img, 0, 0, width, height);
+    ctx.drawImage(img as CanvasImageSource, 0, 0, width, height);
 
     let result = '';
-    if (canvas.toDataURL) {
+    if ('toDataURL' in canvas && typeof canvas.toDataURL === 'function') {
       try {
         result = canvas.toDataURL(preset.mimeType, preset.quality);
-      } catch (toDataErr) {
+      } catch {
         result = '';
       }
-    } else if (canvas.convertToBlob) {
+    } else if ('convertToBlob' in canvas && typeof canvas.convertToBlob === 'function') {
       try {
         const blob = await canvas.convertToBlob({ type: preset.mimeType, quality: preset.quality });
         result = await this.blobToDataUrl(blob);
-      } catch (blobErr) {
+      } catch {
         result = '';
       }
     }
 
-    // Guard against environments where WebP export is unsupported or returns invalid "data:,"
     if (!result || typeof result !== 'string' || result === 'data:,' || result.length < 50 || !result.startsWith('data:image/')) {
-      if (canvas.toDataURL) {
+      if ('toDataURL' in canvas && typeof canvas.toDataURL === 'function') {
         try {
           result = canvas.toDataURL('image/png');
-        } catch (_) {}
+        } catch {}
       }
     }
 
     if (!result || typeof result !== 'string' || result === 'data:,' || result.length < 50 || !result.startsWith('data:image/')) {
-      return typeof imageSource === 'string' ? imageSource : await this.blobToDataUrl(imageSource);
+      return typeof imageSource === 'string' ? imageSource : await this.blobToDataUrl(imageSource as Blob);
     }
 
     return result;
   },
 
-  _loadImage(source) {
+  _loadImage(
+    source: string | Blob | HTMLImageElement | { src?: string; width?: number; height?: number; naturalWidth?: number; naturalHeight?: number },
+  ): Promise<{ width: number; height: number; naturalWidth: number; naturalHeight: number }> {
     return new Promise((resolve, reject) => {
       if (typeof source === 'string' && source.startsWith('data:image/svg+xml')) {
         try {
@@ -167,26 +175,31 @@ const ImageOptimizer = {
           if (decoded.includes('<script') || decoded.includes('javascript:')) {
             return reject(new Error('SVG with active scripts is rejected for security'));
           }
-        } catch (e) {}
+        } catch {}
       }
 
       if (typeof Image === 'undefined') {
-        // Mock image object for node/test environment
+        const obj = source as { width?: number; height?: number; naturalWidth?: number; naturalHeight?: number } | null;
         return resolve({
-          width: source?.width || 1920,
-          height: source?.height || 1080,
-          naturalWidth: source?.naturalWidth || 1920,
-          naturalHeight: source?.naturalHeight || 1080
+          width: obj?.width || 1920,
+          height: obj?.height || 1080,
+          naturalWidth: obj?.naturalWidth || 1920,
+          naturalHeight: obj?.naturalHeight || 1080,
         });
       }
 
-      if (typeof HTMLElement !== 'undefined' && source instanceof HTMLElement && source.tagName === 'IMG' && source.complete && source.naturalWidth) {
-        return resolve(source);
+      if (
+        typeof HTMLElement !== 'undefined' &&
+        source instanceof HTMLElement &&
+        source.tagName === 'IMG' &&
+        (source as HTMLImageElement).complete &&
+        (source as HTMLImageElement).naturalWidth
+      ) {
+        return resolve(source as HTMLImageElement);
       }
 
       const img = new Image();
-      let createdUrl = null;
-      // Only set crossOrigin on remote HTTP/HTTPS resources; setting crossOrigin on data: or blob: URIs causes CORS rejection or canvas tainting
+      let createdUrl: string | null = null;
       if (typeof source === 'string' && /^https?:\/\//i.test(source)) {
         img.crossOrigin = 'anonymous';
       }
@@ -200,7 +213,7 @@ const ImageOptimizer = {
         if (createdUrl && typeof URL !== 'undefined' && URL.revokeObjectURL) {
           URL.revokeObjectURL(createdUrl);
         }
-        reject(new Error('Failed to load image for compression: ' + err));
+        reject(new Error(`Failed to load image for compression: ${String(err)}`));
       };
 
       if (typeof source === 'string') {
@@ -212,7 +225,7 @@ const ImageOptimizer = {
         } else {
           reject(new Error('URL.createObjectURL not supported'));
         }
-      } else if (source && source.src) {
+      } else if (source && 'src' in source && source.src) {
         img.src = source.src;
       } else {
         reject(new Error('Unsupported image source type'));
@@ -220,22 +233,21 @@ const ImageOptimizer = {
     });
   },
 
-  blobToDataUrl(blob) {
+  blobToDataUrl(blob: Blob): Promise<string> {
     return new Promise((resolve, reject) => {
       if (typeof FileReader === 'undefined') {
         return resolve('data:image/webp;base64,mock');
       }
       const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result);
+      reader.onloadend = () => resolve(String(reader.result || ''));
       reader.onerror = reject;
       reader.readAsDataURL(blob);
     });
-  }
+  },
 };
 
-if (typeof window !== 'undefined') {
-  window.ImageOptimizer = ImageOptimizer;
-}
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { ImageOptimizer };
+export function installImageOptimizer(): void {
+  if (typeof window !== 'undefined') {
+    (window as unknown as Record<string, unknown>).ImageOptimizer = ImageOptimizer;
+  }
 }

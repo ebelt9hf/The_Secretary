@@ -5,8 +5,10 @@ import '../../js/app-idb.js';
 import '../../js/app-storage.js';
 import '../../js/app-platform.js';
 import '../../js/app-sync-worker.js';
-import '../../js/app-sync-pipeline.js';
+import { installSyncPipeline } from '../../src/modules/syncPipeline';
 import '../../js/app-calendar-sync.js';
+
+installSyncPipeline();
 
 describe('Async File Access Architecture & Separate Worker Thread Script Pipeline', () => {
   beforeEach(() => {

@@ -10,6 +10,10 @@ import { installAppIcons } from './modules/appIcons';
 import { installKnowledgeGraphViewer } from './modules/knowledgeGraph';
 import { installRetroModule } from './modules/retro';
 import { installTutorialModule } from './modules/tutorial';
+import { installI18nModule } from './modules/i18n';
+import { installCryptoEngine } from './modules/cryptoEngine';
+import { installImageOptimizer } from './modules/imageOptimizer';
+import { installSyncPipeline } from './modules/syncPipeline';
 import { installGlobalEventBus } from './services/eventBus';
 import { initEventBusSubscriptions } from './services/eventBusSubscriptions';
 
@@ -36,6 +40,10 @@ export function mountSecretaryReactApp(): void {
   installKnowledgeGraphViewer();
   installRetroModule();
   installTutorialModule();
+  installI18nModule();
+  installCryptoEngine();
+  installImageOptimizer();
+  installSyncPipeline();
   let container = document.getElementById('react-root');
   if (!container) {
     container = document.createElement('div');

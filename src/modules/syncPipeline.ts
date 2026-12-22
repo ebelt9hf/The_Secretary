@@ -1,23 +1,25 @@
-'use strict';
-
 /**
- * Secretary: Worker Pipeline (js/app-sync-pipeline.js)
- *
- * Sends calendar data to the Web Worker js/app-sync-worker.js, or to SyncWorkerEngine in this thread
- * where there are no Web Workers.
+ * Worker Pipeline.
+ * Replaces legacy `js/app-sync-pipeline.js`.
  */
-const SyncPipeline = {
-  _worker: null,
-  _pendingRequests: new Map(),
-  _eventListeners: new Map(),
-  _isInitialized: false,
-  _mode: 'uninitialized', // 'worker' | 'direct' | 'uninitialized'
-  _status: 'idle', // 'idle' | 'syncing' | 'locked' | 'unlocked' | 'error'
 
-  /**
-   * Initialize the sync pipeline and start the background worker thread
-   */
-  async init() {
+interface PendingRequest {
+  resolve: (value: unknown) => void;
+  reject: (reason?: unknown) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+type PipelineHandler = (data: unknown) => void;
+
+export const SyncPipeline = {
+  _worker: null as Worker | null,
+  _pendingRequests: new Map<string, PendingRequest>(),
+  _eventListeners: new Map<string, Set<PipelineHandler>>(),
+  _isInitialized: false,
+  _mode: 'uninitialized' as 'worker' | 'direct' | 'uninitialized',
+  _status: 'idle' as 'idle' | 'syncing' | 'locked' | 'unlocked' | 'error',
+
+  async init(): Promise<{ ready: boolean }> {
     if (this._isInitialized && this._worker) {
       return { ready: true };
     }
@@ -25,12 +27,10 @@ const SyncPipeline = {
     this._mode = 'direct';
     this._status = 'idle';
 
-    // Check if standard Web Worker is supported in current environment
     const hasWorkerSupport = typeof window !== 'undefined' && typeof window.Worker === 'function';
 
     if (hasWorkerSupport) {
       try {
-        // Resolve script path with optional cache busting
         const scriptUrl = 'js/app-sync-worker.js';
         this._worker = new window.Worker(scriptUrl);
 
@@ -57,61 +57,53 @@ const SyncPipeline = {
     return { ready: true };
   },
 
-  /**
-   * Check whether the pipeline is running on a true background worker thread
-   */
-  isWorkerMode() {
+  isWorkerMode(): boolean {
     return this._mode === 'worker' && this._worker !== null;
   },
 
-  /**
-   * Get current pipeline status
-   */
-  getStatus() {
+  getStatus(): string {
     return this._status;
   },
 
-  // ── Calendar Proposals & Script Results Pipeline Operations ──
-
-  async parseCalendarResults(content, fileType = 'json', options = {}) {
+  async parseCalendarResults(content: string, fileType = 'json', options: Record<string, unknown> = {}): Promise<unknown> {
     return await this._send('PARSE_CALENDAR_RESULTS', { content, fileType, options });
   },
 
-  async normalizeProposals(proposals, existingEvents = []) {
+  async normalizeProposals(proposals: unknown[], existingEvents: unknown[] = []): Promise<unknown> {
     return await this._send('NORMALIZE_PROPOSALS', { proposals, existingEvents });
   },
 
-  // ── Event Bus ──
-
-  on(event, handler) {
+  on(event: string, handler: PipelineHandler): () => void {
     if (!this._eventListeners.has(event)) {
       this._eventListeners.set(event, new Set());
     }
-    this._eventListeners.get(event).add(handler);
+    this._eventListeners.get(event)!.add(handler);
     return () => this.off(event, handler);
   },
 
-  off(event, handler) {
+  off(event: string, handler: PipelineHandler): void {
     if (!this._eventListeners.has(event)) return;
-    this._eventListeners.get(event).delete(handler);
+    this._eventListeners.get(event)!.delete(handler);
   },
 
-  _emit(event, data = {}) {
-    if (this._eventListeners.has(event)) {
-      for (const handler of this._eventListeners.get(event)) {
-        try { handler(data); } catch (e) { console.warn(`[SyncPipeline] Listener error (${event}):`, e); }
+  _emit(event: string, data: unknown = {}): void {
+    const handlers = this._eventListeners.get(event);
+    if (handlers) {
+      for (const handler of handlers) {
+        try {
+          handler(data);
+        } catch (e) {
+          console.warn(`[SyncPipeline] Listener error (${event}):`, e);
+        }
       }
     }
   },
 
-  // ── Message Multiplexing & Communication ──
-
-  _send(action, payload = {}) {
+  _send(action: string, payload: Record<string, unknown> = {}): Promise<unknown> {
     return new Promise((resolve, reject) => {
       const id = 'req_' + Math.random().toString(36).substring(2, 9) + '_' + Date.now();
       const message = { id, action, payload };
 
-      // Set request timeout (30 seconds)
       const timer = setTimeout(() => {
         if (this._pendingRequests.has(id)) {
           this._pendingRequests.delete(id);
@@ -124,23 +116,21 @@ const SyncPipeline = {
       if (this._mode === 'worker' && this._worker) {
         this._worker.postMessage(message);
       } else {
-        // Fallback to direct SyncWorkerEngine handling
-        this._dispatchDirect(message);
+        void this._dispatchDirect(message);
       }
     });
   },
 
-  async _dispatchDirect(message) {
-    const engine = (typeof SyncWorkerEngine !== 'undefined' ? SyncWorkerEngine : null)
-      || (typeof window !== 'undefined' && window.SyncWorkerEngine ? window.SyncWorkerEngine : null)
-      || (typeof globalThis !== 'undefined' && globalThis.SyncWorkerEngine ? globalThis.SyncWorkerEngine : null);
-
-    const handler = (typeof handleWorkerMessage === 'function' ? handleWorkerMessage : null)
-      || (typeof window !== 'undefined' && typeof window.handleWorkerMessage === 'function' ? window.handleWorkerMessage : null)
-      || (typeof globalThis !== 'undefined' && typeof globalThis.handleWorkerMessage === 'function' ? globalThis.handleWorkerMessage : null);
+  async _dispatchDirect(message: { id: string; action: string; payload: Record<string, unknown> }): Promise<void> {
+    const g = globalThis as unknown as Record<string, any>;
+    const w = (typeof window !== 'undefined' ? window : {}) as unknown as Record<string, any>;
+    const engine = w.SyncWorkerEngine || g.SyncWorkerEngine || null;
+    const handler =
+      (typeof w.handleWorkerMessage === 'function' ? w.handleWorkerMessage : null) ||
+      (typeof g.handleWorkerMessage === 'function' ? g.handleWorkerMessage : null);
 
     if (engine && typeof engine.setResponseHandler === 'function') {
-      engine.setResponseHandler((msg) => {
+      engine.setResponseHandler((msg: unknown) => {
         this._handleWorkerMessage(msg);
       });
     }
@@ -149,27 +139,26 @@ const SyncPipeline = {
       try {
         await handler({ data: message });
       } catch (err) {
-        this._handleWorkerMessage({ id: message.id, success: false, error: { message: err.message } });
+        this._handleWorkerMessage({ id: message.id, success: false, error: { message: (err as Error).message } });
       }
     } else {
       this._handleWorkerMessage({
         id: message.id,
         success: false,
-        error: { message: 'SyncWorkerEngine handler is not available' }
+        error: { message: 'SyncWorkerEngine handler is not available' },
       });
     }
   },
 
-  _handleWorkerMessage(msg) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  _handleWorkerMessage(msg: any): void {
     if (!msg) return;
 
-    // Handle streamed events from worker
     if (msg.isEvent) {
       this._emit(msg.event, msg.data);
       return;
     }
 
-    // Handle request response
     const pending = this._pendingRequests.get(msg.id);
     if (!pending) return;
 
@@ -185,12 +174,11 @@ const SyncPipeline = {
     }
   },
 
-  /**
-   * Terminate background worker and cleanup active requests
-   */
-  destroy() {
+  destroy(): void {
     if (this._worker) {
-      try { this._worker.terminate(); } catch (e) {}
+      try {
+        this._worker.terminate();
+      } catch {}
       this._worker = null;
     }
     for (const [, req] of this._pendingRequests) {
@@ -202,15 +190,14 @@ const SyncPipeline = {
     this._isInitialized = false;
     this._mode = 'uninitialized';
     this._status = 'idle';
-  }
+  },
 };
 
-if (typeof window !== 'undefined') {
-  window.SyncPipeline = SyncPipeline;
-}
-if (typeof globalThis !== 'undefined') {
-  globalThis.SyncPipeline = SyncPipeline;
-}
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = SyncPipeline;
+export function installSyncPipeline(): void {
+  if (typeof window !== 'undefined') {
+    (window as unknown as Record<string, unknown>).SyncPipeline = SyncPipeline;
+  }
+  if (typeof globalThis !== 'undefined') {
+    (globalThis as unknown as Record<string, unknown>).SyncPipeline = SyncPipeline;
+  }
 }

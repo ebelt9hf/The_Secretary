@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { setNestedValue, getNestedValue, interpolate } from '../../src/modules/i18n';
 
 /**
  * Unit Tests: Internationalization Engine (js/app-i18n.js)

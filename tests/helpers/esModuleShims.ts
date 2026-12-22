@@ -4,6 +4,10 @@ import { installAppIcons } from '../../src/modules/appIcons';
 import { installKnowledgeGraphViewer } from '../../src/modules/knowledgeGraph';
 import { installRetroModule } from '../../src/modules/retro';
 import { installTutorialModule } from '../../src/modules/tutorial';
+import { installI18nModule } from '../../src/modules/i18n';
+import { installCryptoEngine } from '../../src/modules/cryptoEngine';
+import { installImageOptimizer } from '../../src/modules/imageOptimizer';
+import { installSyncPipeline } from '../../src/modules/syncPipeline';
 
 export interface EsModuleShimEntry {
   legacyPath: string;
@@ -52,6 +56,34 @@ export const ES_MODULE_SHIMS: EsModuleShimEntry[] = [
     migratedPath: 'src/modules/tutorial.ts',
     install: () => {
       installTutorialModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-i18n.js',
+    migratedPath: 'src/modules/i18n.ts',
+    install: () => {
+      installI18nModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-crypto.js',
+    migratedPath: 'src/modules/cryptoEngine.ts',
+    install: () => {
+      installCryptoEngine();
+    },
+  },
+  {
+    legacyPath: 'js/app-image-optimizer.js',
+    migratedPath: 'src/modules/imageOptimizer.ts',
+    install: () => {
+      installImageOptimizer();
+    },
+  },
+  {
+    legacyPath: 'js/app-sync-pipeline.js',
+    migratedPath: 'src/modules/syncPipeline.ts',
+    install: () => {
+      installSyncPipeline();
     },
   },
 ];
