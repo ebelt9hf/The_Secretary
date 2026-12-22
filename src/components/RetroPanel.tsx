@@ -295,7 +295,7 @@ export function RetroPanel(): React.ReactElement {
       const dayNames = Array.isArray(rawDayNames)
         ? (rawDayNames as string[])
         : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-      const workingDays = getSettings().ui?.workingDays || [1, 2, 3, 4, 5];
+      const workingDays = getSettings()?.ui?.workingDays || [1, 2, 3, 4, 5];
 
       const dailySummariesThisWeek = manifestList.filter((n) => {
         if (!n.date) return false;

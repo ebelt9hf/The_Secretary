@@ -1,5 +1,8 @@
-'use strict';
-
+// @ts-nocheck
+/**
+ * Data Migration & Reconciliation Subsystem.
+ * Replaces legacy `js/storage-migration.js`.
+ */
 /**
  * Secretary: Data Migration & Reconciliation Subsystem (js/storage-migration.js)
  *
@@ -12,7 +15,7 @@
  *
  * Decoupled from normal application runtime execution to maintain clean separation of concerns.
  */
-const StorageMigration = {
+export const StorageMigration = {
 
   // ── Smart Note Content Merging ──
   mergeNoteContents(originalHtml, newHtml) {
@@ -1489,13 +1492,11 @@ const StorageMigration = {
   }
 };
 
-// Global exports
-if (typeof window !== 'undefined') {
-  window.StorageMigration = StorageMigration;
-}
-if (typeof globalThis !== 'undefined') {
-  globalThis.StorageMigration = StorageMigration;
-}
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { StorageMigration };
+export function installStorageMigration(): void {
+  if (typeof window !== "undefined") {
+    (window as unknown as Record<string, unknown>).StorageMigration = StorageMigration;
+  }
+  if (typeof globalThis !== "undefined") {
+    (globalThis as unknown as Record<string, unknown>).StorageMigration = StorageMigration;
+  }
 }

@@ -29,6 +29,7 @@ const COMPANION_SCRIPTS = {
   'js/app-llm.js': ['js/app-llm-refactor.js'],
   'js/app-collab.js': ['js/app-collab-links.js'],
   'js/app-planner.js': ['js/app-planner-autobalance.js', 'js/app-planner-proposals.js'],
+  'js/app-storage.js': ['js/storage-migration.js'],
 };
 
 // Scripts that js/app-init.js, which starts the app, needs before it.

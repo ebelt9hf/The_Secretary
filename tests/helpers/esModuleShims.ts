@@ -11,6 +11,8 @@ import { installSyncPipeline } from '../../src/modules/syncPipeline';
 import { installVaultIdb } from '../../src/modules/vaultIdb';
 import { installFsModule } from '../../src/modules/fs';
 import { installPlatformModule } from '../../src/modules/platform';
+import { installAppStateModule } from '../../src/modules/appState';
+import { installStorageMigration } from '../../src/modules/storageMigration';
 
 export interface EsModuleShimEntry {
   legacyPath: string;
@@ -110,6 +112,20 @@ export const ES_MODULE_SHIMS: EsModuleShimEntry[] = [
     migratedPath: 'src/modules/platform.ts',
     install: () => {
       installPlatformModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-state.js',
+    migratedPath: 'src/modules/appState.ts',
+    install: () => {
+      installAppStateModule();
+    },
+  },
+  {
+    legacyPath: 'js/storage-migration.js',
+    migratedPath: 'src/modules/storageMigration.ts',
+    install: () => {
+      installStorageMigration();
     },
   },
 ];

@@ -37,16 +37,12 @@ describe('Global Script Execution & Identifier Scope (app-fs.js, app-state.js, a
     expect(collisions).toEqual([]);
   });
 
-  it('evaluates app-state.js and installs src/modules/fs.ts without SyntaxError or undefined exports', async () => {
-    const stateCode = fs.readFileSync(path.resolve(process.cwd(), 'js/app-state.js'), 'utf-8');
+  it('installs src/modules/appState.ts and src/modules/fs.ts without SyntaxError or undefined exports', async () => {
+    const { installAppStateModule } = await import('../../src/modules/appState');
     const { deepMerge, fileExists } = await import('../../src/modules/fs');
 
-    const sandbox = { window: {}, console, localStorage: { getItem: () => null } };
-    sandbox.globalThis = sandbox;
-    const context = vm.createContext(sandbox);
-
     expect(() => {
-      vm.runInContext(stateCode, context, { filename: 'js/app-state.js' });
+      installAppStateModule();
     }).not.toThrow();
 
     expect(typeof deepMerge).toBe('function');
