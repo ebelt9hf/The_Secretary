@@ -3,6 +3,7 @@ import { installPwaManager } from '../../src/modules/pwaManager';
 import { installAppIcons } from '../../src/modules/appIcons';
 import { installKnowledgeGraphViewer } from '../../src/modules/knowledgeGraph';
 import { installRetroModule } from '../../src/modules/retro';
+import { installTutorialModule } from '../../src/modules/tutorial';
 
 export interface EsModuleShimEntry {
   legacyPath: string;
@@ -44,6 +45,13 @@ export const ES_MODULE_SHIMS: EsModuleShimEntry[] = [
     migratedPath: 'src/modules/retro.ts',
     install: () => {
       installRetroModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-tutorial.js',
+    migratedPath: 'src/modules/tutorial.ts',
+    install: () => {
+      installTutorialModule();
     },
   },
 ];

@@ -1,11 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../bridge/useI18n';
-import {
-  setSetupWizardViewState,
-  setTutorialOverlayState,
-  useTutorialStore,
-} from '../store/tutorialStore';
+import { useTutorialStore } from '../store/tutorialStore';
 import { SetupWizardModal } from './SetupWizardModal';
 
 interface PopoverGeometry {
@@ -29,22 +25,6 @@ export function TutorialOverlay(): React.ReactElement | null {
   const { t } = useI18n();
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const [geometry, setGeometry] = useState<PopoverGeometry>(DEFAULT_GEOMETRY);
-
-  useEffect(() => {
-    window.__secretaryTutorialBridge = {
-      syncTutorial: (nextState) => {
-        setTutorialOverlayState(nextState);
-      },
-      syncSetupWizard: (nextState) => {
-        setSetupWizardViewState(nextState);
-      },
-    };
-    return () => {
-      if (window.__secretaryTutorialBridge) {
-        delete window.__secretaryTutorialBridge;
-      }
-    };
-  }, []);
 
   const step = tutorial.isActive ? tutorial.steps[tutorial.currentStep] : undefined;
 

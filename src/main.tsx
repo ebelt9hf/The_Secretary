@@ -9,6 +9,7 @@ import { installPwaManager } from './modules/pwaManager';
 import { installAppIcons } from './modules/appIcons';
 import { installKnowledgeGraphViewer } from './modules/knowledgeGraph';
 import { installRetroModule } from './modules/retro';
+import { installTutorialModule } from './modules/tutorial';
 import { installGlobalEventBus } from './services/eventBus';
 import { initEventBusSubscriptions } from './services/eventBusSubscriptions';
 
@@ -34,6 +35,7 @@ export function mountSecretaryReactApp(): void {
   installAppIcons();
   installKnowledgeGraphViewer();
   installRetroModule();
+  installTutorialModule();
   let container = document.getElementById('react-root');
   if (!container) {
     container = document.createElement('div');

@@ -3846,7 +3846,6 @@ declare global {
     __secretaryInlineCorrectionMenuBridge?: InlineCorrectionMenuBridgeApi;
     __secretaryNoteEditorModalsBridge?: NoteEditorModalsBridge;
     __secretaryNoteEditorOverlaysBridge?: NoteEditorOverlaysBridge;
-    __secretaryTutorialBridge?: TutorialBridgeApi;
     TutorialController?: {
       start?: () => void;
       stop?: () => void;

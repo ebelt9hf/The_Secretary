@@ -14,7 +14,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import React from 'react';
 import { render, act, cleanup } from '@testing-library/react';
 import { TutorialOverlay } from '../../src/components/TutorialOverlay';
-import { resetTutorialStore } from '../../src/store/tutorialStore';
+import {
+  resetTutorialStore,
+  setSetupWizardViewState,
+  setTutorialOverlayState,
+} from '../../src/store/tutorialStore';
 import type { SetupWizardViewState } from '../../src/types/secretary';
 
 function buildWizardState(overrides: Partial<SetupWizardViewState> = {}): SetupWizardViewState {
@@ -116,7 +120,7 @@ describe('React TutorialOverlay & SetupWizardModal', () => {
     vi.restoreAllMocks();
   });
 
-  it('registers __secretaryTutorialBridge, renders spotlight ring when target is visible, and dispatches step buttons', () => {
+  it('renders spotlight ring when target is visible and dispatches step buttons', () => {
     const target = document.createElement('button');
     target.id = 'tab-planner';
     vi.spyOn(target, 'getBoundingClientRect').mockReturnValue({
@@ -133,7 +137,7 @@ describe('React TutorialOverlay & SetupWizardModal', () => {
     document.body.appendChild(target);
 
     act(() => {
-      window.__secretaryTutorialBridge?.syncTutorial({
+      setTutorialOverlayState({
         isActive: true,
         currentStep: 1,
         positionTick: 1,
@@ -155,7 +159,7 @@ describe('React TutorialOverlay & SetupWizardModal', () => {
     expect(window.TutorialController?.next).toHaveBeenCalledTimes(1);
 
     act(() => {
-      window.__secretaryTutorialBridge?.syncTutorial({
+      setTutorialOverlayState({
         isActive: true,
         currentStep: 2,
         positionTick: 2,
@@ -177,7 +181,7 @@ describe('React TutorialOverlay & SetupWizardModal', () => {
 
   it('renders Setup Wizard calendar guides, AI test badge states, and Step 4 completion actions declaratively', () => {
     act(() => {
-      window.__secretaryTutorialBridge?.syncSetupWizard(
+      setSetupWizardViewState(
         buildWizardState({
           currentStep: 2,
           corporateCalendar: {
@@ -209,7 +213,7 @@ describe('React TutorialOverlay & SetupWizardModal', () => {
     expect(window.SetupWizardController?.resetWatchedFolderToDefault).toHaveBeenCalledTimes(1);
 
     act(() => {
-      window.__secretaryTutorialBridge?.syncSetupWizard(
+      setSetupWizardViewState(
         buildWizardState({
           currentStep: 3,
           testStatusType: 'success',
@@ -222,7 +226,7 @@ describe('React TutorialOverlay & SetupWizardModal', () => {
     expect(badge?.textContent).toContain('Connected cleanly');
 
     act(() => {
-      window.__secretaryTutorialBridge?.syncSetupWizard(
+      setSetupWizardViewState(
         buildWizardState({
           currentStep: 4,
         })
