@@ -13,6 +13,7 @@ import { installFsModule } from '../../src/modules/fs';
 import { installPlatformModule } from '../../src/modules/platform';
 import { installAppStateModule } from '../../src/modules/appState';
 import { installStorageMigration } from '../../src/modules/storageMigration';
+import { installUtilsModule } from '../../src/modules/utils';
 
 export interface EsModuleShimEntry {
   legacyPath: string;
@@ -126,6 +127,13 @@ export const ES_MODULE_SHIMS: EsModuleShimEntry[] = [
     migratedPath: 'src/modules/storageMigration.ts',
     install: () => {
       installStorageMigration();
+    },
+  },
+  {
+    legacyPath: 'js/app-utils.js',
+    migratedPath: 'src/modules/utils.ts',
+    install: () => {
+      installUtilsModule();
     },
   },
 ];

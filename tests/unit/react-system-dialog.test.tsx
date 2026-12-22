@@ -2,7 +2,22 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { SystemDialogHost } from '../../src/components/SystemDialogHost';
-import { resetDialogStore } from '../../src/store/dialogStore';
+import {
+  openAlertDialog,
+  openChoiceDialog,
+  openConfirmDialog,
+  openPromptDialog,
+  openUnsavedChangesDialog,
+  resetDialogStore,
+} from '../../src/store/dialogStore';
+
+const dialogApi = {
+  showConfirm: openConfirmDialog,
+  showPrompt: openPromptDialog,
+  showAlert: openAlertDialog,
+  showUnsavedChanges: openUnsavedChangesDialog,
+  showChoice: openChoiceDialog,
+};
 
 /**
  * 4-Point Audit:
@@ -37,18 +52,6 @@ describe('SystemDialogHost & dialogStore', () => {
     delete window.t;
   });
 
-  it('registers __secretaryDialogBridge on mount and deletes it on unmount', () => {
-    const { unmount } = render(<SystemDialogHost />);
-    expect(window.__secretaryDialogBridge).toBeDefined();
-    expect(typeof window.__secretaryDialogBridge?.showConfirm).toBe('function');
-    expect(typeof window.__secretaryDialogBridge?.showPrompt).toBe('function');
-    expect(typeof window.__secretaryDialogBridge?.showAlert).toBe('function');
-    expect(typeof window.__secretaryDialogBridge?.showUnsavedChanges).toBe('function');
-
-    unmount();
-    expect(window.__secretaryDialogBridge).toBeUndefined();
-  });
-
   it('offers choices, resolves with the chosen value, and with null when cancelled', async () => {
     const { container, getByText, queryByText } = render(<SystemDialogHost />);
     const choices = [
@@ -58,7 +61,7 @@ describe('SystemDialogHost & dialogStore', () => {
     const open = () => {
       let result!: Promise<string | null>;
       act(() => {
-        result = window.__secretaryDialogBridge!.showChoice('What now?', choices, { title: 'Deleted', cancelLabel: 'Later' });
+        result = dialogApi.showChoice('What now?', choices, { title: 'Deleted', cancelLabel: 'Later' });
       });
       return result;
     };
@@ -82,7 +85,7 @@ describe('SystemDialogHost & dialogStore', () => {
 
   it('resolves confirm dialog true/false via buttons, Escape, Enter, backdrop, and applies isDanger + custom labels', async () => {
     const { container } = render(<SystemDialogHost />);
-    const bridge = window.__secretaryDialogBridge!;
+    const bridge = dialogApi;
 
     // 1. OK button + isDanger + custom labels/tooltips
     let p!: Promise<boolean>;
@@ -158,7 +161,7 @@ describe('SystemDialogHost & dialogStore', () => {
 
   it('handles prompt dialog default value, edited Save/Enter, and Cancel/Escape/backdrop -> null', async () => {
     const { container } = render(<SystemDialogHost />);
-    const bridge = window.__secretaryDialogBridge!;
+    const bridge = dialogApi;
 
     // 1. Default value + edit + Save click
     let p!: Promise<string | null>;
@@ -220,7 +223,7 @@ describe('SystemDialogHost & dialogStore', () => {
 
   it('handles alert dialog with zIndex and settles on OK, Escape, Enter, and backdrop', async () => {
     const { container } = render(<SystemDialogHost />);
-    const bridge = window.__secretaryDialogBridge!;
+    const bridge = dialogApi;
 
     let p!: Promise<void>;
     act(() => {
@@ -265,7 +268,7 @@ describe('SystemDialogHost & dialogStore', () => {
 
   it('queues concurrent dialogs in FIFO order without dropping subsequent requests', async () => {
     const { container } = render(<SystemDialogHost />);
-    const bridge = window.__secretaryDialogBridge!;
+    const bridge = dialogApi;
 
     let p1!: Promise<boolean>;
     let p2!: Promise<string | null>;
@@ -294,7 +297,7 @@ describe('SystemDialogHost & dialogStore', () => {
 
   it('handles unsavedChanges dialog via Keep/Discard/Save buttons, Escape, Enter, backdrop, and custom labels', async () => {
     const { container } = render(<SystemDialogHost />);
-    const bridge = window.__secretaryDialogBridge!;
+    const bridge = dialogApi;
 
     // 1. Custom labels & Discard button
     let p!: Promise<'cancel' | 'discard' | 'save'>;

@@ -21,7 +21,7 @@ describe('Workstream Tag Editor Selection', () => {
   let setupWorkstreamSelectionTagEditor;
   let createTagPill;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     document.body.innerHTML = '';
     vi.restoreAllMocks();
 
@@ -29,13 +29,8 @@ describe('Workstream Tag Editor Selection', () => {
     window.escA = (s) => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
     window.escapeHtml = window.escH;
 
-    // Load app-utils
-    const utilsCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-utils.js'), 'utf8');
-    const loadUtils = new Function('window', 'document', `
-      ${utilsCode}
-      return { createTagPill, makeTagChip };
-    `);
-    const utils = loadUtils(window, document);
+    // Load utils module
+    const utils = await import('../../src/modules/utils');
     window.createTagPill = utils.createTagPill;
     window.makeTagChip = utils.makeTagChip;
 

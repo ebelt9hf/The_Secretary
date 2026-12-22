@@ -3813,7 +3813,6 @@ declare global {
     /** The open React overlays that Escape closes, the topmost last. */
     __secretaryEscapeStack?: Array<{ isOnTop: () => boolean }>;
     __secretaryToastBridge?: ToastBridgeApi;
-    __secretaryDialogBridge?: DialogBridgeApi;
     __secretaryMigrationProgressBridge?: MigrationProgressBridgeApi;
     __secretaryLinkNotePickerBridge?: LinkNotePickerBridgeApi;
     __secretaryQuickStashBridge?: QuickStashBridgeApi;

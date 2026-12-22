@@ -17,35 +17,16 @@ describe('Workstream and Tag Logic Helpers (app-utils.js & app-board.js)', () =>
   let normalizeItemTagSets;
   let syncTagsBetweenBlocAndNote;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     document.body.innerHTML = '';
     vi.restoreAllMocks();
 
-    const utilsCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-utils.js'), 'utf8');
+    globalThis.window = globalThis;
+    globalThis.t = (k, params) => k;
+    globalThis.manifest = [];
+    globalThis.plannerEvents = [];
 
-    const env = new Function(`
-      var window = globalThis;
-      globalThis.window = globalThis;
-      var t = (k, params) => k;
-      var manifest = [];
-      var plannerEvents = [];
-      ${utilsCode}
-      return {
-        cleanTagList: globalThis.cleanTagList,
-        mergeTagLists: globalThis.mergeTagLists,
-        normalizeWorkstreamKey: globalThis.normalizeWorkstreamKey,
-        getAllEntityTags: globalThis.getAllEntityTags,
-        getAllNoteTags: globalThis.getAllNoteTags,
-        findWorkstreamByNameOrKey: globalThis.findWorkstreamByNameOrKey,
-        extractEntityWorkstreams: globalThis.extractEntityWorkstreams,
-        isWorkstreamTag: globalThis.isWorkstreamTag,
-        tagArrayContains: globalThis.tagArrayContains,
-        noteHasTag: globalThis.noteHasTag,
-        noteHasAnyTag: globalThis.noteHasAnyTag,
-        normalizeItemTagSets: globalThis.normalizeItemTagSets,
-        syncTagsBetweenBlocAndNote: globalThis.syncTagsBetweenBlocAndNote
-      };
-    `)();
+    const env = await import('../../src/modules/utils');
 
     cleanTagList = env.cleanTagList;
     mergeTagLists = env.mergeTagLists;

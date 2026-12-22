@@ -1,5 +1,19 @@
+// @ts-nocheck
+/**
+ * Core Application Utilities, Sanitization, Dates, Tags, Dialogs & Toast Helpers.
+ * Replaces legacy `js/app-utils.js`.
+ */
+import { showToast, showToastAction } from "../store/toastStore";
+import {
+  openAlertDialog,
+  openChoiceDialog,
+  openConfirmDialog,
+  openPromptDialog,
+  openUnsavedChangesDialog,
+} from "../store/dialogStore";
+
 // ── Secretary: Utils ──
-function cleanTaskTitleText(str = '') {
+export function cleanTaskTitleText(str = '') {
   if (typeof str !== 'string') return '';
   let clean = str;
   // Remove HTML tags
@@ -46,7 +60,7 @@ function cleanTaskTitleText(str = '') {
 if (typeof globalThis !== 'undefined') globalThis.cleanTaskTitleText = cleanTaskTitleText;
 if (typeof window !== 'undefined') window.cleanTaskTitleText = cleanTaskTitleText;
 
-function isUserCollaborator(name) {
+export function isUserCollaborator(name) {
   if (!name) return true; // empty owner means "me"
   const cleanName = String(name || '').trim();
   if (!cleanName) return true;
@@ -62,7 +76,7 @@ function isUserCollaborator(name) {
   return false;
 }
 
-function getTodoOwnerId(todo) {
+export function getTodoOwnerId(todo) {
   if (!todo || typeof todo !== 'object') return 'me';
   const raw = String(todo.ownerId || todo.owner || 'me').trim() || 'me';
   if (typeof resolveColleagueId === 'function') {
@@ -72,7 +86,7 @@ function getTodoOwnerId(todo) {
   return raw;
 }
 
-function getTodoOwnerLabel(todo) {
+export function getTodoOwnerLabel(todo) {
   const ownerId = getTodoOwnerId(todo);
   if (typeof getColleagueLabelById === 'function') {
     return getColleagueLabelById(ownerId, ownerId === 'me' ? ((settings && settings.username) || 'Me') : String(todo?.owner || '').trim());
@@ -80,7 +94,7 @@ function getTodoOwnerLabel(todo) {
   return String(todo?.owner || '').trim() || (ownerId === 'me' ? ((settings && settings.username) || 'Me') : ownerId);
 }
 
-function getTodoAskedById(todo) {
+export function getTodoAskedById(todo) {
   if (!todo || typeof todo !== 'object' || !todo.askedById) return '';
   if (typeof resolveColleagueId === 'function') {
     return resolveColleagueId(todo.askedById, { allowCreate: false, allowMe: true }) || '';
@@ -88,7 +102,7 @@ function getTodoAskedById(todo) {
   return String(todo.askedById).trim() || '';
 }
 
-function getTodoAskedByLabel(todo) {
+export function getTodoAskedByLabel(todo) {
   const askedById = getTodoAskedById(todo);
   if (!askedById) return '';
   if (typeof getColleagueLabelById === 'function') {
@@ -97,11 +111,11 @@ function getTodoAskedByLabel(todo) {
   return askedById === 'me' ? ((settings && settings.username) || 'Me') : askedById;
 }
 
-function isUserTask(todo) {
+export function isUserTask(todo) {
   if (!todo) return false;
   return isUserCollaborator(getTodoOwnerId(todo));
 }
-function isSameCollaborator(nameA, nameB) {
+export function isSameCollaborator(nameA, nameB) {
   const cleanA = String(nameA || '').trim();
   const cleanB = String(nameB || '').trim();
   if (!cleanA && !cleanB) return true;
@@ -117,16 +131,16 @@ function isSameCollaborator(nameA, nameB) {
   return false;
 }
 
-function getTodoById(id)        { return todosManifest.find(t => t.id === id); }
-function getTodosByPriority(p)  { return todosManifest.filter(t => t.priority === p); }
-function getTodosByStatus(status) { return todosManifest.filter(t => t.status === status); }
-function isTodoWip(todo)       { return !!todo && (todo.status === 'WIP' || todo.priority === 'WIP'); }
-function isTodoWontDo(todo) {
+export function getTodoById(id)        { return todosManifest.find(t => t.id === id); }
+export function getTodosByPriority(p)  { return todosManifest.filter(t => t.priority === p); }
+export function getTodosByStatus(status) { return todosManifest.filter(t => t.status === status); }
+export function isTodoWip(todo)       { return !!todo && (todo.status === 'WIP' || todo.priority === 'WIP'); }
+export function isTodoWontDo(todo) {
   if (!todo) return false;
   const status = String(todo.status || todo.workflow_state || '').toLowerCase();
   return status === "won't do" || status === "wont do" || status === "wont_do" || status === 'cancelled';
 }
-function getTodoEffectivePriority(todo) {
+export function getTodoEffectivePriority(todo) {
   const priority = todo?.priority || 'Medium';
   if (priority === 'WIP') {
     const original = todo?.originalPriority;
@@ -135,14 +149,14 @@ function getTodoEffectivePriority(todo) {
   return priority;
 }
 
-const EISENHOWER_QUADRANTS = {
+export const EISENHOWER_QUADRANTS = {
   Q1: { id: 'Q1', key: 'q1', shortKey: 'q1Short', color: '#ef4444', bg: 'color-mix(in srgb, #ef4444 10%, var(--card-bg))', text: 'var(--color-high-text)', defaultX: 25, defaultY: 25, priority: 'High' },
   Q2: { id: 'Q2', key: 'q2', shortKey: 'q2Short', color: '#f59e0b', bg: 'color-mix(in srgb, #f59e0b 10%, var(--card-bg))', text: 'var(--color-medium-text)', defaultX: 75, defaultY: 25, priority: 'Medium' },
   Q3: { id: 'Q3', key: 'q3', shortKey: 'q3Short', color: '#6366f1', bg: 'color-mix(in srgb, #6366f1 10%, var(--card-bg))', text: 'var(--color-wip-text)', defaultX: 25, defaultY: 75, priority: 'Low' },
   Q4: { id: 'Q4', key: 'q4', shortKey: 'q4Short', color: '#14b8a6', bg: 'color-mix(in srgb, #14b8a6 10%, var(--card-bg))', text: 'var(--color-low-text)', defaultX: 75, defaultY: 75, priority: 'Low' },
 };
 
-const EisenhowerUtils = {
+export const EisenhowerUtils = {
   QUADRANTS: EISENHOWER_QUADRANTS,
   MIN_SCATTER_PCT: 6,
   MAX_SCATTER_PCT: 94,
@@ -210,7 +224,7 @@ const EisenhowerUtils = {
 };
 window.EisenhowerUtils = EisenhowerUtils;
 
-function isAskedByManagerChain(todo) {
+export function isAskedByManagerChain(todo) {
   if (!todo || !todo.askedBy) return false;
   if (typeof getColleagueManagerChain !== 'function') return false;
   const askedById = (typeof getTodoAskedById === 'function') ? getTodoAskedById(todo) : todo.askedBy;
@@ -219,16 +233,16 @@ function isAskedByManagerChain(todo) {
   return chain.includes(askedById);
 }
 
-function getTodoQuadrant(todo) {
+export function getTodoQuadrant(todo) {
   return EisenhowerUtils.getQuadrant(todo);
 }
 
-function getTodosByQuadrant(q) {
+export function getTodosByQuadrant(q) {
   if (typeof todosManifest === 'undefined' || !Array.isArray(todosManifest)) return [];
   return todosManifest.filter(t => t && t.priority !== 'Done' && getTodoQuadrant(t) === q);
 }
 
-function getTodoPlannerAssociations(todoId) {
+export function getTodoPlannerAssociations(todoId) {
   const result = { workSessions: [], meetings: [] };
   if (!todoId || typeof plannerEvents === 'undefined' || !Array.isArray(plannerEvents)) return result;
   const targetId = String(todoId).trim();
@@ -249,7 +263,7 @@ function getTodoPlannerAssociations(todoId) {
   return result;
 }
 
-function getTodoDueDateInfo(todo) {
+export function getTodoDueDateInfo(todo) {
   const dueDate = formatLocalDateValue(todo?.dueDate || '');
   if (!dueDate) return null;
 
@@ -279,7 +293,7 @@ function getTodoDueDateInfo(todo) {
   };
 }
 
-function refreshTodoViews() {
+export function refreshTodoViews() {
   if (typeof renderBoard === 'function') renderBoard();
   if (typeof activeTab !== 'undefined' && activeTab === 'planner' && typeof renderPlanner === 'function') renderPlanner();
   if (typeof activeTab !== 'undefined' && activeTab === 'team' && typeof renderTeamPanel === 'function') renderTeamPanel();
@@ -294,7 +308,7 @@ function refreshTodoViews() {
   }
 }
 
-function compareTodosByDueDate(a, b) {
+export function compareTodosByDueDate(a, b) {
   const ad = getTodoDueDateInfo(a);
   const bd = getTodoDueDateInfo(b);
   const av = ad ? ad.sortValue : Number.MAX_SAFE_INTEGER;
@@ -309,12 +323,12 @@ function compareTodosByDueDate(a, b) {
   return String(a?.title || a?.id || '').localeCompare(String(b?.title || b?.id || ''));
 }
 
-function telemetryIncrement(scope, key, amount = 1) {
+export function telemetryIncrement(scope, key, amount = 1) {
   if (!perfTelemetry || !perfTelemetry[scope]) return;
   perfTelemetry[scope][key] = Number(perfTelemetry[scope][key] || 0) + amount;
 }
 
-function lruGet(cacheMap, key, { hitScope = null, hitKey = null, missKey = null } = {}) {
+export function lruGet(cacheMap, key, { hitScope = null, hitKey = null, missKey = null } = {}) {
   if (!(cacheMap instanceof Map)) return undefined;
   if (!cacheMap.has(key)) {
     if (hitScope && missKey) telemetryIncrement(hitScope, missKey, 1);
@@ -327,7 +341,7 @@ function lruGet(cacheMap, key, { hitScope = null, hitKey = null, missKey = null 
   return value;
 }
 
-function lruSet(cacheMap, key, value, limit) {
+export function lruSet(cacheMap, key, value, limit) {
   if (!(cacheMap instanceof Map)) return;
   if (cacheMap.has(key)) cacheMap.delete(key);
   cacheMap.set(key, value);
@@ -348,9 +362,9 @@ function lruSet(cacheMap, key, value, limit) {
   }
 }
 // ═══ Toast ═══
-function toast(msg, isError = false) {
-  if (typeof window !== 'undefined' && typeof window.__secretaryToastBridge?.showToast === 'function') {
-    window.__secretaryToastBridge.showToast(msg, isError);
+export function toast(msg, isError = false) {
+  if (typeof showToast === 'function') {
+    showToast(msg, isError);
     return;
   }
   if (typeof console !== 'undefined' && console.warn) {
@@ -370,7 +384,7 @@ if (typeof window !== 'undefined') {
   };
 }
 
-function safeToast(msg, isError = false) {
+export function safeToast(msg, isError = false) {
   if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
     window.showToast(msg, isError);
   } else if (typeof showToast === 'function') {
@@ -386,7 +400,7 @@ function safeToast(msg, isError = false) {
 if (typeof globalThis !== 'undefined') globalThis.safeToast = safeToast;
 if (typeof window !== 'undefined') window.safeToast = safeToast;
 
-function setElementLoadingState(element, isLoading, loadingText = '') {
+export function setElementLoadingState(element, isLoading, loadingText = '') {
   if (!element) return;
   if (isLoading) {
     if (element._origHtml === undefined) element._origHtml = element.innerHTML;
@@ -409,7 +423,7 @@ function setElementLoadingState(element, isLoading, loadingText = '') {
 if (typeof globalThis !== 'undefined') globalThis.setElementLoadingState = setElementLoadingState;
 if (typeof window !== 'undefined') window.setElementLoadingState = setElementLoadingState;
 
-function normalizeNoteId(input) {
+export function normalizeNoteId(input) {
   if (!input) return '';
   if (typeof input === 'object') {
     if (input.id) return normalizeNoteId(input.id);
@@ -425,7 +439,7 @@ function normalizeNoteId(input) {
 if (typeof globalThis !== 'undefined') globalThis.normalizeNoteId = normalizeNoteId;
 if (typeof window !== 'undefined') window.normalizeNoteId = normalizeNoteId;
 
-function normalizeNotePath(input) {
+export function normalizeNotePath(input) {
   if (!input) return '';
   if (typeof input === 'object') {
     if (input.path) return normalizeNotePath(input.path);
@@ -442,9 +456,9 @@ if (typeof window !== 'undefined') window.normalizeNotePath = normalizeNotePath;
 
 
 // Show a toast with an action button (e.g., Undo). actionFn may be async. duration in ms (default 7000).
-function toastAction(msg, actionLabel, actionFn, duration = 7000) {
-  if (typeof window !== 'undefined' && typeof window.__secretaryToastBridge?.showToastAction === 'function') {
-    window.__secretaryToastBridge.showToastAction(msg, actionLabel, actionFn, duration);
+export function toastAction(msg, actionLabel, actionFn, duration = 7000) {
+  if (typeof showToastAction === 'function') {
+    showToastAction(msg, actionLabel, actionFn, duration);
     return;
   }
   if (typeof console !== 'undefined' && console.warn) {
@@ -452,13 +466,13 @@ function toastAction(msg, actionLabel, actionFn, duration = 7000) {
   }
 }
 // ═══ String helpers ═══
-function escH(s)  { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-function escA(s)  { return escH(s).replace(/'/g,'&#39;'); }
+export function escH(s)  { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+export function escA(s)  { return escH(s).replace(/'/g,'&#39;'); }
 // jq: JSON.stringify a value for safe use inside an HTML attribute (e.g. onclick="fn(jq(val))")
-function jq(val)  { return JSON.stringify(val).replace(/"/g,'&quot;'); }
+export function jq(val)  { return JSON.stringify(val).replace(/"/g,'&quot;'); }
 
 // Button label helpers: return HTML for vector icon + escaped label text
-function btnLabel(icon, key, fallback) {
+export function btnLabel(icon, key, fallback) {
   const raw = (typeof t === 'function' && key) ? (t(key) || fallback || '') : (fallback || '');
   const iconText = String(icon || '').trim();
   let txt = String(raw || '').trim();
@@ -476,11 +490,11 @@ function btnLabel(icon, key, fallback) {
   return `${renderedIcon} <span class="planner-ctx-text">${escH(txt)}</span>`;
 }
 
-function newBtnLabel(icon, key, fallback) {
+export function newBtnLabel(icon, key, fallback) {
   return btnLabel(icon, key, fallback);
 }
 
-function parseLocalDateValue(value) {
+export function parseLocalDateValue(value) {
   if (!value) return null;
   if (value instanceof Date) {
     if (isNaN(value)) return null;
@@ -507,7 +521,7 @@ function parseLocalDateValue(value) {
   return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
 }
 
-function formatLocalDateValue(value) {
+export function formatLocalDateValue(value) {
   const d = parseLocalDateValue(value);
   if (!d) return '';
   const year = d.getFullYear();
@@ -516,25 +530,25 @@ function formatLocalDateValue(value) {
   return `${year}-${month}-${day}`;
 }
 
-function getStartOfDay(date = new Date()) {
+export function getStartOfDay(date = new Date()) {
   const d = parseLocalDateValue(date) || (date instanceof Date ? date : new Date(date));
   if (!d || isNaN(d)) return new Date();
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
-function isSameDay(d1, d2) {
+export function isSameDay(d1, d2) {
   const f1 = formatLocalDateValue(d1);
   const f2 = formatLocalDateValue(d2);
   return !!f1 && f1 === f2;
 }
 
-function addDays(date, days) {
+export function addDays(date, days) {
   const start = getStartOfDay(date);
   start.setDate(start.getDate() + days);
   return start;
 }
 
-function parseDateTimeInTimezone(dateStr, timeStr, timeZone) {
+export function parseDateTimeInTimezone(dateStr, timeStr, timeZone) {
   if (!timeZone || typeof timeZone !== 'string') return null;
   const cleanTz = timeZone.trim();
   if (!cleanTz || !dateStr || !timeStr) return null;
@@ -596,7 +610,7 @@ function parseDateTimeInTimezone(dateStr, timeStr, timeZone) {
   }
 }
 
-function convertEventToLocalTime(dateStr, startTimeStr, endTimeStr, timezoneStr, durationMins = null) {
+export function convertEventToLocalTime(dateStr, startTimeStr, endTimeStr, timezoneStr, durationMins = null) {
   if (!timezoneStr || !dateStr || !startTimeStr) {
     return { date: dateStr, startTime: startTimeStr, endTime: endTimeStr, duration: durationMins, converted: false };
   }
@@ -651,7 +665,7 @@ if (typeof window !== 'undefined') {
   window.convertEventToLocalTime = convertEventToLocalTime;
 }
 
-function debounce(fn, wait = 250) {
+export function debounce(fn, wait = 250) {
   let timeout;
   return function (...args) {
     const context = this;
@@ -660,7 +674,7 @@ function debounce(fn, wait = 250) {
   };
 }
 
-function throttle(fn, limit = 250) {
+export function throttle(fn, limit = 250) {
   let inThrottle = false;
   return function (...args) {
     const context = this;
@@ -672,7 +686,7 @@ function throttle(fn, limit = 250) {
   };
 }
 
-function el(tag, props = {}, children = []) {
+export function el(tag, props = {}, children = []) {
   const element = document.createElement(tag);
   if (props) {
     for (const [key, value] of Object.entries(props)) {
@@ -708,7 +722,7 @@ function el(tag, props = {}, children = []) {
   return element;
 }
 
-function showCustomModal({ title, body, actions = [], zIndex = 3000, width = '360px', onClose = null }) {
+export function showCustomModal({ title, body, actions = [], zIndex = 3000, width = '360px', onClose = null }) {
   return new Promise(resolve => {
     const overlay = el('div', { className: 'dialog-overlay', style: { zIndex } });
     const box = el('div', { className: 'dialog-box', style: width ? { width, maxWidth: '95vw' } : {} });
@@ -786,13 +800,13 @@ function showCustomModal({ title, body, actions = [], zIndex = 3000, width = '36
   });
 }
 
-function getReviewedDailyReviewDates() {
+export function getReviewedDailyReviewDates() {
   const reviewedDates = settings?.ui?.reviewedDates;
   if (!Array.isArray(reviewedDates)) return new Set();
   return new Set(reviewedDates.map(dateStr => formatLocalDateValue(dateStr)).filter(Boolean));
 }
 
-function isDateCoveredByOoo(dateStr, events = null) {
+export function isDateCoveredByOoo(dateStr, events = null) {
   const normalizedDate = typeof formatLocalDateValue === 'function' ? formatLocalDateValue(dateStr) : String(dateStr || '').slice(0, 10);
   if (!normalizedDate) return false;
   const list = Array.isArray(events) ? events : (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents) ? plannerEvents : []);
@@ -807,7 +821,7 @@ function isDateCoveredByOoo(dateStr, events = null) {
   });
 }
 
-function getCoveringOooEvent(dateStr, events = null) {
+export function getCoveringOooEvent(dateStr, events = null) {
   const normalizedDate = typeof formatLocalDateValue === 'function' ? formatLocalDateValue(dateStr) : String(dateStr || '').slice(0, 10);
   if (!normalizedDate) return null;
   const list = Array.isArray(events) ? events : (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents) ? plannerEvents : []);
@@ -822,7 +836,7 @@ function getCoveringOooEvent(dateStr, events = null) {
   }) || null;
 }
 
-function isDailyReviewDateReviewed(dateStr) {
+export function isDailyReviewDateReviewed(dateStr) {
   const normalizedDate = formatLocalDateValue(dateStr);
   if (!normalizedDate) return false;
 
@@ -847,7 +861,7 @@ function isDailyReviewDateReviewed(dateStr) {
 }
 
 
-function markDailyReviewDateReviewed(dateStr) {
+export function markDailyReviewDateReviewed(dateStr) {
   const normalizedDate = formatLocalDateValue(dateStr);
   if (!normalizedDate) return false;
 
@@ -869,14 +883,14 @@ function markDailyReviewDateReviewed(dateStr) {
   return false;
 }
 
-function sanitizeFilename(text, max = 80) {
+export function sanitizeFilename(text, max = 80) {
   return text.replace(/[\\/:*?"<>|]/g,'-').replace(/\s+/g,' ').trim().replace(/^[\s.\-]+|[\s.\-]+$/g,'').slice(0, max);
 }
-function slugify(text) {
+export function slugify(text) {
   return text.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
-function downloadTextFile(filename, content) {
+export function downloadTextFile(filename, content) {
   const blob = new Blob([content], { type: 'text/markdown;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const element = document.createElement('a');
@@ -895,7 +909,7 @@ function downloadTextFile(filename, content) {
 
 
 
-function getTodoClassForTag(tag) {
+export function getTodoClassForTag(tag) {
   if (!tag) return null;
   const s = String(tag).toLowerCase();
   if (!s.includes('todo')) return null;
@@ -906,31 +920,31 @@ function getTodoClassForTag(tag) {
 }
 
 // Safe JSON — escapes < > so manifest data can be safely embedded in inline script tags
-function safeJSON(data) {
+export function safeJSON(data) {
   return JSON.stringify(data).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
 }
-function pathToId(path) {
+export function pathToId(path) {
   return 'fp-' + path.replace(/[^a-zA-Z0-9]/g, '-');
 }
-function generateNoteId() {
+export function generateNoteId() {
   return `note-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
-function getLabelField(type) {
+export function getLabelField(type) {
   if (type === 'group') return 'group_tags';
   if (type === 'major') return 'major_topic_tags';
   return 'topic_tags';
 }
-function getLabelTypeTitle(type) {
+export function getLabelTypeTitle(type) {
   if (type === 'group') return t('week.group');
   if (type === 'major') return t('week.major');
   return t('week.topic');
 }
-function getCanonicalNotePath(noteOrId) {
+export function getCanonicalNotePath(noteOrId) {
   const id = typeof noteOrId === 'string' ? noteOrId : noteOrId?.id;
   const stem = sanitizeFilename(String(id || '')).trim() || generateNoteId();
   return `notes/${stem}.html`;
 }
-function colorForGroup(name) {
+export function colorForGroup(name) {
   let h = 0;
   const str = String(name || '');
   for (let i = 0; i < str.length; i++) {
@@ -951,7 +965,7 @@ function colorForGroup(name) {
   };
 }
 
-function hslWithAlpha(hsl, alpha) {
+export function hslWithAlpha(hsl, alpha) {
   const match = String(hsl || '').match(/^hsl\(\s*([0-9.]+)\s*,\s*([0-9.]+)%\s*,\s*([0-9.]+)%\s*\)$/i);
   if (!match) return hsl;
   return `hsl(${match[1]} ${match[2]}% ${match[3]}% / ${alpha})`;
@@ -959,11 +973,11 @@ function hslWithAlpha(hsl, alpha) {
 let _knownTagsCache = null;
 let _knownTagsCacheMeta = { manifest: null, manifestLen: 0, planner: null, plannerLen: 0, todos: null, todosLen: 0, topicIndex: null };
 
-function invalidateKnownTagsCache() {
+export function invalidateKnownTagsCache() {
   _knownTagsCache = null;
 }
 
-function knownTagsForType(type) {
+export function knownTagsForType(type) {
   const noteList = (typeof manifest !== 'undefined' && Array.isArray(manifest))
     ? manifest
     : (typeof window !== 'undefined' && Array.isArray(window.manifest) ? window.manifest : []);
@@ -1122,7 +1136,7 @@ function knownTagsForType(type) {
  * @param {boolean} [options.dedupe=true] - Whether to case-insensitively deduplicate
  * @returns {string[]}
  */
-function cleanTagList(tags, options = {}) {
+export function cleanTagList(tags, options = {}) {
   if (!tags) return [];
   const toLower = !!options.toLowerCase;
   const dedupe = options.dedupe !== false;
@@ -1156,7 +1170,7 @@ function cleanTagList(tags, options = {}) {
  * @param {...(Array|Set|string)} lists
  * @returns {string[]}
  */
-function mergeTagLists(...lists) {
+export function mergeTagLists(...lists) {
   const combined = [];
   for (const l of lists) {
     if (l) combined.push(...cleanTagList(l));
@@ -1170,7 +1184,7 @@ function mergeTagLists(...lists) {
  * @param {string} name
  * @returns {string}
  */
-function normalizeWorkstreamKey(name) {
+export function normalizeWorkstreamKey(name) {
   if (!name || typeof name !== 'string') return '';
   const clean = name.trim();
   if (!clean) return '';
@@ -1196,7 +1210,7 @@ function normalizeWorkstreamKey(name) {
  * @param {boolean} [options.includeWorkstreams=true]
  * @returns {string[]}
  */
-function getAllEntityTags(entity, options = {}) {
+export function getAllEntityTags(entity, options = {}) {
   if (!entity || typeof entity !== 'object') return [];
   const includeWorkstreams = options.includeWorkstreams !== false;
   const raw = [
@@ -1213,7 +1227,7 @@ function getAllEntityTags(entity, options = {}) {
   }
   return cleanTagList(raw, options);
 }
-const getAllNoteTags = getAllEntityTags;
+export const getAllNoteTags = getAllEntityTags;
 
 /**
  * Finds a workstream topic entry matching a given name or key.
@@ -1221,7 +1235,7 @@ const getAllNoteTags = getAllEntityTags;
  * @param {Array} [topicsList]
  * @returns {Object|null}
  */
-function findWorkstreamByNameOrKey(nameOrKey, topicsList = null) {
+export function findWorkstreamByNameOrKey(nameOrKey, topicsList = null) {
   if (!nameOrKey || typeof nameOrKey !== 'string') return null;
   const clean = nameOrKey.trim().toLowerCase();
   if (!clean) return null;
@@ -1246,7 +1260,7 @@ function findWorkstreamByNameOrKey(nameOrKey, topicsList = null) {
  * @param {Object} entity
  * @returns {string[]}
  */
-function extractEntityWorkstreams(entity) {
+export function extractEntityWorkstreams(entity) {
   if (!entity || typeof entity !== 'object') return [];
   const results = [];
   if (Array.isArray(entity.workstreams)) {
@@ -1263,7 +1277,7 @@ function extractEntityWorkstreams(entity) {
  * @param {Object|Array} itemOrTags
  * @returns {{ groups: string[], majors: string[], topics: string[] }}
  */
-function normalizeItemTagSets(itemOrTags) {
+export function normalizeItemTagSets(itemOrTags) {
   if (!itemOrTags) return { groups: [], majors: [], topics: [] };
   if (Array.isArray(itemOrTags)) {
     const list = cleanTagList(itemOrTags, { toLowerCase: true });
@@ -1292,7 +1306,7 @@ function normalizeItemTagSets(itemOrTags) {
  * @param {Object} rule - { group, major, topic }
  * @returns {boolean}
  */
-function matchTagsToSelectionGroup(itemOrTags, rule) {
+export function matchTagsToSelectionGroup(itemOrTags, rule) {
   if (!rule || typeof rule !== 'object') return false;
   const g = String(rule.group || '').trim().toLowerCase();
   const m = String(rule.major || '').trim().toLowerCase();
@@ -1330,7 +1344,7 @@ function matchTagsToSelectionGroup(itemOrTags, rule) {
  * @param {string|Object|Array} workstreamOrMemoryOrTagGroups
  * @returns {{ matched: boolean, matchedGroup: Object|null, matchedGroupIndex: number }}
  */
-function matchTagsToWorkstreamSelectionGroups(itemOrTags, workstreamOrMemoryOrTagGroups) {
+export function matchTagsToWorkstreamSelectionGroups(itemOrTags, workstreamOrMemoryOrTagGroups) {
   if (!itemOrTags || !workstreamOrMemoryOrTagGroups) {
     return { matched: false, matchedGroup: null, matchedGroupIndex: -1 };
   }
@@ -1387,28 +1401,22 @@ if (typeof globalThis !== 'undefined') {
 }
 
 // ═══ Custom Dialog Modals (replacing native alert/confirm/prompt) ═══
-function showConfirmDialog(message, options = {}) {
-  if (typeof window !== 'undefined' && typeof window.__secretaryDialogBridge?.showConfirm === 'function') {
-    return window.__secretaryDialogBridge.showConfirm(message, options);
-  }
+export function showConfirmDialog(message, options = {}) {
+  return openConfirmDialog(message, options);
   return Promise.resolve(false);
 }
 
-function showPromptDialog(message, defaultValue = '', options = {}) {
-  if (typeof window !== 'undefined' && typeof window.__secretaryDialogBridge?.showPrompt === 'function') {
-    return window.__secretaryDialogBridge.showPrompt(message, defaultValue, options);
-  }
+export function showPromptDialog(message, defaultValue = '', options = {}) {
+  return openPromptDialog(message, defaultValue, options);
   return Promise.resolve(null);
 }
 
-function showAlertDialog(message, options = {}) {
-  if (typeof window !== 'undefined' && typeof window.__secretaryDialogBridge?.showAlert === 'function') {
-    return window.__secretaryDialogBridge.showAlert(message, options);
-  }
+export function showAlertDialog(message, options = {}) {
+  return openAlertDialog(message, options);
   return Promise.resolve();
 }
 
-function _serializeDialogFieldValue(el) {
+export function _serializeDialogFieldValue(el) {
   if (!el) return '';
   if (el.tagName === 'SELECT') {
     if (el.multiple) return JSON.stringify(Array.from(el.selectedOptions).map(o => o.value));
@@ -1424,7 +1432,7 @@ function _serializeDialogFieldValue(el) {
   return String(el.value || el.textContent || '');
 }
 
-function _serializeDialogFormState(container) {
+export function _serializeDialogFormState(container) {
   if (!container) return '[]';
   const fields = Array.from(container.querySelectorAll('input, textarea, select, [contenteditable="true"]'));
   const parts = fields
@@ -1436,17 +1444,17 @@ function _serializeDialogFormState(container) {
   return JSON.stringify(parts);
 }
 
-function rememberDialogFormState(container) {
+export function rememberDialogFormState(container) {
   if (!container) return;
   container.dataset.dialogBaselineState = _serializeDialogFormState(container);
 }
 
-function clearDialogFormState(container) {
+export function clearDialogFormState(container) {
   if (!container) return;
   delete container.dataset.dialogBaselineState;
 }
 
-function hasDialogUnsavedChanges(container) {
+export function hasDialogUnsavedChanges(container) {
   if (!container) return false;
   const baseline = container.dataset.dialogBaselineState;
   if (baseline == null) return false;
@@ -1454,19 +1462,17 @@ function hasDialogUnsavedChanges(container) {
 }
 
 /** `choices` are { value, label, description, isDanger }, the first is the default. Resolves to null if cancelled. */
-function showChoiceDialog(message, choices, options = {}) {
-  return window.__secretaryDialogBridge?.showChoice?.(message, choices, options) ?? Promise.resolve(null);
+export function showChoiceDialog(message, choices, options = {}) {
+  return openChoiceDialog(message, choices, options);
 }
 
-function showUnsavedChangesDialog(options = {}) {
-  if (typeof window !== 'undefined' && typeof window.__secretaryDialogBridge?.showUnsavedChanges === 'function') {
-    return window.__secretaryDialogBridge.showUnsavedChanges(options);
-  }
+export function showUnsavedChangesDialog(options = {}) {
+  return openUnsavedChangesDialog(options);
   return Promise.resolve('cancel');
 }
 
 // ═══ Hash-based Routing (SPA State Sync) ═══
-function updateUrlHash() {
+export function updateUrlHash() {
   if (_isApplyingHash) return;
   if (_isFocusedMode && currentNote && currentNote.id) {
     const newHash = `#note=${encodeURIComponent(currentNote.id)}`;
@@ -1515,7 +1521,7 @@ function updateUrlHash() {
   }
 }
 
-async function applyHashState() {
+export async function applyHashState() {
   if (_isApplyingHash) return;
   _isApplyingHash = true;
   try {
@@ -1677,7 +1683,7 @@ async function applyHashState() {
   }
 }
 
-function showProgressDialog(title, steps) {
+export function showProgressDialog(title, steps) {
   return new Promise(resolve => {
     const overlay = document.createElement('div');
     overlay.className = 'dialog-overlay';
@@ -1743,7 +1749,7 @@ function showProgressDialog(title, steps) {
 }
 
 // ── Translation Utilities for Generated Notes ──
-const NOTE_TRANSLATIONS = {
+export const NOTE_TRANSLATIONS = {
   en: {
     goal: "Goal",
     syncGoal: "Sync Up Goal",
@@ -2166,9 +2172,9 @@ const NOTE_TRANSLATIONS = {
   }
 };
 
-const SUPPORTED_APP_LANGUAGES = ['en', 'de', 'fr', 'cs', 'es', 'hu', 'it', 'nl', 'pl', 'pt', 'ro', 'ru', 'sv', 'tr', 'uk'];
+export const SUPPORTED_APP_LANGUAGES = ['en', 'de', 'fr', 'cs', 'es', 'hu', 'it', 'nl', 'pl', 'pt', 'ro', 'ru', 'sv', 'tr', 'uk'];
 
-function getAppLanguageDisplayName(langCode) {
+export function getAppLanguageDisplayName(langCode) {
   if (typeof APP_LANGUAGE_NAMES !== 'undefined' && APP_LANGUAGE_NAMES && APP_LANGUAGE_NAMES[langCode]) {
     return APP_LANGUAGE_NAMES[langCode];
   }
@@ -2180,7 +2186,7 @@ function getAppLanguageDisplayName(langCode) {
   return fallback[langCode] || 'English';
 }
 
-function detectTextLanguage(sampleText, fallbackLang = 'en') {
+export function detectTextLanguage(sampleText, fallbackLang = 'en') {
   if (!sampleText || typeof sampleText !== 'string' || !sampleText.trim()) {
     return fallbackLang;
   }
@@ -2230,7 +2236,7 @@ function detectTextLanguage(sampleText, fallbackLang = 'en') {
   return maxCount >= 2 ? bestLang : fallbackLang;
 }
 
-function getWorkingLanguage() {
+export function getWorkingLanguage() {
   if (typeof settings !== 'undefined' && settings && settings.workingLanguage) {
     const lang = String(settings.workingLanguage).toLowerCase().split('-')[0];
     if (SUPPORTED_APP_LANGUAGES.includes(lang)) {
@@ -2241,7 +2247,7 @@ function getWorkingLanguage() {
 }
 window.getWorkingLanguage = getWorkingLanguage;
 
-function getNoteLanguage(sampleText = '') {
+export function getNoteLanguage(sampleText = '') {
   let lang = 'en'; // default fallback
   if (typeof settings !== 'undefined' && settings) {
     if (settings.workingLanguage) {
@@ -2262,7 +2268,7 @@ function getNoteLanguage(sampleText = '') {
 }
 window.getNoteLanguage = getNoteLanguage;
 
-function renderLatexToString(latex, isBlock = false) {
+export function renderLatexToString(latex, isBlock = false) {
   if (!latex || typeof latex !== 'string') return '';
   const trimmed = latex.trim();
   if (!trimmed) return '';
@@ -2280,7 +2286,7 @@ function renderLatexToString(latex, isBlock = false) {
   return typeof escH === 'function' ? escH(trimmed) : trimmed;
 }
 
-function renderLatexInElement(element) {
+export function renderLatexInElement(element) {
   if (!element || !(element instanceof HTMLElement || element instanceof DocumentFragment)) return;
 
   // 1. Render all structured .note-math and .note-math-block nodes
@@ -2324,7 +2330,7 @@ function renderLatexInElement(element) {
   }
 }
 
-function preprocessLatexMath(text) {
+export function preprocessLatexMath(text) {
   if (typeof text !== 'string') return text;
 
   // 1. Replace display block math $$...$$
@@ -2361,7 +2367,7 @@ function preprocessLatexMath(text) {
  * Sanitize generated note markdown before HTML conversion.
  * Normalizes headers, cleans non-usable placeholder links/brackets, and eliminates clutter.
  */
-function sanitizeGeneratedNoteMarkdown(md) {
+export function sanitizeGeneratedNoteMarkdown(md) {
   if (!md || typeof md !== 'string') return '';
   let text = md;
 
@@ -2393,7 +2399,7 @@ function sanitizeGeneratedNoteMarkdown(md) {
  * Strips executable scripts, event handlers, and javascript: URIs while preserving rich text formatting,
  * math elements, note links, and todo checkboxes.
  */
-function sanitizeHTML(dirty, options = {}) {
+export function sanitizeHTML(dirty, options = {}) {
   if (typeof dirty !== 'string') return '';
   if (!dirty) return '';
 
@@ -2455,7 +2461,7 @@ function sanitizeHTML(dirty, options = {}) {
  * mdToPreviewHTML — minimal Markdown→HTML converter for LLM-generated and programmatic notes.
  * Converts markdown, cleans non-usable links, formats headers cleanly, and injects interactive pills.
  */
-function mdToPreviewHTML(md) {
+export function mdToPreviewHTML(md) {
   if (!md) return '';
   try {
     let cleanMd = sanitizeGeneratedNoteMarkdown(md);
@@ -2525,7 +2531,7 @@ function mdToPreviewHTML(md) {
   return `<div>${(typeof escH === 'function' ? escH(md) : md).replace(/\n/g, '<br>')}</div>`;
 }
 
-function normalizeMarkdownIndentation(md) {
+export function normalizeMarkdownIndentation(md) {
   if (!md) return '';
   return String(md)
     .replace(/\u00a0/g, ' ')
@@ -2537,7 +2543,7 @@ function normalizeMarkdownIndentation(md) {
  * Merges group_tags, major_topic_tags, topic_tags so both have all tags.
  * Updates the note manifest & file on disk if modified, as well as the planner event.
  */
-async function syncTagsBetweenBlocAndNote(event, noteOrIdOrPath) {
+export async function syncTagsBetweenBlocAndNote(event, noteOrIdOrPath) {
   if (!event) return false;
 
   let note = null;
@@ -2672,7 +2678,7 @@ async function syncTagsBetweenBlocAndNote(event, noteOrIdOrPath) {
   return eventChanged || noteChanged;
 }
 
-function isWorkstreamTag(tagName) {
+export function isWorkstreamTag(tagName) {
   if (!tagName || typeof tagName !== 'string') return false;
   const clean = tagName.trim().toLowerCase();
   if (!clean) return false;
@@ -2708,7 +2714,7 @@ window.preprocessLatexMath = preprocessLatexMath;
 
 // ── Secretary: Shared Consolidated Utilities & UI Helpers ──
 
-function formatMinutesToHHMM(mins) {
+export function formatMinutesToHHMM(mins) {
   if (mins === null || mins === undefined || mins === '') return '';
   let num = Number(mins);
   if (isNaN(num)) return '';
@@ -2719,7 +2725,7 @@ function formatMinutesToHHMM(mins) {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
-function compareTodoDates(a, b) {
+export function compareTodoDates(a, b) {
   if (!a && !b) return 0;
   if (!a) return 1;
   if (!b) return -1;
@@ -2728,7 +2734,7 @@ function compareTodoDates(a, b) {
   return dateB.localeCompare(dateA);
 }
 
-function tagArrayContains(tagList, targetTag) {
+export function tagArrayContains(tagList, targetTag) {
   if (!tagList || !targetTag) return false;
   const cleanTarget = String(targetTag).trim().toLowerCase();
   if (!cleanTarget) return false;
@@ -2747,7 +2753,7 @@ function tagArrayContains(tagList, targetTag) {
   return false;
 }
 
-function noteHasTag(note, tag) {
+export function noteHasTag(note, tag) {
   if (!note || typeof note !== 'object' || !tag) return false;
   const cleanTag = String(tag).trim().toLowerCase();
   if (!cleanTag) return false;
@@ -2761,12 +2767,12 @@ function noteHasTag(note, tag) {
          tagArrayContains(note.workstream, cleanTag);
 }
 
-function noteHasAnyTag(note, tagList) {
+export function noteHasAnyTag(note, tagList) {
   if (!note || !Array.isArray(tagList) || !tagList.length) return false;
   return tagList.some(t => noteHasTag(note, t));
 }
 
-function stripHtmlTags(html) {
+export function stripHtmlTags(html) {
   if (html === null || html === undefined) return '';
   let str = String(html);
   let prev;
@@ -2779,7 +2785,7 @@ function stripHtmlTags(html) {
   return str.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
 }
 
-function truncateText(str, maxLen = 50, suffix = '...') {
+export function truncateText(str, maxLen = 50, suffix = '...') {
   if (str === null || str === undefined) return '';
   const clean = String(str).trim();
   if (!clean) return '';
@@ -2788,13 +2794,13 @@ function truncateText(str, maxLen = 50, suffix = '...') {
   return clean.slice(0, limit).trim() + suffix;
 }
 
-function generateUniqueId(prefix = 'id') {
+export function generateUniqueId(prefix = 'id') {
   const safePrefix = String(prefix || 'id').trim();
   const rand = Math.random().toString(36).slice(2, 8);
   return `${safePrefix}-${Date.now()}-${rand}`;
 }
 
-function createTagPill(tag, options = {}) {
+export function createTagPill(tag, options = {}) {
   const {
     type = 'extra',
     cssClass = '',
@@ -2826,7 +2832,7 @@ function createTagPill(tag, options = {}) {
   return pill;
 }
 
-function makeTagChip(tag, options = {}) {
+export function makeTagChip(tag, options = {}) {
   const {
     isAssigned = false,
     extraClass = '',
@@ -2873,7 +2879,7 @@ function makeTagChip(tag, options = {}) {
   return chip;
 }
 
-function positionTagDropdown(dropdown, containerEl) {
+export function positionTagDropdown(dropdown, containerEl) {
   if (!dropdown || !containerEl) return;
   const rect = containerEl.getBoundingClientRect();
   const dropdownHeight = dropdown.offsetHeight || 180;
@@ -2887,7 +2893,7 @@ function positionTagDropdown(dropdown, containerEl) {
   dropdown.style.left = rect.left + 'px';
 }
 
-function setupModalDismissHandlers(options = {}) {
+export function setupModalDismissHandlers(options = {}) {
   const {
     element = null,
     onClose = null,
@@ -2924,7 +2930,7 @@ function setupModalDismissHandlers(options = {}) {
   };
 }
 
-function normalizePlannerLinkedNoteIds(noteIds, primaryNoteId = '') {
+export function normalizePlannerLinkedNoteIds(noteIds, primaryNoteId = '') {
   const primary = String(primaryNoteId || '').trim();
   const cleaned = Array.from(new Set((Array.isArray(noteIds) ? noteIds : [])
     .map(v => String(v || '').trim())
@@ -2933,7 +2939,7 @@ function normalizePlannerLinkedNoteIds(noteIds, primaryNoteId = '') {
   return cleaned;
 }
 
-function normalizePlannerLinkedTodoIds(todoIds, primaryTodoId = '') {
+export function normalizePlannerLinkedTodoIds(todoIds, primaryTodoId = '') {
   const primary = String(primaryTodoId || '').trim();
   const cleaned = Array.from(new Set((Array.isArray(todoIds) ? todoIds : [])
     .map(v => String(v || '').trim())
@@ -2942,7 +2948,7 @@ function normalizePlannerLinkedTodoIds(todoIds, primaryTodoId = '') {
   return cleaned;
 }
 
-function getPlannerEventLinkedNoteIds(event, options = {}) {
+export function getPlannerEventLinkedNoteIds(event, options = {}) {
   const includePrimary = options.includePrimary !== false;
   if (!event || typeof event !== 'object') return [];
   const primary = String(event.noteId || '').trim();
@@ -2951,7 +2957,7 @@ function getPlannerEventLinkedNoteIds(event, options = {}) {
   return normalizePlannerLinkedNoteIds(linked).filter(id => id !== primary);
 }
 
-function getPlannerEventLinkedTodoIds(event, options = {}) {
+export function getPlannerEventLinkedTodoIds(event, options = {}) {
   const includePrimary = options.includePrimary !== false;
   if (!event || typeof event !== 'object') return [];
   const primary = String(event.todoId || '').trim();
@@ -2960,7 +2966,7 @@ function getPlannerEventLinkedTodoIds(event, options = {}) {
   return normalizePlannerLinkedTodoIds(linked).filter(id => id !== primary);
 }
 
-function formatNoteContextForAI(note, content = '') {
+export function formatNoteContextForAI(note, content = '') {
   if (!note && !content) return '';
   const title = typeof note === 'object' && note ? (note.title || note.path || 'Untitled Note') : String(note || 'Untitled Note');
   const path = typeof note === 'object' && note?.path ? ` [Path: ${note.path}]` : '';
@@ -2968,7 +2974,7 @@ function formatNoteContextForAI(note, content = '') {
   return `Note attachée: "${title}"${path}\nContenu:\n${text}\n\n`;
 }
 
-function formatTaskContextForAI(todo) {
+export function formatTaskContextForAI(todo) {
   if (!todo || typeof todo !== 'object') return '';
   const prio = todo.priority || 'Medium';
   const status = todo.status || 'Todo';
@@ -2977,7 +2983,7 @@ function formatTaskContextForAI(todo) {
   return `Tâche attachée: [${prio}] [Status: ${status}] "${title}" (Assigné: ${owner})\n\n`;
 }
 
-function formatPlannerEventContextForAI(event) {
+export function formatPlannerEventContextForAI(event) {
   if (!event || typeof event !== 'object') return '';
   const date = event.date || '';
   const time = (event.startTime || event.endTime) ? `${event.startTime || ''}-${event.endTime || ''}` : '';
@@ -2987,7 +2993,7 @@ function formatPlannerEventContextForAI(event) {
   return `Événement planifié attaché: [${date}] ${time} "${title}"${type}${desc}\n\n`;
 }
 
-function sanitizeHtmlContent(htmlString, options = {}) {
+export function sanitizeHtmlContent(htmlString, options = {}) {
   if (htmlString === null || htmlString === undefined || htmlString === '') return '';
   const rawStr = String(htmlString);
   if (!rawStr.trim()) return '';
@@ -3082,7 +3088,7 @@ function sanitizeHtmlContent(htmlString, options = {}) {
  * Tokenize a title string into meaningful lowercase words,
  * stripping common stopwords, diacritics, and punctuation.
  */
-function tokenizeTitle(title) {
+export function tokenizeTitle(title) {
   if (!title || typeof title !== 'string') return [];
   const stopWords = new Set([
     'a', 'about', 'above', 'after', 'again', 'against', 'all', 'am', 'an', 'and', 'any', 'are', 'as', 'at',
@@ -3119,7 +3125,7 @@ function tokenizeTitle(title) {
  * Calculate similarity between two titles (0.0 to 1.0)
  * utilizing token overlap, prefix/stem matching, and substring detection.
  */
-function calculateTitleSimilarity(titleA, titleB) {
+export function calculateTitleSimilarity(titleA, titleB) {
   if (!titleA || !titleB) return 0;
   const cleanA = String(titleA).trim().toLowerCase();
   const cleanB = String(titleB).trim().toLowerCase();
@@ -3165,7 +3171,7 @@ function calculateTitleSimilarity(titleA, titleB) {
  * - Associated entities (linked todo, linked notes, collaborators)
  * - Workstream bonus
  */
-function computeTagScores(options = {}) {
+export function computeTagScores(options = {}) {
   const {
     type = 'major',
     candidates = [],
@@ -3314,7 +3320,7 @@ window.getPlannerEventLinkedTodoIds = getPlannerEventLinkedTodoIds;
 window.formatNoteContextForAI = formatNoteContextForAI;
 window.formatTaskContextForAI = formatTaskContextForAI;
 window.formatPlannerEventContextForAI = formatPlannerEventContextForAI;
-function hasValidNoteSummary(summary) {
+export function hasValidNoteSummary(summary) {
   if (!summary || typeof summary !== 'string') return false;
   const stripped = stripHtmlTags(summary)
     .replace(/&nbsp;/gi, ' ')
@@ -3329,3 +3335,147 @@ window.isTodoWontDo = isTodoWontDo;
 if (typeof globalThis !== 'undefined') globalThis.isTodoWontDo = isTodoWontDo;
 
 
+
+
+export function installUtilsModule(): void {
+  const g = (typeof window !== "undefined" ? window : globalThis) as unknown as Record<string, unknown>;
+  const exportsObj: Record<string, unknown> = {
+    cleanTaskTitleText,
+    isUserCollaborator,
+    getTodoOwnerId,
+    getTodoOwnerLabel,
+    getTodoAskedById,
+    getTodoAskedByLabel,
+    isUserTask,
+    isSameCollaborator,
+    getTodoById,
+    getTodosByPriority,
+    getTodosByStatus,
+    isTodoWip,
+    isTodoWontDo,
+    getTodoEffectivePriority,
+    isAskedByManagerChain,
+    getTodoQuadrant,
+    getTodosByQuadrant,
+    getTodoPlannerAssociations,
+    getTodoDueDateInfo,
+    refreshTodoViews,
+    compareTodosByDueDate,
+    telemetryIncrement,
+    lruGet,
+    lruSet,
+    toast,
+    safeToast,
+    setElementLoadingState,
+    normalizeNoteId,
+    normalizeNotePath,
+    toastAction,
+    escH,
+    escA,
+    jq,
+    btnLabel,
+    newBtnLabel,
+    parseLocalDateValue,
+    formatLocalDateValue,
+    getStartOfDay,
+    isSameDay,
+    addDays,
+    parseDateTimeInTimezone,
+    convertEventToLocalTime,
+    debounce,
+    throttle,
+    el,
+    showCustomModal,
+    getReviewedDailyReviewDates,
+    isDateCoveredByOoo,
+    getCoveringOooEvent,
+    isDailyReviewDateReviewed,
+    markDailyReviewDateReviewed,
+    sanitizeFilename,
+    slugify,
+    downloadTextFile,
+    getTodoClassForTag,
+    safeJSON,
+    pathToId,
+    generateNoteId,
+    getLabelField,
+    getLabelTypeTitle,
+    getCanonicalNotePath,
+    colorForGroup,
+    hslWithAlpha,
+    invalidateKnownTagsCache,
+    knownTagsForType,
+    cleanTagList,
+    mergeTagLists,
+    normalizeWorkstreamKey,
+    getAllEntityTags,
+    findWorkstreamByNameOrKey,
+    extractEntityWorkstreams,
+    normalizeItemTagSets,
+    matchTagsToSelectionGroup,
+    matchTagsToWorkstreamSelectionGroups,
+    showConfirmDialog,
+    showPromptDialog,
+    showAlertDialog,
+    _serializeDialogFieldValue,
+    _serializeDialogFormState,
+    rememberDialogFormState,
+    clearDialogFormState,
+    hasDialogUnsavedChanges,
+    showChoiceDialog,
+    showUnsavedChangesDialog,
+    updateUrlHash,
+    applyHashState,
+    showProgressDialog,
+    getAppLanguageDisplayName,
+    detectTextLanguage,
+    getWorkingLanguage,
+    getNoteLanguage,
+    renderLatexToString,
+    renderLatexInElement,
+    preprocessLatexMath,
+    sanitizeGeneratedNoteMarkdown,
+    sanitizeHTML,
+    mdToPreviewHTML,
+    normalizeMarkdownIndentation,
+    syncTagsBetweenBlocAndNote,
+    isWorkstreamTag,
+    formatMinutesToHHMM,
+    compareTodoDates,
+    tagArrayContains,
+    noteHasTag,
+    noteHasAnyTag,
+    stripHtmlTags,
+    truncateText,
+    generateUniqueId,
+    createTagPill,
+    makeTagChip,
+    positionTagDropdown,
+    setupModalDismissHandlers,
+    normalizePlannerLinkedNoteIds,
+    normalizePlannerLinkedTodoIds,
+    getPlannerEventLinkedNoteIds,
+    getPlannerEventLinkedTodoIds,
+    formatNoteContextForAI,
+    formatTaskContextForAI,
+    formatPlannerEventContextForAI,
+    sanitizeHtmlContent,
+    tokenizeTitle,
+    calculateTitleSimilarity,
+    computeTagScores,
+    hasValidNoteSummary,
+    EISENHOWER_QUADRANTS,
+    EisenhowerUtils,
+    getAllNoteTags,
+    NOTE_TRANSLATIONS,
+    SUPPORTED_APP_LANGUAGES
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== "undefined") {
+      g[k] = v;
+      if (typeof globalThis !== "undefined") {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
+}

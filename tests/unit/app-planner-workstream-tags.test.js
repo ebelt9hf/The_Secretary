@@ -2,7 +2,9 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 // Load translations and core dependencies
 import '../../js/translations.js';
-import '../../js/app-utils.js';
+import { installUtilsModule } from '../../src/modules/utils';
+
+installUtilsModule();
 import '../../js/app-board.js';
 import '../../js/app-overlay.js';
 import '../../js/app-planner.js';

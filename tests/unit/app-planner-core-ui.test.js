@@ -298,12 +298,8 @@ describe('Planner Block Tag Editing and Apple Device Interaction', () => {
     vi.restoreAllMocks();
   });
 
-  it('supports pointerdown on makeTagChip for Apple touch / Safari devices', () => {
-    const utilsCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-utils.js'), 'utf8');
-    const makeTagChipFunc = new Function('options', `
-      ${utilsCode}
-      return makeTagChip;
-    `)();
+  it('supports pointerdown on makeTagChip for Apple touch / Safari devices', async () => {
+    const { makeTagChip: makeTagChipFunc } = await import('../../src/modules/utils');
 
     let selectedTag = null;
     let removedTag = null;

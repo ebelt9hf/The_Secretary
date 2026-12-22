@@ -133,11 +133,7 @@ export function initEventBusSubscriptions(): () => void {
         ...(payload.confirmLabel !== undefined ? { confirmLabel: payload.confirmLabel } : {}),
         ...(payload.cancelLabel !== undefined ? { cancelLabel: payload.cancelLabel } : {}),
       };
-      const confirmFn =
-        typeof window !== 'undefined' && typeof window.__secretaryDialogBridge?.showConfirm === 'function'
-          ? window.__secretaryDialogBridge.showConfirm
-          : openConfirmDialog;
-      void Promise.resolve(confirmFn(payload.message, options))
+      void Promise.resolve(openConfirmDialog(payload.message, options))
         .then((confirmed) => {
           payload.resolve?.(Boolean(confirmed));
         })

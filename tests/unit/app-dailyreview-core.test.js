@@ -242,7 +242,7 @@ describe('OOO Auto-Review & Wizard Prevention (app-utils.js & app-dailyreview.js
   let DailyReviewController;
   let unmountDailyReview;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     global.toast = vi.fn();
     global.switchTab = vi.fn();
     global.t = (key, params) => {
@@ -265,12 +265,7 @@ describe('OOO Auto-Review & Wizard Prevention (app-utils.js & app-dailyreview.js
     const mounted = mountDailyReviewForTest();
     unmountDailyReview = mounted.unmount;
 
-    const utilsCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-utils.js'), 'utf8');
-    const utilsRunner = new Function(`
-      ${utilsCode}
-      return { isDateCoveredByOoo, getCoveringOooEvent, isDailyReviewDateReviewed };
-    `);
-    const utilsExports = utilsRunner();
+    const utilsExports = await import('../../src/modules/utils');
     isDateCoveredByOoo = utilsExports.isDateCoveredByOoo;
     getCoveringOooEvent = utilsExports.getCoveringOooEvent;
     isDailyReviewDateReviewed = utilsExports.isDailyReviewDateReviewed;

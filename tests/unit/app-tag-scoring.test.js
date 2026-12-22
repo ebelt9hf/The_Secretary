@@ -11,11 +11,12 @@ describe('Bloc Editor Tag Scoring and Default Tag System', () => {
 
   let setManifest;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     document.body.innerHTML = '';
     vi.restoreAllMocks();
 
-    const utilsCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-utils.js'), 'utf8');
+    const { installUtilsModule, tokenizeTitle: tt, calculateTitleSimilarity: cts, computeTagScores: ctsc } = await import('../../src/modules/utils');
+    installUtilsModule();
     const overlayCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-overlay.js'), 'utf8');
 
     const env = new Function(`
@@ -24,21 +25,17 @@ describe('Bloc Editor Tag Scoring and Default Tag System', () => {
       var t = (k, params) => k;
       var manifest = [];
       var todosManifest = [];
-      ${utilsCode}
       ${overlayCode}
       return {
-        tokenizeTitle: typeof tokenizeTitle !== 'undefined' ? tokenizeTitle : globalThis.tokenizeTitle,
-        calculateTitleSimilarity: typeof calculateTitleSimilarity !== 'undefined' ? calculateTitleSimilarity : globalThis.calculateTitleSimilarity,
-        computeTagScores: typeof computeTagScores !== 'undefined' ? computeTagScores : globalThis.computeTagScores,
         populateTagEditor: typeof populateTagEditor !== 'undefined' ? populateTagEditor : globalThis.populateTagEditor,
         readTagEditor: typeof readTagEditor !== 'undefined' ? readTagEditor : globalThis.readTagEditor,
         setManifest: (m) => { manifest = m; globalThis.manifest = m; }
       };
     `)();
 
-    tokenizeTitle = env.tokenizeTitle;
-    calculateTitleSimilarity = env.calculateTitleSimilarity;
-    computeTagScores = env.computeTagScores;
+    tokenizeTitle = tt;
+    calculateTitleSimilarity = cts;
+    computeTagScores = ctsc;
     populateTagEditor = env.populateTagEditor;
     readTagEditor = env.readTagEditor;
     setManifest = env.setManifest;

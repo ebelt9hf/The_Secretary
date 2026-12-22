@@ -2,11 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../bridge/useI18n';
 import {
   type ActiveDialogRequest,
-  openAlertDialog,
-  openChoiceDialog,
-  openConfirmDialog,
-  openPromptDialog,
-  openUnsavedChangesDialog,
   resolveActiveDialog,
   useActiveDialog,
 } from '../store/dialogStore';
@@ -236,20 +231,6 @@ function SystemDialogInner({ dialog }: SystemDialogInnerProps): React.ReactEleme
  */
 export function SystemDialogHost(): React.ReactElement | null {
   const activeDialog = useActiveDialog();
-
-  useEffect(() => {
-    window.__secretaryDialogBridge = {
-      showConfirm: openConfirmDialog,
-      showPrompt: openPromptDialog,
-      showAlert: openAlertDialog,
-      showUnsavedChanges: openUnsavedChangesDialog,
-      showChoice: openChoiceDialog,
-    };
-
-    return () => {
-      delete window.__secretaryDialogBridge;
-    };
-  }, []);
 
   if (!activeDialog) return null;
   return <SystemDialogInner key={activeDialog.id} dialog={activeDialog} />;

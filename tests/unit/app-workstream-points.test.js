@@ -18,7 +18,7 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
     unmountCollab = null;
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     document.body.innerHTML = '';
     vi.restoreAllMocks();
     unmountCollab = mountCollabOverlaysForTest();
@@ -36,13 +36,8 @@ describe('Workstream Points, Milestones & Selection Groups', () => {
     window.saveMajorTopicMemory = saveMajorTopicMemory;
     window.getMajorTopicMemorySync = (topicName) => savedMemoryStore.get(topicName) || null;
 
-    // Load app-utils
-    const utilsCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-utils.js'), 'utf8');
-    const loadUtils = new Function('window', 'document', `
-      ${utilsCode}
-      return { createTagPill, makeTagChip };
-    `);
-    const utils = loadUtils(window, document);
+    // Load utils module
+    const utils = await import('../../src/modules/utils');
     window.createTagPill = utils.createTagPill;
     window.makeTagChip = utils.makeTagChip;
 

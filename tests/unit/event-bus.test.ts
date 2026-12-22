@@ -59,7 +59,6 @@ describe('Domain Event Bus & Subscriptions', () => {
     delete window.openPlanEventModal;
     delete window.openPlanEventModalFromProposal;
     delete window.showLandingStep;
-    delete window.__secretaryDialogBridge;
     document.body.innerHTML = '';
     vi.restoreAllMocks();
     installGlobalEventBus();
@@ -291,16 +290,10 @@ describe('Domain Event Bus & Subscriptions', () => {
       expect(showLandingStepMock).toHaveBeenCalledWith('welcome');
     });
 
-    it('routes app:confirm-request through __secretaryDialogBridge.showConfirm and resolves caller callback', async () => {
+    it('routes app:confirm-request through dialogStore/SystemDialogHost and resolves caller callback', async () => {
+      const dialogStore = await import('../../src/store/dialogStore');
+      const showConfirmMock = vi.spyOn(dialogStore, 'openConfirmDialog').mockResolvedValue(true);
       activeSubCleanup = initEventBusSubscriptions();
-      const showConfirmMock = vi.fn().mockResolvedValue(true);
-      window.__secretaryDialogBridge = {
-        showConfirm: showConfirmMock,
-        showPrompt: vi.fn(),
-        showAlert: vi.fn(),
-        showUnsavedChanges: vi.fn(),
-        showChoice: vi.fn(),
-      };
       const resolveSpy = vi.fn();
 
       eventBus.emit('app:confirm-request', {
