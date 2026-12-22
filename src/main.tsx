@@ -14,6 +14,9 @@ import { installI18nModule } from './modules/i18n';
 import { installCryptoEngine } from './modules/cryptoEngine';
 import { installImageOptimizer } from './modules/imageOptimizer';
 import { installSyncPipeline } from './modules/syncPipeline';
+import { installVaultIdb } from './modules/vaultIdb';
+import { installFsModule } from './modules/fs';
+import { installPlatformModule } from './modules/platform';
 import { installGlobalEventBus } from './services/eventBus';
 import { initEventBusSubscriptions } from './services/eventBusSubscriptions';
 
@@ -44,6 +47,9 @@ export function mountSecretaryReactApp(): void {
   installCryptoEngine();
   installImageOptimizer();
   installSyncPipeline();
+  installVaultIdb();
+  installFsModule();
+  installPlatformModule();
   let container = document.getElementById('react-root');
   if (!container) {
     container = document.createElement('div');

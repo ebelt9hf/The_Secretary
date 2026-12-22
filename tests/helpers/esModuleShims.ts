@@ -8,6 +8,9 @@ import { installI18nModule } from '../../src/modules/i18n';
 import { installCryptoEngine } from '../../src/modules/cryptoEngine';
 import { installImageOptimizer } from '../../src/modules/imageOptimizer';
 import { installSyncPipeline } from '../../src/modules/syncPipeline';
+import { installVaultIdb } from '../../src/modules/vaultIdb';
+import { installFsModule } from '../../src/modules/fs';
+import { installPlatformModule } from '../../src/modules/platform';
 
 export interface EsModuleShimEntry {
   legacyPath: string;
@@ -84,6 +87,29 @@ export const ES_MODULE_SHIMS: EsModuleShimEntry[] = [
     migratedPath: 'src/modules/syncPipeline.ts',
     install: () => {
       installSyncPipeline();
+    },
+  },
+  {
+    legacyPath: 'js/app-idb.js',
+    migratedPath: 'src/modules/vaultIdb.ts',
+    install: () => {
+      if (!(globalThis as Record<string, unknown>).VaultIDBStorage) {
+        installVaultIdb();
+      }
+    },
+  },
+  {
+    legacyPath: 'js/app-fs.js',
+    migratedPath: 'src/modules/fs.ts',
+    install: () => {
+      installFsModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-platform.js',
+    migratedPath: 'src/modules/platform.ts',
+    install: () => {
+      installPlatformModule();
     },
   },
 ];

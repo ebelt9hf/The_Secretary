@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
-import '../../js/app-fs.js';
-import '../../js/app-idb.js';
+import { installFsModule } from '../../src/modules/fs';
+import { installVaultIdb } from '../../src/modules/vaultIdb';
+
+installFsModule();
+installVaultIdb();
 import '../../js/app-storage.js';
 
 describe('Universal Atomic Persistence & Recovery Architecture for All Document Entities', () => {

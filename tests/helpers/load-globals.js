@@ -33,6 +33,7 @@ const COMPANION_SCRIPTS = {
 
 // Scripts that js/app-init.js, which starts the app, needs before it.
 const PRECEDING_SCRIPTS = {
+  'js/app-firebase-sync.js': ['js/app-idb.js'],
   'js/app-init.js': [
     'js/app-settings.js',
     'js/app-shell.js',

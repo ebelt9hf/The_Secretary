@@ -31,51 +31,41 @@ describe('PWA & Startup Resilience', () => {
 
   it('rejects openIDB on blocked event and resolves loadHandleIDB to null without hanging', async () => {
     vi.useFakeTimers();
-    const appFsCode = fs.readFileSync(path.join(rootDir, 'js/app-fs.js'), 'utf8');
+    const { loadHandleIDB } = await import('../../src/modules/fs');
     const mockReq = { onupgradeneeded: null, onsuccess: null, onerror: null, onblocked: null };
-    const sandbox = {
-      console,
-      setTimeout,
-      clearTimeout,
-      Promise,
-      Error,
-      indexedDB: {
-        open: vi.fn(() => mockReq)
-      }
+    const origIndexedDB = globalThis.indexedDB;
+    globalThis.indexedDB = {
+      open: vi.fn(() => mockReq)
     };
-    vm.createContext(sandbox);
-    vm.runInContext(appFsCode, sandbox);
+    try {
+      const loadPromise = loadHandleIDB();
+      expect(globalThis.indexedDB.open).toHaveBeenCalledWith('secretary-app', 1);
+      expect(typeof mockReq.onblocked).toBe('function');
 
-    const loadPromise = sandbox.loadHandleIDB();
-    expect(sandbox.indexedDB.open).toHaveBeenCalledWith('secretary-app', 1);
-    expect(typeof mockReq.onblocked).toBe('function');
-
-    mockReq.onblocked();
-    const result = await loadPromise;
-    expect(result).toBeNull();
+      mockReq.onblocked();
+      const result = await loadPromise;
+      expect(result).toBeNull();
+    } finally {
+      globalThis.indexedDB = origIndexedDB;
+    }
   });
 
   it('times out openIDB when IndexedDB neither succeeds nor errors', async () => {
     vi.useFakeTimers();
-    const appFsCode = fs.readFileSync(path.join(rootDir, 'js/app-fs.js'), 'utf8');
+    const { openIDB } = await import('../../src/modules/fs');
     const mockReq = { onupgradeneeded: null, onsuccess: null, onerror: null, onblocked: null };
-    const sandbox = {
-      console,
-      setTimeout,
-      clearTimeout,
-      Promise,
-      Error,
-      indexedDB: {
-        open: vi.fn(() => mockReq)
-      }
+    const origIndexedDB = globalThis.indexedDB;
+    globalThis.indexedDB = {
+      open: vi.fn(() => mockReq)
     };
-    vm.createContext(sandbox);
-    vm.runInContext(appFsCode, sandbox);
-
-    const openPromise = sandbox.openIDB();
-    const assertion = expect(openPromise).rejects.toThrow('Timed out opening IndexedDB');
-    await vi.advanceTimersByTimeAsync(4100);
-    await assertion;
+    try {
+      const openPromise = openIDB();
+      const assertion = expect(openPromise).rejects.toThrow('Timed out opening IndexedDB');
+      await vi.advanceTimersByTimeAsync(4100);
+      await assertion;
+    } finally {
+      globalThis.indexedDB = origIndexedDB;
+    }
   });
 
   it('recovers landing screen from loading state when mountFolder throws during checkSavedFolder', async () => {

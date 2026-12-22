@@ -90,9 +90,9 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
     expect(firebaseEntryCode).toContain('deleteUser');
   });
 
-  it('provides deleteDatabase on VaultIDBStorage', () => {
-    const idbCode = fs.readFileSync(path.join(process.cwd(), 'js/app-idb.js'), 'utf-8');
-    expect(idbCode).toContain('deleteDatabase');
+  it('provides deleteDatabase on VaultIDBStorage', async () => {
+    const { VaultIDBStorage } = await import('../../src/modules/vaultIdb');
+    expect(typeof VaultIDBStorage.deleteDatabase).toBe('function');
   });
 
   it('provides wipeAllLocalData on StorageAPI or window', () => {
