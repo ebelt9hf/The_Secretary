@@ -21,6 +21,9 @@ import { installShellModule } from '../../src/modules/shell';
 import { installWindowSyncModule } from '../../src/modules/windowSync';
 import { installDemoWorkspaceModule } from '../../src/modules/demoWorkspace';
 import { installAppExitModule } from '../../src/modules/appExit';
+import { installWorkspaceModule } from '../../src/modules/workspace';
+import { installCloudSetupModule } from '../../src/modules/cloudSetup';
+import { installCloudAccountModule } from '../../src/modules/cloudAccount';
 
 export interface EsModuleShimEntry {
   legacyPath: string;
@@ -190,6 +193,27 @@ export const ES_MODULE_SHIMS: EsModuleShimEntry[] = [
     migratedPath: 'src/modules/appExit.ts',
     install: () => {
       installAppExitModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-workspace.js',
+    migratedPath: 'src/modules/workspace.ts',
+    install: () => {
+      installWorkspaceModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-cloud-setup.js',
+    migratedPath: 'src/modules/cloudSetup.ts',
+    install: () => {
+      installCloudSetupModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-cloud-account.js',
+    migratedPath: 'src/modules/cloudAccount.ts',
+    install: () => {
+      installCloudAccountModule();
     },
   },
 ];

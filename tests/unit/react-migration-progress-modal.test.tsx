@@ -2,7 +2,10 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, act, cleanup } from '@testing-library/react';
 import { MigrationProgressModal } from '../../src/components/MigrationProgressModal';
-import { resetMigrationProgressStore } from '../../src/store/migrationProgressStore';
+import {
+  openMigrationProgress,
+  resetMigrationProgressStore,
+} from '../../src/store/migrationProgressStore';
 
 /**
  * 4-Point Audit:
@@ -36,23 +39,14 @@ describe('MigrationProgressModal & migrationProgressStore', () => {
     delete window.t;
   });
 
-  it('registers __secretaryMigrationProgressBridge on mount and cleans it up on unmount', () => {
-    const { unmount } = render(<MigrationProgressModal />);
-    expect(window.__secretaryMigrationProgressBridge).toBeDefined();
-    expect(typeof window.__secretaryMigrationProgressBridge?.open).toBe('function');
-
-    unmount();
-    expect(window.__secretaryMigrationProgressBridge).toBeUndefined();
-  });
-
   it('opens with defaults or custom text, clamps/updates progress, and closes cleanly', () => {
     const { container } = render(<MigrationProgressModal />);
     expect(container.querySelector('#migration-progress-overlay')).toBeNull();
 
     // 1. Open with default strings
-    let handle!: ReturnType<NonNullable<typeof window.__secretaryMigrationProgressBridge>['open']>;
+    let handle!: ReturnType<typeof openMigrationProgress>;
     act(() => {
-      handle = window.__secretaryMigrationProgressBridge!.open();
+      handle = openMigrationProgress();
     });
 
     const overlay = document.getElementById('migration-progress-overlay') as HTMLElement;
@@ -108,7 +102,7 @@ describe('MigrationProgressModal & migrationProgressStore', () => {
 
     // 6. Custom title & initial message
     act(() => {
-      handle = window.__secretaryMigrationProgressBridge!.open('Syncing Vault', 'Starting...');
+      handle = openMigrationProgress('Syncing Vault', 'Starting...');
     });
     expect(document.getElementById('migration-progress-title')?.textContent).toBe('Syncing Vault');
     expect(document.getElementById('migration-progress-message')?.textContent).toBe('Starting...');

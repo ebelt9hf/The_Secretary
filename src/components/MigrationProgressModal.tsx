@@ -1,29 +1,15 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { useI18n } from '../bridge/useI18n';
-import {
-  openMigrationProgress,
-  useMigrationProgressState,
-} from '../store/migrationProgressStore';
+import { useMigrationProgressState } from '../store/migrationProgressStore';
 import { ProgressModal } from './ui/ProgressModal';
 
 /**
  * React Migration Progress Modal (`#migration-progress-overlay`).
- * Registers `window.__secretaryMigrationProgressBridge` so `showMigrationProgressDialog()`
- * drives the progress UI through React when mounted.
+ * Driven declaratively via `migrationProgressStore`.
  */
 export function MigrationProgressModal(): React.ReactElement | null {
   const state = useMigrationProgressState();
   const { t } = useI18n();
-
-  useEffect(() => {
-    window.__secretaryMigrationProgressBridge = {
-      open: openMigrationProgress,
-    };
-
-    return () => {
-      delete window.__secretaryMigrationProgressBridge;
-    };
-  }, []);
 
   if (!state.visible) return null;
 

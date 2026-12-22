@@ -92,7 +92,7 @@ describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-a
     };
 
     // Extract handleLogOffUI definition from app-cloud-account.js
-    const appInitCode = fs.readFileSync(path.join(process.cwd(), 'js/app-cloud-account.js'), 'utf-8');
+    const appInitCode = fs.readFileSync(path.join(process.cwd(), 'src/modules/cloudAccount.ts'), 'utf-8').replace(/^export /gm, '');
     const match = appInitCode.match(/async function handleLogOffUI\(\)\s*\{[\s\S]*?\n\}\nwindow\.handleLogOffUI = handleLogOffUI;/);
     expect(match).not.toBeNull();
 
@@ -136,7 +136,7 @@ describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-a
     };
     globalThis.window.FirebaseSyncService = globalThis.FirebaseSyncService;
 
-    const appInitCode = fs.readFileSync(path.join(process.cwd(), 'js/app-cloud-account.js'), 'utf-8');
+    const appInitCode = fs.readFileSync(path.join(process.cwd(), 'src/modules/cloudAccount.ts'), 'utf-8').replace(/^export /gm, '');
     const match = appInitCode.match(/async function handleLogOffUI\(\)\s*\{[\s\S]*?\n\}\nwindow\.confirmStandardSignOutUI = confirmStandardSignOutUI;/);
     const evalFn = new Function(match[0] + '; return handleLogOffUI;');
     const handleLogOffUI = evalFn();

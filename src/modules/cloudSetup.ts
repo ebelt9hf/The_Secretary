@@ -1,22 +1,28 @@
+// @ts-nocheck
+/**
+ * Cloud sync setup dialog state, invite code, and version banner helpers.
+ * Replaces legacy `js/app-cloud-setup.js`.
+ */
+
 // Cloud sync setup: status display, setup steps, and Firebase configuration.
 
 // ── State of the cloud and account dialogs ──
 // React renders it (src/store/cloudSyncDialogsStore.ts). It never contains a passphrase or password:
 // the dialogs keep those themselves and pass them as arguments.
 
-function getCloudDialog(name) {
+export function getCloudDialog(name) {
   return window.__secretaryCloudSyncDialogs?.get(name) || {};
 }
 
-function updateCloudDialog(name, patch) {
+export function updateCloudDialog(name, patch) {
   window.__secretaryCloudSyncDialogs?.update(name, patch);
 }
 
-function setCloudSyncValue(key, value) {
+export function setCloudSyncValue(key, value) {
   window.SecretaryUI?.cloudSync.set(key, value);
 }
 
-const CLOUD_DIALOGS_WITH_SECRETS = {
+export const CLOUD_DIALOGS_WITH_SECRETS = {
   'modal-cloud-sync-setup': 'setup',
   'modal-cloud-sync-unlock': 'unlock',
   'modal-cloud-sync-password-rotate': 'rotate',
@@ -24,10 +30,10 @@ const CLOUD_DIALOGS_WITH_SECRETS = {
 };
 
 /** `openModal` calls this for every dialog that it opens. */
-function prepareCloudDialog(id) {
+export function prepareCloudDialog(id) {
   const username = () => window.FirebaseSyncService?.getSyncCode() || 'Secretary Vault';
   if (id === 'modal-cloud-sync-setup') {
-    _cloudSyncCameFromConfig = false;
+    globalThis._cloudSyncCameFromConfig = false;
     setCloudSyncValue('isCustomConfigOpen', false);
     setCloudSyncStep('intent'); // callers that want another step set it afterwards
     switchSyncSetupTab('signin');
@@ -54,7 +60,7 @@ function prepareCloudDialog(id) {
 }
 
 /** `closeModal` calls this for every dialog, also when the user closed it with Escape or a click beside it. */
-function onCloudDialogClosed(id) {
+export function onCloudDialogClosed(id) {
   const name = CLOUD_DIALOGS_WITH_SECRETS[id];
   if (name) window.__secretaryCloudSyncDialogs?.clearSecrets(name);
   if (id === 'modal-cloud-sync-unlock') answerPassphraseRequest(null);
@@ -62,7 +68,7 @@ function onCloudDialogClosed(id) {
 }
 
 /** Hides "remember passphrase" in a dialog if the OS keychain is unavailable (e.g. plain browser). */
-async function checkPassphraseStorage(dialogName) {
+export async function checkPassphraseStorage(dialogName) {
   let isAvailable = false;
   try {
     isAvailable = Boolean(await window.FirebaseSyncService?.isPassphraseStorageAvailable());
@@ -70,7 +76,7 @@ async function checkPassphraseStorage(dialogName) {
   updateCloudDialog(dialogName, { isPassphraseStorageAvailable: isAvailable, ...(isAvailable ? {} : { isRemembered: false }) });
 }
 
-function openCloudSyncModalOrPrefs() {
+export function openCloudSyncModalOrPrefs() {
   const connectorStatus = (typeof StorageAPI !== 'undefined' && StorageAPI.getConnectorStatus) ? StorageAPI.getConnectorStatus() : null;
   if (connectorStatus && (connectorStatus.status === 'error' || connectorStatus.error)) {
     const errType = connectorStatus.error?.type;
@@ -104,14 +110,14 @@ function openCloudSyncModalOrPrefs() {
 window.openCloudSyncModalOrPrefs = openCloudSyncModalOrPrefs;
 
 /** The code of the open vault, also while it is locked. */
-function getCurrentSyncCode(user) {
+export function getCurrentSyncCode(user) {
   const sync = window.FirebaseSyncService;
   const syncCode = (typeof sync?.getSyncCode === 'function' && sync.getSyncCode())
     || (typeof settings !== 'undefined' && settings?.vaultId);
   return syncCode || user?.uid || null;
 }
 
-function updateCloudSyncUI(statusObj) {
+export function updateCloudSyncUI(statusObj) {
   const status = statusObj || (typeof StorageAPI !== 'undefined' && StorageAPI.getConnectorStatus ? StorageAPI.getConnectorStatus() : (window.FirebaseSyncService && typeof window.FirebaseSyncService.getStatus === 'function' ? window.FirebaseSyncService.getStatus() : { status: 'disconnected', engine: window.FirebaseSyncService?.state?.engine || 'filesystem' }));
   const isFirebase = status.engine === 'firebase';
   const folderName = (typeof rootHandle !== 'undefined' && rootHandle?.name) || window.folderPath || (typeof settings !== 'undefined' && settings?.folder?.last) || 'Local Notes Folder';
@@ -170,17 +176,17 @@ function updateCloudSyncUI(statusObj) {
 }
 window.updateCloudSyncUI = updateCloudSyncUI;
 
-function renderAppVersionBanner(vStatus) {
+export function renderAppVersionBanner(vStatus) {
   window.__secretaryAppChromeBridge?.setVersionBanner?.(vStatus || null);
 }
 window.renderAppVersionBanner = renderAppVersionBanner;
 
-function dismissAppVersionBanner() {
+export function dismissAppVersionBanner() {
   window.__secretaryAppChromeBridge?.dismissVersionBanner?.();
 }
 window.dismissAppVersionBanner = dismissAppVersionBanner;
 
-function _fallbackCopyText(text) {
+export function _fallbackCopyText(text) {
   try {
     const ta = document.createElement('textarea');
     ta.value = text;
@@ -199,7 +205,7 @@ function _fallbackCopyText(text) {
   }
 }
 
-function copySetupPassphrase(pass) {
+export function copySetupPassphrase(pass) {
   if (!pass) return;
   const cleanPass = typeof CryptoEngine !== 'undefined' && typeof CryptoEngine.cleanPassphrase === 'function'
     ? CryptoEngine.cleanPassphrase(pass)
@@ -215,22 +221,22 @@ function copySetupPassphrase(pass) {
 }
 window.copySetupPassphrase = copySetupPassphrase;
 
-let _cloudSyncCurrentStep = 'intent';
-let _cloudSyncSubMode = 'connect';
-let _cloudSyncCameFromConfig = false;
+globalThis._cloudSyncCurrentStep = 'intent';
+globalThis._cloudSyncSubMode = 'connect';
+globalThis._cloudSyncCameFromConfig = false;
 
-function clearCloudSyncDiagnosticError() {
+export function clearCloudSyncDiagnosticError() {
   updateCloudDialog('setup', { error: null });
 }
 window.clearCloudSyncDiagnosticError = clearCloudSyncDiagnosticError;
 
 /** @param {string} type 'auth', 'passphrase', 'syncCode' or 'network' */
-function showCloudSyncDiagnosticError(type, detail = '') {
+export function showCloudSyncDiagnosticError(type, detail = '') {
   updateCloudDialog('setup', { error: { type, detail } });
 }
 window.showCloudSyncDiagnosticError = showCloudSyncDiagnosticError;
 
-function getCloudBackend() {
+export function getCloudBackend() {
   const sync = window.FirebaseSyncService;
   const customCfg = sync?.getCustomFirebaseConfig?.();
   if (customCfg) return { isCustom: true, projectId: customCfg.projectId || '', invite: null };
@@ -238,28 +244,28 @@ function getCloudBackend() {
   return { isCustom: false, projectId: '', invite };
 }
 
-function setCloudSyncStep(stepName, options = {}) {
+export function setCloudSyncStep(stepName, options = {}) {
   clearCloudSyncDiagnosticError();
 
   let targetStep = stepName;
   if (stepName === 'connect' || stepName === 'create') {
     targetStep = 'auth';
-    _cloudSyncSubMode = stepName;
+    globalThis._cloudSyncSubMode = stepName;
   } else if (stepName === 'invite') {
     if (options.subMode) {
-      _cloudSyncSubMode = options.subMode;
+      globalThis._cloudSyncSubMode = options.subMode;
     } else if (!options.preserveSubMode) {
-      _cloudSyncSubMode = null;
+      globalThis._cloudSyncSubMode = null;
     }
   } else if (stepName === 'intent' || stepName === 'config') {
-    _cloudSyncSubMode = null;
+    globalThis._cloudSyncSubMode = null;
   }
 
-  _cloudSyncCurrentStep = targetStep;
+  globalThis._cloudSyncCurrentStep = targetStep;
   updateCloudDialog('setup', {
     step: targetStep,
-    subMode: _cloudSyncSubMode,
-    canGoBack: targetStep === 'auth' || (targetStep !== 'config' && _cloudSyncCameFromConfig),
+    subMode: globalThis._cloudSyncSubMode,
+    canGoBack: targetStep === 'auth' || (targetStep !== 'config' && globalThis._cloudSyncCameFromConfig),
     backend: getCloudBackend(),
   });
 
@@ -268,16 +274,16 @@ function setCloudSyncStep(stepName, options = {}) {
     updateCloudDialog('setup', { inviteCode, isInviteCodeWrong: false });
     setTimeout(() => document.getElementById('sync-invite-code-input')?.focus(), 100);
   } else if (targetStep === 'config') {
-    _cloudSyncCameFromConfig = true;
+    globalThis._cloudSyncCameFromConfig = true;
     setCloudSyncValue('isCustomConfigOpen', true);
     setTimeout(() => document.getElementById('sync-custom-firebase-json')?.focus(), 100);
   } else if (targetStep === 'auth') {
-    switchSyncSetupTab(options.tab || (_cloudSyncSubMode === 'connect' ? 'signin' : 'signup'));
+    switchSyncSetupTab(options.tab || (globalThis._cloudSyncSubMode === 'connect' ? 'signin' : 'signup'));
   }
 }
 window.setCloudSyncStep = setCloudSyncStep;
 
-async function verifyAndApplyInviteCodeUI({ inviteCode = '' } = {}) {
+export async function verifyAndApplyInviteCodeUI({ inviteCode = '' } = {}) {
   const code = inviteCode.trim();
   updateCloudDialog('setup', { isCheckingInviteCode: true });
 
@@ -300,8 +306,8 @@ async function verifyAndApplyInviteCodeUI({ inviteCode = '' } = {}) {
     if (typeof showToast === 'function') {
       showToast(typeof t === 'function' ? t('sync.inviteCodeAccepted') : "Invite code accepted! Access to Etienne's Cloud Vault unlocked.");
     }
-    const nextStep = _cloudSyncSubMode || 'intent';
-    _cloudSyncSubMode = null;
+    const nextStep = globalThis._cloudSyncSubMode || 'intent';
+    globalThis._cloudSyncSubMode = null;
     setCloudSyncStep(nextStep);
   } finally {
     updateCloudDialog('setup', { isCheckingInviteCode: false });
@@ -309,7 +315,7 @@ async function verifyAndApplyInviteCodeUI({ inviteCode = '' } = {}) {
 }
 window.verifyAndApplyInviteCodeUI = verifyAndApplyInviteCodeUI;
 
-function selectCloudSyncIntent(intent) {
+export function selectCloudSyncIntent(intent) {
   if (window.FirebaseSyncService?.requiresInviteCode?.()) {
     setCloudSyncStep('invite', { subMode: intent });
     return;
@@ -318,27 +324,27 @@ function selectCloudSyncIntent(intent) {
 }
 window.selectCloudSyncIntent = selectCloudSyncIntent;
 
-function navigateCloudSyncStepBack() {
-  if (_cloudSyncCurrentStep === 'auth') {
+export function navigateCloudSyncStepBack() {
+  if (globalThis._cloudSyncCurrentStep === 'auth') {
     setCloudSyncStep('intent');
-  } else if (_cloudSyncCurrentStep === 'intent') {
-    if (_cloudSyncCameFromConfig) {
+  } else if (globalThis._cloudSyncCurrentStep === 'intent') {
+    if (globalThis._cloudSyncCameFromConfig) {
       setCloudSyncStep('config');
     }
-  } else if (_cloudSyncCurrentStep === 'invite') {
-    if (_cloudSyncCameFromConfig) {
+  } else if (globalThis._cloudSyncCurrentStep === 'invite') {
+    if (globalThis._cloudSyncCameFromConfig) {
       setCloudSyncStep('config');
     }
   }
 }
 window.navigateCloudSyncStepBack = navigateCloudSyncStepBack;
 
-function openCustomFirebaseConfigFromIntent() {
+export function openCustomFirebaseConfigFromIntent() {
   setCloudSyncStep('config');
 }
 window.openCustomFirebaseConfigFromIntent = openCustomFirebaseConfigFromIntent;
 
-function saveCustomFirebaseConfigAndProceed({ configJson = '' } = {}) {
+export function saveCustomFirebaseConfigAndProceed({ configJson = '' } = {}) {
   if (!configJson.trim()) {
     if (typeof showToast === 'function') {
       showToast(typeof t === 'function' ? t('sync.customFirebaseEmpty') : 'Please paste your Firebase configuration JSON', true);
@@ -365,7 +371,7 @@ function saveCustomFirebaseConfigAndProceed({ configJson = '' } = {}) {
 }
 window.saveCustomFirebaseConfigAndProceed = saveCustomFirebaseConfigAndProceed;
 
-function copyFirebaseGeminiPrompt() {
+export function copyFirebaseGeminiPrompt() {
   const promptText = `I want to use Firebase Realtime Database and Firebase Authentication (Email/Password) for a private, zero-knowledge encrypted notes web app called Secretary.
 Please guide me step by step:
 1. Register a Web App in Project Settings and provide the firebaseConfig JSON.
@@ -392,7 +398,7 @@ Please guide me step by step:
 }
 window.copyFirebaseGeminiPrompt = copyFirebaseGeminiPrompt;
 
-function copyFirebaseSecurityRules() {
+export function copyFirebaseSecurityRules() {
   const rulesText = JSON.stringify({
     rules: {
       users: {
@@ -414,7 +420,7 @@ function copyFirebaseSecurityRules() {
 }
 window.copyFirebaseSecurityRules = copyFirebaseSecurityRules;
 
-function switchSyncSetupTab(mode) {
+export function switchSyncSetupTab(mode) {
   clearCloudSyncDiagnosticError();
 
   const tab = mode === 'new' ? 'signup' : mode;
@@ -429,13 +435,13 @@ function switchSyncSetupTab(mode) {
 }
 window.switchSyncSetupTab = switchSyncSetupTab;
 
-function regenerateSetupSyncCode() {
+export function regenerateSetupSyncCode() {
   const syncCode = window.FirebaseSyncService?.generateSyncCode?.();
   if (syncCode) updateCloudDialog('setup', { syncCode });
 }
 window.regenerateSetupSyncCode = regenerateSetupSyncCode;
 
-function copySetupSyncCode() {
+export function copySetupSyncCode() {
   const code = String(getCloudDialog('setup').syncCode || '').trim();
   if (!code) return;
   if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -449,7 +455,7 @@ function copySetupSyncCode() {
 }
 window.copySetupSyncCode = copySetupSyncCode;
 
-function copySyncCodeUI() {
+export function copySyncCodeUI() {
   const syncCode = getCurrentSyncCode(window.FirebaseSyncService?.getAuthUser?.());
   if (!syncCode) {
     if (typeof showToast === 'function') {
@@ -469,7 +475,7 @@ function copySyncCodeUI() {
 }
 window.copySyncCodeUI = copySyncCodeUI;
 
-async function copyPassphraseUI() {
+export async function copyPassphraseUI() {
   const pass = await window.FirebaseSyncService?.getActivePassphrase?.();
   if (!pass) {
     if (typeof showToast === 'function') {
@@ -488,3 +494,51 @@ async function copyPassphraseUI() {
   }
 }
 window.copyPassphraseUI = copyPassphraseUI;
+
+
+export function installCloudSetupModule(): void {
+  globalThis._cloudSyncCurrentStep = 'intent';
+  globalThis._cloudSyncSubMode = 'connect';
+  globalThis._cloudSyncCameFromConfig = false;
+  const g = (typeof window !== "undefined" ? window : globalThis) as unknown as Record<string, unknown>;
+  const exportsObj: Record<string, unknown> = {
+    getCloudDialog,
+    updateCloudDialog,
+    setCloudSyncValue,
+    prepareCloudDialog,
+    onCloudDialogClosed,
+    checkPassphraseStorage,
+    openCloudSyncModalOrPrefs,
+    getCurrentSyncCode,
+    updateCloudSyncUI,
+    renderAppVersionBanner,
+    dismissAppVersionBanner,
+    _fallbackCopyText,
+    copySetupPassphrase,
+    clearCloudSyncDiagnosticError,
+    showCloudSyncDiagnosticError,
+    getCloudBackend,
+    setCloudSyncStep,
+    verifyAndApplyInviteCodeUI,
+    selectCloudSyncIntent,
+    navigateCloudSyncStepBack,
+    openCustomFirebaseConfigFromIntent,
+    saveCustomFirebaseConfigAndProceed,
+    copyFirebaseGeminiPrompt,
+    copyFirebaseSecurityRules,
+    switchSyncSetupTab,
+    regenerateSetupSyncCode,
+    copySetupSyncCode,
+    copySyncCodeUI,
+    copyPassphraseUI,
+    CLOUD_DIALOGS_WITH_SECRETS
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== "undefined") {
+      g[k] = v;
+      if (typeof globalThis !== "undefined") {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
+}

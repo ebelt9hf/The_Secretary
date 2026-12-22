@@ -69,7 +69,7 @@ describe('PWA & Startup Resilience', () => {
   });
 
   it('recovers landing screen from loading state when mountFolder throws during checkSavedFolder', async () => {
-    const appInitCode = fs.readFileSync(path.join(rootDir, 'js/app-workspace.js'), 'utf8');
+    const appInitCode = fs.readFileSync(path.join(rootDir, 'src/modules/workspace.ts'), 'utf8').replace(/^export /gm, '');
     const startIdx = appInitCode.indexOf('function _withStartupTimeout(');
     const endIdx = appInitCode.indexOf('/** Reopens the folder of the resume button.');
     expect(startIdx).toBeGreaterThan(-1);
@@ -114,7 +114,7 @@ describe('PWA & Startup Resilience', () => {
 
   it('falls back to resume button when handle.queryPermission stalls past startup timeout', async () => {
     vi.useFakeTimers();
-    const appInitCode = fs.readFileSync(path.join(rootDir, 'js/app-workspace.js'), 'utf8');
+    const appInitCode = fs.readFileSync(path.join(rootDir, 'src/modules/workspace.ts'), 'utf8').replace(/^export /gm, '');
     const startIdx = appInitCode.indexOf('function _withStartupTimeout(');
     const endIdx = appInitCode.indexOf('/** Reopens the folder of the resume button.');
 

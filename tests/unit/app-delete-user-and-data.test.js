@@ -250,7 +250,7 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
     };
 
     // Extract confirmLogOffWithLocalWipeUI from app-cloud-account.js
-    const appInitCode = fs.readFileSync(path.join(process.cwd(), 'js/app-cloud-account.js'), 'utf-8');
+    const appInitCode = fs.readFileSync(path.join(process.cwd(), 'src/modules/cloudAccount.ts'), 'utf-8').replace(/^export /gm, '');
     const match = appInitCode.match(/async function signOutAndLockVault\(\)\s*\{[\s\S]*?\n\}\nwindow\.confirmLogOffWithLocalWipeUI = confirmLogOffWithLocalWipeUI;/);
     expect(match).not.toBeNull();
 
@@ -289,7 +289,7 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
     };
     globalThis._getFolderThatStays = () => '';
 
-    const appInitCode = fs.readFileSync(path.join(process.cwd(), 'js/app-cloud-account.js'), 'utf-8');
+    const appInitCode = fs.readFileSync(path.join(process.cwd(), 'src/modules/cloudAccount.ts'), 'utf-8').replace(/^export /gm, '');
     const match = appInitCode.match(/async function confirmDeleteUserAndDataUI\([^)]*\)\s*\{[\s\S]*?\n\}\nwindow\.confirmDeleteUserAndDataUI = confirmDeleteUserAndDataUI;/);
     expect(match).not.toBeNull();
 
