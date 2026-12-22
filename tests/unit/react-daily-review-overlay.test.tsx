@@ -3,6 +3,7 @@ import React from 'react';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { DailyReviewOverlay } from '../../src/components/daily-review/DailyReviewOverlay';
 import { resetDailyReviewStore } from '../../src/store/dailyReviewStore';
+import '../helpers/install-secretary-ui.js';
 
 /**
  * Unit Tests: React DailyReviewOverlay

@@ -454,10 +454,6 @@ function updateTitleRenameHint() {
  * the DOM stays their source until wave 2 and the repository mirrors it.
  */
 function _syncNoteEditorFieldsUI() {
-  const titleEl = document.getElementById('edit-title');
-  const dateEl = document.getElementById('edit-date');
-  if (titleEl) setNoteEditorUI('title', String(titleEl.value || ''));
-  if (dateEl) setNoteEditorUI('date', String(dateEl.value || ''));
   _syncNoteEditorTagsUI();
 }
 
@@ -1415,10 +1411,8 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
     }
   }
 
-  const titleEl = document.getElementById('edit-title');
-  if (titleEl) titleEl.value = currentNote.title || '';
-  const dateEl = document.getElementById('edit-date');
-  if (dateEl) dateEl.value = currentNote.date || '';
+  setNoteEditorUI('title', currentNote.title || '');
+  setNoteEditorUI('date', currentNote.date || '');
   const summaryEditorEl = document.getElementById('edit-summary');
   if (summaryEditorEl) {
     const sumHTML = await resolveNoteImages(currentNote.summary || '<p><br></p>');
@@ -2812,10 +2806,8 @@ async function reloadNoteFromDisk() {
     const html = await StorageAPI.readNoteContent(currentNote.path);
     const parsed = parseNoteHTML(html);
     currentNote = { ...currentNote, originalHTML: html, ...parsed };
-    const editTitleEl = document.getElementById('edit-title');
-    if (editTitleEl) editTitleEl.value = currentNote.title || '';
-    const editDateEl = document.getElementById('edit-date');
-    if (editDateEl) editDateEl.value = currentNote.date || '';
+    setNoteEditorUI('title', currentNote.title || '');
+    setNoteEditorUI('date', currentNote.date || '');
     const summaryEl = document.getElementById('edit-summary');
     if (summaryEl) {
       summaryEl.innerHTML = await resolveNoteImages(currentNote.summary || '<p><br></p>');

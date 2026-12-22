@@ -72,10 +72,7 @@ if (window.electronAPI?.onOpenNote) {
   window.electronAPI.onOpenNote(async ({ noteId, path }) => {
     _isFocusedMode = true;
     document.body.classList.add('focused-note-mode');
-    const screenConnect = document.getElementById('screen-connect');
-    if (screenConnect) screenConnect.style.display = 'none';
-    const screenMain = document.getElementById('screen-main');
-    if (screenMain) screenMain.classList.add('active');
+    SecretaryUI.navigation.set('screen', 'main');
 
     // Update location hash silently without triggering a synthetic hashchange event race
     const targetHash = noteId

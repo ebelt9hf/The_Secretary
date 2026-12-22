@@ -232,31 +232,12 @@
     },
 
     updateUI() {
-      if (typeof document === 'undefined') return;
-
       const shouldShow = this.isInstallable();
-
-      // 1. Topbar install button
-      const topbarBtn = document.getElementById('btn-install-app');
-      if (topbarBtn) {
-        topbarBtn.style.display = shouldShow ? 'inline-flex' : 'none';
-      }
-
-      // 2. Landing / Welcome screen install button
-      const landingBtn = document.getElementById('btn-landing-install');
-      if (landingBtn) {
-        landingBtn.style.display = shouldShow ? 'inline-flex' : 'none';
-      }
-
-      // 3. Preferences install action card/button
-      const prefsBtn = document.getElementById('btn-prefs-pwa-install');
-      if (prefsBtn) {
-        prefsBtn.style.display = shouldShow ? 'inline-flex' : 'none';
-      }
-
-      const prefsInstalledStatus = document.getElementById('prefs-pwa-installed-status');
-      if (prefsInstalledStatus) {
-        prefsInstalledStatus.style.display = this.isStandalone ? 'block' : 'none';
+      if (typeof window !== 'undefined') {
+        window.__secretaryAppChromeBridge?.setPwaState?.({
+          installable: shouldShow,
+          standalone: Boolean(this.isStandalone),
+        });
       }
     }
   };

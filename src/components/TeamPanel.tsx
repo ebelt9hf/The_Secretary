@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useLayoutEffect } from 'react';
+import React, { useEffect, useLayoutEffect } from 'react';
 import { flushSync } from 'react-dom';
+import { useActiveTab } from '../store/navigationStore';
 import { CollabMeView } from './collab/CollabMeView';
 import { CollabOrgView } from './collab/CollabOrgView';
 import { CollabRegisterView } from './collab/CollabRegisterView';
@@ -99,17 +100,20 @@ export function TeamPanel(): React.ReactElement {
     }
   }, []);
 
-  const initTeamHost = useCallback((el: HTMLDivElement | null) => {
-    if (!el || el.dataset.reactTeamHostInit) return;
-    el.dataset.reactTeamHostInit = '1';
-    el.style.display = 'none';
-    el.style.padding = '1rem';
-    el.style.flex = '1';
-    el.style.overflow = 'hidden';
-  }, []);
+  const activeTab = useActiveTab();
+  const isTeamTab = activeTab === 'decisions' || activeTab === 'team';
 
   return (
-    <div id="team-panel" className="team-panel" ref={initTeamHost}>
+    <div
+      id="team-panel"
+      className="team-panel"
+      style={{
+        display: isTeamTab ? 'flex' : 'none',
+        padding: '1rem',
+        flex: '1',
+        overflow: 'hidden',
+      }}
+    >
       <div
         className="react-team-panel-shell"
         data-react-team-panel="true"

@@ -42,6 +42,8 @@ describe('Note editor state published by js/app-overlay.js', () => {
   });
 
   it('mirrors the title, date and tags, and publishes the title preview', () => {
+    window.SecretaryUI.noteEditor.set('title', 'Weekly sync');
+    window.SecretaryUI.noteEditor.set('date', '2026-12-21');
     populateTagEditor('editor-group', ['Corporate'], 'group');
     _updateMetaTitlePreview();
     expect(ui('noteEditor', 'title')).toBe('Weekly sync');

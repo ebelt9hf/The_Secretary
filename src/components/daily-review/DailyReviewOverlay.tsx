@@ -1,4 +1,5 @@
-import React, { useCallback } from 'react';
+import React from 'react';
+import { useActiveTab } from '../../store/navigationStore';
 import { DailyReviewFooter } from '../DailyReviewFooter';
 import { DailyReviewGuidedTourModal } from './DailyReviewGuidedTourModal';
 import { DailyReviewStep3NotesList } from './DailyReviewStep3NotesList';
@@ -27,7 +28,6 @@ import {
   SparklesIcon,
   ZapIcon,
 } from '../ui/Icons';
-import { initHiddenDisplay } from '../ui/imperativeRefs';
 
 /** Controller methods only this overlay calls; the shared `Window` type does not list them. */
 interface DailyReviewOverlayControllerApi {
@@ -154,15 +154,15 @@ export function DailyReviewOverlay(): React.ReactElement {
   const isScratchpad = view.integratedTab === 'scratchpad';
   const metrics = view.integratedTabMetrics;
 
-  const initOverlayHost = useCallback((el: HTMLDivElement | null) => {
-    if (!el || el.dataset.reactDrHostInit) return;
-    el.dataset.reactDrHostInit = '1';
-    el.className = 'daily-review-overlay';
-  }, []);
+  const activeTab = useActiveTab();
 
   return (
     <>
-      <div id="daily-review-overlay" ref={initOverlayHost}>
+      <div
+        id="daily-review-overlay"
+        className="daily-review-overlay"
+        style={{ display: activeTab === 'daily-review' ? 'flex' : 'none' }}
+      >
       <div className="dr-shell" id="dr-shell" data-react-daily-review="true">
         <div className="dr-header">
           <div className="dr-title-wrap">
@@ -852,8 +852,8 @@ export function DailyReviewOverlay(): React.ReactElement {
 
                     <div
                       id="dr-integrated-tags-container"
-                      ref={initHiddenDisplay}
                       style={{
+                        display: view.integratedTagsBannerVisible ? 'block' : 'none',
                         flexShrink: 0,
                         background: 'rgba(99,102,241,0.08)',
                         border: '1px solid rgba(99,102,241,0.3)',

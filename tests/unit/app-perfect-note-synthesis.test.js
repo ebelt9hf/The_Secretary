@@ -1066,6 +1066,11 @@ describe('Perfect Note Uncertainty Highlighting, Hover Cards & Tag Recommendatio
 
     it('renders fallback None when current note has no workstreams or tags assigned', () => {
       const container = document.createElement('div');
+      const patchView = vi.fn();
+      window.__secretaryDailyReviewBridge = {
+        ...(window.__secretaryDailyReviewBridge || {}),
+        patchView,
+      };
       RefactorModalController.renderTagsBanner(container, {
         note: { path: 'notes/empty.html', title: 'Empty Note' },
         proposal: {
@@ -1077,7 +1082,7 @@ describe('Perfect Note Uncertainty Highlighting, Hover Cards & Tag Recommendatio
         accepted: false
       });
 
-      expect(container.style.display).toBe('block');
+      expect(patchView).toHaveBeenCalledWith({ integratedTagsBannerVisible: true });
       expect(container.innerHTML).toContain('refactor.noTagsAssigned');
       expect(container.innerHTML).toContain('Engineering');
       expect(container.innerHTML).toContain('Backend');

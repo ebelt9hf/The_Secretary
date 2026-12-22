@@ -117,18 +117,9 @@ export function initEventBusSubscriptions(): () => void {
   unsubs.push(
     eventBus.on('app:lifecycle', (payload) => {
       if (payload.action !== 'workspace-wiped') return;
-      if (typeof document !== 'undefined') {
-        const screenMain = document.getElementById('screen-main');
-        if (screenMain) {
-          screenMain.classList.remove('active');
-        }
-        const screenConnect = document.getElementById('screen-connect');
-        if (screenConnect) {
-          screenConnect.style.display = '';
-          screenConnect.classList.remove('loading');
-        }
-      }
       if (typeof window !== 'undefined') {
+        window.SecretaryUI?.navigation?.set('screen', 'connect');
+        window.SecretaryUI?.startScreen?.set('isBusy', false);
         window.showLandingStep?.('welcome');
         window.updateCloudSyncUI?.();
       }

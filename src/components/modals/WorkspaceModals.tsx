@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useI18n } from '../../bridge/useI18n';
 import {
@@ -26,9 +26,9 @@ import {
   updateDecisionEditModalStore,
   useCollabOverlaysSelector,
 } from '../../store/collabOverlaysStore';
+import { useNotes } from '../../store/domain/notesStore';
 import {
   type ShareTab,
-  reportLegacyValueWrites,
   setShareTabStore,
   useShareTab,
 } from '../../store/noteDialogsStore';
@@ -93,7 +93,7 @@ interface DraftRepository<Field extends string> {
   useValue: (key: Field) => unknown;
 }
 
-/** Props of a text field rendered from a draft repository (value, change handler and ref). */
+/** Props of a text field rendered from a draft repository (value and change handler). */
 function useDraftField<Field extends string>(repository: DraftRepository<Field>, field: Field) {
   const value = repository.useValue(field);
   const write = useCallback(
@@ -102,15 +102,10 @@ function useDraftField<Field extends string>(repository: DraftRepository<Field>,
     },
     [repository, field],
   );
-  const ref = useCallback(
-    (el: HTMLInputElement | HTMLTextAreaElement | null) => reportLegacyValueWrites(el, write),
-    [write],
-  );
   return {
     value: typeof value === 'string' ? value : '',
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       write(e.currentTarget.value),
-    ref,
   };
 }
 
@@ -488,12 +483,6 @@ function ShareTabButton({
   );
 }
 
-const writeShareText = (next: string): void => {
-  if (shareExportRepository.get('text') !== next) shareExportRepository.set('text', next);
-};
-const reportShareTextWrites = (el: HTMLTextAreaElement | null): void =>
-  reportLegacyValueWrites(el, writeShareText);
-
 /** Formatted text, or the email preview on the email tab (`#modal-note-share`). */
 function ShareExportOutput(): React.ReactElement {
   const { t } = useI18n();
@@ -506,7 +495,6 @@ function ShareExportOutput(): React.ReactElement {
       <textarea
         id="share-export-text"
         name="share-export-text"
-        ref={reportShareTextWrites}
         readOnly
         value={text}
         title={t('share.modalTitle', 'Formatted note export text')}
@@ -645,12 +633,45 @@ function TemplatePickerMergeOption(): React.ReactElement {
   );
 }
 
+function getPriorityPinColor(priority: string): string {
+  const q = String(priority || '').toUpperCase();
+  if (q === 'Q1' || q === 'HIGH') return '#ef4444';
+  if (q === 'Q2' || q === 'MEDIUM') return '#f59e0b';
+  if (q === 'Q3' || q === 'LOW') return '#6366f1';
+  if (q === 'Q4') return '#14b8a6';
+  if (q === 'WIP') return '#7c3aed';
+  return 'var(--color-medium, #f59e0b)';
+}
+
+function uniqueOrderedTags(
+  notes: Array<{ group_tags?: string[]; major_topic_tags?: string[]; topic_tags?: string[] }>,
+  picker: (note: { group_tags?: string[]; major_topic_tags?: string[]; topic_tags?: string[] }) => string[] | undefined,
+): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const note of notes) {
+    for (const tag of picker(note) || []) {
+      const clean = String(tag || '').trim();
+      if (clean && !seen.has(clean)) {
+        seen.add(clean);
+        out.push(clean);
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * React portals for Workspace, Note Action, Decision, Collaborator, Template, Share,
  * History, Workstream Deletion, and Image Lightbox modals.
  */
 export function WorkspaceModals(): React.ReactElement {
   const { t } = useI18n();
+  const notes = useNotes();
+  const newTodoPriority = newTodoDraftRepository.useValue('priority');
+  const groupTagOptions = useMemo(() => uniqueOrderedTags(notes, (n) => n.group_tags), [notes]);
+  const majorTagOptions = useMemo(() => uniqueOrderedTags(notes, (n) => n.major_topic_tags), [notes]);
+  const topicTagOptions = useMemo(() => uniqueOrderedTags(notes, (n) => n.topic_tags), [notes]);
 
   const initLightboxHost = useCallback((el: HTMLDialogElement | null) => {
     if (el && !el.dataset.reactLightboxInit) {
@@ -752,7 +773,11 @@ export function WorkspaceModals(): React.ReactElement {
             placeholder={t('editor.clickAndTypeGroup', 'e.g. Calls')}
             title={t('editor.clickAndTypeGroup', 'Click and type a group tag')}
           />
-          <datalist id="list-groups" />
+          <datalist id="list-groups">
+            {groupTagOptions.map((g) => (
+              <option key={g} value={g} />
+            ))}
+          </datalist>
           <p className="form-hint">
             {t('editor.firstLevelFolder', 'First-level folder (e.g. Calls, Projects)')}
           </p>
@@ -768,7 +793,11 @@ export function WorkspaceModals(): React.ReactElement {
             placeholder={t('editor.clickAndTypeMajor', 'e.g. Strategy')}
             title={t('editor.clickAndTypeMajor', 'Click and type a major topic tag')}
           />
-          <datalist id="list-majors" />
+          <datalist id="list-majors">
+            {majorTagOptions.map((m) => (
+              <option key={m} value={m} />
+            ))}
+          </datalist>
         </div>
         <div className="form-field">
           <label htmlFor="nn-topic">{t('editor.topicTag', 'Topic tag')}</label>
@@ -781,7 +810,11 @@ export function WorkspaceModals(): React.ReactElement {
             placeholder={t('editor.clickAndTypeTopic', 'e.g. Leadership-Meeting')}
             title={t('editor.clickAndTypeTopic', 'Click and type a topic tag')}
           />
-          <datalist id="list-topics" />
+          <datalist id="list-topics">
+            {topicTagOptions.map((topic) => (
+              <option key={topic} value={topic} />
+            ))}
+          </datalist>
           <p className="form-hint">{t('editor.secondLevelFolder', 'Second-level folder')}</p>
         </div>
         <div className="form-field">
@@ -847,7 +880,7 @@ export function WorkspaceModals(): React.ReactElement {
           <span
             id="nt-priority-pin"
             style={{
-              color: 'var(--color-medium, #f59e0b)',
+              color: getPriorityPinColor(newTodoPriority),
               display: 'inline-flex',
               alignItems: 'center',
             }}

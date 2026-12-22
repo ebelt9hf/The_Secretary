@@ -5312,48 +5312,23 @@ function getPendingSummaryProposal(note = currentNote) {
 
 function updateMetadataSummaryProposalUI(note = currentNote) {
   const proposal = getPendingSummaryProposal(note);
-  const proposalEl = document.getElementById('metadata-summary-proposal');
-  const indicatorEl = document.getElementById('edit-meta-proposal-indicator');
-
-  if (!proposalEl) return;
-
-  if (proposal) {
-    const bodyEl = proposalEl.querySelector('.proposal-body');
-    if (bodyEl) {
-      bodyEl.textContent = proposal.card.body || '';
-    }
-    const acceptBtn = document.getElementById('btn-accept-summary-proposal');
-    if (acceptBtn) {
-      acceptBtn.onclick = (e) => {
-        e.stopPropagation();
-        applyMetadataSummaryProposal(proposal.index);
-      };
-    }
-    const rejectBtn = document.getElementById('btn-reject-summary-proposal');
-    if (rejectBtn) {
-      rejectBtn.onclick = (e) => {
-        e.stopPropagation();
-        rejectMetadataSummaryProposal(proposal.index);
-      };
-    }
-    proposalEl.style.display = 'block';
-  } else {
-    proposalEl.style.display = 'none';
-  }
-
-  if (indicatorEl) {
-    indicatorEl.style.display = 'none';
-    indicatorEl.innerHTML = '';
+  if (typeof SecretaryUI !== 'undefined' && SecretaryUI.noteEditor) {
+    SecretaryUI.noteEditor.set(
+      'summaryProposal',
+      proposal ? { index: proposal.index, body: proposal.card?.body || '' } : null,
+    );
   }
 }
 
 function applyMetadataSummaryProposal(index) {
   setAiSuggestionProposalState(index, 'applied');
 }
+window.applyMetadataSummaryProposal = applyMetadataSummaryProposal;
 
 function rejectMetadataSummaryProposal(index) {
   setAiSuggestionProposalState(index, 'dropped');
 }
+window.rejectMetadataSummaryProposal = rejectMetadataSummaryProposal;
 
 function renderLeftPaneSuggestions(note = currentNote) {
   if (typeof updateMetadataSummaryProposalUI === 'function') {

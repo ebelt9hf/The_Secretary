@@ -2,7 +2,14 @@ import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { notifyToast } from '../../hooks/useSecretaryUI';
 import { useNoteEditorAiControls } from '../../store/noteEditorHostStore';
-import { initContentEditableTrue, initHiddenDisplay } from './noteEditorCallbacks';
+import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
+
+function initContentEditableTrue(el: HTMLElement | null): void {
+  if (el && !el.dataset.reactEditableInit) {
+    el.dataset.reactEditableInit = '1';
+    el.contentEditable = 'true';
+  }
+}
 
 function AiActionSpinner(): React.ReactElement {
   return (
@@ -67,6 +74,7 @@ function AiSparklesSvg(): React.ReactElement {
 export function NoteEditorBody(): React.ReactElement {
   const { t } = useI18n();
   const aiControls = useNoteEditorAiControls();
+  const summaryProposal = noteEditorRepository.useValue('summaryProposal');
 
   const bodyPlaceholderAttr = {
     placeholder: t(
@@ -164,7 +172,6 @@ export function NoteEditorBody(): React.ReactElement {
               <div className="note-summary-title-container" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <span className="note-summary-title">{t('editor.summary', 'Summary')}</span>
                 <button
-                  ref={initHiddenDisplay}
                   type="button"
                   id="btn-generate-summary-ai"
                   className="summary-ai-btn"
@@ -173,9 +180,11 @@ export function NoteEditorBody(): React.ReactElement {
                   title={summaryTitle}
                   style={{
                     marginLeft: '8px',
-                    ...(isSynced && aiControls.showSummary !== undefined
-                      ? { display: aiControls.showSummary ? 'inline-flex' : 'none' }
-                      : {}),
+                    ...(!isSynced
+                      ? { display: 'none' }
+                      : aiControls.showSummary !== undefined
+                        ? { display: aiControls.showSummary ? 'inline-flex' : 'none' }
+                        : {}),
                     ...(isSynced && (actionState === 'analyzing' || actionState === 'summarizing')
                       ? { opacity: actionState === 'analyzing' ? 0.7 : 0.85, cursor: 'wait' }
                       : isSynced && actionState === 'refactoring'
@@ -205,7 +214,11 @@ export function NoteEditorBody(): React.ReactElement {
               spellCheck
             />
 
-            <div ref={initHiddenDisplay} id="metadata-summary-proposal" className="metadata-summary-proposal-box">
+            <div
+              id="metadata-summary-proposal"
+              className="metadata-summary-proposal-box"
+              style={{ display: summaryProposal ? 'block' : 'none' }}
+            >
               <div className="proposal-header">
                 <span className="proposal-title">
                   <svg
@@ -229,6 +242,10 @@ export function NoteEditorBody(): React.ReactElement {
                     type="button"
                     className="proposal-btn accept-btn"
                     id="btn-accept-summary-proposal"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (summaryProposal) window.applyMetadataSummaryProposal?.(summaryProposal.index);
+                    }}
                     title={t('refactor.acceptSummaryTooltip', 'Accept and apply proposed summary to note')}
                   >
                     {t('refactor.acceptSummaryProposal', 'Accept')}
@@ -237,13 +254,17 @@ export function NoteEditorBody(): React.ReactElement {
                     type="button"
                     className="proposal-btn reject-btn"
                     id="btn-reject-summary-proposal"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (summaryProposal) window.rejectMetadataSummaryProposal?.(summaryProposal.index);
+                    }}
                     title={t('refactor.rejectSummaryTooltip', 'Dismiss proposed summary and keep existing')}
                   >
                     {t('refactor.rejectSummaryProposal', 'Reject')}
                   </button>
                 </div>
               </div>
-              <div className="proposal-body" />
+              <div className="proposal-body">{summaryProposal?.body || ''}</div>
             </div>
           </div>
 
@@ -253,7 +274,6 @@ export function NoteEditorBody(): React.ReactElement {
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <button
-                ref={initHiddenDisplay}
                 type="button"
                 id="btn-ai-analyze"
                 className="summary-ai-btn"
@@ -262,9 +282,11 @@ export function NoteEditorBody(): React.ReactElement {
                 title={analyzeTitle}
                 style={{
                   marginLeft: '8px',
-                  ...(isSynced && aiControls.showAnalyze !== undefined
-                    ? { display: aiControls.showAnalyze ? 'inline-flex' : 'none' }
-                    : {}),
+                  ...(!isSynced
+                    ? { display: 'none' }
+                    : aiControls.showAnalyze !== undefined
+                      ? { display: aiControls.showAnalyze ? 'inline-flex' : 'none' }
+                      : {}),
                   ...(isSynced && !aiEnabled
                     ? { opacity: 0.9, cursor: '' }
                     : isSynced && actionState === 'analyzing'
@@ -281,7 +303,6 @@ export function NoteEditorBody(): React.ReactElement {
                 {analyzeLabel}
               </button>
               <button
-                ref={initHiddenDisplay}
                 type="button"
                 id="btn-ai-refactor"
                 className="summary-ai-btn summary-ai-refactor-btn"
@@ -289,9 +310,11 @@ export function NoteEditorBody(): React.ReactElement {
                 onClick={() => window.refactorCurrentNoteWithLLM?.()}
                 title={refactorTitle}
                 style={{
-                  ...(isSynced && aiControls.showRefactor !== undefined
-                    ? { display: aiControls.showRefactor ? 'inline-flex' : 'none' }
-                    : {}),
+                  ...(!isSynced
+                    ? { display: 'none' }
+                    : aiControls.showRefactor !== undefined
+                      ? { display: aiControls.showRefactor ? 'inline-flex' : 'none' }
+                      : {}),
                   ...(isSynced && actionState === 'refactoring'
                     ? { opacity: 0.85, cursor: 'wait' }
                     : isSynced && (actionState === 'analyzing' || actionState === 'summarizing')

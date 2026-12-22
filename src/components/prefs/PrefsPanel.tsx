@@ -8,9 +8,7 @@ import { PrefsGeneralSection } from './PrefsGeneralSection';
 import { PrefsAISection } from './PrefsAISection';
 import { PrefsSystemSection } from './PrefsSystemSection';
 import { getPrefsSaveValues } from '../../store/prefsStore';
-
-/** js/app-shell.js shows and hides the panel, so this object must not change. */
-const PANEL_STYLE: React.CSSProperties = { display: 'none', padding: '1rem', flex: '1', overflowY: 'auto' };
+import { useActiveTab } from '../../store/navigationStore';
 
 function readAppVersion(): string {
   if (typeof document === 'undefined') return '';
@@ -28,6 +26,7 @@ function readAppVersion(): string {
  */
 export function PrefsPanel(): React.ReactElement {
   const { lang, t } = useI18n();
+  const activeTab = useActiveTab();
   const [appVersion] = useState<string>(() => readAppVersion());
 
   useEffect(() => {
@@ -38,7 +37,16 @@ export function PrefsPanel(): React.ReactElement {
   }, []);
 
   return (
-    <div id="prefs-panel" className="prefs-panel" style={PANEL_STYLE}>
+    <div
+      id="prefs-panel"
+      className="prefs-panel"
+      style={{
+        display: activeTab === 'prefs' ? 'block' : 'none',
+        padding: '1rem',
+        flex: '1',
+        overflowY: 'auto',
+      }}
+    >
       <div data-react-prefs-panel="true">
         <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <SettingsIcon size={20} className="app-icon" />

@@ -1,5 +1,6 @@
-import React, { useCallback, useLayoutEffect } from 'react';
+import React, { useLayoutEffect } from 'react';
 import { flushSync } from 'react-dom';
+import { useActiveTab } from '../store/navigationStore';
 import { NotesBoardView } from './board/NotesBoardView';
 import { TodosBoardView } from './board/TodosBoardView';
 import type {
@@ -67,6 +68,7 @@ function syncTodosBoardWithFlush(next: TodosBoardViewState | null): HTMLElement 
  * inside #todos-board-slot across isolated sibling slots.
  */
 export function WorkspaceBoardHost(): React.ReactElement {
+  const activeTab = useActiveTab();
   const boardState = useWorkspaceBoardState();
   const mode = boardState.mode;
 
@@ -83,18 +85,17 @@ export function WorkspaceBoardHost(): React.ReactElement {
     };
   }, []);
 
-  const initBoardHost = useCallback((el: HTMLDivElement | null) => {
-    if (!el || el.dataset.reactBoardHostInit) return;
-    el.dataset.reactBoardHostInit = '1';
-    el.style.display = 'flex';
-    el.style.flexDirection = 'column';
-    el.style.gap = '.6rem';
-    el.style.padding = '1rem';
-    el.style.width = '100%';
-  }, []);
-
   return (
-    <div id="swimlane-board" ref={initBoardHost}>
+    <div
+      id="swimlane-board"
+      style={{
+        display: activeTab === 'notes' || activeTab === 'todos' ? 'flex' : 'none',
+        flexDirection: 'column',
+        gap: '0.6rem',
+        padding: '1rem',
+        width: '100%',
+      }}
+    >
       <div
         id="notes-board-slot"
           data-react-workspace-board="true"

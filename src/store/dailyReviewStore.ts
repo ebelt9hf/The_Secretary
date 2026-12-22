@@ -105,6 +105,7 @@ export interface DailyReviewViewState {
   batchRunning: boolean;
   noteLock: DailyReviewNoteLock | null;
   integratedProposalVisible: boolean;
+  integratedTagsBannerVisible: boolean;
   proposalReadyBannerVisible: boolean;
   integratedTab: DailyReviewIntegratedTab;
   proposalCVisible: boolean;
@@ -146,6 +147,7 @@ export const DEFAULT_DR_VIEW_STATE: DailyReviewViewState = {
   batchRunning: false,
   noteLock: null,
   integratedProposalVisible: false,
+  integratedTagsBannerVisible: false,
   proposalReadyBannerVisible: false,
   integratedTab: 'A',
   proposalCVisible: false,

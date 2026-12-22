@@ -154,10 +154,10 @@ async function handleSyncMessage(e) {
           const html = await StorageAPI.readNoteContent(path || currentNote.path);
           const parsed = parseNoteHTML(html);
           currentNote = { ...currentNote, originalHTML: html, ...parsed };
-          const titleEl = document.getElementById('edit-title');
-          if (titleEl) titleEl.value = currentNote.title || '';
-          const dateEl = document.getElementById('edit-date');
-          if (dateEl) dateEl.value = currentNote.date || '';
+          if (typeof SecretaryUI !== 'undefined' && SecretaryUI.noteEditor) {
+            SecretaryUI.noteEditor.set('title', currentNote.title || '');
+            SecretaryUI.noteEditor.set('date', currentNote.date || '');
+          }
           const sumEl = document.getElementById('edit-summary');
           if (sumEl) {
             sumEl.innerHTML = await resolveNoteImages(currentNote.summary || '<p><br></p>');

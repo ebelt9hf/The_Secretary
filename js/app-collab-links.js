@@ -76,15 +76,13 @@ async function getBacklinksForNote(targetNote) {
 // Link helper called when clicking on a broken wiki-link
 // Link helper called when clicking on a broken wiki-link
 function createNoteFromBacklink(title) {
-  const modal = document.getElementById('modal-new-note');
-  if (!modal) return;
-  modal.classList.add('active');
-  
-  const titleEl = document.getElementById('nn-title');
-  if (titleEl) titleEl.value = title;
-  
-  const dateEl = document.getElementById('nn-date');
-  if (dateEl) dateEl.value = formatLocalDateValue(new Date());
+  if (typeof SecretaryUI !== 'undefined' && SecretaryUI.newNoteDraft) {
+    SecretaryUI.newNoteDraft.set('title', title || '');
+    SecretaryUI.newNoteDraft.set('date', formatLocalDateValue(new Date()));
+  }
+  if (typeof openModal === 'function') {
+    openModal('modal-new-note');
+  }
 }
 
 // ─── Editor Autocomplete Component ──────────────────────────────────────────

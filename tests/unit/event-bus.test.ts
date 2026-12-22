@@ -273,15 +273,20 @@ describe('Domain Event Bus & Subscriptions', () => {
 
       const showLandingStepMock = vi.fn();
       window.showLandingStep = showLandingStepMock;
+      const setNav = vi.fn();
+      const setStart = vi.fn();
+      (window as unknown as { SecretaryUI: unknown }).SecretaryUI = {
+        navigation: { set: setNav },
+        startScreen: { set: setStart },
+      };
 
       eventBus.emit('app:lifecycle', { action: 'workspace-opened', source: 'init' });
       expect(screenMain.classList.contains('active')).toBe(true);
       expect(showLandingStepMock).not.toHaveBeenCalled();
 
       eventBus.emit('app:lifecycle', { action: 'workspace-wiped', source: 'storage' });
-      expect(screenMain.classList.contains('active')).toBe(false);
-      expect(screenConnect.style.display).toBe('');
-      expect(screenConnect.classList.contains('loading')).toBe(false);
+      expect(setNav).toHaveBeenCalledWith('screen', 'connect');
+      expect(setStart).toHaveBeenCalledWith('isBusy', false);
       expect(showLandingStepMock).toHaveBeenCalledTimes(1);
       expect(showLandingStepMock).toHaveBeenCalledWith('welcome');
     });

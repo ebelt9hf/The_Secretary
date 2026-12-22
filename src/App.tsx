@@ -1,4 +1,5 @@
 import React, { useLayoutEffect } from 'react';
+import { useActiveTab, useScreen } from './store/navigationStore';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { WindowControls } from './components/WindowControls';
 import { ToastContainer } from './components/ToastContainer';
@@ -51,33 +52,12 @@ export interface AppProps {
   appMode?: AppMode;
 }
 
-function initScreenMainHost(el: HTMLDivElement | null): void {
-  if (!el || el.dataset.reactScreenMainInit) return;
-  el.dataset.reactScreenMainInit = '1';
-  if (
-    typeof document !== 'undefined' &&
-    document.body &&
-    (document.body.classList.contains('note-window-standalone') ||
-      document.body.classList.contains('secretary-window-standalone'))
-  ) {
-    el.className = 'active';
-    el.style.display = 'block';
-    el.style.height = '100vh';
-    el.style.width = '100vw';
-    el.style.overflow = 'hidden';
-  }
-}
-
-function initAppMainHost(el: HTMLDivElement | null): void {
-  if (!el || el.dataset.reactAppMainInit) return;
-  el.dataset.reactAppMainInit = '1';
-  el.style.width = '100%';
-}
-
 /**
  * Root shell for Secretary rendering the full workspace layout, panels, overlays, and modals.
  */
 export function App({ appMode }: AppProps = {}): React.ReactElement {
+  const screen = useScreen();
+  const activeTab = useActiveTab();
   const isNoteWindow =
     appMode === 'note-window' ||
     (appMode === undefined &&
@@ -108,13 +88,12 @@ export function App({ appMode }: AppProps = {}): React.ReactElement {
           id="screen-main"
           className="active"
           style={{ display: 'block', height: '100vh', width: '100vw', overflow: 'hidden' }}
-          ref={initScreenMainHost}
         />
       ) : (
         <>
           <NotesChromeBridgeHost />
           <ConnectScreen />
-          <div id="screen-main" ref={initScreenMainHost}>
+          <div id="screen-main" className={screen === 'main' ? 'active' : undefined}>
             <div className="topbar">
               <TopbarNav />
               <NotesSubRow />
@@ -123,7 +102,17 @@ export function App({ appMode }: AppProps = {}): React.ReactElement {
             <AppVersionBanner variant="main" />
             <FilterBar />
             <div className="app-body" id="app-body">
-              <div className="app-main" id="app-main" ref={initAppMainHost}>
+              <div
+                className="app-main"
+                id="app-main"
+                style={{
+                  width: '100%',
+                  overflow:
+                    activeTab === 'notes' || activeTab === 'todos' || activeTab === 'prefs'
+                      ? undefined
+                      : 'hidden',
+                }}
+              >
                 <NotesMainChrome />
                 <WorkspaceBoardHost />
                 <PlannerPanel />

@@ -86,18 +86,16 @@ describe('Electron AI Agent Window & Upward Flashing (app-chat.js & app-bridge.j
   });
 
   it('synchronizes AI button active state across windows', () => {
-    const btnTopbar = document.getElementById('btn-topbar-ai');
-    const btnOverlay = document.getElementById('btn-overlay-ai');
+    const setFloatingChatOpen = vi.fn();
+    window.__secretaryAppChromeBridge = { setFloatingChatOpen };
 
     expect(typeof updateAiButtons).toBe('function');
 
     updateAiButtons(true);
-    expect(btnTopbar.classList.contains('active')).toBe(true);
-    expect(btnOverlay.classList.contains('active')).toBe(true);
+    expect(setFloatingChatOpen).toHaveBeenLastCalledWith(true);
 
     updateAiButtons(false);
-    expect(btnTopbar.classList.contains('active')).toBe(false);
-    expect(btnOverlay.classList.contains('active')).toBe(false);
+    expect(setFloatingChatOpen).toHaveBeenLastCalledWith(false);
   });
 
   it('closes standalone secretary window directly without triggering handleMainWindowCloseRequest or quitting entire app', async () => {

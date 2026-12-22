@@ -211,12 +211,12 @@ const RefactorModalController = {
     const { currentWorkstreams, currentGroup, currentTopic } = this._currentNoteTags(note);
 
     if (proposedWorkstreams.length === 0 && !proposedGroup && !proposedTopic) {
-      container.style.display = 'none';
+      window.__secretaryDailyReviewBridge?.patchView?.({ integratedTagsBannerVisible: false });
       container.innerHTML = '';
       return;
     }
 
-    container.style.display = 'block';
+    window.__secretaryDailyReviewBridge?.patchView?.({ integratedTagsBannerVisible: true });
 
     const noneLabel = (typeof t === 'function' && t('refactor.noTagsAssigned')) || 'None';
     const currentLabel = (typeof t === 'function' && t('refactor.currentTags')) || 'Currently Assigned';
@@ -340,10 +340,9 @@ const RefactorModalController = {
         if (summaryEditor.classList && typeof summaryEditor.classList.remove === 'function') summaryEditor.classList.remove('editor-locked');
       }
     }
-    const titleInput = document.getElementById('edit-title');
-    if (titleInput) titleInput.disabled = locked;
-    const dateInput = document.getElementById('edit-date');
-    if (dateInput) dateInput.disabled = locked;
+    if (typeof SecretaryUI !== 'undefined' && SecretaryUI.noteEditor) {
+      SecretaryUI.noteEditor.set('isRefactorLocked', Boolean(locked));
+    }
 
     // When calling an agent in the perfect note, the info tab can be hidden
     if (locked) {
@@ -357,20 +356,8 @@ const RefactorModalController = {
       }
     }
 
-    const validateBtn = document.getElementById('overlay-validate-note-btn');
-    if (validateBtn) {
-      validateBtn.disabled = locked;
-      validateBtn.style.pointerEvents = locked ? 'none' : '';
-      validateBtn.style.opacity = locked ? '0.45' : '';
-    }
-
-    const drNextBtn = document.getElementById('btn-dr-next');
-    if (drNextBtn) drNextBtn.disabled = locked;
-    const drPrevBtn = document.getElementById('btn-dr-prev');
-    if (drPrevBtn) {
-      const isStep1OrInactive = typeof DailyReviewController !== 'undefined' ? DailyReviewController.currentStep <= 1 : true;
-      drPrevBtn.disabled = locked || isStep1OrInactive;
-    }
+    const isStep1OrInactive = typeof DailyReviewController !== 'undefined' ? DailyReviewController.currentStep <= 1 : true;
+    window.__secretaryDailyReviewBridge?.setButtonsDisabled?.(Boolean(locked || isStep1OrInactive), Boolean(locked));
   },
 
   /**
@@ -501,13 +488,6 @@ const RefactorModalController = {
 
     refactorUISet('isOptionCAvailable', false);
 
-    const refactorBtn = document.getElementById('btn-ai-refactor');
-    const oldBtnHtml = refactorBtn ? refactorBtn.innerHTML : '';
-    if (refactorBtn) {
-      refactorBtn.disabled = true;
-      refactorBtn.innerHTML = `<span class="spinner" style="display:inline-block; width:12px; height:12px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin 0.8s linear infinite; margin-right:4px;"></span> ${t('refactor.refactoringInProgress') || 'Refactoring...'}`;
-    }
-
     if (this.currentAbortController) {
       this.currentAbortController.abort();
     }
@@ -574,10 +554,6 @@ const RefactorModalController = {
         this.setRefactorLockState(false);
       }
       this.updateRefactorProgress(false);
-      if (refactorBtn) {
-        refactorBtn.disabled = false;
-        refactorBtn.innerHTML = oldBtnHtml || `✨ ${t('editor.aiRefactorNote') || 'Perfect Note'}`;
-      }
     }
   },
 

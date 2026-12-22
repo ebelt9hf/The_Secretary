@@ -204,8 +204,9 @@ async function createNewNoteFromNote(path) {
     // populate topic + extra tags
     try { populateTagEditor('editor-topic', parsed.topic_tags || [], 'topic'); } catch(e) {}
     try { populateTagEditor('editor-extra', parsed.extra_tags || [], 'extra'); } catch(e) {}
-    const editTitleEl = document.getElementById('edit-title');
-    if (editTitleEl) editTitleEl.value = t('common.copyOf', { value: parsed.title || t('common.untitledNote') });
+    if (typeof SecretaryUI !== 'undefined' && SecretaryUI.noteEditor) {
+      SecretaryUI.noteEditor.set('title', t('common.copyOf', { value: parsed.title || t('common.untitledNote') }));
+    }
     const ta = document.getElementById('edit-textarea');
     if (ta) {
       if (ta.contentEditable === 'true') ta.innerHTML = '<p><br></p>';
@@ -656,15 +657,6 @@ function clearLaneHover() {
 }
 
 function renderFilterChips() {
-  const groups = getOrderedTagsFromNotes(manifest, n => n.group_tags || []);
-  const majors = getOrderedTagsFromNotes(manifest, n => n.major_topic_tags || []);
-  const topics = getOrderedTagsFromNotes(manifest, n => n.topic_tags || []);
-  const listGroups = document.getElementById('list-groups');
-  const listMajors = document.getElementById('list-majors');
-  const listTopics = document.getElementById('list-topics');
-  if (listGroups) listGroups.innerHTML = groups.map(g => `<option value="${escA(g)}">`).join('');
-  if (listMajors) listMajors.innerHTML = majors.map(m => `<option value="${escA(m)}">`).join('');
-  if (listTopics) listTopics.innerHTML = topics.map(t => `<option value="${escA(t)}">`).join('');
   renderBoard();
 }
 

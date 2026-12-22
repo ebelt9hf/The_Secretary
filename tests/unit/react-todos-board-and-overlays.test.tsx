@@ -1,4 +1,5 @@
 import React from 'react';
+import '../helpers/install-secretary-ui.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { WorkspaceBoardHost } from '../../src/components/WorkspaceBoardHost';

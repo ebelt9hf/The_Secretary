@@ -1,13 +1,16 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useEffect } from 'react';
 import { useI18n } from '../bridge/useI18n';
 import { navigateTab } from '../hooks/useSecretaryUI';
 import { RetroHoverCard } from './RetroHoverCard';
 import { useActiveTab } from '../store/navigationStore';
-import { useCloudSyncUiState } from '../store/appChromeStore';
+import {
+  useCloudSyncUiState,
+  useIsFloatingChatOpen,
+  usePwaInstallable,
+  useRetroFlashActive,
+} from '../store/appChromeStore';
+import { useTutorialStore } from '../store/tutorialStore';
 import { buildCloudSyncVisual } from './cloudSyncDisplay';
-
-/** `js/app-pwa.js` shows the install button through the DOM, so this value must never change. */
-const HIDDEN_UNTIL_INSTALLABLE: React.CSSProperties = { display: 'none' };
 
 /**
  * React Primary Topbar Navigation Shell portaled into #topbar-main-row.
@@ -17,32 +20,20 @@ export function TopbarNav(): React.ReactElement {
   const activeTab = useActiveTab();
   const { lang, t } = useI18n();
   const cloudSync = useCloudSyncUiState();
+  const pwaInstallable = usePwaInstallable();
+  const isFloatingChatOpen = useIsFloatingChatOpen();
+  const retroFlashActive = useRetroFlashActive();
+  const { tutorial } = useTutorialStore();
   const cloudVisual = buildCloudSyncVisual(cloudSync, t);
-
-  const aiBtnRef = useRef<HTMLButtonElement | null>(null);
-
-  // js/app-chat.js sets the active state of the AI button when the chat opens or closes.
-  const setAiBtnRef = useCallback((el: HTMLButtonElement | null) => {
-    aiBtnRef.current = el;
-    if (el) {
-      const floatingChat = document.getElementById('floating-secretary-chat');
-      if (floatingChat) {
-        el.classList.toggle('active', floatingChat.classList.contains('is-open'));
-      }
-    }
-  }, []);
 
   useEffect(() => {
     window.updateCloudSyncStatusUI?.();
     window.updateRetroFlashAndHoverState?.();
+    window.PwaManager?.updateInstallUI?.();
   }, []);
 
   useEffect(() => {
     window.updateRetroFlashAndHoverState?.();
-    const floatingChat = document.getElementById('floating-secretary-chat');
-    if (aiBtnRef.current && floatingChat) {
-      aiBtnRef.current.classList.toggle('active', floatingChat.classList.contains('is-open'));
-    }
   }, [activeTab, lang]);
 
   const handleRowDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -77,10 +68,9 @@ export function TopbarNav(): React.ReactElement {
           Secretary
         </span>
         <button
-          ref={setAiBtnRef}
           type="button"
           id="btn-topbar-ai"
-          className="topbar-ai-btn"
+          className={`topbar-ai-btn${isFloatingChatOpen ? ' active' : ''}`}
           onClick={() => window.toggleFloatingChat?.()}
           title={t('editor.aiFloatingBtnTooltip', 'Open Secretary AI floating assistant')}
         >
@@ -130,7 +120,7 @@ export function TopbarNav(): React.ReactElement {
       >
         <button
           type="button"
-          className={`tab-btn${activeTab === 'retro' ? ' active' : ''}`}
+          className={`tab-btn${activeTab === 'retro' ? ' active' : ''}${retroFlashActive ? ' retro-flash-active' : ''}`}
           id="tab-retro"
           onClick={() => navigateTab('retro')}
           title={t(
@@ -224,7 +214,7 @@ export function TopbarNav(): React.ReactElement {
 
       <button
         type="button"
-        className="topbar-icon-btn"
+        className={`topbar-icon-btn${tutorial.isActive ? ' active' : ''}`}
         id="btn-tutorial-icon"
         onClick={() => window.startTutorial?.()}
         title={t('prefs.tutorialDesc', 'Launches the guided walkthrough introducing key views, keyboard shortcuts, and board features.')}
@@ -238,7 +228,7 @@ export function TopbarNav(): React.ReactElement {
       </button>
 
       <button
-        style={HIDDEN_UNTIL_INSTALLABLE}
+        style={{ display: pwaInstallable ? 'inline-flex' : 'none' }}
         type="button"
         className="topbar-icon-btn"
         id="btn-install-app"

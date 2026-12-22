@@ -18,8 +18,13 @@ if (!globalThis.SecretaryUI) {
     },
   };
   sandbox.window = sandbox;
-  vm.runInNewContext(`${code}\n;globalThis.__exportedSecretaryUI = SecretaryUI;`, sandbox, {
-    filename: 'js/app-state.js',
-  });
+  vm.runInNewContext(
+    `${code}\n;globalThis.__exportedSecretaryUI = SecretaryUI;\n;globalThis.__exportedSecretaryState = SecretaryState;`,
+    sandbox,
+    { filename: 'js/app-state.js' },
+  );
   globalThis.SecretaryUI = sandbox.__exportedSecretaryUI;
+  if (!globalThis.SecretaryState) {
+    globalThis.SecretaryState = sandbox.__exportedSecretaryState;
+  }
 }

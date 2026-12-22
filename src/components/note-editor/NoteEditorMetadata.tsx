@@ -20,6 +20,10 @@ export function NoteEditorMetadata(): React.ReactElement {
   const { plannerBlocks } = useNoteEditorOverlaysState();
   const isMetaCollapsed = noteEditorRepository.useValue('isMetaCollapsed');
   const isMetaNoAnim = noteEditorRepository.useValue('isMetaNoAnim');
+  const isExternalLocked = noteEditorRepository.useValue('isExternalLocked');
+  const isRefactorLocked = noteEditorRepository.useValue('isRefactorLocked');
+  const title = noteEditorRepository.useValue('title');
+  const date = noteEditorRepository.useValue('date');
   const wrapClassName = ['edit-meta-wrap', isMetaCollapsed ? 'collapsed' : '', isMetaNoAnim ? 'no-anim' : '']
     .filter(Boolean)
     .join(' ');
@@ -35,12 +39,14 @@ export function NoteEditorMetadata(): React.ReactElement {
           <span className="field-label" id="label-edit-title">
             {t('editor.titleLabel', 'Title')}
           </span>
-          {/* Uncontrolled: js/app-init.js and js/app-board.js still write its value (wave 2). */}
           <input
             className="field-input"
             id="edit-title"
             name="edit-title"
             type="text"
+            value={title}
+            readOnly={isExternalLocked}
+            disabled={isRefactorLocked || isExternalLocked}
             onChange={(e) => noteEditorRepository.set('title', e.currentTarget.value)}
             placeholder={t('omnibar.placeholderNote', 'Note title...')}
             title={t('editor.clickAndTypeTitle', 'Click and type the note title')}
@@ -77,6 +83,8 @@ export function NoteEditorMetadata(): React.ReactElement {
               id="edit-date"
               name="edit-date"
               type="date"
+              value={date}
+              disabled={isRefactorLocked}
               onChange={(e) => noteEditorRepository.set('date', e.currentTarget.value)}
               style={{ maxWidth: '160px' }}
               title={t('editor.clickAndChooseDate', 'Click to choose the note date')}

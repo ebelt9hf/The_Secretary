@@ -21,6 +21,7 @@ describe('Landing Screen Onboarding & Language Flow', () => {
 
   beforeEach(() => {
     document.body.innerHTML = '<div id="screen-main"></div>';
+    SecretaryUI.navigation.set('screen', 'connect');
     for (const [key, value] of Object.entries({ step: 'welcome', isBusy: true, statusText: '', isProgressVisible: false, progressPercent: 0, progressText: '', resumeFolderName: null, workspaceLabel: '' })) {
       SecretaryUI.startScreen.set(key, value);
     }
@@ -282,7 +283,7 @@ describe('Landing Screen Onboarding & Language Flow', () => {
 
       // Welcome step should be restored, progress bar displayed during load, and main screen activated
       expect(document.getElementById('landing-step-welcome').style.display).toBe('flex');
-      expect(document.getElementById('screen-main').classList.contains('active')).toBe(true);
+      expect(SecretaryUI.navigation.get('screen')).toBe('main');
     });
 
     it('mountFolder transitions to main screen without deadlocking when checkSavedFolderPromise is pending and hash contains note', async () => {
@@ -316,7 +317,7 @@ describe('Landing Screen Onboarding & Language Flow', () => {
       ]);
 
       expect(raceResult).toBe('MOUNTED');
-      expect(document.getElementById('screen-main').classList.contains('active')).toBe(true);
+      expect(SecretaryUI.navigation.get('screen')).toBe('main');
       expect(document.getElementById('screen-connect').style.display).toBe('none');
 
       resolveSavedFolder();
@@ -367,14 +368,14 @@ describe('Landing Screen Onboarding & Language Flow', () => {
 
         await startDemoWorkspaceFromLanding();
 
-        expect(document.getElementById('screen-main').classList.contains('active')).toBe(true);
+        expect(SecretaryUI.navigation.get('screen')).toBe('main');
         expect(document.getElementById('screen-connect').style.display).toBe('none');
         expect(globalThis.rootHandle.isDemo).toBe(true);
 
         resolveNoHandle(null);
         await probeNoHandle;
 
-        expect(document.getElementById('screen-main').classList.contains('active')).toBe(true);
+        expect(SecretaryUI.navigation.get('screen')).toBe('main');
         expect(document.getElementById('screen-connect').style.display).toBe('none');
         expect(document.getElementById('landing-resume-wrap').style.display).toBe('none');
         expect(globalThis.rootHandle.isDemo).toBe(true);
@@ -384,8 +385,7 @@ describe('Landing Screen Onboarding & Language Flow', () => {
         globalThis.rememberedFolderHandle = null;
         globalThis.startupState = 'BOOT_MINIMAL';
         globalThis._isMountingFolder = false;
-        document.getElementById('screen-main').classList.remove('active');
-        document.getElementById('screen-connect').style.display = '';
+        SecretaryUI.navigation.set('screen', 'connect');
 
         let resolveStaleHandle;
         const idbStaleHandleCalled = new Promise(r => {
@@ -409,7 +409,7 @@ describe('Landing Screen Onboarding & Language Flow', () => {
         await probeStaleHandle;
 
         expect(staleHandle.queryPermission).not.toHaveBeenCalled();
-        expect(document.getElementById('screen-main').classList.contains('active')).toBe(true);
+        expect(SecretaryUI.navigation.get('screen')).toBe('main');
         expect(document.getElementById('screen-connect').style.display).toBe('none');
         expect(document.getElementById('landing-resume-wrap').style.display).toBe('none');
         expect(globalThis.rootHandle.isDemo).toBe(true);

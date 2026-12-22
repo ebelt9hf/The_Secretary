@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { getSupportedLanguages, useI18n } from '../bridge/useI18n';
-import { useBrowserCompatVisible } from '../store/appChromeStore';
+import { useBrowserCompatVisible, usePwaInstallable } from '../store/appChromeStore';
+import { useScreen } from '../store/navigationStore';
 import { startScreenRepository } from '../store/ui/startScreenRepository';
 import { AppVersionBanner } from './AppVersionBanner';
 import {
@@ -25,9 +26,6 @@ function hasNoteLink(): boolean {
   const hash = typeof window === 'undefined' ? '' : window.location?.hash || '';
   return !hash.includes('tab=') && /[#&](note|path)=([^&]+)/.test(hash);
 }
-
-/** Always rendered hidden: js/app-pwa.js shows the install button through the DOM. */
-const HIDDEN_UNTIL_INSTALLABLE: React.CSSProperties = { display: 'none' };
 
 /**
  * Local Folder card copy for the current browser: available, or unavailable with a
@@ -67,13 +65,14 @@ function getLocalFolderCardCopy() {
 
 /**
  * Start screen (`#screen-connect`). `js/app-workspace.js` reports the progress of opening a
- * workspace through `SecretaryUI.startScreen`. The scripts still show and hide the whole screen
- * through `style.display`, so this component must not set a `style` on it.
+ * workspace through `SecretaryUI.startScreen` and screen visibility through `SecretaryUI.navigation.screen`.
  */
 export function ConnectScreen(): React.ReactElement {
   const { lang, t } = useI18n();
   const supportedLanguages = getSupportedLanguages();
   const [appVersion] = useState<string>(() => readMetaVersion());
+  const screen = useScreen();
+  const pwaInstallable = usePwaInstallable();
   const showBrowserCompat = useBrowserCompatVisible();
   const localCard = getLocalFolderCardCopy();
 
@@ -110,7 +109,12 @@ export function ConnectScreen(): React.ReactElement {
     : t('landing.versionHint', 'Version {version}', { version: '' }).trim();
 
   return (
-    <div id="screen-connect" className={isBusy ? 'loading' : undefined} aria-busy={isBusy || undefined}>
+    <div
+      id="screen-connect"
+      className={isBusy ? 'loading' : undefined}
+      style={screen === 'main' ? { display: 'none' } : undefined}
+      aria-busy={isBusy || undefined}
+    >
       <div className="landing-drag-strip" />
       <div
         id="screen-connect-card"
@@ -501,7 +505,7 @@ export function ConnectScreen(): React.ReactElement {
               type="button"
               className="landing-btn-install"
               id="btn-landing-install"
-              style={HIDDEN_UNTIL_INSTALLABLE}
+              style={{ display: pwaInstallable ? 'inline-flex' : 'none' }}
               onClick={() => window.PwaManager?.promptInstall?.()}
               title={t('pwa.installTooltip')}
               data-i18n-title="pwa.installTooltip"

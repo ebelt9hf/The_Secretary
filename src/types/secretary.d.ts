@@ -314,6 +314,7 @@ export type NoteEditorFormatKey =
 
 export interface UiValues {
   navigation: {
+    screen: 'connect' | 'main';
     activeTab: string;
     boardMode: WorkspaceBoardMode;
     notesViewMode: 'map' | 'reader';
@@ -351,11 +352,14 @@ export interface UiValues {
     extraTags: string[];
     isMetaCollapsed: boolean;
     hasMetaProposal: boolean;
+    summaryProposal: { index: number; body: string } | null;
     isReloadBannerVisible: boolean;
     isConflictBannerVisible: boolean;
     isValidateVisible: boolean;
     // Agent D's own keys.
     isViewMode: boolean;
+    isExternalLocked: boolean;
+    isRefactorLocked: boolean;
     isMetaNoAnim: boolean;
     isBusy: boolean;
     isPanelFaded: boolean;
@@ -753,6 +757,9 @@ export interface AppChromeBridgeApi {
   setBrowserCompatVisible: (visible: boolean) => void;
   syncCloudSyncUi: (snapshot: CloudSyncUiSnapshot | null) => void;
   patchCloudPassphrase: (passphraseValue: string | null, passphrasePlaceholder?: string) => void;
+  setPwaState: (next: { installable: boolean; standalone: boolean }) => void;
+  setFloatingChatOpen: (open: boolean) => void;
+  setRetroFlashActive: (active: boolean) => void;
 }
 
 export interface PrefsAiProviderItem {
@@ -3657,6 +3664,8 @@ declare global {
     openNoteTemplatePicker?: () => void;
     generateNoteSummaryWithAI?: () => void;
     analyzeCurrentNoteWithLLM?: () => void;
+    applyMetadataSummaryProposal?: (index: number) => void;
+    rejectMetadataSummaryProposal?: (index: number) => void;
     refactorCurrentNoteWithLLM?: () => void;
     toggleAiFeatureEnabled?: () => Promise<void> | void;
     syncAiEditorButtonState?: () => void;

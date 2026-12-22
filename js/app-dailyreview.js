@@ -314,9 +314,6 @@ const DailyReviewController = {
     this.reviewDate = parseLocalDateValue(todayReviewValue) || new Date();
     this.reviewDateValue = todayReviewValue;
     this.syncReviewDateUI();
-    
-    const btnDr = document.getElementById('tab-daily-review-btn');
-    if (btnDr) btnDr.classList.remove('active');
 
     if (typeof renderPlanner === 'function') {
       try { renderPlanner(); } catch (_e) {}
@@ -435,23 +432,17 @@ const DailyReviewController = {
 
   updateNoteEditorLockState(notePath, targetContainerId = 'dr-note-review-editor-container') {
     const editorContainer = document.getElementById(targetContainerId);
-    const noteEdit = document.getElementById('note-edit');
     const textarea = document.getElementById('edit-textarea');
     const summaryArea = document.getElementById('edit-summary');
-    const titleInput = document.getElementById('edit-title');
 
     const host = targetContainerId === 'dr-step5-editor-container' ? 'step5' : 'step3';
 
     if (!notePath || !editorContainer) {
       this.lockedNoteWindow = null;
       this.setView({ noteLock: null });
-      if (noteEdit) noteEdit.classList.remove('dr-note-locked-external');
+      if (typeof SecretaryUI !== 'undefined') SecretaryUI.noteEditor.set('isExternalLocked', false);
       if (textarea) textarea.contentEditable = 'true';
       if (summaryArea) summaryArea.contentEditable = 'true';
-      if (titleInput) {
-        titleInput.readOnly = false;
-        titleInput.removeAttribute('disabled');
-      }
       return;
     }
 
@@ -461,23 +452,15 @@ const DailyReviewController = {
     if (isNoteOpen) {
       this.lockedNoteWindow = { noteId: note?.id || null, notePath };
       this.setView({ noteLock: { host, noteId: note?.id || null, notePath } });
-      if (noteEdit) noteEdit.classList.add('dr-note-locked-external');
+      if (typeof SecretaryUI !== 'undefined') SecretaryUI.noteEditor.set('isExternalLocked', true);
       if (textarea) textarea.contentEditable = 'false';
       if (summaryArea) summaryArea.contentEditable = 'false';
-      if (titleInput) {
-        titleInput.readOnly = true;
-        titleInput.setAttribute('disabled', 'true');
-      }
     } else {
       this.lockedNoteWindow = null;
       this.setView({ noteLock: null });
-      if (noteEdit) noteEdit.classList.remove('dr-note-locked-external');
+      if (typeof SecretaryUI !== 'undefined') SecretaryUI.noteEditor.set('isExternalLocked', false);
       if (textarea) textarea.contentEditable = 'true';
       if (summaryArea) summaryArea.contentEditable = 'true';
-      if (titleInput) {
-        titleInput.readOnly = false;
-        titleInput.removeAttribute('disabled');
-      }
     }
   },
 
@@ -1072,17 +1055,9 @@ const DailyReviewController = {
   },
 
   setStep3OverlayActionMode(reviewMode) {
-    const validateBtn = document.getElementById('overlay-validate-note-btn');
-    const closeBtn = document.getElementById('overlay-close-note-btn');
-    if (!validateBtn || !closeBtn) return;
-
-    if (!validateBtn.dataset.originalTitle) validateBtn.dataset.originalTitle = validateBtn.title || 'Validate note';
-    if (!closeBtn.dataset.originalTitle) closeBtn.dataset.originalTitle = closeBtn.title || 'Close (ESC)';
-
-    validateBtn.style.display = reviewMode ? '' : 'none';
-    closeBtn.style.display = reviewMode ? 'none' : '';
-    validateBtn.title = reviewMode ? (t('dailyreview.markReviewed') || validateBtn.dataset.originalTitle) : validateBtn.dataset.originalTitle;
-    closeBtn.title = closeBtn.dataset.originalTitle;
+    if (typeof SecretaryUI === 'undefined' || !SecretaryUI.noteEditor) return;
+    SecretaryUI.noteEditor.set('isValidateVisible', Boolean(reviewMode));
+    SecretaryUI.noteEditor.set('isCloseVisible', !reviewMode);
   },
 
   revealStep3NotePreviewPane() {},
@@ -1293,10 +1268,6 @@ const DailyReviewController = {
 
   updateDailyReviewButtonBadge() {
     // Safe no-op hook for button state/badge sync
-    const btnDr = document.getElementById('tab-daily-review-btn');
-    if (btnDr && this.currentStep === 0) {
-      btnDr.classList.remove('active');
-    }
   },
 
   syncPlannerForReviewDate() {

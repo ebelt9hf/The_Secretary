@@ -241,10 +241,7 @@ describe('WorkspaceModals renders its dialogs from state', () => {
     fireEvent.change(field('nn-group'), { target: { value: 'Calls' } });
     expect(window.SecretaryUI.newNoteDraft.get('group')).toBe('Calls');
 
-    // Scripts not migrated yet (wave 2) still write the field itself
-    act(() => {
-      field<HTMLInputElement>('nn-date').value = '2026-12-21';
-    });
+    fireEvent.change(field('nn-date'), { target: { value: '2026-12-21' } });
     expect(window.SecretaryUI.newNoteDraft.get('date')).toBe('2026-12-21');
     act(() => window.SecretaryUI.newNoteDraft.set('major', 'Strategy'));
     expect(field<HTMLInputElement>('nn-date').value).toBe('2026-12-21');
@@ -296,9 +293,7 @@ describe('WorkspaceModals renders its dialogs from state', () => {
     expect(window.SecretaryUI.newTodoDraft.get('schedule')).toBe('none');
     expect(window.SecretaryUI.newTodoDraft.get('dueDate')).toBe('2026-12-24');
 
-    act(() => {
-      field<HTMLInputElement>('nt-text').value = 'From the chat';
-    });
+    fireEvent.change(field('nt-text'), { target: { value: 'From the chat' } });
     expect(window.SecretaryUI.newTodoDraft.get('text')).toBe('From the chat');
 
     act(() => window.SecretaryUI.newTodoDraft.set('title', 'Call back'));

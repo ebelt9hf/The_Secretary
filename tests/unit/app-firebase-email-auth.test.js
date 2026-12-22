@@ -33,6 +33,8 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     globalThis.updateCloudSyncUI = originalUpdateCloudSyncUI;
     // Set up basic DOM structure
     document.body.innerHTML = '<div id="prefs-panel"></div>';
+    globalThis.rootHandle = null;
+    window.SecretaryUI?.navigation?.set('screen', 'main');
 
     unmountChrome = mountCloudSyncChromeForTest();
     unmountDialogs = mountCloudDialogsForTest();

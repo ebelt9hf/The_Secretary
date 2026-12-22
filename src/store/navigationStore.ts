@@ -4,6 +4,7 @@ import { createRepositoryStore } from './createRepositoryStore';
 
 const { useValue } = createRepositoryStore(() => window.SecretaryUI.navigation);
 
+export const useScreen = () => useValue('screen');
 export const useActiveTab = () => useValue('activeTab');
 export const useBoardMode = () => useValue('boardMode');
 export const useNotesViewMode = () => useValue('notesViewMode');

@@ -116,6 +116,8 @@ describe('Progressive Web App (PWA) Implementation (tests/unit/app-pwa.test.js)'
 
   it('shows install buttons when a beforeinstallprompt event is captured in browser', () => {
     window.AppBridge.isElectron = false;
+    const setPwaState = vi.fn();
+    window.__secretaryAppChromeBridge = { setPwaState };
 
     const mockPrompt = {
       preventDefault: vi.fn(),
@@ -127,14 +129,7 @@ describe('Progressive Web App (PWA) Implementation (tests/unit/app-pwa.test.js)'
 
     expect(window.PwaManager.isInstallable()).toBe(true);
     expect(window.PwaManager.canPrompt).toBe(true);
-
-    const topbarBtn = document.getElementById('btn-install-app');
-    const landingBtn = document.getElementById('btn-landing-install');
-    const prefsBtn = document.getElementById('btn-prefs-pwa-install');
-
-    expect(topbarBtn.style.display).toBe('inline-flex');
-    expect(landingBtn.style.display).toBe('inline-flex');
-    expect(prefsBtn.style.display).toBe('inline-flex');
+    expect(setPwaState).toHaveBeenLastCalledWith({ installable: true, standalone: false });
   });
 
   it('invokes deferredPrompt.prompt() and hides buttons on successful installation', async () => {
@@ -160,16 +155,18 @@ describe('Progressive Web App (PWA) Implementation (tests/unit/app-pwa.test.js)'
 
   it('handles appinstalled event by resetting prompt and hiding buttons', () => {
     window.AppBridge.isElectron = false;
+    const setPwaState = vi.fn();
+    window.__secretaryAppChromeBridge = { setPwaState };
     const mockPrompt = { prompt: vi.fn(), userChoice: Promise.resolve({}) };
     window.PwaManager.setDeferredPrompt(mockPrompt);
 
-    expect(document.getElementById('btn-install-app').style.display).toBe('inline-flex');
+    expect(setPwaState).toHaveBeenLastCalledWith({ installable: true, standalone: false });
 
     // Trigger appinstalled window event
     window.dispatchEvent(new Event('appinstalled'));
 
     expect(window.PwaManager.canPrompt).toBe(false);
-    expect(document.getElementById('btn-install-app').style.display).toBe('none');
+    expect(setPwaState).toHaveBeenLastCalledWith({ installable: false, standalone: false });
   });
 
   it('ensures dist/app.html references root manifest.webmanifest to prevent Chrome start_url 404 in assets directory', () => {

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useI18n } from '../bridge/useI18n';
 import type {
   RetroNoteEntry,
@@ -576,17 +576,19 @@ export function RetroPanel(): React.ReactElement {
     );
   };
 
-  const initRetroHost = useCallback((el: HTMLDivElement | null) => {
-    if (!el || el.dataset.reactRetroHostInit) return;
-    el.dataset.reactRetroHostInit = '1';
-    el.style.display = 'none';
-    el.style.padding = '1rem';
-    el.style.flex = '1';
-    el.style.overflowY = 'auto';
-  }, []);
+  const activeTab = useActiveTab();
 
   return (
-    <div id="retro-panel" className="retro-panel" ref={initRetroHost}>
+    <div
+      id="retro-panel"
+      className="retro-panel"
+      style={{
+        display: activeTab === 'retro' ? 'flex' : 'none',
+        padding: '1rem',
+        flex: '1',
+        overflowY: 'auto',
+      }}
+    >
       <div data-react-retro="true">
         <div className="retro-header">
           <div className="retro-title-row">

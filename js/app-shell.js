@@ -76,18 +76,6 @@ async function switchTab(tab) {
     window.updateRetroFlashAndHoverState();
   }
 
-  const appMain = document.getElementById('app-main');
-
-  const setPanelDisplay = (id, displayStyle) => {
-    const el = document.getElementById(id);
-    if (el) el.style.display = displayStyle;
-  };
-
-  const dailyReviewPanel = document.getElementById('daily-review-overlay');
-  if (dailyReviewPanel) {
-    dailyReviewPanel.style.display = (tab === 'daily-review') ? 'flex' : 'none';
-  }
-
   // Toggle chat-panel visibility
   const chatPanel = document.getElementById('chat-panel');
   if (chatPanel) {
@@ -103,88 +91,32 @@ async function switchTab(tab) {
       }
     }
     else { boardMode = 'notes'; }
-    if (appMain) appMain.style.overflow = '';
-    setPanelDisplay('swimlane-board', 'flex');
-    setPanelDisplay('prefs-panel', 'none');
-    setPanelDisplay('planner-panel', 'none');
-    setPanelDisplay('team-panel', 'none');
-    setPanelDisplay('retro-panel', 'none');
-    // Restore group nav when leaving planner or dailyreview
-    const gn = document.getElementById('group-nav');
-    if (gn) gn.style.display = '';
     updateSubRowVisibility();
     renderBoard();
   } else if (tab === 'prefs') {
-    if (appMain) appMain.style.overflow = '';
-    setPanelDisplay('swimlane-board', 'none');
-    setPanelDisplay('prefs-panel', 'block');
-    setPanelDisplay('planner-panel', 'none');
-    setPanelDisplay('team-panel', 'none');
-    setPanelDisplay('retro-panel', 'none');
     updateSubRowVisibility();
     renderGroupNav();
     renderPrefs();
   } else if (tab === 'planner') {
-    if (appMain) appMain.style.overflow = 'hidden';
-    setPanelDisplay('swimlane-board', 'none');
-    setPanelDisplay('prefs-panel', 'none');
-    setPanelDisplay('planner-panel', 'flex');
-    setPanelDisplay('team-panel', 'none');
-    setPanelDisplay('retro-panel', 'none');
-    // Hide the left group-nav in planner mode
-    const gn = document.getElementById('group-nav');
-    if (gn) gn.style.display = 'none';
     updateSubRowVisibility();
     window._plannerInitialScrollDone = false; // Allow auto-scroll
     renderPlanner();
   } else if (tab === 'decisions') {
-    if (appMain) appMain.style.overflow = 'hidden';
-    setPanelDisplay('swimlane-board', 'none');
-    setPanelDisplay('prefs-panel', 'none');
-    setPanelDisplay('planner-panel', 'none');
-    setPanelDisplay('team-panel', 'flex');
-    setPanelDisplay('retro-panel', 'none');
-    const gn = document.getElementById('group-nav');
-    if (gn) gn.style.display = 'none';
     if (typeof activeCollabView !== 'undefined') {
       activeCollabView = 'registry';
     }
     updateSubRowVisibility();
     renderTeamPanel();
   } else if (tab === 'team') {
-    if (appMain) appMain.style.overflow = 'hidden';
-    setPanelDisplay('swimlane-board', 'none');
-    setPanelDisplay('prefs-panel', 'none');
-    setPanelDisplay('planner-panel', 'none');
-    setPanelDisplay('team-panel', 'flex');
-    setPanelDisplay('retro-panel', 'none');
-    const gn = document.getElementById('group-nav');
-    if (gn) gn.style.display = 'none';
     if (typeof activeCollabView !== 'undefined' && activeCollabView === 'registry') {
       activeCollabView = 'org';
     }
     updateSubRowVisibility();
     renderTeamPanel();
   } else if (tab === 'retro') {
-    if (appMain) appMain.style.overflow = 'hidden';
-    setPanelDisplay('swimlane-board', 'none');
-    setPanelDisplay('prefs-panel', 'none');
-    setPanelDisplay('planner-panel', 'none');
-    setPanelDisplay('team-panel', 'none');
-    setPanelDisplay('retro-panel', 'flex');
-    const gn = document.getElementById('group-nav');
-    if (gn) gn.style.display = 'none';
     updateSubRowVisibility();
     renderRetroPanel();
   } else if (tab === 'daily-review') {
-    if (appMain) appMain.style.overflow = 'hidden';
-    setPanelDisplay('swimlane-board', 'none');
-    setPanelDisplay('prefs-panel', 'none');
-    setPanelDisplay('planner-panel', 'none');
-    setPanelDisplay('team-panel', 'none');
-    setPanelDisplay('retro-panel', 'none');
-    const gn = document.getElementById('group-nav');
-    if (gn) gn.style.display = 'none';
     updateSubRowVisibility();
     if (window.DailyReviewController && typeof window.DailyReviewController.resume === 'function') {
       window.DailyReviewController.resume();
@@ -197,14 +129,6 @@ async function switchTab(tab) {
       }, 120);
     }
   } else if (tab === 'chat') {
-    if (appMain) appMain.style.overflow = 'hidden';
-    setPanelDisplay('swimlane-board', 'none');
-    setPanelDisplay('prefs-panel', 'none');
-    setPanelDisplay('planner-panel', 'none');
-    setPanelDisplay('team-panel', 'none');
-    setPanelDisplay('retro-panel', 'none');
-    const gn = document.getElementById('group-nav');
-    if (gn) gn.style.display = 'none';
     updateSubRowVisibility();
     if (window.AIChatController) window.AIChatController.render();
   }

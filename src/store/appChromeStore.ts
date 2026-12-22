@@ -6,6 +6,10 @@ export interface AppChromeState {
   versionBannerDismissed: boolean;
   browserCompatVisible: boolean;
   cloudSync: CloudSyncUiSnapshot | null;
+  pwaInstallable: boolean;
+  pwaStandalone: boolean;
+  isFloatingChatOpen: boolean;
+  retroFlashActive: boolean;
 }
 
 const DEFAULT_STATE: AppChromeState = {
@@ -13,6 +17,10 @@ const DEFAULT_STATE: AppChromeState = {
   versionBannerDismissed: false,
   browserCompatVisible: false,
   cloudSync: null,
+  pwaInstallable: false,
+  pwaStandalone: false,
+  isFloatingChatOpen: false,
+  retroFlashActive: false,
 };
 
 let state: AppChromeState = { ...DEFAULT_STATE };
@@ -74,6 +82,38 @@ export function patchCloudPassphraseStore(
   notify();
 }
 
+export function setPwaStateStore(next: { installable: boolean; standalone: boolean }): void {
+  const installable = Boolean(next.installable);
+  const standalone = Boolean(next.standalone);
+  if (state.pwaInstallable === installable && state.pwaStandalone === standalone) return;
+  state = {
+    ...state,
+    pwaInstallable: installable,
+    pwaStandalone: standalone,
+  };
+  notify();
+}
+
+export function setFloatingChatOpenStore(open: boolean): void {
+  const next = Boolean(open);
+  if (state.isFloatingChatOpen === next) return;
+  state = {
+    ...state,
+    isFloatingChatOpen: next,
+  };
+  notify();
+}
+
+export function setRetroFlashActiveStore(active: boolean): void {
+  const next = Boolean(active);
+  if (state.retroFlashActive === next) return;
+  state = {
+    ...state,
+    retroFlashActive: next,
+  };
+  notify();
+}
+
 export function resetAppChromeStore(): void {
   state = { ...DEFAULT_STATE };
   notify();
@@ -97,5 +137,37 @@ export function useBrowserCompatVisible(): boolean {
     subscribe,
     () => state.browserCompatVisible,
     () => state.browserCompatVisible,
+  );
+}
+
+export function usePwaInstallable(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => state.pwaInstallable,
+    () => state.pwaInstallable,
+  );
+}
+
+export function usePwaStandalone(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => state.pwaStandalone,
+    () => state.pwaStandalone,
+  );
+}
+
+export function useIsFloatingChatOpen(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => state.isFloatingChatOpen,
+    () => state.isFloatingChatOpen,
+  );
+}
+
+export function useRetroFlashActive(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => state.retroFlashActive,
+    () => state.retroFlashActive,
   );
 }

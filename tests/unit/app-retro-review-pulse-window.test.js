@@ -73,9 +73,11 @@ describe('Retrospective Flash / Pulse Indicator Logic (app-retro.js)', () => {
     const inWindow = window.isEndOfDayReviewWindow();
     expect(inWindow).toBe(true);
 
+    const setRetroFlashActive = vi.fn();
+    window.__secretaryAppChromeBridge = { setRetroFlashActive };
+
     window.updateRetroFlashAndHoverState();
-    const tabBtn = document.getElementById('tab-retro');
-    expect(tabBtn.classList.contains('retro-flash-active')).toBe(true);
+    expect(setRetroFlashActive).toHaveBeenCalledWith(true);
   });
 
   it('does NOT pulse outside the review window even if unreviewed notes exist', () => {

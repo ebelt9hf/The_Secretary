@@ -1,6 +1,6 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
-import { initHiddenDisplay } from './noteEditorCallbacks';
+import { useIsFloatingChatOpen } from '../../store/appChromeStore';
 import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
 
 interface HeaderIconButtonProps {
@@ -9,9 +9,11 @@ interface HeaderIconButtonProps {
   onClick: () => void;
   variant?: 'default' | 'danger' | 'close';
   visible?: boolean;
+  disabled?: boolean;
   /** `display` while visible ('' keeps the stylesheet's). */
   visibleDisplay?: string;
   extraClassName?: string;
+  extraStyle?: React.CSSProperties;
   children: React.ReactNode;
 }
 
@@ -22,20 +24,27 @@ function HeaderIconButton({
   onClick,
   variant = 'default',
   visible = true,
+  disabled = false,
   visibleDisplay = '',
   extraClassName = '',
+  extraStyle,
   children,
 }: HeaderIconButtonProps): React.ReactElement {
   const variantClass = variant === 'default' ? '' : ` overlay-icon-btn--${variant}`;
   const display = visible ? visibleDisplay : 'none';
+  const style =
+    display || extraStyle
+      ? { ...(extraStyle || {}), ...(display ? { display } : {}) }
+      : undefined;
   return (
     <button
       type="button"
       id={id}
       className={`topbar-icon-btn overlay-icon-btn${variantClass}${extraClassName ? ` ${extraClassName}` : ''}`}
       onClick={onClick}
+      disabled={disabled}
       title={title}
-      style={display ? { display } : undefined}
+      style={style}
     >
       {children}
     </button>
@@ -105,6 +114,8 @@ function SaveIndicator({ hidden }: { hidden: boolean }): React.ReactElement {
 export function NoteEditorHeader(): React.ReactElement {
   const { t } = useI18n();
   const isViewMode = noteEditorRepository.useValue('isViewMode');
+  const isRefactorLocked = noteEditorRepository.useValue('isRefactorLocked');
+  const isFloatingChatOpen = useIsFloatingChatOpen();
   const isMetaCollapsed = noteEditorRepository.useValue('isMetaCollapsed');
   const isBackVisible = noteEditorRepository.useValue('isBackVisible');
   const isDeleteVisible = noteEditorRepository.useValue('isDeleteVisible');
@@ -191,7 +202,7 @@ export function NoteEditorHeader(): React.ReactElement {
             <button
               type="button"
               id="btn-overlay-ai"
-              className="topbar-ai-btn"
+              className={`topbar-ai-btn${isFloatingChatOpen ? ' active' : ''}`}
               onClick={() => window.toggleFloatingChat?.()}
               title={t('editor.aiFloatingBtnTooltip', 'Open Secretary AI floating assistant')}
             >
@@ -218,8 +229,7 @@ export function NoteEditorHeader(): React.ReactElement {
           <span className="edit-meta-title-preview" id="edit-meta-title-preview" style={{ flex: 1 }}>
             {metaTitlePreview}
           </span>
-          {/* Written by js/app-llm.js (updateMetadataSummaryProposalUI): wave 2. */}
-          <span ref={initHiddenDisplay} id="edit-meta-proposal-indicator" className="meta-proposal-indicator" />
+          <span id="edit-meta-proposal-indicator" className="meta-proposal-indicator" style={{ display: 'none' }} />
           <SaveIndicator hidden={isViewMode} />
         </div>
 
@@ -278,8 +288,10 @@ export function NoteEditorHeader(): React.ReactElement {
 
           <HeaderIconButton
             visible={isValidateVisible}
+            disabled={isRefactorLocked}
             visibleDisplay="inline-flex"
             extraClassName={isNoteReviewed ? 'reviewed' : ''}
+            extraStyle={isRefactorLocked ? { pointerEvents: 'none', opacity: 0.45 } : undefined}
             id="overlay-validate-note-btn"
             onClick={() => window.DailyReviewController?.markCurrentNoteAsReviewed?.()}
             title={

@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useLayoutEffect } from 'react';
+import React, { useEffect, useLayoutEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { useI18n } from '../bridge/useI18n';
+import { useActiveTab } from '../store/navigationStore';
 import type {
   PlannerGridState,
   PlannerInspectorState,
@@ -80,6 +81,7 @@ function syncGridWithFlush(next: PlannerGridState): void {
  * and block inspector.
  */
 export function PlannerPanel(): React.ReactElement {
+  const activeTab = useActiveTab();
   const shell = usePlannerShellState();
   const unassignedTodos = usePlannerUnassignedTodos();
   const notDoneTodos = usePlannerNotDoneTodos();
@@ -152,17 +154,17 @@ export function PlannerPanel(): React.ReactElement {
     window._plannerOnSideSearchInput?.(val);
   };
 
-  const initPlannerHost = useCallback((el: HTMLDivElement | null) => {
-    if (!el || el.dataset.reactPlannerHostInit) return;
-    el.dataset.reactPlannerHostInit = '1';
-    el.style.display = 'none';
-    el.style.padding = '1rem';
-    el.style.flex = '1';
-    el.style.overflow = 'hidden';
-  }, []);
-
   return (
-    <div id="planner-panel" className="planner-panel" ref={initPlannerHost}>
+    <div
+      id="planner-panel"
+      className="planner-panel"
+      style={{
+        display: activeTab === 'planner' ? 'flex' : 'none',
+        padding: '1rem',
+        flex: '1',
+        overflow: 'hidden',
+      }}
+    >
       <div className="planner-main-content" data-react-planner-panel="true">
           <div className="planner-header">
             <div className="planner-header-left">

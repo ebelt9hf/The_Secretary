@@ -5,6 +5,9 @@ import {
   patchCloudPassphraseStore,
   setBrowserCompatVisibleStore,
   setCloudSyncUiStore,
+  setFloatingChatOpenStore,
+  setPwaStateStore,
+  setRetroFlashActiveStore,
   setVersionBannerStore,
   useAppChromeState,
 } from '../store/appChromeStore';
@@ -39,6 +42,9 @@ export function AppChromeBridgeHost(): null {
       syncCloudSyncUi: (snapshot) => setCloudSyncUiStore(snapshot),
       patchCloudPassphrase: (passphraseValue, passphrasePlaceholder) =>
         patchCloudPassphraseStore(passphraseValue, passphrasePlaceholder),
+      setPwaState: (next) => setPwaStateStore(next),
+      setFloatingChatOpen: (open) => setFloatingChatOpenStore(open),
+      setRetroFlashActive: (active) => setRetroFlashActiveStore(active),
     };
 
     return () => {

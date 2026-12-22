@@ -153,6 +153,14 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
       window.showLandingStep = vi.fn();
       window.updateCloudSyncUI = vi.fn();
 
+      const setNav = vi.fn();
+      const setStart = vi.fn();
+      window.SecretaryUI = {
+        ...(window.SecretaryUI || {}),
+        navigation: { set: setNav },
+        startScreen: { set: setStart },
+      };
+
       const screenMain = document.createElement('div');
       screenMain.id = 'screen-main';
       screenMain.classList.add('active');
@@ -183,8 +191,8 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
       expect(globalThis.rootHandle).toBeNull();
       expect(lifecycleEvents).toEqual([{ action: 'workspace-wiped', source: 'storage' }]);
       expect(syncStatusEvents).toEqual([{ status: null, source: 'wipe' }]);
-      expect(screenMain.classList.contains('active')).toBe(false);
-      expect(screenConnect.style.display).toBe('');
+      expect(setNav).toHaveBeenCalledWith('screen', 'connect');
+      expect(setStart).toHaveBeenCalledWith('isBusy', false);
       expect(window.showLandingStep).toHaveBeenCalledWith('welcome');
       expect(window.updateCloudSyncUI).toHaveBeenCalled();
     } finally {

@@ -144,9 +144,6 @@ const TutorialController = {
     this.isActive = true;
     this.currentStep = 0;
 
-    const btn = typeof document !== 'undefined' ? document.getElementById('btn-tutorial-icon') : null;
-    if (btn) btn.classList.add('active');
-
     this.syncTutorialUI();
     this.goToStep(0);
   },
@@ -159,9 +156,6 @@ const TutorialController = {
       clearTimeout(this._positionTimer);
       this._positionTimer = null;
     }
-
-    const btn = typeof document !== 'undefined' ? document.getElementById('btn-tutorial-icon') : null;
-    if (btn) btn.classList.remove('active');
 
     this.syncTutorialUI();
   },

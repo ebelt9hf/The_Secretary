@@ -100,6 +100,7 @@ if (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted !==
 
   globalThis.SecretaryUI = {
     navigation: createRepository({
+      screen: 'connect',                // 'connect' | 'main'
       activeTab: 'notes',               // change it with switchTab(), which also shows the panel
       boardMode: 'notes',               // 'notes' | 'todos'
       notesViewMode: 'map',             // 'map' | 'reader'
@@ -138,11 +139,14 @@ if (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted !==
       extraTags: [],
       isMetaCollapsed: false,
       hasMetaProposal: false,
+      summaryProposal: null,            // null | { index, body }
       isReloadBannerVisible: false,
       isConflictBannerVisible: false,
       isValidateVisible: false,
       // Agent D's own keys (note editor header, toolbar and overlay host).
       isViewMode: false,                // view mode: read-only body, toolbar hidden
+      isExternalLocked: false,          // locked because the note is open in another window
+      isRefactorLocked: false,          // locked while Perfect Note refactoring runs
       isMetaNoAnim: false,              // true while the metadata collapse must not animate
       isBusy: false,                    // panel class overlay-busy while the note closes
       isPanelFaded: false,              // panel faded while a dedicated note window deletes its note

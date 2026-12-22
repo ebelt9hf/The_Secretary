@@ -141,6 +141,12 @@ describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-a
     const evalFn = new Function(match[0] + '; return handleLogOffUI;');
     const handleLogOffUI = evalFn();
 
+    const setNav = vi.fn();
+    const setStart = vi.fn();
+    globalThis.SecretaryUI = {
+      navigation: { set: setNav },
+      startScreen: { set: setStart },
+    };
     const clearExternalMock = vi.fn();
     globalThis.CalendarSyncService = {
       clearExternalAgentSession: clearExternalMock
@@ -152,8 +158,8 @@ describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-a
     expect(globalThis.FirebaseSyncService.signOut).toHaveBeenCalled();
     expect(globalThis.FirebaseSyncService.lockVault).toHaveBeenCalled();
     expect(clearExternalMock).toHaveBeenCalled();
-    expect(screenMain.classList.contains('active')).toBe(false);
-    expect(screenConnect.style.display).toBe('');
+    expect(setNav).toHaveBeenCalledWith('screen', 'connect');
+    expect(setStart).toHaveBeenCalledWith('isBusy', false);
     expect(globalThis.showLandingStep).toHaveBeenCalledWith('welcome');
     expect(toasts.some(t => t.msg === 'sync.signOutSuccessToast')).toBe(true);
   });

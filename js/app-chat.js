@@ -5053,9 +5053,9 @@ function animateFloatingChatFromButton(el) {
 }
 
 function updateAiButtons(active) {
-  document.querySelectorAll('#btn-topbar-ai, #btn-overlay-ai, .topbar-ai-btn').forEach(b => {
-    b.classList.toggle('active', !!active);
-  });
+  if (typeof window !== 'undefined') {
+    window.__secretaryAppChromeBridge?.setFloatingChatOpen?.(!!active);
+  }
 }
 
 function triggerChatFlashUpward() {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
-import { useCloudSyncUiState } from '../../store/appChromeStore';
+import { useCloudSyncUiState, usePwaInstallable, usePwaStandalone } from '../../store/appChromeStore';
 import { openAppModal } from '../../store/modalStore';
 import { useActivePrefsTab, usePrefsForm } from '../../store/prefsStore';
 import { cloudSyncRepository } from '../../store/ui/cloudSyncRepository';
@@ -8,10 +8,6 @@ import { CloudCheckIcon, FolderIcon, RefreshIcon, UserIcon } from '../ui/Icons';
 import { PasswordField } from '../ui/ModalPrimitives';
 import { PrefsSection, SettingRow } from '../ui/PrefsPrimitives';
 import { buildCloudSyncVisual } from '../cloudSyncDisplay';
-
-/** js/app-pwa.js shows and hides these elements, so this object must not change. */
-const PWA_HIDDEN_STYLE: React.CSSProperties = { display: 'none' };
-const PWA_STATUS_STYLE: React.CSSProperties = { display: 'none', color: 'var(--success)', fontSize: '0.85rem' };
 
 function RememberPassphraseCheckbox(): React.ReactElement {
   const { t } = useI18n();
@@ -77,6 +73,8 @@ export function PrefsSystemSection({
   const { t } = useI18n();
   const cloudSync = useCloudSyncUiState();
   const activeTab = useActivePrefsTab();
+  const pwaInstallable = usePwaInstallable();
+  const pwaStandalone = usePwaStandalone();
   const { folderName: savedFolderName } = usePrefsForm();
   const isRememberRowVisible = cloudSyncRepository.useValue('isRememberPassphraseVisible');
   const isReconcileVisible = cloudSyncRepository.useValue('isReconcileVisible');
@@ -250,7 +248,7 @@ export function PrefsSystemSection({
               type="button"
               className="btn"
               id="btn-prefs-pwa-install"
-              style={PWA_HIDDEN_STYLE}
+              style={{ display: pwaInstallable ? 'inline-flex' : 'none' }}
               onClick={() => window.PwaManager?.promptInstall?.()}
               title={t('pwa.installTooltip', 'Install Secretary as a standalone desktop application')}
               data-i18n-title="pwa.installTooltip"
@@ -260,7 +258,7 @@ export function PrefsSystemSection({
             </button>
             <span
               id="prefs-pwa-installed-status"
-              style={PWA_STATUS_STYLE}
+              style={{ display: pwaStandalone ? 'block' : 'none', color: 'var(--success)', fontSize: '0.85rem' }}
               data-i18n="pwa.standaloneRunning"
             >
               {t('pwa.standaloneRunning', 'Running in standalone window')}

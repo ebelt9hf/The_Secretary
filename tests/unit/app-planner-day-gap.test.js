@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { act } from 'react';
+import '../helpers/install-secretary-ui.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mountPlannerUIForTest } from '../helpers/mount-planner-ui.tsx';
 

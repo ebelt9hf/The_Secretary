@@ -506,8 +506,7 @@ async function finalizeCloudSyncSessionUI({
     closeModal(closeModalId);
   }
 
-  const sc = document.getElementById('screen-connect');
-  if (sc && sc.style.display !== 'none' && (typeof rootHandle === 'undefined' || !rootHandle)) {
+  if (typeof SecretaryUI !== 'undefined' && SecretaryUI.navigation?.get('screen') === 'connect' && (typeof rootHandle === 'undefined' || !rootHandle)) {
     try {
       if (typeof mountFolder === 'function') {
         await mountFolder(await getFolderOfVault() || { name: 'Firebase Cloud Vault' });
@@ -976,12 +975,9 @@ async function confirmStandardSignOutUI() {
     await signOutAndLockVault();
     StorageAPI.closeWorkspace();
 
-    const sm = document.getElementById('screen-main');
-    if (sm) sm.classList.remove('active');
-    const sc = document.getElementById('screen-connect');
-    if (sc) {
-      sc.style.display = '';
-      sc.classList.remove('loading');
+    if (typeof SecretaryUI !== 'undefined') {
+      SecretaryUI.navigation?.set('screen', 'connect');
+      SecretaryUI.startScreen?.set('isBusy', false);
     }
     if (typeof showLandingStep === 'function') {
       showLandingStep('welcome');
@@ -1360,12 +1356,9 @@ async function cancelCloudSyncUnlock() {
     if (typeof handleLogOffUI === 'function') {
       await handleLogOffUI();
     } else {
-      const sm = document.getElementById('screen-main');
-      if (sm) sm.classList.remove('active');
-      const sc = document.getElementById('screen-connect');
-      if (sc) {
-        sc.style.display = '';
-        sc.classList.remove('loading');
+      if (typeof SecretaryUI !== 'undefined') {
+        SecretaryUI.navigation?.set('screen', 'connect');
+        SecretaryUI.startScreen?.set('isBusy', false);
       }
       if (typeof showLandingStep === 'function') {
         showLandingStep('welcome');

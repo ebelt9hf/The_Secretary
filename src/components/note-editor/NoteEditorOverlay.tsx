@@ -45,6 +45,7 @@ function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactE
   const nestedNote = useNestedNoteState();
   const nestedBodyRef = useRef<HTMLDivElement | null>(null);
   const isViewMode = noteEditorRepository.useValue('isViewMode');
+  const isExternalLocked = noteEditorRepository.useValue('isExternalLocked');
   const isBusy = noteEditorRepository.useValue('isBusy');
   const isPanelFaded = noteEditorRepository.useValue('isPanelFaded');
 
@@ -101,6 +102,7 @@ function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactE
       <div className="overlay-main-layout" style={embeddedMainLayoutStyle}>
         <div
           id="note-edit"
+          className={isExternalLocked ? 'dr-note-locked-external' : undefined}
           style={{
             display: 'flex',
             flex: 1,

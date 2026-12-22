@@ -248,10 +248,9 @@ async function mountFolder(handle, { usesFolderStorage = false } = {}) {
     if (isFocused) {
       _isFocusedMode = true;
       document.body.classList.add('focused-note-mode');
-      const screenConnect = document.getElementById('screen-connect');
-      if (screenConnect) screenConnect.style.display = 'none';
-      const screenMain = document.getElementById('screen-main');
-      if (screenMain) screenMain.classList.add('active');
+      if (typeof SecretaryUI !== 'undefined' && SecretaryUI.navigation) {
+        SecretaryUI.navigation.set('screen', 'main');
+      }
       setLandingBusy(false);
       _isMountingFolder = false;
       if (location.hash && location.hash.length > 1) {
@@ -269,10 +268,9 @@ async function mountFolder(handle, { usesFolderStorage = false } = {}) {
                                  (location.hash && location.hash.includes('chat-window=true'));
     if (isSecretaryCompanion) {
       document.body.classList.add('chat-window-mode');
-      const screenConnect = document.getElementById('screen-connect');
-      if (screenConnect) screenConnect.style.display = 'none';
-      const screenMain = document.getElementById('screen-main');
-      if (screenMain) screenMain.classList.add('active');
+      if (typeof SecretaryUI !== 'undefined' && SecretaryUI.navigation) {
+        SecretaryUI.navigation.set('screen', 'main');
+      }
       setLandingBusy(false);
 
       // Lightweight index for tasks/context attachments without scanning/preloading note contents
@@ -336,10 +334,9 @@ async function mountFolder(handle, { usesFolderStorage = false } = {}) {
       }
     } finally {
       _isMountingFolder = false;
-      const sc = document.getElementById('screen-connect');
-      if (sc) sc.style.display = 'none';
-      const sm = document.getElementById('screen-main');
-      if (sm) sm.classList.add('active');
+      if (typeof SecretaryUI !== 'undefined' && SecretaryUI.navigation) {
+        SecretaryUI.navigation.set('screen', 'main');
+      }
       setLandingBusy(false);
     }
     if (!_isFocusedMode) {
@@ -557,8 +554,13 @@ function _hasActiveOrMountingWorkspace() {
       document.body.classList.contains('note-window-standalone') ||
       document.body.classList.contains('secretary-window-standalone')
     );
-    const sm = document.getElementById('screen-main');
-    if (!isStandalone && sm && sm.classList.contains('active')) return true;
+    if (
+      !isStandalone &&
+      typeof SecretaryUI !== 'undefined' &&
+      SecretaryUI.navigation?.get('screen') === 'main'
+    ) {
+      return true;
+    }
   }
   return false;
 }

@@ -543,15 +543,10 @@ window.isEndOfDayReviewWindow = function() {
 let _retroHoverCardHideTimer = null;
 
 window.updateRetroFlashAndHoverState = function() {
-  const tabBtn = document.getElementById('tab-retro');
-  if (!tabBtn) return;
-
   const inWindow = window.isEndOfDayReviewWindow();
+  window.__secretaryAppChromeBridge?.setRetroFlashActive?.(inWindow);
 
-  if (inWindow) {
-    tabBtn.classList.add('retro-flash-active');
-  } else {
-    tabBtn.classList.remove('retro-flash-active');
+  if (!inWindow) {
     window.__secretaryRetroHoverBridge?.hide?.();
   }
 };

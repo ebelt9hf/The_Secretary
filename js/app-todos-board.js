@@ -1235,16 +1235,9 @@ async function openTodoOverlayInEditMode(todoId) {
 let _draggingTodoId = null;
 
 function updateNewTodoPinColor(priorityValue) {
-  const pin = document.getElementById('nt-priority-pin');
-  if (!pin) return;
-  const q = String(priorityValue || '').toUpperCase();
-  let color = '#f59e0b';
-  if (q === 'Q1' || q === 'HIGH') color = '#ef4444';
-  else if (q === 'Q2' || q === 'MEDIUM') color = '#f59e0b';
-  else if (q === 'Q3' || q === 'LOW') color = '#6366f1';
-  else if (q === 'Q4') color = '#14b8a6';
-  else if (q === 'WIP') color = '#7c3aed';
-  pin.style.color = color;
+  if (typeof SecretaryUI !== 'undefined' && SecretaryUI.newTodoDraft) {
+    SecretaryUI.newTodoDraft.set('priority', String(priorityValue || ''));
+  }
 }
 window.updateNewTodoPinColor = updateNewTodoPinColor;
 
