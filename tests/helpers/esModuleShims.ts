@@ -1,6 +1,7 @@
 import { installPopoverManager } from '../../src/modules/popoverManager';
 import { installPwaManager } from '../../src/modules/pwaManager';
 import { installAppIcons } from '../../src/modules/appIcons';
+import { installKnowledgeGraphViewer } from '../../src/modules/knowledgeGraph';
 
 export interface EsModuleShimEntry {
   legacyPath: string;
@@ -28,6 +29,13 @@ export const ES_MODULE_SHIMS: EsModuleShimEntry[] = [
     migratedPath: 'src/modules/appIcons.ts',
     install: () => {
       installAppIcons();
+    },
+  },
+  {
+    legacyPath: 'js/app-graph-view.js',
+    migratedPath: 'src/modules/knowledgeGraph.ts',
+    install: () => {
+      installKnowledgeGraphViewer();
     },
   },
 ];

@@ -1,19 +1,75 @@
-'use strict';
-
 /**
- * Secretary - Interactive Knowledge Graph Viewer
- * 
- * Renders notes as nodes and backlinks/forward links as edges
- * with force-directed physics layout on HTML5 Canvas.
+ * Interactive Knowledge Graph Viewer (ES module migrated from `js/app-graph-view.js`).
  */
-const KnowledgeGraphViewer = {
-  activeGraphData: null,
-  filteredGraphData: null,
-  animFrameId: null,
-  canvas: null,
-  ctx: null,
-  selectedNodeId: null,
-  hoveredNodeId: null,
+
+import {
+  closeKnowledgeGraph,
+  openKnowledgeGraph,
+} from '../store/knowledgeGraphStore';
+
+export interface GraphNoteInput {
+  path: string;
+  title?: string;
+  group_tags?: string[];
+  workstream?: string;
+}
+
+export interface GraphNode {
+  id: string;
+  title: string;
+  group: string;
+  workstream: string;
+  degree: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+}
+
+export interface GraphLink {
+  source: string;
+  target: string;
+}
+
+export interface GraphData {
+  nodes: GraphNode[];
+  links: GraphLink[];
+  workstreams?: string[];
+}
+
+interface QuadtreeCell {
+  x: number;
+  y: number;
+  size: number;
+  mass: number;
+  cx: number;
+  cy: number;
+  body: GraphNode | null;
+  children: QuadtreeCell[] | null;
+}
+
+interface GraphGlobals {
+  manifest?: GraphNoteInput[];
+  noteGraphIndex?: {
+    forwardLinks?: Map<string, Iterable<string>> | Record<string, Iterable<string>>;
+  };
+  getNoteWorkstreamName?: (note: GraphNoteInput) => string;
+  getKnownWorkstreamsList?: () => string[];
+}
+
+function getGraphGlobals(): GraphGlobals {
+  return (typeof window !== 'undefined' ? window : globalThis) as unknown as GraphGlobals;
+}
+
+export const KnowledgeGraphViewer = {
+  activeGraphData: null as GraphData | null,
+  filteredGraphData: null as GraphData | null,
+  animFrameId: null as number | null,
+  canvas: null as HTMLCanvasElement | null,
+  ctx: null as CanvasRenderingContext2D | null,
+  selectedNodeId: null as string | null,
+  hoveredNodeId: null as string | null,
   activeWorkstream: 'all',
   zoom: 1,
   panX: 0,
@@ -30,44 +86,64 @@ const KnowledgeGraphViewer = {
   _isHydrating: false,
 
   workstreamColors: [
-    '#6366f1', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6',
-    '#3b82f6', '#14b8a6', '#f97316', '#06b6d4', '#84cc16'
+    '#6366f1',
+    '#10b981',
+    '#f59e0b',
+    '#ec4899',
+    '#8b5cf6',
+    '#3b82f6',
+    '#14b8a6',
+    '#f97316',
+    '#06b6d4',
+    '#84cc16',
   ],
 
-  buildGraphData(notesList = [], graphIndex = null) {
-    const notes = Array.isArray(notesList) && notesList.length > 0 ? notesList : (typeof manifest !== 'undefined' && Array.isArray(manifest) ? manifest : []);
-    const idx = graphIndex || (typeof noteGraphIndex !== 'undefined' ? noteGraphIndex : { forwardLinks: {}, backlinks: {} });
+  buildGraphData(
+    notesList: GraphNoteInput[] = [],
+    graphIndex: GraphGlobals['noteGraphIndex'] | null = null,
+  ): GraphData {
+    const g = getGraphGlobals();
+    const notes =
+      Array.isArray(notesList) && notesList.length > 0
+        ? notesList
+        : Array.isArray(g.manifest)
+          ? g.manifest
+          : [];
+    const idx = graphIndex || g.noteGraphIndex || { forwardLinks: {} };
     const forwardLinks = idx.forwardLinks || {};
 
-    const nodeMap = new Map();
-    const workstreamsSet = new Set();
+    const nodeMap = new Map<string, GraphNode>();
+    const workstreamsSet = new Set<string>();
     const spread = Math.min(2000, Math.max(300, Math.sqrt(notes.length || 1) * 45));
 
     notes.forEach((note) => {
       if (!note || !note.path) return;
-      const ws = typeof getNoteWorkstreamName === 'function' ? getNoteWorkstreamName(note) : (note.workstream || '');
+      const ws =
+        typeof g.getNoteWorkstreamName === 'function'
+          ? g.getNoteWorkstreamName(note)
+          : note.workstream || '';
       if (ws) workstreamsSet.add(ws);
 
       nodeMap.set(note.path, {
         id: note.path,
         title: note.title || note.path.split('/').pop() || 'Untitled',
-        group: Array.isArray(note.group_tags) && note.group_tags[0] ? note.group_tags[0] : 'General',
+        group:
+          Array.isArray(note.group_tags) && note.group_tags[0] ? note.group_tags[0] : 'General',
         workstream: ws,
         degree: 0,
         x: 400 + (Math.random() - 0.5) * spread,
         y: 300 + (Math.random() - 0.5) * spread,
         vx: 0,
         vy: 0,
-        radius: 6
+        radius: 6,
       });
     });
 
-    const links = [];
-    const linkSet = new Set();
+    const links: GraphLink[] = [];
+    const linkSet = new Set<string>();
 
-    const entries = forwardLinks instanceof Map
-      ? forwardLinks.entries()
-      : Object.entries(forwardLinks);
+    const entries =
+      forwardLinks instanceof Map ? forwardLinks.entries() : Object.entries(forwardLinks);
 
     for (const [sourcePath, targets] of entries) {
       if (!targets) continue;
@@ -78,8 +154,8 @@ const KnowledgeGraphViewer = {
             linkSet.add(key);
             links.push({ source: sourcePath, target: targetPath });
 
-            const sNode = nodeMap.get(sourcePath);
-            const tNode = nodeMap.get(targetPath);
+            const sNode = nodeMap.get(sourcePath)!;
+            const tNode = nodeMap.get(targetPath)!;
             sNode.degree = (sNode.degree || 0) + 1;
             tNode.degree = (tNode.degree || 0) + 1;
           }
@@ -88,39 +164,44 @@ const KnowledgeGraphViewer = {
     }
 
     const nodes = Array.from(nodeMap.values());
-    nodes.forEach(n => {
+    nodes.forEach((n) => {
       n.radius = Math.min(18, Math.max(5, 5 + n.degree * 2));
     });
+
+    const knownWs =
+      typeof g.getKnownWorkstreamsList === 'function' ? g.getKnownWorkstreamsList() : [];
 
     return {
       nodes,
       links,
-      workstreams: (typeof getKnownWorkstreamsList === 'function' && getKnownWorkstreamsList().length > 0)
-        ? getKnownWorkstreamsList()
-        : Array.from(workstreamsSet).sort()
+      workstreams: knownWs.length > 0 ? knownWs : Array.from(workstreamsSet).sort(),
     };
   },
 
-  filterGraph(graphData, workstream = 'all') {
+  filterGraph(graphData: GraphData | null, workstream = 'all'): GraphData {
     if (!graphData) return { nodes: [], links: [] };
     if (!workstream || workstream === 'all') {
       return {
         nodes: [...graphData.nodes],
-        links: [...graphData.links]
+        links: [...graphData.links],
       };
     }
 
-    const filteredNodes = graphData.nodes.filter(n => (n.workstream || '').toLowerCase() === workstream.toLowerCase());
-    const nodeIds = new Set(filteredNodes.map(n => n.id));
-    const filteredLinks = graphData.links.filter(l => nodeIds.has(l.source) && nodeIds.has(l.target));
+    const filteredNodes = graphData.nodes.filter(
+      (n) => (n.workstream || '').toLowerCase() === workstream.toLowerCase(),
+    );
+    const nodeIds = new Set(filteredNodes.map((n) => n.id));
+    const filteredLinks = graphData.links.filter(
+      (l) => nodeIds.has(l.source) && nodeIds.has(l.target),
+    );
 
     return {
       nodes: filteredNodes,
-      links: filteredLinks
+      links: filteredLinks,
     };
   },
 
-  _getWorldBounds(nodes, width, height) {
+  _getWorldBounds(nodes: GraphNode[], width: number, height: number) {
     if (!nodes || nodes.length <= 80) {
       return { worldWidth: width, worldHeight: height };
     }
@@ -129,8 +210,11 @@ const KnowledgeGraphViewer = {
     return { worldWidth, worldHeight };
   },
 
-  _buildQuadtree(nodes) {
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  _buildQuadtree(nodes: GraphNode[]): QuadtreeCell {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i];
       if (n.x < minX) minX = n.x;
@@ -139,9 +223,18 @@ const KnowledgeGraphViewer = {
       if (n.y > maxY) maxY = n.y;
     }
     const size = Math.max(maxX - minX, maxY - minY, 1) + 2;
-    const root = { x: minX - 1, y: minY - 1, size, mass: 0, cx: 0, cy: 0, body: null, children: null };
+    const root: QuadtreeCell = {
+      x: minX - 1,
+      y: minY - 1,
+      size,
+      mass: 0,
+      cx: 0,
+      cy: 0,
+      body: null,
+      children: null,
+    };
 
-    const insert = (cell, node, depth) => {
+    const insert = (cell: QuadtreeCell, node: GraphNode, depth: number): void => {
       if (cell.mass === 0 && !cell.children) {
         cell.body = node;
         cell.mass = 1;
@@ -162,9 +255,36 @@ const KnowledgeGraphViewer = {
         const half = cell.size / 2;
         cell.children = [
           { x: cell.x, y: cell.y, size: half, mass: 0, cx: 0, cy: 0, body: null, children: null },
-          { x: cell.x + half, y: cell.y, size: half, mass: 0, cx: 0, cy: 0, body: null, children: null },
-          { x: cell.x, y: cell.y + half, size: half, mass: 0, cx: 0, cy: 0, body: null, children: null },
-          { x: cell.x + half, y: cell.y + half, size: half, mass: 0, cx: 0, cy: 0, body: null, children: null }
+          {
+            x: cell.x + half,
+            y: cell.y,
+            size: half,
+            mass: 0,
+            cx: 0,
+            cy: 0,
+            body: null,
+            children: null,
+          },
+          {
+            x: cell.x,
+            y: cell.y + half,
+            size: half,
+            mass: 0,
+            cx: 0,
+            cy: 0,
+            body: null,
+            children: null,
+          },
+          {
+            x: cell.x + half,
+            y: cell.y + half,
+            size: half,
+            mass: 0,
+            cx: 0,
+            cy: 0,
+            body: null,
+            children: null,
+          },
         ];
         const prev = cell.body;
         cell.body = null;
@@ -190,7 +310,7 @@ const KnowledgeGraphViewer = {
     return root;
   },
 
-  stepSimulation(graphData, width = 800, height = 600, alpha = 0.05) {
+  stepSimulation(graphData: GraphData | null, width = 800, height = 600, alpha = 0.05): void {
     if (!graphData || !Array.isArray(graphData.nodes) || graphData.nodes.length === 0) return;
     const { nodes, links } = graphData;
     const kRep = 1500;
@@ -225,7 +345,7 @@ const KnowledgeGraphViewer = {
     } else {
       const root = this._buildQuadtree(nodes);
       const theta = 0.75;
-      const applyTreeRepulsion = (cell, node) => {
+      const applyTreeRepulsion = (cell: QuadtreeCell | null, node: GraphNode): void => {
         if (!cell || cell.mass === 0) return;
         if (cell.body === node && !cell.children) return;
 
@@ -235,10 +355,10 @@ const KnowledgeGraphViewer = {
         const maxRange = 350 + cell.size * 0.75;
         if (distSq > maxRange * maxRange) return;
 
-        if (!cell.children || (cell.size / (Math.sqrt(distSq) || 1)) < theta) {
+        if (!cell.children || cell.size / (Math.sqrt(distSq) || 1) < theta) {
           if (distSq > maxRepDistSq && !cell.children) return;
           const dist = Math.sqrt(distSq) || 1;
-          const force = (kRep * cell.mass / (dist * dist)) * alpha;
+          const force = ((kRep * cell.mass) / (dist * dist)) * alpha;
           node.vx -= (dx / dist) * force;
           node.vy -= (dy / dist) * force;
           return;
@@ -254,7 +374,7 @@ const KnowledgeGraphViewer = {
       }
     }
 
-    const nodeMap = new Map(nodes.map(n => [n.id, n]));
+    const nodeMap = new Map(nodes.map((n) => [n.id, n]));
     for (let i = 0; i < links.length; i++) {
       const link = links[i];
       const a = nodeMap.get(link.source);
@@ -292,39 +412,39 @@ const KnowledgeGraphViewer = {
     }
   },
 
-  getNodeColor(workstream, workstreamsList = []) {
+  getNodeColor(workstream: string, workstreamsList: string[] = []): string {
     if (!workstream) return '#64748b';
     const idx = workstreamsList.indexOf(workstream);
     if (idx >= 0) return this.workstreamColors[idx % this.workstreamColors.length];
     return '#6366f1';
   },
 
-  openGraphModal() {
-    if (typeof window !== 'undefined' && window.__secretaryKnowledgeGraphBridge && typeof window.__secretaryKnowledgeGraphBridge.openGraphModal === 'function') {
-      window.__secretaryKnowledgeGraphBridge.openGraphModal();
-    }
+  openGraphModal(): void {
+    openKnowledgeGraph();
   },
 
-  closeGraphModal() {
-    if (typeof window !== 'undefined' && window.__secretaryKnowledgeGraphBridge && typeof window.__secretaryKnowledgeGraphBridge.closeGraphModal === 'function') {
-      window.__secretaryKnowledgeGraphBridge.closeGraphModal();
-    }
+  closeGraphModal(): void {
+    closeKnowledgeGraph();
   },
 
-  _getResolvedTextColor() {
-    if (typeof getComputedStyle === 'function' && typeof document !== 'undefined' && document.documentElement) {
+  _getResolvedTextColor(): string {
+    if (
+      typeof getComputedStyle === 'function' &&
+      typeof document !== 'undefined' &&
+      document.documentElement
+    ) {
       const val = getComputedStyle(document.documentElement).getPropertyValue('--text').trim();
       if (val) return val;
     }
     return '#333333';
   },
 
-  draw() {
+  draw(): void {
     if (!this.ctx || !this.canvas || !this.filteredGraphData) return;
     const ctx = this.ctx;
     const { nodes, links } = this.filteredGraphData;
     const wsList = this.activeGraphData?.workstreams || [];
-    const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
+    const dpr = typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1;
     const vw = this.viewWidth || this.canvas.width;
     const vh = this.viewHeight || this.canvas.height;
     const textColor = this._getResolvedTextColor();
@@ -346,7 +466,7 @@ const KnowledgeGraphViewer = {
     const minY = -this.panY / this.zoom - 40;
     const maxY = (vh - this.panY) / this.zoom + 40;
 
-    const nodeMap = new Map(nodes.map(n => [n.id, n]));
+    const nodeMap = new Map(nodes.map((n) => [n.id, n]));
     const hoveredId = this.hoveredNodeId;
 
     ctx.lineWidth = 1.2 / Math.max(0.5, this.zoom);
@@ -357,8 +477,12 @@ const KnowledgeGraphViewer = {
       const a = nodeMap.get(l.source);
       const b = nodeMap.get(l.target);
       if (!a || !b) continue;
-      if ((a.x < minX && b.x < minX) || (a.x > maxX && b.x > maxX) ||
-          (a.y < minY && b.y < minY) || (a.y > maxY && b.y > maxY)) {
+      if (
+        (a.x < minX && b.x < minX) ||
+        (a.x > maxX && b.x > maxX) ||
+        (a.y < minY && b.y < minY) ||
+        (a.y > maxY && b.y > maxY)
+      ) {
         continue;
       }
 
@@ -380,8 +504,11 @@ const KnowledgeGraphViewer = {
     const drawAllLabels = nodes.length <= 80 || this.zoom >= 1.25;
     let labelThresholdDegree = 0;
     if (!drawAllLabels) {
-      const sortedDegrees = nodes.map(n => n.degree || 0).sort((a, b) => b - a);
-      labelThresholdDegree = Math.max(2, sortedDegrees[Math.min(39, sortedDegrees.length - 1)] || 2);
+      const sortedDegrees = nodes.map((n) => n.degree || 0).sort((a, b) => b - a);
+      labelThresholdDegree = Math.max(
+        2,
+        sortedDegrees[Math.min(39, sortedDegrees.length - 1)] || 2,
+      );
     }
 
     ctx.lineWidth = 1.5 / Math.max(0.5, this.zoom);
@@ -405,7 +532,8 @@ const KnowledgeGraphViewer = {
       ctx.stroke();
 
       const isFocusNode = n.id === hoveredId || n.id === this.selectedNodeId;
-      const shouldDrawLabel = isFocusNode ||
+      const shouldDrawLabel =
+        isFocusNode ||
         (labelsDrawn < maxLabels && (drawAllLabels || (n.degree || 0) >= labelThresholdDegree));
 
       if (shouldDrawLabel) {
@@ -417,9 +545,12 @@ const KnowledgeGraphViewer = {
     }
 
     ctx.restore();
-  }
+  },
 };
 
-if (typeof window !== 'undefined') {
-  window.KnowledgeGraphViewer = KnowledgeGraphViewer;
+export function installKnowledgeGraphViewer(): void {
+  if (typeof window !== 'undefined') {
+    (window as unknown as { KnowledgeGraphViewer: typeof KnowledgeGraphViewer }).KnowledgeGraphViewer =
+      KnowledgeGraphViewer;
+  }
 }

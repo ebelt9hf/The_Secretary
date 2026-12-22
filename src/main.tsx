@@ -7,6 +7,7 @@ import { startSecretaryApp } from './services/bootstrapService';
 import { installPopoverManager } from './modules/popoverManager';
 import { installPwaManager } from './modules/pwaManager';
 import { installAppIcons } from './modules/appIcons';
+import { installKnowledgeGraphViewer } from './modules/knowledgeGraph';
 import { installGlobalEventBus } from './services/eventBus';
 import { initEventBusSubscriptions } from './services/eventBusSubscriptions';
 import {
@@ -36,6 +37,7 @@ export function mountSecretaryReactApp(): void {
   installPopoverManager();
   installPwaManager();
   installAppIcons();
+  installKnowledgeGraphViewer();
   if (typeof window !== 'undefined') {
     window.__secretaryRetroService = {
       retroHoursBetween,
