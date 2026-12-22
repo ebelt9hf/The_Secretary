@@ -2,7 +2,10 @@ import React from 'react';
 import { useActiveTab } from '../store/navigationStore';
 import { NotesBoardView } from './board/NotesBoardView';
 import { TodosBoardView } from './board/TodosBoardView';
-import { useWorkspaceBoardState } from '../store/workspaceBoardStore';
+import {
+  registerSwimlaneBoardElement,
+  useWorkspaceBoardState,
+} from '../store/workspaceBoardStore';
 
 /**
  * React Workspace Board Host portaling into #swimlane-board.
@@ -13,10 +16,16 @@ export function WorkspaceBoardHost(): React.ReactElement {
   const activeTab = useActiveTab();
   const boardState = useWorkspaceBoardState();
   const mode = boardState.mode;
+  const hasMaximized =
+    mode === 'notes' &&
+    boardState.notesBoard?.kind === 'lanes' &&
+    boardState.notesBoard.lanes.some((lane) => lane.isMax);
 
   return (
     <div
       id="swimlane-board"
+      ref={registerSwimlaneBoardElement}
+      className={hasMaximized ? 'has-maximized' : undefined}
       style={{
         display: activeTab === 'notes' || activeTab === 'todos' ? 'flex' : 'none',
         flexDirection: 'column',

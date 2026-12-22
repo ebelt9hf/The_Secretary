@@ -4,6 +4,7 @@ import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { BoardOverlaysHost } from '../../src/components/board/BoardOverlaysHost';
 import { LabelManagerContent, LabelManagerTitle } from '../../src/components/board/LabelManagerContent';
 import {
+  getLabelManagerFormValues,
   getOpenBreadcrumbLevelSnapshot,
   openBoardContextMenuStore,
   openBreadcrumbDropdownStore,
@@ -240,5 +241,55 @@ describe('BoardOverlaysHost & LabelManagerContent React Modules', () => {
     const splitInputs = document.querySelectorAll('.lm-split-target');
     expect(splitInputs).toHaveLength(2);
     expect(splitInputs[0].getAttribute('data-bucket')).toBe('Platform');
+  });
+
+  it('reads LabelManager form values via React refs and populates merge target on rename pivot', () => {
+    render(
+      <>
+        <BoardOverlaysHost />
+        <LabelManagerTitle />
+        <LabelManagerContent />
+      </>,
+    );
+
+    act(() => {
+      syncLabelManagerWithFlush(createLabelManagerState({ tab: 'rename' }));
+    });
+    const renameInput = document.getElementById('lm-rename-target') as HTMLInputElement;
+    fireEvent.input(renameInput, { target: { value: 'New Backend' } });
+    expect(getLabelManagerFormValues()?.renameTarget).toBe('New Backend');
+
+    act(() => {
+      syncLabelManagerWithFlush(
+        createLabelManagerState({
+          tab: 'merge',
+          mergeTargetValue: 'API Gateway',
+          mergeTargetNonce: 1,
+        }),
+      );
+    });
+    const mergeInput = document.getElementById('lm-merge-target') as HTMLInputElement;
+    expect(mergeInput.value).toBe('API Gateway');
+    expect(getLabelManagerFormValues()?.mergeTarget).toBe('API Gateway');
+
+    act(() => {
+      syncLabelManagerWithFlush(createLabelManagerState({ tab: 'promote', promoteType: 'group' }));
+    });
+    const promoteLabel = document.getElementById('lm-promote-label') as HTMLInputElement;
+    fireEvent.input(promoteLabel, { target: { value: 'Core Group' } });
+    expect(getLabelManagerFormValues()?.promoteType).toBe('group');
+    expect(getLabelManagerFormValues()?.promoteLabel).toBe('Core Group');
+
+    act(() => {
+      syncLabelManagerWithFlush(createLabelManagerState({ tab: 'split' }));
+    });
+    const splitInputs = Array.from(
+      document.querySelectorAll('.lm-split-target'),
+    ) as HTMLInputElement[];
+    fireEvent.input(splitInputs[0], { target: { value: 'Platform Backend' } });
+    expect(getLabelManagerFormValues()?.splitMappings).toEqual({
+      Platform: 'Platform Backend',
+      Mobile: 'Backend',
+    });
   });
 });

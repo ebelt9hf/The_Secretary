@@ -1,5 +1,6 @@
 import React, { useLayoutEffect } from 'react';
 import { useActiveTab, useScreen } from './store/navigationStore';
+import { registerAppBodyElement, registerAppMainElement } from './store/appChromeStore';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { WindowControls } from './components/WindowControls';
 import { ToastContainer } from './components/ToastContainer';
@@ -101,10 +102,11 @@ export function App({ appMode }: AppProps = {}): React.ReactElement {
             </div>
             <AppVersionBanner variant="main" />
             <FilterBar />
-            <div className="app-body" id="app-body">
+            <div className="app-body" id="app-body" ref={registerAppBodyElement}>
               <div
                 className="app-main"
                 id="app-main"
+                ref={registerAppMainElement}
                 style={{
                   width: '100%',
                   overflow:

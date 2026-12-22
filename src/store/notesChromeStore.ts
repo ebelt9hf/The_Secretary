@@ -75,7 +75,18 @@ export function syncScrollHudStore(next: NotesScrollHudState): void {
   }));
 }
 
+let notesScrollHudEl: HTMLElement | null = null;
+
+export function registerNotesScrollHudElement(el: HTMLElement | null): void {
+  notesScrollHudEl = el;
+}
+
+export function getNotesScrollHudElement(): HTMLElement | null {
+  return notesScrollHudEl;
+}
+
 export function resetNotesChromeStore(): void {
+  notesScrollHudEl = null;
   store.setState({
     workstreamBar: { ...DEFAULT_STATE.workstreamBar },
     breadcrumbBar: { ...DEFAULT_STATE.breadcrumbBar },

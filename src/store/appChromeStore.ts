@@ -106,6 +106,8 @@ export function readAppVersion(): string {
 
 let topbarAiButtonEl: HTMLButtonElement | null = null;
 let overlayAiButtonEl: HTMLButtonElement | null = null;
+let appBodyEl: HTMLElement | null = null;
+let appMainEl: HTMLElement | null = null;
 
 export function registerTopbarAiButton(el: HTMLButtonElement | null): void {
   topbarAiButtonEl = el;
@@ -123,9 +125,27 @@ export function getOverlayAiButton(): HTMLButtonElement | null {
   return overlayAiButtonEl;
 }
 
+export function registerAppBodyElement(el: HTMLElement | null): void {
+  appBodyEl = el;
+}
+
+export function getAppBodyElement(): HTMLElement | null {
+  return appBodyEl;
+}
+
+export function registerAppMainElement(el: HTMLElement | null): void {
+  appMainEl = el;
+}
+
+export function getAppMainElement(): HTMLElement | null {
+  return appMainEl;
+}
+
 export function resetAppChromeStore(): void {
   topbarAiButtonEl = null;
   overlayAiButtonEl = null;
+  appBodyEl = null;
+  appMainEl = null;
   store.setState({ ...DEFAULT_STATE });
 }
 

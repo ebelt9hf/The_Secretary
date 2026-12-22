@@ -1878,6 +1878,8 @@ export interface LabelManagerState {
   typeTitle: string;
   label: string;
   tab: 'rename' | 'merge' | 'promote' | 'split';
+  mergeTargetValue?: string;
+  mergeTargetNonce?: number;
   usageCount: number;
   summaryText: string;
   badgeBg: string;
@@ -2205,6 +2207,7 @@ export interface NotesBoardLanesCallbacks {
   onCardDoubleClick: (e: React.MouseEvent, card: NotesBoardCardData) => void;
   onCardContextMenu: (e: React.MouseEvent, card: NotesBoardCardData) => void;
   onCardPlannerClick: (e: React.MouseEvent, card: NotesBoardCardData) => void;
+  onDropNoteToLane?: (path: string, fromLane: string, toLane: string, addOnly: boolean) => void;
 }
 
 export interface NotesBoardMapDayData {

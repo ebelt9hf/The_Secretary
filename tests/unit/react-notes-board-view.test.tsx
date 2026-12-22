@@ -5,6 +5,8 @@ import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { WorkspaceBoardHost } from '../../src/components/WorkspaceBoardHost';
 import {
   resetWorkspaceBoardStore,
+  setReaderActiveIdxStore,
+  setReaderNoteContentStore,
   syncNotesBoardWithFlush,
 } from '../../src/store/workspaceBoardStore';
 import type { NotesBoardLanesCallbacks, NotesBoardLaneData } from '../../src/types/secretary';
@@ -307,5 +309,85 @@ describe('NotesBoardView & WorkspaceBoardHost React Board Rendering', () => {
       expect.anything(),
       expect.objectContaining({ path: 'notes/arch.md' }),
     );
+  });
+
+  it('updates reader TOC active item and note body HTML declaratively via store actions', () => {
+    render(<WorkspaceBoardHost />);
+
+    act(() => {
+      syncNotesBoardWithFlush({
+        kind: 'reader',
+        targetTitle: 'Group: Engineering',
+        hasFilterTarget: false,
+        notes: [
+          { path: 'notes/one.md', title: 'First Note', date: '2026-12-10', isDaily: false },
+          { path: 'notes/two.md', title: 'Second Note', date: '2026-12-11', isDaily: false },
+        ],
+        onScrollToNote: vi.fn(),
+        onEditNote: vi.fn(),
+        onClearFilter: vi.fn(),
+      });
+    });
+
+    expect(document.getElementById('reader-toc-item-0')?.classList.contains('active')).toBe(true);
+    expect(document.getElementById('reader-toc-item-1')?.classList.contains('active')).toBe(false);
+
+    act(() => {
+      setReaderActiveIdxStore(1);
+      setReaderNoteContentStore(1, '<p>Loaded note body</p>');
+    });
+
+    expect(document.getElementById('reader-toc-item-0')?.classList.contains('active')).toBe(false);
+    expect(document.getElementById('reader-toc-item-1')?.classList.contains('active')).toBe(true);
+    const body1 = document.getElementById('reader-content-1');
+    expect(body1?.getAttribute('data-loaded')).toBe('true');
+    expect(body1?.innerHTML).toBe('<p>Loaded note body</p>');
+  });
+
+  it('handles declarative drag and drop between lanes and invokes onDropNoteToLane', () => {
+    render(<WorkspaceBoardHost />);
+    const onDropNoteToLane = vi.fn();
+    const callbacks = { ...createCallbacks(), onDropNoteToLane };
+    const lanes = [
+      ...createSampleLanes(),
+      {
+        ...createSampleLanes()[0],
+        laneKey: 'Design',
+        laneLabel: 'Design',
+        isSelectedLane: false,
+        groups: [],
+        remainingCount: 0,
+      },
+    ];
+
+    act(() => {
+      syncNotesBoardWithFlush({ kind: 'lanes', lanes, callbacks });
+    });
+
+    const handle = document.querySelector(
+      '.sl-lane[data-lane="Engineering"] .sl-card-drag-handle',
+    ) as HTMLElement;
+    const targetLaneCards = document.querySelector(
+      '.sl-cards[data-lane-val="Design"]',
+    ) as HTMLElement;
+
+    const payloadStore: Record<string, string> = {};
+    const dataTransfer = {
+      types: ['text/plain'],
+      effectAllowed: 'all',
+      dropEffect: 'move',
+      setData: (type: string, value: string) => {
+        payloadStore[type] = value;
+      },
+      getData: (type: string) => payloadStore[type] || '',
+    };
+
+    fireEvent.dragStart(handle, { dataTransfer });
+    fireEvent.dragOver(targetLaneCards, { dataTransfer });
+    expect(targetLaneCards.classList.contains('note-drag-over')).toBe(true);
+
+    fireEvent.drop(targetLaneCards, { dataTransfer, ctrlKey: false });
+    expect(targetLaneCards.classList.contains('note-drag-over')).toBe(false);
+    expect(onDropNoteToLane).toHaveBeenCalledWith('notes/arch.md', 'Engineering', 'Design', false);
   });
 });

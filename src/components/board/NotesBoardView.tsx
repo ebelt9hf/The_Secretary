@@ -1,5 +1,11 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import {
+  registerMapScrollSentinelElement,
+  registerReaderNoteElement,
+  useReaderActiveIdx,
+  useReaderContentByIdx,
+} from '../../store/workspaceBoardStore';
 import type {
   NotesBoardCardData,
   NotesBoardLanesCallbacks,
@@ -27,9 +33,15 @@ export interface NotesBoardViewProps {
 function NoteCardView({
   card,
   callbacks,
+  isDragging = false,
+  onDragHandleStart,
+  onDragHandleEnd,
 }: {
   card: NotesBoardCardData;
   callbacks: NotesBoardLanesCallbacks;
+  isDragging?: boolean;
+  onDragHandleStart?: (e: React.DragEvent, card: NotesBoardCardData) => void;
+  onDragHandleEnd?: (e: React.DragEvent, card: NotesBoardCardData) => void;
 }): React.ReactElement {
   const { t } = useI18n();
 
@@ -38,6 +50,7 @@ function NoteCardView({
     'note-card',
     card.isSelected ? 'selected' : '',
     card.isPlannedNote ? 'planned-note-card' : '',
+    isDragging ? 'note-dragging' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -68,6 +81,8 @@ function NoteCardView({
           className="sl-card-drag-handle"
           draggable
           title={t('board.dragToMoveTooltip', 'Drag to move note between lanes')}
+          onDragStart={(e) => onDragHandleStart?.(e, card)}
+          onDragEnd={(e) => onDragHandleEnd?.(e, card)}
           onDoubleClick={(e) => e.stopPropagation()}
         >
           ⋮⋮
@@ -452,8 +467,260 @@ function MapMilestoneSection({
 /**
  * React Notes Board renderer: renders Empty, Lanes, Chronological Map, Visual Tree, and Integrated Reader views.
  */
+function ReaderBoardView({
+  state,
+}: {
+  state: Extract<NotesBoardViewState, { kind: 'reader' }>;
+}): React.ReactElement {
+  const { t } = useI18n();
+  const activeReaderIdx = useReaderActiveIdx();
+  const readerContentByIdx = useReaderContentByIdx();
+  const tocSidebarRef = useRef<HTMLDivElement | null>(null);
+  const tocItemRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
+
+  useEffect(() => {
+    const sidebar = tocSidebarRef.current;
+    const activeItem = tocItemRefs.current.get(activeReaderIdx);
+    if (!sidebar || !activeItem) return;
+    const itemTop = activeItem.offsetTop - sidebar.offsetTop;
+    const itemBottom = itemTop + activeItem.offsetHeight;
+    if (itemTop < sidebar.scrollTop) {
+      sidebar.scrollTop = Math.max(0, itemTop - 10);
+    } else if (itemBottom > sidebar.scrollTop + sidebar.clientHeight) {
+      sidebar.scrollTop = itemBottom - sidebar.clientHeight + 10;
+    }
+  }, [activeReaderIdx, state.notes.length]);
+
+  if (state.notes.length === 0) {
+    return (
+      <div data-react-notes-board="reader" style={{ width: '100%' }}>
+        <EmptyState
+          title={t('notes.noNotesInNode', 'No notes in this selection')}
+          actionLabel={state.hasFilterTarget ? t('notes.showAllNotes', 'Show all notes') : undefined}
+          actionTooltip={state.hasFilterTarget ? t('notes.clearFilter', 'Clear filter') : undefined}
+          actionClassName="notes-action-btn"
+          onAction={state.hasFilterTarget ? state.onClearFilter : undefined}
+          style={{ padding: '3rem' }}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="notes-reader-container"
+      data-react-notes-board="reader"
+      style={{
+        display: 'flex',
+        gap: '1.5rem',
+        width: '100%',
+        position: 'relative',
+        alignItems: 'flex-start',
+      }}
+    >
+      <div ref={tocSidebarRef} className="reader-toc-sidebar">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: '0.75rem',
+            paddingBottom: '0.5rem',
+            borderBottom: '1px solid var(--border-color)',
+          }}
+        >
+          <span
+            style={{
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              color: 'var(--text-muted)',
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+            }}
+          >
+            {t('notes.readerToc', 'Contents')}
+          </span>
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+            {`(${state.notes.length})`}
+          </span>
+        </div>
+        <div className="reader-toc-list">
+          {state.notes.map((n, idx) => {
+            const num = String(idx + 1).padStart(2, '0');
+            return (
+              <button
+                key={`${n.path}-${idx}`}
+                id={`reader-toc-item-${idx}`}
+                ref={(el) => {
+                  if (el) tocItemRefs.current.set(idx, el);
+                  else tocItemRefs.current.delete(idx);
+                }}
+                type="button"
+                className={`reader-toc-item${idx === activeReaderIdx ? ' active' : ''}${
+                  n.isDaily ? ' reader-toc-daily-summary' : ''
+                }`}
+                title={n.title || t('common.untitledNote', 'Untitled')}
+                onClick={() => state.onScrollToNote(idx)}
+              >
+                <span className="reader-toc-num">{num}</span>
+                <span className="reader-toc-title">
+                  {n.isDaily ? <MoonIcon size={11} /> : null}{' '}
+                  {n.title || t('common.untitledNote', 'Untitled')}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {state.hasFilterTarget ? (
+          <button
+            type="button"
+            className="notes-action-btn"
+            title={t('notes.clearFilter', 'Clear filter')}
+            style={{
+              marginTop: '0.75rem',
+              width: '100%',
+              justifyContent: 'center',
+              fontSize: '0.78rem',
+            }}
+            onClick={state.onClearFilter}
+          >
+            {`✕ ${t('notes.clearFilter', 'Clear filter')}`}
+          </button>
+        ) : null}
+      </div>
+
+      <div className="notes-reader-stream" style={{ flex: 1, minWidth: 0 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: '1.2rem',
+          }}
+        >
+          <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text)', margin: 0 }}>
+            {state.targetTitle}
+          </h3>
+        </div>
+        {state.notes.map((n, idx) => {
+          const loadedHtml = readerContentByIdx[idx];
+          return (
+            <div
+              key={`${n.path}-${idx}`}
+              id={`reader-note-${idx}`}
+              ref={(el) => registerReaderNoteElement(idx, el)}
+              data-reader-idx={idx}
+              className={`reader-note-card${n.isDaily ? ' reader-note-daily-summary' : ''}`}
+              style={{
+                background: 'var(--card-bg)',
+                border: '1px solid var(--border-color)',
+                borderRadius: 'var(--radius-md, 10px)',
+                boxShadow: 'var(--shadow-sm)',
+                marginBottom: '1.5rem',
+                position: 'relative',
+              }}
+            >
+              <div className="reader-note-header">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', overflow: 'hidden' }}>
+                  <span
+                    style={{
+                      fontSize: '0.75rem',
+                      fontWeight: 800,
+                      background: 'var(--accent)',
+                      color: '#ffffff',
+                      padding: '2px 8px',
+                      borderRadius: '12px',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  {n.isDaily ? (
+                    <span className="reader-daily-summary-pill">
+                      <MoonIcon size={11} />{' '}
+                      <span>{t('notes.dailySummary', 'Daily Summary')}</span>
+                    </span>
+                  ) : null}
+                  <span
+                    style={{
+                      fontWeight: 800,
+                      fontSize: '1.1rem',
+                      color: 'var(--text)',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {n.title || t('common.untitledNote', 'Untitled')}
+                  </span>
+                  {n.date ? (
+                    <span
+                      style={{
+                        fontSize: '0.75rem',
+                        color: 'var(--text-muted)',
+                        background: 'var(--card-bg-alt)',
+                        padding: '2px 8px',
+                        borderRadius: '10px',
+                        fontWeight: 600,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {n.date.slice(0, 10)}
+                    </span>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  className="notes-action-btn"
+                  title={t('notes.editNoteTooltip', 'Edit note')}
+                  onClick={() => state.onEditNote(n.path)}
+                >
+                  <EditIcon size={13} /> <span>{t('editor.editNote', 'Edit')}</span>
+                </button>
+              </div>
+              {loadedHtml !== undefined ? (
+                <div
+                  id={`reader-content-${idx}`}
+                  className="reader-note-body"
+                  data-loaded="true"
+                  style={{
+                    padding: '1.4rem',
+                    fontSize: '0.92rem',
+                    lineHeight: 1.65,
+                    color: 'var(--text)',
+                  }}
+                  dangerouslySetInnerHTML={{ __html: loadedHtml }}
+                />
+              ) : (
+                <div
+                  id={`reader-content-${idx}`}
+                  className="reader-note-body"
+                  style={{
+                    padding: '1.4rem',
+                    fontSize: '0.92rem',
+                    lineHeight: 1.65,
+                    color: 'var(--text)',
+                  }}
+                >
+                  <em style={{ color: 'var(--text-muted)' }}>Loading note content...</em>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * React Notes Board renderer: renders Empty, Lanes, Chronological Map, Visual Tree, and Integrated Reader views.
+ */
 export function NotesBoardView({ state }: NotesBoardViewProps): React.ReactElement {
   const { t } = useI18n();
+  const draggingFromLaneRef = useRef<string | null>(null);
+  const [draggingCardKey, setDraggingCardKey] = useState<string | null>(null);
+  const [dragOverLaneKey, setDragOverLaneKey] = useState<string | null>(null);
 
   if (state.kind === 'empty') {
     return (
@@ -496,6 +763,7 @@ export function NotesBoardView({ state }: NotesBoardViewProps): React.ReactEleme
         {remainingMilestones > 0 ? (
           <div
             id="map-scroll-sentinel"
+            ref={registerMapScrollSentinelElement}
             className="map-scroll-sentinel"
             role="button"
             tabIndex={0}
@@ -742,206 +1010,29 @@ export function NotesBoardView({ state }: NotesBoardViewProps): React.ReactEleme
   }
 
   if (state.kind === 'reader') {
-    if (state.notes.length === 0) {
-      return (
-        <div data-react-notes-board="reader" style={{ width: '100%' }}>
-          <EmptyState
-            title={t('notes.noNotesInNode', 'No notes in this selection')}
-            actionLabel={state.hasFilterTarget ? t('notes.showAllNotes', 'Show all notes') : undefined}
-            actionTooltip={state.hasFilterTarget ? t('notes.clearFilter', 'Clear filter') : undefined}
-            actionClassName="notes-action-btn"
-            onAction={state.hasFilterTarget ? state.onClearFilter : undefined}
-            style={{ padding: '3rem' }}
-          />
-        </div>
-      );
-    }
-
-    return (
-      <div
-        className="notes-reader-container"
-        data-react-notes-board="reader"
-        style={{
-          display: 'flex',
-          gap: '1.5rem',
-          width: '100%',
-          position: 'relative',
-          alignItems: 'flex-start',
-        }}
-      >
-        <div className="reader-toc-sidebar">
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginBottom: '0.75rem',
-              paddingBottom: '0.5rem',
-              borderBottom: '1px solid var(--border-color)',
-            }}
-          >
-            <span
-              style={{
-                fontSize: '0.8rem',
-                fontWeight: 700,
-                color: 'var(--text-muted)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-              }}
-            >
-              {t('notes.readerToc', 'Contents')}
-            </span>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-              {`(${state.notes.length})`}
-            </span>
-          </div>
-          <div className="reader-toc-list">
-            {state.notes.map((n, idx) => {
-              const num = String(idx + 1).padStart(2, '0');
-              return (
-                <button
-                  key={`${n.path}-${idx}`}
-                  id={`reader-toc-item-${idx}`}
-                  type="button"
-                  className={`reader-toc-item${idx === 0 ? ' active' : ''}${
-                    n.isDaily ? ' reader-toc-daily-summary' : ''
-                  }`}
-                  title={n.title || t('common.untitledNote', 'Untitled')}
-                  onClick={() => state.onScrollToNote(idx)}
-                >
-                  <span className="reader-toc-num">{num}</span>
-                  <span className="reader-toc-title">
-                    {n.isDaily ? <MoonIcon size={11} /> : null}{' '}
-                    {n.title || t('common.untitledNote', 'Untitled')}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          {state.hasFilterTarget ? (
-            <button
-              type="button"
-              className="notes-action-btn"
-              title={t('notes.clearFilter', 'Clear filter')}
-              style={{
-                marginTop: '0.75rem',
-                width: '100%',
-                justifyContent: 'center',
-                fontSize: '0.78rem',
-              }}
-              onClick={state.onClearFilter}
-            >
-              {`✕ ${t('notes.clearFilter', 'Clear filter')}`}
-            </button>
-          ) : null}
-        </div>
-
-        <div className="notes-reader-stream" style={{ flex: 1, minWidth: 0 }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginBottom: '1.2rem',
-            }}
-          >
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text)', margin: 0 }}>
-              {state.targetTitle}
-            </h3>
-          </div>
-          {state.notes.map((n, idx) => (
-            <div
-              key={`${n.path}-${idx}`}
-              id={`reader-note-${idx}`}
-              data-reader-idx={idx}
-              className={`reader-note-card${n.isDaily ? ' reader-note-daily-summary' : ''}`}
-              style={{
-                background: 'var(--card-bg)',
-                border: '1px solid var(--border-color)',
-                borderRadius: 'var(--radius-md, 10px)',
-                boxShadow: 'var(--shadow-sm)',
-                marginBottom: '1.5rem',
-                position: 'relative',
-              }}
-            >
-              <div className="reader-note-header">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', overflow: 'hidden' }}>
-                  <span
-                    style={{
-                      fontSize: '0.75rem',
-                      fontWeight: 800,
-                      background: 'var(--accent)',
-                      color: '#ffffff',
-                      padding: '2px 8px',
-                      borderRadius: '12px',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {String(idx + 1).padStart(2, '0')}
-                  </span>
-                  {n.isDaily ? (
-                    <span className="reader-daily-summary-pill">
-                      <MoonIcon size={11} />{' '}
-                      <span>{t('notes.dailySummary', 'Daily Summary')}</span>
-                    </span>
-                  ) : null}
-                  <span
-                    style={{
-                      fontWeight: 800,
-                      fontSize: '1.1rem',
-                      color: 'var(--text)',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
-                    {n.title || t('common.untitledNote', 'Untitled')}
-                  </span>
-                  {n.date ? (
-                    <span
-                      style={{
-                        fontSize: '0.75rem',
-                        color: 'var(--text-muted)',
-                        background: 'var(--card-bg-alt)',
-                        padding: '2px 8px',
-                        borderRadius: '10px',
-                        fontWeight: 600,
-                        flexShrink: 0,
-                      }}
-                    >
-                      {n.date.slice(0, 10)}
-                    </span>
-                  ) : null}
-                </div>
-                <button
-                  type="button"
-                  className="notes-action-btn"
-                  title={t('notes.editNoteTooltip', 'Edit note')}
-                  onClick={() => state.onEditNote(n.path)}
-                >
-                  <EditIcon size={13} /> <span>{t('editor.editNote', 'Edit')}</span>
-                </button>
-              </div>
-              <div
-                id={`reader-content-${idx}`}
-                className="reader-note-body"
-                style={{
-                  padding: '1.4rem',
-                  fontSize: '0.92rem',
-                  lineHeight: 1.65,
-                  color: 'var(--text)',
-                }}
-              >
-                <em style={{ color: 'var(--text-muted)' }}>Loading note content...</em>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
+    return <ReaderBoardView state={state} />;
   }
 
   const { lanes, callbacks } = state;
+
+  const handleDragStart = (e: React.DragEvent, card: NotesBoardCardData) => {
+    draggingFromLaneRef.current = card.laneVal;
+    setDraggingCardKey(`${card.path}::${card.laneVal ?? ''}`);
+    e.dataTransfer.setData(
+      'text/plain',
+      JSON.stringify({
+        path: card.path,
+        laneVal: card.laneVal,
+      }),
+    );
+    e.dataTransfer.effectAllowed = 'copyMove';
+  };
+
+  const handleDragEnd = () => {
+    draggingFromLaneRef.current = null;
+    setDraggingCardKey(null);
+    setDragOverLaneKey(null);
+  };
 
   return (
     <>
@@ -1109,7 +1200,41 @@ export function NotesBoardView({ state }: NotesBoardViewProps): React.ReactEleme
                   </div>
                 ) : null}
 
-                <div className="sl-cards" data-lane-val={lane.laneKey}>
+                <div
+                  className={`sl-cards${dragOverLaneKey === lane.laneKey ? ' note-drag-over' : ''}`}
+                  data-lane-val={lane.laneKey}
+                  onDragOver={(e) => {
+                    if (!e.dataTransfer.types.includes('text/plain')) return;
+                    if (lane.laneKey === draggingFromLaneRef.current) return;
+                    e.preventDefault();
+                    setDragOverLaneKey(lane.laneKey);
+                    e.dataTransfer.dropEffect = e.ctrlKey ? 'copy' : 'move';
+                  }}
+                  onDragLeave={(e) => {
+                    const related = e.relatedTarget as Node | null;
+                    if (related && e.currentTarget.contains(related)) return;
+                    setDragOverLaneKey((prev) => (prev === lane.laneKey ? null : prev));
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragOverLaneKey(null);
+                    setDraggingCardKey(null);
+                    draggingFromLaneRef.current = null;
+                    try {
+                      const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+                      const { path, laneVal: fromVal } = data;
+                      if (!lane.laneKey || lane.laneKey === fromVal) return;
+                      callbacks.onDropNoteToLane?.(
+                        path,
+                        fromVal,
+                        lane.laneKey,
+                        Boolean(e.ctrlKey),
+                      );
+                    } catch (err) {
+                      console.warn('Note drop error', err);
+                    }
+                  }}
+                >
                   {lane.groups.length === 0 && lane.remainingCount === 0 ? (
                     <span style={{ color: '#aaa', fontSize: '.78rem', padding: '.3rem' }}>
                       {t('board.noNotesInLane', 'No notes in this lane')}
@@ -1127,6 +1252,11 @@ export function NotesBoardView({ state }: NotesBoardViewProps): React.ReactEleme
                                   key={`${card.path}-${card.plannedEventId || ''}`}
                                   card={card}
                                   callbacks={callbacks}
+                                  isDragging={
+                                    draggingCardKey === `${card.path}::${card.laneVal ?? ''}`
+                                  }
+                                  onDragHandleStart={handleDragStart}
+                                  onDragHandleEnd={handleDragEnd}
                                 />
                               ))}
                             </div>

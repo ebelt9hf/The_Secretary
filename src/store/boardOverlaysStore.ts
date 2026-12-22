@@ -6,6 +6,21 @@ import type {
   LabelManagerState,
 } from '../types/secretary';
 
+export interface LabelManagerFormValues {
+  renameTarget: string;
+  mergeTarget: string;
+  promoteType: string;
+  promoteLabel: string;
+  splitMappings: Record<string, string>;
+}
+
+export interface LabelManagerHandlers {
+  readFormValues: () => LabelManagerFormValues;
+  focusPrimaryInput: () => void;
+  pickSuggestion: (label: string, inputId?: string) => void;
+  closeDropdown: () => void;
+}
+
 export interface BoardOverlaysStoreState {
   contextMenu: BoardContextMenuState | null;
   breadcrumbDropdown: BreadcrumbDropdownState | null;
@@ -26,6 +41,28 @@ export function setTagSuggestDropdownOpen(open: boolean): void {
 
 export function isTagSuggestDropdownOpen(): boolean {
   return tagSuggestDropdownOpen;
+}
+
+let labelManagerHandlers: LabelManagerHandlers | null = null;
+
+export function registerLabelManagerHandlers(handlers: LabelManagerHandlers | null): void {
+  labelManagerHandlers = handlers;
+}
+
+export function getLabelManagerFormValues(): LabelManagerFormValues | null {
+  return labelManagerHandlers ? labelManagerHandlers.readFormValues() : null;
+}
+
+export function focusLabelManagerPrimaryInputStore(): void {
+  labelManagerHandlers?.focusPrimaryInput();
+}
+
+export function pickLabelManagerSuggestionStore(label: string, inputId?: string): void {
+  labelManagerHandlers?.pickSuggestion(label, inputId);
+}
+
+export function closeLabelManagerDropdownStore(): void {
+  labelManagerHandlers?.closeDropdown();
 }
 
 export function openBoardContextMenuStore(next: BoardContextMenuState): void {
@@ -56,6 +93,7 @@ export function syncLabelManagerStore(next: LabelManagerState | null): void {
 }
 
 export function resetBoardOverlaysStore(): void {
+  labelManagerHandlers = null;
   store.setState({
     contextMenu: null,
     breadcrumbDropdown: null,
