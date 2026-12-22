@@ -354,6 +354,10 @@ export function resetPlannerDialogsStore(): void {
 
 export const usePlannerDialogsState = store.useStore;
 
+export function isPlannerDynamicModalOpen(): boolean {
+  return Boolean(snapshot.eventModal || snapshot.continueWork);
+}
+
 function withDialogsFlush<T extends unknown[]>(fn: (...args: T) => void): (...args: T) => void {
   return (...args: T): void => {
     try {

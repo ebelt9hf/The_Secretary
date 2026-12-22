@@ -119,6 +119,10 @@ export function registerNoteEditOverlayElement(el: HTMLElement | null): void {
   noteEditOverlayElement = el;
 }
 
+export function getNoteEditOverlayElement(): HTMLElement | null {
+  return noteEditOverlayElement;
+}
+
 export function isNoteEditOverlayOpen(): boolean {
   const g = typeof window !== 'undefined'
     ? (window as unknown as { SecretaryUI?: { overlays?: { get?: (key: string) => unknown } } })

@@ -1,9 +1,12 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { OverlayCloseButton, OverlayPanel } from '../ui/OverlayPrimitives';
 import { useI18n } from '../../bridge/useI18n';
 import { MapPinIcon } from '../ui/Icons';
 import { overlaysRepository } from '../../store/ui/overlaysRepository';
-import { useTodoMatrixPickerState } from '../../store/todosOverlaysStore';
+import {
+  registerMatrixPickerCanvas,
+  useTodoMatrixPickerState,
+} from '../../store/todosOverlaysStore';
 import { TodoOverlayHost } from './TodoOverlayHost';
 
 /**
@@ -15,6 +18,14 @@ export function TodoMatrixPickerModal(): React.ReactElement | null {
   const { t } = useI18n();
   const isOpen = overlaysRepository.useValue('todoMatrixPicker');
   const picker = useTodoMatrixPickerState();
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    registerMatrixPickerCanvas(canvasRef.current);
+    return () => {
+      registerMatrixPickerCanvas(null);
+    };
+  }, []);
   const hasPosition = picker.x !== null && picker.y !== null;
   const coordsText = hasPosition
     ? `${picker.quadrant} (${picker.actionTitle}) — ${t('todo.urgency', 'Urgency')}: ${(100 - (picker.x ?? 0)).toFixed(0)}%, ${t('todo.important', 'Importance')}: ${(100 - (picker.y ?? 0)).toFixed(0)}%`
@@ -50,6 +61,7 @@ export function TodoMatrixPickerModal(): React.ReactElement | null {
 
       <div className="overlay-body todo-matrix-picker-body">
         <div
+          ref={canvasRef}
           className="todo-matrix-picker-canvas"
           id="todo-matrix-picker-canvas"
           onPointerDown={(e) => window.startSingleTodoMatrixPickerDrag?.(e.nativeEvent)}

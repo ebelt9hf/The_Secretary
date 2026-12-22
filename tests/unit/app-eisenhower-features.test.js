@@ -344,22 +344,29 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
 
   describe('Radial Cluster Toggles', () => {
     it('expands, collapses, and toggles radial cluster classes', () => {
-      const groupEl = document.createElement('div');
-      groupEl.id = 'cluster-group-test1';
-      groupEl.className = 'eisenhower-cluster-group';
-      document.body.appendChild(groupEl);
+      document.body.innerHTML = '';
+      remountWorkspaceBoard();
+      global.todosManifest = [
+        { id: 'rc1', title: 'Cluster 1', ownerId: 'me', priority: 'High', eisenhowerQuadrant: 'Q1', eisenhowerX: 30, eisenhowerY: 30 },
+        { id: 'rc2', title: 'Cluster 2', ownerId: 'me', priority: 'High', eisenhowerQuadrant: 'Q1', eisenhowerX: 30, eisenhowerY: 30 }
+      ];
+      act(() => {
+        renderTodosBoard();
+      });
 
-      expandRadialCluster('test1');
+      const groupEl = document.querySelector('.eisenhower-cluster-group');
+      expect(groupEl).not.toBeNull();
+      const clusterId = groupEl.getAttribute('data-cluster-id');
+
+      expandRadialCluster(clusterId);
       expect(groupEl.classList.contains('is-expanded')).toBe(true);
 
-      collapseRadialCluster('test1');
+      collapseRadialCluster(clusterId);
       expect(groupEl.classList.contains('is-expanded')).toBe(false);
 
-      toggleRadialCluster('test1');
+      toggleRadialCluster(clusterId);
       expect(groupEl.classList.contains('is-expanded')).toBe(true);
       expect(groupEl.classList.contains('is-pinned')).toBe(true);
-
-      groupEl.remove();
     });
   });
 
@@ -375,22 +382,12 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
       global.openNewTodoDialog = (opts) => {
         openedDialogOpts = opts;
       };
-      document.body.innerHTML = `
-        <div id="swimlane-board">
-          <div class="eisenhower-map-canvas" id="eisenhower-map-canvas" style="position:relative;width:500px;height:400px;">
-            <div id="rect-q1"></div>
-            <div id="rect-q2"></div>
-            <div id="rect-q3"></div>
-            <div id="rect-q4"></div>
-            <div id="eisenhower-guide-x" style="display:none;"></div>
-            <div id="eisenhower-guide-y" style="display:none;"></div>
-            <div id="axis-pill-pct-urgent" style="display:none;"></div>
-            <div id="axis-pill-pct-not-urgent" style="display:none;"></div>
-            <div id="axis-pill-pct-important" style="display:none;"></div>
-            <div id="axis-pill-pct-not-important" style="display:none;"></div>
-          </div>
-        </div>
-      `;
+      document.body.innerHTML = '';
+      remountWorkspaceBoard();
+      global.todosManifest = [];
+      act(() => {
+        renderTodosBoard();
+      });
       const canvas = document.getElementById('eisenhower-map-canvas');
       canvas.getBoundingClientRect = () => ({
         left: 0,

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { OverlayPanel } from '../ui/OverlayPrimitives';
 import { useI18n } from '../../bridge/useI18n';
 import {
@@ -13,6 +13,7 @@ import {
 } from '../ui/Icons';
 import { overlaysRepository } from '../../store/ui/overlaysRepository';
 import {
+  registerTodoEditorRefs,
   updateTodoEditorState,
   useTodoEditorState,
   type TodoEditorStatus,
@@ -133,6 +134,30 @@ export function TodoEditOverlay(): React.ReactElement | null {
   const s = useTodoEditorState();
   const busy = s.isBusy;
   const mergeSearchRef = useRef<HTMLInputElement | null>(null);
+  const titleInputRef = useRef<HTMLInputElement | null>(null);
+  const dueDateInputRef = useRef<HTMLInputElement | null>(null);
+  const ownerPickerRef = useRef<HTMLDivElement | null>(null);
+  const askedByPickerRef = useRef<HTMLDivElement | null>(null);
+  const dependsListRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    registerTodoEditorRefs({
+      titleInput: titleInputRef.current,
+      dueDateInput: dueDateInputRef.current,
+      ownerPicker: ownerPickerRef.current,
+      askedByPicker: askedByPickerRef.current,
+      dependsList: dependsListRef.current,
+    });
+    return () => {
+      registerTodoEditorRefs({
+        titleInput: null,
+        dueDateInput: null,
+        ownerPicker: null,
+        askedByPicker: null,
+        dependsList: null,
+      });
+    };
+  }, []);
 
   useEffect(() => {
     if (s.isMergePanelOpen) mergeSearchRef.current?.focus();
@@ -164,6 +189,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
       <div className="overlay-header todo-modal-header todo-dark-header">
         <div className="todo-modal-title-group" style={{ flex: 1, marginRight: '12px' }}>
           <input
+            ref={titleInputRef}
             id="todo-edit-title"
             name="todo-edit-title"
             type="text"
@@ -274,6 +300,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
               <span className="todo-field-hint">{optionalText}</span>
             </div>
             <div
+              ref={ownerPickerRef}
               id="todo-edit-owner-picker"
               className="tags-editor todo-owner-picker"
               data-type="topic"
@@ -286,6 +313,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
               <span className="todo-field-hint">{optionalText}</span>
             </div>
             <div
+              ref={askedByPickerRef}
               id="todo-edit-asked-by-picker"
               className="tags-editor todo-owner-picker"
               data-type="topic"
@@ -316,6 +344,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
                   : t('todo.notSet', 'Not set')}
               </span>
               <input
+                ref={dueDateInputRef}
                 id="todo-edit-due-date"
                 name="todo-edit-due-date"
                 type="date"
@@ -1014,6 +1043,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
                 onKeyDown={(e) => window.handleTodoDependsSearchKeydown?.(e.nativeEvent)}
               />
               <div
+                ref={dependsListRef}
                 id="todo-edit-depends-list"
                 className="planner-dropdown-list secretary-scrollbar"
                 style={{
