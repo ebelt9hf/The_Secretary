@@ -48,6 +48,11 @@ export function setNoteInspectorState(next: NoteInspectorState): void {
   });
 }
 
+export function setNoteInspectorCollapsed(collapsed: boolean): void {
+  if (store.getState().collapsed === collapsed) return;
+  store.patchState({ collapsed });
+}
+
 export function resetNoteInspectorStore(): void {
   store.setState({ ...DEFAULT_INSPECTOR_STATE });
 }

@@ -31,6 +31,19 @@ function HeaderIconButton({
   extraStyle,
   children,
 }: HeaderIconButtonProps): React.ReactElement {
+  const btnRef = React.useRef<HTMLButtonElement | null>(null);
+  React.useLayoutEffect(() => {
+    const el = btnRef.current;
+    if (!el) return;
+    if (!visible) {
+      el.style.setProperty('display', 'none', 'important');
+    } else if (visibleDisplay) {
+      el.style.setProperty('display', visibleDisplay);
+    } else {
+      el.style.removeProperty('display');
+    }
+  }, [visible, visibleDisplay]);
+
   const variantClass = variant === 'default' ? '' : ` overlay-icon-btn--${variant}`;
   const display = visible ? visibleDisplay : 'none';
   const style =
@@ -39,6 +52,7 @@ function HeaderIconButton({
       : undefined;
   return (
     <button
+      ref={btnRef}
       type="button"
       id={id}
       className={`topbar-icon-btn overlay-icon-btn${variantClass}${extraClassName ? ` ${extraClassName}` : ''}`}

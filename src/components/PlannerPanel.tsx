@@ -2,9 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../bridge/useI18n';
 import { useActiveTab } from '../store/navigationStore';
 import {
+  registerPlannerPanelElement,
   setPlannerPanelWidthStore,
   setPlannerPaneWidthStore,
   setPlannerSideSearchStore,
+  usePlannerEmbeddedInDailyReview,
   usePlannerGridState,
   usePlannerHudVisible,
   usePlannerNotDoneTodos,
@@ -29,6 +31,7 @@ export function PlannerPanel(): React.ReactElement {
   const grid = usePlannerGridState();
   const hudVisible = usePlannerHudVisible();
   const scrollRequest = usePlannerScrollRequest();
+  const embeddedInDailyReview = usePlannerEmbeddedInDailyReview();
   const { t } = useI18n();
 
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -42,10 +45,14 @@ export function PlannerPanel(): React.ReactElement {
 
   useEffect(() => {
     const panel = panelRef.current;
+    registerPlannerPanelElement(panel);
     if (panel && panel.style.display !== 'none') {
       setPlannerPanelWidthStore(panel.clientWidth || 0);
       window.renderPlanner?.();
     }
+    return () => {
+      registerPlannerPanelElement(null);
+    };
   }, []);
 
   useEffect(() => {
@@ -187,9 +194,10 @@ export function PlannerPanel(): React.ReactElement {
       id="planner-panel"
       className="planner-panel"
       style={{
-        display: activeTab === 'planner' ? 'flex' : 'none',
+        display: activeTab === 'planner' || embeddedInDailyReview ? 'flex' : 'none',
         padding: '1rem',
-        flex: '1',
+        flex: embeddedInDailyReview ? '1 1 auto' : '1',
+        minHeight: embeddedInDailyReview ? '0' : undefined,
         overflow: 'hidden',
       }}
     >

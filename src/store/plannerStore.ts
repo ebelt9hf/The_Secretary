@@ -54,7 +54,22 @@ const scrollRequestStore = createExternalStore<{ value: PlannerScrollRequest | n
 const swipeAnimStore = createExternalStore<{ value: PlannerSwipeAnim | null }>({ value: null });
 const focusEventStore = createExternalStore<{ value: PlannerFocusEventRequest | null }>({ value: null });
 const panelMetricsStore = createExternalStore<{ width: number }>({ width: 0 });
+const embeddedInDailyReviewStore = createExternalStore<{ value: boolean }>({ value: false });
+let plannerPanelElement: HTMLDivElement | null = null;
 let _seq = 1;
+
+export function registerPlannerPanelElement(el: HTMLDivElement | null): void {
+  plannerPanelElement = el;
+}
+
+export function getPlannerPanelElement(): HTMLDivElement | null {
+  return plannerPanelElement;
+}
+
+export function setPlannerEmbeddedInDailyReview(embedded: boolean): void {
+  if (embeddedInDailyReviewStore.getState().value === embedded) return;
+  embeddedInDailyReviewStore.setState({ value: embedded });
+}
 
 export function syncPlannerShellStore(next: PlannerShellState): void {
   shellStore.setState({ ...next });
@@ -169,9 +184,12 @@ export function resetPlannerStore(): void {
   swipeAnimStore.setState({ value: null });
   focusEventStore.setState({ value: null });
   panelMetricsStore.setState({ width: 0 });
+  embeddedInDailyReviewStore.setState({ value: false });
+  plannerPanelElement = null;
 }
 
 export const usePlannerShellState = shellStore.useStore;
+export const usePlannerEmbeddedInDailyReview = (): boolean => embeddedInDailyReviewStore.useSelector((s) => s.value);
 export const usePlannerUnassignedTodos = (): PlannerSideTodoItem[] => unassignedStore.useSelector((s) => s.items);
 export const usePlannerNotDoneTodos = (): PlannerSideTodoItem[] => notDoneStore.useSelector((s) => s.items);
 export const usePlannerInspectorState = (): PlannerInspectorState | null => inspectorStore.useSelector((s) => s.value);

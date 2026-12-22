@@ -72,6 +72,10 @@ export function registerNoteEditorHostContainer(
   });
 }
 
+export function getNoteEditorHostContainer(host: NoteEditorHost): HTMLElement | null {
+  return store.getState().hostContainers[host] ?? null;
+}
+
 export function setNoteEditorAiControls(next: NoteEditorAiControlsState): void {
   const prev = store.getState().aiControls;
   store.patchState({
@@ -105,6 +109,7 @@ export function setNoteImageStripItems(items: NoteImageStripItem[]): void {
 }
 
 let mainEditorElement: HTMLDivElement | null = null;
+let summaryEditorElement: HTMLDivElement | null = null;
 let noteEditOverlayElement: HTMLElement | null = null;
 
 export function registerMainEditorElement(el: HTMLDivElement | null): void {
@@ -113,6 +118,14 @@ export function registerMainEditorElement(el: HTMLDivElement | null): void {
 
 export function getMainEditorElement(): HTMLDivElement | null {
   return mainEditorElement;
+}
+
+export function registerSummaryEditorElement(el: HTMLDivElement | null): void {
+  summaryEditorElement = el;
+}
+
+export function getSummaryEditorElement(): HTMLDivElement | null {
+  return summaryEditorElement;
 }
 
 export function registerNoteEditOverlayElement(el: HTMLElement | null): void {
@@ -138,6 +151,7 @@ export function isNoteEditOverlayOpen(): boolean {
 
 export function resetNoteEditorHostStore(): void {
   mainEditorElement = null;
+  summaryEditorElement = null;
   noteEditOverlayElement = null;
   store.setState({
     host: 'overlay',

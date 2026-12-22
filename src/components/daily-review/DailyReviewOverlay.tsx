@@ -8,6 +8,7 @@ import { DailyReviewStep5Suggestions } from './DailyReviewStep5Suggestions';
 import { useI18n } from '../../bridge/useI18n';
 import {
   patchDrViewStore,
+  registerDrElement,
   useDrReviewContext,
   useDrStep1StashItems,
   useDrStep3IntegratedActions,
@@ -156,7 +157,35 @@ export function DailyReviewOverlay(): React.ReactElement {
   const metrics = view.integratedTabMetrics;
 
   const activeTab = useActiveTab();
-  const integratedPreviewPaneRef = useRef<HTMLDivElement>(null);
+  const integratedPreviewPaneRef = useRef<HTMLDivElement | null>(null);
+  const registerOverlayRef = useCallback(
+    (el: HTMLDivElement | null) => registerDrElement('overlay', el),
+    [],
+  );
+  const registerPlannerQaContentRef = useCallback(
+    (el: HTMLDivElement | null) => registerDrElement('plannerQaContent', el),
+    [],
+  );
+  const registerStep3SplitRef = useCallback(
+    (el: HTMLDivElement | null) => registerDrElement('step3SplitContainer', el),
+    [],
+  );
+  const registerStep3NotesPaneRef = useCallback(
+    (el: HTMLDivElement | null) => registerDrElement('step3NotesPane', el),
+    [],
+  );
+  const registerIntegratedTagsRef = useCallback(
+    (el: HTMLDivElement | null) => registerDrElement('integratedTagsContainer', el),
+    [],
+  );
+  const registerIntegratedPreviewPaneRef = useCallback((el: HTMLDivElement | null) => {
+    integratedPreviewPaneRef.current = el;
+    registerDrElement('integratedPreviewPane', el);
+  }, []);
+  const registerIntegratedProposalHtmlRef = useCallback(
+    (el: HTMLDivElement | null) => registerDrElement('integratedProposalHtml', el),
+    [],
+  );
   const registerStep3Container = useCallback(
     (el: HTMLDivElement | null) => registerNoteEditorHostContainer('daily-review-step3', el),
     [],
@@ -169,6 +198,7 @@ export function DailyReviewOverlay(): React.ReactElement {
   return (
     <>
       <div
+        ref={registerOverlayRef}
         id="daily-review-overlay"
         className="daily-review-overlay"
         style={{ display: activeTab === 'daily-review' ? 'flex' : 'none' }}
@@ -425,6 +455,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                 )}
               </p>
               <div
+                ref={registerPlannerQaContentRef}
                 id="dr-planner-qa-content"
                 style={{
                   flex: 1,
@@ -510,6 +541,7 @@ export function DailyReviewOverlay(): React.ReactElement {
               </div>
 
               <div
+                ref={registerStep3SplitRef}
                 className={
                   view.step3NotePaneVisible
                     ? 'dr-split-container'
@@ -532,6 +564,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                   {view.step3NotePaneVisible ? '-' : '+'}
                 </button>
                 <div
+                  ref={registerStep3NotesPaneRef}
                   className={view.step3NotePaneVisible ? 'dr-split-left' : 'dr-split-left collapsed'}
                   id="dr-step3-notes-pane"
                   style={{
@@ -862,6 +895,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                     </div>
 
                     <div
+                      ref={registerIntegratedTagsRef}
                       id="dr-integrated-tags-container"
                       style={{
                         display: view.integratedTagsBannerVisible ? 'block' : 'none',
@@ -955,7 +989,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                       }}
                     >
                       <div
-                        ref={integratedPreviewPaneRef}
+                        ref={registerIntegratedPreviewPaneRef}
                         id="dr-integrated-preview-pane"
                         className="refactor-preview-scroll"
                         contentEditable
@@ -977,7 +1011,10 @@ export function DailyReviewOverlay(): React.ReactElement {
                           'You can edit this proposal directly before applying',
                         )}
                       >
-                        <div id="dr-integrated-proposal-html" />
+                        <div
+                          ref={registerIntegratedProposalHtmlRef}
+                          id="dr-integrated-proposal-html"
+                        />
                         <div
                           id="dr-integrated-actions-container"
                           contentEditable={false}

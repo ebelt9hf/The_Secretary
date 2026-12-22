@@ -3,6 +3,23 @@ import { createExternalStore } from './createExternalStore';
 const store = createExternalStore<{ openModalIds: ReadonlySet<string> }>({
   openModalIds: new Set(),
 });
+const registeredModalElements = new Map<string, HTMLElement>();
+
+export function registerModalElement(id: string, el: HTMLElement | null): void {
+  if (!id) return;
+  if (el) {
+    registeredModalElements.set(id, el);
+  } else {
+    registeredModalElements.delete(id);
+  }
+}
+
+export function isAppModalClosedOrClosing(id: string): boolean {
+  const modal =
+    registeredModalElements.get(id) ??
+    (typeof document !== 'undefined' ? document.getElementById(id) : null);
+  return !modal || !modal.classList.contains('active') || modal.classList.contains('closing');
+}
 
 /**
  * Opens an application modal by ID, tracking it in modalStore and
@@ -60,6 +77,7 @@ export function isAppModalOpen(id: string): boolean {
 }
 
 export function resetModalStore(): void {
+  registeredModalElements.clear();
   if (store.getState().openModalIds.size === 0) return;
   store.setState({ openModalIds: new Set() });
 }

@@ -2,6 +2,7 @@ import React, { useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useOverlayLifecycle } from '../../hooks/useOverlayLifecycle';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { registerModalElement } from '../../store/modalStore';
 
 export type ModalSize = 'sm' | 'md' | 'lg';
 
@@ -73,6 +74,7 @@ export function Modal({
 
   const setOverlayRef = useCallback(
     (el: HTMLDivElement | null) => {
+      registerModalElement(slotId, el);
       if (typeof overlayRef === 'function') {
         overlayRef(el);
       } else if (overlayRef && 'current' in overlayRef) {
@@ -80,7 +82,7 @@ export function Modal({
       }
       initOverlayHost(el);
     },
-    [overlayRef, initOverlayHost],
+    [slotId, overlayRef, initOverlayHost],
   );
 
   if (typeof document === 'undefined' || !document.body) {

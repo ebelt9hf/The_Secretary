@@ -194,6 +194,26 @@ let step5Suggestions: DailyReviewStep5SuggestionsState | null = null;
 let step3NotesList: DailyReviewStep3NotesState | null = null;
 let step3IntegratedQuestions: DailyReviewIntegratedQuestion[] | null = null;
 let step3IntegratedActions: DailyReviewIntegratedActionsState | null = null;
+
+export type DailyReviewElementKey =
+  | 'overlay'
+  | 'plannerQaContent'
+  | 'step3SplitContainer'
+  | 'step3NotesPane'
+  | 'integratedTagsContainer'
+  | 'integratedPreviewPane'
+  | 'integratedProposalHtml';
+
+const drElements: Partial<Record<DailyReviewElementKey, HTMLElement | null>> = {};
+
+export function registerDrElement(key: DailyReviewElementKey, el: HTMLElement | null): void {
+  drElements[key] = el;
+}
+
+export function getDrElement(key: DailyReviewElementKey): HTMLElement | null {
+  return drElements[key] ?? null;
+}
+
 const drStore = createExternalStore({ rev: 0 });
 
 function notify(): void {
@@ -409,6 +429,9 @@ export function resetDailyReviewStore(): void {
   step3NotesList = null;
   step3IntegratedQuestions = null;
   step3IntegratedActions = null;
+  for (const key of Object.keys(drElements) as DailyReviewElementKey[]) {
+    delete drElements[key];
+  }
   notify();
 }
 
