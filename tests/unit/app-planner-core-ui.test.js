@@ -1,12 +1,14 @@
 import fs from 'fs';
 import path from 'path';
 import { act } from 'react';
+import { fireEvent } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
 import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
 import { installPlannerModule } from '../../src/modules/planner';
 import { mountPlannerUIForTest } from '../helpers/mount-planner-ui.tsx';
+import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
 
 // ═══════════════════════════════════════════════════
 // Sourced from: app-planner-header-ui.test.js
@@ -604,35 +606,31 @@ describe('Planner Task Drag-and-Drop and Modal Type/Title Fields', () => {
     expect(result.mutated).toBe(true);
   });
 
-  it('shows the title field for "todo" type events in togglePlannerModalFields', () => {
-    const { togglePlannerModalFields } = setupPlannerScope();
+  it('shows the title field for "todo" type events in PlannerEventModal', () => {
+    const unmountDialogs = mountPlannerDialogsForTest();
+    try {
+      const { openPlanEventModal } = setupPlannerScope();
+      act(() => {
+        openPlanEventModal({ type: 'call', date: '2026-09-02', startTime: '10:00', endTime: '10:30' });
+      });
 
-    document.body.innerHTML = `
-      <div id="planner-dynamic-modal" data-is-creation="false">
-        <div id="pe-title-field" style="display:none;"></div>
-        <div id="pe-call-field" style="display:none;"></div>
-        <div id="pe-todo-field" style="display:none;"></div>
-        <div id="pe-call-options-group" style="display:none;"></div>
-        <div id="pe-note-field" style="display:none;"></div>
-        <div id="pe-linked-notes-field" style="display:none;"></div>
-        <div id="pe-linked-todos-field" style="display:none;"></div>
-        <div id="pe-collaborators-field" style="display:none;"></div>
-        <div id="pe-group-tags-field" style="display:none;"></div>
-        <div id="pe-major-tags-field" style="display:none;"></div>
-        <div id="pe-topic-tags-field" style="display:none;"></div>
-        <div id="pe-context-field" style="display:none;"></div>
-        <div id="pe-type-explanation"></div>
-      </div>
-    `;
+      const todoSeg = document.querySelector('.pe-type-segment-btn[data-type="todo"]');
+      expect(todoSeg).not.toBeNull();
+      act(() => {
+        fireEvent.click(todoSeg);
+      });
 
-    togglePlannerModalFields('todo', false, false);
+      const titleField = document.getElementById('pe-title-field');
+      const todoField = document.getElementById('pe-todo-field');
 
-    const titleField = document.getElementById('pe-title-field');
-    const todoField = document.getElementById('pe-todo-field');
-
-    // Title field must be visible for todo type
-    expect(titleField.style.display).not.toBe('none');
-    expect(todoField.style.display).not.toBe('none');
+      // Title field and todo field must be rendered and visible for todo type
+      expect(titleField).not.toBeNull();
+      expect(titleField.style.display).not.toBe('none');
+      expect(todoField).not.toBeNull();
+      expect(todoField.style.display).not.toBe('none');
+    } finally {
+      unmountDialogs();
+    }
   });
 
   it('populates rich task fields when dropping a todo-item onto a day column', async () => {
@@ -800,113 +798,89 @@ describe('Planner Type Explanations and Modal Type Localization', () => {
     });
   });
 
-  it('renders correct explanation in pe-type-explanation for every bloc type in togglePlannerModalFields', () => {
-    const { togglePlannerModalFields } = setupPlannerScope('en');
+  it('renders correct explanation in pe-type-explanation for every bloc type in PlannerEventModal', () => {
+    const unmountDialogs = mountPlannerDialogsForTest();
+    try {
+      const { openPlanEventModal } = setupPlannerScope('en');
+      act(() => {
+        openPlanEventModal({ type: 'call', date: '2026-09-02', startTime: '10:00', endTime: '10:30' });
+      });
 
-    document.body.innerHTML = `
-      <div id="planner-dynamic-modal" data-is-creation="false">
-        <div id="pe-title-field" style="display:none;"></div>
-        <div id="pe-call-field" style="display:none;"></div>
-        <div id="pe-todo-field" style="display:none;"></div>
-        <div id="pe-call-options-group" style="display:none;"></div>
-        <div id="pe-note-field" style="display:none;"><span class="field-label"></span></div>
-        <div id="pe-linked-notes-field" style="display:none;"></div>
-        <div id="pe-linked-todos-field" style="display:none;"></div>
-        <div id="pe-collaborators-field" style="display:none;"></div>
-        <div id="pe-group-tags-field" style="display:none;"></div>
-        <div id="pe-major-tags-field" style="display:none;"></div>
-        <div id="pe-topic-tags-field" style="display:none;"></div>
-        <div id="pe-context-field" style="display:none;"></div>
-        <div id="pe-type-explanation"></div>
-        <span id="pe-header-prefix"></span>
-        <span id="pe-header-suffix"></span>
-      </div>
-    `;
+      const selectType = (typeVal) => {
+        const btn = document.querySelector(`.pe-type-segment-btn[data-type="${typeVal}"]`);
+        expect(btn).not.toBeNull();
+        act(() => {
+          fireEvent.click(btn);
+        });
+      };
 
-    const explanationEl = document.getElementById('pe-type-explanation');
+      const explanationEl = document.getElementById('pe-type-explanation');
 
-    // Test 'personal'
-    togglePlannerModalFields('personal', false, false);
-    expect(explanationEl.textContent).toContain('Personal block (lunch, break, admin tasks)');
+      // Test 'personal'
+      selectType('personal');
+      expect(explanationEl.textContent).toContain('Personal block (lunch, break, admin tasks)');
 
-    // Test 'custom'
-    togglePlannerModalFields('custom', false, false);
-    expect(explanationEl.textContent).toContain('Personal block (lunch, break, admin tasks)');
+      // Test 'custom'
+      selectType('custom');
+      expect(explanationEl.textContent).toContain('Personal block (lunch, break, admin tasks)');
 
-    // Test 'call'
-    togglePlannerModalFields('call', false, false);
-    expect(explanationEl.textContent).toContain('Plan a voice or video call');
+      // Test 'call'
+      selectType('call');
+      expect(explanationEl.textContent).toContain('Plan a voice or video call');
 
-    // Test 'sync'
-    togglePlannerModalFields('sync', false, false);
-    expect(explanationEl.textContent).toContain('Team or 1-on-1 synchronization meeting');
+      // Test 'sync'
+      selectType('sync');
+      expect(explanationEl.textContent).toContain('Team or 1-on-1 synchronization meeting');
 
-    // Test 'prep'
-    togglePlannerModalFields('prep', false, false);
-    expect(explanationEl.textContent).toContain('Preparation or follow-up session');
+      // Test 'prep'
+      selectType('prep');
+      expect(explanationEl.textContent).toContain('Preparation or follow-up session');
 
-    // Test 'todo'
-    togglePlannerModalFields('todo', false, false);
-    expect(explanationEl.textContent).toContain('Scheduled work session dedicated to completing a specific task');
+      // Test 'todo'
+      selectType('todo');
+      expect(explanationEl.textContent).toContain('Scheduled work session dedicated to completing a specific task');
 
-    // Test 'work'
-    togglePlannerModalFields('work', false, false);
-    expect(explanationEl.textContent).toContain('Focus session to work on a professional project');
+      // Test 'work'
+      selectType('work');
+      expect(explanationEl.textContent).toContain('Focus session to work on a professional project');
 
-    // Test 'ooo'
-    togglePlannerModalFields('ooo', false, false);
-    expect(explanationEl.textContent).toContain('Time away from work');
+      // Test 'ooo'
+      selectType('ooo');
+      expect(explanationEl.textContent).toContain('Time away from work');
+    } finally {
+      unmountDialogs();
+    }
   });
 
   it('translates explanation box properly in German, French and other languages', () => {
     // German test
     {
-      const { togglePlannerModalFields } = setupPlannerScope('de');
-      document.body.innerHTML = `
-        <div id="planner-dynamic-modal" data-is-creation="false">
-          <div id="pe-title-field" style="display:none;"></div>
-          <div id="pe-call-field" style="display:none;"></div>
-          <div id="pe-todo-field" style="display:none;"></div>
-          <div id="pe-call-options-group" style="display:none;"></div>
-          <div id="pe-note-field" style="display:none;"><span class="field-label"></span></div>
-          <div id="pe-linked-notes-field" style="display:none;"></div>
-          <div id="pe-linked-todos-field" style="display:none;"></div>
-          <div id="pe-collaborators-field" style="display:none;"></div>
-          <div id="pe-group-tags-field" style="display:none;"></div>
-          <div id="pe-major-tags-field" style="display:none;"></div>
-          <div id="pe-topic-tags-field" style="display:none;"></div>
-          <div id="pe-context-field" style="display:none;"></div>
-          <div id="pe-type-explanation"></div>
-        </div>
-      `;
-      const explanationEl = document.getElementById('pe-type-explanation');
-      togglePlannerModalFields('personal', false, false);
-      expect(explanationEl.textContent).toContain('Persönlicher Block (Mittagessen, Pause, administrative Aufgaben)');
+      const unmountDialogs = mountPlannerDialogsForTest();
+      try {
+        const { openPlanEventModal } = setupPlannerScope('de');
+        act(() => {
+          openPlanEventModal({ type: 'personal', date: '2026-09-02', startTime: '10:00', endTime: '10:30' });
+        });
+        const explanationEl = document.getElementById('pe-type-explanation');
+        expect(explanationEl.textContent).toContain('Persönlicher Block (Mittagessen, Pause, administrative Aufgaben)');
+      } finally {
+        unmountDialogs();
+      }
     }
 
     // French test
     {
-      const { togglePlannerModalFields } = setupPlannerScope('fr');
-      document.body.innerHTML = `
-        <div id="planner-dynamic-modal" data-is-creation="false">
-          <div id="pe-title-field" style="display:none;"></div>
-          <div id="pe-call-field" style="display:none;"></div>
-          <div id="pe-todo-field" style="display:none;"></div>
-          <div id="pe-call-options-group" style="display:none;"></div>
-          <div id="pe-note-field" style="display:none;"><span class="field-label"></span></div>
-          <div id="pe-linked-notes-field" style="display:none;"></div>
-          <div id="pe-linked-todos-field" style="display:none;"></div>
-          <div id="pe-collaborators-field" style="display:none;"></div>
-          <div id="pe-group-tags-field" style="display:none;"></div>
-          <div id="pe-major-tags-field" style="display:none;"></div>
-          <div id="pe-topic-tags-field" style="display:none;"></div>
-          <div id="pe-context-field" style="display:none;"></div>
-          <div id="pe-type-explanation"></div>
-        </div>
-      `;
-      const explanationEl = document.getElementById('pe-type-explanation');
-      togglePlannerModalFields('personal', false, false);
-      expect(explanationEl.textContent).toContain('Créneau personnel (déjeuner, pause, tâches administratives)');
+      const unmountDialogs = mountPlannerDialogsForTest();
+      try {
+        const { openPlanEventModal } = setupPlannerScope('fr');
+        act(() => {
+          openPlanEventModal({ type: 'personal', date: '2026-09-02', startTime: '10:00', endTime: '10:30' });
+        });
+        const explanationEl = document.getElementById('pe-type-explanation');
+        expect(explanationEl.textContent).toContain('Créneau personnel (déjeuner, pause, tâches administratives)');
+      } finally {
+        unmountDialogs();
+      }
     }
   });
 

@@ -1,5 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import {
+  clearPlannerSwipeAnimStore,
+  usePlannerCreationPreview,
+  usePlannerCurrentTime,
+  usePlannerDropPreview,
+  usePlannerFocusEventRequest,
+  usePlannerScrollRequest,
+  usePlannerSwipeAnim,
+} from '../../store/plannerStore';
 import type { PlannerGridDay, PlannerGridEventItem, PlannerGridState } from '../../types/secretary';
 import {
   CheckIcon,
@@ -50,8 +59,39 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
   const { t } = useI18n();
   const [dragOverDate, setDragOverDate] = useState<string | null>(null);
   const [resizingHoverKey, setResizingHoverKey] = useState<string | null>(null);
+  const creationPreview = usePlannerCreationPreview();
+  const dropPreview = usePlannerDropPreview();
+  const currentTime = usePlannerCurrentTime();
+  const swipeAnim = usePlannerSwipeAnim();
+  const scrollRequest = usePlannerScrollRequest();
+  const focusEventRequest = usePlannerFocusEventRequest();
+
+  const dayColRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const eventCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const days = grid.days || [];
+
+  useEffect(() => {
+    if (!scrollRequest?.focusDateStr) return;
+    const frameId = requestAnimationFrame(() => {
+      const col = dayColRefs.current[scrollRequest.focusDateStr];
+      if (col && typeof col.scrollIntoView === 'function') {
+        col.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      }
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [scrollRequest]);
+
+  useEffect(() => {
+    if (!focusEventRequest?.eventId) return;
+    const frameId = requestAnimationFrame(() => {
+      const card = eventCardRefs.current[focusEventRequest.eventId];
+      if (card && typeof card.scrollIntoView === 'function') {
+        card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [focusEventRequest]);
 
   const handleOpenReview = (dateStr: string, isReviewed: boolean) => {
     window.startDailyReview?.(dateStr, isReviewed ? 5 : undefined);
@@ -199,6 +239,10 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
     return (
       <div
         key={item.key}
+        ref={(el) => {
+          if (el) eventCardRefs.current[item.id] = el;
+          else if (eventCardRefs.current[item.id]) delete eventCardRefs.current[item.id];
+        }}
         className={cardCls}
         style={{
           top: `${item.topPx}px`,
@@ -339,6 +383,10 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
     return (
       <div
         key={item.key}
+        ref={(el) => {
+          if (el) eventCardRefs.current[item.id] = el;
+          else if (eventCardRefs.current[item.id]) delete eventCardRefs.current[item.id];
+        }}
         className={cardCls}
         style={{
           top: `${item.topPx}px`,
@@ -482,10 +530,26 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
     );
   };
 
+  const hasCurrentTimeTodayMatch = Boolean(
+    currentTime && days.some((d) => d.dateStr === currentTime.todayStr),
+  );
+  const hasCurrentTimeAnyToday = Boolean(
+    currentTime &&
+      (hasCurrentTimeTodayMatch || days.some((d) => d.isToday)),
+  );
+  const swipeAnimCls = swipeAnim
+    ? swipeAnim.direction === 'next'
+      ? ' planner-swipe-in-next'
+      : ' planner-swipe-in-prev'
+    : '';
+
   return (
     <div
-      className="planner-calendar-grid"
+      className={`planner-calendar-grid${swipeAnimCls}`}
       id="planner-grid-body"
+      onAnimationEnd={() => {
+        if (swipeAnim) clearPlannerSwipeAnimStore();
+      }}
       style={{
         gridTemplateColumns: `50px repeat(${days.length}, minmax(0, 1fr))`,
         minWidth: '0px',
@@ -500,6 +564,14 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
             {hourStr}
           </div>
         ))}
+        {currentTime && hasCurrentTimeAnyToday && currentTime.minutes >= 0 && currentTime.minutes <= 1440 ? (
+          <div
+            className="planner-current-time-gutter-badge"
+            style={{ top: `${currentTime.minutes * PX_PER_MIN}px` }}
+          >
+            {currentTime.timeStr}
+          </div>
+        ) : null}
       </div>
 
       {days.map((day) => {
@@ -512,13 +584,45 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
           .filter(Boolean)
           .join(' ');
 
+        const showCurrentTimeInCol = Boolean(
+          currentTime &&
+            currentTime.minutes >= 0 &&
+            currentTime.minutes <= 1440 &&
+            (day.dateStr === currentTime.todayStr || (!hasCurrentTimeTodayMatch && day.isToday)),
+        );
+
+        const showCreationPreviewInCol = Boolean(
+          creationPreview &&
+            creationPreview.dateStr === day.dateStr &&
+            !Number.isNaN(creationPreview.startMins) &&
+            !Number.isNaN(creationPreview.endMins) &&
+            creationPreview.endMins > creationPreview.startMins,
+        );
+
+        const showDropPreviewInCol = Boolean(dropPreview && dropPreview.dateStr === day.dateStr);
+
+        const cpSafeType =
+          creationPreview && /^[a-z]+$/.test(creationPreview.type) ? creationPreview.type : 'call';
+        const cpIsShort = creationPreview
+          ? creationPreview.endMins - creationPreview.startMins <= 15
+          : false;
+        const cpStartTime = creationPreview ? formatMinutesClamped(creationPreview.startMins) : '';
+        const cpEndTime = creationPreview ? formatMinutesClamped(creationPreview.endMins) : '';
+        const cpDisplayTitle = creationPreview?.title
+          ? creationPreview.title
+          : `+ ${t('planner.newEvent', 'New Event')}`;
+
         return (
           <div
             key={`col-${day.dateStr}`}
+            ref={(el) => {
+              if (el) dayColRefs.current[day.dateStr] = el;
+              else delete dayColRefs.current[day.dateStr];
+            }}
             className={colCls}
             data-date={day.dateStr}
             data-has-day-gap={day.hasGapBefore ? 'true' : undefined}
-            onDragOver={(e) => window.handlePlannerDayColDragOver?.(e)}
+            onDragOver={(e) => window.handlePlannerDayColDragOver?.(e, day.dateStr)}
             onDrop={(e) => {
               setDragOverDate(null);
               window.handlePlannerDayColDrop?.(e, day.dateStr);
@@ -571,6 +675,60 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
             {day.events.map((item) =>
               item.isProposed ? renderProposedCard(item) : renderRegularCard(item),
             )}
+
+            {showCurrentTimeInCol && currentTime ? (
+              <div
+                className="planner-current-time-indicator"
+                style={{ top: `${currentTime.minutes * PX_PER_MIN}px` }}
+              >
+                <span className="planner-current-time-badge">{currentTime.timeStr}</span>
+              </div>
+            ) : null}
+
+            {showCreationPreviewInCol && creationPreview ? (
+              <div
+                className={`planner-event-card planner-create-preview event-${cpSafeType}${
+                  cpIsShort ? ' short-event' : ''
+                }`}
+                style={{
+                  top: `${creationPreview.startMins * PX_PER_MIN}px`,
+                  height: `${Math.max(15, creationPreview.endMins - creationPreview.startMins) * PX_PER_MIN}px`,
+                  left: '4px',
+                  width: 'calc(100% - 28px)',
+                  pointerEvents: 'none',
+                  zIndex: 100,
+                  boxSizing: 'border-box',
+                }}
+              >
+                <div className="planner-event-main-col">
+                  <div className="planner-event-title">{cpDisplayTitle}</div>
+                </div>
+                <div className="planner-event-time-col">
+                  <span className="planner-event-time-pill">
+                    {cpStartTime}–{cpEndTime}
+                  </span>
+                </div>
+              </div>
+            ) : null}
+
+            {showDropPreviewInCol && dropPreview ? (
+              <>
+                <div
+                  className="planner-drop-preview"
+                  style={{
+                    top: `${dropPreview.topPx}px`,
+                    height: `${dropPreview.heightPx}px`,
+                  }}
+                />
+                <div
+                  className="planner-drag-row-highlight"
+                  style={{
+                    top: `${dropPreview.topPx}px`,
+                    height: `${dropPreview.heightPx}px`,
+                  }}
+                />
+              </>
+            ) : null}
           </div>
         );
       })}

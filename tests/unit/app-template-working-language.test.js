@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountNoteEditorModalsForTest } from '../helpers/mount-note-editor-modals.tsx';
+import { registerMainEditorElement } from '../../src/store/noteEditorHostStore';
 
 describe('Note Templates Working Language & Header Preview Engine', () => {
   beforeAll(() => {
@@ -69,6 +70,7 @@ describe('Note Templates Working Language & Header Preview Engine', () => {
       </div>
       <div id="edit-textarea" contenteditable="true"></div>
     `;
+    registerMainEditorElement(document.getElementById('edit-textarea'));
 
     globalThis.settings = {
       ui: { theme: 'system', colors: {} },

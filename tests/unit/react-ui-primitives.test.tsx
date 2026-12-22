@@ -118,7 +118,7 @@ describe('Shared React UI Primitives (Icons, ModalPrimitives, FormatToolbar)', (
 
   it('renders all 19 FormatToolbar controls, delegates commands, and prevents mousedown blur', () => {
     const onFormat = vi.fn();
-    const { container } = render(<FormatToolbar id="test-toolbar" editorId="test-editor" onFormat={onFormat} />);
+    const { container } = render(<FormatToolbar id="test-toolbar" onFormat={onFormat} />);
 
     const buttons = container.querySelectorAll('#test-toolbar button.fmt-btn');
     expect(buttons.length).toBe(19);
@@ -141,10 +141,11 @@ describe('Shared React UI Primitives (Icons, ModalPrimitives, FormatToolbar)', (
 
   it('shows the active formats of its own editor in the FormatToolbar', () => {
     loadScriptsIntoGlobal(['js/app-state.js', 'js/app-utils.js', 'js/app-overlay.js']);
+    const editorRef = React.createRef<HTMLDivElement>();
     const { container } = render(
       <>
-        <FormatToolbar id="test-toolbar" editorId="test-editor" onFormat={() => {}} />
-        <div id="test-editor" dangerouslySetInnerHTML={{ __html: '<p><strong>bold</strong> plain</p>' }} />
+        <FormatToolbar id="test-toolbar" editorRef={editorRef} onFormat={() => {}} />
+        <div ref={editorRef} id="test-editor" dangerouslySetInnerHTML={{ __html: '<p><strong>bold</strong> plain</p>' }} />
         <p id="other"><b>elsewhere</b></p>
       </>,
     );

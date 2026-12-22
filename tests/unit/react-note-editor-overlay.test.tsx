@@ -4,7 +4,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import '../helpers/install-secretary-ui.js';
 import { NoteEditorOverlay } from '../../src/components/note-editor/NoteEditorOverlay';
-import { noteEditorStoreBridge, resetNoteEditorHostStore } from '../../src/store/noteEditorHostStore';
+import {
+  noteEditorStoreBridge,
+  registerNoteEditorHostContainer,
+  resetNoteEditorHostStore,
+} from '../../src/store/noteEditorHostStore';
 
 const NOTE_EDITOR_UI_DEFAULTS = {
   isMetaCollapsed: false,
@@ -51,6 +55,14 @@ describe('NoteEditorOverlay React Module', () => {
       <div id="dr-step5-editor-container"></div>
     `;
     resetNoteEditorHostStore();
+    registerNoteEditorHostContainer(
+      'daily-review-step3',
+      document.getElementById('dr-note-review-editor-container'),
+    );
+    registerNoteEditorHostContainer(
+      'daily-review-step5',
+      document.getElementById('dr-step5-editor-container'),
+    );
     resetNoteEditorUi();
     window.t = (key: string, fallback?: Record<string, string | number> | string) =>
       typeof fallback === 'string' ? fallback : key;

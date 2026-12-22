@@ -8,6 +8,7 @@ import type {
   ChatPanelBridgeApi,
   ChatPanelState,
   ChatQuestionsPopupState,
+  ChatThinkingControlsState,
 } from '../types/secretary';
 
 const DEFAULT_STATE: ChatPanelState = {
@@ -35,6 +36,15 @@ const DEFAULT_QUESTIONS_POPUP_STATE: ChatQuestionsPopupState = {
   answers: [],
 };
 
+const DEFAULT_THINKING_CONTROLS_STATE: ChatThinkingControlsState = {
+  synced: false,
+  supportsEffort: true,
+  scopeKey: 'chat:global',
+  effortValue: 'high',
+  options: [],
+  isThinking: false,
+};
+
 interface ChatStoreSnapshot {
   panel: ChatPanelState;
   agentGuideOpen: boolean;
@@ -43,6 +53,7 @@ interface ChatStoreSnapshot {
   autocomplete: ChatAutocompleteState;
   questionsPopup: ChatQuestionsPopupState;
   messages: ChatMessagesState | null;
+  thinkingControls: ChatThinkingControlsState;
 }
 
 const store = createExternalStore<ChatStoreSnapshot>({
@@ -53,10 +64,97 @@ const store = createExternalStore<ChatStoreSnapshot>({
   autocomplete: { ...DEFAULT_AUTOCOMPLETE_STATE },
   questionsPopup: { ...DEFAULT_QUESTIONS_POPUP_STATE },
   messages: null,
+  thinkingControls: { ...DEFAULT_THINKING_CONTROLS_STATE },
 });
+
+export interface FloatingChatRefs {
+  windowEl: HTMLDivElement | null;
+  headerEl: HTMLDivElement | null;
+  bodyEl: HTMLDivElement | null;
+}
+
+export interface ChatPanelRefs {
+  mounted: boolean;
+  bodyEl: HTMLElement | null;
+  leftSidebarEl: HTMLDivElement | null;
+  rightSidebarEl: HTMLDivElement | null;
+  leftHandleEl: HTMLDivElement | null;
+  rightHandleEl: HTMLDivElement | null;
+  textareaEl: HTMLTextAreaElement | null;
+}
+
+let floatingChatRefs: FloatingChatRefs = {
+  windowEl: null,
+  headerEl: null,
+  bodyEl: null,
+};
+
+let chatPanelRefs: ChatPanelRefs = {
+  mounted: false,
+  bodyEl: null,
+  leftSidebarEl: null,
+  rightSidebarEl: null,
+  leftHandleEl: null,
+  rightHandleEl: null,
+  textareaEl: null,
+};
+
+export function registerFloatingChatRefs(next: FloatingChatRefs): void {
+  floatingChatRefs = { ...next };
+}
+
+export function getFloatingChatWindowEl(): HTMLDivElement | null {
+  return floatingChatRefs.windowEl;
+}
+
+export function getFloatingChatHeaderEl(): HTMLDivElement | null {
+  return floatingChatRefs.headerEl;
+}
+
+export function getFloatingChatBodyEl(): HTMLDivElement | null {
+  return floatingChatRefs.bodyEl || (chatPanelRefs.bodyEl as HTMLDivElement | null);
+}
+
+export function registerChatPanelRefs(next: ChatPanelRefs): void {
+  chatPanelRefs = { ...next };
+}
+
+export function isChatPanelMounted(): boolean {
+  return Boolean(chatPanelRefs.mounted);
+}
+
+export function getChatBodyElement(): HTMLElement | null {
+  return floatingChatRefs.bodyEl || chatPanelRefs.bodyEl || null;
+}
+
+export function getChatInputElement(): HTMLTextAreaElement | null {
+  return chatPanelRefs.textareaEl;
+}
+
+export function getChatLeftSidebarEl(): HTMLDivElement | null {
+  return chatPanelRefs.leftSidebarEl;
+}
+
+export function getChatRightSidebarEl(): HTMLDivElement | null {
+  return chatPanelRefs.rightSidebarEl;
+}
+
+export function getChatLeftHandleEl(): HTMLDivElement | null {
+  return chatPanelRefs.leftHandleEl;
+}
+
+export function getChatRightHandleEl(): HTMLDivElement | null {
+  return chatPanelRefs.rightHandleEl;
+}
 
 export function syncChatPanelStore(next: ChatPanelState): void {
   store.patchState({ panel: { ...next } });
+}
+
+export function setChatConvTitleStore(convTitle: string): void {
+  const prev = store.getState().panel;
+  if (prev.convTitle === convTitle) return;
+  store.patchState({ panel: { ...prev, convTitle } });
 }
 
 export function setChatHistorySearchStore(historySearchQuery: string): void {
@@ -115,6 +213,35 @@ export function syncChatMessagesStore(next: ChatMessagesState): void {
   });
 }
 
+export function syncChatThinkingControlsStore(next: ChatThinkingControlsState): void {
+  store.patchState({
+    thinkingControls: {
+      synced: Boolean(next?.synced),
+      supportsEffort: Boolean(next?.supportsEffort),
+      scopeKey: String(next?.scopeKey || 'chat:global'),
+      effortValue: String(next?.effortValue || 'high'),
+      options: Array.isArray(next?.options) ? [...next.options] : [],
+      isThinking: Boolean(next?.isThinking),
+    },
+  });
+}
+
+export function setChatThinkingEffortStore(effortValue: string): void {
+  const prev = store.getState().thinkingControls;
+  if (prev.effortValue === effortValue) return;
+  store.patchState({
+    thinkingControls: {
+      ...prev,
+      effortValue,
+    },
+  });
+}
+
+export function getChatThinkingEffortValue(): string {
+  const tc = store.getState().thinkingControls;
+  return tc.synced ? tc.effortValue : '';
+}
+
 export function updateChatQuestionAnswerStore(qIdx: number, value: string): void {
   const prev = store.getState().questionsPopup;
   const nextAnswers = [...prev.answers];
@@ -128,6 +255,20 @@ export function updateChatQuestionAnswerStore(qIdx: number, value: string): void
 }
 
 export function resetChatPanelStore(): void {
+  floatingChatRefs = {
+    windowEl: null,
+    headerEl: null,
+    bodyEl: null,
+  };
+  chatPanelRefs = {
+    mounted: false,
+    bodyEl: null,
+    leftSidebarEl: null,
+    rightSidebarEl: null,
+    leftHandleEl: null,
+    rightHandleEl: null,
+    textareaEl: null,
+  };
   store.setState({
     panel: { ...DEFAULT_STATE },
     agentGuideOpen: false,
@@ -136,10 +277,12 @@ export function resetChatPanelStore(): void {
     autocomplete: { ...DEFAULT_AUTOCOMPLETE_STATE },
     questionsPopup: { ...DEFAULT_QUESTIONS_POPUP_STATE },
     messages: null,
+    thinkingControls: { ...DEFAULT_THINKING_CONTROLS_STATE },
   });
 }
 
 export const useChatMessagesState = (): ChatMessagesState | null => store.useSelector((s) => s.messages);
+export const useChatThinkingControls = (): ChatThinkingControlsState => store.useSelector((s) => s.thinkingControls);
 export const useChatAutocompleteState = (): ChatAutocompleteState => store.useSelector((s) => s.autocomplete);
 export const useChatQuestionsPopupState = (): ChatQuestionsPopupState => store.useSelector((s) => s.questionsPopup);
 export const useChatHistoryItems = (): ChatHistoryItemSnapshot[] | null => store.useSelector((s) => s.historyItems);
@@ -157,6 +300,15 @@ export const chatPanelStoreBridge: ChatPanelBridgeApi = {
       syncChatPanelStore(next);
     }
   },
+  setConvTitle: (convTitle: string) => {
+    try {
+      flushSync(() => {
+        setChatConvTitleStore(convTitle);
+      });
+    } catch {
+      setChatConvTitleStore(convTitle);
+    }
+  },
   setHistorySearchQuery: setChatHistorySearchStore,
   toggleAgentGuide: toggleAgentGuideStore,
   syncHistoryList: syncChatHistoryListStore,
@@ -164,4 +316,5 @@ export const chatPanelStoreBridge: ChatPanelBridgeApi = {
   syncAutocomplete: syncChatAutocompleteStore,
   syncQuestionsPopup: syncChatQuestionsPopupStore,
   syncMessages: syncChatMessagesStore,
+  syncThinkingControls: syncChatThinkingControlsStore,
 };

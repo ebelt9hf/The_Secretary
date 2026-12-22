@@ -25,6 +25,8 @@ export interface ModalProps {
   ariaLabelledBy?: string;
   /** Initial inline styles applied once to the `.modal-overlay` host (e.g. zIndex) without clobbering runtime `display`. */
   overlayStyle?: Partial<CSSStyleDeclaration>;
+  /** Optional ref attached to the `.modal-overlay` host element. */
+  overlayRef?: React.Ref<HTMLDivElement>;
   overlayRole?: string;
   overlayAriaModal?: boolean;
   overlayAriaLabelledBy?: string;
@@ -48,6 +50,7 @@ export function Modal({
   dataAttrs,
   ariaLabelledBy,
   overlayStyle,
+  overlayRef,
   overlayRole,
   overlayAriaModal,
   overlayAriaLabelledBy,
@@ -68,6 +71,18 @@ export function Modal({
     [overlayStyle],
   );
 
+  const setOverlayRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      if (typeof overlayRef === 'function') {
+        overlayRef(el);
+      } else if (overlayRef && 'current' in overlayRef) {
+        (overlayRef as React.MutableRefObject<HTMLDivElement | null>).current = el;
+      }
+      initOverlayHost(el);
+    },
+    [overlayRef, initOverlayHost],
+  );
+
   if (typeof document === 'undefined' || !document.body) {
     return null;
   }
@@ -79,7 +94,7 @@ export function Modal({
   return createPortal(
     <div
       id={slotId}
-      ref={initOverlayHost}
+      ref={setOverlayRef}
       role={overlayRole}
       aria-modal={overlayAriaModal}
       aria-labelledby={overlayAriaLabelledBy}

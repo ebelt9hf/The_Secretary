@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { getTodoEditorState, resetTodoEditorStore, updateTodoEditorState } from '../../src/store/todosOverlaysStore';
+import { registerContainerElement } from '../../src/store/noteEditorHostStore';
 
 describe('Todos Checklists, Recurrence & Search (app-todos-board.js)', () => {
   beforeAll(() => {
@@ -164,6 +165,8 @@ describe('Todos Checklists, Recurrence & Search (app-todos-board.js)', () => {
         <div id="todo-edit-owner-picker"></div>
         <div id="todo-edit-asked-by-picker"></div>
       `;
+      registerContainerElement('todo-edit-owner-picker', document.getElementById('todo-edit-owner-picker'));
+      registerContainerElement('todo-edit-asked-by-picker', document.getElementById('todo-edit-asked-by-picker'));
       resetTodoEditorStore();
       updateTodoEditorState({
         title: 'Refactor API client',
@@ -182,6 +185,11 @@ describe('Todos Checklists, Recurrence & Search (app-todos-board.js)', () => {
       globalThis.updateTodoLinkedNote = async () => {};
       globalThis.refreshTodoViews = () => {};
       globalThis.getCollaboratorDisplayName ??= (value) => String(value || '');
+    });
+
+    afterEach(() => {
+      registerContainerElement('todo-edit-owner-picker', null);
+      registerContainerElement('todo-edit-asked-by-picker', null);
     });
 
     it('updates owner and askedBy when editing an existing task in the modal', async () => {

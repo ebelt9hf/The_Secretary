@@ -1,5 +1,10 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import {
+  registerMainEditorElement,
+  registerTitleInputElement,
+  resetNoteEditorHostStore,
+} from '../../src/store/noteEditorHostStore';
 
 const PATHS = ['planner.json', 'notes/manifest.json', 'notes/note-1.html'];
 const unhandled = vi.fn();
@@ -41,11 +46,16 @@ describe('Writes after a workspace wipe', () => {
     window._isFocusedMode = true; // mountFolder then loads the data without rendering the whole app
   });
 
-  afterAll(() => process.off('unhandledRejection', unhandled));
+  afterAll(() => {
+    resetNoteEditorHostStore();
+    process.off('unhandledRejection', unhandled);
+  });
 
   beforeEach(async () => {
     vi.clearAllMocks();
     document.body.innerHTML = '<input id="edit-title" value="Note"><div id="edit-textarea"><p>Text</p></div>';
+    registerTitleInputElement(document.getElementById('edit-title'));
+    registerMainEditorElement(document.getElementById('edit-textarea'));
     disk.clear();
     window.AppBridge = { fs: nativeFS, setProgressBar: () => {} };
     StorageAPI.setStorageEngine('filesystem');

@@ -1,10 +1,14 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../bridge/useI18n';
 import { useActiveTab } from '../store/navigationStore';
 import {
+  setPlannerPanelWidthStore,
+  setPlannerPaneWidthStore,
   setPlannerSideSearchStore,
   usePlannerGridState,
+  usePlannerHudVisible,
   usePlannerNotDoneTodos,
+  usePlannerScrollRequest,
   usePlannerShellState,
   usePlannerUnassignedTodos,
 } from '../store/plannerStore';
@@ -23,13 +27,115 @@ export function PlannerPanel(): React.ReactElement {
   const unassignedTodos = usePlannerUnassignedTodos();
   const notDoneTodos = usePlannerNotDoneTodos();
   const grid = usePlannerGridState();
+  const hudVisible = usePlannerHudVisible();
+  const scrollRequest = usePlannerScrollRequest();
   const { t } = useI18n();
 
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const mainContentRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const sidePaneRef = useRef<HTMLDivElement | null>(null);
+  const [isResizingPane, setIsResizingPane] = useState(false);
+  const resizeDraggingRef = useRef(false);
+  const resizePanelRectRef = useRef<DOMRect | null>(null);
+  const latestPaneWidthRef = useRef(shell.paneWidth || 320);
+
   useEffect(() => {
-    const panel = document.getElementById('planner-panel');
+    const panel = panelRef.current;
     if (panel && panel.style.display !== 'none') {
+      setPlannerPanelWidthStore(panel.clientWidth || 0);
       window.renderPlanner?.();
     }
+  }, []);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const updateWidth = () => {
+      setPlannerPanelWidthStore(panel.clientWidth || 0);
+    };
+    updateWidth();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(updateWidth);
+      ro.observe(panel);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', updateWidth);
+    return () => window.removeEventListener('resize', updateWidth);
+  }, [activeTab]);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    try {
+      const savedTop = sessionStorage.getItem('secretaryPlannerScrollTop');
+      const savedLeft = sessionStorage.getItem('secretaryPlannerScrollLeft');
+      if (savedTop) el.scrollTop = parseInt(savedTop, 10) || 0;
+      if (savedLeft) el.scrollLeft = parseInt(savedLeft, 10) || 0;
+    } catch {
+      // Ignore storage failures
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!scrollRequest) return;
+    const frameId = requestAnimationFrame(() => {
+      const scrollEl = scrollRef.current;
+      if (scrollEl) {
+        const scrollTarget = Math.max(0, scrollRequest.workStartMin * (80 / 60) - 20);
+        scrollEl.scrollTop = scrollTarget;
+      }
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [scrollRequest]);
+
+  useEffect(() => {
+    const mainEl = mainContentRef.current;
+    if (!mainEl) return;
+    const handleWheel = (e: WheelEvent) => {
+      const s = scrollRef.current;
+      window._onPlannerWheelSwipe?.(e, {
+        scrollLeft: s ? s.scrollLeft : 0,
+        scrollWidth: s ? s.scrollWidth : 0,
+        clientWidth: s ? s.clientWidth : 0,
+      });
+    };
+    mainEl.addEventListener('wheel', handleWheel, { passive: false });
+    return () => mainEl.removeEventListener('wheel', handleWheel);
+  }, []);
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!resizeDraggingRef.current || !resizePanelRectRef.current) return;
+      const minW = 240;
+      const maxW = Math.max(300, Math.floor(resizePanelRectRef.current.width * 0.45));
+      const next = resizePanelRectRef.current.right - e.clientX;
+      const width = Math.round(Math.max(minW, Math.min(maxW, next)));
+      latestPaneWidthRef.current = width;
+      if (sidePaneRef.current) {
+        sidePaneRef.current.style.width = `${width}px`;
+      }
+      setPlannerPaneWidthStore(width);
+      window._plannerSetRightPaneWidth?.(width);
+    };
+    const handleMouseUp = () => {
+      if (!resizeDraggingRef.current) return;
+      resizeDraggingRef.current = false;
+      setIsResizingPane(false);
+      document.body.classList.remove('planner-pane-resizing');
+      try {
+        sessionStorage.setItem('secretaryPlannerRightPaneWidth', String(latestPaneWidthRef.current));
+      } catch {
+        // Ignore storage failures
+      }
+    };
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+      document.body.classList.remove('planner-pane-resizing');
+    };
   }, []);
 
   const viewButtons: Array<{
@@ -77,6 +183,7 @@ export function PlannerPanel(): React.ReactElement {
 
   return (
     <div
+      ref={panelRef}
       id="planner-panel"
       className="planner-panel"
       style={{
@@ -86,7 +193,11 @@ export function PlannerPanel(): React.ReactElement {
         overflow: 'hidden',
       }}
     >
-      <div className="planner-main-content" data-react-planner-panel="true">
+      <div
+        ref={mainContentRef}
+        className="planner-main-content"
+        data-react-planner-panel="true"
+      >
           <div className="planner-header">
             <div className="planner-header-left">
               <div className="planner-week-title" id="planner-week-range-title">
@@ -249,7 +360,23 @@ export function PlannerPanel(): React.ReactElement {
             </div>
           </div>
 
-          <div className="planner-calendar-scroll">
+          <div
+            ref={scrollRef}
+            className="planner-calendar-scroll"
+            onScroll={(e) => {
+              const target = e.currentTarget;
+              try {
+                if (target.scrollTop > 0) {
+                  sessionStorage.setItem('secretaryPlannerScrollTop', String(target.scrollTop));
+                }
+                if (target.scrollLeft > 0) {
+                  sessionStorage.setItem('secretaryPlannerScrollLeft', String(target.scrollLeft));
+                }
+              } catch {
+                // Ignore storage failures
+              }
+            }}
+          >
             <PlannerCalendarGrid grid={grid} />
           </div>
         </div>
@@ -257,8 +384,22 @@ export function PlannerPanel(): React.ReactElement {
         <div
           className={`planner-pane-resize-handle${
             shell.rightSidebarCollapsed ? ' collapsed-toggle' : ''
-          }`}
+          }${isResizingPane ? ' dragging' : ''}`}
           id="planner-pane-resize-handle"
+          onMouseDown={(e) => {
+            if (shell.rightSidebarCollapsed || !panelRef.current) return;
+            resizeDraggingRef.current = true;
+            resizePanelRectRef.current = panelRef.current.getBoundingClientRect();
+            setIsResizingPane(true);
+            document.body.classList.add('planner-pane-resizing');
+            e.preventDefault();
+          }}
+          onClick={(e) => {
+            if (!shell.rightSidebarCollapsed) return;
+            e.preventDefault();
+            e.stopPropagation();
+            window.togglePlannerRightSidebar?.();
+          }}
           title={
             shell.rightSidebarCollapsed
               ? t('planner.reopenRightSidebarTooltip', 'Reopen planner side pane')
@@ -267,6 +408,7 @@ export function PlannerPanel(): React.ReactElement {
         />
 
         <div
+          ref={sidePaneRef}
           className={`planner-sidebar-right planner-sidebar-combined collapsible-sidebar${
             shell.rightSidebarCollapsed ? ' collapsed' : ''
           }`}
@@ -610,6 +752,34 @@ export function PlannerPanel(): React.ReactElement {
             )}
           </div>
         </div>
+        {hudVisible ? (
+          <div id="planner-hud-bar" className="planner-hud-overlay">
+            <div className="planner-hud-item">
+              <span className="planner-hud-key">Cmd+D</span>{' '}
+              {t('planner.hudDuplicate', 'Duplicate')}
+            </div>
+            <div className="planner-hud-item">
+              <span className="planner-hud-key">Cmd+↑/↓</span>{' '}
+              {t('planner.hudNudge15m', 'Nudge 15m')}
+            </div>
+            <div className="planner-hud-item">
+              <span className="planner-hud-key">Cmd+←/→</span>{' '}
+              {t('planner.hudShiftDay', 'Shift Day')}
+            </div>
+            <div className="planner-hud-item">
+              <span className="planner-hud-key">Cmd+Z</span>{' '}
+              {t('planner.shortcutUndo', 'Undo')}
+            </div>
+            <div className="planner-hud-item">
+              <span className="planner-hud-key">Del</span>{' '}
+              {t('planner.hudDelete', 'Delete')}
+            </div>
+            <div className="planner-hud-item">
+              <span className="planner-hud-key">T</span>{' '}
+              {t('planner.today', 'Today')}
+            </div>
+          </div>
+        ) : null}
     </div>
   );
 }

@@ -1,6 +1,14 @@
 import { describe, it, expect, beforeAll, beforeEach, vi, afterEach } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountNoteEditorModalsForTest } from '../helpers/mount-note-editor-modals.tsx';
+import {
+  registerContainerElement,
+  registerDateInputElement,
+  registerMainEditorElement,
+  registerSummaryEditorElement,
+  registerTitleInputElement,
+  resetNoteEditorHostStore,
+} from '../../src/store/noteEditorHostStore';
 
 // NoteEditorHeader renders this state (see react-note-editor-overlay.test.tsx).
 const saveIndicator = () => SecretaryUI.noteEditor.get('saveIndicator');
@@ -35,6 +43,13 @@ describe('Note Save Error Retry & Auto-History Snapshot Engine', () => {
         </div>
       </div>
     `;
+    registerTitleInputElement(document.getElementById('edit-title'));
+    registerDateInputElement(document.getElementById('edit-date'));
+    registerMainEditorElement(document.getElementById('edit-textarea'));
+    registerSummaryEditorElement(document.getElementById('edit-summary'));
+    ['editor-group', 'editor-major', 'editor-topic', 'editor-extra'].forEach((id) => {
+      registerContainerElement(id, document.getElementById(id));
+    });
 
     globalThis.StorageAPI = {
       writeNoteContent: vi.fn(),
@@ -63,6 +78,10 @@ describe('Note Save Error Retry & Auto-History Snapshot Engine', () => {
   });
 
   afterEach(() => {
+    resetNoteEditorHostStore();
+    ['editor-group', 'editor-major', 'editor-topic', 'editor-extra'].forEach((id) => {
+      registerContainerElement(id, null);
+    });
     if (typeof clearAutoSave === 'function') {
       clearAutoSave();
     }

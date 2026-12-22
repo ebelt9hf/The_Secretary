@@ -16,6 +16,7 @@ import { ModalHeader } from '../ui/ModalPrimitives';
 import { DialogButton } from '../ui/ConfirmModal';
 import { Modal, ModalFooter } from '../ui/Modal';
 import { closeAppModal } from '../../store/modalStore';
+import { getContainerRefRegistrar } from '../../store/noteEditorHostStore';
 import {
   type DecisionEditFormField,
   type DecisionNoteLink,
@@ -38,7 +39,7 @@ import { shareExportRepository } from '../../store/ui/shareExportRepository';
 import { templatePickerRepository } from '../../store/ui/templatePickerRepository';
 import { AttachContextModal } from './AttachContextModal';
 import { CollabDetailsContent } from '../collab/CollabDetailsContent';
-import { LabelManagerContent } from '../board/LabelManagerContent';
+import { LabelManagerContent, LabelManagerTitle } from '../board/LabelManagerContent';
 import {
   NoteHistoryListContent,
   TemplatePickerGridContent,
@@ -69,9 +70,12 @@ function resetNewTodoDraft(): void {
 }
 
 /** Calls `onClosed` once a legacy-driven dialog has closed, whichever way (save, cancel, Escape, backdrop). */
-function useOnModalClosed(id: string, onClosed: () => void): void {
+function useOnModalClosed(
+  hostRef: React.RefObject<HTMLDivElement | null>,
+  onClosed: () => void,
+): void {
   useEffect(() => {
-    const host = document.getElementById(id);
+    const host = hostRef.current;
     if (!host) return undefined;
     let wasActive = host.classList.contains('active');
     const observer = new MutationObserver(() => {
@@ -81,7 +85,7 @@ function useOnModalClosed(id: string, onClosed: () => void): void {
     });
     observer.observe(host, { attributes: true, attributeFilter: ['class'] });
     return () => observer.disconnect();
-  }, [id, onClosed]);
+  }, [hostRef, onClosed]);
 }
 
 type NewNoteDraftField = 'title' | 'date' | 'content' | 'group' | 'major' | 'topic';
@@ -121,7 +125,15 @@ function NewNoteInput({ field, ...props }: InputProps & { field: NewNoteDraftFie
 function NewNoteContent(
   props: Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'>,
 ): React.ReactElement {
-  return <textarea {...props} id={props.id} name={props.name} {...useDraftField(newNoteDraft, 'content')} />;
+  return (
+    <textarea
+      ref={getContainerRefRegistrar('nn-content')}
+      {...props}
+      id={props.id}
+      name={props.name}
+      {...useDraftField(newNoteDraft, 'content')}
+    />
+  );
 }
 
 function NewTodoInput({ field, ...props }: InputProps & { field: NewTodoDraftField }): React.ReactElement {
@@ -698,13 +710,17 @@ export function WorkspaceModals(): React.ReactElement {
     return () => stops.forEach((stop) => stop());
   }, []);
 
+  const newNoteModalRef = useRef<HTMLDivElement | null>(null);
+  const newTodoModalRef = useRef<HTMLDivElement | null>(null);
+  const decisionModalRef = useRef<HTMLDivElement | null>(null);
+
   // Opened from the note editor overlay (z-index 1000), the decision dialog goes above it. It stays
   // below the tag-suggest dropdown (10050) and the confirm dialog (99999) so those still show on top.
   const isDecisionAboveNoteEditor = useCollabOverlaysSelector((s) =>
     Boolean(s.decisionEditModal?.isAboveNoteEditor),
   );
   useLayoutEffect(() => {
-    const host = document.getElementById('modal-edit-decision');
+    const host = decisionModalRef.current;
     if (host) host.style.zIndex = isDecisionAboveNoteEditor ? '5000' : '';
   }, [isDecisionAboveNoteEditor]);
 
@@ -713,8 +729,8 @@ export function WorkspaceModals(): React.ReactElement {
   );
 
   // Callers prefill a draft before they open its dialog, so it is cleared on closing, never on opening
-  useOnModalClosed('modal-new-note', resetNewNoteDraft);
-  useOnModalClosed('modal-new-todo', resetNewTodoDraft);
+  useOnModalClosed(newNoteModalRef, resetNewNoteDraft);
+  useOnModalClosed(newTodoModalRef, resetNewTodoDraft);
 
   const optionalText = t('todo.optional', '(optional)');
 
@@ -723,6 +739,7 @@ export function WorkspaceModals(): React.ReactElement {
       {/* New Note Modal */}
       <Modal
         slotId="modal-new-note"
+        overlayRef={newNoteModalRef}
         dataAttrs={{ 'data-react-modal': 'true' }}
       >
         <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -853,7 +870,7 @@ export function WorkspaceModals(): React.ReactElement {
         className="label-manager-modal"
         dataAttrs={{ 'data-react-modal': 'true' }}
       >
-        <h2 id="label-manager-title">{t('editor.labelManager', 'Label Manager')}</h2>
+        <LabelManagerTitle />
         <div id="label-manager-body">
           <LabelManagerContent />
         </div>
@@ -862,6 +879,7 @@ export function WorkspaceModals(): React.ReactElement {
       {/* New Todo Modal */}
       <Modal
         slotId="modal-new-todo"
+        overlayRef={newTodoModalRef}
         dataAttrs={{ 'data-react-modal': 'true' }}
       >
         <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -947,6 +965,7 @@ export function WorkspaceModals(): React.ReactElement {
             <span style={{ color: '#bbb', fontWeight: 'normal' }}>{optionalText}</span>
           </div>
           <div
+            ref={getContainerRefRegistrar('nt-owner-picker')}
             id="nt-owner-picker"
             className="tags-editor todo-owner-picker"
             data-type="topic"
@@ -959,6 +978,7 @@ export function WorkspaceModals(): React.ReactElement {
             <span style={{ color: '#bbb', fontWeight: 'normal' }}>{optionalText}</span>
           </div>
           <div
+            ref={getContainerRefRegistrar('nt-asked-by-picker')}
             id="nt-asked-by-picker"
             className="tags-editor todo-owner-picker"
             data-type="topic"
@@ -1059,6 +1079,7 @@ export function WorkspaceModals(): React.ReactElement {
       {/* Decision Edit Modal */}
       <Modal
         slotId="modal-edit-decision"
+        overlayRef={decisionModalRef}
         dataAttrs={{ 'data-react-modal': 'true' }}
         style={{ width: 'min(640px, 98vw)', maxWidth: '98vw', maxHeight: '94vh' }}
       >
@@ -1155,6 +1176,7 @@ export function WorkspaceModals(): React.ReactElement {
               {t('decision.majorTopicLabel', 'Projet / Axe de travail')}
             </div>
             <div
+              ref={getContainerRefRegistrar('ed-major-topic')}
               className="tags-editor"
               id="ed-major-topic"
               data-type="major"

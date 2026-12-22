@@ -14,6 +14,7 @@ import { installCollabModule } from '../../src/modules/collab';
 import { installOverlayMediaModule } from '../../src/modules/overlayMedia';
 import { installOverlayModalsModule } from '../../src/modules/overlayModals';
 import { installOverlayModule } from '../../src/modules/overlay';
+import { registerContainerElement } from '../../src/store/noteEditorHostStore';
 
 describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecycle', () => {
   let overlayScope;
@@ -180,6 +181,8 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
     }
     eventBus.clear();
     resetToastStore();
+    registerContainerElement('test-collab-list', null);
+    registerContainerElement('test-single-picker', null);
     unmountDialogs?.();
     delete window.openPlanEventModal;
     delete window.renderPlanner;
@@ -192,6 +195,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-collab-list';
       document.body.appendChild(container);
+      registerContainerElement('test-collab-list', container);
 
       overlayScope.populateCollaboratorMultiPicker('test-collab-list', []);
       const wrap = container.querySelector('.tag-input-wrap');
@@ -212,6 +216,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-collab-list';
       document.body.appendChild(container);
+      registerContainerElement('test-collab-list', container);
 
       overlayScope.populateCollaboratorMultiPicker('test-collab-list', []);
       const input = container.querySelector('input.tag-add');
@@ -229,6 +234,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-collab-list';
       document.body.appendChild(container);
+      registerContainerElement('test-collab-list', container);
 
       overlayScope.populateCollaboratorMultiPicker('test-collab-list', []);
       const input = container.querySelector('input.tag-add');
@@ -250,6 +256,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-collab-list';
       document.body.appendChild(container);
+      registerContainerElement('test-collab-list', container);
 
       overlayScope.populateCollaboratorMultiPicker('test-collab-list', []);
       const input = container.querySelector('input.tag-add');
@@ -273,6 +280,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-collab-list';
       document.body.appendChild(container);
+      registerContainerElement('test-collab-list', container);
 
       overlayScope.populateCollaboratorMultiPicker('test-collab-list', []);
       const input = container.querySelector('input.tag-add');
@@ -294,6 +302,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-collab-list';
       document.body.appendChild(container);
+      registerContainerElement('test-collab-list', container);
 
       overlayScope.populateCollaboratorMultiPicker('test-collab-list', []);
       const input = container.querySelector('input.tag-add');
@@ -342,6 +351,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-collab-list';
       document.body.appendChild(container);
+      registerContainerElement('test-collab-list', container);
 
       overlayScope.populateCollaboratorMultiPicker('test-collab-list', []);
       const input = container.querySelector('input.tag-add');
@@ -372,6 +382,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-collab-list';
       document.body.appendChild(container);
+      registerContainerElement('test-collab-list', container);
 
       overlayScope.populateCollaboratorMultiPicker('test-collab-list', []);
       const input = container.querySelector('input.tag-add');
@@ -393,6 +404,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-single-picker';
       document.body.appendChild(container);
+      registerContainerElement('test-single-picker', container);
 
       overlayScope.populateCollaboratorPicker('test-single-picker', '', { allowEmpty: true, createOnType: true });
       const input = container.querySelector('input.tag-add');
@@ -421,6 +433,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-collab-list';
       document.body.appendChild(container);
+      registerContainerElement('test-collab-list', container);
 
       const initialCount = overlayScope.colleaguesDb.colleagues.length;
       overlayScope.populateCollaboratorMultiPicker('test-collab-list', []);
@@ -442,6 +455,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-collab-list';
       document.body.appendChild(container);
+      registerContainerElement('test-collab-list', container);
 
       overlayScope.populateCollaboratorMultiPicker('test-collab-list', []);
       const input = container.querySelector('input.tag-add');

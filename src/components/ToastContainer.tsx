@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { useI18n } from '../bridge/useI18n';
 import { dismissToast, useToastState } from '../store/toastStore';
 
@@ -8,13 +8,6 @@ import { dismissToast, useToastState } from '../store/toastStore';
 export function ToastContainer(): React.ReactElement {
   const state = useToastState();
   const { t } = useI18n();
-
-  useEffect(() => {
-    const legacyEl = document.getElementById('toast');
-    if (legacyEl && legacyEl.getAttribute('data-react-toast') !== 'true') {
-      legacyEl.remove();
-    }
-  }, []);
 
   const handleActionClick = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();

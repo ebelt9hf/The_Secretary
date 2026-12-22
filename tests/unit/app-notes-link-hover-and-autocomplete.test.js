@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountCollabOverlaysForTest } from '../helpers/mount-collab-overlays.tsx';
+import { registerMainEditorElement } from '../../src/store/noteEditorHostStore';
 
 describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
   let unmountCollabOverlays;
@@ -298,6 +299,7 @@ describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
       editor.contentEditable = 'true';
       editor.innerHTML = '<p>Existing notes content.</p>';
       document.body.appendChild(editor);
+      registerMainEditorElement(editor);
 
       if (typeof AIChatController !== 'undefined' && AIChatController.executeSuggestion) {
         AIChatController.saveCurrentConversation = vi.fn();
@@ -319,6 +321,7 @@ describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
         expect(link.textContent).toContain('UI Architecture');
       }
 
+      registerMainEditorElement(null);
       editor.remove();
     });
 
@@ -328,6 +331,7 @@ describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
       editor.contentEditable = 'true';
       editor.innerHTML = '<p>Refer to project info.</p>';
       document.body.appendChild(editor);
+      registerMainEditorElement(editor);
 
       if (typeof AIChatController !== 'undefined' && AIChatController.executeSuggestion) {
         AIChatController.saveCurrentConversation = vi.fn();
@@ -347,6 +351,7 @@ describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
         expect(link.textContent).toContain('Project Roadmap');
       }
 
+      registerMainEditorElement(null);
       editor.remove();
     });
   });

@@ -1,7 +1,13 @@
-import React from 'react';
+import React, { useLayoutEffect } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { notifyToast } from '../../hooks/useSecretaryUI';
-import { useNoteEditorAiControls } from '../../store/noteEditorHostStore';
+import {
+  registerEditorPageElement,
+  registerLeftPaneElement,
+  registerMainEditorElement,
+  registerSummaryEditorElement,
+  useNoteEditorAiControls,
+} from '../../store/noteEditorHostStore';
 import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
 import { useRichTextEditor } from './useRichTextEditor';
 
@@ -71,6 +77,15 @@ export function NoteEditorBody(): React.ReactElement {
   const summaryProposal = noteEditorRepository.useValue('summaryProposal');
   const summaryEditor = useRichTextEditor();
   const mainEditor = useRichTextEditor();
+
+  useLayoutEffect(() => {
+    registerMainEditorElement(mainEditor.getElement());
+    registerSummaryEditorElement(summaryEditor.getElement());
+    return () => {
+      registerMainEditorElement(null);
+      registerSummaryEditorElement(null);
+    };
+  }, [mainEditor, summaryEditor]);
 
   const bodyPlaceholderAttr = {
     placeholder: t(
@@ -161,8 +176,8 @@ export function NoteEditorBody(): React.ReactElement {
 
   return (
     <div className="edit-body" id="edit-body">
-      <div className="edit-editor-pane edit-body-left" id="edit-pane-left">
-        <div className="editor-page">
+      <div className="edit-editor-pane edit-body-left" id="edit-pane-left" ref={registerLeftPaneElement}>
+        <div className="editor-page" ref={registerEditorPageElement}>
           <div className="note-summary-block" id="note-summary-block">
             <div className="note-summary-header" style={{ marginBottom: '8px' }}>
               <div className="note-summary-title-container" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>

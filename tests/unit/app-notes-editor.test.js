@@ -3,6 +3,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountNoteEditorOverlaysForTest } from '../helpers/mount-note-editor-overlays.tsx';
 import { mountNoteEditorOverlayForTest } from '../helpers/mount-note-editor-overlay.tsx';
+import { registerContainerElement, registerMainEditorElement } from '../../src/store/noteEditorHostStore';
 
 describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
   beforeAll(() => {
@@ -674,6 +675,7 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
       mockEditor.id = 'edit-textarea';
       mockEditor.contentEditable = 'true';
       document.body.appendChild(mockEditor);
+      registerMainEditorElement(mockEditor);
 
       const textNode = document.createTextNode('Review Q4 Strategy');
       mockEditor.appendChild(textNode);
@@ -707,6 +709,7 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
       expect(globalThis.todosManifest.length).toBe(1);
       expect(globalThis.todosManifest[0].title).toBe('Review Q4 Strategy');
 
+      registerMainEditorElement(null);
       document.body.removeChild(mockEditor);
     });
 
@@ -728,6 +731,7 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
       const container = document.createElement('div');
       container.id = 'editor-topic';
       document.body.appendChild(container);
+      registerContainerElement('editor-topic', container);
 
       populateTagEditor('editor-topic', ['Calls', 'Strategy'], 'topic');
       const tags = readTagEditor('editor-topic');
@@ -748,6 +752,7 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
       expect(rmBtn.title).toBe('Click to remove Calls');
       expect(pills[0].title).toBe('Click to edit Calls');
 
+      registerContainerElement('editor-topic', null);
       container.remove();
     });
 
@@ -755,6 +760,7 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
       const container = document.createElement('div');
       container.id = 'editor-major';
       document.body.appendChild(container);
+      registerContainerElement('editor-major', container);
 
       let changed = false;
       container.addEventListener('tagchange', () => { changed = true; });
@@ -765,6 +771,7 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
       const tags = readTagEditor('editor-major');
       expect(tags).toEqual(['Roadmap']);
 
+      registerContainerElement('editor-major', null);
       container.remove();
     });
   });

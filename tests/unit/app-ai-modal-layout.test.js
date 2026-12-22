@@ -39,12 +39,6 @@ describe('AI Modal Layout & Left Bar Hidden When Not Setup', () => {
   beforeEach(() => {
     document.body.innerHTML = `
       <button id="btn-topbar-ai" class="topbar-ai-btn">AI</button>
-      <div id="floating-secretary-chat" class="floating-chat-window">
-        <div id="floating-chat-header" class="floating-chat-header">
-          <button class="close-btn" onclick="toggleFloatingChat()">&times;</button>
-        </div>
-        <div id="floating-chat-body" class="floating-chat-body chat-panel"></div>
-      </div>
     `;
 
     window.AppBridge = { isElectron: false };

@@ -26,6 +26,21 @@ function getLabelTypeDisplay(
 }
 
 /**
+ * Declarative title for `#modal-label-manager` (`#label-manager-title`).
+ */
+export function LabelManagerTitle(): React.ReactElement {
+  const { labelManager } = useBoardOverlaysState();
+  const { t } = useI18n();
+  return (
+    <h2 id="label-manager-title">
+      {labelManager
+        ? `${labelManager.typeTitle}: ${labelManager.label}`
+        : t('editor.labelManager', 'Label Manager')}
+    </h2>
+  );
+}
+
+/**
  * React body for #modal-label-manager (#label-manager-body), supporting Rename,
  * Merge, Promote, and Split tabs with inline suggestion picker dropdowns.
  */
@@ -33,16 +48,14 @@ export function LabelManagerContent(): React.ReactElement | null {
   const { labelManager } = useBoardOverlaysState();
   const { t } = useI18n();
   const shellRef = useRef<HTMLDivElement | null>(null);
+  const activeInputRef = useRef<HTMLInputElement | null>(null);
   const dirtyInputsRef = useRef<Record<string, boolean>>({});
   const [dropdown, setDropdown] = useState<SuggestionDropdownState | null>(null);
 
   useEffect(() => {
     dirtyInputsRef.current = {};
+    activeInputRef.current = null;
     setDropdown(null);
-    const titleEl = document.getElementById('label-manager-title');
-    if (titleEl && labelManager) {
-      titleEl.textContent = `${labelManager.typeTitle}: ${labelManager.label}`;
-    }
   }, [labelManager]);
 
   useEffect(() => {
@@ -75,6 +88,7 @@ export function LabelManagerContent(): React.ReactElement | null {
   } = labelManager;
 
   const openSuggestionsForInput = (inputEl: HTMLInputElement, isInputEvent = false) => {
+    activeInputRef.current = inputEl;
     const inputId = inputEl.id || inputEl.name || 'lm-input';
     if (isInputEvent) {
       dirtyInputsRef.current[inputId] = true;
@@ -101,7 +115,7 @@ export function LabelManagerContent(): React.ReactElement | null {
 
   const pickSuggestion = (e: React.MouseEvent, tag: string, inputId: string) => {
     e.preventDefault();
-    const inputEl = document.getElementById(inputId) as HTMLInputElement | null;
+    const inputEl = activeInputRef.current;
     if (inputEl) {
       inputEl.value = tag;
       dirtyInputsRef.current[inputId] = false;

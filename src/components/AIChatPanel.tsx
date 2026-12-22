@@ -4,8 +4,10 @@ import { useI18n } from '../bridge/useI18n';
 import type { ChatPanelState } from '../types/secretary';
 import { ChatOnboarding } from './ChatOnboarding';
 import {
+  registerChatPanelRefs,
   setAgentGuideOpenStore,
   setChatHistorySearchStore,
+  setChatThinkingEffortStore,
   syncChatAttachmentsStore,
   syncChatAutocompleteStore,
   syncChatHistoryListStore,
@@ -21,6 +23,7 @@ import {
   useChatMessagesState,
   useChatPanelState,
   useChatQuestionsPopupState,
+  useChatThinkingControls,
 } from '../store/chatPanelStore';
 
 function MessageCopyButton({ msgIdx }: { msgIdx: number }): React.ReactElement {
@@ -179,8 +182,43 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
   const autocompleteState = useChatAutocompleteState();
   const questionsPopupState = useChatQuestionsPopupState();
   const messagesState = useChatMessagesState();
+  const thinkingControls = useChatThinkingControls();
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
+  const onboardingRef = useRef<HTMLDivElement | null>(null);
+  const chatMainRef = useRef<HTMLDivElement | null>(null);
+  const leftSidebarRef = useRef<HTMLDivElement | null>(null);
+  const rightSidebarRef = useRef<HTMLDivElement | null>(null);
+  const leftHandleRef = useRef<HTMLDivElement | null>(null);
+  const rightHandleRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const { t } = useI18n();
+
+  useLayoutEffect(() => {
+    const bodyEl =
+      onboardingRef.current?.parentElement ||
+      chatMainRef.current?.parentElement ||
+      null;
+    registerChatPanelRefs({
+      mounted: true,
+      bodyEl,
+      leftSidebarEl: leftSidebarRef.current,
+      rightSidebarEl: rightSidebarRef.current,
+      leftHandleEl: leftHandleRef.current,
+      rightHandleEl: rightHandleRef.current,
+      textareaEl: textareaRef.current,
+    });
+    return () => {
+      registerChatPanelRefs({
+        mounted: false,
+        bodyEl: null,
+        leftSidebarEl: null,
+        rightSidebarEl: null,
+        leftHandleEl: null,
+        rightHandleEl: null,
+        textareaEl: null,
+      });
+    };
+  }, [state.mode]);
 
   useEffect(() => {
     if (messagesContainerRef.current && messagesState && !messagesState.empty) {
@@ -223,6 +261,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
   if (state.mode === 'onboarding') {
     return (
       <div
+        ref={onboardingRef}
         className="chat-onboarding"
         data-react-chat-body="true"
         data-chat-mode="onboarding"
@@ -245,6 +284,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
   return (
     <>
       <div
+        ref={leftSidebarRef}
         className={`chat-history-sidebar collapsible-sidebar ${
             state.leftCollapsed ? 'collapsed' : ''
           }`}
@@ -362,6 +402,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
         </div>
 
         <div
+          ref={leftHandleRef}
           className={`chat-sidebar-resize-handle history-resize-handle ${
             state.leftCollapsed ? 'collapsed-handle' : ''
           }`}
@@ -370,6 +411,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
         />
 
         <div
+          ref={chatMainRef}
           className="chat-main"
           id="chat-main-workspace"
           data-react-chat-body="true"
@@ -724,6 +766,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
               </div>
 
               <textarea
+                ref={textareaRef}
                 id="chat-input-textarea"
                 name="chat-input-textarea"
                 className="chat-textarea"
@@ -735,25 +778,61 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
               />
 
               <div className="chat-input-bottom-bar">
-                <div className="chat-input-effort-select-wrap" id="chat-effort-select-wrap">
+                <div
+                  className="chat-input-effort-select-wrap"
+                  id="chat-effort-select-wrap"
+                  style={
+                    thinkingControls.synced
+                      ? { display: thinkingControls.supportsEffort ? 'inline-block' : 'none' }
+                      : undefined
+                  }
+                >
                   <span className="chat-effort-label">Effort</span>
                   <select
                     id="chat-thinking-effort-select"
                     name="chat-thinking-effort-select"
                     className="chat-effort-select"
-                    onChange={(e) => window.setPromptThinkingEffort?.('chat', e.target.value)}
+                    value={thinkingControls.effortValue}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setChatThinkingEffortStore(val);
+                      window.setPromptThinkingEffort?.('chat', val);
+                    }}
                     title={t('chat.quickCommands', 'Effort')}
-                  />
+                  >
+                    {thinkingControls.options.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <button
                   type="button"
                   id="chat-send-btn"
                   className="chat-send-btn"
-                  onClick={() => window.AIChatController?.submitMessage?.()}
-                  title={t('chat.send', 'Send')}
+                  disabled={false}
+                  onClick={() =>
+                    thinkingControls.isThinking
+                      ? window.AIChatController?.stopCurrentRequest?.()
+                      : window.AIChatController?.submitMessage?.()
+                  }
+                  title={
+                    thinkingControls.synced && thinkingControls.isThinking
+                      ? t('llm.stop', 'Stop')
+                      : t('chat.send', 'Send')
+                  }
                 >
-                  <span aria-hidden="true">✈️</span>
+                  {thinkingControls.synced ? (
+                    thinkingControls.isThinking ? (
+                      t('llm.stop', 'Stop')
+                    ) : (
+                      t('chat.send', 'Send')
+                    )
+                  ) : (
+                    <span aria-hidden="true">✈️</span>
+                  )}
                 </button>
               </div>
             </div>
@@ -761,6 +840,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
         </div>
 
         <div
+          ref={rightHandleRef}
           className={`chat-sidebar-resize-handle commands-resize-handle ${
             state.rightCollapsed ? 'collapsed-handle' : ''
           }`}
@@ -769,6 +849,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
         />
 
         <div
+          ref={rightSidebarRef}
           className={`chat-sidebar collapsible-sidebar ${
             state.rightCollapsed ? 'collapsed' : ''
           }`}

@@ -5,6 +5,7 @@ import { TopbarNav } from '../../src/components/TopbarNav';
 import { useActiveFilter } from '../../src/store/filterStore';
 import { useActiveTab, useNotesViewMode } from '../../src/store/navigationStore';
 import { getCurrentNote, useCurrentNote } from '../../src/store/selectionStore';
+import { registerMainEditorElement } from '../../src/store/noteEditorHostStore';
 import '../helpers/load-app-state.js';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
@@ -32,6 +33,7 @@ describe('Typed UI stores', () => {
   });
 
   afterEach(() => {
+    registerMainEditorElement(null);
     cleanup();
     vi.restoreAllMocks();
   });
@@ -100,6 +102,7 @@ describe('Typed UI stores', () => {
     editor.contentEditable = 'true';
     editor.innerHTML = '<p>Saved and typed</p>';
     document.body.appendChild(editor);
+    registerMainEditorElement(editor);
 
     (window as unknown as { openNoteShareModal: () => void }).openNoteShareModal();
     fireEvent.click(document.querySelector('[data-i18n="share.downloadMd"]')!);

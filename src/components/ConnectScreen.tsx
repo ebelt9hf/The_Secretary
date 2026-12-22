@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { getSupportedLanguages, useI18n } from '../bridge/useI18n';
-import { useBrowserCompatVisible, usePwaInstallable } from '../store/appChromeStore';
+import { readAppVersion, useBrowserCompatVisible, usePwaInstallable } from '../store/appChromeStore';
 import { useScreen } from '../store/navigationStore';
 import { startScreenRepository } from '../store/ui/startScreenRepository';
 import { AppVersionBanner } from './AppVersionBanner';
@@ -16,11 +16,6 @@ import {
   PlayIcon,
   ShieldIcon,
 } from './ui/Icons';
-
-function readMetaVersion(): string {
-  if (typeof document === 'undefined') return '';
-  return document.querySelector('meta[name="secretary-version"]')?.getAttribute('content')?.trim() || '';
-}
 
 function hasNoteLink(): boolean {
   const hash = typeof window === 'undefined' ? '' : window.location?.hash || '';
@@ -70,7 +65,7 @@ function getLocalFolderCardCopy() {
 export function ConnectScreen(): React.ReactElement {
   const { lang, t } = useI18n();
   const supportedLanguages = getSupportedLanguages();
-  const [appVersion] = useState<string>(() => readMetaVersion());
+  const [appVersion] = useState<string>(() => readAppVersion());
   const screen = useScreen();
   const pwaInstallable = usePwaInstallable();
   const showBrowserCompat = useBrowserCompatVisible();
@@ -95,14 +90,14 @@ export function ConnectScreen(): React.ReactElement {
     if (
       typeof window.isLocalFolderOptionAvailable === 'function' &&
       !window.isLocalFolderOptionAvailable() &&
-      !document.getElementById('browser-compatibility-options') &&
+      !showBrowserCompat &&
       typeof window.renderBrowserCompatibilityOptions === 'function'
     ) {
       queueMicrotask(() => {
         window.renderBrowserCompatibilityOptions?.();
       });
     }
-  }, [t]);
+  }, [t, showBrowserCompat]);
 
   const versionHintText = appVersion
     ? t('landing.versionHint', 'Version {version}', { version: appVersion })

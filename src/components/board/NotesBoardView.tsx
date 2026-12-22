@@ -1,5 +1,6 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { useSelectedNoteCardPath } from '../../store/noteEditorHostStore';
 import type {
   NotesBoardCardData,
   NotesBoardLanesCallbacks,
@@ -32,11 +33,16 @@ function NoteCardView({
   callbacks: NotesBoardLanesCallbacks;
 }): React.ReactElement {
   const { t } = useI18n();
+  const selectedNoteCardPath = useSelectedNoteCardPath();
+  const isCardSelected =
+    selectedNoteCardPath !== undefined
+      ? !card.isPlannedNote && card.path === selectedNoteCardPath
+      : card.isSelected;
 
   const cardClasses = [
     'sl-card',
     'note-card',
-    card.isSelected ? 'selected' : '',
+    isCardSelected ? 'selected' : '',
     card.isPlannedNote ? 'planned-note-card' : '',
   ]
     .filter(Boolean)

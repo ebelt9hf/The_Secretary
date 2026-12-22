@@ -1,15 +1,18 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useI18n } from '../../bridge/useI18n';
 import { CalendarIcon } from '../ui/Icons';
 import {
   getNoteEditorHost,
+  registerNoteEditOverlayElement,
+  registerOverlayPanelElement,
   setNestedNoteState,
   setNoteEditorAiControls,
   setNoteEditorHost,
   setNoteImageStripItems,
   useNestedNoteState,
   useNoteEditorHost,
+  useNoteEditorHostContainer,
 } from '../../store/noteEditorHostStore';
 import type { NoteEditorHost } from '../../types/secretary';
 import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
@@ -28,12 +31,6 @@ const NOTE_OVERLAY_BASE_STYLE: React.CSSProperties = {
   background: 'rgba(0,0,0,.45)',
   alignItems: 'stretch',
   justifyContent: 'center',
-};
-
-const HOST_TARGET_IDS: Record<NoteEditorHost, string> = {
-  overlay: 'note-edit-overlay',
-  'daily-review-step3': 'dr-note-review-editor-container',
-  'daily-review-step5': 'dr-step5-editor-container',
 };
 
 interface NoteEditorContentProps {
@@ -94,6 +91,7 @@ function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactE
 
   return (
     <OverlayPanel
+      panelRef={registerOverlayPanelElement}
       className={panelClassName || undefined}
       dataAttrs={{ 'data-react-note-editor': 'true' }}
       style={embeddedPanelStyle || fadedStyle ? { ...embeddedPanelStyle, ...fadedStyle } : undefined}
@@ -234,19 +232,7 @@ export function NoteEditorOverlay(): React.ReactElement {
   const host = useNoteEditorHost();
   const isOpen = overlaysRepository.useValue('noteEdit');
   const zIndex = noteEditorRepository.useValue('overlayZIndex');
-
-  const targetId = host !== 'overlay' ? (HOST_TARGET_IDS[host] || 'dr-note-review-editor-container') : null;
-  const [, forceHostSync] = useState(0);
-  const embeddedTarget =
-    targetId && typeof document !== 'undefined' ? document.getElementById(targetId) : null;
-
-  useLayoutEffect(() => {
-    if (!targetId || typeof document === 'undefined') return;
-    const el = document.getElementById(targetId);
-    if (el && el !== embeddedTarget) {
-      forceHostSync((n) => n + 1);
-    }
-  }, [targetId, embeddedTarget]);
+  const embeddedTarget = useNoteEditorHostContainer(host);
 
   const content = <NoteEditorContent key={host} isEmbedded={host !== 'overlay'} />;
 
@@ -255,6 +241,7 @@ export function NoteEditorOverlay(): React.ReactElement {
       {typeof document !== 'undefined' && document.body
         ? createPortal(
             <div
+              ref={registerNoteEditOverlayElement}
               id="note-edit-overlay"
               className={isOpen ? 'note-edit-overlay active' : 'note-edit-overlay'}
               style={{ ...NOTE_OVERLAY_BASE_STYLE, display: isOpen ? 'flex' : 'none', zIndex: zIndex || 1000 }}

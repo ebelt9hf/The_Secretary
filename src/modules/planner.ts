@@ -1,7 +1,7 @@
 // @ts-nocheck
 // ── Secretary: Planner Mode ──
 // Replaces legacy `js/app-planner.js`.
-import { plannerStoreBridge } from '../store/plannerStore';
+import { getPlannerPanelWidthStore, plannerStoreBridge } from '../store/plannerStore';
 import { parseTimeToMinutes as timeToMinutes } from '../services/dateTime';
 import { plannerDialogsStoreBridge } from '../store/plannerDialogsStore';
 import {
@@ -24,25 +24,22 @@ let _plannerCurrentTimeRefreshKickoff = null;
 
 // ── 150 Points Usability & Search State ──
 let _plannerHudVisible = false;
+let _plannerHudTimer = null;
+let _activeCreationModalValues = null;
 
 function togglePlannerHudOverlay() {
   _plannerHudVisible = !_plannerHudVisible;
-  let hud = document.getElementById('planner-hud-bar');
-  if (hud) hud.remove();
+  if (_plannerHudTimer) {
+    clearTimeout(_plannerHudTimer);
+    _plannerHudTimer = null;
+  }
+  _plannerBridge?.setHudVisible?.(_plannerHudVisible);
   if (_plannerHudVisible) {
-    hud = document.createElement('div');
-    hud.id = 'planner-hud-bar';
-    hud.className = 'planner-hud-overlay';
-    hud.innerHTML = `
-      <div class="planner-hud-item"><span class="planner-hud-key">Cmd+D</span> Duplicate</div>
-      <div class="planner-hud-item"><span class="planner-hud-key">Cmd+↑/↓</span> Nudge 15m</div>
-      <div class="planner-hud-item"><span class="planner-hud-key">Cmd+←/→</span> Shift Day</div>
-      <div class="planner-hud-item"><span class="planner-hud-key">Cmd+Z</span> Undo</div>
-      <div class="planner-hud-item"><span class="planner-hud-key">Del</span> Delete</div>
-      <div class="planner-hud-item"><span class="planner-hud-key">T</span> Today</div>
-    `;
-    document.body.appendChild(hud);
-    setTimeout(() => { if (hud) { hud.remove(); _plannerHudVisible = false; } }, 4500);
+    _plannerHudTimer = setTimeout(() => {
+      _plannerHudVisible = false;
+      _plannerHudTimer = null;
+      _plannerBridge?.setHudVisible?.(false);
+    }, 4500);
   }
 }
 
@@ -52,14 +49,19 @@ function togglePlannerHudOverlay() {
 function initPlannerWeek(date = new Date()) {
   const d = new Date(date);
   d.setHours(0, 0, 0, 0);
-  if (plannerViewMode === 'week') {
+  const viewMode = (typeof plannerViewMode !== 'undefined') ? plannerViewMode : 'week';
+  let start;
+  if (viewMode === 'week') {
     const day = d.getDay();
     // Monday is 1, Sunday is 0. If Sunday, go back 6 days, otherwise go back day-1 days.
     const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-    currentPlannerWeekStart = new Date(d.setDate(diff));
+    start = new Date(d.setDate(diff));
   } else {
-    currentPlannerWeekStart = d;
+    start = d;
   }
+  const g = (typeof window !== 'undefined' ? window : globalThis);
+  g.currentPlannerWeekStart = start;
+  if (typeof globalThis !== 'undefined') globalThis.currentPlannerWeekStart = start;
 }
 
 function getPlannerDaysToDisplay() {
@@ -352,69 +354,11 @@ function _plannerTabLabel(base, count) {
   return `${base} (${count})`;
 }
 
-function _initPlannerPaneResizeHandle() {
-  const handle = document.getElementById('planner-pane-resize-handle');
-  const panel = document.getElementById('planner-panel');
-  const sidePane = document.querySelector('.planner-sidebar-right');
-  if (!handle || !panel || !sidePane) return;
-
-  if (plannerRightSidebarCollapsed) {
-    handle.classList.add('collapsed-toggle');
-    handle.onmousedown = null;
-    handle.onclick = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (plannerRightSidebarCollapsed) {
-        togglePlannerRightSidebar();
-      }
-    };
-    return;
-  }
-
-  const st = window._plannerPaneResizeState || {
-    dragging: false,
-    panelRect: null,
-    handle: null,
-    panel: null,
-    sidePane: null,
-    bound: false
-  };
-
-  handle.classList.remove('collapsed-toggle');
-  handle.onclick = null;
-  st.handle = handle;
-  st.panel = panel;
-  st.sidePane = sidePane;
-  window._plannerPaneResizeState = st;
-
-  handle.onmousedown = e => {
-    st.dragging = true;
-    st.panelRect = st.panel.getBoundingClientRect();
-    st.handle.classList.add('dragging');
-    document.body.classList.add('planner-pane-resizing');
-    e.preventDefault();
-  };
-
-  if (st.bound) return;
-  st.bound = true;
-
-  document.addEventListener('mousemove', e => {
-    if (!st.dragging || !st.panelRect || !st.sidePane) return;
-    const minW = 240;
-    const maxW = Math.max(300, Math.floor(st.panelRect.width * 0.45));
-    const next = st.panelRect.right - e.clientX;
-    const width = Math.max(minW, Math.min(maxW, next));
-    plannerRightPaneWidth = Math.round(width);
-    st.sidePane.style.width = `${plannerRightPaneWidth}px`;
-  });
-
-  document.addEventListener('mouseup', () => {
-    if (!st.dragging) return;
-    st.dragging = false;
-    if (st.handle) st.handle.classList.remove('dragging');
-    document.body.classList.remove('planner-pane-resizing');
-    try { sessionStorage.setItem('secretaryPlannerRightPaneWidth', String(plannerRightPaneWidth)); } catch (e) { }
-  });
+function _plannerSetRightPaneWidth(width) {
+  plannerRightPaneWidth = Math.round(Number(width) || 320);
+}
+if (typeof window !== 'undefined') {
+  window._plannerSetRightPaneWidth = _plannerSetRightPaneWidth;
 }
 
 function renderPlannerSidePaneContent() {
@@ -484,23 +428,7 @@ function _getPlannerIsoWeekNumber(d) {
 
 // Main render entry point
 function renderPlanner() {
-  const panel = document.getElementById('planner-panel');
-  if (!panel) return;
-
   if (window.syncFloatingChatContext) window.syncFloatingChatContext();
-
-  const scrollEl = document.querySelector('.planner-calendar-scroll');
-  let oldScrollTop = scrollEl ? scrollEl.scrollTop : null;
-  let oldScrollLeft = scrollEl ? scrollEl.scrollLeft : null;
-
-  if (oldScrollTop === null || oldScrollTop === 0) {
-    const savedTop = sessionStorage.getItem('secretaryPlannerScrollTop');
-    if (savedTop) oldScrollTop = parseInt(savedTop, 10);
-  }
-  if (oldScrollLeft === null || oldScrollLeft === 0) {
-    const savedLeft = sessionStorage.getItem('secretaryPlannerScrollLeft');
-    if (savedLeft) oldScrollLeft = parseInt(savedLeft, 10);
-  }
 
   if (typeof currentPlannerWeekStart === 'undefined' || !currentPlannerWeekStart) {
     if (typeof initPlannerWeek === 'function') initPlannerWeek();
@@ -529,7 +457,7 @@ function renderPlanner() {
   tomorrow.setDate(today.getDate() + 1);
   tomorrow.setHours(0, 0, 0, 0);
 
-  const locale = getAppLocale();
+  const locale = (typeof getAppLocale === 'function') ? getAppLocale() : 'en';
 
   let prevLabel = '';
   let nextLabel = '';
@@ -539,11 +467,12 @@ function renderPlanner() {
   let nextTitle = t('planner.nextWeekTooltip');
 
   const activeWorkingDays = (typeof plannerWorkingDays !== 'undefined' && Array.isArray(plannerWorkingDays) && plannerWorkingDays.length > 0) ? plannerWorkingDays : [1, 2, 3, 4, 5];
+  const viewMode = (typeof plannerViewMode !== 'undefined') ? plannerViewMode : 'week';
 
-  if (plannerViewMode === 'week') {
+  if (viewMode === 'week') {
     prevLabel = t('planner.prevWeek');
     nextLabel = t('planner.nextWeek');
-  } else if (plannerViewMode === '3days' || plannerViewMode === '5days') {
+  } else if (viewMode === '3days' || viewMode === '5days') {
     const prevWorkingDay = getPreviousWorkingDay(activeWeekStart, activeWorkingDays);
     const nextWorkingDay = getNextWorkingDay(activeWeekStart, activeWorkingDays);
 
@@ -597,8 +526,9 @@ function renderPlanner() {
   closePlannerContextMenu();
 
   // Deselect block if it is not in one of the visible days
-  if (selectedPlannerEventId) {
-    const selectedEvt = (Array.isArray(plannerEvents) ? plannerEvents : []).find(e => e && e.id === selectedPlannerEventId);
+  const eventsList = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
+  if (typeof selectedPlannerEventId !== 'undefined' && selectedPlannerEventId) {
+    const selectedEvt = eventsList.find(e => e && e.id === selectedPlannerEventId);
     const isVisibleInDays = selectedEvt && (
       daysToDisplay.includes(selectedEvt.date) ||
       (selectedEvt.endDate && daysToDisplay.some(d => d >= selectedEvt.date && d <= selectedEvt.endDate))
@@ -608,28 +538,34 @@ function renderPlanner() {
     }
   }
 
-  const rightToggleText = plannerRightSidebarCollapsed ? '‹' : '›';
+  const sidebarCollapsed = typeof plannerRightSidebarCollapsed !== 'undefined' ? Boolean(plannerRightSidebarCollapsed) : false;
   const unassigned = getPlannerUnassignedTodos();
   const notDone = getPlannerNotDoneTodos();
   const tabUnassigned = _plannerTabLabel(_plannerText('planner.plannedTasksTab', 'Planned Tasks'), unassigned.length);
   const tabNotDone = _plannerTabLabel(_plannerText('planner.tasksTab', 'Tasks'), notDone.length);
   const tabDetails = _plannerText('planner.eventDetails', 'Block Details');
-  const hasSelectedBlock = !!selectedPlannerEventId && !!plannerEvents.find(e => e.id === selectedPlannerEventId);
+  const hasSelectedBlock = typeof selectedPlannerEventId !== 'undefined' && !!selectedPlannerEventId && !!eventsList.find(e => e.id === selectedPlannerEventId);
+  let activePaneTab = typeof plannerActivePaneTab !== 'undefined' ? plannerActivePaneTab : 'unassigned';
   if (hasSelectedBlock) {
-    plannerActivePaneTab = 'details';
-  } else if (plannerActivePaneTab === 'details') {
-    plannerActivePaneTab = 'unassigned';
+    activePaneTab = 'details';
+  } else if (activePaneTab === 'details') {
+    activePaneTab = 'unassigned';
   }
-  const panelWidth = Math.max(0, panel.clientWidth || window.visualViewport?.width || window.innerWidth || 0);
+  if (typeof plannerActivePaneTab !== 'undefined') {
+    plannerActivePaneTab = activePaneTab;
+  }
+  const measuredWidth = typeof getPlannerPanelWidthStore === 'function' ? getPlannerPanelWidthStore() : 0;
+  const panelWidth = Math.max(0, measuredWidth || window.visualViewport?.width || window.innerWidth || 0);
   const paneMaxWidth = Math.max(220, Math.floor(panelWidth * 0.45));
-  const paneWidth = Math.max(180, Math.min(paneMaxWidth, plannerRightPaneWidth || 320));
+  const rawPaneWidth = typeof plannerRightPaneWidth !== 'undefined' ? plannerRightPaneWidth : 320;
+  const paneWidth = Math.max(180, Math.min(paneMaxWidth, rawPaneWidth || 320));
 
-  const stats = getPlannerWeeklyStats();
+  if (typeof getPlannerWeeklyStats === 'function') getPlannerWeeklyStats();
 
-  const allProposals = (typeof getPlannerProposals === 'function') ? getPlannerProposals() : plannerProposals;
+  const allProposals = (typeof getPlannerProposals === 'function') ? getPlannerProposals() : (typeof plannerProposals !== 'undefined' ? plannerProposals : []);
   const pendingProposalsCount = (Array.isArray(allProposals) ? allProposals : []).filter(p => {
     if (!p || p.status !== 'pending') return false;
-    if ((plannerEvents || []).some(e => e && e.proposalId === p.id)) return false;
+    if (eventsList.some(e => e && e.proposalId === p.id)) return false;
     if (typeof isPlannerProposalInPast === 'function' && isPlannerProposalInPast(p)) return false;
     return true;
   }).length;
@@ -643,93 +579,46 @@ function renderPlanner() {
   if (typeof window === 'undefined' || !_plannerBridge || typeof _plannerBridge.syncShell !== 'function') {
     return;
   }
-  const rawSearchVal = document.getElementById('planner-side-search-input')?.value;
-  if (typeof window !== 'undefined' && _plannerBridge && typeof _plannerBridge.syncShell === 'function') {
-    const rawSearchVal = document.getElementById('planner-side-search-input')?.value;
-    _plannerBridge.syncShell({
-      viewMode: plannerViewMode,
-      pendingProposalsCount,
-      showPlannerProposals: Boolean(showPlannerProposals),
-      prevOffset,
-      nextOffset,
-      prevTextOnly,
-      nextTextOnly,
-      prevTitle,
-      nextTitle,
-      rightSidebarCollapsed: Boolean(plannerRightSidebarCollapsed),
-      paneWidth,
-      sidebarTitleText,
-      hasSelectedBlock,
-      activePaneTab: plannerActivePaneTab,
-      tabUnassigned,
-      tabNotDone,
-      tabDetails,
-      sideSearchQuery: typeof rawSearchVal === 'string' ? rawSearchVal : (_plannerSideSearchQuery || ''),
-      sidePriorityFilter: _plannerSidePriorityFilter || 'All',
-    });
-  }
+  _plannerBridge.syncShell({
+    viewMode,
+    pendingProposalsCount,
+    showPlannerProposals: typeof showPlannerProposals !== 'undefined' ? Boolean(showPlannerProposals) : false,
+    prevOffset,
+    nextOffset,
+    prevTextOnly,
+    nextTextOnly,
+    prevTitle,
+    nextTitle,
+    rightSidebarCollapsed: sidebarCollapsed,
+    paneWidth,
+    sidebarTitleText,
+    hasSelectedBlock,
+    activePaneTab,
+    tabUnassigned,
+    tabNotDone,
+    tabDetails,
+    sideSearchQuery: _plannerSideSearchQuery || '',
+    sidePriorityFilter: _plannerSidePriorityFilter || 'All',
+  });
 
   renderCalendarGrid();
-  _initPlannerPaneResizeHandle();
-  if (!plannerRightSidebarCollapsed) {
+  if (!sidebarCollapsed) {
     renderPlannerSidePaneContent();
   }
 
   // Scroll to current time / today on initial render only
   if (!window._plannerInitialScrollDone) {
-    requestAnimationFrame(() => {
-      const focusDateStr = (typeof plannerInitialFocusDate !== 'undefined' ? plannerInitialFocusDate : null) || formatLocalDateValue(new Date());
-      const focusCol = document.querySelector(`.planner-day-col[data-date="${focusDateStr}"]`);
-      const scroll = document.querySelector('.planner-calendar-scroll');
-      if (scroll) {
-        const workStartMin = timeToMinutes(workStartTime || '09:00');
-        const scrollTarget = Math.max(0, workStartMin * (80 / 60) - 20);
-        scroll.scrollTop = scrollTarget;
-      }
-      if (focusCol) {
-        focusCol.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-      }
-      window._plannerInitialScrollDone = true;
-    });
-  } else {
-    const scroll = document.querySelector('.planner-calendar-scroll');
-    if (scroll) {
-      if (oldScrollTop !== null) scroll.scrollTop = oldScrollTop;
-      if (oldScrollLeft !== null) scroll.scrollLeft = oldScrollLeft;
-    }
-  }
-
-  // Register scroll listener to save scroll positions
-  requestAnimationFrame(() => {
-    const scroll = document.querySelector('.planner-calendar-scroll');
-    if (scroll) {
-      scroll.addEventListener('scroll', () => {
-        if (scroll.scrollTop > 0) {
-          sessionStorage.setItem('secretaryPlannerScrollTop', scroll.scrollTop);
-        }
-        if (scroll.scrollLeft > 0) {
-          sessionStorage.setItem('secretaryPlannerScrollLeft', scroll.scrollLeft);
-        }
-      });
-    }
-  });
-
-  // Two-finger trackpad swipe (or Shift + mouse wheel) to move through days/weeks.
-  // Panel innerHTML is rebuilt on every render, so the listener is bound to the fresh node.
-  const mainContent = panel.querySelector('.planner-main-content');
-  if (mainContent) {
-    mainContent.addEventListener('wheel', _onPlannerWheelSwipe, { passive: false });
+    const focusDateStr = (typeof plannerInitialFocusDate !== 'undefined' ? plannerInitialFocusDate : null) || formatLocalDateValue(new Date());
+    const workStartMin = timeToMinutes(workStartTime || '09:00');
+    _plannerBridge?.requestInitialScroll?.(workStartMin, focusDateStr);
+    window._plannerInitialScrollDone = true;
   }
 
   // Play a short slide-in animation after a swipe-driven navigation
   if (_plannerPendingSwipeAnim) {
-    const grid = document.getElementById('planner-grid-body');
-    const cls = _plannerPendingSwipeAnim > 0 ? 'planner-swipe-in-next' : 'planner-swipe-in-prev';
+    const dir = _plannerPendingSwipeAnim > 0 ? 'next' : 'prev';
     _plannerPendingSwipeAnim = 0;
-    if (grid) {
-      grid.classList.add(cls);
-      grid.addEventListener('animationend', () => grid.classList.remove(cls), { once: true });
-    }
+    _plannerBridge?.triggerSwipeAnim?.(dir);
   }
 }
 
@@ -788,18 +677,17 @@ function computePlannerWheelSwipe(state, input) {
   return { direction: 0, handled: true };
 }
 
-function _onPlannerWheelSwipe(e) {
+function _onPlannerWheelSwipe(e, scrollMetrics = null) {
   if (typeof plannerDisplayDateOverride !== 'undefined' && Array.isArray(plannerDisplayDateOverride) && plannerDisplayDateOverride.length > 0) return;
-  const scroll = document.querySelector('.planner-calendar-scroll');
   const res = computePlannerWheelSwipe(_plannerSwipeState, {
     deltaX: e.deltaX,
     deltaY: e.deltaY,
     shiftKey: e.shiftKey,
     ctrlKey: e.ctrlKey,
     now: (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(),
-    scrollLeft: scroll ? scroll.scrollLeft : 0,
-    scrollWidth: scroll ? scroll.scrollWidth : 0,
-    clientWidth: scroll ? scroll.clientWidth : 0
+    scrollLeft: scrollMetrics ? scrollMetrics.scrollLeft : 0,
+    scrollWidth: scrollMetrics ? scrollMetrics.scrollWidth : 0,
+    clientWidth: scrollMetrics ? scrollMetrics.clientWidth : 0
   });
   if (!res.handled) return;
   e.preventDefault();
@@ -825,6 +713,7 @@ function _onPlannerWheelSwipe(e) {
 
 if (typeof window !== 'undefined') {
   window.computePlannerWheelSwipe = computePlannerWheelSwipe;
+  window._onPlannerWheelSwipe = _onPlannerWheelSwipe;
 }
 
 
@@ -902,7 +791,7 @@ function quickScheduleTodo(todoId, todoTitle) {
 
 function _buildPlannerGridState() {
   const days = getPlannerDaysToDisplay();
-  const locale = getAppLocale();
+  const locale = (typeof getAppLocale === 'function') ? getAppLocale() : 'en';
 
   let weekTitle;
   if (days.length === 0) {
@@ -925,7 +814,7 @@ function _buildPlannerGridState() {
   const gridDays = days.map((colDate, idx) => {
     const colDateStr = formatLocalDateValue(colDate);
     const isToday = colDateStr === todayStr;
-    const isReviewed = isDailyReviewDateReviewed(colDateStr);
+    const isReviewed = (typeof isDailyReviewDateReviewed === 'function') ? isDailyReviewDateReviewed(colDateStr) : false;
     const isFuture = colDateStr > todayStr;
     const hasGapBefore = idx > 0 && hasPlannerDayGap(days[idx - 1], colDate);
     const jsDay = colDate.getDay();
@@ -992,10 +881,9 @@ function renderCalendarGrid() {
     bridge.syncGrid(_buildPlannerGridState());
     drawCurrentTimeLine();
     schedulePlannerCurrentTimeLineRefresh();
-    const creationModal = document.getElementById('planner-dynamic-modal');
-    if (creationModal && creationModal.getAttribute('data-is-creation') === 'true') {
-      syncPlannerModalCreationPreview();
-    } else {
+    if (_activeCreationModalValues) {
+      syncPlannerModalCreationPreview(_activeCreationModalValues);
+    } else if (!_dragCreateState) {
       removePlannerCreatePreview();
     }
   }
@@ -1003,14 +891,9 @@ function renderCalendarGrid() {
 
 // ── Drag-to-Create & Preview Event State ──
 let _dragCreateState = null;
-let _activePlannerCreationPreviewEl = null;
 
 function removePlannerCreatePreview() {
-  if (_activePlannerCreationPreviewEl) {
-    _activePlannerCreationPreviewEl.remove();
-    _activePlannerCreationPreviewEl = null;
-  }
-  document.querySelectorAll('.planner-create-preview').forEach(el => el.remove());
+  _plannerBridge?.setCreationPreview?.(null);
 }
 
 function updateOrCreatePlannerCreationPreview({ dateStr, startMins, endMins, type = 'call', title = '' }) {
@@ -1019,64 +902,24 @@ function updateOrCreatePlannerCreationPreview({ dateStr, startMins, endMins, typ
     return null;
   }
 
-  const colEl = document.querySelector(`.planner-day-col[data-date="${dateStr}"]`);
-  if (!colEl) {
-    removePlannerCreatePreview();
-    return null;
-  }
-
-  let preview = _activePlannerCreationPreviewEl;
-  if (!preview || !preview.parentElement || preview.parentElement !== colEl) {
-    removePlannerCreatePreview();
-    preview = document.createElement('div');
-    colEl.appendChild(preview);
-    _activePlannerCreationPreviewEl = preview;
-  }
-
-  const startTime = minutesToTime(startMins);
-  const endTime = minutesToTime(endMins);
-  const top = startMins * (80 / 60);
-  const height = Math.max(15, endMins - startMins) * (80 / 60);
-  const isShort = (endMins - startMins) <= 15;
-
-  preview.className = `planner-event-card planner-create-preview event-${type}${isShort ? ' short-event' : ''}`;
-  preview.style.top = `${top}px`;
-  preview.style.height = `${height}px`;
-  preview.style.left = '4px';
-  preview.style.width = 'calc(100% - 28px)';
-  preview.style.pointerEvents = 'none';
-  preview.style.zIndex = '100';
-  preview.style.boxSizing = 'border-box';
-
-  const defaultNewEventText = t('planner.newEvent') || 'New Event';
-  const displayTitle = title ? title : `+ ${defaultNewEventText}`;
-
-  preview.innerHTML = `
-    <div class="planner-event-main-col">
-      <div class="planner-event-title">${escH(displayTitle)}</div>
-    </div>
-    <div class="planner-event-time-col">
-      <span class="planner-event-time-pill">${startTime}–${endTime}</span>
-    </div>
-  `;
-
+  const preview = { dateStr, startMins, endMins, type, title };
+  _plannerBridge?.setCreationPreview?.(preview);
   return preview;
 }
 
-function syncPlannerModalCreationPreview() {
-  const modalEl = document.getElementById('planner-dynamic-modal');
-  if (!modalEl || modalEl.getAttribute('data-is-creation') !== 'true') {
+function syncPlannerModalCreationPreview(values = null) {
+  const v = values || _activeCreationModalValues;
+  if (!v) {
     removePlannerCreatePreview();
     return;
   }
 
-  const type = document.getElementById('pe-type')?.value || 'call';
-  const title = document.getElementById('pe-title')?.value?.trim() || '';
-  const dateStr = document.getElementById('pe-date')?.value || '';
-  const startTime = document.getElementById('pe-start-time')?.value || '';
-  const endTime = document.getElementById('pe-end-time')?.value || '';
-  const alldayCheckbox = document.getElementById('pe-ooo-allday');
-  const isAllDay = type === 'ooo' && alldayCheckbox && alldayCheckbox.checked;
+  const type = v.type || 'call';
+  const title = (v.title || '').trim();
+  const dateStr = v.date || '';
+  const startTime = v.startTime || '';
+  const endTime = v.endTime || '';
+  const isAllDay = type === 'ooo' && Boolean(v.allDay);
 
   if (isAllDay || !dateStr || !startTime || !endTime) {
     removePlannerCreatePreview();
@@ -1851,135 +1694,21 @@ function _findSmartPrepSlot(callDate, callStartTime, prepDurationMins, events = 
   };
 }
 
-function _plannerUpdateSuggestions() {
-  const dateEl = document.getElementById('pe-date');
-  const startEl = document.getElementById('pe-start-time');
-  const durEl = document.getElementById('pe-duration');
-  const endEl = document.getElementById('pe-end-time');
-  const container = document.getElementById('pe-time-suggestions');
-  if (!dateEl || !startEl || !durEl || !container) return;
-
-  const dateVal = dateEl.value;
-  const startVal = startEl.value;
-  if (!dateVal || !startVal) {
-    container.innerHTML = '';
-    return;
-  }
-
-  let durationMins = 30;
-  if (durEl.value === 'custom') {
-    if (endEl) {
-      const s = timeToMinutes(startVal);
-      const e = timeToMinutes(endEl.value);
-      if (!isNaN(s) && !isNaN(e) && e > s) {
-        durationMins = e - s;
-      }
-    }
-  } else {
-    durationMins = parseInt(durEl.value, 10) || 30;
-  }
-
-  const startMins = timeToMinutes(startVal);
-  const workEndMins = timeToMinutes(workEndTime || '18:30');
-
-  const modalEl = document.getElementById('planner-dynamic-modal');
-  const currentEventId = modalEl ? modalEl.getAttribute('data-event-id') : '';
-
-  const dayEvents = plannerEvents.filter(e => e.date === dateVal && e.id !== currentEventId);
-
-  const slots = [];
-  // Generate the next 8 slots in 15-minute increments that fit within the work day
-  for (let currentMins = startMins + 15; currentMins + durationMins <= workEndMins && slots.length < 8; currentMins += 15) {
-    const slotStart = currentMins;
-    const slotEnd = currentMins + durationMins;
-
-    const hasOverlap = dayEvents.some(ev => {
-      const evStart = timeToMinutes(ev.startTime);
-      const evEnd = timeToMinutes(ev.endTime);
-      return (slotStart < evEnd && slotEnd > evStart);
-    });
-
-    slots.push({
-      time: minutesToTime(slotStart),
-      booked: hasOverlap
-    });
-  }
-
-  if (slots.length > 0) {
-    container.innerHTML = `
-      <span style="color:var(--text-muted);font-weight:600;margin-right:4px;">Suggested:</span>
-      ${slots.map(slot => {
-      if (slot.booked) {
-        return `
-            <span class="planner-suggestion-btn booked" title="${escA(t('planner.alreadyBookedTooltip'))}">
-              ${slot.time}
-            </span>
-          `;
-      } else {
-        return `
-            <button type="button" class="planner-suggestion-btn" onclick="_plannerSelectSuggestion('${slot.time}')" title="${escA(t('planner.suggestionTimeTooltip') || 'Select this suggested start time')}">
-              ${slot.time}
-            </button>
-          `;
-      }
-    }).join('')}
-    `;
-  } else {
-    container.innerHTML = `<span style="color:var(--text-muted);font-style:italic;">No suggested times available after ${escH(startVal)}</span>`;
-  }
-}
-
-function _plannerSelectSuggestion(time) {
-  const startEl = document.getElementById('pe-start-time');
-  if (startEl) {
-    startEl.value = time;
-    _plannerSyncEndFromDuration();
-    _plannerUpdateSuggestions();
-  }
-}
-
-window._plannerSelectSuggestion = _plannerSelectSuggestion;
-
 // Draw red visual line for the current hour/minute
 function drawCurrentTimeLine() {
-  // Remove existing indicators and gutter badges
-  document.querySelectorAll('.planner-current-time-indicator, .planner-current-time-gutter-badge').forEach(el => el.remove());
-
   const todayStr = (typeof formatLocalDateValue === 'function')
     ? formatLocalDateValue(new Date())
     : new Date().toISOString().slice(0, 10);
-  const todayCol = document.querySelector(`.planner-day-col[data-date="${todayStr}"]`)
-    || document.querySelector('.planner-day-col.today');
-  if (!todayCol) return;
 
   const now = new Date();
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-  // Grid covers 24h
-  if (currentMinutes >= 0 && currentMinutes <= 1440) {
-    const top = currentMinutes * (80 / 60);
-    const indicator = document.createElement('div');
-    indicator.className = 'planner-current-time-indicator';
-    indicator.style.top = `${top}px`;
-    
-    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    const badge = document.createElement('span');
-    badge.className = 'planner-current-time-badge';
-    badge.textContent = timeStr;
-    indicator.appendChild(badge);
-
-    todayCol.appendChild(indicator);
-
-    // Also draw badge on the left time gutter column
-    const timeCol = document.querySelector('.planner-time-col');
-    if (timeCol) {
-      const gutterBadge = document.createElement('div');
-      gutterBadge.className = 'planner-current-time-gutter-badge';
-      gutterBadge.style.top = `${top}px`;
-      gutterBadge.textContent = timeStr;
-      timeCol.appendChild(gutterBadge);
-    }
-  }
+  _plannerBridge?.setCurrentTime?.({
+    todayStr,
+    minutes: currentMinutes,
+    timeStr,
+  });
 }
 window.drawCurrentTimeLine = drawCurrentTimeLine;
 
@@ -1999,8 +1728,7 @@ function schedulePlannerCurrentTimeLineRefresh() {
   clearPlannerCurrentTimeLineRefresh();
 
   const tick = () => {
-    const visiblePanel = document.getElementById('planner-panel');
-    if (visiblePanel && visiblePanel.style.display !== 'none' && (typeof activeTab === 'undefined' || activeTab === 'planner')) {
+    if (typeof activeTab === 'undefined' || activeTab === 'planner') {
       drawCurrentTimeLine();
     }
   };
@@ -2751,51 +2479,6 @@ function getAllDatesInRange(startStr, endStr) {
   return dates;
 }
 
-function _setPlannerModalFieldVisible(el, visible, animate = true) {
-  if (!el) return;
-  if (visible) {
-    const isCurrentlyHidden = el.style.display === 'none';
-    el.style.display = '';
-    if (animate && isCurrentlyHidden) {
-      el.classList.remove('planner-field-animate-in');
-      void el.offsetWidth;
-      el.classList.add('planner-field-animate-in');
-    }
-  } else {
-    el.style.display = 'none';
-    el.classList.remove('planner-field-animate-in');
-  }
-}
-
-/**
- * Toggle the time-fields row and end-date row visibility for OOO full-day mode.
- * Called from the allday checkbox onchange and from togglePlannerModalFields.
- */
-function _plannerToggleOooAllDay(checked, animate = true) {
-  // Hide/show start-time, duration, end-time wrappers (keep date wrapper visible)
-  const startTimeWrapper = document.getElementById('pe-start-time')?.closest('.pe-time-field-wrapper');
-  const durationWrapper = document.getElementById('pe-duration')?.closest('.pe-time-field-wrapper');
-  const endTimeWrapper = document.getElementById('pe-end-time-field') || document.getElementById('pe-end-time')?.closest('.pe-time-field-wrapper');
-  if (startTimeWrapper) _setPlannerModalFieldVisible(startTimeWrapper, !checked, animate);
-  if (durationWrapper)  _setPlannerModalFieldVisible(durationWrapper, !checked, animate);
-  if (endTimeWrapper) {
-    const durEl = document.getElementById('pe-duration');
-    const isCustom = durEl?.value === 'custom';
-    _setPlannerModalFieldVisible(endTimeWrapper, !checked && isCustom, animate);
-  }
-
-  // Hide suggestions container as well
-  const suggestionsContainer = document.getElementById('pe-time-suggestions');
-  if (suggestionsContainer) _setPlannerModalFieldVisible(suggestionsContainer, !checked, animate);
-
-  const endDateRow = document.getElementById('pe-ooo-enddate-row');
-  if (endDateRow) _setPlannerModalFieldVisible(endDateRow, checked, animate);
-
-  // Hide recurrence when full-day (recurrence doesn't make sense for multi-day OOO)
-  const recurrenceBtn = document.getElementById('pe-recurrence-btn');
-  if (recurrenceBtn) _setPlannerModalFieldVisible(recurrenceBtn, !checked, animate);
-}
-
 /**
  * After saving a full-day OOO event, prompt the user to remove overlapping non-OOO events.
  */
@@ -2833,8 +2516,8 @@ async function promptCancelOverlappingBlocs(oooEvent) {
 // ─── End OOO full-day helpers ────────────────────────────────────────────────
 
 // Remove workstream from planner event
-async function removeWorkstreamFromPlannerEvent(event, wsName) {
-  if (!event) return;
+async function removeWorkstreamFromPlannerEvent(event, wsName, liveMajorsOverride = null) {
+  if (!event) return {};
   const cleanTarget = String(wsName || '').trim().toLowerCase();
   const currentList = Array.isArray(event.workstreams)
     ? [...event.workstreams]
@@ -2851,12 +2534,12 @@ async function removeWorkstreamFromPlannerEvent(event, wsName) {
     event.excluded_workstreams.push(wsName);
   }
 
-  const domMajors = (typeof readTagEditor === 'function' && document.getElementById('pe-major-tags'))
-    ? readTagEditor('pe-major-tags')
-    : (event.major_topic_tags || []);
+  const domMajors = Array.isArray(liveMajorsOverride)
+    ? liveMajorsOverride
+    : (typeof readTagEditor === 'function' ? readTagEditor('pe-major-tags') : (event.major_topic_tags || []));
   const newMajors = domMajors.filter(m => m.toLowerCase() !== cleanTarget);
   event.major_topic_tags = newMajors;
-  if (typeof populateTagEditor === 'function' && document.getElementById('pe-major-tags')) {
+  if (typeof populateTagEditor === 'function') {
     populateTagEditor('pe-major-tags', newMajors, 'major');
   }
 
@@ -2864,14 +2547,15 @@ async function removeWorkstreamFromPlannerEvent(event, wsName) {
     syncPlannerEventTagsToLinkedNote(event);
   }
 
-  populatePlannerEventWorkstreamEditor(event);
+  return { majorTags: newMajors };
 }
 window.removeWorkstreamFromPlannerEvent = removeWorkstreamFromPlannerEvent;
 
 // Assign planner event to workstream and fill tags from favored selection group
 async function assignPlannerEventToWorkstream(event, wsName) {
-  if (!event) return;
+  if (!event) return {};
 
+  const patch = {};
   if (!wsName) {
     event.workstream = '';
     event.workstreams = [];
@@ -2911,17 +2595,20 @@ async function assignPlannerEventToWorkstream(event, wsName) {
       tgMajor = wsName;
     }
 
-    if (tgGroup && typeof populateTagEditor === 'function' && document.getElementById('pe-group-tags')) {
+    if (tgGroup && typeof populateTagEditor === 'function') {
       populateTagEditor('pe-group-tags', [tgGroup], 'group');
       event.group_tags = [tgGroup];
+      patch.groupTags = [tgGroup];
     }
-    if (tgMajor && typeof populateTagEditor === 'function' && document.getElementById('pe-major-tags')) {
+    if (tgMajor && typeof populateTagEditor === 'function') {
       populateTagEditor('pe-major-tags', [tgMajor], 'major');
       event.major_topic_tags = [tgMajor];
+      patch.majorTags = [tgMajor];
     }
-    if (tgTopic && typeof populateTagEditor === 'function' && document.getElementById('pe-topic-tags')) {
+    if (tgTopic && typeof populateTagEditor === 'function') {
       populateTagEditor('pe-topic-tags', [tgTopic], 'topic');
       event.topic_tags = [tgTopic];
+      patch.topicTags = [tgTopic];
     }
 
     if (event.noteId && typeof syncPlannerEventTagsToLinkedNote === 'function') {
@@ -2929,24 +2616,14 @@ async function assignPlannerEventToWorkstream(event, wsName) {
     }
   }
 
-  populatePlannerEventWorkstreamEditor(event);
+  return patch;
 }
 window.assignPlannerEventToWorkstream = assignPlannerEventToWorkstream;
 
-// Populate workstream chips in planner event modal
-function populatePlannerEventWorkstreamEditor(event) {
-  const container = document.getElementById('pe-workstream-chip-selector');
-  if (!container) return;
-
-  const liveGroups = (typeof readTagEditor === 'function' && document.getElementById('pe-group-tags'))
-    ? readTagEditor('pe-group-tags')
-    : (event?.group_tags || []);
-  const liveMajors = (typeof readTagEditor === 'function' && document.getElementById('pe-major-tags'))
-    ? readTagEditor('pe-major-tags')
-    : (event?.major_topic_tags || []);
-  const liveTopics = (typeof readTagEditor === 'function' && document.getElementById('pe-topic-tags'))
-    ? readTagEditor('pe-topic-tags')
-    : (event?.topic_tags || []);
+function _detectPlannerEventWorkstreamChips(event, values) {
+  const liveGroups = Array.isArray(values?.groupTags) ? values.groupTags : (event?.group_tags || []);
+  const liveMajors = Array.isArray(values?.majorTags) ? values.majorTags : (event?.major_topic_tags || []);
+  const liveTopics = Array.isArray(values?.topicTags) ? values.topicTags : (event?.topic_tags || []);
 
   const tempItem = {
     ...event,
@@ -2954,7 +2631,9 @@ function populatePlannerEventWorkstreamEditor(event) {
     major_topic_tags: liveMajors,
     topic_tags: liveTopics,
     workstream: event?.workstream || '',
-    workstreams: Array.isArray(event?.workstreams) ? event.workstreams : (event?.workstream ? event.workstream.split(',').map(s => s.trim()).filter(Boolean) : [])
+    workstreams: Array.isArray(event?.workstreams)
+      ? event.workstreams
+      : (event?.workstream ? event.workstream.split(',').map(s => s.trim()).filter(Boolean) : [])
   };
 
   const workstreamDetails = (typeof detectWorkstreamDetailsForNote === 'function')
@@ -2967,195 +2646,31 @@ function populatePlannerEventWorkstreamEditor(event) {
     event.workstream = activeWorkstreamNames.join(', ');
   }
 
-  container.innerHTML = '';
-
-  const chipWrapper = document.createElement('div');
-  chipWrapper.className = 'workstream-chip-wrap';
-  chipWrapper.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;position:relative;';
-
-  if (workstreamDetails.length > 0) {
-    workstreamDetails.forEach(wsDetail => {
-      const ws = wsDetail.name;
-      const isAuto = !!wsDetail.isSelectionGroupMatch;
-      const chip = document.createElement('span');
-      chip.className = `workstream-chip active-workstream-chip ${isAuto ? 'workstream-chip-auto' : 'workstream-chip-manual'}`;
-
-      let tooltipText = '';
-      if (isAuto && wsDetail.matchedRule) {
-        const ruleSummary = typeof formatSelectionGroupForTooltip === 'function'
-          ? formatSelectionGroupForTooltip(wsDetail.matchedRule)
-          : (typeof formatTagGroupSummary === 'function' ? formatTagGroupSummary(wsDetail.matchedRule) : '');
-        const template = (typeof t === 'function' && t('editor.workstreamMatchedSelectionGroup'))
-          || 'Matched by selection group: {group} (change tags to modify)';
-        tooltipText = template.replace('{group}', ruleSummary || ws);
-      } else if (isAuto) {
-        tooltipText = (typeof t === 'function' && t('editor.workstreamDetectedTooltip'))
-          || 'Workstream hit by tag selection';
-      } else {
-        tooltipText = (typeof t === 'function' && t('editor.workstreamManualTooltip'))
-          || 'Manually assigned workstream (click ✕ to remove)';
-      }
-
-      chip.title = tooltipText;
-      chip.innerHTML = `<span>${escH(ws)}</span>`;
-      chip.onclick = (e) => {
-        e.stopPropagation();
-        togglePlannerWorkstreamDropdown(chipWrapper, activeWorkstreamNames, event);
-      };
-
-      if (!isAuto) {
-        const clearBtn = document.createElement('button');
-        clearBtn.type = 'button';
-        clearBtn.className = 'workstream-chip-clear-btn';
-        clearBtn.title = (typeof t === 'function' && t('editor.clearWorkstreamTooltip')) || `Remove ${ws} from block`;
-        clearBtn.innerHTML = '✕';
-        clearBtn.onclick = async (e) => {
-          e.stopPropagation();
-          await removeWorkstreamFromPlannerEvent(event, ws);
-        };
-        chip.appendChild(clearBtn);
-      }
-
-      chipWrapper.appendChild(chip);
-    });
-
-    const addBtn = document.createElement('button');
-    addBtn.type = 'button';
-    addBtn.className = 'workstream-add-btn';
-    addBtn.title = (typeof t === 'function' && t('editor.addWorkstreamTooltip')) || 'Add or select workstreams';
-    addBtn.innerHTML = `<span style="font-size:0.85rem;font-weight:700;">+</span> <span style="font-size:0.65rem;opacity:0.6;">▾</span>`;
-    addBtn.onclick = (e) => {
-      e.stopPropagation();
-      togglePlannerWorkstreamDropdown(chipWrapper, activeWorkstreamNames, event);
+  return workstreamDetails.map(wsDetail => {
+    const ws = wsDetail.name;
+    const isAuto = !!wsDetail.isSelectionGroupMatch;
+    let tooltip = '';
+    if (isAuto && wsDetail.matchedRule) {
+      const ruleSummary = typeof formatSelectionGroupForTooltip === 'function'
+        ? formatSelectionGroupForTooltip(wsDetail.matchedRule)
+        : (typeof formatTagGroupSummary === 'function' ? formatTagGroupSummary(wsDetail.matchedRule) : '');
+      const template = (typeof t === 'function' && t('editor.workstreamMatchedSelectionGroup'))
+        || 'Matched by selection group: {group} (change tags to modify)';
+      tooltip = template.replace('{group}', ruleSummary || ws);
+    } else if (isAuto) {
+      tooltip = (typeof t === 'function' && t('editor.workstreamDetectedTooltip'))
+        || 'Workstream hit by tag selection';
+    } else {
+      tooltip = (typeof t === 'function' && t('editor.workstreamManualTooltip'))
+        || 'Manually assigned workstream (click ✕ to remove)';
+    }
+    return {
+      name: ws,
+      isSelectionGroupMatch: isAuto,
+      tooltip
     };
-    chipWrapper.appendChild(addBtn);
-  } else {
-    const emptyChip = document.createElement('span');
-    emptyChip.className = 'workstream-chip workstream-chip-empty';
-    emptyChip.title = (typeof t === 'function' && t('editor.addWorkstreamTooltip')) || 'Assign this block to a workstream';
-    emptyChip.innerHTML = `<span>${escH((typeof t === 'function' && t('editor.noWorkstream')) || 'None')}</span> <span style="font-size:0.65rem;opacity:0.6;">▾</span>`;
-    emptyChip.onclick = (e) => {
-      e.stopPropagation();
-      togglePlannerWorkstreamDropdown(chipWrapper, [], event);
-    };
-    chipWrapper.appendChild(emptyChip);
-  }
-
-  container.appendChild(chipWrapper);
+  });
 }
-window.populatePlannerEventWorkstreamEditor = populatePlannerEventWorkstreamEditor;
-
-// Toggle dropdown for workstream selection in planner event modal
-function togglePlannerWorkstreamDropdown(wrapper, activeWorkstreams = [], event = null) {
-  const existing = wrapper.querySelector('.workstream-dropdown-menu');
-  if (existing) {
-    existing.remove();
-    return;
-  }
-  document.querySelectorAll('.workstream-dropdown-menu').forEach(m => m.remove());
-
-  const menu = document.createElement('div');
-  menu.className = 'workstream-dropdown-menu';
-
-  const activeList = Array.isArray(activeWorkstreams)
-    ? activeWorkstreams
-    : (activeWorkstreams ? [activeWorkstreams] : []);
-
-  const workstreams = (typeof getKnownWorkstreamsList === 'function' ? getKnownWorkstreamsList() : []);
-
-  // None option (clears all workstreams)
-  const noneItem = document.createElement('button');
-  noneItem.type = 'button';
-  const isNone = activeList.length === 0;
-  noneItem.className = 'workstream-dropdown-item' + (isNone ? ' active' : '');
-  noneItem.title = t('editor.clearWorkstreamTooltip') || 'Remove all workstreams from block';
-  noneItem.innerHTML = `<span>${escH(t('editor.noWorkstream') || 'None')}</span>${isNone ? '<span>✓</span>' : ''}`;
-  noneItem.onclick = async (e) => {
-    e.stopPropagation();
-    menu.remove();
-    if (event) {
-      const details = (typeof detectWorkstreamDetailsForNote === 'function')
-        ? detectWorkstreamDetailsForNote(event)
-        : [];
-      const autoMatched = details.filter(d => d.isSelectionGroupMatch);
-      if (autoMatched.length > 0 && typeof toast === 'function') {
-        toast(t('editor.workstreamAutoMatchedCannotRemoveToast') || 'This workstream is matched by tags. Change the tags to remove it.');
-      }
-      await assignPlannerEventToWorkstream(event, '');
-    }
-  };
-  menu.appendChild(noneItem);
-
-  if (workstreams.length > 0) {
-    workstreams.forEach(ws => {
-      const item = document.createElement('button');
-      item.type = 'button';
-      const isActive = activeList.some(w => w.toLowerCase() === ws.toLowerCase());
-      item.className = 'workstream-dropdown-item' + (isActive ? ' active' : '');
-      item.title = isActive
-        ? (t('editor.clearWorkstreamTooltip') || `Remove ${ws}`)
-        : (t('editor.addWorkstreamTooltip') || `Add ${ws}`);
-      item.innerHTML = `<span>${escH(ws)}</span>${isActive ? '<span>✓</span>' : ''}`;
-      item.onclick = async (e) => {
-        e.stopPropagation();
-        menu.remove();
-        if (event) {
-          if (isActive) {
-            const details = (typeof detectWorkstreamDetailsForNote === 'function')
-              ? detectWorkstreamDetailsForNote(event)
-              : [];
-            const currentDetail = details.find(d => d.name.toLowerCase() === ws.toLowerCase());
-            if (currentDetail?.isSelectionGroupMatch) {
-              if (typeof toast === 'function') {
-                toast(t('editor.workstreamAutoMatchedCannotRemoveToast') || 'This workstream is matched by tags. Change the tags to remove it.');
-              }
-            } else {
-              await removeWorkstreamFromPlannerEvent(event, ws);
-            }
-          } else {
-            await assignPlannerEventToWorkstream(event, ws);
-          }
-        }
-      };
-      menu.appendChild(item);
-    });
-  } else {
-    const emptyNotice = document.createElement('div');
-    emptyNotice.className = 'workstream-dropdown-empty';
-    emptyNotice.style.cssText = 'padding:6px 10px;font-size:0.8rem;color:var(--text-muted);font-style:italic;';
-    emptyNotice.textContent = t('editor.noKnownWorkstreams') || 'No workstreams defined yet';
-    menu.appendChild(emptyNotice);
-  }
-
-  const divider = document.createElement('div');
-  divider.className = 'workstream-dropdown-divider';
-  menu.appendChild(divider);
-
-  const createItem = document.createElement('button');
-  createItem.type = 'button';
-  createItem.className = 'workstream-dropdown-item workstream-dropdown-create-btn';
-  createItem.title = t('workstream.createTooltip') || 'Create new workstream memory dossier';
-  createItem.innerHTML = `<span>+ ${escH(t('editor.createWorkstreamAction') || 'Create new workstream...')}</span>`;
-  createItem.onclick = (e) => {
-    e.stopPropagation();
-    menu.remove();
-    if (typeof openCreateWorkstreamModal === 'function') {
-      openCreateWorkstreamModal();
-    }
-  };
-  menu.appendChild(createItem);
-
-  wrapper.appendChild(menu);
-
-  const closeHandler = (e) => {
-    if (!wrapper.contains(e.target)) {
-      menu.remove();
-      document.removeEventListener('click', closeHandler);
-    }
-  };
-  setTimeout(() => document.addEventListener('click', closeHandler), 10);
-}
-window.togglePlannerWorkstreamDropdown = togglePlannerWorkstreamDropdown;
 
 function sanitizePlannerInputText(val) {
   if (val === null || val === undefined) return '';
@@ -3377,11 +2892,12 @@ function openPlanEventModal(prefill = {}) {
     .sort((a, b) => `${a.date || ''} ${a.startTime || ''}`.localeCompare(`${b.date || ''} ${b.startTime || ''}`))
     .map(p => ({ id: p.id, title: p.title || 'Prep', date: p.date || '', startTime: p.startTime || '', endTime: p.endTime || '' }));
 
-  const todoOverlay = typeof document !== 'undefined' ? document.getElementById('todo-edit-overlay') : null;
-  const drOverlay = typeof document !== 'undefined' ? document.getElementById('daily-review-overlay') : null;
+  const overlays = typeof window !== 'undefined' ? window.SecretaryUI?.overlays : null;
+  const todoOverlayOpen = Boolean(overlays && typeof overlays.get === 'function' && overlays.get('todoEdit'));
+  const drOverlayOpen = Boolean(overlays && typeof overlays.get === 'function' && overlays.get('dailyReview'));
   let modalZIndex = 2100;
-  if (todoOverlay && todoOverlay.style.display !== 'none') modalZIndex = 3000;
-  else if (drOverlay && drOverlay.style.display !== 'none') modalZIndex = 10000;
+  if (todoOverlayOpen) modalZIndex = 3000;
+  else if (drOverlayOpen) modalZIndex = 10000;
 
   const dialogsBridge = typeof window !== 'undefined' ? _plannerDialogsBridge : null;
   if (!dialogsBridge || typeof dialogsBridge.openEventModal !== 'function') return;
@@ -3394,6 +2910,44 @@ function openPlanEventModal(prefill = {}) {
   ]);
   let savedFormState = null;
 
+  const initialFormValues = {
+    eventId: event.id,
+    type: event.type,
+    title: event.title || '',
+    date: event.date || '',
+    startTime: event.startTime || '10:00',
+    endTime: event.endTime || '10:30',
+    allDay: Boolean(event.allDay),
+    endDate: event.endDate || event.date || '',
+    createPrep: false,
+    context: event.context || '',
+    prepForEventId: event.prepForEventId || '',
+    todoId: event.todoId || '',
+    noteId: event.noteId || '',
+    linkedNoteIds: initialLinkedNoteIds,
+    linkedTodoIds: initialLinkedTodoIds,
+    recurrence: {
+      enabled: Boolean(recRule),
+      interval: recRule ? (recRule.interval || 1) : 1,
+      unit: recRule ? (recRule.unit || 'week') : 'week',
+      workdaysOnly: recRule ? Boolean(recRule.workdaysOnly) : false,
+      weekdays: (recRule && Array.isArray(recRule.weekdays) && recRule.weekdays.length) ? [...recRule.weekdays] : [evDate.getDay()],
+      monthlyType: recRule ? (recRule.monthlyType || 'day_of_month') : 'day_of_month',
+      monthlyDay: recRule ? (recRule.monthlyDay || evDate.getDate()) : evDate.getDate(),
+      monthlyWorkdayNth: recRule && recRule.monthlyNth !== undefined ? Number(recRule.monthlyNth) : 1,
+      monthlyWeekdayNth: recRule && recRule.monthlyNth !== undefined ? Number(recRule.monthlyNth) : 1,
+      monthlyWeekday: recRule && recRule.monthlyWeekday !== undefined ? Number(recRule.monthlyWeekday) : evDate.getDay(),
+      until: (recRule && recRule.until) ? recRule.until : defaultUntilStr,
+      noEnd: recRule ? !recRule.until : false
+    },
+    collaboratorIds: initialCollabIds,
+    groupTags: initialGroupTags,
+    majorTags: initialMajorTags,
+    topicTags: initialTopicTags
+  };
+
+  _activeCreationModalValues = !isEdit ? initialFormValues : null;
+
   dialogsBridge.openEventModal({
     eventId: event.id,
     isEdit,
@@ -3405,41 +2959,11 @@ function openPlanEventModal(prefill = {}) {
     zIndex: modalZIndex,
     defaultDuration: defDur,
     defaultUntil: defaultUntilStr,
-    initialValues: {
-      eventId: event.id,
-      type: event.type,
-      title: event.title || '',
-      date: event.date || '',
-      startTime: event.startTime || '10:00',
-      endTime: event.endTime || '10:30',
-      allDay: Boolean(event.allDay),
-      endDate: event.endDate || event.date || '',
-      createPrep: false,
-      context: event.context || '',
-      prepForEventId: event.prepForEventId || '',
-      todoId: event.todoId || '',
-      noteId: event.noteId || '',
-      linkedNoteIds: initialLinkedNoteIds,
-      linkedTodoIds: initialLinkedTodoIds,
-      recurrence: {
-        enabled: Boolean(recRule),
-        interval: recRule ? (recRule.interval || 1) : 1,
-        unit: recRule ? (recRule.unit || 'week') : 'week',
-        workdaysOnly: recRule ? Boolean(recRule.workdaysOnly) : false,
-        weekdays: (recRule && Array.isArray(recRule.weekdays) && recRule.weekdays.length) ? [...recRule.weekdays] : [evDate.getDay()],
-        monthlyType: recRule ? (recRule.monthlyType || 'day_of_month') : 'day_of_month',
-        monthlyDay: recRule ? (recRule.monthlyDay || evDate.getDate()) : evDate.getDate(),
-        monthlyWorkdayNth: recRule && recRule.monthlyNth !== undefined ? Number(recRule.monthlyNth) : 1,
-        monthlyWeekdayNth: recRule && recRule.monthlyNth !== undefined ? Number(recRule.monthlyNth) : 1,
-        monthlyWeekday: recRule && recRule.monthlyWeekday !== undefined ? Number(recRule.monthlyWeekday) : evDate.getDay(),
-        until: (recRule && recRule.until) ? recRule.until : defaultUntilStr,
-        noEnd: recRule ? !recRule.until : false
-      },
-      collaboratorIds: initialCollabIds,
-      groupTags: initialGroupTags,
-      majorTags: initialMajorTags,
-      topicTags: initialTopicTags
-    },
+    initialValues: initialFormValues,
+    knownWorkstreams: typeof getKnownWorkstreamsList === 'function' ? getKnownWorkstreamsList() : [],
+    onDetectWorkstreams: (values) => _detectPlannerEventWorkstreamChips(event, values),
+    onAssignWorkstream: (wsName) => assignPlannerEventToWorkstream(event, wsName),
+    onRemoveWorkstream: (wsName, values) => removeWorkstreamFromPlannerEvent(event, wsName, values?.majorTags),
     callOptions,
     noteOptions,
     openTodoOptions,
@@ -3493,9 +3017,6 @@ function openPlanEventModal(prefill = {}) {
         populateTagEditor('pe-group-tags', noteOpt.groupTags || [], 'group');
         populateTagEditor('pe-major-tags', noteOpt.majorTags || [], 'major');
         populateTagEditor('pe-topic-tags', noteOpt.topicTags || [], 'topic');
-      }
-      if (typeof populatePlannerEventWorkstreamEditor === 'function') {
-        populatePlannerEventWorkstreamEditor(event);
       }
     },
     onSyncTodoTagsToWidgets: (todoOpt) => {
@@ -3578,46 +3099,40 @@ function openPlanEventModal(prefill = {}) {
       if (typeof deleteLinkedPrepSession === 'function') await deleteLinkedPrepSession(evtId);
       return buildPrepSessionsList(evtId);
     },
-    onMountTagWidgets: (overlayEl, initVals) => {
+    onMountTagWidgets: (overlayEl, initVals, callbacks) => {
       if (typeof populateCollaboratorMultiPicker === 'function') {
         populateCollaboratorMultiPicker('pe-collaborators-list', initVals.collaboratorIds || [], {
           includeMe: false,
           allowEmpty: true,
           createOnType: true,
           placeholder: t('planner.addNewNamePlaceholder') || 'Add new name...',
-          title: t('planner.peopleInputTitle') || t('common.typeOrClickSuggestion') || 'Type or click a suggestion'
+          title: t('planner.peopleInputTitle') || t('common.typeOrClickSuggestion') || 'Type or click a suggestion',
+          onChange: (ids) => {
+            callbacks?.onCollaboratorIdsChange?.(Array.isArray(ids) ? ids : []);
+          }
         });
       }
       if (typeof populateTagEditor === 'function') {
-        populateTagEditor('pe-group-tags', initVals.groupTags || [], 'group');
-        populateTagEditor('pe-major-tags', initVals.majorTags || [], 'major');
-        populateTagEditor('pe-topic-tags', initVals.topicTags || [], 'topic');
-      }
-      if (typeof populatePlannerEventWorkstreamEditor === 'function') {
-        populatePlannerEventWorkstreamEditor(event);
+        populateTagEditor('pe-group-tags', initVals.groupTags || [], 'group', () => {
+          callbacks?.onGroupTagsChange?.(typeof readTagEditor === 'function' ? readTagEditor('pe-group-tags') : []);
+        });
+        populateTagEditor('pe-major-tags', initVals.majorTags || [], 'major', () => {
+          callbacks?.onMajorTagsChange?.(typeof readTagEditor === 'function' ? readTagEditor('pe-major-tags') : []);
+        });
+        populateTagEditor('pe-topic-tags', initVals.topicTags || [], 'topic', () => {
+          callbacks?.onTopicTagsChange?.(typeof readTagEditor === 'function' ? readTagEditor('pe-topic-tags') : []);
+        });
       }
       savedFormState = readFormState(initVals);
-      const handlers = [];
-      ['pe-group-tags', 'pe-major-tags', 'pe-topic-tags'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) {
-          const fn = () => {
-            if (typeof populatePlannerEventWorkstreamEditor === 'function') populatePlannerEventWorkstreamEditor(event);
-          };
-          el.addEventListener('tagchange', fn);
-          handlers.push([el, fn]);
-        }
-      });
       if (overlayEl && typeof rememberDialogFormState === 'function') {
         rememberDialogFormState(overlayEl);
       }
-      return () => {
-        handlers.forEach(([el, fn]) => el.removeEventListener('tagchange', fn));
-      };
+      return undefined;
     },
-    onChangePreview: () => {
+    onChangePreview: (values) => {
+      _activeCreationModalValues = !isEdit ? values : null;
       if (!isEdit && typeof syncPlannerModalCreationPreview === 'function') {
-        syncPlannerModalCreationPreview();
+        syncPlannerModalCreationPreview(values);
       }
     },
     onSave: async (values) => {
@@ -3936,7 +3451,7 @@ function openPlanEventModal(prefill = {}) {
       if (isEdit && !event._isDraft) {
         if (savedFormState === null || readFormState(values) === savedFormState) return true;
         const choice = await showUnsavedChangesDialog();
-        if (choice === 'save') document.querySelector('#planner-dynamic-modal .modal-actions .btn-save')?.click();
+        if (choice === 'save') return 'save';
         return choice === 'discard';
       }
       const rawType = values.type || event.type || 'call';
@@ -4002,6 +3517,7 @@ function openPlanEventModal(prefill = {}) {
       return true;
     } : undefined,
     onCleanup: (overlayEl) => {
+      _activeCreationModalValues = null;
       if (typeof removePlannerCreatePreview === 'function') removePlannerCreatePreview();
       if (typeof clearDialogFormState === 'function' && overlayEl) clearDialogFormState(overlayEl);
       if (window.AIChatController) window.AIChatController.activeSuggestionRoute = null;
@@ -4015,190 +3531,6 @@ function _calcDurationMins(start, end) {
   const e = timeToMinutes(end);
   if (isNaN(s) || isNaN(e) || e <= s) return typeof defaultPlannerDuration === 'number' ? defaultPlannerDuration : 30;
   return e - s;
-}
-function _plannerSyncEndFromDuration() {
-  const startEl = document.getElementById('pe-start-time');
-  const durEl = document.getElementById('pe-duration');
-  const endEl = document.getElementById('pe-end-time');
-  const efEl = document.getElementById('pe-end-time-field');
-  if (!startEl || !durEl || !endEl) return;
-  if (durEl.value === 'custom') {
-    if (efEl) _setPlannerModalFieldVisible(efEl, true, true);
-    return;
-  }
-  if (efEl) _setPlannerModalFieldVisible(efEl, false, false);
-  const startMin = timeToMinutes(startEl.value);
-  if (isNaN(startMin)) return;
-  const endMin = startMin + parseInt(durEl.value, 10);
-  endEl.value = minutesToTime(endMin);
-  if (typeof _plannerUpdateSuggestions === 'function') _plannerUpdateSuggestions();
-}
-function _plannerSyncDurationFromEnd() {
-  const startEl = document.getElementById('pe-start-time');
-  const durEl = document.getElementById('pe-duration');
-  const endEl = document.getElementById('pe-end-time');
-  const efEl = document.getElementById('pe-end-time-field');
-  if (!startEl || !durEl || !endEl) return;
-  const dur = _calcDurationMins(startEl.value, endEl.value);
-  const opts = [15, 30, 45, 60, 90, 120, 180];
-  const isCustom = !opts.includes(dur);
-  durEl.value = isCustom ? 'custom' : String(dur);
-  if (efEl) _setPlannerModalFieldVisible(efEl, isCustom, true);
-  if (typeof _plannerUpdateSuggestions === 'function') _plannerUpdateSuggestions();
-}
-function _plannerSyncDuration() {
-  const durEl = document.getElementById('pe-duration');
-  if (durEl && durEl.value !== 'custom') {
-    _plannerSyncEndFromDuration();
-  } else {
-    _plannerSyncDurationFromEnd();
-  }
-}
-
-// Toggle fields in the schedule modal depending on type selection
-function togglePlannerModalFields(type, isCreation = null, animate = true) {
-  const allSegments = document.querySelectorAll('.pe-type-segment-btn');
-  if (allSegments && allSegments.length > 0) {
-    allSegments.forEach(btn => {
-      const isMatch = btn.getAttribute('data-type') === type;
-      btn.classList.toggle('active', isMatch);
-      btn.setAttribute('aria-checked', isMatch ? 'true' : 'false');
-    });
-  }
-  const peTypeSelect = document.getElementById('pe-type');
-  if (peTypeSelect && peTypeSelect.value !== type) {
-    peTypeSelect.value = type;
-  }
-
-  const titleField = document.getElementById('pe-title-field');
-  const callField = document.getElementById('pe-call-field');
-  const todoField = document.getElementById('pe-todo-field');
-  const callOpts = document.getElementById('pe-call-options-group');
-  const noteField = document.getElementById('pe-note-field');
-  const linkedNotesField = document.getElementById('pe-linked-notes-field');
-  const linkedTodosField = document.getElementById('pe-linked-todos-field');
-  const collabField = document.getElementById('pe-collaborators-field');
-
-  // Tag fields
-  const groupWorkstreamRow = document.getElementById('pe-group-workstream-row');
-  const groupTagsField = document.getElementById('pe-group-tags-field');
-  const majorTagsField = document.getElementById('pe-major-tags-field');
-  const topicTagsField = document.getElementById('pe-topic-tags-field');
-
-  if (isCreation === null) {
-    const modalEl = document.getElementById('planner-dynamic-modal');
-    isCreation = modalEl ? (modalEl.getAttribute('data-is-creation') === 'true') : false;
-  }
-
-  _setPlannerModalFieldVisible(titleField, true, animate);
-  _setPlannerModalFieldVisible(callField, (type === 'prep'), animate);
-  _setPlannerModalFieldVisible(todoField, (type === 'todo'), animate);
-  _setPlannerModalFieldVisible(callOpts, ((type === 'call' || type === 'sync') && isCreation), animate);
-
-  // OOO full-day controls
-  const oooControls = document.getElementById('pe-ooo-controls');
-  if (oooControls) {
-    _setPlannerModalFieldVisible(oooControls, (type === 'ooo'), animate);
-    if (type === 'ooo') {
-      // Sync checkbox and end-date state from the current event when editing
-      const alldayCheckbox = document.getElementById('pe-ooo-allday');
-      const modalEl = document.getElementById('planner-dynamic-modal');
-      const evId = modalEl ? modalEl.getAttribute('data-event-id') : null;
-      const currentEv = evId ? (typeof plannerEvents !== 'undefined' ? plannerEvents.find(e => e.id === evId) : null) : null;
-      const isAllDay = currentEv ? !!currentEv.allDay : (alldayCheckbox ? alldayCheckbox.checked : false);
-      if (alldayCheckbox) alldayCheckbox.checked = isAllDay;
-      _plannerToggleOooAllDay(isAllDay, animate);
-    } else {
-      // Reset visibility of time fields when switching away from OOO
-      _plannerToggleOooAllDay(false, animate);
-    }
-  }
-
-  const hideNotes = (type === 'ooo' || type === 'prep' || type === 'custom' || type === 'personal');
-  _setPlannerModalFieldVisible(noteField, !hideNotes, animate);
-  _setPlannerModalFieldVisible(linkedNotesField, !hideNotes, animate);
-
-  const showLinkedTodos = (type === 'call' || type === 'sync' || type === 'prep');
-  _setPlannerModalFieldVisible(linkedTodosField, showLinkedTodos, animate);
-
-  _setPlannerModalFieldVisible(collabField, (type === 'call' || type === 'sync'), animate);
-
-  const contextField = document.getElementById('pe-context-field');
-  _setPlannerModalFieldVisible(contextField, (type !== 'ooo'), animate);
-
-  // Hide tags for OOO, Custom Slot, Personal and Prep
-  const hideTags = (type === 'ooo' || type === 'custom' || type === 'personal' || type === 'prep');
-  _setPlannerModalFieldVisible(groupWorkstreamRow || groupTagsField, !hideTags, animate);
-  _setPlannerModalFieldVisible(majorTagsField, !hideTags, animate);
-  _setPlannerModalFieldVisible(topicTagsField, !hideTags, animate);
-
-  // Update the dynamic explanation box
-  const explanationEl = document.getElementById('pe-type-explanation');
-  if (explanationEl) {
-    const explainKey = 'planner.explain' + type.charAt(0).toUpperCase() + type.slice(1);
-    const newText = t(explainKey) || (type === 'personal' ? t('planner.explainCustom') : (type === 'custom' ? t('planner.explainPersonal') : '')) || '';
-    if (explanationEl.textContent !== newText) {
-      explanationEl.textContent = newText;
-      if (animate) {
-        explanationEl.classList.remove('planner-field-animate-in');
-        void explanationEl.offsetWidth;
-        explanationEl.classList.add('planner-field-animate-in');
-      }
-    }
-  }
-
-  if (type === 'todo') {
-    const todoId = document.getElementById('pe-todo-id')?.value || '';
-    if (typeof window.populatePlannerTodoSelector === 'function') {
-      window.populatePlannerTodoSelector(todoId);
-    }
-  }
-
-  const noteLabelEl = document.querySelector('#pe-note-field .field-label');
-  if (noteLabelEl) {
-    const typeLabel = t(`planner.${type}`) || type;
-    noteLabelEl.textContent = `${typeLabel} ${t('planner.noteLabel') || 'Note'}`;
-  }
-
-  // Populate todo selector initially/when toggled
-  if (type === 'todo') {
-    const selectedId = document.getElementById('pe-todo-id')?.value || '';
-    const query = document.getElementById('pe-todo-search')?.value || '';
-    if (typeof window.populatePlannerTodoSelector === 'function') {
-      window.populatePlannerTodoSelector(selectedId, query);
-    }
-  }
-
-  if (type === 'call' || type === 'sync' || type === 'prep') {
-    const selectedIds = normalizePlannerLinkedTodoIds((document.getElementById('pe-linked-todo-ids')?.value || '').split(','));
-    const query = document.getElementById('pe-linked-todos-search')?.value || '';
-    if (typeof window.populatePlannerLinkedTodosSelector === 'function') {
-      window.populatePlannerLinkedTodosSelector(selectedIds, query);
-    }
-    if (typeof window.updatePlannerLinkedTodosToggleLabel === 'function') {
-      window.updatePlannerLinkedTodosToggleLabel(type);
-    }
-  }
-
-  if (typeof window.refreshPlannerPrepSessionsSection === 'function') {
-    window.refreshPlannerPrepSessionsSection();
-  }
-
-  // Update header prefix/suffix based on new type
-  const lang = (typeof getAppLocale === 'function') ? getAppLocale() : 'en';
-  const modalEl = document.getElementById('planner-dynamic-modal');
-  const isEditMode = modalEl ? (modalEl.getAttribute('data-is-creation') !== 'true') : true;
-  const { prefix, suffix } = getHeaderPrefixAndSuffix(type, lang, isEditMode);
-  const prefixEl = document.getElementById('pe-header-prefix');
-  const suffixEl = document.getElementById('pe-header-suffix');
-  if (prefixEl) prefixEl.textContent = prefix;
-  if (suffixEl) suffixEl.textContent = suffix;
-
-  // Update modal accent color class
-  if (modalEl) {
-    modalEl.className = modalEl.className.replace(/pe-type-\w+/g, '').trim();
-    modalEl.classList.add('pe-type-' + type);
-  }
 }
 
 // Edit existing planned block
@@ -4239,86 +3571,6 @@ function closePlannerSeriesModal() {
     _plannerDialogsBridge.closeSeriesModal();
   }
   window._plannerSeriesBaseline = null;
-}
-
-function _initPlannerSeriesModalWidgets(overlay, opts) {
-  if (!overlay) return undefined;
-  const {
-    baseType,
-    baseTemplateId,
-    isCustomDur,
-    baseDuration,
-    baseUnit,
-    baseGroupTags,
-    baseMajorTags,
-    baseTopicTags,
-    masterEvent,
-  } = opts;
-
-  // Explicitly sync select values after DOM insertion
-  const typeSelect = overlay.querySelector('#ps-type');
-  if (typeSelect && baseType) typeSelect.value = baseType;
-  const templateSelect = overlay.querySelector('#ps-note-template');
-  if (templateSelect && baseTemplateId) templateSelect.value = baseTemplateId;
-  const durationSelect = overlay.querySelector('#ps-duration');
-  if (durationSelect) durationSelect.value = isCustomDur ? 'custom' : String(baseDuration);
-  const unitSelect = overlay.querySelector('#ps-recurrence-unit');
-  if (unitSelect && baseUnit) unitSelect.value = baseUnit;
-
-  // Initialize Tag Editors
-  if (typeof populateTagEditor === 'function') {
-    populateTagEditor('ps-group-tags', baseGroupTags, 'group');
-    populateTagEditor('ps-major-tags', baseMajorTags, 'major');
-    populateTagEditor('ps-topic-tags', baseTopicTags, 'topic');
-  }
-
-  // Initialize Collaborator Picker
-  if (typeof populateCollaboratorMultiPicker === 'function') {
-    const rawIds = Array.isArray(masterEvent.collaboratorIds) ? masterEvent.collaboratorIds : [];
-    populateCollaboratorMultiPicker('ps-collaborators-list', rawIds, {
-      includeMe: false,
-      allowEmpty: true,
-      createOnType: true,
-      placeholder: t('planner.addNewNamePlaceholder') || 'Add new name...',
-      title: t('planner.peopleInputTitle') || t('common.typeOrClickSuggestion') || 'Type or click a suggestion'
-    });
-  }
-
-  // Bind change listeners to update field dirty states and propagation scope enable/disable states
-  const inputs = overlay.querySelectorAll('#ps-title, #ps-type, #ps-start-time, #ps-duration, #ps-end-time, #ps-note-template, #ps-recurrence-interval, #ps-recurrence-unit, #ps-recurrence-workdays-only, #ps-recurrence-monthly-type, #ps-recurrence-monthly-day, #ps-recurrence-monthly-workday-nth, #ps-recurrence-monthly-weekday-nth, #ps-recurrence-monthly-weekday, #ps-no-end-date, #ps-until-date');
-  inputs.forEach(input => {
-    input.addEventListener('input', _updatePlannerSeriesFieldChangeStates);
-    input.addEventListener('change', _updatePlannerSeriesFieldChangeStates);
-  });
-
-  const observeTargets = overlay.querySelectorAll('#ps-group-tags, #ps-major-tags, #ps-topic-tags, #ps-collaborators-list');
-  let observer = null;
-  if (typeof MutationObserver !== 'undefined') {
-    observer = new MutationObserver(() => {
-      _updatePlannerSeriesFieldChangeStates();
-    });
-    observeTargets.forEach(target => {
-      observer.observe(target, { childList: true, subtree: true });
-    });
-  }
-  observeTargets.forEach(target => {
-    target.addEventListener('click', () => setTimeout(_updatePlannerSeriesFieldChangeStates, 30));
-    target.addEventListener('keydown', () => setTimeout(_updatePlannerSeriesFieldChangeStates, 30));
-  });
-  _updatePlannerSeriesFieldChangeStates();
-
-  // Auto-scroll explorer pane so upcoming sessions start at the top, past sessions above
-  const scrollTimer = setTimeout(() => {
-    const divider = document.getElementById('ps-upcoming-divider');
-    if (divider && typeof divider.scrollIntoView === 'function') {
-      divider.scrollIntoView({ block: 'start', behavior: 'instant' });
-    }
-  }, 60);
-
-  return () => {
-    clearTimeout(scrollTimer);
-    if (observer) observer.disconnect();
-  };
 }
 
 // Delete an entire recurring series
@@ -4474,18 +3726,7 @@ function openPlannerSeriesModal(recurrenceId, initialEventId = null) {
 
   // Find index of first upcoming session for scroll target
   const firstUpcomingIndex = analyzedSessions.findIndex(s => !s.isPast);
-
-  const widgetInitOpts = {
-    baseType,
-    baseTemplateId,
-    isCustomDur,
-    baseDuration,
-    baseUnit,
-    baseGroupTags,
-    baseMajorTags,
-    baseTopicTags,
-    masterEvent
-  };
+  const rawCollabIds = Array.isArray(masterEvent.collaboratorIds) ? [...masterEvent.collaboratorIds] : [];
 
   const dialogsBridge = typeof window !== 'undefined' ? _plannerDialogsBridge : null;
   if (dialogsBridge && typeof dialogsBridge.openSeriesModal === 'function') {
@@ -4535,90 +3776,41 @@ function openPlannerSeriesModal(recurrenceId, initialEventId = null) {
         tags: Array.isArray(item.tags) ? [...item.tags] : []
       })),
       firstUpcomingIndex,
-      onMount: overlayEl => _initPlannerSeriesModalWidgets(overlayEl, widgetInitOpts)
+      baseGroupTags: [...baseGroupTags],
+      baseMajorTags: [...baseMajorTags],
+      baseTopicTags: [...baseTopicTags],
+      baseCollabIds: rawCollabIds,
+      onMountTagWidgets: (callbacks) => {
+        if (typeof populateTagEditor === 'function') {
+          populateTagEditor('ps-group-tags', baseGroupTags, 'group', () => {
+            callbacks?.onGroupTagsChange?.(typeof readTagEditor === 'function' ? readTagEditor('ps-group-tags') : []);
+          });
+          populateTagEditor('ps-major-tags', baseMajorTags, 'major', () => {
+            callbacks?.onMajorTagsChange?.(typeof readTagEditor === 'function' ? readTagEditor('ps-major-tags') : []);
+          });
+          populateTagEditor('ps-topic-tags', baseTopicTags, 'topic', () => {
+            callbacks?.onTopicTagsChange?.(typeof readTagEditor === 'function' ? readTagEditor('ps-topic-tags') : []);
+          });
+        }
+        if (typeof populateCollaboratorMultiPicker === 'function') {
+          populateCollaboratorMultiPicker('ps-collaborators-list', rawCollabIds, {
+            includeMe: false,
+            allowEmpty: true,
+            createOnType: true,
+            placeholder: t('planner.addNewNamePlaceholder') || 'Add new name...',
+            title: t('planner.peopleInputTitle') || t('common.typeOrClickSuggestion') || 'Type or click a suggestion',
+            onChange: (ids) => {
+              callbacks?.onCollaboratorIdsChange?.(Array.isArray(ids) ? ids : []);
+            }
+          });
+        }
+        return undefined;
+      },
+      onComputeRuleSummary: (draft) => formatPlannerRecurrenceRuleSummary(draft, masterEvent.date),
+      onSave: (values) => savePlannerSeriesFromModal(recurrenceId, values)
     });
   }
 }
-
-window._updatePlannerSeriesFieldChangeStates = function() {
-  const modal = document.getElementById('planner-series-modal');
-  if (!modal) return;
-  const baseline = window._plannerSeriesBaseline || {};
-
-  // 1. Title / Type
-  const curTitle = (document.getElementById('ps-title')?.value || '').trim();
-  const curType = document.getElementById('ps-type')?.value || 'work';
-  const baseTitle = (baseline.title || '').trim();
-  const baseType = baseline.type || 'work';
-  const isTitleDirty = (curTitle !== baseTitle) || (curType !== baseType);
-
-  // 2. Schedule & Duration
-  const curStart = document.getElementById('ps-start-time')?.value || '09:00';
-  const curEnd = document.getElementById('ps-end-time')?.value || '10:00';
-  const baseStart = baseline.startTime || '09:00';
-  const baseEnd = baseline.endTime || '10:00';
-  const isScheduleDirty = (curStart !== baseStart) || (curEnd !== baseEnd);
-
-  // 3. Tags
-  const curGroupTags = (typeof readTagEditor === 'function' ? readTagEditor('ps-group-tags') : []) || [];
-  const curMajorTags = (typeof readTagEditor === 'function' ? readTagEditor('ps-major-tags') : []) || [];
-  const curTopicTags = (typeof readTagEditor === 'function' ? readTagEditor('ps-topic-tags') : []) || [];
-  const baseGroupCanon = (baseline.groupTags || []).map(t => String(t).trim().toLowerCase()).sort();
-  const curGroupCanon = curGroupTags.map(t => String(t).trim().toLowerCase()).sort();
-  const baseMajorCanon = (baseline.majorTags || []).map(t => String(t).trim().toLowerCase()).sort();
-  const curMajorCanon = curMajorTags.map(t => String(t).trim().toLowerCase()).sort();
-  const baseTopicCanon = (baseline.topicTags || []).map(t => String(t).trim().toLowerCase()).sort();
-  const curTopicCanon = curTopicTags.map(t => String(t).trim().toLowerCase()).sort();
-
-  const isTagsDirty = (baseGroupCanon.length !== curGroupCanon.length || baseGroupCanon.some((t, i) => t !== curGroupCanon[i])) ||
-    (baseMajorCanon.length !== curMajorCanon.length || baseMajorCanon.some((t, i) => t !== curMajorCanon[i])) ||
-    (baseTopicCanon.length !== curTopicCanon.length || baseTopicCanon.some((t, i) => t !== curTopicCanon[i]));
-
-  // 4. Collaborators
-  const rawCollabIds = (typeof readCollaboratorMultiPicker === 'function')
-    ? readCollaboratorMultiPicker('ps-collaborators-list')
-    : [];
-  const curCollabIds = (typeof normalizePlannerCollaboratorIds === 'function')
-    ? normalizePlannerCollaboratorIds(rawCollabIds, { allowCreate: true })
-    : Array.from(new Set(rawCollabIds.map(v => String(v || '').trim()).filter(Boolean)));
-  const baseCollabCanon = (baseline.collabIds || []).map(c => String(c).trim().toLowerCase()).sort();
-  const curCollabCanon = curCollabIds.map(c => String(c).trim().toLowerCase()).sort();
-  const isCollabDirty = (baseCollabCanon.length !== curCollabCanon.length) || baseCollabCanon.some((c, i) => c !== curCollabCanon[i]);
-
-  // 5. Template
-  const curTemplate = document.getElementById('ps-note-template')?.value || 'standard';
-  const isTemplateDirty = (curTemplate !== (baseline.templateId || 'standard'));
-
-  const dims = [
-    { key: 'title', dirty: isTitleDirty },
-    { key: 'schedule', dirty: isScheduleDirty },
-    { key: 'tags', dirty: isTagsDirty },
-    { key: 'collab', dirty: isCollabDirty },
-    { key: 'template', dirty: isTemplateDirty }
-  ];
-
-  const defaultScope = document.getElementById('ps-global-scope')?.value || 'coming';
-
-  dims.forEach(dim => {
-    const el = document.getElementById(`ps-scope-${dim.key}`);
-    if (el) {
-      if (dim.dirty) {
-        if (el.disabled) {
-          el.disabled = false;
-          el.value = defaultScope;
-        }
-        el.style.opacity = '1';
-        el.style.cursor = 'pointer';
-        el.title = (typeof t === 'function' ? t('planner.dimensionScopeTooltip') : '') || 'Choose how changes to this field propagate across the series';
-      } else {
-        el.disabled = true;
-        el.style.opacity = '0.55';
-        el.style.cursor = 'not-allowed';
-        el.title = (typeof t === 'function' ? t('planner.scopeDisabledNoChangesTooltip') : '') || 'No changes made to this field';
-      }
-    }
-  });
-};
 
 window._handlePlannerSeriesCardDblClick = function(eventId) {
   closePlannerSeriesModal();
@@ -4637,115 +3829,8 @@ window._handlePlannerSeriesNoteClick = function(event, eventId) {
   }
 };
 
-window._togglePlannerSeriesSessionSelection = function(selectAll) {
-  const checkboxes = document.querySelectorAll('#planner-series-modal .planner-series-session-checkbox');
-  checkboxes.forEach(cb => { cb.checked = !!selectAll; });
-};
-
-window._applyPlannerSeriesGlobalScope = function(scopeValue) {
-  const scopes = ['title', 'schedule', 'tags', 'collab', 'template'];
-  scopes.forEach(dim => {
-    const el = document.getElementById(`ps-scope-${dim}`);
-    if (el) el.value = scopeValue;
-  });
-};
-
-window._togglePlannerSeriesNoEndDate = function(checked) {
-  const untilInput = document.getElementById('ps-until-date');
-  if (!untilInput) return;
-  if (checked) {
-    untilInput.disabled = true;
-    untilInput.value = '';
-    untilInput.style.opacity = '0.5';
-  } else {
-    untilInput.disabled = false;
-    untilInput.style.opacity = '1';
-    if (!untilInput.value) {
-      const d = new Date();
-      d.setMonth(d.getMonth() + 6);
-      untilInput.value = formatLocalDateValue(d);
-    }
-  }
-  if (typeof _updatePlannerSeriesFieldChangeStates === 'function') {
-    _updatePlannerSeriesFieldChangeStates();
-  }
-};
-
-window._setPlannerSeriesEndDatePreset = function(preset) {
-  const untilInput = document.getElementById('ps-until-date');
-  const noEndCb = document.getElementById('ps-no-end-date');
-  if (!untilInput) return;
-  if (noEndCb) noEndCb.checked = false;
-  untilInput.disabled = false;
-  untilInput.style.opacity = '1';
-
-  const d = new Date();
-  if (preset === '3m') {
-    d.setMonth(d.getMonth() + 3);
-  } else if (preset === '6m') {
-    d.setMonth(d.getMonth() + 6);
-  } else if (preset === '1y') {
-    d.setFullYear(d.getFullYear() + 1);
-  } else if (preset === 'now') {
-    // today
-  }
-  untilInput.value = formatLocalDateValue(d);
-  if (typeof _updatePlannerSeriesFieldChangeStates === 'function') {
-    _updatePlannerSeriesFieldChangeStates();
-  }
-};
-
-window._plannerSeriesSyncEndFromDuration = function() {
-  const startEl = document.getElementById('ps-start-time');
-  const durEl = document.getElementById('ps-duration');
-  const endEl = document.getElementById('ps-end-time');
-  const efEl = document.getElementById('ps-end-time-field');
-  if (!startEl || !durEl || !endEl) return;
-  if (durEl.value === 'custom') {
-    if (efEl) efEl.style.display = 'block';
-    if (typeof _updatePlannerSeriesFieldChangeStates === 'function') _updatePlannerSeriesFieldChangeStates();
-    return;
-  }
-  if (efEl) efEl.style.display = 'none';
-  const startMin = timeToMinutes(startEl.value);
-  if (isNaN(startMin)) return;
-  const endMin = startMin + parseInt(durEl.value, 10);
-  endEl.value = minutesToTime(endMin);
-  if (typeof _updatePlannerSeriesFieldChangeStates === 'function') {
-    _updatePlannerSeriesFieldChangeStates();
-  }
-};
-
-window._plannerSeriesSyncDurationFromEnd = function() {
-  const startEl = document.getElementById('ps-start-time');
-  const durEl = document.getElementById('ps-duration');
-  const endEl = document.getElementById('ps-end-time');
-  const efEl = document.getElementById('ps-end-time-field');
-  if (!startEl || !durEl || !endEl) return;
-  const dur = _calcDurationMins(startEl.value, endEl.value);
-  const opts = [15, 30, 45, 60, 90, 120, 180];
-  const isCustom = !opts.includes(dur);
-  durEl.value = isCustom ? 'custom' : String(dur);
-  if (efEl) efEl.style.display = isCustom ? 'block' : 'none';
-  if (typeof _updatePlannerSeriesFieldChangeStates === 'function') {
-    _updatePlannerSeriesFieldChangeStates();
-  }
-};
-
-window._plannerSeriesSyncDuration = function() {
-  const durEl = document.getElementById('ps-duration');
-  if (durEl && durEl.value !== 'custom') {
-    window._plannerSeriesSyncEndFromDuration();
-  } else {
-    window._plannerSeriesSyncDurationFromEnd();
-  }
-  if (typeof _updatePlannerSeriesFieldChangeStates === 'function') {
-    _updatePlannerSeriesFieldChangeStates();
-  }
-};
-
 // Save series modifications from modal
-async function savePlannerSeriesFromModal(recurrenceId) {
+async function savePlannerSeriesFromModal(recurrenceId, values = null) {
   if (!recurrenceId) return;
 
   const seriesEvents = (typeof plannerEvents !== 'undefined' ? plannerEvents : [])
@@ -4771,27 +3856,25 @@ async function savePlannerSeriesFromModal(recurrenceId) {
   const originalTopicTags = [...(masterEvent.topic_tags || [])];
   const originalCollaboratorIds = [...(masterEvent.collaboratorIds || [])];
 
-  // Read inputs from modal
-  const newTitle = document.getElementById('ps-title')?.value?.trim() || masterEvent.title || 'Event';
-  const newType = document.getElementById('ps-type')?.value || masterEvent.type || 'work';
-  const newStartTime = document.getElementById('ps-start-time')?.value || masterEvent.startTime || '09:00';
-  const newEndTime = document.getElementById('ps-end-time')?.value || masterEvent.endTime || '10:00';
+  const v = values || {};
+  const newTitle = (v.title !== undefined ? String(v.title).trim() : '') || masterEvent.title || 'Event';
+  const newType = v.type || masterEvent.type || 'work';
+  const newStartTime = v.startTime || masterEvent.startTime || '09:00';
+  const newEndTime = v.endTime || masterEvent.endTime || '10:00';
 
-  const noEndDate = document.getElementById('ps-no-end-date')?.checked;
-  const newUntilDate = noEndDate ? null : (document.getElementById('ps-until-date')?.value || null);
-  const newTemplateId = document.getElementById('ps-note-template')?.value || 'standard';
+  const noEndDate = Boolean(v.noEndDate);
+  const newUntilDate = noEndDate ? null : (v.untilDate || null);
+  const newTemplateId = v.noteTemplateId || masterEvent.noteTemplateId || 'standard';
 
-  const newGroupTags = (typeof readTagEditor === 'function' ? readTagEditor('ps-group-tags') : []) || [];
-  const newMajorTags = (typeof readTagEditor === 'function' ? readTagEditor('ps-major-tags') : []) || [];
-  const newTopicTags = (typeof readTagEditor === 'function' ? readTagEditor('ps-topic-tags') : []) || [];
+  const newGroupTags = Array.isArray(v.groupTags) ? [...v.groupTags] : [];
+  const newMajorTags = Array.isArray(v.majorTags) ? [...v.majorTags] : [];
+  const newTopicTags = Array.isArray(v.topicTags) ? [...v.topicTags] : [];
   const newTags = [...new Set([...newGroupTags, ...newMajorTags, ...newTopicTags])];
 
-  const rawCollabIds = (typeof readCollaboratorMultiPicker === 'function')
-    ? readCollaboratorMultiPicker('ps-collaborators-list')
-    : [];
+  const rawCollabIds = Array.isArray(v.collaboratorIds) ? v.collaboratorIds : [];
   const normalizedCollabIds = (typeof normalizePlannerCollaboratorIds === 'function')
     ? normalizePlannerCollaboratorIds(rawCollabIds, { allowCreate: true })
-    : Array.from(new Set(rawCollabIds.map(v => String(v || '').trim()).filter(Boolean)));
+    : Array.from(new Set(rawCollabIds.map(id => String(id || '').trim()).filter(Boolean)));
   const newCollabs = (typeof getPlannerCollaboratorLabelsByIds === 'function')
     ? getPlannerCollaboratorLabelsByIds(normalizedCollabIds)
     : normalizedCollabIds.map(id => (typeof getColleagueLabelById === 'function' ? getColleagueLabelById(id, id) : id));
@@ -4818,18 +3901,14 @@ async function savePlannerSeriesFromModal(recurrenceId) {
   const isTemplateDirty = (newTemplateId !== (masterEvent.noteTemplateId || 'standard'));
 
   // Read scopes
-  const scopeTitle = document.getElementById('ps-scope-title')?.value || document.getElementById('ps-scope-schedule')?.value || 'all_history';
-  const scopeSchedule = document.getElementById('ps-scope-schedule')?.value || 'all_history';
-  const scopeTags = document.getElementById('ps-scope-tags')?.value || 'all_history';
-  const scopeCollab = document.getElementById('ps-scope-collab')?.value || 'all_history';
-  const scopeTemplate = document.getElementById('ps-scope-template')?.value || 'all_history';
+  const scopeTitle = v.scopeTitle || v.scopeSchedule || 'all_history';
+  const scopeSchedule = v.scopeSchedule || 'all_history';
+  const scopeTags = v.scopeTags || 'all_history';
+  const scopeCollab = v.scopeCollab || 'all_history';
+  const scopeTemplate = v.scopeTemplate || 'all_history';
 
-  // Read checked sessions in explorer
-  const checkedEventIds = new Set(
-    Array.from(document.querySelectorAll('#planner-series-modal .planner-series-session-checkbox:checked'))
-      .map(cb => cb.getAttribute('data-event-id'))
-      .filter(Boolean)
-  );
+  // Selected sessions in explorer
+  const checkedEventIds = new Set(Array.isArray(v.selectedEventIds) ? v.selectedEventIds : []);
 
   const todayStr = formatLocalDateValue(new Date());
 
@@ -4848,20 +3927,17 @@ async function savePlannerSeriesFromModal(recurrenceId) {
     return true;
   }
 
-  // Read recurrence inputs from modal if present
+  // Read recurrence inputs from modal values if present
   let ruleChanged = false;
   let updatedRule = masterEvent.recurrenceRule ? { ...masterEvent.recurrenceRule, until: newUntilDate } : null;
-  const recIntervalEl = document.getElementById('ps-recurrence-interval');
-  const recUnitEl = document.getElementById('ps-recurrence-unit');
-  if (recIntervalEl && recUnitEl) {
-    const newInterval = parseInt(recIntervalEl.value || '1', 10) || 1;
-    const newUnit = recUnitEl.value || 'week';
-    const newWorkdaysOnly = (newUnit === 'day') && !!document.getElementById('ps-recurrence-workdays-only')?.checked;
+  if (v.interval !== undefined && v.unit !== undefined) {
+    const newInterval = parseInt(String(v.interval || '1'), 10) || 1;
+    const newUnit = v.unit || 'week';
+    const newWorkdaysOnly = (newUnit === 'day') && Boolean(v.workdaysOnly);
 
     let newWeekdays = [];
-    if (newUnit === 'week') {
-      const activePills = document.querySelectorAll('#ps-recurrence-weekdays button.planner-weekday-pill.active');
-      newWeekdays = Array.from(activePills).map(btn => parseInt(btn.getAttribute('data-day'), 10)).filter(n => !isNaN(n));
+    if (newUnit === 'week' && Array.isArray(v.weekdays)) {
+      newWeekdays = v.weekdays.map(n => parseInt(String(n), 10)).filter(n => !isNaN(n));
       newWeekdays.sort((a, b) => a - b);
     }
 
@@ -4870,10 +3946,10 @@ async function savePlannerSeriesFromModal(recurrenceId) {
     let newMonthlyNth = 1;
     let newMonthlyWeekday = 2;
     if (newUnit === 'month') {
-      newMonthlyType = document.getElementById('ps-recurrence-monthly-type')?.value || 'day_of_month';
-      newMonthlyDay = parseInt(document.getElementById('ps-recurrence-monthly-day')?.value || '1', 10) || 1;
-      newMonthlyNth = parseInt(document.getElementById(newMonthlyType === 'nth_workday' ? 'ps-recurrence-monthly-workday-nth' : 'ps-recurrence-monthly-weekday-nth')?.value || '1', 10);
-      newMonthlyWeekday = parseInt(document.getElementById('ps-recurrence-monthly-weekday')?.value || '2', 10);
+      newMonthlyType = v.monthlyType || 'day_of_month';
+      newMonthlyDay = parseInt(String(v.monthlyDay || '1'), 10) || 1;
+      newMonthlyNth = parseInt(String(newMonthlyType === 'nth_workday' ? (v.monthlyWorkdayNth ?? 1) : (v.monthlyWeekdayNth ?? 1)), 10);
+      newMonthlyWeekday = parseInt(String(v.monthlyWeekday ?? 2), 10);
     }
 
     const oldRule = masterEvent.recurrenceRule || {};
@@ -5107,14 +4183,9 @@ window.shouldEventOccurOnDate = shouldEventOccurOnDate;
 window.formatPlannerRecurrenceRuleSummary = formatPlannerRecurrenceRuleSummary;
 window._isPlannerWorkday = _isPlannerWorkday;
 window._getNthWeekdayOfMonth = _getNthWeekdayOfMonth;
-window._updatePlannerSeriesFieldChangeStates = _updatePlannerSeriesFieldChangeStates;
 window._getNthWorkdayOfMonth = _getNthWorkdayOfMonth;
 window._renderPlannerSvgIcon = _renderPlannerSvgIcon;
 window.precreateRecurringEventsForWeek = precreateRecurringEventsForWeek;
-window._togglePlannerWeekdayPill = _togglePlannerWeekdayPill;
-window._togglePlannerRecurrenceUnit = _togglePlannerRecurrenceUnit;
-window._togglePlannerMonthlyType = _togglePlannerMonthlyType;
-window._updatePlannerSeriesRuleBadge = _updatePlannerSeriesRuleBadge;
 
 function _getPlannerReferencedNoteIds(events = plannerEvents) {
   const ids = new Set();
@@ -6276,7 +5347,7 @@ function handlePlannerEventDragStart(event, eventId) {
   event.dataTransfer.effectAllowed = 'move';
 }
 
-function handlePlannerDayColDragOver(event) {
+function handlePlannerDayColDragOver(event, dateStr = null) {
   event.preventDefault();
   event.dataTransfer.dropEffect = 'move';
   if (!window._draggedEventState) return;
@@ -6296,22 +5367,10 @@ function handlePlannerDayColDragOver(event) {
 
   const topPx = startMin * pxPerMin;
   const heightPx = Math.max(1, duration * pxPerMin);
-
-  // Clear any existing previews globally so only one preview exists
-  document.querySelectorAll('.planner-drop-preview').forEach(el => el.remove());
-  const preview = document.createElement('div');
-  preview.className = 'planner-drop-preview';
-  preview.style.top = topPx + 'px';
-  preview.style.height = heightPx + 'px';
-  col.appendChild(preview);
-
-  // Also create a horizontal row highlight for clarity
-  document.querySelectorAll('.planner-drag-row-highlight').forEach(el => el.remove());
-  const row = document.createElement('div');
-  row.className = 'planner-drag-row-highlight';
-  row.style.top = topPx + 'px';
-  row.style.height = heightPx + 'px';
-  col.appendChild(row);
+  const colDate = dateStr || col.getAttribute?.('data-date') || '';
+  if (colDate) {
+    _plannerBridge?.setDropPreview?.({ dateStr: colDate, topPx, heightPx });
+  }
 }
 
 async function handlePlannerDayColDrop(e, dateStr) {
@@ -6437,6 +5496,8 @@ async function handlePlannerDayColDrop(e, dateStr) {
     }
   } catch (err) {
     console.error('Error handling planner drop:', err);
+  } finally {
+    _plannerBridge?.setDropPreview?.(null);
   }
 }
 
@@ -6592,17 +5653,6 @@ function _renderPlannerTypeSegmentedControl(currentType) {
 }
 window._renderPlannerTypeSegmentedControl = _renderPlannerTypeSegmentedControl;
 
-function _selectPlannerSegmentType(type) {
-  const selectEl = document.getElementById('pe-type');
-  if (selectEl) {
-    selectEl.value = type;
-  }
-  if (typeof togglePlannerModalFields === 'function') {
-    togglePlannerModalFields(type);
-  }
-}
-window._selectPlannerSegmentType = _selectPlannerSegmentType;
-
 const _PLANNER_WEEKDAY_DEFS = [
   { day: 1, key: 'setupWizard.dayMon', fullKey: 'setupWizard.dayMonFull', fallback: 'Mon', fallbackFull: 'Monday' },
   { day: 2, key: 'setupWizard.dayTue', fullKey: 'setupWizard.dayTueFull', fallback: 'Tue', fallbackFull: 'Tuesday' },
@@ -6722,207 +5772,10 @@ if (typeof window !== 'undefined') {
   window.formatPlannerRecurrenceRuleSummary = formatPlannerRecurrenceRuleSummary;
 }
 
-function _togglePlannerWeekdayPill(btn) {
-  if (!btn) return;
-  btn.classList.toggle('active');
-  const isActive = btn.classList.contains('active');
-  btn.style.background = isActive ? 'var(--accent)' : '';
-  btn.style.color = isActive ? '#fff' : '';
-  btn.style.borderColor = isActive ? 'var(--accent)' : '';
-
-  const parentBox = btn.closest('#planner-series-modal');
-  if (parentBox) {
-    _updatePlannerSeriesRuleBadge();
-  } else {
-    updateRecurrenceButtonLabel();
-  }
-}
-
-function _togglePlannerRecurrenceUnit(unit, prefix = 'pe') {
-  const dailyWrap = document.getElementById(`${prefix}-recurrence-daily-wrap`);
-  const weeklyWrap = document.getElementById(`${prefix}-recurrence-weekly-wrap`);
-  const monthlyWrap = document.getElementById(`${prefix}-recurrence-monthly-wrap`);
-
-  if (dailyWrap) dailyWrap.style.display = (unit === 'day') ? 'flex' : 'none';
-  if (weeklyWrap) weeklyWrap.style.display = (unit === 'week') ? 'flex' : 'none';
-  if (monthlyWrap) monthlyWrap.style.display = (unit === 'month') ? 'flex' : 'none';
-
-  if (prefix === 'ps') {
-    _updatePlannerSeriesRuleBadge();
-  } else {
-    updateRecurrenceButtonLabel();
-  }
-}
-
-function _togglePlannerMonthlyType(type, prefix = 'pe') {
-  const daySub = document.getElementById(`${prefix}-recurrence-monthly-day-sub`);
-  const workdaySub = document.getElementById(`${prefix}-recurrence-monthly-nth-workday-sub`);
-  const weekdaySub = document.getElementById(`${prefix}-recurrence-monthly-nth-weekday-sub`);
-
-  if (daySub) daySub.style.display = (type === 'day_of_month') ? 'flex' : 'none';
-  if (workdaySub) workdaySub.style.display = (type === 'nth_workday') ? 'flex' : 'none';
-  if (weekdaySub) weekdaySub.style.display = (type === 'nth_weekday') ? 'flex' : 'none';
-
-  if (prefix === 'ps') {
-    _updatePlannerSeriesRuleBadge();
-  } else {
-    updateRecurrenceButtonLabel();
-  }
-}
-
-function _updatePlannerSeriesRuleBadge() {
-  const badge = document.getElementById('ps-rule-badge');
-  if (!badge) return;
-  const interval = parseInt(document.getElementById('ps-recurrence-interval')?.value || '1', 10) || 1;
-  const unit = document.getElementById('ps-recurrence-unit')?.value || 'week';
-  const workdaysOnly = !!document.getElementById('ps-recurrence-workdays-only')?.checked;
-  const weekdays = Array.from(document.querySelectorAll('#ps-recurrence-weekdays .planner-weekday-pill.active'))
-    .map(b => parseInt(b.getAttribute('data-day'), 10));
-  const monthlyType = document.getElementById('ps-recurrence-monthly-type')?.value || 'day_of_month';
-  const monthlyDay = parseInt(document.getElementById('ps-recurrence-monthly-day')?.value || '1', 10) || 1;
-  const monthlyWorkdayNth = parseInt(document.getElementById('ps-recurrence-monthly-workday-nth')?.value || '1', 10);
-  const monthlyWeekdayNth = parseInt(document.getElementById('ps-recurrence-monthly-weekday-nth')?.value || '1', 10);
-  const monthlyWeekday = parseInt(document.getElementById('ps-recurrence-monthly-weekday')?.value || '1', 10);
-  const monthlyNth = (monthlyType === 'nth_workday') ? monthlyWorkdayNth : monthlyWeekdayNth;
-
-  const dummyRule = {
-    interval,
-    unit,
-    workdaysOnly,
-    weekdays,
-    monthlyType,
-    monthlyDay,
-    monthlyNth,
-    monthlyWeekday
-  };
-  badge.textContent = formatPlannerRecurrenceRuleSummary(dummyRule);
-}
-
-let _recurrenceBaselineState = null;
-
 function openPlannerRecurrenceOverlay(e) {
   if (e) e.preventDefault();
   if (typeof window !== 'undefined' && _plannerDialogsBridge?.openRecurrencePopover) {
     _plannerDialogsBridge.openRecurrencePopover();
-  }
-}
-
-function closePlannerRecurrenceOverlay(apply = false) {
-  const overlay = document.getElementById('pe-recurrence-overlay');
-  if (!overlay) return;
-
-  if (!apply && _recurrenceBaselineState) {
-    // Restore baseline state
-    const enabledInput = document.getElementById('pe-recurrence-enabled');
-    if (enabledInput) {
-      enabledInput.checked = _recurrenceBaselineState.enabled;
-      togglePlannerRecurrenceEnabled(_recurrenceBaselineState.enabled);
-    }
-    const intervalInput = document.getElementById('pe-recurrence-interval');
-    if (intervalInput) intervalInput.value = _recurrenceBaselineState.interval;
-    const unitInput = document.getElementById('pe-recurrence-unit');
-    if (unitInput) {
-      unitInput.value = _recurrenceBaselineState.unit;
-      _togglePlannerRecurrenceUnit(_recurrenceBaselineState.unit, 'pe');
-    }
-    const untilInput = document.getElementById('pe-recurrence-until');
-    if (untilInput) untilInput.value = _recurrenceBaselineState.until;
-    const noEndInput = document.getElementById('pe-recurrence-no-end');
-    if (noEndInput) {
-      noEndInput.checked = _recurrenceBaselineState.noEnd;
-      togglePlannerRecurrenceNoEnd(_recurrenceBaselineState.noEnd);
-    }
-    const workdaysInput = document.getElementById('pe-recurrence-workdays-only');
-    if (workdaysInput) workdaysInput.checked = _recurrenceBaselineState.workdaysOnly;
-
-    const weekdayBtns = document.querySelectorAll('#pe-recurrence-weekdays .planner-weekday-pill');
-    weekdayBtns.forEach(btn => {
-      const d = parseInt(btn.getAttribute('data-day'), 10);
-      const isSel = _recurrenceBaselineState.weekdays.includes(d);
-      btn.classList.toggle('active', isSel);
-      btn.style.background = isSel ? 'var(--accent)' : '';
-      btn.style.color = isSel ? '#fff' : '';
-      btn.style.borderColor = isSel ? 'var(--accent)' : '';
-    });
-
-    const mTypeInput = document.getElementById('pe-recurrence-monthly-type');
-    if (mTypeInput) {
-      mTypeInput.value = _recurrenceBaselineState.monthlyType;
-      _togglePlannerMonthlyType(_recurrenceBaselineState.monthlyType, 'pe');
-    }
-    const mDayInput = document.getElementById('pe-recurrence-monthly-day');
-    if (mDayInput) mDayInput.value = _recurrenceBaselineState.monthlyDay;
-    const mWorkdayNthInput = document.getElementById('pe-recurrence-monthly-workday-nth');
-    if (mWorkdayNthInput) mWorkdayNthInput.value = _recurrenceBaselineState.monthlyWorkdayNth;
-    const mWeekdayNthInput = document.getElementById('pe-recurrence-monthly-weekday-nth');
-    if (mWeekdayNthInput) mWeekdayNthInput.value = _recurrenceBaselineState.monthlyWeekdayNth;
-    const mWeekdayInput = document.getElementById('pe-recurrence-monthly-weekday');
-    if (mWeekdayInput) mWeekdayInput.value = _recurrenceBaselineState.monthlyWeekday;
-  }
-
-  overlay.style.display = 'none';
-
-  // Remove backdrop
-  const modal = overlay.closest('.modal');
-  if (modal) {
-    const backdrop = modal.querySelector('.planner-recurrence-backdrop');
-    if (backdrop) backdrop.style.display = 'none';
-  }
-
-  _recurrenceBaselineState = null;
-  updateRecurrenceButtonLabel();
-}
-
-function togglePlannerRecurrenceEnabled(enabled) {
-  const content = document.getElementById('pe-recurrence-overlay-content');
-  if (content) {
-    content.style.opacity = enabled ? '1' : '0.5';
-    content.style.pointerEvents = enabled ? 'auto' : 'none';
-  }
-}
-
-function updateRecurrenceButtonLabel() {
-  const btn = document.getElementById('pe-recurrence-btn');
-  if (!btn) return;
-  const enabled = document.getElementById('pe-recurrence-enabled')?.checked;
-  const iconSvg = _renderPlannerSvgIcon('repeat', 14);
-  if (enabled) {
-    const interval = parseInt(document.getElementById('pe-recurrence-interval')?.value || '1', 10);
-    const unit = document.getElementById('pe-recurrence-unit')?.value || 'week';
-    const workdaysOnly = !!document.getElementById('pe-recurrence-workdays-only')?.checked;
-    const weekdays = Array.from(document.querySelectorAll('#pe-recurrence-weekdays .planner-weekday-pill.active'))
-      .map(b => parseInt(b.getAttribute('data-day'), 10));
-    const monthlyType = document.getElementById('pe-recurrence-monthly-type')?.value || 'day_of_month';
-    const monthlyDay = parseInt(document.getElementById('pe-recurrence-monthly-day')?.value || '1', 10);
-    const monthlyWorkdayNth = parseInt(document.getElementById('pe-recurrence-monthly-workday-nth')?.value || '1', 10);
-    const monthlyWeekdayNth = parseInt(document.getElementById('pe-recurrence-monthly-weekday-nth')?.value || '1', 10);
-    const monthlyWeekday = parseInt(document.getElementById('pe-recurrence-monthly-weekday')?.value || '1', 10);
-    const monthlyNth = (monthlyType === 'nth_workday') ? monthlyWorkdayNth : monthlyWeekdayNth;
-
-    const dummyRule = {
-      interval,
-      unit,
-      workdaysOnly,
-      weekdays,
-      monthlyType,
-      monthlyDay,
-      monthlyNth,
-      monthlyWeekday
-    };
-    const summary = formatPlannerRecurrenceRuleSummary(dummyRule);
-    btn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">${iconSvg} <span>${escH(summary)}</span></span>`;
-    btn.classList.add('btn-save');
-  } else {
-    btn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">${iconSvg} <span>${escH(t('planner.recurrence') || 'Recurrence')}</span></span>`;
-    btn.classList.remove('btn-save');
-  }
-}
-
-function togglePlannerRecurrenceNoEnd(noEnd) {
-  const untilInput = document.getElementById('pe-recurrence-until');
-  if (untilInput) {
-    untilInput.disabled = noEnd;
-    untilInput.style.opacity = noEnd ? '0.5' : '1';
   }
 }
 
@@ -7145,11 +5998,12 @@ function openContinueWorkModal(sourceEventId) {
 
   const dialogsBridge = typeof window !== 'undefined' ? _plannerDialogsBridge : null;
   if (dialogsBridge && typeof dialogsBridge.openContinueWork === 'function') {
-    const todoOverlay = document.getElementById('todo-edit-overlay');
-    const drOverlay = document.getElementById('daily-review-overlay');
+    const overlays = typeof window !== 'undefined' ? window.SecretaryUI?.overlays : null;
+    const todoOverlayOpen = Boolean(overlays && typeof overlays.get === 'function' && overlays.get('todoEdit'));
+    const drOverlayOpen = Boolean(overlays && typeof overlays.get === 'function' && overlays.get('dailyReview'));
     let zIndex = 2100;
-    if (todoOverlay && todoOverlay.style.display !== 'none') zIndex = 3000;
-    else if (drOverlay && drOverlay.style.display !== 'none') zIndex = 10000;
+    if (todoOverlayOpen) zIndex = 3000;
+    else if (drOverlayOpen) zIndex = 10000;
 
     dialogsBridge.openContinueWork({
       initialTitle: sourceEvent.title || '',
@@ -7161,45 +6015,6 @@ function openContinueWorkModal(sourceEventId) {
       onSave: ({ title, date, startTime, endTime, linkSameNote }) =>
         _saveContinueWorkFollowUp(sourceEvent, { title, date, startTime, endTime, linkNote: linkSameNote })
     });
-  }
-}
-
-function _cwSyncEndFromDuration() {
-  const startEl = document.getElementById('cw-start-time');
-  const durEl = document.getElementById('cw-duration');
-  const endEl = document.getElementById('cw-end-time');
-  const efEl = document.getElementById('cw-end-time-field');
-  if (!startEl || !durEl || !endEl) return;
-  if (durEl.value === 'custom') {
-    if (efEl) efEl.style.display = '';
-    return;
-  }
-  if (efEl) efEl.style.display = 'none';
-  const startMin = timeToMinutes(startEl.value);
-  if (isNaN(startMin)) return;
-  const endMin = startMin + parseInt(durEl.value, 10);
-  endEl.value = minutesToTime(endMin);
-}
-
-function _cwSyncDurationFromEnd() {
-  const startEl = document.getElementById('cw-start-time');
-  const durEl = document.getElementById('cw-duration');
-  const endEl = document.getElementById('cw-end-time');
-  const efEl = document.getElementById('cw-end-time-field');
-  if (!startEl || !durEl || !endEl) return;
-  const dur = _calcDurationMins(startEl.value, endEl.value);
-  const opts = [15, 30, 45, 60, 90, 120, 180];
-  const isCustom = !opts.includes(dur);
-  durEl.value = isCustom ? 'custom' : String(dur);
-  if (efEl) efEl.style.display = isCustom ? '' : 'none';
-}
-
-function _cwSyncDuration() {
-  const durEl = document.getElementById('cw-duration');
-  if (durEl && durEl.value !== 'custom') {
-    _cwSyncEndFromDuration();
-  } else {
-    _cwSyncDurationFromEnd();
   }
 }
 
@@ -7216,11 +6031,7 @@ function selectPlannerEventAndFocus(eventId) {
   }
 
   renderPlanner();
-
-  requestAnimationFrame(() => {
-    const card = document.querySelector(`.planner-event-card[data-event-id="${CSS.escape(eventId)}"]`);
-    if (card) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  });
+  _plannerBridge?.requestFocusEvent?.(eventId);
 }
 
 async function openNoteForEvent(event) {
@@ -7497,14 +6308,12 @@ async function openNoteForEvent(event) {
 
 // Clean up drag-drop highlights on dragend or drop
 document.addEventListener('dragend', () => {
-  document.querySelectorAll('.planner-drop-preview').forEach(el => el.remove());
-  document.querySelectorAll('.planner-drag-row-highlight').forEach(el => el.remove());
+  _plannerBridge?.setDropPreview?.(null);
   window._draggedEventState = null;
 });
 
 document.addEventListener('drop', () => {
-  document.querySelectorAll('.planner-drop-preview').forEach(el => el.remove());
-  document.querySelectorAll('.planner-drag-row-highlight').forEach(el => el.remove());
+  _plannerBridge?.setDropPreview?.(null);
   window._draggedEventState = null;
 });
 
@@ -7935,6 +6744,11 @@ window.PlannerReminderEngine = PlannerReminderEngine;
 export function installPlannerModule(): void {
   const g = (typeof window !== 'undefined' ? window : globalThis) as unknown as Record<string, unknown>;
   const defaults: Record<string, unknown> = {
+    currentPlannerWeekStart: null,
+    plannerViewMode: '3days',
+    plannerRightSidebarCollapsed: false,
+    plannerRightPaneWidth: 320,
+    plannerActivePaneTab: 'unassigned',
     _customRecurrenceDates: [],
     _plannerSideSearchQuery: '',
     _plannerSidePriorityFilter: 'All',
@@ -7978,7 +6792,7 @@ export function installPlannerModule(): void {
     _plannerSetSidePriority,
     _plannerText,
     _plannerTabLabel,
-    _initPlannerPaneResizeHandle,
+    _plannerSetRightPaneWidth,
     renderPlannerSidePaneContent,
     togglePlannerTypeFilter,
     duplicatePlannerEventById,
@@ -8015,8 +6829,6 @@ export function installPlannerModule(): void {
     showPlannerBlocCreationProgress,
     findNextAvailablePlannerSlot,
     _findSmartPrepSlot,
-    _plannerUpdateSuggestions,
-    _plannerSelectSuggestion,
     drawCurrentTimeLine,
     clearPlannerCurrentTimeLineRefresh,
     schedulePlannerCurrentTimeLineRefresh,
@@ -8037,24 +6849,15 @@ export function installPlannerModule(): void {
     getHeaderPrefixAndSuffix,
     getHeaderOptionsHtml,
     getAllDatesInRange,
-    _setPlannerModalFieldVisible,
-    _plannerToggleOooAllDay,
     promptCancelOverlappingBlocs,
     removeWorkstreamFromPlannerEvent,
     assignPlannerEventToWorkstream,
-    populatePlannerEventWorkstreamEditor,
-    togglePlannerWorkstreamDropdown,
     sanitizePlannerInputText,
     openPlanEventModal,
     _calcDurationMins,
-    _plannerSyncEndFromDuration,
-    _plannerSyncDurationFromEnd,
-    _plannerSyncDuration,
-    togglePlannerModalFields,
     editPlannerEvent,
     syncPlannerEventTagsToLinkedNote,
     closePlannerSeriesModal,
-    _initPlannerSeriesModalWidgets,
     deletePlannerSeries,
     openPlannerSeriesModal,
     savePlannerSeriesFromModal,
@@ -8098,28 +6901,16 @@ export function installPlannerModule(): void {
     _renderPlannerSvgIcon,
     _getPlannerEventTypeSvg,
     _renderPlannerTypeSegmentedControl,
-    _selectPlannerSegmentType,
     _isPlannerWorkday,
     _getNthWeekdayOfMonth,
     _getNthWorkdayOfMonth,
     formatPlannerRecurrenceRuleSummary,
-    _togglePlannerWeekdayPill,
-    _togglePlannerRecurrenceUnit,
-    _togglePlannerMonthlyType,
-    _updatePlannerSeriesRuleBadge,
     openPlannerRecurrenceOverlay,
-    closePlannerRecurrenceOverlay,
-    togglePlannerRecurrenceEnabled,
-    updateRecurrenceButtonLabel,
-    togglePlannerRecurrenceNoEnd,
     shouldEventOccurOnDate,
     precreateRecurringEventsForWeek,
     showScopePromptDialog,
     _saveContinueWorkFollowUp,
     openContinueWorkModal,
-    _cwSyncEndFromDuration,
-    _cwSyncDurationFromEnd,
-    _cwSyncDuration,
     selectPlannerEventAndFocus,
     openNoteForEvent,
     getPreviousSessionInfo,

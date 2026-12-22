@@ -8,6 +8,7 @@ import { CloudSyncModals } from '../../src/components/modals/CloudSyncModals';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountCloudSyncChromeForTest } from '../helpers/mount-app-chrome.tsx';
 import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
+import { mountPlannerUIForTest } from '../helpers/mount-planner-ui.tsx';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -182,24 +183,23 @@ describe('Cloud Sync, Planner Note Resolution, and UI Fixes', () => {
   });
 
   it('drawCurrentTimeLine renders time indicator line and time badges on today column and time column', () => {
-    const todayStr = globalThis.formatLocalDateValue(new Date());
-    document.body.innerHTML += `
-      <div id="planner-panel">
-        <div id="planner-grid-body">
-          <div class="planner-time-col"></div>
-          <div class="planner-day-col today" data-date="${todayStr}"></div>
-        </div>
-      </div>
-    `;
+    const unmountPlanner = mountPlannerUIForTest();
+    try {
+      const todayStr = globalThis.formatLocalDateValue(new Date());
+      globalThis.plannerEvents = [];
+      globalThis.plannerDisplayDateOverride = [todayStr];
+      globalThis.renderCalendarGrid();
 
-    globalThis.drawCurrentTimeLine();
+      const indicator = document.querySelector('.planner-current-time-indicator');
+      expect(indicator).toBeTruthy();
+      expect(indicator.querySelector('.planner-current-time-badge')).toBeTruthy();
 
-    const indicator = document.querySelector('.planner-current-time-indicator');
-    expect(indicator).toBeTruthy();
-    expect(indicator.querySelector('.planner-current-time-badge')).toBeTruthy();
-
-    const gutterBadge = document.querySelector('.planner-current-time-gutter-badge');
-    expect(gutterBadge).toBeTruthy();
+      const gutterBadge = document.querySelector('.planner-current-time-gutter-badge');
+      expect(gutterBadge).toBeTruthy();
+    } finally {
+      delete globalThis.plannerDisplayDateOverride;
+      unmountPlanner();
+    }
   });
 
   it('showPlannerNoteGenerationProgress creates spinner modal and supports real-time updateStage and progress bar', () => {

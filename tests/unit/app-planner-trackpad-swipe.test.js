@@ -80,8 +80,9 @@ describe('Planner two-finger trackpad swipe navigation', () => {
     expect(z).toEqual({ direction: 0, handled: false });
   });
 
-  it('binds a non-passive wheel listener in renderPlanner and contains overscroll in CSS', () => {
-    expect(plannerCode).toMatch(/addEventListener\('wheel', _onPlannerWheelSwipe, \{ passive: false \}\)/);
+  it('binds a non-passive wheel listener in PlannerPanel and contains overscroll in CSS', () => {
+    const panelCode = fs.readFileSync(path.resolve(__dirname, '../../src/components/PlannerPanel.tsx'), 'utf8');
+    expect(panelCode).toMatch(/addEventListener\('wheel',\s*handleWheel,\s*\{\s*passive:\s*false\s*\}\)/);
     expect(plannerCss).toMatch(/\.planner-calendar-scroll\s*\{[^}]*overscroll-behavior-x:\s*contain/);
   });
 });

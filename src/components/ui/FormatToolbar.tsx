@@ -19,8 +19,8 @@ import {
 
 export interface FormatToolbarProps {
   id: string;
-  /** Id of the editor whose active formats the buttons show. */
-  editorId: string;
+  /** Ref of the editor whose active formats the buttons show. */
+  editorRef?: React.RefObject<HTMLElement | null>;
   onFormat: (command: string) => void;
   className?: string;
 }
@@ -31,7 +31,7 @@ export interface FormatToolbarProps {
  */
 export function FormatToolbar({
   id,
-  editorId,
+  editorRef,
   onFormat,
   className = 'md-format-toolbar',
 }: FormatToolbarProps): React.ReactElement {
@@ -39,10 +39,10 @@ export function FormatToolbar({
   const [activeFormats, setActiveFormats] = useState('');
 
   const showActiveFormats = useCallback(() => {
-    const editor = document.getElementById(editorId);
+    const editor = editorRef?.current ?? null;
     const formats = (editor && window.getActiveFormats?.(editor)) || {};
     setActiveFormats(Object.entries(formats).filter(([, isOn]) => isOn).map(([key]) => key).join(' '));
-  }, [editorId]);
+  }, [editorRef]);
 
   useEffect(() => {
     document.addEventListener('selectionchange', showActiveFormats);

@@ -1,5 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import {
+  registerFormatAaButtonElement,
+  registerFormatAaPopoverElement,
+  registerInsertItemsButtonElement,
+  registerInsertItemsPopoverElement,
+  registerTodoLinkButtonElement,
+} from '../../store/noteEditorHostStore';
 import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
 import type { NoteEditorFormatKey } from '../../types/secretary';
 import {
@@ -137,6 +144,7 @@ export function NoteEditorToolbar(): React.ReactElement {
         {/* Segment: Progressive Disclosure 'Aa' Format Trigger */}
         <div className="toolbar-group format-aa-toolbar-group">
           <button
+            ref={registerFormatAaButtonElement}
             type="button"
             id="btn-format-aa"
             className={`fmt-btn fmt-btn-aa${formatPopover ? ' active' : ''}${formatStates.hasActiveStyle ? ' has-active-style' : ''}`}
@@ -230,6 +238,7 @@ export function NoteEditorToolbar(): React.ReactElement {
 
         {/* Format Aa Popover (Progressive Disclosure) */}
         <div
+          ref={registerFormatAaPopoverElement}
           style={popoverStyle(formatPopover)}
           id="format-aa-popover"
           className="format-aa-popover"
@@ -396,6 +405,7 @@ export function NoteEditorToolbar(): React.ReactElement {
       {/* Insert items progressive disclosure group */}
       <div className="toolbar-group insert-items-toolbar-group" id="todo-priority-toolbar" style={isSummaryFocused ? RESTRICTED_STYLE : undefined}>
         <button
+          ref={registerInsertItemsButtonElement}
           type="button"
           id="btn-insert-items"
           className={`fmt-btn fmt-btn-insert${insertPopover ? ' active' : ''}`}
@@ -426,6 +436,7 @@ export function NoteEditorToolbar(): React.ReactElement {
 
         {/* Insert Items Popover (Progressive Disclosure) */}
         <div
+          ref={registerInsertItemsPopoverElement}
           style={popoverStyle(insertPopover)}
           id="insert-items-popover"
           className="format-aa-popover insert-items-popover"
@@ -542,6 +553,7 @@ export function NoteEditorToolbar(): React.ReactElement {
               </button>
 
               <button
+                ref={registerTodoLinkButtonElement}
                 type="button"
                 id="todo-link-btn"
                 className="popover-action-item"
@@ -620,7 +632,7 @@ export function NoteEditorToolbar(): React.ReactElement {
         type="button"
         id="toolbar-scroll-left-btn"
         className={`toolbar-scroll-btn scroll-left${arrows.left ? ' visible' : ''}`}
-        onClick={() => document.getElementById('edit-toolbar')?.scrollBy({ left: -150, behavior: 'smooth' })}
+        onClick={() => toolbarRef.current?.scrollBy({ left: -150, behavior: 'smooth' })}
         title={t('editor.scrollLeft', 'Scroll left')}
       >
         <svg
@@ -641,7 +653,7 @@ export function NoteEditorToolbar(): React.ReactElement {
         type="button"
         id="toolbar-scroll-right-btn"
         className={`toolbar-scroll-btn scroll-right${arrows.right ? ' visible' : ''}`}
-        onClick={() => document.getElementById('edit-toolbar')?.scrollBy({ left: 150, behavior: 'smooth' })}
+        onClick={() => toolbarRef.current?.scrollBy({ left: 150, behavior: 'smooth' })}
         title={t('editor.scrollRight', 'Scroll right')}
       >
         <svg

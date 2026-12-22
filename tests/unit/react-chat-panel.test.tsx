@@ -545,4 +545,86 @@ describe('AIChatPanel React Module', () => {
     expect(copyMessageText).toHaveBeenCalledWith(null, 1);
     expect(copyBtn.textContent).toContain('Copied');
   });
+
+  it('syncs thinking effort controls, send/stop button state, and conversation title via store bridge', () => {
+    const submitMessage = vi.fn();
+    const stopCurrentRequest = vi.fn();
+    const setPromptThinkingEffort = vi.fn();
+    window.AIChatController = {
+      submitMessage,
+      stopCurrentRequest,
+    };
+    window.setPromptThinkingEffort = setPromptThinkingEffort;
+
+    render(<AIChatPanel />);
+
+    act(() => {
+      chatPanelStoreBridge.syncPanel({
+        mode: 'active',
+        convTitle: 'Initial Title',
+        currentConversationId: 'conv-effort',
+        leftCollapsed: false,
+        rightCollapsed: false,
+        leftWidth: 260,
+        rightWidth: 240,
+        historySearchQuery: '',
+      });
+    });
+
+    const headerTitle = document.querySelector('.chat-header-left h2') as HTMLElement;
+    expect(headerTitle.title).toBe('Initial Title');
+
+    act(() => {
+      chatPanelStoreBridge.setConvTitle?.('Renamed Conversation');
+    });
+    expect(headerTitle.textContent).toContain('Renamed Conversation');
+    expect(headerTitle.title).toBe('Renamed Conversation');
+
+    act(() => {
+      chatPanelStoreBridge.syncThinkingControls?.({
+        synced: true,
+        supportsEffort: true,
+        scopeKey: 'chat:conv-effort',
+        effortValue: 'medium',
+        options: [
+          { value: 'low', label: 'Low' },
+          { value: 'medium', label: 'Mid' },
+          { value: 'high', label: 'High' },
+        ],
+        isThinking: false,
+      });
+    });
+
+    const effortWrap = document.getElementById('chat-effort-select-wrap') as HTMLElement;
+    const effortSelect = document.getElementById('chat-thinking-effort-select') as HTMLSelectElement;
+    const sendBtn = document.getElementById('chat-send-btn') as HTMLButtonElement;
+
+    expect(effortWrap.style.display).toBe('inline-block');
+    expect(effortSelect.options.length).toBe(3);
+    expect(effortSelect.value).toBe('medium');
+    expect(sendBtn.textContent).toBe('Send');
+
+    fireEvent.change(effortSelect, { target: { value: 'high' } });
+    expect(effortSelect.value).toBe('high');
+    expect(setPromptThinkingEffort).toHaveBeenCalledWith('chat', 'high');
+
+    fireEvent.click(sendBtn);
+    expect(submitMessage).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      chatPanelStoreBridge.syncThinkingControls?.({
+        synced: true,
+        supportsEffort: false,
+        scopeKey: 'chat:conv-effort',
+        effortValue: 'high',
+        options: [{ value: 'high', label: 'High' }],
+        isThinking: true,
+      });
+    });
+
+    expect(effortWrap.style.display).toBe('none');
+    expect(sendBtn.textContent).toBe('Stop');
+    fireEvent.click(sendBtn);
+    expect(stopCurrentRequest).toHaveBeenCalledTimes(1);
+  });
 });

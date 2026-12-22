@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { BoardOverlaysHost } from '../../src/components/board/BoardOverlaysHost';
-import { LabelManagerContent } from '../../src/components/board/LabelManagerContent';
+import { LabelManagerContent, LabelManagerTitle } from '../../src/components/board/LabelManagerContent';
 import {
   getOpenBreadcrumbLevelSnapshot,
   openBoardContextMenuStore,
@@ -76,14 +76,7 @@ function createLabelManagerState(
 
 describe('BoardOverlaysHost & LabelManagerContent React Modules', () => {
   beforeEach(() => {
-    document.body.innerHTML = `
-      <div id="modal-label-manager" class="modal-backdrop">
-        <div class="modal-box">
-          <h2 id="label-manager-title">Label Manager</h2>
-          <div id="label-manager-body"></div>
-        </div>
-      </div>
-    `;
+    document.body.innerHTML = '';
     resetBoardOverlaysStore();
   });
 
@@ -196,6 +189,7 @@ describe('BoardOverlaysHost & LabelManagerContent React Modules', () => {
     render(
       <>
         <BoardOverlaysHost />
+        <LabelManagerTitle />
         <LabelManagerContent />
       </>,
     );

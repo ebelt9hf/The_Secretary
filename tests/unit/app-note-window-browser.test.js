@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import {
+  registerMainEditorElement,
+  registerNoteEditOverlayElement,
+  registerTitleInputElement,
+  resetNoteEditorHostStore,
+} from '../../src/store/noteEditorHostStore';
 import fs from 'fs';
 import path from 'path';
 
@@ -44,9 +50,13 @@ describe('Note Window in Browser Environment', () => {
         </div>
       </div>
     `;
+    registerNoteEditOverlayElement(document.getElementById('note-edit-overlay'));
+    registerTitleInputElement(document.getElementById('edit-title'));
+    registerMainEditorElement(document.getElementById('edit-textarea'));
   });
 
   afterEach(() => {
+    resetNoteEditorHostStore();
     vi.restoreAllMocks();
   });
 

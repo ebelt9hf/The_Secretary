@@ -5,6 +5,7 @@ import '../../js/translations.js';
 import { installUtilsModule } from '../../src/modules/utils';
 import { installBoardModule } from '../../src/modules/board';
 import { installOverlayModule } from '../../src/modules/overlay';
+import { registerContainerElement } from '../../src/store/noteEditorHostStore';
 import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
 import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
 import { installPlannerModule } from '../../src/modules/planner';
@@ -165,14 +166,18 @@ describe('Planner Bloc Workstream & Major Topic Tags', () => {
     const container = document.createElement('div');
     container.id = 'pe-major-tags';
     document.body.appendChild(container);
+    registerContainerElement('pe-major-tags', container);
 
     const wsBox = document.createElement('div');
     wsBox.id = 'pe-workstream-chip-selector';
     wsBox.innerHTML = '<span class="active-workstream-chip">Cloud Infra</span>';
     document.body.appendChild(wsBox);
+    registerContainerElement('pe-workstream-chip-selector', wsBox);
 
     expect(isTagFromWorkstream('Kubernetes', 'major', 'pe-major-tags')).toBe(true);
     expect(isTagFromWorkstream('Random Major', 'major', 'pe-major-tags')).toBe(false);
+    registerContainerElement('pe-major-tags', null);
+    registerContainerElement('pe-workstream-chip-selector', null);
   });
 
   describe('Unified matchTagsToSelectionGroup & matchTagsToWorkstreamSelectionGroups Utils', () => {

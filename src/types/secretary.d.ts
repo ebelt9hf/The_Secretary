@@ -1017,6 +1017,42 @@ export interface PlannerGridState {
   days: PlannerGridDay[];
 }
 
+export interface PlannerCreationPreview {
+  dateStr: string;
+  startMins: number;
+  endMins: number;
+  type: string;
+  title: string;
+}
+
+export interface PlannerDropPreview {
+  dateStr: string;
+  topPx: number;
+  heightPx: number;
+}
+
+export interface PlannerCurrentTimeState {
+  todayStr: string;
+  minutes: number;
+  timeStr: string;
+}
+
+export interface PlannerScrollRequest {
+  workStartMin: number;
+  focusDateStr: string;
+  seq: number;
+}
+
+export interface PlannerSwipeAnim {
+  direction: 'next' | 'prev';
+  seq: number;
+}
+
+export interface PlannerFocusEventRequest {
+  eventId: string;
+  seq: number;
+}
+
 export interface PlannerBridgeApi {
   syncShell: (state: PlannerShellState) => void;
   setTabLabels: (tabUnassigned: string, tabNotDone: string) => void;
@@ -1025,6 +1061,14 @@ export interface PlannerBridgeApi {
   syncNotDoneTodos: (items: PlannerSideTodoItem[]) => void;
   syncInspector: (state: PlannerInspectorState | null) => void;
   syncGrid?: (state: PlannerGridState) => void;
+  setHudVisible?: (visible: boolean) => void;
+  setCreationPreview?: (preview: PlannerCreationPreview | null) => void;
+  setDropPreview?: (preview: PlannerDropPreview | null) => void;
+  setCurrentTime?: (state: PlannerCurrentTimeState | null) => void;
+  requestInitialScroll?: (workStartMin: number, focusDateStr: string) => void;
+  triggerSwipeAnim?: (direction: 'next' | 'prev') => void;
+  requestFocusEvent?: (eventId: string) => void;
+  setPaneWidth?: (width: number) => void;
 }
 
 export type CollabViewMode = 'org' | 'me' | 'registry' | string;
@@ -2642,8 +2686,23 @@ export interface ChatMessagesState {
   thinkingMessage: string;
 }
 
+export interface ChatThinkingEffortOption {
+  value: string;
+  label: string;
+}
+
+export interface ChatThinkingControlsState {
+  synced: boolean;
+  supportsEffort: boolean;
+  scopeKey: string;
+  effortValue: string;
+  options: ChatThinkingEffortOption[];
+  isThinking: boolean;
+}
+
 export interface ChatPanelBridgeApi {
   syncPanel: (next: ChatPanelState) => void;
+  setConvTitle?: (convTitle: string) => void;
   setHistorySearchQuery: (query: string) => void;
   toggleAgentGuide?: () => void;
   syncHistoryList?: (items: ChatHistoryItemSnapshot[]) => void;
@@ -2651,6 +2710,7 @@ export interface ChatPanelBridgeApi {
   syncAutocomplete?: (next: ChatAutocompleteState) => void;
   syncQuestionsPopup?: (next: ChatQuestionsPopupState) => void;
   syncMessages?: (next: ChatMessagesState) => void;
+  syncThinkingControls?: (next: ChatThinkingControlsState) => void;
 }
 
 export type NoteEditorHost = 'overlay' | 'daily-review-step3' | 'daily-review-step5';
@@ -2927,6 +2987,47 @@ export interface PlannerSeriesSessionItem {
   tags: string[];
 }
 
+export interface PlannerSeriesSaveValues {
+  title: string;
+  type: string;
+  startTime: string;
+  endTime: string;
+  noEndDate: boolean;
+  untilDate: string | null;
+  noteTemplateId: string;
+  interval: number;
+  unit: string;
+  workdaysOnly: boolean;
+  weekdays: number[];
+  monthlyType: string;
+  monthlyDay: number;
+  monthlyWorkdayNth: number;
+  monthlyWeekdayNth: number;
+  monthlyWeekday: number;
+  globalScope: string;
+  scopeTitle: string;
+  scopeSchedule: string;
+  scopeTags: string;
+  scopeCollab: string;
+  scopeTemplate: string;
+  selectedEventIds: string[];
+  groupTags: string[];
+  majorTags: string[];
+  topicTags: string[];
+  collaboratorIds: string[];
+}
+
+export interface PlannerSeriesRuleDraft {
+  interval: number;
+  unit: string;
+  workdaysOnly: boolean;
+  weekdays: number[];
+  monthlyType: string;
+  monthlyDay: number;
+  monthlyNth: number;
+  monthlyWeekday: number;
+}
+
 export interface PlannerSeriesModalPayload {
   recurrenceId: string;
   ruleSummaryText: string;
@@ -2949,7 +3050,19 @@ export interface PlannerSeriesModalPayload {
   availableTemplates: PlannerSeriesTemplateOption[];
   sessions: PlannerSeriesSessionItem[];
   firstUpcomingIndex: number;
+  baseGroupTags?: string[];
+  baseMajorTags?: string[];
+  baseTopicTags?: string[];
+  baseCollabIds?: string[];
   onMount?: (overlayEl: HTMLElement) => (() => void) | void;
+  onMountTagWidgets?: (callbacks: {
+    onGroupTagsChange: (tags: string[]) => void;
+    onMajorTagsChange: (tags: string[]) => void;
+    onTopicTagsChange: (tags: string[]) => void;
+    onCollaboratorIdsChange: (ids: string[]) => void;
+  }) => (() => void) | void;
+  onComputeRuleSummary?: (draft: PlannerSeriesRuleDraft) => string;
+  onSave?: (values: PlannerSeriesSaveValues) => Promise<void> | void;
 }
 
 export interface PlannerRecurrenceDraft {
@@ -3033,6 +3146,12 @@ export interface PlannerEventPrepSessionItem {
   endTime: string;
 }
 
+export interface PlannerWorkstreamChipInfo {
+  name: string;
+  isSelectionGroupMatch: boolean;
+  tooltip: string;
+}
+
 export interface PlannerEventModalPayload {
   eventId: string;
   isEdit: boolean;
@@ -3051,6 +3170,16 @@ export interface PlannerEventModalPayload {
   openTodoOptions: PlannerEventTodoOption[];
   allTodoOptions: PlannerEventTodoOption[];
   prepSessions: PlannerEventPrepSessionItem[];
+  knownWorkstreams?: string[];
+  onDetectWorkstreams?: (values: PlannerEventFormValues) => PlannerWorkstreamChipInfo[];
+  onAssignWorkstream?: (
+    wsName: string,
+    values: PlannerEventFormValues,
+  ) => Promise<Partial<PlannerEventFormValues> | void> | Partial<PlannerEventFormValues> | void;
+  onRemoveWorkstream?: (
+    wsName: string,
+    values: PlannerEventFormValues,
+  ) => Promise<Partial<PlannerEventFormValues> | void> | Partial<PlannerEventFormValues> | void;
   onGetSuggestions?: (
     date: string,
     startTime: string,
@@ -3085,7 +3214,7 @@ export interface PlannerEventModalPayload {
   onChangePreview?: (values: PlannerEventFormValues) => void;
   onSave: (values: PlannerEventFormValues) => Promise<boolean | void> | boolean | void;
   onCancel?: () => Promise<void> | void;
-  onBackdropClick?: (values: PlannerEventFormValues) => Promise<boolean | void> | boolean | void;
+  onBackdropClick?: (values: PlannerEventFormValues) => Promise<boolean | 'save' | void> | boolean | 'save' | void;
   onDelete?: () => Promise<boolean | void> | boolean | void;
   onCleanup?: (overlayEl: HTMLElement | null) => void;
 }
@@ -3277,6 +3406,7 @@ declare global {
       openTodoFromChat?: (todoId: string) => void;
       openDecisionFromChat?: (decisionText: string) => void;
       submitMessage?: () => void;
+      stopCurrentRequest?: () => void;
       triggerQuickCommand?: (cmd: string) => void;
     };
     setPromptThinkingEffort?: (scope: string, value: string) => void;
@@ -3366,8 +3496,9 @@ declare global {
     selectPlannerEventAndFocus?: (eventId: string) => void;
     openContinueWorkModal?: (eventId: string) => void;
     openPlannerSeriesModal?: (recurrenceId: string, initialEventId?: string | null) => void;
+    openCreateWorkstreamModal?: (initialData?: Record<string, unknown>) => void;
     closePlannerSeriesModal?: () => void;
-    savePlannerSeriesFromModal?: (recurrenceId: string) => Promise<void> | void;
+    savePlannerSeriesFromModal?: (recurrenceId: string, values?: PlannerSeriesSaveValues) => Promise<void> | void;
     deletePlannerSeries?: (recurrenceId: string) => Promise<void> | void;
     _plannerSeriesSyncDuration?: () => void;
     _plannerSeriesSyncEndFromDuration?: () => void;
@@ -3788,7 +3919,12 @@ declare global {
     openPlanEventModalById?: (eventId: string) => void;
     _startPlannerEventResize?: (e: unknown, eventId: string, edge: 'top' | 'bottom') => void;
     handlePlannerEmptyMouseDown?: (e: unknown, dateStr: string, slotStartMins: number) => void;
-    handlePlannerDayColDragOver?: (e: unknown) => void;
+    _plannerSetRightPaneWidth?: (width: number) => void;
+    _onPlannerWheelSwipe?: (
+      e: WheelEvent,
+      scrollMetrics?: { scrollLeft: number; scrollWidth: number; clientWidth: number },
+    ) => void;
+    handlePlannerDayColDragOver?: (e: unknown, dateStr?: string) => void;
     handlePlannerDayColDrop?: (e: unknown, dateStr: string) => void;
     handlePlannerEventDragStart?: (e: unknown, eventId: string) => void;
     showPlannerEmptyContextMenu?: (e: unknown, dateStr: string, startTime: string, endTime: string) => boolean | void;

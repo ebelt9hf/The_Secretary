@@ -55,4 +55,34 @@ export function resetTutorialStore(): void {
   });
 }
 
+export interface TutorialTargetRect {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Resolves the bounding rect of a visible tutorial spotlight target element
+ * so `TutorialOverlay` stays free of direct `document.querySelector` calls.
+ */
+export function resolveTutorialTargetRect(selector: string | null | undefined): TutorialTargetRect | null {
+  if (!selector || typeof document === 'undefined') return null;
+  const targetEl = document.querySelector<HTMLElement>(selector);
+  if (!targetEl) return null;
+  const rect = targetEl.getBoundingClientRect();
+  const computed = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(targetEl) : null;
+  const isVisible =
+    rect.width > 0 &&
+    rect.height > 0 &&
+    (!computed || (computed.display !== 'none' && computed.visibility !== 'hidden'));
+  if (!isVisible) return null;
+  return {
+    top: rect.top,
+    left: rect.left,
+    width: rect.width,
+    height: rect.height,
+  };
+}
+
 export const useTutorialStore = store.useStore;

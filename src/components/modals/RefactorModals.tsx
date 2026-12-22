@@ -1,5 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { registerContainerElement } from '../../store/noteEditorHostStore';
 import {
   useRefactorClarificationQuestions,
   useRefactorScratchpad,
@@ -89,10 +90,18 @@ export function RefactorModals(): React.ReactElement {
   const actionsReview = refactorRepository.useValue('actionsReview');
   const progress = refactorRepository.useValue('progress');
   const feedbackInputRef = useRef<HTMLInputElement>(null);
+  const previewPaneRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isFeedbackDrawerOpen) feedbackInputRef.current?.focus();
   }, [isFeedbackDrawerOpen]);
+
+  useLayoutEffect(() => {
+    registerContainerElement('refactor-proposal-preview-pane', previewPaneRef.current);
+    return () => {
+      registerContainerElement('refactor-proposal-preview-pane', null);
+    };
+  }, []);
 
   const noneLabel = t('refactor.noTagsAssigned', 'None');
   const currentTagsLabel = t('refactor.currentTags', 'Currently Assigned');
@@ -896,7 +905,7 @@ export function RefactorModals(): React.ReactElement {
         >
           <FormatToolbar
             id="refactor-modal-format-toolbar"
-            editorId="refactor-proposal-preview-pane"
+            editorRef={previewPaneRef}
             onFormat={(cmd) => window.RefactorModalController?.formatProposal?.(cmd)}
           />
         </div>
@@ -914,6 +923,7 @@ export function RefactorModals(): React.ReactElement {
         >
           {/* Live Note Preview */}
           <div
+            ref={previewPaneRef}
             id="refactor-proposal-preview-pane"
             contentEditable
             suppressContentEditableWarning

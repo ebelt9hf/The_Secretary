@@ -7,6 +7,10 @@ import {
   LinkIcon,
 } from '../ui/Icons';
 import {
+  getContainerRefRegistrar,
+  registerInspectorPanelElement,
+} from '../../store/noteEditorHostStore';
+import {
   setNoteInspectorState,
   useNoteInspectorState,
 } from '../../store/noteInspectorStore';
@@ -50,7 +54,14 @@ function DelegatePickerHost({
     };
   }, [pickerId, currentOwner]);
 
-  return <div id={pickerId} className="todo-owner-picker inspector-delegate-picker" style={{ width: '100%' }} />;
+  return (
+    <div
+      ref={getContainerRefRegistrar(pickerId)}
+      id={pickerId}
+      className="todo-owner-picker inspector-delegate-picker"
+      style={{ width: '100%' }}
+    />
+  );
 }
 
 function InspectorTabA({ state }: { state: NoteInspectorState }): React.ReactElement {
@@ -852,6 +863,7 @@ export function NoteInspectorPanel(): React.ReactElement {
         title={t('editor.resizeInspectorTooltip', 'Resize inspector pane')}
       />
       <div
+        ref={registerInspectorPanelElement}
         id="overlay-right-panel"
         className={panelClassNames.join(' ')}
         data-react-note-inspector="true"

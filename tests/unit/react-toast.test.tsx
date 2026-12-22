@@ -13,7 +13,7 @@ import {
  *
  * 4-Point Audit:
  * 1. Protected Behavior:
- *    - ToastContainer removes any legacy static #toast node, registers window.__secretaryToastBridge,
+ *    - ToastContainer renders #toast[data-react-toast="true"], registers window.__secretaryToastBridge,
  *      renders standard and error toasts with expected CSS classes, and auto-dismisses after duration.
  *    - showToastAction renders an interactive action button that executes async callbacks and dismisses.
  *    - Unmounting removes window.__secretaryToastBridge cleanly.
@@ -40,12 +40,7 @@ describe('React Toast Notification System (src/components/ToastContainer.tsx)', 
     document.body.innerHTML = '';
   });
 
-  it('replaces legacy #toast placeholder, renders normal and error toasts, and auto-dismisses', () => {
-    const legacy = document.createElement('div');
-    legacy.id = 'toast';
-    legacy.className = 'toast';
-    document.body.appendChild(legacy);
-
+  it('renders #toast, toggles normal and error toasts, and auto-dismisses', () => {
     render(<ToastContainer />);
 
     expect(document.querySelectorAll('#toast').length).toBe(1);

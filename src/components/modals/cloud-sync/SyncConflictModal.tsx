@@ -9,6 +9,7 @@ import {
 import { ModalHeader } from '../../ui/ModalPrimitives';
 import { Modal } from '../../ui/Modal';
 import { closeAppModal } from '../../../store/modalStore';
+import { getContainerRefRegistrar } from '../../../store/noteEditorHostStore';
 
 /** Sync Conflict Resolution Modal (A/B) * */
 export function SyncConflictModal(): React.ReactElement {
@@ -105,11 +106,13 @@ export function SyncConflictModal(): React.ReactElement {
               </span>
             </span>
             <span
+              ref={getContainerRefRegistrar('conflict-local-meta')}
               id="conflict-local-meta"
               style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}
             />
           </div>
           <div
+            ref={getContainerRefRegistrar('conflict-local-preview')}
             id="conflict-local-preview"
             className="sync-conflict-preview"
             style={{
@@ -196,11 +199,13 @@ export function SyncConflictModal(): React.ReactElement {
               </span>
             </span>
             <span
+              ref={getContainerRefRegistrar('conflict-remote-meta')}
               id="conflict-remote-meta"
               style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}
             />
           </div>
           <div
+            ref={getContainerRefRegistrar('conflict-remote-preview')}
             id="conflict-remote-preview"
             className="sync-conflict-preview"
             style={{
