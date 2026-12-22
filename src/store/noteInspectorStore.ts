@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 import type { NoteInspectorBridgeApi, NoteInspectorState } from '../types/secretary';
 
 const DEFAULT_INSPECTOR_STATE: NoteInspectorState = {
@@ -27,15 +27,10 @@ const DEFAULT_INSPECTOR_STATE: NoteInspectorState = {
   knownCollaborators: [],
 };
 
-let currentState: NoteInspectorState = { ...DEFAULT_INSPECTOR_STATE };
-const listeners = new Set<() => void>();
-
-function emit(): void {
-  listeners.forEach((listener) => listener());
-}
+const store = createExternalStore<NoteInspectorState>({ ...DEFAULT_INSPECTOR_STATE });
 
 export function setNoteInspectorState(next: NoteInspectorState): void {
-  currentState = {
+  store.setState({
     ...next,
     blocAssocEvents: Array.isArray(next.blocAssocEvents) ? [...next.blocAssocEvents] : [],
     backlinks: Array.isArray(next.backlinks) ? [...next.backlinks] : [],
@@ -50,25 +45,14 @@ export function setNoteInspectorState(next: NoteInspectorState): void {
     linkedTodos: Array.isArray(next.linkedTodos) ? [...next.linkedTodos] : [],
     collaboratorGroups: Array.isArray(next.collaboratorGroups) ? [...next.collaboratorGroups] : [],
     knownCollaborators: Array.isArray(next.knownCollaborators) ? [...next.knownCollaborators] : [],
-  };
-  emit();
+  });
 }
 
 export function resetNoteInspectorStore(): void {
-  currentState = { ...DEFAULT_INSPECTOR_STATE };
-  emit();
+  store.setState({ ...DEFAULT_INSPECTOR_STATE });
 }
 
-export function useNoteInspectorState(): NoteInspectorState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => currentState,
-    () => currentState,
-  );
-}
+export const useNoteInspectorState = store.useStore;
 
 export const noteInspectorStoreBridge: NoteInspectorBridgeApi = {
   syncState: setNoteInspectorState,

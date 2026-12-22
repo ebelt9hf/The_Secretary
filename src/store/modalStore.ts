@@ -1,11 +1,8 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 
-let openModalIds: ReadonlySet<string> = new Set();
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  listeners.forEach((listener) => listener());
-}
+const store = createExternalStore<{ openModalIds: ReadonlySet<string> }>({
+  openModalIds: new Set(),
+});
 
 /**
  * Opens an application modal by ID, tracking it in modalStore and
@@ -13,11 +10,11 @@ function notify(): void {
  */
 export function openAppModal(id: string): void {
   if (!id) return;
-  if (!openModalIds.has(id)) {
-    const next = new Set(openModalIds);
+  const prev = store.getState().openModalIds;
+  if (!prev.has(id)) {
+    const next = new Set(prev);
     next.add(id);
-    openModalIds = next;
-    notify();
+    store.setState({ openModalIds: next });
   }
   if (typeof window !== 'undefined' && typeof window.openModal === 'function') {
     window.openModal(id);
@@ -39,11 +36,11 @@ export function openAppModal(id: string): void {
  */
 export function closeAppModal(id: string): void {
   if (!id) return;
-  if (openModalIds.has(id)) {
-    const next = new Set(openModalIds);
+  const prev = store.getState().openModalIds;
+  if (prev.has(id)) {
+    const next = new Set(prev);
     next.delete(id);
-    openModalIds = next;
-    notify();
+    store.setState({ openModalIds: next });
   }
   if (typeof window !== 'undefined' && typeof window.closeModal === 'function') {
     window.closeModal(id);
@@ -59,22 +56,14 @@ export function closeAppModal(id: string): void {
 }
 
 export function isAppModalOpen(id: string): boolean {
-  return openModalIds.has(id);
+  return store.getState().openModalIds.has(id);
 }
 
 export function resetModalStore(): void {
-  if (openModalIds.size === 0) return;
-  openModalIds = new Set();
-  notify();
+  if (store.getState().openModalIds.size === 0) return;
+  store.setState({ openModalIds: new Set() });
 }
 
 export function useOpenModalIds(): ReadonlySet<string> {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => openModalIds,
-    () => openModalIds,
-  );
+  return store.useSelector((s) => s.openModalIds);
 }

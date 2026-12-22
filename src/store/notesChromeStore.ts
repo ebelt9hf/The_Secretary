@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 import type {
   NotesBreadcrumbBarState,
   NotesScrollHudState,
@@ -33,33 +33,24 @@ const DEFAULT_STATE: NotesChromeState = {
   },
 };
 
-let state: NotesChromeState = {
+const store = createExternalStore<NotesChromeState>({
   workstreamBar: { ...DEFAULT_STATE.workstreamBar },
   breadcrumbBar: { ...DEFAULT_STATE.breadcrumbBar },
   scrollHud: { ...DEFAULT_STATE.scrollHud },
-};
-
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  listeners.forEach((listener) => listener());
-}
+});
 
 export function syncWorkstreamBarStore(next: NotesWorkstreamBarState): void {
-  state = {
-    ...state,
+  store.patchState({
     workstreamBar: {
       visible: Boolean(next.visible),
       workstreams: Array.isArray(next.workstreams) ? [...next.workstreams] : [],
       activeWorkstream: next.activeWorkstream ?? null,
     },
-  };
-  notify();
+  });
 }
 
 export function syncBreadcrumbBarStore(next: NotesBreadcrumbBarState): void {
-  state = {
-    ...state,
+  store.patchState({
     breadcrumbBar: {
       visible: Boolean(next.visible),
       activeGroup: next.activeGroup ?? null,
@@ -67,41 +58,29 @@ export function syncBreadcrumbBarStore(next: NotesBreadcrumbBarState): void {
       activeFilterValue: next.activeFilterValue ?? null,
       readerTargetValue: next.readerTargetValue ?? null,
     },
-  };
-  notify();
+  });
 }
 
 export function syncScrollHudStore(next: NotesScrollHudState): void {
-  state = {
-    ...state,
+  store.setState((prev) => ({
+    ...prev,
     scrollHud: {
       visible: Boolean(next.visible),
       active: Boolean(next.active),
       label: String(next.label || ''),
       isToday: Boolean(next.isToday),
       // Without a new position it stays where it is, so that it does not jump while it fades out
-      topPos: typeof next.topPos === 'number' ? next.topPos : state.scrollHud.topPos,
+      topPos: typeof next.topPos === 'number' ? next.topPos : prev.scrollHud.topPos,
     },
-  };
-  notify();
+  }));
 }
 
 export function resetNotesChromeStore(): void {
-  state = {
+  store.setState({
     workstreamBar: { ...DEFAULT_STATE.workstreamBar },
     breadcrumbBar: { ...DEFAULT_STATE.breadcrumbBar },
     scrollHud: { ...DEFAULT_STATE.scrollHud },
-  };
-  notify();
+  });
 }
 
-export function useNotesChromeState(): NotesChromeState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => state,
-    () => state,
-  );
-}
+export const useNotesChromeState = store.useStore;

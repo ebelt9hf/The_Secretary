@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 import type {
   RefactorModalBridgeApi,
   RefactorQuestionItem,
@@ -7,136 +7,97 @@ import type {
   RefactorTopicSplitItem,
 } from '../types/secretary';
 
-let clarificationQuestions: RefactorQuestionItem[] | null = null;
-let topicMemoryNames: string | null = null;
-let topicSplits: RefactorTopicSplitItem[] | null = null;
-let tagsBanner: RefactorTagsBannerSnapshot | null = null;
-let scratchpad: RefactorScratchpadSnapshot | null = null;
-
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  listeners.forEach((listener) => listener());
+interface RefactorModalState {
+  clarificationQuestions: RefactorQuestionItem[] | null;
+  topicMemoryNames: string | null;
+  topicSplits: RefactorTopicSplitItem[] | null;
+  tagsBanner: RefactorTagsBannerSnapshot | null;
+  scratchpad: RefactorScratchpadSnapshot | null;
 }
+
+const DEFAULT_STATE: RefactorModalState = {
+  clarificationQuestions: null,
+  topicMemoryNames: null,
+  topicSplits: null,
+  tagsBanner: null,
+  scratchpad: null,
+};
+
+const store = createExternalStore<RefactorModalState>({ ...DEFAULT_STATE });
 
 export function syncRefactorClarificationQuestionsStore(
   next: RefactorQuestionItem[] | null,
 ): void {
-  clarificationQuestions = Array.isArray(next) ? [...next] : null;
-  notify();
+  store.patchState({ clarificationQuestions: Array.isArray(next) ? [...next] : null });
 }
 
 export function syncRefactorTopicMemoryNamesStore(names: string | null): void {
-  topicMemoryNames = names ? String(names) : null;
-  notify();
+  store.patchState({ topicMemoryNames: names ? String(names) : null });
 }
 
 export function syncRefactorTopicSplitsStore(next: RefactorTopicSplitItem[] | null): void {
-  topicSplits = Array.isArray(next) ? [...next] : null;
-  notify();
+  store.patchState({ topicSplits: Array.isArray(next) ? [...next] : null });
 }
 
 export function syncRefactorTagsBannerStore(next: RefactorTagsBannerSnapshot | null): void {
-  tagsBanner = next
-    ? {
-        currentWorkstreams: [...(next.currentWorkstreams || [])],
-        currentGroup: String(next.currentGroup || ''),
-        currentTopic: String(next.currentTopic || ''),
-        proposedWorkstreams: [...(next.proposedWorkstreams || [])],
-        proposedGroup: next.proposedGroup || null,
-        proposedTopic: next.proposedTopic || null,
-        tagChangeReason: String(next.tagChangeReason || ''),
-        accepted: Boolean(next.accepted),
-      }
-    : null;
-  notify();
+  store.patchState({
+    tagsBanner: next
+      ? {
+          currentWorkstreams: [...(next.currentWorkstreams || [])],
+          currentGroup: String(next.currentGroup || ''),
+          currentTopic: String(next.currentTopic || ''),
+          proposedWorkstreams: [...(next.proposedWorkstreams || [])],
+          proposedGroup: next.proposedGroup || null,
+          proposedTopic: next.proposedTopic || null,
+          tagChangeReason: String(next.tagChangeReason || ''),
+          accepted: Boolean(next.accepted),
+        }
+      : null,
+  });
 }
 
 export function setRefactorTagsAcceptedStore(accepted: boolean): void {
-  if (!tagsBanner) return;
-  if (tagsBanner.accepted === Boolean(accepted)) return;
-  tagsBanner = {
-    ...tagsBanner,
-    accepted: Boolean(accepted),
-  };
-  notify();
+  const prev = store.getState().tagsBanner;
+  if (!prev || prev.accepted === Boolean(accepted)) return;
+  store.patchState({
+    tagsBanner: {
+      ...prev,
+      accepted: Boolean(accepted),
+    },
+  });
 }
 
 export function syncRefactorScratchpadStore(next: RefactorScratchpadSnapshot | null): void {
-  scratchpad = next
-    ? {
-        thinkingHtml: String(next.thinkingHtml || ''),
-        topicMemories: Array.isArray(next.topicMemories) ? [...next.topicMemories] : [],
-        logs: Array.isArray(next.logs) ? [...next.logs] : [],
-        rawScratchpad: String(next.rawScratchpad || ''),
-      }
-    : null;
-  notify();
+  store.patchState({
+    scratchpad: next
+      ? {
+          thinkingHtml: String(next.thinkingHtml || ''),
+          topicMemories: Array.isArray(next.topicMemories) ? [...next.topicMemories] : [],
+          logs: Array.isArray(next.logs) ? [...next.logs] : [],
+          rawScratchpad: String(next.rawScratchpad || ''),
+        }
+      : null,
+  });
 }
 
 export function resetRefactorModalStore(): void {
-  clarificationQuestions = null;
-  topicMemoryNames = null;
-  topicSplits = null;
-  tagsBanner = null;
-  scratchpad = null;
-  notify();
+  store.setState({ ...DEFAULT_STATE });
 }
 
-export function useRefactorClarificationQuestions(): RefactorQuestionItem[] | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => clarificationQuestions,
-    () => clarificationQuestions,
-  );
-}
+export const useRefactorClarificationQuestions = (): RefactorQuestionItem[] | null =>
+  store.useSelector((s) => s.clarificationQuestions);
 
-export function useRefactorTopicMemoryNames(): string | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => topicMemoryNames,
-    () => topicMemoryNames,
-  );
-}
+export const useRefactorTopicMemoryNames = (): string | null =>
+  store.useSelector((s) => s.topicMemoryNames);
 
-export function useRefactorTopicSplits(): RefactorTopicSplitItem[] | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => topicSplits,
-    () => topicSplits,
-  );
-}
+export const useRefactorTopicSplits = (): RefactorTopicSplitItem[] | null =>
+  store.useSelector((s) => s.topicSplits);
 
-export function useRefactorTagsBanner(): RefactorTagsBannerSnapshot | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => tagsBanner,
-    () => tagsBanner,
-  );
-}
+export const useRefactorTagsBanner = (): RefactorTagsBannerSnapshot | null =>
+  store.useSelector((s) => s.tagsBanner);
 
-export function useRefactorScratchpad(): RefactorScratchpadSnapshot | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => scratchpad,
-    () => scratchpad,
-  );
-}
+export const useRefactorScratchpad = (): RefactorScratchpadSnapshot | null =>
+  store.useSelector((s) => s.scratchpad);
 
 export const refactorModalStoreBridge: RefactorModalBridgeApi = {
   syncClarificationQuestions: syncRefactorClarificationQuestionsStore,

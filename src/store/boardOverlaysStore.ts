@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { createExternalStore } from './createExternalStore';
 import type {
   BoardContextMenuState,
   BreadcrumbDropdownState,
@@ -12,71 +12,45 @@ export interface BoardOverlaysStoreState {
   labelManager: LabelManagerState | null;
 }
 
-let state: BoardOverlaysStoreState = {
+const store = createExternalStore<BoardOverlaysStoreState>({
   contextMenu: null,
   breadcrumbDropdown: null,
   labelManager: null,
-};
-
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  listeners.forEach((listener) => listener());
-}
+});
 
 export function openBoardContextMenuStore(next: BoardContextMenuState): void {
-  state = {
-    ...state,
-    contextMenu: next,
-  };
-  notify();
+  store.patchState({ contextMenu: next });
 }
 
 export function closeBoardContextMenuStore(): void {
-  if (!state.contextMenu) return;
-  state = {
-    ...state,
-    contextMenu: null,
-  };
-  notify();
+  if (!store.getState().contextMenu) return;
+  store.patchState({ contextMenu: null });
 }
 
 export function openBreadcrumbDropdownStore(next: BreadcrumbDropdownState): void {
-  state = {
-    ...state,
-    breadcrumbDropdown: next,
-  };
-  notify();
+  store.patchState({ breadcrumbDropdown: next });
 }
 
 export function closeBreadcrumbDropdownStore(): void {
-  if (!state.breadcrumbDropdown) return;
-  state = {
-    ...state,
-    breadcrumbDropdown: null,
-  };
-  notify();
+  if (!store.getState().breadcrumbDropdown) return;
+  store.patchState({ breadcrumbDropdown: null });
 }
 
 export function getOpenBreadcrumbLevelSnapshot(): string | null {
-  return state.breadcrumbDropdown ? state.breadcrumbDropdown.levelType : null;
+  const bd = store.getState().breadcrumbDropdown;
+  return bd ? bd.levelType : null;
 }
 
 export function syncLabelManagerStore(next: LabelManagerState | null): void {
-  state = {
-    ...state,
-    labelManager: next,
-  };
-  notify();
+  store.patchState({ labelManager: next });
 }
 
 export function resetBoardOverlaysStore(): void {
-  state = {
+  store.setState({
     contextMenu: null,
     breadcrumbDropdown: null,
     labelManager: null,
-  };
-  notify();
+  });
 }
 
 export function clearBreadcrumbTriggerAttrs(): void {
@@ -101,13 +75,4 @@ export function syncLabelManagerWithFlush(next: LabelManagerState | null): void 
   }
 }
 
-export function useBoardOverlaysState(): BoardOverlaysStoreState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => state,
-    () => state,
-  );
-}
+export const useBoardOverlaysState = store.useStore;

@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { createExternalStore } from './createExternalStore';
 import type {
   NotesBoardViewState,
   TodosBoardViewState,
@@ -12,52 +12,31 @@ export interface WorkspaceBoardStoreState {
   todosBoard: TodosBoardViewState | null;
 }
 
-let state: WorkspaceBoardStoreState = {
+const store = createExternalStore<WorkspaceBoardStoreState>({
   mode: 'notes',
   notesBoard: null,
   todosBoard: null,
-};
-
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  listeners.forEach((listener) => listener());
-}
+});
 
 export function setWorkspaceBoardModeStore(mode: WorkspaceBoardMode): void {
-  if (state.mode === mode) return;
-  state = {
-    ...state,
-    mode,
-  };
-  notify();
+  if (store.getState().mode === mode) return;
+  store.patchState({ mode });
 }
 
 export function syncNotesBoardStore(notesBoard: NotesBoardViewState | null): void {
-  state = {
-    ...state,
-    mode: 'notes',
-    notesBoard,
-  };
-  notify();
+  store.patchState({ mode: 'notes', notesBoard });
 }
 
 export function syncTodosBoardStore(todosBoard: TodosBoardViewState | null): void {
-  state = {
-    ...state,
-    mode: 'todos',
-    todosBoard,
-  };
-  notify();
+  store.patchState({ mode: 'todos', todosBoard });
 }
 
 export function resetWorkspaceBoardStore(): void {
-  state = {
+  store.setState({
     mode: 'notes',
     notesBoard: null,
     todosBoard: null,
-  };
-  notify();
+  });
 }
 
 export function getBoardSlotHost(mode: WorkspaceBoardMode): HTMLElement | null {
@@ -110,16 +89,7 @@ export function syncTodosBoardWithFlush(next: TodosBoardViewState | null): HTMLE
 }
 
 export function useWorkspaceBoardMode(): WorkspaceBoardMode {
-  return useWorkspaceBoardState().mode;
+  return store.useSelector((s) => s.mode);
 }
 
-export function useWorkspaceBoardState(): WorkspaceBoardStoreState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => state,
-    () => state,
-  );
-}
+export const useWorkspaceBoardState = store.useStore;

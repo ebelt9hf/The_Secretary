@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 import { useActiveTab, useBoardMode } from './navigationStore';
 
 export interface NotesToolbarStoreState {
@@ -18,64 +18,37 @@ const INITIAL_STATE: NotesToolbarStoreState = {
   weekSubGrouping: 'day',
 };
 
-let state: NotesToolbarStoreState = { ...INITIAL_STATE };
-const listeners = new Set<() => void>();
-
-function emit(): void {
-  for (const listener of listeners) {
-    listener();
-  }
-}
+const store = createExternalStore<NotesToolbarStoreState>({ ...INITIAL_STATE });
 
 export function setNotesToolbarState(partial: Partial<NotesToolbarStoreState>): void {
-  state = {
-    ...state,
-    ...partial,
-  };
-  emit();
+  store.patchState(partial);
 }
 
 export function toggleNotesFilterBarStore(): void {
-  state = {
-    ...state,
-    filterBarOpen: !state.filterBarOpen,
-    filterRefreshTick: state.filterRefreshTick + 1,
-  };
-  emit();
+  store.setState((prev) => ({
+    ...prev,
+    filterBarOpen: !prev.filterBarOpen,
+    filterRefreshTick: prev.filterRefreshTick + 1,
+  }));
 }
 
 /** Reads the chips again. A closed bar does that when it opens. */
 export function refreshFilterBarStore(): void {
-  if (!state.filterBarOpen) return;
-  state = {
-    ...state,
-    filterRefreshTick: state.filterRefreshTick + 1,
-  };
-  emit();
+  if (!store.getState().filterBarOpen) return;
+  store.setState((prev) => ({
+    ...prev,
+    filterRefreshTick: prev.filterRefreshTick + 1,
+  }));
 }
 
 export function resetNotesToolbarStore(overrides?: Partial<NotesToolbarStoreState>): void {
-  state = {
+  store.setState({
     ...INITIAL_STATE,
     ...overrides,
-  };
-  emit();
+  });
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function getSnapshot(): NotesToolbarStoreState {
-  return state;
-}
-
-export function useNotesToolbarState(): NotesToolbarStoreState {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
+export const useNotesToolbarState = store.useStore;
 
 /** True while the notes board is on screen. Its toolbars are hidden everywhere else. */
 export function useIsNotesBoard(): boolean {

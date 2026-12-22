@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 import type { SetupWizardViewState, TutorialOverlayState } from '../types/secretary';
 
 export interface TutorialStoreSnapshot {
@@ -13,35 +13,24 @@ const DEFAULT_TUTORIAL_STATE: TutorialOverlayState = {
   steps: [],
 };
 
-let snapshot: TutorialStoreSnapshot = {
+const store = createExternalStore<TutorialStoreSnapshot>({
   tutorial: DEFAULT_TUTORIAL_STATE,
   setupWizard: null,
-};
-
-const listeners = new Set<() => void>();
-
-function emit(): void {
-  for (const listener of listeners) {
-    listener();
-  }
-}
+});
 
 export function setTutorialOverlayState(next: TutorialOverlayState | null): void {
-  snapshot = {
-    ...snapshot,
+  store.patchState({
     tutorial: next
       ? {
           ...next,
           steps: Array.isArray(next.steps) ? [...next.steps] : [],
         }
       : DEFAULT_TUTORIAL_STATE,
-  };
-  emit();
+  });
 }
 
 export function setSetupWizardViewState(next: SetupWizardViewState | null): void {
-  snapshot = {
-    ...snapshot,
+  store.patchState({
     setupWizard: next
       ? {
           ...next,
@@ -56,29 +45,14 @@ export function setSetupWizardViewState(next: SetupWizardViewState | null): void
           providers: Array.isArray(next.providers) ? [...next.providers] : [],
         }
       : null,
-  };
-  emit();
+  });
 }
 
 export function resetTutorialStore(): void {
-  snapshot = {
+  store.setState({
     tutorial: DEFAULT_TUTORIAL_STATE,
     setupWizard: null,
-  };
-  emit();
+  });
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function getSnapshot(): TutorialStoreSnapshot {
-  return snapshot;
-}
-
-export function useTutorialStore(): TutorialStoreSnapshot {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
+export const useTutorialStore = store.useStore;

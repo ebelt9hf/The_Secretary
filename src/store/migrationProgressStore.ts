@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 
 export interface MigrationProgressState {
   visible: boolean;
@@ -19,64 +19,37 @@ const INITIAL_STATE: MigrationProgressState = {
   pct: 0,
 };
 
-let currentState: MigrationProgressState = { ...INITIAL_STATE };
-const listeners = new Set<() => void>();
-
-function emit(): void {
-  for (const listener of listeners) {
-    listener();
-  }
-}
+const store = createExternalStore<MigrationProgressState>({ ...INITIAL_STATE });
 
 export function openMigrationProgress(
   title?: string,
   initialMsg?: string,
 ): MigrationProgressHandle {
-  currentState = {
+  store.setState({
     visible: true,
     title: String(title || ''),
     message: String(initialMsg || ''),
     pct: 0,
-  };
-  emit();
+  });
 
   return {
     update(msg?: string | null, pct?: number) {
       const cleanPct = Math.max(0, Math.min(100, Math.round(pct || 0)));
-      currentState = {
-        ...currentState,
-        message: msg ? String(msg) : currentState.message,
+      store.setState((prev) => ({
+        ...prev,
+        message: msg ? String(msg) : prev.message,
         pct: cleanPct,
-      };
-      emit();
+      }));
     },
     close() {
-      if (!currentState.visible) return;
-      currentState = {
-        ...currentState,
-        visible: false,
-      };
-      emit();
+      if (!store.getState().visible) return;
+      store.patchState({ visible: false });
     },
   };
 }
 
 export function resetMigrationProgressStore(): void {
-  currentState = { ...INITIAL_STATE };
-  emit();
+  store.setState({ ...INITIAL_STATE });
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function getSnapshot(): MigrationProgressState {
-  return currentState;
-}
-
-export function useMigrationProgressState(): MigrationProgressState {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
+export const useMigrationProgressState = store.useStore;

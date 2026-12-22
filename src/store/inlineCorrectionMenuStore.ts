@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 import type { InlineCorrectionMenuBridgeApi, InlineCorrectionMenuPayload } from '../types/secretary';
 
 export interface InlineCorrectionMenuState {
@@ -17,45 +17,28 @@ const DEFAULT_STATE: InlineCorrectionMenuState = {
   left: 0,
 };
 
-let currentState: InlineCorrectionMenuState = { ...DEFAULT_STATE };
-const listeners = new Set<() => void>();
-
-function emit(): void {
-  listeners.forEach((listener) => listener());
-}
+const store = createExternalStore<InlineCorrectionMenuState>({ ...DEFAULT_STATE });
 
 export function openInlineCorrectionMenu(payload: InlineCorrectionMenuPayload): void {
-  currentState = {
+  store.setState({
     visible: true,
     cardIdx: Number.isFinite(payload.cardIdx) ? payload.cardIdx : -1,
     annotation: String(payload.annotation || ''),
     top: typeof payload.top === 'number' ? payload.top : 0,
     left: typeof payload.left === 'number' ? payload.left : 0,
-  };
-  emit();
+  });
 }
 
 export function closeInlineCorrectionMenu(): void {
-  if (!currentState.visible) return;
-  currentState = { ...DEFAULT_STATE };
-  emit();
+  if (!store.getState().visible) return;
+  store.setState({ ...DEFAULT_STATE });
 }
 
 export function resetInlineCorrectionMenuStore(): void {
-  currentState = { ...DEFAULT_STATE };
-  emit();
+  store.setState({ ...DEFAULT_STATE });
 }
 
-export function useInlineCorrectionMenuState(): InlineCorrectionMenuState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => currentState,
-    () => currentState,
-  );
-}
+export const useInlineCorrectionMenuState = store.useStore;
 
 export const inlineCorrectionMenuStoreBridge: InlineCorrectionMenuBridgeApi = {
   open: openInlineCorrectionMenu,

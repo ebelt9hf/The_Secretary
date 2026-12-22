@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 import type { LinkNotePickerBridgeApi, RetroNoteEntry } from '../types/secretary';
 import { getCurrentNote } from './selectionStore';
 
@@ -33,15 +33,8 @@ const INITIAL_STATE: LinkNotePickerState = {
   excludeNoteIds: [],
 };
 
-let currentState: LinkNotePickerState = { ...INITIAL_STATE };
+const store = createExternalStore<LinkNotePickerState>({ ...INITIAL_STATE });
 let nextSeq = 1;
-const listeners = new Set<() => void>();
-
-function emit(): void {
-  for (const listener of listeners) {
-    listener();
-  }
-}
 
 function clearAnchorAttribute(anchorEl: HTMLElement | null): void {
   if (anchorEl && typeof anchorEl.removeAttribute === 'function') {
@@ -50,13 +43,13 @@ function clearAnchorAttribute(anchorEl: HTMLElement | null): void {
 }
 
 export function closeLinkNotePickerStore(): void {
-  if (!currentState.isOpen && !currentState.anchorEl) return;
-  clearAnchorAttribute(currentState.anchorEl);
-  currentState = {
+  const prev = store.getState();
+  if (!prev.isOpen && !prev.anchorEl) return;
+  clearAnchorAttribute(prev.anchorEl);
+  store.setState({
     ...INITIAL_STATE,
-    openSeq: currentState.openSeq,
-  };
-  emit();
+    openSeq: prev.openSeq,
+  });
 }
 
 export function openLinkNotePickerStore(
@@ -64,13 +57,14 @@ export function openLinkNotePickerStore(
   options: LinkNotePickerOptions = {},
 ): void {
   if (!anchorBtn) return;
+  const prev = store.getState();
 
-  if (currentState.isOpen && currentState.anchorEl === anchorBtn) {
+  if (prev.isOpen && prev.anchorEl === anchorBtn) {
     closeLinkNotePickerStore();
     return;
   }
 
-  clearAnchorAttribute(currentState.anchorEl);
+  clearAnchorAttribute(prev.anchorEl);
   anchorBtn.setAttribute('data-link-note-anchor', '1');
 
   const rect = anchorBtn.getBoundingClientRect();
@@ -88,7 +82,7 @@ export function openLinkNotePickerStore(
     .map((v) => String(v || '').trim())
     .filter(Boolean);
 
-  currentState = {
+  store.setState({
     isOpen: true,
     openSeq: nextSeq++,
     anchorEl: anchorBtn,
@@ -99,30 +93,15 @@ export function openLinkNotePickerStore(
     placeholder: options.placeholder,
     emptyText: options.emptyText,
     onSelect: typeof options.onSelect === 'function' ? options.onSelect : undefined,
-  };
-  emit();
+  });
 }
 
 export function resetLinkNotePickerStore(): void {
-  clearAnchorAttribute(currentState.anchorEl);
-  currentState = { ...INITIAL_STATE };
-  emit();
+  clearAnchorAttribute(store.getState().anchorEl);
+  store.setState({ ...INITIAL_STATE });
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function getSnapshot(): LinkNotePickerState {
-  return currentState;
-}
-
-export function useLinkNotePickerState(): LinkNotePickerState {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
+export const useLinkNotePickerState = store.useStore;
 
 export const linkNotePickerStoreBridge: LinkNotePickerBridgeApi = {
   open: openLinkNotePickerStore,

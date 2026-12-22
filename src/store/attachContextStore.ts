@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 import type {
   AttachContextBridgeApi,
   RetroNoteEntry,
@@ -45,18 +45,11 @@ const INITIAL_STATE: AttachContextState = {
   events: [],
 };
 
-let currentState: AttachContextState = { ...INITIAL_STATE };
+const store = createExternalStore<AttachContextState>({ ...INITIAL_STATE });
 let nextSeq = 1;
-const listeners = new Set<() => void>();
-
-function emit(): void {
-  for (const listener of listeners) {
-    listener();
-  }
-}
 
 export function openAttachContextModal(payload: AttachContextPayload = {}): void {
-  currentState = {
+  store.setState((prev) => ({
     isOpen: true,
     openSeq: nextSeq++,
     tab: payload.tab || 'notes',
@@ -64,16 +57,14 @@ export function openAttachContextModal(payload: AttachContextPayload = {}): void
     attachedNotes: Array.isArray(payload.attachedNotes) ? [...payload.attachedNotes] : [],
     attachedTasks: Array.isArray(payload.attachedTasks) ? [...payload.attachedTasks] : [],
     attachedEvents: Array.isArray(payload.attachedEvents) ? [...payload.attachedEvents] : [],
-    notes: Array.isArray(payload.notes) ? payload.notes : currentState.notes,
-    tasks: Array.isArray(payload.tasks) ? payload.tasks : currentState.tasks,
-    events: Array.isArray(payload.events) ? payload.events : currentState.events,
-  };
-  emit();
+    notes: Array.isArray(payload.notes) ? payload.notes : prev.notes,
+    tasks: Array.isArray(payload.tasks) ? payload.tasks : prev.tasks,
+    events: Array.isArray(payload.events) ? payload.events : prev.events,
+  }));
 }
 
 export function updateAttachContextState(partial: AttachContextPayload): void {
-  currentState = {
-    ...currentState,
+  store.patchState({
     ...(partial.tab !== undefined ? { tab: partial.tab } : {}),
     ...(partial.searchQuery !== undefined ? { searchQuery: partial.searchQuery } : {}),
     ...(Array.isArray(partial.attachedNotes) ? { attachedNotes: [...partial.attachedNotes] } : {}),
@@ -82,38 +73,19 @@ export function updateAttachContextState(partial: AttachContextPayload): void {
     ...(Array.isArray(partial.notes) ? { notes: partial.notes } : {}),
     ...(Array.isArray(partial.tasks) ? { tasks: partial.tasks } : {}),
     ...(Array.isArray(partial.events) ? { events: partial.events } : {}),
-  };
-  emit();
+  });
 }
 
 export function closeAttachContextModal(): void {
-  if (!currentState.isOpen) return;
-  currentState = {
-    ...currentState,
-    isOpen: false,
-  };
-  emit();
+  if (!store.getState().isOpen) return;
+  store.patchState({ isOpen: false });
 }
 
 export function resetAttachContextStore(): void {
-  currentState = { ...INITIAL_STATE };
-  emit();
+  store.setState({ ...INITIAL_STATE });
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function getSnapshot(): AttachContextState {
-  return currentState;
-}
-
-export function useAttachContextState(): AttachContextState {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
+export const useAttachContextState = store.useStore;
 
 export const attachContextStoreBridge: AttachContextBridgeApi = {
   open: openAttachContextModal,
