@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url';
 import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountUncertaintyHoverPopoverForTest, mountRefactorModalsForTest } from '../helpers/mount-refactor-ui.tsx';
+import { mountNoteEditorOverlayForTest } from '../helpers/mount-note-editor-overlay.tsx';
 import { mountDailyReviewForTest } from '../helpers/mount-dailyreview.tsx';
 import { dailyReviewStoreBridge } from '../../src/store/dailyReviewStore';
 
@@ -201,64 +202,71 @@ describe('Perfect Note Informal Notes, Image Injection & Verification Fixes', ()
 
   describe('RefactorModalController formatting and proposal application', () => {
     it('formatProposal delegates formatting to formatRichTextInEditor targeting modal preview pane', () => {
-      const modalPreviewPane = document.createElement('div');
-      modalPreviewPane.id = 'refactor-proposal-preview-pane';
-      modalPreviewPane.innerHTML = '<p>Some proposal paragraph</p>';
-      document.body.appendChild(modalPreviewPane);
+      const modalsHarness = mountRefactorModalsForTest();
+      try {
+        const modalPreviewPane = document.getElementById('refactor-proposal-preview-pane');
+        expect(modalPreviewPane).not.toBeNull();
 
-      let calledCmd = null;
-      globalThis.formatRichTextInEditor = vi.fn((el, cmd) => {
-        calledCmd = cmd;
-      });
+        let calledCmd = null;
+        globalThis.formatRichTextInEditor = vi.fn((el, cmd) => {
+          calledCmd = cmd;
+        });
 
-      RefactorModalController.formatProposal('bold');
-      expect(globalThis.formatRichTextInEditor).toHaveBeenCalled();
-      expect(calledCmd).toBe('bold');
+        RefactorModalController.formatProposal('bold');
+        expect(globalThis.formatRichTextInEditor).toHaveBeenCalled();
+        expect(calledCmd).toBe('bold');
 
-      RefactorModalController.formatProposal('h2set');
-      expect(calledCmd).toBe('h2set');
-
-      modalPreviewPane.remove();
+        RefactorModalController.formatProposal('h2set');
+        expect(calledCmd).toBe('h2set');
+      } finally {
+        modalsHarness.unmount();
+      }
     });
 
     it('applyCurrentProposal removes proposal from DailyReviewController.noteProposals and refreshes badges', async () => {
-      const editor = document.createElement('div');
-      editor.id = 'edit-textarea';
-      document.body.appendChild(editor);
-
-      const htmlContainer = document.createElement('div');
-      htmlContainer.id = 'refactor-proposal-html';
-      htmlContainer.innerHTML = '<h2>Accepted Executive Notes</h2><p>Content</p>';
-      document.body.appendChild(htmlContainer);
-
-      globalThis.currentNote = {
-        id: 'note-123',
-        path: 'notes/2026-09-04-client-call.html',
-        title: 'Client Call',
-        mainHTML: '<p>Raw notes</p>'
-      };
-
-      DailyReviewController.noteProposals = {
-        'notes/2026-09-04-client-call.html': { status: 'ready', proposalA: '<p>Proposal</p>' }
-      };
-
-      const errorSpy = vi.spyOn(console, 'error');
-      DailyReviewController.renderStep3ListBadges = vi.fn();
-      RefactorModalController.activeNote = globalThis.currentNote;
+      const overlayHarness = mountNoteEditorOverlayForTest();
+      const modalsHarness = mountRefactorModalsForTest();
       const origClose = RefactorModalController.closeProposalsModal;
-      RefactorModalController.closeProposalsModal = vi.fn();
+      const origAutoSave = globalThis.autoSaveNote;
+      const origSyncPreview = globalThis.syncPreview;
+      const errorSpy = vi.spyOn(console, 'error');
+      try {
+        const htmlContainer = document.getElementById('refactor-proposal-html');
+        htmlContainer.innerHTML = '<h2>Accepted Executive Notes</h2><p>Content</p>';
 
-      await RefactorModalController.applyCurrentProposal();
+        globalThis.currentNote = {
+          id: 'note-123',
+          path: 'notes/2026-09-04-client-call.html',
+          title: 'Client Call',
+          mainHTML: '<p>Raw notes</p>'
+        };
+        globalThis.autoSaveNote = vi.fn();
+        globalThis.syncPreview = vi.fn();
 
-      expect(errorSpy).not.toHaveBeenCalled();
-      expect(DailyReviewController.noteProposals['notes/2026-09-04-client-call.html']).toBeUndefined();
-      expect(DailyReviewController.renderStep3ListBadges).toHaveBeenCalled();
+        DailyReviewController.noteProposals = {
+          'notes/2026-09-04-client-call.html': { status: 'ready', proposalA: '<p>Proposal</p>' }
+        };
 
-      RefactorModalController.closeProposalsModal = origClose;
-      RefactorModalController.closeProposalsModal();
-      errorSpy.mockRestore();
-      editor.remove();
-      htmlContainer.remove();
+        DailyReviewController.renderStep3ListBadges = vi.fn();
+        RefactorModalController.activeNote = globalThis.currentNote;
+        RefactorModalController.closeProposalsModal = vi.fn();
+
+        await overlayHarness.act(async () => {
+          await RefactorModalController.applyCurrentProposal();
+        });
+
+        expect(errorSpy).not.toHaveBeenCalled();
+        expect(DailyReviewController.noteProposals['notes/2026-09-04-client-call.html']).toBeUndefined();
+        expect(DailyReviewController.renderStep3ListBadges).toHaveBeenCalled();
+      } finally {
+        globalThis.autoSaveNote = origAutoSave;
+        globalThis.syncPreview = origSyncPreview;
+        RefactorModalController.closeProposalsModal = origClose;
+        RefactorModalController.closeProposalsModal();
+        errorSpy.mockRestore();
+        modalsHarness.unmount();
+        overlayHarness.unmount();
+      }
     });
 
     it('shows the preview for editable proposal tabs and hides it for the scratchpad', () => {
@@ -276,36 +284,39 @@ describe('Perfect Note Informal Notes, Image Injection & Verification Fixes', ()
     });
 
     it('marks the tab as edited only when the user makes a change', () => {
-      const state = window.SecretaryUI.refactor;
-      const htmlContainer = document.createElement('div');
-      htmlContainer.id = 'refactor-proposal-html';
-      document.body.appendChild(htmlContainer);
+      const modalsHarness = mountRefactorModalsForTest();
+      try {
+        const state = window.SecretaryUI.refactor;
+        const htmlContainer = document.getElementById('refactor-proposal-html');
+        expect(htmlContainer).not.toBeNull();
 
-      RefactorModalController.proposalA = '<p>Original Executive Proposal A</p>';
-      RefactorModalController.hasUserEditedTab = { A: false, B: false, C: false, original: false };
-      RefactorModalController.tabBaselineHtml = { A: '<p>Original Executive Proposal A</p>' };
+        RefactorModalController.proposalA = '<p>Original Executive Proposal A</p>';
+        RefactorModalController.hasUserEditedTab = { A: false, B: false, C: false, original: false };
+        RefactorModalController.tabBaselineHtml = { A: '<p>Original Executive Proposal A</p>' };
 
-      RefactorModalController.switchTab('A');
-      expect(state.get('isTabEdited')).toBe(false);
+        RefactorModalController.switchTab('A');
+        expect(state.get('isTabEdited')).toBe(false);
 
-      htmlContainer.innerHTML = '<p>Original Executive Proposal A with custom edits</p>';
-      RefactorModalController.hasUserEditedTab.A = true;
-      RefactorModalController.updateReperfectButtonState();
-      expect(state.get('isTabEdited')).toBe(true);
+        htmlContainer.innerHTML = '<p>Original Executive Proposal A with custom edits</p>';
+        RefactorModalController.hasUserEditedTab.A = true;
+        RefactorModalController.updateReperfectButtonState();
+        expect(state.get('isTabEdited')).toBe(true);
 
-      htmlContainer.innerHTML = '<p>Original Executive Proposal A</p>';
-      RefactorModalController.updateReperfectButtonState();
-      expect(state.get('isTabEdited')).toBe(false);
-      htmlContainer.remove();
+        htmlContainer.innerHTML = '<p>Original Executive Proposal A</p>';
+        RefactorModalController.updateReperfectButtonState();
+        expect(state.get('isTabEdited')).toBe(false);
+      } finally {
+        modalsHarness.unmount();
+      }
     });
 
     it('shows asset images in the proposal once they are loaded', async () => {
-      const htmlContainer = document.createElement('div');
-      htmlContainer.id = 'refactor-proposal-html';
-      document.body.appendChild(htmlContainer);
+      const modalsHarness = mountRefactorModalsForTest();
       const resolveImages = globalThis.resolveNoteImages;
       globalThis.resolveNoteImages = vi.fn(async () => '<p>loaded</p>');
       try {
+        const htmlContainer = document.getElementById('refactor-proposal-html');
+        expect(htmlContainer).not.toBeNull();
         RefactorModalController.hasUserEditedTab = { A: false };
         RefactorModalController.activeTab = null;
         RefactorModalController.proposalA = '<img src="_assets/a.png">';
@@ -313,7 +324,7 @@ describe('Perfect Note Informal Notes, Image Injection & Verification Fixes', ()
         await vi.waitFor(() => expect(htmlContainer.innerHTML).toBe('<p>loaded</p>'));
       } finally {
         globalThis.resolveNoteImages = resolveImages;
-        htmlContainer.remove();
+        modalsHarness.unmount();
       }
     });
 
@@ -417,69 +428,68 @@ describe('Perfect Note Meeting Summary Generation & Field Population (app-llm.js
 
   describe('RefactorModalController Meeting Summary Application', () => {
     it('sets the summary field in the DOM and note object upon apply without re-running generateNoteSummaryWithAI', async () => {
-      document.body.innerHTML = `
-        <div id="edit-textarea"></div>
-        <div id="edit-summary"></div>
-        <div id="modal-refactor-proposals" style="display: flex;"></div>
-        <input id="refactor-feedback-input" value="" />
-        <div id="refactor-feedback-drawer" style="display: none;"></div>
-        <button id="tab-proposal-c" style="display: none;"></button>
-        <div id="refactor-proposal-html"><p>Perfect note proposal A</p></div>
-      `;
+      document.body.innerHTML = '';
+      const overlayHarness = mountNoteEditorOverlayForTest();
+      const modalsHarness = mountRefactorModalsForTest();
+      try {
+        const htmlEl = document.getElementById('refactor-proposal-html');
+        htmlEl.innerHTML = '<p>Perfect note proposal A</p>';
 
-      const fakeSummaryEl = document.getElementById('edit-summary');
-      fakeSummaryEl.dispatchEvent = vi.fn();
+        const fakeSummaryEl = document.getElementById('edit-summary');
+        const dispatchSpy = vi.spyOn(fakeSummaryEl, 'dispatchEvent');
 
-      globalThis.autoSaveNote = vi.fn();
-      globalThis.syncPreview = vi.fn();
+        globalThis.autoSaveNote = vi.fn();
+        globalThis.syncPreview = vi.fn();
 
-      const mockNote = {
-        id: 'note-123',
-        path: '/notes/note-123.html',
-        title: 'Strategy Meeting',
-        content: '<p>Original Note Content</p>',
-        summary: ''
-      };
-      globalThis.currentNote = mockNote;
-      RefactorModalController.activeNote = mockNote;
-      RefactorModalController.activeTab = 'A';
-      RefactorModalController.proposalA = '<p>Perfect note proposal A</p>';
-      RefactorModalController.meetingSummaryA = '<p>Meeting summary generated by perfect note agent.</p><ul><li>Decision 1</li></ul>';
-      RefactorModalController.meetingSummary = RefactorModalController.meetingSummaryA;
+        const mockNote = {
+          id: 'note-123',
+          path: '/notes/note-123.html',
+          title: 'Strategy Meeting',
+          content: '<p>Original Note Content</p>',
+          summary: ''
+        };
+        globalThis.currentNote = mockNote;
+        RefactorModalController.activeNote = mockNote;
+        RefactorModalController.activeTab = 'A';
+        RefactorModalController.proposalA = '<p>Perfect note proposal A</p>';
+        RefactorModalController.meetingSummaryA = '<p>Meeting summary generated by perfect note agent.</p><ul><li>Decision 1</li></ul>';
+        RefactorModalController.meetingSummary = RefactorModalController.meetingSummaryA;
 
-      const mockGenerateSummary = vi.fn();
-      globalThis.generateNoteSummaryWithAI = mockGenerateSummary;
+        const mockGenerateSummary = vi.fn();
+        globalThis.generateNoteSummaryWithAI = mockGenerateSummary;
 
-      await RefactorModalController.applyCurrentProposal();
-      await new Promise((resolve) => setTimeout(resolve, 100));
+        await RefactorModalController.applyCurrentProposal();
+        await new Promise((resolve) => setTimeout(resolve, 100));
 
-      expect(fakeSummaryEl.innerHTML).toContain('Meeting summary generated by perfect note agent.');
-      expect(fakeSummaryEl.innerHTML).toContain('Decision 1');
-      expect(fakeSummaryEl.dispatchEvent).toHaveBeenCalled();
-      expect(mockNote.summary).toContain('Meeting summary generated by perfect note agent.');
-      expect(mockGenerateSummary).not.toHaveBeenCalled();
+        expect(fakeSummaryEl.innerHTML).toContain('Meeting summary generated by perfect note agent.');
+        expect(fakeSummaryEl.innerHTML).toContain('Decision 1');
+        expect(dispatchSpy).toHaveBeenCalled();
+        expect(mockNote.summary).toContain('Meeting summary generated by perfect note agent.');
+        expect(mockGenerateSummary).not.toHaveBeenCalled();
+      } finally {
+        modalsHarness.unmount();
+        overlayHarness.unmount();
+      }
     });
 
     it('resets meeting summary state when closing modal', () => {
-      document.body.innerHTML = `
-        <div id="modal-refactor-proposals" style="display: flex;"></div>
-        <input id="refactor-feedback-input" value="" />
-        <div id="refactor-feedback-drawer" style="display: none;"></div>
-        <button id="tab-proposal-c" style="display: none;"></button>
-        <div id="refactor-proposal-html"></div>
-      `;
+      document.body.innerHTML = '';
+      const modalsHarness = mountRefactorModalsForTest();
+      try {
+        RefactorModalController.meetingSummary = '<p>Some summary</p>';
+        RefactorModalController.meetingSummaryA = '<p>Some summary A</p>';
+        RefactorModalController.meetingSummaryB = '<p>Some summary B</p>';
+        RefactorModalController.meetingSummaryC = '<p>Some summary C</p>';
 
-      RefactorModalController.meetingSummary = '<p>Some summary</p>';
-      RefactorModalController.meetingSummaryA = '<p>Some summary A</p>';
-      RefactorModalController.meetingSummaryB = '<p>Some summary B</p>';
-      RefactorModalController.meetingSummaryC = '<p>Some summary C</p>';
+        RefactorModalController.closeProposalsModal();
 
-      RefactorModalController.closeProposalsModal();
-
-      expect(RefactorModalController.meetingSummary).toBe('');
-      expect(RefactorModalController.meetingSummaryA).toBe('');
-      expect(RefactorModalController.meetingSummaryB).toBe('');
-      expect(RefactorModalController.meetingSummaryC).toBe('');
+        expect(RefactorModalController.meetingSummary).toBe('');
+        expect(RefactorModalController.meetingSummaryA).toBe('');
+        expect(RefactorModalController.meetingSummaryB).toBe('');
+        expect(RefactorModalController.meetingSummaryC).toBe('');
+      } finally {
+        modalsHarness.unmount();
+      }
     });
   });
 });
@@ -595,43 +605,51 @@ describe('Perfect Note Agent - Task Deduplication and Linking (app-llm.js)', () 
 
   describe('applyCurrentProposal deduplication & linking', () => {
     it('updates existing manifest task rather than pushing a duplicate when applying proposal', async () => {
-      const initialCount = global.todosManifest.length;
-      RefactorModalController.activeNote = { id: 'note-roadmap-2026', path: 'notes/roadmap.html' };
-      RefactorModalController.activeTab = 'A';
-      RefactorModalController.proposalA = `
-        <h2>Next Steps & Action Items</h2>
-        <ul>
-          <li>Prepare Q3 roadmap</li>
-        </ul>
-      `;
-      RefactorModalController.proposalActionsA = {
-        todos: [
-          {
-            title: 'Prepare Q3 roadmap',
-            owner: 'Sarah',
-            importance: 'High',
-            urgency: 'High'
-          }
-        ],
-        decisions: []
-      };
+      document.body.innerHTML = '';
+      const overlayHarness = mountNoteEditorOverlayForTest();
+      const modalsHarness = mountRefactorModalsForTest();
+      try {
+        const initialCount = global.todosManifest.length;
+        RefactorModalController.activeNote = { id: 'note-roadmap-2026', path: 'notes/roadmap.html' };
+        RefactorModalController.activeTab = 'A';
+        RefactorModalController.proposalA = `
+          <h2>Next Steps & Action Items</h2>
+          <ul>
+            <li>Prepare Q3 roadmap</li>
+          </ul>
+        `;
+        RefactorModalController.proposalActionsA = {
+          todos: [
+            {
+              title: 'Prepare Q3 roadmap',
+              owner: 'Sarah',
+              importance: 'High',
+              urgency: 'High'
+            }
+          ],
+          decisions: []
+        };
 
-      RefactorModalController.renderActionsReviewPanel('A');
+        RefactorModalController.renderActionsReviewPanel('A');
 
-      const editor = document.getElementById('edit-textarea');
-      await RefactorModalController.applyCurrentProposal();
+        const editor = document.getElementById('edit-textarea');
+        await RefactorModalController.applyCurrentProposal();
 
-      // Manifest length must remain the same (no duplicate added)
-      expect(global.todosManifest.length).toBe(initialCount);
+        // Manifest length must remain the same (no duplicate added)
+        expect(global.todosManifest.length).toBe(initialCount);
 
-      // Existing task was updated
-      const existingTask = global.todosManifest.find(t => t.id === 'td_existing_99');
-      expect(existingTask.importance).toBe('High');
-      expect(existingTask.urgency).toBe('High');
-      expect(global.saveTodosManifest).toHaveBeenCalled();
+        // Existing task was updated
+        const existingTask = global.todosManifest.find(t => t.id === 'td_existing_99');
+        expect(existingTask.importance).toBe('High');
+        expect(existingTask.urgency).toBe('High');
+        expect(global.saveTodosManifest).toHaveBeenCalled();
 
-      // Note editor HTML contains link chip referencing existing ID
-      expect(editor.innerHTML).toContain('data-todo-id="td_existing_99"');
+        // Note editor HTML contains link chip referencing existing ID
+        expect(editor.innerHTML).toContain('data-todo-id="td_existing_99"');
+      } finally {
+        modalsHarness.unmount();
+        overlayHarness.unmount();
+      }
     });
   });
 
@@ -1110,40 +1128,52 @@ describe('Perfect Note Uncertainty Highlighting, Hover Cards & Tag Recommendatio
     });
 
     it('commits workstream assignment and tag updates when applying proposal if accepted', async () => {
-      RefactorModalController.activeNote = { path: 'notes/test.html', title: 'Test Note' };
-      global.currentNote = { path: 'notes/test.html', title: 'Test Note', mainHTML: '<p>Original</p>' };
-      RefactorModalController.proposalA = '<h2>Perfect Note</h2><p>Updated content</p>';
-      RefactorModalController.activeTab = 'A';
-      RefactorModalController.proposedWorkstreams = ['Product Design'];
-      RefactorModalController.proposedGroup = 'Core';
-      RefactorModalController.proposedTopic = 'UI';
-      RefactorModalController.acceptedTagChanges = true;
+      document.body.innerHTML = '';
+      const overlayHarness = mountNoteEditorOverlayForTest();
+      try {
+        RefactorModalController.activeNote = { path: 'notes/test.html', title: 'Test Note' };
+        global.currentNote = { path: 'notes/test.html', title: 'Test Note', mainHTML: '<p>Original</p>' };
+        RefactorModalController.proposalA = '<h2>Perfect Note</h2><p>Updated content</p>';
+        RefactorModalController.activeTab = 'A';
+        RefactorModalController.proposedWorkstreams = ['Product Design'];
+        RefactorModalController.proposedGroup = 'Core';
+        RefactorModalController.proposedTopic = 'UI';
+        RefactorModalController.acceptedTagChanges = true;
 
-      const editArea = document.getElementById('edit-textarea');
-      editArea.innerHTML = '<p>Original</p>';
+        const editArea = document.getElementById('edit-textarea');
+        editArea.innerHTML = '<p>Original</p>';
 
-      await RefactorModalController.applyCurrentProposal();
+        await RefactorModalController.applyCurrentProposal();
 
-      expect(global.assignNoteToWorkstream).toHaveBeenCalledWith('Product Design');
-      expect(global.populateTagEditor).toHaveBeenCalledWith('editor-group', ['Core'], 'group');
-      expect(global.populateTagEditor).toHaveBeenCalledWith('editor-topic', ['UI'], 'topic');
+        expect(global.assignNoteToWorkstream).toHaveBeenCalledWith('Product Design');
+        expect(global.populateTagEditor).toHaveBeenCalledWith('editor-group', ['Core'], 'group');
+        expect(global.populateTagEditor).toHaveBeenCalledWith('editor-topic', ['UI'], 'topic');
+      } finally {
+        overlayHarness.unmount();
+      }
     });
 
     it('unrolls any lingering uncertainty spans before writing to editor when applying proposal', async () => {
-      RefactorModalController.activeNote = { path: 'notes/test.html', title: 'Test Note' };
-      global.currentNote = { path: 'notes/test.html', title: 'Test Note', mainHTML: '<p>Original</p>' };
-      RefactorModalController.proposalA = '<h2>Perfect Note</h2><p>Launch on <span class="inline-uncertain-text" data-uncertainty-reason="Assumed">Wednesday</span>.</p>';
-      RefactorModalController.activeTab = 'A';
-      RefactorModalController.proposedWorkstreams = [];
-      RefactorModalController.acceptedTagChanges = false;
+      document.body.innerHTML = '';
+      const overlayHarness = mountNoteEditorOverlayForTest();
+      try {
+        RefactorModalController.activeNote = { path: 'notes/test.html', title: 'Test Note' };
+        global.currentNote = { path: 'notes/test.html', title: 'Test Note', mainHTML: '<p>Original</p>' };
+        RefactorModalController.proposalA = '<h2>Perfect Note</h2><p>Launch on <span class="inline-uncertain-text" data-uncertainty-reason="Assumed">Wednesday</span>.</p>';
+        RefactorModalController.activeTab = 'A';
+        RefactorModalController.proposedWorkstreams = [];
+        RefactorModalController.acceptedTagChanges = false;
 
-      const editArea = document.getElementById('edit-textarea');
-      editArea.innerHTML = '<p>Original</p>';
+        const editArea = document.getElementById('edit-textarea');
+        editArea.innerHTML = '<p>Original</p>';
 
-      await RefactorModalController.applyCurrentProposal();
+        await RefactorModalController.applyCurrentProposal();
 
-      expect(editArea.innerHTML).toContain('Launch on Wednesday.');
-      expect(editArea.innerHTML).not.toContain('inline-uncertain-text');
+        expect(editArea.innerHTML).toContain('Launch on Wednesday.');
+        expect(editArea.innerHTML).not.toContain('inline-uncertain-text');
+      } finally {
+        overlayHarness.unmount();
+      }
     });
   });
 

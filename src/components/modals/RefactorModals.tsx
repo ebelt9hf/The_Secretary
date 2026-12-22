@@ -2,6 +2,8 @@ import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { registerContainerElement } from '../../store/noteEditorHostStore';
 import {
+  registerRefactorPreviewPaneElement,
+  registerRefactorProposalHtmlElement,
   useRefactorClarificationQuestions,
   useRefactorScratchpad,
   useRefactorTagsBanner,
@@ -91,6 +93,25 @@ export function RefactorModals(): React.ReactElement {
   const progress = refactorRepository.useValue('progress');
   const feedbackInputRef = useRef<HTMLInputElement>(null);
   const previewPaneRef = useRef<HTMLDivElement>(null);
+  const proposalHtmlRef = useRef<HTMLDivElement>(null);
+  const firstQuestionInputRef = useRef<HTMLInputElement | null>(null);
+
+  useLayoutEffect(() => {
+    registerRefactorPreviewPaneElement(previewPaneRef.current);
+    registerRefactorProposalHtmlElement(proposalHtmlRef.current);
+    return () => {
+      registerRefactorPreviewPaneElement(null);
+      registerRefactorProposalHtmlElement(null);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isClarificationsOpen) return undefined;
+    const timer = window.setTimeout(() => {
+      firstQuestionInputRef.current?.focus();
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [isClarificationsOpen, questions]);
 
   useEffect(() => {
     if (isFeedbackDrawerOpen) feedbackInputRef.current?.focus();
@@ -203,6 +224,7 @@ export function RefactorModals(): React.ReactElement {
                 <div className="refactor-question-context">{`"${q.context}"`}</div>
               )}
               <input
+                ref={idx === 0 ? firstQuestionInputRef : undefined}
                 type="text"
                 id={`refactor-question-input-${q.id}`}
                 name={`refactor-question-input-${q.id}`}
@@ -945,7 +967,7 @@ export function RefactorModals(): React.ReactElement {
               'You can edit this proposal directly before applying or re-perfecting',
             )}
           >
-            <div id="refactor-proposal-html" />
+            <div ref={proposalHtmlRef} id="refactor-proposal-html" />
             <div
               id="refactor-actions-review-container"
               contentEditable={false}

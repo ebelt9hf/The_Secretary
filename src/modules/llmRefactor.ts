@@ -1,6 +1,17 @@
 // @ts-nocheck
-import { uncertaintyPopoverStoreBridge } from '../store/uncertaintyPopoverStore';
-import { refactorModalStoreBridge } from '../store/refactorModalStore';
+import {
+  getUncertaintyPopoverElement,
+  uncertaintyPopoverStoreBridge,
+} from '../store/uncertaintyPopoverStore';
+import {
+  getRefactorPreviewPaneElement,
+  getRefactorProposalHtmlElement,
+  refactorModalStoreBridge,
+} from '../store/refactorModalStore';
+import {
+  getMainEditorElement,
+  getSummaryEditorElement,
+} from '../store/noteEditorHostStore';
 import { dailyReviewStoreBridge } from '../store/dailyReviewStore';
 import { getNoteWorkstreamNames } from '../services/collabService';
 
@@ -11,7 +22,9 @@ window.acceptInlineUncertainty = function(target) {
   if (target && target.nodeType === 1) {
     span = target.classList.contains('inline-uncertain-text') ? target : target.closest('.inline-uncertain-text');
   } else if (typeof target === 'string') {
-    span = document.querySelector(target);
+    span = getRefactorProposalHtmlElement()?.querySelector(target)
+      || getMainEditorElement()?.querySelector(target)
+      || null;
   }
   if (!span) return;
   const parent = span.parentNode;
@@ -36,7 +49,9 @@ window.revertInlineUncertainty = function(target) {
   if (target && target.nodeType === 1) {
     span = target.classList.contains('inline-uncertain-text') ? target : target.closest('.inline-uncertain-text');
   } else if (typeof target === 'string') {
-    span = document.querySelector(target);
+    span = getRefactorProposalHtmlElement()?.querySelector(target)
+      || getMainEditorElement()?.querySelector(target)
+      || null;
   }
   if (!span) return;
   const parent = span.parentNode;
@@ -77,7 +92,7 @@ window.setupUncertaintyHoverCards = function(containerEl) {
       let left = 0;
       if (typeof span.getBoundingClientRect === 'function') {
         const rect = span.getBoundingClientRect();
-        const existingPop = document.getElementById('uncertainty-hover-popover');
+        const existingPop = getUncertaintyPopoverElement();
         const measured = existingPop && existingPop.getBoundingClientRect ? existingPop.getBoundingClientRect() : null;
         const popW = (measured && measured.width > 0) ? measured.width : 260;
         const popH = (measured && measured.height > 0) ? measured.height : 110;
@@ -326,7 +341,7 @@ const RefactorModalController = {
   },
 
   setRefactorLockState(locked) {
-    const editor = document.getElementById('edit-textarea');
+    const editor = getMainEditorElement();
     if (editor && typeof editor.setAttribute === 'function') {
       if (locked) {
         editor.setAttribute('contenteditable', 'false');
@@ -336,7 +351,7 @@ const RefactorModalController = {
         if (editor.classList && typeof editor.classList.remove === 'function') editor.classList.remove('editor-locked');
       }
     }
-    const summaryEditor = document.getElementById('edit-summary');
+    const summaryEditor = getSummaryEditorElement();
     if (summaryEditor && typeof summaryEditor.setAttribute === 'function') {
       if (locked) {
         summaryEditor.setAttribute('contenteditable', 'false');
@@ -368,27 +383,18 @@ const RefactorModalController = {
 
   /**
    * Shows the agent's progress: in the proposals modal while it is open, else in the note editor
-   * (both rendered by React from `progress`) and in the Daily Review step 3.
+   * (both rendered by React from `progress`).
    */
   updateRefactorProgress(pct, statusMsg, thinkingText = '', customTitle = null) {
-    const drProgressWrap = document.getElementById('dr-step3-progress-container');
-    const drProgressBar = document.getElementById('dr-step3-progress-bar');
-    const drStatusEl = document.getElementById('dr-step3-progress-status');
-    const drTitleEl = document.getElementById('dr-step3-progress-title');
-    const drCancelBtn = document.getElementById('btn-dr-step3-cancel-refactor');
-
     const isModalVisible = !!refactorUIGet('isProposalsOpen');
 
     if (pct === false || pct === null) {
       refactorUISet('progress', null);
-      if (drProgressWrap) drProgressWrap.style.display = 'none';
       return;
     }
 
     const clampedPct = Math.max(0, Math.min(100, Math.round(pct)));
     const titleText = customTitle || t('refactor.refactoringInProgress') || "Restructuration en cours par l'IA (Perfect Note)...";
-    const cancelText = t('refactor.cancelButton') || 'Annuler';
-    const cancelTooltip = t('refactor.cancelRefactorTooltip') || 'Cancel note refactoring process';
 
     let thinkingHtml = '';
     if (!isModalVisible && thinkingText && String(thinkingText).trim()) {
@@ -406,21 +412,6 @@ const RefactorModalController = {
       status: statusMsg || (previous && previous.status) || '',
       thinkingHtml,
     });
-
-    if (drProgressWrap) {
-      if (isModalVisible) {
-        drProgressWrap.style.display = 'none';
-      } else {
-        drProgressWrap.style.display = 'block';
-        if (drTitleEl) drTitleEl.textContent = titleText;
-        if (drStatusEl && statusMsg) drStatusEl.textContent = statusMsg;
-        if (drProgressBar) drProgressBar.style.width = `${clampedPct}%`;
-        if (drCancelBtn) {
-          drCancelBtn.textContent = `✕ ${cancelText}`;
-          drCancelBtn.title = cancelTooltip;
-        }
-      }
-    }
   },
 
   cancelRefactor() {
@@ -455,7 +446,7 @@ const RefactorModalController = {
       return;
     }
 
-    const editor = document.getElementById('edit-textarea');
+    const editor = getMainEditorElement();
     this.originalHtmlSnapshot = editor ? editor.innerHTML : '';
     this.originalHtml = this.originalHtmlSnapshot;
     this.activeNote = note;
@@ -489,7 +480,7 @@ const RefactorModalController = {
     this.toggleFeedbackDrawer(false);
 
     // The proposal itself stays a rich text area that the browser edits.
-    const pEl = document.getElementById('refactor-proposal-html');
+    const pEl = getRefactorProposalHtmlElement();
     if (pEl) pEl.innerHTML = '';
 
     refactorUISet('isOptionCAvailable', false);
@@ -627,10 +618,6 @@ const RefactorModalController = {
     refactorUISet('clarificationAnswers', {});
     refactorUISet('isClarificationsOpen', true);
     this._bindModalKeys('clarifications', () => this.submitClarifications());
-    setTimeout(() => {
-      const firstInp = document.getElementById('modal-refactor-clarifications')?.querySelector('input');
-      if (firstInp) firstInp.focus();
-    }, 80);
   },
 
   closeClarificationsModal() {
@@ -784,14 +771,14 @@ const RefactorModalController = {
 
     refactorUISet('isOptionCAvailable', !!this.proposalC);
 
-    const previewPane = document.getElementById('refactor-proposal-preview-pane');
+    const previewPane = getRefactorPreviewPaneElement();
     if (previewPane && !previewPane._boundRefactorInput) {
       previewPane._boundRefactorInput = true;
       previewPane.addEventListener('input', () => {
         if (this.hasUserEditedTab && this.activeTab) {
           this.hasUserEditedTab[this.activeTab] = true;
         }
-        const htmlContainer = document.getElementById('refactor-proposal-html');
+        const htmlContainer = getRefactorProposalHtmlElement();
         const html = htmlContainer ? htmlContainer.innerHTML : previewPane.innerHTML;
         if (this.activeTab === 'A') this.proposalA = html;
         else if (this.activeTab === 'B') this.proposalB = html;
@@ -839,7 +826,7 @@ const RefactorModalController = {
   },
 
   async reperfectWithEdits() {
-    const htmlContainer = document.getElementById('refactor-proposal-html') || document.getElementById('refactor-proposal-preview-pane');
+    const htmlContainer = getRefactorProposalHtmlElement() || getRefactorPreviewPaneElement();
     const editedHtml = htmlContainer ? htmlContainer.innerHTML : '';
     if (!editedHtml || !editedHtml.trim()) {
       toast(t('refactor.noProposalSelected') || 'No content to refine.', true);
@@ -913,7 +900,7 @@ const RefactorModalController = {
     this.hasUserEditedTab = { A: false, B: false, C: false, original: false };
     refactorUISet('isOptionCAvailable', false);
 
-    const pEl = document.getElementById('refactor-proposal-html');
+    const pEl = getRefactorProposalHtmlElement();
     if (pEl) pEl.innerHTML = '';
     this.activeTab = null;
     refactorUISet('activeTab', null);
@@ -966,7 +953,7 @@ const RefactorModalController = {
   isCurrentTabEdited() {
     if (!this.activeTab || this.activeTab === 'scratchpad') return false;
     if (!this.hasUserEditedTab || !this.hasUserEditedTab[this.activeTab]) return false;
-    const currentContainer = document.getElementById('refactor-proposal-html') || document.getElementById('refactor-proposal-preview-pane');
+    const currentContainer = getRefactorProposalHtmlElement() || getRefactorPreviewPaneElement();
     const currentHtml = currentContainer ? currentContainer.innerHTML : '';
     let baseline = '';
     if (this.tabBaselineHtml && typeof this.tabBaselineHtml === 'object') {
@@ -982,7 +969,7 @@ const RefactorModalController = {
 
   switchTab(tabKey) {
     // Preserve any manual edits made to the current preview HTML before switching
-    const currentHtmlContainer = document.getElementById('refactor-proposal-html') || document.getElementById('refactor-proposal-preview-pane');
+    const currentHtmlContainer = getRefactorProposalHtmlElement() || getRefactorPreviewPaneElement();
     if (currentHtmlContainer && this.activeTab && this.activeTab !== 'scratchpad') {
       if (this.activeTab === 'A') this.proposalA = currentHtmlContainer.innerHTML;
       else if (this.activeTab === 'B') this.proposalB = currentHtmlContainer.innerHTML;
@@ -994,7 +981,7 @@ const RefactorModalController = {
     refactorUISet('activeTab', tabKey);
     refactorUISet('isPreviewVisible', tabKey !== 'scratchpad');
 
-    const previewPane = document.getElementById('refactor-proposal-preview-pane');
+    const previewPane = getRefactorPreviewPaneElement();
 
     if (tabKey === 'scratchpad') {
       refactorUISet('tabMetrics', null);
@@ -1013,7 +1000,7 @@ const RefactorModalController = {
       }
 
       // Populate HTML into container
-      const htmlContainer = document.getElementById('refactor-proposal-html');
+      const htmlContainer = getRefactorProposalHtmlElement();
       if (htmlContainer) {
         const syncResolved = (typeof resolveNoteImagesSync === 'function') ? resolveNoteImagesSync(html) : html;
         htmlContainer.innerHTML = (typeof sanitizeHTML === 'function') ? sanitizeHTML(syncResolved) : syncResolved;
@@ -1146,7 +1133,7 @@ const RefactorModalController = {
   },
 
   copyCurrentProposal() {
-    const htmlContainer = document.getElementById('refactor-proposal-html');
+    const htmlContainer = getRefactorProposalHtmlElement();
     const html = htmlContainer ? htmlContainer.innerHTML : (this.activeTab === 'A' ? this.proposalA : (this.activeTab === 'B' ? this.proposalB : this.proposalC));
     if (!html) return;
 
@@ -1241,14 +1228,14 @@ const RefactorModalController = {
   },
 
   formatProposal(cmd) {
-    const previewPane = document.getElementById('refactor-proposal-preview-pane');
+    const previewPane = getRefactorPreviewPaneElement();
     if (!previewPane) return;
     if (typeof formatRichTextInEditor === 'function') {
       formatRichTextInEditor(previewPane, cmd);
       if (this.hasUserEditedTab && this.activeTab) {
         this.hasUserEditedTab[this.activeTab] = true;
       }
-      const htmlContainer = document.getElementById('refactor-proposal-html');
+      const htmlContainer = getRefactorProposalHtmlElement();
       const html = htmlContainer ? htmlContainer.innerHTML : previewPane.innerHTML;
       if (this.activeTab === 'A') this.proposalA = html;
       else if (this.activeTab === 'B') this.proposalB = html;
@@ -1260,7 +1247,7 @@ const RefactorModalController = {
 
   async applyCurrentProposal() {
     let chosenHtml = '';
-    const htmlContainer = document.getElementById('refactor-proposal-html');
+    const htmlContainer = getRefactorProposalHtmlElement();
     if (htmlContainer && htmlContainer.innerHTML) {
       chosenHtml = htmlContainer.innerHTML;
       if (this.activeTab === 'A') this.proposalA = chosenHtml;
@@ -1304,7 +1291,7 @@ const RefactorModalController = {
       return;
     }
 
-    const editor = document.getElementById('edit-textarea');
+    const editor = getMainEditorElement();
     if (editor) {
       this.lastAppliedSnapshot = {
         notePath: this.activeNote?.path || (typeof currentNote !== 'undefined' ? currentNote?.path : ''),
@@ -1514,7 +1501,7 @@ const RefactorModalController = {
         if (typeof writeSummaryMetadataHTML === 'function') {
           writeSummaryMetadataHTML(chosenSummary);
         } else {
-          const summaryEl = document.getElementById('edit-summary');
+          const summaryEl = getSummaryEditorElement();
           if (summaryEl) {
             summaryEl.innerHTML = sanitizeHTML(chosenSummary);
             summaryEl.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1585,7 +1572,7 @@ const RefactorModalController = {
       return;
     }
 
-    const editor = document.getElementById('edit-textarea');
+    const editor = getMainEditorElement();
     if (editor) {
       editor.innerHTML = this.lastAppliedSnapshot.html;
       editor.dispatchEvent(new Event('input', { bubbles: true }));

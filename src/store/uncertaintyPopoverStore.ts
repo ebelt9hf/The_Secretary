@@ -19,6 +19,15 @@ const DEFAULT_STATE: UncertaintyPopoverState = {
 
 const store = createExternalStore<UncertaintyPopoverState>({ ...DEFAULT_STATE });
 let hideTimer: number | null = null;
+let popoverElement: HTMLDivElement | null = null;
+
+export function registerUncertaintyPopoverElement(el: HTMLDivElement | null): void {
+  popoverElement = el;
+}
+
+export function getUncertaintyPopoverElement(): HTMLDivElement | null {
+  return popoverElement;
+}
 
 export function cancelUncertaintyPopoverHide(): void {
   if (hideTimer !== null) {
@@ -54,6 +63,7 @@ export function scheduleUncertaintyPopoverHide(delayMs = 250): void {
 
 export function resetUncertaintyPopoverStore(): void {
   cancelUncertaintyPopoverHide();
+  popoverElement = null;
   store.setState({ ...DEFAULT_STATE });
 }
 
