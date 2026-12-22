@@ -6,6 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import { RetroPanel } from '../../src/components/RetroPanel';
 import { resetRetroStore } from '../../src/store/retroStore';
+import { installRetroModule, renderRetroPanel as moduleRenderRetroPanel } from '../../src/modules/retro';
 
 /**
  * Unit Tests: Retrospective Combined Summaries, Time Allocation & OOO Integration
@@ -176,13 +177,8 @@ describe('Daily Review Combined Checklist & Summaries (app-retro.js + RetroPanel
       global.startDailyReview = vi.fn();
       global.window.startDailyReview = global.startDailyReview;
 
-      const retroCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-retro.js'), 'utf8');
-      const runner = new Function(`
-        ${retroCode}
-        return { renderRetroPanel, getRetroWeekBounds };
-      `);
-      const exportsObj = runner();
-      renderRetroPanel = exportsObj.renderRetroPanel;
+      installRetroModule();
+      renderRetroPanel = moduleRenderRetroPanel;
 
       render(React.createElement(RetroPanel));
     });
@@ -192,7 +188,6 @@ describe('Daily Review Combined Checklist & Summaries (app-retro.js + RetroPanel
       resetRetroStore(new Date());
       vi.useRealTimers();
       vi.restoreAllMocks();
-      delete window.__secretaryRetroBridge;
       global.manifest = [];
       global.todosManifest = [];
       global.plannerEvents = [];

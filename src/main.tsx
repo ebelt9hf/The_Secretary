@@ -8,14 +8,9 @@ import { installPopoverManager } from './modules/popoverManager';
 import { installPwaManager } from './modules/pwaManager';
 import { installAppIcons } from './modules/appIcons';
 import { installKnowledgeGraphViewer } from './modules/knowledgeGraph';
+import { installRetroModule } from './modules/retro';
 import { installGlobalEventBus } from './services/eventBus';
 import { initEventBusSubscriptions } from './services/eventBusSubscriptions';
-import {
-  computeRetroWeekBounds,
-  retroCategorizeEvent,
-  retroComputeTimeAllocation,
-  retroHoursBetween,
-} from './services/retroService';
 
 export type { AppMode };
 
@@ -38,14 +33,7 @@ export function mountSecretaryReactApp(): void {
   installPwaManager();
   installAppIcons();
   installKnowledgeGraphViewer();
-  if (typeof window !== 'undefined') {
-    window.__secretaryRetroService = {
-      retroHoursBetween,
-      retroCategorizeEvent,
-      retroComputeTimeAllocation,
-      computeRetroWeekBounds,
-    };
-  }
+  installRetroModule();
   let container = document.getElementById('react-root');
   if (!container) {
     container = document.createElement('div');

@@ -71,7 +71,6 @@ describe('React Retrospective Panel (src/components/RetroPanel.tsx)', () => {
     cleanup();
     resetRetroStore(new Date());
     vi.restoreAllMocks();
-    delete window.__secretaryRetroBridge;
     window.manifest = [];
     window.todosManifest = [];
     window.plannerEvents = [];

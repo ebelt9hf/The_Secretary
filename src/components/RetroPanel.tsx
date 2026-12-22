@@ -15,7 +15,6 @@ import { getTodos, subscribeToTodos } from '../store/domain/todosStore';
 import { useActiveTab } from '../store/navigationStore';
 import {
   navigateRetroWeekStore,
-  requestRetroRefresh,
   useRetroStore,
 } from '../store/retroStore';
 import {
@@ -132,8 +131,8 @@ function isSummaryCandidate(n: RetroNoteEntry): boolean {
 
 /**
  * React Retrospective & Analytics Panel portaled into #retro-panel.
- * Registers `window.__secretaryRetroBridge` so tab switching, week navigation,
- * and note-save refreshes drive React state cleanly without imperative HTML strings.
+ * Driven declaratively via `retroStore` (tab switching, week navigation,
+ * and note-save refreshes).
  */
 export function RetroPanel(): React.ReactElement {
   const { selectedDateMs, refreshTick } = useRetroStore();
@@ -144,15 +143,6 @@ export function RetroPanel(): React.ReactElement {
   const [dataTick, setDataTick] = useState<number>(0);
 
   useEffect(() => {
-    window.__secretaryRetroBridge = {
-      renderRetroPanel: (options) => {
-        requestRetroRefresh(options);
-      },
-      navigateRetroWeek: (offset: number) => {
-        navigateRetroWeekStore(offset);
-      },
-    };
-
     const onDailyReviewNoteChanged = () => {
       setDataTick((n) => n + 1);
     };
@@ -160,7 +150,6 @@ export function RetroPanel(): React.ReactElement {
 
     return () => {
       window.removeEventListener('daily-review-note-changed', onDailyReviewNoteChanged);
-      delete window.__secretaryRetroBridge;
     };
   }, []);
 

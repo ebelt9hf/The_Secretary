@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { RetroHoverCard } from '../../src/components/RetroHoverCard';
-import { resetRetroHoverStore } from '../../src/store/retroHoverStore';
+import { hideRetroHover, resetRetroHoverStore, showRetroHover } from '../../src/store/retroHoverStore';
 
 /**
  * 4-Point Audit:
@@ -45,16 +45,6 @@ describe('RetroHoverCard & retroHoverStore', () => {
     delete window.t;
   });
 
-  it('registers __secretaryRetroHoverBridge on mount and deletes it on unmount', () => {
-    const { unmount } = render(<RetroHoverCard />);
-    expect(window.__secretaryRetroHoverBridge).toBeDefined();
-    expect(typeof window.__secretaryRetroHoverBridge?.show).toBe('function');
-    expect(typeof window.__secretaryRetroHoverBridge?.hide).toBe('function');
-
-    unmount();
-    expect(window.__secretaryRetroHoverBridge).toBeUndefined();
-  });
-
   it('stays hidden initially, shows positioned card with estimate <= 30, hides estimate > 30, and invokes startDailyReview', () => {
     const startDailyReview = vi.fn();
     window.startDailyReview = startDailyReview;
@@ -66,7 +56,7 @@ describe('RetroHoverCard & retroHoverStore', () => {
 
     // 1. Show with 3 notes and 12 min estimate
     act(() => {
-      window.__secretaryRetroHoverBridge!.show({
+      showRetroHover({
         top: 52,
         left: 180,
         todayStr: '2026-12-13',
@@ -86,7 +76,7 @@ describe('RetroHoverCard & retroHoverStore', () => {
 
     // 2. Estimate > 30 and 0 unreviewed notes -> hides estimate badge and shows empty-notes badge
     act(() => {
-      window.__secretaryRetroHoverBridge!.show({
+      showRetroHover({
         top: 52,
         left: 180,
         todayStr: '2026-12-13',
@@ -99,7 +89,7 @@ describe('RetroHoverCard & retroHoverStore', () => {
 
     // 3. Hide resets display to none
     act(() => {
-      window.__secretaryRetroHoverBridge!.hide();
+      hideRetroHover();
     });
     expect(card.style.display).toBe('none');
   });

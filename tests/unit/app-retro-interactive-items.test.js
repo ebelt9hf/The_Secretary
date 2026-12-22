@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import fs from 'fs';
-import path from 'path';
+import {
+  handleRetroItemActivation as moduleHandleRetroItemActivation,
+  notifyDailyReviewNoteChanged as moduleNotifyDailyReviewNoteChanged,
+  attachRetroDailyReviewNoteChangeListener as moduleAttachRetroDailyReviewNoteChangeListener,
+} from '../../src/modules/retro';
 
 describe('Retrospective Interactive Items & Targeted Note Synchronization (app-retro.js)', () => {
   let handleRetroItemActivation;
@@ -70,15 +73,9 @@ describe('Retrospective Interactive Items & Targeted Note Synchronization (app-r
       return { mainHTML: '<p>Updated daily summary content from disk!</p>' };
     });
 
-    const retroCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-retro.js'), 'utf8');
-    const runner = new Function('window', 'document', `
-      ${retroCode}
-      return { handleRetroItemActivation, notifyDailyReviewNoteChanged, attachRetroDailyReviewNoteChangeListener };
-    `);
-    const exportsObj = runner(global.window, document);
-    handleRetroItemActivation = exportsObj.handleRetroItemActivation;
-    notifyDailyReviewNoteChanged = exportsObj.notifyDailyReviewNoteChanged;
-    attachRetroDailyReviewNoteChangeListener = exportsObj.attachRetroDailyReviewNoteChangeListener;
+    handleRetroItemActivation = moduleHandleRetroItemActivation;
+    notifyDailyReviewNoteChanged = moduleNotifyDailyReviewNoteChanged;
+    attachRetroDailyReviewNoteChangeListener = moduleAttachRetroDailyReviewNoteChangeListener;
   });
 
   describe('handleRetroItemActivation', () => {

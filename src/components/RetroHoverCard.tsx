@@ -1,30 +1,14 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { useI18n } from '../bridge/useI18n';
-import {
-  hideRetroHover,
-  showRetroHover,
-  useRetroHoverState,
-} from '../store/retroHoverStore';
+import { useRetroHoverState } from '../store/retroHoverStore';
 
 /**
  * React hover tooltip card rendered under `#tab-retro-wrapper` (`#retro-hover-card`).
- * Registers `window.__secretaryRetroHoverBridge` so `showRetroHoverCard()` /
- * `hideRetroHoverCard()` in `js/app-retro.js` drive it declaratively.
+ * Driven declaratively via `retroHoverStore`.
  */
 export function RetroHoverCard(): React.ReactElement {
   const state = useRetroHoverState();
   const { t } = useI18n();
-
-  useEffect(() => {
-    window.__secretaryRetroHoverBridge = {
-      show: showRetroHover,
-      hide: hideRetroHover,
-    };
-
-    return () => {
-      delete window.__secretaryRetroHoverBridge;
-    };
-  }, []);
 
   const titleText = t('retro.reviewTodayHoverTitle', 'Review Today');
   const descText = t(

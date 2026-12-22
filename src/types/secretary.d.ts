@@ -3816,24 +3816,9 @@ declare global {
     __secretaryDialogBridge?: DialogBridgeApi;
     __secretaryMigrationProgressBridge?: MigrationProgressBridgeApi;
     __secretaryLinkNotePickerBridge?: LinkNotePickerBridgeApi;
-    __secretaryRetroHoverBridge?: RetroHoverBridgeApi;
     __secretaryQuickStashBridge?: QuickStashBridgeApi;
     __secretaryKnowledgeGraphBridge?: KnowledgeGraphBridgeApi;
     __secretaryTrashBinBridge?: TrashBinBridgeApi;
-    __secretaryRetroService?: {
-      retroHoursBetween: (start?: string, end?: string) => number;
-      retroCategorizeEvent: (ev: RetroPlannerEvent) => 'deep' | 'sync' | 'call' | 'ooo' | 'admin';
-      retroComputeTimeAllocation: (events: readonly RetroPlannerEvent[] | null | undefined) => RetroTimeAllocation;
-      computeRetroWeekBounds: (
-        baseDate: Date,
-        options?: {
-          locale?: string;
-          formatDate?: (d: Date) => string;
-          formatRangeLabel?: (startStr: string, endStr: string) => string;
-        },
-      ) => RetroWeekBounds;
-    };
-    __secretaryRetroBridge?: RetroBridgeApi;
     __secretaryFocusPipBridge?: FocusPipBridgeApi;
     __secretaryNotesToolbarBridge?: NotesToolbarBridgeApi;
     __secretaryAppChromeBridge?: AppChromeBridgeApi;

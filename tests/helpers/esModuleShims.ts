@@ -2,6 +2,7 @@ import { installPopoverManager } from '../../src/modules/popoverManager';
 import { installPwaManager } from '../../src/modules/pwaManager';
 import { installAppIcons } from '../../src/modules/appIcons';
 import { installKnowledgeGraphViewer } from '../../src/modules/knowledgeGraph';
+import { installRetroModule } from '../../src/modules/retro';
 
 export interface EsModuleShimEntry {
   legacyPath: string;
@@ -36,6 +37,13 @@ export const ES_MODULE_SHIMS: EsModuleShimEntry[] = [
     migratedPath: 'src/modules/knowledgeGraph.ts',
     install: () => {
       installKnowledgeGraphViewer();
+    },
+  },
+  {
+    legacyPath: 'js/app-retro.js',
+    migratedPath: 'src/modules/retro.ts',
+    install: () => {
+      installRetroModule();
     },
   },
 ];
