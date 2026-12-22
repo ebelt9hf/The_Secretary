@@ -2,12 +2,12 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { InlineCorrectionMenu } from '../../src/components/InlineCorrectionMenu';
-import { resetInlineCorrectionMenuStore } from '../../src/store/inlineCorrectionMenuStore';
+import { inlineCorrectionMenuStoreBridge, resetInlineCorrectionMenuStore } from '../../src/store/inlineCorrectionMenuStore';
 
 /**
  * 4-Point Audit:
  * 1. Protected Behavior:
- *    - InlineCorrectionMenu registers window.__secretaryInlineCorrectionMenuBridge (`open`/`close`),
+ *    - InlineCorrectionMenu registers inlineCorrectionMenuStoreBridge (`open`/`close`),
  *      portals `.inline-correction-popup-menu` into `document.body` only when opened, displays
  *      optional annotation text and Accept/Reject controls with distinct localized `title` tooltips,
  *      delegates clicks to `applyInlineCorrectionFromMenu(cardIdx)` / `rejectInlineCorrectionFromMenu(cardIdx)`,
@@ -34,7 +34,6 @@ describe('InlineCorrectionMenu React Component', () => {
     vi.runOnlyPendingTimers();
     vi.useRealTimers();
     vi.restoreAllMocks();
-    delete window.__secretaryInlineCorrectionMenuBridge;
     delete window.applyInlineCorrectionFromMenu;
     delete window.rejectInlineCorrectionFromMenu;
     delete window.t;
@@ -50,7 +49,7 @@ describe('InlineCorrectionMenu React Component', () => {
     expect(document.querySelector('[data-react-inline-correction-menu="true"]')).toBeNull();
 
     act(() => {
-      window.__secretaryInlineCorrectionMenuBridge?.open({
+      inlineCorrectionMenuStoreBridge.open({
         cardIdx: 4,
         annotation: 'Clarify owner',
         top: 120.4,
@@ -84,7 +83,7 @@ describe('InlineCorrectionMenu React Component', () => {
     render(<InlineCorrectionMenu />);
 
     act(() => {
-      window.__secretaryInlineCorrectionMenuBridge?.open({
+      inlineCorrectionMenuStoreBridge.open({
         cardIdx: 1,
         top: 50,
         left: 60,
@@ -102,7 +101,7 @@ describe('InlineCorrectionMenu React Component', () => {
     expect(document.querySelector('[data-react-inline-correction-menu="true"]')).toBeNull();
 
     act(() => {
-      window.__secretaryInlineCorrectionMenuBridge?.open({
+      inlineCorrectionMenuStoreBridge.open({
         cardIdx: 2,
         annotation: 'Keep concise',
         top: 80,

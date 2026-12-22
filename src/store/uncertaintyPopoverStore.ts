@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { UncertaintyPopoverPayload } from '../types/secretary';
+import type { UncertaintyPopoverBridgeApi, UncertaintyPopoverPayload } from '../types/secretary';
 
 export interface UncertaintyPopoverState {
   visible: boolean;
@@ -78,3 +78,10 @@ export function useUncertaintyPopoverState(): UncertaintyPopoverState {
     () => currentState,
   );
 }
+
+export const uncertaintyPopoverStoreBridge: UncertaintyPopoverBridgeApi = {
+  show: openUncertaintyPopover,
+  hide: closeUncertaintyPopover,
+  scheduleHide: scheduleUncertaintyPopoverHide,
+  cancelHide: cancelUncertaintyPopoverHide,
+};

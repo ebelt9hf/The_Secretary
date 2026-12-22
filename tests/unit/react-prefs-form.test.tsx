@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import '../helpers/load-app-state.js';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
-import { getPrefsSaveValues, resetPrefsStore } from '../../src/store/prefsStore';
+import { prefsAiStoreBridge, getPrefsSaveValues, resetPrefsStore } from '../../src/store/prefsStore';
 import { resetAppChromeStore } from '../../src/store/appChromeStore';
 
 /**
@@ -139,7 +139,7 @@ describe('Preferences form', () => {
     expect(app.testLocalLLMConnection).toHaveBeenCalledWith(connection);
     expect(app.scanLocalModelsFromUI).toHaveBeenCalledWith(connection);
 
-    act(() => window.__secretaryPrefsAiBridge!.setScanning(true));
+    act(() => prefsAiStoreBridge.setScanning(true));
     expect(byId<HTMLButtonElement>('btn-scan-models').disabled).toBe(true);
   });
 
@@ -150,13 +150,13 @@ describe('Preferences form', () => {
     fireEvent.click(byId('btn-run-bulk-summaries'));
     expect(app.runBulkAISummaries).toHaveBeenCalledWith({ weeks: '7' });
 
-    act(() => window.__secretaryPrefsAiBridge!.patchBulkSummary({ isRunning: true, text: '1/2', percent: 50 }));
+    act(() => prefsAiStoreBridge.patchBulkSummary({ isRunning: true, text: '1/2', percent: 50 }));
     expect(byId('bulk-summary-controls').style.display).toBe('none');
     expect(byId('bulk-summary-progress-container').style.display).toBe('flex');
     expect(byId('bulk-summary-progress-text').textContent).toBe('1/2');
     expect(byId('bulk-summary-progress-bar').style.width).toBe('50%');
 
-    act(() => window.__secretaryPrefsAiBridge!.patchBulkSummary({ isRunning: false }));
+    act(() => prefsAiStoreBridge.patchBulkSummary({ isRunning: false }));
     expect(byId('bulk-summary-controls').style.display).toBe('flex');
   });
 

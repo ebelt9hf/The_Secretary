@@ -4,13 +4,14 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import '../../js/translations.js';
 import { installUtilsModule } from '../../src/modules/utils';
 import { installBoardModule } from '../../src/modules/board';
+import { installOverlayModule } from '../../src/modules/overlay';
 import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
 import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
 import { installPlannerModule } from '../../src/modules/planner';
 
 installUtilsModule();
 installBoardModule();
-import '../../js/app-overlay.js';
+installOverlayModule();
 installPlannerProposalsModule();
 installPlannerAutobalanceModule();
 installPlannerModule();

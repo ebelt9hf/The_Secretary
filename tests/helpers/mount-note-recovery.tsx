@@ -22,6 +22,5 @@ export function mountNoteRecoveryModalsForTest(): () => void {
     root = null;
     host.remove();
     resetNoteEditorModalsStore();
-    delete window.__secretaryNoteEditorModalsBridge;
   };
 }

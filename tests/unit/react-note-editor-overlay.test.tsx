@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import '../helpers/install-secretary-ui.js';
 import { NoteEditorOverlay } from '../../src/components/note-editor/NoteEditorOverlay';
-import { resetNoteEditorHostStore } from '../../src/store/noteEditorHostStore';
+import { noteEditorStoreBridge, resetNoteEditorHostStore } from '../../src/store/noteEditorHostStore';
 
 const NOTE_EDITOR_UI_DEFAULTS = {
   isMetaCollapsed: false,
@@ -30,7 +30,7 @@ function resetNoteEditorUi(): void {
  *    - NoteEditorOverlay portals the complete Note Editor panel ([data-react-note-editor="true"])
  *      into #note-edit-overlay, switches cleanly between #note-edit-overlay, Daily Review Step 4
  *      (#dr-note-review-editor-container), and Daily Review Step 5 (#dr-step5-editor-container)
- *      via window.__secretaryNoteEditorBridge.setHost, invokes idempotent window.bindNoteEditorDomEvents()
+ *      via noteEditorStoreBridge.setHost, invokes idempotent window.bindNoteEditorDomEvents()
  *      on each host mount, preserves imperative style.display / .collapsed / view-mode
  *      contentEditable="false" state across i18n re-renders, and delegates header/banner/toolbar/AI/
  *      nested-note actions to window globals.
@@ -60,7 +60,6 @@ describe('NoteEditorOverlay React Module', () => {
     cleanup();
     resetNoteEditorHostStore();
     vi.restoreAllMocks();
-    delete window.__secretaryNoteEditorBridge;
     delete window.bindNoteEditorDomEvents;
     delete window._setupEditorToolbarFocusListeners;
     delete window.closeNoteOverlay;
@@ -309,14 +308,14 @@ describe('NoteEditorOverlay React Module', () => {
 
     render(<NoteEditorOverlay />);
 
-    expect(window.__secretaryNoteEditorBridge?.getHost()).toBe('overlay');
+    expect(noteEditorStoreBridge.getHost()).toBe('overlay');
     expect(bindNoteEditorDomEvents).toHaveBeenCalledTimes(1);
 
     // Switch host synchronously into Daily Review Step 4 container
     act(() => {
-      window.__secretaryNoteEditorBridge?.setHost('daily-review-step3');
+      noteEditorStoreBridge.setHost('daily-review-step3');
     });
-    expect(window.__secretaryNoteEditorBridge?.getHost()).toBe('daily-review-step3');
+    expect(noteEditorStoreBridge.getHost()).toBe('daily-review-step3');
     expect(
       document.querySelector('#dr-note-review-editor-container [data-react-note-editor="true"]'),
     ).not.toBeNull();
@@ -342,9 +341,9 @@ describe('NoteEditorOverlay React Module', () => {
 
     // Switch host into Daily Review Step 5 container
     act(() => {
-      window.__secretaryNoteEditorBridge?.setHost('daily-review-step5');
+      noteEditorStoreBridge.setHost('daily-review-step5');
     });
-    expect(window.__secretaryNoteEditorBridge?.getHost()).toBe('daily-review-step5');
+    expect(noteEditorStoreBridge.getHost()).toBe('daily-review-step5');
     expect(
       document.querySelector('#dr-step5-editor-container [data-react-note-editor="true"]'),
     ).not.toBeNull();
@@ -355,7 +354,7 @@ describe('NoteEditorOverlay React Module', () => {
 
     // Switch back to main overlay and verify View Mode DOM mutations survive i18n updates
     act(() => {
-      window.__secretaryNoteEditorBridge?.setHost('overlay');
+      noteEditorStoreBridge.setHost('overlay');
     });
     expect(
       document.querySelector('#note-edit-overlay [data-react-note-editor="true"]'),
@@ -398,7 +397,7 @@ describe('NoteEditorOverlay React Module', () => {
     const summaryBtn = document.getElementById('btn-generate-summary-ai') as HTMLButtonElement;
 
     act(() => {
-      window.__secretaryNoteEditorBridge?.syncAiControls?.({
+      noteEditorStoreBridge.syncAiControls?.({
         synced: true,
         actionState: 'idle',
         llmEnabled: false,
@@ -422,7 +421,7 @@ describe('NoteEditorOverlay React Module', () => {
     expect(updateLLMToolbarVisibility).toHaveBeenCalledTimes(1);
 
     act(() => {
-      window.__secretaryNoteEditorBridge?.syncAiControls?.({
+      noteEditorStoreBridge.syncAiControls?.({
         synced: true,
         actionState: 'analyzing',
         llmEnabled: true,
@@ -442,7 +441,7 @@ describe('NoteEditorOverlay React Module', () => {
     expect(summaryBtn.textContent?.trim()).toBe('Queued...');
 
     act(() => {
-      window.__secretaryNoteEditorBridge?.syncAiControls?.({
+      noteEditorStoreBridge.syncAiControls?.({
         synced: true,
         actionState: 'idle',
         llmEnabled: true,
@@ -469,7 +468,7 @@ describe('NoteEditorOverlay React Module', () => {
     const bodyEl = document.getElementById('nested-note-body') as HTMLDivElement;
 
     act(() => {
-      window.__secretaryNoteEditorBridge?.syncNestedNote?.({
+      noteEditorStoreBridge.syncNestedNote?.({
         visible: true,
         loading: true,
         path: 'notes/a.html',
@@ -484,7 +483,7 @@ describe('NoteEditorOverlay React Module', () => {
     expect(bodyEl.children.length).toBe(0);
 
     act(() => {
-      window.__secretaryNoteEditorBridge?.syncNestedNote?.({
+      noteEditorStoreBridge.syncNestedNote?.({
         visible: true,
         loading: false,
         path: 'notes/a.html',
@@ -503,7 +502,7 @@ describe('NoteEditorOverlay React Module', () => {
     expect(renderLatexSpy).toHaveBeenCalledWith(bodyEl);
 
     act(() => {
-      window.__secretaryNoteEditorBridge?.syncNestedNote?.({
+      noteEditorStoreBridge.syncNestedNote?.({
         visible: true,
         loading: false,
         path: 'notes/a.html',
@@ -516,7 +515,7 @@ describe('NoteEditorOverlay React Module', () => {
     expect(bodyEl.textContent).toBe('Disk read failed');
 
     act(() => {
-      window.__secretaryNoteEditorBridge?.syncNestedNote?.({
+      noteEditorStoreBridge.syncNestedNote?.({
         visible: false,
         loading: false,
         path: null,
@@ -549,7 +548,7 @@ describe('NoteEditorOverlay React Module', () => {
     };
 
     act(() => {
-      window.__secretaryNoteEditorBridge?.syncImageStrip?.([item]);
+      noteEditorStoreBridge.syncImageStrip?.([item]);
     });
 
     expect(row.style.display).toBe('flex');
@@ -570,7 +569,7 @@ describe('NoteEditorOverlay React Module', () => {
     expect(removeSpy).toHaveBeenCalledWith(item);
 
     act(() => {
-      window.__secretaryNoteEditorBridge?.syncImageStrip?.([]);
+      noteEditorStoreBridge.syncImageStrip?.([]);
     });
     expect(row.style.display).toBe('none');
     expect(strip.children.length).toBe(0);
@@ -602,7 +601,7 @@ describe('NoteEditorOverlay React Module', () => {
     // flush renders at once, so classic code can focus the title right after opening
     act(() => window.SecretaryUI.overlays.set('noteEdit', false));
     window.SecretaryUI.overlays.set('noteEdit', true);
-    window.__secretaryNoteEditorBridge!.flush!();
+    noteEditorStoreBridge.flush!();
     expect(backdrop.style.display).toBe('flex');
 
     // Clicking inside panel does not bubble to backdrop

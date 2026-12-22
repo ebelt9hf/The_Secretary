@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import type {
+  NoteEditorModalsBridge,
   NoteHistoryState,
   RecoveredBlocPickerState,
   RecoveredNotesModalState,
@@ -78,3 +80,22 @@ export function useNoteEditorModalsState(): NoteEditorModalsStoreState {
     () => state,
   );
 }
+
+function flushSyncModalsCall(fn: () => void): void {
+  try {
+    flushSync(fn);
+  } catch {
+    fn();
+  }
+}
+
+export const noteEditorModalsStoreBridge: NoteEditorModalsBridge = {
+  syncTemplatePicker: (next: TemplatePickerState | null) =>
+    flushSyncModalsCall(() => syncTemplatePickerStore(next)),
+  syncNoteHistory: (next: NoteHistoryState | null) =>
+    flushSyncModalsCall(() => syncNoteHistoryStore(next)),
+  syncRecoveredNotes: (next: RecoveredNotesModalState | null) =>
+    flushSyncModalsCall(() => syncRecoveredNotesStore(next)),
+  syncRecoveredBlocPicker: (next: RecoveredBlocPickerState | null) =>
+    flushSyncModalsCall(() => syncRecoveredBlocPickerStore(next)),
+};

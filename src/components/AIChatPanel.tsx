@@ -182,23 +182,6 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const { t } = useI18n();
 
-  useLayoutEffect(() => {
-    window.__secretaryChatPanelBridge = {
-      syncPanel: syncChatWithFlush,
-      setHistorySearchQuery: setChatHistorySearchStore,
-      toggleAgentGuide: toggleAgentGuideStore,
-      syncHistoryList: syncChatHistoryListStore,
-      syncAttachments: syncChatAttachmentsStore,
-      syncAutocomplete: syncChatAutocompleteStore,
-      syncQuestionsPopup: syncChatQuestionsPopupStore,
-      syncMessages: syncChatMessagesStore,
-    };
-
-    return () => {
-      delete window.__secretaryChatPanelBridge;
-    };
-  }, []);
-
   useEffect(() => {
     if (messagesContainerRef.current && messagesState && !messagesState.empty) {
       messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;

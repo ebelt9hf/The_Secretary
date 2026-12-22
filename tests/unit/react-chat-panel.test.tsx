@@ -2,12 +2,12 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { AIChatPanel } from '../../src/components/AIChatPanel';
-import { resetChatPanelStore } from '../../src/store/chatPanelStore';
+import { chatPanelStoreBridge, resetChatPanelStore } from '../../src/store/chatPanelStore';
 
 /**
  * 4-Point Audit:
  * 1. Protected Behavior:
- *    - AIChatPanel portals into #floating-chat-body and registers window.__secretaryChatPanelBridge
+ *    - AIChatPanel portals into #floating-chat-body and registers chatPanelStoreBridge
  *      in useLayoutEffect.
  *    - Renders onboarding instructions + "Go to Preferences" button in onboarding mode, and renders the
  *      3-column chat workspace (with childless leaf hosts #chat-history-list, #chat-messages-container,
@@ -34,7 +34,6 @@ describe('AIChatPanel React Module', () => {
     cleanup();
     vi.restoreAllMocks();
     resetChatPanelStore();
-    delete window.__secretaryChatPanelBridge;
     delete window.AIChatController;
     delete window.switchTab;
     delete window.switchPrefsTab;
@@ -82,7 +81,7 @@ describe('AIChatPanel React Module', () => {
     render(<AIChatPanel />);
 
     act(() => {
-      window.__secretaryChatPanelBridge?.syncPanel({
+      chatPanelStoreBridge.syncPanel({
         mode: 'active',
         convTitle: 'Project Roadmap Sync',
         currentConversationId: 'conv-42',
@@ -128,7 +127,7 @@ describe('AIChatPanel React Module', () => {
     render(<AIChatPanel />);
 
     act(() => {
-      window.__secretaryChatPanelBridge?.syncPanel({
+      chatPanelStoreBridge.syncPanel({
         mode: 'active',
         convTitle: 'Guide Test',
         currentConversationId: 'conv-guide',
@@ -144,7 +143,7 @@ describe('AIChatPanel React Module', () => {
 
     // Open via bridge
     act(() => {
-      window.__secretaryChatPanelBridge?.toggleAgentGuide?.();
+      chatPanelStoreBridge.toggleAgentGuide?.();
     });
     const guide = document.getElementById('agent-guided-tour-modal');
     expect(guide).not.toBeNull();
@@ -154,20 +153,20 @@ describe('AIChatPanel React Module', () => {
 
     // Toggle closed via bridge
     act(() => {
-      window.__secretaryChatPanelBridge?.toggleAgentGuide?.();
+      chatPanelStoreBridge.toggleAgentGuide?.();
     });
     expect(document.getElementById('agent-guided-tour-modal')).toBeNull();
 
     // Re-open and dismiss via close button
     act(() => {
-      window.__secretaryChatPanelBridge?.toggleAgentGuide?.();
+      chatPanelStoreBridge.toggleAgentGuide?.();
     });
     fireEvent.click(document.querySelector('.agent-guide-close') as HTMLButtonElement);
     expect(document.getElementById('agent-guided-tour-modal')).toBeNull();
 
     // Re-open and dismiss via "Got it!" button -> persists localStorage flag
     act(() => {
-      window.__secretaryChatPanelBridge?.toggleAgentGuide?.();
+      chatPanelStoreBridge.toggleAgentGuide?.();
     });
     fireEvent.click(document.querySelector('.agent-guide-footer button') as HTMLButtonElement);
     expect(document.getElementById('agent-guided-tour-modal')).toBeNull();
@@ -187,7 +186,7 @@ describe('AIChatPanel React Module', () => {
     render(<AIChatPanel />);
 
     act(() => {
-      window.__secretaryChatPanelBridge?.syncPanel({
+      chatPanelStoreBridge.syncPanel({
         mode: 'active',
         convTitle: 'History Test',
         currentConversationId: 'c1',
@@ -201,7 +200,7 @@ describe('AIChatPanel React Module', () => {
 
     // Empty synced list -> empty state
     act(() => {
-      window.__secretaryChatPanelBridge?.syncHistoryList?.([]);
+      chatPanelStoreBridge.syncHistoryList?.([]);
     });
     expect(document.getElementById('chat-history-list')?.textContent).toContain(
       'No conversations found',
@@ -209,7 +208,7 @@ describe('AIChatPanel React Module', () => {
 
     // Populated synced list
     act(() => {
-      window.__secretaryChatPanelBridge?.syncHistoryList?.([
+      chatPanelStoreBridge.syncHistoryList?.([
         { id: 'c1', title: 'First Chat', formattedDate: '10:30', isActive: true },
         { id: 'c2', title: 'Second Chat', formattedDate: 'Yesterday', isActive: false },
       ]);
@@ -250,7 +249,7 @@ describe('AIChatPanel React Module', () => {
     render(<AIChatPanel />);
 
     act(() => {
-      window.__secretaryChatPanelBridge?.syncPanel({
+      chatPanelStoreBridge.syncPanel({
         mode: 'active',
         convTitle: 'Attachments Test',
         currentConversationId: 'c-att',
@@ -264,7 +263,7 @@ describe('AIChatPanel React Module', () => {
 
     // Empty synced array hides container
     act(() => {
-      window.__secretaryChatPanelBridge?.syncAttachments?.([]);
+      chatPanelStoreBridge.syncAttachments?.([]);
     });
     const host = document.getElementById('chat-attachments-container') as HTMLElement;
     expect(host.style.display).toBe('none');
@@ -272,7 +271,7 @@ describe('AIChatPanel React Module', () => {
 
     // Populated attached + suggested chips
     act(() => {
-      window.__secretaryChatPanelBridge?.syncAttachments?.([
+      chatPanelStoreBridge.syncAttachments?.([
         { kind: 'note', id: 'notes/a.html', title: 'Sprint Notes' },
         { kind: 'task', id: 't-1', title: 'Ship Release' },
         { kind: 'event', id: 'ev-1', title: 'Design Sync' },
@@ -315,7 +314,7 @@ describe('AIChatPanel React Module', () => {
     render(<AIChatPanel />);
 
     act(() => {
-      window.__secretaryChatPanelBridge?.syncPanel({
+      chatPanelStoreBridge.syncPanel({
         mode: 'active',
         convTitle: 'Autocomplete Test',
         currentConversationId: 'c-auto',
@@ -331,7 +330,7 @@ describe('AIChatPanel React Module', () => {
     expect(popup.style.display).toBe('none');
 
     act(() => {
-      window.__secretaryChatPanelBridge?.syncAutocomplete?.({
+      chatPanelStoreBridge.syncAutocomplete?.({
         open: true,
         items: [
           { title: 'Architecture Notes', date: '2026-09-10' },
@@ -353,7 +352,7 @@ describe('AIChatPanel React Module', () => {
     expect(selectAutocompleteItemIdx).toHaveBeenCalledWith(0);
 
     act(() => {
-      window.__secretaryChatPanelBridge?.syncAutocomplete?.({
+      chatPanelStoreBridge.syncAutocomplete?.({
         open: false,
         items: [],
         activeIndex: 0,
@@ -376,7 +375,7 @@ describe('AIChatPanel React Module', () => {
     render(<AIChatPanel />);
 
     act(() => {
-      window.__secretaryChatPanelBridge?.syncPanel({
+      chatPanelStoreBridge.syncPanel({
         mode: 'active',
         convTitle: 'Questions Test',
         currentConversationId: 'c-q',
@@ -392,7 +391,7 @@ describe('AIChatPanel React Module', () => {
     expect(popup.style.display).toBe('none');
 
     act(() => {
-      window.__secretaryChatPanelBridge?.syncQuestionsPopup?.({
+      chatPanelStoreBridge.syncQuestionsPopup?.({
         open: true,
         msgIdx: 2,
         actIdx: 0,
@@ -436,7 +435,7 @@ describe('AIChatPanel React Module', () => {
     expect(closeQuestionsPopup).toHaveBeenCalledTimes(1);
 
     act(() => {
-      window.__secretaryChatPanelBridge?.syncQuestionsPopup?.({
+      chatPanelStoreBridge.syncQuestionsPopup?.({
         open: false,
         msgIdx: -1,
         actIdx: -1,
@@ -464,7 +463,7 @@ describe('AIChatPanel React Module', () => {
     render(<AIChatPanel />);
 
     act(() => {
-      window.__secretaryChatPanelBridge?.syncPanel({
+      chatPanelStoreBridge.syncPanel({
         mode: 'active',
         convTitle: 'Messages Test',
         currentConversationId: 'c-msg',
@@ -481,7 +480,7 @@ describe('AIChatPanel React Module', () => {
 
     // Empty state
     act(() => {
-      window.__secretaryChatPanelBridge?.syncMessages?.({
+      chatPanelStoreBridge.syncMessages?.({
         empty: true,
         items: [],
         isThinking: false,
@@ -492,7 +491,7 @@ describe('AIChatPanel React Module', () => {
 
     // Populated user + assistant messages + thinking indicator
     act(() => {
-      window.__secretaryChatPanelBridge?.syncMessages?.({
+      chatPanelStoreBridge.syncMessages?.({
         empty: false,
         items: [
           {

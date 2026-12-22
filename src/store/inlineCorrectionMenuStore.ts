@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { InlineCorrectionMenuPayload } from '../types/secretary';
+import type { InlineCorrectionMenuBridgeApi, InlineCorrectionMenuPayload } from '../types/secretary';
 
 export interface InlineCorrectionMenuState {
   visible: boolean;
@@ -56,3 +56,8 @@ export function useInlineCorrectionMenuState(): InlineCorrectionMenuState {
     () => currentState,
   );
 }
+
+export const inlineCorrectionMenuStoreBridge: InlineCorrectionMenuBridgeApi = {
+  open: openInlineCorrectionMenu,
+  close: closeInlineCorrectionMenu,
+};

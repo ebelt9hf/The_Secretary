@@ -197,25 +197,6 @@ export function NoteRecoveryModalsHost(): React.ReactElement {
     setBlocSearchQuery('');
   }, [recoveredBlocPicker]);
 
-  useEffect(() => {
-    const api: NoteEditorModalsBridge = {
-      syncTemplatePicker: (next: TemplatePickerState | null) =>
-        flushSyncCall(() => syncTemplatePickerStore(next)),
-      syncNoteHistory: (next: NoteHistoryState | null) =>
-        flushSyncCall(() => syncNoteHistoryStore(next)),
-      syncRecoveredNotes: (next: RecoveredNotesModalState | null) =>
-        flushSyncCall(() => syncRecoveredNotesStore(next)),
-      syncRecoveredBlocPicker: (next: RecoveredBlocPickerState | null) =>
-        flushSyncCall(() => syncRecoveredBlocPickerStore(next)),
-    };
-    window.__secretaryNoteEditorModalsBridge = api;
-    return () => {
-      if (window.__secretaryNoteEditorModalsBridge === api) {
-        delete window.__secretaryNoteEditorModalsBridge;
-      }
-    };
-  }, []);
-
   const hasRemainingNonDup = Boolean(
     recoveredNotes?.items.some((item) => !item.finalized && !item.duplicateTooltip),
   );

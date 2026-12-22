@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { uncertaintyPopoverStoreBridge } from '../store/uncertaintyPopoverStore';
 import { refactorModalStoreBridge } from '../store/refactorModalStore';
 import { dailyReviewStoreBridge } from '../store/dailyReviewStore';
 
@@ -20,8 +21,8 @@ window.acceptInlineUncertainty = function(target) {
   parent.replaceChild(textNode, span);
   parent.dispatchEvent(new Event('input', { bubbles: true }));
 
-  if (typeof window !== 'undefined' && window.__secretaryUncertaintyPopoverBridge && typeof window.__secretaryUncertaintyPopoverBridge.hide === 'function') {
-    window.__secretaryUncertaintyPopoverBridge.hide();
+  if (typeof window !== 'undefined' && uncertaintyPopoverStoreBridge && typeof uncertaintyPopoverStoreBridge.hide === 'function') {
+    uncertaintyPopoverStoreBridge.hide();
   }
 
   if (typeof toast === 'function') {
@@ -49,8 +50,8 @@ window.revertInlineUncertainty = function(target) {
   }
   parent.dispatchEvent(new Event('input', { bubbles: true }));
 
-  if (typeof window !== 'undefined' && window.__secretaryUncertaintyPopoverBridge && typeof window.__secretaryUncertaintyPopoverBridge.hide === 'function') {
-    window.__secretaryUncertaintyPopoverBridge.hide();
+  if (typeof window !== 'undefined' && uncertaintyPopoverStoreBridge && typeof uncertaintyPopoverStoreBridge.hide === 'function') {
+    uncertaintyPopoverStoreBridge.hide();
   }
 
   if (typeof toast === 'function') {
@@ -67,7 +68,7 @@ window.setupUncertaintyHoverCards = function(containerEl) {
     span._hasHoverListener = true;
 
     span.addEventListener('mouseenter', () => {
-      const activeBridge = typeof window !== 'undefined' ? window.__secretaryUncertaintyPopoverBridge : null;
+      const activeBridge = uncertaintyPopoverStoreBridge;
       const reason = span.getAttribute('data-uncertainty-reason') || ((typeof t === 'function' && t('dailyreview.uncertainDetail')) || 'Détail inféré / incertain');
       const orig = span.getAttribute('data-original-text') || '';
 
@@ -100,7 +101,7 @@ window.setupUncertaintyHoverCards = function(containerEl) {
     });
 
     span.addEventListener('mouseleave', () => {
-      const activeBridge = typeof window !== 'undefined' ? window.__secretaryUncertaintyPopoverBridge : null;
+      const activeBridge = uncertaintyPopoverStoreBridge;
       if (activeBridge && typeof activeBridge.scheduleHide === 'function') {
         activeBridge.scheduleHide(250);
       }

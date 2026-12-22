@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { appChromeStoreBridge } from '../store/appChromeStore';
 /**
  * Cloud sync setup dialog state, invite code, and version banner helpers.
  * Replaces legacy `js/app-cloud-setup.js`.
@@ -136,7 +137,7 @@ export function updateCloudSyncUI(statusObj) {
     ? '•••••••••••• (In Memory)'
     : (typeof t === 'function' ? t('sync.passphraseLockedPlaceholder') : '•••••••••••• (Locked)');
 
-  const bridge = typeof window !== 'undefined' ? window.__secretaryAppChromeBridge : null;
+  const bridge = appChromeStoreBridge;
   if (bridge && typeof bridge.syncCloudSyncUi === 'function') {
     bridge.syncCloudSyncUi({
       engine: status.engine || 'filesystem',
@@ -177,12 +178,12 @@ export function updateCloudSyncUI(statusObj) {
 window.updateCloudSyncUI = updateCloudSyncUI;
 
 export function renderAppVersionBanner(vStatus) {
-  window.__secretaryAppChromeBridge?.setVersionBanner?.(vStatus || null);
+  appChromeStoreBridge?.setVersionBanner?.(vStatus || null);
 }
 window.renderAppVersionBanner = renderAppVersionBanner;
 
 export function dismissAppVersionBanner() {
-  window.__secretaryAppChromeBridge?.dismissVersionBanner?.();
+  appChromeStoreBridge?.dismissVersionBanner?.();
 }
 window.dismissAppVersionBanner = dismissAppVersionBanner;
 

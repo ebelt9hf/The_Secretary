@@ -42,6 +42,10 @@ import { installPromptsModule } from '../../src/modules/prompts';
 import { installLlmModule } from '../../src/modules/llm';
 import { installLlmRefactorModule } from '../../src/modules/llmRefactor';
 import { installDailyReviewModule } from '../../src/modules/dailyReview';
+import { installOverlayMediaModule } from '../../src/modules/overlayMedia';
+import { installOverlayModalsModule } from '../../src/modules/overlayModals';
+import { installOverlayModule } from '../../src/modules/overlay';
+import { installChatModule } from '../../src/modules/chat';
 
 export interface EsModuleShimEntry {
   legacyPath: string;
@@ -358,6 +362,34 @@ export const ES_MODULE_SHIMS: EsModuleShimEntry[] = [
     migratedPath: 'src/modules/dailyReview.ts',
     install: () => {
       installDailyReviewModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-overlay-media.js',
+    migratedPath: 'src/modules/overlayMedia.ts',
+    install: () => {
+      installOverlayMediaModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-overlay-modals.js',
+    migratedPath: 'src/modules/overlayModals.ts',
+    install: () => {
+      installOverlayModalsModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-overlay.js',
+    migratedPath: 'src/modules/overlay.ts',
+    install: () => {
+      installOverlayModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-chat.js',
+    migratedPath: 'src/modules/chat.ts',
+    install: () => {
+      installChatModule();
     },
   },
 ];

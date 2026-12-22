@@ -27,18 +27,6 @@ export function AttachContextModal(): React.ReactElement {
   }, []);
 
   useEffect(() => {
-    window.__secretaryAttachContextBridge = {
-      open: openAttachContextModal,
-      update: updateAttachContextState,
-      close: handleClose,
-    };
-
-    return () => {
-      delete window.__secretaryAttachContextBridge;
-    };
-  }, [handleClose]);
-
-  useEffect(() => {
     if (!state.isOpen) return;
     const focusTimer = window.setTimeout(() => {
       searchInputRef.current?.focus();

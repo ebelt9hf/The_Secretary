@@ -1,5 +1,10 @@
 import { useSyncExternalStore } from 'react';
-import type { RetroNoteEntry, RetroPlannerEvent, RetroTodoEntry } from '../types/secretary';
+import type {
+  AttachContextBridgeApi,
+  RetroNoteEntry,
+  RetroPlannerEvent,
+  RetroTodoEntry,
+} from '../types/secretary';
 
 export type AttachContextTab = 'notes' | 'tasks' | 'events' | 'decisions';
 
@@ -109,3 +114,9 @@ function getSnapshot(): AttachContextState {
 export function useAttachContextState(): AttachContextState {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
+
+export const attachContextStoreBridge: AttachContextBridgeApi = {
+  open: openAttachContextModal,
+  update: updateAttachContextState,
+  close: closeAttachContextModal,
+};

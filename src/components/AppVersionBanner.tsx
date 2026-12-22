@@ -35,21 +35,6 @@ export function AppChromeBridgeHost(): null {
         window.__SECRETARY_APP_VERSION__ = metaVersion;
       }
     }
-    window.__secretaryAppChromeBridge = {
-      setVersionBanner: (status) => setVersionBannerStore(status),
-      dismissVersionBanner: () => dismissVersionBannerStore(),
-      setBrowserCompatVisible: (visible) => setBrowserCompatVisibleStore(visible),
-      syncCloudSyncUi: (snapshot) => setCloudSyncUiStore(snapshot),
-      patchCloudPassphrase: (passphraseValue, passphrasePlaceholder) =>
-        patchCloudPassphraseStore(passphraseValue, passphrasePlaceholder),
-      setPwaState: (next) => setPwaStateStore(next),
-      setFloatingChatOpen: (open) => setFloatingChatOpenStore(open),
-      setRetroFlashActive: (active) => setRetroFlashActiveStore(active),
-    };
-
-    return () => {
-      delete window.__secretaryAppChromeBridge;
-    };
   }, []);
 
   return null;

@@ -1,4 +1,7 @@
 // @ts-nocheck
+import { noteEditorStoreBridge } from '../store/noteEditorHostStore';
+import { inlineCorrectionMenuStoreBridge } from '../store/inlineCorrectionMenuStore';
+import { prefsAiStoreBridge } from '../store/prefsStore';
 
 /**
  * Secretary - Local Model Auto-Discovery Engine
@@ -62,7 +65,7 @@ async function scanLocalModelsFromUI(form = {}) {
     return;
   }
 
-  const aiBridge = typeof window !== 'undefined' ? window.__secretaryPrefsAiBridge : null;
+  const aiBridge = prefsAiStoreBridge;
 
   aiBridge?.setScanning?.(true);
   try {
@@ -5220,7 +5223,7 @@ window.getAiActionState = function() { return currentAiActionState; };
 function syncAiEditorButtonState() {
   const fbtn = document.getElementById('btn-ai-analyze-floating');
   const enabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
-  const editorBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorBridge : null;
+  const editorBridge = noteEditorStoreBridge;
   const checkIconSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
 
   if (editorBridge && typeof editorBridge.syncAiControls === 'function') {
@@ -5275,7 +5278,7 @@ function updateLLMToolbarVisibility() {
   const shouldShow = !!((inOverlay || inDailyReview) && !isViewMode);
 
   syncAiEditorButtonState();
-  const editorBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorBridge : null;
+  const editorBridge = noteEditorStoreBridge;
   if (editorBridge && typeof editorBridge.syncAiControls === 'function') {
     editorBridge.syncAiControls({
       synced: true,
@@ -5653,7 +5656,7 @@ async function analyzeCurrentNoteWithLLM() {
 }
 
 async function testLocalLLMConnection({ provider, endpoint, model, apiKey } = {}) {
-  const aiBridge = typeof window !== 'undefined' ? window.__secretaryPrefsAiBridge : null;
+  const aiBridge = prefsAiStoreBridge;
 
   if (aiBridge && typeof aiBridge.setTestState === 'function') {
     aiBridge.setTestState({ status: 'testing' });
@@ -5749,7 +5752,7 @@ async function runBulkAISummaries({ weeks: requestedWeeks = 4 } = {}) {
   const confirmed = await showConfirmDialog(msg, { confirmLabel, cancelLabel });
   if (!confirmed) return;
 
-  const showProgress = (state) => window.__secretaryPrefsAiBridge?.patchBulkSummary?.(state);
+  const showProgress = (state) => prefsAiStoreBridge?.patchBulkSummary?.(state);
   showProgress({ isRunning: true, percent: 0 });
 
   _cancelBulkSummaries = false;
@@ -5824,7 +5827,7 @@ async function runBulkAISummaries({ weeks: requestedWeeks = 4 } = {}) {
 
 function cancelBulkAISummaries() {
   _cancelBulkSummaries = true;
-  window.__secretaryPrefsAiBridge?.patchBulkSummary?.({ text: llmText('llm.bulkCancelling', 'Cancelling...') });
+  prefsAiStoreBridge?.patchBulkSummary?.({ text: llmText('llm.bulkCancelling', 'Cancelling...') });
 }
 
 function applyInlineDiffsToMarkdown(md, note) {
@@ -6111,8 +6114,8 @@ function renderInlineAdditionsHTML(note = currentNote) {
 
 
 function closeInlineCorrectionMenu() {
-  if (typeof window !== 'undefined' && window.__secretaryInlineCorrectionMenuBridge?.close) {
-    window.__secretaryInlineCorrectionMenuBridge.close();
+  if (typeof window !== 'undefined' && inlineCorrectionMenuStoreBridge?.close) {
+    inlineCorrectionMenuStoreBridge.close();
   }
 }
 
@@ -6135,7 +6138,7 @@ function showInlineCorrectionMenu(element, event) {
   const top = window.scrollY + rect.bottom + 5;
   const left = window.scrollX + rect.left;
 
-  const menuBridge = typeof window !== 'undefined' ? window.__secretaryInlineCorrectionMenuBridge : null;
+  const menuBridge = inlineCorrectionMenuStoreBridge;
   if (menuBridge && typeof menuBridge.open === 'function') {
     menuBridge.open({
       cardIdx,

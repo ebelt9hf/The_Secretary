@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import type {
   EditorImageOverlayState,
   EditorTableToolbarState,
+  NoteEditorOverlaysBridge,
   NoteEditorProgressState,
   NotePlannerBlocksState,
   NoteWorkstreamEditorState,
@@ -171,3 +173,35 @@ export function useNoteEditorOverlaysState(): NoteEditorOverlaysStoreState {
     () => state,
   );
 }
+
+function flushSyncOverlaysCall(fn: () => void): void {
+  try {
+    flushSync(fn);
+  } catch {
+    fn();
+  }
+}
+
+export const noteEditorOverlaysStoreBridge: NoteEditorOverlaysBridge = {
+  showProgress: (next: NoteEditorProgressState) =>
+    flushSyncOverlaysCall(() => showNoteEditorProgressStore(next)),
+  updateProgress: (message, percent) =>
+    flushSyncOverlaysCall(() => updateNoteEditorProgressStore(message, percent)),
+  hideProgress: (id) => flushSyncOverlaysCall(() => hideNoteEditorProgressStore(id)),
+  syncWorkstreamEditor: (next) =>
+    flushSyncOverlaysCall(() => syncNoteWorkstreamEditorStore(next)),
+  syncPlannerBlocks: (next) =>
+    flushSyncOverlaysCall(() => syncNotePlannerBlocksStore(next)),
+  openTodoLinkPicker: (next) =>
+    flushSyncOverlaysCall(() => openTodoLinkPickerStore(next)),
+  closeTodoLinkPicker: () => flushSyncOverlaysCall(() => closeTodoLinkPickerStore()),
+  isTodoLinkPickerOpen: () => isTodoLinkPickerOpenSnapshot(),
+  showTableToolbar: (next) =>
+    flushSyncOverlaysCall(() => showEditorTableToolbarStore(next)),
+  hideTableToolbar: () => flushSyncOverlaysCall(() => hideEditorTableToolbarStore()),
+  showImageOverlay: (next) =>
+    flushSyncOverlaysCall(() => showEditorImageOverlayStore(next)),
+  updateImageOverlay: (patch) =>
+    flushSyncOverlaysCall(() => updateEditorImageOverlayStore(patch)),
+  hideImageOverlay: () => flushSyncOverlaysCall(() => hideEditorImageOverlayStore()),
+};

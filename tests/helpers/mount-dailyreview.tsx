@@ -52,8 +52,6 @@ export function mountDailyReviewForTest(
       if (withNoteEditor) {
         resetNoteEditorHostStore();
         resetNoteInspectorStore();
-        delete window.__secretaryNoteEditorBridge;
-        delete window.__secretaryNoteInspectorBridge;
       }
     },
   };

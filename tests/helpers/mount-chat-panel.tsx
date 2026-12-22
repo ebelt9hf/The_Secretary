@@ -44,7 +44,5 @@ export function mountChatPanelForTest(): () => void {
     host.remove();
     resetChatPanelStore();
     resetAttachContextStore();
-    delete window.__secretaryChatPanelBridge;
-    delete window.__secretaryAttachContextBridge;
   };
 }

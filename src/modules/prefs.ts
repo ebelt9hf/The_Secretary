@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { prefsAiStoreBridge } from '../store/prefsStore';
 // Preferences screen: general, schedule, AI and calendar sync settings.
 // Replaces legacy `js/app-prefs.js`.
 import {
@@ -165,7 +166,7 @@ function getPrefsAiProviders() {
 }
 
 function renderPrefsAiProviderCards() {
-  const bridge = typeof window !== 'undefined' ? window.__secretaryPrefsAiBridge : null;
+  const bridge = prefsAiStoreBridge;
   if (!bridge || typeof bridge.setProviders !== 'function') return;
   const providers = getPrefsAiProviders();
   const currentProvider = (settings.ai && settings.ai.provider) || 'custom';
@@ -186,7 +187,7 @@ function selectPrefsAiProvider(providerId) {
     if (found.apiKey !== undefined) settings.ai.apiKey = found.apiKey;
 
     patchPrefsForm({ aiEndpoint: settings.ai.endpoint, aiModel: settings.ai.model });
-    window.__secretaryPrefsAiBridge?.reloadApiKey?.();
+    prefsAiStoreBridge?.reloadApiKey?.();
   }
 
   saveLocalSettings();
@@ -489,7 +490,7 @@ function syncPrefsForm() {
     aiLanguage: ai.language || 'auto',
     aiReturnPreset: ai.returnPreset || 'full',
   });
-  window.__secretaryPrefsAiBridge?.reloadApiKey?.();
+  prefsAiStoreBridge?.reloadApiKey?.();
 }
 window.populatePrefs = syncPrefsForm;
 
@@ -569,7 +570,7 @@ function getAiJsonSchema(preset) {
 }
 
 function updateAiJsonSchemaDisplay() {
-  window.__secretaryPrefsAiBridge?.setSchema?.(getAiJsonSchema(settings.ai?.returnPreset || 'full'));
+  prefsAiStoreBridge?.setSchema?.(getAiJsonSchema(settings.ai?.returnPreset || 'full'));
 }
 
 async function copyAiJsonSchema(schema = getAiJsonSchema(settings.ai?.returnPreset || 'full')) {

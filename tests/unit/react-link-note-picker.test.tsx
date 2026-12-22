@@ -2,14 +2,14 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { LinkNotePicker } from '../../src/components/LinkNotePicker';
-import { resetLinkNotePickerStore } from '../../src/store/linkNotePickerStore';
+import { linkNotePickerStoreBridge, resetLinkNotePickerStore } from '../../src/store/linkNotePickerStore';
 import type { RetroNoteEntry } from '../../src/types/secretary';
 import '../helpers/load-app-state.js';
 
 /**
  * 4-Point Audit:
  * 1. Protected Behavior:
- *    - `LinkNotePicker` registers `window.__secretaryLinkNotePickerBridge` on mount and cleans it
+ *    - `LinkNotePicker` registers `linkNotePickerStoreBridge` on mount and cleans it
  *      up on unmount, toggles on repeated clicks of the same anchor while marking `data-link-note-anchor`,
  *      excludes `activeNoteId` and `excludeNoteIds`, filters and sorts notes newest-first, delegates
  *      selection to `options.onSelect` or `window.insertLinkedNoteWikiLink`, and dismisses on Escape
@@ -73,14 +73,13 @@ describe('LinkNotePicker & linkNotePickerStore', () => {
     document.body.innerHTML = '';
   });
 
-  it('registers __secretaryLinkNotePickerBridge on mount and deletes it on unmount', () => {
+  it('exposes linkNotePickerStoreBridge and mounts/unmounts cleanly', () => {
     const { unmount } = render(<LinkNotePicker />);
-    expect(window.__secretaryLinkNotePickerBridge).toBeDefined();
-    expect(typeof window.__secretaryLinkNotePickerBridge?.open).toBe('function');
-    expect(typeof window.__secretaryLinkNotePickerBridge?.close).toBe('function');
+    expect(linkNotePickerStoreBridge).toBeDefined();
+    expect(typeof linkNotePickerStoreBridge.open).toBe('function');
+    expect(typeof linkNotePickerStoreBridge.close).toBe('function');
 
     unmount();
-    expect(window.__secretaryLinkNotePickerBridge).toBeUndefined();
   });
 
   it('toggles open/closed on same anchor, excludes active/excluded IDs, sorts newest first, and filters live', () => {
@@ -89,7 +88,7 @@ describe('LinkNotePicker & linkNotePickerStore', () => {
     window.SecretaryUI.selection.set('currentNote', { id: 'n1', path: 'notes/n1.html' });
 
     act(() => {
-      window.__secretaryLinkNotePickerBridge!.open(anchor, {
+      linkNotePickerStoreBridge!.open(anchor, {
         excludeNoteIds: [],
       });
     });
@@ -119,7 +118,7 @@ describe('LinkNotePicker & linkNotePickerStore', () => {
 
     // Toggle closed on same anchor
     act(() => {
-      window.__secretaryLinkNotePickerBridge!.open(anchor);
+      linkNotePickerStoreBridge!.open(anchor);
     });
     expect(container.querySelector('.todo-link-picker')).toBeNull();
     expect(anchor.getAttribute('data-link-note-anchor')).toBeNull();
@@ -128,7 +127,7 @@ describe('LinkNotePicker & linkNotePickerStore', () => {
   it('follows added, edited and removed notes while open, and keeps what was typed', () => {
     const { container } = render(<LinkNotePicker />);
     const titles = () => Array.from(container.querySelectorAll('.todo-link-picker-item-text'), (el) => el.textContent);
-    act(() => window.__secretaryLinkNotePickerBridge!.open(createAnchor()));
+    act(() => linkNotePickerStoreBridge!.open(createAnchor()));
     const filterInput = container.querySelector('#link-note-picker-filter') as HTMLInputElement;
     fireEvent.change(filterInput, { target: { value: 'alpha' } });
     expect(titles()).toEqual(['Alpha Kickoff (2026-08-01)']);
@@ -164,7 +163,7 @@ describe('LinkNotePicker & linkNotePickerStore', () => {
 
     // 1. Custom onSelect
     act(() => {
-      window.__secretaryLinkNotePickerBridge!.open(anchor, {
+      linkNotePickerStoreBridge!.open(anchor, {
         excludeNoteIds: ['n3'],
         onSelect,
       });
@@ -181,7 +180,7 @@ describe('LinkNotePicker & linkNotePickerStore', () => {
 
     // 2. Fallback to window.insertLinkedNoteWikiLink
     act(() => {
-      window.__secretaryLinkNotePickerBridge!.open(anchor);
+      linkNotePickerStoreBridge!.open(anchor);
     });
     await act(async () => {
       fireEvent.mouseDown(container.querySelectorAll('.todo-link-picker-item')[0]);
@@ -195,7 +194,7 @@ describe('LinkNotePicker & linkNotePickerStore', () => {
     const anchor = createAnchor();
 
     act(() => {
-      window.__secretaryLinkNotePickerBridge!.open(anchor);
+      linkNotePickerStoreBridge!.open(anchor);
     });
     act(() => {
       vi.runAllTimers();
@@ -214,7 +213,7 @@ describe('LinkNotePicker & linkNotePickerStore', () => {
 
     // Re-open and close with Escape
     act(() => {
-      window.__secretaryLinkNotePickerBridge!.open(anchor);
+      linkNotePickerStoreBridge!.open(anchor);
     });
     act(() => {
       vi.runAllTimers();

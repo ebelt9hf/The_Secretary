@@ -34,7 +34,6 @@ export function mountConnectScreenChromeForTest(): () => void {
     root = null;
     host.remove();
     resetAppChromeStore();
-    delete window.__secretaryAppChromeBridge;
   };
 }
 
@@ -67,7 +66,5 @@ export function mountCloudSyncChromeForTest(): () => void {
     host.remove();
     resetAppChromeStore();
     resetPrefsStore();
-    delete window.__secretaryAppChromeBridge;
-    delete window.__secretaryPrefsAiBridge;
   };
 }

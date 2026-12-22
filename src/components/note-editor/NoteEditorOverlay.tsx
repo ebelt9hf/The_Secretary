@@ -235,25 +235,6 @@ export function NoteEditorOverlay(): React.ReactElement {
   const isOpen = overlaysRepository.useValue('noteEdit');
   const zIndex = noteEditorRepository.useValue('overlayZIndex');
 
-  useLayoutEffect(() => {
-    window.__secretaryNoteEditorBridge = {
-      setHost: (nextHost: NoteEditorHost) => {
-        flushSync(() => {
-          setNoteEditorHost(nextHost);
-        });
-      },
-      getHost: getNoteEditorHost,
-      syncAiControls: setNoteEditorAiControls,
-      syncNestedNote: setNestedNoteState,
-      syncImageStrip: setNoteImageStripItems,
-      flush: () => flushSync(() => {}),
-    };
-
-    return () => {
-      delete window.__secretaryNoteEditorBridge;
-    };
-  }, []);
-
   const targetId = host !== 'overlay' ? (HOST_TARGET_IDS[host] || 'dr-note-review-editor-container') : null;
   const [, forceHostSync] = useState(0);
   const embeddedTarget =

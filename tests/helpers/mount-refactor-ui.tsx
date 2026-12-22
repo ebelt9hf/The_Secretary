@@ -29,7 +29,6 @@ export function mountUncertaintyHoverPopoverForTest(): { act: typeof act; unmoun
       root = null;
       host.remove();
       resetUncertaintyPopoverStore();
-      delete window.__secretaryUncertaintyPopoverBridge;
     },
   };
 }

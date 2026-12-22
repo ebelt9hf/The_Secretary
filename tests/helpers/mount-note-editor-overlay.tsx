@@ -50,11 +50,8 @@ export function mountNoteEditorOverlayForTest(
       host.remove();
       resetNoteEditorHostStore();
       resetNoteInspectorStore();
-      delete window.__secretaryNoteEditorBridge;
-      delete window.__secretaryNoteInspectorBridge;
       if (withOverlaysHost) {
         resetNoteEditorOverlaysStore();
-        delete window.__secretaryNoteEditorOverlaysBridge;
       }
     },
   };

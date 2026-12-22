@@ -110,25 +110,11 @@ export function PrefsAISection(): React.ReactElement {
   });
 
   useLayoutEffect(() => {
-    window.__secretaryPrefsAiBridge = {
-      setTestState: setAiConnectionTestState,
-      setDiscoveredModels: setDiscoveredAiModels,
-      clearDiscoveredModels: clearDiscoveredAiModels,
-      setProviders: (nextProviders, nextSelected) =>
-        setPrefsAiProvidersStore(nextProviders, nextSelected),
-      setSelectedProvider: (nextSelected) => setSelectedAiProviderStore(nextSelected),
-      reloadApiKey: reloadApiKeyStore,
-      setScanning: setScanningModelsStore,
-      setSchema: setAiSchemaStore,
-      patchBulkSummary: patchBulkSummaryStore,
-    };
-
     return () => {
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
         copyTimerRef.current = null;
       }
-      delete window.__secretaryPrefsAiBridge;
     };
   }, []);
 

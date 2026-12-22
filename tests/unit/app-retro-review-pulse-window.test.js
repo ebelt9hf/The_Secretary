@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { appChromeStoreBridge } from '../../src/store/appChromeStore';
 
 describe('Retrospective Flash / Pulse Indicator Logic (app-retro.js)', () => {
   beforeEach(() => {
@@ -73,8 +74,7 @@ describe('Retrospective Flash / Pulse Indicator Logic (app-retro.js)', () => {
     const inWindow = window.isEndOfDayReviewWindow();
     expect(inWindow).toBe(true);
 
-    const setRetroFlashActive = vi.fn();
-    window.__secretaryAppChromeBridge = { setRetroFlashActive };
+    const setRetroFlashActive = vi.spyOn(appChromeStoreBridge, 'setRetroFlashActive').mockImplementation(() => {});
 
     window.updateRetroFlashAndHoverState();
     expect(setRetroFlashActive).toHaveBeenCalledWith(true);

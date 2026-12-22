@@ -1,3 +1,4 @@
+import { appChromeStoreBridge } from '../store/appChromeStore';
 /**
  * Retrospective, Daily Review adaptive time tracker, and hover card module.
  * Replaces legacy `js/app-retro.js`.
@@ -534,7 +535,7 @@ let _retroHoverCardHideTimer: ReturnType<typeof setTimeout> | null = null;
 
 function updateRetroFlashAndHoverState(): void {
   const inWindow = isEndOfDayReviewWindow();
-  window.__secretaryAppChromeBridge?.setRetroFlashActive?.(inWindow);
+  appChromeStoreBridge?.setRetroFlashActive?.(inWindow);
 
   if (!inWindow) {
     hideRetroHover();

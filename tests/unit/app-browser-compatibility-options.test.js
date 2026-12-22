@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vite
 import { act } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountConnectScreenChromeForTest } from '../helpers/mount-app-chrome.tsx';
+import { appChromeStoreBridge } from '../../src/store/appChromeStore';
 
 describe('Browser Compatibility & 3 Storage Options (tests/unit/app-browser-compatibility-options.test.js)', () => {
   let unmountChrome;
@@ -56,7 +57,7 @@ describe('Browser Compatibility & 3 Storage Options (tests/unit/app-browser-comp
 
   it('renders 3 distinct options when File System Access API is unavailable in Safari/Firefox', () => {
     act(() => {
-      window.__secretaryAppChromeBridge?.setBrowserCompatVisible(true);
+      appChromeStoreBridge.setBrowserCompatVisible(true);
     });
 
     const optionsContainer = document.getElementById('browser-compatibility-options');

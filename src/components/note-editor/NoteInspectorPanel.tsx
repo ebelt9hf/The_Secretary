@@ -810,16 +810,6 @@ export function NoteInspectorPanel(): React.ReactElement {
   const { t } = useI18n();
   const state = useNoteInspectorState();
 
-  useLayoutEffect(() => {
-    window.__secretaryNoteInspectorBridge = {
-      syncState: setNoteInspectorState,
-    };
-
-    return () => {
-      delete window.__secretaryNoteInspectorBridge;
-    };
-  }, []);
-
   useEffect(() => {
     if (!state.synced || !state.visible || state.collapsed) return;
     window._applyInspectorPaneWidth?.();

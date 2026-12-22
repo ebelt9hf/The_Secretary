@@ -1,3 +1,4 @@
+import { appChromeStoreBridge } from '../store/appChromeStore';
 /**
  * Progressive Web App (PWA) Manager (ES module migrated from `js/app-pwa.js`).
  */
@@ -230,7 +231,7 @@ export function createPwaManager() {
     updateUI(): void {
       const shouldShow = this.isInstallable();
       if (typeof window !== 'undefined') {
-        window.__secretaryAppChromeBridge?.setPwaState?.({
+        appChromeStoreBridge?.setPwaState?.({
           installable: shouldShow,
           standalone: Boolean(this.isStandalone),
         });

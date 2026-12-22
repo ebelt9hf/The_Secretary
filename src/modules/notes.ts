@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { noteEditorModalsStoreBridge } from '../store/noteEditorModalsStore';
 /** Extract plain text from an HTML string using token-safe string stripping. */
 function htmlToPlainText(html) {
   if (!html) return '';
@@ -2601,7 +2602,7 @@ function _getRecoveredSourceLabel(source) {
 }
 
 function _syncRecoveredNotesToReact() {
-  const bridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorModalsBridge : null;
+  const bridge = noteEditorModalsStoreBridge;
   if (!bridge || typeof bridge.syncRecoveredNotes !== 'function') return false;
 
   const events = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
@@ -2745,7 +2746,7 @@ function openRecoveredBlocPickerModal(noteId, rowId = '') {
       return `${b.date || ''} ${b.startTime || ''}`.localeCompare(`${a.date || ''} ${a.startTime || ''}`);
     });
 
-  const modalsBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorModalsBridge : null;
+  const modalsBridge = noteEditorModalsStoreBridge;
   if (modalsBridge && typeof modalsBridge.syncRecoveredBlocPicker === 'function') {
     const items = assignableEvents.map((ev) => {
       const isSameDate = Boolean(rawNoteDate && ev.date && ev.date === rawNoteDate);

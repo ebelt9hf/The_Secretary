@@ -1,3 +1,6 @@
+// @ts-nocheck
+import { noteEditorOverlaysStoreBridge } from '../store/noteEditorOverlaysStore';
+
 // Extracted companion module from js/app-overlay.js (lines 6250-7789)
 // ═══ Image paste + resize ═══
 function insertAtCursor(textarea, text) {
@@ -478,7 +481,7 @@ function handleImageDrop(e) {
 
 
 function hideTableToolbar() {
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
+  const overlaysBridge = noteEditorOverlaysStoreBridge;
   overlaysBridge?.hideTableToolbar?.();
 }
 
@@ -486,7 +489,7 @@ function showTableContextToolbar(cell, table) {
   // If the toolbar is already present, recreate it to ensure fresh references
   hideTableToolbar();
 
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
+  const overlaysBridge = noteEditorOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.showTableToolbar === 'function') {
     const rect = table && typeof table.getBoundingClientRect === 'function'
       ? table.getBoundingClientRect()
@@ -671,7 +674,7 @@ let _imageOverlayRepositionFn = null;
 let _activeImageResizeObserver = null;
 
 function hideImageActiveOverlay() {
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
+  const overlaysBridge = noteEditorOverlaysStoreBridge;
   overlaysBridge?.hideImageOverlay?.();
   if (_imageOverlayRepositionFn) {
     if (typeof window !== 'undefined') window.removeEventListener('resize', _imageOverlayRepositionFn);
@@ -713,7 +716,7 @@ function selectEditorImage(imgEl, editorEl) {
   
   const targetEditor = editorEl || imgEl.closest('#edit-textarea, #edit-summary, [contenteditable="true"]') || document.getElementById('edit-textarea');
 
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
+  const overlaysBridge = noteEditorOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.showImageOverlay === 'function') {
     const getHasCaption = () => Boolean(
       imgEl.closest('.note-image-figure')?.querySelector('.note-image-caption')?.textContent?.trim() ||
@@ -1359,3 +1362,48 @@ document.addEventListener('dblclick', (e) => {
     openNoteImageLightbox(img.src, caption);
   }
 });
+
+
+export function installOverlayMediaModule(): void {
+  _activeEditorImage = null;
+  _imageOverlayRepositionFn = null;
+  _activeImageResizeObserver = null;
+  const g: Record<string, unknown> = typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : (globalThis as unknown as Record<string, unknown>);
+  const exportsObj: Record<string, unknown> = {
+    insertAtCursor,
+    _resolveActiveNoteEditor,
+    _findExistingAssetForDataUrl,
+    _findDuplicateImageInEditor,
+    handleImagePaste,
+    handleImageDrop,
+    hideTableToolbar,
+    showTableContextToolbar,
+    tableAddRow,
+    tableDeleteRow,
+    tableAddColumn,
+    tableDeleteColumn,
+    tableDeleteTable,
+    handleTableContext,
+    hideImageActiveOverlay,
+    hideResizeToolbar,
+    selectEditorImage,
+    _attachCaptionKeydownHandler,
+    toggleOrFocusImageCaption,
+    showImageResizeToolbar,
+    applyImageResize,
+    handleImageClickForResize,
+    _handleCopyEditorImage,
+    _copyEditorImageToClipboard,
+    openNoteImageLightbox,
+    closeNoteImageLightbox,
+    _initNoteImageLightbox
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== "undefined") {
+      g[k] = v;
+      if (typeof globalThis !== "undefined") {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
+}

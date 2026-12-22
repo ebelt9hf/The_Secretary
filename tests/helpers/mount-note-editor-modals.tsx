@@ -42,7 +42,6 @@ export function mountNoteEditorModalsForTest(): { act: typeof act; unmount: () =
       root = null;
       host.remove();
       resetNoteEditorModalsStore();
-      delete window.__secretaryNoteEditorModalsBridge;
     },
   };
 }

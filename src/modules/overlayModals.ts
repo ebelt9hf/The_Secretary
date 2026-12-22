@@ -1,3 +1,8 @@
+// @ts-nocheck
+import { noteEditorStoreBridge } from '../store/noteEditorHostStore';
+import { noteInspectorStoreBridge } from '../store/noteInspectorStore';
+import { linkNotePickerStoreBridge } from '../store/linkNotePickerStore';
+
 // Extracted companion module from js/app-overlay.js (lines 11442-14906)
 // ═══ Modals ═══
 function openModal(id)  {
@@ -8,8 +13,8 @@ function openModal(id)  {
     modal._closeTimer = null;
   }
   modal.style.display = 'flex';
-  modal.classList.remove('closing');
-  modal.classList.add('active');
+  modal.classList?.remove('closing');
+  modal.classList?.add('active');
   if (typeof prepareCloudDialog === 'function') prepareCloudDialog(id);
   if (typeof rememberDialogFormState === 'function') rememberDialogFormState(modal);
 }
@@ -236,7 +241,7 @@ function syncImageStrip() {
     };
   }).filter(Boolean);
 
-  const editorBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorBridge : null;
+  const editorBridge = noteEditorStoreBridge;
   if (editorBridge && typeof editorBridge.syncImageStrip === 'function') {
     editorBridge.syncImageStrip(items);
   }
@@ -794,7 +799,7 @@ async function _buildInspectorStatePayload(currentNoteId, aiEnabled, isCollapsed
 }
 
 async function renderInspectorPanel() {
-  const inspectorBridge = typeof window !== 'undefined' ? window.__secretaryNoteInspectorBridge : null;
+  const inspectorBridge = noteInspectorStoreBridge;
   if (!inspectorBridge || typeof inspectorBridge.syncState !== 'function') return;
 
   const currentNoteId = currentNote ? currentNote.id : null;
@@ -804,7 +809,7 @@ async function renderInspectorPanel() {
     unmountAiLane();
   }
 
-  const isCollapsed = !relatedNotesOpen;
+  const isCollapsed = typeof relatedNotesOpen !== 'undefined' ? !relatedNotesOpen : true;
   const payload = await _buildInspectorStatePayload(currentNoteId, aiEnabled, isCollapsed);
   inspectorBridge.syncState(payload);
 }
@@ -1066,7 +1071,7 @@ window.updateDecisionInFile = async function(notePath, matchText, fields = {}) {
 let currentNestedNotePath = null;
 
 async function openNestedNote(path) {
-  const editorBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorBridge : null;
+  const editorBridge = noteEditorStoreBridge;
   if (!editorBridge || typeof editorBridge.syncNestedNote !== 'function') return;
 
   currentNestedNotePath = path;
@@ -1131,7 +1136,7 @@ async function openNestedNote(path) {
 }
 
 function closeNestedNoteOverlay() {
-  const editorBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorBridge : null;
+  const editorBridge = noteEditorStoreBridge;
   if (editorBridge && typeof editorBridge.syncNestedNote === 'function') {
     editorBridge.syncNestedNote({
       visible: false,
@@ -1513,14 +1518,14 @@ function getNotesSharingTags(note) {
 }
 
 function closeLinkNotePicker() {
-  if (typeof window !== 'undefined' && window.__secretaryLinkNotePickerBridge?.close) {
-    window.__secretaryLinkNotePickerBridge.close();
+  if (typeof window !== 'undefined' && linkNotePickerStoreBridge?.close) {
+    linkNotePickerStoreBridge.close();
   }
 }
 
 function openLinkNotePicker(anchorBtn, options = {}) {
-  if (typeof window !== 'undefined' && window.__secretaryLinkNotePickerBridge?.open) {
-    window.__secretaryLinkNotePickerBridge.open(anchorBtn, options);
+  if (typeof window !== 'undefined' && linkNotePickerStoreBridge?.open) {
+    linkNotePickerStoreBridge.open(anchorBtn, options);
   }
 }
 
@@ -1583,7 +1588,10 @@ window.insertLinkedNoteWikiLink = insertLinkedNoteWikiLink;
 window.insertNoteLink = function(anchorBtn) {
   const btn = anchorBtn || document.getElementById('fmt-link-note-btn');
   if (btn) {
-    openLinkNotePicker(btn, { activeNoteId: currentNote?.id });
+    const pickerFn = (typeof globalThis !== 'undefined' && typeof globalThis.openLinkNotePicker === 'function')
+      ? globalThis.openLinkNotePicker
+      : openLinkNotePicker;
+    pickerFn(btn, { activeNoteId: currentNote?.id });
   }
 };
 
@@ -2507,4 +2515,74 @@ window.generateNoteSummaryWithAI = generateNoteSummaryWithAI;
 
 if (typeof bindNoteEditorDomEvents === 'function') {
   bindNoteEditorDomEvents();
+}
+
+
+export function installOverlayModalsModule(): void {
+  currentNestedNotePath = null;
+  const stateBindings: Array<[string, () => unknown, (v: unknown) => void]> = [
+    ["currentNestedNotePath", () => currentNestedNotePath, (v) => { currentNestedNotePath = v; }]
+  ];
+  for (const [name, getter, setter] of stateBindings) {
+    Object.defineProperty(globalThis, name, { get: getter, set: setter, configurable: true });
+    if (typeof window !== "undefined" && (window as unknown) !== globalThis) {
+      Object.defineProperty(window, name, { get: getter, set: setter, configurable: true });
+    }
+  }
+  const g: Record<string, unknown> = typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : (globalThis as unknown as Record<string, unknown>);
+  const exportsObj: Record<string, unknown> = {
+    openModal,
+    closeModal,
+    _closeModalOverlayElement,
+    _findPrimarySaveButton,
+    _requestCloseModalOverlay,
+    _findNoteImageInElement,
+    focusNoteImageFromStrip,
+    removeNoteImageFromStrip,
+    syncImageStrip,
+    _getInspectorPaneBounds,
+    _applyInspectorPaneWidth,
+    _initInspectorPaneResizeHandle,
+    toggleNoteInspectorCollapsed,
+    expandNoteInspectorFromDrag,
+    openInspectorLinkNotePicker,
+    openInspectorBlocAssocPicker,
+    removeInspectorBlocAssocNote,
+    linkifyInspectorUnlinkedMention,
+    completeInspectorLinkedTodo,
+    updateInspectorAiSuggestionAssignee,
+    updateInspectorLinkedTodoOwner,
+    _buildInspectorStatePayload,
+    renderInspectorPanel,
+    _dismissDecisionPicker,
+    updateDecisionStatusInFile,
+    openNestedNote,
+    closeNestedNoteOverlay,
+    popoutNestedNoteToWindow,
+    normalizeRawTodoTagsInText,
+    normalizeRawTodoTagsInTextAndAdjustCursor,
+    processDoneCommandsInText,
+    getPastSeriesNotesForNote,
+    getNotesSharingTags,
+    closeLinkNotePicker,
+    openLinkNotePicker,
+    insertLinkedNoteWikiLink,
+    handleRichEditorKeydown,
+    generateNoteSummaryWithAI,
+    cleanHtmlBeforeSave,
+    convertMentionsToPills,
+    computeWordDiffHtml,
+    acceptInlineCorrection,
+    rejectInlineCorrection,
+    renderAiSuggestions,
+    handleInlineProposalButtonClick
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== "undefined") {
+      g[k] = v;
+      if (typeof globalThis !== "undefined") {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
 }

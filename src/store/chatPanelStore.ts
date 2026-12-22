@@ -1,9 +1,11 @@
 import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import type {
   ChatAttachmentChip,
   ChatAutocompleteState,
   ChatHistoryItemSnapshot,
   ChatMessagesState,
+  ChatPanelBridgeApi,
   ChatPanelState,
   ChatQuestionsPopupState,
 } from '../types/secretary';
@@ -205,3 +207,22 @@ export function useChatPanelState(): ChatPanelState {
     () => state,
   );
 }
+
+export const chatPanelStoreBridge: ChatPanelBridgeApi = {
+  syncPanel: (next: ChatPanelState) => {
+    try {
+      flushSync(() => {
+        syncChatPanelStore(next);
+      });
+    } catch {
+      syncChatPanelStore(next);
+    }
+  },
+  setHistorySearchQuery: setChatHistorySearchStore,
+  toggleAgentGuide: toggleAgentGuideStore,
+  syncHistoryList: syncChatHistoryListStore,
+  syncAttachments: syncChatAttachmentsStore,
+  syncAutocomplete: syncChatAutocompleteStore,
+  syncQuestionsPopup: syncChatQuestionsPopupStore,
+  syncMessages: syncChatMessagesStore,
+};

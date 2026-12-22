@@ -7,12 +7,12 @@ import {
   NoteMainBlockContent,
   NoteWorkstreamSelectorContent,
 } from '../../src/components/note-editor/NoteEditorOverlaysHost';
-import { resetNoteEditorOverlaysStore } from '../../src/store/noteEditorOverlaysStore';
+import { noteEditorOverlaysStoreBridge, resetNoteEditorOverlaysStore } from '../../src/store/noteEditorOverlaysStore';
 
 /**
  * 4-Point Audit:
  * 1. Protected Behavior:
- *    - `NoteEditorOverlaysHost` registers `window.__secretaryNoteEditorOverlaysBridge` and renders:
+ *    - `NoteEditorOverlaysHost` registers `noteEditorOverlaysStoreBridge` and renders:
  *      (a) blocking progress overlay (`showProgress`/`updateProgress`/`hideProgress`),
  *      (b) `#todo-link-picker` with search filter, `#todo-link-include-done` toggle, mousedown selection, and Escape dismissal,
  *      (c) floating `#editor-table-toolbar` with SVG buttons wired to row/column/table mutations,
@@ -41,13 +41,12 @@ describe('NoteEditorOverlays React Modules', () => {
     cleanup();
     vi.restoreAllMocks();
     resetNoteEditorOverlaysStore();
-    delete window.__secretaryNoteEditorOverlaysBridge;
     document.body.innerHTML = '';
   });
 
   it('shows, updates, and hides blocking note progress overlay via bridge', () => {
     render(<NoteEditorOverlaysHost />);
-    const bridge = window.__secretaryNoteEditorOverlaysBridge!;
+    const bridge = noteEditorOverlaysStoreBridge;
 
     act(() => {
       bridge.showProgress({
@@ -94,7 +93,7 @@ describe('NoteEditorOverlays React Modules', () => {
       </>,
     );
 
-    const bridge = window.__secretaryNoteEditorOverlaysBridge!;
+    const bridge = noteEditorOverlaysStoreBridge;
     act(() => {
       bridge.syncWorkstreamEditor({
         chips: [
@@ -153,7 +152,7 @@ describe('NoteEditorOverlays React Modules', () => {
       </>,
     );
 
-    const bridge = window.__secretaryNoteEditorOverlaysBridge!;
+    const bridge = noteEditorOverlaysStoreBridge;
     act(() => {
       bridge.syncPlannerBlocks({
         ready: true,
@@ -207,7 +206,7 @@ describe('NoteEditorOverlays React Modules', () => {
     const rawTodo2 = { id: 't-2', title: 'Completed audit' };
 
     render(<NoteEditorOverlaysHost />);
-    const bridge = window.__secretaryNoteEditorOverlaysBridge!;
+    const bridge = noteEditorOverlaysStoreBridge;
 
     act(() => {
       bridge.openTodoLinkPicker({
@@ -269,7 +268,7 @@ describe('NoteEditorOverlays React Modules', () => {
     const onCornerMouseDown = vi.fn();
 
     render(<NoteEditorOverlaysHost />);
-    const bridge = window.__secretaryNoteEditorOverlaysBridge!;
+    const bridge = noteEditorOverlaysStoreBridge;
 
     act(() => {
       bridge.showTableToolbar({

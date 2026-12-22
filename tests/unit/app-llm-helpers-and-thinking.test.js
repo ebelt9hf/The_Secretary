@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { noteEditorStoreBridge } from '../../src/store/noteEditorHostStore';
 
 // ═══════════════════════════════════════════════════
 // Sourced from: app-ai-progress-thinking.test.js
@@ -196,12 +197,12 @@ describe('LLMModelDiscoveryEngine (Local AI Model Auto-Discovery)', () => {
 describe('AI progress banner of the note editor', () => {
   it('keeps its Cancel button while the AI refactors the note', () => {
     document.body.innerHTML = '<button id="btn-note-editor-ai-cancel"></button>';
-    window.__secretaryNoteEditorBridge = { syncAiControls: () => {} };
+    const syncSpy = vi.spyOn(noteEditorStoreBridge, 'syncAiControls').mockImplementation(() => {});
     const isEnabled = vi.spyOn(LLMService, 'isEnabled').mockReturnValue(true);
     setAiActionState('refactoring');
     expect(document.getElementById('btn-note-editor-ai-cancel').style.display).toBe('');
     setAiActionState('idle');
     isEnabled.mockRestore();
-    delete window.__secretaryNoteEditorBridge;
+    syncSpy.mockRestore();
   });
 });

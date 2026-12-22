@@ -4,9 +4,12 @@ import path from 'path';
 import { readScriptWithCompanions } from '../helpers/load-globals.js';
 import { mountNoteEditorOverlayForTest } from '../helpers/mount-note-editor-overlay.tsx';
 import { installLlmRefactorModule } from '../../src/modules/llmRefactor';
+import { installOverlayModule } from '../../src/modules/overlay';
+import { noteEditorOverlaysStoreBridge } from '../../src/store/noteEditorOverlaysStore';
 
 describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   beforeEach(() => {
+    globalThis.noteEditorOverlaysStoreBridge = noteEditorOverlaysStoreBridge;
     document.body.innerHTML = `
       <div id="edit-meta-wrap" class="collapsed">
         <div id="edit-meta-title-preview"></div>
@@ -304,11 +307,9 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('detects multiple workstreams hit by tag selections and selection rules', () => {
-    const appOverlayCode = readScriptWithCompanions('js/app-overlay.js');
-    const detailsMatch = appOverlayCode.match(/function detectWorkstreamDetailsForNote\(note = currentNote, liveTags = null\)\s*\{([\s\S]*?)\n\}\nwindow\.detectWorkstreamDetailsForNote/);
-    const detectMatch = appOverlayCode.match(/function detectWorkstreamsForNote\(note = currentNote, liveTags = null\)\s*\{([\s\S]*?)\n\}\nwindow\.detectWorkstreamsForNote/);
-    expect(detailsMatch).toBeTruthy();
-    expect(detectMatch).toBeTruthy();
+    installOverlayModule();
+    const detectWorkstreamDetailsForNote = globalThis.detectWorkstreamDetailsForNote;
+    const detectWorkstreamsForNote = globalThis.detectWorkstreamsForNote;
 
     globalThis.getNoteWorkstreams = (n) => n?.workstreams || (n?.workstream ? [n.workstream] : []);
     globalThis.getKnownWorkstreamsList = () => ['Logistics', 'Marketing', 'Customer Care'];
@@ -325,9 +326,7 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
       return null;
     };
 
-    const detectWorkstreamDetailsForNote = new Function('note = currentNote', 'liveTags = null', detailsMatch[1]);
-    globalThis.detectWorkstreamDetailsForNote = detectWorkstreamDetailsForNote;
-    const detectWorkstreamsForNote = new Function('note = currentNote', 'liveTags = null', detectMatch[1]);
+    // Setup complete
 
     // Note with tag selection hitting Logistics via tagGroup rule, and Marketing directly via major tag
     const testNote = {
@@ -446,11 +445,9 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('matches workstreams via wildcards, mapped tags, and associated notes', () => {
-    const appOverlayCode = readScriptWithCompanions('js/app-overlay.js');
-    const detailsMatch = appOverlayCode.match(/function detectWorkstreamDetailsForNote\(note = currentNote, liveTags = null\)\s*\{([\s\S]*?)\n\}\nwindow\.detectWorkstreamDetailsForNote/);
-    const detectMatch = appOverlayCode.match(/function detectWorkstreamsForNote\(note = currentNote, liveTags = null\)\s*\{([\s\S]*?)\n\}\nwindow\.detectWorkstreamsForNote/);
-    expect(detailsMatch).toBeTruthy();
-    expect(detectMatch).toBeTruthy();
+    installOverlayModule();
+    const detectWorkstreamDetailsForNote = globalThis.detectWorkstreamDetailsForNote;
+    const detectWorkstreamsForNote = globalThis.detectWorkstreamsForNote;
 
     globalThis.getNoteWorkstreams = (n) => n?.workstreams || (n?.workstream ? [n.workstream] : []);
     globalThis.getKnownWorkstreamsList = () => ['Wildcard WS', 'Mapped Tag WS', 'Assoc Note WS', 'Ignored WS'];
@@ -479,9 +476,7 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
       return null;
     };
 
-    const detectWorkstreamDetailsForNote = new Function('note = currentNote', 'liveTags = null', detailsMatch[1]);
-    globalThis.detectWorkstreamDetailsForNote = detectWorkstreamDetailsForNote;
-    const detectWorkstreamsForNote = new Function('note = currentNote', 'liveTags = null', detectMatch[1]);
+    // Setup complete
 
     const note1 = {
       id: 'some-id',
@@ -507,19 +502,15 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('handles excluded workstreams so explicitly removed workstreams are not re-detected', () => {
-    const appOverlayCode = readScriptWithCompanions('js/app-overlay.js');
-    const detailsMatch = appOverlayCode.match(/function detectWorkstreamDetailsForNote\(note = currentNote, liveTags = null\)\s*\{([\s\S]*?)\n\}\nwindow\.detectWorkstreamDetailsForNote/);
-    const detectMatch = appOverlayCode.match(/function detectWorkstreamsForNote\(note = currentNote, liveTags = null\)\s*\{([\s\S]*?)\n\}\nwindow\.detectWorkstreamsForNote/);
-    expect(detailsMatch).toBeTruthy();
-    expect(detectMatch).toBeTruthy();
+    installOverlayModule();
+    const detectWorkstreamDetailsForNote = globalThis.detectWorkstreamDetailsForNote;
+    const detectWorkstreamsForNote = globalThis.detectWorkstreamsForNote;
 
     globalThis.getNoteWorkstreams = (n) => n?.workstreams || (n?.workstream ? [n.workstream] : []);
     globalThis.getKnownWorkstreamsList = () => ['Frontend WS'];
     globalThis.getMajorTopicMemorySync = () => null;
 
-    const detectWorkstreamDetailsForNote = new Function('note = currentNote', 'liveTags = null', detailsMatch[1]);
-    globalThis.detectWorkstreamDetailsForNote = detectWorkstreamDetailsForNote;
-    const detectWorkstreamsForNote = new Function('note = currentNote', 'liveTags = null', detectMatch[1]);
+    // Setup complete
 
     // Note has major tag that matches 'Frontend WS', but it was explicitly removed and put into excluded_workstreams
     const testNote = {

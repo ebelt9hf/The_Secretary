@@ -19,17 +19,6 @@ export function InlineCorrectionMenu(): React.ReactElement | null {
   const { t } = useI18n();
   const menuRef = useRef<HTMLDivElement | null>(null);
 
-  useLayoutEffect(() => {
-    window.__secretaryInlineCorrectionMenuBridge = {
-      open: openInlineCorrectionMenu,
-      close: closeInlineCorrectionMenu,
-    };
-
-    return () => {
-      delete window.__secretaryInlineCorrectionMenuBridge;
-    };
-  }, []);
-
   useEffect(() => {
     if (!state.visible || typeof document === 'undefined') return undefined;
 

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { noteEditorStoreBridge } from '../store/noteEditorHostStore';
 import { dailyReviewStoreBridge } from '../store/dailyReviewStore';
 
 'use strict';
@@ -89,7 +90,7 @@ const DailyReviewController = {
   setNoteEditOverlayVisible(isVisible) {
     if (typeof SecretaryUI === 'undefined' || !SecretaryUI.overlays) return;
     SecretaryUI.overlays.set('noteEdit', !!isVisible);
-    if (typeof window !== 'undefined') window.__secretaryNoteEditorBridge?.flush?.();
+    if (typeof window !== 'undefined') noteEditorStoreBridge?.flush?.();
   },
 
   setAISummaryTitle(title) {
@@ -364,7 +365,7 @@ const DailyReviewController = {
 
     this.setView({ step3EmptyMessageVisible: false });
 
-    const noteEditorBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorBridge : null;
+    const noteEditorBridge = noteEditorStoreBridge;
     if (noteEditorBridge && noteEditorBridge.getHost() !== 'daily-review-step3') {
       noteEditorBridge.setHost('daily-review-step3');
     }
@@ -379,7 +380,7 @@ const DailyReviewController = {
   },
 
   restoreStep3NoteEditor() {
-    const noteEditorBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorBridge : null;
+    const noteEditorBridge = noteEditorStoreBridge;
     if (noteEditorBridge && noteEditorBridge.getHost() !== 'overlay') {
       noteEditorBridge.setHost('overlay');
     }
@@ -709,7 +710,7 @@ const DailyReviewController = {
     const editorContainer = document.getElementById('dr-step5-editor-container');
     if (!editorContainer) return;
 
-    const noteEditorBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorBridge : null;
+    const noteEditorBridge = noteEditorStoreBridge;
     if (noteEditorBridge && noteEditorBridge.getHost() !== 'daily-review-step5') {
       noteEditorBridge.setHost('daily-review-step5');
     }

@@ -1,3 +1,9 @@
+// @ts-nocheck
+import { noteEditorStoreBridge } from '../store/noteEditorHostStore';
+import { noteEditorModalsStoreBridge } from '../store/noteEditorModalsStore';
+import { noteEditorOverlaysStoreBridge } from '../store/noteEditorOverlaysStore';
+import { installOverlayMediaModule } from './overlayMedia';
+
 // ── Secretary: Note Overlay / Editor ──
 
 // State that React renders (js/app-state.js, development/migration/3.4-contract.md). These helpers
@@ -23,7 +29,7 @@ function setOverlaysUI(key, value) {
 }
 /** Renders pending state now, for code that then focuses, measures or reads the editor's elements. */
 function _flushNoteEditorUI() {
-  if (typeof window !== 'undefined') window.__secretaryNoteEditorBridge?.flush?.();
+  if (typeof window !== 'undefined') noteEditorStoreBridge?.flush?.();
 }
 /** Hides #note-edit-overlay (NoteEditorOverlay renders overlays.noteEdit and noteEditor.overlayZIndex). */
 function _hideNoteEditOverlay() {
@@ -137,7 +143,7 @@ function showNoteDeletionProgress(noteName) {
 
   const titleText = typeof t === 'function' ? (t('trash.deletingNote') || 'Deleting note...') : 'Deleting note...';
   const msgText = noteName ? String(noteName) : '';
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
+  const overlaysBridge = noteEditorOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.showProgress === 'function') {
     const progressId = 'note-deletion-progress-overlay';
     overlaysBridge.showProgress({
@@ -350,7 +356,8 @@ function scheduleAutoSave() {
         clearTimeout(_autoSaveTimer);
         _autoSaveTimer = null;
       }
-      autoSaveNote({ silent: true }).catch(() => {});
+      const autoSaveFn = (typeof globalThis !== 'undefined' && typeof globalThis.autoSaveNote === 'function') ? globalThis.autoSaveNote : autoSaveNote;
+      Promise.resolve(autoSaveFn({ silent: true })).catch(() => {});
     }, AUTOSAVE_MAX_WAIT_MS);
   }
 
@@ -360,7 +367,8 @@ function scheduleAutoSave() {
       clearTimeout(_autoSaveMaxWaitTimer);
       _autoSaveMaxWaitTimer = null;
     }
-    autoSaveNote({ silent: true }).catch(() => {});
+    const autoSaveFn = (typeof globalThis !== 'undefined' && typeof globalThis.autoSaveNote === 'function') ? globalThis.autoSaveNote : autoSaveNote;
+    Promise.resolve(autoSaveFn({ silent: true })).catch(() => {});
   }, AUTOSAVE_DEBOUNCE_MS);
 }
 
@@ -1228,10 +1236,13 @@ async function _doFullNoteSave(changes, targetNote = null) {
   if (typeof lastActiveNoteForTab !== 'undefined') {
     lastActiveNoteForTab[activeTab] = noteObj?.path || null;
   }
+  const createMissingTodosFn = (typeof globalThis !== 'undefined' && typeof globalThis.createMissingTodosForCurrentNote === 'function')
+    ? globalThis.createMissingTodosForCurrentNote
+    : createMissingTodosForCurrentNote;
   if (_noteCloseInProgress) {
-    try { Promise.resolve(createMissingTodosForCurrentNote()).catch(() => {}); } catch(e) {}
+    try { Promise.resolve(createMissingTodosFn()).catch(() => {}); } catch(e) {}
   } else {
-    try { await createMissingTodosForCurrentNote(); } catch(e) {}
+    try { await createMissingTodosFn(); } catch(e) {}
   }
   if (typeof rebuildIndexHTML === 'function') await rebuildIndexHTML();
   if (typeof renderFilterChips === 'function') renderFilterChips();
@@ -1611,7 +1622,7 @@ function renderTemplatePickerGrid(lang) {
   const activeLang = lang || _uiRepo('templatePicker')?.get('lang') || (typeof getWorkingLanguage === 'function' ? getWorkingLanguage() : 'en');
   const templates = NoteTemplateManager.getTemplates(activeLang);
 
-  const modalsBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorModalsBridge : null;
+  const modalsBridge = noteEditorModalsStoreBridge;
   if (modalsBridge && typeof modalsBridge.syncTemplatePicker === 'function') {
     modalsBridge.syncTemplatePicker({
       activeLang,
@@ -1679,7 +1690,7 @@ async function renderNoteHistoryList() {
 
   const snapshots = await StorageAPI.listSnapshots(currentNote.path);
 
-  const modalsBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorModalsBridge : null;
+  const modalsBridge = noteEditorModalsStoreBridge;
   if (modalsBridge && typeof modalsBridge.syncNoteHistory === 'function') {
     _setUI('shareExport', { isHistoryEmpty: !snapshots || snapshots.length === 0 });
     const mapped = (snapshots || []).map((snap) => {
@@ -1845,8 +1856,8 @@ window.insertTextIntoNoteEditor = insertTextIntoNoteEditor;
 function updateReviewNoteButtonState() {
   if (!currentNote) return;
 
-  const hostMode = (typeof window !== 'undefined' && window.__secretaryNoteEditorBridge?.getHost)
-    ? window.__secretaryNoteEditorBridge.getHost()
+  const hostMode = (typeof window !== 'undefined' && noteEditorStoreBridge?.getHost)
+    ? noteEditorStoreBridge.getHost()
     : null;
   const isDailyReviewActive = hostMode
     ? hostMode === 'daily-review-step3'
@@ -2279,14 +2290,12 @@ function detectWorkstreamDetailsForNote(note = currentNote, liveTags = null) {
 
   return results;
 }
-window.detectWorkstreamDetailsForNote = detectWorkstreamDetailsForNote;
 
 // Detect all workstreams associated with this note (names array)
 function detectWorkstreamsForNote(note = currentNote, liveTags = null) {
   const details = detectWorkstreamDetailsForNote(note, liveTags);
   return details.map(d => d.name);
 }
-window.detectWorkstreamsForNote = detectWorkstreamsForNote;
 
 // Populate workstream chip selector in info pane
 function populateWorkstreamEditor(note = currentNote) {
@@ -2303,7 +2312,7 @@ function populateWorkstreamEditor(note = currentNote) {
     note.workstream = activeWorkstreamNames.join(', ');
   }
 
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
+  const overlaysBridge = noteEditorOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.syncWorkstreamEditor === 'function') {
     const chips = workstreamDetails.map((wsDetail) => {
       const ws = wsDetail.name;
@@ -2494,7 +2503,7 @@ function _renderPlannerBlocksForNote(noteId) {
     }
   });
 
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
+  const overlaysBridge = noteEditorOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.syncPlannerBlocks === 'function') {
     const displayAssociated = plannerReady && typeof _buildPlannerBlockDisplayItems === 'function'
       ? _buildPlannerBlockDisplayItems(associatedEvents, currentNote?.date || '')
@@ -2633,7 +2642,7 @@ let _savedTodoRange = null;
 let _savedTodoText = '';
 
 function showLinkTodoPicker(event) {
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
+  const overlaysBridge = noteEditorOverlaysStoreBridge;
   if (overlaysBridge && overlaysBridge.isTodoLinkPickerOpen?.()) {
     closeLinkTodoPicker();
     return; // second click toggles closed
@@ -2679,7 +2688,7 @@ function showLinkTodoPicker(event) {
 }
 
 function closeLinkTodoPicker() {
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
+  const overlaysBridge = noteEditorOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.closeTodoLinkPicker === 'function') {
     overlaysBridge.closeTodoLinkPicker();
   }
@@ -2854,7 +2863,7 @@ function dismissReloadBanner() {
 let _noteCloseInProgress = false;
 
 function showNoteCloseProgressDialog(message) {
-  const overlaysBridge = typeof window !== 'undefined' ? window.__secretaryNoteEditorOverlaysBridge : null;
+  const overlaysBridge = noteEditorOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.showProgress === 'function') {
     const progressId = 'note-close-progress-overlay';
     const titleText = t('editor.closingNoteTitle') || 'Closing note';
@@ -6115,13 +6124,13 @@ function bindNoteEditorDomEvents() {
   const overlay = document.getElementById('note-edit-overlay');
   if (overlay && overlay.dataset.noteEditorBound !== '1') {
     overlay.dataset.noteEditorBound = '1';
-    overlay.addEventListener('paste', handleImagePaste);
+    overlay.addEventListener('paste', (e) => { if (typeof handleImagePaste === 'function') handleImagePaste(e); });
   }
 
   const editPreview = document.getElementById('edit-preview');
   if (editPreview && editPreview.dataset.noteEditorBound !== '1') {
     editPreview.dataset.noteEditorBound = '1';
-    editPreview.addEventListener('click', handleImageClickForResize);
+    editPreview.addEventListener('click', (e) => { if (typeof handleImageClickForResize === 'function') handleImageClickForResize(e); });
     editPreview.addEventListener('scroll', syncScrollToEditor);
   }
 
@@ -6188,14 +6197,14 @@ function bindNoteEditorDomEvents() {
   const nnContent = document.getElementById('nn-content');
   if (nnContent && nnContent.dataset.noteEditorBound !== '1') {
     nnContent.dataset.noteEditorBound = '1';
-    nnContent.addEventListener('paste', handleImagePaste);
+    nnContent.addEventListener('paste', (e) => { if (typeof handleImagePaste === 'function') handleImagePaste(e); });
     nnContent.addEventListener('dragover', e => {
       if (e.dataTransfer?.types?.includes('Files')) {
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
       }
     });
-    nnContent.addEventListener('drop', handleImageDrop);
+    nnContent.addEventListener('drop', (e) => { if (typeof handleImageDrop === 'function') handleImageDrop(e); });
     nnContent.addEventListener('keyup', e => {
       if (typeof handleEditorAutocomplete === 'function') handleEditorAutocomplete(e);
     });
@@ -6212,7 +6221,7 @@ function bindNoteEditorDomEvents() {
   const summaryEl = document.getElementById('edit-summary');
   if (summaryEl && summaryEl.dataset.noteEditorBound !== '1') {
     summaryEl.dataset.noteEditorBound = '1';
-    summaryEl.addEventListener('click', handleImageClickForResize);
+    summaryEl.addEventListener('click', (e) => { if (typeof handleImageClickForResize === 'function') handleImageClickForResize(e); });
     summaryEl.addEventListener('input', () => { scheduleEditorInputRefresh(); scheduleAutoSave(); });
     summaryEl.addEventListener('dragover', e => {
       if (e.dataTransfer?.types?.includes('Files')) {
@@ -6220,7 +6229,7 @@ function bindNoteEditorDomEvents() {
         e.dataTransfer.dropEffect = 'copy';
       }
     });
-    summaryEl.addEventListener('drop', handleImageDrop);
+    summaryEl.addEventListener('drop', (e) => { if (typeof handleImageDrop === 'function') handleImageDrop(e); });
     summaryEl.addEventListener('click', e => {
       const linkEl = e.target.closest('a, .wiki-link, .note-link');
       if (linkEl) {
@@ -6264,7 +6273,7 @@ function bindNoteEditorDomEvents() {
   const ta = document.getElementById('edit-textarea');
   if (ta && ta.dataset.noteEditorBound !== '1') {
     ta.dataset.noteEditorBound = '1';
-    ta.addEventListener('click', handleImageClickForResize);
+    ta.addEventListener('click', (e) => { if (typeof handleImageClickForResize === 'function') handleImageClickForResize(e); });
     ta.addEventListener('input', () => { scheduleEditorInputRefresh(); scheduleAutoSave(); });
     ta.addEventListener('dragover', e => {
       if (e.dataTransfer?.types?.includes('Files')) {
@@ -6272,16 +6281,16 @@ function bindNoteEditorDomEvents() {
         e.dataTransfer.dropEffect = 'copy';
       }
     });
-    ta.addEventListener('drop', handleImageDrop);
-    ta.addEventListener('keydown', handleEditorKeydown);
-    ta.addEventListener('keydown', handleRichEditorKeydown);
+    ta.addEventListener('drop', (e) => { if (typeof handleImageDrop === 'function') handleImageDrop(e); });
+    ta.addEventListener('keydown', (e) => { if (typeof handleEditorKeydown === 'function') handleEditorKeydown(e); });
+    ta.addEventListener('keydown', (e) => { if (typeof handleRichEditorKeydown === 'function') handleRichEditorKeydown(e); });
     ta.addEventListener('keyup', e => {
       if (typeof handleEditorAutocomplete === 'function') handleEditorAutocomplete(e);
-      handleTableContext(e);
+      if (typeof handleTableContext === 'function') handleTableContext(e);
     });
     ta.addEventListener('click', e => {
       if (typeof closeAutocomplete === 'function') closeAutocomplete(e);
-      handleTableContext(e);
+      if (typeof handleTableContext === 'function') handleTableContext(e);
 
       const linkEl = e.target.closest('a, .wiki-link, .note-link');
       if (linkEl) {
@@ -7412,7 +7421,7 @@ function normalizeCollaboratorSelection(value, options = {}) {
   const includeMe = options.includeMe === true;
   const allowCreate = options.allowCreate === true;
   const clean = String(value || '').trim();
-  if (!clean) return includeMe ? { id: 'me', label: getCollaboratorDisplayName('me') || 'Me' } : null;
+  if (!clean) return includeMe ? { id: 'me', label: (typeof getCollaboratorDisplayName === 'function' ? getCollaboratorDisplayName('me') : '') || 'Me' } : null;
 
   const known = getDelegationCollaborators({ includeMe });
   const exactById = known.find(item => item.id === clean);
@@ -7432,7 +7441,7 @@ function normalizeCollaboratorSelection(value, options = {}) {
   }
 
   if (includeMe && isUserCollaborator(clean)) {
-    return { id: 'me', label: getCollaboratorDisplayName('me') || 'Me' };
+    return { id: 'me', label: (typeof getCollaboratorDisplayName === 'function' ? getCollaboratorDisplayName('me') : '') || 'Me' };
   }
   return null;
 }
@@ -9366,3 +9375,266 @@ window.ConflictResolverController = ConflictResolverController;
 
 
 
+
+
+export function installOverlayModule(): void {
+  if (typeof handleImagePaste === 'undefined') installOverlayMediaModule();
+  overlayStack = [];
+  activeInspectorTab = 'A';
+  paneEditorOn = true;
+  panePreviewOn = false;
+  _lastImageStripSignature = '';
+  showDecisionPicker = false;
+  decisionPickerQuery = '';
+  _activeOpenNotePath = null;
+  _activeOpenNotePromise = null;
+  _isNoteLoading = false;
+  _lastNoteOpenedAt = 0;
+  _autoSaveTimer = null;
+  _autoSaveMaxWaitTimer = null;
+  _editorInputRefreshTimer = null;
+  _noteCloseInProgress = false;
+  _lastFocusedEditor = null;
+  const stateBindings: Array<[string, () => unknown, (v: unknown) => void]> = [
+    ["_noteCloseInProgress", () => _noteCloseInProgress, (v) => { _noteCloseInProgress = v; }],
+    ["_lastFocusedEditor", () => _lastFocusedEditor, (v) => { _lastFocusedEditor = v; }],
+    ["overlayStack", () => overlayStack, (v) => { overlayStack = v; }],
+    ["activeInspectorTab", () => activeInspectorTab, (v) => { activeInspectorTab = v; }],
+    ["paneEditorOn", () => paneEditorOn, (v) => { paneEditorOn = v; }],
+    ["panePreviewOn", () => panePreviewOn, (v) => { panePreviewOn = v; }],
+    ["_lastImageStripSignature", () => _lastImageStripSignature, (v) => { _lastImageStripSignature = v; }],
+    ["showDecisionPicker", () => showDecisionPicker, (v) => { showDecisionPicker = v; }],
+    ["decisionPickerQuery", () => decisionPickerQuery, (v) => { decisionPickerQuery = v; }],
+    ["_activeOpenNotePath", () => _activeOpenNotePath, (v) => { _activeOpenNotePath = v; }],
+    ["_activeOpenNotePromise", () => _activeOpenNotePromise, (v) => { _activeOpenNotePromise = v; }],
+    ["_isNoteLoading", () => _isNoteLoading, (v) => { _isNoteLoading = v; }],
+    ["_lastNoteOpenedAt", () => _lastNoteOpenedAt, (v) => { _lastNoteOpenedAt = v; }],
+    ["_autoSaveTimer", () => _autoSaveTimer, (v) => { _autoSaveTimer = v; }],
+    ["_autoSaveMaxWaitTimer", () => _autoSaveMaxWaitTimer, (v) => { _autoSaveMaxWaitTimer = v; }],
+    ["_editorInputRefreshTimer", () => _editorInputRefreshTimer, (v) => { _editorInputRefreshTimer = v; }]
+  ];
+  for (const [name, getter, setter] of stateBindings) {
+    Object.defineProperty(globalThis, name, { get: getter, set: setter, configurable: true });
+    if (typeof window !== "undefined" && (window as unknown) !== globalThis) {
+      Object.defineProperty(window, name, { get: getter, set: setter, configurable: true });
+    }
+  }
+  const g: Record<string, unknown> = typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : (globalThis as unknown as Record<string, unknown>);
+  const exportsObj: Record<string, unknown> = {
+    _uiRepo,
+    setNoteEditorUI,
+    getNoteEditorUI,
+    setOverlaysUI,
+    _flushNoteEditorUI,
+    _hideNoteEditOverlay,
+    isNoteEditorViewMode,
+    isNoteEditOverlayOpen,
+    _setUI,
+    getNoteEditorTitle,
+    getNoteEditorDate,
+    _getPlannerBlocksSummaryText,
+    _buildPlannerBlockDisplayItems,
+    _tryCloseCurrentWindow,
+    showNoteDeletionProgress,
+    deleteCurrentNote,
+    AUTOSAVE_DEBOUNCE_MS,
+    AUTOSAVE_MAX_WAIT_MS,
+    scheduleAutoSave,
+    clearAutoSave,
+    scheduleEditorInputRefresh,
+    finalizeReviewedNoteSnapshot,
+    updateTitleRenameHint,
+    _syncNoteEditorFieldsUI,
+    _NOTE_EDITOR_TAG_KEYS,
+    _syncNoteEditorTagsUI,
+    _updateMetaTitlePreview,
+    _applyMetadataCollapseState,
+    toggleMetadataCollapse,
+    classifySaveError,
+    getNextRetryDelayMs,
+    setSaveIndicator,
+    flushTagEditorInputs,
+    _savedAssetPaths,
+    _savedAssetDataUrls,
+    _origSavedAssetPathsClear,
+    _ensureAssetSaved,
+    processAndExternalizeImages,
+    resolveNoteImagesSync,
+    resolveNoteImages,
+    reResolvePendingEditorImages,
+    getDefaultNoteTemplateHTML,
+    updateNoteWindowTitle,
+    autoSaveNote,
+    _executeAutoSaveNote,
+    saveCurrentNote,
+    retrySaveNote,
+    _doFullNoteSave,
+    openNoteOverlay,
+    _doOpenNoteOverlay,
+    openNoteTemplatePicker,
+    onTemplatePickerLanguageChange,
+    renderTemplatePickerGrid,
+    applyTemplateToCurrentNote,
+    openNoteHistoryModal,
+    renderNoteHistoryList,
+    restoreSnapshotFromUI,
+    createManualSnapshotFromUI,
+    openNoteShareModal,
+    switchShareTab,
+    copyFormattedShareText,
+    insertTextIntoNoteEditor,
+    updateReviewNoteButtonState,
+    toggleCurrentNoteReviewed,
+    openMainBlockModal,
+    formatSelectionGroupForTooltip,
+    getMostUsedSelectionGroup,
+    isTagFromWorkstream,
+    detectWorkstreamDetailsForNote,
+    detectWorkstreamsForNote,
+    populateWorkstreamEditor,
+    removeWorkstreamFromNote,
+    assignNoteToWorkstream,
+    _renderPlannerBlocksForNote,
+    unlinkPlannerBlockFromNote,
+    scheduleBlockForCurrentNote,
+    setOverlayViewMode,
+    enterOverlayEditMode,
+    openNoteOverlayInEditMode,
+    showLinkTodoPicker,
+    closeLinkTodoPicker,
+    insertLinkedTodo,
+    openNoteInNewWindow,
+    reloadNoteFromDisk,
+    dismissReloadBanner,
+    showNoteCloseProgressDialog,
+    closeNoteOverlay,
+    _noteArraysEqual,
+    hasUnsavedNoteOverlayChanges,
+    requestCloseNoteOverlay,
+    getSelectionTagNode,
+    isSelectionInTag,
+    cleanHeaderFormatting,
+    _unwrapNodePreserveChildren,
+    _getEditorSelectionRange,
+    _isRangeWithText,
+    _isRangeInsideEditor,
+    _isNodeWithinSelector,
+    _getClosestTag,
+    _removeInlineTagFromSelection,
+    _selectionHasInlineFormat,
+    _clearPendingInlineFormatting,
+    toggleInlineTagSelection,
+    ZOOM_LEVELS,
+    initEditorZoom,
+    applyEditorZoom,
+    zoomEditor,
+    sanitizePastedHTML,
+    formatRichText,
+    wrapSelectionInTag,
+    wrapSelectionInCodeBlock,
+    insertTableRichText,
+    openMathFormulaEditor,
+    insertChecklistItemRichText,
+    isSelectionInChecklist,
+    removeChecklistItemRichText,
+    overlayBackdropClick,
+    syncPreview,
+    closePreviewHighlightMenu,
+    showPreviewHighlightContextMenu,
+    closeEditorContextMenu,
+    _dismissEditorContextMenu,
+    _escEditorContextMenu,
+    showEditorContextMenu,
+    hideFloatingFormatToolbar,
+    updateFloatingFormatToolbarPosition,
+    showFloatingFormatToolbarForSelection,
+    formatRichTextInEditor,
+    resolveLiFromBoundary,
+    collectSelectedListItems,
+    getFirstTextNode,
+    getLastDeepNode,
+    restoreCaretInLi,
+    getCaretOffsetInLi,
+    setCaretOffsetInLi,
+    normalizeListStructure,
+    insertTextIntoListItem,
+    insertHTMLIntoListItem,
+    checkAndConvertBlockPrefix,
+    indentListItem,
+    outdentListItem,
+    handleRichTextInputShortcuts,
+    attachRichTextShortcutsAndToolbar,
+    openExternalLink,
+    openNoteFromLink,
+    unwrapLinkElement,
+    editLinkElement,
+    copyLinkElementUrl,
+    hideEditorLinkHoverMenu,
+    showEditorLinkHoverMenu,
+    getCaretRangeFromPoint,
+    handleEditorRowRightClick,
+    showInlineCollaboratorSelector,
+    bindNoteEditorDomEvents,
+    _setToolbarFormatStates,
+    _clearToolbarFormatStates,
+    getActiveFormats,
+    updateToolbarActiveStates,
+    closeFormatAaPopover,
+    toggleFormatAaPopover,
+    toggleInsertItemsPopover,
+    closeInsertItemsPopover,
+    updateToolbarForFocusedElement,
+    handleEditorKeydown,
+    applyNotePaneSessionWidth,
+    togglePane,
+    _initNotePaneResizeHandle,
+    TAG_CSS,
+    TAG_BG,
+    TAG_TEXT,
+    populateTagEditor,
+    addTagPill,
+    readTagEditor,
+    getDelegationCollaborators,
+    normalizeCollaboratorSelection,
+    readCollaboratorPicker,
+    getCollaboratorPickerValue,
+    populateCollaboratorPicker,
+    getKnownCollaboratorRecords,
+    resolveCollaboratorPickerEntry,
+    readCollaboratorMultiPicker,
+    populateCollaboratorMultiPicker,
+    todoTagText,
+    getTodoMarkerState,
+    toggleTodoPriority,
+    updateTodoButtonsState,
+    toggleDecision,
+    wrapSelectionWithDecision,
+    wrapSelectionWithTodo,
+    createTodoFromMarker,
+    openTodoFromMarker,
+    openTodoFileInModal,
+    markTodoDoneFromMarker,
+    createMissingTodosForCurrentNote,
+    applyTodoPriorityToMarker,
+    getTodoMarkerTitleText,
+    updateNoteTodoMarkerInHTML,
+    patchNoteSpanInText,
+    syncTodoMarkersFromDOM,
+    buildTodoActionBarEl,
+    createTodoFromMarkerEditMode,
+    openTodoFromMarkerEditMode,
+    markTodoDoneFromMarkerEditMode,
+    showMdTab,
+    showNewNote,
+    createNewNote,
+    ConflictResolverController
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== "undefined") {
+      g[k] = v;
+      if (typeof globalThis !== "undefined") {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
+}

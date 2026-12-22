@@ -17,21 +17,18 @@ describe('Bloc Editor Tag Scoring and Default Tag System', () => {
 
     const { installUtilsModule, tokenizeTitle: tt, calculateTitleSimilarity: cts, computeTagScores: ctsc } = await import('../../src/modules/utils');
     installUtilsModule();
-    const overlayCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-overlay.js'), 'utf8');
+    const { installOverlayModule } = await import('../../src/modules/overlay');
+    globalThis.window = globalThis;
+    globalThis.t = (k, params) => k;
+    globalThis.manifest = [];
+    globalThis.todosManifest = [];
+    installOverlayModule();
 
-    const env = new Function(`
-      var window = globalThis;
-      globalThis.window = globalThis;
-      var t = (k, params) => k;
-      var manifest = [];
-      var todosManifest = [];
-      ${overlayCode}
-      return {
-        populateTagEditor: typeof populateTagEditor !== 'undefined' ? populateTagEditor : globalThis.populateTagEditor,
-        readTagEditor: typeof readTagEditor !== 'undefined' ? readTagEditor : globalThis.readTagEditor,
-        setManifest: (m) => { manifest = m; globalThis.manifest = m; }
-      };
-    `)();
+    const env = {
+      populateTagEditor: globalThis.populateTagEditor,
+      readTagEditor: globalThis.readTagEditor,
+      setManifest: (m) => { globalThis.manifest = m; }
+    };
 
     tokenizeTitle = tt;
     calculateTitleSimilarity = cts;

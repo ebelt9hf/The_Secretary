@@ -4,6 +4,7 @@ import type {
   AiPrefsValues,
   BulkSummaryState,
   CalendarExternalStatus,
+  PrefsAiBridgeApi,
   CalendarFeedViewItem,
   CalendarGuideTabId,
   CalendarSyncTabId,
@@ -365,3 +366,16 @@ export function useCalendarExternalStatus(): CalendarExternalStatus | null {
 export function useExternalAgentPrompt(): string {
   return useSyncExternalStore(subscribe, () => externalAgentPrompt, () => externalAgentPrompt);
 }
+
+export const prefsAiStoreBridge: PrefsAiBridgeApi = {
+  setTestState: setAiConnectionTestState,
+  setDiscoveredModels: setDiscoveredAiModels,
+  clearDiscoveredModels: clearDiscoveredAiModels,
+  setProviders: (nextProviders, nextSelected) =>
+    setPrefsAiProvidersStore(nextProviders, nextSelected),
+  setSelectedProvider: (nextSelected) => setSelectedAiProviderStore(nextSelected),
+  reloadApiKey: reloadApiKeyStore,
+  setScanning: setScanningModelsStore,
+  setSchema: setAiSchemaStore,
+  patchBulkSummary: patchBulkSummaryStore,
+};

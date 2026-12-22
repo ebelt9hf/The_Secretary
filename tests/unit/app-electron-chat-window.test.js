@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { appChromeStoreBridge } from '../../src/store/appChromeStore';
 
 describe('Electron AI Agent Window & Upward Flashing (app-chat.js & app-bridge.js)', () => {
   beforeAll(() => {
@@ -86,8 +87,7 @@ describe('Electron AI Agent Window & Upward Flashing (app-chat.js & app-bridge.j
   });
 
   it('synchronizes AI button active state across windows', () => {
-    const setFloatingChatOpen = vi.fn();
-    window.__secretaryAppChromeBridge = { setFloatingChatOpen };
+    const setFloatingChatOpen = vi.spyOn(appChromeStoreBridge, 'setFloatingChatOpen').mockImplementation(() => {});
 
     expect(typeof updateAiButtons).toBe('function');
 

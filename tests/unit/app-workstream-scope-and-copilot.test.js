@@ -80,6 +80,8 @@ describe('Workstream Tag Editor Selection', () => {
 
     const textWithoutRm = pill.textContent.replace('✕', '').replace(/\s+/g, ' ').trim();
     expect(textWithoutRm).toBe('Calls');
+    delete window.doesItemMatchWorkstream;
+    delete globalThis.doesItemMatchWorkstream;
   });
 });
 

@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
 import { FloatingChatWindow } from '../../src/components/FloatingChatWindow';
-import { resetChatPanelStore } from '../../src/store/chatPanelStore';
+import { chatPanelStoreBridge, resetChatPanelStore } from '../../src/store/chatPanelStore';
 
 /**
  * 4-Point Audit:
@@ -38,7 +38,6 @@ describe('FloatingChatWindow React Module', () => {
     cleanup();
     vi.restoreAllMocks();
     resetChatPanelStore();
-    delete window.__secretaryChatPanelBridge;
     delete window.toggleMaximizeFloatingChat;
     delete window.t;
     document.body.className = '';
@@ -65,7 +64,7 @@ describe('FloatingChatWindow React Module', () => {
     expect(body.classList.contains('floating-chat-body')).toBe(true);
     expect(body.classList.contains('chat-panel')).toBe(true);
     expect(body.querySelector('[data-react-chat-body="true"]')).not.toBeNull();
-    expect(typeof window.__secretaryChatPanelBridge?.syncPanel).toBe('function');
+    expect(typeof chatPanelStoreBridge.syncPanel).toBe('function');
 
     const handleClasses = Array.from(win.querySelectorAll('.chat-resize-handle')).map((el) =>
       Array.from(el.classList).find((cls) => cls.startsWith('resize-')),

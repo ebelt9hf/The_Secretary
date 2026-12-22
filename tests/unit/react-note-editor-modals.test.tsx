@@ -7,12 +7,12 @@ import {
   NoteRecoveryModalsHost,
   TemplatePickerGridContent,
 } from '../../src/components/note-editor/NoteEditorModalsContent';
-import { resetNoteEditorModalsStore } from '../../src/store/noteEditorModalsStore';
+import { noteEditorModalsStoreBridge, resetNoteEditorModalsStore } from '../../src/store/noteEditorModalsStore';
 
 /**
  * 4-Point Audit:
  * 1. Protected Behavior:
- *    - `TemplatePickerGridContent` renders template cards via `window.__secretaryNoteEditorModalsBridge.syncTemplatePicker`
+ *    - `TemplatePickerGridContent` renders template cards via `noteEditorModalsStoreBridge.syncTemplatePicker`
  *      with SVG icons (no emoji text), `.template-header-pill` badges, and invokes `onSelectTemplate` with the live
  *      state of `#template-picker-merge-checkbox`.
  *    - `NoteHistoryListContent` renders snapshot cards with localized reasons and invokes `onRestore` on button click.
@@ -40,7 +40,6 @@ describe('NoteEditorModals React Modules', () => {
     cleanup();
     vi.restoreAllMocks();
     resetNoteEditorModalsStore();
-    delete window.__secretaryNoteEditorModalsBridge;
     delete window.closeModal;
     document.body.innerHTML = '';
   });
@@ -57,7 +56,7 @@ describe('NoteEditorModals React Modules', () => {
       </>,
     );
 
-    const bridge = window.__secretaryNoteEditorModalsBridge!;
+    const bridge = noteEditorModalsStoreBridge;
     expect(bridge).toBeDefined();
 
     act(() => {
@@ -109,7 +108,7 @@ describe('NoteEditorModals React Modules', () => {
       </>,
     );
 
-    const bridge = window.__secretaryNoteEditorModalsBridge!;
+    const bridge = noteEditorModalsStoreBridge;
     act(() => {
       bridge.syncNoteHistory({
         snapshots: [
@@ -143,7 +142,7 @@ describe('NoteEditorModals React Modules', () => {
     const onFinalizeAll = vi.fn();
 
     render(<NoteRecoveryModalsHost />);
-    const bridge = window.__secretaryNoteEditorModalsBridge!;
+    const bridge = noteEditorModalsStoreBridge;
 
     act(() => {
       bridge.syncRecoveredNotes({
@@ -210,7 +209,7 @@ describe('NoteEditorModals React Modules', () => {
   it('filters recovered bloc picker rows via search input and invokes onAssign on selection', () => {
     const onAssign = vi.fn();
     render(<NoteRecoveryModalsHost />);
-    const bridge = window.__secretaryNoteEditorModalsBridge!;
+    const bridge = noteEditorModalsStoreBridge;
 
     act(() => {
       bridge.syncRecoveredBlocPicker({

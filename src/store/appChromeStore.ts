@@ -1,5 +1,9 @@
 import { useSyncExternalStore } from 'react';
-import type { AppVersionBannerStatus, CloudSyncUiSnapshot } from '../types/secretary';
+import type {
+  AppChromeBridgeApi,
+  AppVersionBannerStatus,
+  CloudSyncUiSnapshot,
+} from '../types/secretary';
 
 export interface AppChromeState {
   versionBanner: AppVersionBannerStatus | null;
@@ -171,3 +175,15 @@ export function useRetroFlashActive(): boolean {
     () => state.retroFlashActive,
   );
 }
+
+export const appChromeStoreBridge: AppChromeBridgeApi = {
+  setVersionBanner: (status) => setVersionBannerStore(status),
+  dismissVersionBanner: () => dismissVersionBannerStore(),
+  setBrowserCompatVisible: (visible) => setBrowserCompatVisibleStore(visible),
+  syncCloudSyncUi: (snapshot) => setCloudSyncUiStore(snapshot),
+  patchCloudPassphrase: (passphraseValue, passphrasePlaceholder) =>
+    patchCloudPassphraseStore(passphraseValue, passphrasePlaceholder),
+  setPwaState: (next) => setPwaStateStore(next),
+  setFloatingChatOpen: (open) => setFloatingChatOpenStore(open),
+  setRetroFlashActive: (active) => setRetroFlashActiveStore(active),
+};

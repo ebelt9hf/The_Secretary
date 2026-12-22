@@ -2,13 +2,13 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { AttachContextModal } from '../../src/components/modals/AttachContextModal';
-import { resetAttachContextStore } from '../../src/store/attachContextStore';
+import { attachContextStoreBridge, resetAttachContextStore } from '../../src/store/attachContextStore';
 import type { RetroNoteEntry, RetroPlannerEvent, RetroTodoEntry } from '../../src/types/secretary';
 
 /**
  * 4-Point Audit:
  * 1. Protected Behavior:
- *    - `AttachContextModal` registers `window.__secretaryAttachContextBridge` (`open`, `update`,
+ *    - `AttachContextModal` registers `attachContextStoreBridge` (`open`, `update`,
  *      `close`) on mount and deletes it on unmount, opens/closes `#modal-attach-context` via
  *      `<Modal>` (close button, Escape, backdrop), switches across `notes`/`tasks`/`events`/
  *      `decisions` tabs, filters items live via `#attach-modal-search`, renders checked state
@@ -88,15 +88,14 @@ describe('AttachContextModal & attachContextStore', () => {
     document.body.innerHTML = '';
   });
 
-  it('registers __secretaryAttachContextBridge on mount and deletes it on unmount', () => {
+  it('exposes attachContextStoreBridge and mounts/unmounts cleanly', () => {
     const { unmount } = render(<AttachContextModal />);
-    expect(window.__secretaryAttachContextBridge).toBeDefined();
-    expect(typeof window.__secretaryAttachContextBridge?.open).toBe('function');
-    expect(typeof window.__secretaryAttachContextBridge?.update).toBe('function');
-    expect(typeof window.__secretaryAttachContextBridge?.close).toBe('function');
+    expect(attachContextStoreBridge).toBeDefined();
+    expect(typeof attachContextStoreBridge.open).toBe('function');
+    expect(typeof attachContextStoreBridge.update).toBe('function');
+    expect(typeof attachContextStoreBridge.close).toBe('function');
 
     unmount();
-    expect(window.__secretaryAttachContextBridge).toBeUndefined();
   });
 
   it('opens #modal-attach-context, focuses search input, and closes via button, Escape, and backdrop', () => {
@@ -105,7 +104,7 @@ describe('AttachContextModal & attachContextStore', () => {
     expect(backdrop.classList.contains('active')).toBe(false);
 
     act(() => {
-      window.__secretaryAttachContextBridge?.open({
+      attachContextStoreBridge.open({
         tab: 'notes',
         notes: SAMPLE_NOTES,
         tasks: SAMPLE_TASKS,
@@ -128,7 +127,7 @@ describe('AttachContextModal & attachContextStore', () => {
 
     // Re-open and close via Escape key
     act(() => {
-      window.__secretaryAttachContextBridge?.open({ tab: 'notes', notes: SAMPLE_NOTES });
+      attachContextStoreBridge.open({ tab: 'notes', notes: SAMPLE_NOTES });
     });
     expect(backdrop.classList.contains('active')).toBe(true);
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -136,7 +135,7 @@ describe('AttachContextModal & attachContextStore', () => {
 
     // Re-open and close via backdrop click
     act(() => {
-      window.__secretaryAttachContextBridge?.open({ tab: 'notes', notes: SAMPLE_NOTES });
+      attachContextStoreBridge.open({ tab: 'notes', notes: SAMPLE_NOTES });
     });
     expect(backdrop.classList.contains('active')).toBe(true);
     fireEvent.mouseDown(backdrop);
@@ -156,7 +155,7 @@ describe('AttachContextModal & attachContextStore', () => {
 
     render(<AttachContextModal />);
     act(() => {
-      window.__secretaryAttachContextBridge?.open({
+      attachContextStoreBridge.open({
         tab: 'notes',
         notes: SAMPLE_NOTES,
         tasks: SAMPLE_TASKS,

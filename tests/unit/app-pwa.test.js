@@ -4,6 +4,7 @@ import path from 'path';
 import React from 'react';
 import { render, cleanup } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { appChromeStoreBridge } from '../../src/store/appChromeStore';
 import { ConnectScreen } from '../../src/components/ConnectScreen';
 import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
 import { TopbarNav } from '../../src/components/TopbarNav';
@@ -116,8 +117,7 @@ describe('Progressive Web App (PWA) Implementation (tests/unit/app-pwa.test.js)'
 
   it('shows install buttons when a beforeinstallprompt event is captured in browser', () => {
     window.AppBridge.isElectron = false;
-    const setPwaState = vi.fn();
-    window.__secretaryAppChromeBridge = { setPwaState };
+    const setPwaState = vi.spyOn(appChromeStoreBridge, 'setPwaState').mockImplementation(() => {});
 
     const mockPrompt = {
       preventDefault: vi.fn(),
@@ -155,8 +155,7 @@ describe('Progressive Web App (PWA) Implementation (tests/unit/app-pwa.test.js)'
 
   it('handles appinstalled event by resetting prompt and hiding buttons', () => {
     window.AppBridge.isElectron = false;
-    const setPwaState = vi.fn();
-    window.__secretaryAppChromeBridge = { setPwaState };
+    const setPwaState = vi.spyOn(appChromeStoreBridge, 'setPwaState').mockImplementation(() => {});
     const mockPrompt = { prompt: vi.fn(), userChoice: Promise.resolve({}) };
     window.PwaManager.setDeferredPrompt(mockPrompt);
 

@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import type {
   NestedNoteState,
   NoteEditorAiControlsState,
+  NoteEditorBridgeApi,
   NoteEditorHost,
   NoteImageStripItem,
 } from '../types/secretary';
@@ -124,3 +126,26 @@ export function useNoteImageStrip(): NoteImageStripState {
     () => imageStripState,
   );
 }
+
+export const noteEditorStoreBridge: NoteEditorBridgeApi = {
+  setHost: (nextHost: NoteEditorHost) => {
+    try {
+      flushSync(() => {
+        setNoteEditorHost(nextHost);
+      });
+    } catch {
+      setNoteEditorHost(nextHost);
+    }
+  },
+  getHost: getNoteEditorHost,
+  syncAiControls: setNoteEditorAiControls,
+  syncNestedNote: setNestedNoteState,
+  syncImageStrip: setNoteImageStripItems,
+  flush: () => {
+    try {
+      flushSync(() => {});
+    } catch {
+      // ignore when called inside an active render/effect
+    }
+  },
+};

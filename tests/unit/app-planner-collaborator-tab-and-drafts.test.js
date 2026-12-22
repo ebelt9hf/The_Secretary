@@ -11,6 +11,9 @@ import { installPlannerProposalsModule } from '../../src/modules/plannerProposal
 import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
 import { installPlannerModule } from '../../src/modules/planner';
 import { installCollabModule } from '../../src/modules/collab';
+import { installOverlayMediaModule } from '../../src/modules/overlayMedia';
+import { installOverlayModalsModule } from '../../src/modules/overlayModals';
+import { installOverlayModule } from '../../src/modules/overlay';
 
 describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecycle', () => {
   let overlayScope;
@@ -29,8 +32,10 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
     cleanupBusSubs = initEventBusSubscriptions();
     unmountDialogs = mountPlannerDialogsForTest();
 
-    const overlayCode = readScriptWithCompanions('js/app-overlay.js');
     installCollabModule();
+    installOverlayMediaModule();
+    installOverlayModalsModule();
+    installOverlayModule();
 
     const setupCode = `
       var colleaguesDb = {
@@ -139,14 +144,13 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
 
       if (typeof initColleagues === 'function') initColleagues(colleaguesDb);
       if (typeof reindexColleaguesDb === 'function') reindexColleaguesDb();
-      ${overlayCode}
 
       return {
-        populateCollaboratorMultiPicker,
-        readCollaboratorMultiPicker,
-        populateCollaboratorPicker,
-        readCollaboratorPicker,
-        normalizePlannerCollaboratorIds,
+        populateCollaboratorMultiPicker: window.populateCollaboratorMultiPicker,
+        readCollaboratorMultiPicker: window.readCollaboratorMultiPicker,
+        populateCollaboratorPicker: window.populateCollaboratorPicker,
+        readCollaboratorPicker: window.readCollaboratorPicker,
+        normalizePlannerCollaboratorIds: window.normalizePlannerCollaboratorIds,
         colleaguesDb
       };
     `;

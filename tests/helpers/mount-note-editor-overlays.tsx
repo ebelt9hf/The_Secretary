@@ -23,6 +23,5 @@ export function mountNoteEditorOverlaysForTest(): () => void {
     root = null;
     host.remove();
     resetNoteEditorOverlaysStore();
-    delete window.__secretaryNoteEditorOverlaysBridge;
   };
 }

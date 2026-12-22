@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { RetroNoteEntry } from '../types/secretary';
+import type { LinkNotePickerBridgeApi, RetroNoteEntry } from '../types/secretary';
 import { getCurrentNote } from './selectionStore';
 
 export interface LinkNotePickerOptions {
@@ -123,3 +123,8 @@ function getSnapshot(): LinkNotePickerState {
 export function useLinkNotePickerState(): LinkNotePickerState {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
+
+export const linkNotePickerStoreBridge: LinkNotePickerBridgeApi = {
+  open: openLinkNotePickerStore,
+  close: closeLinkNotePickerStore,
+};

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import React from 'react';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
-import { resetPrefsStore } from '../../src/store/prefsStore';
+import { prefsAiStoreBridge, resetPrefsStore } from '../../src/store/prefsStore';
 import '../helpers/load-app-state.js';
 
 /**
@@ -38,7 +38,6 @@ describe('React PrefsPanel', () => {
     resetPrefsStore();
     document.body.innerHTML = '';
     document.head.querySelectorAll('meta[name="secretary-version"]').forEach((m) => m.remove());
-    delete window.__secretaryPrefsAiBridge;
     delete window.prefsAiSettingChanged;
     delete window.toast;
     delete window.t;
@@ -205,7 +204,7 @@ describe('React PrefsPanel', () => {
     render(<PrefsPanel />);
 
     act(() => {
-      window.__secretaryPrefsAiBridge?.setTestState({ status: 'testing' });
+      prefsAiStoreBridge.setTestState({ status: 'testing' });
     });
 
     const testBtn = document.getElementById('btn-test-ai-connection') as HTMLButtonElement;
@@ -216,7 +215,7 @@ describe('React PrefsPanel', () => {
     expect(resultCard.style.display).toBe('none');
 
     act(() => {
-      window.__secretaryPrefsAiBridge?.setTestState({
+      prefsAiStoreBridge.setTestState({
         status: 'success',
         elapsedMs: 42,
         endpoint: 'http://localhost:11434',
@@ -235,7 +234,7 @@ describe('React PrefsPanel', () => {
     expect(resultCard.textContent).toContain('"pong"');
 
     act(() => {
-      window.__secretaryPrefsAiBridge?.setTestState({
+      prefsAiStoreBridge.setTestState({
         status: 'error',
         errorMsg: 'Connection refused',
         httpStatus: 503,
@@ -261,7 +260,7 @@ describe('React PrefsPanel', () => {
     expect(toastSpy).toHaveBeenCalledWith('tr:llm.errorCopied');
 
     act(() => {
-      window.__secretaryPrefsAiBridge?.setDiscoveredModels(['qwen2.5-coder', 'llama3.2']);
+      prefsAiStoreBridge.setDiscoveredModels(['qwen2.5-coder', 'llama3.2']);
     });
 
     const modelList = document.getElementById('prefs-ai-model-list') as HTMLElement;

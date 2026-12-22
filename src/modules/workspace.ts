@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { appChromeStoreBridge } from '../store/appChromeStore';
 /**
  * Workspace mounting, folder picker, landing screen, and electron open-note handling.
  * Replaces legacy `js/app-workspace.js`.
@@ -810,11 +811,11 @@ export function renderBrowserCompatibilityOptions() {
   // If the 2-step setup layout exists, the 3 storage options belong on Step 2 (landing-step-setup),
   // NEVER on the top screen (landing-step-welcome).
   if (setupStep) {
-    window.__secretaryAppChromeBridge?.setBrowserCompatVisible?.(false);
+    appChromeStoreBridge?.setBrowserCompatVisible?.(false);
     return;
   }
 
-  window.__secretaryAppChromeBridge?.setBrowserCompatVisible?.(true);
+  appChromeStoreBridge?.setBrowserCompatVisible?.(true);
 }
 window.renderBrowserCompatibilityOptions = renderBrowserCompatibilityOptions;
 

@@ -840,38 +840,6 @@ export function NoteEditorOverlaysHost(): React.ReactElement {
   const { progress, todoLinkPicker, tableToolbar, imageOverlay } =
     useNoteEditorOverlaysState();
 
-  useEffect(() => {
-    const api: NoteEditorOverlaysBridge = {
-      showProgress: (next: NoteEditorProgressState) =>
-        flushSyncCall(() => showNoteEditorProgressStore(next)),
-      updateProgress: (message, percent) =>
-        flushSyncCall(() => updateNoteEditorProgressStore(message, percent)),
-      hideProgress: (id) => flushSyncCall(() => hideNoteEditorProgressStore(id)),
-      syncWorkstreamEditor: (next: NoteWorkstreamEditorState | null) =>
-        flushSyncCall(() => syncNoteWorkstreamEditorStore(next)),
-      syncPlannerBlocks: (next: NotePlannerBlocksState | null) =>
-        flushSyncCall(() => syncNotePlannerBlocksStore(next)),
-      openTodoLinkPicker: (next: TodoLinkPickerState) =>
-        flushSyncCall(() => openTodoLinkPickerStore(next)),
-      closeTodoLinkPicker: () => flushSyncCall(() => closeTodoLinkPickerStore()),
-      isTodoLinkPickerOpen: () => isTodoLinkPickerOpenSnapshot(),
-      showTableToolbar: (next: EditorTableToolbarState) =>
-        flushSyncCall(() => showEditorTableToolbarStore(next)),
-      hideTableToolbar: () => flushSyncCall(() => hideEditorTableToolbarStore()),
-      showImageOverlay: (next: EditorImageOverlayState) =>
-        flushSyncCall(() => showEditorImageOverlayStore(next)),
-      updateImageOverlay: (patch) =>
-        flushSyncCall(() => updateEditorImageOverlayStore(patch)),
-      hideImageOverlay: () => flushSyncCall(() => hideEditorImageOverlayStore()),
-    };
-    window.__secretaryNoteEditorOverlaysBridge = api;
-    return () => {
-      if (window.__secretaryNoteEditorOverlaysBridge === api) {
-        delete window.__secretaryNoteEditorOverlaysBridge;
-      }
-    };
-  }, []);
-
   return (
     <>
       {progress ? (

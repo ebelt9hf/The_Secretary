@@ -1,3 +1,9 @@
+// @ts-nocheck
+import { chatPanelStoreBridge } from '../store/chatPanelStore';
+import { attachContextStoreBridge } from '../store/attachContextStore';
+import { appChromeStoreBridge } from '../store/appChromeStore';
+import { prefsAiStoreBridge } from '../store/prefsStore';
+
 /**
  * Secretary - AI Chat & Agentic Tool Resolver Controller
  */
@@ -158,7 +164,7 @@ const AIChatController = {
       ? LLMService.isSetup()
       : (typeof LLMService !== 'undefined' && typeof LLMService.isEnabled === 'function' ? LLMService.isEnabled() : false);
 
-    const bridge = typeof window !== 'undefined' ? window.__secretaryChatPanelBridge : null;
+    const bridge = chatPanelStoreBridge;
     if (panel.id !== 'floating-chat-body' || !bridge || typeof bridge.syncPanel !== 'function') {
       return;
     }
@@ -364,8 +370,8 @@ const AIChatController = {
   },
 
   showAgentGuide() {
-    if (typeof window !== 'undefined' && window.__secretaryChatPanelBridge?.toggleAgentGuide) {
-      window.__secretaryChatPanelBridge.toggleAgentGuide();
+    if (typeof window !== 'undefined' && chatPanelStoreBridge?.toggleAgentGuide) {
+      chatPanelStoreBridge.toggleAgentGuide();
     }
   },
 
@@ -380,7 +386,7 @@ const AIChatController = {
   },
 
   renderMessages() {
-    const bridge = typeof window !== 'undefined' ? window.__secretaryChatPanelBridge : null;
+    const bridge = chatPanelStoreBridge;
     if (!bridge || typeof bridge.syncMessages !== 'function') return;
 
     if (this.messages.length === 0) {
@@ -925,7 +931,7 @@ const AIChatController = {
       this.saveCurrentConversation();
     }
 
-    if (typeof window !== 'undefined' && window.__secretaryChatPanelBridge?.syncAttachments) {
+    if (typeof window !== 'undefined' && chatPanelStoreBridge?.syncAttachments) {
       const chips = [];
       this.attachedNotes.forEach(path => {
         const note = (typeof manifest !== 'undefined' ? manifest : []).find(n => n.path === path);
@@ -946,7 +952,7 @@ const AIChatController = {
       if (suggestedEvent) {
         chips.push({ kind: 'event', id: String(suggestedEvent.id), title: suggestedEvent.title || '', suggested: true });
       }
-      window.__secretaryChatPanelBridge.syncAttachments(chips);
+      chatPanelStoreBridge.syncAttachments(chips);
     }
   },
 
@@ -2622,7 +2628,7 @@ const AIChatController = {
   },
 
   renderAutocompletePopup() {
-    const bridge = typeof window !== 'undefined' ? window.__secretaryChatPanelBridge : null;
+    const bridge = chatPanelStoreBridge;
     if (bridge && typeof bridge.syncAutocomplete === 'function') {
       bridge.syncAutocomplete({
         open: true,
@@ -2637,7 +2643,7 @@ const AIChatController = {
 
   closeAutocomplete() {
     this.autocompleteOpen = false;
-    const bridge = typeof window !== 'undefined' ? window.__secretaryChatPanelBridge : null;
+    const bridge = chatPanelStoreBridge;
     if (bridge && typeof bridge.syncAutocomplete === 'function') {
       bridge.syncAutocomplete({ open: false, items: [], activeIndex: 0 });
     }
@@ -3794,8 +3800,8 @@ Directives importantes:
 
   handleHistorySearch(e) {
     this.historySearchQuery = e.target.value;
-    if (typeof window !== 'undefined' && window.__secretaryChatPanelBridge && typeof window.__secretaryChatPanelBridge.setHistorySearchQuery === 'function') {
-      window.__secretaryChatPanelBridge.setHistorySearchQuery(this.historySearchQuery || '');
+    if (typeof window !== 'undefined' && chatPanelStoreBridge && typeof chatPanelStoreBridge.setHistorySearchQuery === 'function') {
+      chatPanelStoreBridge.setHistorySearchQuery(this.historySearchQuery || '');
     }
     this.renderHistoryList();
   },
@@ -3809,14 +3815,14 @@ Directives importantes:
       c.title.toLowerCase().includes(query)
     );
 
-    if (typeof window !== 'undefined' && window.__secretaryChatPanelBridge?.syncHistoryList) {
+    if (typeof window !== 'undefined' && chatPanelStoreBridge?.syncHistoryList) {
       const items = filtered.map(conv => ({
         id: conv.id,
         title: conv.title,
         formattedDate: this.formatConversationDate(new Date(conv.lastModified || conv.created)),
         isActive: conv.id === this.currentConversationId,
       }));
-      window.__secretaryChatPanelBridge.syncHistoryList(items);
+      chatPanelStoreBridge.syncHistoryList(items);
     }
   },
 
@@ -3874,14 +3880,14 @@ Directives importantes:
     this.modalTab = tab;
     this.modalSearchQuery = '';
 
-    const bridge = typeof window !== 'undefined' ? window.__secretaryAttachContextBridge : null;
+    const bridge = attachContextStoreBridge;
     if (bridge && typeof bridge.open === 'function') {
       bridge.open(this._getAttachContextPayload());
     }
   },
 
   closeAttachModal() {
-    const bridge = typeof window !== 'undefined' ? window.__secretaryAttachContextBridge : null;
+    const bridge = attachContextStoreBridge;
     if (bridge && typeof bridge.close === 'function') {
       bridge.close();
     }
@@ -3889,7 +3895,7 @@ Directives importantes:
 
   switchModalTab(tab) {
     this.modalTab = tab;
-    const bridge = typeof window !== 'undefined' ? window.__secretaryAttachContextBridge : null;
+    const bridge = attachContextStoreBridge;
     if (bridge && typeof bridge.update === 'function') {
       bridge.update(this._getAttachContextPayload());
     }
@@ -3897,21 +3903,21 @@ Directives importantes:
 
   handleModalSearchInput(e) {
     this.modalSearchQuery = e.target.value;
-    const bridge = typeof window !== 'undefined' ? window.__secretaryAttachContextBridge : null;
+    const bridge = attachContextStoreBridge;
     if (bridge && typeof bridge.update === 'function') {
       bridge.update(this._getAttachContextPayload());
     }
   },
 
   renderAttachModalContents() {
-    const bridge = typeof window !== 'undefined' ? window.__secretaryAttachContextBridge : null;
+    const bridge = attachContextStoreBridge;
     if (bridge && typeof bridge.update === 'function') {
       bridge.update(this._getAttachContextPayload());
     }
   },
 
   renderModalSearchResults() {
-    const bridge = typeof window !== 'undefined' ? window.__secretaryAttachContextBridge : null;
+    const bridge = attachContextStoreBridge;
     if (bridge && typeof bridge.update === 'function') {
       bridge.update(this._getAttachContextPayload());
     }
@@ -4571,7 +4577,7 @@ ${noteSection}`;
       answers: act.properties.questions.map(() => '')
     };
 
-    const bridge = typeof window !== 'undefined' ? window.__secretaryChatPanelBridge : null;
+    const bridge = chatPanelStoreBridge;
     if (bridge && typeof bridge.syncQuestionsPopup === 'function') {
       bridge.syncQuestionsPopup({
         open: true,
@@ -4613,7 +4619,7 @@ ${noteSection}`;
 
   closeQuestionsPopup() {
     this.currentQuestionsState = null;
-    const bridge = typeof window !== 'undefined' ? window.__secretaryChatPanelBridge : null;
+    const bridge = chatPanelStoreBridge;
     if (bridge && typeof bridge.syncQuestionsPopup === 'function') {
       bridge.syncQuestionsPopup({
         open: false,
@@ -4911,7 +4917,7 @@ window.runBulkAISummaries = async function({ weeks } = {}) {
     return;
   }
 
-  const showProgress = (state) => window.__secretaryPrefsAiBridge?.patchBulkSummary?.(state);
+  const showProgress = (state) => prefsAiStoreBridge?.patchBulkSummary?.(state);
 
   // Filter notes from manifest
   const now = new Date();
@@ -5054,7 +5060,7 @@ function animateFloatingChatFromButton(el) {
 
 function updateAiButtons(active) {
   if (typeof window !== 'undefined') {
-    window.__secretaryAppChromeBridge?.setFloatingChatOpen?.(!!active);
+    appChromeStoreBridge?.setFloatingChatOpen?.(!!active);
   }
 }
 
@@ -5398,21 +5404,43 @@ function makeResizable(el) {
 
 window.makeResizable = makeResizable;
 
-try {
-  const _runChatInit = (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted === 'function')
-    ? window.__onSecretaryReactMounted
-    : (fn) => fn();
-  _runChatInit(() => {
-    try {
-      AIChatController.init();
-    } catch (e) {
-      console.error("Failed to initialize AIChatController:", e);
+export function installChatModule(): void {
+  bulkSummaryAbortController = null;
+  try {
+    const _runChatInit = (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted === 'function')
+      ? window.__onSecretaryReactMounted
+      : (fn) => fn();
+    _runChatInit(() => {
+      try {
+        AIChatController.init();
+      } catch (e) {
+        console.error("Failed to initialize AIChatController:", e);
+      }
+    });
+  } catch (e) {
+    console.error("Failed to initialize AIChatController:", e);
+  }
+  const g: Record<string, unknown> = typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : (globalThis as unknown as Record<string, unknown>);
+  const exportsObj: Record<string, unknown> = {
+    AIChatController,
+    getActiveAiButton,
+    animateFloatingChatToButton,
+    animateFloatingChatFromButton,
+    updateAiButtons,
+    triggerChatFlashUpward,
+    toggleFloatingChat,
+    minimizeFloatingChat,
+    toggleMaximizeFloatingChat,
+    openFloatingChatFromOmnibar,
+    syncFloatingChatContext,
+    makeResizable
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== "undefined") {
+      g[k] = v;
+      if (typeof globalThis !== "undefined") {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
     }
-  });
-} catch (e) {
-  console.error("Failed to initialize AIChatController:", e);
+  }
 }
-
-
-
-

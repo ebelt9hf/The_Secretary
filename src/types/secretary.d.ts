@@ -3813,19 +3813,8 @@ declare global {
     /** The open React overlays that Escape closes, the topmost last. */
     __secretaryEscapeStack?: Array<{ isOnTop: () => boolean }>;
     __secretaryToastBridge?: ToastBridgeApi;
-    __secretaryLinkNotePickerBridge?: LinkNotePickerBridgeApi;
     __secretaryKnowledgeGraphBridge?: KnowledgeGraphBridgeApi;
-    __secretaryAppChromeBridge?: AppChromeBridgeApi;
-    __secretaryPrefsAiBridge?: PrefsAiBridgeApi;
-    __secretaryChatPanelBridge?: ChatPanelBridgeApi;
-    __secretaryNoteEditorBridge?: NoteEditorBridgeApi;
-    __secretaryNoteInspectorBridge?: NoteInspectorBridgeApi;
-    __secretaryAttachContextBridge?: AttachContextBridgeApi;
-    __secretaryUncertaintyPopoverBridge?: UncertaintyPopoverBridgeApi;
     selectAutocompleteItem?: (idx: number) => void;
-    __secretaryInlineCorrectionMenuBridge?: InlineCorrectionMenuBridgeApi;
-    __secretaryNoteEditorModalsBridge?: NoteEditorModalsBridge;
-    __secretaryNoteEditorOverlaysBridge?: NoteEditorOverlaysBridge;
     TutorialController?: {
       start?: () => void;
       stop?: () => void;

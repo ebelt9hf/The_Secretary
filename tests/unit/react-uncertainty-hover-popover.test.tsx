@@ -2,13 +2,13 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { UncertaintyHoverPopover } from '../../src/components/UncertaintyHoverPopover';
-import { resetUncertaintyPopoverStore } from '../../src/store/uncertaintyPopoverStore';
+import { uncertaintyPopoverStoreBridge, resetUncertaintyPopoverStore } from '../../src/store/uncertaintyPopoverStore';
 
 /**
  * 4-Point Audit:
  * 1. Protected Behavior:
  *    - `UncertaintyHoverPopover` portals `#uncertainty-hover-popover` into `document.body`,
- *      registers `window.__secretaryUncertaintyPopoverBridge` (`show`, `hide`, `scheduleHide`,
+ *      registers `uncertaintyPopoverStoreBridge` (`show`, `hide`, `scheduleHide`,
  *      `cancelHide`) on mount and deletes it on unmount, suppresses `.uncertainty-hover-orig`
  *      when `originalText` is omitted/empty/null, cancels delayed hide on card mouseenter, and
  *      delegates accept/revert button clicks with `window._activeUncertainSpan`.
@@ -44,16 +44,15 @@ describe('UncertaintyHoverPopover & uncertaintyPopoverStore', () => {
     document.body.innerHTML = '';
   });
 
-  it('registers __secretaryUncertaintyPopoverBridge on mount and deletes it on unmount', () => {
+  it('exposes uncertaintyPopoverStoreBridge and mounts/unmounts cleanly', () => {
     const { unmount } = render(<UncertaintyHoverPopover />);
-    expect(window.__secretaryUncertaintyPopoverBridge).toBeDefined();
-    expect(typeof window.__secretaryUncertaintyPopoverBridge?.show).toBe('function');
-    expect(typeof window.__secretaryUncertaintyPopoverBridge?.hide).toBe('function');
-    expect(typeof window.__secretaryUncertaintyPopoverBridge?.scheduleHide).toBe('function');
-    expect(typeof window.__secretaryUncertaintyPopoverBridge?.cancelHide).toBe('function');
+    expect(uncertaintyPopoverStoreBridge).toBeDefined();
+    expect(typeof uncertaintyPopoverStoreBridge.show).toBe('function');
+    expect(typeof uncertaintyPopoverStoreBridge.hide).toBe('function');
+    expect(typeof uncertaintyPopoverStoreBridge.scheduleHide).toBe('function');
+    expect(typeof uncertaintyPopoverStoreBridge.cancelHide).toBe('function');
 
     unmount();
-    expect(window.__secretaryUncertaintyPopoverBridge).toBeUndefined();
   });
 
   it('renders reason/original text, suppresses omitted originals, handles hover timers, and delegates actions', () => {
@@ -72,7 +71,7 @@ describe('UncertaintyHoverPopover & uncertaintyPopoverStore', () => {
     expect(popover.style.display).toBe('none');
 
     act(() => {
-      window.__secretaryUncertaintyPopoverBridge?.show({
+      uncertaintyPopoverStoreBridge.show({
         reason: 'Inferred launch date',
         originalText: 'next month',
         top: 120.4,
@@ -100,7 +99,7 @@ describe('UncertaintyHoverPopover & uncertaintyPopoverStore', () => {
 
     // Cancel hide when hovering card
     act(() => {
-      window.__secretaryUncertaintyPopoverBridge?.scheduleHide(250);
+      uncertaintyPopoverStoreBridge.scheduleHide(250);
     });
     fireEvent.mouseEnter(popover);
     act(() => {
@@ -117,7 +116,7 @@ describe('UncertaintyHoverPopover & uncertaintyPopoverStore', () => {
 
     // Suppresses original text when omitted
     act(() => {
-      window.__secretaryUncertaintyPopoverBridge?.show({
+      uncertaintyPopoverStoreBridge.show({
         reason: 'Hallucinated item',
         originalText: 'omitted',
         top: 10,
@@ -127,7 +126,7 @@ describe('UncertaintyHoverPopover & uncertaintyPopoverStore', () => {
     expect(popover.querySelector('.uncertainty-hover-orig')).toBeNull();
 
     act(() => {
-      window.__secretaryUncertaintyPopoverBridge?.hide();
+      uncertaintyPopoverStoreBridge.hide();
     });
     expect(popover.style.display).toBe('none');
   });

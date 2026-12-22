@@ -7,13 +7,11 @@ import { TopbarNav } from '../../src/components/TopbarNav';
 import { PrefsAISection } from '../../src/components/prefs/PrefsAISection';
 import { PrefsScheduleSection } from '../../src/components/prefs/PrefsScheduleSection';
 import { PrefsSystemSection } from '../../src/components/prefs/PrefsSystemSection';
-import { resetAppChromeStore } from '../../src/store/appChromeStore';
-import {
-  resetPrefsStore,
+import { appChromeStoreBridge, resetAppChromeStore } from '../../src/store/appChromeStore';
+import { prefsAiStoreBridge, resetPrefsStore,
   setCalendarGuideOpenStore,
   setCalendarGuideTabStore,
-  syncCalendarFeedsStore,
-} from '../../src/store/prefsStore';
+  syncCalendarFeedsStore, } from '../../src/store/prefsStore';
 import '../helpers/load-app-state.js';
 
 /**
@@ -60,8 +58,6 @@ describe('Step 1.7 React Islands (Version Banner, AI Cards, Calendar Guides, Clo
     cleanup();
     resetAppChromeStore();
     resetPrefsStore();
-    delete window.__secretaryAppChromeBridge;
-    delete window.__secretaryPrefsAiBridge;
     delete window.selectPrefsAiProvider;
     delete window.openAiProviderLink;
     delete window.toggleCalendarFeedFromPrefs;
@@ -83,7 +79,7 @@ describe('Step 1.7 React Islands (Version Banner, AI Cards, Calendar Guides, Clo
     expect(host.style.display).toBe('none');
 
     act(() => {
-      window.__secretaryAppChromeBridge?.setVersionBanner({
+      appChromeStoreBridge.setVersionBanner({
         status: 'declined',
         currentVersion: '3.9.0',
         minVersion: '4.0.0',
@@ -94,7 +90,7 @@ describe('Step 1.7 React Islands (Version Banner, AI Cards, Calendar Guides, Clo
     expect(host.querySelector('.version-banner-close-btn')).toBeNull();
 
     act(() => {
-      window.__secretaryAppChromeBridge?.setVersionBanner({
+      appChromeStoreBridge.setVersionBanner({
         status: 'update_available',
         latestVersion: '4.1.0',
       });
@@ -112,7 +108,7 @@ describe('Step 1.7 React Islands (Version Banner, AI Cards, Calendar Guides, Clo
     render(<PrefsAISection />);
 
     act(() => {
-      window.__secretaryPrefsAiBridge?.setProviders(
+      prefsAiStoreBridge.setProviders(
         [
           { id: 'ollama', name: 'Ollama', tag: 'Local', descKey: 'setupWizard.providerOllamaDesc' },
           { id: 'openai', name: 'OpenAI', tag: 'Cloud', descKey: 'setupWizard.providerOpenAiDesc' },
@@ -177,7 +173,7 @@ describe('Step 1.7 React Islands (Version Banner, AI Cards, Calendar Guides, Clo
     );
 
     act(() => {
-      window.__secretaryAppChromeBridge?.syncCloudSyncUi({
+      appChromeStoreBridge.syncCloudSyncUi({
         engine: 'firebase',
         status: 'offline',
         folderName: 'Cloud',
@@ -188,7 +184,7 @@ describe('Step 1.7 React Islands (Version Banner, AI Cards, Calendar Guides, Clo
         vaultUnlocked: true,
         user: { uid: 'u1', email: 'a@b.c', isAnonymous: false },
       });
-      window.__secretaryAppChromeBridge?.setBrowserCompatVisible(true);
+      appChromeStoreBridge.setBrowserCompatVisible(true);
     });
 
     expect((document.getElementById('btn-cloud-sync-status') as HTMLElement).style.color).toBe('#f59e0b');

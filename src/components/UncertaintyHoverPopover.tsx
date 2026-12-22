@@ -18,20 +18,6 @@ export function UncertaintyHoverPopover(): React.ReactElement | null {
   const state = useUncertaintyPopoverState();
   const { t } = useI18n();
 
-  useLayoutEffect(() => {
-    window.__secretaryUncertaintyPopoverBridge = {
-      show: openUncertaintyPopover,
-      hide: closeUncertaintyPopover,
-      scheduleHide: scheduleUncertaintyPopoverHide,
-      cancelHide: cancelUncertaintyPopoverHide,
-    };
-
-    return () => {
-      cancelUncertaintyPopoverHide();
-      delete window.__secretaryUncertaintyPopoverBridge;
-    };
-  }, []);
-
   if (typeof document === 'undefined' || !document.body) {
     return null;
   }

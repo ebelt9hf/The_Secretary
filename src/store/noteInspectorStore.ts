@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { NoteInspectorState } from '../types/secretary';
+import type { NoteInspectorBridgeApi, NoteInspectorState } from '../types/secretary';
 
 const DEFAULT_INSPECTOR_STATE: NoteInspectorState = {
   synced: false,
@@ -69,3 +69,7 @@ export function useNoteInspectorState(): NoteInspectorState {
     () => currentState,
   );
 }
+
+export const noteInspectorStoreBridge: NoteInspectorBridgeApi = {
+  syncState: setNoteInspectorState,
+};

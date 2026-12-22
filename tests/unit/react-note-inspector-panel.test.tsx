@@ -2,13 +2,13 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { NoteInspectorPanel } from '../../src/components/note-editor/NoteInspectorPanel';
-import { resetNoteInspectorStore } from '../../src/store/noteInspectorStore';
+import { noteInspectorStoreBridge, resetNoteInspectorStore } from '../../src/store/noteInspectorStore';
 import type { NoteInspectorState } from '../../src/types/secretary';
 
 /**
  * 4-Point Audit:
  * 1. Protected Behavior:
- *    - NoteInspectorPanel registers window.__secretaryNoteInspectorBridge.syncState, renders
+ *    - NoteInspectorPanel registers noteInspectorStoreBridge.syncState, renders
  *      #overlay-inspector-resize-handle and #overlay-right-panel (hidden until synced), handles
  *      collapsed vs expanded layout and collapse/drag handlers, switches tabs (A/B/C), delegates
  *      Tab A (link note, bloc associations, backlinks, outgoing/unlinked mentions, series, similar),
@@ -74,7 +74,6 @@ describe('NoteInspectorPanel React Component', () => {
     cleanup();
     resetNoteInspectorStore();
     vi.restoreAllMocks();
-    delete window.__secretaryNoteInspectorBridge;
     delete window._applyInspectorPaneWidth;
     delete window._initInspectorPaneResizeHandle;
     delete window.initCardPreviews;
@@ -121,7 +120,7 @@ describe('NoteInspectorPanel React Component', () => {
     expect(handle.classList.contains('hidden')).toBe(true);
 
     act(() => {
-      window.__secretaryNoteInspectorBridge?.syncState(createBaseState({ collapsed: true }));
+      noteInspectorStoreBridge.syncState(createBaseState({ collapsed: true }));
     });
     expect(panel.style.display).toBe('');
     expect(panel.classList.contains('collapsed')).toBe(true);
@@ -132,7 +131,7 @@ describe('NoteInspectorPanel React Component', () => {
     expect(expandDragSpy).toHaveBeenCalledTimes(1);
 
     act(() => {
-      window.__secretaryNoteInspectorBridge?.syncState(createBaseState({ collapsed: false }));
+      noteInspectorStoreBridge.syncState(createBaseState({ collapsed: false }));
     });
     expect(panel.classList.contains('collapsed')).toBe(false);
     expect(panel.classList.contains('ai-enabled')).toBe(true);
@@ -165,7 +164,7 @@ describe('NoteInspectorPanel React Component', () => {
     render(<NoteInspectorPanel />);
 
     act(() => {
-      window.__secretaryNoteInspectorBridge?.syncState(
+      noteInspectorStoreBridge.syncState(
         createBaseState({
           activeTab: 'A',
           blocAssocStatus: 'ready',
@@ -248,7 +247,7 @@ describe('NoteInspectorPanel React Component', () => {
     render(<NoteInspectorPanel />);
 
     act(() => {
-      window.__secretaryNoteInspectorBridge?.syncState(
+      noteInspectorStoreBridge.syncState(
         createBaseState({
           activeTab: 'B',
           showDecisionPicker: true,
@@ -279,7 +278,7 @@ describe('NoteInspectorPanel React Component', () => {
     expect(linkDecisionSpy).toHaveBeenCalledWith('notes/api.html', 'Adopt v2 API', 'reference');
 
     act(() => {
-      window.__secretaryNoteInspectorBridge?.syncState(
+      noteInspectorStoreBridge.syncState(
         createBaseState({
           activeTab: 'C',
           aiTodoSuggestions: [

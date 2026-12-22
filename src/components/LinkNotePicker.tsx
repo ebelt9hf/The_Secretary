@@ -24,17 +24,6 @@ export function LinkNotePicker(): React.ReactElement | null {
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    window.__secretaryLinkNotePickerBridge = {
-      open: openLinkNotePickerStore,
-      close: closeLinkNotePickerStore,
-    };
-
-    return () => {
-      delete window.__secretaryLinkNotePickerBridge;
-    };
-  }, []);
-
-  useEffect(() => {
     if (!state.isOpen) return;
     setFilterText('');
 
