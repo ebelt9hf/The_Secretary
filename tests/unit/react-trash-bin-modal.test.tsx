@@ -45,7 +45,6 @@ describe('React Trash Bin Modal (src/components/TrashBinModal.tsx)', () => {
     cleanup();
     resetTrashBinStore();
     vi.restoreAllMocks();
-    delete window.__secretaryTrashBinBridge;
     delete window.StorageAPI;
     delete window.restoreNoteFromTrashUI;
     delete window.permanentDeleteTrashUI;

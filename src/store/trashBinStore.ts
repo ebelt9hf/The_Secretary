@@ -32,6 +32,14 @@ export function openTrashBin(): void {
   emit();
 }
 
+export function refreshTrashBin(): void {
+  state = {
+    ...state,
+    refreshTick: state.refreshTick + 1,
+  };
+  emit();
+}
+
 export function closeTrashBin(): void {
   if (!state.isOpen) return;
   state = {

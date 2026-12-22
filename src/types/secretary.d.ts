@@ -3815,15 +3815,11 @@ declare global {
     __secretaryToastBridge?: ToastBridgeApi;
     __secretaryLinkNotePickerBridge?: LinkNotePickerBridgeApi;
     __secretaryKnowledgeGraphBridge?: KnowledgeGraphBridgeApi;
-    __secretaryTrashBinBridge?: TrashBinBridgeApi;
-    __secretaryNotesToolbarBridge?: NotesToolbarBridgeApi;
     __secretaryAppChromeBridge?: AppChromeBridgeApi;
     __secretaryPrefsAiBridge?: PrefsAiBridgeApi;
-    __secretaryNotesChromeBridge?: NotesChromeBridgeApi;
     __secretaryPlannerBridge?: PlannerBridgeApi;
     __secretaryCollabBridge?: CollabBridgeApi;
     __secretaryDailyReviewBridge?: DailyReviewBridgeApi;
-    __secretaryWorkspaceBoardBridge?: WorkspaceBoardBridgeApi;
     __secretaryChatPanelBridge?: ChatPanelBridgeApi;
     __secretaryNoteEditorBridge?: NoteEditorBridgeApi;
     __secretaryNoteInspectorBridge?: NoteInspectorBridgeApi;
@@ -3834,8 +3830,6 @@ declare global {
     __secretaryRefactorModalBridge?: RefactorModalBridgeApi;
     selectAutocompleteItem?: (idx: number) => void;
     __secretaryCollabOverlaysBridge?: CollabOverlaysBridgeApi;
-    __secretaryBoardOverlaysBridge?: BoardOverlaysBridgeApi;
-    __secretaryTodosOverlaysBridge?: TodosOverlaysBridgeApi;
     __secretaryInlineCorrectionMenuBridge?: InlineCorrectionMenuBridgeApi;
     __secretaryNoteEditorModalsBridge?: NoteEditorModalsBridge;
     __secretaryNoteEditorOverlaysBridge?: NoteEditorOverlaysBridge;

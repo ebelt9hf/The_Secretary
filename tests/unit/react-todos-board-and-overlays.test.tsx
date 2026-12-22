@@ -4,8 +4,18 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { WorkspaceBoardHost } from '../../src/components/WorkspaceBoardHost';
 import { TodosOverlaysHost } from '../../src/components/board/TodosOverlaysHost';
-import { resetWorkspaceBoardStore } from '../../src/store/workspaceBoardStore';
-import { resetTodosOverlaysStore } from '../../src/store/todosOverlaysStore';
+import {
+  resetWorkspaceBoardStore,
+  syncNotesBoardWithFlush,
+  syncTodosBoardWithFlush,
+} from '../../src/store/workspaceBoardStore';
+import {
+  closeTodoQuickUpdateStore,
+  openTodoContextMenuStore,
+  openTodoQuadrantOverlayWithFlush,
+  openTodoQuickUpdateWithFlush,
+  resetTodosOverlaysStore,
+} from '../../src/store/todosOverlaysStore';
 import type {
   TodoCardCallbacks,
   TodoCardData,
@@ -140,21 +150,18 @@ describe('TodosBoardView & TodosOverlaysHost React Modules', () => {
     vi.restoreAllMocks();
     resetWorkspaceBoardStore();
     resetTodosOverlaysStore();
-    delete window.__secretaryWorkspaceBoardBridge;
-    delete window.__secretaryTodosOverlaysBridge;
     document.body.innerHTML = '';
   });
 
   it('syncs TodosBoardView into #todos-board-slot while keeping sibling notes slot intact', () => {
     render(<WorkspaceBoardHost />);
-    const bridge = window.__secretaryWorkspaceBoardBridge!;
 
     act(() => {
-      bridge.syncNotesBoard({ kind: 'empty', message: 'Notes stay here' });
+      syncNotesBoardWithFlush({ kind: 'empty', message: 'Notes stay here' });
     });
 
     act(() => {
-      bridge.syncTodosBoard(createTodosBoardState());
+      syncTodosBoardWithFlush(createTodosBoardState());
     });
 
     const notesSlot = document.getElementById('notes-board-slot')!;
@@ -173,12 +180,11 @@ describe('TodosBoardView & TodosOverlaysHost React Modules', () => {
 
   it('renders todo context menu, invokes click callback, and dismisses on Escape', async () => {
     render(<TodosOverlaysHost />);
-    const bridge = window.__secretaryTodosOverlaysBridge!;
     const onEdit = vi.fn();
     const onDelete = vi.fn();
 
     act(() => {
-      bridge.openContextMenu({
+      openTodoContextMenuStore({
         pageX: 140,
         pageY: 160,
         items: [
@@ -214,7 +220,7 @@ describe('TodosBoardView & TodosOverlaysHost React Modules', () => {
 
     // Reopen and verify Escape closes
     act(() => {
-      bridge.openContextMenu({
+      openTodoContextMenuStore({
         pageX: 90,
         pageY: 90,
         items: [
@@ -237,11 +243,10 @@ describe('TodosBoardView & TodosOverlaysHost React Modules', () => {
 
   it('renders quick update popover fields, triggers onSave, and dismisses cleanly', async () => {
     render(<TodosOverlaysHost />);
-    const bridge = window.__secretaryTodosOverlaysBridge!;
     const onSave = vi.fn();
 
     act(() => {
-      bridge.openQuickUpdate({
+      openTodoQuickUpdateWithFlush({
         todoId: 'todo-99',
         defaultDate: '2026-12-14',
         clientX: 100,
@@ -266,20 +271,19 @@ describe('TodosBoardView & TodosOverlaysHost React Modules', () => {
     expect(onSave).toHaveBeenCalledWith('todo-99');
 
     act(() => {
-      bridge.closeQuickUpdate();
+      closeTodoQuickUpdateStore();
     });
     expect(document.querySelector('[data-react-quick-update-popover="true"]')).toBeNull();
   });
 
   it('renders Eisenhower quadrant detail overlay with TodoCard items/empty state and create/close handlers', () => {
     render(<TodosOverlaysHost />);
-    const bridge = window.__secretaryTodosOverlaysBridge!;
     const onCreateInQuadrant = vi.fn();
     const onOpenTodo = vi.fn();
     const onToggleTodoStar = vi.fn();
 
     act(() => {
-      bridge.openQuadrantOverlay({
+      openTodoQuadrantOverlayWithFlush({
         qKey: 'Q1',
         color: '#ef4444',
         actionTitle: 'Do First',
@@ -308,7 +312,7 @@ describe('TodosBoardView & TodosOverlaysHost React Modules', () => {
 
     // Reopen empty quadrant state and close via Escape
     act(() => {
-      bridge.openQuadrantOverlay({
+      openTodoQuadrantOverlayWithFlush({
         qKey: 'Q4',
         color: '#6b7280',
         actionTitle: 'Delegate / Drop',

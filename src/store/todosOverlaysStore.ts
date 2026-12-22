@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import type {
   TodoContextMenuState,
   TodoQuadrantOverlayState,
@@ -344,4 +345,24 @@ if (typeof window !== 'undefined') {
     getMatrixPicker: getTodoMatrixPickerState,
     updateMatrixPicker: updateTodoMatrixPickerState,
   };
+}
+
+export function openTodoQuickUpdateWithFlush(next: TodoQuickUpdatePopoverState): void {
+  try {
+    flushSync(() => {
+      openTodoQuickUpdateStore(next);
+    });
+  } catch {
+    openTodoQuickUpdateStore(next);
+  }
+}
+
+export function openTodoQuadrantOverlayWithFlush(next: TodoQuadrantOverlayState): void {
+  try {
+    flushSync(() => {
+      openTodoQuadrantOverlayStore(next);
+    });
+  } catch {
+    openTodoQuadrantOverlayStore(next);
+  }
 }

@@ -3,7 +3,10 @@ import '../helpers/install-secretary-ui.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { WorkspaceBoardHost } from '../../src/components/WorkspaceBoardHost';
-import { resetWorkspaceBoardStore } from '../../src/store/workspaceBoardStore';
+import {
+  resetWorkspaceBoardStore,
+  syncNotesBoardWithFlush,
+} from '../../src/store/workspaceBoardStore';
 import type { NotesBoardLanesCallbacks, NotesBoardLaneData } from '../../src/types/secretary';
 
 /**
@@ -105,16 +108,14 @@ describe('NotesBoardView & WorkspaceBoardHost React Board Rendering', () => {
     cleanup();
     vi.restoreAllMocks();
     resetWorkspaceBoardStore();
-    delete window.__secretaryWorkspaceBoardBridge;
     document.body.innerHTML = '';
   });
 
   it('renders empty state and switches to html views cleanly in #notes-board-slot', () => {
     render(<WorkspaceBoardHost />);
-    const bridge = window.__secretaryWorkspaceBoardBridge!;
 
     act(() => {
-      bridge.syncNotesBoard({ kind: 'empty', message: 'No notes match your filter.' });
+      syncNotesBoardWithFlush({ kind: 'empty', message: 'No notes match your filter.' });
     });
     const notesSlot = document.getElementById('notes-board-slot')!;
     expect(notesSlot.querySelector('[data-react-notes-board="empty"]')?.textContent).toBe(
@@ -122,7 +123,7 @@ describe('NotesBoardView & WorkspaceBoardHost React Board Rendering', () => {
     );
 
     act(() => {
-      bridge.syncNotesBoard({
+      syncNotesBoardWithFlush({
         kind: 'map',
         hasFutureNotes: false,
         milestones: [
@@ -162,7 +163,7 @@ describe('NotesBoardView & WorkspaceBoardHost React Board Rendering', () => {
 
     const onReviewNode = vi.fn();
     act(() => {
-      bridge.syncNotesBoard({
+      syncNotesBoardWithFlush({
         kind: 'tree',
         groups: [
           {
@@ -204,7 +205,7 @@ describe('NotesBoardView & WorkspaceBoardHost React Board Rendering', () => {
     const onEditNote = vi.fn();
     const onClearFilter = vi.fn();
     act(() => {
-      bridge.syncNotesBoard({
+      syncNotesBoardWithFlush({
         kind: 'reader',
         targetTitle: 'Group: Engineering',
         hasFilterTarget: true,
@@ -225,11 +226,10 @@ describe('NotesBoardView & WorkspaceBoardHost React Board Rendering', () => {
 
   it('renders swimlanes, cards, workstream pills, planner chips, and triggers lane/card callbacks', () => {
     render(<WorkspaceBoardHost />);
-    const bridge = window.__secretaryWorkspaceBoardBridge!;
     const callbacks = createCallbacks();
 
     act(() => {
-      bridge.syncNotesBoard({
+      syncNotesBoardWithFlush({
         kind: 'lanes',
         lanes: createSampleLanes(),
         callbacks,

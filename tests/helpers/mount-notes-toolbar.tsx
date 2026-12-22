@@ -33,6 +33,5 @@ export function mountNotesToolbarForTest(): () => void {
     root = null;
     host.remove();
     resetNotesToolbarStore();
-    delete window.__secretaryNotesToolbarBridge;
   };
 }

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import type {
   NotesBoardViewState,
   TodosBoardViewState,
@@ -57,6 +58,55 @@ export function resetWorkspaceBoardStore(): void {
     todosBoard: null,
   };
   notify();
+}
+
+export function getBoardSlotHost(mode: WorkspaceBoardMode): HTMLElement | null {
+  return typeof document !== 'undefined'
+    ? document.getElementById(mode === 'todos' ? 'todos-board-slot' : 'notes-board-slot')
+    : null;
+}
+
+export function setWorkspaceBoardModeWithFlush(mode: WorkspaceBoardMode): HTMLElement | null {
+  try {
+    flushSync(() => {
+      setWorkspaceBoardModeStore(mode);
+    });
+  } catch {
+    setWorkspaceBoardModeStore(mode);
+  }
+  return getBoardSlotHost(mode);
+}
+
+export function syncNotesBoardWithFlush(next: NotesBoardViewState | null): HTMLElement | null {
+  const host = getBoardSlotHost('notes');
+  if (host && host.getAttribute('data-react-notes-populated') !== 'true') {
+    host.innerHTML = '';
+    host.setAttribute('data-react-notes-populated', 'true');
+  }
+  try {
+    flushSync(() => {
+      syncNotesBoardStore(next);
+    });
+  } catch {
+    syncNotesBoardStore(next);
+  }
+  return getBoardSlotHost('notes');
+}
+
+export function syncTodosBoardWithFlush(next: TodosBoardViewState | null): HTMLElement | null {
+  const host = getBoardSlotHost('todos');
+  if (host && host.getAttribute('data-react-todos-populated') !== 'true') {
+    host.innerHTML = '';
+    host.setAttribute('data-react-todos-populated', 'true');
+  }
+  try {
+    flushSync(() => {
+      syncTodosBoardStore(next);
+    });
+  } catch {
+    syncTodosBoardStore(next);
+  }
+  return getBoardSlotHost('todos');
 }
 
 export function useWorkspaceBoardMode(): WorkspaceBoardMode {

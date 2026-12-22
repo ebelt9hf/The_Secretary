@@ -3,7 +3,11 @@ import '../helpers/install-secretary-ui.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, act, cleanup } from '@testing-library/react';
 import { WorkspaceBoardHost } from '../../src/components/WorkspaceBoardHost';
-import { resetWorkspaceBoardStore } from '../../src/store/workspaceBoardStore';
+import {
+  getBoardSlotHost,
+  resetWorkspaceBoardStore,
+  setWorkspaceBoardModeWithFlush,
+} from '../../src/store/workspaceBoardStore';
 
 /**
  * 4-Point Audit:
@@ -32,7 +36,6 @@ describe('WorkspaceBoardHost React Module', () => {
     cleanup();
     vi.restoreAllMocks();
     resetWorkspaceBoardStore();
-    delete window.__secretaryWorkspaceBoardBridge;
     document.body.innerHTML = '';
   });
 
@@ -52,7 +55,7 @@ describe('WorkspaceBoardHost React Module', () => {
 
     let returnedTodosHost: HTMLElement | null = null;
     act(() => {
-      returnedTodosHost = window.__secretaryWorkspaceBoardBridge?.setMode('todos') || null;
+      returnedTodosHost = setWorkspaceBoardModeWithFlush('todos');
     });
 
     expect(returnedTodosHost).toBe(todosSlot);
@@ -60,11 +63,11 @@ describe('WorkspaceBoardHost React Module', () => {
     expect(notesSlot?.dataset.active).toBe('false');
     expect(todosSlot?.style.display).toBe('flex');
     expect(notesSlot?.style.display).toBe('none');
-    expect(window.__secretaryWorkspaceBoardBridge?.getHost('notes')).toBe(notesSlot);
+    expect(getBoardSlotHost('notes')).toBe(notesSlot);
 
     let returnedNotesHost: HTMLElement | null = null;
     act(() => {
-      returnedNotesHost = window.__secretaryWorkspaceBoardBridge?.setMode('notes') || null;
+      returnedNotesHost = setWorkspaceBoardModeWithFlush('notes');
     });
     expect(returnedNotesHost).toBe(notesSlot);
     expect(notesSlot?.style.display).toBe('flex');

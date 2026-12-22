@@ -3,9 +3,10 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 // Load translations and core dependencies
 import '../../js/translations.js';
 import { installUtilsModule } from '../../src/modules/utils';
+import { installBoardModule } from '../../src/modules/board';
 
 installUtilsModule();
-import '../../js/app-board.js';
+installBoardModule();
 import '../../js/app-overlay.js';
 import '../../js/app-planner.js';
 

@@ -1,4 +1,30 @@
+// @ts-nocheck
 // ── Secretary: Notes Board ──
+import {
+  setWorkspaceBoardModeWithFlush,
+  syncNotesBoardWithFlush,
+} from '../store/workspaceBoardStore';
+import {
+  closeBreadcrumbDropdownWithAttrs,
+  getOpenBreadcrumbLevelSnapshot,
+  openBoardContextMenuStore,
+  openBreadcrumbDropdownStore,
+  syncLabelManagerWithFlush,
+} from '../store/boardOverlaysStore';
+import {
+  syncBreadcrumbBarStore,
+  syncScrollHudStore,
+  syncWorkstreamBarStore,
+} from '../store/notesChromeStore';
+import {
+  refreshFilterBarStore,
+  setNotesToolbarState,
+  toggleNotesFilterBarStore,
+} from '../store/notesToolbarStore';
+import {
+  openTrashBin,
+  refreshTrashBin,
+} from '../store/trashBinStore';
 // ═══ Notes Board DnD ═══
 
 let _draggingFromLane = null; // set on dragstart, used to block same-lane hover
@@ -49,7 +75,7 @@ function setupBoardInteractions() {
 function onNoteCardContextMenu(e, path) {
   try {
     e.preventDefault();
-    window.__secretaryBoardOverlaysBridge?.openContextMenu?.({
+    openBoardContextMenuStore({
       id: 'note-card-context-menu',
       className: 'note-card-context-menu',
       pageX: e.pageX,
@@ -88,7 +114,7 @@ function onLabelNavContextMenu(e, type, label) {
   try {
     e.preventDefault();
     if (!label || label === '(Untagged)' || type === 'week') return false;
-    window.__secretaryBoardOverlaysBridge?.openContextMenu?.({
+    openBoardContextMenuStore({
       id: 'label-nav-context-menu',
       className: 'note-card-context-menu label-nav-context-menu',
       pageX: e.pageX,
@@ -239,16 +265,12 @@ async function copyNoteTagsToClipboard(path) {
 
 // ═══ Trash Bin UI Handlers (React TrashBinModal) ═══
 async function openTrashBinModal() {
-  if (typeof window !== 'undefined' && window.__secretaryTrashBinBridge && typeof window.__secretaryTrashBinBridge.openModal === 'function') {
-    await window.__secretaryTrashBinBridge.openModal();
-  }
+  openTrashBin();
 }
 window.openTrashBinModal = openTrashBinModal;
 
 async function renderTrashBinList() {
-  if (typeof window !== 'undefined' && window.__secretaryTrashBinBridge && typeof window.__secretaryTrashBinBridge.refreshList === 'function') {
-    await window.__secretaryTrashBinBridge.refreshList();
-  }
+  refreshTrashBin();
 }
 window.renderTrashBinList = renderTrashBinList;
 
@@ -1058,9 +1080,6 @@ window.getKnownWorkstreamsList = getKnownWorkstreamsList;
 
 function _isReactNotesBoardActive(board) {
   return Boolean(
-    typeof window !== 'undefined' &&
-    window.__secretaryWorkspaceBoardBridge &&
-    typeof window.__secretaryWorkspaceBoardBridge.syncNotesBoard === 'function' &&
     board &&
     board.id === 'notes-board-slot'
   );
@@ -1068,7 +1087,7 @@ function _isReactNotesBoardActive(board) {
 
 function _syncNotesBoardIfReact(board, state) {
   if (_isReactNotesBoardActive(board)) {
-    window.__secretaryWorkspaceBoardBridge.syncNotesBoard(state);
+    syncNotesBoardWithFlush(state);
     return true;
   }
   return false;
@@ -1423,15 +1442,15 @@ async function renderBoard() {
   if (boardMode === 'todos' && activeTab !== 'prefs') { renderTodosBoard(); renderGroupNav(); return; }
   if (activeTab !== 'notes' && boardMode !== 'todos') { renderGroupNav(); return; }
   if (expandedLaneVal != null) { await renderExpandedLaneView(); renderGroupNav(); return; }
-  const board = (typeof window !== 'undefined' && window.__secretaryWorkspaceBoardBridge?.setMode?.('notes')) || document.getElementById('swimlane-board');
+  const board = setWorkspaceBoardModeWithFlush('notes') || document.getElementById('swimlane-board');
   if (!board) return;
 
   let items = await getFilteredNotes();
 
   // Update dynamic search match count
-  window.__secretaryNotesToolbarBridge?.setSearchMatchText?.(
-    searchQuery ? t('board.notesFound', { count: items.length }) : ''
-  );
+  setNotesToolbarState({
+    searchMatchText: searchQuery ? t('board.notesFound', { count: items.length }) : ''
+  });
 
   // Dispatch to Notes tab view modes (Map, Tree, Reader)
   if (notesViewMode === 'map') { await renderChronologicalMapView(board, items); return; }
@@ -1654,7 +1673,7 @@ function setLaneAxis(axis) {
 function setWeekSubGrouping(val) {
   weekSubGrouping = val;
   try { localStorage.setItem('secretaryWeekSubGrouping', val); } catch(e) {}
-  window.__secretaryNotesToolbarBridge?.syncLaneAxis?.(laneAxis, weekSubGrouping);
+  setNotesToolbarState({ laneAxis, weekSubGrouping });
   renderBoard();
 }
 
@@ -1665,7 +1684,7 @@ function toggleFilterBar() {
   const isNotes = (typeof activeTab === 'undefined' || activeTab === 'notes')
     && (typeof boardMode === 'undefined' || boardMode === 'notes');
   if (!isNotes) return;
-  window.__secretaryNotesToolbarBridge?.toggleFilterBar?.();
+  toggleNotesFilterBarStore();
 }
 
 function getFilterBarSnapshot() {
@@ -1684,7 +1703,7 @@ function getFilterBarSnapshot() {
 if (typeof window !== 'undefined') window.getFilterBarSnapshot = getFilterBarSnapshot;
 
 function renderFilterBarChips() {
-  window.__secretaryNotesToolbarBridge?.refreshFilterBar?.();
+  refreshFilterBarStore();
 }
 
 function getNotesNavFiltersOpen() {
@@ -1856,9 +1875,7 @@ function getLabelManagerSuggestionType(input) {
 
 function closeLabelManager() {
   closeLabelManagerDropdown();
-  if (window.__secretaryBoardOverlaysBridge && typeof window.__secretaryBoardOverlaysBridge.syncLabelManager === 'function') {
-    window.__secretaryBoardOverlaysBridge.syncLabelManager(null);
-  }
+  syncLabelManagerWithFlush(null);
   labelManagerState = null;
   closeModal('modal-label-manager');
 }
@@ -1906,10 +1923,9 @@ function renderLabelManager() {
   const partitionOptions = ['group', 'major', 'topic'];
   const splitBuckets = getSplitBuckets(type, label, partitionType);
 
-  if (window.__secretaryBoardOverlaysBridge && typeof window.__secretaryBoardOverlaysBridge.syncLabelManager === 'function') {
-    const typeBadgeStyle = getLabelManagerBadgeStyle(type, label);
-    window.__secretaryBoardOverlaysBridge.syncLabelManager({
-      type,
+  const typeBadgeStyle = getLabelManagerBadgeStyle(type, label);
+  syncLabelManagerWithFlush({
+    type,
       typeTitle,
       label,
       tab,
@@ -1951,8 +1967,7 @@ function renderLabelManager() {
       onRemove: () => removeLabelFromManager(),
       onApply: () => applyLabelManagerAction(),
     });
-    requestAnimationFrame(focusLabelManagerPrimaryInput);
-  }
+  requestAnimationFrame(focusLabelManagerPrimaryInput);
 }
 
 async function applyLabelManagerAction() {
@@ -2241,27 +2256,23 @@ function renderNotesBreadcrumbBar() {
   const hasTarget      = notesReaderTarget && notesReaderTarget.value;
 
   if (!isNotes || !isReaderView || (!hasGroupFilter && !hasTagFilter && !hasTarget)) {
-    if (window.__secretaryNotesChromeBridge && typeof window.__secretaryNotesChromeBridge.syncBreadcrumbBar === 'function') {
-      window.__secretaryNotesChromeBridge.syncBreadcrumbBar({
-        visible: false,
-        activeGroup: null,
-        groupColorText: null,
-        activeFilterValue: null,
-        readerTargetValue: null,
-      });
-    }
+    syncBreadcrumbBarStore({
+      visible: false,
+      activeGroup: null,
+      groupColorText: null,
+      activeFilterValue: null,
+      readerTargetValue: null,
+    });
     return;
   }
 
-  if (window.__secretaryNotesChromeBridge && typeof window.__secretaryNotesChromeBridge.syncBreadcrumbBar === 'function') {
-    window.__secretaryNotesChromeBridge.syncBreadcrumbBar({
-      visible: true,
-      activeGroup: hasGroupFilter ? activeGroup : null,
-      groupColorText: hasGroupFilter ? colorForGroup(activeGroup).text : null,
-      activeFilterValue: hasTagFilter ? activeFilter.value : null,
-      readerTargetValue: hasTarget ? notesReaderTarget.value : null,
-    });
-  }
+  syncBreadcrumbBarStore({
+    visible: true,
+    activeGroup: hasGroupFilter ? activeGroup : null,
+    groupColorText: hasGroupFilter ? colorForGroup(activeGroup).text : null,
+    activeFilterValue: hasTagFilter ? activeFilter.value : null,
+    readerTargetValue: hasTarget ? notesReaderTarget.value : null,
+  });
 }
 
 function showBreadcrumbDropdown(event, levelType) {
@@ -2269,16 +2280,11 @@ function showBreadcrumbDropdown(event, levelType) {
   const triggerEl = event.currentTarget;
   if (!triggerEl) return;
 
-  const boardOverlaysBridge = window.__secretaryBoardOverlaysBridge;
-  if (boardOverlaysBridge && typeof boardOverlaysBridge.openBreadcrumbDropdown === 'function') {
-    const currentlyOpenLevel = typeof boardOverlaysBridge.getOpenBreadcrumbLevel === 'function'
-      ? boardOverlaysBridge.getOpenBreadcrumbLevel()
-      : null;
-    if (currentlyOpenLevel === levelType || triggerEl.getAttribute('data-dropdown-open') === 'true') {
-      boardOverlaysBridge.closeBreadcrumbDropdown?.();
-      triggerEl.removeAttribute('data-dropdown-open');
-      return;
-    }
+  const currentlyOpenLevel = getOpenBreadcrumbLevelSnapshot();
+  if (currentlyOpenLevel === levelType || triggerEl.getAttribute('data-dropdown-open') === 'true') {
+    closeBreadcrumbDropdownWithAttrs();
+    triggerEl.removeAttribute('data-dropdown-open');
+    return;
   }
   triggerEl.setAttribute('data-dropdown-open', 'true');
 
@@ -2340,24 +2346,22 @@ function showBreadcrumbDropdown(event, levelType) {
     topPos = Math.max(10, rect.top - popoverMaxHeight - 6);
   }
   const leftPos = Math.max(10, Math.min(rect.left, window.innerWidth - popoverWidth - 10));
-  if (boardOverlaysBridge && typeof boardOverlaysBridge.openBreadcrumbDropdown === 'function') {
-    const iconMap = { '📁': 'folder', '🏷️': 'tag', '#': 'hash', '📅': 'calendar', '🚩': 'pin' };
-    boardOverlaysBridge.openBreadcrumbDropdown({
-      levelType,
-      top: topPos,
-      left: leftPos,
-      options: options.map(opt => ({
-        label: opt.label,
-        value: opt.value,
-        icon: iconMap[opt.icon] || 'tag',
-      })),
-      onSelect: (lvl, val) => selectBreadcrumbOption(lvl, val),
-    });
-  }
+  const iconMap = { '📁': 'folder', '🏷️': 'tag', '#': 'hash', '📅': 'calendar', '🚩': 'pin' };
+  openBreadcrumbDropdownStore({
+    levelType,
+    top: topPos,
+    left: leftPos,
+    options: options.map(opt => ({
+      label: opt.label,
+      value: opt.value,
+      icon: iconMap[opt.icon] || 'tag',
+    })),
+    onSelect: (lvl, val) => selectBreadcrumbOption(lvl, val),
+  });
 }
 
 function selectBreadcrumbOption(levelType, value) {
-  window.__secretaryBoardOverlaysBridge?.closeBreadcrumbDropdown?.();
+  closeBreadcrumbDropdownWithAttrs();
 
   if (levelType === 'group') {
     if (value === 'All') {
@@ -3482,12 +3486,7 @@ function updateNotesScrollIndicator() {
   const appMain = document.getElementById('app-main');
   if (!appMain) return;
 
-  const syncScrollHud = (
-    typeof window !== 'undefined' &&
-    window.__secretaryNotesChromeBridge &&
-    typeof window.__secretaryNotesChromeBridge.syncScrollHud === 'function'
-  ) ? window.__secretaryNotesChromeBridge.syncScrollHud : null;
-  if (!syncScrollHud) return;
+  const syncScrollHud = syncScrollHudStore;
 
   const isNotes = (typeof activeTab === 'undefined' || activeTab === 'notes')
     && (typeof boardMode === 'undefined' || boardMode === 'notes');
@@ -3545,7 +3544,7 @@ function updateNotesScrollIndicator() {
 
   if (_notesScrollHudTimer) clearTimeout(_notesScrollHudTimer);
   _notesScrollHudTimer = setTimeout(() => {
-    window.__secretaryNotesChromeBridge?.syncScrollHud({
+    syncScrollHudStore({
       visible: false,
       active: true,
       label: info.label,
@@ -3584,13 +3583,11 @@ function renderNotesWorkstreamBar() {
     && activeTab !== 'chat';
 
   if (!isNotes) {
-    if (window.__secretaryNotesChromeBridge && typeof window.__secretaryNotesChromeBridge.syncWorkstreamBar === 'function') {
-      window.__secretaryNotesChromeBridge.syncWorkstreamBar({
-        visible: false,
-        workstreams: [],
-        activeWorkstream: null,
-      });
-    }
+    syncWorkstreamBarStore({
+      visible: false,
+      workstreams: [],
+      activeWorkstream: null,
+    });
     return;
   }
 
@@ -3598,13 +3595,150 @@ function renderNotesWorkstreamBar() {
     ? getKnownWorkstreamsList(manifest)
     : [];
 
-  if (window.__secretaryNotesChromeBridge && typeof window.__secretaryNotesChromeBridge.syncWorkstreamBar === 'function') {
-    const activeWs = activeFilter?.type === 'workstream' ? (activeFilter.value || null) : null;
-    window.__secretaryNotesChromeBridge.syncWorkstreamBar({
-      visible: true,
-      workstreams,
-      activeWorkstream: activeWs,
-    });
+  const activeWs = activeFilter?.type === 'workstream' ? (activeFilter.value || null) : null;
+  syncWorkstreamBarStore({
+    visible: true,
+    workstreams,
+    activeWorkstream: activeWs,
+  });
+}
+
+export function installBoardModule(): void {
+  const g = (typeof window !== 'undefined' ? window : globalThis) as unknown as Record<string, unknown>;
+  const exportsObj: Record<string, unknown> = {
+    attachNotesBoardDnD,
+    noteBoardDragStart,
+    noteBoardDragEnd,
+    setupBoardInteractions,
+    onNoteCardContextMenu,
+    onNoteCardClick,
+    onNoteCardAuxClick,
+    onLabelNavContextMenu,
+    deleteNoteFromCard,
+    createNewNoteFromNote,
+    copyNoteTagsToClipboard,
+    openTrashBinModal,
+    renderTrashBinList,
+    restoreNoteFromTrashUI,
+    permanentDeleteTrashUI,
+    emptyTrashFromUI,
+    noteBoardLaneDragOver,
+    noteBoardLaneDragLeave,
+    noteBoardLaneDrop,
+    retagNoteForLane,
+    renderGroupFilterChips,
+    clearGroupFilter,
+    renderHierarchicalNotes,
+    getNoteWeekKey,
+    getWeekLaneColor,
+    getWeekLaneLabel,
+    getNoteSubGroupKey,
+    getNoteSubGroupLabel,
+    renderWeekAxisBoard,
+    triggerInfiniteLaneLoad,
+    initLaneHScroll,
+    toggleSearchOption,
+    setFilter,
+    toggleGroupsMode,
+    compareLaneOrderValues,
+    getOrderedTagsFromNotes,
+    getLanePrimaryValue,
+    getOrderedLaneValues,
+    setLaneHover,
+    clearLaneHover,
+    renderFilterChips,
+    renderSidebarGroups,
+    clearFilter,
+    getAllNotes,
+    batchPromises,
+    getFilteredNotes,
+    getNoteWorkstreams,
+    getNoteWorkstreamName,
+    getKnownWorkstreamsList,
+    renderNoteCard,
+    renderBoard,
+    toggleLane,
+    toggleMaximizedLane,
+    restoreDefaultLaneHeight,
+    maximizeLane,
+    minimizeLane,
+    setLaneSubcol,
+    toggleLaneAxis,
+    setLaneAxis,
+    setWeekSubGrouping,
+    toggleFilterBar,
+    getFilterBarSnapshot,
+    renderFilterBarChips,
+    getNotesNavFiltersOpen,
+    toggleNotesNavFilters,
+    buildGroupNavFiltersSection,
+    defaultSplitPartitionType,
+    defaultPromoteTargetType,
+    getLabelManagerTargetInputId,
+    getLabelManagerBadgeStyle,
+    closeLabelManagerDropdown,
+    focusLabelManagerPrimaryInput,
+    labelManagerPickSuggestion,
+    getLabelManagerSuggestionType,
+    closeLabelManager,
+    openLabelManager,
+    setLabelManagerTab,
+    setLabelManagerPartitionType,
+    setLabelManagerPromoteType,
+    renderLabelManager,
+    applyLabelManagerAction,
+    removeLabelFromManager,
+    cycleGroupNavState,
+    computeGroupNavState,
+    setupGroupNavResize,
+    toggleLaneSortMode,
+    scrollToLane,
+    navClickLane,
+    navDoubleClickLane,
+    newNoteInLane,
+    loadMoreNotesInLane,
+    setNotesViewMode,
+    setMapZoomLevel,
+    reviewTreeNode,
+    clearNotesReaderTarget,
+    toggleNotesTreeNode,
+    expandAllNotesTreeNodes,
+    collapseAllNotesTreeNodes,
+    getMapMilestoneInfo,
+    renderNotesBreadcrumbBar,
+    showBreadcrumbDropdown,
+    selectBreadcrumbOption,
+    setGroupFilter,
+    setTagFilter,
+    setNotesReaderTarget,
+    renderGroupNav,
+    getPlannedNotesFromBlocs,
+    isDailySummaryNote,
+    loadMoreMapMilestones,
+    initMapScrollObserver,
+    renderChronologicalMapView,
+    formatMapDayLabel,
+    getItemTimeInfo,
+    renderMapMilestoneHTML,
+    renderNotesTreeView,
+    setReaderProgrammaticScroll,
+    scrollTocSidebarToItem,
+    scrollToReaderNote,
+    initReaderScrollObserver,
+    renderIntegratedReaderView,
+    getNotesScrollTimelineInfo,
+    scrollToTodayNotes,
+    updateNotesScrollIndicator,
+    initNotesScrollIndicator,
+    renderNotesWorkstreamBar,
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== 'undefined') {
+      g[k] = v;
+      if (typeof globalThis !== 'undefined') {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
   }
 }
 

@@ -7,7 +7,6 @@ import { useI18n } from '../bridge/useI18n';
 import { listTrashItems } from '../services/platformGateway';
 import {
   closeTrashBin,
-  openTrashBin,
   setTrashBinItems,
   setTrashBinLoading,
   useTrashBinState,
@@ -36,23 +35,6 @@ export function TrashBinModal(): React.ReactElement {
   const handleClose = useCallback(() => {
     closeTrashBin();
   }, []);
-
-  useEffect(() => {
-    window.__secretaryTrashBinBridge = {
-      openModal: async () => {
-        openTrashBin();
-        await loadTrashItems();
-      },
-      refreshList: async () => {
-        await loadTrashItems();
-      },
-      closeModal: handleClose,
-    };
-
-    return () => {
-      delete window.__secretaryTrashBinBridge;
-    };
-  }, [handleClose]);
 
   useEffect(() => {
     if (!isOpen) return;

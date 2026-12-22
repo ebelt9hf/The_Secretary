@@ -32,12 +32,11 @@ describe('FocusLaneView React Component (1.3a)', () => {
     cleanup();
     vi.restoreAllMocks();
     resetWorkspaceBoardStore();
-    delete window.__secretaryWorkspaceBoardBridge;
     delete window.t;
     document.body.innerHTML = '';
   });
 
-  it('renders focus lane topbar, cards, sidepane TabBar, and draggable TagBank chips', () => {
+  it('renders focus lane topbar, cards, sidepane TabBar, and draggable TagBank chips', async () => {
     const onBackToBoard = vi.fn();
     const onOpenSidePane = vi.fn();
     const onEditNote = vi.fn();
@@ -93,8 +92,9 @@ describe('FocusLaneView React Component (1.3a)', () => {
     };
 
     render(<WorkspaceBoardHost />);
+    const { syncNotesBoardWithFlush } = await import('../../src/store/workspaceBoardStore');
     act(() => {
-      window.__secretaryWorkspaceBoardBridge?.syncNotesBoard(state);
+      syncNotesBoardWithFlush(state);
     });
 
     const host = document.querySelector('[data-react-focus-lane="true"]') as HTMLElement;

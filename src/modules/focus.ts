@@ -9,6 +9,10 @@ import {
   toggleFocusPipRunning,
   triggerFocusPipCelebration,
 } from '../store/focusPipStore';
+import {
+  setWorkspaceBoardModeWithFlush,
+  syncNotesBoardWithFlush,
+} from '../store/workspaceBoardStore';
 
 // ── Secretary: Focus / Lane Expanded View ──
 function openLaneFocus(laneVal) {
@@ -325,7 +329,7 @@ function buildFocusNotesTreeData(laneNotes) {
 }
 
 async function renderExpandedLaneView() {
-  const board = (typeof window !== 'undefined' && window.__secretaryWorkspaceBoardBridge?.setMode?.('notes')) || document.getElementById('swimlane-board');
+  const board = setWorkspaceBoardModeWithFlush('notes') || document.getElementById('swimlane-board');
   if (!board) return;
 
   const laneVal = expandedLaneVal;
@@ -361,13 +365,8 @@ async function renderExpandedLaneView() {
   const sidePaneMode = getFocusSidePaneMode();
   const visibleNotes = laneNotesFiltered.filter(n => focusSelectedPaths.has(n.path));
 
-  if (
-    typeof window !== 'undefined' &&
-    window.__secretaryWorkspaceBoardBridge &&
-    typeof window.__secretaryWorkspaceBoardBridge.syncNotesBoard === 'function' &&
-    board.id === 'notes-board-slot'
-  ) {
-    window.__secretaryWorkspaceBoardBridge.syncNotesBoard({
+  if (board.id === 'notes-board-slot') {
+    syncNotesBoardWithFlush({
       kind: 'focus',
       laneVal,
       laneTitle: getFocusLaneTitle(laneVal),

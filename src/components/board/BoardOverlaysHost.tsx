@@ -1,19 +1,14 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { flushSync } from 'react-dom';
+import React, { useEffect, useMemo, useRef } from 'react';
 import type {
   BoardContextMenuIcon,
   BoardContextMenuState,
   BreadcrumbDropdownIcon,
   BreadcrumbDropdownState,
-  LabelManagerState,
 } from '../../types/secretary';
 import {
+  clearBreadcrumbTriggerAttrs,
   closeBoardContextMenuStore,
   closeBreadcrumbDropdownStore,
-  getOpenBreadcrumbLevelSnapshot,
-  openBoardContextMenuStore,
-  openBreadcrumbDropdownStore,
-  syncLabelManagerStore,
   useBoardOverlaysState,
 } from '../../store/boardOverlaysStore';
 import { ContextMenu, type ContextMenuItem } from '../ui/ContextMenu';
@@ -30,22 +25,6 @@ import {
   TrashIcon,
 } from '../ui/Icons';
 import { useEscapeToClose } from '../../hooks/useEscapeToClose';
-
-function clearBreadcrumbTriggerAttrs(): void {
-  document.querySelectorAll('[data-dropdown-open="true"]').forEach((el) => {
-    el.removeAttribute('data-dropdown-open');
-  });
-}
-
-function syncLabelManagerWithFlush(state: LabelManagerState | null): void {
-  try {
-    flushSync(() => {
-      syncLabelManagerStore(state);
-    });
-  } catch {
-    syncLabelManagerStore(state);
-  }
-}
 
 function renderContextIcon(icon: BoardContextMenuIcon): React.ReactElement {
   switch (icon) {
@@ -233,24 +212,6 @@ function BreadcrumbDropdownPopover({
  */
 export function BoardOverlaysHost(): React.ReactElement {
   const { contextMenu, breadcrumbDropdown } = useBoardOverlaysState();
-
-  useLayoutEffect(() => {
-    window.__secretaryBoardOverlaysBridge = {
-      openContextMenu: openBoardContextMenuStore,
-      closeContextMenu: closeBoardContextMenuStore,
-      openBreadcrumbDropdown: openBreadcrumbDropdownStore,
-      closeBreadcrumbDropdown: () => {
-        clearBreadcrumbTriggerAttrs();
-        closeBreadcrumbDropdownStore();
-      },
-      getOpenBreadcrumbLevel: getOpenBreadcrumbLevelSnapshot,
-      syncLabelManager: syncLabelManagerWithFlush,
-    };
-
-    return () => {
-      delete window.__secretaryBoardOverlaysBridge;
-    };
-  }, []);
 
   return (
     <>

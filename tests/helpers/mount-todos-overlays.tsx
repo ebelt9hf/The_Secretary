@@ -23,6 +23,5 @@ export function mountTodosOverlaysForTest(): () => void {
     root = null;
     host.remove();
     resetTodosOverlaysStore();
-    delete window.__secretaryTodosOverlaysBridge;
   };
 }

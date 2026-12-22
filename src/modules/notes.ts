@@ -1,3 +1,4 @@
+// @ts-nocheck
 /** Extract plain text from an HTML string using token-safe string stripping. */
 function htmlToPlainText(html) {
   if (!html) return '';
@@ -1194,12 +1195,6 @@ async function _loadManifestEntries(load) {
   metadataBuffer = mergeManifestWithExistingMetadata(manifest);
   syncMetadataIndexes();
 }
-
-let _saveManifestTimer = null;
-let _saveManifestResolveQueue = [];
-let _manifestSaveInFlight = false;
-let _manifestSavePending = false;
-let _manifestSavePendingWaiters = [];
 
 function _syncManifestAndMetadataInMemory() {
   manifest = normalizeManifestEntries(manifest);
@@ -3119,12 +3114,12 @@ async function createNewTodo() {
   };
   try {
     todosManifest = [...todosManifest, todo];
-    await saveTodosManifest();
+    await (window.saveTodosManifest || saveTodosManifest)();
     if (typeof refreshTodoViews === 'function') refreshTodoViews();
     closeModal('modal-new-todo');
     ['title', 'text', 'context', 'dueDate', 'owner', 'askedBy'].forEach(key => draft.set(key, ''));
     toast(t('common.todoAddedToPriority', { priority }));
-    await handleTodoScheduling(todoId, todo.title, scheduleOption);
+    await (window.handleTodoScheduling || handleTodoScheduling)(todoId, todo.title, scheduleOption);
   } catch (e) { toast(t('common.createTodoFailed', { message: e.message }), true); }
 }
 if (typeof window !== 'undefined') {
@@ -3637,6 +3632,150 @@ const NoteFileExportEngine = {
   }
 };
 window.NoteFileExportEngine = NoteFileExportEngine;
+
+export function installNotesModule(): void {
+  const g = (typeof window !== 'undefined' ? window : globalThis) as unknown as Record<string, unknown>;
+  const defaults: Record<string, unknown> = {
+    manifest: [],
+    todosManifest: [],
+    metadataBuffer: [],
+    metadataById: new Map(),
+    metadataByPath: new Map(),
+    metadataShardIndexCache: null,
+    _saveManifestTimer: null,
+    _saveManifestResolveQueue: [],
+    _manifestSaveInFlight: false,
+    _manifestSavePending: false,
+    _manifestSavePendingWaiters: [],
+  };
+  for (const [k, v] of Object.entries(defaults)) {
+    if (typeof g[k] === 'undefined') g[k] = v;
+    if (typeof globalThis !== 'undefined' && typeof (globalThis as unknown as Record<string, unknown>)[k] === 'undefined') {
+      (globalThis as unknown as Record<string, unknown>)[k] = g[k];
+    }
+  }
+  const exportsObj: Record<string, unknown> = {
+    htmlToPlainText,
+    mergeTodoEntries,
+    normalizeTodoEntry,
+    _workstreamNamesIn,
+    isTodoInWorkstream,
+    renameTodoWorkstream,
+    removeTodoFromWorkstream,
+    TaskGraphEngine,
+    normalizeTodoManifestEntries,
+    ensureTodosManifestFullyLoaded,
+    saveTodosManifest,
+    manifestEntryScore,
+    mergeManifestEntries,
+    normalizeManifestEntries,
+    changeTodoPriority,
+    changeTodoStatus,
+    METADATA_BUFFER_PATH,
+    METADATA_BUFFER_SCHEMA,
+    METADATA_SHARDS_DIR,
+    METADATA_SHARDS_INDEX_PATH,
+    METADATA_SHARD_SWITCH_THRESHOLD,
+    METADATA_SHARD_SIZE,
+    normalizeMetadataDecisionText,
+    isMeaningfulMetadataDecisionText,
+    normalizeMetadataDecisions,
+    extractDecisionsFromHTML,
+    normalizeMetadataEntry,
+    manifestEntryToMetadata,
+    hasMetadataDecisionCoverage,
+    getAllMetadataDecisionEntries,
+    getMetadataDecisionEntriesForMajor,
+    getMetadataDecisionEntriesForNote,
+    searchMetadataDecisionEntries,
+    isNoteDecisionMetadataReady,
+    syncMetadataIndexes,
+    rebuildMetadataDecisionIndexes,
+    metadataShardFileName,
+    metadataShardSignature,
+    mergeManifestWithExistingMetadata,
+    loadMetadataShards,
+    loadMetadataBuffer,
+    cleanupMetadataShards,
+    saveMetadataShards,
+    saveMetadataBuffer,
+    getMetaPage,
+    getMetaById,
+    getMetaByPath,
+    getNoteHtmlOnDemand,
+    upsertMeta,
+    hydrateMetadataFromManifestIncremental,
+    loadManifest,
+    saveManifest,
+    getNoteById,
+    getNoteByPath,
+    upsertManifest,
+    normalizeLabelList,
+    encodeTagListToStorage,
+    decodeTagListFromStorage,
+    buildEditableNoteData,
+    injectNoteIdMeta,
+    ensureNoteStoragePaths,
+    updateNoteAtPath,
+    getNotesByLabel,
+    getSplitBuckets,
+    syncLabelRenameAcrossEntities,
+    syncLabelRemovalAcrossEntities,
+    syncLabelPromotionAcrossEntities,
+    syncLabelSplitAcrossEntities,
+    renameLabelAcrossNotes,
+    mergeLabelAcrossNotes,
+    promoteLabelAcrossNotes,
+    splitLabelAcrossNotes,
+    removeLabelAcrossNotes,
+    parseNoteHTML,
+    normalizePreviewText,
+    truncatePreviewText,
+    isSentenceLikeHighlight,
+    extractNotePreviewData,
+    buildNoteHighlightSectionHTML,
+    buildNoteCardTooltip,
+    applyNoteEdits,
+    buildNewNoteHTML,
+    rebuildIndexHTML,
+    rebuildTodosBoardHTML,
+    RECOVERED_DUPLICATE_WINDOW_MS,
+    findRecoveredNoteDuplicate,
+    rebuildAll,
+    previewRecoveredNoteReadOnly,
+    finalizeRecoveredNote,
+    finalizeAllNonDuplicateRecoveredNotes,
+    openRecoveredBlocPickerModal,
+    assignRecoveredNoteToBlocById,
+    assignRecoveredNoteToBloc,
+    openRecoveredNotesModal,
+    loadTodosOrder,
+    saveTodosOrder,
+    loadAllTodos,
+    moveTodoFile,
+    renameTodoFile,
+    clearDone,
+    loadTodosManifest,
+    migrateToManifest,
+    createNewTodo,
+    generateTodoId,
+    migrateFavicons,
+    rebuildNoteGraphIndex,
+    getBacklinksForNote,
+    getUnlinkedMentionsForNote,
+    NoteTemplateManager,
+    NoteShareFormatter,
+    NoteFileExportEngine,
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== 'undefined') {
+      g[k] = v;
+      if (typeof globalThis !== 'undefined') {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
+}
 
 
 

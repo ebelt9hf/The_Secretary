@@ -3,7 +3,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { NotesSubRow } from '../../src/components/NotesSubRow';
 import { FilterBar } from '../../src/components/FilterBar';
-import { resetNotesToolbarStore } from '../../src/store/notesToolbarStore';
+import {
+  resetNotesToolbarStore,
+  setNotesToolbarState,
+  toggleNotesFilterBarStore,
+} from '../../src/store/notesToolbarStore';
 import '../helpers/load-app-state.js';
 
 /**
@@ -38,7 +42,7 @@ describe('React Notes Sub-Row & Filter Bar (NotesSubRow & FilterBar)', () => {
     window.renderBoard = vi.fn();
     window.toggleSearchOption = vi.fn();
     window.toggleFilterBar = vi.fn(() => {
-      window.__secretaryNotesToolbarBridge?.toggleFilterBar();
+      toggleNotesFilterBarStore();
     });
     window.setFilter = vi.fn();
     window.clearFilter = vi.fn();
@@ -68,7 +72,6 @@ describe('React Notes Sub-Row & Filter Bar (NotesSubRow & FilterBar)', () => {
     cleanup();
     resetNotesToolbarStore();
     vi.restoreAllMocks();
-    delete window.__secretaryNotesToolbarBridge;
     delete window.setNotesViewMode;
     delete window.scrollToTodayNotes;
     delete window.renderBoard;
@@ -160,8 +163,7 @@ describe('React Notes Sub-Row & Filter Bar (NotesSubRow & FilterBar)', () => {
     render(<NotesSubRow />);
     expect(el('search-match-count').style.display).toBe('none');
     act(() => {
-      window.__secretaryNotesToolbarBridge?.setSearchMatchText('3 notes');
-      window.__secretaryNotesToolbarBridge?.syncLaneAxis('week', 'major');
+      setNotesToolbarState({ searchMatchText: '3 notes', laneAxis: 'week', weekSubGrouping: 'major' });
     });
     expect(el('search-match-count').textContent).toBe('3 notes');
     expect(el('search-match-count').style.display).toBe('inline');

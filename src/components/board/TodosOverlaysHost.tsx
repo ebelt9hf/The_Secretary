@@ -1,5 +1,4 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 import { useI18n } from '../../bridge/useI18n';
 import type {
   TodoContextMenuIcon,
@@ -11,9 +10,6 @@ import {
   closeTodoContextMenuStore,
   closeTodoQuadrantOverlayStore,
   closeTodoQuickUpdateStore,
-  openTodoContextMenuStore,
-  openTodoQuadrantOverlayStore,
-  openTodoQuickUpdateStore,
   useTodosOverlaysState,
 } from '../../store/todosOverlaysStore';
 import { ContextMenu, type ContextMenuItem } from '../ui/ContextMenu';
@@ -34,14 +30,6 @@ import {
   UsersIcon,
 } from '../ui/Icons';
 import { useEscapeToClose } from '../../hooks/useEscapeToClose';
-
-function flushOrSync(fn: () => void): void {
-  try {
-    flushSync(fn);
-  } catch {
-    fn();
-  }
-}
 
 function renderTodoMenuIcon(icon: TodoContextMenuIcon): React.ReactElement {
   switch (icon) {
@@ -381,21 +369,6 @@ function QuadrantDetailOverlay({
  */
 export function TodosOverlaysHost(): React.ReactElement {
   const { contextMenu, quickUpdate, quadrantOverlay } = useTodosOverlaysState();
-
-  useLayoutEffect(() => {
-    window.__secretaryTodosOverlaysBridge = {
-      openContextMenu: openTodoContextMenuStore,
-      closeContextMenu: closeTodoContextMenuStore,
-      openQuickUpdate: (next) => flushOrSync(() => openTodoQuickUpdateStore(next)),
-      closeQuickUpdate: closeTodoQuickUpdateStore,
-      openQuadrantOverlay: (next) => flushOrSync(() => openTodoQuadrantOverlayStore(next)),
-      closeQuadrantOverlay: closeTodoQuadrantOverlayStore,
-    };
-
-    return () => {
-      delete window.__secretaryTodosOverlaysBridge;
-    };
-  }, []);
 
   return (
     <>

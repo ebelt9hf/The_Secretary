@@ -97,7 +97,8 @@ describe('Escape', () => {
   });
 
   it('closes a todo that was opened from the quadrant, not the quadrant', async () => {
-    await act(async () => window.__secretaryTodosOverlaysBridge!.openQuadrantOverlay({
+    const { openTodoQuadrantOverlayWithFlush } = await import('../../src/store/todosOverlaysStore');
+    await act(async () => openTodoQuadrantOverlayWithFlush({
       qKey: 'Q1', color: '#ef4444', actionTitle: 'Do First', count: 0, cards: [], callbacks: {}, onCreateInQuadrant: () => {},
     } as never));
     document.body.insertAdjacentHTML('beforeend', '<div id="todo-edit-overlay" style="display:flex"></div>');

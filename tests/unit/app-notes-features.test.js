@@ -6,6 +6,7 @@ import React from 'react';
 import { render, cleanup, act } from '@testing-library/react';
 import { NotesChrome } from '../../src/components/NotesChrome';
 import { resetNotesChromeStore } from '../../src/store/notesChromeStore';
+import { setWorkspaceBoardModeWithFlush } from '../../src/store/workspaceBoardStore';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountWorkspaceBoardForTest } from '../helpers/mount-workspace-board.tsx';
 import { mountNotesToolbarForTest } from '../helpers/mount-notes-toolbar.tsx';
@@ -417,7 +418,7 @@ describe('Notes Tab Enhancements (Infinite Scroll, Today Button, OOO Exclusion, 
     it('limits initial milestone render batch and provides sentinel loader', async () => {
       const unmountBoard = mountWorkspaceBoardForTest();
       try {
-        const board = window.__secretaryWorkspaceBoardBridge.setMode('notes');
+        const board = setWorkspaceBoardModeWithFlush('notes');
         // Create notes spanning 15 distinct months/milestones
         const items = Array.from({ length: 15 }, (_, i) => ({
           path: `note-${i}.html`,
@@ -883,7 +884,7 @@ describe('Notes Search, Timeline Shrinking & Agent Notes Search Pagination', () 
     });
 
     it('shrinks timeline to only matching milestones and hides non-matching milestones', async () => {
-      const board = window.__secretaryWorkspaceBoardBridge.setMode('notes');
+      const board = setWorkspaceBoardModeWithFlush('notes');
       global.manifest = [
         { id: 'n1', title: 'Roadmap Kickoff', date: '2026-08-05', path: 'notes/n1.html' },
         { id: 'n2', title: 'Vacation Plan', date: '2026-09-10', path: 'notes/n2.html' }
@@ -910,7 +911,7 @@ describe('Notes Search, Timeline Shrinking & Agent Notes Search Pagination', () 
     });
 
     it('renders empty filter state when no notes or planned notes match search', async () => {
-      const board = window.__secretaryWorkspaceBoardBridge.setMode('notes');
+      const board = setWorkspaceBoardModeWithFlush('notes');
       global.manifest = [
         { id: 'n1', title: 'Roadmap Kickoff', date: '2026-08-05', path: 'notes/n1.html' }
       ];

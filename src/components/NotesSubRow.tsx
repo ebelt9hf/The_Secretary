@@ -13,9 +13,7 @@ import {
 import { startScreenRepository } from '../store/ui/startScreenRepository';
 import { useNotesViewMode } from '../store/navigationStore';
 import {
-  refreshFilterBarStore,
   setNotesToolbarState,
-  toggleNotesFilterBarStore,
   useIsNotesBoard,
   useNotesToolbarState,
 } from '../store/notesToolbarStore';
@@ -76,20 +74,7 @@ export function NotesSubRow(): React.ReactElement {
   const { t } = useI18n();
 
   useEffect(() => {
-    window.__secretaryNotesToolbarBridge = {
-      toggleFilterBar: () => toggleNotesFilterBarStore(),
-      refreshFilterBar: () => refreshFilterBarStore(),
-      hideFilterBar: () => setNotesToolbarState({ filterBarOpen: false }),
-      setSearchMatchText: (text) => setNotesToolbarState({ searchMatchText: text }),
-      syncLaneAxis: (axis, subGrouping) =>
-        setNotesToolbarState({ laneAxis: axis, weekSubGrouping: subGrouping }),
-    };
-
     window.updateSubRowVisibility?.();
-
-    return () => {
-      delete window.__secretaryNotesToolbarBridge;
-    };
   }, []);
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {

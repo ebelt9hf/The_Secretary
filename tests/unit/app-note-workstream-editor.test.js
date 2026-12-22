@@ -238,7 +238,7 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('parses and persists workstream in note HTML metadata', () => {
-    const appNotesCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-notes.js'), 'utf8');
+    const appNotesCode = fs.readFileSync(path.resolve(__dirname, '../../src/modules/notes.ts'), 'utf8');
     
     // Test parseNoteHTML
     const parseNoteMatch = appNotesCode.match(/function parseNoteHTML\(html\)\s*\{([\s\S]*?)\n\}/);
@@ -267,7 +267,7 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('populates known workstreams strictly from authoritative memories and excludes uncreated decision tags and uncataloged note tags', () => {
-    const appBoardCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-board.js'), 'utf8');
+    const appBoardCode = fs.readFileSync(path.resolve(__dirname, '../../src/modules/board.ts'), 'utf8');
     const funcMatch = appBoardCode.match(/function getKnownWorkstreamsList\(notes = \[\]\)\s*\{([\s\S]*?)\n\}\nwindow\.getKnownWorkstreamsList/);
     expect(funcMatch).toBeTruthy();
 
@@ -535,7 +535,7 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('serializes and parses multiple workstreams cleanly in HTML metadata roundtrip', () => {
-    const appNotesCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-notes.js'), 'utf8');
+    const appNotesCode = fs.readFileSync(path.resolve(__dirname, '../../src/modules/notes.ts'), 'utf8');
 
     const parseMatch = appNotesCode.match(/function parseNoteHTML\(html\)\s*\{([\s\S]*?)\n\}/);
     const applyMatch = appNotesCode.match(/function applyNoteEdits\(originalHTML, changes\)\s*\{([\s\S]*?)\n\}/);
@@ -564,7 +564,7 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('matches board workstream filters when note has multiple workstreams', () => {
-    const appBoardCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-board.js'), 'utf8');
+    const appBoardCode = fs.readFileSync(path.resolve(__dirname, '../../src/modules/board.ts'), 'utf8');
     const getWorkstreamsMatch = appBoardCode.match(/function getNoteWorkstreams\(n\)\s*\{([\s\S]*?)\n\}\nwindow\.getNoteWorkstreams/);
     expect(getWorkstreamsMatch).toBeTruthy();
 

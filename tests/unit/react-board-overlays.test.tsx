@@ -3,7 +3,13 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { BoardOverlaysHost } from '../../src/components/board/BoardOverlaysHost';
 import { LabelManagerContent } from '../../src/components/board/LabelManagerContent';
-import { resetBoardOverlaysStore } from '../../src/store/boardOverlaysStore';
+import {
+  getOpenBreadcrumbLevelSnapshot,
+  openBoardContextMenuStore,
+  openBreadcrumbDropdownStore,
+  resetBoardOverlaysStore,
+  syncLabelManagerWithFlush,
+} from '../../src/store/boardOverlaysStore';
 import type { LabelManagerState } from '../../src/types/secretary';
 
 /**
@@ -85,19 +91,16 @@ describe('BoardOverlaysHost & LabelManagerContent React Modules', () => {
     cleanup();
     vi.restoreAllMocks();
     resetBoardOverlaysStore();
-    delete window.__secretaryBoardOverlaysBridge;
     document.body.innerHTML = '';
   });
 
   it('opens board context menu, triggers action callback, and dismisses on Escape', async () => {
     render(<BoardOverlaysHost />);
-    const bridge = window.__secretaryBoardOverlaysBridge!;
-    expect(bridge).toBeDefined();
 
     const editAction = vi.fn();
     const deleteAction = vi.fn();
     act(() => {
-      bridge.openContextMenu({
+      openBoardContextMenuStore({
         id: 'note-card-context-menu',
         className: 'note-card-context-menu',
         pageX: 120,
@@ -137,7 +140,7 @@ describe('BoardOverlaysHost & LabelManagerContent React Modules', () => {
 
     // Open again and close on Escape
     act(() => {
-      bridge.openContextMenu({
+      openBoardContextMenuStore({
         id: 'label-nav-context-menu',
         className: 'note-card-context-menu label-nav-context-menu',
         pageX: 80,
@@ -162,11 +165,10 @@ describe('BoardOverlaysHost & LabelManagerContent React Modules', () => {
 
   it('opens breadcrumb dropdown, selects option, and tracks open level', () => {
     render(<BoardOverlaysHost />);
-    const bridge = window.__secretaryBoardOverlaysBridge!;
     const onSelect = vi.fn();
 
     act(() => {
-      bridge.openBreadcrumbDropdown({
+      openBreadcrumbDropdownStore({
         levelType: 'group',
         top: 64,
         left: 110,
@@ -178,7 +180,7 @@ describe('BoardOverlaysHost & LabelManagerContent React Modules', () => {
       });
     });
 
-    expect(bridge.getOpenBreadcrumbLevel()).toBe('group');
+    expect(getOpenBreadcrumbLevelSnapshot()).toBe('group');
     const popover = document.getElementById('breadcrumb-dropdown-popover');
     expect(popover).not.toBeNull();
     const items = Array.from(popover!.querySelectorAll('.breadcrumb-dropdown-item'));
@@ -186,7 +188,7 @@ describe('BoardOverlaysHost & LabelManagerContent React Modules', () => {
 
     fireEvent.click(items[1]);
     expect(onSelect).toHaveBeenCalledWith('group', 'Engineering');
-    expect(bridge.getOpenBreadcrumbLevel()).toBeNull();
+    expect(getOpenBreadcrumbLevelSnapshot()).toBeNull();
     expect(document.getElementById('breadcrumb-dropdown-popover')).toBeNull();
   });
 
@@ -197,11 +199,10 @@ describe('BoardOverlaysHost & LabelManagerContent React Modules', () => {
         <LabelManagerContent />
       </>,
     );
-    const bridge = window.__secretaryBoardOverlaysBridge!;
 
     const state = createLabelManagerState();
     act(() => {
-      bridge.syncLabelManager(state);
+      syncLabelManagerWithFlush(state);
     });
 
     expect(document.getElementById('label-manager-title')?.textContent).toBe('Topic: Backend');
@@ -240,7 +241,7 @@ describe('BoardOverlaysHost & LabelManagerContent React Modules', () => {
 
     // Switch state to split tab and verify split bucket inputs render
     act(() => {
-      bridge.syncLabelManager(createLabelManagerState({ tab: 'split' }));
+      syncLabelManagerWithFlush(createLabelManagerState({ tab: 'split' }));
     });
     const splitInputs = document.querySelectorAll('.lm-split-target');
     expect(splitInputs).toHaveLength(2);

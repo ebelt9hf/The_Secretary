@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import type {
   BoardContextMenuState,
   BreadcrumbDropdownState,
@@ -76,6 +77,28 @@ export function resetBoardOverlaysStore(): void {
     labelManager: null,
   };
   notify();
+}
+
+export function clearBreadcrumbTriggerAttrs(): void {
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll('[data-dropdown-open="true"]').forEach((el) => {
+    el.removeAttribute('data-dropdown-open');
+  });
+}
+
+export function closeBreadcrumbDropdownWithAttrs(): void {
+  clearBreadcrumbTriggerAttrs();
+  closeBreadcrumbDropdownStore();
+}
+
+export function syncLabelManagerWithFlush(next: LabelManagerState | null): void {
+  try {
+    flushSync(() => {
+      syncLabelManagerStore(next);
+    });
+  } catch {
+    syncLabelManagerStore(next);
+  }
 }
 
 export function useBoardOverlaysState(): BoardOverlaysStoreState {

@@ -2,7 +2,12 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { NotesChrome } from '../../src/components/NotesChrome';
-import { resetNotesChromeStore } from '../../src/store/notesChromeStore';
+import {
+  resetNotesChromeStore,
+  syncBreadcrumbBarStore,
+  syncScrollHudStore,
+  syncWorkstreamBarStore,
+} from '../../src/store/notesChromeStore';
 import '../helpers/install-secretary-ui.js';
 
 /**
@@ -39,7 +44,6 @@ describe('NotesChrome React Module', () => {
     cleanup();
     vi.restoreAllMocks();
     resetNotesChromeStore();
-    delete window.__secretaryNotesChromeBridge;
     delete window.clearFilter;
     delete window.setFilter;
     delete window.showBreadcrumbDropdown;
@@ -59,7 +63,7 @@ describe('NotesChrome React Module', () => {
     render(<NotesChrome />);
 
     act(() => {
-      window.__secretaryNotesChromeBridge?.syncWorkstreamBar({
+      syncWorkstreamBarStore({
         visible: true,
         workstreams: ['Alpha', 'Beta'],
         activeWorkstream: 'Alpha',
@@ -91,14 +95,14 @@ describe('NotesChrome React Module', () => {
     render(<NotesChrome />);
 
     act(() => {
-      window.__secretaryNotesChromeBridge?.syncBreadcrumbBar({
+      syncBreadcrumbBarStore({
         visible: true,
         activeGroup: 'Product',
         groupColorText: '#123456',
         activeFilterValue: 'Q4',
         readerTargetValue: 'Roadmap',
       });
-      window.__secretaryNotesChromeBridge?.syncScrollHud({
+      syncScrollHudStore({
         visible: true,
         active: true,
         label: 'Dec 2026',
@@ -141,15 +145,15 @@ describe('NotesChrome React Module', () => {
     const display = (id: string) => document.getElementById(id)?.style.display;
     render(<NotesChrome />);
     act(() => {
-      window.__secretaryNotesChromeBridge?.syncWorkstreamBar({ visible: true, workstreams: [], activeWorkstream: null });
-      window.__secretaryNotesChromeBridge?.syncBreadcrumbBar({
+      syncWorkstreamBarStore({ visible: true, workstreams: [], activeWorkstream: null });
+      syncBreadcrumbBarStore({
         visible: true,
         activeGroup: 'Product',
         groupColorText: null,
         activeFilterValue: null,
         readerTargetValue: null,
       });
-      window.__secretaryNotesChromeBridge?.syncScrollHud({ visible: true, active: true, label: 'Dec', isToday: false, topPos: 90 });
+      syncScrollHudStore({ visible: true, active: true, label: 'Dec', isToday: false, topPos: 90 });
     });
     try {
       act(() => SecretaryUI.navigation.set('activeTab', 'planner'));
@@ -159,7 +163,7 @@ describe('NotesChrome React Module', () => {
       expect(display('notes-workstream-bar')).toBe('flex');
       expect(display('notes-breadcrumb-bar')).toBe('flex');
 
-      act(() => window.__secretaryNotesChromeBridge?.syncScrollHud({ visible: false, active: true, label: '', isToday: false, topPos: null }));
+      act(() => syncScrollHudStore({ visible: false, active: true, label: '', isToday: false, topPos: null }));
       const hud = document.getElementById('notes-scroll-hud');
       expect(hud?.className).toBe('notes-scroll-hud');
       expect(hud?.style.top).toBe('90px');

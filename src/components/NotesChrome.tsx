@@ -1,11 +1,6 @@
-import React, { useEffect, useLayoutEffect } from 'react';
+import React, { useEffect } from 'react';
 import { useI18n } from '../bridge/useI18n';
-import {
-  syncBreadcrumbBarStore,
-  syncScrollHudStore,
-  syncWorkstreamBarStore,
-  useNotesChromeState,
-} from '../store/notesChromeStore';
+import { useNotesChromeState } from '../store/notesChromeStore';
 import { useIsNotesBoard } from '../store/notesToolbarStore';
 
 const WORKSTREAM_SVG = (
@@ -99,18 +94,6 @@ const BREADCRUMB_BAR_STYLE: React.CSSProperties = {
  * Registers `window.__secretaryNotesChromeBridge` and runs initial hydration effects.
  */
 export function NotesChromeBridgeHost(): null {
-  useLayoutEffect(() => {
-    window.__secretaryNotesChromeBridge = {
-      syncWorkstreamBar: syncWorkstreamBarStore,
-      syncBreadcrumbBar: syncBreadcrumbBarStore,
-      syncScrollHud: syncScrollHudStore,
-    };
-
-    return () => {
-      delete window.__secretaryNotesChromeBridge;
-    };
-  }, []);
-
   useEffect(() => {
     window.renderNotesWorkstreamBar?.();
     window.renderNotesBreadcrumbBar?.();

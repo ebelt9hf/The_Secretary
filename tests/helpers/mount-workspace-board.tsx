@@ -39,10 +39,8 @@ export function mountWorkspaceBoardForTest(
     root = null;
     host.remove();
     resetWorkspaceBoardStore();
-    delete window.__secretaryWorkspaceBoardBridge;
     if (withTodosOverlays) {
       resetTodosOverlaysStore();
-      delete window.__secretaryTodosOverlaysBridge;
     }
   };
 }

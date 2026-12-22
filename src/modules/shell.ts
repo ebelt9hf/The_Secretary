@@ -3,6 +3,7 @@
  * Tab switching, responsive layout, and draggable windows.
  * Replaces legacy `js/app-shell.js`.
  */
+import { setNotesToolbarState } from '../store/notesToolbarStore';
 
 // App shell: tabs, layout refresh, global keyboard shortcuts and draggable windows.
 
@@ -24,10 +25,9 @@
  * only on the notes board (`useIsNotesBoard` in src/store/notesToolbarStore.ts).
  */
 export function updateSubRowVisibility() {
-  const toolbar = window.__secretaryNotesToolbarBridge;
-  toolbar?.syncLaneAxis?.(laneAxis, weekSubGrouping);
+  setNotesToolbarState({ laneAxis, weekSubGrouping });
   if (activeTab !== 'notes' || boardMode !== 'notes') {
-    toolbar?.hideFilterBar?.();
+    setNotesToolbarState({ filterBarOpen: false });
     return;
   }
   if (typeof renderNotesWorkstreamBar === 'function') renderNotesWorkstreamBar();

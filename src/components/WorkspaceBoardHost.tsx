@@ -1,66 +1,8 @@
-import React, { useLayoutEffect } from 'react';
-import { flushSync } from 'react-dom';
+import React from 'react';
 import { useActiveTab } from '../store/navigationStore';
 import { NotesBoardView } from './board/NotesBoardView';
 import { TodosBoardView } from './board/TodosBoardView';
-import type {
-  NotesBoardViewState,
-  TodosBoardViewState,
-  WorkspaceBoardMode,
-} from '../types/secretary';
-import {
-  setWorkspaceBoardModeStore,
-  syncNotesBoardStore,
-  syncTodosBoardStore,
-  useWorkspaceBoardState,
-} from '../store/workspaceBoardStore';
-
-function getBoardSlotHost(mode: WorkspaceBoardMode): HTMLElement | null {
-  return document.getElementById(mode === 'todos' ? 'todos-board-slot' : 'notes-board-slot');
-}
-
-function setModeWithFlush(mode: WorkspaceBoardMode): HTMLElement | null {
-  try {
-    flushSync(() => {
-      setWorkspaceBoardModeStore(mode);
-    });
-  } catch {
-    setWorkspaceBoardModeStore(mode);
-  }
-  return getBoardSlotHost(mode);
-}
-
-function syncNotesBoardWithFlush(next: NotesBoardViewState | null): HTMLElement | null {
-  const host = getBoardSlotHost('notes');
-  if (host && host.getAttribute('data-react-notes-populated') !== 'true') {
-    host.innerHTML = '';
-    host.setAttribute('data-react-notes-populated', 'true');
-  }
-  try {
-    flushSync(() => {
-      syncNotesBoardStore(next);
-    });
-  } catch {
-    syncNotesBoardStore(next);
-  }
-  return getBoardSlotHost('notes');
-}
-
-function syncTodosBoardWithFlush(next: TodosBoardViewState | null): HTMLElement | null {
-  const host = getBoardSlotHost('todos');
-  if (host && host.getAttribute('data-react-todos-populated') !== 'true') {
-    host.innerHTML = '';
-    host.setAttribute('data-react-todos-populated', 'true');
-  }
-  try {
-    flushSync(() => {
-      syncTodosBoardStore(next);
-    });
-  } catch {
-    syncTodosBoardStore(next);
-  }
-  return getBoardSlotHost('todos');
-}
+import { useWorkspaceBoardState } from '../store/workspaceBoardStore';
 
 /**
  * React Workspace Board Host portaling into #swimlane-board.
@@ -71,19 +13,6 @@ export function WorkspaceBoardHost(): React.ReactElement {
   const activeTab = useActiveTab();
   const boardState = useWorkspaceBoardState();
   const mode = boardState.mode;
-
-  useLayoutEffect(() => {
-    window.__secretaryWorkspaceBoardBridge = {
-      setMode: setModeWithFlush,
-      getHost: getBoardSlotHost,
-      syncNotesBoard: syncNotesBoardWithFlush,
-      syncTodosBoard: syncTodosBoardWithFlush,
-    };
-
-    return () => {
-      delete window.__secretaryWorkspaceBoardBridge;
-    };
-  }, []);
 
   return (
     <div

@@ -1,29 +1,32 @@
+// @ts-nocheck
 /* ── Secretary: Eisenhower Matrix & Todos Board ── */
+import {
+  setWorkspaceBoardModeWithFlush,
+  syncTodosBoardWithFlush,
+} from '../store/workspaceBoardStore';
+import {
+  closeTodoContextMenuStore,
+  closeTodoQuadrantOverlayStore,
+  closeTodoQuickUpdateStore,
+  openTodoContextMenuStore,
+  openTodoQuadrantOverlayWithFlush,
+  openTodoQuickUpdateWithFlush,
+} from '../store/todosOverlaysStore';
 
 let matrixCollapsedCols = new Set();
 let matrixCollapsedRows = new Set();
-let eisenhowerViewMode = (typeof localStorage !== 'undefined' && localStorage.getItem('eisenhowerViewMode')) || 'graph';
-let eisenhowerWorkstreamFilter = (typeof localStorage !== 'undefined' && localStorage.getItem('eisenhowerWorkstreamFilter')) || null;
-let showDelegatedTodos = (typeof localStorage !== 'undefined' && localStorage.getItem('showDelegatedTodos') === 'true');
-
-let delegatedWorkstreamCollapsed = new Set();
-let ganttTimeScale = (typeof localStorage !== 'undefined' && localStorage.getItem('ganttTimeScale')) || '4w';
-let ganttTaskScope = (typeof localStorage !== 'undefined' && localStorage.getItem('ganttTaskScope')) || 'delegated';
-let _todoModalDelegatedDate = '';
-let _todoModalUpdates = [];
-let _selectedMergeCandidateId = null;
 
 function setGanttTimeScale(scale) {
   ganttTimeScale = scale;
   try { if (typeof localStorage !== 'undefined') localStorage.setItem('ganttTimeScale', scale); } catch (_) {}
-  renderTodosBoard();
+  (window.renderTodosBoard || renderTodosBoard)();
 }
 window.setGanttTimeScale = setGanttTimeScale;
 
 function setGanttTaskScope(scope) {
   ganttTaskScope = scope;
   try { if (typeof localStorage !== 'undefined') localStorage.setItem('ganttTaskScope', scope); } catch (_) {}
-  renderTodosBoard();
+  (window.renderTodosBoard || renderTodosBoard)();
 }
 window.setGanttTaskScope = setGanttTaskScope;
 
@@ -39,7 +42,7 @@ function isTodoDelegated(todo) {
 function toggleDelegatedWorkstreamGroup(wsKey) {
   if (delegatedWorkstreamCollapsed.has(wsKey)) delegatedWorkstreamCollapsed.delete(wsKey);
   else delegatedWorkstreamCollapsed.add(wsKey);
-  renderTodosBoard();
+  (window.renderTodosBoard || renderTodosBoard)();
 }
 window.toggleDelegatedWorkstreamGroup = toggleDelegatedWorkstreamGroup;
 
@@ -56,7 +59,7 @@ function setEisenhowerWorkstreamFilter(ws) {
     if (ws) localStorage.setItem('eisenhowerWorkstreamFilter', ws);
     else localStorage.removeItem('eisenhowerWorkstreamFilter');
   } catch (e) {}
-  renderTodosBoard();
+  (window.renderTodosBoard || renderTodosBoard)();
 }
 
 function toggleShowDelegatedTodos() {
@@ -722,16 +725,14 @@ function finalizeTodosBoardInteractions() {
 
 function renderTodosBoard() {
   if (typeof window === 'undefined') return;
-  const board = window.__secretaryWorkspaceBoardBridge?.setMode?.('todos');
+  const board = setWorkspaceBoardModeWithFlush('todos');
   if (!board) return;
   closeTodoContextMenu();
   hideDotTooltip(0);
   if (typeof removeEisenhowerDraftDot === 'function') removeEisenhowerDraftDot();
 
-  if (typeof window.__secretaryWorkspaceBoardBridge?.syncTodosBoard === 'function') {
-    window.__secretaryWorkspaceBoardBridge.syncTodosBoard(buildTodosBoardViewState());
-    finalizeTodosBoardInteractions();
-  }
+  syncTodosBoardWithFlush(buildTodosBoardViewState());
+  finalizeTodosBoardInteractions();
 }
 
 function handleScatterDotKeyDown(event, todoId) {
@@ -817,9 +818,7 @@ window.assignTodoToDirectReport = async function(todoId, directReportId) {
 };
 
 function closeTodoContextMenu() {
-  if (typeof window !== 'undefined') {
-    window.__secretaryTodosOverlaysBridge?.closeContextMenu?.();
-  }
+  closeTodoContextMenuStore();
 }
 
 function showTodoCardContextMenu(e, todoId) {
@@ -830,7 +829,7 @@ function showTodoCardContextMenu(e, todoId) {
 
   closeTodoContextMenu();
 
-  if (window.__secretaryTodosOverlaysBridge && typeof window.__secretaryTodosOverlaysBridge.openContextMenu === 'function') {
+  if (true) {
     const directs = typeof getColleagueDirects === 'function' ? getColleagueDirects('me') : [];
     const isWontDo = todo.status === 'wont_do' || (typeof isTodoWontDo === 'function' && isTodoWontDo(todo));
     const items = [
@@ -940,7 +939,7 @@ function showTodoCardContextMenu(e, todoId) {
       danger: true,
       onClick: async () => deleteTodoById(todoId),
     });
-    window.__secretaryTodosOverlaysBridge.openContextMenu({
+    openTodoContextMenuStore({
       pageX: e.pageX,
       pageY: e.pageY,
       items,
@@ -1355,7 +1354,6 @@ function finishTodoModalTitleEdit() {
 window.finishTodoModalTitleEdit = finishTodoModalTitleEdit;
 
 // ═══ Todo Overlay Edit Mode & Interactive Matrix Picker ═══
-let _todoOverlayFile = null;
 let _todoOverlayPriority = null;
 let _todoModalStatus = 'pending';
 let _todoModalDueDate = '';
@@ -1644,8 +1642,6 @@ document.addEventListener('mousedown', (e) => {
   }
   if (Object.keys(patch).length > 0) setTodoEditorUi(patch);
 });
-
-let _todoModalDependsOn = [];
 
 function renderTodoDepends(query = '') {
   const currentTodoId = _todoOverlayFile || '';
@@ -3179,15 +3175,16 @@ async function scheduleTodoAtDateFromGantt(todoId, dateStr) {
   const todo = typeof getTodoById === 'function' ? getTodoById(todoId) : (todosManifest || []).find(x => x && x.id === todoId);
   if (!todo) return;
   todo.dueDate = dateStr;
-  if (typeof saveTodosManifest === 'function') await saveTodosManifest();
+  if (typeof (window.saveTodosManifest || saveTodosManifest) === 'function') await (window.saveTodosManifest || saveTodosManifest)();
   if (typeof toast === 'function') toast(t('todo.ganttDurationUpdated', { duration: 7 }) || 'Due date scheduled');
-  renderTodosBoard();
+  (window.renderTodosBoard || renderTodosBoard)();
 }
 window.scheduleTodoAtDateFromGantt = scheduleTodoAtDateFromGantt;
 
 function addQuickTaskToWorkstream(wsName) {
-  if (typeof openNewTodoDialog === 'function') {
-    openNewTodoDialog({
+  const fn = window.openNewTodoDialog || openNewTodoDialog;
+  if (typeof fn === 'function') {
+    fn({
       workstream: wsName,
       ownerId: 'colleague'
     });
@@ -3524,9 +3521,10 @@ window.renderDelegatedTasksGanttHtml = renderDelegatedTasksGanttHtml;
 async function toggleTodoDoneFromGantt(todoId) {
   const todo = typeof getTodoById === 'function' ? getTodoById(todoId) : (todosManifest || []).find(x => x && x.id === todoId);
   if (!todo) return;
-  if (typeof setTodoDoneById === 'function') await setTodoDoneById(todoId);
+  const doneFn = window.setTodoDoneById || setTodoDoneById;
+  if (typeof doneFn === 'function') await doneFn(todoId);
   else todo.priority = 'Done';
-  renderTodosBoard();
+  (window.renderTodosBoard || renderTodosBoard)();
 }
 window.toggleTodoDoneFromGantt = toggleTodoDoneFromGantt;
 
@@ -3555,9 +3553,7 @@ async function pushTodoTo1on1(todoId) {
 window.pushTodoTo1on1 = pushTodoTo1on1;
 
 function closeQuickUpdatePopover() {
-  if (typeof window !== 'undefined') {
-    window.__secretaryTodosOverlaysBridge?.closeQuickUpdate?.();
-  }
+  closeTodoQuickUpdateStore();
 }
 window.closeQuickUpdatePopover = closeQuickUpdatePopover;
 
@@ -3568,15 +3564,13 @@ function openQuickUpdatePopover(todoId, event) {
   if (!todo) return;
 
   const todayStr = formatLocalDateValue(new Date());
-  if (window.__secretaryTodosOverlaysBridge && typeof window.__secretaryTodosOverlaysBridge.openQuickUpdate === 'function') {
-    window.__secretaryTodosOverlaysBridge.openQuickUpdate({
-      todoId: todo.id,
-      defaultDate: todayStr,
-      clientX: event?.clientX ?? 120,
-      clientY: event?.clientY ?? 120,
-      onSave: (id) => saveQuickUpdateFromPopover(id),
-    });
-  }
+  openTodoQuickUpdateWithFlush({
+    todoId: todo.id,
+    defaultDate: todayStr,
+    clientX: event?.clientX ?? 120,
+    clientY: event?.clientY ?? 120,
+    onSave: (id) => saveQuickUpdateFromPopover(id),
+  });
 }
 window.openQuickUpdatePopover = openQuickUpdatePopover;
 
@@ -3796,7 +3790,7 @@ function openNewTodoFromDraftDot(initialTitle = '') {
     ? EisenhowerUtils.getPriorityForQuadrant(curQuad)
     : (curQuad === 'Q1' ? 'High' : curQuad === 'Q2' ? 'Medium' : 'Low');
   removeEisenhowerDraftDot();
-  openNewTodoDialog({
+  (window.openNewTodoDialog || openNewTodoDialog)({
     priority: curPri,
     eisenhowerQuadrant: curQuad,
     eisenhowerX: Math.round(curX * 10) / 10,
@@ -4222,7 +4216,7 @@ function initScatterplotDragAndDrop() {
           : (quad === 'Q1' ? 'High' : quad === 'Q2' ? 'Medium' : 'Low');
 
         removeEisenhowerDraftDot();
-        openNewTodoDialog({
+        (window.openNewTodoDialog || openNewTodoDialog)({
           priority: pri,
           eisenhowerQuadrant: quad,
           eisenhowerX: Math.round(pctX * 10) / 10,
@@ -4242,7 +4236,7 @@ function initScatterplotDragAndDrop() {
           : (quad === 'Q1' ? 'High' : quad === 'Q2' ? 'Medium' : 'Low');
 
         removeEisenhowerDraftDot();
-        openNewTodoDialog({
+        (window.openNewTodoDialog || openNewTodoDialog)({
           priority: pri,
           eisenhowerQuadrant: quad,
           eisenhowerX: Math.round(pctX * 10) / 10,
@@ -5184,27 +5178,23 @@ function openQuadrantDetailOverlay(qKey) {
     return xa - xb;
   });
 
-  if (window.__secretaryTodosOverlaysBridge && typeof window.__secretaryTodosOverlaysBridge.openQuadrantOverlay === 'function') {
-    let reactRank = 1;
-    window.__secretaryTodosOverlaysBridge.openQuadrantOverlay({
-      qKey,
-      color: meta.color,
-      actionTitle: meta.actionTitle,
-      count: items.length,
-      cards: items.map(todo => buildTodoCardData(todo, reactRank++)),
-      callbacks: buildTodoCardCallbacks(),
-      onCreateInQuadrant: (key) => {
-        closeQuadrantDetailOverlay();
-        showNewTodoInQuadrant(key);
-      },
-    });
-  }
+  let reactRank = 1;
+  openTodoQuadrantOverlayWithFlush({
+    qKey,
+    color: meta.color,
+    actionTitle: meta.actionTitle,
+    count: items.length,
+    cards: items.map(todo => buildTodoCardData(todo, reactRank++)),
+    callbacks: buildTodoCardCallbacks(),
+    onCreateInQuadrant: (key) => {
+      closeQuadrantDetailOverlay();
+      showNewTodoInQuadrant(key);
+    },
+  });
 }
 
 function closeQuadrantDetailOverlay() {
-  if (typeof window !== 'undefined') {
-    window.__secretaryTodosOverlaysBridge?.closeQuadrantOverlay?.();
-  }
+  closeTodoQuadrantOverlayStore();
 }
 
 window.showDotTooltip = showDotTooltip;
@@ -5432,4 +5422,182 @@ function onTodosSearchInput(val) {
   }
 }
 window.onTodosSearchInput = onTodosSearchInput;
+
+export function installTodosBoardModule(): void {
+  const g = (typeof window !== 'undefined' ? window : globalThis) as unknown as Record<string, unknown>;
+  const defaults: Record<string, unknown> = {
+    eisenhowerViewMode: (typeof localStorage !== 'undefined' && localStorage.getItem('eisenhowerViewMode')) || 'graph',
+    eisenhowerWorkstreamFilter: (typeof localStorage !== 'undefined' && localStorage.getItem('eisenhowerWorkstreamFilter')) || null,
+    showDelegatedTodos: typeof localStorage !== 'undefined' && localStorage.getItem('showDelegatedTodos') === 'true',
+    delegatedWorkstreamCollapsed: new Set(),
+    ganttTimeScale: (typeof localStorage !== 'undefined' && localStorage.getItem('ganttTimeScale')) || '4w',
+    ganttTaskScope: (typeof localStorage !== 'undefined' && localStorage.getItem('ganttTaskScope')) || 'delegated',
+    _todoModalDelegatedDate: '',
+    _todoModalDependsOn: [],
+    _todoModalUpdates: [],
+    _selectedMergeCandidateId: null,
+    _todoOverlayFile: null,
+  };
+  for (const [k, v] of Object.entries(defaults)) {
+    g[k] = v;
+    if (typeof globalThis !== 'undefined') {
+      (globalThis as unknown as Record<string, unknown>)[k] = v;
+    }
+  }
+  const exportsObj: Record<string, unknown> = {
+    setGanttTimeScale,
+    setGanttTaskScope,
+    isTodoDelegated,
+    toggleDelegatedWorkstreamGroup,
+    getDefinedWorkstreamsList,
+    setEisenhowerWorkstreamFilter,
+    toggleShowDelegatedTodos,
+    toggleMatrixColumn,
+    toggleMatrixRow,
+    setEisenhowerViewMode,
+    getTodoScatterCoordinates,
+    getCleanTaskTitle,
+    truncateTaskText,
+    clusterScatterItems,
+    getQuadrantMeta,
+    buildTodoCardData,
+    buildTodoCardCallbacks,
+    buildTodosBoardViewState,
+    finalizeTodosBoardInteractions,
+    renderTodosBoard,
+    handleScatterDotKeyDown,
+    showNewTodoInQuadrant,
+    closeTodoContextMenu,
+    showTodoCardContextMenu,
+    updateTodoLinkedNote,
+    removeTodoFromAllNotes,
+    deleteTodoById,
+    setTodoDoneById,
+    reopenTodoById,
+    toggleTodoWipById,
+    openTodoOverlayInEditMode,
+    updateNewTodoPinColor,
+    populateTodoWorkstreamDropdown,
+    openNewTodoDialog,
+    enableTodoModalTitleEdit,
+    finishTodoModalTitleEdit,
+    getTodoEditorUi,
+    setTodoEditorUi,
+    setTodoMatrixPickerUi,
+    isTodoEditOverlayOpen,
+    setTodoOverlayBusy,
+    getEisenhowerQuadrantLabel,
+    updateTodoDueDateDisplay,
+    triggerTodoDatePicker,
+    onTodoDueDateChanged,
+    clearTodoDueDate,
+    getTodoStatusIconSvg,
+    openTodoStatusCombo,
+    closeTodoStatusCombo,
+    toggleTodoStatusCombo,
+    selectTodoModalStatus,
+    setTodoModalStatus,
+    onTodoModalQuadrantChanged,
+    renderTodoAssocNotes,
+    openTodoAssocNote,
+    removeTodoAssocNote,
+    addTodoAssocNote,
+    showTodoAssocNotesDropdown,
+    filterTodoAssocNotes,
+    renderTodoDepends,
+    addTodoDependency,
+    removeTodoDependency,
+    showTodoDependsDropdown,
+    filterTodoDepends,
+    handleTodoDependsSearchKeydown,
+    _showTodoModalFields,
+    _populateTodoModalPickers,
+    openTodoOverlay,
+    renderTodoChecklistInModal,
+    toggleTodoChecklistItemFromUI,
+    removeTodoChecklistItemFromUI,
+    addTodoChecklistItemFromUI,
+    onTodoRecurrenceToggle,
+    markTodoDoneFromOverlay,
+    toggleWipFromOverlay,
+    reopenTodoFromOverlay,
+    deleteTodoFromOverlay,
+    enterTodoEditMode,
+    saveTodoFromOverlay,
+    onTodoDelegatedDateChanged,
+    renderTodoUpdatesInModal,
+    addTodoDatedUpdateFromUI,
+    removeTodoDatedUpdate,
+    openTodoMergePanel,
+    closeTodoMergePanel,
+    filterTodoMergeCandidates,
+    selectTodoMergeCandidate,
+    confirmExecuteTodoMerge,
+    getGanttFilteredTasks,
+    calculateGanttTimeBounds,
+    calculateGanttTimeShift,
+    calculateGanttDurationResize,
+    buildGanttHoverCardData,
+    cancelGanttHoverHide,
+    attachGanttHoverCardEvents,
+    hideGanttHoverCard,
+    showGanttHoverCard,
+    showGanttMilestoneHoverCard,
+    initGanttDragAndResize,
+    scheduleTodoAtDateFromGantt,
+    addQuickTaskToWorkstream,
+    renderDelegatedTasksGanttHtml,
+    toggleTodoDoneFromGantt,
+    setDelegatedReturnDateInline,
+    pushTodoTo1on1,
+    closeQuickUpdatePopover,
+    openQuickUpdatePopover,
+    saveQuickUpdateFromPopover,
+    openSingleTodoMatrixPicker,
+    updateSingleTodoMatrixPickerDisplay,
+    startSingleTodoMatrixPickerDrag,
+    confirmSingleTodoMatrixPicker,
+    closeSingleTodoMatrixPicker,
+    requestCloseTodoOverlay,
+    closeTodoOverlay,
+    removeEisenhowerDraftDot,
+    openNewTodoFromDraftDot,
+    isEditableKeyTarget,
+    createOrUpdateEisenhowerDraftDot,
+    initScatterplotDragAndDrop,
+    checkDirectionalHover,
+    closeEisenhowerQuickActionPopover,
+    setTodoQuickStatus,
+    positionEisenhowerQuickActionPopover,
+    showScatterDotContextMenu,
+    showEisenhowerQuickActionPopover,
+    positionDotTooltipAboveTarget,
+    toggleEisenhowerCriticalPath,
+    handleScatterDotMouseEnter,
+    handleScatterDotMouseLeave,
+    showDotTooltip,
+    showClusterTooltip,
+    hideDotTooltip,
+    handleClusterMouseEnter,
+    handleClusterMouseLeave,
+    handleClusterClick,
+    expandRadialCluster,
+    collapseRadialCluster,
+    toggleRadialCluster,
+    openQuadrantDetailOverlay,
+    closeQuadrantDetailOverlay,
+    TodoChecklistEngine,
+    TodoRecurrenceEngine,
+    TodoFilterEngine,
+    onTodosSearchInput,
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== 'undefined') {
+      g[k] = v;
+      if (typeof globalThis !== 'undefined') {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
+}
 

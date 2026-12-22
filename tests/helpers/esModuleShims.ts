@@ -29,6 +29,9 @@ import { installPrefsModule } from '../../src/modules/prefs';
 import { installStashServiceModule } from '../../src/modules/stashService';
 import { installFocusModule } from '../../src/modules/focus';
 import { installOmnibarModule } from '../../src/modules/omnibar';
+import { installNotesModule } from '../../src/modules/notes';
+import { installTodosBoardModule } from '../../src/modules/todosBoard';
+import { installBoardModule } from '../../src/modules/board';
 
 export interface EsModuleShimEntry {
   legacyPath: string;
@@ -254,6 +257,27 @@ export const ES_MODULE_SHIMS: EsModuleShimEntry[] = [
     migratedPath: 'src/modules/omnibar.ts',
     install: () => {
       installOmnibarModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-notes.js',
+    migratedPath: 'src/modules/notes.ts',
+    install: () => {
+      installNotesModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-todos-board.js',
+    migratedPath: 'src/modules/todosBoard.ts',
+    install: () => {
+      installTodosBoardModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-board.js',
+    migratedPath: 'src/modules/board.ts',
+    install: () => {
+      installBoardModule();
     },
   },
 ];
