@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { installCalendarSyncModule } from '../../src/modules/calendarSync';
 import { readScriptWithCompanions } from '../helpers/load-globals.js';
 
 describe('Planner Agent Proposals & Timezone Normalization Engine', () => {
@@ -67,14 +68,10 @@ describe('Planner Agent Proposals & Timezone Normalization Engine', () => {
     `);
     plannerScope = plannerEval(window, document, window);
 
-    // Load app-calendar-sync.js
+    // Load calendarSync module
     window.settings = { calendarSync: { enabled: true, feeds: [] } };
-    const calSyncCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-calendar-sync.js'), 'utf8');
-    const calSyncEval = new Function('window', 'globalThis', 'settings', 't', `
-      ${calSyncCode}
-      return window.CalendarSyncService;
-    `);
-    CalendarSyncService = calSyncEval(window, window, window.settings, window.t);
+    installCalendarSyncModule();
+    CalendarSyncService = window.CalendarSyncService;
 
     // Load app-sync-worker.js
     const syncWorkerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-sync-worker.js'), 'utf8');

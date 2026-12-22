@@ -38,7 +38,6 @@ describe('React PrefsPanel', () => {
     resetPrefsStore();
     document.body.innerHTML = '';
     document.head.querySelectorAll('meta[name="secretary-version"]').forEach((m) => m.remove());
-    delete window.__secretaryPrefsBridge;
     delete window.__secretaryPrefsAiBridge;
     delete window.prefsAiSettingChanged;
     delete window.toast;

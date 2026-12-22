@@ -1,12 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { readScriptWithCompanions } from '../helpers/load-globals.js';
 import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
 import { eventBus, installGlobalEventBus } from '../../src/services/eventBus';
 import { initEventBusSubscriptions } from '../../src/services/eventBusSubscriptions';
 import { resetToastStore, useToastState } from '../../src/store/toastStore';
+import { resetPrefsStore, useExternalAgentPrompt } from '../../src/store/prefsStore';
+import { installPrefsModule } from '../../src/modules/prefs';
 
 describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () => {
   let plannerScope;
@@ -761,11 +763,8 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
 
   describe('External Agent Settings UI & Copy Functionality', () => {
     it('populates textarea with formatted guidelines for mail-to-planner external agents', () => {
-      const initCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-prefs.js'), 'utf8');
       const promptsCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-prompts.js'), 'utf8');
-
-      const setAgentPrompt = vi.fn();
-      window.__secretaryPrefsScheduleBridge = { setAgentPrompt };
+      resetPrefsStore();
 
       const runFunc = new Function(`
         window.toast = vi.fn();
@@ -775,22 +774,23 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
         window.deepMerge = function(a, b) { return Object.assign({}, a, b); };
         window.settings = { username: 'Etienne' };
         ${promptsCode}
-        ${initCode}
         return window;
       `);
 
-      const initScope = runFunc();
-      initScope.updateExternalAgentPromptDisplay();
-      delete window.__secretaryPrefsScheduleBridge;
+      runFunc();
+      installPrefsModule();
+      const { result } = renderHook(() => useExternalAgentPrompt());
+      act(() => {
+        window.updateExternalAgentPromptDisplay();
+      });
 
-      const prompt = setAgentPrompt.mock.calls[0][0];
+      const prompt = result.current;
       expect(prompt).toContain('# External AI Agent Guidelines: Extracting Calendar Events from Email into Secretary');
       expect(prompt).toContain('planner-proposals.json');
       expect(prompt).toContain('on behalf of user "Etienne"');
     });
 
     it('copies external agent guidelines to clipboard on button click', async () => {
-      const initCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-prefs.js'), 'utf8');
       const writeTextMock = vi.fn().mockResolvedValue(undefined);
       Object.defineProperty(navigator, 'clipboard', {
         value: {
@@ -799,22 +799,18 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
         configurable: true
       });
 
-      const runFunc = new Function(`
-        window.settings = {};
-        window.toast = vi.fn();
-        window.t = function(k) { return k === 'prefs.agentPromptCopied' ? 'Guidelines copied!' : k; };
-        window.normalizeLanguageCode = function(c) { return c || 'en'; };
-        window.applyLocalizedUI = function() {};
-        window.deepMerge = function(a, b) { return Object.assign({}, a, b); };
-        ${initCode}
-        return window;
-      `);
+      window.settings = {};
+      window.toast = vi.fn();
+      window.t = function(k) { return k === 'prefs.agentPromptCopied' ? 'Guidelines copied!' : k; };
+      window.normalizeLanguageCode = function(c) { return c || 'en'; };
+      window.applyLocalizedUI = function() {};
+      window.deepMerge = function(a, b) { return Object.assign({}, a, b); };
 
-      const initScope = runFunc();
-      await initScope.copyExternalAgentPrompt('Sample Guidelines Content');
+      installPrefsModule();
+      await window.copyExternalAgentPrompt('Sample Guidelines Content');
 
       expect(writeTextMock).toHaveBeenCalledWith('Sample Guidelines Content');
-      expect(initScope.toast).toHaveBeenCalledWith('Guidelines copied!');
+      expect(window.toast).toHaveBeenCalledWith('Guidelines copied!');
     });
   });
 });

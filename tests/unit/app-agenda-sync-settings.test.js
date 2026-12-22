@@ -5,7 +5,9 @@ import React from 'react';
 import { act, cleanup, render } from '@testing-library/react';
 import '../helpers/load-app-state.js';
 import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
-import { resetPrefsStore } from '../../src/store/prefsStore';
+import { resetPrefsStore, syncCalendarFeedsStore } from '../../src/store/prefsStore';
+import { installCalendarSyncModule } from '../../src/modules/calendarSync';
+import { installPrefsModule } from '../../src/modules/prefs';
 
 /**
  * 4-Point Unit Test Audit:
@@ -64,18 +66,13 @@ describe('Streamlined Agenda Calendar Synchronization & Watched Folder Engine', 
       getStorageEngine: vi.fn().mockReturnValue('filesystem')
     };
 
-    const calendarSyncCode = fs.readFileSync(
-      path.resolve(__dirname, '../../js/app-calendar-sync.js'),
-      'utf8'
-    );
+    installCalendarSyncModule();
+    CalendarSyncService = window.CalendarSyncService;
+
     const promptsCode = fs.readFileSync(
       path.resolve(__dirname, '../../js/app-prompts.js'),
       'utf8'
     );
-
-    const fnSync = new Function('window', 'globalThis', 'settings', 't', `${calendarSyncCode}; return window.CalendarSyncService;`);
-    CalendarSyncService = fnSync(window, window, window.settings, window.t);
-
     const fnPrompts = new Function('window', 'globalThis', 'settings', 't', `${promptsCode}; return window.AppPrompts;`);
     AppPrompts = fnPrompts(window, window, window.settings, window.t);
   });
@@ -246,17 +243,14 @@ describe('Streamlined Agenda Calendar Synchronization & Watched Folder Engine', 
 
   describe('Pillar 4: Streamlined Agenda Tab Multi-Method Switching & UI Parity', () => {
     it('switches between feeds, folder, and agent tabs while updating aria-selected and display', () => {
-      const initCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-prefs.js'), 'utf8');
-
       renderPrefsPanel();
 
       window.CalendarSyncService = CalendarSyncService;
       window.AppPrompts = AppPrompts;
-      const fnInit = new Function('window', 'globalThis', `${initCode}; return window;`);
-      const initScope = fnInit(window, window);
+      installPrefsModule();
 
       // Switch to folder tab
-      act(() => initScope.switchCalendarSyncTab('folder'));
+      act(() => window.switchCalendarSyncTab('folder'));
 
       expect(document.getElementById('prefs-sync-tab-folder').classList.contains('active')).toBe(true);
       expect(document.getElementById('prefs-sync-tab-folder').getAttribute('aria-selected')).toBe('true');
@@ -265,7 +259,7 @@ describe('Streamlined Agenda Calendar Synchronization & Watched Folder Engine', 
       expect(document.getElementById('prefs-cal-pane-feeds').style.display).toBe('none');
 
       // Switch to agent tab
-      act(() => initScope.switchCalendarSyncTab('agent'));
+      act(() => window.switchCalendarSyncTab('agent'));
 
       expect(document.getElementById('prefs-sync-tab-agent').classList.contains('active')).toBe(true);
       expect(document.getElementById('prefs-cal-pane-agent').style.display).toBe('block');
@@ -307,7 +301,7 @@ describe('Streamlined Agenda Calendar Synchronization & Watched Folder Engine', 
       CalendarSyncService._externalFolderHandle = null;
       CalendarSyncService._externalLoadedInfo = null;
 
-      act(() => window.__secretaryPrefsScheduleBridge.syncCalendarFeeds([], 3));
+      act(() => syncCalendarFeedsStore([], 3));
       act(() => CalendarSyncService.updateExternalStatusUI());
 
       expect(document.getElementById('prefs-local-proposals-status').textContent).toContain('3');

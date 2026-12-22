@@ -1,10 +1,21 @@
+// @ts-nocheck
 // Preferences screen: general, schedule, AI and calendar sync settings.
+// Replaces legacy `js/app-prefs.js`.
+import {
+  patchPrefsForm,
+  setActivePrefsTabStore,
+  setCalendarGuideOpenStore,
+  setCalendarGuideTabStore,
+  setCalendarSyncTabStore,
+  setExternalAgentPromptStore,
+  syncCalendarFeedsStore,
+} from '../store/prefsStore';
 
 let activePrefsTab = 'general';
 
-function switchPrefsTab(tabId) {
+export function switchPrefsTab(tabId) {
   activePrefsTab = tabId;
-  window.__secretaryPrefsBridge?.setActiveTab?.(tabId);
+  setActivePrefsTabStore(tabId);
 }
 window.switchPrefsTab = switchPrefsTab;
 
@@ -37,7 +48,7 @@ function prefsAccentChanged(val) {
   applySettings();
   broadcastSync({ type: 'SETTINGS_UPDATED', settings });
   saveFolderSettingsDebounced();
-  window.__secretaryPrefsBridge?.syncForm?.({ accent: val });
+  patchPrefsForm({ accent: val });
 }
 function prefsUsernameChanged(val) {
   settings.username = val.trim();
@@ -165,7 +176,7 @@ function selectPrefsAiProvider(providerId) {
   if (!settings.ai) settings.ai = {};
   const prevProvider = settings.ai.provider;
   settings.ai.provider = providerId;
-  window.__secretaryPrefsBridge?.syncForm?.({ aiProvider: providerId });
+  patchPrefsForm({ aiProvider: providerId });
 
   const providers = getPrefsAiProviders();
   const found = providers.find(p => p.id === providerId);
@@ -174,7 +185,7 @@ function selectPrefsAiProvider(providerId) {
     if (found.model) settings.ai.model = found.model;
     if (found.apiKey !== undefined) settings.ai.apiKey = found.apiKey;
 
-    window.__secretaryPrefsBridge?.syncForm?.({ aiEndpoint: settings.ai.endpoint, aiModel: settings.ai.model });
+    patchPrefsForm({ aiEndpoint: settings.ai.endpoint, aiModel: settings.ai.model });
     window.__secretaryPrefsAiBridge?.reloadApiKey?.();
   }
 
@@ -304,7 +315,7 @@ function prefsDefaultDurationChanged(minutes = defaultPlannerDuration) {
   saveLocalSettings();
   saveFolderSettingsDebounced();
 }
-function prefsLaneSortChanged(val) { if (!settings.ui) settings.ui = {}; settings.ui.laneSort = val; saveLocalSettings(); saveFolderSettingsDebounced(); try { localStorage.setItem('secretaryLaneSort', val); } catch(e) {} laneSortMode = val; window.__secretaryPrefsBridge?.syncForm?.({ laneSort: val }); renderBoard(); }
+function prefsLaneSortChanged(val) { if (!settings.ui) settings.ui = {}; settings.ui.laneSort = val; saveLocalSettings(); saveFolderSettingsDebounced(); try { localStorage.setItem('secretaryLaneSort', val); } catch(e) {} laneSortMode = val; patchPrefsForm({ laneSort: val }); renderBoard(); }
 function prefsWeekCutoffChanged(val) {
   const v = Math.max(1, Math.min(104, parseInt(val) || 8));
   weekCutoffWeeks = v;
@@ -317,8 +328,8 @@ function prefsWeekCutoffChanged(val) {
 }
 async function changeFolderFromPrefs() {
   try {
-    const handle = await showSecretaryFolderPicker();
-    await mountFolder(handle);
+    const handle = await (window.showSecretaryFolderPicker || showSecretaryFolderPicker)();
+    await (window.mountFolder || mountFolder)(handle);
     await saveHandleIDB(handle);
   } catch (e) { if (e.name !== 'AbortError') toast(t('common.couldNotOpenFolder', { message: e.message }), true); }
 }
@@ -327,7 +338,7 @@ async function clearSavedFolder() {
   try {
     await saveHandleIDB(null);
     settings.folder.last = null;
-    rememberedFolderHandle = null;
+    globalThis.rememberedFolderHandle = null;
     saveLocalSettings();
     toast(t('common.forgotSavedFolder'));
     window.SecretaryUI?.startScreen?.set('resumeFolderName', null);
@@ -459,7 +470,7 @@ function syncPrefsForm() {
   const ui = settings.ui || {};
   const ai = settings.ai || {};
   const aiProvider = ai.provider || detectAiProviderFromEndpoint(ai.endpoint);
-  window.__secretaryPrefsBridge?.syncForm?.({
+  patchPrefsForm({
     theme: ui.theme || 'system',
     accent: ui.accent || '#4f46e5',
     laneSort: ui.laneSort || laneSortMode || 'recent',
@@ -574,7 +585,7 @@ let _currentCalendarSyncTab = 'feeds';
 
 function switchCalendarSyncTab(tabId) {
   _currentCalendarSyncTab = tabId || 'feeds';
-  window.__secretaryPrefsScheduleBridge?.setSyncTab?.(_currentCalendarSyncTab);
+  setCalendarSyncTabStore(_currentCalendarSyncTab);
 
   if (_currentCalendarSyncTab === 'folder' && typeof CalendarSyncService !== 'undefined') {
     CalendarSyncService.updateExternalStatusUI();
@@ -612,7 +623,7 @@ function buildExternalAgentPrompt() {
 }
 
 function updateExternalAgentPromptDisplay() {
-  window.__secretaryPrefsScheduleBridge?.setAgentPrompt?.(buildExternalAgentPrompt());
+  setExternalAgentPromptStore(buildExternalAgentPrompt());
 }
 
 async function copyExternalAgentPrompt(prompt = buildExternalAgentPrompt()) {
@@ -651,7 +662,7 @@ function renderCalendarSyncPrefs() {
     eventCount: f.eventCount || 0,
     lastError: f.lastError || null
   }));
-  window.__secretaryPrefsScheduleBridge?.syncCalendarFeeds?.(feeds, pendingCount);
+  syncCalendarFeedsStore(feeds, pendingCount);
 }
 
 /** Returns true once the feed was added, so that the form can clear its fields. */
@@ -743,7 +754,7 @@ let _prefsGuideOpen = false;
 
 function toggleCalendarGuidePrefs(isOpen = !_prefsGuideOpen) {
   _prefsGuideOpen = isOpen;
-  window.__secretaryPrefsScheduleBridge?.setGuideOpen?.(_prefsGuideOpen);
+  setCalendarGuideOpenStore(_prefsGuideOpen);
   if (_prefsGuideOpen) {
     switchPrefsCalendarGuide(_currentPrefsGuideTab || 'outlook');
   }
@@ -760,7 +771,7 @@ function switchPrefsCalendarGuide(providerId) {
     window.open(urls[pId] || urls.outlook, '_blank', 'noopener,noreferrer');
   };
   window.openCalendarProviderPortal = openPortalFn;
-  window.__secretaryPrefsScheduleBridge?.setGuideTab?.(providerId);
+  setCalendarGuideTabStore(providerId);
 }
 
 window.renderCalendarSyncPrefs = renderCalendarSyncPrefs;
@@ -783,5 +794,71 @@ function prefsWorkingDaysChanged(days = plannerWorkingDays) {
   saveFolderSettingsDebounced();
   if (activeTab === 'planner') {
     renderPlanner();
+  }
+}
+
+export function installPrefsModule(): void {
+  activePrefsTab = 'general';
+  _currentCalendarSyncTab = 'feeds';
+  _currentPrefsGuideTab = 'outlook';
+  _prefsGuideOpen = false;
+  const g = (typeof window !== 'undefined' ? window : globalThis) as unknown as Record<string, unknown>;
+  const exportsObj: Record<string, unknown> = {
+    switchPrefsTab,
+    togglePassVisibility,
+    prefsThemeChanged,
+    prefsAccentChanged,
+    prefsUsernameChanged,
+    prefsLanguageChanged,
+    prefsWorkingLanguageChanged,
+    PREFS_AI_PROVIDERS,
+    getPrefsAiProviders,
+    renderPrefsAiProviderCards,
+    selectPrefsAiProvider,
+    openAiProviderLink,
+    applyAiPrefsValues,
+    prefsAiSettingChanged,
+    detectAiProviderFromEndpoint,
+    prefsAiProviderChanged,
+    toggleAiFeatureEnabled,
+    runFirstStartSetupIfNeeded,
+    prefsWorkTimeChanged,
+    prefsDefaultDurationChanged,
+    prefsLaneSortChanged,
+    prefsWeekCutoffChanged,
+    changeFolderFromPrefs,
+    clearSavedFolder,
+    loadSettingsFromFolder,
+    loadSettingsFromFolderUI,
+    applyPrefsValues,
+    savePrefs,
+    syncPrefsForm,
+    populatePrefs: syncPrefsForm,
+    renderPrefs,
+    getAiJsonSchema,
+    updateAiJsonSchemaDisplay,
+    copyAiJsonSchema,
+    switchCalendarSyncTab,
+    buildExternalAgentPrompt,
+    updateExternalAgentPromptDisplay,
+    copyExternalAgentPrompt,
+    renderCalendarSyncPrefs,
+    addCalendarFeedFromPrefs,
+    removeCalendarFeedFromPrefs,
+    toggleCalendarFeedFromPrefs,
+    syncCalendarFeedFromPrefs,
+    copyWatchedFolderPath,
+    copyLocalCalendarSyncCmd,
+    toggleCalendarGuidePrefs,
+    switchPrefsCalendarGuide,
+    prefsWorkingDaysChanged,
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== 'undefined') {
+      g[k] = v;
+      if (typeof globalThis !== 'undefined') {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
   }
 }

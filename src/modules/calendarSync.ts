@@ -1,6 +1,8 @@
+// @ts-nocheck
 /**
  * Secretary Calendar Synchronization Engine (WebCal / iCal & Local OS Calendar Helper)
- * 
+ * Replaces legacy `js/app-calendar-sync.js`.
+ *
  * Supports:
  * 1. Subscribed WebCal / iCal URL Feeds (Google Calendar, Outlook.com/M365, Apple iCloud).
  *    - Automatic protocol scheme normalization (webcal:// -> https://)
@@ -12,6 +14,9 @@
  *    - 1-click execution commands & scheduled sync instructions
  */
 
+import { setCalendarExternalStatusStore } from '../store/prefsStore';
+
+export function installCalendarSyncModule(): void {
 (function (global) {
   'use strict';
 
@@ -1705,7 +1710,7 @@ Write-Host "✨ Sync complete!"
      */
     updateExternalStatusUI() {
       if (typeof window === 'undefined') return;
-      window.__secretaryPrefsScheduleBridge?.setExternalStatus?.(this.getExternalStatus());
+      setCalendarExternalStatusStore(this.getExternalStatus());
       if (window.SetupWizardController?.isOpen) window.SetupWizardController.render?.();
       if (typeof updateExternalAgentPromptDisplay === 'function') {
         updateExternalAgentPromptDisplay();
@@ -1746,4 +1751,5 @@ Write-Host "✨ Sync complete!"
     globalThis.CalendarSyncService = CalendarSyncService;
   }
 
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+}

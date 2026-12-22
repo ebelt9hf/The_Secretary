@@ -68,8 +68,6 @@ export function mountCloudSyncChromeForTest(): () => void {
     resetAppChromeStore();
     resetPrefsStore();
     delete window.__secretaryAppChromeBridge;
-    delete window.__secretaryPrefsBridge;
     delete window.__secretaryPrefsAiBridge;
-    delete window.__secretaryPrefsScheduleBridge;
   };
 }

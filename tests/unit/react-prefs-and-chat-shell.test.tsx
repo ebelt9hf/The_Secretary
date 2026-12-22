@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { PrefsTabsNav } from '../../src/components/PrefsTabsNav';
 import { FloatingChatHeader } from '../../src/components/FloatingChatHeader';
-import { resetPrefsStore } from '../../src/store/prefsStore';
+import { resetPrefsStore, setActivePrefsTabStore } from '../../src/store/prefsStore';
 
 /**
  * 4-Point Audit:
@@ -36,7 +36,6 @@ describe('PrefsTabsNav and FloatingChatHeader React Modules', () => {
     cleanup();
     vi.restoreAllMocks();
     resetPrefsStore();
-    delete window.__secretaryPrefsBridge;
     delete window.switchPrefsTab;
     delete window.AIChatController;
     delete window.minimizeFloatingChat;
@@ -64,7 +63,7 @@ describe('PrefsTabsNav and FloatingChatHeader React Modules', () => {
     expect(switchPrefsTab).toHaveBeenCalledWith('ai');
 
     act(() => {
-      window.__secretaryPrefsBridge?.setActiveTab('sync');
+      setActivePrefsTabStore('sync');
     });
 
     const syncBtn = document.getElementById('prefs-tab-sync-btn');

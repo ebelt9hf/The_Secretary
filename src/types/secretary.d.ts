@@ -3821,9 +3821,7 @@ declare global {
     __secretaryNotesToolbarBridge?: NotesToolbarBridgeApi;
     __secretaryAppChromeBridge?: AppChromeBridgeApi;
     __secretaryOmnibarBridge?: OmnibarBridgeApi;
-    __secretaryPrefsBridge?: PrefsBridgeApi;
     __secretaryPrefsAiBridge?: PrefsAiBridgeApi;
-    __secretaryPrefsScheduleBridge?: PrefsScheduleBridgeApi;
     __secretaryNotesChromeBridge?: NotesChromeBridgeApi;
     __secretaryPlannerBridge?: PlannerBridgeApi;
     __secretaryCollabBridge?: CollabBridgeApi;

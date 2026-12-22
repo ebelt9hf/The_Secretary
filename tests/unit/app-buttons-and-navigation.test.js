@@ -652,15 +652,11 @@ describe('UI Buttons - Preferences & Settings Panel', () => {
 
   describe('Preferences Tabs Switching', () => {
     it('tells the preferences panel which of the 5 tabs to show', () => {
-      const setActiveTab = vi.fn();
-      window.__secretaryPrefsBridge = { setActiveTab, syncForm: vi.fn() };
-      try {
-        for (const tab of ['appearance', 'schedule', 'ai', 'system', 'general']) {
-          triggerClick(document.getElementById(`prefs-tab-${tab}-btn`));
-          expect(setActiveTab).toHaveBeenLastCalledWith(tab);
-        }
-      } finally {
-        delete window.__secretaryPrefsBridge;
+      const spy = vi.spyOn(globalThis, 'switchPrefsTab');
+      for (const tab of ['appearance', 'schedule', 'ai', 'system', 'general']) {
+        const btn = document.getElementById(`prefs-tab-${tab}-btn`);
+        triggerClick(btn);
+        expect(spy).toHaveBeenLastCalledWith(tab);
       }
     });
   });

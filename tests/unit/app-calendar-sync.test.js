@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import fs from 'fs';
-import path from 'path';
+import { installCalendarSyncModule } from '../../src/modules/calendarSync';
 
 describe('Calendar Synchronization Engine (WebCal & Local Helper)', () => {
   let CalendarSyncService;
@@ -17,14 +16,8 @@ describe('Calendar Synchronization Engine (WebCal & Local Helper)', () => {
     };
     window.t = (key) => key;
 
-    const calendarSyncCode = fs.readFileSync(
-      path.resolve(__dirname, '../../js/app-calendar-sync.js'),
-      'utf8'
-    );
-
-    // Evaluate script
-    const fn = new Function('window', 'globalThis', 'settings', 't', `${calendarSyncCode}; return window.CalendarSyncService;`);
-    CalendarSyncService = fn(window, window, window.settings, window.t);
+    installCalendarSyncModule();
+    CalendarSyncService = window.CalendarSyncService;
   });
 
   describe('URL Normalization & Validation', () => {

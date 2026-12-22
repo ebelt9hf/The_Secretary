@@ -10,9 +10,10 @@ installPlatformModule();
 installStorageApi();
 import '../../js/app-sync-worker.js';
 import { installSyncPipeline } from '../../src/modules/syncPipeline';
-import '../../js/app-calendar-sync.js';
+import { installCalendarSyncModule } from '../../src/modules/calendarSync';
 
 installSyncPipeline();
+installCalendarSyncModule();
 
 describe('Async File Access Architecture & Separate Worker Thread Script Pipeline', () => {
   beforeEach(() => {

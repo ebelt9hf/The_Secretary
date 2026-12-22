@@ -1,14 +1,10 @@
-import React, { useLayoutEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import type { CalendarExternalStatus, CalendarGuideTabId, CalendarSyncTabId } from '../../types/secretary';
 import {
   patchPrefsForm,
   setCalendarGuideOpenStore,
-  setCalendarExternalStatusStore,
   setCalendarGuideTabStore,
-  setCalendarSyncTabStore,
-  setExternalAgentPromptStore,
-  syncCalendarFeedsStore,
   useActivePrefsTab,
   useCalendarExternalStatus,
   useCalendarSyncPrefsState,
@@ -442,22 +438,6 @@ export function PrefsScheduleSection(): React.ReactElement {
     patchPrefsForm({ workingDays });
     window.prefsWorkingDaysChanged?.(workingDays);
   };
-
-  useLayoutEffect(() => {
-    window.__secretaryPrefsScheduleBridge = {
-      syncCalendarFeeds: (nextFeeds, pendingCount) =>
-        syncCalendarFeedsStore(nextFeeds, pendingCount),
-      setGuideOpen: (isOpen) => setCalendarGuideOpenStore(isOpen),
-      setGuideTab: (tab) => setCalendarGuideTabStore(tab),
-      setSyncTab: setCalendarSyncTabStore,
-      setExternalStatus: setCalendarExternalStatusStore,
-      setAgentPrompt: setExternalAgentPromptStore,
-    };
-
-    return () => {
-      delete window.__secretaryPrefsScheduleBridge;
-    };
-  }, []);
 
   const guideTabs: TabBarItem<CalendarGuideTabId>[] = useMemo(
     () => [

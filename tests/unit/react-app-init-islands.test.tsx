@@ -8,7 +8,12 @@ import { PrefsAISection } from '../../src/components/prefs/PrefsAISection';
 import { PrefsScheduleSection } from '../../src/components/prefs/PrefsScheduleSection';
 import { PrefsSystemSection } from '../../src/components/prefs/PrefsSystemSection';
 import { resetAppChromeStore } from '../../src/store/appChromeStore';
-import { resetPrefsStore } from '../../src/store/prefsStore';
+import {
+  resetPrefsStore,
+  setCalendarGuideOpenStore,
+  setCalendarGuideTabStore,
+  syncCalendarFeedsStore,
+} from '../../src/store/prefsStore';
 import '../helpers/load-app-state.js';
 
 /**
@@ -57,7 +62,6 @@ describe('Step 1.7 React Islands (Version Banner, AI Cards, Calendar Guides, Clo
     resetPrefsStore();
     delete window.__secretaryAppChromeBridge;
     delete window.__secretaryPrefsAiBridge;
-    delete window.__secretaryPrefsScheduleBridge;
     delete window.selectPrefsAiProvider;
     delete window.openAiProviderLink;
     delete window.toggleCalendarFeedFromPrefs;
@@ -139,12 +143,12 @@ describe('Step 1.7 React Islands (Version Banner, AI Cards, Calendar Guides, Clo
     render(<PrefsScheduleSection />);
 
     act(() => {
-      window.__secretaryPrefsScheduleBridge?.syncCalendarFeeds(
+      syncCalendarFeedsStore(
         [{ id: 'work-cal', name: 'Work Calendar', enabled: true, eventCount: 4, lastError: 'Timeout' }],
         2,
       );
-      window.__secretaryPrefsScheduleBridge?.setGuideOpen(true);
-      window.__secretaryPrefsScheduleBridge?.setGuideTab('google');
+      setCalendarGuideOpenStore(true);
+      setCalendarGuideTabStore('google');
     });
 
     const toggle = document.getElementById('cal-feed-toggle-work-cal') as HTMLInputElement;

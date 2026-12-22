@@ -5,7 +5,9 @@ import React from 'react';
 import { act, cleanup, render } from '@testing-library/react';
 import '../helpers/load-app-state.js';
 import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
-import { resetPrefsStore } from '../../src/store/prefsStore';
+import { resetPrefsStore, setExternalAgentPromptStore } from '../../src/store/prefsStore';
+import { installCalendarSyncModule } from '../../src/modules/calendarSync';
+import { installPrefsModule } from '../../src/modules/prefs';
 
 describe('Calendar Observed Folder Path & Script Command Engine', () => {
   let CalendarSyncService;
@@ -49,10 +51,8 @@ describe('Calendar Observed Folder Path & Script Command Engine', () => {
     window.AppPrompts = promptsFn(window, window);
 
     // Load CalendarSyncService
-    const calendarSyncCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-calendar-sync.js'), 'utf8');
-    const calFn = new Function('window', 'globalThis', 'settings', 't', `${calendarSyncCode}; return window.CalendarSyncService;`);
-    CalendarSyncService = calFn(window, window, window.settings, window.t);
-    window.CalendarSyncService = CalendarSyncService;
+    installCalendarSyncModule();
+    CalendarSyncService = window.CalendarSyncService;
 
     // Define helper copy functions as implemented in js/app-init.js
     copyWatchedFolderPath = async () => {
@@ -73,7 +73,7 @@ describe('Calendar Observed Folder Path & Script Command Engine', () => {
     updateExternalAgentPromptDisplay = () => {
       const wsPath = CalendarSyncService.getWatchedFolderPath();
       const watchedInfo = CalendarSyncService.getWatchedFolderInfo();
-      window.__secretaryPrefsScheduleBridge.setAgentPrompt(window.AppPrompts.buildExternalAgentEmailProposalPrompt({
+      setExternalAgentPromptStore(window.AppPrompts.buildExternalAgentEmailProposalPrompt({
         workspacePath: wsPath,
         watchedFolderName: wsPath || watchedInfo?.name || '',
         isDefaultLocal: Boolean(watchedInfo?.isDefault)
@@ -81,10 +81,8 @@ describe('Calendar Observed Folder Path & Script Command Engine', () => {
     };
     window.updateExternalAgentPromptDisplay = updateExternalAgentPromptDisplay;
 
-    // The copy button passes the command it shows to the function in js/app-prefs.js
-    const prefsCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-prefs.js'), 'utf8');
-    const copyFn = prefsCode.match(/async function copyLocalCalendarSyncCmd[\s\S]*?\n}\n/)[0];
-    window.copyLocalCalendarSyncCmd = new Function('t', 'toast', `${copyFn}; return copyLocalCalendarSyncCmd;`)(window.t, (...args) => window.toast(...args));
+    // The copy button passes the command it shows to the function in src/modules/prefs.ts
+    installPrefsModule();
 
     render(React.createElement(PrefsPanel));
 

@@ -24,6 +24,8 @@ import { installAppExitModule } from '../../src/modules/appExit';
 import { installWorkspaceModule } from '../../src/modules/workspace';
 import { installCloudSetupModule } from '../../src/modules/cloudSetup';
 import { installCloudAccountModule } from '../../src/modules/cloudAccount';
+import { installCalendarSyncModule } from '../../src/modules/calendarSync';
+import { installPrefsModule } from '../../src/modules/prefs';
 
 export interface EsModuleShimEntry {
   legacyPath: string;
@@ -214,6 +216,20 @@ export const ES_MODULE_SHIMS: EsModuleShimEntry[] = [
     migratedPath: 'src/modules/cloudAccount.ts',
     install: () => {
       installCloudAccountModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-calendar-sync.js',
+    migratedPath: 'src/modules/calendarSync.ts',
+    install: () => {
+      installCalendarSyncModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-prefs.js',
+    migratedPath: 'src/modules/prefs.ts',
+    install: () => {
+      installPrefsModule();
     },
   },
 ];

@@ -18,6 +18,8 @@ import { installAppExitModule } from './modules/appExit';
 import { installWorkspaceModule } from './modules/workspace';
 import { installCloudSetupModule } from './modules/cloudSetup';
 import { installCloudAccountModule } from './modules/cloudAccount';
+import { installCalendarSyncModule } from './modules/calendarSync';
+import { installPrefsModule } from './modules/prefs';
 import { installI18nModule } from './modules/i18n';
 import { installCryptoEngine } from './modules/cryptoEngine';
 import { installImageOptimizer } from './modules/imageOptimizer';
@@ -70,6 +72,8 @@ export function mountSecretaryReactApp(): void {
   installWorkspaceModule();
   installCloudSetupModule();
   installCloudAccountModule();
+  installCalendarSyncModule();
+  installPrefsModule();
   installPopoverManager();
   installPwaManager();
   installAppIcons();
