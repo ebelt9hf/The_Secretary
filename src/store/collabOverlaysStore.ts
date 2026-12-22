@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { createExternalStore } from './createExternalStore';
 import type {
   AssignTagGroupModalState,
   AssociateNoteModalState,
@@ -104,11 +104,11 @@ const DEFAULT_STATE: CollabOverlaysState = {
   deleteWorkstreamModal: null,
 };
 
-let state: CollabOverlaysState = { ...DEFAULT_STATE };
-const listeners = new Set<() => void>();
+const store = createExternalStore<CollabOverlaysState>({ ...DEFAULT_STATE });
+let state: CollabOverlaysState = store.getState();
 
 function notify(): void {
-  listeners.forEach((listener) => listener());
+  store.setState(state);
 }
 
 export function showEditorAutocompleteStore(next: EditorAutocompleteState): void {
@@ -365,18 +365,11 @@ export function resetCollabOverlaysStore(): void {
   notify();
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-export function useCollabOverlaysState(): CollabOverlaysState {
-  return useSyncExternalStore(subscribe, () => state, () => state);
-}
+export const useCollabOverlaysState = store.useStore;
 
 /** One part of the state, so a component re-renders only when that part changes. */
 export function useCollabOverlaysSelector<T>(select: (current: CollabOverlaysState) => T): T {
-  return useSyncExternalStore(subscribe, () => select(state), () => select(state));
+  return store.useSelector(select);
 }
 
 function withFlush<T extends unknown[]>(fn: (...args: T) => void): (...args: T) => void {

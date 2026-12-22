@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { createExternalStore } from './createExternalStore';
 import type {
   TodoContextMenuState,
   TodoQuadrantOverlayState,
@@ -12,88 +12,48 @@ export interface TodosOverlaysStoreState {
   quadrantOverlay: TodoQuadrantOverlayState | null;
 }
 
-let state: TodosOverlaysStoreState = {
+const overlaysStore = createExternalStore<TodosOverlaysStoreState>({
   contextMenu: null,
   quickUpdate: null,
   quadrantOverlay: null,
-};
-
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  listeners.forEach((listener) => listener());
-}
+});
 
 export function openTodoContextMenuStore(next: TodoContextMenuState): void {
-  state = {
-    ...state,
-    contextMenu: next,
-  };
-  notify();
+  overlaysStore.patchState({ contextMenu: next });
 }
 
 export function closeTodoContextMenuStore(): void {
-  if (!state.contextMenu) return;
-  state = {
-    ...state,
-    contextMenu: null,
-  };
-  notify();
+  if (!overlaysStore.getState().contextMenu) return;
+  overlaysStore.patchState({ contextMenu: null });
 }
 
 export function openTodoQuickUpdateStore(next: TodoQuickUpdatePopoverState): void {
-  state = {
-    ...state,
-    quickUpdate: next,
-  };
-  notify();
+  overlaysStore.patchState({ quickUpdate: next });
 }
 
 export function closeTodoQuickUpdateStore(): void {
-  if (!state.quickUpdate) return;
-  state = {
-    ...state,
-    quickUpdate: null,
-  };
-  notify();
+  if (!overlaysStore.getState().quickUpdate) return;
+  overlaysStore.patchState({ quickUpdate: null });
 }
 
 export function openTodoQuadrantOverlayStore(next: TodoQuadrantOverlayState): void {
-  state = {
-    ...state,
-    quadrantOverlay: next,
-  };
-  notify();
+  overlaysStore.patchState({ quadrantOverlay: next });
 }
 
 export function closeTodoQuadrantOverlayStore(): void {
-  if (!state.quadrantOverlay) return;
-  state = {
-    ...state,
-    quadrantOverlay: null,
-  };
-  notify();
+  if (!overlaysStore.getState().quadrantOverlay) return;
+  overlaysStore.patchState({ quadrantOverlay: null });
 }
 
 export function resetTodosOverlaysStore(): void {
-  state = {
+  overlaysStore.setState({
     contextMenu: null,
     quickUpdate: null,
     quadrantOverlay: null,
-  };
-  notify();
+  });
 }
 
-export function useTodosOverlaysState(): TodosOverlaysStoreState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => state,
-    () => state,
-  );
-}
+export const useTodosOverlaysState = overlaysStore.useStore;
 
 // ═══ Todo editor (#todo-edit-overlay) and its matrix picker (#todo-matrix-picker-overlay) ═══
 // js/app-todos-board.js writes this state through `window.__secretaryTodoEditor` and React renders
@@ -266,52 +226,46 @@ export function createTodoMatrixPickerState(): TodoMatrixPickerState {
   };
 }
 
-let todoEditorState: TodoEditorState = createTodoEditorState();
-let matrixPickerState: TodoMatrixPickerState = createTodoMatrixPickerState();
-const todoEditorListeners = new Set<() => void>();
-
-function notifyTodoEditor(): void {
-  todoEditorListeners.forEach((listener) => listener());
-}
-
-function subscribeTodoEditor(listener: () => void): () => void {
-  todoEditorListeners.add(listener);
-  return () => {
-    todoEditorListeners.delete(listener);
-  };
-}
+const todoEditorStore = createExternalStore<{
+  editor: TodoEditorState;
+  matrixPicker: TodoMatrixPickerState;
+}>({
+  editor: createTodoEditorState(),
+  matrixPicker: createTodoMatrixPickerState(),
+});
 
 export function getTodoEditorState(): TodoEditorState {
-  return todoEditorState;
+  return todoEditorStore.getState().editor;
 }
 
 export function updateTodoEditorState(patch: Partial<TodoEditorState>): void {
-  todoEditorState = { ...todoEditorState, ...patch };
-  notifyTodoEditor();
+  todoEditorStore.setState((prev) => ({
+    ...prev,
+    editor: { ...prev.editor, ...patch },
+  }));
 }
 
 export function getTodoMatrixPickerState(): TodoMatrixPickerState {
-  return matrixPickerState;
+  return todoEditorStore.getState().matrixPicker;
 }
 
 export function updateTodoMatrixPickerState(patch: Partial<TodoMatrixPickerState>): void {
-  matrixPickerState = { ...matrixPickerState, ...patch };
-  notifyTodoEditor();
+  todoEditorStore.setState((prev) => ({
+    ...prev,
+    matrixPicker: { ...prev.matrixPicker, ...patch },
+  }));
 }
 
 export function resetTodoEditorStore(): void {
-  todoEditorState = createTodoEditorState();
-  matrixPickerState = createTodoMatrixPickerState();
-  notifyTodoEditor();
+  todoEditorStore.setState({
+    editor: createTodoEditorState(),
+    matrixPicker: createTodoMatrixPickerState(),
+  });
 }
 
-export function useTodoEditorState(): TodoEditorState {
-  return useSyncExternalStore(subscribeTodoEditor, getTodoEditorState, getTodoEditorState);
-}
-
-export function useTodoMatrixPickerState(): TodoMatrixPickerState {
-  return useSyncExternalStore(subscribeTodoEditor, getTodoMatrixPickerState, getTodoMatrixPickerState);
-}
+export const useTodoEditorState = (): TodoEditorState => todoEditorStore.useSelector((s) => s.editor);
+export const useTodoMatrixPickerState = (): TodoMatrixPickerState =>
+  todoEditorStore.useSelector((s) => s.matrixPicker);
 
 export interface TodoEditorBridge {
   get: () => TodoEditorState;

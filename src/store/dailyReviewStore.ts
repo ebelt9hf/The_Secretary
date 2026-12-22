@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 import { flushSync } from 'react-dom';
 import type {
   DailyReviewBridgeApi,
@@ -194,10 +194,10 @@ let step5Suggestions: DailyReviewStep5SuggestionsState | null = null;
 let step3NotesList: DailyReviewStep3NotesState | null = null;
 let step3IntegratedQuestions: DailyReviewIntegratedQuestion[] | null = null;
 let step3IntegratedActions: DailyReviewIntegratedActionsState | null = null;
-const listeners = new Set<() => void>();
+const drStore = createExternalStore({ rev: 0 });
 
 function notify(): void {
-  listeners.forEach((listener) => listener());
+  drStore.setState((p) => ({ rev: p.rev + 1 }));
 }
 
 /** Replaces the given view fields; unchanged values do not re-render. */
@@ -412,126 +412,22 @@ export function resetDailyReviewStore(): void {
   notify();
 }
 
-export function useDailyReviewFooterState(): DailyReviewFooterState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => state,
-    () => state,
-  );
-}
-
-export function useDrReviewContext(): DailyReviewContextState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => reviewContext,
-    () => reviewContext,
-  );
-}
-
-export function useDailyReviewGuidedTourState(): DailyReviewGuidedTourState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => guidedTourState,
-    () => guidedTourState,
-  );
-}
-
-export function useDrStep5WorkstreamUpdates(): DailyReviewWorkstreamUpdateItem[] | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => step5WorkstreamUpdates,
-    () => step5WorkstreamUpdates,
-  );
-}
-
-export function useDrStep5MeetingSummaries(): DailyReviewMeetingSummaryItem[] | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => step5MeetingSummaries,
-    () => step5MeetingSummaries,
-  );
-}
-
-export function useDrStep1StashItems(): DailyReviewStashItem[] | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => step1StashItems,
-    () => step1StashItems,
-  );
-}
-
-export function useDrStep5Suggestions(): DailyReviewStep5SuggestionsState | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => step5Suggestions,
-    () => step5Suggestions,
-  );
-}
-
-export function useDrStep3NotesList(): DailyReviewStep3NotesState | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => step3NotesList,
-    () => step3NotesList,
-  );
-}
-
-export function useDrStep3IntegratedQuestions(): DailyReviewIntegratedQuestion[] | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => step3IntegratedQuestions,
-    () => step3IntegratedQuestions,
-  );
-}
-
-export function useDrStep3IntegratedActions(): DailyReviewIntegratedActionsState | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => step3IntegratedActions,
-    () => step3IntegratedActions,
-  );
-}
-
-export function useDrViewState(): DailyReviewViewState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => viewState,
-    () => viewState,
-  );
-}
+export const useDailyReviewFooterState = (): DailyReviewFooterState => drStore.useSelector(() => state);
+export const useDrReviewContext = (): DailyReviewContextState => drStore.useSelector(() => reviewContext);
+export const useDailyReviewGuidedTourState = (): DailyReviewGuidedTourState => drStore.useSelector(() => guidedTourState);
+export const useDrStep5WorkstreamUpdates = (): DailyReviewWorkstreamUpdateItem[] | null =>
+  drStore.useSelector(() => step5WorkstreamUpdates);
+export const useDrStep5MeetingSummaries = (): DailyReviewMeetingSummaryItem[] | null =>
+  drStore.useSelector(() => step5MeetingSummaries);
+export const useDrStep1StashItems = (): DailyReviewStashItem[] | null => drStore.useSelector(() => step1StashItems);
+export const useDrStep5Suggestions = (): DailyReviewStep5SuggestionsState | null =>
+  drStore.useSelector(() => step5Suggestions);
+export const useDrStep3NotesList = (): DailyReviewStep3NotesState | null => drStore.useSelector(() => step3NotesList);
+export const useDrStep3IntegratedQuestions = (): DailyReviewIntegratedQuestion[] | null =>
+  drStore.useSelector(() => step3IntegratedQuestions);
+export const useDrStep3IntegratedActions = (): DailyReviewIntegratedActionsState | null =>
+  drStore.useSelector(() => step3IntegratedActions);
+export const useDrViewState = (): DailyReviewViewState => drStore.useSelector(() => viewState);
 
 export const dailyReviewStoreBridge: DailyReviewBridgeApi & DailyReviewViewBridgeApi = {
   setStep: setDrStepStore,

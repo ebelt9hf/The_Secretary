@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { createExternalStore } from './createExternalStore';
 import type {
   PlannerAutoBalanceOpenPayload,
   PlannerContinueWorkPayload,
@@ -58,7 +58,7 @@ const DEFAULT_PROGRESS: PlannerProgressState = {
 };
 
 let nextRequestId = 1;
-let snapshot: PlannerDialogsSnapshot = {
+const store = createExternalStore<PlannerDialogsSnapshot>({
   progress: { ...DEFAULT_PROGRESS },
   scopePrompt: null,
   deleteConfirm: null,
@@ -69,12 +69,11 @@ let snapshot: PlannerDialogsSnapshot = {
   seriesModal: null,
   eventModal: null,
   recurrencePopoverOpenTick: 0,
-};
-
-const listeners = new Set<() => void>();
+});
+let snapshot: PlannerDialogsSnapshot = store.getState();
 
 function emit(): void {
-  listeners.forEach((listener) => listener());
+  store.setState(snapshot);
 }
 
 export function showPlannerProgressDialogStore(payload: PlannerProgressPayload): void {
@@ -353,16 +352,7 @@ export function resetPlannerDialogsStore(): void {
   emit();
 }
 
-export function usePlannerDialogsState(): PlannerDialogsSnapshot {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => snapshot,
-    () => snapshot,
-  );
-}
+export const usePlannerDialogsState = store.useStore;
 
 function withDialogsFlush<T extends unknown[]>(fn: (...args: T) => void): (...args: T) => void {
   return (...args: T): void => {

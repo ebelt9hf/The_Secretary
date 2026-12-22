@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { createExternalStore } from './createExternalStore';
 import type {
   PlannerBridgeApi,
   PlannerGridState,
@@ -35,126 +35,56 @@ const DEFAULT_GRID_STATE: PlannerGridState = {
   days: [],
 };
 
-let shellState: PlannerShellState = { ...DEFAULT_SHELL_STATE };
-let unassignedTodosState: PlannerSideTodoItem[] = [];
-let notDoneTodosState: PlannerSideTodoItem[] = [];
-let inspectorState: PlannerInspectorState | null = null;
-let gridState: PlannerGridState = { ...DEFAULT_GRID_STATE };
-
-const shellListeners = new Set<() => void>();
-const unassignedListeners = new Set<() => void>();
-const notDoneListeners = new Set<() => void>();
-const inspectorListeners = new Set<() => void>();
-const gridListeners = new Set<() => void>();
-
-function notify(listeners: Set<() => void>): void {
-  listeners.forEach((listener) => listener());
-}
+const shellStore = createExternalStore<PlannerShellState>({ ...DEFAULT_SHELL_STATE });
+const unassignedStore = createExternalStore<{ items: PlannerSideTodoItem[] }>({ items: [] });
+const notDoneStore = createExternalStore<{ items: PlannerSideTodoItem[] }>({ items: [] });
+const inspectorStore = createExternalStore<{ value: PlannerInspectorState | null }>({ value: null });
+const gridStore = createExternalStore<PlannerGridState>({ ...DEFAULT_GRID_STATE });
 
 export function syncPlannerShellStore(next: PlannerShellState): void {
-  shellState = { ...next };
-  notify(shellListeners);
+  shellStore.setState({ ...next });
 }
 
 export function setPlannerTabLabelsStore(tabUnassigned: string, tabNotDone: string): void {
-  if (shellState.tabUnassigned === tabUnassigned && shellState.tabNotDone === tabNotDone) return;
-  shellState = { ...shellState, tabUnassigned, tabNotDone };
-  notify(shellListeners);
+  const prev = shellStore.getState();
+  if (prev.tabUnassigned === tabUnassigned && prev.tabNotDone === tabNotDone) return;
+  shellStore.patchState({ tabUnassigned, tabNotDone });
 }
 
 export function setPlannerSideSearchStore(sideSearchQuery: string): void {
-  if (shellState.sideSearchQuery === sideSearchQuery) return;
-  shellState = { ...shellState, sideSearchQuery };
-  notify(shellListeners);
+  if (shellStore.getState().sideSearchQuery === sideSearchQuery) return;
+  shellStore.patchState({ sideSearchQuery });
 }
 
 export function syncPlannerUnassignedTodosStore(items: PlannerSideTodoItem[]): void {
-  unassignedTodosState = Array.isArray(items) ? items : [];
-  notify(unassignedListeners);
+  unassignedStore.setState({ items: Array.isArray(items) ? items : [] });
 }
 
 export function syncPlannerNotDoneTodosStore(items: PlannerSideTodoItem[]): void {
-  notDoneTodosState = Array.isArray(items) ? items : [];
-  notify(notDoneListeners);
+  notDoneStore.setState({ items: Array.isArray(items) ? items : [] });
 }
 
 export function syncPlannerInspectorStore(next: PlannerInspectorState | null): void {
-  inspectorState = next;
-  notify(inspectorListeners);
+  inspectorStore.setState({ value: next });
 }
 
 export function syncPlannerGridStore(next: PlannerGridState): void {
-  gridState = next;
-  notify(gridListeners);
+  gridStore.setState(next);
 }
 
 export function resetPlannerStore(): void {
-  shellState = { ...DEFAULT_SHELL_STATE };
-  unassignedTodosState = [];
-  notDoneTodosState = [];
-  inspectorState = null;
-  gridState = { ...DEFAULT_GRID_STATE };
-  notify(shellListeners);
-  notify(unassignedListeners);
-  notify(notDoneListeners);
-  notify(inspectorListeners);
-  notify(gridListeners);
+  shellStore.setState({ ...DEFAULT_SHELL_STATE });
+  unassignedStore.setState({ items: [] });
+  notDoneStore.setState({ items: [] });
+  inspectorStore.setState({ value: null });
+  gridStore.setState({ ...DEFAULT_GRID_STATE });
 }
 
-export function usePlannerShellState(): PlannerShellState {
-  return useSyncExternalStore(
-    (listener) => {
-      shellListeners.add(listener);
-      return () => shellListeners.delete(listener);
-    },
-    () => shellState,
-    () => shellState,
-  );
-}
-
-export function usePlannerUnassignedTodos(): PlannerSideTodoItem[] {
-  return useSyncExternalStore(
-    (listener) => {
-      unassignedListeners.add(listener);
-      return () => unassignedListeners.delete(listener);
-    },
-    () => unassignedTodosState,
-    () => unassignedTodosState,
-  );
-}
-
-export function usePlannerNotDoneTodos(): PlannerSideTodoItem[] {
-  return useSyncExternalStore(
-    (listener) => {
-      notDoneListeners.add(listener);
-      return () => notDoneListeners.delete(listener);
-    },
-    () => notDoneTodosState,
-    () => notDoneTodosState,
-  );
-}
-
-export function usePlannerInspectorState(): PlannerInspectorState | null {
-  return useSyncExternalStore(
-    (listener) => {
-      inspectorListeners.add(listener);
-      return () => inspectorListeners.delete(listener);
-    },
-    () => inspectorState,
-    () => inspectorState,
-  );
-}
-
-export function usePlannerGridState(): PlannerGridState {
-  return useSyncExternalStore(
-    (listener) => {
-      gridListeners.add(listener);
-      return () => gridListeners.delete(listener);
-    },
-    () => gridState,
-    () => gridState,
-  );
-}
+export const usePlannerShellState = shellStore.useStore;
+export const usePlannerUnassignedTodos = (): PlannerSideTodoItem[] => unassignedStore.useSelector((s) => s.items);
+export const usePlannerNotDoneTodos = (): PlannerSideTodoItem[] => notDoneStore.useSelector((s) => s.items);
+export const usePlannerInspectorState = (): PlannerInspectorState | null => inspectorStore.useSelector((s) => s.value);
+export const usePlannerGridState = gridStore.useStore;
 
 function withFlush<T extends unknown[]>(fn: (...args: T) => void): (...args: T) => void {
   return (...args: T): void => {

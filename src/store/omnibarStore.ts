@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createExternalStore } from './createExternalStore';
 import type {
   OmnibarGhostState,
   OmnibarParamBadge,
@@ -69,13 +69,11 @@ function createInitialState(): OmnibarStoreState {
   };
 }
 
-let state: OmnibarStoreState = createInitialState();
-const listeners = new Set<() => void>();
+const store = createExternalStore<OmnibarStoreState>(createInitialState());
+let state: OmnibarStoreState = store.getState();
 
 function emit(): void {
-  for (const listener of listeners) {
-    listener();
-  }
+  store.setState(state);
 }
 
 export function syncOmnibarShellStore(patch: Partial<OmnibarShellState>): void {
@@ -207,17 +205,4 @@ export function resetOmnibarStore(): void {
   emit();
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function getSnapshot(): OmnibarStoreState {
-  return state;
-}
-
-export function useOmnibarState(): OmnibarStoreState {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
+export const useOmnibarState = store.useStore;

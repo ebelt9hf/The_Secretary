@@ -1,4 +1,5 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useMemo } from 'react';
+import { createExternalStore } from './createExternalStore';
 import type {
   AiConnectionTestState,
   AiPrefsValues,
@@ -127,10 +128,10 @@ let isScanningModels = false;
 let aiSchema = '';
 let bulkSummary: BulkSummaryState = { isRunning: false, text: '', percent: 0 };
 
-const listeners = new Set<() => void>();
+const prefsStore = createExternalStore({ rev: 0 });
 
 function notify(): void {
-  listeners.forEach((listener) => listener());
+  prefsStore.setState((p) => ({ rev: p.rev + 1 }));
 }
 
 export function setActivePrefsTabStore(tabId: PrefsTabId): void {
@@ -288,30 +289,13 @@ export function resetPrefsStore(): void {
   notify();
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-export function useActivePrefsTab(): PrefsTabId {
-  return useSyncExternalStore(subscribe, () => activePrefsTab, () => activePrefsTab);
-}
-
-export function useAiConnectionTestState(): AiConnectionTestState {
-  return useSyncExternalStore(subscribe, () => aiTestState, () => aiTestState);
-}
-
-export function useDiscoveredAiModels(): string[] | null {
-  return useSyncExternalStore(subscribe, () => discoveredAiModels, () => discoveredAiModels);
-}
+export const useActivePrefsTab = (): PrefsTabId => prefsStore.useSelector(() => activePrefsTab);
+export const useAiConnectionTestState = (): AiConnectionTestState => prefsStore.useSelector(() => aiTestState);
+export const useDiscoveredAiModels = (): string[] | null => prefsStore.useSelector(() => discoveredAiModels);
 
 export function usePrefsAiProviders(): { providers: PrefsAiProviderItem[]; selectedProvider: string } {
-  const providers = useSyncExternalStore(subscribe, () => aiProviders, () => aiProviders);
-  const selectedProvider = useSyncExternalStore(
-    subscribe,
-    () => selectedAiProvider,
-    () => selectedAiProvider,
-  );
+  const providers = prefsStore.useSelector(() => aiProviders);
+  const selectedProvider = prefsStore.useSelector(() => selectedAiProvider);
   return { providers, selectedProvider };
 }
 
@@ -321,51 +305,29 @@ export function useCalendarSyncPrefsState(): {
   guideTab: CalendarGuideTabId;
   pendingProposalsCount: number;
 } {
-  const feeds = useSyncExternalStore(subscribe, () => calendarFeeds, () => calendarFeeds);
-  const guideOpen = useSyncExternalStore(subscribe, () => calendarGuideOpen, () => calendarGuideOpen);
-  const guideTab = useSyncExternalStore(subscribe, () => calendarGuideTab, () => calendarGuideTab);
-  const pendingProposalsCount = useSyncExternalStore(
-    subscribe,
-    () => calendarPendingProposalsCount,
-    () => calendarPendingProposalsCount,
-  );
+  const feeds = prefsStore.useSelector(() => calendarFeeds);
+  const guideOpen = prefsStore.useSelector(() => calendarGuideOpen);
+  const guideTab = prefsStore.useSelector(() => calendarGuideTab);
+  const pendingProposalsCount = prefsStore.useSelector(() => calendarPendingProposalsCount);
   return { feeds, guideOpen, guideTab, pendingProposalsCount };
 }
 
 export function usePrefsForm(): PrefsFormValues {
-  const form = useSyncExternalStore(subscribe, () => prefsForm, () => prefsForm);
+  const form = prefsStore.useSelector(() => prefsForm);
   return useMemo(() => ({ ...PREFS_FORM_DEFAULTS, ...form }), [form]);
 }
 
 /** Grows whenever the API key field has to read the key from the settings again. */
-export function useApiKeyRevision(): number {
-  return useSyncExternalStore(subscribe, () => apiKeyRevision, () => apiKeyRevision);
-}
-
-export function useIsScanningModels(): boolean {
-  return useSyncExternalStore(subscribe, () => isScanningModels, () => isScanningModels);
-}
-
-export function useAiSchema(): string {
-  return useSyncExternalStore(subscribe, () => aiSchema, () => aiSchema);
-}
-
-export function useBulkSummary(): BulkSummaryState {
-  return useSyncExternalStore(subscribe, () => bulkSummary, () => bulkSummary);
-}
-
-export function useCalendarSyncTab(): CalendarSyncTabId {
-  return useSyncExternalStore(subscribe, () => calendarSyncTab, () => calendarSyncTab);
-}
+export const useApiKeyRevision = (): number => prefsStore.useSelector(() => apiKeyRevision);
+export const useIsScanningModels = (): boolean => prefsStore.useSelector(() => isScanningModels);
+export const useAiSchema = (): string => prefsStore.useSelector(() => aiSchema);
+export const useBulkSummary = (): BulkSummaryState => prefsStore.useSelector(() => bulkSummary);
+export const useCalendarSyncTab = (): CalendarSyncTabId => prefsStore.useSelector(() => calendarSyncTab);
 
 /** Null until the calendar sync service has reported. */
-export function useCalendarExternalStatus(): CalendarExternalStatus | null {
-  return useSyncExternalStore(subscribe, () => calendarExternalStatus, () => calendarExternalStatus);
-}
-
-export function useExternalAgentPrompt(): string {
-  return useSyncExternalStore(subscribe, () => externalAgentPrompt, () => externalAgentPrompt);
-}
+export const useCalendarExternalStatus = (): CalendarExternalStatus | null =>
+  prefsStore.useSelector(() => calendarExternalStatus);
+export const useExternalAgentPrompt = (): string => prefsStore.useSelector(() => externalAgentPrompt);
 
 export const prefsAiStoreBridge: PrefsAiBridgeApi = {
   setTestState: setAiConnectionTestState,

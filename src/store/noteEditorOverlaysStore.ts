@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { createExternalStore } from './createExternalStore';
 import type {
   EditorImageOverlayState,
   EditorTableToolbarState,
@@ -19,20 +19,19 @@ export interface NoteEditorOverlaysStoreState {
   imageOverlay: EditorImageOverlayState | null;
 }
 
-let state: NoteEditorOverlaysStoreState = {
+const store = createExternalStore<NoteEditorOverlaysStoreState>({
   progress: null,
   workstreamEditor: null,
   plannerBlocks: null,
   todoLinkPicker: null,
   tableToolbar: null,
   imageOverlay: null,
-};
-
-const listeners = new Set<() => void>();
+});
 
 function notify(): void {
-  listeners.forEach((listener) => listener());
+  store.setState({ ...state });
 }
+let state = store.getState();
 
 export function showNoteEditorProgressStore(next: NoteEditorProgressState): void {
   state = {
@@ -163,16 +162,7 @@ export function resetNoteEditorOverlaysStore(): void {
   notify();
 }
 
-export function useNoteEditorOverlaysState(): NoteEditorOverlaysStoreState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => state,
-    () => state,
-  );
-}
+export const useNoteEditorOverlaysState = store.useStore;
 
 function flushSyncOverlaysCall(fn: () => void): void {
   try {

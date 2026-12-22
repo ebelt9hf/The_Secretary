@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { createExternalStore } from './createExternalStore';
 import type {
   ChatAttachmentChip,
   ChatAutocompleteState,
@@ -35,178 +35,117 @@ const DEFAULT_QUESTIONS_POPUP_STATE: ChatQuestionsPopupState = {
   answers: [],
 };
 
-let state: ChatPanelState = { ...DEFAULT_STATE };
-let agentGuideOpen = false;
-let historyItems: ChatHistoryItemSnapshot[] | null = null;
-let attachmentChips: ChatAttachmentChip[] | null = null;
-let autocompleteState: ChatAutocompleteState = { ...DEFAULT_AUTOCOMPLETE_STATE };
-let questionsPopupState: ChatQuestionsPopupState = { ...DEFAULT_QUESTIONS_POPUP_STATE };
-let messagesState: ChatMessagesState | null = null;
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  listeners.forEach((listener) => listener());
+interface ChatStoreSnapshot {
+  panel: ChatPanelState;
+  agentGuideOpen: boolean;
+  historyItems: ChatHistoryItemSnapshot[] | null;
+  attachmentChips: ChatAttachmentChip[] | null;
+  autocomplete: ChatAutocompleteState;
+  questionsPopup: ChatQuestionsPopupState;
+  messages: ChatMessagesState | null;
 }
 
+const store = createExternalStore<ChatStoreSnapshot>({
+  panel: { ...DEFAULT_STATE },
+  agentGuideOpen: false,
+  historyItems: null,
+  attachmentChips: null,
+  autocomplete: { ...DEFAULT_AUTOCOMPLETE_STATE },
+  questionsPopup: { ...DEFAULT_QUESTIONS_POPUP_STATE },
+  messages: null,
+});
+
 export function syncChatPanelStore(next: ChatPanelState): void {
-  state = { ...next };
-  notify();
+  store.patchState({ panel: { ...next } });
 }
 
 export function setChatHistorySearchStore(historySearchQuery: string): void {
-  if (state.historySearchQuery === historySearchQuery) return;
-  state = { ...state, historySearchQuery };
-  notify();
+  const prev = store.getState().panel;
+  if (prev.historySearchQuery === historySearchQuery) return;
+  store.patchState({ panel: { ...prev, historySearchQuery } });
 }
 
 export function toggleAgentGuideStore(): void {
-  agentGuideOpen = !agentGuideOpen;
-  notify();
+  store.patchState({ agentGuideOpen: !store.getState().agentGuideOpen });
 }
 
 export function setAgentGuideOpenStore(open: boolean): void {
-  if (agentGuideOpen === open) return;
-  agentGuideOpen = open;
-  notify();
+  if (store.getState().agentGuideOpen === open) return;
+  store.patchState({ agentGuideOpen: open });
 }
 
 export function syncChatHistoryListStore(items: ChatHistoryItemSnapshot[]): void {
-  historyItems = Array.isArray(items) ? items : [];
-  notify();
+  store.patchState({ historyItems: Array.isArray(items) ? items : [] });
 }
 
 export function syncChatAttachmentsStore(chips: ChatAttachmentChip[]): void {
-  attachmentChips = Array.isArray(chips) ? chips : [];
-  notify();
+  store.patchState({ attachmentChips: Array.isArray(chips) ? chips : [] });
 }
 
 export function syncChatAutocompleteStore(next: ChatAutocompleteState): void {
-  autocompleteState = {
-    open: Boolean(next?.open),
-    items: Array.isArray(next?.items) ? next.items : [],
-    activeIndex: typeof next?.activeIndex === 'number' ? next.activeIndex : 0,
-  };
-  notify();
+  store.patchState({
+    autocomplete: {
+      open: Boolean(next?.open),
+      items: Array.isArray(next?.items) ? next.items : [],
+      activeIndex: typeof next?.activeIndex === 'number' ? next.activeIndex : 0,
+    },
+  });
 }
 
 export function syncChatQuestionsPopupStore(next: ChatQuestionsPopupState): void {
-  questionsPopupState = {
-    open: Boolean(next?.open),
-    msgIdx: typeof next?.msgIdx === 'number' ? next.msgIdx : -1,
-    actIdx: typeof next?.actIdx === 'number' ? next.actIdx : -1,
-    questions: Array.isArray(next?.questions) ? next.questions : [],
-    answers: Array.isArray(next?.answers) ? [...next.answers] : [],
-  };
-  notify();
+  store.patchState({
+    questionsPopup: {
+      open: Boolean(next?.open),
+      msgIdx: typeof next?.msgIdx === 'number' ? next.msgIdx : -1,
+      actIdx: typeof next?.actIdx === 'number' ? next.actIdx : -1,
+      questions: Array.isArray(next?.questions) ? next.questions : [],
+      answers: Array.isArray(next?.answers) ? [...next.answers] : [],
+    },
+  });
 }
 
 export function syncChatMessagesStore(next: ChatMessagesState): void {
-  messagesState = {
-    empty: Boolean(next?.empty),
-    items: Array.isArray(next?.items) ? next.items : [],
-    isThinking: Boolean(next?.isThinking),
-    thinkingMessage: String(next?.thinkingMessage || ''),
-  };
-  notify();
+  store.patchState({
+    messages: {
+      empty: Boolean(next?.empty),
+      items: Array.isArray(next?.items) ? next.items : [],
+      isThinking: Boolean(next?.isThinking),
+      thinkingMessage: String(next?.thinkingMessage || ''),
+    },
+  });
 }
 
 export function updateChatQuestionAnswerStore(qIdx: number, value: string): void {
-  const nextAnswers = [...questionsPopupState.answers];
+  const prev = store.getState().questionsPopup;
+  const nextAnswers = [...prev.answers];
   nextAnswers[qIdx] = value;
-  questionsPopupState = {
-    ...questionsPopupState,
-    answers: nextAnswers,
-  };
-  notify();
+  store.patchState({
+    questionsPopup: {
+      ...prev,
+      answers: nextAnswers,
+    },
+  });
 }
 
 export function resetChatPanelStore(): void {
-  state = { ...DEFAULT_STATE };
-  agentGuideOpen = false;
-  historyItems = null;
-  attachmentChips = null;
-  autocompleteState = { ...DEFAULT_AUTOCOMPLETE_STATE };
-  questionsPopupState = { ...DEFAULT_QUESTIONS_POPUP_STATE };
-  messagesState = null;
-  notify();
+  store.setState({
+    panel: { ...DEFAULT_STATE },
+    agentGuideOpen: false,
+    historyItems: null,
+    attachmentChips: null,
+    autocomplete: { ...DEFAULT_AUTOCOMPLETE_STATE },
+    questionsPopup: { ...DEFAULT_QUESTIONS_POPUP_STATE },
+    messages: null,
+  });
 }
 
-export function useChatMessagesState(): ChatMessagesState | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => messagesState,
-    () => messagesState,
-  );
-}
-
-export function useChatAutocompleteState(): ChatAutocompleteState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => autocompleteState,
-    () => autocompleteState,
-  );
-}
-
-export function useChatQuestionsPopupState(): ChatQuestionsPopupState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => questionsPopupState,
-    () => questionsPopupState,
-  );
-}
-
-export function useChatHistoryItems(): ChatHistoryItemSnapshot[] | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => historyItems,
-    () => historyItems,
-  );
-}
-
-export function useChatAttachments(): ChatAttachmentChip[] | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => attachmentChips,
-    () => attachmentChips,
-  );
-}
-
-export function useAgentGuideOpen(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => agentGuideOpen,
-    () => agentGuideOpen,
-  );
-}
-
-export function useChatPanelState(): ChatPanelState {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => state,
-    () => state,
-  );
-}
+export const useChatMessagesState = (): ChatMessagesState | null => store.useSelector((s) => s.messages);
+export const useChatAutocompleteState = (): ChatAutocompleteState => store.useSelector((s) => s.autocomplete);
+export const useChatQuestionsPopupState = (): ChatQuestionsPopupState => store.useSelector((s) => s.questionsPopup);
+export const useChatHistoryItems = (): ChatHistoryItemSnapshot[] | null => store.useSelector((s) => s.historyItems);
+export const useChatAttachments = (): ChatAttachmentChip[] | null => store.useSelector((s) => s.attachmentChips);
+export const useAgentGuideOpen = (): boolean => store.useSelector((s) => s.agentGuideOpen);
+export const useChatPanelState = (): ChatPanelState => store.useSelector((s) => s.panel);
 
 export const chatPanelStoreBridge: ChatPanelBridgeApi = {
   syncPanel: (next: ChatPanelState) => {
