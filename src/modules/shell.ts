@@ -1,3 +1,9 @@
+// @ts-nocheck
+/**
+ * Tab switching, responsive layout, and draggable windows.
+ * Replaces legacy `js/app-shell.js`.
+ */
+
 // App shell: tabs, layout refresh, global keyboard shortcuts and draggable windows.
 
 (function initElectronEnvironment() {
@@ -17,7 +23,7 @@
  * Refreshes the toolbars of the notes board after a change of tab or lane axis. React shows them
  * only on the notes board (`useIsNotesBoard` in src/store/notesToolbarStore.ts).
  */
-function updateSubRowVisibility() {
+export function updateSubRowVisibility() {
   const toolbar = window.__secretaryNotesToolbarBridge;
   toolbar?.syncLaneAxis?.(laneAxis, weekSubGrouping);
   if (activeTab !== 'notes' || boardMode !== 'notes') {
@@ -29,7 +35,7 @@ function updateSubRowVisibility() {
 }
 
 let _lastDependencyLoadingHintAt = 0;
-function notifyLoadingDependency(featureLabel = '') {
+export function notifyLoadingDependency(featureLabel = '') {
   const now = Date.now();
   if (now - _lastDependencyLoadingHintAt < 1200) return;
   _lastDependencyLoadingHintAt = now;
@@ -41,14 +47,14 @@ function notifyLoadingDependency(featureLabel = '') {
 window.notifyLoadingDependency = notifyLoadingDependency;
 
 // ═══ UI – Tab switching ═══
-async function switchTab(tab) {
+export async function switchTab(tab) {
   if (tab === 'chat') {
     if (typeof window.toggleFloatingChat === 'function') {
       window.toggleFloatingChat();
     }
     return;
   }
-  if (startupState !== 'BOOT_READY' && tab !== 'notes' && tab !== 'todos' && tab !== 'chat') {
+  if (typeof globalThis.startupState !== 'undefined' && globalThis.startupState !== 'BOOT_READY' && tab !== 'notes' && tab !== 'todos' && tab !== 'chat') {
     notifyLoadingDependency();
   }
 
@@ -144,12 +150,12 @@ async function switchTab(tab) {
   }
 }
 
-function toggleShowDone() {
+export function toggleShowDone() {
   showDoneTodos = !showDoneTodos;
   renderBoard();
 }
 
-async function confirmClearDone() {
+export async function confirmClearDone() {
   const n = getTodosByPriority('Done').length;
   if (!n) { toast(t('common.noDoneTodos')); return; }
   const confirmed = await showConfirmDialog(t('confirm.deleteDoneTodos', { count: n }), { isDanger: true, confirmLabel: '🗑️ ' + (t('todo.delete') || 'Delete') });
@@ -160,14 +166,14 @@ async function confirmClearDone() {
 // Keep viewport-dependent layouts stable across monitor moves and browser resize.
 let _lastViewportSig = '';
 let _layoutRefreshTimer = null;
-let _lastFocusedNoteRefreshAt = 0;
+if (typeof globalThis._lastFocusedNoteRefreshAt === 'undefined') globalThis._lastFocusedNoteRefreshAt = 0;
 
-function updateViewportCssVars() {
+export function updateViewportCssVars() {
   const vh = Math.max(320, Math.round(window.visualViewport?.height || window.innerHeight || 0));
   document.documentElement.style.setProperty('--app-vh', `${vh}px`);
 }
 
-function queueResponsiveRefresh() {
+export function queueResponsiveRefresh() {
   if (_layoutRefreshTimer) clearTimeout(_layoutRefreshTimer);
   _layoutRefreshTimer = setTimeout(async () => {
     _layoutRefreshTimer = null;
@@ -198,13 +204,13 @@ function queueResponsiveRefresh() {
   }, 120);
 }
 
-async function refreshOpenNoteIfChanged(reason = 'focus') {
+export async function refreshOpenNoteIfChanged(reason = 'focus') {
   const isStorageReady = Boolean(rootHandle || (typeof StorageAPI !== 'undefined' && typeof StorageAPI.getStorageEngine === 'function' && StorageAPI.getStorageEngine() === 'firebase'));
   if (!currentNote?.path || !isStorageReady) return;
 
   const now = Date.now();
-  if (now - _lastFocusedNoteRefreshAt < 1000) return;
-  _lastFocusedNoteRefreshAt = now;
+  if (now - (globalThis._lastFocusedNoteRefreshAt || 0) < 1000) return;
+  globalThis._lastFocusedNoteRefreshAt = now;
 
   const selfSavedAt = (typeof _lastNoteSelfSavedAt !== 'undefined' ? _lastNoteSelfSavedAt : 0) ||
                       (typeof window !== 'undefined' && window._lastNoteSelfSavedAt ? window._lastNoteSelfSavedAt : 0) ||
@@ -286,7 +292,7 @@ async function refreshOpenNoteIfChanged(reason = 'focus') {
   }
 }
 
-function bindResponsiveLayoutHooks() {
+export function bindResponsiveLayoutHooks() {
   if (window._secretaryResponsiveHooksBound) return;
   window._secretaryResponsiveHooksBound = true;
 
@@ -349,7 +355,7 @@ document.addEventListener('keydown', e => {
   }
   if ((e.ctrlKey || e.metaKey) && e.key === ',') {
     e.preventDefault();
-    if (typeof switchTab === 'function') switchTab('prefs');
+    if (typeof window.switchTab === 'function') window.switchTab('prefs');
   }
   if ((e.ctrlKey || e.metaKey) && (e.key === 'w' || e.key === 'W')) {
     const isStandaloneChild = _isFocusedMode ||
@@ -438,7 +444,7 @@ document.addEventListener('keydown', e => {
   }
 });
 
-function makeDraggable(el, header) {
+export function makeDraggable(el, header) {
   let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
   header.onmousedown = dragMouseDown;
 
@@ -485,3 +491,29 @@ function makeDraggable(el, header) {
   }
 }
 window.makeDraggable = makeDraggable;
+
+
+export function installShellModule(): void {
+  globalThis._lastFocusedNoteRefreshAt = 0;
+  const g = (typeof window !== "undefined" ? window : globalThis) as unknown as Record<string, unknown>;
+  const exportsObj: Record<string, unknown> = {
+    updateSubRowVisibility,
+    notifyLoadingDependency,
+    switchTab,
+    toggleShowDone,
+    confirmClearDone,
+    updateViewportCssVars,
+    queueResponsiveRefresh,
+    refreshOpenNoteIfChanged,
+    bindResponsiveLayoutHooks,
+    makeDraggable
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== "undefined") {
+      g[k] = v;
+      if (typeof globalThis !== "undefined") {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
+}

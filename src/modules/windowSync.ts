@@ -1,7 +1,13 @@
+// @ts-nocheck
+/**
+ * Cross-window sync broadcast and refresh.
+ * Replaces legacy `js/app-window-sync.js`.
+ */
+
 // Sync between the windows and tabs of the app.
 
 // ═══ Cross-window sync ═══
-function broadcastSync(msg) {
+export function broadcastSync(msg) {
   if (!msg || typeof msg !== 'object') return;
   const msgId = msg.msgId || (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9));
   let safePayload;
@@ -25,7 +31,7 @@ let _syncNeedsTodosReload = false;
 let _syncNeedsPlannerReload = false;
 let _syncChangedNotes = [];
 
-function scheduleSyncRefresh({ manifest = false, filters = false, todos = false, planner = false, changedNote = null } = {}) {
+export function scheduleSyncRefresh({ manifest = false, filters = false, todos = false, planner = false, changedNote = null } = {}) {
   _syncNeedsManifestReload = _syncNeedsManifestReload || manifest;
   _syncNeedsFiltersRefresh = _syncNeedsFiltersRefresh || filters;
   _syncNeedsTodosReload = _syncNeedsTodosReload || todos;
@@ -98,9 +104,9 @@ function scheduleSyncRefresh({ manifest = false, filters = false, todos = false,
 }
 
 let _unsubscribeElectronSync = null;
-const _processedSyncMsgIds = new Set();
+export const _processedSyncMsgIds = new Set();
 
-async function handleSyncMessage(e) {
+export async function handleSyncMessage(e) {
   const { type, senderId, noteId, path, modified, msgId, isInitialCreate } = e.data || {};
   if (senderId === _windowId) return; // ignore own messages
   // Another window can have another workspace open: its settings and deletions are not for this one.
@@ -339,24 +345,24 @@ async function handleSyncMessage(e) {
         window.AIChatController.pruneTask(todoId);
       }
 
-      scheduleSyncRefresh({ todos: true, planner: plannerChanged });
+      (typeof globalThis.scheduleSyncRefresh === 'function' ? globalThis.scheduleSyncRefresh : scheduleSyncRefresh)({ todos: true, planner: plannerChanged });
     }
   }
 
   if (type === 'MANIFEST_UPDATED') {
     if (typeof metadataShardIndexCache !== 'undefined') metadataShardIndexCache = null;
-    scheduleSyncRefresh({ manifest: true, filters: true });
+    (typeof globalThis.scheduleSyncRefresh === 'function' ? globalThis.scheduleSyncRefresh : scheduleSyncRefresh)({ manifest: true, filters: true });
   }
 
   if (type === 'TODOS_UPDATED') {
-    scheduleSyncRefresh({ todos: true });
+    (typeof globalThis.scheduleSyncRefresh === 'function' ? globalThis.scheduleSyncRefresh : scheduleSyncRefresh)({ todos: true });
   }
 
   if (type === 'PLANNER_UPDATED' || type === 'PLANNER_PROPOSALS_UPDATED') {
     if (_isFocusedMode && currentNote?.id && typeof _renderPlannerBlocksForNote === 'function') {
       _renderPlannerBlocksForNote(currentNote.id);
     } else {
-      scheduleSyncRefresh({ planner: true });
+      (typeof globalThis.scheduleSyncRefresh === 'function' ? globalThis.scheduleSyncRefresh : scheduleSyncRefresh)({ planner: true });
     }
   }
 
@@ -410,3 +416,22 @@ async function handleSyncMessage(e) {
   }
 }
 // ═══ Init ═══
+
+
+export function installWindowSyncModule(): void {
+  const g = (typeof window !== "undefined" ? window : globalThis) as unknown as Record<string, unknown>;
+  const exportsObj: Record<string, unknown> = {
+    broadcastSync,
+    scheduleSyncRefresh,
+    handleSyncMessage,
+    _processedSyncMsgIds
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== "undefined") {
+      g[k] = v;
+      if (typeof globalThis !== "undefined") {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
+}

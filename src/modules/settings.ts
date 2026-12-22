@@ -1,26 +1,34 @@
+// @ts-nocheck
+/**
+ * Settings persistence and theme application.
+ * Replaces legacy `js/app-settings.js`.
+ */
+
 // Settings: defaults, saving in this browser and in the workspace folder, and applying the theme.
 
-// Defaults for the settings repository (js/app-state.js)
-settings = {
-  ui: {
-    theme: 'system',
-    colors: {}
-  },
-  folder: { last: null },
-  language: (typeof getBrowserLanguageCode === 'function' ? getBrowserLanguageCode() : 'en'),
-  workingLanguage: 'en',
-  ai: {
-    enabled: false,
-    provider: 'custom',
-    endpoint: 'http://localhost:1234/v1',
-    apiKey: '',
-    model: 'qwen2.5-coder-7b-instruct',
-    language: 'auto',
-    returnPreset: 'full'
-  }
-};
+// Defaults for the settings repository (appState.ts)
+export function createDefaultSettings() {
+  return {
+    ui: {
+      theme: 'system',
+      colors: {},
+    },
+    folder: { last: null },
+    language: typeof getBrowserLanguageCode === 'function' ? getBrowserLanguageCode() : 'en',
+    workingLanguage: 'en',
+    ai: {
+      enabled: false,
+      provider: 'custom',
+      endpoint: 'http://localhost:1234/v1',
+      apiKey: '',
+      model: 'qwen2.5-coder-7b-instruct',
+      language: 'auto',
+      returnPreset: 'full',
+    },
+  };
+}
 
-function _sanitizeSettingsForStorage(s) {
+export function _sanitizeSettingsForStorage(s) {
   if (!s || typeof s !== 'object') return {};
   const safe = {};
   for (const [key, val] of Object.entries(s)) {
@@ -41,7 +49,7 @@ function _sanitizeSettingsForStorage(s) {
   return safe;
 }
 
-function loadLocalSettings() {
+export function loadLocalSettings() {
   try {
     const raw = localStorage.getItem('secretaryLocalSettings');
     if (raw) {
@@ -54,7 +62,7 @@ function loadLocalSettings() {
     if (!raw) saveLocalSettings();
   } catch (e) { console.warn('Could not load local settings', e); }
 }
-function saveLocalSettings() {
+export function saveLocalSettings() {
   try {
     if (!settings.ui) settings.ui = {};
     settings.ui.workingDays = plannerWorkingDays;
@@ -68,7 +76,7 @@ function saveLocalSettings() {
 let _themeMediaListenerBound = false;
 let _themeStorageListenerBound = false;
 
-function _syncThemeAttributes(themeVal) {
+export function _syncThemeAttributes(themeVal) {
   const normalized = (themeVal === 'dark' || themeVal === 'light') ? themeVal : 'system';
   const meta = document.querySelector('meta[name="color-scheme"]');
   if (meta) {
@@ -90,7 +98,7 @@ function _syncThemeAttributes(themeVal) {
   }
 }
 
-function applySettings() {
+export function applySettings() {
   // theme attribute (dark/light/system)
   const themeVal = (settings.ui && settings.ui.theme) || 'system';
   _syncThemeAttributes(themeVal);
@@ -167,7 +175,7 @@ function applySettings() {
 }
 
 let _saveFolderSettingsTimer = null;
-function saveFolderSettingsDebounced() {
+export function saveFolderSettingsDebounced() {
   if (typeof rootHandle === 'undefined' || !rootHandle) return;
   if (_saveFolderSettingsTimer) clearTimeout(_saveFolderSettingsTimer);
   _saveFolderSettingsTimer = setTimeout(async () => {
@@ -179,4 +187,29 @@ function saveFolderSettingsDebounced() {
       console.warn('Failed to auto-save settings to folder', e);
     }
   }, 500);
+}
+
+
+export function installSettingsModule(): void {
+  const g = (typeof window !== "undefined" ? window : globalThis) as unknown as Record<string, unknown>;
+  g.settings = createDefaultSettings();
+  if (typeof globalThis !== "undefined") {
+    (globalThis as unknown as Record<string, unknown>).settings = g.settings;
+  }
+  const exportsObj: Record<string, unknown> = {
+    _sanitizeSettingsForStorage,
+    loadLocalSettings,
+    saveLocalSettings,
+    _syncThemeAttributes,
+    applySettings,
+    saveFolderSettingsDebounced
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== "undefined") {
+      g[k] = v;
+      if (typeof globalThis !== "undefined") {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
 }

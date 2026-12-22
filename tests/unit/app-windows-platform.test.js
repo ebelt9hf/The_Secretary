@@ -193,6 +193,7 @@ describe('Windows 11 Platform Integration & DWM Ergonomics (electron/window-util
         })
       };
 
+      delete window.handleMainWindowCloseRequest;
       window.AppBridge.platform = 'win32';
       window.AppBridge.isElectron = true;
       window.AppBridge.windowManager.setupSystemAccentSync();
@@ -224,6 +225,7 @@ describe('Windows 11 Platform Integration & DWM Ergonomics (electron/window-util
         onWindowMaximizeChange: vi.fn(() => () => {})
       };
 
+      delete window.handleMainWindowCloseRequest;
       window.AppBridge.platform = 'win32';
       window.AppBridge.isElectron = true;
       window.AppBridge.windowManager.setupWindowControls();
@@ -300,6 +302,7 @@ describe('Windows 11 Platform Integration & DWM Ergonomics (electron/window-util
         platform: 'win32',
         openNoteWindow: openSpy
       };
+      delete window.handleMainWindowCloseRequest;
       window.AppBridge.platform = 'win32';
       window.AppBridge.isElectron = true;
 

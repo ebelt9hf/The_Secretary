@@ -1,6 +1,12 @@
+// @ts-nocheck
+/**
+ * Isolated virtual demo workspace handle.
+ * Replaces legacy `js/app-demo-workspace.js`.
+ */
+
 // Demo workspace, kept in memory.
 
-function createVirtualDirectoryHandle(rootName, initialFiles = {}) {
+export function createVirtualDirectoryHandle(rootName, initialFiles = {}) {
   const fileStore = new Map();
   for (const [filePath, content] of Object.entries(initialFiles)) {
     fileStore.set(filePath.replace(/^\/+/, ''), typeof content === 'string' ? content : JSON.stringify(content, null, 2));
@@ -103,7 +109,7 @@ function createVirtualDirectoryHandle(rootName, initialFiles = {}) {
 }
 window.createVirtualDirectoryHandle = createVirtualDirectoryHandle;
 
-function createDemoVirtualDirectoryHandle() {
+export function createDemoVirtualDirectoryHandle() {
   const now = new Date();
   const dayOfWeek = now.getDay(); // 0 is Sunday, 1 is Monday, ..., 6 is Saturday
   const diffToMonday = (dayOfWeek === 0 ? -6 : 1 - dayOfWeek);
@@ -399,3 +405,20 @@ window.startDemoWorkspaceFromLanding = async function() {
     if (typeof toast === 'function') toast('Failed to launch demo workspace', true);
   }
 };
+
+
+export function installDemoWorkspaceModule(): void {
+  const g = (typeof window !== "undefined" ? window : globalThis) as unknown as Record<string, unknown>;
+  const exportsObj: Record<string, unknown> = {
+    createVirtualDirectoryHandle,
+    createDemoVirtualDirectoryHandle
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== "undefined") {
+      g[k] = v;
+      if (typeof globalThis !== "undefined") {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
+}

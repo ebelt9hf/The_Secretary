@@ -16,6 +16,11 @@ import { installStorageMigration } from '../../src/modules/storageMigration';
 import { installUtilsModule } from '../../src/modules/utils';
 import { installStorageApi } from '../../src/modules/storageApi';
 import { installFirebaseSync } from '../../src/modules/firebaseSync';
+import { installSettingsModule } from '../../src/modules/settings';
+import { installShellModule } from '../../src/modules/shell';
+import { installWindowSyncModule } from '../../src/modules/windowSync';
+import { installDemoWorkspaceModule } from '../../src/modules/demoWorkspace';
+import { installAppExitModule } from '../../src/modules/appExit';
 
 export interface EsModuleShimEntry {
   legacyPath: string;
@@ -150,6 +155,41 @@ export const ES_MODULE_SHIMS: EsModuleShimEntry[] = [
     migratedPath: 'src/modules/firebaseSync.ts',
     install: () => {
       installFirebaseSync();
+    },
+  },
+  {
+    legacyPath: 'js/app-settings.js',
+    migratedPath: 'src/modules/settings.ts',
+    install: () => {
+      installSettingsModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-shell.js',
+    migratedPath: 'src/modules/shell.ts',
+    install: () => {
+      installShellModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-window-sync.js',
+    migratedPath: 'src/modules/windowSync.ts',
+    install: () => {
+      installWindowSyncModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-demo-workspace.js',
+    migratedPath: 'src/modules/demoWorkspace.ts',
+    install: () => {
+      installDemoWorkspaceModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-exit.js',
+    migratedPath: 'src/modules/appExit.ts',
+    install: () => {
+      installAppExitModule();
     },
   },
 ];
