@@ -4906,70 +4906,6 @@ window.unmountAiLane = function() {
   }
 };
 
-let bulkSummaryAbortController = null;
-
-window.runBulkAISummaries = async function({ weeks } = {}) {
-  const numWeeks = parseInt(weeks) || 4;
-  
-  const isAIEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
-  if (!isAIEnabled) {
-    toast("L'assistant IA local est désactivé. Veuillez l'activer dans les Préférences.", true);
-    return;
-  }
-
-  const showProgress = (state) => prefsAiStoreBridge?.patchBulkSummary?.(state);
-
-  // Filter notes from manifest
-  const now = new Date();
-  const cutoffTime = now.getTime() - numWeeks * 7 * 24 * 60 * 60 * 1000;
-  
-  const notesToProcess = manifest.filter(n => {
-    const hasSummary = typeof hasValidNoteSummary === 'function'
-      ? hasValidNoteSummary(n.summary)
-      : (n.summary && n.summary.trim() !== '' && n.summary !== '<p></p>' && n.summary !== '<p><br></p>');
-    if (hasSummary) return false;
-    
-    let noteTime = 0;
-    if (n.date) {
-      noteTime = new Date(n.date).getTime();
-    } else if (n.modified) {
-      noteTime = new Date(n.modified).getTime();
-    }
-    return noteTime >= cutoffTime;
-  });
-
-  if (notesToProcess.length === 0) {
-    toast(`Aucune note sans résumé trouvée pour les dernières ${numWeeks} semaines.`);
-    return;
-  }
-
-  showProgress({ isRunning: true, percent: 0 });
-
-  bulkSummaryAbortController = new AbortController();
-
-  await AIChatController.generateNoteSummaries(notesToProcess, (n, completed, total) => {
-    showProgress({
-      text: `Génération pour "${n.title}" (${completed + 1} / ${total})...`,
-      percent: (completed / total) * 100
-    });
-  }, bulkSummaryAbortController.signal);
-
-  if (bulkSummaryAbortController && bulkSummaryAbortController.signal.aborted) {
-    toast("Génération en bloc annulée.");
-  } else {
-    toast("Génération des résumés terminée avec succès !");
-  }
-
-  bulkSummaryAbortController = null;
-  showProgress({ isRunning: false });
-};
-
-window.cancelBulkAISummaries = function() {
-  if (bulkSummaryAbortController) {
-    bulkSummaryAbortController.abort();
-  }
-};
-
 function getActiveAiButton() {
   const overlay = document.getElementById('note-edit-overlay');
   const overlayAi = document.getElementById('btn-overlay-ai');
@@ -5405,7 +5341,6 @@ function makeResizable(el) {
 window.makeResizable = makeResizable;
 
 export function installChatModule(): void {
-  bulkSummaryAbortController = null;
   try {
     const _runChatInit = (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted === 'function')
       ? window.__onSecretaryReactMounted

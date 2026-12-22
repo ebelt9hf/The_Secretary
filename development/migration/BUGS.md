@@ -12,6 +12,3 @@ Shared list for everyone working on the React migration.
 
 ## Calendar scripts
 - PowerShell 7.0 to 7.4 has no `-DateKind`, so date strings in unknown fields of `planner-proposals.json` may be rewritten in another ISO form of the same moment. A fix has to be tried with PowerShell 7.4 first. (read)
-
-## Found by agent G
-- `js/app-chat.js` replaces `runBulkAISummaries` and `cancelBulkAISummaries` of `js/app-llm.js`. The version that runs shows French texts in every language and does not ask for confirmation first. (read)

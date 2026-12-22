@@ -5,27 +5,6 @@
  */
 
 /**
- * Secretary: IndexedDB Persistent Storage Adapter for Firebase Vault
- */
-// VaultIDBStorage is provided by js/app-idb.js
-if (typeof VaultIDBStorage === 'undefined' && (typeof globalThis === 'undefined' || !globalThis.VaultIDBStorage)) {
-  try {
-    const _req = typeof require === 'function' ? require : (typeof process !== 'undefined' && typeof process.getBuiltinModule === 'function' ? process.getBuiltinModule : null);
-    if (_req) {
-      const _fs = _req('fs');
-      const _p = _req('path');
-      const _vm = _req('vm');
-      const _idbPath = _p.resolve(process.cwd(), 'js/app-idb.js');
-      if (_fs && _fs.existsSync && _fs.existsSync(_idbPath)) {
-        let _code = _fs.readFileSync(_idbPath, 'utf-8');
-        _code = _code.replace(/^(const|let)\s+([a-zA-Z0-9_$]+)/gm, 'var $2');
-        _vm.runInThisContext(_code, { filename: _idbPath });
-      }
-    }
-  } catch (_e) {}
-}
-
-/**
  * Inter-Window & Cross-Tab Instant Sync Bus via BroadcastChannel
  */
 export function _emitFirebaseSyncEvent(eventName, payload) {
