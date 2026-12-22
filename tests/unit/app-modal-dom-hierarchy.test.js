@@ -98,7 +98,7 @@ describe('Modal DOM Hierarchy & Tag Parity (tests/unit/app-modal-dom-hierarchy.t
     const jsFiles = [
       'src/modules/board.ts',
       'src/modules/collab.ts',
-      'js/app-dailyreview.js',
+      'src/modules/dailyReview.ts',
       'src/modules/planner.ts',
       'src/modules/tutorial.ts'
     ];

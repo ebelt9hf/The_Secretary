@@ -8,6 +8,7 @@ import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
 import { resetPrefsStore, setExternalAgentPromptStore } from '../../src/store/prefsStore';
 import { installCalendarSyncModule } from '../../src/modules/calendarSync';
 import { installPrefsModule } from '../../src/modules/prefs';
+import { installPromptsModule } from '../../src/modules/prompts';
 
 describe('Calendar Observed Folder Path & Script Command Engine', () => {
   let CalendarSyncService;
@@ -46,9 +47,7 @@ describe('Calendar Observed Folder Path & Script Command Engine', () => {
     window.toast = vi.fn();
 
     // Load AppPrompts
-    const promptsCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-prompts.js'), 'utf8');
-    const promptsFn = new Function('window', 'globalThis', `${promptsCode}; return window.AppPrompts;`);
-    window.AppPrompts = promptsFn(window, window);
+    installPromptsModule();
 
     // Load CalendarSyncService
     installCalendarSyncModule();

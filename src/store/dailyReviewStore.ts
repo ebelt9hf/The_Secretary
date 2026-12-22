@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import type {
+  DailyReviewBridgeApi,
   DailyReviewIntegratedActionsState,
   DailyReviewIntegratedQuestion,
   DailyReviewMeetingSummaryItem,
@@ -530,3 +532,33 @@ export function useDrViewState(): DailyReviewViewState {
     () => viewState,
   );
 }
+
+export const dailyReviewStoreBridge: DailyReviewBridgeApi & DailyReviewViewBridgeApi = {
+  setStep: setDrStepStore,
+  setButtonsDisabled: setDrButtonsDisabledStore,
+  setNextMode: setDrNextModeStore,
+  setRegenVisibility: setDrRegenVisibilityStore,
+  setRegenPopoverOpen: setDrRegenPopoverOpenStore,
+  setRegenSuggestWorkstreams: setDrRegenSuggestWorkstreamsStore,
+  getRegenContext: getDrRegenContextValue,
+  getRegenSuggestWorkstreams: getDrRegenSuggestWorkstreamsValue,
+  openGuidedTour: openDrGuidedTourStore,
+  closeGuidedTour: closeDrGuidedTourStore,
+  syncStep5WorkstreamUpdates: syncDrStep5WorkstreamUpdatesStore,
+  syncStep5MeetingSummaries: syncDrStep5MeetingSummariesStore,
+  syncStep1StashItems: syncDrStep1StashItemsStore,
+  syncStep5Suggestions: syncDrStep5SuggestionsStore,
+  syncStep3NotesList: syncDrStep3NotesListStore,
+  syncStep3IntegratedQuestions: syncDrStep3IntegratedQuestionsStore,
+  syncStep3IntegratedActions: syncDrStep3IntegratedActionsStore,
+  syncReviewContext: syncDrReviewContextStore,
+  // Rendered at once: the controller measures and fills these elements right after a patch
+  patchView: (patch) => {
+    try {
+      flushSync(() => patchDrViewStore(patch));
+    } catch {
+      patchDrViewStore(patch);
+    }
+  },
+  getView: getDrViewState,
+};

@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import React from 'react';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { DailyReviewOverlay } from '../../src/components/daily-review/DailyReviewOverlay';
-import { resetDailyReviewStore } from '../../src/store/dailyReviewStore';
+import { dailyReviewStoreBridge, resetDailyReviewStore } from '../../src/store/dailyReviewStore';
+
 import '../helpers/install-secretary-ui.js';
 
 /**
@@ -11,7 +12,7 @@ import '../helpers/install-secretary-ui.js';
  * 4-Point Audit:
  * 1. Protected Behavior:
  *    - Portals the full Daily Review wizard shell into `#daily-review-overlay` with `data-react-daily-review="true"` on `#dr-shell`.
- *    - Mounts `<DailyReviewFooter inline />` inside `#dr-footer-bar` and registers `window.__secretaryDailyReviewBridge`.
+ *    - Mounts `<DailyReviewFooter inline />` inside `#dr-footer-bar` and registers `dailyReviewStoreBridge`.
  *    - Keeps imperative list/editor containers strictly childless (`#stash-routing-grid`, `#dr-planner-qa-content`, `#dr-notes-to-review-list`, `#dr-note-review-editor-container`, `#dr-step5-editor-container`, `#dr-ai-suggestions-list`) and initializes hidden panels with `display: none`.
  *    - Wires shared `<FormatToolbar id="dr-integrated-format-toolbar">` and controller actions cleanly.
  * 2. Regression Target:
@@ -36,7 +37,6 @@ describe('React DailyReviewOverlay', () => {
   afterEach(() => {
     cleanup();
     resetDailyReviewStore();
-    delete window.__secretaryDailyReviewBridge;
     delete window.DailyReviewController;
     delete window.startDailyReviewForSelectedDate;
     delete window.confirmQuitDailyReview;
@@ -51,7 +51,7 @@ describe('React DailyReviewOverlay', () => {
 
     const shell = document.getElementById('dr-shell');
     expect(shell?.getAttribute('data-react-daily-review')).toBe('true');
-    expect(window.__secretaryDailyReviewBridge).toBeDefined();
+    expect(dailyReviewStoreBridge).toBeDefined();
 
     expect(document.getElementById('dr-footer-bar')?.querySelector('[data-react-dr-footer="true"]')).not.toBeNull();
     expect(document.getElementById('dr-step-date-select')?.classList.contains('active')).toBe(true);
@@ -186,7 +186,7 @@ describe('React DailyReviewOverlay', () => {
     expect(document.getElementById('dr-guided-tour-modal')).toBeNull();
 
     act(() => {
-      window.__secretaryDailyReviewBridge?.openGuidedTour?.(
+      dailyReviewStoreBridge.openGuidedTour?.(
         [
           { title: 'Step One', text: 'First step text' },
           { title: 'Step Two', text: 'Second step text' },
@@ -218,7 +218,7 @@ describe('React DailyReviewOverlay', () => {
 
     // Reopen and close via Escape key & close button
     act(() => {
-      window.__secretaryDailyReviewBridge?.openGuidedTour?.([
+      dailyReviewStoreBridge.openGuidedTour?.([
         { title: 'Only Step', text: 'Only text' },
       ]);
     });
@@ -227,7 +227,7 @@ describe('React DailyReviewOverlay', () => {
     expect(document.getElementById('dr-guided-tour-modal')).toBeNull();
 
     act(() => {
-      window.__secretaryDailyReviewBridge?.openGuidedTour?.([
+      dailyReviewStoreBridge.openGuidedTour?.([
         { title: 'Close Btn Step', text: 'Close text' },
       ]);
     });
@@ -258,7 +258,7 @@ describe('React DailyReviewOverlay', () => {
       expect(text('dr-date-title')).toBe('');
 
       act(() => {
-        window.__secretaryDailyReviewBridge?.syncReviewContext?.({
+        dailyReviewStoreBridge.syncReviewContext?.({
           aiEnabled: false,
           reviewDateValue: '2026-09-07',
         });
@@ -276,7 +276,7 @@ describe('React DailyReviewOverlay', () => {
       );
 
       act(() => {
-        window.__secretaryDailyReviewBridge?.syncReviewContext?.({
+        dailyReviewStoreBridge.syncReviewContext?.({
           aiEnabled: true,
           reviewDateValue: '2026-09-07',
         });
@@ -304,8 +304,8 @@ describe('React DailyReviewOverlay', () => {
 
     // Empty state for both lists
     act(() => {
-      window.__secretaryDailyReviewBridge?.syncStep5MeetingSummaries?.([]);
-      window.__secretaryDailyReviewBridge?.syncStep5WorkstreamUpdates?.([]);
+      dailyReviewStoreBridge.syncStep5MeetingSummaries?.([]);
+      dailyReviewStoreBridge.syncStep5WorkstreamUpdates?.([]);
     });
 
     const summariesList = document.getElementById('dr-ai-meeting-summaries-list')!;
@@ -317,7 +317,7 @@ describe('React DailyReviewOverlay', () => {
 
     // Populated state
     act(() => {
-      window.__secretaryDailyReviewBridge?.syncStep5MeetingSummaries?.([
+      dailyReviewStoreBridge.syncStep5MeetingSummaries?.([
         {
           path: 'notes/standup.html',
           title: 'Daily Standup',
@@ -330,7 +330,7 @@ describe('React DailyReviewOverlay', () => {
           summaryHtml: '',
         },
       ]);
-      window.__secretaryDailyReviewBridge?.syncStep5WorkstreamUpdates?.([
+      dailyReviewStoreBridge.syncStep5WorkstreamUpdates?.([
         {
           workstream: 'Platform Migration',
           updates: 'Completed chat & modal migration',
@@ -408,7 +408,7 @@ describe('React DailyReviewOverlay', () => {
 
     // Step 1 Stash routing cards
     act(() => {
-      window.__secretaryDailyReviewBridge?.syncStep1StashItems?.([
+      dailyReviewStoreBridge.syncStep1StashItems?.([
         { id: 'st-1', text: 'Follow up with design team' },
       ]);
     });
@@ -438,7 +438,7 @@ describe('React DailyReviewOverlay', () => {
     // Step 5 regenerate prompt
     const sugList = document.getElementById('dr-ai-suggestions-list')!;
     act(() => {
-      window.__secretaryDailyReviewBridge?.syncStep5Suggestions?.({
+      dailyReviewStoreBridge.syncStep5Suggestions?.({
         mode: 'regenerate-prompt',
         showWorkstreams: false,
         suggestedWorkstreams: [],
@@ -449,7 +449,7 @@ describe('React DailyReviewOverlay', () => {
 
     // Step 5 suggested workstreams (pending + created) and suggestion cards (action buttons + chips)
     act(() => {
-      window.__secretaryDailyReviewBridge?.syncStep5Suggestions?.({
+      dailyReviewStoreBridge.syncStep5Suggestions?.({
         mode: 'list',
         showWorkstreams: true,
         suggestedWorkstreams: [
@@ -545,7 +545,7 @@ describe('React DailyReviewOverlay', () => {
     render(<DailyReviewOverlay />);
 
     act(() => {
-      window.__secretaryDailyReviewBridge?.syncStep3NotesList?.({
+      dailyReviewStoreBridge.syncStep3NotesList?.({
         emptyAll: false,
         emptyNotesMessage: false,
         notes: [
@@ -623,10 +623,10 @@ describe('React DailyReviewOverlay', () => {
 
     // Integrated questions & actions subpanels
     act(() => {
-      window.__secretaryDailyReviewBridge?.syncStep3IntegratedQuestions?.([
+      dailyReviewStoreBridge.syncStep3IntegratedQuestions?.([
         { question: 'Target launch quarter?', context: 'Mentioned Q4' },
       ]);
-      window.__secretaryDailyReviewBridge?.syncStep3IntegratedActions?.({
+      dailyReviewStoreBridge.syncStep3IntegratedActions?.({
         tabKey: 'A',
         decisions: [{ text: 'Adopt React store pattern' }],
         todos: [{ title: 'Benchmark render pass' }],

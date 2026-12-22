@@ -1,12 +1,6 @@
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import {
-  setRefactorTagsAcceptedStore,
-  syncRefactorClarificationQuestionsStore,
-  syncRefactorScratchpadStore,
-  syncRefactorTagsBannerStore,
-  syncRefactorTopicMemoryNamesStore,
-  syncRefactorTopicSplitsStore,
   useRefactorClarificationQuestions,
   useRefactorScratchpad,
   useRefactorTagsBanner,
@@ -99,21 +93,6 @@ export function RefactorModals(): React.ReactElement {
   useEffect(() => {
     if (isFeedbackDrawerOpen) feedbackInputRef.current?.focus();
   }, [isFeedbackDrawerOpen]);
-
-  useLayoutEffect(() => {
-    window.__secretaryRefactorModalBridge = {
-      syncClarificationQuestions: syncRefactorClarificationQuestionsStore,
-      syncTopicMemoryNames: syncRefactorTopicMemoryNamesStore,
-      syncTopicSplits: syncRefactorTopicSplitsStore,
-      syncTagsBanner: syncRefactorTagsBannerStore,
-      setTagsAccepted: setRefactorTagsAcceptedStore,
-      syncScratchpad: syncRefactorScratchpadStore,
-    };
-
-    return () => {
-      delete window.__secretaryRefactorModalBridge;
-    };
-  }, []);
 
   const noneLabel = t('refactor.noTagsAssigned', 'None');
   const currentTagsLabel = t('refactor.currentTags', 'Currently Assigned');

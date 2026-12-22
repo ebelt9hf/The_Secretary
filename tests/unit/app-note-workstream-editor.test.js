@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { readScriptWithCompanions } from '../helpers/load-globals.js';
 import { mountNoteEditorOverlayForTest } from '../helpers/mount-note-editor-overlay.tsx';
+import { installLlmRefactorModule } from '../../src/modules/llmRefactor';
 
 describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   beforeEach(() => {
@@ -87,12 +88,8 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('locks editor and summary and auto-collapses metadata when refactor lock state is true', () => {
-    const appLlmCode = readScriptWithCompanions('js/app-llm.js');
-    const funcMatch = appLlmCode.match(/setRefactorLockState\(locked\)\s*\{([\s\S]*?)\n  \},/);
-    expect(funcMatch).toBeTruthy();
-
-    const setRefactorLockState = new Function('locked', funcMatch[1]);
-    const RefactorModalController = { setRefactorLockState };
+    installLlmRefactorModule();
+    const RefactorModalController = window.RefactorModalController;
 
     // Initially editable
     const editor = document.getElementById('edit-textarea');

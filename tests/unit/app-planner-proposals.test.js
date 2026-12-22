@@ -12,6 +12,7 @@ import { installPrefsModule } from '../../src/modules/prefs';
 import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
 import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
 import { installPlannerModule } from '../../src/modules/planner';
+import { installPromptsModule } from '../../src/modules/prompts';
 
 describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () => {
   let plannerScope;
@@ -767,21 +768,15 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
 
   describe('External Agent Settings UI & Copy Functionality', () => {
     it('populates textarea with formatted guidelines for mail-to-planner external agents', () => {
-      const promptsCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-prompts.js'), 'utf8');
       resetPrefsStore();
 
-      const runFunc = new Function(`
-        window.toast = vi.fn();
-        window.t = function(k) { return k; };
-        window.normalizeLanguageCode = function(c) { return c || 'en'; };
-        window.applyLocalizedUI = function() {};
-        window.deepMerge = function(a, b) { return Object.assign({}, a, b); };
-        window.settings = { username: 'Etienne' };
-        ${promptsCode}
-        return window;
-      `);
-
-      runFunc();
+      window.toast = vi.fn();
+      window.t = function(k) { return k; };
+      window.normalizeLanguageCode = function(c) { return c || 'en'; };
+      window.applyLocalizedUI = function() {};
+      window.deepMerge = function(a, b) { return Object.assign({}, a, b); };
+      window.settings = { username: 'Etienne' };
+      installPromptsModule();
       installPrefsModule();
       const { result } = renderHook(() => useExternalAgentPrompt());
       act(() => {

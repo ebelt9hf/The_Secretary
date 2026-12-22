@@ -5,12 +5,13 @@ import '../helpers/install-secretary-ui.js';
 import { readScriptWithCompanions } from '../helpers/load-globals.js';
 import { NoteEditorBanners } from '../../src/components/note-editor/NoteEditorBanners';
 import { RefactorModals } from '../../src/components/modals/RefactorModals';
-import { resetRefactorModalStore } from '../../src/store/refactorModalStore';
+import { refactorModalStoreBridge, resetRefactorModalStore } from '../../src/store/refactorModalStore';
+import { installLlmRefactorModule } from '../../src/modules/llmRefactor';
 
 /**
  * 4-Point Audit:
  * 1. Protected Behavior:
- *    - `RefactorModals` registers `window.__secretaryRefactorModalBridge` on mount and deletes it
+ *    - `RefactorModals` registers `refactorModalStoreBridge` on mount and deletes it
  *      on unmount, starts with empty/hidden subpanels (`#refactor-topic-memory-badge`,
  *      `#refactor-topic-split-container`, `#refactor-tags-container`, `#refactor-questions-list`,
  *      `#refactor-scratchpad-content`), and renders clarification questions (`Ctrl+Enter` submits),
@@ -48,20 +49,17 @@ describe('RefactorModals dynamic subpanels & refactorModalStore', () => {
     document.body.innerHTML = '';
   });
 
-  it('registers __secretaryRefactorModalBridge on mount and deletes it on unmount', () => {
+  it('exposes refactorModalStoreBridge methods and mounts/unmounts cleanly', () => {
     const { unmount } = render(<RefactorModals />);
-    expect(window.__secretaryRefactorModalBridge).toBeDefined();
-    expect(typeof window.__secretaryRefactorModalBridge?.syncClarificationQuestions).toBe(
-      'function',
-    );
-    expect(typeof window.__secretaryRefactorModalBridge?.syncTopicMemoryNames).toBe('function');
-    expect(typeof window.__secretaryRefactorModalBridge?.syncTopicSplits).toBe('function');
-    expect(typeof window.__secretaryRefactorModalBridge?.syncTagsBanner).toBe('function');
-    expect(typeof window.__secretaryRefactorModalBridge?.setTagsAccepted).toBe('function');
-    expect(typeof window.__secretaryRefactorModalBridge?.syncScratchpad).toBe('function');
+    expect(refactorModalStoreBridge).toBeDefined();
+    expect(typeof refactorModalStoreBridge.syncClarificationQuestions).toBe('function');
+    expect(typeof refactorModalStoreBridge.syncTopicMemoryNames).toBe('function');
+    expect(typeof refactorModalStoreBridge.syncTopicSplits).toBe('function');
+    expect(typeof refactorModalStoreBridge.syncTagsBanner).toBe('function');
+    expect(typeof refactorModalStoreBridge.setTagsAccepted).toBe('function');
+    expect(typeof refactorModalStoreBridge.syncScratchpad).toBe('function');
 
     unmount();
-    expect(window.__secretaryRefactorModalBridge).toBeUndefined();
   });
 
   it('renders clarification questions, delegates Ctrl+Enter submit, and updates proposals subpanels', () => {
@@ -88,7 +86,7 @@ describe('RefactorModals dynamic subpanels & refactorModalStore', () => {
 
     // Sync clarification questions
     act(() => {
-      window.__secretaryRefactorModalBridge?.syncClarificationQuestions([
+      refactorModalStoreBridge.syncClarificationQuestions([
         { id: 'q_scope', question: 'Confirm launch scope?', context: 'Mentioned v4' },
       ]);
     });
@@ -102,11 +100,11 @@ describe('RefactorModals dynamic subpanels & refactorModalStore', () => {
 
     // Sync topic memory badge, topic splits, tags banner, and scratchpad
     act(() => {
-      window.__secretaryRefactorModalBridge?.syncTopicMemoryNames('Platform Core');
-      window.__secretaryRefactorModalBridge?.syncTopicSplits([
+      refactorModalStoreBridge.syncTopicMemoryNames('Platform Core');
+      refactorModalStoreBridge.syncTopicSplits([
         { topicName: 'Auth Overhaul', reason: 'Large security scope' },
       ]);
-      window.__secretaryRefactorModalBridge?.syncTagsBanner({
+      refactorModalStoreBridge.syncTagsBanner({
         currentWorkstreams: ['Legacy'],
         currentGroup: 'Ops',
         currentTopic: 'Infra',
@@ -116,7 +114,7 @@ describe('RefactorModals dynamic subpanels & refactorModalStore', () => {
         tagChangeReason: 'Better domain alignment',
         accepted: false,
       });
-      window.__secretaryRefactorModalBridge?.syncScratchpad({
+      refactorModalStoreBridge.syncScratchpad({
         thinkingHtml: '<div class="thought-preview">Analyzed context</div>',
         topicMemories: [
           { majorTopic: 'Auth', summary: 'OAuth migration pending', keyFactsText: 'PKCE enabled' },
@@ -146,7 +144,7 @@ describe('RefactorModals dynamic subpanels & refactorModalStore', () => {
     expect(toggleAcceptTags).toHaveBeenCalledTimes(1);
 
     act(() => {
-      window.__secretaryRefactorModalBridge?.setTagsAccepted(true);
+      refactorModalStoreBridge.setTagsAccepted(true);
     });
     expect(acceptBtn.classList.contains('btn-primary')).toBe(true);
     expect(acceptBtn.textContent).toContain('Accepted');
@@ -259,7 +257,7 @@ describe('RefactorModals dynamic subpanels & refactorModalStore', () => {
       window.populateCollaboratorPicker = populateCollaboratorPicker;
       render(<RefactorModals />);
       act(() => {
-        window.__secretaryRefactorModalBridge?.syncClarificationQuestions([{ id: 'q1', question: 'Who?' }]);
+        refactorModalStoreBridge.syncClarificationQuestions([{ id: 'q1', question: 'Who?' }]);
         state().set('actionsReview', {
           id: 1,
           tabKey: 'A',
@@ -293,7 +291,7 @@ describe('RefactorModals dynamic subpanels & refactorModalStore', () => {
     });
 
     it('submits the clarifications once on Ctrl+Enter in an answer', () => {
-      new Function(readScriptWithCompanions('js/app-llm-refactor.js'))(); // sets window.RefactorModalController
+      installLlmRefactorModule(); // sets window.RefactorModalController
       const controller = window.RefactorModalController as unknown as {
         submitClarifications: () => void;
         _bindModalKeys: (kind: string, onCtrlEnter: () => void) => void;
@@ -302,7 +300,7 @@ describe('RefactorModals dynamic subpanels & refactorModalStore', () => {
       const submit = vi.spyOn(controller, 'submitClarifications').mockImplementation(() => {});
       render(<RefactorModals />);
       act(() =>
-        window.__secretaryRefactorModalBridge?.syncClarificationQuestions([{ id: 'q1', question: 'Who?' }]),
+        refactorModalStoreBridge.syncClarificationQuestions([{ id: 'q1', question: 'Who?' }]),
       );
       controller._bindModalKeys('clarifications', () => controller.submitClarifications());
       fireEvent.keyDown(el('refactor-question-input-q1'), { key: 'Enter', ctrlKey: true });

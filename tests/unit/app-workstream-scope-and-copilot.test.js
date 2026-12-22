@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vite
 import { act } from 'react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { installCollabModule } from '../../src/modules/collab';
+import { installDailyReviewModule } from '../../src/modules/dailyReview';
 import { mountTeamPanelForTest } from '../helpers/mount-collab-overlays.tsx';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -181,16 +182,12 @@ describe('Strict Separation between major_topic_tags and Workstreams', () => {
         topics: [{ topicName: 'Core Engine', status: 'active', key: 'core_engine' }]
       };
 
-      const code = fs.readFileSync(path.resolve(__dirname, '../../js/app-dailyreview.js'), 'utf8');
-      const fn = new Function('window', 'document', 'StorageAPI', 'StashService', 'LLMService', 'WorkstreamMemoryEngine', code + '\nreturn DailyReviewController;');
-      DailyReviewController = fn(
-        global,
-        document,
-        { readNotesManifest: async () => [], readNoteContent: async () => '' },
-        { list: async () => [] },
-        { isEnabled: () => true, chat: async () => ({ parsed: {} }), extractJsonPayloadFromText: () => ({ parsed: {} }) },
-        mockEngine
-      );
+      global.StorageAPI = { readNotesManifest: async () => [], readNoteContent: async () => '' };
+      global.StashService = { list: async () => [] };
+      global.LLMService = { isEnabled: () => true, chat: async () => ({ parsed: {} }), extractJsonPayloadFromText: () => ({ parsed: {} }) };
+      global.WorkstreamMemoryEngine = mockEngine;
+      installDailyReviewModule();
+      DailyReviewController = window.DailyReviewController;
     });
 
     it('commitFinal only updates topic memory for notes with workstream, not for major_topic_tags', async () => {

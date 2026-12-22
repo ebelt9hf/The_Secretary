@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { mountDailyReviewForTest } from '../helpers/mount-dailyreview.tsx';
+import { installDailyReviewModule } from '../../src/modules/dailyReview';
+import { dailyReviewStoreBridge } from '../../src/store/dailyReviewStore';
 
 /**
  * 4-Point Audit:
@@ -69,18 +71,12 @@ describe('Daily Review Workstream Agent Integration', () => {
       timers.push(timer);
       return timer;
     };
-    const code = fs.readFileSync(path.resolve(__dirname, '../../js/app-dailyreview.js'), 'utf8');
-    const fn = new Function('window', 'document', 'StorageAPI', 'StashService', 'LLMService', 'WorkstreamMemoryEngine', 'setTimeout', 'setInterval', code + '\nreturn DailyReviewController;');
-    DailyReviewController = fn(
-      global,
-      document,
-      { readNotesManifest: async () => [], readNoteContent: async () => '' },
-      { list: async () => [] },
-      { isEnabled: () => true, chat: async () => ({ parsed: {} }), extractJsonPayloadFromText: () => ({ parsed: {} }) },
-      mockEngine,
-      track(setTimeout),
-      track(setInterval)
-    );
+    global.StorageAPI = { readNotesManifest: async () => [], readNoteContent: async () => '' };
+    global.StashService = { list: async () => [] };
+    global.LLMService = { isEnabled: () => true, chat: async () => ({ parsed: {} }), extractJsonPayloadFromText: () => ({ parsed: {} }) };
+    global.WorkstreamMemoryEngine = mockEngine;
+    installDailyReviewModule();
+    DailyReviewController = window.DailyReviewController;
   });
 
   afterEach(() => {
@@ -338,7 +334,7 @@ describe('Daily Review Workstream Agent Integration', () => {
 
   it('updateStep5SyncBanner updates React nextBtn label and tooltip while syncing and when synced', () => {
     act(() => {
-      window.__secretaryDailyReviewBridge.setStep(5);
+      dailyReviewStoreBridge.setStep(5);
     });
     DailyReviewController.currentStep = 5;
     const nextBtn = document.getElementById('btn-dr-next');
@@ -367,7 +363,7 @@ describe('Daily Review Workstream Agent Integration', () => {
 
   it('navigateStep(1) in Step 5 waits for background workstream sync, displays waiting state, and commits', async () => {
     act(() => {
-      window.__secretaryDailyReviewBridge.setStep(5);
+      dailyReviewStoreBridge.setStep(5);
     });
     const nextBtn = document.getElementById('btn-dr-next');
     const prevBtn = document.getElementById('btn-dr-prev');

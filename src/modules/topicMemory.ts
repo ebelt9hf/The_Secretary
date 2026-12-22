@@ -1,3 +1,5 @@
+// @ts-nocheck
+
 // ── Secretary: Workstream & Topic Memory Engine ──
 // Manages persistent, evolving Topic / Workstream Memory files with 30-day auto-archiving,
 // 1-sentence summary cataloging, regex searching, and cross-note organizational context.
@@ -1611,3 +1613,61 @@ window.WorkstreamMemoryEngine = {
   syncPostMeetingWithAI
 };
 
+
+export function installTopicMemoryModule(): void {
+  _topicMemoriesIndexCache = null;
+  _topicMemoryFileCache.clear();
+  const stateBindings: Array<[string, () => unknown, (v: unknown) => void]> = [
+    ["_topicMemoriesIndexCache", () => _topicMemoriesIndexCache, (v) => { _topicMemoriesIndexCache = v; }]
+  ];
+  for (const [name, getter, setter] of stateBindings) {
+    Object.defineProperty(globalThis, name, { get: getter, set: setter, configurable: true });
+    if (typeof window !== "undefined" && (window as unknown) !== globalThis) {
+      Object.defineProperty(window, name, { get: getter, set: setter, configurable: true });
+    }
+  }
+  const g: Record<string, unknown> = typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : (globalThis as unknown as Record<string, unknown>);
+  const exportsObj: Record<string, unknown> = {
+    TOPIC_MEMORY_ARCHIVE_DAYS,
+    TOPIC_MEMORY_INDEX_PATH,
+    TOPIC_MEMORY_INDEX_LS_KEY,
+    clearTopicMemoryCaches,
+    claimLocalTopicCopies,
+    startTopicLoad,
+    isTopicLoadOutdated,
+    sanitizeTopicMemoryKey,
+    isTopicMemoryStale,
+    parseFlexibleTimestamp,
+    loadTopicMemoriesIndex,
+    persistTopicMemoriesIndex,
+    getTopicMemoriesCatalog,
+    _topicMemoryFileCache,
+    preloadAllWorkstreamMemories,
+    getMajorTopicMemorySync,
+    getMajorTopicMemory,
+    saveMajorTopicMemory,
+    searchTopicMemories,
+    archiveTopicMemory,
+    unarchiveTopicMemory,
+    deleteTopicMemory,
+    updateSynthesisState,
+    synthesizeWorkstreamMemoryWithAI,
+    getWorkstreamChatPath,
+    getWorkstreamChatLsKey,
+    loadWorkstreamChat,
+    saveWorkstreamChat,
+    getWorkstreamMeetings,
+    getWorkstreamAiLanguageInfo,
+    generateMeetingAgendaWithAI,
+    suggestWorkstreamMeetingsWithAI,
+    syncPostMeetingWithAI
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== "undefined") {
+      g[k] = v;
+      if (typeof globalThis !== "undefined") {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
+}

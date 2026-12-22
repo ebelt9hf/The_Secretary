@@ -55,7 +55,6 @@ export function mountRefactorModalsForTest(): { act: typeof act; unmount: () => 
       root = null;
       host.remove();
       resetRefactorModalStore();
-      delete window.__secretaryRefactorModalBridge;
     },
   };
 }

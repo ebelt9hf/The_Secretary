@@ -49,7 +49,6 @@ export function mountDailyReviewForTest(
       root = null;
       host.remove();
       resetDailyReviewStore();
-      delete window.__secretaryDailyReviewBridge;
       if (withNoteEditor) {
         resetNoteEditorHostStore();
         resetNoteInspectorStore();

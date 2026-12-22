@@ -8,6 +8,7 @@ import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
 import { resetPrefsStore, syncCalendarFeedsStore } from '../../src/store/prefsStore';
 import { installCalendarSyncModule } from '../../src/modules/calendarSync';
 import { installPrefsModule } from '../../src/modules/prefs';
+import { installPromptsModule } from '../../src/modules/prompts';
 
 /**
  * 4-Point Unit Test Audit:
@@ -69,12 +70,8 @@ describe('Streamlined Agenda Calendar Synchronization & Watched Folder Engine', 
     installCalendarSyncModule();
     CalendarSyncService = window.CalendarSyncService;
 
-    const promptsCode = fs.readFileSync(
-      path.resolve(__dirname, '../../js/app-prompts.js'),
-      'utf8'
-    );
-    const fnPrompts = new Function('window', 'globalThis', 'settings', 't', `${promptsCode}; return window.AppPrompts;`);
-    AppPrompts = fnPrompts(window, window, window.settings, window.t);
+    installPromptsModule();
+    AppPrompts = window.AppPrompts;
   });
 
   afterEach(() => {

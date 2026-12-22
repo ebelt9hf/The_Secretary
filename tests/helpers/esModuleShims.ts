@@ -37,6 +37,11 @@ import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutoba
 import { installPlannerModule } from '../../src/modules/planner';
 import { installCollabLinksModule } from '../../src/modules/collabLinks';
 import { installCollabModule } from '../../src/modules/collab';
+import { installTopicMemoryModule } from '../../src/modules/topicMemory';
+import { installPromptsModule } from '../../src/modules/prompts';
+import { installLlmModule } from '../../src/modules/llm';
+import { installLlmRefactorModule } from '../../src/modules/llmRefactor';
+import { installDailyReviewModule } from '../../src/modules/dailyReview';
 
 export interface EsModuleShimEntry {
   legacyPath: string;
@@ -318,6 +323,41 @@ export const ES_MODULE_SHIMS: EsModuleShimEntry[] = [
     migratedPath: 'src/modules/collab.ts',
     install: () => {
       installCollabModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-topic-memory.js',
+    migratedPath: 'src/modules/topicMemory.ts',
+    install: () => {
+      installTopicMemoryModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-prompts.js',
+    migratedPath: 'src/modules/prompts.ts',
+    install: () => {
+      installPromptsModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-llm.js',
+    migratedPath: 'src/modules/llm.ts',
+    install: () => {
+      installLlmModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-llm-refactor.js',
+    migratedPath: 'src/modules/llmRefactor.ts',
+    install: () => {
+      installLlmRefactorModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-dailyreview.js',
+    migratedPath: 'src/modules/dailyReview.ts',
+    install: () => {
+      installDailyReviewModule();
     },
   },
 ];

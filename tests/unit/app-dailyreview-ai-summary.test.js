@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { mountDailyReviewForTest } from '../helpers/mount-dailyreview.tsx';
+import { installDailyReviewModule } from '../../src/modules/dailyReview';
 
 /**
  * 4-Point Audit:
@@ -79,16 +80,12 @@ describe('Daily Review AI Summary Generation', () => {
     };
     global.LLMService = mockLLMService;
 
-    const code = fs.readFileSync(path.resolve(__dirname, '../../js/app-dailyreview.js'), 'utf8');
-    const fn = new Function('window', 'document', 'StorageAPI', 'StashService', 'LLMService', 'WorkstreamMemoryEngine', code + '\nreturn DailyReviewController;');
-    DailyReviewController = fn(
-      global,
-      document,
-      mockStorageAPI,
-      { list: async () => [] },
-      mockLLMService,
-      { getTopicMemoriesCatalog: async () => [], getMajorTopicMemory: async () => null }
-    );
+    global.StorageAPI = mockStorageAPI;
+    global.StashService = { list: async () => [] };
+    global.LLMService = mockLLMService;
+    global.WorkstreamMemoryEngine = { getTopicMemoriesCatalog: async () => [], getMajorTopicMemory: async () => null };
+    installDailyReviewModule();
+    DailyReviewController = window.DailyReviewController;
 
     DailyReviewController.reviewDate = '2026-09-01';
     DailyReviewController.todayNotes = [

@@ -1,32 +1,10 @@
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
-import { flushSync } from 'react-dom';
+import React, { useEffect, useRef } from 'react';
 import { useI18n } from '../bridge/useI18n';
 import {
-  closeDrGuidedTourStore,
-  getDrRegenContextValue,
-  getDrViewState,
-  getDrRegenSuggestWorkstreamsValue,
-  openDrGuidedTourStore,
-  patchDrViewStore,
-  setDrButtonsDisabledStore,
-  setDrNextModeStore,
   setDrRegenContextStore,
-  setDrRegenPopoverOpenStore,
   setDrRegenSuggestWorkstreamsStore,
-  setDrRegenVisibilityStore,
-  setDrStepStore,
-  syncDrStep1StashItemsStore,
-  syncDrReviewContextStore,
-  syncDrStep3IntegratedActionsStore,
-  syncDrStep3IntegratedQuestionsStore,
-  syncDrStep3NotesListStore,
-  syncDrStep5MeetingSummariesStore,
-  syncDrStep5SuggestionsStore,
-  syncDrStep5WorkstreamUpdatesStore,
   useDailyReviewFooterState,
-  type DailyReviewViewBridgeApi,
 } from '../store/dailyReviewStore';
-import type { DailyReviewBridgeApi } from '../types/secretary';
 
 const SPINNER_STYLE: React.CSSProperties = {
   width: '13px',
@@ -52,37 +30,6 @@ export function DailyReviewFooter({
   const { t } = useI18n();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const wasPopoverOpenRef = useRef(false);
-
-  useLayoutEffect(() => {
-    const bridge: DailyReviewBridgeApi & DailyReviewViewBridgeApi = {
-      setStep: setDrStepStore,
-      setButtonsDisabled: setDrButtonsDisabledStore,
-      setNextMode: setDrNextModeStore,
-      setRegenVisibility: setDrRegenVisibilityStore,
-      setRegenPopoverOpen: setDrRegenPopoverOpenStore,
-      setRegenSuggestWorkstreams: setDrRegenSuggestWorkstreamsStore,
-      getRegenContext: getDrRegenContextValue,
-      getRegenSuggestWorkstreams: getDrRegenSuggestWorkstreamsValue,
-      openGuidedTour: openDrGuidedTourStore,
-      closeGuidedTour: closeDrGuidedTourStore,
-      syncStep5WorkstreamUpdates: syncDrStep5WorkstreamUpdatesStore,
-      syncStep5MeetingSummaries: syncDrStep5MeetingSummariesStore,
-      syncStep1StashItems: syncDrStep1StashItemsStore,
-      syncStep5Suggestions: syncDrStep5SuggestionsStore,
-      syncStep3NotesList: syncDrStep3NotesListStore,
-      syncStep3IntegratedQuestions: syncDrStep3IntegratedQuestionsStore,
-      syncStep3IntegratedActions: syncDrStep3IntegratedActionsStore,
-      syncReviewContext: syncDrReviewContextStore,
-      // Rendered at once: the controller measures and fills these elements right after a patch
-      patchView: (patch) => flushSync(() => patchDrViewStore(patch)),
-      getView: getDrViewState,
-    };
-    window.__secretaryDailyReviewBridge = bridge;
-
-    return () => {
-      delete window.__secretaryDailyReviewBridge;
-    };
-  }, []);
 
   useEffect(() => {
     if (footer.regenPopoverOpen && !wasPopoverOpenRef.current) {

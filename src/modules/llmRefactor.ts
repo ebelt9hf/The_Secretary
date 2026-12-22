@@ -1,3 +1,7 @@
+// @ts-nocheck
+import { refactorModalStoreBridge } from '../store/refactorModalStore';
+import { dailyReviewStoreBridge } from '../store/dailyReviewStore';
+
 // Extracted companion module from js/app-llm.js (lines 8512-10603)
 /* ── 🌟 Inline Uncertainty Highlight & Hover Actions Engine ── */
 window.acceptInlineUncertainty = function(target) {
@@ -149,7 +153,7 @@ const RefactorModalController = {
 
   toggleAcceptTags() {
     this.acceptedTagChanges = !this.acceptedTagChanges;
-    const bridge = typeof window !== 'undefined' ? window.__secretaryRefactorModalBridge : null;
+    const bridge = refactorModalStoreBridge;
     if (bridge && typeof bridge.setTagsAccepted === 'function') {
       bridge.setTagsAccepted(this.acceptedTagChanges);
     }
@@ -169,7 +173,7 @@ const RefactorModalController = {
 
   /** The tags banner of the proposals modal (React renders it from the bridge store). */
   _syncModalTagsBanner(note, proposal = this, isAccepted = this.acceptedTagChanges) {
-    const bridge = typeof window !== 'undefined' ? window.__secretaryRefactorModalBridge : null;
+    const bridge = refactorModalStoreBridge;
     if (!bridge || typeof bridge.syncTagsBanner !== 'function') return;
     const proposedWorkstreams = Array.isArray(proposal.proposedWorkstreams) ? proposal.proposedWorkstreams : [];
     const proposedGroup = proposal.proposedGroup || null;
@@ -211,12 +215,12 @@ const RefactorModalController = {
     const { currentWorkstreams, currentGroup, currentTopic } = this._currentNoteTags(note);
 
     if (proposedWorkstreams.length === 0 && !proposedGroup && !proposedTopic) {
-      window.__secretaryDailyReviewBridge?.patchView?.({ integratedTagsBannerVisible: false });
+      dailyReviewStoreBridge?.patchView?.({ integratedTagsBannerVisible: false });
       container.innerHTML = '';
       return;
     }
 
-    window.__secretaryDailyReviewBridge?.patchView?.({ integratedTagsBannerVisible: true });
+    dailyReviewStoreBridge?.patchView?.({ integratedTagsBannerVisible: true });
 
     const noneLabel = (typeof t === 'function' && t('refactor.noTagsAssigned')) || 'None';
     const currentLabel = (typeof t === 'function' && t('refactor.currentTags')) || 'Currently Assigned';
@@ -357,7 +361,7 @@ const RefactorModalController = {
     }
 
     const isStep1OrInactive = typeof DailyReviewController !== 'undefined' ? DailyReviewController.currentStep <= 1 : true;
-    window.__secretaryDailyReviewBridge?.setButtonsDisabled?.(Boolean(locked || isStep1OrInactive), Boolean(locked));
+    dailyReviewStoreBridge?.setButtonsDisabled?.(Boolean(locked || isStep1OrInactive), Boolean(locked));
   },
 
   /**
@@ -604,7 +608,7 @@ const RefactorModalController = {
 
   showClarificationsModal(questions) {
     this.clarificationQuestions = Array.isArray(questions) ? questions : [];
-    const bridge = typeof window !== 'undefined' ? window.__secretaryRefactorModalBridge : null;
+    const bridge = refactorModalStoreBridge;
 
     if (bridge && typeof bridge.syncClarificationQuestions === 'function') {
       bridge.syncClarificationQuestions(
@@ -747,7 +751,7 @@ const RefactorModalController = {
   },
 
   showProposalsModal() {
-    const refactorBridge = typeof window !== 'undefined' ? window.__secretaryRefactorModalBridge : null;
+    const refactorBridge = refactorModalStoreBridge;
 
     // Set topic memory badge
     if (refactorBridge && typeof refactorBridge.syncTopicMemoryNames === 'function') {
@@ -1099,7 +1103,7 @@ const RefactorModalController = {
   },
 
   renderScratchpadView() {
-    const bridge = typeof window !== 'undefined' ? window.__secretaryRefactorModalBridge : null;
+    const bridge = refactorModalStoreBridge;
     if (bridge && typeof bridge.syncScratchpad === 'function') {
       const thinkingHtml =
         this.scratchpad && typeof LLMService !== 'undefined' && typeof LLMService.renderThinkingAccordionHTML === 'function'
@@ -1596,3 +1600,24 @@ async function refactorCurrentNoteWithLLM() {
   await RefactorModalController.startRefactor(currentNote);
 }
 window.refactorCurrentNoteWithLLM = refactorCurrentNoteWithLLM;
+
+export function installLlmRefactorModule(): void {
+  const g: Record<string, unknown> = typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : (globalThis as unknown as Record<string, unknown>);
+  const exportsObj: Record<string, unknown> = {
+    refactorUIGet,
+    refactorUISet,
+    RefactorModalController,
+    refactorCurrentNoteWithLLM,
+    acceptInlineUncertainty: typeof window !== 'undefined' ? window.acceptInlineUncertainty : undefined,
+    revertInlineUncertainty: typeof window !== 'undefined' ? window.revertInlineUncertainty : undefined,
+    setupUncertaintyHoverCards: typeof window !== 'undefined' ? window.setupUncertaintyHoverCards : undefined
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== "undefined") {
+      g[k] = v;
+      if (typeof globalThis !== "undefined") {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
+}

@@ -1,3 +1,5 @@
+// @ts-nocheck
+
 'use strict';
 
 /**
@@ -871,4 +873,20 @@ if (typeof window !== 'undefined') {
 }
 if (typeof globalThis !== 'undefined') {
   globalThis.AppPrompts = AppPrompts;
+}
+
+export function installPromptsModule(): void {
+  const g: Record<string, unknown> = typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : (globalThis as unknown as Record<string, unknown>);
+  const exportsObj: Record<string, unknown> = {
+    CANONICAL_LANGUAGE_NAMES,
+    AppPrompts
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== "undefined") {
+      g[k] = v;
+      if (typeof globalThis !== "undefined") {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
 }

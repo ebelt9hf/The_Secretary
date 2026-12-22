@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type {
+  RefactorModalBridgeApi,
   RefactorQuestionItem,
   RefactorScratchpadSnapshot,
   RefactorTagsBannerSnapshot,
@@ -136,3 +137,12 @@ export function useRefactorScratchpad(): RefactorScratchpadSnapshot | null {
     () => scratchpad,
   );
 }
+
+export const refactorModalStoreBridge: RefactorModalBridgeApi = {
+  syncClarificationQuestions: syncRefactorClarificationQuestionsStore,
+  syncTopicMemoryNames: syncRefactorTopicMemoryNamesStore,
+  syncTopicSplits: syncRefactorTopicSplitsStore,
+  syncTagsBanner: syncRefactorTagsBannerStore,
+  setTagsAccepted: setRefactorTagsAcceptedStore,
+  syncScratchpad: syncRefactorScratchpadStore,
+};

@@ -1,3 +1,5 @@
+// @ts-nocheck
+
 /**
  * Secretary - Local Model Auto-Discovery Engine
  * Probes local endpoints (Ollama /api/tags, LM Studio /v1/models) to discover installed models.
@@ -116,9 +118,9 @@ if (typeof globalThis !== 'undefined') {
 /**
  * Secretary - Local LLM & Mini-RAG Service Layer
  */
-const LLMService = {
+const _defaultLLMService = {
   isEnabled() {
-    return !!(settings && settings.ai && settings.ai.enabled);
+    return !!(typeof settings !== 'undefined' && settings && settings.ai && settings.ai.enabled);
   },
 
   isSetup() {
@@ -3338,6 +3340,7 @@ ${n.contentSnippet ? `Content Excerpt:\n${n.contentSnippet}` : ''}`).join('\n\n'
     }
   }
 };
+let LLMService = _defaultLLMService;
 
 function llmText(key, fallback, params = {}) {
   const value = typeof t === 'function' ? t(key, params) : '';
@@ -8174,3 +8177,152 @@ function extractProposedActionsFromProposal(proposalHtml, rawProps = {}) {
   return { decisions, todos: deduplicatedTodos, colleagues, notes };
 }
 
+
+export function installLlmModule(): void {
+  LLMService = _defaultLLMService;
+  Object.defineProperty(globalThis, 'LLMService', {
+    get: () => LLMService,
+    set: (v) => { LLMService = v; },
+    configurable: true,
+  });
+  if (typeof window !== 'undefined' && (window as unknown) !== globalThis) {
+    Object.defineProperty(window, 'LLMService', {
+      get: () => LLMService,
+      set: (v) => { LLMService = v; },
+      configurable: true,
+    });
+  }
+  const g: Record<string, unknown> = typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : (globalThis as unknown as Record<string, unknown>);
+  const exportsObj: Record<string, unknown> = {
+    LLMModelDiscoveryEngine,
+    scanLocalModelsFromUI,
+    stripCaptionHtml,
+    LLMService,
+    llmText,
+    getPromptThinkingEffortStorage,
+    savePromptThinkingEffortStorage,
+    getPromptThinkingEffortScopeKey,
+    getPromptThinkingEffortScopeKeyForEditor,
+    getPromptThinkingEffortScopeKeyForChat,
+    supportsThinkingEffort,
+    normalizeThinkingEffortValue,
+    getThinkingEffortOptions,
+    getStoredPromptThinkingEffort,
+    setStoredPromptThinkingEffort,
+    populateThinkingEffortSelect,
+    getDefaultThinkingEffortValue,
+    setPromptThinkingEffort,
+    getPromptThinkingEffort,
+    fillReviewNotePrompt,
+    syncLLMEditorControls,
+    getAiLaneContainer,
+    getAiLaneMessagesContainer,
+    getAiStateKey,
+    getAiStateStore,
+    getAiState,
+    getActiveAiRequest,
+    setActiveAiRequest,
+    clearActiveAiRequest,
+    stopActiveAiRequest,
+    updateAiRequestControls,
+    isSameAiNote,
+    ensurePreviewPaneOpen,
+    mountAiConversationLaneInInspector,
+    unmountAiLane,
+    openAiConversationInInspector,
+    getAiConversationTurns,
+    tryNormalizeParsedPayload,
+    cleanSummaryHtml,
+    normalizeHighlightsToSentenceFacts,
+    getLastLLMPayload,
+    buildLLMSuggestionCards,
+    highlightWordDiff,
+    parseUnifiedDiff,
+    normalizeTextCorrectionProps,
+    getTextCorrectionPreviewMeta,
+    renderTextCorrectionHTML,
+    findDecisionText,
+    findMatchingTodo,
+    renderLLMSuggestionCardBodyHTML,
+    formatSuggestionCardBody,
+    formatPostCallNoteBlock,
+    formatTextMutationBlock,
+    sanitizeLLMHTML,
+    appendHTMLToEditor,
+    getEditorHTML,
+    writeEditorHTML,
+    writeSummaryMetadataHTML,
+    getEditorMarkdown,
+    writeEditorMarkdown,
+    writeSummaryMetadataMarkdown,
+    appendMarkdownToSection,
+    appendToPostCallNotes,
+    buildTextNodeMap,
+    collectTargetNodes,
+    getSyncedFullText,
+    applyTextMutationGroupToEditor,
+    findTextCorrectionMatch,
+    applyTextCorrectionToEditor,
+    getPostCallNotesApplyLabel,
+    getPostCallNotesDropLabel,
+    ensureAiLaneVisible,
+    closeAiConversationLane,
+    appendAiConversationTurn,
+    applyAiConversationPayload,
+    stripJsonFromText,
+    renderAiConversationTurnBodyHTML,
+    renderAiConversationLane,
+    sendAiConversationReply,
+    renderAiErrorPanel,
+    retryLastAiAction,
+    setAiActionState,
+    syncAiEditorButtonState,
+    updateLLMToolbarVisibility,
+    getPendingSummaryProposal,
+    updateMetadataSummaryProposalUI,
+    applyMetadataSummaryProposal,
+    rejectMetadataSummaryProposal,
+    renderLeftPaneSuggestions,
+    renderAiSuggestions,
+    setAiSuggestionProposalState,
+    updateAiSuggestionReplacement,
+    setAiSuggestionAssignee,
+    insertAiSuggestionIntoNote,
+    applyAiSuggestion,
+    dropAiSuggestion,
+    analyzeCurrentNoteWithLLM,
+    testLocalLLMConnection,
+    runBulkAISummaries,
+    cancelBulkAISummaries,
+    applyInlineDiffsToMarkdown,
+    refreshEditorAndPreviewWithCorrections,
+    renderInlineAdditionsHTML,
+    closeInlineCorrectionMenu,
+    showInlineCorrectionMenu,
+    applyInlineCorrectionFromMenu,
+    rejectInlineCorrectionFromMenu,
+    renderProposedAdditionsHTML,
+    DUMMY_SIMULATION_DOMAINS,
+    generateDummyWorkWeek,
+    getCleanEditorText,
+    discardAllPendingProposals,
+    insertInlineProposals,
+    getTopicMemoryKey,
+    getMajorTopicMemory,
+    saveMajorTopicMemory,
+    cleanProposalHtml,
+    restoreOriginalImagesToProposal,
+    cleanRefactoredProposalHtml,
+    cleanMeetingSummaryHtml,
+    formatTodoTitleWithMetadata,
+    extractProposedActionsFromProposal
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== "undefined") {
+      g[k] = v;
+      if (typeof globalThis !== "undefined") {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
+}

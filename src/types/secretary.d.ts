@@ -3817,13 +3817,11 @@ declare global {
     __secretaryKnowledgeGraphBridge?: KnowledgeGraphBridgeApi;
     __secretaryAppChromeBridge?: AppChromeBridgeApi;
     __secretaryPrefsAiBridge?: PrefsAiBridgeApi;
-    __secretaryDailyReviewBridge?: DailyReviewBridgeApi;
     __secretaryChatPanelBridge?: ChatPanelBridgeApi;
     __secretaryNoteEditorBridge?: NoteEditorBridgeApi;
     __secretaryNoteInspectorBridge?: NoteInspectorBridgeApi;
     __secretaryAttachContextBridge?: AttachContextBridgeApi;
     __secretaryUncertaintyPopoverBridge?: UncertaintyPopoverBridgeApi;
-    __secretaryRefactorModalBridge?: RefactorModalBridgeApi;
     selectAutocompleteItem?: (idx: number) => void;
     __secretaryInlineCorrectionMenuBridge?: InlineCorrectionMenuBridgeApi;
     __secretaryNoteEditorModalsBridge?: NoteEditorModalsBridge;

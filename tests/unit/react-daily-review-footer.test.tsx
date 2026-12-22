@@ -2,7 +2,8 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { DailyReviewFooter } from '../../src/components/DailyReviewFooter';
-import { resetDailyReviewStore } from '../../src/store/dailyReviewStore';
+import { dailyReviewStoreBridge, resetDailyReviewStore } from '../../src/store/dailyReviewStore';
+
 
 /**
  * 4-Point Audit:
@@ -10,7 +11,7 @@ import { resetDailyReviewStore } from '../../src/store/dailyReviewStore';
  *    - DailyReviewFooter portals #btn-dr-prev, #dr-step-indicator-text, #dr-dot-1..#dr-dot-5,
  *      #dr-ai-regenerate-wrap (with popover form fields #dr-ai-regenerate-context &
  *      #dr-ai-regen-suggest-workstreams), and #btn-dr-next into #dr-footer-bar.
- *    - Registers window.__secretaryDailyReviewBridge in useLayoutEffect, keeps step dot states
+ *    - Registers dailyReviewStoreBridge in useLayoutEffect, keeps step dot states
  *      (.active/.completed), button visibility/disabled/mode, and regenerate popover synced.
  * 2. Regression Target:
  *    - Fails if bridge setters stop updating DOM classes, aria/form IDs/names, tooltips, or
@@ -38,7 +39,6 @@ describe('DailyReviewFooter React Module', () => {
     cleanup();
     vi.restoreAllMocks();
     resetDailyReviewStore();
-    delete window.__secretaryDailyReviewBridge;
     delete window.navigateDailyReviewStep;
     delete window.DailyReviewController;
     delete window.t;
@@ -62,8 +62,8 @@ describe('DailyReviewFooter React Module', () => {
     expect(document.getElementById('dr-step-indicator-text')?.textContent).toBe('Step 1 of 5');
 
     act(() => {
-      window.__secretaryDailyReviewBridge?.setStep(3);
-      window.__secretaryDailyReviewBridge?.setNextMode('confirmNext');
+      dailyReviewStoreBridge.setStep(3);
+      dailyReviewStoreBridge.setNextMode('confirmNext');
     });
 
     expect(prevBtn.style.display).not.toBe('none');
@@ -81,8 +81,8 @@ describe('DailyReviewFooter React Module', () => {
     expect(navigateStep).toHaveBeenNthCalledWith(2, 1);
 
     act(() => {
-      window.__secretaryDailyReviewBridge?.setStep(5);
-      window.__secretaryDailyReviewBridge?.setNextMode('syncing');
+      dailyReviewStoreBridge.setStep(5);
+      dailyReviewStoreBridge.setNextMode('syncing');
     });
     expect(nextBtn.querySelector('.spinner')).not.toBeNull();
     expect(nextBtn.textContent).toContain('Updating folders...');
@@ -103,8 +103,8 @@ describe('DailyReviewFooter React Module', () => {
     render(<DailyReviewFooter />, { container: document.getElementById('dr-footer-bar')! });
 
     act(() => {
-      window.__secretaryDailyReviewBridge?.setStep(5);
-      window.__secretaryDailyReviewBridge?.setRegenVisibility(true, true);
+      dailyReviewStoreBridge.setStep(5);
+      dailyReviewStoreBridge.setRegenVisibility(true, true);
     });
 
     const wrap = document.getElementById('dr-ai-regenerate-wrap');
@@ -115,7 +115,7 @@ describe('DailyReviewFooter React Module', () => {
     expect(handleRegenerateClick).toHaveBeenCalledTimes(1);
 
     act(() => {
-      window.__secretaryDailyReviewBridge?.setRegenPopoverOpen(true, true);
+      dailyReviewStoreBridge.setRegenPopoverOpen(true, true);
     });
 
     const popover = document.getElementById('dr-ai-regenerate-popover');
@@ -124,12 +124,12 @@ describe('DailyReviewFooter React Module', () => {
     const textarea = document.getElementById('dr-ai-regenerate-context') as HTMLTextAreaElement;
     expect(textarea.name).toBe('dr-ai-regenerate-context');
     fireEvent.change(textarea, { target: { value: '  Emphasize Q4 delivery  ' } });
-    expect(window.__secretaryDailyReviewBridge?.getRegenContext()).toBe('Emphasize Q4 delivery');
+    expect(dailyReviewStoreBridge.getRegenContext()).toBe('Emphasize Q4 delivery');
 
     const checkbox = document.getElementById('dr-ai-regen-suggest-workstreams') as HTMLInputElement;
     fireEvent.click(checkbox);
     expect(toggleSuggestWorkstreams).toHaveBeenCalledWith(false);
-    expect(window.__secretaryDailyReviewBridge?.getRegenSuggestWorkstreams()).toBe(false);
+    expect(dailyReviewStoreBridge.getRegenSuggestWorkstreams()).toBe(false);
 
     const submitBtn = popover?.querySelector('.btn-primary') as HTMLButtonElement;
     fireEvent.click(submitBtn);

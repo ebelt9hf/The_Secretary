@@ -3,6 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mountDailyReviewForTest } from '../helpers/mount-dailyreview.tsx';
+import { installDailyReviewModule } from '../../src/modules/dailyReview';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -120,12 +121,8 @@ describe('Daily Review Guide Tour and UI Localization', () => {
     act = mounted.act;
     unmountDailyReview = mounted.unmount;
 
-    const drCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-dailyreview.js'), 'utf8');
-    const runner = new Function(`
-      ${drCode}
-      return DailyReviewController;
-    `);
-    DailyReviewController = runner();
+    installDailyReviewModule();
+    DailyReviewController = window.DailyReviewController;
   });
 
   afterEach(() => {
@@ -274,12 +271,8 @@ describe('OOO Auto-Review & Wizard Prevention (app-utils.js & app-dailyreview.js
     global.getCoveringOooEvent = getCoveringOooEvent;
     global.isDailyReviewDateReviewed = isDailyReviewDateReviewed;
 
-    const drCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-dailyreview.js'), 'utf8');
-    const drRunner = new Function(`
-      ${drCode}
-      return DailyReviewController;
-    `);
-    DailyReviewController = drRunner();
+    installDailyReviewModule();
+    DailyReviewController = window.DailyReviewController;
   });
 
   afterEach(() => {
@@ -464,16 +457,12 @@ describe('Daily Review Final Agent - Task Deduplication and Updates', () => {
     };
     global.LLMService = mockLLMService;
 
-    const code = fs.readFileSync(path.resolve(__dirname, '../../js/app-dailyreview.js'), 'utf8');
-    const fn = new Function('window', 'document', 'StorageAPI', 'StashService', 'LLMService', 'WorkstreamMemoryEngine', code + '\nreturn DailyReviewController;');
-    DailyReviewController = fn(
-      global,
-      document,
-      mockStorageAPI,
-      { list: async () => [] },
-      mockLLMService,
-      { getTopicMemoriesCatalog: async () => [], getMajorTopicMemory: async () => null }
-    );
+    global.StorageAPI = mockStorageAPI;
+    global.StashService = { list: async () => [] };
+    global.LLMService = mockLLMService;
+    global.WorkstreamMemoryEngine = { getTopicMemoriesCatalog: async () => [], getMajorTopicMemory: async () => null };
+    installDailyReviewModule();
+    DailyReviewController = window.DailyReviewController;
 
     DailyReviewController.reviewDateValue = '2026-09-02';
     DailyReviewController.todayNotes = [

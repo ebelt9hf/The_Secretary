@@ -1,3 +1,6 @@
+// @ts-nocheck
+import { dailyReviewStoreBridge } from '../store/dailyReviewStore';
+
 'use strict';
 
 /**
@@ -67,12 +70,12 @@ const DailyReviewController = {
    */
   setView(patch) {
     if (typeof window === 'undefined') return;
-    window.__secretaryDailyReviewBridge?.patchView?.(patch);
+    dailyReviewStoreBridge?.patchView?.(patch);
   },
 
   getView() {
     if (typeof window === 'undefined') return null;
-    return window.__secretaryDailyReviewBridge?.getView?.() || null;
+    return dailyReviewStoreBridge?.getView?.() || null;
   },
 
   /** Marks the overlay open or closed for other scripts (SecretaryUI.overlays.dailyReview). */
@@ -177,7 +180,7 @@ const DailyReviewController = {
     this.todayNotes = [];
 
     if (typeof window !== 'undefined') {
-      window.__secretaryDailyReviewBridge?.syncStep5Suggestions?.(null);
+      dailyReviewStoreBridge?.syncStep5Suggestions?.(null);
     }
     this.resetAISummaryBuffers();
 
@@ -230,7 +233,7 @@ const DailyReviewController = {
       }
     ];
 
-    const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    const bridge = dailyReviewStoreBridge;
     bridge?.openGuidedTour?.(steps, () => {
       try {
         localStorage.setItem('secretary_daily_review_guided_seen', 'true');
@@ -491,7 +494,7 @@ const DailyReviewController = {
 
     // Collect all note IDs linked to today's planner events (primary or secondary)
     const linkedNoteIds = new Set();
-    const evToday = (Array.isArray(plannerEvents) ? plannerEvents : [])
+    const evToday = ((typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [])
       .filter(ev => ev && ev.date === reviewDateStr && ev.type !== 'ooo');
 
     for (const ev of evToday) {
@@ -679,7 +682,7 @@ const DailyReviewController = {
     const parseHM = (s) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(s || '')); return m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) : null; };
     const blocMinutes = (ev) => { const a = parseHM(ev.startTime), b = parseHM(ev.endTime); if (a != null && b != null && b >= a) return b - a; const d = Number(ev.duration); return Number.isFinite(d) && d > 0 ? d : 0; };
     const fmtDur = (mins) => { const h = Math.floor(mins / 60), m = mins % 60; return h > 0 ? (m > 0 ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`) : `${m}min`; };
-    const evToday = (Array.isArray(plannerEvents) ? plannerEvents : []).filter(ev => ev && ev.date === reviewDateStr && ev.type !== 'ooo' && ev.type !== 'custom');
+    const evToday = ((typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : []).filter(ev => ev && ev.date === reviewDateStr && ev.type !== 'ooo' && ev.type !== 'custom');
     const rowsByLabel = new Map();
     for (const ev of evToday) {
       const note = ev.noteId ? notes.find(n => n.id === ev.noteId) : null;
@@ -865,7 +868,7 @@ const DailyReviewController = {
 
   renderStep5WorkstreamUpdatesList() {
     const list = this.workstreamUpdateStatuses || [];
-    const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    const bridge = dailyReviewStoreBridge;
     bridge?.syncStep5WorkstreamUpdates?.(
       list.map((item) => ({
         workstream: item.workstream || '',
@@ -910,7 +913,7 @@ const DailyReviewController = {
       });
     }
 
-    const drBridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    const drBridge = dailyReviewStoreBridge;
     if (this.currentStep === 5 && !this.isClosingDay && drBridge) {
       drBridge.setNextMode(!isFinished && !options.hide ? 'syncing' : 'commit');
     }
@@ -1026,7 +1029,7 @@ const DailyReviewController = {
   },
 
   async refreshStep5SummariesList() {
-    const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    const bridge = dailyReviewStoreBridge;
     if (!bridge || typeof bridge.syncStep5MeetingSummaries !== 'function') return;
 
     const dateStr = this.getReviewDateValue();
@@ -1260,7 +1263,7 @@ const DailyReviewController = {
   // React words the review header and Step 5 from this, so it follows language changes by itself
   syncReviewContext() {
     if (typeof window === 'undefined') return;
-    window.__secretaryDailyReviewBridge?.syncReviewContext?.({
+    dailyReviewStoreBridge?.syncReviewContext?.({
       aiEnabled: typeof LLMService !== 'undefined' && LLMService.isEnabled(),
       reviewDateValue: this.getReviewDateValue()
     });
@@ -1301,7 +1304,7 @@ const DailyReviewController = {
       this.summaryJustGenerated = false;
       this.isGeneratingSummaries = false;
 
-      const bridgeReset = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+      const bridgeReset = dailyReviewStoreBridge;
       bridgeReset?.syncStep5Suggestions?.(null);
       this.resetAISummaryBuffers();
     }
@@ -1448,7 +1451,7 @@ const DailyReviewController = {
     if (this.currentStep === 5 && dir === 1) {
       if (this.isClosingDay) return;
       this.isClosingDay = true;
-      const drBridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+      const drBridge = dailyReviewStoreBridge;
       drBridge?.setButtonsDisabled?.(true, true);
 
       try {
@@ -1570,7 +1573,7 @@ const DailyReviewController = {
       this.setView({ headerDesc, activeStepId: stepInfo.domId });
     }
 
-    const drBridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    const drBridge = dailyReviewStoreBridge;
     if (drBridge) {
       drBridge.setStep(stepNum);
       if (stepNum === 5) {
@@ -1615,7 +1618,7 @@ const DailyReviewController = {
    * Render Step 2: Stash routing list (Inbox)
    */
   async renderStep1() {
-    const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    const bridge = dailyReviewStoreBridge;
 
     this.stashItems = await StashService.list();
 
@@ -2171,7 +2174,7 @@ const DailyReviewController = {
   },
 
   _syncStep3NotesListToReact(explicitUnassociated = null) {
-    const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    const bridge = dailyReviewStoreBridge;
     if (!bridge || typeof bridge.syncStep3NotesList !== 'function') return false;
 
     const reviewDateStr = this.getReviewDateValue();
@@ -2751,7 +2754,7 @@ const DailyReviewController = {
     }
 
     // Clarification Questions banner (if agent raised questions)
-    const bridgeQ = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    const bridgeQ = dailyReviewStoreBridge;
     bridgeQ?.syncStep3IntegratedQuestions?.(
       Array.isArray(proposal.questions) && proposal.questions.length > 0
         ? proposal.questions.map(q => ({
@@ -2907,7 +2910,7 @@ const DailyReviewController = {
   },
 
   renderIntegratedActionsReviewPanel(proposal, tabKey) {
-    const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    const bridge = dailyReviewStoreBridge;
     if (!bridge || typeof bridge.syncStep3IntegratedActions !== 'function') return;
 
     if (tabKey === 'original') {
@@ -3267,7 +3270,7 @@ const DailyReviewController = {
     const summaryPath = `notes/daily-summary-${reviewDateStr}.html`;
     let existingNote = (typeof manifest !== 'undefined' ? manifest : []).find(n => n.path === summaryPath || n.id === `summary-${reviewDateStr}`);
 
-    const drBridge5 = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    const drBridge5 = dailyReviewStoreBridge;
     drBridge5?.setRegenVisibility?.(isAIEnabled && (Boolean(existingNote) || Boolean(this.summaryJustGenerated)), isAIEnabled);
 
     this.setView({ suggestionsPanelVisible: isAIEnabled });
@@ -3409,7 +3412,7 @@ const DailyReviewController = {
 
       this.setView({ suggestWorkstreamsChecked: suggestWorkstreams });
       if (typeof window !== 'undefined') {
-        window.__secretaryDailyReviewBridge?.setRegenSuggestWorkstreams?.(suggestWorkstreams);
+        dailyReviewStoreBridge?.setRegenSuggestWorkstreams?.(suggestWorkstreams);
       }
 
       const reviewDateStr = this.getReviewDateValue();
@@ -4329,7 +4332,7 @@ Réponds UNIQUEMENT avec :
   },
 
   _syncStep5SuggestionsToReact(mode = 'list') {
-    const bridge = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    const bridge = dailyReviewStoreBridge;
     if (!bridge || typeof bridge.syncStep5Suggestions !== 'function') return false;
 
     const showWorkstreams = mode === 'regenerate-prompt'
@@ -4531,7 +4534,7 @@ Réponds UNIQUEMENT avec :
     const editArea = document.getElementById('edit-textarea');
     const hasSummary = (editArea && editArea.textContent.trim().length > 0) || this.getAISummaryText().length > 0;
     
-    const drBridgeRegen = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    const drBridgeRegen = dailyReviewStoreBridge;
     if (hasSummary) {
       const suggestWs = window.settings?.ai?.suggestWorkstreams !== false;
       drBridgeRegen?.setRegenSuggestWorkstreams?.(suggestWs);
@@ -4542,13 +4545,13 @@ Réponds UNIQUEMENT avec :
   },
   
   hideRegeneratePopover() {
-    const drBridgeRegen = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    const drBridgeRegen = dailyReviewStoreBridge;
     drBridgeRegen?.setRegenPopoverOpen?.(false);
   },
   
   async submitRegenerateWithContext() {
     this.cancelWorkstreamUpdates();
-    const drBridgeRegen = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    const drBridgeRegen = dailyReviewStoreBridge;
     const context = drBridgeRegen ? drBridgeRegen.getRegenContext() : '';
     const suggestWs = drBridgeRegen
       ? drBridgeRegen.getRegenSuggestWorkstreams()
@@ -5080,7 +5083,7 @@ Réponds UNIQUEMENT avec :
 
     this.setView({ suggestWorkstreamsChecked: !!enabled });
 
-    const drBridgeWs = typeof window !== 'undefined' ? window.__secretaryDailyReviewBridge : null;
+    const drBridgeWs = dailyReviewStoreBridge;
     drBridgeWs?.setRegenSuggestWorkstreams?.(!!enabled);
 
     const hasStep5Content =
@@ -5110,3 +5113,19 @@ window.finalStep = (options) => DailyReviewController.finalStep(options);
 window.finalstep = (options) => DailyReviewController.finalstep(options);
 window.finalizeStep = (options) => DailyReviewController.finalizeStep(options);
 window.finalizeSummary = (options) => DailyReviewController.finalizeSummary(options);
+
+export function installDailyReviewModule(): void {
+  const g: Record<string, unknown> = typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : (globalThis as unknown as Record<string, unknown>);
+  const exportsObj: Record<string, unknown> = {
+    _stripHtml,
+    DailyReviewController
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== "undefined") {
+      g[k] = v;
+      if (typeof globalThis !== "undefined") {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
+}

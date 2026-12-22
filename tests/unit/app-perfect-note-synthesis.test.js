@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } 
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountUncertaintyHoverPopoverForTest, mountRefactorModalsForTest } from '../helpers/mount-refactor-ui.tsx';
 import { mountDailyReviewForTest } from '../helpers/mount-dailyreview.tsx';
+import { dailyReviewStoreBridge } from '../../src/store/dailyReviewStore';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1066,11 +1067,7 @@ describe('Perfect Note Uncertainty Highlighting, Hover Cards & Tag Recommendatio
 
     it('renders fallback None when current note has no workstreams or tags assigned', () => {
       const container = document.createElement('div');
-      const patchView = vi.fn();
-      window.__secretaryDailyReviewBridge = {
-        ...(window.__secretaryDailyReviewBridge || {}),
-        patchView,
-      };
+      const patchView = vi.spyOn(dailyReviewStoreBridge, 'patchView').mockImplementation(() => {});
       RefactorModalController.renderTagsBanner(container, {
         note: { path: 'notes/empty.html', title: 'Empty Note' },
         proposal: {
