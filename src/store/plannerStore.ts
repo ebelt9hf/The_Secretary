@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import type {
+  PlannerBridgeApi,
   PlannerGridState,
   PlannerInspectorState,
   PlannerShellState,
@@ -153,3 +155,25 @@ export function usePlannerGridState(): PlannerGridState {
     () => gridState,
   );
 }
+
+function withFlush<T extends unknown[]>(fn: (...args: T) => void): (...args: T) => void {
+  return (...args: T): void => {
+    try {
+      flushSync(() => {
+        fn(...args);
+      });
+    } catch {
+      fn(...args);
+    }
+  };
+}
+
+export const plannerStoreBridge: PlannerBridgeApi = {
+  syncShell: withFlush(syncPlannerShellStore),
+  setTabLabels: setPlannerTabLabelsStore,
+  setSideSearchQuery: setPlannerSideSearchStore,
+  syncUnassignedTodos: withFlush(syncPlannerUnassignedTodosStore),
+  syncNotDoneTodos: withFlush(syncPlannerNotDoneTodosStore),
+  syncInspector: withFlush(syncPlannerInspectorStore),
+  syncGrid: withFlush(syncPlannerGridStore),
+};

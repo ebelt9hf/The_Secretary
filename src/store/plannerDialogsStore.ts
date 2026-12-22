@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import type {
   PlannerAutoBalanceOpenPayload,
   PlannerContinueWorkPayload,
   PlannerDeleteConfirmResult,
+  PlannerDialogsBridgeApi,
   PlannerEventModalPayload,
   PlannerMoreDropdownPayload,
   PlannerProgressPayload,
@@ -361,3 +363,36 @@ export function usePlannerDialogsState(): PlannerDialogsSnapshot {
     () => snapshot,
   );
 }
+
+function withDialogsFlush<T extends unknown[]>(fn: (...args: T) => void): (...args: T) => void {
+  return (...args: T): void => {
+    try {
+      flushSync(() => {
+        fn(...args);
+      });
+    } catch {
+      fn(...args);
+    }
+  };
+}
+
+export const plannerDialogsStoreBridge: PlannerDialogsBridgeApi = {
+  showProgress: withDialogsFlush(showPlannerProgressDialogStore),
+  updateProgress: withDialogsFlush(updatePlannerProgressDialogStore),
+  hideProgress: withDialogsFlush(hidePlannerProgressDialogStore),
+  openScopePrompt: openPlannerScopePromptStore,
+  openDeleteConfirm: openPlannerDeleteConfirmStore,
+  openShortcuts: withDialogsFlush(openPlannerShortcutsModalStore),
+  closeShortcuts: withDialogsFlush(closePlannerShortcutsModalStore),
+  openAutoBalance: withDialogsFlush(openPlannerAutoBalanceStore),
+  closeAutoBalance: withDialogsFlush(closePlannerAutoBalanceStore),
+  toggleMoreDropdown: withDialogsFlush(togglePlannerMoreDropdownStore),
+  closeMoreDropdown: withDialogsFlush(closePlannerMoreDropdownStore),
+  openContinueWork: withDialogsFlush(openPlannerContinueWorkStore),
+  closeContinueWork: withDialogsFlush(closePlannerContinueWorkStore),
+  openSeriesModal: withDialogsFlush(openPlannerSeriesModalStore),
+  closeSeriesModal: withDialogsFlush(closePlannerSeriesModalStore),
+  openEventModal: withDialogsFlush(openPlannerEventModalStore),
+  closeEventModal: withDialogsFlush(closePlannerEventModalStore),
+  openRecurrencePopover: withDialogsFlush(openPlannerRecurrencePopoverStore),
+};

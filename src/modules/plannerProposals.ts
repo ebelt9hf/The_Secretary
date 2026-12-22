@@ -1,4 +1,6 @@
+// @ts-nocheck
 // Extracted companion module from js/app-planner.js (lines 1795-2346)
+// Replaces legacy `js/app-planner-proposals.js`.
 // ═══ External Agent Planner Proposals Engine ═══
 
 /**
@@ -588,3 +590,44 @@ window.discardPlannerDraft = discardPlannerDraft;
 window.dismissPlannerProposal = dismissPlannerProposal;
 window.markPlannerProposalAccepted = markPlannerProposalAccepted;
 window.isPlannerProposalInPast = isPlannerProposalInPast;
+
+export function installPlannerProposalsModule(): void {
+  const g = (typeof window !== 'undefined' ? window : globalThis) as unknown as Record<string, unknown>;
+  const defaults: Record<string, unknown> = {
+    plannerProposals: [],
+    showPlannerProposals: false,
+    _lastProposalsJSON: '',
+  };
+  for (const [k, v] of Object.entries(defaults)) {
+    if (k === 'showPlannerProposals' || typeof g[k] === 'undefined') g[k] = v;
+    if (typeof globalThis !== 'undefined' && (k === 'showPlannerProposals' || typeof (globalThis as unknown as Record<string, unknown>)[k] === 'undefined')) {
+      (globalThis as unknown as Record<string, unknown>)[k] = g[k];
+    }
+  }
+  const exportsObj: Record<string, unknown> = {
+    MAX_PLANNER_PROPOSALS_CAP,
+    parsePlannerDuration,
+    isPlannerProposalInPast,
+    normalizePlannerProposals,
+    loadPlannerProposals,
+    persistPlannerProposals,
+    getPlannerProposals,
+    setPlannerProposals,
+    _emitPlannerProposalEvent,
+    togglePlannerProposalsView,
+    openPlanEventModalFromProposal,
+    savePlannerProposals,
+    quickAcceptPlannerProposal,
+    discardPlannerDraft,
+    dismissPlannerProposal,
+    markPlannerProposalAccepted,
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== 'undefined') {
+      g[k] = v;
+      if (typeof globalThis !== 'undefined') {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
+}

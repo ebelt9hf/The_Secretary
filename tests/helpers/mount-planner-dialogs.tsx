@@ -22,6 +22,5 @@ export function mountPlannerDialogsForTest(): () => void {
     root = null;
     host.remove();
     resetPlannerDialogsStore();
-    delete window.__secretaryPlannerDialogsBridge;
   };
 }

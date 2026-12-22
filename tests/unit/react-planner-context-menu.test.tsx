@@ -2,7 +2,11 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { PlannerContextMenu } from '../../src/components/PlannerContextMenu';
-import { resetPlannerContextMenuStore } from '../../src/store/plannerContextMenuStore';
+import {
+  closePlannerContextMenuStore,
+  openPlannerContextMenuStore,
+  resetPlannerContextMenuStore,
+} from '../../src/store/plannerContextMenuStore';
 
 /**
  * 4-Point Audit:
@@ -46,7 +50,6 @@ describe('PlannerContextMenu React Component', () => {
     vi.runOnlyPendingTimers();
     vi.useRealTimers();
     vi.restoreAllMocks();
-    delete window.__secretaryPlannerContextMenuBridge;
     delete window.t;
   });
 
@@ -58,7 +61,7 @@ describe('PlannerContextMenu React Component', () => {
     expect(document.querySelector('[data-react-planner-context-menu="true"]')).toBeNull();
 
     act(() => {
-      window.__secretaryPlannerContextMenuBridge?.open({
+      openPlannerContextMenuStore({
         anchorX: 120,
         anchorY: 140,
         enableArrowNav: true,
@@ -120,7 +123,7 @@ describe('PlannerContextMenu React Component', () => {
     expect(document.querySelector('[data-react-planner-context-menu="true"]')).toBeNull();
 
     act(() => {
-      window.__secretaryPlannerContextMenuBridge?.open({
+      openPlannerContextMenuStore({
         anchorX: 120,
         anchorY: 140,
         enableArrowNav: false,
@@ -148,7 +151,7 @@ describe('PlannerContextMenu React Component', () => {
     render(<PlannerContextMenu />);
 
     act(() => {
-      window.__secretaryPlannerContextMenuBridge?.open({
+      openPlannerContextMenuStore({
         anchorX: 40,
         anchorY: 50,
         enableArrowNav: true,
@@ -203,7 +206,7 @@ describe('PlannerContextMenu React Component', () => {
 
     // Re-open and test Escape
     act(() => {
-      window.__secretaryPlannerContextMenuBridge?.open({
+      openPlannerContextMenuStore({
         anchorX: 40,
         anchorY: 50,
         enableArrowNav: false,
@@ -243,7 +246,7 @@ describe('PlannerContextMenu React Component', () => {
     render(<PlannerContextMenu />);
 
     act(() => {
-      window.__secretaryPlannerContextMenuBridge?.open({
+      openPlannerContextMenuStore({
         anchorX: 380,
         anchorY: 280,
         enableArrowNav: false,

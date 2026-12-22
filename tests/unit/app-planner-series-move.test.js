@@ -4,6 +4,9 @@ import fs from 'fs';
 import path from 'path';
 import { readScriptWithCompanions } from '../helpers/load-globals.js';
 import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
+import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
+import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
+import { installPlannerModule } from '../../src/modules/planner';
 
 describe('Planner Series Instance Moving & Exception Tracking', () => {
   let unmountDialogs;
@@ -116,39 +119,19 @@ describe('Planner Series Instance Moving & Exception Tracking', () => {
   });
 
   function loadPlannerModule() {
-    const plannerCode = readScriptWithCompanions('js/app-planner.js');
-    const exports = new Function(`
-      ${plannerCode}
-      return {
-        handlePlannerDayColDrop: async (...args) => {
-          window._lastPlannerDropTs = null;
-          plannerEvents = window.plannerEvents;
-          const res = await handlePlannerDayColDrop(...args);
-          window.plannerEvents = plannerEvents;
-          return res;
-        },
-        shiftPlannerSelectedEventDay: (...args) => {
-          plannerEvents = window.plannerEvents;
-          const res = shiftPlannerSelectedEventDay(...args);
-          window.plannerEvents = plannerEvents;
-          return res;
-        },
-        precreateRecurringEventsForWeek: (...args) => {
-          plannerEvents = window.plannerEvents;
-          const res = precreateRecurringEventsForWeek(...args);
-          window.plannerEvents = plannerEvents;
-          return res;
-        },
-        openPlanEventModal: (...args) => {
-          plannerEvents = window.plannerEvents;
-          const res = openPlanEventModal(...args);
-          window.plannerEvents = plannerEvents;
-          return res;
-        },
-        shouldEventOccurOnDate
-      };
-    `)();
-    return exports;
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    return {
+      handlePlannerDayColDrop: async (...args) => {
+        window._lastPlannerDropTs = null;
+        return await window.handlePlannerDayColDrop(...args);
+      },
+      shiftPlannerSelectedEventDay: (...args) => window.shiftPlannerSelectedEventDay(...args),
+      precreateRecurringEventsForWeek: (...args) => window.precreateRecurringEventsForWeek(...args),
+      openPlanEventModal: (...args) => window.openPlanEventModal(...args),
+      shouldEventOccurOnDate: window.shouldEventOccurOnDate,
+    };
   }
 
   it('moving a series occurrence to another date does NOT duplicate the event on subsequent precreation', async () => {

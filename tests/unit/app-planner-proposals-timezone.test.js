@@ -2,7 +2,9 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { installCalendarSyncModule } from '../../src/modules/calendarSync';
-import { readScriptWithCompanions } from '../helpers/load-globals.js';
+import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
+import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
+import { installPlannerModule } from '../../src/modules/planner';
 
 describe('Planner Agent Proposals & Timezone Normalization Engine', () => {
   let plannerScope;
@@ -54,19 +56,17 @@ describe('Planner Agent Proposals & Timezone Normalization Engine', () => {
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     };
 
-    // Load app-planner.js
-    const plannerCode = readScriptWithCompanions('js/app-planner.js');
-    const plannerEval = new Function('window', 'document', 'globalThis', `
-      ${plannerCode}
-      return {
-        normalizePlannerProposals,
-        parseICSDateTime,
-        parseICSContent,
-        parseDateTimeInTimezone: typeof parseDateTimeInTimezone !== 'undefined' ? parseDateTimeInTimezone : null,
-        convertEventToLocalTime: typeof convertEventToLocalTime !== 'undefined' ? convertEventToLocalTime : null
-      };
-    `);
-    plannerScope = plannerEval(window, document, window);
+    // Load planner modules
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    plannerScope = {
+      normalizePlannerProposals: window.normalizePlannerProposals,
+      parseICSDateTime: window.parseICSDateTime,
+      parseICSContent: window.parseICSContent,
+      parseDateTimeInTimezone: window.parseDateTimeInTimezone || null,
+      convertEventToLocalTime: window.convertEventToLocalTime || null
+    };
 
     // Load calendarSync module
     window.settings = { calendarSync: { enabled: true, feeds: [] } };

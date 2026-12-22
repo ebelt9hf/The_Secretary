@@ -1,21 +1,8 @@
-import React, { useEffect, useLayoutEffect } from 'react';
-import { flushSync } from 'react-dom';
+import React, { useEffect } from 'react';
 import { useI18n } from '../bridge/useI18n';
 import { useActiveTab } from '../store/navigationStore';
-import type {
-  PlannerGridState,
-  PlannerInspectorState,
-  PlannerShellState,
-  PlannerSideTodoItem,
-} from '../types/secretary';
 import {
   setPlannerSideSearchStore,
-  setPlannerTabLabelsStore,
-  syncPlannerGridStore,
-  syncPlannerInspectorStore,
-  syncPlannerNotDoneTodosStore,
-  syncPlannerShellStore,
-  syncPlannerUnassignedTodosStore,
   usePlannerGridState,
   usePlannerNotDoneTodos,
   usePlannerShellState,
@@ -24,56 +11,6 @@ import {
 import { PlannerSideTodoList } from './planner/PlannerSideTodoList';
 import { PlannerInspector } from './planner/PlannerInspector';
 import { PlannerCalendarGrid } from './planner/PlannerCalendarGrid';
-
-function syncWithFlush(next: PlannerShellState): void {
-  try {
-    flushSync(() => {
-      syncPlannerShellStore(next);
-    });
-  } catch {
-    syncPlannerShellStore(next);
-  }
-}
-
-function syncUnassignedWithFlush(items: PlannerSideTodoItem[]): void {
-  try {
-    flushSync(() => {
-      syncPlannerUnassignedTodosStore(items);
-    });
-  } catch {
-    syncPlannerUnassignedTodosStore(items);
-  }
-}
-
-function syncNotDoneWithFlush(items: PlannerSideTodoItem[]): void {
-  try {
-    flushSync(() => {
-      syncPlannerNotDoneTodosStore(items);
-    });
-  } catch {
-    syncPlannerNotDoneTodosStore(items);
-  }
-}
-
-function syncInspectorWithFlush(next: PlannerInspectorState | null): void {
-  try {
-    flushSync(() => {
-      syncPlannerInspectorStore(next);
-    });
-  } catch {
-    syncPlannerInspectorStore(next);
-  }
-}
-
-function syncGridWithFlush(next: PlannerGridState): void {
-  try {
-    flushSync(() => {
-      syncPlannerGridStore(next);
-    });
-  } catch {
-    syncPlannerGridStore(next);
-  }
-}
 
 /**
  * React Planner Panel shell portaling into #planner-panel.
@@ -87,22 +24,6 @@ export function PlannerPanel(): React.ReactElement {
   const notDoneTodos = usePlannerNotDoneTodos();
   const grid = usePlannerGridState();
   const { t } = useI18n();
-
-  useLayoutEffect(() => {
-    window.__secretaryPlannerBridge = {
-      syncShell: syncWithFlush,
-      setTabLabels: setPlannerTabLabelsStore,
-      setSideSearchQuery: setPlannerSideSearchStore,
-      syncUnassignedTodos: syncUnassignedWithFlush,
-      syncNotDoneTodos: syncNotDoneWithFlush,
-      syncInspector: syncInspectorWithFlush,
-      syncGrid: syncGridWithFlush,
-    };
-
-    return () => {
-      delete window.__secretaryPlannerBridge;
-    };
-  }, []);
 
   useEffect(() => {
     const panel = document.getElementById('planner-panel');

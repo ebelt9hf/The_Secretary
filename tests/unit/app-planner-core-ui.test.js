@@ -2,7 +2,10 @@ import fs from 'fs';
 import path from 'path';
 import { act } from 'react';
 import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
-import { loadScriptsIntoGlobal, readScriptWithCompanions } from '../helpers/load-globals.js';
+import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
+import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
+import { installPlannerModule } from '../../src/modules/planner';
 import { mountPlannerUIForTest } from '../helpers/mount-planner-ui.tsx';
 
 // ═══════════════════════════════════════════════════
@@ -36,13 +39,11 @@ describe('Planner Header and Side Panel UI Elements', () => {
   });
 
   it('renders responsive planner header controls, contextual sidebar title, and places auto-balance at the bottom of the tasks view only when tasks are shown', () => {
-    const plannerCode = readScriptWithCompanions('js/app-planner.js');
-    
     const panel = document.createElement('div');
     panel.id = 'planner-panel';
     panel.style.display = 'none';
     document.body.appendChild(panel);
-    const initFunc = new Function(`
+    new Function(`
       window.plannerEvents = [
         { id: 'evt-1', type: 'work', title: 'Deep Work', date: '2026-08-31', startTime: '09:00', endTime: '10:00' }
       ];
@@ -106,9 +107,15 @@ describe('Planner Header and Side Panel UI Elements', () => {
       window.formatLocalDateValue = function(d) { return d.toISOString().split('T')[0]; };
       window._plannerText = function(k, def) { return window.t(k) || def; };
       window._plannerTabLabel = function(lbl, count) { return lbl + ' (' + count + ')'; };
-      ${plannerCode}
-      return { renderPlanner, togglePlannerMoreDropdown, closePlannerMoreDropdown };
     `)();
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    const initFunc = {
+      renderPlanner: window.renderPlanner,
+      togglePlannerMoreDropdown: window.togglePlannerMoreDropdown,
+      closePlannerMoreDropdown: window.closePlannerMoreDropdown,
+    };
 
     unmountPlanner = mountPlannerUIForTest();
     panel.style.display = '';
@@ -216,24 +223,23 @@ describe('Planner Block Selection and Right-side Creation Gutter', () => {
   });
 
   it('ensures event cards leave a right-side space and prevent mousedown bubbling to empty slots', () => {
-    const plannerCode = readScriptWithCompanions('js/app-planner.js');
-    const renderFunc = new Function(`
-      window.plannerEvents = [
-        { id: 'evt_1', type: 'call', title: 'Client Sync', date: '2026-08-31', startTime: '10:00', endTime: '11:00' }
-      ];
-      window.selectedPlannerEventId = null;
-      window.workStartTime = '09:00';
-      window.workEndTime = '18:30';
-      function t(k) { return k; }
-      function escA(s) { return String(s || '').replace(/"/g, '&quot;'); }
-      function escH(s) { return String(s || '').replace(/</g, '&lt;'); }
-      function jq(s) { return JSON.stringify(s); }
-      function parseLocalDateValue(s) { return new Date(s); }
-      function formatLocalDateValue(d) { return d.toISOString().split('T')[0]; }
-      function getPlannerEventLinkedTodoIds() { return []; }
-      ${plannerCode}
-      return renderPlannerEventsForDayHTML;
-    `)();
+    window.plannerEvents = [
+      { id: 'evt_1', type: 'call', title: 'Client Sync', date: '2026-08-31', startTime: '10:00', endTime: '11:00' }
+    ];
+    window.selectedPlannerEventId = null;
+    window.workStartTime = '09:00';
+    window.workEndTime = '18:30';
+    window.t = (k) => k;
+    window.escA = (s) => String(s || '').replace(/"/g, '&quot;');
+    window.escH = (s) => String(s || '').replace(/</g, '&lt;');
+    window.jq = (s) => JSON.stringify(s);
+    window.parseLocalDateValue = (s) => new Date(s);
+    window.formatLocalDateValue = (d) => d.toISOString().split('T')[0];
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    window.getPlannerEventLinkedTodoIds = () => [];
+    const renderFunc = window.renderPlannerEventsForDayHTML;
 
     const html = renderFunc('2026-08-31');
     expect(html).toContain('planner-event-card');
@@ -258,25 +264,24 @@ describe('Planner Block Selection and Right-side Creation Gutter', () => {
   });
 
   it('correctly proportions overlapping event cards while maintaining the right-side creation gutter', () => {
-    const plannerCode = readScriptWithCompanions('js/app-planner.js');
-    const renderFunc = new Function(`
-      window.plannerEvents = [
-        { id: 'evt_1', type: 'call', title: 'Call 1', date: '2026-08-31', startTime: '10:00', endTime: '11:00' },
-        { id: 'evt_2', type: 'work', title: 'Work 2', date: '2026-08-31', startTime: '10:00', endTime: '11:00' }
-      ];
-      window.selectedPlannerEventId = null;
-      window.workStartTime = '09:00';
-      window.workEndTime = '18:30';
-      function t(k) { return k; }
-      function escA(s) { return String(s || '').replace(/"/g, '&quot;'); }
-      function escH(s) { return String(s || '').replace(/</g, '&lt;'); }
-      function jq(s) { return JSON.stringify(s); }
-      function parseLocalDateValue(s) { return new Date(s); }
-      function formatLocalDateValue(d) { return d.toISOString().split('T')[0]; }
-      function getPlannerEventLinkedTodoIds() { return []; }
-      ${plannerCode}
-      return renderPlannerEventsForDayHTML;
-    `)();
+    window.plannerEvents = [
+      { id: 'evt_1', type: 'call', title: 'Call 1', date: '2026-08-31', startTime: '10:00', endTime: '11:00' },
+      { id: 'evt_2', type: 'work', title: 'Work 2', date: '2026-08-31', startTime: '10:00', endTime: '11:00' }
+    ];
+    window.selectedPlannerEventId = null;
+    window.workStartTime = '09:00';
+    window.workEndTime = '18:30';
+    window.t = (k) => k;
+    window.escA = (s) => String(s || '').replace(/"/g, '&quot;');
+    window.escH = (s) => String(s || '').replace(/</g, '&lt;');
+    window.jq = (s) => JSON.stringify(s);
+    window.parseLocalDateValue = (s) => new Date(s);
+    window.formatLocalDateValue = (d) => d.toISOString().split('T')[0];
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    window.getPlannerEventLinkedTodoIds = () => [];
+    const renderFunc = window.renderPlannerEventsForDayHTML;
 
     const html = renderFunc('2026-08-31');
     expect(html).toContain('evt_1');
@@ -387,22 +392,21 @@ describe('Planner Block Tag Editing and Apple Device Interaction', () => {
   });
 
   it('generates event note markdown with context on top and notes section without automatic decisions or todos', async () => {
-    const plannerCode = readScriptWithCompanions('js/app-planner.js');
-    const generateEventNoteMarkdownFunc = new Function(`
-      const NOTE_TRANSLATIONS = {
-        en: {
-          goal: "Goal",
-          syncGoal: "Sync Up Goal",
-          callGoal: "Call Goal",
-          meetingGoal: "Meeting Goal",
-          notes: "Notes",
-          meetingNotes: "Meeting Notes"
-        }
-      };
-      function getNoteLanguage() { return 'en'; }
-      ${plannerCode}
-      return generateEventNoteMarkdown;
-    `)();
+    window.NOTE_TRANSLATIONS = {
+      en: {
+        goal: "Goal",
+        syncGoal: "Sync Up Goal",
+        callGoal: "Call Goal",
+        meetingGoal: "Meeting Goal",
+        notes: "Notes",
+        meetingNotes: "Meeting Notes"
+      }
+    };
+    window.getNoteLanguage = () => 'en';
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    const generateEventNoteMarkdownFunc = window.generateEventNoteMarkdown;
 
     const mockEventWithContext = {
       type: 'call',
@@ -483,19 +487,16 @@ describe('Planner Bloc Modal Title Localization', () => {
   };
 
   beforeEach(() => {
-    const plannerCode = readScriptWithCompanions('js/app-planner.js');
-
-    const fn = new Function(`
+    new Function(`
       window.t = function(key) {
         const langPack = ${JSON.stringify(translations)}[window.currentMockLang] || ${JSON.stringify(translations.en)};
         return langPack[key] !== undefined ? langPack[key] : key;
       };
-      ${plannerCode}
-      return { getHeaderPrefixAndSuffix };
-    `);
-
-    const exports = fn();
-    getHeaderPrefixAndSuffix = exports.getHeaderPrefixAndSuffix;
+    `)();
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    getHeaderPrefixAndSuffix = window.getHeaderPrefixAndSuffix;
   });
 
   it('correctly handles German empty prefix and non-empty suffix when editing a block', () => {
@@ -580,17 +581,10 @@ describe('Planner Task Drag-and-Drop and Modal Type/Title Fields', () => {
     window.getTodoQuadrant = () => 'Q1';
     window.getAppLocale = () => 'en';
 
-    const plannerCode = readScriptWithCompanions('js/app-planner.js');
-    const exports = new Function(`
-      ${plannerCode}
-      return {
-        normalizePlannerEventsStrict,
-        togglePlannerModalFields,
-        handlePlannerDayColDrop,
-        inferPlannerEventType
-      };
-    `)();
-    return exports;
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    return window;
   }
 
   it('normalizes invalid event types like "event" to valid planner types in normalizePlannerEventsStrict', () => {
@@ -745,18 +739,10 @@ describe('Planner Type Explanations and Modal Type Localization', () => {
     window.isUserTask = () => true;
     window.getTodoQuadrant = () => 'Q1';
 
-    const plannerCode = readScriptWithCompanions('js/app-planner.js');
-    const exports = new Function(`
-      ${plannerCode}
-      return {
-        normalizePlannerEventsStrict,
-        togglePlannerModalFields,
-        getHeaderOptionsHtml,
-        getHeaderPrefixAndSuffix,
-        inferPlannerEventType
-      };
-    `)();
-    return exports;
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    return window;
   }
 
   it('has 100% 15-language key parity for all planner explanation keys', () => {
@@ -949,14 +935,12 @@ describe('Planner Reviewed Days Note Opening', () => {
   });
 
   function createPlannerEnvironment(options = {}) {
-    const plannerCode = readScriptWithCompanions('js/app-planner.js');
-
     const panel = document.createElement('div');
     panel.id = 'planner-panel';
     panel.style.display = 'none';
     document.body.appendChild(panel);
 
-    const initFunc = new Function(`
+    new Function(`
       window.plannerEvents = [];
       window.todosManifest = [];
       window.manifest = [];
@@ -1028,14 +1012,16 @@ describe('Planner Reviewed Days Note Opening', () => {
       };
       window._plannerText = function(k, def) { return window.t(k) || def; };
       window._plannerTabLabel = function(lbl, count) { return lbl + ' (' + count + ')'; };
-      ${plannerCode}
-      return {
-        renderPlanner,
-        renderCalendarGrid
-      };
     `)();
 
-    initFunc.unmountUI = mountPlannerUIForTest();
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    const initFunc = {
+      renderPlanner: window.renderPlanner,
+      renderCalendarGrid: window.renderCalendarGrid,
+      unmountUI: mountPlannerUIForTest(),
+    };
     panel.style.display = '';
     return initFunc;
   }
@@ -1102,14 +1088,12 @@ describe('Planner All-Day OOO Blocks & Daily Review Triggers', () => {
   });
 
   function createPlannerEnvironment() {
-    const plannerCode = readScriptWithCompanions('js/app-planner.js');
-
     const panel = document.createElement('div');
     panel.id = 'planner-panel';
     panel.style.display = 'none';
     document.body.appendChild(panel);
 
-    const initFunc = new Function(`
+    new Function(`
       window.plannerEvents = [];
       window.todosManifest = [];
       window.manifest = [];
@@ -1186,18 +1170,20 @@ describe('Planner All-Day OOO Blocks & Daily Review Triggers', () => {
       };
       window._plannerText = function(k, def) { return window.t(k) || def; };
       window._plannerTabLabel = function(lbl, count) { return lbl + ' (' + count + ')'; };
-      ${plannerCode}
-      return {
-        renderPlanner,
-        selectPlannerEvent,
-        renderPlannerEventsForDayHTML,
-        renderCalendarGrid,
-        togglePlannerMoreDropdown,
-        closePlannerMoreDropdown
-      };
     `)();
 
-    initFunc.unmountUI = mountPlannerUIForTest();
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    const initFunc = {
+      renderPlanner: window.renderPlanner,
+      selectPlannerEvent: window.selectPlannerEvent,
+      renderPlannerEventsForDayHTML: window.renderPlannerEventsForDayHTML,
+      renderCalendarGrid: window.renderCalendarGrid,
+      togglePlannerMoreDropdown: window.togglePlannerMoreDropdown,
+      closePlannerMoreDropdown: window.closePlannerMoreDropdown,
+      unmountUI: mountPlannerUIForTest(),
+    };
     panel.style.display = '';
     return initFunc;
   }

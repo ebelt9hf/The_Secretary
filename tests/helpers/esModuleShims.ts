@@ -32,6 +32,9 @@ import { installOmnibarModule } from '../../src/modules/omnibar';
 import { installNotesModule } from '../../src/modules/notes';
 import { installTodosBoardModule } from '../../src/modules/todosBoard';
 import { installBoardModule } from '../../src/modules/board';
+import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
+import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
+import { installPlannerModule } from '../../src/modules/planner';
 
 export interface EsModuleShimEntry {
   legacyPath: string;
@@ -278,6 +281,27 @@ export const ES_MODULE_SHIMS: EsModuleShimEntry[] = [
     migratedPath: 'src/modules/board.ts',
     install: () => {
       installBoardModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-planner-proposals.js',
+    migratedPath: 'src/modules/plannerProposals.ts',
+    install: () => {
+      installPlannerProposalsModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-planner-autobalance.js',
+    migratedPath: 'src/modules/plannerAutobalance.ts',
+    install: () => {
+      installPlannerAutobalanceModule();
+    },
+  },
+  {
+    legacyPath: 'js/app-planner.js',
+    migratedPath: 'src/modules/planner.ts',
+    install: () => {
+      installPlannerModule();
     },
   },
 ];

@@ -5,6 +5,9 @@ import fs from 'fs';
 import path from 'path';
 import { readScriptWithCompanions } from '../helpers/load-globals.js';
 import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
+import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
+import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
+import { installPlannerModule } from '../../src/modules/planner';
 import { mountPlannerUIForTest } from '../helpers/mount-planner-ui.tsx';
 
 describe('Planner Recurrence Engine & Comprehensive Series Coverage', () => {
@@ -110,36 +113,10 @@ describe('Planner Recurrence Engine & Comprehensive Series Coverage', () => {
   });
 
   function loadPlannerModule() {
-    const plannerCode = readScriptWithCompanions('js/app-planner.js');
-    const exports = new Function(`
-      let plannerContextMenu = null;
-      let plannerContextMenuHandlers = null;
-      ${plannerCode}
-      return {
-        shouldEventOccurOnDate,
-        precreateRecurringEventsForWeek,
-        normalizePlannerEventsStrict,
-        openPlanEventModal,
-        openPlannerSeriesModal,
-        closePlannerSeriesModal,
-        savePlannerSeriesFromModal,
-        deletePlannerSeries,
-        deletePlannerEventWithDissolve,
-        togglePlannerRecurrenceEnabled,
-        togglePlannerRecurrenceNoEnd,
-        updateRecurrenceButtonLabel,
-        showPlannerEventContextMenu,
-        showPlannerEmptyContextMenu,
-        openPlannerRecurrenceOverlay,
-        closePlannerRecurrenceOverlay,
-        formatPlannerRecurrenceRuleSummary,
-        _isPlannerWorkday,
-        _getNthWeekdayOfMonth,
-        _getNthWorkdayOfMonth,
-        _renderPlannerSvgIcon
-      };
-    `)();
-    return exports;
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    return window;
   }
 
   describe('Algorithm: shouldEventOccurOnDate', () => {

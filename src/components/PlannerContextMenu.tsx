@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { useI18n } from '../bridge/useI18n';
 import type {
   PlannerContextMenuIcon,
@@ -6,7 +6,6 @@ import type {
 } from '../types/secretary';
 import {
   closePlannerContextMenuStore,
-  openPlannerContextMenuStore,
   usePlannerContextMenuState,
 } from '../store/plannerContextMenuStore';
 import { ContextMenu, type ContextMenuItem } from './ui/ContextMenu';
@@ -125,17 +124,6 @@ function renderContextMenuIcon(icon?: PlannerContextMenuIcon): React.ReactElemen
 export function PlannerContextMenu(): React.ReactElement | null {
   const { menu, revision } = usePlannerContextMenuState();
   const { t } = useI18n();
-
-  useLayoutEffect(() => {
-    window.__secretaryPlannerContextMenuBridge = {
-      open: openPlannerContextMenuStore,
-      close: closePlannerContextMenuStore,
-    };
-
-    return () => {
-      delete window.__secretaryPlannerContextMenuBridge;
-    };
-  }, []);
 
   const contextItems = useMemo<ContextMenuItem[]>(() => {
     if (!menu) return [];

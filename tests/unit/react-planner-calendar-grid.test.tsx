@@ -3,7 +3,10 @@ import '../helpers/install-secretary-ui.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { PlannerPanel } from '../../src/components/PlannerPanel';
-import { resetPlannerStore } from '../../src/store/plannerStore';
+import {
+  plannerStoreBridge,
+  resetPlannerStore,
+} from '../../src/store/plannerStore';
 import type { PlannerGridState } from '../../src/types/secretary';
 
 /**
@@ -57,7 +60,6 @@ describe('PlannerCalendarGrid React Component', () => {
     cleanup();
     vi.restoreAllMocks();
     resetPlannerStore();
-    delete window.__secretaryPlannerBridge;
     delete window.renderPlanner;
     delete window.startDailyReview;
     delete window.selectPlannerEvent;
@@ -99,7 +101,7 @@ describe('PlannerCalendarGrid React Component', () => {
       days: [],
     };
     act(() => {
-      window.__secretaryPlannerBridge?.syncGrid?.(singleDayState);
+      plannerStoreBridge.syncGrid?.(singleDayState);
     });
     expect(document.getElementById('planner-week-range-title')?.textContent).toBe('Monday, Oct 5, 2026');
 
@@ -148,7 +150,7 @@ describe('PlannerCalendarGrid React Component', () => {
     };
 
     act(() => {
-      window.__secretaryPlannerBridge?.syncGrid?.(gridState);
+      plannerStoreBridge.syncGrid?.(gridState);
     });
 
     const weekTitleEl = document.getElementById('planner-week-range-title');
@@ -328,7 +330,7 @@ describe('PlannerCalendarGrid React Component', () => {
     };
 
     act(() => {
-      window.__secretaryPlannerBridge?.syncGrid?.(gridState);
+      plannerStoreBridge.syncGrid?.(gridState);
     });
 
     const regularCard = document.querySelector('[data-event-id="ev-1"]') as HTMLElement;

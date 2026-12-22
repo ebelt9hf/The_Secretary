@@ -99,7 +99,7 @@ describe('Modal DOM Hierarchy & Tag Parity (tests/unit/app-modal-dom-hierarchy.t
       'src/modules/board.ts',
       'js/app-collab.js',
       'js/app-dailyreview.js',
-      'js/app-planner.js',
+      'src/modules/planner.ts',
       'src/modules/tutorial.ts'
     ];
     const invalidLabels = [];

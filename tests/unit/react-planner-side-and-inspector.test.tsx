@@ -3,7 +3,10 @@ import '../helpers/install-secretary-ui.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { PlannerPanel } from '../../src/components/PlannerPanel';
-import { resetPlannerStore } from '../../src/store/plannerStore';
+import {
+  plannerStoreBridge,
+  resetPlannerStore,
+} from '../../src/store/plannerStore';
 import type { PlannerInspectorState, PlannerSideTodoItem } from '../../src/types/secretary';
 
 /**
@@ -60,7 +63,6 @@ describe('PlannerSideTodoList & PlannerInspector React Components', () => {
     cleanup();
     vi.restoreAllMocks();
     resetPlannerStore();
-    delete window.__secretaryPlannerBridge;
     delete window.renderPlanner;
     delete window.openTodoOverlay;
     delete window.quickScheduleTodo;
@@ -111,8 +113,8 @@ describe('PlannerSideTodoList & PlannerInspector React Components', () => {
     ];
 
     act(() => {
-      window.__secretaryPlannerBridge?.syncUnassignedTodos(items);
-      window.__secretaryPlannerBridge?.syncNotDoneTodos([
+      plannerStoreBridge.syncUnassignedTodos(items);
+      plannerStoreBridge.syncNotDoneTodos([
         { ...items[0], id: 'todo-2', title: 'Scheduled backlog task', isScheduled: true },
       ]);
     });
@@ -228,7 +230,7 @@ describe('PlannerSideTodoList & PlannerInspector React Components', () => {
     };
 
     act(() => {
-      window.__secretaryPlannerBridge?.syncInspector(payload);
+      plannerStoreBridge.syncInspector(payload);
     });
 
     expect(inspectorHost.querySelector('.planner-inspector-title')?.textContent).toBe(

@@ -2,6 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { fireEvent } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
+import { plannerDialogsStoreBridge } from '../../src/store/plannerDialogsStore';
 
 /**
  * Adding, replacing and removing entries of the shared lists tells the subscribers of
@@ -161,7 +162,7 @@ describe('planner events', () => {
       vi.spyOn(globalThis, 'markPlannerProposalAccepted')
         .mockImplementationOnce(async () => { window.plannerEvents = load(); })
         .mockResolvedValue();
-      const openEventModal = vi.spyOn(window.__secretaryPlannerDialogsBridge, 'openEventModal');
+      const openEventModal = vi.spyOn(plannerDialogsStoreBridge, 'openEventModal');
 
       openPlanEventModal({ title: 'New', date: '2026-11-12', startTime: '10:00', endTime: '11:00', type: 'call', _proposalId: 'proposal-1' });
       const dialog = openEventModal.mock.lastCall[0];

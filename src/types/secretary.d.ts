@@ -3817,14 +3817,11 @@ declare global {
     __secretaryKnowledgeGraphBridge?: KnowledgeGraphBridgeApi;
     __secretaryAppChromeBridge?: AppChromeBridgeApi;
     __secretaryPrefsAiBridge?: PrefsAiBridgeApi;
-    __secretaryPlannerBridge?: PlannerBridgeApi;
     __secretaryCollabBridge?: CollabBridgeApi;
     __secretaryDailyReviewBridge?: DailyReviewBridgeApi;
     __secretaryChatPanelBridge?: ChatPanelBridgeApi;
     __secretaryNoteEditorBridge?: NoteEditorBridgeApi;
     __secretaryNoteInspectorBridge?: NoteInspectorBridgeApi;
-    __secretaryPlannerDialogsBridge?: PlannerDialogsBridgeApi;
-    __secretaryPlannerContextMenuBridge?: PlannerContextMenuBridgeApi;
     __secretaryAttachContextBridge?: AttachContextBridgeApi;
     __secretaryUncertaintyPopoverBridge?: UncertaintyPopoverBridgeApi;
     __secretaryRefactorModalBridge?: RefactorModalBridgeApi;

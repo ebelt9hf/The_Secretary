@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { createPortal, flushSync } from 'react-dom';
+import { createPortal } from 'react-dom';
 import { useI18n } from '../bridge/useI18n';
 import { InfoCircleIcon, TrashIcon } from './ui/Icons';
 import { DialogButton } from './ui/ConfirmModal';
@@ -13,21 +13,10 @@ import {
   closePlannerMoreDropdownStore,
   closePlannerSeriesModalStore,
   closePlannerShortcutsModalStore,
-  hidePlannerProgressDialogStore,
-  openPlannerAutoBalanceStore,
-  openPlannerContinueWorkStore,
-  openPlannerDeleteConfirmStore,
-  openPlannerEventModalStore,
-  openPlannerRecurrencePopoverStore,
-  openPlannerScopePromptStore,
-  openPlannerSeriesModalStore,
-  openPlannerShortcutsModalStore,
   type PlannerDeleteConfirmRequest,
   type PlannerScopePromptRequest,
   resolvePlannerDeleteConfirmStore,
   resolvePlannerScopePromptStore,
-  showPlannerProgressDialogStore,
-  togglePlannerMoreDropdownStore,
   updatePlannerProgressDialogStore,
   usePlannerDialogsState,
 } from '../store/plannerDialogsStore';
@@ -302,45 +291,6 @@ function PlannerShortcutsDialog({ onClose }: { onClose: () => void }): React.Rea
  */
 export function PlannerDialogsHost(): React.ReactElement | null {
   const state = usePlannerDialogsState();
-
-  useEffect(() => {
-    const withFlush = <T extends unknown[]>(fn: (...args: T) => void) => {
-      return (...args: T): void => {
-        try {
-          flushSync(() => {
-            fn(...args);
-          });
-        } catch {
-          fn(...args);
-        }
-      };
-    };
-
-    window.__secretaryPlannerDialogsBridge = {
-      showProgress: withFlush(showPlannerProgressDialogStore),
-      updateProgress: withFlush(updatePlannerProgressDialogStore),
-      hideProgress: withFlush(hidePlannerProgressDialogStore),
-      openScopePrompt: openPlannerScopePromptStore,
-      openDeleteConfirm: openPlannerDeleteConfirmStore,
-      openShortcuts: withFlush(openPlannerShortcutsModalStore),
-      closeShortcuts: withFlush(closePlannerShortcutsModalStore),
-      openAutoBalance: withFlush(openPlannerAutoBalanceStore),
-      closeAutoBalance: withFlush(closePlannerAutoBalanceStore),
-      toggleMoreDropdown: withFlush(togglePlannerMoreDropdownStore),
-      closeMoreDropdown: withFlush(closePlannerMoreDropdownStore),
-      openContinueWork: withFlush(openPlannerContinueWorkStore),
-      closeContinueWork: withFlush(closePlannerContinueWorkStore),
-      openSeriesModal: withFlush(openPlannerSeriesModalStore),
-      closeSeriesModal: withFlush(closePlannerSeriesModalStore),
-      openEventModal: withFlush(openPlannerEventModalStore),
-      closeEventModal: withFlush(closePlannerEventModalStore),
-      openRecurrencePopover: withFlush(openPlannerRecurrencePopoverStore),
-    };
-
-    return () => {
-      delete window.__secretaryPlannerDialogsBridge;
-    };
-  }, []);
 
   if (typeof document === 'undefined' || !document.body) {
     return null;

@@ -7,6 +7,9 @@ import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx
 import { eventBus, installGlobalEventBus } from '../../src/services/eventBus';
 import { initEventBusSubscriptions } from '../../src/services/eventBusSubscriptions';
 import { resetToastStore } from '../../src/store/toastStore';
+import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
+import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
+import { installPlannerModule } from '../../src/modules/planner';
 
 describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecycle', () => {
   let overlayScope;
@@ -27,7 +30,6 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
 
     const overlayCode = readScriptWithCompanions('js/app-overlay.js');
     const collabCode = readScriptWithCompanions('js/app-collab.js');
-    const plannerCode = readScriptWithCompanions('js/app-planner.js');
 
     const setupCode = `
       var colleaguesDb = {
@@ -136,21 +138,12 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       if (typeof initColleagues === 'function') initColleagues(colleaguesDb);
       if (typeof reindexColleaguesDb === 'function') reindexColleaguesDb();
       ${overlayCode}
-      ${plannerCode}
 
       return {
         populateCollaboratorMultiPicker,
         readCollaboratorMultiPicker,
         populateCollaboratorPicker,
         readCollaboratorPicker,
-        openPlanEventModal,
-        openPlanEventModalFromProposal,
-        dismissPlannerProposal,
-        renderPlannerEventsForDayHTML,
-        togglePlannerProposalsView,
-        getPlannerProposals,
-        setPlannerProposals,
-        persistPlannerProposals,
         normalizePlannerCollaboratorIds,
         colleaguesDb
       };
@@ -158,6 +151,19 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
 
     const fn = new Function(setupCode);
     overlayScope = fn();
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    Object.assign(overlayScope, {
+      openPlanEventModal: window.openPlanEventModal,
+      openPlanEventModalFromProposal: window.openPlanEventModalFromProposal,
+      dismissPlannerProposal: window.dismissPlannerProposal,
+      renderPlannerEventsForDayHTML: window.renderPlannerEventsForDayHTML,
+      togglePlannerProposalsView: window.togglePlannerProposalsView,
+      getPlannerProposals: window.getPlannerProposals,
+      setPlannerProposals: window.setPlannerProposals,
+      persistPlannerProposals: window.persistPlannerProposals,
+    });
     plannerScope = overlayScope;
   });
 

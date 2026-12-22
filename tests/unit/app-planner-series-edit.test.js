@@ -4,6 +4,9 @@ import fs from 'fs';
 import path from 'path';
 import { readScriptWithCompanions } from '../helpers/load-globals.js';
 import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
+import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
+import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
+import { installPlannerModule } from '../../src/modules/planner';
 import { mountCollabOverlaysForTest } from '../helpers/mount-collab-overlays.tsx';
 
 describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
@@ -119,23 +122,10 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
   });
 
   function loadPlannerModule() {
-    const plannerCode = readScriptWithCompanions('js/app-planner.js');
-    const exports = new Function(`
-      ${plannerCode}
-      return {
-        syncPlannerEventTagsToLinkedNote,
-        openPlannerSeriesModal,
-        closePlannerSeriesModal,
-        deletePlannerSeries,
-        savePlannerSeriesFromModal,
-        openNoteForEvent,
-        normalizePlannerEventsStrict,
-        openPlanEventModal,
-        precreateRecurringEventsForWeek,
-        deletePlannerEventWithDissolve
-      };
-    `)();
-    return exports;
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    return window;
   }
 
   afterEach(() => {
@@ -814,6 +804,7 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
 
   it('deletePlannerSeries does nothing when user cancels the confirmation', async () => {
     const { deletePlannerSeries } = loadPlannerModule();
+    const saveSpy = vi.spyOn(window, 'savePlanner');
 
     window.showConfirmDialog = vi.fn().mockResolvedValue(false);
 
@@ -825,7 +816,7 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
     await deletePlannerSeries('rec-del-2');
 
     expect(window.plannerEvents.length).toBe(initialLength);
-    expect(window.savePlanner).not.toHaveBeenCalled();
+    expect(saveSpy).not.toHaveBeenCalled();
   });
 
   it('savePlannerSeriesFromModal applies coming scope only to future events', async () => {

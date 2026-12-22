@@ -2,7 +2,10 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { PlannerDialogsHost } from '../../src/components/PlannerDialogsHost';
-import { resetPlannerDialogsStore } from '../../src/store/plannerDialogsStore';
+import {
+  plannerDialogsStoreBridge,
+  resetPlannerDialogsStore,
+} from '../../src/store/plannerDialogsStore';
 import type { PlannerContinueWorkPayload } from '../../src/types/secretary';
 
 /**
@@ -53,7 +56,6 @@ describe('PlannerContinueWorkModal React Component', () => {
     cleanup();
     resetPlannerDialogsStore();
     vi.restoreAllMocks();
-    delete window.__secretaryPlannerDialogsBridge;
     delete window.toast;
     delete window.t;
     document.body.innerHTML = '';
@@ -77,7 +79,7 @@ describe('PlannerContinueWorkModal React Component', () => {
     render(<PlannerDialogsHost />);
 
     act(() => {
-      window.__secretaryPlannerDialogsBridge?.openContinueWork(payload);
+      plannerDialogsStoreBridge.openContinueWork(payload);
     });
 
     const overlay = document.querySelector('[data-react-planner-continue-work="true"]') as HTMLElement;
@@ -146,7 +148,7 @@ describe('PlannerContinueWorkModal React Component', () => {
     render(<PlannerDialogsHost />);
 
     act(() => {
-      window.__secretaryPlannerDialogsBridge?.openContinueWork({
+      plannerDialogsStoreBridge.openContinueWork({
         initialTitle: 'Draft Spec',
         initialDate: '2026-12-15',
         initialStartTime: '14:00',

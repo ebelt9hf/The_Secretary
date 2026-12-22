@@ -6,7 +6,10 @@ import { PlannerDialogsHost } from '../../src/components/PlannerDialogsHost';
 import { SystemDialogHost } from '../../src/components/SystemDialogHost';
 import { CollabOverlaysHost } from '../../src/components/collab/CollabOverlaysHost';
 import { TodosOverlaysHost } from '../../src/components/board/TodosOverlaysHost';
-import { resetPlannerDialogsStore } from '../../src/store/plannerDialogsStore';
+import {
+  plannerDialogsStoreBridge,
+  resetPlannerDialogsStore,
+} from '../../src/store/plannerDialogsStore';
 
 // Escape with the real global handler of js/app-init.js. It used to remove nodes of React, which
 // then crashed when it closed the dialog, and it closed what was below an overlay of React as well.
@@ -15,7 +18,7 @@ const escape = () => act(async () => { fireEvent.keyDown(document.body, { key: '
 const openMerge = () => act(() => window.__secretaryCollabOverlaysBridge!.openMergeModal({
   primaryName: 'Alice', candidates: [{ id: 'c-1', label: 'Bob' }], onConfirm: async () => {},
 }));
-const openAutoBalance = () => act(() => window.__secretaryPlannerDialogsBridge!.openAutoBalance({
+const openAutoBalance = () => act(() => plannerDialogsStoreBridge.openAutoBalance({
   candidates: [], initialScope: 'today', initialLimit: 'top3', initialBufferEnabled: true, initialSelectedIds: [],
   simulate: () => [], getPresetIds: () => [], onApply: async () => {},
 } as never));
@@ -69,7 +72,7 @@ describe('Escape', () => {
   it('answers the question for a series and can ask again', async () => {
     for (let i = 0; i < 2; i++) {
       let answer: Promise<unknown>;
-      await act(async () => { answer = window.__secretaryPlannerDialogsBridge!.openScopePrompt({ isDelete: false } as never); });
+      await act(async () => { answer = plannerDialogsStoreBridge.openScopePrompt({ isDelete: false } as never); });
       expect(document.querySelector('[data-react-planner-scope-dialog]')).not.toBeNull();
       await escape();
       expect(await answer!).toBeNull();
@@ -78,10 +81,10 @@ describe('Escape', () => {
   });
 
   it('leaves a progress dialog open until React closes it', async () => {
-    await act(async () => window.__secretaryPlannerDialogsBridge!.showProgress({ title: 'Saving' } as never));
+    await act(async () => plannerDialogsStoreBridge.showProgress({ title: 'Saving' } as never));
     await escape();
     expect(document.querySelector('[data-react-planner-progress]')).not.toBeNull();
-    await act(async () => window.__secretaryPlannerDialogsBridge!.hideProgress());
+    await act(async () => plannerDialogsStoreBridge.hideProgress());
     expect(document.querySelector('[data-react-planner-progress]')).toBeNull();
   });
 

@@ -2,7 +2,10 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { PlannerDialogsHost } from '../../src/components/PlannerDialogsHost';
-import { resetPlannerDialogsStore } from '../../src/store/plannerDialogsStore';
+import {
+  plannerDialogsStoreBridge,
+  resetPlannerDialogsStore,
+} from '../../src/store/plannerDialogsStore';
 import type { PlannerSeriesModalPayload } from '../../src/types/secretary';
 
 /**
@@ -118,7 +121,6 @@ describe('PlannerSeriesModal React Component', () => {
     cleanup();
     resetPlannerDialogsStore();
     vi.restoreAllMocks();
-    delete window.__secretaryPlannerDialogsBridge;
     delete window.savePlannerSeriesFromModal;
     delete window.deletePlannerSeries;
     delete window.closePlannerSeriesModal;
@@ -137,7 +139,7 @@ describe('PlannerSeriesModal React Component', () => {
     render(<PlannerDialogsHost />);
 
     act(() => {
-      window.__secretaryPlannerDialogsBridge?.openSeriesModal(buildSeriesPayload({ onMount }));
+      plannerDialogsStoreBridge.openSeriesModal(buildSeriesPayload({ onMount }));
     });
 
     const modal = document.getElementById('planner-series-modal') as HTMLElement;
@@ -168,7 +170,7 @@ describe('PlannerSeriesModal React Component', () => {
     expect(cards[1].querySelector('.planner-diff-tag-pill')?.textContent).toBe('infra');
 
     act(() => {
-      window.__secretaryPlannerDialogsBridge?.closeSeriesModal();
+      plannerDialogsStoreBridge.closeSeriesModal();
     });
     expect(mountCleanup).toHaveBeenCalledTimes(1);
     expect(document.getElementById('planner-series-modal')).toBeNull();
@@ -192,7 +194,7 @@ describe('PlannerSeriesModal React Component', () => {
     render(<PlannerDialogsHost />);
 
     act(() => {
-      window.__secretaryPlannerDialogsBridge?.openSeriesModal(buildSeriesPayload());
+      plannerDialogsStoreBridge.openSeriesModal(buildSeriesPayload());
     });
 
     const modal = document.getElementById('planner-series-modal')!;

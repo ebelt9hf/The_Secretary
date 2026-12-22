@@ -15,7 +15,10 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
 import { PlannerDialogsHost } from '../../src/components/PlannerDialogsHost';
-import { resetPlannerDialogsStore } from '../../src/store/plannerDialogsStore';
+import {
+  plannerDialogsStoreBridge,
+  resetPlannerDialogsStore,
+} from '../../src/store/plannerDialogsStore';
 import type { PlannerEventModalPayload } from '../../src/types/secretary';
 
 function buildBasePayload(overrides: Partial<PlannerEventModalPayload> = {}): PlannerEventModalPayload {
@@ -85,7 +88,6 @@ describe('PlannerEventModal & PlannerRecurrencePopover React Components', () => 
     cleanup();
     resetPlannerDialogsStore();
     vi.restoreAllMocks();
-    delete window.__secretaryPlannerDialogsBridge;
     delete window.toast;
     delete window.t;
     document.body.innerHTML = '';
@@ -103,7 +105,7 @@ describe('PlannerEventModal & PlannerRecurrencePopover React Components', () => 
 
     render(<PlannerDialogsHost />);
 
-    window.__secretaryPlannerDialogsBridge?.openEventModal(
+    plannerDialogsStoreBridge.openEventModal(
       buildBasePayload({ onSave, onCleanup }),
     );
 
@@ -142,7 +144,7 @@ describe('PlannerEventModal & PlannerRecurrencePopover React Components', () => 
 
     render(<PlannerDialogsHost />);
 
-    window.__secretaryPlannerDialogsBridge?.openEventModal(
+    plannerDialogsStoreBridge.openEventModal(
       buildBasePayload({ isEdit: true, onSave, onBackdropClick, onDelete: vi.fn().mockResolvedValue(true) }),
     );
 

@@ -1,29 +1,28 @@
-'use strict';
-
+// @ts-nocheck
 // ── Secretary: Planner Mode ──
+// Replaces legacy `js/app-planner.js`.
+import { plannerStoreBridge } from '../store/plannerStore';
+import { plannerDialogsStoreBridge } from '../store/plannerDialogsStore';
+import {
+  closePlannerContextMenuStore,
+  openPlannerContextMenuStore,
+} from '../store/plannerContextMenuStore';
+
+const _plannerBridge = plannerStoreBridge;
+const _plannerDialogsBridge = plannerDialogsStoreBridge;
+const _plannerContextMenuBridge = {
+  open: openPlannerContextMenuStore,
+  close: closePlannerContextMenuStore,
+};
 
 // ── Clipboard & Clone State ──
 let _plannerClipboard = null;   // copied event object
 let _plannerCloneState = null;  // { event, ghostEl } for clone-drag
-let _customRecurrenceDates = [];
 let _plannerCurrentTimeRefreshTimer = null;
 let _plannerCurrentTimeRefreshKickoff = null;
 
 // ── 150 Points Usability & Search State ──
-let _plannerSideSearchQuery = '';
-let _plannerSidePriorityFilter = 'All';
 let _plannerHudVisible = false;
-
-// ── Planner Usability State & Helper Stack ──
-let _plannerUndoStack = [];
-let _plannerRedoStack = [];
-let _plannerCategoryFilters = new Set();
-let _plannerQuietHoursCollapsed = true;
-let _plannerSelectedEventIds = new Set();
-// ── External Agent Planner Proposals State ──
-let plannerProposals = [];
-let showPlannerProposals = false;
-let _lastProposalsJSON = '';
 
 function togglePlannerHudOverlay() {
   _plannerHudVisible = !_plannerHudVisible;
@@ -423,14 +422,12 @@ function renderPlannerSidePaneContent() {
 
   const unassignedLabel = _plannerTabLabel(_plannerText('planner.plannedTasksTab', 'Planned Tasks'), getPlannerUnassignedTodos().length);
   const notDoneLabel = _plannerTabLabel(_plannerText('planner.tasksTab', 'Tasks'), getPlannerNotDoneTodos().length);
-  if (typeof window !== 'undefined' && window.__secretaryPlannerBridge && typeof window.__secretaryPlannerBridge.setTabLabels === 'function') {
-    window.__secretaryPlannerBridge.setTabLabels(unassignedLabel, notDoneLabel);
+  if (typeof window !== 'undefined' && _plannerBridge && typeof _plannerBridge.setTabLabels === 'function') {
+    _plannerBridge.setTabLabels(unassignedLabel, notDoneLabel);
   }
 
   renderPlannerInspector();
 }
-
-let _plannerTypeFilter = null; // null | 'call' | 'work' | 'prep'
 
 function togglePlannerTypeFilter(type) {
   if (_plannerTypeFilter === type) {
@@ -642,13 +639,13 @@ function renderPlanner() {
   const prevTextOnly = String(prevLabel || '').replace(/^[‹<]\s*/, '').trim();
   const nextTextOnly = String(nextLabel || '').replace(/\s*[›>]$/, '').trim();
 
-  if (typeof window === 'undefined' || !window.__secretaryPlannerBridge || typeof window.__secretaryPlannerBridge.syncShell !== 'function') {
+  if (typeof window === 'undefined' || !_plannerBridge || typeof _plannerBridge.syncShell !== 'function') {
     return;
   }
   const rawSearchVal = document.getElementById('planner-side-search-input')?.value;
-  if (typeof window !== 'undefined' && window.__secretaryPlannerBridge && typeof window.__secretaryPlannerBridge.syncShell === 'function') {
+  if (typeof window !== 'undefined' && _plannerBridge && typeof _plannerBridge.syncShell === 'function') {
     const rawSearchVal = document.getElementById('planner-side-search-input')?.value;
-    window.__secretaryPlannerBridge.syncShell({
+    _plannerBridge.syncShell({
       viewMode: plannerViewMode,
       pendingProposalsCount,
       showPlannerProposals: Boolean(showPlannerProposals),
@@ -844,7 +841,7 @@ function navigatePlannerWeek(daysOffset) {
 
 
 function _buildPlannerSideTodoItem(todo, scheduledTodoIds = null) {
-  const dueInfo = getTodoDueDateInfo(todo);
+  const dueInfo = typeof getTodoDueDateInfo === 'function' ? getTodoDueDateInfo(todo) : { label: '', cls: '', isOverdue: false };
   const plannerAssoc = typeof getTodoPlannerAssociations === 'function'
     ? getTodoPlannerAssociations(todo.id)
     : { workSessions: [], meetings: [] };
@@ -855,7 +852,7 @@ function _buildPlannerSideTodoItem(todo, scheduledTodoIds = null) {
   return {
     id: todo.id,
     title: displayTitle,
-    quadrant: getTodoQuadrant(todo),
+    quadrant: typeof getTodoQuadrant === 'function' ? getTodoQuadrant(todo) : (todo.eisenhowerQuadrant || 'Q2'),
     isHighPriority: Boolean(todo.isHighPriority),
     isManagerTask: typeof isAskedByManagerChain === 'function' && isAskedByManagerChain(todo),
     hasCommitmentRing: plannerAssoc.workSessions.length > 0 || plannerAssoc.meetings.length > 0,
@@ -868,20 +865,20 @@ function _buildPlannerSideTodoItem(todo, scheduledTodoIds = null) {
 
 // ── Left Sidebar: Unscheduled Todos ──
 function renderUnscheduledTodos(container = null) {
-  const bridge = typeof window !== 'undefined' ? window.__secretaryPlannerBridge : null;
+  const bridge = typeof window !== 'undefined' ? _plannerBridge : null;
   if ((!container || container.id === 'planner-pane-tab-unassigned') && bridge && typeof bridge.syncUnassignedTodos === 'function') {
     const uncompletedTodos = getPlannerUnassignedTodos();
-    const sortedTodos = [...uncompletedTodos].sort(compareTodosByDueDate);
+    const sortedTodos = typeof compareTodosByDueDate === 'function' ? [...uncompletedTodos].sort(compareTodosByDueDate) : [...uncompletedTodos];
     bridge.syncUnassignedTodos(sortedTodos.map(todo => _buildPlannerSideTodoItem(todo)));
   }
 }
 
 function renderNotDoneTodos(container = null) {
-  const bridge = typeof window !== 'undefined' ? window.__secretaryPlannerBridge : null;
+  const bridge = typeof window !== 'undefined' ? _plannerBridge : null;
   if ((!container || container.id === 'planner-pane-tab-notdone') && bridge && typeof bridge.syncNotDoneTodos === 'function') {
     const allNotDone = getPlannerNotDoneTodos();
     const scheduledTodoIds = getPlannerActiveScheduledTodoIds();
-    const sortedTodos = [...allNotDone].sort(compareTodosByDueDate);
+    const sortedTodos = typeof compareTodosByDueDate === 'function' ? [...allNotDone].sort(compareTodosByDueDate) : [...allNotDone];
     bridge.syncNotDoneTodos(sortedTodos.map(todo => _buildPlannerSideTodoItem(todo, scheduledTodoIds)));
   }
 }
@@ -989,7 +986,7 @@ function openPlanEventModalById(eventId) {
 
 // ── Calendar Grid Area ──
 function renderCalendarGrid() {
-  const bridge = typeof window !== 'undefined' ? window.__secretaryPlannerBridge : null;
+  const bridge = typeof window !== 'undefined' ? _plannerBridge : null;
   if (bridge && typeof bridge.syncGrid === 'function') {
     bridge.syncGrid(_buildPlannerGridState());
     drawCurrentTimeLine();
@@ -1676,7 +1673,7 @@ if (typeof window !== 'undefined') window.getPlannerNoteSavingStageText = getPla
 if (typeof globalThis !== 'undefined') globalThis.getPlannerNoteSavingStageText = getPlannerNoteSavingStageText;
 
 function _createPlannerProgressDialog(logName, resolvedTitle, resolvedMessage) {
-  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
+  const dialogsBridge = typeof window !== 'undefined' ? _plannerDialogsBridge : null;
   if (dialogsBridge && typeof dialogsBridge.showProgress === 'function') {
     dialogsBridge.showProgress({ title: resolvedTitle, message: resolvedMessage });
     let isClosed = false;
@@ -2199,7 +2196,7 @@ function clickEmptySlot(dateStr, startTime, endTime) {
 
 // ── Right Sidebar: Inspector ──
 function renderPlannerInspector() {
-  const bridge = typeof window !== 'undefined' ? window.__secretaryPlannerBridge : null;
+  const bridge = typeof window !== 'undefined' ? _plannerBridge : null;
   if (!bridge || typeof bridge.syncInspector !== 'function') return;
 
   if (!selectedPlannerEventId) {
@@ -2694,8 +2691,8 @@ function getIntrinsicAssociatedNotesForPlannerEvent(event, limit = 6) {
 // ── Event Modals: Creation & Editing ──
 
 function closePlannerDynamicModal() {
-  if (typeof window !== 'undefined' && window.__secretaryPlannerDialogsBridge?.closeEventModal) {
-    window.__secretaryPlannerDialogsBridge.closeEventModal();
+  if (typeof window !== 'undefined' && _plannerDialogsBridge?.closeEventModal) {
+    _plannerDialogsBridge.closeEventModal();
   }
 }
 if (typeof window !== 'undefined') window.closePlannerDynamicModal = closePlannerDynamicModal;
@@ -3179,7 +3176,7 @@ function sanitizePlannerInputText(val) {
 }
 
 function openPlanEventModal(prefill = {}) {
-  _customRecurrenceDates = [];
+  globalThis._customRecurrenceDates = [];
   const isDraft = Boolean(prefill._isDraft || prefill._proposalSource === 'Draft' || (prefill._proposalId && getPlannerProposals().some(p => p.id === prefill._proposalId && (p.isDraft || p.source === 'Draft'))));
   const currentPlannerEvents = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents))
     ? plannerEvents
@@ -3398,7 +3395,7 @@ function openPlanEventModal(prefill = {}) {
   if (todoOverlay && todoOverlay.style.display !== 'none') modalZIndex = 3000;
   else if (drOverlay && drOverlay.style.display !== 'none') modalZIndex = 10000;
 
-  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
+  const dialogsBridge = typeof window !== 'undefined' ? _plannerDialogsBridge : null;
   if (!dialogsBridge || typeof dialogsBridge.openEventModal !== 'function') return;
 
   // The people and tag widgets keep their values in the DOM, not in the form values.
@@ -3650,7 +3647,7 @@ function openPlanEventModal(prefill = {}) {
         if (timeToMinutes(endTime) <= timeToMinutes(startTime)) throw new Error('End Time must be after Start Time.');
       }
 
-      const closeCreateProgress = !isEdit ? showPlannerBlocCreationProgress() : null;
+      const closeCreateProgress = !isEdit ? (window.showPlannerBlocCreationProgress || showPlannerBlocCreationProgress)() : null;
       try {
         if (closeCreateProgress) {
           closeCreateProgress.updateStage?.(t('planner.validatingBloc') || 'Validating schedule details...', '', 20);
@@ -4250,8 +4247,8 @@ function syncPlannerEventTagsToLinkedNote(event) {
 
 // Close the dedicated series modal
 function closePlannerSeriesModal() {
-  if (typeof window !== 'undefined' && window.__secretaryPlannerDialogsBridge?.closeSeriesModal) {
-    window.__secretaryPlannerDialogsBridge.closeSeriesModal();
+  if (typeof window !== 'undefined' && _plannerDialogsBridge?.closeSeriesModal) {
+    _plannerDialogsBridge.closeSeriesModal();
   }
   window._plannerSeriesBaseline = null;
 }
@@ -4502,7 +4499,7 @@ function openPlannerSeriesModal(recurrenceId, initialEventId = null) {
     masterEvent
   };
 
-  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
+  const dialogsBridge = typeof window !== 'undefined' ? _plannerDialogsBridge : null;
   if (dialogsBridge && typeof dialogsBridge.openSeriesModal === 'function') {
     const selectedWeekdays = (recRule.weekdays && recRule.weekdays.length)
       ? recRule.weekdays
@@ -5186,7 +5183,7 @@ function showPlannerDeleteConfirmDialog(event, scope = 'only') {
   const noteId = String(event?.noteId || '').trim();
   const noteMeta = noteId ? manifest.find(n => String(n?.id || '').trim() === noteId) : null;
 
-  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
+  const dialogsBridge = typeof window !== 'undefined' ? _plannerDialogsBridge : null;
   if (dialogsBridge && typeof dialogsBridge.openDeleteConfirm === 'function') {
     return dialogsBridge.openDeleteConfirm({
       message: messageText,
@@ -5727,8 +5724,8 @@ function _plannerInspectorTodoSort(a, b) {
 // ── Context Menus and Right-Clicks ──
 
 function closePlannerContextMenu() {
-  if (typeof window !== 'undefined' && window.__secretaryPlannerContextMenuBridge?.close) {
-    window.__secretaryPlannerContextMenuBridge.close();
+  if (typeof window !== 'undefined' && _plannerContextMenuBridge?.close) {
+    _plannerContextMenuBridge.close();
   }
 }
 
@@ -5820,7 +5817,7 @@ function showPlannerEventContextMenu(e, eventId) {
     }
   }
 
-  const ctxBridge = typeof window !== 'undefined' ? window.__secretaryPlannerContextMenuBridge : null;
+  const ctxBridge = typeof window !== 'undefined' ? _plannerContextMenuBridge : null;
   if (ctxBridge && typeof ctxBridge.open === 'function') {
     const { anchorX, anchorY } = _getPlannerContextMenuAnchor(e);
     const items = [];
@@ -6031,7 +6028,7 @@ function showPlannerEmptyContextMenu(e, dateStr, startTime, endTime) {
 
   closePlannerContextMenu();
 
-  const ctxBridge = typeof window !== 'undefined' ? window.__secretaryPlannerContextMenuBridge : null;
+  const ctxBridge = typeof window !== 'undefined' ? _plannerContextMenuBridge : null;
   if (ctxBridge && typeof ctxBridge.open === 'function') {
     const { anchorX, anchorY } = _getPlannerContextMenuAnchor(e);
     const makeEmptySlotAction = (id, key, fallback, tooltipKey, tooltipFallback, icon, type, withRecurrence = false) => ({
@@ -6817,8 +6814,8 @@ let _recurrenceBaselineState = null;
 
 function openPlannerRecurrenceOverlay(e) {
   if (e) e.preventDefault();
-  if (typeof window !== 'undefined' && window.__secretaryPlannerDialogsBridge?.openRecurrencePopover) {
-    window.__secretaryPlannerDialogsBridge.openRecurrencePopover();
+  if (typeof window !== 'undefined' && _plannerDialogsBridge?.openRecurrencePopover) {
+    _plannerDialogsBridge.openRecurrencePopover();
   }
 }
 
@@ -7102,7 +7099,7 @@ function precreateRecurringEventsForWeek(days, options = {}) {
 
 // ── Edit/Delete Series Scope Selection Dialog ──
 function showScopePromptDialog(title, message, isDelete = false) {
-  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
+  const dialogsBridge = typeof window !== 'undefined' ? _plannerDialogsBridge : null;
   if (dialogsBridge && typeof dialogsBridge.openScopePrompt === 'function') {
     return dialogsBridge.openScopePrompt({ title, message, isDelete });
   }
@@ -7158,7 +7155,7 @@ function openContinueWorkModal(sourceEventId) {
   nextDay.setDate(srcDate.getDate() + 1);
   const dateStr = formatLocalDateValue(nextDay);
 
-  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
+  const dialogsBridge = typeof window !== 'undefined' ? _plannerDialogsBridge : null;
   if (dialogsBridge && typeof dialogsBridge.openContinueWork === 'function') {
     const todoOverlay = document.getElementById('todo-edit-overlay');
     const drOverlay = document.getElementById('daily-review-overlay');
@@ -7354,7 +7351,7 @@ async function openNoteForEvent(event) {
           if (!todo.linkedNoteIds.includes(noteId)) todo.linkedNoteIds.push(noteId);
         }
 
-        renderPlanner();
+        (window.renderPlanner || renderPlanner)();
         renderFilterChips();
         if (typeof renderPlannerInspector === 'function') renderPlannerInspector();
 
@@ -7482,27 +7479,27 @@ async function openNoteForEvent(event) {
       });
     }
 
-    renderPlanner();
+    (window.renderPlanner || renderPlanner)();
     renderFilterChips();
-    if (typeof renderPlannerInspector === 'function') renderPlannerInspector();
+    if (typeof (window.renderPlannerInspector || renderPlannerInspector) === 'function') (window.renderPlannerInspector || renderPlannerInspector)();
 
     const persistPromise = Promise.all([
       writeContentPromise,
-      savePlanner(),
+      (window.savePlanner || savePlanner)(),
       saveManifest({ force: true }),
       rebuildIndexHTML()
     ]).then(() => {
-      renderPlanner();
+      (window.renderPlanner || renderPlanner)();
       renderFilterChips();
-      if (typeof renderPlannerInspector === 'function') renderPlannerInspector();
+      if (typeof (window.renderPlannerInspector || renderPlannerInspector) === 'function') (window.renderPlannerInspector || renderPlannerInspector)();
     }).catch(err => {
       console.error('Failed to persist note on demand:', err);
       toast('Failed to create note: ' + err.message, true);
     });
     void persistPromise;
 
-    if (typeof openNoteOverlay === 'function') {
-      openNoteOverlay(notePath, null, null, false, null, { collapseMetadata: true, fromBloc: true, sourceEvent: event });
+    if (typeof (window.openNoteOverlay || openNoteOverlay) === 'function') {
+      (window.openNoteOverlay || openNoteOverlay)(notePath, null, null, false, null, { collapseMetadata: true, fromBloc: true, sourceEvent: event });
     }
   } catch (err) {
     console.error('Failed to create note on demand:', err);
@@ -7699,8 +7696,6 @@ async function quickCreateCallAndOpenNote(customTitle = '') {
 
 window.quickCreateCallAndOpenNote = quickCreateCallAndOpenNote;
 
-let _lastPlannerFileCheckedAt = 0;
-let _isPlannerRefreshing = false;
 let _lastProposalsToastAt = 0;
 let _plannerRenderDebounceTimer = null;
 
@@ -7740,7 +7735,7 @@ async function checkPlannerRefresh() {
       const currentEvents = plannerEvents || [];
       if (data && (currentEvents.length !== newEvents.length || JSON.stringify(currentEvents) !== JSON.stringify(newEvents))) {
         console.log('Planner file change detected on disk. Reloading...');
-        await loadPlanner();
+        await (window.loadPlanner || loadPlanner)();
         _debouncedRenderPlanner();
       }
     }
@@ -7898,8 +7893,6 @@ window.showPlannerEventContextMenu = showPlannerEventContextMenu;
 window.selectPlannerEvent = selectPlannerEvent;
 
 // Proposals window exports
-window.plannerProposals = plannerProposals;
-window.showPlannerProposals = showPlannerProposals;
 window.renderPlanner = renderPlanner;
 window.setPlannerViewMode = setPlannerViewMode;
 window.navigatePlannerWeek = navigatePlannerWeek;
@@ -7951,7 +7944,212 @@ const PlannerReminderEngine = {
 };
 window.PlannerReminderEngine = PlannerReminderEngine;
 
-if (typeof window !== 'undefined') {
+export function installPlannerModule(): void {
+  const g = (typeof window !== 'undefined' ? window : globalThis) as unknown as Record<string, unknown>;
+  const defaults: Record<string, unknown> = {
+    _customRecurrenceDates: [],
+    _plannerSideSearchQuery: '',
+    _plannerSidePriorityFilter: 'All',
+    _plannerUndoStack: [],
+    _plannerRedoStack: [],
+    _plannerCategoryFilters: new Set(),
+    _plannerQuietHoursCollapsed: true,
+    _plannerSelectedEventIds: new Set(),
+    plannerProposals: [],
+    showPlannerProposals: false,
+    _lastProposalsJSON: '',
+    _lastPlannerFileCheckedAt: 0,
+    _isPlannerRefreshing: false,
+    _plannerTypeFilter: null,
+    selectedPlannerEventId: null,
+  };
+  for (const [k, v] of Object.entries(defaults)) {
+    if (k === 'showPlannerProposals' || typeof g[k] === 'undefined') g[k] = v;
+    if (typeof globalThis !== 'undefined' && (k === 'showPlannerProposals' || typeof (globalThis as unknown as Record<string, unknown>)[k] === 'undefined')) {
+      (globalThis as unknown as Record<string, unknown>)[k] = g[k];
+    }
+  }
+  const exportsObj: Record<string, unknown> = {
+    togglePlannerHudOverlay,
+    initPlannerWeek,
+    getPlannerDaysToDisplay,
+    hasPlannerDayGap,
+    getPreviousWorkingDay,
+    getNextWorkingDay,
+    setPlannerViewMode,
+    togglePlannerLeftSidebar,
+    togglePlannerRightSidebar,
+    setPlannerPaneTab,
+    _filterTodosBySideQueryAndPriority,
+    openPlanSyncModalForTodo,
+    _plannerTodoCardHTML,
+    getPlannerNotDoneTodos,
+    getPlannerActiveScheduledTodoIds,
+    getPlannerUnassignedTodos,
+    _plannerOnSideSearchInput,
+    _plannerSetSidePriority,
+    _plannerText,
+    _plannerTabLabel,
+    _initPlannerPaneResizeHandle,
+    renderPlannerSidePaneContent,
+    togglePlannerTypeFilter,
+    duplicatePlannerEventById,
+    openPlannerLinkedNote,
+    _getPlannerIsoWeekNumber,
+    renderPlanner,
+    computePlannerWheelSwipe,
+    _onPlannerWheelSwipe,
+    navigatePlannerWeek,
+    _buildPlannerSideTodoItem,
+    renderUnscheduledTodos,
+    renderNotDoneTodos,
+    quickScheduleTodo,
+    _buildPlannerGridState,
+    openPlanEventModalById,
+    renderCalendarGrid,
+    removePlannerCreatePreview,
+    updateOrCreatePlannerCreationPreview,
+    syncPlannerModalCreationPreview,
+    handlePlannerEmptyMouseDown,
+    _plannerEmptyMouseMove,
+    _plannerEmptyMouseUp,
+    isPlannerEventLinked,
+    _computePlannerDayEventLayoutItems,
+    _buildPlannerDayGridEvents,
+    renderPlannerEventsForDayHTML,
+    timeToMinutes,
+    plannerEventSupportsNoteAction,
+    getPlannerEventEffectiveNoteId,
+    getPlannerEventNoteActionLabel,
+    getPlannerNoteSavingStageText,
+    _createPlannerProgressDialog,
+    showPlannerNoteGenerationProgress,
+    showPlannerBlocCreationProgress,
+    findNextAvailablePlannerSlot,
+    _findSmartPrepSlot,
+    _plannerUpdateSuggestions,
+    _plannerSelectSuggestion,
+    drawCurrentTimeLine,
+    clearPlannerCurrentTimeLineRefresh,
+    schedulePlannerCurrentTimeLineRefresh,
+    _computePlannerDayZonesData,
+    _startPlannerEventResize,
+    selectPlannerEvent,
+    clickEmptySlot,
+    renderPlannerInspector,
+    getRelatedNotesForTags,
+    normalizePlannerLinkedNoteIds,
+    getPlannerEventLinkedNoteIds,
+    normalizePlannerLinkedTodoIds,
+    getPlannerEventLinkedTodoIds,
+    setPlannerEventAssociatedNote,
+    syncPlannerAssociationsFromNote,
+    getIntrinsicAssociatedNotesForPlannerEvent,
+    closePlannerDynamicModal,
+    getHeaderPrefixAndSuffix,
+    getHeaderOptionsHtml,
+    getAllDatesInRange,
+    _setPlannerModalFieldVisible,
+    _plannerToggleOooAllDay,
+    promptCancelOverlappingBlocs,
+    removeWorkstreamFromPlannerEvent,
+    assignPlannerEventToWorkstream,
+    populatePlannerEventWorkstreamEditor,
+    togglePlannerWorkstreamDropdown,
+    sanitizePlannerInputText,
+    openPlanEventModal,
+    _calcDurationMins,
+    _plannerSyncEndFromDuration,
+    _plannerSyncDurationFromEnd,
+    _plannerSyncDuration,
+    togglePlannerModalFields,
+    editPlannerEvent,
+    syncPlannerEventTagsToLinkedNote,
+    closePlannerSeriesModal,
+    _initPlannerSeriesModalWidgets,
+    deletePlannerSeries,
+    openPlannerSeriesModal,
+    savePlannerSeriesFromModal,
+    _getPlannerReferencedNoteIds,
+    _deletePlannerNotesById,
+    showPlannerDeleteConfirmDialog,
+    deletePlannerEvent,
+    deleteLinkedPrepSession,
+    schedulePrepBeforeCall,
+    schedulePrepForCall,
+    schedulePrepAfterCall,
+    createNoteForPlannerTodo,
+    associateNoteWithPlannerTodo,
+    getPlannerEventsForNote,
+    _plannerInspectorAssocRowHtml,
+    _plannerNoteSubtitle,
+    _plannerTodoSubtitle,
+    removePlannerInspectorNoteAssociation,
+    removePlannerInspectorTodoAssociation,
+    removePlannerInspectorPrepAssociation,
+    _plannerInspectorEventSortDate,
+    _plannerInspectorTodoSort,
+    closePlannerContextMenu,
+    _getPlannerContextMenuAnchor,
+    _getPlannerCtxLabel,
+    _placePlannerContextMenu,
+    showPlannerEventContextMenu,
+    showPlannerEmptyContextMenu,
+    _pastePlannerEvent,
+    _startPlannerClone,
+    _plannerCloneMouseMove,
+    _plannerCloneMouseClick,
+    _plannerCloneKeyDown,
+    _cancelPlannerClone,
+    handlePlannerTodoDragStart,
+    handlePlannerEventDragStart,
+    handlePlannerDayColDragOver,
+    handlePlannerDayColDrop,
+    minutesToTime,
+    _getDayCapacity,
+    _renderPlannerSvgIcon,
+    _getPlannerEventTypeSvg,
+    _renderPlannerTypeSegmentedControl,
+    _selectPlannerSegmentType,
+    _isPlannerWorkday,
+    _getNthWeekdayOfMonth,
+    _getNthWorkdayOfMonth,
+    formatPlannerRecurrenceRuleSummary,
+    _togglePlannerWeekdayPill,
+    _togglePlannerRecurrenceUnit,
+    _togglePlannerMonthlyType,
+    _updatePlannerSeriesRuleBadge,
+    openPlannerRecurrenceOverlay,
+    closePlannerRecurrenceOverlay,
+    togglePlannerRecurrenceEnabled,
+    updateRecurrenceButtonLabel,
+    togglePlannerRecurrenceNoEnd,
+    shouldEventOccurOnDate,
+    precreateRecurringEventsForWeek,
+    showScopePromptDialog,
+    _saveContinueWorkFollowUp,
+    openContinueWorkModal,
+    _cwSyncEndFromDuration,
+    _cwSyncDurationFromEnd,
+    _cwSyncDuration,
+    selectPlannerEventAndFocus,
+    openNoteForEvent,
+    getPreviousSessionInfo,
+    extractTodosFromMarkdown,
+    generateEventNoteMarkdown,
+    quickCreateCallAndOpenNote,
+    _debouncedRenderPlanner,
+    checkPlannerRefresh,
+    PlannerReminderEngine,
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== 'undefined') {
+      g[k] = v;
+      if (typeof globalThis !== 'undefined') {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
   setTimeout(() => {
     try { PlannerReminderEngine.start(); } catch (e) {}
   }, 3000);

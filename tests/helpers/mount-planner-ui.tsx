@@ -40,8 +40,5 @@ export function mountPlannerUIForTest(): () => void {
     resetPlannerStore();
     resetPlannerDialogsStore();
     resetPlannerContextMenuStore();
-    delete window.__secretaryPlannerBridge;
-    delete window.__secretaryPlannerDialogsBridge;
-    delete window.__secretaryPlannerContextMenuBridge;
   };
 }

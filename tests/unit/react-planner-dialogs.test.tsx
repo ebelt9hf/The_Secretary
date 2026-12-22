@@ -2,7 +2,10 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { PlannerDialogsHost } from '../../src/components/PlannerDialogsHost';
-import { resetPlannerDialogsStore } from '../../src/store/plannerDialogsStore';
+import {
+  plannerDialogsStoreBridge,
+  resetPlannerDialogsStore,
+} from '../../src/store/plannerDialogsStore';
 
 /**
  * 4-Point Audit:
@@ -42,7 +45,6 @@ describe('PlannerDialogsHost React Component', () => {
     cleanup();
     resetPlannerDialogsStore();
     vi.restoreAllMocks();
-    delete window.__secretaryPlannerDialogsBridge;
     delete window.t;
   });
 
@@ -51,7 +53,7 @@ describe('PlannerDialogsHost React Component', () => {
     expect(document.querySelector('[data-react-planner-progress="true"]')).toBeNull();
 
     act(() => {
-      window.__secretaryPlannerDialogsBridge?.showProgress({
+      plannerDialogsStoreBridge.showProgress({
         title: 'Creating bloc',
         message: 'Scheduling event...',
       });
@@ -65,7 +67,7 @@ describe('PlannerDialogsHost React Component', () => {
     expect((overlay.querySelector('.planner-progress-detail') as HTMLElement).style.display).toBe('none');
 
     act(() => {
-      window.__secretaryPlannerDialogsBridge?.updateProgress({
+      plannerDialogsStoreBridge.updateProgress({
         message: 'Creating linked note...',
         detail: 'Writing notes/sync.html',
         percentage: 65,
@@ -80,7 +82,7 @@ describe('PlannerDialogsHost React Component', () => {
     expect(detailEl.textContent).toBe('Writing notes/sync.html');
 
     act(() => {
-      window.__secretaryPlannerDialogsBridge?.hideProgress();
+      plannerDialogsStoreBridge.hideProgress();
     });
     expect(document.querySelector('[data-react-planner-progress="true"]')).toBeNull();
   });
@@ -90,7 +92,7 @@ describe('PlannerDialogsHost React Component', () => {
 
     let scopePromise!: Promise<'only' | 'following' | 'all' | null>;
     act(() => {
-      scopePromise = window.__secretaryPlannerDialogsBridge!.openScopePrompt({
+      scopePromise = plannerDialogsStoreBridge.openScopePrompt({
         title: 'Edit Event',
         message: 'Which blocs should be edited?',
         isDelete: false,
@@ -111,7 +113,7 @@ describe('PlannerDialogsHost React Component', () => {
 
     let escPromise!: Promise<'only' | 'following' | 'all' | null>;
     act(() => {
-      escPromise = window.__secretaryPlannerDialogsBridge!.openScopePrompt({
+      escPromise = plannerDialogsStoreBridge.openScopePrompt({
         title: 'Delete Event',
         message: 'Which blocs should be deleted?',
         isDelete: true,
@@ -122,7 +124,7 @@ describe('PlannerDialogsHost React Component', () => {
 
     let backdropPromise!: Promise<'only' | 'following' | 'all' | null>;
     act(() => {
-      backdropPromise = window.__secretaryPlannerDialogsBridge!.openScopePrompt({
+      backdropPromise = plannerDialogsStoreBridge.openScopePrompt({
         title: 'Delete Event',
         message: 'Which blocs should be deleted?',
         isDelete: true,
@@ -135,9 +137,9 @@ describe('PlannerDialogsHost React Component', () => {
   it('resolves delete confirmation with optional bloc-note checkbox and keyboard Enter/Escape', async () => {
     render(<PlannerDialogsHost />);
 
-    let confirmPromise!: ReturnType<NonNullable<typeof window.__secretaryPlannerDialogsBridge>['openDeleteConfirm']>;
+    let confirmPromise!: ReturnType<typeof plannerDialogsStoreBridge['openDeleteConfirm']>;
     act(() => {
-      confirmPromise = window.__secretaryPlannerDialogsBridge!.openDeleteConfirm({
+      confirmPromise = plannerDialogsStoreBridge.openDeleteConfirm({
         message: 'Delete "Weekly Sync"?',
         noteTitle: 'Weekly Sync Note',
       });
@@ -158,9 +160,9 @@ describe('PlannerDialogsHost React Component', () => {
     expect(await confirmPromise).toEqual({ confirmed: true, deleteBlocNote: true });
     expect(document.querySelector('[data-react-planner-delete-dialog="true"]')).toBeNull();
 
-    let cancelPromise!: ReturnType<NonNullable<typeof window.__secretaryPlannerDialogsBridge>['openDeleteConfirm']>;
+    let cancelPromise!: ReturnType<typeof plannerDialogsStoreBridge['openDeleteConfirm']>;
     act(() => {
-      cancelPromise = window.__secretaryPlannerDialogsBridge!.openDeleteConfirm({
+      cancelPromise = plannerDialogsStoreBridge.openDeleteConfirm({
         message: 'Delete "Focus"?',
       });
     });
@@ -168,9 +170,9 @@ describe('PlannerDialogsHost React Component', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(await cancelPromise).toEqual({ confirmed: false, deleteBlocNote: false });
 
-    let enterPromise!: ReturnType<NonNullable<typeof window.__secretaryPlannerDialogsBridge>['openDeleteConfirm']>;
+    let enterPromise!: ReturnType<typeof plannerDialogsStoreBridge['openDeleteConfirm']>;
     act(() => {
-      enterPromise = window.__secretaryPlannerDialogsBridge!.openDeleteConfirm({
+      enterPromise = plannerDialogsStoreBridge.openDeleteConfirm({
         message: 'Delete "Focus"?',
       });
     });
@@ -182,7 +184,7 @@ describe('PlannerDialogsHost React Component', () => {
     render(<PlannerDialogsHost />);
 
     act(() => {
-      window.__secretaryPlannerDialogsBridge?.openShortcuts();
+      plannerDialogsStoreBridge.openShortcuts();
     });
 
     const shortcutsModal = document.querySelector('[data-react-planner-shortcuts-modal="true"]') as HTMLElement;

@@ -1,4 +1,8 @@
+// @ts-nocheck
 // Extracted companion module from js/app-planner.js (lines 49-1793)
+// Replaces legacy `js/app-planner-autobalance.js`.
+import { plannerDialogsStoreBridge } from '../store/plannerDialogsStore';
+const _plannerDialogsBridge = plannerDialogsStoreBridge;
 // ═══ Smart Planner Timeline Collision Detector & Auto-Balancing Engine ═══
 const PlannerScheduler = {
   detectCollisions(dateStr, eventsList = plannerEvents) {
@@ -349,7 +353,7 @@ function openPlannerAutoBalanceModal() {
   }
   syncSelectedIdsToLimit();
 
-  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
+  const dialogsBridge = typeof window !== 'undefined' ? _plannerDialogsBridge : null;
   if (dialogsBridge && typeof dialogsBridge.openAutoBalance === 'function') {
     const resolveScopeDays = (scopeName) => {
       if (scopeName === 'today') return scopeTodayDays;
@@ -697,7 +701,7 @@ function togglePlannerQuietHours() {
 }
 
 function openPlannerShortcutsModal() {
-  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
+  const dialogsBridge = typeof window !== 'undefined' ? _plannerDialogsBridge : null;
   if (dialogsBridge && typeof dialogsBridge.openShortcuts === 'function') {
     dialogsBridge.openShortcuts();
   }
@@ -1095,8 +1099,8 @@ function exportPlannerWeekToICS() {
 }
 
 function closePlannerMoreDropdown() {
-  if (typeof window !== 'undefined' && typeof window.__secretaryPlannerDialogsBridge?.closeMoreDropdown === 'function') {
-    window.__secretaryPlannerDialogsBridge.closeMoreDropdown();
+  if (typeof window !== 'undefined' && typeof _plannerDialogsBridge?.closeMoreDropdown === 'function') {
+    _plannerDialogsBridge.closeMoreDropdown();
   }
 }
 
@@ -1110,7 +1114,7 @@ function togglePlannerMoreDropdown(event) {
   if (!btn) return;
   const rect = btn.getBoundingClientRect();
 
-  const dialogsBridge = typeof window !== 'undefined' ? window.__secretaryPlannerDialogsBridge : null;
+  const dialogsBridge = typeof window !== 'undefined' ? _plannerDialogsBridge : null;
   if (dialogsBridge && typeof dialogsBridge.toggleMoreDropdown === 'function') {
     dialogsBridge.toggleMoreDropdown({
       top: rect.bottom + 4,
@@ -1481,7 +1485,6 @@ async function loadPlanner() {
 }
 
 // Save planner data to disk
-let _lastPlannerSelfSavedAt = 0;
 async function savePlanner() {
   try {
     _lastPlannerSelfSavedAt = Date.now();
@@ -1506,3 +1509,55 @@ async function savePlanner() {
 window.recordPlannerSeriesMoveException = recordPlannerSeriesMoveException;
 window.togglePlannerMoreDropdown = togglePlannerMoreDropdown;
 window.deletePlannerEventWithDissolve = deletePlannerEventWithDissolve;
+
+export function installPlannerAutobalanceModule(): void {
+  const g = (typeof window !== 'undefined' ? window : globalThis) as unknown as Record<string, unknown>;
+  if (typeof g._lastPlannerSelfSavedAt === 'undefined') g._lastPlannerSelfSavedAt = 0;
+  if (typeof globalThis !== 'undefined' && typeof (globalThis as unknown as Record<string, unknown>)._lastPlannerSelfSavedAt === 'undefined') {
+    (globalThis as unknown as Record<string, unknown>)._lastPlannerSelfSavedAt = g._lastPlannerSelfSavedAt;
+  }
+  const exportsObj: Record<string, unknown> = {
+    PlannerScheduler,
+    openPlannerAutoBalanceModal,
+    triggerPlannerAutoBalance,
+    duplicatePlannerSelectedEvent,
+    nudgePlannerSelectedEventTime,
+    recordPlannerSeriesMoveException,
+    shiftPlannerSelectedEventDay,
+    deletePlannerEventWithDissolve,
+    pushPlannerUndoState,
+    undoPlannerAction,
+    redoPlannerAction,
+    detectVideoCallUrl,
+    setPlannerEventDuration,
+    setPlannerEventType,
+    togglePlannerCategoryFilter,
+    togglePlannerQuietHours,
+    openPlannerShortcutsModal,
+    unescapeICSValue,
+    parseDateTimeInTimezone,
+    convertEventToLocalTime,
+    parseICSDateTime,
+    inferPlannerEventType,
+    parseICSContent,
+    importPlannerICS,
+    exportPlannerWeekToICS,
+    closePlannerMoreDropdown,
+    closePlannerICSDropdown,
+    togglePlannerMoreDropdown,
+    togglePlannerICSDropdown,
+    getPlannerWeeklyStats,
+    refreshOverlayPlannerBlocksIfOpen,
+    normalizePlannerEventsStrict,
+    loadPlanner,
+    savePlanner,
+  };
+  for (const [k, v] of Object.entries(exportsObj)) {
+    if (typeof v !== 'undefined') {
+      g[k] = v;
+      if (typeof globalThis !== 'undefined') {
+        (globalThis as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
+}

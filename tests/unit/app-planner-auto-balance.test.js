@@ -2,8 +2,10 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import fs from 'fs';
 import path from 'path';
-import { readScriptWithCompanions } from '../helpers/load-globals.js';
 import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
+import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
+import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
+import { installPlannerModule } from '../../src/modules/planner';
 
 describe('PlannerScheduler Future Slot and Auto-Balance', () => {
   let PlannerScheduler;
@@ -14,9 +16,8 @@ describe('PlannerScheduler Future Slot and Auto-Balance', () => {
 
   beforeEach(() => {
     unmountPlannerDialogs = mountPlannerDialogsForTest();
-    const plannerCode = readScriptWithCompanions('js/app-planner.js');
 
-    const fn = new Function(`
+    new Function(`
       window.plannerEvents = [];
       window.todosManifest = [];
       window.workStartTime = '09:00';
@@ -53,26 +54,15 @@ describe('PlannerScheduler Future Slot and Auto-Balance', () => {
       };
       window.isUserTask = function(t) { return true; };
       window.getCleanTaskTitle = function(t) { return t.title || 'Task'; };
+    `)();
 
-      ${plannerCode}
-
-      return {
-        PlannerScheduler,
-        timeToMinutes,
-        minutesToTime,
-        formatLocalDateValue: window.formatLocalDateValue,
-        openPlannerAutoBalanceModal,
-        triggerPlannerAutoBalance
-      };
-    `);
-
-    const exports = fn();
-    PlannerScheduler = exports.PlannerScheduler;
-    timeToMinutes = exports.timeToMinutes;
-    minutesToTime = exports.minutesToTime;
-    formatLocalDateValue = exports.formatLocalDateValue;
-    window.openPlannerAutoBalanceModal = exports.openPlannerAutoBalanceModal;
-    window.triggerPlannerAutoBalance = exports.triggerPlannerAutoBalance;
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    PlannerScheduler = window.PlannerScheduler;
+    timeToMinutes = window.timeToMinutes;
+    minutesToTime = window.minutesToTime;
+    formatLocalDateValue = window.formatLocalDateValue;
   });
 
   it('never returns gaps for a date in the past when futureOnly is true', () => {

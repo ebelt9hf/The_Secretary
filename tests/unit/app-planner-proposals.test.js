@@ -9,6 +9,9 @@ import { initEventBusSubscriptions } from '../../src/services/eventBusSubscripti
 import { resetToastStore, useToastState } from '../../src/store/toastStore';
 import { resetPrefsStore, useExternalAgentPrompt } from '../../src/store/prefsStore';
 import { installPrefsModule } from '../../src/modules/prefs';
+import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
+import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
+import { installPlannerModule } from '../../src/modules/planner';
 
 describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () => {
   let plannerScope;
@@ -23,8 +26,6 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
     resetToastStore();
     installGlobalEventBus();
     cleanupBusSubs = initEventBusSubscriptions();
-
-    const plannerCode = readScriptWithCompanions('js/app-planner.js');
 
     // Create container element
     const panel = document.createElement('div');
@@ -128,8 +129,11 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
       };
     `;
 
-    const runFunc = new Function(setupCode + '\n' + plannerCode + '\nreturn window;');
-    plannerScope = runFunc();
+    new Function(setupCode)();
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    plannerScope = window;
   });
 
   afterEach(() => {

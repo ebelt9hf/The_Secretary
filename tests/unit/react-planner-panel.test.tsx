@@ -3,7 +3,10 @@ import '../helpers/install-secretary-ui.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { PlannerPanel } from '../../src/components/PlannerPanel';
-import { resetPlannerStore } from '../../src/store/plannerStore';
+import {
+  plannerStoreBridge,
+  resetPlannerStore,
+} from '../../src/store/plannerStore';
 import type { PlannerShellState } from '../../src/types/secretary';
 
 /**
@@ -61,7 +64,6 @@ describe('PlannerPanel React Module', () => {
     cleanup();
     vi.restoreAllMocks();
     resetPlannerStore();
-    delete window.__secretaryPlannerBridge;
     delete window.renderPlanner;
     delete window.setPlannerViewMode;
     delete window.togglePlannerProposalsView;
@@ -98,7 +100,7 @@ describe('PlannerPanel React Module', () => {
     render(<PlannerPanel />);
 
     act(() => {
-      window.__secretaryPlannerBridge?.syncShell(makeShellState({ viewMode: 'week' }));
+      plannerStoreBridge.syncShell(makeShellState({ viewMode: 'week' }));
     });
 
     const panel = document.getElementById('planner-panel');
@@ -129,7 +131,7 @@ describe('PlannerPanel React Module', () => {
     expect(setPlannerPaneTab).toHaveBeenCalledWith('notdone');
 
     act(() => {
-      window.__secretaryPlannerBridge?.setTabLabels('Planned Tasks (1)', 'Tasks (2)');
+      plannerStoreBridge.setTabLabels('Planned Tasks (1)', 'Tasks (2)');
     });
     expect(document.getElementById('planner-tab-btn-unassigned')?.textContent).toBe('Planned Tasks (1)');
     expect(document.getElementById('planner-tab-btn-notdone')?.textContent).toBe('Tasks (2)');
@@ -154,7 +156,7 @@ describe('PlannerPanel React Module', () => {
     render(<PlannerPanel />);
 
     act(() => {
-      window.__secretaryPlannerBridge?.syncShell(
+      plannerStoreBridge.syncShell(
         makeShellState({ hasSelectedBlock: true, activePaneTab: 'details', sidebarTitleText: 'Block Details' }),
       );
     });

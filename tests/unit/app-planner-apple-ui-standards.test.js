@@ -3,6 +3,7 @@ import { fireEvent } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
 import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
+import { installPlannerModule } from '../../src/modules/planner';
 
 describe('Planner and Block Modal Apple UI Standards', () => {
   let plannerScope;
@@ -14,8 +15,6 @@ describe('Planner and Block Modal Apple UI Standards', () => {
     document.body.innerHTML = '';
     vi.restoreAllMocks();
     unmountDialogs = mountPlannerDialogsForTest();
-
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
 
     const setupCode = `
       window.plannerEvents = [];
@@ -107,20 +106,17 @@ describe('Planner and Block Modal Apple UI Standards', () => {
       window.normalizePlannerLinkedTodoIds = vi.fn(ids => ids || []);
       window.getPlannerEventLinkedTodoIds = vi.fn(() => []);
       window.getPlannerEventLinkedNoteIds = vi.fn(() => []);
-
-      ${plannerCode}
-
-      return {
-        openPlanEventModal,
-        togglePlannerModalFields,
-        _selectPlannerSegmentType,
-        _renderPlannerSvgIcon,
-        renderPlannerEventsForDayHTML
-      };
     `;
 
-    const runner = new Function('vi', setupCode);
-    plannerScope = runner(vi);
+    new Function('vi', setupCode)(vi);
+    installPlannerModule();
+    plannerScope = {
+      openPlanEventModal: window.openPlanEventModal,
+      togglePlannerModalFields: window.togglePlannerModalFields,
+      _selectPlannerSegmentType: window._selectPlannerSegmentType,
+      _renderPlannerSvgIcon: window._renderPlannerSvgIcon,
+      renderPlannerEventsForDayHTML: window.renderPlannerEventsForDayHTML
+    };
   });
 
   afterEach(() => {

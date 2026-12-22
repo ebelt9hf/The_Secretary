@@ -4,6 +4,7 @@ import { act } from 'react';
 import '../helpers/install-secretary-ui.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mountPlannerUIForTest } from '../helpers/mount-planner-ui.tsx';
+import { installPlannerModule } from '../../src/modules/planner';
 
 describe('Planner Non-Neighbouring Day Gap Separator', () => {
   let plannerCode;
@@ -13,7 +14,6 @@ describe('Planner Non-Neighbouring Day Gap Separator', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
     vi.restoreAllMocks();
-    plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
     plannerCss = fs.readFileSync(path.resolve(__dirname, '../../css/app-planner.css'), 'utf8');
     unmountPlanner = null;
   });
@@ -40,7 +40,7 @@ describe('Planner Non-Neighbouring Day Gap Separator', () => {
     const weekStart = config.weekStart || new Date(2026, 9, 7); // Wednesday Oct 7, 2026
     const displayOverride = config.displayOverride || null;
 
-    const env = new Function(`
+    new Function(`
       window.plannerEvents = [];
       window.todosManifest = [];
       window.selectedPlannerEventId = null;
@@ -118,15 +118,19 @@ describe('Planner Non-Neighbouring Day Gap Separator', () => {
       window.escA = function(s) { return String(s || '').replace(/"/g, '&quot;'); };
       window.escH = function(s) { return String(s || '').replace(/</g, '&lt;'); };
       window.jq = function(s) { return JSON.stringify(s); };
-
-      ${plannerCode}
-
-      return {
-        hasPlannerDayGap: (typeof hasPlannerDayGap === 'function') ? hasPlannerDayGap : window.hasPlannerDayGap,
-        getPlannerDaysToDisplay: (typeof getPlannerDaysToDisplay === 'function') ? getPlannerDaysToDisplay : window.getPlannerDaysToDisplay,
-        renderCalendarGrid: (typeof renderCalendarGrid === 'function') ? renderCalendarGrid : window.renderCalendarGrid
-      };
     `)();
+
+    installPlannerModule();
+    window.plannerViewMode = viewMode;
+    window.currentPlannerWeekStart = new Date(weekStart.getTime());
+    window.plannerDisplayDateOverride = displayOverride;
+    window.plannerWorkingDays = workingDays;
+    window.hasPlannerDayGap = window.hasPlannerDayGap;
+    const env = {
+      hasPlannerDayGap: window.hasPlannerDayGap,
+      getPlannerDaysToDisplay: window.getPlannerDaysToDisplay,
+      renderCalendarGrid: window.renderCalendarGrid
+    };
 
     unmountPlanner = mountPlannerUIForTest();
     panel.style.display = '';

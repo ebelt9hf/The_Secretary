@@ -2,7 +2,10 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { PlannerDialogsHost } from '../../src/components/PlannerDialogsHost';
-import { resetPlannerDialogsStore } from '../../src/store/plannerDialogsStore';
+import {
+  plannerDialogsStoreBridge,
+  resetPlannerDialogsStore,
+} from '../../src/store/plannerDialogsStore';
 import type { PlannerAutoBalanceOpenPayload } from '../../src/types/secretary';
 
 /**
@@ -61,7 +64,6 @@ describe('PlannerAutoBalanceModal & PlannerMoreDropdown React Components', () =>
     vi.runOnlyPendingTimers();
     vi.useRealTimers();
     vi.restoreAllMocks();
-    delete window.__secretaryPlannerDialogsBridge;
     delete window.importPlannerICS;
     delete window.exportPlannerWeekToICS;
     delete window.t;
@@ -101,7 +103,7 @@ describe('PlannerAutoBalanceModal & PlannerMoreDropdown React Components', () =>
     render(<PlannerDialogsHost />);
 
     act(() => {
-      window.__secretaryPlannerDialogsBridge?.openAutoBalance(payload);
+      plannerDialogsStoreBridge.openAutoBalance(payload);
     });
 
     const modal = document.getElementById('planner-autobalance-modal') as HTMLElement;
@@ -154,7 +156,7 @@ describe('PlannerAutoBalanceModal & PlannerMoreDropdown React Components', () =>
 
     // Re-open and dismiss with Escape
     act(() => {
-      window.__secretaryPlannerDialogsBridge?.openAutoBalance(payload);
+      plannerDialogsStoreBridge.openAutoBalance(payload);
     });
     expect(document.getElementById('planner-autobalance-modal')).not.toBeNull();
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -170,7 +172,7 @@ describe('PlannerAutoBalanceModal & PlannerMoreDropdown React Components', () =>
     render(<PlannerDialogsHost />);
 
     act(() => {
-      window.__secretaryPlannerDialogsBridge?.toggleMoreDropdown({ top: 48, left: 320 });
+      plannerDialogsStoreBridge.toggleMoreDropdown({ top: 48, left: 320 });
     });
 
     const menu = document.getElementById('planner-more-dropdown-menu') as HTMLElement;
@@ -191,7 +193,7 @@ describe('PlannerAutoBalanceModal & PlannerMoreDropdown React Components', () =>
 
     // Re-open and test Shortcuts item
     act(() => {
-      window.__secretaryPlannerDialogsBridge?.toggleMoreDropdown({ top: 48, left: 320 });
+      plannerDialogsStoreBridge.toggleMoreDropdown({ top: 48, left: 320 });
     });
     const shortcutsBtn = document.querySelectorAll('.planner-more-menu-item')[2];
     fireEvent.click(shortcutsBtn);
@@ -199,8 +201,8 @@ describe('PlannerAutoBalanceModal & PlannerMoreDropdown React Components', () =>
     expect(document.querySelector('[data-react-planner-shortcuts-modal="true"]')).not.toBeNull();
 
     act(() => {
-      window.__secretaryPlannerDialogsBridge?.closeShortcuts();
-      window.__secretaryPlannerDialogsBridge?.toggleMoreDropdown({ top: 48, left: 320 });
+      plannerDialogsStoreBridge.closeShortcuts();
+      plannerDialogsStoreBridge.toggleMoreDropdown({ top: 48, left: 320 });
     });
     expect(document.getElementById('planner-more-dropdown-menu')).not.toBeNull();
 
@@ -210,7 +212,7 @@ describe('PlannerAutoBalanceModal & PlannerMoreDropdown React Components', () =>
 
     // Toggle open and test deferred outside click
     act(() => {
-      window.__secretaryPlannerDialogsBridge?.toggleMoreDropdown({ top: 48, left: 320 });
+      plannerDialogsStoreBridge.toggleMoreDropdown({ top: 48, left: 320 });
     });
     act(() => {
       vi.advanceTimersByTime(1);
