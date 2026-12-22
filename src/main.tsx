@@ -6,6 +6,7 @@ import { initMarkdownService } from './services/markdownService';
 import { startSecretaryApp } from './services/bootstrapService';
 import { installPopoverManager } from './modules/popoverManager';
 import { installPwaManager } from './modules/pwaManager';
+import { installAppIcons } from './modules/appIcons';
 import { installGlobalEventBus } from './services/eventBus';
 import { initEventBusSubscriptions } from './services/eventBusSubscriptions';
 import {
@@ -34,6 +35,7 @@ export function mountSecretaryReactApp(): void {
   initMarkdownService();
   installPopoverManager();
   installPwaManager();
+  installAppIcons();
   if (typeof window !== 'undefined') {
     window.__secretaryRetroService = {
       retroHoursBetween,

@@ -1,5 +1,6 @@
 import { installPopoverManager } from '../../src/modules/popoverManager';
 import { installPwaManager } from '../../src/modules/pwaManager';
+import { installAppIcons } from '../../src/modules/appIcons';
 
 export interface EsModuleShimEntry {
   legacyPath: string;
@@ -20,6 +21,13 @@ export const ES_MODULE_SHIMS: EsModuleShimEntry[] = [
     migratedPath: 'src/modules/pwaManager.ts',
     install: () => {
       installPwaManager();
+    },
+  },
+  {
+    legacyPath: 'js/app-icons.js',
+    migratedPath: 'src/modules/appIcons.ts',
+    install: () => {
+      installAppIcons();
     },
   },
 ];

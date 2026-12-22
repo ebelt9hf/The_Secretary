@@ -3,10 +3,16 @@
  * Centralized registry of clean, scalable, stroke-aligned vector icons
  * matching Secretary's modern design system across all themes.
  */
-(function(global) {
-  'use strict';
+export interface AppIconOptions {
+  size?: number;
+  className?: string;
+  color?: string;
+  extraAttrs?: string;
+  iconClass?: string;
+  textClass?: string;
+}
 
-  const ICONS = {
+const ICONS: Record<string, string> = {
     // ── Navigation & Views ──
     planner: `<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
     todos: `<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>`,
@@ -156,9 +162,9 @@
   };
 
   // Direct emoji-to-icon name dictionary for seamless migration
-  const EMOJI_MAP = {
+const EMOJI_MAP: Record<string, string> = {
     '💾': 'save',
-    '📝': 'notes',
+    '📝': 'fileText',
     '📄': 'fileText',
     '📑': 'fileStack',
     '✏️': 'pencil',
@@ -186,8 +192,8 @@
     '🤖': 'ai',
     '👥': 'users',
     '👤': 'user',
-    '⚙️': 'prefs',
-    '⚙': 'prefs',
+    '⚙️': 'settings',
+    '⚙': 'settings',
     '🔍': 'search',
     '📅': 'calendar',
     '📆': 'calendar',
@@ -270,34 +276,21 @@
     '🤝': 'users',
     '🚨': 'alertTriangle',
     '⚠': 'alertTriangle',
-    '🔁': 'repeat',
-    '📅': 'calendar',
-    '🕒': 'clock',
-    '⏱️': 'timer',
-    '⏱': 'timer',
-    '⚙️': 'settings',
-    '⚙': 'settings',
-    '🏷️': 'tag',
-    '🏷': 'tag',
-    '👥': 'users',
-    '🌐': 'globe',
-    '📝': 'fileText',
-    '➕': 'plus',
-    '✓': 'check'
+    '🌐': 'globe'
   };
 
-  const AppIcons = {
+export const AppIcons = {
     ICONS,
     EMOJI_MAP,
 
-    has(nameOrEmoji) {
+  has(nameOrEmoji: string): boolean {
       if (!nameOrEmoji) return false;
       const key = String(nameOrEmoji).trim();
       const resolvedKey = EMOJI_MAP[key] || EMOJI_MAP[key.replace(/\uFE0F/g, '')] || key;
       return Boolean(ICONS[resolvedKey]);
     },
 
-    get(nameOrEmoji, options = {}) {
+  get(nameOrEmoji: string, options: AppIconOptions = {}): string {
       if (!nameOrEmoji) return '';
       const rawKey = String(nameOrEmoji).trim();
       const resolvedKey = EMOJI_MAP[rawKey] || EMOJI_MAP[rawKey.replace(/\uFE0F/g, '')] || rawKey;
@@ -316,26 +309,28 @@
       return svg;
     },
 
-    icon(nameOrEmoji, size = 15, className = '') {
+  icon(nameOrEmoji: string, size = 15, className = ''): string {
       return AppIcons.get(nameOrEmoji, { size, className });
     },
 
-    wrap(nameOrEmoji, text, options = {}) {
+  wrap(nameOrEmoji: string, text: string, options: AppIconOptions = {}): string {
       const iconSvg = AppIcons.get(nameOrEmoji, options);
       const iconClass = options.iconClass ? ` ${options.iconClass}` : '';
       const textClass = options.textClass ? ` class="${options.textClass}"` : '';
       return `<span class="ui-icon-wrap${iconClass}">${iconSvg}</span><span${textClass}>${text}</span>`;
     },
 
-    btn(nameOrEmoji, labelKey, fallbackText, options = {}) {
-      const text = (typeof t === 'function' && labelKey) ? (t(labelKey) || fallbackText || '') : (fallbackText || '');
+  btn(nameOrEmoji: string, labelKey: string, fallbackText?: string, options: AppIconOptions = {}): string {
+    const g = (typeof window !== 'undefined' ? window : globalThis) as unknown as { t?: (k: string) => string; escH?: (s: string) => string };
+    const text = (typeof g.t === 'function' && labelKey) ? (g.t(labelKey) || fallbackText || '') : (fallbackText || '');
       const iconSvg = AppIcons.get(nameOrEmoji, options);
       const spanClass = options.textClass ? ` class="${options.textClass}"` : ' class="planner-ctx-text"';
-      return `<span class="ui-icon-wrap">${iconSvg}</span> <span${spanClass}>${typeof escH === 'function' ? escH(text) : text}</span>`;
+      return `<span class="ui-icon-wrap">${iconSvg}</span> <span${spanClass}>${typeof g.escH === 'function' ? g.escH(text) : text}</span>`;
     }
   };
 
-  global.AppIcons = AppIcons;
-  global.getAppIcon = (nameOrEmoji, size = 15, className = '') => AppIcons.get(nameOrEmoji, { size, className });
-})(typeof window !== 'undefined' ? window : globalThis);
-
+export function installAppIcons(): void {
+  const g = (typeof window !== 'undefined' ? window : globalThis) as unknown as { AppIcons?: typeof AppIcons; getAppIcon?: (nameOrEmoji: string, size?: number, className?: string) => string };
+  g.AppIcons = AppIcons;
+  g.getAppIcon = (nameOrEmoji: string, size = 15, className = '') => AppIcons.get(nameOrEmoji, { size, className });
+}
