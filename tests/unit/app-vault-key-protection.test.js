@@ -178,14 +178,12 @@ describe('Signing up with a folder open', () => {
   });
 });
 
-describe.each([
-  ['Google', async (passphrase) => { type(passphrase); await submitCloudSyncGoogle({ passphrase: typedPassphrase }); }],
-  ['an email link', async (passphrase) => {
-    localStorage.setItem('secretary_email_link_email', 'test@example.com');
-    sessionStorage.setItem('secretary_magic_link_pending_pass', btoa(encodeURIComponent(passphrase)));
-    await checkPendingEmailLinkAuth();
-  }],
-])('Signing in with %s', (_name, signIn) => {
+describe('Signing in with Google', () => {
+  const signIn = async (passphrase) => {
+    type(passphrase);
+    await submitCloudSyncGoogle({ passphrase: typedPassphrase });
+  };
+
   it('unlocks the existing vault with the typed passphrase', async () => {
     const meta = await giveAccountVault();
     await signIn(PASS);
@@ -216,6 +214,47 @@ describe.each([
     expect(cloudMeta).toBe(meta);
     expect(settings.storageEngine).toBe('filesystem');
   });
+});
+
+describe('Signing in with an email link', () => {
+  it('never writes the passphrase to sessionStorage when requesting a magic link', async () => {
+    window.FirebaseSyncService.sendSignInLink = vi.fn().mockResolvedValue(undefined);
+    await submitCloudSyncMagicLink({ email: 'test@example.com', passphrase: PASS });
+    expect(window.FirebaseSyncService.sendSignInLink).toHaveBeenCalledWith('test@example.com');
+    expect(sessionStorage.getItem('secretary_magic_link_pending_pass')).toBeNull();
+    expect(localStorage.getItem('secretary_magic_link_pending_pass')).toBeNull();
+  });
+
+  it('clears any stale pending passphrase and prompts for the vault passphrase after opening the link', async () => {
+    const meta = await giveAccountVault();
+    localStorage.setItem('secretary_email_link_email', 'test@example.com');
+    sessionStorage.setItem('secretary_magic_link_pending_pass', btoa(encodeURIComponent(PASS)));
+    const signedIn = checkPendingEmailLinkAuth();
+    await unlockInDialog(PASS);
+    await signedIn;
+    expect(sessionStorage.getItem('secretary_magic_link_pending_pass')).toBeNull();
+    expect(cloudMeta).toBe(meta);
+    expect(sync.state.isUnlocked).toBe(true);
+    expect(settings.storageEngine).toBe('firebase');
+  });
+
+  it('changes nothing if the user cancels the unlock prompt after opening the link', async () => {
+    const meta = await giveAccountVault();
+    localStorage.setItem('secretary_email_link_email', 'test@example.com');
+    const signedIn = checkPendingEmailLinkAuth();
+    await vi.waitFor(() => expect(openModal).toHaveBeenCalledWith('modal-cloud-sync-unlock'));
+    await cancelCloudSyncUnlock();
+    await signedIn;
+    expect(cloudMeta).toBe(meta);
+    expect(settings.storageEngine).toBe('filesystem');
+  });
+});
+
+describe('First vault creation on sign-in', () => {
+  const signIn = async (passphrase) => {
+    type(passphrase);
+    await submitCloudSyncGoogle({ passphrase: typedPassphrase });
+  };
 
   it('shows a generated passphrase before creating the first vault with it', async () => {
     showPromptDialog.mockImplementation(async (_message, value) => {

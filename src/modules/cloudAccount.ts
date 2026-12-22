@@ -864,13 +864,6 @@ export async function submitCloudSyncMagicLink({ email: typedEmail = '', passphr
     return;
   }
 
-  if (passphrase && typeof sessionStorage !== 'undefined') {
-    try {
-      const encPass = btoa(encodeURIComponent(passphrase));
-      sessionStorage.setItem('secretary_magic_link_pending_pass', encPass);
-    } catch (e) {}
-  }
-
   try {
     if (window.FirebaseSyncService?.sendSignInLink) {
       await window.FirebaseSyncService.sendSignInLink(email);
@@ -897,23 +890,13 @@ export async function checkPendingEmailLinkAuth() {
       }
       if (email) {
         await window.FirebaseSyncService.signInWithEmailLink(email, window.location.href);
-        const rawPendingPass = (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('secretary_magic_link_pending_pass') : null) ||
-                            (typeof localStorage !== 'undefined' ? localStorage.getItem('secretary_magic_link_pending_pass') : null);
-        let pendingPass = rawPendingPass;
-        if (rawPendingPass) {
-          try {
-            pendingPass = decodeURIComponent(atob(rawPendingPass));
-          } catch (_) {
-            pendingPass = rawPendingPass;
-          }
-        }
         try { sessionStorage?.removeItem('secretary_magic_link_pending_pass'); } catch (e) {}
         try { localStorage?.removeItem('secretary_magic_link_pending_pass'); } catch (e) {}
         if (window.history?.replaceState) {
           window.history.replaceState({}, document.title, window.location.pathname);
         }
-        const pass = await openAccountVault(pendingPass || '', { canAsk: true });
-        if (pass) await continueInVault(pass, { rememberPass: Boolean(pendingPass), toastMessage: t('sync.magicLinkSuccessToast') });
+        const pass = await openAccountVault('', { canAsk: true });
+        if (pass) await continueInVault(pass, { rememberPass: true, toastMessage: t('sync.magicLinkSuccessToast') });
       }
     } catch (err) {
       console.warn('Failed to complete email link sign-in:', err);

@@ -249,21 +249,30 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     expect(globalThis.showToast).toHaveBeenCalled();
   });
 
-  it('checkPendingEmailLinkAuth detects email link in URL and signs in', async () => {
+  it('checkPendingEmailLinkAuth detects email link in URL, clears stale storage, and prompts to unlock', async () => {
     window.FirebaseSyncService = {
       isSignInWithEmailLink: vi.fn().mockReturnValue(true),
       signInWithEmailLink: vi.fn().mockResolvedValue({ uid: 'link-user-1', email: 'magic@example.com' }),
+      readAccountVaultMeta: vi.fn().mockResolvedValue({ exists: true }),
       unlockVault: vi.fn().mockResolvedValue(true)
     };
     localStorage.setItem('secretary_email_link_email', 'magic@example.com');
-    localStorage.setItem('secretary_magic_link_pending_pass', 'my-vault-pass-123');
+    localStorage.setItem('secretary_magic_link_pending_pass', 'stale-pass');
     globalThis.showToast = vi.fn();
     globalThis.updateCloudSyncUI = vi.fn();
 
-    await globalThis.checkPendingEmailLinkAuth();
+    const authPromise = globalThis.checkPendingEmailLinkAuth();
+    await vi.waitFor(() => {
+      expect(globalThis.openModal).toHaveBeenCalledWith('modal-cloud-sync-unlock');
+    });
+    await act(async () => {
+      await globalThis.submitCloudSyncUnlock({ passphrase: 'my-vault-pass-123' });
+    });
+    await authPromise;
 
+    expect(localStorage.getItem('secretary_magic_link_pending_pass')).toBeNull();
     expect(window.FirebaseSyncService.signInWithEmailLink).toHaveBeenCalledWith('magic@example.com', window.location.href);
-    expect(window.FirebaseSyncService.unlockVault).toHaveBeenCalledWith('my-vault-pass-123', undefined);
+    expect(window.FirebaseSyncService.unlockVault).toHaveBeenCalledWith('my-vault-pass-123', { exists: true });
     expect(globalThis.showToast).toHaveBeenCalled();
     expect(globalThis.updateCloudSyncUI).toHaveBeenCalled();
   });
