@@ -2,6 +2,8 @@ import React, { useLayoutEffect } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { notifyToast } from '../../hooks/useSecretaryUI';
 import {
+  registerEditorPageElement,
+  registerLeftPaneElement,
   registerMainEditorElement,
   registerSummaryEditorElement,
   useNoteEditorAiControls,
@@ -174,8 +176,8 @@ export function NoteEditorBody(): React.ReactElement {
 
   return (
     <div className="edit-body" id="edit-body">
-      <div className="edit-editor-pane edit-body-left" id="edit-pane-left">
-        <div className="editor-page">
+      <div className="edit-editor-pane edit-body-left" id="edit-pane-left" ref={registerLeftPaneElement}>
+        <div className="editor-page" ref={registerEditorPageElement}>
           <div className="note-summary-block" id="note-summary-block">
             <div className="note-summary-header" style={{ marginBottom: '8px' }}>
               <div className="note-summary-title-container" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>

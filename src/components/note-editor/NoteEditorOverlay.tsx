@@ -5,6 +5,7 @@ import { CalendarIcon } from '../ui/Icons';
 import {
   getNoteEditorHost,
   registerNoteEditOverlayElement,
+  registerOverlayPanelElement,
   setNestedNoteState,
   setNoteEditorAiControls,
   setNoteEditorHost,
@@ -90,6 +91,7 @@ function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactE
 
   return (
     <OverlayPanel
+      panelRef={registerOverlayPanelElement}
       className={panelClassName || undefined}
       dataAttrs={{ 'data-react-note-editor': 'true' }}
       style={embeddedPanelStyle || fadedStyle ? { ...embeddedPanelStyle, ...fadedStyle } : undefined}

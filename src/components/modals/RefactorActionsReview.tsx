@@ -1,5 +1,6 @@
 import React, { useLayoutEffect } from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { getContainerRefRegistrar } from '../../store/noteEditorHostStore';
 import { refactorRepository } from '../../store/ui/refactorRepository';
 import type { RefactorActionsReview as Review } from '../../types/secretary';
 
@@ -45,6 +46,7 @@ function OwnerPicker({ id, idx, owner }: { id: string; idx: number; owner: strin
   }, [id]);
   return (
     <div
+      ref={getContainerRefRegistrar(id)}
       id={id}
       className="tag-input-container refactor-todo-owner-picker"
       data-idx={idx}

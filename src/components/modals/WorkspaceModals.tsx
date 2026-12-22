@@ -16,6 +16,7 @@ import { ModalHeader } from '../ui/ModalPrimitives';
 import { DialogButton } from '../ui/ConfirmModal';
 import { Modal, ModalFooter } from '../ui/Modal';
 import { closeAppModal } from '../../store/modalStore';
+import { getContainerRefRegistrar } from '../../store/noteEditorHostStore';
 import {
   type DecisionEditFormField,
   type DecisionNoteLink,
@@ -124,7 +125,15 @@ function NewNoteInput({ field, ...props }: InputProps & { field: NewNoteDraftFie
 function NewNoteContent(
   props: Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'>,
 ): React.ReactElement {
-  return <textarea {...props} id={props.id} name={props.name} {...useDraftField(newNoteDraft, 'content')} />;
+  return (
+    <textarea
+      ref={getContainerRefRegistrar('nn-content')}
+      {...props}
+      id={props.id}
+      name={props.name}
+      {...useDraftField(newNoteDraft, 'content')}
+    />
+  );
 }
 
 function NewTodoInput({ field, ...props }: InputProps & { field: NewTodoDraftField }): React.ReactElement {
@@ -956,6 +965,7 @@ export function WorkspaceModals(): React.ReactElement {
             <span style={{ color: '#bbb', fontWeight: 'normal' }}>{optionalText}</span>
           </div>
           <div
+            ref={getContainerRefRegistrar('nt-owner-picker')}
             id="nt-owner-picker"
             className="tags-editor todo-owner-picker"
             data-type="topic"
@@ -968,6 +978,7 @@ export function WorkspaceModals(): React.ReactElement {
             <span style={{ color: '#bbb', fontWeight: 'normal' }}>{optionalText}</span>
           </div>
           <div
+            ref={getContainerRefRegistrar('nt-asked-by-picker')}
             id="nt-asked-by-picker"
             className="tags-editor todo-owner-picker"
             data-type="topic"
@@ -1165,6 +1176,7 @@ export function WorkspaceModals(): React.ReactElement {
               {t('decision.majorTopicLabel', 'Projet / Axe de travail')}
             </div>
             <div
+              ref={getContainerRefRegistrar('ed-major-topic')}
               className="tags-editor"
               id="ed-major-topic"
               data-type="major"

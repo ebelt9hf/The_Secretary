@@ -1,5 +1,6 @@
 import { flushSync } from 'react-dom';
 import { createExternalStore } from './createExternalStore';
+import { setSelectedNoteCardPath } from './noteEditorHostStore';
 import type {
   NotesBoardViewState,
   TodosBoardViewState,
@@ -57,6 +58,7 @@ export function setWorkspaceBoardModeStore(mode: WorkspaceBoardMode): void {
 }
 
 export function syncNotesBoardStore(notesBoard: NotesBoardViewState | null): void {
+  setSelectedNoteCardPath(undefined);
   store.patchState({
     mode: 'notes',
     notesBoard,

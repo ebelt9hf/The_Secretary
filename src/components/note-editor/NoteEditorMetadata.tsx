@@ -1,7 +1,13 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { CloseIcon } from '../ui/Icons';
-import { useNoteImageStrip } from '../../store/noteEditorHostStore';
+import {
+  getContainerRefRegistrar,
+  registerDateInputElement,
+  registerTitleInputElement,
+  registerWorkstreamChipSelectorElement,
+  useNoteImageStrip,
+} from '../../store/noteEditorHostStore';
 import { useNoteEditorOverlaysState } from '../../store/noteEditorOverlaysStore';
 import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
 import {
@@ -40,6 +46,7 @@ export function NoteEditorMetadata(): React.ReactElement {
             {t('editor.titleLabel', 'Title')}
           </span>
           <input
+            ref={registerTitleInputElement}
             className="field-input"
             id="edit-title"
             name="edit-title"
@@ -79,6 +86,7 @@ export function NoteEditorMetadata(): React.ReactElement {
               {t('editor.dateLabel', 'Date')}
             </span>
             <input
+              ref={registerDateInputElement}
               className="field-input"
               id="edit-date"
               name="edit-date"
@@ -105,14 +113,23 @@ export function NoteEditorMetadata(): React.ReactElement {
             <span className="field-label" id="label-edit-group">
               {t('editor.groupLabel', 'Group')}
             </span>
-            <div className="tags-editor" id="editor-group" data-type="group" />
+            <div
+              ref={getContainerRefRegistrar('editor-group')}
+              className="tags-editor"
+              id="editor-group"
+              data-type="group"
+            />
           </div>
           <div className="field-col field-col-right">
             <span className="field-label" id="label-edit-workstream">
               {t('editor.workstreamLabel', 'Workstream')}
             </span>
             <div className="workstream-editor-box" id="editor-workstream-box">
-              <div className="workstream-chip-selector" id="workstream-chip-selector">
+              <div
+                ref={registerWorkstreamChipSelectorElement}
+                className="workstream-chip-selector"
+                id="workstream-chip-selector"
+              >
                 <NoteWorkstreamSelectorContent />
               </div>
             </div>
@@ -123,14 +140,24 @@ export function NoteEditorMetadata(): React.ReactElement {
           <span className="field-label" id="label-edit-major">
             {t('editor.majorLabel', 'Major')}
           </span>
-          <div className="tags-editor" id="editor-major" data-type="major" />
+          <div
+            ref={getContainerRefRegistrar('editor-major')}
+            className="tags-editor"
+            id="editor-major"
+            data-type="major"
+          />
         </div>
 
         <div className="field-row">
           <span className="field-label" id="label-edit-topic">
             {t('editor.topicLabel', 'Topic')}
           </span>
-          <div className="tags-editor" id="editor-topic" data-type="topic" />
+          <div
+            ref={getContainerRefRegistrar('editor-topic')}
+            className="tags-editor"
+            id="editor-topic"
+            data-type="topic"
+          />
         </div>
 
         <div
@@ -206,7 +233,12 @@ export function NoteEditorMetadata(): React.ReactElement {
         {/* editor-extra hidden from UI but kept for programmatic access */}
         <div className="field-row" style={{ display: 'none' }}>
           <span className="field-label">Extra</span>
-          <div className="tags-editor" id="editor-extra" data-type="extra" />
+          <div
+            ref={getContainerRefRegistrar('editor-extra')}
+            className="tags-editor"
+            id="editor-extra"
+            data-type="extra"
+          />
         </div>
       </div>
     </div>

@@ -6,6 +6,7 @@ import {
   useReaderActiveIdx,
   useReaderContentByIdx,
 } from '../../store/workspaceBoardStore';
+import { useSelectedNoteCardPath } from '../../store/noteEditorHostStore';
 import type {
   NotesBoardCardData,
   NotesBoardLanesCallbacks,
@@ -44,11 +45,16 @@ function NoteCardView({
   onDragHandleEnd?: (e: React.DragEvent, card: NotesBoardCardData) => void;
 }): React.ReactElement {
   const { t } = useI18n();
+  const selectedNoteCardPath = useSelectedNoteCardPath();
+  const isCardSelected =
+    selectedNoteCardPath !== undefined
+      ? !card.isPlannedNote && card.path === selectedNoteCardPath
+      : card.isSelected;
 
   const cardClasses = [
     'sl-card',
     'note-card',
-    card.isSelected ? 'selected' : '',
+    isCardSelected ? 'selected' : '',
     card.isPlannedNote ? 'planned-note-card' : '',
     isDragging ? 'note-dragging' : '',
   ]

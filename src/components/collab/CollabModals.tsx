@@ -11,6 +11,7 @@ import type {
 import { CheckIcon, CloseIcon, CodeIcon, DocIcon, EyeIcon, PlusIcon, UserIcon, UsersIcon } from '../ui/Icons';
 import { SearchableCombobox } from '../ui/SearchableCombobox';
 import { useEscapeToClose } from '../../hooks/useEscapeToClose';
+import { registerContainerElement } from '../../store/noteEditorHostStore';
 
 export function TeamAssignModal({
   modal,
@@ -660,7 +661,8 @@ export function WorkstreamScratchpadModal({
 
   useLayoutEffect(() => {
     const editor = visualEditorRef.current;
-    if (!editor) return;
+    registerContainerElement('scratchpad-modal-editor', editor);
+    if (!editor) return undefined;
     editor.innerHTML = modal.sanitizeHtml(modal.initialHtml || '');
     setCodeText(modal.initialHtml || '');
     setMode('visual');
@@ -668,6 +670,9 @@ export function WorkstreamScratchpadModal({
       attachedRichTextRef.current = true;
       modal.onAttachRichText?.(editor);
     }
+    return () => {
+      registerContainerElement('scratchpad-modal-editor', null);
+    };
   }, [modal]);
 
   useLayoutEffect(() => {

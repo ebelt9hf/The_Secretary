@@ -356,6 +356,10 @@ export function resetPlannerDialogsStore(): void {
   emit();
 }
 
+export function isPlannerDynamicModalOpen(): boolean {
+  return Boolean(snapshot.eventModal || snapshot.continueWork);
+}
+
 export const usePlannerDialogsState = store.useStore;
 
 export function isPlannerDynamicModalOpen(): boolean {

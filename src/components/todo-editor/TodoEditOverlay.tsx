@@ -12,6 +12,7 @@ import {
   TrashIcon,
 } from '../ui/Icons';
 import { overlaysRepository } from '../../store/ui/overlaysRepository';
+import { getContainerRefRegistrar } from '../../store/noteEditorHostStore';
 import {
   registerTodoEditorRefs,
   updateTodoEditorState,
@@ -300,7 +301,10 @@ export function TodoEditOverlay(): React.ReactElement | null {
               <span className="todo-field-hint">{optionalText}</span>
             </div>
             <div
-              ref={ownerPickerRef}
+              ref={(el) => {
+                ownerPickerRef.current = el;
+                getContainerRefRegistrar('todo-edit-owner-picker')(el);
+              }}
               id="todo-edit-owner-picker"
               className="tags-editor todo-owner-picker"
               data-type="topic"
@@ -313,7 +317,10 @@ export function TodoEditOverlay(): React.ReactElement | null {
               <span className="todo-field-hint">{optionalText}</span>
             </div>
             <div
-              ref={askedByPickerRef}
+              ref={(el) => {
+                askedByPickerRef.current = el;
+                getContainerRefRegistrar('todo-edit-asked-by-picker')(el);
+              }}
               id="todo-edit-asked-by-picker"
               className="tags-editor todo-owner-picker"
               data-type="topic"

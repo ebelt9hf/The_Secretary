@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { registerContainerElement } from '../../src/store/noteEditorHostStore';
 import fs from 'fs';
 import path from 'path';
 
@@ -124,10 +125,12 @@ describe('Bloc Editor Tag Scoring and Default Tag System', () => {
     titleInput.id = 'pe-title';
     titleInput.value = 'Front-End Architecture Review';
     document.body.appendChild(titleInput);
+    registerContainerElement('pe-title', titleInput);
 
     const majorContainer = document.createElement('div');
     majorContainer.id = 'pe-major-tags';
     document.body.appendChild(majorContainer);
+    registerContainerElement('pe-major-tags', majorContainer);
 
     const mockManifest = [
       {

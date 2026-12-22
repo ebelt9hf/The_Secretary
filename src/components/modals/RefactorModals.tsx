@@ -1,5 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { registerContainerElement } from '../../store/noteEditorHostStore';
 import {
   useRefactorClarificationQuestions,
   useRefactorScratchpad,
@@ -94,6 +95,13 @@ export function RefactorModals(): React.ReactElement {
   useEffect(() => {
     if (isFeedbackDrawerOpen) feedbackInputRef.current?.focus();
   }, [isFeedbackDrawerOpen]);
+
+  useLayoutEffect(() => {
+    registerContainerElement('refactor-proposal-preview-pane', previewPaneRef.current);
+    return () => {
+      registerContainerElement('refactor-proposal-preview-pane', null);
+    };
+  }, []);
 
   const noneLabel = t('refactor.noTagsAssigned', 'None');
   const currentTagsLabel = t('refactor.currentTags', 'Currently Assigned');

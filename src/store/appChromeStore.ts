@@ -108,6 +108,7 @@ let topbarAiButtonEl: HTMLButtonElement | null = null;
 let overlayAiButtonEl: HTMLButtonElement | null = null;
 let appBodyEl: HTMLElement | null = null;
 let appMainEl: HTMLElement | null = null;
+let screenMainEl: HTMLElement | null = null;
 
 export function registerTopbarAiButton(el: HTMLButtonElement | null): void {
   topbarAiButtonEl = el;
@@ -141,11 +142,20 @@ export function getAppMainElement(): HTMLElement | null {
   return appMainEl;
 }
 
+export function registerScreenMainElement(el: HTMLElement | null): void {
+  screenMainEl = el;
+}
+
+export function getScreenMainElement(): HTMLElement | null {
+  return screenMainEl;
+}
+
 export function resetAppChromeStore(): void {
   topbarAiButtonEl = null;
   overlayAiButtonEl = null;
   appBodyEl = null;
   appMainEl = null;
+  screenMainEl = null;
   store.setState({ ...DEFAULT_STATE });
 }
 

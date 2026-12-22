@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useI18n } from '../../bridge/useI18n';
 import { closeAppModal } from '../../store/modalStore';
+import { registerRecoveredNotesModalElement } from '../../store/noteEditorHostStore';
 import {
   syncNoteHistoryStore,
   syncRecoveredBlocPickerStore,
@@ -225,6 +226,7 @@ export function NoteRecoveryModalsHost(): React.ReactElement {
   return (
     <>
       <div
+        ref={registerRecoveredNotesModalElement}
         className="modal-overlay"
         id="recovered-notes-modal"
         data-react-modal="true"

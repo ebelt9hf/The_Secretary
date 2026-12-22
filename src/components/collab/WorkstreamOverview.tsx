@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { useLoadedState } from '../../hooks/useLoadedState';
+import { registerContainerElement } from '../../store/noteEditorHostStore';
 import { storedTextToHtml } from '../../services/richText';
 import type {
   CollabRegisterViewState,
@@ -290,10 +291,12 @@ function ScopeEditor({
 
   useEffect(() => {
     const editor = editorRef.current;
-    if (!editor) return;
+    registerContainerElement('ws-dossier-summary', editor);
+    if (!editor) return undefined;
     window.attachRichTextShortcutsAndToolbar?.(editor);
     // Leaving the tab within the save delay must not drop the last keystrokes
     return () => {
+      registerContainerElement('ws-dossier-summary', null);
       saveIfChanged(editor);
     };
   }, []);

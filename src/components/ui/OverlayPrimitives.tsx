@@ -76,6 +76,7 @@ export function OverlayBackdrop({
 export interface OverlayPanelProps {
   className?: string;
   style?: React.CSSProperties;
+  panelRef?: React.Ref<HTMLDivElement>;
   dataAttrs?: Record<`data-${string}`, string>;
   children: React.ReactNode;
 }
@@ -87,11 +88,13 @@ export interface OverlayPanelProps {
 export function OverlayPanel({
   className,
   style,
+  panelRef,
   dataAttrs,
   children,
 }: OverlayPanelProps): React.ReactElement {
   return (
     <div
+      ref={panelRef}
       className={className ? `overlay-panel ${className}` : 'overlay-panel'}
       style={style}
       onClick={(e) => e.stopPropagation()}

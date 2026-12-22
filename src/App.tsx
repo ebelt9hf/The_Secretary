@@ -1,4 +1,5 @@
 import React, { useLayoutEffect } from 'react';
+import { registerScreenMainElement } from './store/appChromeStore';
 import { useActiveTab, useScreen } from './store/navigationStore';
 import { registerAppBodyElement, registerAppMainElement } from './store/appChromeStore';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -86,6 +87,7 @@ export function App({ appMode }: AppProps = {}): React.ReactElement {
       <AppChromeBridgeHost />
       {isStandaloneChildWindow ? (
         <div
+          ref={registerScreenMainElement}
           id="screen-main"
           className="active"
           style={{ display: 'block', height: '100vh', width: '100vw', overflow: 'hidden' }}
@@ -94,7 +96,7 @@ export function App({ appMode }: AppProps = {}): React.ReactElement {
         <>
           <NotesChromeBridgeHost />
           <ConnectScreen />
-          <div id="screen-main" className={screen === 'main' ? 'active' : undefined}>
+          <div ref={registerScreenMainElement} id="screen-main" className={screen === 'main' ? 'active' : undefined}>
             <div className="topbar">
               <TopbarNav />
               <NotesSubRow />

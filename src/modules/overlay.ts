@@ -1,7 +1,31 @@
 // @ts-nocheck
-import { noteEditorStoreBridge } from '../store/noteEditorHostStore';
+import {
+  getContainerElement,
+  getDateInputElement,
+  getEditorPageElement,
+  getFormatAaButtonElement,
+  getFormatAaPopoverElement,
+  getInsertItemsButtonElement,
+  getInsertItemsPopoverElement,
+  getInspectorPanelElement,
+  getLeftPaneElement,
+  getMainEditorElement,
+  getNoteEditOverlayElement,
+  getOverlayPanelElement,
+  getRecoveredNotesModalElement,
+  getSummaryEditorElement,
+  getTitleInputElement,
+  getTodoLinkButtonElement,
+  getWorkstreamChipSelectorElement,
+  noteEditorStoreBridge,
+  setSelectedNoteCardPath,
+} from '../store/noteEditorHostStore';
 import { noteEditorModalsStoreBridge } from '../store/noteEditorModalsStore';
 import { noteEditorOverlaysStoreBridge } from '../store/noteEditorOverlaysStore';
+import { resetNoteInspectorStore } from '../store/noteInspectorStore';
+import { getScreenMainElement } from '../store/appChromeStore';
+import { isPlannerDynamicModalOpen } from '../store/plannerDialogsStore';
+import { closeAppModal, openAppModal } from '../store/modalStore';
 import { installOverlayMediaModule } from './overlayMedia';
 import { notifyNoteWindowReady } from '../services/platformGateway';
 
@@ -474,7 +498,7 @@ const _NOTE_EDITOR_TAG_KEYS = {
 };
 function _syncNoteEditorTagsUI() {
   Object.keys(_NOTE_EDITOR_TAG_KEYS).forEach((id) => {
-    if (!document.getElementById(id)) return;
+    if (!getContainerElement(id)) return;
     const next = readTagEditor(id);
     const prev = getNoteEditorUI(_NOTE_EDITOR_TAG_KEYS[id]);
     const same = Array.isArray(prev) && prev.length === next.length && prev.every((v, i) => v === next[i]);
@@ -485,15 +509,17 @@ function _syncNoteEditorTagsUI() {
 // Update the metadata-collapsed header's title preview text
 function _updateMetaTitlePreview() {
   _syncNoteEditorFieldsUI();
-  const title = document.getElementById('edit-title')?.value?.trim() || '';
-  const dateEl = document.getElementById('edit-date')?.value || '';
+  const titleEl = getTitleInputElement();
+  const dateEl = getDateInputElement();
+  const title = (titleEl ? titleEl.value : String(getNoteEditorUI('title') || '')).trim();
+  const dateVal = dateEl ? dateEl.value : String(getNoteEditorUI('date') || '');
   const groupTags = readTagEditor('editor-group');
   const wsName = (typeof getNoteWorkstreamName === 'function')
     ? (getNoteWorkstreamName(currentNote) || currentNote?.workstream || '')
     : (currentNote?.workstream || '');
 
   const parts = [title || (typeof t === 'function' ? t('common.untitledNote') : 'Untitled Note')];
-  if (dateEl) parts.push(dateEl);
+  if (dateVal) parts.push(dateVal);
   if (wsName) {
     // When a workstream is present, show workstream and do not show group tags
     parts.push(wsName);
@@ -519,7 +545,7 @@ function toggleMetadataCollapse() {
   try { localStorage.setItem('secretaryMetaCollapsed', metadataCollapsed ? '1' : '0'); } catch(e) {}
   _applyMetadataCollapseState();
   if (metadataCollapsed) {
-    const ta = document.getElementById('edit-textarea');
+    const ta = getMainEditorElement();
     if (ta) ta.focus();
   }
 }
@@ -621,7 +647,7 @@ function setSaveIndicator(state, options = {}) {
 
 function flushTagEditorInputs() {
   ['editor-group','editor-major','editor-topic','editor-extra'].forEach(id => {
-    const el = document.getElementById(id);
+    const el = getContainerElement(id);
     if (!el) return;
     const input = el.querySelector('input.tag-add');
     if (input && input.value.trim()) {
@@ -824,7 +850,7 @@ async function resolveNoteImages(html) {
 
 async function reResolvePendingEditorImages() {
   if (typeof document === 'undefined') return;
-  const editor = document.getElementById('edit-textarea');
+  const editor = getMainEditorElement();
   if (!editor) return;
   const pendingImgs = editor.querySelectorAll('img[data-pending-asset]');
   if (!pendingImgs.length) return;
@@ -950,14 +976,14 @@ async function _executeAutoSaveNote({ silent = false, isFinal = false, noteToSav
 
   flushTagEditorInputs();
   const isSavingCurrentDOM = !noteToSave || (currentNote && currentNote.path === noteToSave.path && currentNote.id === noteToSave.id);
-  const ta = isSavingCurrentDOM ? document.getElementById('edit-textarea') : null;
+  const ta = isSavingCurrentDOM ? getMainEditorElement() : null;
   if (ta) {
     ta.querySelectorAll('input[type="checkbox"]').forEach(chk => {
       chk.toggleAttribute('checked', chk.checked);
     });
   }
   let mainHTML = ta ? (typeof window.cleanHtmlBeforeSave === 'function' ? window.cleanHtmlBeforeSave(ta.innerHTML) : ta.innerHTML) : (activeNote.mainHTML || '<p></p>');
-  const summaryEl = isSavingCurrentDOM ? document.getElementById('edit-summary') : null;
+  const summaryEl = isSavingCurrentDOM ? getSummaryEditorElement() : null;
   if (summaryEl) {
     summaryEl.querySelectorAll('input[type="checkbox"]').forEach(chk => {
       chk.toggleAttribute('checked', chk.checked);
@@ -969,8 +995,10 @@ async function _executeAutoSaveNote({ silent = false, isFinal = false, noteToSav
   mainHTML = await processAndExternalizeImages(mainHTML);
   summaryHTML = await processAndExternalizeImages(summaryHTML);
 
-  let titleVal = isSavingCurrentDOM ? (document.getElementById('edit-title')?.value?.trim() || activeNote.title || '') : (activeNote.title || '');
-  let dateVal  = isSavingCurrentDOM ? (document.getElementById('edit-date')?.value?.trim()  || activeNote.date  || '') : (activeNote.date || '');
+  const titleEl = isSavingCurrentDOM ? getTitleInputElement() : null;
+  const dateEl = isSavingCurrentDOM ? getDateInputElement() : null;
+  let titleVal = isSavingCurrentDOM ? ((titleEl ? titleEl.value : String(getNoteEditorUI('title') || '')).trim() || activeNote.title || '') : (activeNote.title || '');
+  let dateVal  = isSavingCurrentDOM ? ((dateEl ? dateEl.value : String(getNoteEditorUI('date') || '')).trim()  || activeNote.date  || '') : (activeNote.date || '');
 
   if (!titleVal) titleVal = typeof t === 'function' ? t('common.untitledNote') : 'Untitled Note';
   if (!dateVal)  dateVal  = formatLocalDateValue(new Date());
@@ -1316,7 +1344,7 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
     }
   }
 
-  const overlay = document.getElementById('note-edit-overlay');
+  const overlay = getNoteEditOverlayElement();
   if (!overlay) return;
 
   activeInspectorTab = 'A';
@@ -1425,28 +1453,28 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
 
   setNoteEditorUI('title', currentNote.title || '');
   setNoteEditorUI('date', currentNote.date || '');
-  const summaryEditorEl = document.getElementById('edit-summary');
+  const summaryEditorEl = getSummaryEditorElement();
   if (summaryEditorEl) {
     const sumHTML = await resolveNoteImages(currentNote.summary || '<p><br></p>');
     summaryEditorEl.innerHTML = sumHTML;
     if (typeof renderLatexInElement === 'function') renderLatexInElement(summaryEditorEl);
   }
-  const btnSummaryAi = document.getElementById('btn-generate-summary-ai');
-  const btnAiAnalyze = document.getElementById('btn-ai-analyze');
-  const btnAiRefactor = document.getElementById('btn-ai-refactor');
-  const btnAiAnalyzeFloating = document.getElementById('editor-floating-ai-controls');
   const aiEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
-  if (btnSummaryAi) btnSummaryAi.style.display = aiEnabled ? 'inline-flex' : 'none';
-  if (btnAiAnalyze) btnAiAnalyze.style.display = 'inline-flex';
-  if (btnAiRefactor) btnAiRefactor.style.display = aiEnabled ? 'inline-flex' : 'none';
-  if (btnAiAnalyzeFloating) btnAiAnalyzeFloating.style.display = aiEnabled ? 'flex' : 'none';
+  noteEditorStoreBridge.syncAiControls({
+    synced: true,
+    actionState: 'idle',
+    llmEnabled: aiEnabled,
+    showSummary: aiEnabled,
+    showAnalyze: true,
+    showRefactor: aiEnabled,
+  });
   if (typeof setAiActionState === 'function') {
     setAiActionState('idle');
   } else if (typeof syncAiEditorButtonState === 'function') {
     syncAiEditorButtonState();
   }
   
-  const editArea = document.getElementById('edit-textarea');
+  const editArea = getMainEditorElement();
   if (editArea) {
     let cleanHTML = currentNote.mainHTML || getDefaultNoteTemplateHTML();
     if (typeof resolveNoteImages === 'function') {
@@ -1467,7 +1495,7 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
   populateTagEditor('editor-extra', currentNote.extra_tags,       'extra');
 
   ['editor-group', 'editor-major', 'editor-topic', 'editor-extra'].forEach(id => {
-    const el = document.getElementById(id);
+    const el = getContainerElement(id);
     if (el) {
       if (el._workstreamTagChangeListener) {
         el.removeEventListener('tagchange', el._workstreamTagChangeListener);
@@ -1488,15 +1516,9 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
 
   populateWorkstreamEditor(currentNote);
   syncPreview();
-  const _previewContent = document.getElementById('edit-preview-content');
-  syncTodoMarkersFromDOM(_previewContent).then(() => {
-    // Rebuild the action bar from the now-updated DOM so priorities/done-state are current
-    const existingBar = _previewContent?.querySelector('.note-todo-bar');
-    if (existingBar) existingBar.remove();
-    const isEdit = !isNoteEditorViewMode();
-    const bar = buildTodoActionBarEl(_previewContent?.innerHTML || '', isEdit);
-    if (bar && _previewContent) _previewContent.insertBefore(bar, _previewContent.firstChild);
-  });
+  if (editArea) {
+    syncTodoMarkersFromDOM(editArea);
+  }
   setSaveIndicator('');
   // Notes open directly in edit mode by default unless viewMode is explicitly requested
   setOverlayViewMode(!!(options && options.viewMode));
@@ -1522,12 +1544,11 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
   applyEditorZoom();
 
   // Ensure editor pane is visible
-  const leftPane = document.getElementById('edit-pane-left');
+  const leftPane = getLeftPaneElement();
   if (leftPane) leftPane.style.display = 'flex';
 
-  const plannerModal = document.getElementById('planner-dynamic-modal');
-  const todoOverlay = document.getElementById('todo-edit-overlay');
-  if ((plannerModal && plannerModal.classList.contains('active')) || (todoOverlay && todoOverlay.style.display !== 'none')) {
+  const isTodoOpen = Boolean(_uiRepo('overlays')?.get('todoEdit'));
+  if (isPlannerDynamicModalOpen() || isTodoOpen) {
     setNoteEditorUI('overlayZIndex', '3500');
   } else {
     setNoteEditorUI('overlayZIndex', '1000');
@@ -1546,7 +1567,7 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
     window.AppBridge.noteWindow.notifyActiveNote(currentNote.id, currentNote.path);
   }
   notifyNoteWindowReady();
-  const titleInputEl = document.getElementById('edit-title');
+  const titleInputEl = getTitleInputElement();
   if (titleInputEl && !titleInputEl._boundLiveTitleSync) {
     titleInputEl._boundLiveTitleSync = true;
     titleInputEl.addEventListener('input', () => {
@@ -1559,10 +1580,8 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
     lastActiveNoteForTab[activeTab] = currentNote?.path || null;
   }
   editMode = true;
-  if (!path) document.getElementById('edit-title')?.focus();
-  document.querySelectorAll('.sl-card').forEach(el =>
-    el.classList.toggle('selected', el.dataset.path === (path||''))
-  );
+  if (!path) titleInputEl?.focus();
+  setSelectedNoteCardPath(path || '');
 
   // Render image strip and related notes panel
   syncImageStrip();
@@ -1591,7 +1610,7 @@ function openNoteTemplatePicker(defaultLang) {
   const initialLang = defaultLang || (typeof getWorkingLanguage === 'function' ? getWorkingLanguage() : 'en');
 
   // Detect whether note has existing text/content
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   let hasExistingContent = false;
   if (ta) {
     const rawContent = ta.contentEditable === 'true' ? ta.innerHTML : (currentNote?.mainHTML || ta.value || '');
@@ -1643,7 +1662,7 @@ function applyTemplateToCurrentNote(templateId, lang, options = {}) {
   if (typeof NoteTemplateManager === 'undefined') return;
   const targetLang = lang || (typeof getWorkingLanguage === 'function' ? getWorkingLanguage() : 'en');
   const tplHTML = NoteTemplateManager.getTemplateHTML(templateId, targetLang);
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (!ta) return;
 
   const currentContent = ta.contentEditable === 'true' ? ta.innerHTML : (currentNote?.mainHTML || ta.value || '');
@@ -1728,7 +1747,7 @@ async function restoreSnapshotFromUI(snapshotId) {
     const restoredContent = await StorageAPI.restoreSnapshot(currentNote.path, snapshotId);
     const parsed = parseNoteHTML(restoredContent);
 
-    const ta = document.getElementById('edit-textarea');
+    const ta = getMainEditorElement();
     if (ta) {
       if (ta.contentEditable === 'true') {
         ta.innerHTML = parsed.body_html || parsed.content || '';
@@ -1752,7 +1771,7 @@ window.restoreSnapshotFromUI = restoreSnapshotFromUI;
 
 async function createManualSnapshotFromUI() {
   if (!currentNote || !currentNote.path) return;
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   const content = (ta && ta.contentEditable === 'true') ? ta.innerHTML : (currentNote?.mainHTML || ta?.value || '');
 
   try {
@@ -1769,8 +1788,8 @@ let _activeShareTab = 'slack';
 
 function openNoteShareModal() {
   const defaultTitle = typeof t === 'function' ? (t('common.note') || 'Note') : 'Note';
-  const noteTitle = (currentNote && currentNote.title) || document.getElementById('edit-title')?.value || defaultTitle;
-  const ta = document.getElementById('edit-textarea');
+  const noteTitle = (currentNote && currentNote.title) || getTitleInputElement()?.value || getNoteEditorTitle() || defaultTitle;
+  const ta = getMainEditorElement();
   const rawHTML = (ta && ta.contentEditable === 'true') ? ta.innerHTML : (currentNote?.mainHTML || ta?.value || '');
 
   window._currentShareNoteData = {
@@ -1833,7 +1852,7 @@ window.copyFormattedShareText = copyFormattedShareText;
 
 function insertTextIntoNoteEditor(text) {
   if (!text) return;
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (!ta) return;
 
   if (ta.contentEditable === 'true') {
@@ -2009,17 +2028,20 @@ function isTagFromWorkstream(tagName, type, containerId = '') {
   let activeDetails = [];
   const isPlanner = containerId && (containerId.startsWith('pe-') || containerId.startsWith('inspector-'));
   if (isPlanner) {
-    const liveGroups = (typeof readTagEditor === 'function' && document.getElementById('pe-group-tags')) ? readTagEditor('pe-group-tags') : [];
-    const liveMajors = (typeof readTagEditor === 'function' && document.getElementById('pe-major-tags')) ? readTagEditor('pe-major-tags') : [];
-    const liveTopics = (typeof readTagEditor === 'function' && document.getElementById('pe-topic-tags')) ? readTagEditor('pe-topic-tags') : [];
+    const liveGroups = (typeof readTagEditor === 'function' && getContainerElement('pe-group-tags')) ? readTagEditor('pe-group-tags') : [];
+    const liveMajors = (typeof readTagEditor === 'function' && getContainerElement('pe-major-tags')) ? readTagEditor('pe-major-tags') : [];
+    const liveTopics = (typeof readTagEditor === 'function' && getContainerElement('pe-topic-tags')) ? readTagEditor('pe-topic-tags') : [];
 
     const testGroups = type === 'group' && !liveGroups.includes(tagName) ? [...liveGroups, tagName] : liveGroups;
     const testMajors = type === 'major' && !liveMajors.includes(tagName) ? [...liveMajors, tagName] : liveMajors;
     const testTopics = type === 'topic' && !liveTopics.includes(tagName) ? [...liveTopics, tagName] : liveTopics;
 
-    const activeChipNames = Array.from(document.querySelectorAll('#pe-workstream-chip-selector .active-workstream-chip, #pe-workstream-chip-selector .workstream-chip:not(.workstream-chip-empty)'))
-      .map(el => el.textContent?.trim().replace(/✕$/, '').trim())
-      .filter(Boolean);
+    const peWsSelector = getContainerElement('pe-workstream-chip-selector');
+    const activeChipNames = peWsSelector
+      ? Array.from(peWsSelector.querySelectorAll('.active-workstream-chip, .workstream-chip:not(.workstream-chip-empty)'))
+          .map(el => el.textContent?.trim().replace(/✕$/, '').trim())
+          .filter(Boolean)
+      : [];
 
     for (const ws of activeChipNames) {
       const mem = (typeof getMajorTopicMemorySync === 'function')
@@ -2071,28 +2093,28 @@ function detectWorkstreamDetailsForNote(note = currentNote, liveTags = null) {
     ? getNoteWorkstreams(note)
     : (note?.workstreams || (note?.workstream ? note.workstream.split(',').map(s => s.trim()).filter(Boolean) : []));
 
-  const domGroupTags = (typeof readTagEditor === 'function' && document.getElementById('editor-group'))
+  const domGroupTags = (typeof readTagEditor === 'function' && getContainerElement('editor-group'))
     ? readTagEditor('editor-group')
     : [];
   const groupTags = (liveTags && Array.isArray(liveTags.group_tags))
     ? liveTags.group_tags
     : (domGroupTags.length ? domGroupTags : (note?.group_tags || []));
 
-  const domMajorTags = (typeof readTagEditor === 'function' && document.getElementById('editor-major'))
+  const domMajorTags = (typeof readTagEditor === 'function' && getContainerElement('editor-major'))
     ? readTagEditor('editor-major')
     : [];
   const majorTags = (liveTags && Array.isArray(liveTags.major_topic_tags))
     ? liveTags.major_topic_tags
     : (domMajorTags.length ? domMajorTags : (note?.major_topic_tags || []));
 
-  const domTopicTags = (typeof readTagEditor === 'function' && document.getElementById('editor-topic'))
+  const domTopicTags = (typeof readTagEditor === 'function' && getContainerElement('editor-topic'))
     ? readTagEditor('editor-topic')
     : [];
   const topicTags = (liveTags && Array.isArray(liveTags.topic_tags))
     ? liveTags.topic_tags
     : (domTopicTags.length ? domTopicTags : (note?.topic_tags || []));
 
-  const domExtraTags = (typeof readTagEditor === 'function' && document.getElementById('editor-extra'))
+  const domExtraTags = (typeof readTagEditor === 'function' && getContainerElement('editor-extra'))
     ? readTagEditor('editor-extra')
     : [];
   const extraTags = (liveTags && Array.isArray(liveTags.extra_tags))
@@ -2298,7 +2320,7 @@ function detectWorkstreamsForNote(note = currentNote, liveTags = null) {
 
 // Populate workstream chip selector in info pane
 function populateWorkstreamEditor(note = currentNote) {
-  const container = document.getElementById('workstream-chip-selector');
+  const container = getWorkstreamChipSelectorElement();
   if (!container) return;
 
   const workstreamDetails = (typeof detectWorkstreamDetailsForNote === 'function')
@@ -2374,7 +2396,7 @@ async function removeWorkstreamFromNote(wsName) {
   }
 
   // If major tags contained this workstream name, also remove from editor-major
-  const domMajors = (typeof readTagEditor === 'function' && document.getElementById('editor-major'))
+  const domMajors = (typeof readTagEditor === 'function' && getContainerElement('editor-major'))
     ? readTagEditor('editor-major')
     : [];
   const majors = domMajors.length ? domMajors : (currentNote.major_topic_tags || []);
@@ -2382,7 +2404,7 @@ async function removeWorkstreamFromNote(wsName) {
   if (Array.isArray(currentNote.major_topic_tags)) {
     currentNote.major_topic_tags = currentNote.major_topic_tags.filter(m => m.toLowerCase() !== cleanTarget);
   }
-  if (typeof populateTagEditor === 'function' && document.getElementById('editor-major')) {
+  if (typeof populateTagEditor === 'function' && getContainerElement('editor-major')) {
     populateTagEditor('editor-major', newMajors, 'major');
   }
 
@@ -2471,10 +2493,6 @@ window.assignNoteToWorkstream = assignNoteToWorkstream;
 
 // Show planner blocks linked to this note inside the overlay (Main block on right of Date, Associated blocks below)
 function _renderPlannerBlocksForNote(noteId) {
-  const bar = document.getElementById('overlay-planner-blocks');
-  const row = document.getElementById('overlay-planner-blocks-row');
-  const mainBlockContainer = document.getElementById('editor-main-block-container');
-
   const resolvedNoteId = noteId
     || ((currentNote?.path && typeof getMetaByPath === 'function') ? (getMetaByPath(currentNote.path)?.id || '') : '');
   if (typeof plannerLoadState !== 'undefined' && plannerLoadState === 'idle' && typeof loadPlanner === 'function' && typeof rootHandle !== 'undefined' && rootHandle) {
@@ -2596,8 +2614,8 @@ async function scheduleBlockForCurrentNote() {
 function setOverlayViewMode(isView) {
   // The rich text areas stay DOM-driven (out of step 3.4); NoteEditorOverlay, NoteEditorHeader and
   // NoteEditorToolbar render the rest from isViewMode.
-  const textarea = document.getElementById('edit-textarea');
-  const summaryArea = document.getElementById('edit-summary');
+  const textarea = getMainEditorElement();
+  const summaryArea = getSummaryEditorElement();
   if (textarea) textarea.contentEditable = isView ? 'false' : 'true';
   if (summaryArea) summaryArea.contentEditable = isView ? 'false' : 'true';
   setNoteEditorUI('isViewMode', !!isView);
@@ -2620,8 +2638,8 @@ function enterOverlayEditMode() {
   _applyMetadataCollapseState();
   _flushNoteEditorUI();
 
-  const titleInput = document.getElementById('edit-title');
-  const textarea = document.getElementById('edit-textarea');
+  const titleInput = getTitleInputElement();
+  const textarea = getMainEditorElement();
 
   const hasNoTitle = !currentNote || !currentNote.title || currentNote.title === t('common.untitledNote') || currentNote.title.trim() === '';
   if (hasNoTitle) {
@@ -2656,7 +2674,7 @@ function showLinkTodoPicker(event) {
     _savedTodoText = '';
   }
 
-  const btn = (event && (event.currentTarget || event.target)) || document.getElementById('todo-link-btn') || document.body;
+  const btn = (event && (event.currentTarget || event.target)) || getTodoLinkButtonElement() || document.body;
   const rect = (btn && typeof btn.getBoundingClientRect === 'function')
     ? btn.getBoundingClientRect()
     : { bottom: 60, left: 100 };
@@ -2694,7 +2712,7 @@ function closeLinkTodoPicker() {
 }
 
 async function insertLinkedTodo(todo) {
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (!ta) return;
   ta.focus();
   const priority = getTodoEffectivePriority(todo);
@@ -2754,7 +2772,7 @@ async function insertLinkedTodo(todo) {
   // Ensure the matching TODO tag is in extra_tags
   const desiredTag = todoTagText(status === 'WIP' ? 'WIP' : priority);
   if (desiredTag) {
-    const el = document.getElementById('editor-extra');
+    const el = getContainerElement('editor-extra');
     if (el && !readTagEditor('editor-extra').includes(desiredTag)) {
       const css = 'extra-tag ' + (status === 'WIP' ? 'todo-wip' : priority === 'High' ? 'todo-high' : priority === 'Medium' ? 'todo-med' : 'todo-low');
       addTagPill(el, desiredTag, 'extra', css);
@@ -2817,13 +2835,13 @@ async function reloadNoteFromDisk() {
     currentNote = { ...currentNote, originalHTML: html, ...parsed };
     setNoteEditorUI('title', currentNote.title || '');
     setNoteEditorUI('date', currentNote.date || '');
-    const summaryEl = document.getElementById('edit-summary');
+    const summaryEl = getSummaryEditorElement();
     if (summaryEl) {
       summaryEl.innerHTML = await resolveNoteImages(currentNote.summary || '<p><br></p>');
       if (typeof renderLatexInElement === 'function') renderLatexInElement(summaryEl);
     }
     
-    const ta = document.getElementById('edit-textarea');
+    const ta = getMainEditorElement();
     if (ta) {
       let cleanHTML = parsed.mainHTML || '<p><br></p>';
       if (typeof resolveNoteImages === 'function') {
@@ -2929,12 +2947,13 @@ async function closeNoteOverlay(forceCloseAll = false) {
     if (typeof unmountAiLane === 'function') {
       unmountAiLane();
     }
-    const rightPanel = document.getElementById('overlay-right-panel');
+    const rightPanel = getInspectorPanelElement();
     if (rightPanel) {
       delete rightPanel.dataset.currentNoteId;
       delete rightPanel.dataset.activeTab;
       delete rightPanel.dataset.aiEnabled;
     }
+    resetNoteInspectorStore();
     let skipSave = false;
     if (typeof forceCloseAll === 'object' && forceCloseAll) {
       skipSave = !!forceCloseAll.skipSave;
@@ -3000,6 +3019,7 @@ async function closeNoteOverlay(forceCloseAll = false) {
 
     if (!_isFocusedMode) {
       _hideNoteEditOverlay();
+      setSelectedNoteCardPath('');
     }
     editMode = false;
     currentNote = null;
@@ -3045,9 +3065,10 @@ async function closeNoteOverlay(forceCloseAll = false) {
         _isFocusedMode = false;
         document.body.classList.remove('focused-note-mode');
         document.body.style.overflow = '';
-        const screenMain = document.getElementById('screen-main');
+        const screenMain = getScreenMainElement();
         if (screenMain) screenMain.style.overflow = '';
         _hideNoteEditOverlay();
+        setSelectedNoteCardPath('');
         if (typeof renderBoard === 'function') {
           renderBoard();
         }
@@ -3075,7 +3096,7 @@ async function closeNoteOverlay(forceCloseAll = false) {
   }
   if (typeof window !== 'undefined' && window._restoreRecoveredNotesModalOnClose) {
     window._restoreRecoveredNotesModalOnClose = false;
-    if (document.getElementById('recovered-notes-modal')) openModal('recovered-notes-modal');
+    if (getRecoveredNotesModalElement()) openModal('recovered-notes-modal');
   }
   if (window.syncFloatingChatContext) window.syncFloatingChatContext();
 }
@@ -3093,18 +3114,20 @@ function hasUnsavedNoteOverlayChanges() {
   if (_isNoteLoading || !currentNote || (typeof _isDeleting !== 'undefined' && _isDeleting)) return false;
   if (isNoteEditorViewMode()) return false;
 
-  const title = document.getElementById('edit-title')?.value?.trim() || '';
-  const date = document.getElementById('edit-date')?.value?.trim() || '';
+  const titleEl = getTitleInputElement();
+  const dateEl = getDateInputElement();
+  const title = (titleEl ? titleEl.value : String(getNoteEditorUI('title') || '')).trim();
+  const date = (dateEl ? dateEl.value : String(getNoteEditorUI('date') || '')).trim();
   const groupTags = readTagEditor('editor-group');
   const majorTags = readTagEditor('editor-major');
   const topicTags = readTagEditor('editor-topic');
   const extraTags = readTagEditor('editor-extra');
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   const rawHTML = ta ? ta.innerHTML : '<p></p>';
   const cleanMainHTML = typeof window.cleanHtmlBeforeSave === 'function' ? window.cleanHtmlBeforeSave(rawHTML) : rawHTML;
   const currentCleanHTML = typeof window.cleanHtmlBeforeSave === 'function' ? window.cleanHtmlBeforeSave(currentNote.mainHTML || '<p></p>') : (currentNote.mainHTML || '<p></p>');
 
-  const summaryEl = document.getElementById('edit-summary');
+  const summaryEl = getSummaryEditorElement();
   const summary = summaryEl ? summaryEl.innerHTML : '';
 
   if (title !== (currentNote.title || '')) return true;
@@ -3340,9 +3363,9 @@ function applyEditorZoom() {
   const zoomStr = String(zoom);
   [
     document.documentElement,
-    document.getElementById('edit-pane-left'),
-    document.getElementById('edit-textarea'),
-    document.querySelector('.editor-page')
+    getLeftPaneElement(),
+    getMainEditorElement(),
+    getEditorPageElement()
   ].forEach(el => {
     if (typeof el?.style?.setProperty === 'function') {
       el.style.setProperty('--editor-zoom', zoomStr);
@@ -3495,7 +3518,7 @@ function sanitizePastedHTML(htmlString) {
 initEditorZoom();
 
 async function formatRichText(cmd) {
-  const ta = _lastFocusedEditor || document.getElementById('edit-textarea');
+  const ta = _lastFocusedEditor || getMainEditorElement();
   if (!ta) return;
   return formatRichTextInEditor(ta, cmd);
 }
@@ -3566,7 +3589,7 @@ let _mathTargetEditor = null;
 let _editingMathNode = null;
 
 function openMathFormulaEditor(targetNode = null, editorEl = null) {
-  const targetEditor = editorEl || _lastFocusedEditor || document.getElementById('edit-textarea');
+  const targetEditor = editorEl || _lastFocusedEditor || getMainEditorElement();
   if (!targetEditor) return;
   _mathTargetEditor = targetEditor;
   _editingMathNode = targetNode && (targetNode.classList.contains('note-math') || targetNode.classList.contains('note-math-block')) ? targetNode : null;
@@ -3905,7 +3928,7 @@ function removeChecklistItemRichText() {
 // text-selection drags from accidentally closing the overlay.
 let _overlayPanelMouseDown = false;
 document.addEventListener('mousedown', e => {
-  const panel = document.querySelector('#note-edit-overlay .overlay-panel');
+  const panel = getOverlayPanelElement();
   _overlayPanelMouseDown = !!(panel && panel.contains(e.target));
   
   // Prevent toolbar formatting buttons from stealing focus from contenteditable editor
@@ -3916,7 +3939,7 @@ document.addEventListener('mousedown', e => {
 }, true);
 
 function overlayBackdropClick(e) {
-  if (e.target === document.getElementById('note-edit-overlay') && !_overlayPanelMouseDown) {
+  if (e.target === getNoteEditOverlayElement() && !_overlayPanelMouseDown) {
     requestCloseNoteOverlay({ forceCloseAll: true });
   }
   _overlayPanelMouseDown = false;
@@ -5914,11 +5937,11 @@ function handleEditorRowRightClick(e) {
   // Find target editor
   let targetEditor = null;
   if (e.target.closest('#edit-summary')) {
-    targetEditor = document.getElementById('edit-summary');
+    targetEditor = getSummaryEditorElement();
   } else if (e.target.closest('#refactor-proposal-preview-pane')) {
-    targetEditor = document.getElementById('refactor-proposal-preview-pane');
+    targetEditor = getContainerElement('refactor-proposal-preview-pane');
   } else if (e.target.closest('#edit-textarea, .editor-page, #edit-pane-left, .edit-editor-pane, .edit-body')) {
-    targetEditor = document.getElementById('edit-textarea');
+    targetEditor = getMainEditorElement();
   }
 
   if (!targetEditor) return;
@@ -6011,16 +6034,21 @@ window.setTodoUrgencyInline = function(optEl, priority) {
   }
 
   // Trigger input to sync and save
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (ta) ta.dispatchEvent(new Event('input', { bubbles: true }));
 };
 
+let _activeInlineCollabSelector = null;
+
 function showInlineCollaboratorSelector(pill) {
-  const existing = document.getElementById('inline-collab-selector');
-  if (existing) existing.remove();
+  if (_activeInlineCollabSelector) {
+    _activeInlineCollabSelector.remove();
+    _activeInlineCollabSelector = null;
+  }
   
   const dropdown = document.createElement('div');
   dropdown.id = 'inline-collab-selector';
+  _activeInlineCollabSelector = dropdown;
   dropdown.className = 'note-card-context-menu editor-text-context-menu';
   dropdown.style.position = 'absolute';
   dropdown.style.zIndex = 3000;
@@ -6092,9 +6120,10 @@ function showInlineCollaboratorSelector(pill) {
         pill.textContent = `@${selectedName}`;
       }
       
-      const ta = document.getElementById('edit-textarea');
+      const ta = getMainEditorElement();
       if (ta) ta.dispatchEvent(new Event('input', { bubbles: true }));
       
+      if (_activeInlineCollabSelector === dropdown) _activeInlineCollabSelector = null;
       dropdown.remove();
     });
     dropdown.appendChild(btn);
@@ -6104,6 +6133,7 @@ function showInlineCollaboratorSelector(pill) {
   
   const dismiss = (ev) => {
     if (!dropdown.contains(ev.target)) {
+      if (_activeInlineCollabSelector === dropdown) _activeInlineCollabSelector = null;
       dropdown.remove();
       document.removeEventListener('click', dismiss, true);
     }
@@ -6120,71 +6150,26 @@ function showInlineCollaboratorSelector(pill) {
 function bindNoteEditorDomEvents() {
   if (typeof document === 'undefined') return;
 
-  const overlay = document.getElementById('note-edit-overlay');
+  const overlay = getNoteEditOverlayElement();
   if (overlay && overlay.dataset.noteEditorBound !== '1') {
     overlay.dataset.noteEditorBound = '1';
     overlay.addEventListener('paste', (e) => { if (typeof handleImagePaste === 'function') handleImagePaste(e); });
   }
 
-  const editPreview = document.getElementById('edit-preview');
-  if (editPreview && editPreview.dataset.noteEditorBound !== '1') {
-    editPreview.dataset.noteEditorBound = '1';
-    editPreview.addEventListener('click', (e) => { if (typeof handleImageClickForResize === 'function') handleImageClickForResize(e); });
-    editPreview.addEventListener('scroll', syncScrollToEditor);
-  }
-
-  const editPreviewContent = document.getElementById('edit-preview-content');
-  if (editPreviewContent && editPreviewContent.dataset.noteEditorBound !== '1') {
-    editPreviewContent.dataset.noteEditorBound = '1';
-    editPreviewContent.addEventListener('contextmenu', e => {
-      showPreviewHighlightContextMenu(e);
-    });
-    editPreviewContent.addEventListener('click', e => {
-      const ownerTag = e.target.closest('.owner-tag, .inline-reassign-owner');
-      if (ownerTag) {
-        e.preventDefault();
-        e.stopPropagation();
-        showInlineCollaboratorSelector(ownerTag);
-        return;
-      }
-      const marker = e.target.closest('.note-todo, .note-todo-link, [data-todo-id]');
-      if (marker) {
-        let id = marker.getAttribute('data-todo-id');
-        if (!id && marker.tagName === 'A') {
-          const href = marker.getAttribute('href') || '';
-          if (href.startsWith('#todo-')) id = href.replace('#todo-', '');
-        }
-        if (!id) return;
-        const isViewMode = isNoteEditorViewMode();
-        if (isViewMode) openTodoFromMarker(id);
-        else openTodoFromMarkerEditMode(id);
-        return;
-      }
-
-      const decisionMarker = e.target.closest('.note-decision-wrapper, .pill-decision, .note-decision-badge');
-      if (decisionMarker) {
-        const wrapper = decisionMarker.closest('.note-decision-wrapper') || decisionMarker;
-        if (typeof handleDecisionClick === 'function') {
-          handleDecisionClick(wrapper, e);
-        }
-      }
-    });
-  }
-
-  const titleInput = document.getElementById('edit-title');
+  const titleInput = getTitleInputElement();
   if (titleInput && titleInput.dataset.noteEditorBound !== '1') {
     titleInput.dataset.noteEditorBound = '1';
     titleInput.addEventListener('input', () => {
       scheduleAutoSave();
       updateTitleRenameHint();
       if (_isFocusedMode) {
-        const val = document.getElementById('edit-title')?.value?.trim();
+        const val = getTitleInputElement()?.value?.trim();
         document.title = (val || (typeof t === 'function' ? t('common.untitled') : 'Untitled')) + ' — ' + (typeof t === 'function' ? t('app.name') : 'Secretary');
       }
     });
   }
 
-  const dateInput = document.getElementById('edit-date');
+  const dateInput = getDateInputElement();
   if (dateInput && dateInput.dataset.noteEditorBound !== '1') {
     dateInput.dataset.noteEditorBound = '1';
     dateInput.addEventListener('input', () => {
@@ -6193,7 +6178,7 @@ function bindNoteEditorDomEvents() {
     });
   }
 
-  const nnContent = document.getElementById('nn-content');
+  const nnContent = getContainerElement('nn-content');
   if (nnContent && nnContent.dataset.noteEditorBound !== '1') {
     nnContent.dataset.noteEditorBound = '1';
     nnContent.addEventListener('paste', (e) => { if (typeof handleImagePaste === 'function') handleImagePaste(e); });
@@ -6217,7 +6202,7 @@ function bindNoteEditorDomEvents() {
     });
   }
 
-  const summaryEl = document.getElementById('edit-summary');
+  const summaryEl = getSummaryEditorElement();
   if (summaryEl && summaryEl.dataset.noteEditorBound !== '1') {
     summaryEl.dataset.noteEditorBound = '1';
     summaryEl.addEventListener('click', (e) => { if (typeof handleImageClickForResize === 'function') handleImageClickForResize(e); });
@@ -6256,7 +6241,7 @@ function bindNoteEditorDomEvents() {
         if (!isView) {
           e.stopPropagation();
           e.preventDefault();
-          openMathFormulaEditor(mathMarker, document.getElementById('edit-summary'));
+          openMathFormulaEditor(mathMarker, getSummaryEditorElement());
           return;
         }
       }
@@ -6269,7 +6254,7 @@ function bindNoteEditorDomEvents() {
     });
   }
 
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (ta && ta.dataset.noteEditorBound !== '1') {
     ta.dataset.noteEditorBound = '1';
     ta.addEventListener('click', (e) => { if (typeof handleImageClickForResize === 'function') handleImageClickForResize(e); });
@@ -6317,7 +6302,7 @@ function bindNoteEditorDomEvents() {
         if (!isView) {
           e.stopPropagation();
           e.preventDefault();
-          openMathFormulaEditor(mathMarker, document.getElementById('edit-textarea'));
+          openMathFormulaEditor(mathMarker, getMainEditorElement());
           return;
         }
       }
@@ -6502,7 +6487,7 @@ window.getActiveFormats = getActiveFormats; // FormatToolbar.tsx shows them for 
 
 /** Shows the active formats on the toolbar of the note editor. */
 function updateToolbarActiveStates() {
-  const ta = _lastFocusedEditor || document.getElementById('edit-textarea');
+  const ta = _lastFocusedEditor || getMainEditorElement();
   if (!ta) return;
   const isNoteEditor = ta.id === 'edit-textarea' || ta.id === 'edit-summary';
   const formats = isNoteEditor ? getActiveFormats(ta) : null;
@@ -6521,8 +6506,8 @@ function toggleFormatAaPopover(event) {
     if (typeof event.preventDefault === 'function') event.preventDefault();
     if (typeof event.stopPropagation === 'function') event.stopPropagation();
   }
-  const popover = document.getElementById('format-aa-popover');
-  const btn = document.getElementById('btn-format-aa');
+  const popover = getFormatAaPopoverElement();
+  const btn = getFormatAaButtonElement();
   if (!popover || !btn) return;
 
   if (getNoteEditorUI('formatPopover')) {
@@ -6555,8 +6540,8 @@ function toggleInsertItemsPopover(event) {
     if (typeof event.preventDefault === 'function') event.preventDefault();
     if (typeof event.stopPropagation === 'function') event.stopPropagation();
   }
-  const popover = document.getElementById('insert-items-popover');
-  const btn = document.getElementById('btn-insert-items');
+  const popover = getInsertItemsPopoverElement();
+  const btn = getInsertItemsButtonElement();
   if (!popover || !btn) return;
 
   if (getNoteEditorUI('insertPopover')) {
@@ -6605,11 +6590,11 @@ function updateToolbarForFocusedElement(focusedEl) {
 document.addEventListener('selectionchange', () => {
   const selection = window.getSelection();
   const anchorNode = selection?.anchorNode || null;
-  const ta = document.getElementById('edit-textarea');
-  const summary = document.getElementById('edit-summary');
-  const wsSummary = document.getElementById('ws-dossier-summary');
-  const scratchEditor = document.getElementById('scratchpad-modal-editor');
-  const refactorEditor = document.getElementById('refactor-proposal-preview-pane');
+  const ta = getMainEditorElement();
+  const summary = getSummaryEditorElement();
+  const wsSummary = getContainerElement('ws-dossier-summary');
+  const scratchEditor = getContainerElement('scratchpad-modal-editor');
+  const refactorEditor = getContainerElement('refactor-proposal-preview-pane');
 
   if (ta && anchorNode && ta.contains(anchorNode)) {
     _lastFocusedEditor = ta;
@@ -6663,8 +6648,8 @@ document.addEventListener('selectionchange', () => {
 (function() {
   const setupFocusListeners = () => {
     if (typeof document === 'undefined') return;
-    const ta = document.getElementById('edit-textarea');
-    const summary = document.getElementById('edit-summary');
+    const ta = getMainEditorElement();
+    const summary = getSummaryEditorElement();
     if (ta) {
       if (!ta._hasToolbarFocusListener) {
         ta._hasToolbarFocusListener = true;
@@ -6705,7 +6690,7 @@ document.addEventListener('selectionchange', () => {
 })();
 
 function handleEditorKeydown(e) {
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (!ta || !ta.contains(e.target)) return;
   
   const isRich = ta.isContentEditable;
@@ -6983,7 +6968,7 @@ const TAG_TEXT = { group:'#1d4ed8', major:'#9a3412', topic:'#166534', extra:'#11
 
 
 function populateTagEditor(containerId, tags, type, onChange = null) {
-  const el  = document.getElementById(containerId);
+  const el  = getContainerElement(containerId);
   if (!el) return;
   const css = TAG_CSS[type] || 'extra-tag';
   el.innerHTML = '';
@@ -7034,10 +7019,10 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
     const topicContainerId = isPlanner ? (containerId.startsWith('pe-') ? 'pe-topic-tags' : 'inspector-topic-tags') : 'editor-topic';
     const extraContainerId = isPlanner ? null : 'editor-extra';
 
-    const selectedGroups = groupContainerId && document.getElementById(groupContainerId) ? readTagEditor(groupContainerId) : [];
-    const selectedMajors = majorContainerId && document.getElementById(majorContainerId) ? readTagEditor(majorContainerId) : [];
-    const selectedTopics = topicContainerId && document.getElementById(topicContainerId) ? readTagEditor(topicContainerId) : [];
-    const selectedExtras = extraContainerId && document.getElementById(extraContainerId) ? readTagEditor(extraContainerId) : [];
+    const selectedGroups = groupContainerId && getContainerElement(groupContainerId) ? readTagEditor(groupContainerId) : [];
+    const selectedMajors = majorContainerId && getContainerElement(majorContainerId) ? readTagEditor(majorContainerId) : [];
+    const selectedTopics = topicContainerId && getContainerElement(topicContainerId) ? readTagEditor(topicContainerId) : [];
+    const selectedExtras = extraContainerId && getContainerElement(extraContainerId) ? readTagEditor(extraContainerId) : [];
 
     const otherSelectedTags = [
       ...selectedGroups,
@@ -7048,7 +7033,7 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
 
     const associatedTags = new Set();
     if (isPlanner) {
-      const todoId = document.getElementById('pe-todo-id')?.value;
+      const todoId = getContainerElement('pe-todo-id')?.value;
       if (todoId && typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
         const todoObj = todosManifest.find(t => t && String(t.id) === String(todoId));
         if (todoObj) {
@@ -7058,8 +7043,8 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
           if (Array.isArray(todoObj.topic_tags)) todoObj.topic_tags.forEach(t => associatedTags.add(String(t).trim().toLowerCase()));
         }
       }
-      const mainNoteId = document.getElementById('pe-note-id')?.value;
-      const linkedNoteIdsRaw = document.getElementById('pe-linked-note-ids')?.value || '';
+      const mainNoteId = getContainerElement('pe-note-id')?.value;
+      const linkedNoteIdsRaw = getContainerElement('pe-linked-note-ids')?.value || '';
       const noteIds = [mainNoteId, ...linkedNoteIdsRaw.split(',')].map(v => String(v || '').trim()).filter(Boolean);
       if (noteIds.length && typeof manifest !== 'undefined' && Array.isArray(manifest)) {
         manifest.forEach(n => {
@@ -7091,9 +7076,9 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
 
     let activeTitle = '';
     if (isPlanner) {
-      activeTitle = document.getElementById('pe-title')?.value || '';
+      activeTitle = getContainerElement('pe-title')?.value || '';
     } else {
-      activeTitle = document.getElementById('edit-title')?.value
+      activeTitle = getTitleInputElement()?.value
         || (typeof currentNote !== 'undefined' && currentNote ? (currentNote.title || '') : '')
         || '';
     }
@@ -7399,7 +7384,9 @@ function addTagPill(container, text, type, css, triggerEvent = true) {
 }
 
 function readTagEditor(containerId) {
-  const raw = [...document.querySelectorAll(`#${containerId} .tag-pill`)].map(p => p.dataset.tag || p.textContent.replace(/×$/, '').trim());
+  const el = getContainerElement(containerId);
+  if (!el) return [];
+  const raw = [...el.getElementsByClassName('tag-pill')].map(p => p.dataset.tag || p.textContent.replace(/×$/, '').trim());
   return [...new Set(raw.filter(Boolean))];
 }
 
@@ -7446,7 +7433,8 @@ function normalizeCollaboratorSelection(value, options = {}) {
 }
 
 function readCollaboratorPicker(containerId) {
-  const pill = document.querySelector(`#${containerId} .tag-pill`);
+  const el = getContainerElement(containerId);
+  const pill = el ? el.getElementsByClassName('tag-pill')[0] : undefined;
   if (!pill) return '';
   const directId = String(pill.dataset.colleagueId || '').trim();
   if (directId) return directId;
@@ -7469,7 +7457,7 @@ if (typeof window !== 'undefined') {
 }
 
 function populateCollaboratorPicker(containerId, selectedOwner = '', options = {}) {
-  const el = document.getElementById(containerId);
+  const el = getContainerElement(containerId);
   if (!el) return;
   const allowEmpty = options.allowEmpty === true;
   const includeMe = options.includeMe !== false;
@@ -7890,13 +7878,15 @@ function resolveCollaboratorPickerEntry(value, options = {}) {
 }
 
 function readCollaboratorMultiPicker(containerId) {
-  return [...document.querySelectorAll(`#${containerId} .tag-pill`)]
+  const el = getContainerElement(containerId);
+  if (!el) return [];
+  return [...el.getElementsByClassName('tag-pill')]
     .map(pill => String(pill.dataset.colleagueId || pill.dataset.tag || '').trim())
     .filter(Boolean);
 }
 
 function populateCollaboratorMultiPicker(containerId, selectedValues = [], options = {}) {
-  const el = document.getElementById(containerId);
+  const el = getContainerElement(containerId);
   if (!el) return;
 
   const includeMe = options.includeMe !== false;
@@ -8403,12 +8393,12 @@ function getTodoMarkerState(marker) {
 
 async function toggleTodoPriority(level) {
   const containerId = 'editor-extra';
-  const el = document.getElementById(containerId);
+  const el = getContainerElement(containerId);
   if (!el) return;
   const desired = todoTagText(level);
 
   // If there's an active selection in the editor, wrap it as an inline todo marker
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (ta) ta.focus();
   try {
     const isRich = ta && ta.contentEditable === 'true';
@@ -8436,7 +8426,7 @@ function updateTodoButtonsState() {
   setNoteEditorUI('hasTodoTag', existing.some(t => t.startsWith('TODO ')));
 }
 async function toggleDecision() {
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (ta) ta.focus();
   try {
     const isRich = ta && ta.contentEditable === 'true';
@@ -8455,7 +8445,7 @@ async function toggleDecision() {
 }
 
 async function wrapSelectionWithDecision() {
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (!ta) return false;
   const isRich = ta.contentEditable === 'true';
 
@@ -8536,7 +8526,7 @@ async function wrapSelectionWithDecision() {
 }
 
 async function wrapSelectionWithTodo(level) {
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (!ta) return false;
   const isRich = ta.contentEditable === 'true';
   const id = generateTodoId();
@@ -8643,7 +8633,7 @@ async function wrapSelectionWithTodo(level) {
 
   // ensure extra tag present
   const containerId = 'editor-extra';
-  const el = document.getElementById(containerId);
+  const el = getContainerElement(containerId);
   const desired = todoTagText(level);
   if (el && !readTagEditor(containerId).includes(desired)) {
     const css = 'extra-tag ' + (level === 'High' ? 'todo-high' : level === 'Medium' ? 'todo-med' : level === 'WIP' ? 'todo-wip' : 'todo-low');
@@ -8730,8 +8720,7 @@ async function createTodoFromMarker(todoId) {
   }
 }
 async function openTodoFromMarker(todoId) {
-  const activeModal = document.getElementById('modal-refactor-proposals');
-  if (activeModal && activeModal.style.display !== 'none' && activeModal.classList.contains('active')) {
+  if (_uiRepo('refactor')?.get('isProposalsOpen')) {
     return;
   }
   let todo = getTodoById(todoId);
@@ -8803,7 +8792,7 @@ async function markTodoDoneFromMarker(todoId) {
 async function createMissingTodosForCurrentNote() {
   if (typeof currentNote === 'undefined' || !currentNote || !currentNote.path) return;
   try {
-    const activeHTML = document.getElementById('edit-textarea')?.innerHTML || currentNote.mainHTML || currentNote.originalHTML || '';
+    const activeHTML = getMainEditorElement()?.innerHTML || currentNote.mainHTML || currentNote.originalHTML || '';
     const doc = new DOMParser().parseFromString(`<div>${activeHTML}</div>`, 'text/html');
     const markers = doc.querySelectorAll('.note-todo[data-todo-id]');
     const newTodos = [];
@@ -9032,7 +9021,7 @@ function buildTodoActionBarEl(htmlString, isEditMode) {
 
 // Edit-mode versions of the three todo actions (work on textarea content, not saved HTML)
 async function createTodoFromMarkerEditMode(todoId) {
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (!ta) return;
   const marker = ta.querySelector(`[data-todo-id="${todoId}"]`);
   if (!marker) { toast(t('common.markerNotFound'), true); return; }
@@ -9069,8 +9058,7 @@ async function createTodoFromMarkerEditMode(todoId) {
 }
 
 async function openTodoFromMarkerEditMode(todoId) {
-  const activeModal = document.getElementById('modal-refactor-proposals');
-  if (activeModal && activeModal.style.display !== 'none' && activeModal.classList.contains('active')) {
+  if (_uiRepo('refactor')?.get('isProposalsOpen')) {
     return;
   }
   let todo = getTodoById(todoId);
@@ -9085,7 +9073,7 @@ async function openTodoFromMarkerEditMode(todoId) {
 window.openTodoFromMarkerEditMode = openTodoFromMarkerEditMode;
 
 async function markTodoDoneFromMarkerEditMode(todoId) {
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (!ta) return;
   const todo = getTodoById(todoId);
   if (!todo) { toast(t('common.todoNotFoundManifest'), true); return; }
@@ -9136,7 +9124,7 @@ async function createNewNote() {
   const major = field('major');
   const topic = field('topic');
   // The task helpers edit the textarea itself (text and cursor); the draft then takes the result.
-  const nnContent = document.getElementById('nn-content');
+  const nnContent = getContainerElement('nn-content');
   if (nnContent) {
     normalizeRawTodoTagsInTextAndAdjustCursor(nnContent);
     await processDoneCommandsInText(nnContent.value, nnContent);
@@ -9285,12 +9273,13 @@ const ConflictResolverController = {
     if (!conflict) return;
     this.activeConflict = conflict;
 
-    const modal = document.getElementById('modal-sync-conflict');
-    if (!modal) return;
-
     // Local info
-    const localMetaEl = document.getElementById('conflict-local-meta');
-    const localPreviewEl = document.getElementById('conflict-local-preview');
+    const localMetaEl = getContainerElement('conflict-local-meta');
+    const localPreviewEl = getContainerElement('conflict-local-preview');
+    const remoteMetaEl = getContainerElement('conflict-remote-meta');
+    const remotePreviewEl = getContainerElement('conflict-remote-preview');
+    if (!localMetaEl && !localPreviewEl && !remoteMetaEl && !remotePreviewEl) return;
+
     if (localMetaEl) {
       const localDate = conflict.localNote.updatedAt ? new Date(conflict.localNote.updatedAt).toLocaleString() : '';
       localMetaEl.textContent = localDate;
@@ -9313,8 +9302,6 @@ const ConflictResolverController = {
     }
 
     // Remote info
-    const remoteMetaEl = document.getElementById('conflict-remote-meta');
-    const remotePreviewEl = document.getElementById('conflict-remote-preview');
     if (remoteMetaEl) {
       const remoteDate = conflict.remoteNote.updatedAt ? new Date(conflict.remoteNote.updatedAt).toLocaleString() : '';
       remoteMetaEl.textContent = remoteDate;
@@ -9327,7 +9314,7 @@ const ConflictResolverController = {
     if (typeof openModal === 'function') {
       openModal('modal-sync-conflict');
     } else {
-      modal.style.display = 'flex';
+      openAppModal('modal-sync-conflict');
     }
   },
 
@@ -9345,8 +9332,7 @@ const ConflictResolverController = {
       if (typeof closeModal === 'function') {
         closeModal('modal-sync-conflict');
       } else {
-        const modal = document.getElementById('modal-sync-conflict');
-        if (modal) modal.style.display = 'none';
+        closeAppModal('modal-sync-conflict');
       }
 
       if (choice === 'keep_remote') {

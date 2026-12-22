@@ -1,5 +1,13 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import {
+  registerContainerElement,
+  registerDateInputElement,
+  registerMainEditorElement,
+  registerSummaryEditorElement,
+  registerTitleInputElement,
+  resetNoteEditorHostStore,
+} from '../../src/store/noteEditorHostStore';
 
 // The classic note editor code publishes its state to SecretaryUI; React renders it.
 describe('Note editor state published by js/app-overlay.js', () => {
@@ -18,6 +26,12 @@ describe('Note editor state published by js/app-overlay.js', () => {
       <div id="edit-summary" contenteditable="true"></div>
       <textarea id="nn-content"></textarea>`;
     document.getElementById('edit-textarea').contentEditable = 'true';
+    registerTitleInputElement(document.getElementById('edit-title'));
+    registerDateInputElement(document.getElementById('edit-date'));
+    registerContainerElement('editor-group', document.getElementById('editor-group'));
+    registerMainEditorElement(document.getElementById('edit-textarea'));
+    registerSummaryEditorElement(document.getElementById('edit-summary'));
+    registerContainerElement('nn-content', document.getElementById('nn-content'));
     globalThis.toast = vi.fn();
     globalThis.openModal = vi.fn();
     globalThis.closeModal = vi.fn();
@@ -25,6 +39,9 @@ describe('Note editor state published by js/app-overlay.js', () => {
   });
 
   afterEach(() => {
+    resetNoteEditorHostStore();
+    registerContainerElement('editor-group', null);
+    registerContainerElement('nn-content', null);
     vi.useRealTimers();
     globalThis.currentNote = null;
   });

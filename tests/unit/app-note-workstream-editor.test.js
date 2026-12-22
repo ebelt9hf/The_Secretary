@@ -5,6 +5,14 @@ import { readScriptWithCompanions } from '../helpers/load-globals.js';
 import { mountNoteEditorOverlayForTest } from '../helpers/mount-note-editor-overlay.tsx';
 import { installLlmRefactorModule } from '../../src/modules/llmRefactor';
 import { installOverlayModule } from '../../src/modules/overlay';
+import {
+  getContainerElement,
+  getWorkstreamChipSelectorElement,
+  registerContainerElement,
+  registerDateInputElement,
+  registerTitleInputElement,
+  resetNoteEditorHostStore,
+} from '../../src/store/noteEditorHostStore';
 import { noteEditorOverlaysStoreBridge } from '../../src/store/noteEditorOverlaysStore';
 
 describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
@@ -122,10 +130,23 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
     const previewMatch = appOverlayCode.match(/function _updateMetaTitlePreview\(\)\s*\{([\s\S]*?)\n\}/);
     expect(previewMatch).toBeTruthy();
 
+    registerTitleInputElement(document.getElementById('edit-title'));
+    registerDateInputElement(document.getElementById('edit-date'));
+
     let preview = '';
-    const updatePreview = () => new Function('_syncNoteEditorFieldsUI', 'setNoteEditorUI', previewMatch[1])(
+    const updatePreview = () => new Function(
+      '_syncNoteEditorFieldsUI',
+      'setNoteEditorUI',
+      'getTitleInputElement',
+      'getDateInputElement',
+      'getNoteEditorUI',
+      previewMatch[1],
+    )(
       () => {},
       (key, value) => { if (key === 'metaTitlePreview') preview = value; },
+      () => document.getElementById('edit-title'),
+      () => document.getElementById('edit-date'),
+      () => '',
     );
 
     document.getElementById('edit-title').value = 'Meeting with Client';
@@ -391,9 +412,18 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
       ];
       globalThis.removeWorkstreamFromNote = vi.fn();
 
-      const populateWorkstreamEditor = new Function('note = currentNote', popMatch[1]);
+      const populateWorkstreamEditor = new Function(
+        'note = currentNote',
+        'getWorkstreamChipSelectorElement',
+        'noteEditorOverlaysStoreBridge',
+        popMatch[1],
+      );
       act(() => {
-        populateWorkstreamEditor(globalThis.currentNote);
+        populateWorkstreamEditor(
+          globalThis.currentNote,
+          getWorkstreamChipSelectorElement,
+          noteEditorOverlaysStoreBridge,
+        );
       });
 
       const container = document.getElementById('workstream-chip-selector');
@@ -434,8 +464,12 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
       major_topic_tags: ['Workstream B']
     };
 
-    const removeWorkstreamFromNote = new Function('wsName', `return (async () => { ${removeMatch[1]} })();`);
-    await removeWorkstreamFromNote('Workstream B');
+    const removeWorkstreamFromNote = new Function(
+      'wsName',
+      'getContainerElement',
+      `return (async () => { ${removeMatch[1]} })();`,
+    );
+    await removeWorkstreamFromNote('Workstream B', getContainerElement);
 
     expect(globalThis.currentNote.workstreams).toEqual(['Workstream A']);
     expect(globalThis.currentNote.workstream).toBe('Workstream A');
