@@ -11,6 +11,9 @@ window._lastRetroTimeStats = null;
 // ── Helper Utilities ──
 
 function retroHoursBetween(start, end) {
+  if (typeof window !== 'undefined' && window.__secretaryRetroService?.retroHoursBetween) {
+    return window.__secretaryRetroService.retroHoursBetween(start, end);
+  }
   const s = timeToMinutes(start || '00:00');
   const e = timeToMinutes(end || '00:00');
   if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) return 0;
@@ -18,6 +21,9 @@ function retroHoursBetween(start, end) {
 }
 
 function retroCategorizeEvent(event) {
+  if (typeof window !== 'undefined' && window.__secretaryRetroService?.retroCategorizeEvent) {
+    return window.__secretaryRetroService.retroCategorizeEvent(event);
+  }
   const type = String(event?.type || '').toLowerCase();
   if (type === 'work' || type === 'deep') return 'deep';
   if (type === 'sync') return 'sync';
@@ -27,6 +33,9 @@ function retroCategorizeEvent(event) {
 }
 
 function retroComputeTimeAllocation(events) {
+  if (typeof window !== 'undefined' && window.__secretaryRetroService?.retroComputeTimeAllocation) {
+    return window.__secretaryRetroService.retroComputeTimeAllocation(events);
+  }
   const totals = { deep: 0, sync: 0, call: 0, ooo: 0, admin: 0 };
   (events || []).forEach(ev => {
     const bucket = retroCategorizeEvent(ev);
@@ -37,6 +46,15 @@ function retroComputeTimeAllocation(events) {
 }
 
 function getRetroWeekBounds(baseDate) {
+  if (typeof window !== 'undefined' && window.__secretaryRetroService?.computeRetroWeekBounds) {
+    return window.__secretaryRetroService.computeRetroWeekBounds(baseDate, {
+      locale: typeof getAppLocale === 'function' ? getAppLocale() : 'en-US',
+      formatDate: typeof formatLocalDateValue === 'function' ? formatLocalDateValue : undefined,
+      formatRangeLabel: (startStr, endStr) =>
+        (typeof t === 'function' ? t('retro.rangeLabel', { start: startStr, end: endStr }) : '') ||
+        `Week of ${startStr} to ${endStr}`,
+    });
+  }
   const d = new Date(baseDate);
   d.setHours(0, 0, 0, 0);
   const day = d.getDay();

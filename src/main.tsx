@@ -3,8 +3,15 @@ import { flushSync } from 'react-dom';
 import { createRoot, Root } from 'react-dom/client';
 import App, { AppMode } from './App';
 import { initMarkdownService } from './services/markdownService';
+import { startSecretaryApp } from './services/bootstrapService';
 import { installGlobalEventBus } from './services/eventBus';
 import { initEventBusSubscriptions } from './services/eventBusSubscriptions';
+import {
+  computeRetroWeekBounds,
+  retroCategorizeEvent,
+  retroComputeTimeAllocation,
+  retroHoursBetween,
+} from './services/retroService';
 
 export type { AppMode };
 
@@ -23,6 +30,14 @@ export function mountSecretaryReactApp(): void {
   installGlobalEventBus();
   initEventBusSubscriptions();
   initMarkdownService();
+  if (typeof window !== 'undefined') {
+    window.__secretaryRetroService = {
+      retroHoursBetween,
+      retroCategorizeEvent,
+      retroComputeTimeAllocation,
+      computeRetroWeekBounds,
+    };
+  }
   let container = document.getElementById('react-root');
   if (!container) {
     container = document.createElement('div');
@@ -57,9 +72,13 @@ export function mountSecretaryReactApp(): void {
 }
 
 if (typeof document !== 'undefined') {
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => mountSecretaryReactApp(), { once: true });
-  } else {
+  const boot = () => {
     mountSecretaryReactApp();
+    startSecretaryApp();
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot, { once: true });
+  } else {
+    boot();
   }
 }

@@ -831,3 +831,78 @@ function changeLandingLanguage(langCode) {
   }
 }
 window.changeLandingLanguage = changeLandingLanguage;
+
+function setFocusedMode(enabled) {
+  _isFocusedMode = Boolean(enabled);
+  if (typeof document !== 'undefined' && document.body && enabled) {
+    document.body.classList.add('focused-note-mode');
+  }
+}
+window.setFocusedMode = setFocusedMode;
+
+async function handleElectronOpenNote({ noteId, path } = {}) {
+  setFocusedMode(true);
+  if (typeof SecretaryUI !== 'undefined' && SecretaryUI.navigation) {
+    SecretaryUI.navigation.set('screen', 'main');
+  }
+
+  const targetHash = noteId
+    ? `#note=${encodeURIComponent(noteId)}`
+    : (path ? `#path=${encodeURIComponent(path)}` : '');
+  if (targetHash && location.hash !== targetHash) {
+    try {
+      history.replaceState(null, '', targetHash);
+    } catch (e) {
+      _isApplyingHash = true;
+      location.hash = targetHash;
+      setTimeout(() => { _isApplyingHash = false; }, 80);
+    }
+  }
+
+  if (!rootHandle && !_isMountingFolder && window.checkSavedFolderPromise) {
+    try {
+      await Promise.race([
+        window.checkSavedFolderPromise,
+        new Promise((r) => setTimeout(r, 2000)),
+      ]);
+    } catch (e) {}
+  }
+  if (!rootHandle && window.AppBridge?.fs) {
+    try {
+      const ws = await window.AppBridge.fs.getWorkspacePath();
+      if (ws) await mountFolder(ws);
+    } catch (e) {}
+  }
+
+  let targetNote = (noteId ? getNoteById(noteId) : null)
+    || (path ? (typeof getNoteByPath === 'function' ? getNoteByPath(path) : null) : null)
+    || (noteId ? (typeof getNoteByPath === 'function' ? getNoteByPath(noteId) : null) : null);
+
+  if (!targetNote && (noteId || path)) {
+    try {
+      await loadManifest();
+      targetNote = (noteId ? getNoteById(noteId) : null)
+        || (path ? (typeof getNoteByPath === 'function' ? getNoteByPath(path) : null) : null)
+        || (noteId ? (typeof getNoteByPath === 'function' ? getNoteByPath(noteId) : null) : null);
+    } catch (e) {}
+  }
+
+  const resolvedPath =
+    targetNote?.path ||
+    path ||
+    (noteId && noteId.includes('/') ? noteId : (noteId ? getCanonicalNotePath(noteId) : null));
+  if (resolvedPath) {
+    try {
+      await openNoteOverlay(resolvedPath, null, null, false, null, { sameWindow: true });
+    } catch (e) {
+      console.error('Failed to open note overlay in dedicated window:', resolvedPath, e);
+    }
+    if (currentNote && window.AppBridge?.noteWindow?.notifyActiveNote) {
+      window.AppBridge.noteWindow.notifyActiveNote(currentNote.id, currentNote.path);
+    }
+  }
+  if (window.electronAPI?.notifyNoteWindowReady) {
+    window.electronAPI.notifyNoteWindowReady();
+  }
+}
+window.handleElectronOpenNote = handleElectronOpenNote;

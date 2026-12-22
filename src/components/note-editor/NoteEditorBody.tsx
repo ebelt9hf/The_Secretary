@@ -3,13 +3,7 @@ import { useI18n } from '../../bridge/useI18n';
 import { notifyToast } from '../../hooks/useSecretaryUI';
 import { useNoteEditorAiControls } from '../../store/noteEditorHostStore';
 import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
-
-function initContentEditableTrue(el: HTMLElement | null): void {
-  if (el && !el.dataset.reactEditableInit) {
-    el.dataset.reactEditableInit = '1';
-    el.contentEditable = 'true';
-  }
-}
+import { useRichTextEditor } from './useRichTextEditor';
 
 function AiActionSpinner(): React.ReactElement {
   return (
@@ -75,6 +69,8 @@ export function NoteEditorBody(): React.ReactElement {
   const { t } = useI18n();
   const aiControls = useNoteEditorAiControls();
   const summaryProposal = noteEditorRepository.useValue('summaryProposal');
+  const summaryEditor = useRichTextEditor();
+  const mainEditor = useRichTextEditor();
 
   const bodyPlaceholderAttr = {
     placeholder: t(
@@ -206,7 +202,7 @@ export function NoteEditorBody(): React.ReactElement {
             </div>
 
             <div
-              ref={initContentEditableTrue}
+              ref={summaryEditor.ref}
               className="note-summary-textarea note-editor-rich"
               id="edit-summary"
               data-placeholder={t('editor.summaryPlaceholder', 'Summary of the call...')}
@@ -332,7 +328,7 @@ export function NoteEditorBody(): React.ReactElement {
           </div>
 
           <div
-            ref={initContentEditableTrue}
+            ref={mainEditor.ref}
             id="edit-textarea"
             spellCheck={false}
             {...bodyPlaceholderAttr}

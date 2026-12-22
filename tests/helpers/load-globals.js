@@ -36,7 +36,8 @@ const PRECEDING_SCRIPTS = {
 export function readScriptWithCompanions(relPath) {
   const projectRoot = process.cwd();
   const norm = String(relPath || '').replace(/^\.\//, '');
-  const paths = [...(PRECEDING_SCRIPTS[norm] || []), norm, ...(COMPANION_SCRIPTS[norm] || [])];
+  const paths = [...(PRECEDING_SCRIPTS[norm] || []), norm, ...(COMPANION_SCRIPTS[norm] || [])]
+    .filter((p) => p !== 'js/app-init.js' || fs.existsSync(path.resolve(projectRoot, p)));
   return paths.map((p) => fs.readFileSync(path.resolve(projectRoot, p), 'utf-8')).join('\n');
 }
 
@@ -80,6 +81,9 @@ export function loadScriptsIntoGlobal(relativePaths) {
 
   for (const relPath of expandedPaths) {
     const fullPath = path.resolve(projectRoot, relPath);
+    if (relPath === 'js/app-init.js' && !fs.existsSync(fullPath)) {
+      continue;
+    }
     if (loadedScripts.has(fullPath)) {
       continue;
     }

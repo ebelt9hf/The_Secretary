@@ -18,6 +18,12 @@ import {
   requestRetroRefresh,
   useRetroStore,
 } from '../store/retroStore';
+import {
+  computeRetroWeekBounds,
+  retroCategorizeEvent,
+  retroComputeTimeAllocation,
+  retroHoursBetween,
+} from '../services/retroService';
 
 interface RetroDaySegment {
   cat: 'deep' | 'sync' | 'call' | 'ooo' | 'admin';
@@ -93,88 +99,6 @@ function formatLocalDateFallback(d: Date): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
-}
-
-function parseTimeMinutes(timeStr?: string): number {
-  if (!timeStr) return 0;
-  const [h, m] = timeStr.split(':').map(Number);
-  return (h || 0) * 60 + (m || 0);
-}
-
-function categorizeEventFallback(ev: RetroPlannerEvent): 'deep' | 'sync' | 'call' | 'ooo' | 'admin' {
-  const type = String(ev?.type || '').toLowerCase();
-  if (type === 'work' || type === 'deep') return 'deep';
-  if (type === 'sync') return 'sync';
-  if (type === 'call') return 'call';
-  if (type === 'ooo') return 'ooo';
-  return 'admin';
-}
-
-function hoursBetweenFallback(start?: string, end?: string): number {
-  const s = parseTimeMinutes(start);
-  const e = parseTimeMinutes(end);
-  if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) return 0;
-  return (e - s) / 60;
-}
-
-function computeAllocationFallback(events: RetroPlannerEvent[]): RetroTimeAllocation {
-  const totals = { deep: 0, sync: 0, call: 0, ooo: 0, admin: 0 };
-  for (const ev of events || []) {
-    const cat = categorizeEventFallback(ev);
-    totals[cat] += hoursBetweenFallback(ev.startTime, ev.endTime);
-  }
-  const total = totals.deep + totals.sync + totals.call + totals.ooo + totals.admin;
-  return { ...totals, total };
-}
-
-function computeWeekBoundsFallback(
-  baseDate: Date,
-  t: (key: string, fallback?: string, params?: Record<string, string | number>) => string,
-  formatDate: (d: Date) => string,
-): RetroWeekBounds {
-  const d = new Date(baseDate);
-  d.setHours(0, 0, 0, 0);
-  const day = d.getDay();
-  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-  const weekMonday = new Date(d.setDate(diff));
-  const weekSunday = new Date(weekMonday);
-  weekSunday.setDate(weekMonday.getDate() + 6);
-  weekSunday.setHours(23, 59, 59, 999);
-
-  const targetThursday = new Date(weekMonday);
-  targetThursday.setDate(weekMonday.getDate() + 3);
-  const year = targetThursday.getFullYear();
-
-  const target = new Date(weekMonday.valueOf());
-  const dayNr = (weekMonday.getDay() + 6) % 7;
-  target.setDate(target.getDate() - dayNr + 3);
-  const firstThursday = target.valueOf();
-  target.setMonth(0, 1);
-  if (target.getDay() !== 4) {
-    target.setMonth(0, 1 + ((4 - target.getDay() + 7) % 7));
-  }
-  const weekNumber = 1 + Math.ceil((firstThursday - target.valueOf()) / 604800000);
-
-  const locale = (typeof window !== 'undefined' && window.getAppLocale?.()) || 'en-US';
-  const startStr = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(weekMonday);
-  const endStr = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(weekSunday);
-  const weekStr = `${year}-W${String(weekNumber).padStart(2, '0')}`;
-  const rangeLabel = t('retro.rangeLabel', `Week of ${startStr} to ${endStr}`, {
-    start: startStr,
-    end: endStr,
-  });
-
-  return {
-    weekMonday,
-    weekSunday,
-    weekNumber,
-    year,
-    weekStr,
-    startStr,
-    endStr,
-    rangeLabel,
-    sundayDateStr: formatDate(weekSunday),
-  };
 }
 
 function sanitizeSummaryHtml(html: string): string {
@@ -272,7 +196,15 @@ export function RetroPanel(): React.ReactElement {
       const bounds =
         typeof window !== 'undefined' && typeof window.getRetroWeekBounds === 'function'
           ? window.getRetroWeekBounds(baseDate)
-          : computeWeekBoundsFallback(baseDate, t, formatDate);
+          : computeRetroWeekBounds(baseDate, {
+              locale: (typeof window !== 'undefined' && window.getAppLocale?.()) || 'en-US',
+              formatDate,
+              formatRangeLabel: (startStr, endStr) =>
+                t('retro.rangeLabel', `Week of ${startStr} to ${endStr}`, {
+                  start: startStr,
+                  end: endStr,
+                }),
+            });
 
       const { weekMonday, weekSunday } = bounds;
       const manifestList = getNotes();
@@ -338,7 +270,7 @@ export function RetroPanel(): React.ReactElement {
       const allocation =
         typeof window !== 'undefined' && typeof window.retroComputeTimeAllocation === 'function'
           ? window.retroComputeTimeAllocation(scheduledThisWeek)
-          : computeAllocationFallback(scheduledThisWeek);
+          : retroComputeTimeAllocation(scheduledThisWeek);
 
       let stashEntriesWeek = 0;
       try {
@@ -425,11 +357,11 @@ export function RetroPanel(): React.ReactElement {
           const cat =
             typeof window !== 'undefined' && typeof window.retroCategorizeEvent === 'function'
               ? window.retroCategorizeEvent(ev)
-              : categorizeEventFallback(ev);
+              : retroCategorizeEvent(ev);
           const hrs =
             typeof window !== 'undefined' && typeof window.retroHoursBetween === 'function'
               ? window.retroHoursBetween(ev.startTime, ev.endTime)
-              : hoursBetweenFallback(ev.startTime, ev.endTime);
+              : retroHoursBetween(ev.startTime, ev.endTime);
           dayTotals[cat] += hrs;
         });
 
