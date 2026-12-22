@@ -45,7 +45,30 @@ export function closeTodoQuadrantOverlayStore(): void {
   overlaysStore.patchState({ quadrantOverlay: null });
 }
 
+export interface QuickUpdateRefs {
+  dateInput: HTMLInputElement | null;
+  typeSelect: HTMLSelectElement | null;
+  textArea: HTMLTextAreaElement | null;
+}
+
+const DEFAULT_QUICK_UPDATE_REFS: QuickUpdateRefs = {
+  dateInput: null,
+  typeSelect: null,
+  textArea: null,
+};
+
+let quickUpdateRefs: QuickUpdateRefs = { ...DEFAULT_QUICK_UPDATE_REFS };
+
+export function registerQuickUpdateRefs(patch: Partial<QuickUpdateRefs>): void {
+  quickUpdateRefs = { ...quickUpdateRefs, ...patch };
+}
+
+export function getQuickUpdateRefs(): QuickUpdateRefs {
+  return quickUpdateRefs;
+}
+
 export function resetTodosOverlaysStore(): void {
+  quickUpdateRefs = { ...DEFAULT_QUICK_UPDATE_REFS };
   overlaysStore.setState({
     contextMenu: null,
     quickUpdate: null,
@@ -256,7 +279,44 @@ export function updateTodoMatrixPickerState(patch: Partial<TodoMatrixPickerState
   }));
 }
 
+export interface TodoEditorRefs {
+  titleInput: HTMLInputElement | null;
+  dueDateInput: HTMLInputElement | null;
+  ownerPicker: HTMLDivElement | null;
+  askedByPicker: HTMLDivElement | null;
+  dependsList: HTMLDivElement | null;
+}
+
+const DEFAULT_TODO_EDITOR_REFS: TodoEditorRefs = {
+  titleInput: null,
+  dueDateInput: null,
+  ownerPicker: null,
+  askedByPicker: null,
+  dependsList: null,
+};
+
+let todoEditorRefs: TodoEditorRefs = { ...DEFAULT_TODO_EDITOR_REFS };
+let matrixPickerCanvasEl: HTMLDivElement | null = null;
+
+export function registerTodoEditorRefs(patch: Partial<TodoEditorRefs>): void {
+  todoEditorRefs = { ...todoEditorRefs, ...patch };
+}
+
+export function getTodoEditorRefs(): TodoEditorRefs {
+  return todoEditorRefs;
+}
+
+export function registerMatrixPickerCanvas(el: HTMLDivElement | null): void {
+  matrixPickerCanvasEl = el;
+}
+
+export function getMatrixPickerCanvas(): HTMLDivElement | null {
+  return matrixPickerCanvasEl;
+}
+
 export function resetTodoEditorStore(): void {
+  todoEditorRefs = { ...DEFAULT_TODO_EDITOR_REFS };
+  matrixPickerCanvasEl = null;
   todoEditorStore.setState({
     editor: createTodoEditorState(),
     matrixPicker: createTodoMatrixPickerState(),

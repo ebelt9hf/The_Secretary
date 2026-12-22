@@ -10,6 +10,7 @@ import {
   closeTodoContextMenuStore,
   closeTodoQuadrantOverlayStore,
   closeTodoQuickUpdateStore,
+  registerQuickUpdateRefs,
   useTodosOverlaysState,
 } from '../../store/todosOverlaysStore';
 import { ContextMenu, type ContextMenuItem } from '../ui/ContextMenu';
@@ -102,7 +103,24 @@ function TodoQuickUpdatePopover({
 }): React.ReactElement {
   const { t } = useI18n();
   const popRef = useRef<HTMLDivElement | null>(null);
+  const dateRef = useRef<HTMLInputElement | null>(null);
+  const typeRef = useRef<HTMLSelectElement | null>(null);
   const textRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useLayoutEffect(() => {
+    registerQuickUpdateRefs({
+      dateInput: dateRef.current,
+      typeSelect: typeRef.current,
+      textArea: textRef.current,
+    });
+    return () => {
+      registerQuickUpdateRefs({
+        dateInput: null,
+        typeSelect: null,
+        textArea: null,
+      });
+    };
+  }, [popover.todoId]);
   const [coords, setCoords] = useState({
     left: popover.clientX + 10,
     top: popover.clientY + 10,
@@ -182,6 +200,7 @@ function TodoQuickUpdatePopover({
 
       <div style={{ display: 'flex', gap: '6px' }}>
         <input
+          ref={dateRef}
           type="date"
           id="quick-update-date"
           name="quick-update-date"
@@ -191,6 +210,7 @@ function TodoQuickUpdatePopover({
           title={t('todo.updateDateTooltip', 'Update date')}
         />
         <select
+          ref={typeRef}
           id="quick-update-type"
           name="quick-update-type"
           className="todo-edit-input"

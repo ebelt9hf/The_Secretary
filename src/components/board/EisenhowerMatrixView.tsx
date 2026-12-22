@@ -1,5 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import {
+  getDelegatedGanttSection,
+  registerClusterGroupElement,
+  registerEisenhowerRefs,
+  registerScatterDotElement,
+} from '../../store/workspaceBoardStore';
 import type {
   TodoQuadrantId,
   TodoScatterClusterData,
@@ -40,6 +46,15 @@ function ScatterDotNode({
   callbacks: TodosBoardViewState['callbacks'];
 }): React.ReactElement {
   const { t } = useI18n();
+  const dotRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    const el = dotRef.current;
+    registerScatterDotElement(dot.todoId, el);
+    return () => {
+      registerScatterDotElement(dot.todoId, null, el);
+    };
+  }, [dot.todoId]);
   const classes = [
     'eisenhower-task-text',
     isRadial ? 'eisenhower-radial-dot' : '',
@@ -71,6 +86,7 @@ function ScatterDotNode({
 
   return (
     <div
+      ref={dotRef}
       className={classes}
       role="button"
       tabIndex={0}
@@ -120,6 +136,15 @@ function ScatterClusterGroup({
   callbacks: TodosBoardViewState['callbacks'];
 }): React.ReactElement {
   const { t } = useI18n();
+  const groupRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    const el = groupRef.current;
+    registerClusterGroupElement(cluster.id, el);
+    return () => {
+      registerClusterGroupElement(cluster.id, null, el);
+    };
+  }, [cluster.id]);
   const count = cluster.items.length;
   const displayItems = cluster.items.slice(0, 3);
   const remainingCount = Math.max(0, count - 3);
@@ -130,6 +155,7 @@ function ScatterClusterGroup({
 
   return (
     <div
+      ref={groupRef}
       className="eisenhower-cluster-group"
       id={`cluster-group-${cluster.id}`}
       data-cluster-id={cluster.id}
@@ -262,6 +288,51 @@ export function EisenhowerMatrixView({ state }: EisenhowerMatrixViewProps): Reac
   const { t } = useI18n();
   const { callbacks } = state;
   const [searchValue, setSearchValue] = useState(state.searchQuery);
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const guideXRef = useRef<HTMLDivElement | null>(null);
+  const guideYRef = useRef<HTMLDivElement | null>(null);
+  const pillPctUrgentRef = useRef<HTMLSpanElement | null>(null);
+  const pillPctNotUrgentRef = useRef<HTMLSpanElement | null>(null);
+  const pillPctImportantRef = useRef<HTMLSpanElement | null>(null);
+  const pillPctNotImportantRef = useRef<HTMLSpanElement | null>(null);
+  const rectQ1Ref = useRef<SVGRectElement | null>(null);
+  const rectQ2Ref = useRef<SVGRectElement | null>(null);
+  const rectQ3Ref = useRef<SVGRectElement | null>(null);
+  const rectQ4Ref = useRef<SVGRectElement | null>(null);
+
+  useLayoutEffect(() => {
+    registerEisenhowerRefs({
+      canvasEl: canvasRef.current,
+      searchInputEl: searchInputRef.current,
+      guideXEl: guideXRef.current,
+      guideYEl: guideYRef.current,
+      pillPctUrgentEl: pillPctUrgentRef.current,
+      pillPctNotUrgentEl: pillPctNotUrgentRef.current,
+      pillPctImportantEl: pillPctImportantRef.current,
+      pillPctNotImportantEl: pillPctNotImportantRef.current,
+      rectQ1El: rectQ1Ref.current,
+      rectQ2El: rectQ2Ref.current,
+      rectQ3El: rectQ3Ref.current,
+      rectQ4El: rectQ4Ref.current,
+    });
+    return () => {
+      registerEisenhowerRefs({
+        canvasEl: null,
+        searchInputEl: null,
+        guideXEl: null,
+        guideYEl: null,
+        pillPctUrgentEl: null,
+        pillPctNotUrgentEl: null,
+        pillPctImportantEl: null,
+        pillPctNotImportantEl: null,
+        rectQ1El: null,
+        rectQ2El: null,
+        rectQ3El: null,
+        rectQ4El: null,
+      });
+    };
+  }, []);
 
   useEffect(() => {
     setSearchValue(state.searchQuery);
@@ -326,6 +397,7 @@ export function EisenhowerMatrixView({ state }: EisenhowerMatrixViewProps): Reac
               <SearchIcon size={13} />
             </span>
             <input
+              ref={searchInputRef}
               type="search"
               id="todos-board-search"
               name="todos-board-search"
@@ -346,9 +418,7 @@ export function EisenhowerMatrixView({ state }: EisenhowerMatrixViewProps): Reac
             className="eisenhower-toggle-done-btn"
             title={t('todo.delegatedMatrixSubtitle', 'Jump to Delegated Tasks')}
             onClick={() => {
-              document
-                .querySelector('.delegated-section-container')
-                ?.scrollIntoView({ behavior: 'smooth' });
+              getDelegatedGanttSection()?.scrollIntoView({ behavior: 'smooth' });
             }}
           >
             <span className="ui-icon-wrap">
@@ -496,6 +566,7 @@ export function EisenhowerMatrixView({ state }: EisenhowerMatrixViewProps): Reac
 
       <div className="eisenhower-map-container">
         <div
+          ref={canvasRef}
           className="eisenhower-map-canvas"
           id="eisenhower-map-canvas"
           tabIndex={0}
@@ -565,10 +636,10 @@ export function EisenhowerMatrixView({ state }: EisenhowerMatrixViewProps): Reac
               </marker>
             </defs>
 
-            <rect x="0" y="0" width="50%" height="50%" fill="url(#q1-ambient-grad)" id="rect-q1" />
-            <rect x="50%" y="0" width="50%" height="50%" fill="url(#q2-ambient-grad)" id="rect-q2" />
-            <rect x="0" y="50%" width="50%" height="50%" fill="url(#q3-ambient-grad)" id="rect-q3" />
-            <rect x="50%" y="50%" width="50%" height="50%" fill="url(#q4-ambient-grad)" id="rect-q4" />
+            <rect ref={rectQ1Ref} x="0" y="0" width="50%" height="50%" fill="url(#q1-ambient-grad)" id="rect-q1" />
+            <rect ref={rectQ2Ref} x="50%" y="0" width="50%" height="50%" fill="url(#q2-ambient-grad)" id="rect-q2" />
+            <rect ref={rectQ3Ref} x="0" y="50%" width="50%" height="50%" fill="url(#q3-ambient-grad)" id="rect-q3" />
+            <rect ref={rectQ4Ref} x="50%" y="50%" width="50%" height="50%" fill="url(#q4-ambient-grad)" id="rect-q4" />
 
             <line x1="50%" y1="0" x2="50%" y2="100%" stroke="var(--card-border)" strokeWidth={1.5} opacity={0.6} />
             <line x1="0" y1="50%" x2="100%" y2="50%" stroke="var(--card-border)" strokeWidth={1.5} opacity={0.6} />
@@ -625,24 +696,24 @@ export function EisenhowerMatrixView({ state }: EisenhowerMatrixViewProps): Reac
             );
           })}
 
-          <div className="eisenhower-guide-line eisenhower-guide-x" id="eisenhower-guide-x" />
-          <div className="eisenhower-guide-line eisenhower-guide-y" id="eisenhower-guide-y" />
+          <div ref={guideXRef} className="eisenhower-guide-line eisenhower-guide-x" id="eisenhower-guide-x" />
+          <div ref={guideYRef} className="eisenhower-guide-line eisenhower-guide-y" id="eisenhower-guide-y" />
 
           <div className="eisenhower-axis-pill-left" id="axis-pill-left">
             <span>{t('todo.urgentAxis', '⚡ URGENT ←')}</span>
-            <span className="axis-pill-pct" id="axis-pill-pct-urgent" />
+            <span ref={pillPctUrgentRef} className="axis-pill-pct" id="axis-pill-pct-urgent" />
           </div>
           <div className="eisenhower-axis-pill-right" id="axis-pill-right">
             <span>{t('todo.notUrgentAxis', 'NOT URGENT →')}</span>
-            <span className="axis-pill-pct" id="axis-pill-pct-not-urgent" />
+            <span ref={pillPctNotUrgentRef} className="axis-pill-pct" id="axis-pill-pct-not-urgent" />
           </div>
           <div className="eisenhower-axis-pill-top" id="axis-pill-top">
             <span>{t('todo.importantAxisTop', '⭐ IMPORTANT ↑')}</span>
-            <span className="axis-pill-pct" id="axis-pill-pct-important" />
+            <span ref={pillPctImportantRef} className="axis-pill-pct" id="axis-pill-pct-important" />
           </div>
           <div className="eisenhower-axis-pill-bottom" id="axis-pill-bottom">
             <span>{t('todo.notImportantAxisBottom', 'NOT IMPORTANT ↓')}</span>
-            <span className="axis-pill-pct" id="axis-pill-pct-not-important" />
+            <span ref={pillPctNotImportantRef} className="axis-pill-pct" id="axis-pill-pct-not-important" />
           </div>
 
           {state.clusters.map((cluster) =>

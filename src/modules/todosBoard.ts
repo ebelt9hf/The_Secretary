@@ -1,6 +1,11 @@
 // @ts-nocheck
 /* ── Secretary: Eisenhower Matrix & Todos Board ── */
 import {
+  getAllClusterGroupElements,
+  getClusterGroupElement,
+  getDelegatedGanttSection,
+  getEisenhowerRefs,
+  getScatterDotElement,
   setWorkspaceBoardModeWithFlush,
   syncTodosBoardWithFlush,
 } from '../store/workspaceBoardStore';
@@ -8,10 +13,19 @@ import {
   closeTodoContextMenuStore,
   closeTodoQuadrantOverlayStore,
   closeTodoQuickUpdateStore,
+  getMatrixPickerCanvas,
+  getQuickUpdateRefs,
+  getTodoEditorRefs,
   openTodoContextMenuStore,
   openTodoQuadrantOverlayWithFlush,
   openTodoQuickUpdateWithFlush,
 } from '../store/todosOverlaysStore';
+import {
+  getMainEditorElement,
+  getNoteEditOverlayElement,
+  isNoteEditOverlayOpen,
+} from '../store/noteEditorHostStore';
+import { isPlannerDynamicModalOpen } from '../store/plannerDialogsStore';
 
 let matrixCollapsedCols = new Set();
 let matrixCollapsedRows = new Set();
@@ -711,7 +725,7 @@ function finalizeTodosBoardInteractions() {
 
   // If quick popover was active before redraw, preserve it without closing
   if (_eisenhowerQuickPopover && _activePopoverTodoId) {
-    const refreshedDot = document.querySelector(`.eisenhower-task-text[data-todo-id="${_activePopoverTodoId}"]`);
+    const refreshedDot = getScatterDotElement(_activePopoverTodoId);
     if (refreshedDot) {
       _activePopoverTargetEl = refreshedDot;
       if (typeof positionEisenhowerQuickActionPopover === 'function') {
@@ -961,7 +975,7 @@ async function updateTodoLinkedNote(todo, newTitle, newPriority, originalPriorit
      currentNote.originalHTML = html;
      currentNote.mainHTML = new DOMParser().parseFromString(html, 'text/html').querySelector('main')?.innerHTML || currentNote.mainHTML;
      syncPreview();
-     const ta = document.getElementById('edit-textarea');
+     const ta = getMainEditorElement();
      if (ta) {
         if (ta.contentEditable === 'true') {
           const marker = ta.querySelector(`[data-todo-id="${todo.noteTodoMarkerId || todo.id}"]`);
@@ -1055,7 +1069,7 @@ async function removeTodoFromAllNotes(todoId, fallbackTitle = 'todo', todoRef = 
                 currentNote.originalHTML = nextHtml;
                 currentNote.mainHTML = doc.querySelector('main')?.innerHTML || currentNote.mainHTML;
 
-                const ta = document.getElementById('edit-textarea');
+                const ta = getMainEditorElement();
                 if (ta) {
                   const isRich = ta.contentEditable === 'true';
                   if (isRich) {
@@ -1332,7 +1346,7 @@ async function openNewTodoDialog(options = {}) {
 
 function enableTodoModalTitleEdit() {
   setTodoEditorUi({ isTitleEditing: true });
-  const titleInp = document.getElementById('todo-edit-title');
+  const titleInp = getTodoEditorRefs().titleInput;
   if (!titleInp) return;
   // React may not have shown the overlay yet: focus again once it has.
   titleInp.focus();
@@ -1426,11 +1440,12 @@ function _blankTodoEditorForm() {
 
 /** Above the note editor or the planner's dialog when the todo editor opens from them. */
 function _computeTodoOverlayZIndex() {
-  const noteOverlay = document.getElementById('note-edit-overlay');
-  const noteOverlayVisible = noteOverlay && noteOverlay.style.display !== 'none';
-  const noteZ = noteOverlayVisible ? (parseInt(noteOverlay.style.zIndex || window.getComputedStyle(noteOverlay).zIndex || '1000', 10) || 1000) : 0;
-  const plannerModal = document.getElementById('planner-dynamic-modal');
-  const plannerVisible = plannerModal && plannerModal.style.display !== 'none' && plannerModal.classList.contains('active');
+  const noteOverlayVisible = isNoteEditOverlayOpen();
+  const noteOverlay = getNoteEditOverlayElement();
+  const noteZ = noteOverlayVisible && noteOverlay
+    ? (parseInt(noteOverlay.style.zIndex || window.getComputedStyle(noteOverlay).zIndex || '1000', 10) || 1000)
+    : (noteOverlayVisible ? 1000 : 0);
+  const plannerVisible = isPlannerDynamicModalOpen();
   if (noteOverlayVisible) return String(Math.max(noteZ + 50, 4000));
   if (plannerVisible) return '3000';
   return '1001';
@@ -1439,8 +1454,8 @@ function _computeTodoOverlayZIndex() {
 function setTodoOverlayBusy(isBusy, state = 'saving') {
   setTodoEditorUi({ isBusy: !!isBusy, busyState: state });
   // The owner and requester pickers are built by populateCollaboratorPicker (js/app-overlay.js).
-  ['todo-edit-owner-picker', 'todo-edit-asked-by-picker'].forEach(id => {
-    const picker = document.getElementById(id);
+  const refs = getTodoEditorRefs();
+  [refs.ownerPicker, refs.askedByPicker].forEach(picker => {
     if (!picker) return;
     picker.querySelectorAll('button, input, select, textarea').forEach(el => {
       if ('disabled' in el) el.disabled = !!isBusy;
@@ -1464,7 +1479,7 @@ function updateTodoDueDateDisplay(dateStr) {
 }
 
 function triggerTodoDatePicker() {
-  const dueInp = document.getElementById('todo-edit-due-date');
+  const dueInp = getTodoEditorRefs().dueDateInput;
   if (dueInp) {
     if (typeof dueInp.showPicker === 'function') {
       try { dueInp.showPicker(); } catch (e) { dueInp.focus(); }
@@ -1712,7 +1727,7 @@ function handleTodoDependsSearchKeydown(e) {
     setTodoEditorUi({ isDependsListOpen: true });
     // Once React has shown the list.
     setTimeout(() => {
-      const firstItem = document.querySelector('#todo-edit-depends-list .planner-dropdown-item');
+      const firstItem = getTodoEditorRefs().dependsList?.querySelector('.planner-dropdown-item');
       if (firstItem) {
         firstItem.focus();
         firstItem.scrollIntoView({ block: 'nearest' });
@@ -1781,7 +1796,7 @@ function _populateTodoModalPickers(owner, askedBy) {
 }
 
 async function openTodoOverlay(todoId, maybeOptions = {}) {
-  if (typeof document === 'undefined' || !document || typeof document.getElementById !== 'function') return;
+  if (typeof document === 'undefined' || !document) return;
   closeTodoContextMenu();
   const todo = getTodoById(todoId);
   if (!todo) { toast(t('common.todoNotFound'), true); return; }
@@ -1926,14 +1941,15 @@ function enterTodoEditMode() {
 
 async function saveTodoFromOverlay() {
   const ui = getTodoEditorUi();
-  const ownerPicker = document.getElementById('todo-edit-owner-picker');
-  const askedByPicker = document.getElementById('todo-edit-asked-by-picker');
+  const editorRefs = getTodoEditorRefs();
+  const ownerPicker = editorRefs.ownerPicker;
+  const askedByPicker = editorRefs.askedByPicker;
 
   const rawTitleVal = String(ui.title || '').trim();
   const titleVal = (typeof cleanTaskTitleText === 'function') ? cleanTaskTitleText(rawTitleVal) : rawTitleVal;
   if (!titleVal) {
     toast(t('common.titleRequired') || 'Title is required', true);
-    document.getElementById('todo-edit-title')?.focus();
+    editorRefs.titleInput?.focus();
     return;
   }
 
@@ -1981,20 +1997,21 @@ async function saveTodoFromOverlay() {
         ? readCollaboratorPicker
         : (typeof getCollaboratorPickerValue === 'function' ? getCollaboratorPickerValue : null);
 
-      if (ownerPicker && getPickerVal) {
-        const nextOwnerId = getPickerVal('todo-edit-owner-picker') || 'me';
+      const readOwnerId = getPickerVal ? getPickerVal('todo-edit-owner-picker') : '';
+      if (ownerPicker || readOwnerId) {
+        const nextOwnerId = readOwnerId || 'me';
         todo.ownerId = nextOwnerId;
         todo.owner = (typeof getColleagueLabelById === 'function')
           ? getColleagueLabelById(nextOwnerId, nextOwnerId === 'me' ? (typeof getDefaultMeLabel === 'function' ? getDefaultMeLabel() : 'me') : nextOwnerId)
           : nextOwnerId;
       }
-      if (askedByPicker && getPickerVal) {
-        const val = getPickerVal('todo-edit-asked-by-picker');
-        if (val) {
-          todo.askedById = val;
+      const readAskedById = getPickerVal ? getPickerVal('todo-edit-asked-by-picker') : '';
+      if (askedByPicker || readAskedById) {
+        if (readAskedById) {
+          todo.askedById = readAskedById;
           todo.askedBy = (typeof getColleagueLabelById === 'function')
-            ? getColleagueLabelById(val, val)
-            : val;
+            ? getColleagueLabelById(readAskedById, readAskedById)
+            : readAskedById;
         } else {
           delete todo.askedBy;
           delete todo.askedById;
@@ -2035,12 +2052,14 @@ async function saveTodoFromOverlay() {
         ? readCollaboratorPicker
         : (typeof getCollaboratorPickerValue === 'function' ? getCollaboratorPickerValue : null);
 
-      const ownerPickerId = (ownerPicker && getPickerVal) ? (getPickerVal('todo-edit-owner-picker') || 'me') : 'me';
+      const readOwnerId = getPickerVal ? getPickerVal('todo-edit-owner-picker') : '';
+      const ownerPickerId = (ownerPicker || readOwnerId) ? (readOwnerId || 'me') : 'me';
       const ownerLabel = (typeof getColleagueLabelById === 'function')
         ? getColleagueLabelById(ownerPickerId, ownerPickerId === 'me' ? (typeof getDefaultMeLabel === 'function' ? getDefaultMeLabel() : 'me') : ownerPickerId)
         : ownerPickerId;
 
-      const askedByPickerId = (askedByPicker && getPickerVal) ? (getPickerVal('todo-edit-asked-by-picker') || '') : '';
+      const readAskedById = getPickerVal ? getPickerVal('todo-edit-asked-by-picker') : '';
+      const askedByPickerId = (askedByPicker || readAskedById) ? (readAskedById || '') : '';
       const askedByLabel = askedByPickerId && (typeof getColleagueLabelById === 'function')
         ? getColleagueLabelById(askedByPickerId, askedByPickerId)
         : askedByPickerId;
@@ -2722,6 +2741,7 @@ function buildGanttHoverCardData(todo, now = new Date()) {
 window.buildGanttHoverCardData = buildGanttHoverCardData;
 
 let _ganttHoverCardEl = null;
+let _ganttDragFeedbackBadgeEl = null;
 let _ganttHoverTimeout = null;
 let _ganttHideTimeout = null;
 let _ganttFadeTimeout = null;
@@ -2736,7 +2756,7 @@ function cancelGanttHoverHide() {
     clearTimeout(_ganttFadeTimeout);
     _ganttFadeTimeout = null;
   }
-  const activeCard = _ganttHoverCardEl || (typeof document !== 'undefined' ? document.getElementById('gantt-hover-card') : null);
+  const activeCard = _ganttHoverCardEl;
   if (activeCard) {
     _ganttHoverCardEl = activeCard;
     activeCard.style.opacity = '1';
@@ -2769,7 +2789,7 @@ function hideGanttHoverCard(immediate = false) {
   }
 
   if (immediate) {
-    const el = _ganttHoverCardEl || (typeof document !== 'undefined' ? document.getElementById('gantt-hover-card') : null);
+    const el = _ganttHoverCardEl;
     if (el && el.parentNode) el.remove();
     _ganttHoverCardEl = null;
     return;
@@ -3038,7 +3058,7 @@ window.showGanttMilestoneHoverCard = showGanttMilestoneHoverCard;
 
 function initGanttDragAndResize() {
   if (typeof document === 'undefined') return;
-  const ganttSection = document.getElementById('delegated-tasks-gantt-section');
+  const ganttSection = getDelegatedGanttSection();
   if (!ganttSection) return;
 
   const barEls = ganttSection.querySelectorAll('.delegated-gantt-bar-wrap');
@@ -3072,12 +3092,13 @@ function initGanttDragAndResize() {
       const allActive = getGanttFilteredTasks();
       const bounds = calculateGanttTimeBounds(allActive, ganttTimeScale);
 
-      let feedbackBadge = document.getElementById('gantt-drag-feedback-badge');
-      if (!feedbackBadge) {
+      let feedbackBadge = _ganttDragFeedbackBadgeEl;
+      if (!feedbackBadge || !feedbackBadge.parentNode) {
         feedbackBadge = document.createElement('div');
         feedbackBadge.id = 'gantt-drag-feedback-badge';
         feedbackBadge.className = 'gantt-drag-feedback-badge';
         document.body.appendChild(feedbackBadge);
+        _ganttDragFeedbackBadgeEl = feedbackBadge;
       }
       feedbackBadge.style.display = 'flex';
 
@@ -3577,9 +3598,7 @@ window.openQuickUpdatePopover = openQuickUpdatePopover;
 async function saveQuickUpdateFromPopover(todoId) {
   const todo = getTodoById(todoId);
   if (!todo) return;
-  const dateInp = document.getElementById('quick-update-date');
-  const typeInp = document.getElementById('quick-update-type');
-  const textInp = document.getElementById('quick-update-text');
+  const { dateInput: dateInp, typeSelect: typeInp, textArea: textInp } = getQuickUpdateRefs();
 
   const uDate = dateInp ? dateInp.value : '';
   const uType = typeInp ? typeInp.value : 'general_update';
@@ -3644,7 +3663,7 @@ function updateSingleTodoMatrixPickerDisplay() {
 }
 
 function _setMatrixPickerPointFromEvent(e) {
-  const canvas = document.getElementById('todo-matrix-picker-canvas');
+  const canvas = getMatrixPickerCanvas();
   if (!canvas) return;
   const rect = canvas.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
@@ -3858,19 +3877,20 @@ function createOrUpdateEisenhowerDraftDot(canvas, pctX, pctY) {
 window.createOrUpdateEisenhowerDraftDot = createOrUpdateEisenhowerDraftDot;
 
 function initScatterplotDragAndDrop() {
-  const canvas = document.getElementById('eisenhower-map-canvas');
+  const refs = getEisenhowerRefs();
+  const canvas = refs.canvasEl;
   if (!canvas) return;
 
   let startX = 0, startY = 0;
   let dotInitialLeft = 0, dotInitialTop = 0;
   let origPctX = 50, origPctY = 50;
 
-  const guideX = document.getElementById('eisenhower-guide-x');
-  const guideY = document.getElementById('eisenhower-guide-y');
-  const pillPctUrgent = document.getElementById('axis-pill-pct-urgent');
-  const pillPctNotUrgent = document.getElementById('axis-pill-pct-not-urgent');
-  const pillPctImportant = document.getElementById('axis-pill-pct-important');
-  const pillPctNotImportant = document.getElementById('axis-pill-pct-not-important');
+  const guideX = refs.guideXEl;
+  const guideY = refs.guideYEl;
+  const pillPctUrgent = refs.pillPctUrgentEl;
+  const pillPctNotUrgent = refs.pillPctNotUrgentEl;
+  const pillPctImportant = refs.pillPctImportantEl;
+  const pillPctNotImportant = refs.pillPctNotImportantEl;
 
   function getEventCoords(e) {
     const clientX = e.clientX ?? (e.touches && e.touches[0] && e.touches[0].clientX) ?? (e.changedTouches && e.changedTouches[0] && e.changedTouches[0].clientX) ?? 0;
@@ -3886,18 +3906,16 @@ function initScatterplotDragAndDrop() {
   }
 
   function resetQuadrantHighlights() {
-    ['rect-q1','rect-q2','rect-q3','rect-q4'].forEach(id => {
-      const el = document.getElementById(id);
+    [refs.rectQ1El, refs.rectQ2El, refs.rectQ3El, refs.rectQ4El].forEach(el => {
       if (el) el.setAttribute('fill-opacity', '1');
     });
   }
 
   function highlightActiveQuadrant(quad) {
-    const quadMap = { Q1: 'rect-q1', Q2: 'rect-q2', Q3: 'rect-q3', Q4: 'rect-q4' };
-    ['rect-q1','rect-q2','rect-q3','rect-q4'].forEach(id => {
-      const el = document.getElementById(id);
+    const quadMap = { Q1: refs.rectQ1El, Q2: refs.rectQ2El, Q3: refs.rectQ3El, Q4: refs.rectQ4El };
+    [refs.rectQ1El, refs.rectQ2El, refs.rectQ3El, refs.rectQ4El].forEach(el => {
       if (el) {
-        if (id === quadMap[quad]) el.setAttribute('fill-opacity', '1.8');
+        if (el === quadMap[quad]) el.setAttribute('fill-opacity', '1.8');
         else el.setAttribute('fill-opacity', '0.4');
       }
     });
@@ -4131,7 +4149,7 @@ function initScatterplotDragAndDrop() {
         radialDotProxy.style.top = `${newPxY}px`;
       } else if (activeIsClusterCenter) {
         // Slide whole cluster group
-        const clGroupEl = document.getElementById(`cluster-group-${activeClusterId}`);
+        const clGroupEl = getClusterGroupElement(activeClusterId);
         if (clGroupEl) { clGroupEl.style.left = `${pctX}%`; clGroupEl.style.top = `${pctY}%`; }
       } else {
         activeDot.style.left = `${pctX}%`;
@@ -4356,7 +4374,7 @@ function initScatterplotDragAndDrop() {
       renderTodosBoard();
 
       // After drag and drop, show hover again for the dropped task
-      const droppedDot = document.querySelector(`.eisenhower-task-text[data-todo-id="${activeTodoId}"]`);
+      const droppedDot = getScatterDotElement(activeTodoId);
       if (droppedDot) {
         showEisenhowerQuickActionPopover(null, activeTodoId, droppedDot);
       }
@@ -4571,12 +4589,12 @@ async function setTodoQuickStatus(todoId, newStatus) {
       if (typeof StateBus !== 'undefined') StateBus.emit(`todo:update:${tObj.id}`, { todo: tObj });
       if (typeof refreshTodoViews === 'function') refreshTodoViews();
       else if (typeof renderTodosBoard === 'function') renderTodosBoard();
-      const restoredDot = document.querySelector(`.eisenhower-task-text[data-todo-id="${todoId}"]`);
+      const restoredDot = getScatterDotElement(todoId);
       if (restoredDot) showEisenhowerQuickActionPopover(null, todoId, restoredDot);
     };
     toastAction(t('common.todoMarkedDone') || 'Task marked as completed', t('common.undo') || 'Undo', undoFn, 10000);
   } else {
-    const refreshedDot = document.querySelector(`.eisenhower-task-text[data-todo-id="${todoId}"]`);
+    const refreshedDot = getScatterDotElement(todoId);
     if (refreshedDot) {
       showEisenhowerQuickActionPopover(null, todoId, refreshedDot);
     } else {
@@ -4630,7 +4648,7 @@ function positionEisenhowerQuickActionPopover(popover, targetEl, e = null) {
 
   // Sibling dots bounding boxes for collision checking (tie-breaker only)
   const siblingRects = [];
-  const mapCanvas = document.getElementById('eisenhower-map-canvas');
+  const mapCanvas = getEisenhowerRefs().canvasEl;
   if (mapCanvas) {
     const dots = mapCanvas.querySelectorAll('.eisenhower-task-text');
     dots.forEach(d => {
@@ -4853,7 +4871,7 @@ function showEisenhowerQuickActionPopover(e, todoId, targetEl) {
     targetEl = (e && e.target && e.target.closest) ? e.target.closest('.eisenhower-task-text') : null;
   }
   if (!targetEl) {
-    targetEl = document.querySelector(`.eisenhower-task-text[data-todo-id="${todoId}"]`);
+    targetEl = getScatterDotElement(todoId);
   }
 
   positionEisenhowerQuickActionPopover(popover, targetEl, e);
@@ -4867,7 +4885,7 @@ function showEisenhowerQuickActionPopover(e, todoId, targetEl) {
   popover.querySelector('#eq-star-btn')?.addEventListener('click', async (ev) => {
     ev.stopPropagation();
     await toggleTodoHighPriority(todoId);
-    const refreshedDot = document.querySelector(`.eisenhower-task-text[data-todo-id="${todoId}"]`);
+    const refreshedDot = getScatterDotElement(todoId);
     showEisenhowerQuickActionPopover(null, todoId, refreshedDot);
   });
 
@@ -4946,34 +4964,8 @@ window.showEisenhowerQuickActionPopover = showEisenhowerQuickActionPopover;
 // ═══ Non-Blocking Top-Attached Tooltips ═══
 let _tooltipHideTimer = null;
 
-function positionDotTooltipAboveTarget(dotEl) {
-  const tooltip = document.getElementById('eisenhower-dot-tooltip');
-  if (!tooltip || !dotEl) return;
-
-  const dotRect = dotEl.getBoundingClientRect();
-  const ttWidth = tooltip.offsetWidth || 260;
-  const ttHeight = tooltip.offsetHeight || 90;
-
-  // Position directly above the task element
-  let left = dotRect.left + dotRect.width / 2 - ttWidth / 2;
-  let top = dotRect.top - ttHeight - 10;
-
-  let isFlipped = false;
-  if (top < 12) {
-    top = dotRect.bottom + 10;
-    isFlipped = true;
-  }
-  if (top + ttHeight > window.innerHeight - 12) {
-    top = Math.max(12, window.innerHeight - ttHeight - 12);
-  }
-  if (left < 12) left = 12;
-  if (left + ttWidth > window.innerWidth - 12) left = Math.max(12, window.innerWidth - ttWidth - 12);
-
-  tooltip.style.left = `${Math.round(left)}px`;
-  tooltip.style.top = `${Math.round(top)}px`;
-
-  if (isFlipped) tooltip.classList.add('tooltip-south');
-  else tooltip.classList.remove('tooltip-south');
+function positionDotTooltipAboveTarget(_dotEl) {
+  // Dot tooltips are superseded by showEisenhowerQuickActionPopover.
 }
 
 function toggleEisenhowerCriticalPath() {
@@ -4995,7 +4987,7 @@ function handleScatterDotMouseEnter(e, todoId) {
     showEisenhowerQuickActionPopover(e, todoId, dotEl);
   }
 
-  const canvas = document.getElementById('eisenhower-map-canvas');
+  const canvas = getEisenhowerRefs().canvasEl;
   if (!canvas || !todoId || typeof TaskGraphEngine === 'undefined') return;
 
   const prereqIds = new Set(TaskGraphEngine.getPrerequisites(todoId).map(t => String(t.id)));
@@ -5036,7 +5028,7 @@ function handleScatterDotMouseLeave(e, todoId) {
     }
   }
 
-  const canvas = document.getElementById('eisenhower-map-canvas');
+  const canvas = getEisenhowerRefs().canvasEl;
   if (!canvas) return;
   canvas.classList.remove('has-dependency-hover');
   canvas.querySelectorAll('.eisenhower-task-text').forEach(dot => {
@@ -5059,26 +5051,10 @@ function showClusterTooltip(e, count, primaryQuad, shortLabel) {
 }
 window.showClusterTooltip = showClusterTooltip;
 
-function hideDotTooltip(delay = 80) {
-  if (delay > 0) {
-    if (_tooltipHideTimer) clearTimeout(_tooltipHideTimer);
-    _tooltipHideTimer = setTimeout(() => {
-      const tooltip = document.getElementById('eisenhower-dot-tooltip');
-      if (tooltip) {
-        tooltip.classList.remove('visible');
-        tooltip.style.display = 'none';
-      }
-    }, delay);
-  } else {
-    if (_tooltipHideTimer) {
-      clearTimeout(_tooltipHideTimer);
-      _tooltipHideTimer = null;
-    }
-    const tooltip = document.getElementById('eisenhower-dot-tooltip');
-    if (tooltip) {
-      tooltip.classList.remove('visible');
-      tooltip.style.display = 'none';
-    }
+function hideDotTooltip(_delay = 80) {
+  if (_tooltipHideTimer) {
+    clearTimeout(_tooltipHideTimer);
+    _tooltipHideTimer = null;
   }
 }
 
@@ -5107,7 +5083,7 @@ function handleClusterMouseLeave(groupEl, clusterId) {
 
 function handleClusterClick(event, clusterId) {
   if (event) event.stopPropagation();
-  const group = document.getElementById(`cluster-group-${clusterId}`);
+  const group = getClusterGroupElement(clusterId);
   if (!group) return;
   const isPinned = group.classList.toggle('is-pinned');
   if (isPinned) {
@@ -5118,12 +5094,12 @@ function handleClusterClick(event, clusterId) {
 }
 
 function expandRadialCluster(clusterId) {
-  const group = document.getElementById(`cluster-group-${clusterId}`);
+  const group = getClusterGroupElement(clusterId);
   if (group) group.classList.add('is-expanded');
 }
 
 function collapseRadialCluster(clusterId) {
-  const group = document.getElementById(`cluster-group-${clusterId}`);
+  const group = getClusterGroupElement(clusterId);
   if (group) {
     group.classList.remove('is-expanded');
     group.classList.remove('is-pinned');
@@ -5143,7 +5119,7 @@ window.toggleRadialCluster = toggleRadialCluster;
 
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.eisenhower-cluster-group')) {
-    document.querySelectorAll('.eisenhower-cluster-group.is-pinned, .eisenhower-cluster-group.is-expanded').forEach(group => {
+    getAllClusterGroupElements().forEach(group => {
       group.classList.remove('is-pinned', 'is-expanded');
     });
   }
@@ -5415,7 +5391,7 @@ function onTodosSearchInput(val) {
     TodoFilterEngine.currentFilter.query = val;
   }
   renderTodosBoard();
-  const inp = document.getElementById('todos-board-search');
+  const inp = getEisenhowerRefs().searchInputEl;
   if (inp) {
     inp.focus();
     inp.setSelectionRange(inp.value.length, inp.value.length);

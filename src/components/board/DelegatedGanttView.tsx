@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { registerDelegatedGanttSection } from '../../store/workspaceBoardStore';
 import type { TodosBoardViewState } from '../../types/secretary';
 import { EmptyState } from '../ui/EmptyState';
 import {
@@ -31,9 +32,17 @@ function renderMilestoneIcon(type: string): React.ReactElement {
 export function DelegatedGanttView({ gantt, callbacks }: DelegatedGanttViewProps): React.ReactElement {
   const { t } = useI18n();
   const collapsedSet = new Set(gantt.collapsedGroups);
+  const sectionRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    registerDelegatedGanttSection(sectionRef.current);
+    return () => {
+      registerDelegatedGanttSection(null);
+    };
+  }, []);
 
   return (
-    <div className="delegated-section-container" id="delegated-tasks-gantt-section">
+    <div ref={sectionRef} className="delegated-section-container" id="delegated-tasks-gantt-section">
       <div className="delegated-section-header">
         <div className="delegated-section-header-left">
           <span className="ui-icon-wrap" style={{ color: 'var(--accent)' }}>
