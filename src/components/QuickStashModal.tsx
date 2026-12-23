@@ -3,7 +3,7 @@ import { Modal } from './ui/Modal';
 import { ModalHeader } from './ui/ModalPrimitives';
 import { useOverlayLifecycle } from '../hooks/useOverlayLifecycle';
 import { useI18n } from '../bridge/useI18n';
-import { notifyToast } from '../hooks/useSecretaryUI';
+import { notifyToast } from '../hooks/useAppUI';
 import {
   closeQuickStash,
   openQuickStash,

@@ -4,7 +4,6 @@ import { fileURLToPath } from 'url';
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
-import '../helpers/install-secretary-ui.js';
 import { RefactorModals } from '../../src/components/modals/RefactorModals';
 
 const __filename = fileURLToPath(import.meta.url);

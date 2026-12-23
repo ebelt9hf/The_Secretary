@@ -3,6 +3,7 @@ import path from 'path';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountOmnibarForTest } from '../helpers/mount-omnibar.tsx';
+import { overlaysRepository } from '../../src/store/ui/overlaysRepository';
 
 describe('Omnibar Engine & Parameter Indicator (app-omnibar.js)', () => {
   let unmountOmnibar = null;
@@ -469,7 +470,7 @@ describe('Omnibar Engine & Parameter Indicator (app-omnibar.js)', () => {
       modalOverlay.id = 'note-edit-overlay';
       modalOverlay.style.display = 'flex';
       document.body.appendChild(modalOverlay);
-      SecretaryUI.overlays.set('noteEdit', true);
+      overlaysRepository.set('noteEdit', true);
 
       try {
         const event = new KeyboardEvent('keydown', {
@@ -483,7 +484,7 @@ describe('Omnibar Engine & Parameter Indicator (app-omnibar.js)', () => {
         document.dispatchEvent(event);
         expect(OmnibarController.isOpen).toBe(true);
       } finally {
-        SecretaryUI.overlays.set('noteEdit', false);
+        overlaysRepository.set('noteEdit', false);
         modalOverlay.remove();
         textarea.remove();
       }
@@ -500,7 +501,7 @@ describe('Omnibar Engine & Parameter Indicator (app-omnibar.js)', () => {
       modalOverlay.id = 'note-edit-overlay';
       modalOverlay.style.display = 'flex';
       document.body.appendChild(modalOverlay);
-      SecretaryUI.overlays.set('noteEdit', true);
+      overlaysRepository.set('noteEdit', true);
 
       try {
         const event = new KeyboardEvent('keydown', {
@@ -513,7 +514,7 @@ describe('Omnibar Engine & Parameter Indicator (app-omnibar.js)', () => {
         document.dispatchEvent(event);
         expect(OmnibarController.isOpen).toBe(false);
       } finally {
-        SecretaryUI.overlays.set('noteEdit', false);
+        overlaysRepository.set('noteEdit', false);
         modalOverlay.remove();
         textarea.remove();
       }

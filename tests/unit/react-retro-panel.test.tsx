@@ -4,6 +4,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, act, cleanup, waitFor } from '@testing-library/react';
 import { RetroPanel } from '../../src/components/RetroPanel';
 import { resetRetroStore } from '../../src/store/retroStore';
+import { touchPlannerEvents } from '../../src/store/domain/plannerDataStore';
+import { touchTodos } from '../../src/store/domain/todosStore';
+import { navigationRepository } from '../../src/store/navigationStore';
 
 /**
  * Unit Tests: React Retrospective Panel (RetroPanel & retroStore)
@@ -74,7 +77,7 @@ describe('React Retrospective Panel (src/components/RetroPanel.tsx)', () => {
     window.manifest = [];
     window.todosManifest = [];
     window.plannerEvents = [];
-    window.SecretaryUI.navigation.set('activeTab', 'notes');
+    navigationRepository.set('activeTab', 'notes');
     delete window.StorageAPI;
     delete window.StashService;
     delete window.openTodoOverlay;
@@ -154,7 +157,7 @@ describe('React Retrospective Panel (src/components/RetroPanel.tsx)', () => {
   });
 
   it('follows changed todos and events while its tab is showing, and recalculates once for several', async () => {
-    window.SecretaryUI.navigation.set('activeTab', 'retro');
+    navigationRepository.set('activeTab', 'retro');
     window.scanWeekHighlights = vi.fn().mockResolvedValue({ highlights: [], count: 0 });
     render(<RetroPanel />);
     await screen.findByText('Pending Refactor');
@@ -163,9 +166,9 @@ describe('React Retrospective Panel (src/components/RetroPanel.tsx)', () => {
     act(() => {
       window.todosManifest = window.todosManifest!.filter((todo) => todo.id !== 'todo-debt-1');
       window.todosManifest[0].title = 'Renamed Feature';
-      window.SecretaryState.todos.touch();
+      touchTodos();
       window.plannerEvents![0].endTime = '12:00';
-      window.SecretaryState.planner.touch();
+      touchPlannerEvents();
     });
 
     await waitFor(() => expect(screen.queryByText('Pending Refactor')).toBeNull());

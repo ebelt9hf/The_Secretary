@@ -1,6 +1,6 @@
 import React, { useLayoutEffect } from 'react';
 import { useI18n } from '../../bridge/useI18n';
-import { notifyToast } from '../../hooks/useSecretaryUI';
+import { notifyToast } from '../../hooks/useAppUI';
 import {
   registerEditorPageElement,
   registerLeftPaneElement,

@@ -117,12 +117,10 @@ describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-a
     };
     globalThis.window.FirebaseSyncService = globalThis.FirebaseSyncService;
 
-    const setNav = vi.fn();
-    const setStart = vi.fn();
-    globalThis.SecretaryUI = {
-      navigation: { set: setNav },
-      startScreen: { set: setStart },
-    };
+    const { navigationRepository } = await import('../../src/store/navigationStore');
+    const { startScreenRepository } = await import('../../src/store/ui/startScreenRepository');
+    const setNav = vi.spyOn(navigationRepository, 'set');
+    const setStart = vi.spyOn(startScreenRepository, 'set');
     const clearExternalMock = vi.fn();
     globalThis.CalendarSyncService = {
       clearExternalAgentSession: clearExternalMock

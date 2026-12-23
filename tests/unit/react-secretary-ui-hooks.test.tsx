@@ -10,7 +10,7 @@ import {
   useOpenModalIds,
 } from '../../src/store/modalStore';
 import { resetToastStore } from '../../src/store/toastStore';
-import { notifyToast, useSecretaryUI } from '../../src/hooks/useSecretaryUI';
+import { notifyToast, useAppUI } from '../../src/hooks/useAppUI';
 
 /**
  * 4-Point Audit:
@@ -20,20 +20,20 @@ import { notifyToast, useSecretaryUI } from '../../src/hooks/useSecretaryUI';
  *      delegate to legacy `window.openModal`/`window.closeModal` when present.
  *    - `notifyToast` pushes to `toastStore` (rendered by `<ToastContainer />`) when `window.toast` is absent,
  *      and delegates to `window.toast` when present.
- *    - `useSecretaryUI()` exposes stable `{ openModal, closeModal, toast, toastAction, switchTab, openTrashBin }`
+ *    - `useAppUI()` exposes stable `{ openModal, closeModal, toast, toastAction, switchTab, openTrashBin }`
  *      actions inside React components.
  * 2. Regression Target:
  *    - Fails if modal open/close stops updating `modalStore` or DOM display/`active` state, if `notifyToast`
- *      drops fallback `showToast` updates or legacy spy delegation, or if `useSecretaryUI` mutates action references.
+ *      drops fallback `showToast` updates or legacy spy delegation, or if `useAppUI` mutates action references.
  * 3. Coverage Overlap & Redundancy:
- *    - Sole happy-dom unit suite for `modalStore` and `useSecretaryUI`.
+ *    - Sole happy-dom unit suite for `modalStore` and `useAppUI`.
  * 4. Production Code Footprint:
  *    - Zero test-only production flags; resets stores, DOM, mocks, and `window.*` functions in `afterEach`.
  */
 
 function ModalStateHarness(): React.ReactElement {
   const openIds = useOpenModalIds();
-  const ui = useSecretaryUI();
+  const ui = useAppUI();
 
   return (
     <div>
@@ -52,7 +52,7 @@ function ModalStateHarness(): React.ReactElement {
   );
 }
 
-describe('Secretary UI Stores & useSecretaryUI Hook', () => {
+describe('App UI Stores & useAppUI Hook', () => {
   beforeEach(() => {
     document.body.innerHTML = '<div id="toast-root"></div>';
     resetModalStore();

@@ -1,4 +1,13 @@
-// window.SecretaryUI.overlays (js/app-state.js). Owner and keys: development/migration/3.4-contract.md.
-import { createRepositoryStore } from '../createRepositoryStore';
+import type { UiValues } from '../../types/secretary';
+import { createStateRepository } from '../createStateRepository';
 
-export const overlaysRepository = createRepositoryStore(() => window.SecretaryUI.overlays);
+export const overlaysRepository = createStateRepository<UiValues['overlays']>(
+  {
+    noteEdit: false,
+    nestedNote: false,
+    todoEdit: false,
+    todoMatrixPicker: false,
+    dailyReview: false,
+  },
+  { withGlobals: false },
+);

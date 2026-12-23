@@ -7,6 +7,9 @@ import { openMigrationProgress } from "../store/migrationProgressStore";
 import { focusCloudDialogElement } from "../store/cloudSyncDialogsStore";
 import { closeAppModal, hasRegisteredModalElement, isRegisteredModalActive, openAppModal } from "../store/modalStore";
 import { getCloudDialog, setCloudSyncValue, updateCloudDialog } from "./cloudSetup";
+import { navigationRepository } from "../store/navigationStore";
+import { cloudSyncRepository } from "../store/ui/cloudSyncRepository";
+import { startScreenRepository } from "../store/ui/startScreenRepository";
 
 // Cloud account and vault: changing storage, unlocking, signing in and out, passphrase, and deletion.
 
@@ -515,7 +518,7 @@ export async function finalizeCloudSyncSessionUI({
     closeAppModal(closeModalId);
   }
 
-  if (typeof SecretaryUI !== 'undefined' && SecretaryUI.navigation?.get('screen') === 'connect' && (typeof rootHandle === 'undefined' || !rootHandle)) {
+  if (navigationRepository.get('screen') === 'connect' && (typeof rootHandle === 'undefined' || !rootHandle)) {
     try {
       if (typeof (window.mountFolder || mountFolder) === 'function') {
         await (window.mountFolder || mountFolder)(await getFolderOfVault() || { name: 'Firebase Cloud Vault' });
@@ -965,10 +968,8 @@ export async function confirmStandardSignOutUI() {
     await signOutAndLockVault();
     StorageAPI.closeWorkspace();
 
-    if (typeof SecretaryUI !== 'undefined') {
-      SecretaryUI.navigation?.set('screen', 'connect');
-      SecretaryUI.startScreen?.set('isBusy', false);
-    }
+    navigationRepository.set('screen', 'connect');
+    startScreenRepository.set('isBusy', false);
     if (typeof showLandingStep === 'function') {
       showLandingStep('welcome');
     }
@@ -1260,7 +1261,7 @@ window.submitPasswordResetUI = submitPasswordResetUI;
 
 /** Shows or hides the form for an own Firebase project, and goes to its step. */
 export function toggleCustomFirebaseSetupUI() {
-  const isOpen = !window.SecretaryUI?.cloudSync.get('isCustomConfigOpen');
+  const isOpen = !cloudSyncRepository.get('isCustomConfigOpen');
   setCloudSyncValue('isCustomConfigOpen', isOpen);
   if (isOpen) {
     if (globalThis._cloudSyncCurrentStep !== 'config') (window.setCloudSyncStep || setCloudSyncStep)('config');
@@ -1272,7 +1273,7 @@ window.toggleCustomFirebaseSetupUI = toggleCustomFirebaseSetupUI;
 export function updateCustomFirebaseStatusUI() {
   updateCloudDialog('setup', { backend: getCloudBackend() });
   const customCfg = window.FirebaseSyncService?.getCustomFirebaseConfig?.();
-  if (customCfg && !window.SecretaryUI?.cloudSync.get('customConfigJson')) {
+  if (customCfg && !cloudSyncRepository.get('customConfigJson')) {
     setCloudSyncValue('customConfigJson', JSON.stringify(customCfg, null, 2));
   }
 }
@@ -1332,10 +1333,8 @@ export async function cancelCloudSyncUnlock() {
     if (typeof handleLogOffUI === 'function') {
       await (window.handleLogOffUI || handleLogOffUI)();
     } else {
-      if (typeof SecretaryUI !== 'undefined') {
-        SecretaryUI.navigation?.set('screen', 'connect');
-        SecretaryUI.startScreen?.set('isBusy', false);
-      }
+      navigationRepository.set('screen', 'connect');
+      startScreenRepository.set('isBusy', false);
       if (typeof showLandingStep === 'function') {
         showLandingStep('welcome');
       }

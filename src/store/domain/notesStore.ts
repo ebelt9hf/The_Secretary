@@ -1,10 +1,16 @@
 import type { RetroNoteEntry } from '../../types/secretary';
-import { createRepositoryStore } from '../createRepositoryStore';
+import { createStateRepository } from '../createStateRepository';
 
-const store = createRepositoryStore(() => window.SecretaryState.notes);
+const initialManifest = Array.isArray((globalThis as Record<string, unknown>).manifest)
+  ? ((globalThis as Record<string, unknown>).manifest as RetroNoteEntry[])
+  : [];
 
-export const getNotes = (): RetroNoteEntry[] => store.get('manifest');
-export const setNotes = (notes: RetroNoteEntry[]): void => store.set('manifest', notes);
-export const touchNotes = store.touch;
-export const subscribeToNotes = store.subscribe;
-export const useNotes = (): RetroNoteEntry[] => store.useValue('manifest');
+export const notesRepository = createStateRepository({
+  manifest: initialManifest,
+});
+
+export const getNotes = (): RetroNoteEntry[] => notesRepository.get('manifest');
+export const setNotes = (notes: RetroNoteEntry[]): void => notesRepository.set('manifest', notes);
+export const touchNotes = notesRepository.touch;
+export const subscribeToNotes = notesRepository.subscribe;
+export const useNotes = (): RetroNoteEntry[] => notesRepository.useValue('manifest');

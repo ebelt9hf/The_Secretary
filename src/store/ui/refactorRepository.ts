@@ -1,4 +1,21 @@
-// window.SecretaryUI.refactor (js/app-state.js). Owner and keys: development/migration/3.4-contract.md.
-import { createRepositoryStore } from '../createRepositoryStore';
+import type { UiValues } from '../../types/secretary';
+import { createStateRepository } from '../createStateRepository';
 
-export const refactorRepository = createRepositoryStore(() => window.SecretaryUI.refactor);
+export const refactorRepository = createStateRepository<UiValues['refactor']>(
+  {
+    isPreviewVisible: false,
+    isClarificationsOpen: false,
+    clarificationAnswers: {},
+    isProposalsOpen: false,
+    activeTab: null,
+    isOptionCAvailable: false,
+    tabMetrics: null,
+    isTabEdited: false,
+    isFeedbackDrawerOpen: false,
+    feedbackText: '',
+    busyAction: null,
+    actionsReview: null,
+    progress: null,
+  },
+  { withGlobals: false },
+);

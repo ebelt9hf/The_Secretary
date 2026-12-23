@@ -3,6 +3,7 @@ import React from 'react';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
 import { prefsAiStoreBridge, resetPrefsStore } from '../../src/store/prefsStore';
+import { cloudSyncRepository } from '../../src/store/ui/cloudSyncRepository';
 import '../helpers/load-app-state.js';
 
 /**
@@ -159,10 +160,10 @@ describe('React PrefsPanel', () => {
     render(<PrefsPanel />);
     const button = document.getElementById('btn-prefs-reconcile-backup') as HTMLButtonElement;
     const label = button.textContent;
-    act(() => window.SecretaryUI.cloudSync.set('reconcileProgress', 'Note 3 of 9'));
+    act(() => cloudSyncRepository.set('reconcileProgress', 'Note 3 of 9'));
     expect(button.disabled).toBe(true);
     expect(button.textContent).toBe('Note 3 of 9');
-    act(() => window.SecretaryUI.cloudSync.set('reconcileProgress', ''));
+    act(() => cloudSyncRepository.set('reconcileProgress', ''));
     expect(button.disabled).toBe(false);
     expect(button.textContent).toBe(label);
   });

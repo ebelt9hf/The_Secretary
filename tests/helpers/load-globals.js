@@ -1,8 +1,6 @@
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
-// For tests that do not load js/app-state.js themselves: the scripts need `SecretaryUI`.
-import './install-secretary-ui.js';
 import { ES_MODULE_SHIMS } from './esModuleShims.ts';
 
 const loadedScripts = new Set();

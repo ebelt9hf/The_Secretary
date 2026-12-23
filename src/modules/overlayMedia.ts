@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { noteEditorOverlaysStoreBridge } from '../store/noteEditorOverlaysStore';
+import { newNoteDraftRepository } from '../store/ui/newNoteDraftRepository';
 import {
   getContainerElement,
   getMainEditorElement,
@@ -12,7 +13,7 @@ function insertAtCursor(textarea, text) {
   const s = textarea.selectionStart, e = textarea.selectionEnd;
   textarea.value = textarea.value.substring(0, s) + text + textarea.value.substring(e);
   textarea.selectionStart = textarea.selectionEnd = s + text.length;
-  if (textarea.id === 'nn-content') globalThis.SecretaryUI?.newNoteDraft?.set('content', textarea.value);
+  if (textarea.id === 'nn-content') newNoteDraftRepository.set('content', textarea.value);
 }
 
 function _resolveActiveNoteEditor(e) {

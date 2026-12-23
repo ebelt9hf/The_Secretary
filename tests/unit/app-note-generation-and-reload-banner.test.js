@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { noteEditorRepository } from '../../src/store/ui/noteEditorRepository';
 
 describe('Note Generation Progress Localization & Editor Reload Banner Isolation', () => {
   beforeAll(() => {
@@ -35,7 +36,7 @@ describe('Note Generation Progress Localization & Editor Reload Banner Isolation
 
   beforeEach(() => {
     vi.restoreAllMocks();
-    SecretaryUI.noteEditor.set('isReloadBannerVisible', false);
+    noteEditorRepository.set('isReloadBannerVisible', false);
     StorageAPI.clearNoteCache();
     StorageAPI.setStorageEngine('filesystem');
     globalThis.rootHandle = { kind: 'directory', name: 'vault' };
@@ -189,7 +190,7 @@ describe('Note Generation Progress Localization & Editor Reload Banner Isolation
 
     await refreshOpenNoteIfChanged('focus');
 
-    expect(SecretaryUI.noteEditor.get('isReloadBannerVisible')).toBe(false);
+    expect(noteEditorRepository.get('isReloadBannerVisible')).toBe(false);
   });
 
   /**
@@ -216,7 +217,7 @@ describe('Note Generation Progress Localization & Editor Reload Banner Isolation
 
     await refreshOpenNoteIfChanged('focus');
 
-    expect(SecretaryUI.noteEditor.get('isReloadBannerVisible')).toBe(false);
+    expect(noteEditorRepository.get('isReloadBannerVisible')).toBe(false);
   });
 
   /**
@@ -245,7 +246,7 @@ describe('Note Generation Progress Localization & Editor Reload Banner Isolation
 
     await refreshOpenNoteIfChanged('focus');
 
-    expect(SecretaryUI.noteEditor.get('isReloadBannerVisible')).toBe(false);
+    expect(noteEditorRepository.get('isReloadBannerVisible')).toBe(false);
     expect(currentNote.group_tags).toContain('Clients');
     expect(currentNote.originalHTML).toBe(tagUpdatedHTML);
   });
@@ -274,7 +275,7 @@ describe('Note Generation Progress Localization & Editor Reload Banner Isolation
 
     await refreshOpenNoteIfChanged('focus');
 
-    expect(SecretaryUI.noteEditor.get('isReloadBannerVisible')).toBe(true);
+    expect(noteEditorRepository.get('isReloadBannerVisible')).toBe(true);
   });
 
   /**
@@ -307,7 +308,7 @@ describe('Note Generation Progress Localization & Editor Reload Banner Isolation
       }
     });
 
-    expect(SecretaryUI.noteEditor.get('isReloadBannerVisible')).toBe(false);
+    expect(noteEditorRepository.get('isReloadBannerVisible')).toBe(false);
   });
 
   /**
@@ -546,7 +547,7 @@ describe('Note Generation Progress Localization & Editor Reload Banner Isolation
 
     expect(invalidateSpy).not.toHaveBeenCalled();
     expect(StorageAPI.getNoteFromCache(notePath)).toBe('<html><body>cached</body></html>');
-    expect(SecretaryUI.noteEditor.get('isReloadBannerVisible')).toBe(false);
+    expect(noteEditorRepository.get('isReloadBannerVisible')).toBe(false);
 
     globalThis._lastNoteOpenedAt = Date.now();
     await handleSyncMessage({
@@ -560,6 +561,6 @@ describe('Note Generation Progress Localization & Editor Reload Banner Isolation
     });
 
     expect(invalidateSpy).not.toHaveBeenCalled();
-    expect(SecretaryUI.noteEditor.get('isReloadBannerVisible')).toBe(false);
+    expect(noteEditorRepository.get('isReloadBannerVisible')).toBe(false);
   });
 });

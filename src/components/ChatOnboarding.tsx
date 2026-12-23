@@ -1,6 +1,6 @@
 import React from 'react';
 import { useI18n } from '../bridge/useI18n';
-import { navigateTab } from '../hooks/useSecretaryUI';
+import { navigateTab } from '../hooks/useAppUI';
 
 /** Explains how to set up a local AI model; shown wherever a chat needs one. */
 export function ChatOnboarding(): React.ReactElement {

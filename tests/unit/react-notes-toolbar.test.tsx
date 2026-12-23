@@ -8,6 +8,9 @@ import {
   setNotesToolbarState,
   toggleNotesFilterBarStore,
 } from '../../src/store/notesToolbarStore';
+import { filterRepository } from '../../src/store/filterStore';
+import { navigationRepository } from '../../src/store/navigationStore';
+import { startScreenRepository } from '../../src/store/ui/startScreenRepository';
 import '../helpers/load-app-state.js';
 
 /**
@@ -75,8 +78,8 @@ describe('React Notes Sub-Row & Filter Bar (NotesSubRow & FilterBar)', () => {
     delete window.setNotesViewMode;
     delete window.scrollToTodayNotes;
     delete window.renderBoard;
-    window.SecretaryUI.navigation.set('notesViewMode', 'map');
-    window.SecretaryUI.filter.set('searchQuery', '');
+    navigationRepository.set('notesViewMode', 'map');
+    filterRepository.set('searchQuery', '');
     delete window.toggleSearchOption;
     delete window.toggleFilterBar;
     delete window.setFilter;
@@ -91,9 +94,9 @@ describe('React Notes Sub-Row & Filter Bar (NotesSubRow & FilterBar)', () => {
   it('shows the workspace name, toggles Map/Reader and search options, and triggers toolbar actions', () => {
     render(<NotesSubRow />);
 
-    act(() => window.SecretaryUI.startScreen.set('workspaceLabel', 'My Workspace'));
+    act(() => startScreenRepository.set('workspaceLabel', 'My Workspace'));
     expect(document.getElementById('folder-name')?.textContent).toBe('My Workspace');
-    act(() => window.SecretaryUI.startScreen.set('workspaceLabel', ''));
+    act(() => startScreenRepository.set('workspaceLabel', ''));
     const searchInput = document.getElementById('note-search') as HTMLInputElement;
     expect(searchInput).not.toBeNull();
     expect(searchInput.getAttribute('name')).toBe('note-search');
@@ -102,7 +105,7 @@ describe('React Notes Sub-Row & Filter Bar (NotesSubRow & FilterBar)', () => {
     expect(window.setNotesViewMode).toHaveBeenCalledWith('reader');
 
     act(() => {
-      window.SecretaryUI.navigation.set('notesViewMode', 'reader');
+      navigationRepository.set('notesViewMode', 'reader');
     });
     expect(document.getElementById('btn-notes-view-reader')?.classList.contains('active')).toBe(true);
 
@@ -123,11 +126,11 @@ describe('React Notes Sub-Row & Filter Bar (NotesSubRow & FilterBar)', () => {
       const searchInput = document.getElementById('note-search') as HTMLInputElement;
 
       fireEvent.change(searchInput, { target: { value: 'roadmap' } });
-      expect(window.SecretaryUI.filter.get('searchQuery')).toBe('roadmap');
+      expect(filterRepository.get('searchQuery')).toBe('roadmap');
       vi.runAllTimers();
       expect(window.renderBoard).toHaveBeenCalledTimes(1);
 
-      act(() => window.SecretaryUI.filter.set('searchQuery', ''));
+      act(() => filterRepository.set('searchQuery', ''));
       expect(searchInput.value).toBe('');
     } finally {
       vi.useRealTimers();
@@ -158,7 +161,6 @@ describe('React Notes Sub-Row & Filter Bar (NotesSubRow & FilterBar)', () => {
   });
 
   it('renders search count, lane axis and visibility from state', () => {
-    const { navigation } = window.SecretaryUI;
     const el = (id: string) => document.getElementById(id)!;
     render(<NotesSubRow />);
     expect(el('search-match-count').style.display).toBe('none');
@@ -174,10 +176,10 @@ describe('React Notes Sub-Row & Filter Bar (NotesSubRow & FilterBar)', () => {
 
     try {
       expect(el('topbar-sub-row').style.display).toBe('');
-      act(() => navigation.set('activeTab', 'planner'));
+      act(() => navigationRepository.set('activeTab', 'planner'));
       expect(el('topbar-sub-row').style.display).toBe('none');
     } finally {
-      navigation.set('activeTab', 'notes');
+      navigationRepository.set('activeTab', 'notes');
     }
   });
 });

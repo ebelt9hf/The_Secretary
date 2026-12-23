@@ -1,4 +1,40 @@
-// window.SecretaryUI.noteEditor (js/app-state.js). Owner and keys: development/migration/3.4-contract.md.
-import { createRepositoryStore } from '../createRepositoryStore';
+import type { UiValues } from '../../types/secretary';
+import { createStateRepository } from '../createStateRepository';
 
-export const noteEditorRepository = createRepositoryStore(() => window.SecretaryUI.noteEditor);
+export const noteEditorRepository = createStateRepository<UiValues['noteEditor']>(
+  {
+    title: '',
+    date: '',
+    groupTags: [],
+    majorTags: [],
+    topicTags: [],
+    extraTags: [],
+    isMetaCollapsed: false,
+    hasMetaProposal: false,
+    summaryProposal: null,
+    isReloadBannerVisible: false,
+    isConflictBannerVisible: false,
+    isValidateVisible: false,
+    isViewMode: false,
+    isExternalLocked: false,
+    isRefactorLocked: false,
+    isMetaNoAnim: false,
+    isBusy: false,
+    isPanelFaded: false,
+    isBackVisible: false,
+    isDeleteVisible: false,
+    isNewWindowVisible: false,
+    isCloseVisible: true,
+    isNoteReviewed: false,
+    metaTitlePreview: '',
+    saveIndicator: { state: '', label: '', interval: '', tooltip: '' },
+    overlayZIndex: '',
+    zoomLabel: '100%',
+    formatStates: {},
+    hasTodoTag: false,
+    isSummaryFocused: false,
+    formatPopover: null,
+    insertPopover: null,
+  },
+  { withGlobals: false },
+);

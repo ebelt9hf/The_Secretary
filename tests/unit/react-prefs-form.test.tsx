@@ -6,6 +6,8 @@ import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
 import { prefsAiStoreBridge, getPrefsSaveValues, resetPrefsStore } from '../../src/store/prefsStore';
 import { resetAppChromeStore } from '../../src/store/appChromeStore';
+import { cloudSyncRepository } from '../../src/store/ui/cloudSyncRepository';
+import { startScreenRepository } from '../../src/store/ui/startScreenRepository';
 
 /**
  * The preferences form with the real js/app-prefs.js: it shows the stored settings, stores what the
@@ -59,8 +61,8 @@ describe('Preferences form', () => {
   afterEach(() => {
     cleanup();
     resetPrefsStore();
-    window.SecretaryUI.cloudSync.set('isRememberPassphraseVisible', false);
-    window.SecretaryUI.cloudSync.set('isPassphraseRemembered', false);
+    cloudSyncRepository.set('isRememberPassphraseVisible', false);
+    cloudSyncRepository.set('isPassphraseRemembered', false);
     document.body.innerHTML = '';
     vi.clearAllTimers();
     vi.useRealTimers();
@@ -178,9 +180,9 @@ describe('Preferences form', () => {
 
   it('tells the start screen that the saved folder is forgotten', async () => {
     app.saveHandleIDB = vi.fn().mockResolvedValue(undefined);
-    window.SecretaryUI.startScreen.set('resumeFolderName', 'Vault');
+    startScreenRepository.set('resumeFolderName', 'Vault');
     await app.clearSavedFolder();
-    expect(window.SecretaryUI.startScreen.get('resumeFolderName')).toBeNull();
+    expect(startScreenRepository.get('resumeFolderName')).toBeNull();
     expect(app.settings.folder.last).toBeNull();
   });
 
@@ -189,13 +191,13 @@ describe('Preferences form', () => {
     expect(byId('prefs-sync-remember-row').style.display).toBe('none');
 
     act(() => {
-      window.SecretaryUI.cloudSync.set('isRememberPassphraseVisible', true);
-      window.SecretaryUI.cloudSync.set('isPassphraseRemembered', true);
+      cloudSyncRepository.set('isRememberPassphraseVisible', true);
+      cloudSyncRepository.set('isPassphraseRemembered', true);
     });
     expect(byId('prefs-sync-remember-row').style.display).toBe('flex');
     expect(byId('prefs-sync-remember-pass').checked).toBe(true);
 
-    act(() => window.SecretaryUI.cloudSync.set('isPassphraseRemembered', false));
+    act(() => cloudSyncRepository.set('isPassphraseRemembered', false));
     expect(byId('prefs-sync-remember-pass').checked).toBe(false);
   });
 });

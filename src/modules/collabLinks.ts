@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { collabOverlaysStoreBridge, isEditorAutocompleteOpen } from '../store/collabOverlaysStore';
 import { closeAppModal, openAppModal } from '../store/modalStore';
+import { newNoteDraftRepository } from '../store/ui/newNoteDraftRepository';
 
 // Extracted companion module from js/app-collab.js (lines 11882-13913)
 // ─── Bidirectional Backlinks Resolver ────────────────────────────────────────
@@ -80,10 +81,8 @@ async function getBacklinksForNote(targetNote) {
 // Link helper called when clicking on a broken wiki-link
 // Link helper called when clicking on a broken wiki-link
 function createNoteFromBacklink(title) {
-  if (typeof SecretaryUI !== 'undefined' && SecretaryUI.newNoteDraft) {
-    SecretaryUI.newNoteDraft.set('title', title || '');
-    SecretaryUI.newNoteDraft.set('date', formatLocalDateValue(new Date()));
-  }
+  newNoteDraftRepository.set('title', title || '');
+  newNoteDraftRepository.set('date', formatLocalDateValue(new Date()));
   openAppModal('modal-new-note');
 }
 

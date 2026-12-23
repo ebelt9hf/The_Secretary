@@ -8,6 +8,7 @@ import {
   TemplatePickerGridContent,
 } from '../../src/components/note-editor/NoteEditorModalsContent';
 import { noteEditorModalsStoreBridge, resetNoteEditorModalsStore } from '../../src/store/noteEditorModalsStore';
+import { templatePickerRepository } from '../../src/store/ui/templatePickerRepository';
 
 /**
  * 4-Point Audit:
@@ -88,11 +89,11 @@ describe('NoteEditorModals React Modules', () => {
       'Feedback',
     ]);
 
-    window.SecretaryUI.templatePicker.set('isMerge', true);
+    templatePickerRepository.set('isMerge', true);
     fireEvent.click(cards[0]);
     expect(onSelectTemplate).toHaveBeenCalledWith('1on1', 'en', true);
 
-    window.SecretaryUI.templatePicker.set('isMerge', false);
+    templatePickerRepository.set('isMerge', false);
     fireEvent.click(cards[1]);
     expect(onSelectTemplate).toHaveBeenCalledWith('standup', 'en', false);
   });

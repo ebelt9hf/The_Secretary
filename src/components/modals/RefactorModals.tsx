@@ -68,7 +68,7 @@ const spinnerStyle: React.CSSProperties = {
  * - #modal-refactor-clarifications
  * - #modal-refactor-proposals (preserving max-width: 94vw; max-height: 90vh responsive boundaries)
  *
- * js/app-llm-refactor.js drives them through `SecretaryUI.refactor` and the bridge store. The
+ * `src/modules/llmRefactor.ts` drives them through `refactorRepository` and the bridge store. The
  * proposal itself (`#refactor-proposal-html`) stays a rich text area that the browser edits.
  */
 export function RefactorModals(): React.ReactElement {

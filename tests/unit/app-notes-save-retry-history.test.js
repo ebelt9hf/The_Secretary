@@ -9,9 +9,10 @@ import {
   registerTitleInputElement,
   resetNoteEditorHostStore,
 } from '../../src/store/noteEditorHostStore';
+import { noteEditorRepository } from '../../src/store/ui/noteEditorRepository';
 
 // NoteEditorHeader renders this state (see react-note-editor-overlay.test.tsx).
-const saveIndicator = () => SecretaryUI.noteEditor.get('saveIndicator');
+const saveIndicator = () => noteEditorRepository.get('saveIndicator');
 const saveIndicatorText = () => `${saveIndicator().label} ${saveIndicator().interval}`;
 
 describe('Note Save Error Retry & Auto-History Snapshot Engine', () => {

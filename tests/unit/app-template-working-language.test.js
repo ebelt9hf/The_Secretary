@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vite
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountNoteEditorModalsForTest } from '../helpers/mount-note-editor-modals.tsx';
 import { registerMainEditorElement } from '../../src/store/noteEditorHostStore';
+import { newNoteDraftRepository } from '../../src/store/ui/newNoteDraftRepository';
 
 describe('Note Templates Working Language & Header Preview Engine', () => {
   beforeAll(() => {
@@ -260,7 +261,7 @@ describe('Note Templates Working Language & Header Preview Engine', () => {
 
       await createSyncNoteForCollaborator('Alice');
 
-      const content = SecretaryUI.newNoteDraft.get('content');
+      const content = newNoteDraftRepository.get('content');
       expect(content).toContain('# Agenda / Points to Discuss');
       expect(content).toContain('# Meeting Notes');
       expect(content).toContain('@Alice Review sprint deliverables');
@@ -274,7 +275,7 @@ describe('Note Templates Working Language & Header Preview Engine', () => {
 
       await createSyncNoteForCollaborator('Bob');
 
-      const content = SecretaryUI.newNoteDraft.get('content');
+      const content = newNoteDraftRepository.get('content');
       expect(content).toContain('# Ordre du jour / Points à discuter');
       expect(content).toContain('# Notes de réunion');
     });

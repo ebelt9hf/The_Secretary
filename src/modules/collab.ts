@@ -14,6 +14,9 @@ import { getMainEditorElement } from '../store/noteEditorHostStore';
 import { closePlannerContextMenuStore } from '../store/plannerContextMenuStore';
 import { closeTodoContextMenuStore } from '../store/todosOverlaysStore';
 import { markdownToHtml, sanitizeHtml as sanitizeHtmlFromService } from '../services/richText';
+import { touchCollabData } from '../store/domain/collabDataStore';
+import { touchPlannerEvents } from '../store/domain/plannerDataStore';
+import { newNoteDraftRepository } from '../store/ui/newNoteDraftRepository';
 
 function _closeOtherContextMenus() {
   closeBoardContextMenuStore();
@@ -3190,7 +3193,7 @@ async function promoteProposedDecisionToActive(decId) {
     const item = decisionsList.find(d => d.id === decId || d.text === decId);
     if (item) {
       item.status = 'active';
-      SecretaryState.collab.touch();
+      touchCollabData();
     }
   }
   if (typeof toast === 'function') toast(t('team.decisionValidated') || 'Décision validée et activée !');
@@ -4870,7 +4873,7 @@ async function deassociateDecisionFromWorkstream(topicName, decisionIdOrText) {
     const originalMajors = found.major_topic_tags || [];
     const newMajors = originalMajors.filter(t => t !== topicName);
     found.major_topic_tags = newMajors;
-    SecretaryState.collab.touch();
+    touchCollabData();
 
     const notePaths = _decisionNotePaths(found);
     if (notePaths.length && typeof window.updateDecisionInFile === 'function') {
@@ -5779,7 +5782,7 @@ async function _applySuggestedContext(suggestion) {
     agenda.length > 0 ? `\n📋 Agenda:\n${agenda.map(a => `- ${a}`).join('\n')}` : ''
   ].filter(Boolean).join('\n');
   event.description = `${event.description || ''}\n${context}`.trim();
-  SecretaryState.planner.touch();
+  touchPlannerEvents();
   if (typeof StorageAPI !== 'undefined' && StorageAPI.writePlanner) {
     await StorageAPI.writePlanner({ events });
   }
@@ -6224,7 +6227,7 @@ function updateDecisionStatus(decIdOrText, newStatus) {
   let found = pendingDecisionsList.find(d => (d.id && d.id === decIdOrText) || d.text === decIdOrText);
   if (found) {
     found.status = newStatus;
-    SecretaryState.collab.touch();
+    touchCollabData();
   } else {
     found = decisionsList.find(d => (d.id && d.id === decIdOrText) || d.text === decIdOrText);
     if (found) {
@@ -6344,7 +6347,7 @@ async function createSyncNoteForCollaborator(name) {
   const content = `# ${strings.agendaPoints}\n${agendaMarkdown}${delegationMarkdown}\n# ${strings.meetingNotes}\n- \n`;
   
   // Prefill and open the new note dialog
-  const draft = SecretaryUI.newNoteDraft;
+  const draft = newNoteDraftRepository;
   draft.set('title', `Sync Point @${name}`);
   draft.set('date', dateStr);
   draft.set('group', 'Sync');

@@ -4,7 +4,6 @@ import path from 'node:path';
 import React from 'react';
 import { render, cleanup } from '@testing-library/react';
 import { ConnectScreen } from '../../src/components/ConnectScreen';
-import '../helpers/install-secretary-ui.js';
 
 /**
  * Unit Tests: Startup Screen Centering, Focused Layout & Early Theme Application

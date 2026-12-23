@@ -4,6 +4,9 @@ import { render, act, cleanup } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { ConnectScreen } from '../../src/components/ConnectScreen';
 import { PrefsGeneralSection } from '../../src/components/prefs/PrefsGeneralSection';
+import { navigationRepository } from '../../src/store/navigationStore';
+import { cloudSyncRepository } from '../../src/store/ui/cloudSyncRepository';
+import { startScreenRepository } from '../../src/store/ui/startScreenRepository';
 
 describe('Landing Screen Onboarding & Language Flow', () => {
   beforeAll(() => {
@@ -21,9 +24,9 @@ describe('Landing Screen Onboarding & Language Flow', () => {
 
   beforeEach(() => {
     document.body.innerHTML = '<div id="screen-main"></div>';
-    SecretaryUI.navigation.set('screen', 'connect');
+    navigationRepository.set('screen', 'connect');
     for (const [key, value] of Object.entries({ step: 'welcome', isBusy: true, statusText: '', isProgressVisible: false, progressPercent: 0, progressText: '', resumeFolderName: null, workspaceLabel: '' })) {
-      SecretaryUI.startScreen.set(key, value);
+      startScreenRepository.set(key, value);
     }
     render(React.createElement(ConnectScreen));
     localStorage.clear();
@@ -283,7 +286,7 @@ describe('Landing Screen Onboarding & Language Flow', () => {
 
       // Welcome step should be restored, progress bar displayed during load, and main screen activated
       expect(document.getElementById('landing-step-welcome').style.display).toBe('flex');
-      expect(SecretaryUI.navigation.get('screen')).toBe('main');
+      expect(navigationRepository.get('screen')).toBe('main');
     });
 
     it('mountFolder transitions to main screen without deadlocking when checkSavedFolderPromise is pending and hash contains note', async () => {
@@ -317,7 +320,7 @@ describe('Landing Screen Onboarding & Language Flow', () => {
       ]);
 
       expect(raceResult).toBe('MOUNTED');
-      expect(SecretaryUI.navigation.get('screen')).toBe('main');
+      expect(navigationRepository.get('screen')).toBe('main');
       expect(document.getElementById('screen-connect').style.display).toBe('none');
 
       resolveSavedFolder();
@@ -368,14 +371,14 @@ describe('Landing Screen Onboarding & Language Flow', () => {
 
         await startDemoWorkspaceFromLanding();
 
-        expect(SecretaryUI.navigation.get('screen')).toBe('main');
+        expect(navigationRepository.get('screen')).toBe('main');
         expect(document.getElementById('screen-connect').style.display).toBe('none');
         expect(globalThis.rootHandle.isDemo).toBe(true);
 
         resolveNoHandle(null);
         await probeNoHandle;
 
-        expect(SecretaryUI.navigation.get('screen')).toBe('main');
+        expect(navigationRepository.get('screen')).toBe('main');
         expect(document.getElementById('screen-connect').style.display).toBe('none');
         expect(document.getElementById('landing-resume-wrap').style.display).toBe('none');
         expect(globalThis.rootHandle.isDemo).toBe(true);
@@ -385,7 +388,7 @@ describe('Landing Screen Onboarding & Language Flow', () => {
         globalThis.rememberedFolderHandle = null;
         globalThis.startupState = 'BOOT_MINIMAL';
         globalThis._isMountingFolder = false;
-        SecretaryUI.navigation.set('screen', 'connect');
+        navigationRepository.set('screen', 'connect');
 
         let resolveStaleHandle;
         const idbStaleHandleCalled = new Promise(r => {
@@ -409,7 +412,7 @@ describe('Landing Screen Onboarding & Language Flow', () => {
         await probeStaleHandle;
 
         expect(staleHandle.queryPermission).not.toHaveBeenCalled();
-        expect(SecretaryUI.navigation.get('screen')).toBe('main');
+        expect(navigationRepository.get('screen')).toBe('main');
         expect(document.getElementById('screen-connect').style.display).toBe('none');
         expect(document.getElementById('landing-resume-wrap').style.display).toBe('none');
         expect(globalThis.rootHandle.isDemo).toBe(true);
@@ -525,7 +528,7 @@ describe('Landing Screen Onboarding & Language Flow', () => {
 
       openCustomFirebaseSetupFromLanding();
       expect(openedModalId).toBe('modal-cloud-sync-setup');
-      expect(SecretaryUI.cloudSync.get('isCustomConfigOpen')).toBe(true);
+      expect(cloudSyncRepository.get('isCustomConfigOpen')).toBe(true);
     });
 
     it('opens cloud sync modal with managed vault section when openManagedFirebaseSetupFromLanding is called', () => {
@@ -543,7 +546,7 @@ describe('Landing Screen Onboarding & Language Flow', () => {
 
       openManagedFirebaseSetupFromLanding();
       expect(openedModalId).toBe('modal-cloud-sync-setup');
-      expect(SecretaryUI.cloudSync.get('isCustomConfigOpen')).toBe(false);
+      expect(cloudSyncRepository.get('isCustomConfigOpen')).toBe(false);
     });
 
     it('navigates back to welcome step when Escape is pressed on Step 2 and no modal is active', () => {

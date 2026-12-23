@@ -16,6 +16,9 @@ import {
 } from '../store/noteEditorHostStore';
 import { getNoteSearchInputElement, setNotesToolbarState } from '../store/notesToolbarStore';
 import { closeElectronWindow, getElectronApi } from '../services/platformGateway';
+import { noteEditorRepository } from '../store/ui/noteEditorRepository';
+import { overlaysRepository } from '../store/ui/overlaysRepository';
+import { startScreenRepository } from '../store/ui/startScreenRepository';
 
 // App shell: tabs, layout refresh, global keyboard shortcuts and draggable windows.
 
@@ -81,9 +84,7 @@ export async function switchTab(tab) {
     lastActiveNoteForTab[activeTab] = null;
   }
 
-  if (typeof SecretaryUI !== 'undefined' && SecretaryUI.overlays?.set) {
-    SecretaryUI.overlays.set('noteEdit', false);
-  }
+  overlaysRepository.set('noteEdit', false);
   if (overlay) overlay.style.display = 'none';
 
   if (activeTab === 'daily-review' && tab !== 'daily-review') {
@@ -295,7 +296,7 @@ export async function refreshOpenNoteIfChanged(reason = 'focus') {
         return;
       }
 
-      SecretaryUI.noteEditor.set('isReloadBannerVisible', true);
+      noteEditorRepository.set('isReloadBannerVisible', true);
     }
   } catch (e) {
     console.warn(`Focused-note refresh failed (${reason})`, e);
@@ -398,11 +399,11 @@ document.addEventListener('keydown', e => {
     // They close themselves. React also crashes if the nodes of its dialogs are removed.
     if (hasActiveDialog()) return;
     if (isNestedNoteVisible()) { closeNestedNoteOverlay(); return; }
-    if (typeof SecretaryUI !== 'undefined' && SecretaryUI.overlays?.get('todoMatrixPicker')) {
+    if (overlaysRepository.get('todoMatrixPicker')) {
       if (typeof closeSingleTodoMatrixPicker === 'function') closeSingleTodoMatrixPicker();
       return;
     }
-    if (typeof SecretaryUI !== 'undefined' && SecretaryUI.overlays?.get('todoEdit')) {
+    if (overlaysRepository.get('todoEdit')) {
       if (typeof requestCloseTodoOverlay === 'function') requestCloseTodoOverlay();
       else if (typeof closeTodoOverlay === 'function') closeTodoOverlay();
       return;
@@ -425,7 +426,7 @@ document.addEventListener('keydown', e => {
       DailyReviewController.confirmQuit();
       return;
     }
-    if (getConnectScreenElement() && typeof SecretaryUI !== 'undefined' && SecretaryUI.startScreen?.get('step') === 'setup') {
+    if (getConnectScreenElement() && startScreenRepository.get('step') === 'setup') {
       if (typeof showLandingStep === 'function') {
         showLandingStep('welcome');
         return;

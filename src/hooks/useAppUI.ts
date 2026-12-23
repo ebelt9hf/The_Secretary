@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { closeAppModal, openAppModal } from '../store/modalStore';
 import { showToast, showToastAction } from '../store/toastStore';
 
-export interface SecretaryUIActions {
+export interface AppUIActions {
   openModal: (id: string) => void;
   closeModal: (id: string) => void;
   toast: (msg: string, isError?: boolean) => void;
@@ -66,7 +66,7 @@ export function openTrashBin(): void {
   }
 }
 
-const SHARED_ACTIONS: SecretaryUIActions = {
+const SHARED_ACTIONS: AppUIActions = {
   openModal: openAppModal,
   closeModal: closeAppModal,
   toast: notifyToast,
@@ -78,6 +78,6 @@ const SHARED_ACTIONS: SecretaryUIActions = {
 /**
  * Hook returning typed UI actions for React components instead of calling `window.*` directly.
  */
-export function useSecretaryUI(): SecretaryUIActions {
+export function useAppUI(): AppUIActions {
   return useMemo(() => SHARED_ACTIONS, []);
 }

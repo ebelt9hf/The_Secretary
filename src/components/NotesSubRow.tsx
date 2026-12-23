@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useI18n } from '../bridge/useI18n';
-import { openTrashBin } from '../hooks/useSecretaryUI';
+import { openTrashBin } from '../hooks/useAppUI';
 import {
   setSearchQuery,
   useActiveFilter,

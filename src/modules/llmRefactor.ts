@@ -14,6 +14,8 @@ import {
 } from '../store/noteEditorHostStore';
 import { dailyReviewStoreBridge } from '../store/dailyReviewStore';
 import { getNoteWorkstreamNames } from '../services/collabService';
+import { noteEditorRepository } from '../store/ui/noteEditorRepository';
+import { refactorRepository } from '../store/ui/refactorRepository';
 
 // Extracted companion module from js/app-llm.js (lines 8512-10603)
 /* ── 🌟 Inline Uncertainty Highlight & Hover Actions Engine ── */
@@ -126,15 +128,12 @@ window.setupUncertaintyHoverCards = function(containerEl) {
 };
 
 /* ── 🌟 Perfect Note Refactoring Controller & Modals ── */
-// React renders the modals and the editor's progress banner from SecretaryUI.refactor
-// (keys: js/app-state.js, development/migration/3.4-contract.md).
+// React renders the modals and the editor's progress banner from `refactorRepository`.
 function refactorUIGet(key) {
-  const repo = (typeof SecretaryUI !== 'undefined' && SecretaryUI) ? SecretaryUI.refactor : null;
-  return repo ? repo.get(key) : undefined;
+  return refactorRepository.get(key);
 }
 function refactorUISet(key, value) {
-  const repo = (typeof SecretaryUI !== 'undefined' && SecretaryUI) ? SecretaryUI.refactor : null;
-  if (repo) repo.set(key, value);
+  refactorRepository.set(key, value);
 }
 
 const RefactorModalController = {
@@ -361,9 +360,7 @@ const RefactorModalController = {
         if (summaryEditor.classList && typeof summaryEditor.classList.remove === 'function') summaryEditor.classList.remove('editor-locked');
       }
     }
-    if (typeof SecretaryUI !== 'undefined' && SecretaryUI.noteEditor) {
-      SecretaryUI.noteEditor.set('isRefactorLocked', Boolean(locked));
-    }
+    noteEditorRepository.set('isRefactorLocked', Boolean(locked));
 
     // When calling an agent in the perfect note, the info tab can be hidden
     if (locked) {

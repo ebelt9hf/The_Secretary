@@ -2,6 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { act, fireEvent } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountCloudDialogsForTest } from '../helpers/mount-cloud-dialogs.tsx';
+import { cloudSyncRepository } from '../../src/store/ui/cloudSyncRepository';
 
 const SECRET = 'my-very-secret-passphrase';
 const byId = (id) => document.getElementById(id);
@@ -11,7 +12,7 @@ const pressEscape = () => act(async () => { fireEvent.keyDown(document, { key: '
 /** Everything that scripts and React share. */
 const sharedState = () => JSON.stringify([
   ['setup', 'unlock', 'rotate', 'linkEmail'].map((name) => window.__secretaryCloudSyncDialogs.get(name)),
-  ['setupEmail', 'customConfigJson'].map((key) => SecretaryUI.cloudSync.get(key)),
+  ['setupEmail', 'customConfigJson'].map((key) => cloudSyncRepository.get(key)),
   Object.entries(localStorage),
 ]);
 

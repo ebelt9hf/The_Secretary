@@ -1,4 +1,15 @@
-// window.SecretaryUI.cloudSync (js/app-state.js). Owner and keys: development/migration/3.5-contract.md.
-import { createRepositoryStore } from '../createRepositoryStore';
+import type { UiValues } from '../../types/secretary';
+import { createStateRepository } from '../createStateRepository';
 
-export const cloudSyncRepository = createRepositoryStore(() => window.SecretaryUI.cloudSync);
+export const cloudSyncRepository = createStateRepository<UiValues['cloudSync']>(
+  {
+    isRememberPassphraseVisible: false,
+    isPassphraseRemembered: false,
+    isReconcileVisible: false,
+    reconcileProgress: '',
+    setupEmail: '',
+    customConfigJson: '',
+    isCustomConfigOpen: false,
+  },
+  { withGlobals: false },
+);

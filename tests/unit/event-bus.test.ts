@@ -258,7 +258,7 @@ describe('Domain Event Bus & Subscriptions', () => {
       }
     });
 
-    it('handles app:lifecycle workspace-wiped by resetting screen DOM and calling showLandingStep("welcome")', () => {
+    it('handles app:lifecycle workspace-wiped by resetting screen DOM and calling showLandingStep("welcome")', async () => {
       activeSubCleanup = initEventBusSubscriptions();
       const screenMain = document.createElement('div');
       screenMain.id = 'screen-main';
@@ -272,12 +272,10 @@ describe('Domain Event Bus & Subscriptions', () => {
 
       const showLandingStepMock = vi.fn();
       window.showLandingStep = showLandingStepMock;
-      const setNav = vi.fn();
-      const setStart = vi.fn();
-      (window as unknown as { SecretaryUI: unknown }).SecretaryUI = {
-        navigation: { set: setNav },
-        startScreen: { set: setStart },
-      };
+      const { navigationRepository } = await import('../../src/store/navigationStore');
+      const { startScreenRepository } = await import('../../src/store/ui/startScreenRepository');
+      const setNav = vi.spyOn(navigationRepository, 'set');
+      const setStart = vi.spyOn(startScreenRepository, 'set');
 
       eventBus.emit('app:lifecycle', { action: 'workspace-opened', source: 'init' });
       expect(screenMain.classList.contains('active')).toBe(true);

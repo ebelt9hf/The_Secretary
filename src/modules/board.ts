@@ -1,5 +1,6 @@
 // @ts-nocheck
 // ── Secretary: Notes Board ──
+import { noteEditorRepository } from '../store/ui/noteEditorRepository';
 import {
   getMapScrollSentinelElement,
   getReaderNoteElement,
@@ -238,9 +239,7 @@ async function createNewNoteFromNote(path) {
     // populate topic + extra tags
     try { populateTagEditor('editor-topic', parsed.topic_tags || [], 'topic'); } catch(e) {}
     try { populateTagEditor('editor-extra', parsed.extra_tags || [], 'extra'); } catch(e) {}
-    if (typeof SecretaryUI !== 'undefined' && SecretaryUI.noteEditor) {
-      SecretaryUI.noteEditor.set('title', t('common.copyOf', { value: parsed.title || t('common.untitledNote') }));
-    }
+    noteEditorRepository.set('title', t('common.copyOf', { value: parsed.title || t('common.untitledNote') }));
     const ta = getMainEditorElement();
     if (ta) {
       if (ta.contentEditable === 'true') ta.innerHTML = '<p><br></p>';

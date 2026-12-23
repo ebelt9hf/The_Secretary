@@ -3,18 +3,29 @@ import { fireEvent } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
 import { plannerDialogsStoreBridge } from '../../src/store/plannerDialogsStore';
+import { collabDataRepository } from '../../src/store/domain/collabDataStore';
+import { notesRepository } from '../../src/store/domain/notesStore';
+import { plannerDataRepository } from '../../src/store/domain/plannerDataStore';
+import { todosRepository } from '../../src/store/domain/todosStore';
 
 /**
  * Adding, replacing and removing entries of the shared lists tells the subscribers of
- * js/app-state.js, and leaves exactly the expected entries in the expected order.
+ * the domain repositories, and leaves exactly the expected entries in the expected order.
  */
+
+const DOMAIN_REPOS = {
+  notes: notesRepository,
+  todos: todosRepository,
+  planner: plannerDataRepository,
+  collab: collabDataRepository,
+};
 
 const unsubscribers = [];
 
 /** Subscribes and returns the list as it was at each notification. */
 function recordChanges(section, name) {
   const seen = [];
-  const repository = window.SecretaryState[section];
+  const repository = DOMAIN_REPOS[section];
   unsubscribers.push(repository.subscribe(() => seen.push([...repository.get(name)])));
   return seen;
 }
@@ -293,7 +304,7 @@ describe('todos', () => {
   it('announces an edited todo as soon as a save is requested', async () => {
     window.todosManifest = [{ id: 'a', title: 'Before', priority: 'High' }];
     const titles = [];
-    unsubscribers.push(window.SecretaryState.todos.subscribe(() => titles.push(todosManifest[0].title)));
+    unsubscribers.push(todosRepository.subscribe(() => titles.push(todosManifest[0].title)));
 
     todosManifest[0].title = 'After';
     const saving = saveTodosManifest();
@@ -451,7 +462,7 @@ describe('notes', () => {
 
   it('announces an edited entry as soon as a save is requested', async () => {
     const titles = [];
-    unsubscribers.push(window.SecretaryState.notes.subscribe(() => titles.push(manifest[0].title)));
+    unsubscribers.push(notesRepository.subscribe(() => titles.push(manifest[0].title)));
 
     manifest[0].title = 'Edited';
     const saving = saveManifest({ force: true });

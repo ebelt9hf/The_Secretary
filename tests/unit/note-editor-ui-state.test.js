@@ -8,10 +8,21 @@ import {
   registerTitleInputElement,
   resetNoteEditorHostStore,
 } from '../../src/store/noteEditorHostStore';
+import { newNoteDraftRepository } from '../../src/store/ui/newNoteDraftRepository';
+import { noteEditorRepository } from '../../src/store/ui/noteEditorRepository';
+import { shareExportRepository } from '../../src/store/ui/shareExportRepository';
+import { templatePickerRepository } from '../../src/store/ui/templatePickerRepository';
 
-// The classic note editor code publishes its state to SecretaryUI; React renders it.
-describe('Note editor state published by js/app-overlay.js', () => {
-  const ui = (repo, key) => SecretaryUI[repo].get(key);
+const UI_REPOS = {
+  noteEditor: noteEditorRepository,
+  shareExport: shareExportRepository,
+  templatePicker: templatePickerRepository,
+  newNoteDraft: newNoteDraftRepository,
+};
+
+// `src/modules/overlay.ts` publishes its state to the UI repositories; React renders it.
+describe('Note editor state published by src/modules/overlay.ts', () => {
+  const ui = (repo, key) => UI_REPOS[repo].get(key);
 
   beforeAll(() => {
     globalThis.t = (key) => key;
@@ -59,8 +70,8 @@ describe('Note editor state published by js/app-overlay.js', () => {
   });
 
   it('mirrors the title, date and tags, and publishes the title preview', () => {
-    window.SecretaryUI.noteEditor.set('title', 'Weekly sync');
-    window.SecretaryUI.noteEditor.set('date', '2026-12-21');
+    noteEditorRepository.set('title', 'Weekly sync');
+    noteEditorRepository.set('date', '2026-12-21');
     populateTagEditor('editor-group', ['Corporate'], 'group');
     _updateMetaTitlePreview();
     expect(ui('noteEditor', 'title')).toBe('Weekly sync');
@@ -82,7 +93,7 @@ describe('Note editor state published by js/app-overlay.js', () => {
 
   it('banners are booleans', () => {
     ConflictResolverController.showBanner();
-    SecretaryUI.noteEditor.set('isReloadBannerVisible', true);
+    noteEditorRepository.set('isReloadBannerVisible', true);
     expect(ui('noteEditor', 'isConflictBannerVisible')).toBe(true);
     ConflictResolverController.hideBanner();
     dismissReloadBanner();
@@ -128,7 +139,7 @@ describe('Note editor state published by js/app-overlay.js', () => {
   });
 
   it('createNewNote reads the draft and clears it after saving', async () => {
-    const draft = SecretaryUI.newNoteDraft;
+    const draft = newNoteDraftRepository;
     draft.set('title', '  From draft ');
     draft.set('date', '2026-12-21');
     draft.set('major', 'Alpha');

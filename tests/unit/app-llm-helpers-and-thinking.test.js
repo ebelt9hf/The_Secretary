@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { noteEditorStoreBridge } from '../../src/store/noteEditorHostStore';
+import { refactorRepository } from '../../src/store/ui/refactorRepository';
 
 // ═══════════════════════════════════════════════════
 // Sourced from: app-ai-progress-thinking.test.js
@@ -18,7 +19,7 @@ describe('AI Progress Bar & Thinking Process Integration', () => {
   });
 
   // How React shows this state: react-refactor-modals.test.tsx.
-  const refactorState = () => window.SecretaryUI.refactor;
+  const refactorState = () => refactorRepository;
 
   beforeEach(() => {
     refactorState().set('isProposalsOpen', false);

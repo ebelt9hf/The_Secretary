@@ -2,6 +2,7 @@
 import { appChromeStoreBridge } from '../store/appChromeStore';
 import { focusCloudDialogElement } from '../store/cloudSyncDialogsStore';
 import { openAppModal } from '../store/modalStore';
+import { cloudSyncRepository } from '../store/ui/cloudSyncRepository';
 /**
  * Cloud sync setup dialog state, invite code, and version banner helpers.
  * Replaces legacy `js/app-cloud-setup.js`.
@@ -22,7 +23,7 @@ export function updateCloudDialog(name, patch) {
 }
 
 export function setCloudSyncValue(key, value) {
-  window.SecretaryUI?.cloudSync.set(key, value);
+  cloudSyncRepository.set(key, value);
 }
 
 export const CLOUD_DIALOGS_WITH_SECRETS = {

@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getSupportedLanguages, useI18n } from '../../bridge/useI18n';
-import { notifyToast } from '../../hooks/useSecretaryUI';
+import { notifyToast } from '../../hooks/useAppUI';
 import {
   BrainIcon,
   CheckIcon,

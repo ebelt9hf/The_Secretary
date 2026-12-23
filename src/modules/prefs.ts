@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { prefsAiStoreBridge } from '../store/prefsStore';
+import { startScreenRepository } from '../store/ui/startScreenRepository';
 // Preferences screen: general, schedule, AI and calendar sync settings.
 // Replaces legacy `js/app-prefs.js`.
 import {
@@ -344,7 +345,7 @@ async function clearSavedFolder() {
     globalThis.rememberedFolderHandle = null;
     saveLocalSettings();
     toast(t('common.forgotSavedFolder'));
-    window.SecretaryUI?.startScreen?.set('resumeFolderName', null);
+    startScreenRepository.set('resumeFolderName', null);
   } catch (e) { toast(t('common.couldNotClearSavedFolder', { message: e.message }), true); }
 }
 

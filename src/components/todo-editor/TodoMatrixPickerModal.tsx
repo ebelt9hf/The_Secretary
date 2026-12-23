@@ -11,7 +11,7 @@ import { TodoOverlayHost } from './TodoOverlayHost';
 
 /**
  * Interactive Single-Todo Eisenhower Matrix Picker modal (#todo-matrix-picker-overlay).
- * Open while `SecretaryUI.overlays.todoMatrixPicker` is true; the dot's position comes from the
+ * Open while `overlaysRepository.get('todoMatrixPicker')` is true; the dot's position comes from the
  * todo editor store, which js/app-todos-board.js updates while the user drags.
  */
 export function TodoMatrixPickerModal(): React.ReactElement | null {

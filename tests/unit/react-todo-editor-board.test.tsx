@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { TodoEditOverlay } from '../../src/components/todo-editor/TodoEditOverlay';
+import { overlaysRepository } from '../../src/store/ui/overlaysRepository';
 import { TodoMatrixPickerModal } from '../../src/components/todo-editor/TodoMatrixPickerModal';
 import { getTodoEditorState, resetTodoEditorStore } from '../../src/store/todosOverlaysStore';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
@@ -79,7 +80,7 @@ describe('Todo editor driven by js/app-todos-board.js', () => {
       linkedNoteIds: ['n2'], delegatedDate: '2026-02-02', recurrence: { enabled: true, freq: 'monthly' },
     });
     expect(byId('todo-edit-overlay').style.display).toBe('none');
-    expect(window.SecretaryUI.overlays.get('todoEdit')).toBe(false);
+    expect(overlaysRepository.get('todoEdit')).toBe(false);
   });
 
   it('disables the controls while busy and shows the save indicator', () => {

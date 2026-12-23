@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent, act } from '@testing-library/react';
 import { NoteEditorOverlay } from '../../src/components/note-editor/NoteEditorOverlay';
+import { overlaysRepository } from '../../src/store/ui/overlaysRepository';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
@@ -61,7 +62,7 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
     const overlay = document.getElementById('note-edit-overlay');
     await open('notes/a.html');
     expect(overlay.style.display).toBe('flex');
-    act(() => SecretaryUI.overlays.set('noteEdit', false));
+    act(() => overlaysRepository.set('noteEdit', false));
     expect(overlay.style.display).toBe('none');
     expect(isNoteEditOverlayOpen()).toBe(false);
     await open('notes/a.html');

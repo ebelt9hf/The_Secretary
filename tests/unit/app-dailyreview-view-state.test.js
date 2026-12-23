@@ -2,6 +2,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { fireEvent } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountDailyReviewForTest } from '../helpers/mount-dailyreview.tsx';
+import { newNoteDraftRepository } from '../../src/store/ui/newNoteDraftRepository';
+import { newTodoDraftRepository } from '../../src/store/ui/newTodoDraftRepository';
+import { overlaysRepository } from '../../src/store/ui/overlaysRepository';
 
 /**
  * The controller hands the wizard's state to React and does not touch these elements itself.
@@ -88,9 +91,9 @@ describe('Daily Review view state (app-dailyreview.js to DailyReviewOverlay)', (
     controller.setReviewDate('2026-09-04', { rerender: false });
     controller.routeStashToTodo('s1', 'Call Ann');
     controller.routeStashToNote('s2', 'Idea');
-    expect(window.SecretaryUI.newTodoDraft.get('text')).toBe('Call Ann');
-    expect(window.SecretaryUI.newNoteDraft.get('content')).toBe('Idea');
-    expect(window.SecretaryUI.newNoteDraft.get('date')).toBe('2026-09-04');
+    expect(newTodoDraftRepository.get('text')).toBe('Call Ann');
+    expect(newNoteDraftRepository.get('content')).toBe('Idea');
+    expect(newNoteDraftRepository.get('date')).toBe('2026-09-04');
   });
 
   it('adds suggestions to one translated section of the summary', () => {
@@ -182,9 +185,9 @@ describe('Daily Review view state (app-dailyreview.js to DailyReviewOverlay)', (
   it('marks the overlay open on resume and closed on pause', async () => {
     vi.spyOn(controller, 'loadStep').mockResolvedValue();
     await controller.resume();
-    expect(window.SecretaryUI.overlays.get('dailyReview')).toBe(true);
+    expect(overlaysRepository.get('dailyReview')).toBe(true);
     controller.pause();
-    expect(window.SecretaryUI.overlays.get('dailyReview')).toBe(false);
+    expect(overlaysRepository.get('dailyReview')).toBe(false);
   });
 
   it('inserts a note without a real title into the summary', async () => {

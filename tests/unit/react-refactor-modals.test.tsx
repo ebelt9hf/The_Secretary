@@ -1,12 +1,13 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
-import '../helpers/install-secretary-ui.js';
 import { readScriptWithCompanions } from '../helpers/load-globals.js';
 import { NoteEditorBanners } from '../../src/components/note-editor/NoteEditorBanners';
 import { RefactorModals } from '../../src/components/modals/RefactorModals';
 import { refactorModalStoreBridge, resetRefactorModalStore } from '../../src/store/refactorModalStore';
 import { installLlmRefactorModule } from '../../src/modules/llmRefactor';
+import { noteEditorRepository } from '../../src/store/ui/noteEditorRepository';
+import { refactorRepository } from '../../src/store/ui/refactorRepository';
 
 /**
  * 4-Point Audit:
@@ -159,8 +160,8 @@ describe('RefactorModals dynamic subpanels & refactorModalStore', () => {
     expect(copyScratchpadBuffer).toHaveBeenCalledTimes(1);
   });
 
-  describe('rendered from SecretaryUI.refactor', () => {
-    const state = () => window.SecretaryUI.refactor;
+  describe('rendered from refactorRepository', () => {
+    const state = () => refactorRepository;
     const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
     beforeEach(() => {
@@ -173,8 +174,8 @@ describe('RefactorModals dynamic subpanels & refactorModalStore', () => {
       state().set('busyAction', null);
       state().set('feedbackText', '');
       state().set('actionsReview', null);
-      window.SecretaryUI.noteEditor.set('isReloadBannerVisible', false);
-      window.SecretaryUI.noteEditor.set('isConflictBannerVisible', false);
+      noteEditorRepository.set('isReloadBannerVisible', false);
+      noteEditorRepository.set('isConflictBannerVisible', false);
     });
 
     it('opens the proposals modal and closes it on Escape and on a backdrop click', () => {
@@ -222,13 +223,13 @@ describe('RefactorModals dynamic subpanels & refactorModalStore', () => {
       expect(el('refactor-modal-progress-banner').style.display).toBe('none');
     });
 
-    it('shows the reload and conflict banners from SecretaryUI.noteEditor', () => {
+    it('shows the reload and conflict banners from noteEditorRepository', () => {
       render(<NoteEditorBanners />);
       expect(el('overlay-reload-banner').classList.contains('visible')).toBe(false);
       expect(el('overlay-conflict-banner').style.display).toBe('none');
       act(() => {
-        window.SecretaryUI.noteEditor.set('isReloadBannerVisible', true);
-        window.SecretaryUI.noteEditor.set('isConflictBannerVisible', true);
+        noteEditorRepository.set('isReloadBannerVisible', true);
+        noteEditorRepository.set('isConflictBannerVisible', true);
       });
       expect(el('overlay-reload-banner').classList.contains('visible')).toBe(true);
       expect(el('overlay-conflict-banner').style.display).toBe('flex');

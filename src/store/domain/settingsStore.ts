@@ -1,10 +1,13 @@
 import type { SecretarySettings } from '../../types/secretary';
-import { createRepositoryStore } from '../createRepositoryStore';
+import { createStateRepository } from '../createStateRepository';
 
-const store = createRepositoryStore(() => window.SecretaryState.settings);
+export const settingsRepository = createStateRepository({
+  settings: (globalThis as Record<string, unknown>).settings as SecretarySettings,
+});
 
-export const getSettings = (): SecretarySettings => store.get('settings');
-export const setSettings = (settings: SecretarySettings): void => store.set('settings', settings);
-export const touchSettings = store.touch;
-export const subscribeToSettings = store.subscribe;
-export const useSettings = (): SecretarySettings => store.useValue('settings');
+export const getSettings = (): SecretarySettings => settingsRepository.get('settings');
+export const setSettings = (settings: SecretarySettings): void =>
+  settingsRepository.set('settings', settings);
+export const touchSettings = settingsRepository.touch;
+export const subscribeToSettings = settingsRepository.subscribe;
+export const useSettings = (): SecretarySettings => settingsRepository.useValue('settings');

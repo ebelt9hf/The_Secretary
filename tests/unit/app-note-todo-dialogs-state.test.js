@@ -1,10 +1,11 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { collabDialogsStoreBridge } from '../../src/store/collabOverlaysStore';
+import { newTodoDraftRepository } from '../../src/store/ui/newTodoDraftRepository';
 
 /**
- * The new todo, decision and workstream deletion dialogs: js/app-notes.js and js/app-collab.js
- * read and write their state (SecretaryUI.newTodoDraft, the collab dialogs bridge), not the DOM.
+ * The new todo, decision and workstream deletion dialogs: `src/modules/notes.ts` and `src/modules/collab.ts`
+ * read and write their state (newTodoDraftRepository, the collab dialogs bridge), not the DOM.
  * WorkspaceModals renders that state (tests/unit/react-workspace-modals.test.tsx).
  */
 describe('Note and todo dialogs state in the classic scripts', () => {
@@ -31,15 +32,15 @@ describe('Note and todo dialogs state in the classic scripts', () => {
     globalThis.closeModal = vi.fn();
     document.body.innerHTML = '<div class="modal-overlay" id="modal-delete-workstream"></div>';
     for (const key of ['title', 'text', 'context', 'dueDate', 'priority', 'schedule', 'owner', 'askedBy']) {
-      SecretaryUI.newTodoDraft.set(key, '');
+      newTodoDraftRepository.set(key, '');
     }
   });
 
-  it('creates the todo from SecretaryUI.newTodoDraft and clears the draft', async () => {
+  it('creates the todo from newTodoDraftRepository and clears the draft', async () => {
     globalThis.saveTodosManifest = vi.fn().mockResolvedValue();
     globalThis.handleTodoScheduling = vi.fn().mockResolvedValue();
     todosManifest = [];
-    const draft = SecretaryUI.newTodoDraft;
+    const draft = newTodoDraftRepository;
     draft.set('title', 'Send the minutes');
     draft.set('text', 'To the whole team');
     draft.set('dueDate', '2026-12-24');

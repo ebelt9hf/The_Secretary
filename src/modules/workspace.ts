@@ -8,6 +8,9 @@ import { getFloatingChatWindowEl } from '../store/chatPanelStore';
 import { focusCloudDialogElement } from '../store/cloudSyncDialogsStore';
 import { openAppModal } from '../store/modalStore';
 import { notifyNoteWindowReady } from '../services/platformGateway';
+import { navigationRepository } from '../store/navigationStore';
+import { cloudSyncRepository } from '../store/ui/cloudSyncRepository';
+import { startScreenRepository } from '../store/ui/startScreenRepository';
 /**
  * Workspace mounting, folder picker, landing screen, and electron open-note handling.
  * Replaces legacy `js/app-workspace.js`.
@@ -81,10 +84,9 @@ export async function showSecretaryFolderPicker(startInHandle = null) {
 
 export function updateStartupProgress(pct, stepText) {
   const clampedPct = Math.min(100, Math.max(0, Math.round(pct)));
-  const { startScreen } = SecretaryUI;
-  startScreen.set('isProgressVisible', true);
-  startScreen.set('progressPercent', clampedPct);
-  if (stepText) startScreen.set('progressText', stepText);
+  startScreenRepository.set('isProgressVisible', true);
+  startScreenRepository.set('progressPercent', clampedPct);
+  if (stepText) startScreenRepository.set('progressText', stepText);
 
   // Mirror startup progress to native Windows taskbar
   if (clampedPct >= 100) {
@@ -95,17 +97,16 @@ export function updateStartupProgress(pct, stepText) {
 }
 
 export function setLandingBusy(isBusy, message = '') {
-  const { startScreen } = SecretaryUI;
-  startScreen.set('isBusy', !!isBusy);
-  startScreen.set('statusText', isBusy ? (message || (typeof t === 'function' ? t('common.loading') : 'Loading…')) : '');
-  startScreen.set('isProgressVisible', !!isBusy);
+  startScreenRepository.set('isBusy', !!isBusy);
+  startScreenRepository.set('statusText', isBusy ? (message || (typeof t === 'function' ? t('common.loading') : 'Loading…')) : '');
+  startScreenRepository.set('isProgressVisible', !!isBusy);
 }
 
 export function setStartupState(nextState) {
   startupState = nextState;
   const base = (typeof rootHandle !== 'undefined' && rootHandle?.name) || settings?.folder?.last || '';
   if (!base) return;
-  SecretaryUI.startScreen.set('workspaceLabel', startupState === 'BOOT_HYDRATING' ? `${base} · Indexing...` : base);
+  startScreenRepository.set('workspaceLabel', startupState === 'BOOT_HYDRATING' ? `${base} · Indexing...` : base);
 }
 
 // The first workspace that this window opens can be the one of the other windows, such as after a reload
@@ -215,7 +216,7 @@ export async function mountFolder(handle, { usesFolderStorage = false } = {}) {
         _unsubscribeElectronSync = unsub;
       }
     }
-    SecretaryUI.startScreen.set('workspaceLabel', handle.name);
+    startScreenRepository.set('workspaceLabel', handle.name);
 
     const isVirtualWorkspace = Boolean(handle?.isVirtual || handle?.isDemo || handle?.name === 'Demo Workspace (Sandbox)');
     if (isVirtualWorkspace) {
@@ -263,9 +264,7 @@ export async function mountFolder(handle, { usesFolderStorage = false } = {}) {
     if (isFocused) {
       _isFocusedMode = true;
       document.body.classList.add('focused-note-mode');
-      if (typeof SecretaryUI !== 'undefined' && SecretaryUI.navigation) {
-        SecretaryUI.navigation.set('screen', 'main');
-      }
+      navigationRepository.set('screen', 'main');
       setLandingBusy(false);
       _isMountingFolder = false;
       if (location.hash && location.hash.length > 1) {
@@ -283,9 +282,7 @@ export async function mountFolder(handle, { usesFolderStorage = false } = {}) {
                                  (location.hash && location.hash.includes('chat-window=true'));
     if (isSecretaryCompanion) {
       document.body.classList.add('chat-window-mode');
-      if (typeof SecretaryUI !== 'undefined' && SecretaryUI.navigation) {
-        SecretaryUI.navigation.set('screen', 'main');
-      }
+      navigationRepository.set('screen', 'main');
       setLandingBusy(false);
 
       // Lightweight index for tasks/context attachments without scanning/preloading note contents
@@ -349,9 +346,7 @@ export async function mountFolder(handle, { usesFolderStorage = false } = {}) {
       }
     } finally {
       _isMountingFolder = false;
-      if (typeof SecretaryUI !== 'undefined' && SecretaryUI.navigation) {
-        SecretaryUI.navigation.set('screen', 'main');
-      }
+      navigationRepository.set('screen', 'main');
       setLandingBusy(false);
     }
     if (!_isFocusedMode) {
@@ -571,8 +566,7 @@ export function _hasActiveOrMountingWorkspace() {
     );
     if (
       !isStandalone &&
-      typeof SecretaryUI !== 'undefined' &&
-      SecretaryUI.navigation?.get('screen') === 'main'
+      navigationRepository.get('screen') === 'main'
     ) {
       return true;
     }
@@ -675,7 +669,7 @@ export async function checkSavedFolder() {
     setLandingBusy(false);
     // fallback: show resume button — permission will be requested on click (requires gesture)
     _resumableFolderHandle = handle;
-    SecretaryUI.startScreen.set('resumeFolderName', handle.name);
+    startScreenRepository.set('resumeFolderName', handle.name);
   } catch (e) {
     console.warn('checkSavedFolder failed:', e);
     if (!_hasActiveOrMountingWorkspace()) {
@@ -745,9 +739,9 @@ export function copyWebAppUrl() {
   const url = window.location.href.split('#')[0];
   if (navigator.clipboard?.writeText) {
     navigator.clipboard.writeText(url).then(() => {
-      SecretaryUI.startScreen.set('isUrlCopied', true);
+      startScreenRepository.set('isUrlCopied', true);
       clearTimeout(_urlCopiedTimer);
-      _urlCopiedTimer = setTimeout(() => SecretaryUI.startScreen.set('isUrlCopied', false), 2500);
+      _urlCopiedTimer = setTimeout(() => startScreenRepository.set('isUrlCopied', false), 2500);
     }).catch(() => {});
   }
 }
@@ -755,7 +749,7 @@ window.copyWebAppUrl = copyWebAppUrl;
 
 export function openCustomFirebaseSetupFromLanding() {
   openAppModal('modal-cloud-sync-setup');
-  SecretaryUI.cloudSync.set('isCustomConfigOpen', true);
+  cloudSyncRepository.set('isCustomConfigOpen', true);
   if (typeof switchSyncSetupTab === 'function') switchSyncSetupTab('signup');
   if (typeof setCloudSyncStep === 'function') setCloudSyncStep('config');
   if (typeof updateCustomFirebaseStatusUI === 'function') updateCustomFirebaseStatusUI();
@@ -765,7 +759,7 @@ window.openCustomFirebaseSetupFromLanding = openCustomFirebaseSetupFromLanding;
 
 export function openManagedFirebaseSetupFromLanding() {
   openAppModal('modal-cloud-sync-setup');
-  SecretaryUI.cloudSync.set('isCustomConfigOpen', false);
+  cloudSyncRepository.set('isCustomConfigOpen', false);
   if (typeof switchSyncSetupTab === 'function') switchSyncSetupTab('signup');
   globalThis._cloudSyncCameFromConfig = false;
   if (window.FirebaseSyncService?.requiresInviteCode?.()) {
@@ -802,8 +796,8 @@ export function renderBrowserCompatibilityOptions() {
   if (_hasActiveOrMountingWorkspace()) return;
   if (!getScreenConnectElement()) return;
 
-  SecretaryUI.startScreen.set('isBusy', false);
-  SecretaryUI.startScreen.set('statusText', '');
+  startScreenRepository.set('isBusy', false);
+  startScreenRepository.set('statusText', '');
 
   const setupStep = getLandingStepSetupElement();
   // If the 2-step setup layout exists, the 3 storage options belong on Step 2 (landing-step-setup),
@@ -818,7 +812,7 @@ export function renderBrowserCompatibilityOptions() {
 window.renderBrowserCompatibilityOptions = renderBrowserCompatibilityOptions;
 
 export function showLandingStep(step) {
-  SecretaryUI.startScreen.set('step', step === 'setup' ? 'setup' : 'welcome');
+  startScreenRepository.set('step', step === 'setup' ? 'setup' : 'welcome');
 }
 window.showLandingStep = showLandingStep;
 
@@ -847,9 +841,7 @@ window.setFocusedMode = setFocusedMode;
 
 export async function handleElectronOpenNote({ noteId, path } = {}) {
   setFocusedMode(true);
-  if (typeof SecretaryUI !== 'undefined' && SecretaryUI.navigation) {
-    SecretaryUI.navigation.set('screen', 'main');
-  }
+  navigationRepository.set('screen', 'main');
 
   const targetHash = noteId
     ? `#note=${encodeURIComponent(noteId)}`

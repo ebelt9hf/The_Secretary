@@ -1,7 +1,6 @@
 import React from 'react';
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
-import '../helpers/install-secretary-ui.js';
 import { WorkspaceModals } from '../../src/components/modals/WorkspaceModals';
 import { RefactorModals } from '../../src/components/modals/RefactorModals';
 import '../../src/bridge/stateBus';
@@ -9,6 +8,11 @@ import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { collabDialogsStoreBridge, resetCollabOverlaysStore } from '../../src/store/collabOverlaysStore';
 import { installModalBackdropListeners, installModalWindowCompat } from '../../src/store/modalStore';
 import { resetNoteDialogsStore } from '../../src/store/noteDialogsStore';
+import { newNoteDraftRepository } from '../../src/store/ui/newNoteDraftRepository';
+import { newTodoDraftRepository } from '../../src/store/ui/newTodoDraftRepository';
+import { refactorRepository } from '../../src/store/ui/refactorRepository';
+import { shareExportRepository } from '../../src/store/ui/shareExportRepository';
+import { templatePickerRepository } from '../../src/store/ui/templatePickerRepository';
 
 /**
  * 4-Point Audit:
@@ -46,7 +50,14 @@ const MODAL_HOST_IDS = [
   'modal-refactor-proposals',
 ];
 
-function resetRepository(name: 'newNoteDraft' | 'newTodoDraft' | 'shareExport' | 'templatePicker') {
+const UI_REPOS = {
+  newNoteDraft: newNoteDraftRepository,
+  newTodoDraft: newTodoDraftRepository,
+  shareExport: shareExportRepository,
+  templatePicker: templatePickerRepository,
+} as const;
+
+function resetRepository(name: keyof typeof UI_REPOS) {
   const defaults: Record<string, Record<string, unknown>> = {
     newNoteDraft: { title: '', date: '', content: '', group: '', major: '', topic: '' },
     newTodoDraft: {
@@ -57,7 +68,7 @@ function resetRepository(name: 'newNoteDraft' | 'newTodoDraft' | 'shareExport' |
     templatePicker: { lang: '', isMerge: false, isMergeVisible: false },
   };
   for (const [key, value] of Object.entries(defaults[name])) {
-    (window.SecretaryUI[name] as { set: (k: string, v: unknown) => void }).set(key, value);
+    (UI_REPOS[name] as unknown as { set: (k: string, v: unknown) => void }).set(key, value);
   }
 }
 
@@ -125,7 +136,7 @@ describe('WorkspaceModals & RefactorModals React Modules', () => {
     expect(document.getElementById('template-picker-grid')?.children.length).toBe(0);
     expect(document.getElementById('note-history-list')?.children.length).toBe(0);
 
-    // Share dialog state comes from the share tab store and SecretaryUI.shareExport
+    // Share dialog state comes from the share tab store and shareExportRepository
     const emailPreview = document.getElementById('share-export-email-preview') as HTMLElement;
     const shareText = document.getElementById('share-export-text') as HTMLTextAreaElement;
     const shareEmailBtn = document.getElementById('share-tab-email-btn') as HTMLElement;
@@ -153,7 +164,7 @@ describe('WorkspaceModals & RefactorModals React Modules', () => {
 
     expect(createNewNote).toHaveBeenCalledTimes(1);
     expect(updateNewTodoPinColor).toHaveBeenCalledWith('Q1');
-    expect(window.SecretaryUI.newTodoDraft.get('priority')).toBe('Q1');
+    expect(newTodoDraftRepository.get('priority')).toBe('Q1');
     expect(createNewTodo).toHaveBeenCalledTimes(1);
     expect(closeNoteImageLightbox).toHaveBeenCalledTimes(1);
   });
@@ -185,8 +196,8 @@ describe('WorkspaceModals & RefactorModals React Modules', () => {
     expect(tabA.classList.contains('active')).toBe(true);
 
     act(() => {
-      window.SecretaryUI.refactor.set('isOptionCAvailable', true);
-      window.SecretaryUI.refactor.set('activeTab', 'B');
+      refactorRepository.set('isOptionCAvailable', true);
+      refactorRepository.set('activeTab', 'B');
     });
 
     act(() => {
@@ -229,28 +240,28 @@ describe('WorkspaceModals renders its dialogs from state', () => {
 
   const field = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-  it('keeps the new note fields and SecretaryUI.newNoteDraft in step', () => {
-    window.SecretaryUI.newNoteDraft.set('title', 'Weekly');
+  it('keeps the new note fields and newNoteDraftRepository in step', () => {
+    newNoteDraftRepository.set('title', 'Weekly');
     render(<WorkspaceModals />);
     expect(field<HTMLInputElement>('nn-title').value).toBe('Weekly');
 
-    act(() => window.SecretaryUI.newNoteDraft.set('content', '# Agenda'));
+    act(() => newNoteDraftRepository.set('content', '# Agenda'));
     expect(field<HTMLTextAreaElement>('nn-content').value).toBe('# Agenda');
 
     fireEvent.change(field('nn-group'), { target: { value: 'Calls' } });
-    expect(window.SecretaryUI.newNoteDraft.get('group')).toBe('Calls');
+    expect(newNoteDraftRepository.get('group')).toBe('Calls');
 
     fireEvent.change(field('nn-date'), { target: { value: '2026-12-21' } });
-    expect(window.SecretaryUI.newNoteDraft.get('date')).toBe('2026-12-21');
-    act(() => window.SecretaryUI.newNoteDraft.set('major', 'Strategy'));
+    expect(newNoteDraftRepository.get('date')).toBe('2026-12-21');
+    act(() => newNoteDraftRepository.set('major', 'Strategy'));
     expect(field<HTMLInputElement>('nn-date').value).toBe('2026-12-21');
   });
 
   it('shows a prefilled draft before openModal() reads the fields for its unsaved-changes check', () => {
     render(<WorkspaceModals />);
     // No act(): the classic scripts read the fields in the same task
-    window.SecretaryUI.newNoteDraft.set('title', 'Sync Point @Alice');
-    window.SecretaryUI.templatePicker.set('isMerge', true);
+    newNoteDraftRepository.set('title', 'Sync Point @Alice');
+    templatePickerRepository.set('isMerge', true);
     expect(field<HTMLInputElement>('nn-title').value).toBe('Sync Point @Alice');
     expect(field<HTMLInputElement>('template-picker-merge-checkbox').checked).toBe(true);
   });
@@ -266,7 +277,7 @@ describe('WorkspaceModals renders its dialogs from state', () => {
     installModalWindowCompat();
     document.body.innerHTML = '';
     render(<WorkspaceModals />);
-    const draft = window.SecretaryUI[name] as unknown as {
+    const draft = UI_REPOS[name] as unknown as {
       get: (k: string) => unknown;
       set: (k: string, v: unknown) => void;
     };
@@ -284,20 +295,20 @@ describe('WorkspaceModals renders its dialogs from state', () => {
     expect(field<HTMLInputElement>(ids.title).value).toBe('');
   });
 
-  it('keeps the new todo fields and SecretaryUI.newTodoDraft in step, with Q2 and next-slot by default', () => {
+  it('keeps the new todo fields and newTodoDraftRepository in step, with Q2 and next-slot by default', () => {
     render(<WorkspaceModals />);
     expect(field<HTMLSelectElement>('nt-priority').value).toBe('Q2');
     expect(field<HTMLSelectElement>('nt-schedule').value).toBe('next-slot');
 
     fireEvent.change(field('nt-schedule'), { target: { value: 'none' } });
     fireEvent.change(field('nt-due-date'), { target: { value: '2026-12-24' } });
-    expect(window.SecretaryUI.newTodoDraft.get('schedule')).toBe('none');
-    expect(window.SecretaryUI.newTodoDraft.get('dueDate')).toBe('2026-12-24');
+    expect(newTodoDraftRepository.get('schedule')).toBe('none');
+    expect(newTodoDraftRepository.get('dueDate')).toBe('2026-12-24');
 
     fireEvent.change(field('nt-text'), { target: { value: 'From the chat' } });
-    expect(window.SecretaryUI.newTodoDraft.get('text')).toBe('From the chat');
+    expect(newTodoDraftRepository.get('text')).toBe('From the chat');
 
-    act(() => window.SecretaryUI.newTodoDraft.set('title', 'Call back'));
+    act(() => newTodoDraftRepository.set('title', 'Call back'));
     expect(field<HTMLInputElement>('nt-title').value).toBe('Call back');
   });
 
@@ -403,34 +414,34 @@ describe('WorkspaceModals renders its dialogs from state', () => {
     render(<WorkspaceModals />);
 
     act(() => {
-      window.SecretaryUI.shareExport.set('text', '*Title*');
-      window.SecretaryUI.shareExport.set('emailPreview', '<h1>Title</h1>');
+      shareExportRepository.set('text', '*Title*');
+      shareExportRepository.set('emailPreview', '<h1>Title</h1>');
     });
     expect(field<HTMLTextAreaElement>('share-export-text').value).toBe('*Title*');
     expect(field('share-export-email-preview').innerHTML).toBe('<h1>Title</h1>');
 
     expect(field('share-copied-hint').style.display).toBe('none');
-    act(() => window.SecretaryUI.shareExport.set('isCopied', true));
+    act(() => shareExportRepository.set('isCopied', true));
     expect(field('share-copied-hint').style.display).toBe('inline');
 
     expect(field('note-history-empty-hint').style.display).toBe('none');
-    act(() => window.SecretaryUI.shareExport.set('isHistoryEmpty', true));
+    act(() => shareExportRepository.set('isHistoryEmpty', true));
     expect(field('note-history-empty-hint').style.display).toBe('block');
 
     expect(field('template-picker-merge-container').style.display).toBe('none');
     act(() => {
-      window.SecretaryUI.templatePicker.set('lang', 'de');
-      window.SecretaryUI.templatePicker.set('isMerge', true);
-      window.SecretaryUI.templatePicker.set('isMergeVisible', true);
+      templatePickerRepository.set('lang', 'de');
+      templatePickerRepository.set('isMerge', true);
+      templatePickerRepository.set('isMergeVisible', true);
     });
     expect(field<HTMLSelectElement>('template-picker-lang-select').value).toBe('de');
     expect(field<HTMLInputElement>('template-picker-merge-checkbox').checked).toBe(true);
     expect(field('template-picker-merge-container').style.display).toBe('inline-flex');
 
     fireEvent.change(field('template-picker-lang-select'), { target: { value: 'fr' } });
-    expect(window.SecretaryUI.templatePicker.get('lang')).toBe('fr');
+    expect(templatePickerRepository.get('lang')).toBe('fr');
     expect(onTemplatePickerLanguageChange).toHaveBeenCalledWith('fr');
     fireEvent.click(field('template-picker-merge-checkbox'));
-    expect(window.SecretaryUI.templatePicker.get('isMerge')).toBe(false);
+    expect(templatePickerRepository.get('isMerge')).toBe(false);
   });
 });

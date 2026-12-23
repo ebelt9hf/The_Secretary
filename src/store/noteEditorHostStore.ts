@@ -1,5 +1,6 @@
 import { flushSync } from 'react-dom';
 import { createExternalStore } from './createExternalStore';
+import { overlaysRepository } from './ui/overlaysRepository';
 import type {
   NestedNoteState,
   NoteEditorAiControlsState,
@@ -347,16 +348,7 @@ export function isNestedNoteVisible(): boolean {
 }
 
 export function isNoteEditOverlayOpen(): boolean {
-  const g = typeof window !== 'undefined'
-    ? (window as unknown as { SecretaryUI?: { overlays?: { get?: (key: string) => unknown } } })
-    : null;
-  if (g?.SecretaryUI?.overlays && typeof g.SecretaryUI.overlays.get === 'function') {
-    return Boolean(g.SecretaryUI.overlays.get('noteEdit'));
-  }
-  if (noteEditOverlayElement) {
-    return noteEditOverlayElement.style.display !== 'none';
-  }
-  return false;
+  return Boolean(overlaysRepository.get('noteEdit'));
 }
 
 export function resetNoteEditorHostStore(): void {

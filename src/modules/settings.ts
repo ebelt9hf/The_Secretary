@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { setDocumentMetaContent } from '../store/appChromeStore';
+import { touchSettings } from '../store/domain/settingsStore';
 
 /**
  * Settings persistence and theme application.
@@ -72,7 +73,7 @@ export function saveLocalSettings() {
     localStorage.setItem('secretaryLocalSettings', JSON.stringify(sanitized));
   } catch (e) { console.warn('Could not save local settings', e); }
   // The settings change in place; this tells React.
-  if (typeof SecretaryState !== 'undefined') SecretaryState.settings.touch();
+  touchSettings();
 }
 
 let _themeMediaListenerBound = false;

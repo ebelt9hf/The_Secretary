@@ -5,8 +5,8 @@ import { refactorRepository } from '../../store/ui/refactorRepository';
 
 /**
  * Status banners and AI refactoring progress bar in Note Editor Overlay:
- * - `#overlay-reload-banner` and `#overlay-conflict-banner` (`SecretaryUI.noteEditor`)
- * - `#note-editor-ai-progress` (`SecretaryUI.refactor.progress`, hidden while the proposals modal
+ * - `#overlay-reload-banner` and `#overlay-conflict-banner` (`noteEditorRepository`)
+ * - `#note-editor-ai-progress` (`refactorRepository` progress, hidden while the proposals modal
  *   shows the progress itself)
  */
 export function NoteEditorBanners(): React.ReactElement {

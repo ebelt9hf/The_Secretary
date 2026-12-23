@@ -79,8 +79,8 @@ export function resetTodosOverlaysStore(): void {
 export const useTodosOverlaysState = overlaysStore.useStore;
 
 // ═══ Todo editor (#todo-edit-overlay) and its matrix picker (#todo-matrix-picker-overlay) ═══
-// js/app-todos-board.js writes this state through `window.__secretaryTodoEditor` and React renders
-// it. Whether each overlay is open lives in `SecretaryUI.overlays` (`todoEdit`, `todoMatrixPicker`).
+// `src/modules/todosBoard.ts` writes this state through `window.__secretaryTodoEditor` and React renders
+// it. Whether each overlay is open lives in `overlaysRepository` (`todoEdit`, `todoMatrixPicker`).
 
 export type TodoEditorStatus = 'pending' | 'wip' | 'done' | 'wont_do';
 

@@ -14,6 +14,7 @@ import {
   plannerDialogsStoreBridge,
   resetPlannerDialogsStore,
 } from '../../src/store/plannerDialogsStore';
+import { overlaysRepository } from '../../src/store/ui/overlaysRepository';
 
 // Escape with the real global handler of js/app-init.js. It used to remove nodes of React, which
 // then crashed when it closed the dialog, and it closed what was below an overlay of React as well.
@@ -48,14 +49,14 @@ beforeEach(() => {
   resetPlannerDialogsStore();
   resetCollabOverlaysStore();
   document.body.innerHTML = '<div id="note-edit-overlay" class="active" style="display:flex"></div>';
-  (globalThis as unknown as { SecretaryUI?: { overlays?: { set?: (k: string, v: boolean) => void } } }).SecretaryUI?.overlays?.set?.('noteEdit', true);
+  overlaysRepository.set('noteEdit', true);
   closeNote = vi.spyOn(app, 'requestCloseNoteOverlay').mockImplementation(() => {});
   render(<><PlannerDialogsHost /><CollabOverlaysHost /><TodosOverlaysHost /><SystemDialogHost /></>);
 });
 
 afterEach(() => {
-  (globalThis as unknown as { SecretaryUI?: { overlays?: { set?: (k: string, v: boolean) => void } } }).SecretaryUI?.overlays?.set?.('noteEdit', false);
-  (globalThis as unknown as { SecretaryUI?: { overlays?: { set?: (k: string, v: boolean) => void } } }).SecretaryUI?.overlays?.set?.('todoEdit', false);
+  overlaysRepository.set('noteEdit', false);
+  overlaysRepository.set('todoEdit', false);
   cleanup();
   vi.restoreAllMocks();
 });
@@ -113,9 +114,9 @@ describe('Escape', () => {
       qKey: 'Q1', color: '#ef4444', actionTitle: 'Do First', count: 0, cards: [], callbacks: {}, onCreateInQuadrant: () => {},
     } as never));
     document.body.insertAdjacentHTML('beforeend', '<div id="todo-edit-overlay" style="display:flex"></div>');
-    (globalThis as unknown as { SecretaryUI?: { overlays?: { set?: (k: string, v: boolean) => void } } }).SecretaryUI?.overlays?.set?.('todoEdit', true);
+    overlaysRepository.set('todoEdit', true);
     const closeTodo = vi.spyOn(app, 'requestCloseTodoOverlay').mockImplementation(() => {
-      (globalThis as unknown as { SecretaryUI?: { overlays?: { set?: (k: string, v: boolean) => void } } }).SecretaryUI?.overlays?.set?.('todoEdit', false);
+      overlaysRepository.set('todoEdit', false);
       document.getElementById('todo-edit-overlay')!.remove();
     });
     await escape();

@@ -8,7 +8,7 @@ import {
   syncScrollHudStore,
   syncWorkstreamBarStore,
 } from '../../src/store/notesChromeStore';
-import '../helpers/install-secretary-ui.js';
+import { navigationRepository } from '../../src/store/navigationStore';
 
 /**
  * 4-Point Audit:
@@ -141,7 +141,6 @@ describe('NotesChrome React Module', () => {
   });
 
   it('hides the bars on other tabs, and fades the scroll HUD out where it is', () => {
-    const { SecretaryUI } = window;
     const display = (id: string) => document.getElementById(id)?.style.display;
     render(<NotesChrome />);
     act(() => {
@@ -156,10 +155,10 @@ describe('NotesChrome React Module', () => {
       syncScrollHudStore({ visible: true, active: true, label: 'Dec', isToday: false, topPos: 90 });
     });
     try {
-      act(() => SecretaryUI.navigation.set('activeTab', 'planner'));
+      act(() => navigationRepository.set('activeTab', 'planner'));
       expect(display('notes-workstream-bar')).toBe('none');
       expect(display('notes-breadcrumb-bar')).toBe('none');
-      act(() => SecretaryUI.navigation.set('activeTab', 'notes'));
+      act(() => navigationRepository.set('activeTab', 'notes'));
       expect(display('notes-workstream-bar')).toBe('flex');
       expect(display('notes-breadcrumb-bar')).toBe('flex');
 
@@ -168,7 +167,7 @@ describe('NotesChrome React Module', () => {
       expect(hud?.className).toBe('notes-scroll-hud');
       expect(hud?.style.top).toBe('90px');
     } finally {
-      SecretaryUI.navigation.set('activeTab', 'notes');
+      navigationRepository.set('activeTab', 'notes');
     }
   });
 });
