@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import '../../src/store/cloudSyncDialogsStore.ts';
+import { registerModalElement, resetModalStore } from '../../src/store/modalStore.ts';
 
 const PASS = 'a-long-test-passphrase';
 const PROPOSALS = [{ id: 'agent-1', title: 'Review', date: '2026-12-02', startTime: '14:00', endTime: '15:00', type: 'work', status: 'pending' }];
@@ -118,6 +119,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  resetModalStore();
   sync.lockVault();
   clearTimeout(sync.state.syncTimer);
   window.FirebaseBridge = globalThis.FirebaseBridge = undefined;
@@ -342,8 +344,7 @@ describe('Settings of the vault', () => {
 
 describe('Logging off', () => {
   const isKeepOffered = async () => {
-    document.body.insertAdjacentHTML('beforeend', `
-      <div id="modal-logoff-confirm" class="modal-overlay"></div>`);
+    registerModalElement('modal-logoff-confirm', document.createElement('div'));
     await handleLogOffUI();
     return window.__secretaryCloudSyncDialogs.get('logOff').isKeepCacheVisible;
   };
@@ -367,7 +368,7 @@ describe('Logging off', () => {
     await open(folder, 'filesystem');
     expect(await isKeepOffered()).toBe(false);
     await startDemoWorkspaceFromLanding();
-    document.getElementById('modal-logoff-confirm').remove();
+    registerModalElement('modal-logoff-confirm', null);
     expect(await isKeepOffered()).toBe(false);
   });
 });

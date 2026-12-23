@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { appChromeStoreBridge } from '../store/appChromeStore';
+import { focusCloudDialogElement } from '../store/cloudSyncDialogsStore';
 /**
  * Cloud sync setup dialog state, invite code, and version banner helpers.
  * Replaces legacy `js/app-cloud-setup.js`.
@@ -53,10 +54,10 @@ export function prepareCloudDialog(id) {
       isRemembered: typeof settings === 'object' && settings?.rememberPassphrase !== false,
     });
     checkPassphraseStorage('unlock');
-    setTimeout(() => document.getElementById('sync-unlock-passphrase')?.focus(), 60);
+    focusCloudDialogElement('sync-unlock-passphrase', 60);
   } else if (id === 'modal-cloud-sync-password-rotate') {
     updateCloudDialog('rotate', { username: username(), error: '' });
-    setTimeout(() => document.getElementById('sync-rotate-current-pass')?.focus(), 60);
+    focusCloudDialogElement('sync-rotate-current-pass', 60);
   }
 }
 
@@ -273,11 +274,11 @@ export function setCloudSyncStep(stepName, options = {}) {
   if (targetStep === 'invite') {
     const inviteCode = getCloudDialog('setup').inviteCode || window.FirebaseSyncService?.getInviteCode?.() || '';
     updateCloudDialog('setup', { inviteCode, isInviteCodeWrong: false });
-    setTimeout(() => document.getElementById('sync-invite-code-input')?.focus(), 100);
+    focusCloudDialogElement('sync-invite-code-input', 100);
   } else if (targetStep === 'config') {
     globalThis._cloudSyncCameFromConfig = true;
     setCloudSyncValue('isCustomConfigOpen', true);
-    setTimeout(() => document.getElementById('sync-custom-firebase-json')?.focus(), 100);
+    focusCloudDialogElement('sync-custom-firebase-json', 100);
   } else if (targetStep === 'auth') {
     switchSyncSetupTab(options.tab || (globalThis._cloudSyncSubMode === 'connect' ? 'signin' : 'signup'));
   }

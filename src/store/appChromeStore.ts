@@ -5,6 +5,8 @@ import type {
   CloudSyncUiSnapshot,
 } from '../types/secretary';
 
+export type AppChromeMode = 'main' | 'note-window' | 'secretary-window';
+
 export interface AppChromeState {
   versionBanner: AppVersionBannerStatus | null;
   versionBannerDismissed: boolean;
@@ -104,6 +106,17 @@ export function readAppVersion(): string {
   return '';
 }
 
+export function setDocumentMetaContent(name: string, content: string): void {
+  if (typeof document === 'undefined' || !document.head) return;
+  const metas = document.head.getElementsByTagName('meta');
+  for (let i = 0; i < metas.length; i += 1) {
+    if (metas[i].getAttribute('name') === name) {
+      metas[i].setAttribute('content', content);
+      return;
+    }
+  }
+}
+
 let topbarAiButtonEl: HTMLButtonElement | null = null;
 let overlayAiButtonEl: HTMLButtonElement | null = null;
 let appBodyEl: HTMLElement | null = null;
@@ -111,6 +124,10 @@ let appMainEl: HTMLElement | null = null;
 let screenMainEl: HTMLElement | null = null;
 let topbarMainRowEl: HTMLElement | null = null;
 let connectScreenEl: HTMLElement | null = null;
+let screenConnectEl: HTMLElement | null = null;
+let landingStepSetupEl: HTMLElement | null = null;
+let currentAppMode: AppChromeMode = 'main';
+let reactMountPending = false;
 
 export interface WindowControlsRefs {
   controlsEl: HTMLElement | null;
@@ -127,6 +144,22 @@ const DEFAULT_WINDOW_CONTROLS_REFS: WindowControlsRefs = {
 };
 
 let windowControlsRefs: WindowControlsRefs = { ...DEFAULT_WINDOW_CONTROLS_REFS };
+
+export function setAppModeStore(mode: AppChromeMode): void {
+  currentAppMode = mode;
+}
+
+export function getAppModeStore(): AppChromeMode {
+  return currentAppMode;
+}
+
+export function setReactMountPendingStore(pending: boolean): void {
+  reactMountPending = Boolean(pending);
+}
+
+export function isReactMountPendingStore(): boolean {
+  return reactMountPending;
+}
 
 export function registerTopbarAiButton(el: HTMLButtonElement | null): void {
   topbarAiButtonEl = el;
@@ -192,6 +225,22 @@ export function getConnectScreenElement(): HTMLElement | null {
   return connectScreenEl;
 }
 
+export function registerScreenConnectElement(el: HTMLElement | null): void {
+  screenConnectEl = el;
+}
+
+export function getScreenConnectElement(): HTMLElement | null {
+  return screenConnectEl;
+}
+
+export function registerLandingStepSetupElement(el: HTMLElement | null): void {
+  landingStepSetupEl = el;
+}
+
+export function getLandingStepSetupElement(): HTMLElement | null {
+  return landingStepSetupEl;
+}
+
 export function resetAppChromeStore(): void {
   topbarAiButtonEl = null;
   overlayAiButtonEl = null;
@@ -201,6 +250,10 @@ export function resetAppChromeStore(): void {
   topbarMainRowEl = null;
   windowControlsRefs = { ...DEFAULT_WINDOW_CONTROLS_REFS };
   connectScreenEl = null;
+  screenConnectEl = null;
+  landingStepSetupEl = null;
+  currentAppMode = 'main';
+  reactMountPending = false;
   store.setState({ ...DEFAULT_STATE });
 }
 

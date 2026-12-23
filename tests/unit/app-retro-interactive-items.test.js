@@ -1,4 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import React from 'react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
+import '../helpers/load-app-state.js';
+import { RetroPanel } from '../../src/components/RetroPanel';
+import { resetRetroStore } from '../../src/store/retroStore';
 import {
   handleRetroItemActivation as moduleHandleRetroItemActivation,
   notifyDailyReviewNoteChanged as moduleNotifyDailyReviewNoteChanged,
@@ -11,6 +16,8 @@ describe('Retrospective Interactive Items & Targeted Note Synchronization (app-r
   let attachRetroDailyReviewNoteChangeListener;
 
   afterEach(() => {
+    cleanup();
+    resetRetroStore(new Date());
     vi.restoreAllMocks();
   });
 
@@ -178,26 +185,74 @@ describe('Retrospective Interactive Items & Targeted Note Synchronization (app-r
     });
 
     it('updates only the matching retrospective card HTML dynamically without redrawing other cards', async () => {
-      attachRetroDailyReviewNoteChangeListener();
+      document.body.innerHTML = '';
+      resetRetroStore(new Date('2026-09-02T12:00:00'));
 
-      // Trigger custom event
-      const event = new CustomEvent('daily-review-note-changed', {
-        detail: {
+      global.manifest = [
+        {
+          id: 'summary-2026-09-02',
           path: 'notes/daily-summary-2026-09-02.html',
-          noteId: 'summary-2026-09-02',
-          date: '2026-09-02'
-        }
+          date: '2026-09-02',
+          title: 'Daily Summary - 2026-09-02',
+          major_topic_tags: ['Daily Summary'],
+        },
+        {
+          id: 'summary-2026-09-01',
+          path: 'notes/daily-summary-2026-09-01.html',
+          date: '2026-09-01',
+          title: 'Daily Summary - 2026-09-01',
+          major_topic_tags: ['Daily Summary'],
+        },
+      ];
+
+      let updated = false;
+      global.StorageAPI = {
+        readNoteContent: vi.fn().mockImplementation(async (filePath) => {
+          if (filePath === 'notes/daily-summary-2026-09-02.html') {
+            return updated
+              ? '<main><p>Updated daily summary content from disk!</p></main>'
+              : '<main><p>Original summary text</p></main>';
+          }
+          if (filePath === 'notes/daily-summary-2026-09-01.html') {
+            return '<main><p>Yesterday summary text</p></main>';
+          }
+          return '';
+        }),
+        getNoteFromCache: vi.fn().mockReturnValue(null),
+      };
+      global.parseNoteHTML = vi.fn().mockImplementation((raw) => {
+        const match = String(raw || '').match(/<main>([\s\S]*?)<\/main>/i);
+        return { mainHTML: match ? match[1] : String(raw || '') };
       });
-      window.dispatchEvent(event);
+      global.formatLocalDateValue = (d) =>
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-      // Wait for microtasks
-      await new Promise(r => setTimeout(r, 10));
+      render(React.createElement(RetroPanel));
 
-      const card1 = document.querySelector('[data-note-path="notes/daily-summary-2026-09-02.html"] .retro-summary-full-html');
-      const card2 = document.querySelector('[data-note-path="notes/daily-summary-2026-09-01.html"] .retro-summary-full-html');
+      await waitFor(() => {
+        const card1 = document.querySelector('[data-note-path="notes/daily-summary-2026-09-02.html"] .retro-summary-full-html');
+        expect(card1?.innerHTML).toContain('Original summary text');
+      });
 
-      expect(card1.innerHTML).toContain('Updated daily summary content from disk!');
-      expect(card2.innerHTML).toContain('Yesterday summary text'); // Unchanged
+      updated = true;
+      act(() => {
+        window.dispatchEvent(
+          new CustomEvent('daily-review-note-changed', {
+            detail: {
+              path: 'notes/daily-summary-2026-09-02.html',
+              noteId: 'summary-2026-09-02',
+              date: '2026-09-02',
+            },
+          }),
+        );
+      });
+
+      await waitFor(() => {
+        const card1 = document.querySelector('[data-note-path="notes/daily-summary-2026-09-02.html"] .retro-summary-full-html');
+        const card2 = document.querySelector('[data-note-path="notes/daily-summary-2026-09-01.html"] .retro-summary-full-html');
+        expect(card1?.innerHTML).toContain('Updated daily summary content from disk!');
+        expect(card2?.innerHTML).toContain('Yesterday summary text');
+      });
     });
   });
 });

@@ -11,7 +11,7 @@ import {
   computeRetroWeekBounds,
 } from '../services/retroService';
 import { navigateRetroWeekStore, requestRetroRefresh } from '../store/retroStore';
-import { showRetroHover, hideRetroHover } from '../store/retroHoverStore';
+import { getRetroTabButton, showRetroHover, hideRetroHover } from '../store/retroHoverStore';
 
 // Legacy globals from unmigrated scripts (retired progressively in 3.8c-3.8h)
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -549,7 +549,7 @@ function showRetroHoverCard(): void {
     _retroHoverCardHideTimer = null;
   }
 
-  const tabBtn = document.getElementById('tab-retro');
+  const tabBtn = getRetroTabButton();
   if (!tabBtn) return;
 
   if (!isEndOfDayReviewWindow()) {
@@ -598,22 +598,6 @@ function cancelHideRetroHoverCard(): void {
 function initRetroFlashEvents(): void {
   const w = host();
   if (typeof document === 'undefined') return;
-  const wrapper = document.getElementById('tab-retro-wrapper');
-  const hoverCard = document.getElementById('retro-hover-card');
-  const tabBtn = document.getElementById('tab-retro');
-
-  if (wrapper) {
-    wrapper.addEventListener('mouseenter', () => showRetroHoverCard());
-    wrapper.addEventListener('mouseleave', () => hideRetroHoverCard());
-  } else if (tabBtn) {
-    tabBtn.addEventListener('mouseenter', () => showRetroHoverCard());
-    tabBtn.addEventListener('mouseleave', () => hideRetroHoverCard());
-  }
-
-  if (hoverCard) {
-    hoverCard.addEventListener('mouseenter', cancelHideRetroHoverCard);
-    hoverCard.addEventListener('mouseleave', () => hideRetroHoverCard());
-  }
 
   attachRetroDailyReviewNoteChangeListener();
   updateRetroFlashAndHoverState();
@@ -760,56 +744,6 @@ export function attachRetroDailyReviewNoteChangeListener(): void {
 
   document.addEventListener('dblclick', (e) => handleRetroItemActivation(e, true));
   document.addEventListener('click', (e) => handleRetroItemActivation(e, false));
-
-  window.addEventListener('daily-review-note-changed', async (event) => {
-    const w = host();
-    const detail = (event as CustomEvent<{ path?: string; noteId?: string; date?: string; reviewDate?: string }>)?.detail || {};
-    const changedPath = detail.path;
-    const changedNoteId = detail.noteId;
-    const changedDate = detail.date || detail.reviewDate;
-
-    if (!changedPath && !changedNoteId && !changedDate) return;
-
-    const cards = document.querySelectorAll('.retro-day-summary-card.has-note');
-    if (!cards || cards.length === 0) return;
-
-    for (const card of Array.from(cards)) {
-      const cardPath = card.getAttribute('data-note-path');
-      const cardNoteId = card.getAttribute('data-note-id');
-      const cardDate = card.getAttribute('data-date');
-
-      const isMatch =
-        (changedPath &&
-          cardPath &&
-          (changedPath === cardPath || changedPath.endsWith(cardPath) || cardPath.endsWith(changedPath))) ||
-        (changedNoteId && cardNoteId && changedNoteId === cardNoteId) ||
-        (changedDate && cardDate && changedDate === cardDate);
-
-      if (isMatch && cardPath) {
-        try {
-          let raw = '';
-          if (typeof w.StorageAPI !== 'undefined' && typeof w.StorageAPI.readNoteContent === 'function') {
-            raw = await w.StorageAPI.readNoteContent(cardPath);
-          }
-          if (raw) {
-            let noteFullHtml = '';
-            if (typeof w.parseNoteHTML === 'function') {
-              const parsed = w.parseNoteHTML(raw);
-              noteFullHtml = parsed.mainHTML || parsed.html || raw;
-            } else {
-              noteFullHtml = raw;
-            }
-            const htmlContainer = card.querySelector('.retro-summary-full-html');
-            if (htmlContainer && noteFullHtml) {
-              htmlContainer.innerHTML = noteFullHtml;
-            }
-          }
-        } catch (err) {
-          console.warn('Failed to dynamically refresh daily review note in retrospective', cardPath, err);
-        }
-      }
-    }
-  });
 }
 
 export function installRetroModule(): void {

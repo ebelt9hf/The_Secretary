@@ -1,7 +1,11 @@
 import React, { useLayoutEffect } from 'react';
-import { registerScreenMainElement } from './store/appChromeStore';
+import {
+  registerAppBodyElement,
+  registerAppMainElement,
+  registerScreenMainElement,
+  setAppModeStore,
+} from './store/appChromeStore';
 import { useActiveTab, useScreen } from './store/navigationStore';
-import { registerAppBodyElement, registerAppMainElement } from './store/appChromeStore';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { WindowControls } from './components/WindowControls';
 import { ToastContainer } from './components/ToastContainer';
@@ -73,6 +77,9 @@ export function App({ appMode }: AppProps = {}): React.ReactElement {
   const isStandaloneChildWindow = isNoteWindow || isSecretaryWindow;
 
   useLayoutEffect(() => {
+    if (appMode) {
+      setAppModeStore(appMode);
+    }
     if (typeof document === 'undefined' || !document.body) return;
     if (appMode === 'note-window') {
       document.body.classList.add('focused-note-mode', 'note-window-standalone');

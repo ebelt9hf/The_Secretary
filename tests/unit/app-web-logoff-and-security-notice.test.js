@@ -1,19 +1,26 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
 import { render, cleanup } from '@testing-library/react';
-import { Window } from 'happy-dom';
 import { CloudSyncModals } from '../../src/components/modals/CloudSyncModals';
 import { AccountModals } from '../../src/components/modals/AccountModals';
 import { ConnectScreen } from '../../src/components/ConnectScreen';
 import { TopbarNav } from '../../src/components/TopbarNav';
+import { handleLogOffUI } from '../../src/modules/cloudAccount';
+import { registerModalElement, resetModalStore } from '../../src/store/modalStore';
 import '../helpers/load-app-state.js';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-and-security-notice.test.js)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetModalStore();
+  });
+
+  afterEach(() => {
+    resetModalStore();
+    vi.restoreAllMocks();
   });
 
   it('contains the security notice in translations for all 15 languages', () => {
@@ -72,13 +79,9 @@ describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-a
   });
 
   it('prevents log off when data is saved locally and warns user with modal and toast', async () => {
-    const window = new Window();
-    globalThis.window = window;
-    globalThis.document = window.document;
-
-    const modalEl = window.document.createElement('div');
+    const modalEl = document.createElement('div');
     modalEl.id = 'modal-logoff-local-warning';
-    window.document.body.appendChild(modalEl);
+    registerModalElement('modal-logoff-local-warning', modalEl);
 
     const openedModals = [];
     const toasts = [];
@@ -91,14 +94,6 @@ describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-a
       getStorageEngine: vi.fn(() => 'filesystem')
     };
 
-    // Extract handleLogOffUI definition from app-cloud-account.js
-    const appInitCode = fs.readFileSync(path.join(process.cwd(), 'src/modules/cloudAccount.ts'), 'utf-8').replace(/^export /gm, '');
-    const match = appInitCode.match(/async function handleLogOffUI\(\)\s*\{[\s\S]*?\n\}\nwindow\.handleLogOffUI = handleLogOffUI;/);
-    expect(match).not.toBeNull();
-
-    const evalFn = new Function(match[0] + '; return handleLogOffUI;');
-    const handleLogOffUI = evalFn();
-
     const result = await handleLogOffUI();
     expect(result).toBe(false);
     expect(openedModals).toContain('modal-logoff-local-warning');
@@ -108,20 +103,6 @@ describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-a
   });
 
   it('allows log off when data is in cloud vault (not saved locally), signing out and resetting view', async () => {
-    const window = new Window();
-    globalThis.window = window;
-    globalThis.document = window.document;
-
-    const screenMain = window.document.createElement('div');
-    screenMain.id = 'screen-main';
-    screenMain.classList.add('active');
-    window.document.body.appendChild(screenMain);
-
-    const screenConnect = window.document.createElement('div');
-    screenConnect.id = 'screen-connect';
-    screenConnect.style.display = 'none';
-    window.document.body.appendChild(screenConnect);
-
     const toasts = [];
     globalThis.showToast = vi.fn((msg, isErr) => toasts.push({ msg, isErr }));
     globalThis.t = vi.fn((key) => key);
@@ -135,11 +116,6 @@ describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-a
       lockVault: vi.fn()
     };
     globalThis.window.FirebaseSyncService = globalThis.FirebaseSyncService;
-
-    const appInitCode = fs.readFileSync(path.join(process.cwd(), 'src/modules/cloudAccount.ts'), 'utf-8').replace(/^export /gm, '');
-    const match = appInitCode.match(/async function handleLogOffUI\(\)\s*\{[\s\S]*?\n\}\nwindow\.confirmStandardSignOutUI = confirmStandardSignOutUI;/);
-    const evalFn = new Function(match[0] + '; return handleLogOffUI;');
-    const handleLogOffUI = evalFn();
 
     const setNav = vi.fn();
     const setStart = vi.fn();

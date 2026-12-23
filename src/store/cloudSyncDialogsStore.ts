@@ -135,7 +135,38 @@ export function clearCloudSyncDialogSecrets(name: 'setup' | 'unlock' | 'rotate' 
   updateCloudSyncDialog(name, { closeCount: store.getState()[name].closeCount + 1 });
 }
 
+const cloudDialogElements = new Map<string, HTMLElement>();
+const cloudDialogRefRegistrars = new Map<string, (el: HTMLElement | null) => void>();
+
+export function registerCloudDialogElement(id: string, el: HTMLElement | null): void {
+  if (!id) return;
+  if (el) cloudDialogElements.set(id, el);
+  else cloudDialogElements.delete(id);
+}
+
+export function getCloudDialogElementRef(id: string): (el: HTMLElement | null) => void {
+  let registrar = cloudDialogRefRegistrars.get(id);
+  if (!registrar) {
+    registrar = (el: HTMLElement | null) => {
+      registerCloudDialogElement(id, el);
+    };
+    cloudDialogRefRegistrars.set(id, registrar);
+  }
+  return registrar;
+}
+
+export function getCloudDialogElement(id: string): HTMLElement | null {
+  return id ? (cloudDialogElements.get(id) ?? null) : null;
+}
+
+export function focusCloudDialogElement(id: string, delayMs = 0): void {
+  const focus = () => cloudDialogElements.get(id)?.focus();
+  if (delayMs > 0) setTimeout(focus, delayMs);
+  else focus();
+}
+
 export function resetCloudSyncDialogsStore(): void {
+  cloudDialogElements.clear();
   store.setState(createCloudSyncDialogsState());
 }
 

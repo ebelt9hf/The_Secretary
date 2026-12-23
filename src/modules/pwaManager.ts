@@ -1,4 +1,4 @@
-import { appChromeStoreBridge } from '../store/appChromeStore';
+import { appChromeStoreBridge, setDocumentMetaContent } from '../store/appChromeStore';
 /**
  * Progressive Web App (PWA) Manager (ES module migrated from `js/app-pwa.js`).
  */
@@ -95,10 +95,7 @@ export function createPwaManager() {
         }
       }
       const color = resolved === 'dark' ? THEME_COLORS.dark : THEME_COLORS.light;
-      const themeMeta = document.querySelector('meta[name="theme-color"]');
-      if (themeMeta) {
-        themeMeta.setAttribute('content', color);
-      }
+      setDocumentMetaContent('theme-color', color);
       return color;
     },
 

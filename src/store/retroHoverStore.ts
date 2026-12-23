@@ -40,7 +40,18 @@ export function hideRetroHover(): void {
   store.patchState({ visible: false });
 }
 
+let retroTabButtonEl: HTMLButtonElement | null = null;
+
+export function registerRetroTabButton(el: HTMLButtonElement | null): void {
+  retroTabButtonEl = el;
+}
+
+export function getRetroTabButton(): HTMLButtonElement | null {
+  return retroTabButtonEl;
+}
+
 export function resetRetroHoverStore(): void {
+  retroTabButtonEl = null;
   store.setState({ ...INITIAL_STATE });
 }
 

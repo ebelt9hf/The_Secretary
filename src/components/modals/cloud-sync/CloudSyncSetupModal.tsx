@@ -16,6 +16,7 @@ import { ModalHeader } from '../../ui/ModalPrimitives';
 import { Modal } from '../../ui/Modal';
 import { generateDefaultVaultPassphrase } from '../../../services/platformGateway';
 import {
+  getCloudDialogElementRef,
   updateCloudSyncDialog,
   useCloudSyncDialog,
   type CloudSetupDialogState,
@@ -417,6 +418,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
             <input
               id="sync-invite-code-input"
               name="sync-invite-code-input"
+              ref={getCloudDialogElementRef('sync-invite-code-input')}
               type="text"
               value={dialog.inviteCode}
               onChange={(e) => updateCloudSyncDialog('setup', { inviteCode: e.target.value })}
@@ -686,6 +688,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
           <textarea
             id="sync-custom-firebase-json"
             name="sync-custom-firebase-json"
+            ref={getCloudDialogElementRef('sync-custom-firebase-json')}
             value={configJson}
             onChange={(e) => cloudSyncRepository.set('customConfigJson', e.target.value)}
             className="prefs-input"
@@ -1294,6 +1297,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
               <input
                 id="sync-setup-email"
                 name="email"
+                ref={getCloudDialogElementRef('sync-setup-email')}
                 type="email"
                 autoComplete="username"
                 value={email}

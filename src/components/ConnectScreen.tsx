@@ -3,6 +3,8 @@ import { getSupportedLanguages, useI18n } from '../bridge/useI18n';
 import {
   readAppVersion,
   registerConnectScreenElement,
+  registerLandingStepSetupElement,
+  registerScreenConnectElement,
   useBrowserCompatVisible,
   usePwaInstallable,
 } from '../store/appChromeStore';
@@ -110,7 +112,10 @@ export function ConnectScreen(): React.ReactElement {
 
   return (
     <div
-      ref={registerConnectScreenElement}
+      ref={(el) => {
+        registerConnectScreenElement(el);
+        registerScreenConnectElement(el);
+      }}
       id="screen-connect"
       className={isBusy ? 'loading' : undefined}
       style={screen === 'main' ? { display: 'none' } : undefined}
@@ -525,6 +530,7 @@ export function ConnectScreen(): React.ReactElement {
 
         {/* Step 2: Storage Setup Screen */}
         <div
+          ref={registerLandingStepSetupElement}
           id="landing-step-setup"
           className="landing-step-view landing-step-setup"
           style={{ display: isSetupStep ? 'flex' : 'none' }}

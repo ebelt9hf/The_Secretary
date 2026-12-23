@@ -3,7 +3,11 @@ import { useI18n } from '../../../bridge/useI18n';
 import { LockIcon } from '../../ui/Icons';
 import { DialogButton } from '../../ui/ConfirmModal';
 import { FormModal } from '../../ui/FormModal';
-import { updateCloudSyncDialog, useCloudSyncDialog } from '../../../store/cloudSyncDialogsStore';
+import {
+  getCloudDialogElementRef,
+  updateCloudSyncDialog,
+  useCloudSyncDialog,
+} from '../../../store/cloudSyncDialogsStore';
 import { RememberPassphraseCheckbox, SecretField, useSecretField, VaultUsernameField } from './SecretField';
 
 /** Cloud Sync Unlock Modal * */
@@ -78,6 +82,7 @@ export function CloudSyncUnlockModal(): React.ReactElement {
           field={passphrase}
           id="sync-unlock-passphrase"
           name="password"
+          inputRef={getCloudDialogElementRef('sync-unlock-passphrase')}
           autoComplete="current-password"
           placeholder={t('sync.passphrasePlaceholder', 'Enter passphrase...')}
           title={t('sync.passphrasePlaceholder', 'Enter your master passphrase to decrypt notes')}

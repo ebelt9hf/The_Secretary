@@ -11,6 +11,7 @@ import {
   usePwaInstallable,
   useRetroFlashActive,
 } from '../store/appChromeStore';
+import { registerRetroTabButton } from '../store/retroHoverStore';
 import { useTutorialStore } from '../store/tutorialStore';
 import { toggleWindowMaximizeIfElectron } from '../services/platformGateway';
 import { buildCloudSyncVisual } from './cloudSyncDisplay';
@@ -123,6 +124,7 @@ export function TopbarNav(): React.ReactElement {
         onMouseLeave={() => window.hideRetroHoverCard?.()}
       >
         <button
+          ref={registerRetroTabButton}
           type="button"
           className={`tab-btn${activeTab === 'retro' ? ' active' : ''}${retroFlashActive ? ' retro-flash-active' : ''}`}
           id="tab-retro"

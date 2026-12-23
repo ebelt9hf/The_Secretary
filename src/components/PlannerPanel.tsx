@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../bridge/useI18n';
 import { useActiveTab } from '../store/navigationStore';
 import {
+  registerPlannerMoreButtonElement,
   registerPlannerPanelElement,
   setPlannerPanelWidthStore,
   setPlannerPaneWidthStore,
@@ -338,6 +339,7 @@ export function PlannerPanel(): React.ReactElement {
               </button>
 
               <button
+                ref={registerPlannerMoreButtonElement}
                 type="button"
                 className="planner-nav-btn planner-more-btn"
                 id="planner-more-menu-btn"

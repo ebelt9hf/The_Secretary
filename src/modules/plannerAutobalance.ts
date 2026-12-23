@@ -2,6 +2,16 @@
 // Extracted companion module from js/app-planner.js (lines 49-1793)
 // Replaces legacy `js/app-planner-autobalance.js`.
 import { plannerDialogsStoreBridge } from '../store/plannerDialogsStore';
+import {
+  addDissolvingPlannerEventId,
+  getPlannerEventCardElement,
+  getPlannerMoreButtonElement,
+  removeDissolvingPlannerEventId,
+} from '../store/plannerStore';
+import {
+  getInspectorPanelElement,
+  isNoteEditOverlayOpen,
+} from '../store/noteEditorHostStore';
 const _plannerDialogsBridge = plannerDialogsStoreBridge;
 // ═══ Smart Planner Timeline Collision Detector & Auto-Balancing Engine ═══
 const PlannerScheduler = {
@@ -568,7 +578,7 @@ function shiftPlannerSelectedEventDay(daysOffset) {
 }
 
 function deletePlannerEventWithDissolve(eventId) {
-  const card = document.querySelector(`.planner-event-card[data-event-id="${eventId}"]`);
+  const card = getPlannerEventCardElement(eventId);
   const recordRecurrenceException = () => {
     const target = (plannerEvents || []).find(e => e && e.id === eventId);
     if (!target) return;
@@ -597,8 +607,9 @@ function deletePlannerEventWithDissolve(eventId) {
   };
 
   if (card) {
-    card.classList.add('dissolving');
+    addDissolvingPlannerEventId(eventId);
     setTimeout(() => {
+      removeDissolvingPlannerEventId(eventId);
       pushPlannerUndoState('Delete event');
       recordRecurrenceException();
       plannerEvents = plannerEvents.filter(e => e.id !== eventId);
@@ -1110,7 +1121,7 @@ function closePlannerICSDropdown() {
 
 function togglePlannerMoreDropdown(event) {
   if (event) event.stopPropagation();
-  const btn = event?.currentTarget || document.getElementById('planner-more-menu-btn') || document.getElementById('planner-ics-menu-btn');
+  const btn = event?.currentTarget || getPlannerMoreButtonElement();
   if (!btn) return;
   const rect = btn.getBoundingClientRect();
 
@@ -1156,11 +1167,10 @@ function getPlannerWeeklyStats() {
 function refreshOverlayPlannerBlocksIfOpen() {
   if (typeof _renderPlannerBlocksForNote !== 'function') return;
   if (typeof currentNote === 'undefined' || !currentNote) return;
-  const overlay = document.getElementById('note-edit-overlay');
-  if (!overlay || overlay.style.display === 'none') return;
+  if (!isNoteEditOverlayOpen()) return;
   _renderPlannerBlocksForNote(currentNote.id || '');
   if (typeof renderInspectorPanel === 'function') {
-    const inspector = document.getElementById('overlay-right-panel');
+    const inspector = getInspectorPanelElement();
     if (inspector && inspector.style.display !== 'none') {
       Promise.resolve(renderInspectorPanel()).catch(() => {});
     }
@@ -1497,8 +1507,7 @@ async function savePlanner() {
     ]);
     broadcastSync({ type: 'PLANNER_UPDATED' });
     if (typeof _renderPlannerBlocksForNote === 'function' && typeof currentNote !== 'undefined' && currentNote && currentNote.id) {
-      const overlay = document.getElementById('note-edit-overlay');
-      if (overlay && overlay.style.display !== 'none') {
+      if (isNoteEditOverlayOpen()) {
         _renderPlannerBlocksForNote(currentNote.id);
       }
     }

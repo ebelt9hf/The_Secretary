@@ -1,5 +1,11 @@
 // @ts-nocheck
-import { appChromeStoreBridge } from '../store/appChromeStore';
+import {
+  appChromeStoreBridge,
+  getLandingStepSetupElement,
+  getScreenConnectElement,
+} from '../store/appChromeStore';
+import { getFloatingChatWindowEl } from '../store/chatPanelStore';
+import { focusCloudDialogElement } from '../store/cloudSyncDialogsStore';
 import { notifyNoteWindowReady } from '../services/platformGateway';
 /**
  * Workspace mounting, folder picker, landing screen, and electron open-note handling.
@@ -297,7 +303,7 @@ export async function mountFolder(handle, { usesFolderStorage = false } = {}) {
         window.AIChatController.render();
       }
 
-      const floating = document.getElementById('floating-secretary-chat');
+      const floating = getFloatingChatWindowEl();
       if (floating) floating.classList.add('is-open');
       _isMountingFolder = false;
       return;
@@ -756,8 +762,7 @@ export function openCustomFirebaseSetupFromLanding() {
   if (typeof switchSyncSetupTab === 'function') switchSyncSetupTab('signup');
   if (typeof setCloudSyncStep === 'function') setCloudSyncStep('config');
   if (typeof updateCustomFirebaseStatusUI === 'function') updateCustomFirebaseStatusUI();
-  const textarea = document.getElementById('sync-custom-firebase-json');
-  if (textarea) setTimeout(() => textarea.focus(), 150);
+  focusCloudDialogElement('sync-custom-firebase-json', 150);
 }
 window.openCustomFirebaseSetupFromLanding = openCustomFirebaseSetupFromLanding;
 
@@ -776,8 +781,7 @@ export function openManagedFirebaseSetupFromLanding() {
     if (typeof setCloudSyncStep === 'function') setCloudSyncStep('intent');
   }
   if (typeof updateCustomFirebaseStatusUI === 'function') updateCustomFirebaseStatusUI();
-  const emailInput = document.getElementById('sync-setup-email');
-  if (emailInput) setTimeout(() => emailInput.focus(), 150);
+  focusCloudDialogElement('sync-setup-email', 150);
 }
 window.openManagedFirebaseSetupFromLanding = openManagedFirebaseSetupFromLanding;
 
@@ -803,12 +807,12 @@ window.isLocalFolderOptionAvailable = isLocalFolderOptionAvailable;
 
 export function renderBrowserCompatibilityOptions() {
   if (_hasActiveOrMountingWorkspace()) return;
-  if (!document.getElementById('screen-connect')) return;
+  if (!getScreenConnectElement()) return;
 
   SecretaryUI.startScreen.set('isBusy', false);
   SecretaryUI.startScreen.set('statusText', '');
 
-  const setupStep = document.getElementById('landing-step-setup');
+  const setupStep = getLandingStepSetupElement();
   // If the 2-step setup layout exists, the 3 storage options belong on Step 2 (landing-step-setup),
   // NEVER on the top screen (landing-step-welcome).
   if (setupStep) {

@@ -3,6 +3,7 @@ import { useI18n } from '../../bridge/useI18n';
 import type { CalendarExternalStatus, CalendarGuideTabId, CalendarSyncTabId } from '../../types/secretary';
 import {
   patchPrefsForm,
+  registerExternalAgentFilePicker,
   setCalendarGuideOpenStore,
   setCalendarGuideTabStore,
   useActivePrefsTab,
@@ -318,6 +319,7 @@ function WatchedFolderCard({
               <span data-i18n="prefs.selectFileBtn">{t('prefs.selectFileBtn', 'Select File')}</span>
             </button>
             <input
+              ref={registerExternalAgentFilePicker}
               id="external-agent-file-picker"
               name="external-agent-file-picker"
               type="file"

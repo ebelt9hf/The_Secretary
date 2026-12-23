@@ -26,6 +26,18 @@ export function isAppModalActive(id: string): boolean {
   return Boolean(modal && modal.classList.contains('active'));
 }
 
+export function hasRegisteredModalElement(id: string): boolean {
+  return Boolean(id && registeredModalElements.has(id));
+}
+
+export function isRegisteredModalActive(id: string): boolean {
+  if (!id) return false;
+  const modal = registeredModalElements.get(id);
+  if (modal) return modal.classList.contains('active');
+  return isAppModalOpen(id);
+}
+}
+
 export function isAppModalClosedOrClosing(id: string): boolean {
   const modal =
     registeredModalElements.get(id) ??

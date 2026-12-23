@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, Root } from 'react-dom/client';
 import App, { AppMode } from './App';
+import { setAppModeStore, setReactMountPendingStore } from './store/appChromeStore';
 import { initMarkdownService } from './services/markdownService';
 import { startSecretaryApp } from './services/bootstrapService';
 import { installPopoverManager } from './modules/popoverManager';
@@ -69,6 +70,15 @@ function resolveAppMode(container: HTMLElement): AppMode {
 
 export function mountSecretaryReactApp(): void {
   if (typeof document === 'undefined') return;
+  let container = document.getElementById('react-root');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'react-root';
+    document.body.appendChild(container);
+  }
+  const appMode = resolveAppMode(container);
+  setAppModeStore(appMode);
+  setReactMountPendingStore(true);
   installGlobalEventBus();
   initEventBusSubscriptions();
   initMarkdownService();
@@ -120,23 +130,20 @@ export function mountSecretaryReactApp(): void {
   installKnowledgeGraphViewer();
   installRetroModule();
   installTutorialModule();
-  let container = document.getElementById('react-root');
-  if (!container) {
-    container = document.createElement('div');
-    container.id = 'react-root';
-    document.body.appendChild(container);
-  }
-  const appMode = resolveAppMode(container);
   if (!rootInstance) {
     rootInstance = createRoot(container);
   }
-  flushSync(() => {
-    rootInstance!.render(
-      <StrictMode>
-        <App appMode={appMode} />
-      </StrictMode>,
-    );
-  });
+  try {
+    flushSync(() => {
+      rootInstance!.render(
+        <StrictMode>
+          <App appMode={appMode} />
+        </StrictMode>,
+      );
+    });
+  } finally {
+    setReactMountPendingStore(false);
+  }
   if (typeof window !== 'undefined') {
     window.__SECRETARY_REACT_MOUNTED__ = true;
     const queue = window.__secretaryReactMountQueue;

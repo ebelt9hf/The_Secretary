@@ -127,6 +127,35 @@ let apiKeyRevision = 0;
 let isScanningModels = false;
 let aiSchema = '';
 let bulkSummary: BulkSummaryState = { isRunning: false, text: '', percent: 0 };
+let prefsPanelElement: HTMLDivElement | null = null;
+let externalAgentFilePickerElement: HTMLInputElement | null = null;
+const passwordFieldInputs = new Map<string, HTMLInputElement>();
+
+export function registerPrefsPanelElement(el: HTMLDivElement | null): void {
+  prefsPanelElement = el;
+}
+
+export function getPrefsPanelElement(): HTMLDivElement | null {
+  return prefsPanelElement;
+}
+
+export function registerExternalAgentFilePicker(el: HTMLInputElement | null): void {
+  externalAgentFilePickerElement = el;
+}
+
+export function getExternalAgentFilePicker(): HTMLInputElement | null {
+  return externalAgentFilePickerElement;
+}
+
+export function registerPasswordFieldInput(id: string, el: HTMLInputElement | null): void {
+  if (!id) return;
+  if (el) passwordFieldInputs.set(id, el);
+  else passwordFieldInputs.delete(id);
+}
+
+export function getPasswordFieldInput(id: string): HTMLInputElement | null {
+  return id ? (passwordFieldInputs.get(id) ?? null) : null;
+}
 
 const prefsStore = createExternalStore({ rev: 0 });
 
@@ -270,6 +299,9 @@ export function setExternalAgentPromptStore(prompt: string): void {
 }
 
 export function resetPrefsStore(): void {
+  prefsPanelElement = null;
+  externalAgentFilePickerElement = null;
+  passwordFieldInputs.clear();
   calendarSyncTab = 'feeds';
   calendarExternalStatus = null;
   externalAgentPrompt = '';

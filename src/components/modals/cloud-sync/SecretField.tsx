@@ -36,6 +36,7 @@ export interface SecretFieldProps {
   minLength?: number;
   inputStyle?: React.CSSProperties;
   wrapperStyle?: React.CSSProperties;
+  inputRef?: (el: HTMLInputElement | null) => void;
 }
 
 /** Password input with an eye button. Delegates markup to `PasswordField`, managing value and visibility in React state. */
@@ -54,11 +55,13 @@ export function SecretField({
   minLength,
   inputStyle,
   wrapperStyle,
+  inputRef,
 }: SecretFieldProps): React.ReactElement {
   return (
     <PasswordField
       id={id}
       name={name}
+      inputRef={inputRef}
       isVisible={field.isVisible}
       autoComplete={autoComplete}
       placeholder={placeholder}

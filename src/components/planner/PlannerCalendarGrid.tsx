@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import {
   clearPlannerSwipeAnimStore,
+  registerPlannerEventCardElement,
+  useDissolvingPlannerEventIds,
   usePlannerCreationPreview,
   usePlannerCurrentTime,
   usePlannerDropPreview,
@@ -71,6 +73,7 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
   const focusEventRequest = usePlannerFocusEventRequest();
   const tutorialCreateBlockTargetDate = useTutorialCreateBlockTargetDate();
   const tutorialOpenBlockTargetActive = useTutorialOpenBlockTargetActive();
+  const dissolvingEventIds = useDissolvingPlannerEventIds();
 
   const dayColRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const eventCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -396,6 +399,7 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
       item.autoPlaced ? 'auto-placed' : '',
       item.isShort ? 'short-event' : '',
       item.isTimeInvalid ? 'invalid-time' : '',
+      dissolvingEventIds.has(item.id) ? 'dissolving' : '',
     ]
       .filter(Boolean)
       .join(' ');
@@ -406,6 +410,7 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
         ref={(el) => {
           if (el) eventCardRefs.current[item.id] = el;
           else if (eventCardRefs.current[item.id]) delete eventCardRefs.current[item.id];
+          registerPlannerEventCardElement(item.id, el);
         }}
         className={cardCls}
         style={{

@@ -1,4 +1,10 @@
 // @ts-nocheck
+import {
+  getMainEditorElement,
+  getOverlayPanelElement,
+  getSummaryEditorElement,
+} from '../store/noteEditorHostStore';
+
 /**
  * Cross-window sync broadcast and refresh.
  * Replaces legacy `js/app-window-sync.js`.
@@ -154,7 +160,9 @@ export async function handleSyncMessage(e) {
                           (typeof globalThis !== 'undefined' && globalThis._lastNoteSelfSavedAt ? globalThis._lastNoteSelfSavedAt : 0);
       if (now - selfSavedAt < 3000) return;
 
-      const isViewMode = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+      const isViewMode =
+        getOverlayPanelElement()?.classList.contains('overlay-view-mode') ??
+        Boolean(typeof SecretaryUI !== 'undefined' && SecretaryUI.noteEditor?.get?.('isViewMode'));
       if (isViewMode) {
         try {
           const html = await StorageAPI.readNoteContent(path || currentNote.path);
@@ -164,12 +172,12 @@ export async function handleSyncMessage(e) {
             SecretaryUI.noteEditor.set('title', currentNote.title || '');
             SecretaryUI.noteEditor.set('date', currentNote.date || '');
           }
-          const sumEl = document.getElementById('edit-summary');
+          const sumEl = getSummaryEditorElement();
           if (sumEl) {
             sumEl.innerHTML = await resolveNoteImages(currentNote.summary || '<p><br></p>');
             if (typeof renderLatexInElement === 'function') renderLatexInElement(sumEl);
           }
-          const ta = document.getElementById('edit-textarea');
+          const ta = getMainEditorElement();
           if (ta) {
             let cleanHTML = parsed.mainHTML || '<p><br></p>';
             if (typeof resolveNoteImages === 'function') {
