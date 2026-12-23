@@ -88,10 +88,6 @@ export function acquireBlockingDialogOverlay(): () => void {
   };
 }
 
-export function hasActiveDialog(): boolean {
-  return store.getState().queue.length > 0 || activeBlockingOverlayCount > 0;
-}
-
 export function registerLegacyDialogOverlay(el: HTMLElement | null): void {
   if (el) activeLegacyDialogOverlays.add(el);
 }
@@ -101,7 +97,11 @@ export function unregisterLegacyDialogOverlay(el: HTMLElement | null): void {
 }
 
 export function hasActiveDialog(): boolean {
-  return store.getState().queue.length > 0 || activeLegacyDialogOverlays.size > 0;
+  return (
+    store.getState().queue.length > 0 ||
+    activeBlockingOverlayCount > 0 ||
+    activeLegacyDialogOverlays.size > 0
+  );
 }
 
 function enqueue<T extends ActiveDialogRequest>(req: T): void {
