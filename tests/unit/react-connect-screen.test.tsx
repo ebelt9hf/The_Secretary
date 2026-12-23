@@ -3,7 +3,6 @@ import React from 'react';
 import { act, render, fireEvent, cleanup } from '@testing-library/react';
 import { ConnectScreen } from '../../src/components/ConnectScreen';
 import { startScreenRepository } from '../../src/store/ui/startScreenRepository';
-import '../helpers/install-secretary-ui.js';
 
 /**
  * Unit Tests: React ConnectScreen (Landing & Storage Selection)
@@ -11,7 +10,7 @@ import '../helpers/install-secretary-ui.js';
  * 4-Point Audit:
  * 1. Protected Behavior:
  *    - ConnectScreen portals into `#screen-connect` with `data-react-connect-screen="true"` on `#screen-connect-card`.
- *    - Preserves welcome and setup DOM IDs, initial `display: none` states from `SecretaryUI.startScreen`, declarative `<option>` elements on `#landing-language-select`, and reads `<meta name="secretary-version">` into `#connect-version-hint`.
+ *    - Preserves welcome and setup DOM IDs, initial `display: none` states from `startScreenRepository`, declarative `<option>` elements on `#landing-language-select`, and reads `<meta name="secretary-version">` into `#connect-version-hint`.
  *    - Dispatches button/select handlers cleanly (`showLandingStep`, `changeLandingLanguage`, `startDemoWorkspaceFromLanding`, `openCustomFirebaseSetupFromLanding`, `openManagedFirebaseSetupFromLanding`, `PwaManager.promptInstall`).
  * 2. Regression Target:
  *    - Fails if any landing control loses its DOM ID, initial hidden style, localized `title` tooltip, or callback wiring, or if `<meta name="secretary-version">` stops populating `#connect-version-hint`.
@@ -161,7 +160,7 @@ describe('React ConnectScreen', () => {
     }
   });
 
-  it('renders loading, progress, step and resume button from SecretaryUI.startScreen', () => {
+  it('renders loading, progress, step and resume button from startScreenRepository', () => {
     const resumeSpy = vi.fn();
     const openSpy = vi.fn();
     window.resumeSavedFolder = resumeSpy;

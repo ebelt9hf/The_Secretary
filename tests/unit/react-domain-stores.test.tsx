@@ -4,6 +4,7 @@ import { getDecisions, setDecisions, touchCollabData, useDecisions } from '../..
 import { getNotes, setNotes, touchNotes, useNotes } from '../../src/store/domain/notesStore';
 import {
   getPlannerEvents,
+  plannerDataRepository,
   setPlannerEvents,
   touchPlannerEvents,
   usePlannerEvents,
@@ -61,8 +62,8 @@ describe('Typed domain stores', () => {
 
   it('exposes the load state next to the data', () => {
     const { result } = renderHook(() => usePlannerLoadState());
-    act(() => window.SecretaryState.planner.set('plannerLoadState', 'loading'));
+    act(() => plannerDataRepository.set('plannerLoadState', 'loading'));
     expect(result.current).toBe('loading');
-    act(() => window.SecretaryState.planner.set('plannerLoadState', 'idle'));
+    act(() => plannerDataRepository.set('plannerLoadState', 'idle'));
   });
 });

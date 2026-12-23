@@ -1,4 +1,5 @@
 import { appChromeStoreBridge } from '../store/appChromeStore';
+import { overlaysRepository } from '../store/ui/overlaysRepository';
 /**
  * Retrospective, Daily Review adaptive time tracker, and hover card module.
  * Replaces legacy `js/app-retro.js`.
@@ -489,7 +490,7 @@ function isEndOfDayReviewWindow(): boolean {
     return false;
   }
 
-  const drOpen = typeof w.SecretaryUI !== 'undefined' && w.SecretaryUI.overlays && w.SecretaryUI.overlays.get('dailyReview');
+  const drOpen = overlaysRepository.get('dailyReview');
   if (drOpen && w.DailyReviewController && w.DailyReviewController.currentStep > 0) {
     return false;
   }

@@ -2,6 +2,8 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { LinkNotePicker } from '../../src/components/LinkNotePicker';
+import { touchNotes } from '../../src/store/domain/notesStore';
+import { selectionRepository } from '../../src/store/selectionStore';
 import { linkNotePickerStoreBridge, resetLinkNotePickerStore } from '../../src/store/linkNotePickerStore';
 import type { RetroNoteEntry } from '../../src/types/secretary';
 import '../helpers/load-app-state.js';
@@ -67,7 +69,7 @@ describe('LinkNotePicker & linkNotePickerStore', () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     window.manifest = [];
-    window.SecretaryUI.selection.set('currentNote', null);
+    selectionRepository.set('currentNote', null);
     delete window.insertLinkedNoteWikiLink;
     delete window.t;
     document.body.innerHTML = '';
@@ -85,7 +87,7 @@ describe('LinkNotePicker & linkNotePickerStore', () => {
   it('toggles open/closed on same anchor, excludes active/excluded IDs, sorts newest first, and filters live', () => {
     const { container } = render(<LinkNotePicker />);
     const anchor = createAnchor();
-    window.SecretaryUI.selection.set('currentNote', { id: 'n1', path: 'notes/n1.html' });
+    selectionRepository.set('currentNote', { id: 'n1', path: 'notes/n1.html' });
 
     act(() => {
       linkNotePickerStoreBridge!.open(anchor, {
@@ -142,7 +144,7 @@ describe('LinkNotePicker & linkNotePickerStore', () => {
 
     act(() => {
       window.manifest![3].title = 'Alpha Retro';
-      window.SecretaryState.notes.touch();
+      touchNotes();
     });
     expect(titles()).toEqual(['Alpha Retro (2026-09-12)', 'Alpha Kickoff (2026-08-01)']);
 

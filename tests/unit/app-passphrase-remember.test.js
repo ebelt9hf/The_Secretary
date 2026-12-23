@@ -6,6 +6,7 @@ import { render, cleanup, act, fireEvent } from '@testing-library/react';
 import { resetCloudSyncDialogsStore } from '../../src/store/cloudSyncDialogsStore';
 import { CloudSyncModals } from '../../src/components/modals/CloudSyncModals';
 import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
+import { cloudSyncRepository } from '../../src/store/ui/cloudSyncRepository';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import '../helpers/load-app-state.js';
 
@@ -143,7 +144,7 @@ describe('Passphrase Autofill & Remember Integration', () => {
   describe('Passphrase persistence via OS keychain (Electron safeStorage bridge)', () => {
     let keychain;
     let api;
-    const isRememberedInPrefs = () => window.SecretaryUI.cloudSync.get('isPassphraseRemembered');
+    const isRememberedInPrefs = () => cloudSyncRepository.get('isPassphraseRemembered');
     const unlockInDialog = async (passphrase, { isRemembered, buttonId = 'btn-sync-unlock-submit' }) => {
       const box = document.getElementById('sync-unlock-remember-pass');
       if (box.checked !== isRemembered) fireEvent.click(box);

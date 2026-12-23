@@ -66,8 +66,8 @@ function getLocalFolderCardCopy() {
 }
 
 /**
- * Start screen (`#screen-connect`). `js/app-workspace.js` reports the progress of opening a
- * workspace through `SecretaryUI.startScreen` and screen visibility through `SecretaryUI.navigation.screen`.
+ * Start screen (`#screen-connect`). `src/modules/workspace.ts` reports the progress of opening a
+ * workspace through `startScreenRepository` and screen visibility through `navigationRepository` (`screen`).
  */
 export function ConnectScreen(): React.ReactElement {
   const { lang, t } = useI18n();

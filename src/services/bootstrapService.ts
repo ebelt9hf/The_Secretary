@@ -1,3 +1,5 @@
+import { getSettings } from '../store/domain/settingsStore';
+
 /**
  * Application startup & lifecycle bootstrap service (Step 3.5b).
  * Replaces the legacy `js/app-init.js` entry script once React and classic globals are ready.
@@ -23,11 +25,6 @@ interface BootstrapGlobals {
   createNote?: () => void;
   openNoteEditModal?: (note: unknown, isNew: boolean) => void;
   switchTab?: (tab: string) => void;
-  SecretaryState?: {
-    settings?: {
-      get: (key: string) => { storageEngine?: string } | undefined;
-    };
-  };
   FirebaseSyncService?: {
     onStatusChange?: (cb: (status: unknown) => void) => void;
     onVersionChange?: (cb: (status: unknown) => void) => void;
@@ -92,7 +89,7 @@ export function startSecretaryApp(): void {
       : typeof g.showDirectoryPicker !== 'undefined' || Boolean(g.AppBridge?.fs?.hasNativeFS?.());
 
   if (!g._hasActiveOrMountingWorkspace?.() && !hasLocalFolderOption) {
-    const storedSettings = g.SecretaryState?.settings?.get('settings');
+    const storedSettings = getSettings() as { storageEngine?: string } | undefined;
     if (storedSettings?.storageEngine === 'firebase') {
       void g.mountFolder?.({ name: 'Firebase Cloud Vault' });
     } else {

@@ -1,4 +1,11 @@
-// window.SecretaryUI.templatePicker (js/app-state.js). Owner and keys: development/migration/3.4-contract.md.
-import { createRepositoryStore } from '../createRepositoryStore';
+import type { UiValues } from '../../types/secretary';
+import { createStateRepository } from '../createStateRepository';
 
-export const templatePickerRepository = createRepositoryStore(() => window.SecretaryUI.templatePicker);
+export const templatePickerRepository = createStateRepository<UiValues['templatePicker']>(
+  {
+    lang: '',
+    isMerge: false,
+    isMergeVisible: false,
+  },
+  { withGlobals: false },
+);

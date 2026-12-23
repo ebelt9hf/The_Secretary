@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
-import { notifyToast } from '../../hooks/useSecretaryUI';
+import { notifyToast } from '../../hooks/useAppUI';
 import type { PlannerContinueWorkPayload } from '../../types/secretary';
 import { DialogButton } from '../ui/ConfirmModal';
 import { CloseIcon } from '../ui/Icons';

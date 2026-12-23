@@ -1,4 +1,14 @@
-// window.SecretaryUI.newNoteDraft (js/app-state.js). Owner and keys: development/migration/3.4-contract.md.
-import { createRepositoryStore } from '../createRepositoryStore';
+import type { UiValues } from '../../types/secretary';
+import { createStateRepository } from '../createStateRepository';
 
-export const newNoteDraftRepository = createRepositoryStore(() => window.SecretaryUI.newNoteDraft);
+export const newNoteDraftRepository = createStateRepository<UiValues['newNoteDraft']>(
+  {
+    title: '',
+    date: '',
+    content: '',
+    group: '',
+    major: '',
+    topic: '',
+  },
+  { withGlobals: false },
+);

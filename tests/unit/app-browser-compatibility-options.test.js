@@ -3,6 +3,7 @@ import { act } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountConnectScreenChromeForTest } from '../helpers/mount-app-chrome.tsx';
 import { appChromeStoreBridge } from '../../src/store/appChromeStore';
+import { cloudSyncRepository } from '../../src/store/ui/cloudSyncRepository';
 
 describe('Browser Compatibility & 3 Storage Options (tests/unit/app-browser-compatibility-options.test.js)', () => {
   let unmountChrome;
@@ -90,7 +91,7 @@ describe('Browser Compatibility & 3 Storage Options (tests/unit/app-browser-comp
     window.openCustomFirebaseSetupFromLanding();
 
     expect(globalThis.openModal).toHaveBeenCalledWith('modal-cloud-sync-setup');
-    expect(SecretaryUI.cloudSync.get('isCustomConfigOpen')).toBe(true);
+    expect(cloudSyncRepository.get('isCustomConfigOpen')).toBe(true);
   });
 
   it('openManagedFirebaseSetupFromLanding opens setup modal with default Etienne managed Firebase configuration', () => {
@@ -100,7 +101,7 @@ describe('Browser Compatibility & 3 Storage Options (tests/unit/app-browser-comp
     window.openManagedFirebaseSetupFromLanding();
 
     expect(globalThis.openModal).toHaveBeenCalledWith('modal-cloud-sync-setup');
-    expect(SecretaryUI.cloudSync.get('isCustomConfigOpen')).toBe(false);
+    expect(cloudSyncRepository.get('isCustomConfigOpen')).toBe(false);
   });
 
   it('copyWebAppUrl copies current URL and updates button state', async () => {

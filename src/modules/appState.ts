@@ -3,6 +3,14 @@ import {
   isReactMountPendingStore,
   readAppVersion,
 } from '../store/appChromeStore';
+import { collabDataRepository } from '../store/domain/collabDataStore';
+import { notesRepository } from '../store/domain/notesStore';
+import { plannerDataRepository } from '../store/domain/plannerDataStore';
+import { settingsRepository } from '../store/domain/settingsStore';
+import { todosRepository } from '../store/domain/todosStore';
+import { filterRepository } from '../store/filterStore';
+import { navigationRepository } from '../store/navigationStore';
+import { selectionRepository } from '../store/selectionStore';
 
 /**
  * Shared State Repositories & Reactive StateBus.
@@ -17,52 +25,6 @@ export interface Repository<T extends Record<string, any> = Record<string, any>>
   subscribe: (listener: () => void) => () => void;
   touch: () => void;
   getVersion: () => number;
-}
-
-function createRepository<T extends Record<string, any>>(
-  values: T,
-  { withGlobals = true }: { withGlobals?: boolean } = {},
-): Repository<T> {
-  const listeners = new Set<() => void>();
-  let version = 0;
-
-  function touch() {
-    version += 1;
-    for (const listener of [...listeners]) {
-      try {
-        listener();
-      } catch (e) {
-        console.error('[SecretaryState] Error in listener:', e);
-      }
-    }
-  }
-
-  function set<K extends keyof T>(key: K, value: T[K]) {
-    values[key] = value;
-    touch();
-  }
-
-  for (const key of withGlobals ? Object.keys(values) : []) {
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      enumerable: true,
-      get: () => values[key],
-      set: (value) => set(key as keyof T, value),
-    });
-  }
-
-  return {
-    get: (key) => values[key],
-    set,
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    touch,
-    getVersion: () => version,
-  };
 }
 
 export const StateBus = (() => {
@@ -164,188 +126,14 @@ export function installAppStateModule(): void {
     };
   }
 
-  g.SecretaryState = {
-    notes: createRepository({
-      manifest: Array.isArray(g.manifest) ? g.manifest : [],
-    }),
-    todos: createRepository({
-      todosManifest: Array.isArray(g.todosManifest) ? g.todosManifest : [],
-      todosLoadState: 'idle',
-    }),
-    planner: createRepository({
-      plannerEvents: Array.isArray(g.plannerEvents) ? g.plannerEvents : [],
-      plannerLoadState: 'idle',
-    }),
-    collab: createRepository({
-      colleaguesDb: g.colleaguesDb ?? null,
-      colleaguesById: new Map(),
-      colleaguesByNormLabel: new Map(),
-      colleaguesLoadState: 'idle',
-      decisionsList: Array.isArray(g.decisionsList) ? g.decisionsList : [],
-      pendingDecisionsList: Array.isArray(g.pendingDecisionsList) ? g.pendingDecisionsList : [],
-    }),
-    settings: createRepository({
-      settings: g.settings,
-    }),
-  };
-
-  g.SecretaryUI = {
-    navigation: createRepository({
-      screen: 'connect',
-      activeTab: 'notes',
-      boardMode: 'notes',
-      notesViewMode: 'map',
-      plannerViewMode: '3days',
-    }),
-    filter: createRepository({
-      activeFilter: null,
-      activeGroup: 'All',
-      searchQuery: '',
-      searchInContent: true,
-      searchCaseSensitive: false,
-      searchRegex: false,
-      showDoneTodos: false,
-    }),
-    selection: createRepository({
-      currentNote: null,
-      selectedPlannerEventId: null,
-      notesReaderTarget: null,
-      expandedLaneVal: null,
-    }),
-    overlays: createRepository(
-      {
-        noteEdit: false,
-        nestedNote: false,
-        todoEdit: false,
-        todoMatrixPicker: false,
-        dailyReview: false,
-      },
-      { withGlobals: false },
-    ),
-    noteEditor: createRepository(
-      {
-        title: '',
-        date: '',
-        groupTags: [],
-        majorTags: [],
-        topicTags: [],
-        extraTags: [],
-        isMetaCollapsed: false,
-        hasMetaProposal: false,
-        summaryProposal: null,
-        isReloadBannerVisible: false,
-        isConflictBannerVisible: false,
-        isValidateVisible: false,
-        isViewMode: false,
-        isExternalLocked: false,
-        isRefactorLocked: false,
-        isMetaNoAnim: false,
-        isBusy: false,
-        isPanelFaded: false,
-        isBackVisible: false,
-        isDeleteVisible: false,
-        isNewWindowVisible: false,
-        isCloseVisible: true,
-        isNoteReviewed: false,
-        metaTitlePreview: '',
-        saveIndicator: { state: '', label: '', interval: '', tooltip: '' },
-        overlayZIndex: '',
-        zoomLabel: '100%',
-        formatStates: {},
-        hasTodoTag: false,
-        isSummaryFocused: false,
-        formatPopover: null,
-        insertPopover: null,
-      },
-      { withGlobals: false },
-    ),
-    newNoteDraft: createRepository(
-      {
-        title: '',
-        date: '',
-        content: '',
-        group: '',
-        major: '',
-        topic: '',
-      },
-      { withGlobals: false },
-    ),
-    newTodoDraft: createRepository(
-      {
-        title: '',
-        text: '',
-        context: '',
-        dueDate: '',
-        priority: '',
-        isPriorityPinned: false,
-        schedule: '',
-        owner: '',
-        askedBy: '',
-      },
-      { withGlobals: false },
-    ),
-    shareExport: createRepository(
-      {
-        text: '',
-        emailPreview: '',
-        isCopied: false,
-        isHistoryEmpty: false,
-      },
-      { withGlobals: false },
-    ),
-    templatePicker: createRepository(
-      {
-        lang: '',
-        isMerge: false,
-        isMergeVisible: false,
-      },
-      { withGlobals: false },
-    ),
-    cloudSync: createRepository(
-      {
-        isRememberPassphraseVisible: false,
-        isPassphraseRemembered: false,
-        isReconcileVisible: false,
-        reconcileProgress: '',
-        setupEmail: '',
-        customConfigJson: '',
-        isCustomConfigOpen: false,
-      },
-      { withGlobals: false },
-    ),
-    startScreen: createRepository(
-      {
-        resumeFolderName: null,
-        step: 'welcome',
-        isBusy: true,
-        statusText: '',
-        isProgressVisible: false,
-        progressPercent: 0,
-        progressText: '',
-        isUrlCopied: false,
-        workspaceLabel: '',
-      },
-      { withGlobals: false },
-    ),
-    refactor: createRepository(
-      {
-        isPreviewVisible: false,
-        isClarificationsOpen: false,
-        clarificationAnswers: {},
-        isProposalsOpen: false,
-        activeTab: null,
-        isOptionCAvailable: false,
-        tabMetrics: null,
-        isTabEdited: false,
-        isFeedbackDrawerOpen: false,
-        feedbackText: '',
-        busyAction: null,
-        actionsReview: null,
-        progress: null,
-      },
-      { withGlobals: false },
-    ),
-  };
+  notesRepository.ensureGlobals();
+  todosRepository.ensureGlobals();
+  plannerDataRepository.ensureGlobals();
+  collabDataRepository.ensureGlobals();
+  settingsRepository.ensureGlobals();
+  navigationRepository.ensureGlobals();
+  filterRepository.ensureGlobals();
+  selectionRepository.ensureGlobals();
 
   let notesViewMode = safeLocalGet('secretaryNotesViewMode') || 'map';
   if (notesViewMode === 'tree') notesViewMode = 'map';
@@ -480,119 +268,5 @@ export function installAppStateModule(): void {
   if (typeof globalThis !== 'undefined') {
     Object.assign(globalThis, defaults);
     (globalThis as Record<string, unknown>).StateBus = StateBus;
-  }
-}
-
-export function installSecretaryUiOnly(): void {
-  const g = host();
-  if (!g.SecretaryUI) {
-    g.SecretaryUI = {
-      navigation: createRepository(
-        {
-          screen: 'connect',
-          activeTab: 'notes',
-          boardMode: 'notes',
-          notesViewMode: 'map',
-          plannerViewMode: '3days',
-        },
-        { withGlobals: false },
-      ),
-      filter: createRepository(
-        {
-          activeFilter: null,
-          activeGroup: 'All',
-          searchQuery: '',
-          searchInContent: true,
-          searchCaseSensitive: false,
-          searchRegex: false,
-          showDoneTodos: false,
-        },
-        { withGlobals: false },
-      ),
-      selection: createRepository(
-        {
-          currentNote: null,
-          selectedPlannerEventId: null,
-          notesReaderTarget: null,
-          expandedLaneVal: null,
-        },
-        { withGlobals: false },
-      ),
-      overlays: createRepository(
-        {
-          noteEdit: false,
-          nestedNote: false,
-          todoEdit: false,
-          todoMatrixPicker: false,
-          dailyReview: false,
-        },
-        { withGlobals: false },
-      ),
-      noteEditor: createRepository(
-        {
-          title: '',
-          date: '',
-          groupTags: [],
-          majorTags: [],
-          topicTags: [],
-          extraTags: [],
-          isMetaCollapsed: false,
-          hasMetaProposal: false,
-          summaryProposal: null,
-          isReloadBannerVisible: false,
-          isConflictBannerVisible: false,
-          isValidateVisible: false,
-          isViewMode: false,
-          isExternalLocked: false,
-          isRefactorLocked: false,
-          isMetaNoAnim: false,
-          isBusy: false,
-          isPanelFaded: false,
-          isBackVisible: false,
-          isDeleteVisible: false,
-          isNewWindowVisible: false,
-          isCloseVisible: true,
-          isNoteReviewed: false,
-          metaTitlePreview: '',
-          saveIndicator: { state: '', label: '', interval: '', tooltip: '' },
-          overlayZIndex: '',
-          zoomLabel: '100%',
-          formatStates: {},
-          hasTodoTag: false,
-          isSummaryFocused: false,
-          formatPopover: null,
-          insertPopover: null,
-        },
-        { withGlobals: false },
-      ),
-      newNoteDraft: createRepository(
-        { title: '', date: '', content: '', group: '', major: '', topic: '' },
-        { withGlobals: false },
-      ),
-      newTodoDraft: createRepository(
-        { title: '', text: '', context: '', dueDate: '', priority: '', isPriorityPinned: false, schedule: '', owner: '', askedBy: '' },
-        { withGlobals: false },
-      ),
-      shareExport: createRepository(
-        { text: '', emailPreview: '', isCopied: false, isHistoryEmpty: false },
-        { withGlobals: false },
-      ),
-      templatePicker: createRepository(
-        { lang: '', isMerge: false, isMergeVisible: false },
-        { withGlobals: false },
-      ),
-      cloudSync: createRepository(
-        { isRememberPassphraseVisible: false, isPassphraseRemembered: false, isReconcileVisible: false, reconcileProgress: '', setupEmail: '', customConfigJson: '', isCustomConfigOpen: false },
-        { withGlobals: false },
-      ),
-      startScreen: createRepository(
-        { resumeFolderName: null, step: 'welcome', isBusy: true, statusText: '', isProgressVisible: false, progressPercent: 0, progressText: '', isUrlCopied: false, workspaceLabel: '' },
-        { withGlobals: false },
-      ),
-      refactor: createRepository(
-        { isPreviewVisible: false, isClarificationsOpen: false, clarificationAnswers: {}, isProposalsOpen: false, activeTab: null, isOptionCAvailable: false, tabMetrics: null, isTabEdited: false, isFeedbackDrawerOpen: false, feedbackText: '', busyAction: null, actionsReview: null, progress: null },
-        { withGlobals: false },
-      ),
-    };
   }
 }

@@ -1,10 +1,10 @@
 import { createExternalStore } from './createExternalStore';
 
 /**
- * State of the note and todo dialogs in `WorkspaceModals` that is not in a `SecretaryUI` repository.
- * The drafts of the new note and new todo dialogs are in `SecretaryUI.newNoteDraft` and
- * `SecretaryUI.newTodoDraft`; the share and template picker values in `SecretaryUI.shareExport`
- * and `SecretaryUI.templatePicker`.
+ * State of the note and todo dialogs in `WorkspaceModals`.
+ * The drafts of the new note and new todo dialogs are in `newNoteDraftRepository` and
+ * `newTodoDraftRepository`; the share and template picker values in `shareExportRepository`
+ * and `templatePickerRepository`.
  */
 
 export type ShareTab = 'slack' | 'email' | 'markdown';

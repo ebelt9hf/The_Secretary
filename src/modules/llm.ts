@@ -23,6 +23,9 @@ import {
   getChatCompletionsUrl as getChatCompletionsUrlFromService,
 } from '../services/llmService';
 import { getNoteWorkstreamNames, getPrimaryNoteWorkstream } from '../services/collabService';
+import { navigationRepository } from '../store/navigationStore';
+import { noteEditorRepository } from '../store/ui/noteEditorRepository';
+import { overlaysRepository } from '../store/ui/overlaysRepository';
 
 /**
  * Secretary - Local Model Auto-Discovery Engine
@@ -5143,13 +5146,11 @@ function updateLLMToolbarVisibility() {
     ))
   );
   const inDailyReview = Boolean(
-    (typeof SecretaryUI !== 'undefined' && (
-      SecretaryUI.overlays?.get?.('dailyReview') ||
-      SecretaryUI.navigation?.get?.('activeTab') === 'daily-review'
-    )) ||
+    overlaysRepository.get('dailyReview') ||
+    navigationRepository.get('activeTab') === 'daily-review' ||
     (typeof DailyReviewController !== 'undefined' && DailyReviewController.active)
   );
-  const isViewMode = Boolean(typeof SecretaryUI !== 'undefined' && SecretaryUI.noteEditor?.get?.('isViewMode'));
+  const isViewMode = Boolean(noteEditorRepository.get('isViewMode'));
   const isAiEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
   const shouldShow = !!((inOverlay || inDailyReview) && !isViewMode);
 
@@ -5191,12 +5192,10 @@ function getPendingSummaryProposal(note = currentNote) {
 
 function updateMetadataSummaryProposalUI(note = currentNote) {
   const proposal = getPendingSummaryProposal(note);
-  if (typeof SecretaryUI !== 'undefined' && SecretaryUI.noteEditor) {
-    SecretaryUI.noteEditor.set(
-      'summaryProposal',
-      proposal ? { index: proposal.index, body: proposal.card?.body || '' } : null,
-    );
-  }
+  noteEditorRepository.set(
+    'summaryProposal',
+    proposal ? { index: proposal.index, body: proposal.card?.body || '' } : null,
+  );
 }
 
 function applyMetadataSummaryProposal(index) {

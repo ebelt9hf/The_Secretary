@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { TopbarNav } from '../../src/components/TopbarNav';
+import { navigationRepository } from '../../src/store/navigationStore';
 import '../helpers/load-app-state.js';
 
 /**
@@ -21,7 +22,7 @@ import '../helpers/load-app-state.js';
  * 4. Production Code Footprint:
  *    - Zero test-only production flags; resets store and mocks cleanly in afterEach.
  */
-const showTab = (tab: string) => window.SecretaryUI.navigation.set('activeTab', tab);
+const showTab = (tab: string) => navigationRepository.set('activeTab', tab);
 
 describe('React Topbar Navigation Shell (src/components/TopbarNav.tsx)', () => {
   beforeEach(() => {

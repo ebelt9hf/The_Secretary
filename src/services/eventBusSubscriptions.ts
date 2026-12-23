@@ -1,7 +1,9 @@
 import { eventBus } from './eventBus';
 import { setCloudSyncUiStore } from '../store/appChromeStore';
 import { openConfirmDialog, type SystemDialogOptions } from '../store/dialogStore';
+import { navigationRepository } from '../store/navigationStore';
 import { showToast } from '../store/toastStore';
+import { startScreenRepository } from '../store/ui/startScreenRepository';
 import type { CloudSyncUiSnapshot } from '../types/secretary';
 
 let activeCleanup: (() => void) | null = null;
@@ -118,8 +120,8 @@ export function initEventBusSubscriptions(): () => void {
     eventBus.on('app:lifecycle', (payload) => {
       if (payload.action !== 'workspace-wiped') return;
       if (typeof window !== 'undefined') {
-        window.SecretaryUI?.navigation?.set('screen', 'connect');
-        window.SecretaryUI?.startScreen?.set('isBusy', false);
+        navigationRepository.set('screen', 'connect');
+        startScreenRepository.set('isBusy', false);
         window.showLandingStep?.('welcome');
         window.updateCloudSyncUI?.();
       }

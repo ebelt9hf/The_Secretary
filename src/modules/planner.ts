@@ -8,6 +8,7 @@ import {
   closePlannerContextMenuStore,
   openPlannerContextMenuStore,
 } from '../store/plannerContextMenuStore';
+import { overlaysRepository } from '../store/ui/overlaysRepository';
 
 const _plannerBridge = plannerStoreBridge;
 const _plannerDialogsBridge = plannerDialogsStoreBridge;
@@ -2907,9 +2908,8 @@ function openPlanEventModal(prefill = {}) {
     .sort((a, b) => `${a.date || ''} ${a.startTime || ''}`.localeCompare(`${b.date || ''} ${b.startTime || ''}`))
     .map(p => ({ id: p.id, title: p.title || 'Prep', date: p.date || '', startTime: p.startTime || '', endTime: p.endTime || '' }));
 
-  const overlays = typeof window !== 'undefined' ? window.SecretaryUI?.overlays : null;
-  const todoOverlayOpen = Boolean(overlays && typeof overlays.get === 'function' && overlays.get('todoEdit'));
-  const drOverlayOpen = Boolean(overlays && typeof overlays.get === 'function' && overlays.get('dailyReview'));
+  const todoOverlayOpen = Boolean(overlaysRepository.get('todoEdit'));
+  const drOverlayOpen = Boolean(overlaysRepository.get('dailyReview'));
   let modalZIndex = 2100;
   if (todoOverlayOpen) modalZIndex = 3000;
   else if (drOverlayOpen) modalZIndex = 10000;
@@ -6011,9 +6011,8 @@ function openContinueWorkModal(sourceEventId) {
 
   const dialogsBridge = typeof window !== 'undefined' ? _plannerDialogsBridge : null;
   if (dialogsBridge && typeof dialogsBridge.openContinueWork === 'function') {
-    const overlays = typeof window !== 'undefined' ? window.SecretaryUI?.overlays : null;
-    const todoOverlayOpen = Boolean(overlays && typeof overlays.get === 'function' && overlays.get('todoEdit'));
-    const drOverlayOpen = Boolean(overlays && typeof overlays.get === 'function' && overlays.get('dailyReview'));
+    const todoOverlayOpen = Boolean(overlaysRepository.get('todoEdit'));
+    const drOverlayOpen = Boolean(overlaysRepository.get('dailyReview'));
     let zIndex = 2100;
     if (todoOverlayOpen) zIndex = 3000;
     else if (drOverlayOpen) zIndex = 10000;

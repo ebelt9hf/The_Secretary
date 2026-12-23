@@ -17,6 +17,7 @@ import { getFloatingChatWindowEl } from "../store/chatPanelStore";
 import { getDrElement } from "../store/dailyReviewStore";
 import { getContainerElement } from "../store/noteEditorHostStore";
 import { getTodoEditOverlayElement } from "../store/todosOverlaysStore";
+import { overlaysRepository } from "../store/ui/overlaysRepository";
 
 // ── Secretary: Utils ──
 export function cleanTaskTitleText(str = '') {
@@ -307,7 +308,7 @@ export function refreshTodoViews() {
 
   const overlay = getTodoEditOverlayElement();
   const isOverlayOpen =
-    Boolean(globalThis.SecretaryUI?.overlays?.get?.('todoEdit')) ||
+    Boolean(overlaysRepository.get('todoEdit')) ||
     Boolean(overlay && overlay.style.display !== 'none');
   if (isOverlayOpen && typeof _todoOverlayFile !== 'undefined' && _todoOverlayFile) {
     if (typeof openTodoOverlay === 'function') {

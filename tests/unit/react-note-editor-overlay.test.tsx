@@ -2,13 +2,14 @@ import '../helpers/load-app-state.js';
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
-import '../helpers/install-secretary-ui.js';
 import { NoteEditorOverlay } from '../../src/components/note-editor/NoteEditorOverlay';
 import {
   noteEditorStoreBridge,
   registerNoteEditorHostContainer,
   resetNoteEditorHostStore,
 } from '../../src/store/noteEditorHostStore';
+import { noteEditorRepository } from '../../src/store/ui/noteEditorRepository';
+import { overlaysRepository } from '../../src/store/ui/overlaysRepository';
 
 const NOTE_EDITOR_UI_DEFAULTS = {
   isMetaCollapsed: false,
@@ -22,10 +23,10 @@ const NOTE_EDITOR_UI_DEFAULTS = {
 
 function resetNoteEditorUi(): void {
   for (const [key, value] of Object.entries(NOTE_EDITOR_UI_DEFAULTS)) {
-    window.SecretaryUI.noteEditor.set(key as keyof typeof NOTE_EDITOR_UI_DEFAULTS, value as never);
+    noteEditorRepository.set(key as keyof typeof NOTE_EDITOR_UI_DEFAULTS, value as never);
   }
-  window.SecretaryUI.overlays.set('noteEdit', false);
-  window.SecretaryUI.overlays.set('nestedNote', false);
+  overlaysRepository.set('noteEdit', false);
+  overlaysRepository.set('nestedNote', false);
 }
 
 /**
@@ -114,7 +115,7 @@ describe('NoteEditorOverlay React Module', () => {
     document.body.innerHTML = '';
   });
 
-  it('portals full editor tree, triggers bindNoteEditorDomEvents, and renders its state from SecretaryUI.noteEditor', () => {
+  it('portals full editor tree, triggers bindNoteEditorDomEvents, and renders its state from noteEditorRepository', () => {
     const bindNoteEditorDomEvents = vi.fn();
     const setupFocusListeners = vi.fn();
     window.bindNoteEditorDomEvents = bindNoteEditorDomEvents;
@@ -155,10 +156,10 @@ describe('NoteEditorOverlay React Module', () => {
     textareaEl.innerHTML = '<p>Keep body content</p>';
 
     act(() => {
-      window.SecretaryUI.noteEditor.set('isMetaCollapsed', true);
-      window.SecretaryUI.noteEditor.set('isViewMode', true);
-      window.SecretaryUI.noteEditor.set('formatPopover', { top: 40, left: 20 });
-      window.SecretaryUI.noteEditor.set('metaTitlePreview', 'Weekly sync · 2026-12-20');
+      noteEditorRepository.set('isMetaCollapsed', true);
+      noteEditorRepository.set('isViewMode', true);
+      noteEditorRepository.set('formatPopover', { top: 40, left: 20 });
+      noteEditorRepository.set('metaTitlePreview', 'Weekly sync · 2026-12-20');
       window.StateBus?.emit?.('i18n:change', { lang: 'en' });
     });
 
@@ -183,13 +184,13 @@ describe('NoteEditorOverlay React Module', () => {
     const indicator = document.getElementById('overlay-save-indicator')!;
 
     act(() => {
-      window.SecretaryUI.noteEditor.set('saveIndicator', { state: 'saving', label: 'Saving...', interval: '', tooltip: '' });
+      noteEditorRepository.set('saveIndicator', { state: 'saving', label: 'Saving...', interval: '', tooltip: '' });
     });
     expect(indicator.className).toBe('save-indicator saving');
     expect(indicator.textContent).toBe('Saving...');
 
     act(() => {
-      window.SecretaryUI.noteEditor.set('saveIndicator', {
+      noteEditorRepository.set('saveIndicator', {
         state: 'error',
         label: 'Network issue',
         interval: '(2s)',
@@ -207,7 +208,7 @@ describe('NoteEditorOverlay React Module', () => {
     expect(retrySaveNote).toHaveBeenCalledTimes(1);
 
     act(() => {
-      window.SecretaryUI.noteEditor.set('saveIndicator', { state: '', label: '', interval: '', tooltip: '' });
+      noteEditorRepository.set('saveIndicator', { state: '', label: '', interval: '', tooltip: '' });
     });
     expect(indicator.className).toBe('save-indicator');
     expect(indicator.textContent).toBe('');
@@ -383,7 +384,7 @@ describe('NoteEditorOverlay React Module', () => {
     textareaEl.contentEditable = 'false';
 
     act(() => {
-      window.SecretaryUI.noteEditor.set('isViewMode', true);
+      noteEditorRepository.set('isViewMode', true);
       window.StateBus?.emit?.('i18n:change', { lang: 'en' });
     });
 
@@ -587,7 +588,7 @@ describe('NoteEditorOverlay React Module', () => {
     expect(strip.children.length).toBe(0);
   });
 
-  it('portals #note-edit-overlay directly to document.body, renders its open state from SecretaryUI.overlays, and delegates backdrop clicks', () => {
+  it('portals #note-edit-overlay directly to document.body, renders its open state from overlaysRepository, and delegates backdrop clicks', () => {
     const overlayBackdropClick = vi.fn();
     window.overlayBackdropClick = overlayBackdropClick;
 
@@ -602,8 +603,8 @@ describe('NoteEditorOverlay React Module', () => {
     expect(backdrop.classList.contains('note-edit-overlay')).toBe(true);
 
     act(() => {
-      window.SecretaryUI.overlays.set('noteEdit', true);
-      window.SecretaryUI.noteEditor.set('overlayZIndex', '3500');
+      overlaysRepository.set('noteEdit', true);
+      noteEditorRepository.set('overlayZIndex', '3500');
       window.StateBus?.emit?.('i18n:change', { lang: 'fr' });
     });
     expect(backdrop.style.display).toBe('flex');
@@ -611,8 +612,8 @@ describe('NoteEditorOverlay React Module', () => {
     expect(backdrop.classList.contains('active')).toBe(true);
 
     // flush renders at once, so classic code can focus the title right after opening
-    act(() => window.SecretaryUI.overlays.set('noteEdit', false));
-    window.SecretaryUI.overlays.set('noteEdit', true);
+    act(() => overlaysRepository.set('noteEdit', false));
+    overlaysRepository.set('noteEdit', true);
     noteEditorStoreBridge.flush!();
     expect(backdrop.style.display).toBe('flex');
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
-import { notifyToast } from '../../hooks/useSecretaryUI';
+import { notifyToast } from '../../hooks/useAppUI';
 import type {
   PlannerEventCallOption,
   PlannerEventFormValues,

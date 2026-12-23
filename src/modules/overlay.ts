@@ -40,14 +40,26 @@ import {
 } from '../store/modalStore';
 import { installOverlayMediaModule } from './overlayMedia';
 import { notifyNoteWindowReady } from '../services/platformGateway';
+import { newNoteDraftRepository } from '../store/ui/newNoteDraftRepository';
+import { noteEditorRepository } from '../store/ui/noteEditorRepository';
+import { overlaysRepository } from '../store/ui/overlaysRepository';
+import { refactorRepository } from '../store/ui/refactorRepository';
+import { shareExportRepository } from '../store/ui/shareExportRepository';
+import { templatePickerRepository } from '../store/ui/templatePickerRepository';
 
 // ── Secretary: Note Overlay / Editor ──
 
-// State that React renders (js/app-state.js, development/migration/3.4-contract.md). These helpers
-// do nothing when the repositories are missing (unit tests that load only some scripts).
+const _UI_REPOSITORIES = {
+  noteEditor: noteEditorRepository,
+  overlays: overlaysRepository,
+  shareExport: shareExportRepository,
+  templatePicker: templatePickerRepository,
+  newNoteDraft: newNoteDraftRepository,
+  refactor: refactorRepository,
+};
+
 function _uiRepo(name) {
-  const ui = (typeof window !== 'undefined' && window.SecretaryUI) || globalThis.SecretaryUI;
-  return (ui && ui[name]) || null;
+  return _UI_REPOSITORIES[name] || null;
 }
 function setNoteEditorUI(key, value) {
   const repo = _uiRepo('noteEditor');
@@ -80,7 +92,7 @@ function isNoteEditOverlayOpen() {
   const repo = _uiRepo('overlays');
   return !!(repo && repo.get('noteEdit'));
 }
-/** Writes to another SecretaryUI repository (shareExport, templatePicker, newNoteDraft). */
+/** Writes to another UI repository (shareExport, templatePicker, newNoteDraft). */
 function _setUI(repoName, values) {
   const repo = _uiRepo(repoName);
   if (!repo) return;
@@ -494,7 +506,7 @@ function updateTitleRenameHint() {
 }
 
 /**
- * Publishes the header fields to SecretaryUI.noteEditor. The title, date and tag editors are still
+ * Publishes the header fields to `noteEditorRepository`. The title, date and tag editors are still
  * written by other scripts through the DOM (js/app-init.js, js/app-board.js, js/app-utils.js), so
  * the DOM stays their source until wave 2 and the repository mirrors it.
  */

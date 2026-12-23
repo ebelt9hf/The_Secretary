@@ -4,6 +4,7 @@ import {
   getOverlayPanelElement,
   getSummaryEditorElement,
 } from '../store/noteEditorHostStore';
+import { noteEditorRepository } from '../store/ui/noteEditorRepository';
 
 /**
  * Cross-window sync broadcast and refresh.
@@ -162,16 +163,14 @@ export async function handleSyncMessage(e) {
 
       const isViewMode =
         getOverlayPanelElement()?.classList.contains('overlay-view-mode') ??
-        Boolean(typeof SecretaryUI !== 'undefined' && SecretaryUI.noteEditor?.get?.('isViewMode'));
+        Boolean(noteEditorRepository.get('isViewMode'));
       if (isViewMode) {
         try {
           const html = await StorageAPI.readNoteContent(path || currentNote.path);
           const parsed = parseNoteHTML(html);
           currentNote = { ...currentNote, originalHTML: html, ...parsed };
-          if (typeof SecretaryUI !== 'undefined' && SecretaryUI.noteEditor) {
-            SecretaryUI.noteEditor.set('title', currentNote.title || '');
-            SecretaryUI.noteEditor.set('date', currentNote.date || '');
-          }
+          noteEditorRepository.set('title', currentNote.title || '');
+          noteEditorRepository.set('date', currentNote.date || '');
           const sumEl = getSummaryEditorElement();
           if (sumEl) {
             sumEl.innerHTML = await resolveNoteImages(currentNote.summary || '<p><br></p>');
@@ -243,7 +242,7 @@ export async function handleSyncMessage(e) {
           }
         } catch (err) {}
 
-        SecretaryUI.noteEditor.set('isReloadBannerVisible', true);
+        noteEditorRepository.set('isReloadBannerVisible', true);
       }
     }
   }

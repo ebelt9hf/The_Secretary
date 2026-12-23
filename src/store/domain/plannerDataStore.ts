@@ -1,14 +1,24 @@
 // The planner's events. `src/store/plannerStore.ts` holds the planner's view state.
 import type { LoadState, RetroPlannerEvent } from '../../types/secretary';
-import { createRepositoryStore } from '../createRepositoryStore';
+import { createStateRepository } from '../createStateRepository';
 
-const store = createRepositoryStore(() => window.SecretaryState.planner);
+const initialEvents = Array.isArray((globalThis as Record<string, unknown>).plannerEvents)
+  ? ((globalThis as Record<string, unknown>).plannerEvents as RetroPlannerEvent[])
+  : [];
 
-export const getPlannerEvents = (): RetroPlannerEvent[] => store.get('plannerEvents');
-export const setPlannerEvents = (events: RetroPlannerEvent[]): void => store.set('plannerEvents', events);
-export const touchPlannerEvents = store.touch;
-export const subscribeToPlannerEvents = store.subscribe;
-export const usePlannerEvents = (): RetroPlannerEvent[] => store.useValue('plannerEvents');
+export const plannerDataRepository = createStateRepository({
+  plannerEvents: initialEvents,
+  plannerLoadState: 'idle' as LoadState,
+});
 
-export const getPlannerLoadState = (): LoadState => store.get('plannerLoadState');
-export const usePlannerLoadState = (): LoadState => store.useValue('plannerLoadState');
+export const getPlannerEvents = (): RetroPlannerEvent[] => plannerDataRepository.get('plannerEvents');
+export const setPlannerEvents = (events: RetroPlannerEvent[]): void =>
+  plannerDataRepository.set('plannerEvents', events);
+export const touchPlannerEvents = plannerDataRepository.touch;
+export const subscribeToPlannerEvents = plannerDataRepository.subscribe;
+export const usePlannerEvents = (): RetroPlannerEvent[] => plannerDataRepository.useValue('plannerEvents');
+
+export const getPlannerLoadState = (): LoadState => plannerDataRepository.get('plannerLoadState');
+export const setPlannerLoadState = (state: LoadState): void =>
+  plannerDataRepository.set('plannerLoadState', state);
+export const usePlannerLoadState = (): LoadState => plannerDataRepository.useValue('plannerLoadState');

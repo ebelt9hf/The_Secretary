@@ -3,6 +3,7 @@ import { act, fireEvent } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountCloudDialogsForTest } from '../helpers/mount-cloud-dialogs.tsx';
 import { mountCloudSyncChromeForTest } from '../helpers/mount-app-chrome.tsx';
+import { navigationRepository } from '../../src/store/navigationStore';
 
 describe('Firebase Email & Password Authentication and Account UI', () => {
   let mockBridge;
@@ -34,7 +35,7 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     // Set up basic DOM structure
     document.body.innerHTML = '<div id="prefs-panel"></div>';
     globalThis.rootHandle = null;
-    window.SecretaryUI?.navigation?.set('screen', 'main');
+    navigationRepository.set('screen', 'main');
 
     unmountChrome = mountCloudSyncChromeForTest();
     unmountDialogs = mountCloudDialogsForTest();

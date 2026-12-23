@@ -91,6 +91,7 @@ describe('PWA & Startup Resilience', () => {
         body: { classList: { contains: () => false } },
         getElementById: () => null
       },
+      navigationRepository: { get: vi.fn(() => 'connect'), set: vi.fn() },
       location: { hash: '' },
       settings: { storageEngine: 'firebase', folder: {} },
       applyLocalizedUI: vi.fn(),
@@ -136,7 +137,8 @@ describe('PWA & Startup Resilience', () => {
         body: { classList: { contains: () => false } },
         getElementById: () => null
       },
-      SecretaryUI: { startScreen },
+      navigationRepository: { get: vi.fn(() => 'connect'), set: vi.fn() },
+      startScreenRepository: startScreen,
       location: { hash: '' },
       settings: { storageEngine: 'filesystem', folder: {} },
       applyLocalizedUI: vi.fn(),

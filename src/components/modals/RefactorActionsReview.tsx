@@ -82,7 +82,7 @@ const smallLabelStyle: React.CSSProperties = {
 
 /**
  * Proposed decisions, todos and links under a proposal (`#refactor-actions-review-container`),
- * which the user checks and edits before applying it. State: `SecretaryUI.refactor.actionsReview`.
+ * which the user checks and edits before applying it. State: `refactorRepository.actionsReview`.
  */
 export function RefactorActionsReview({ review }: { review: Review }): React.ReactElement {
   const { t } = useI18n();

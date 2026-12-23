@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useI18n } from '../bridge/useI18n';
-import { navigateTab } from '../hooks/useSecretaryUI';
+import { navigateTab } from '../hooks/useAppUI';
 import { RetroHoverCard } from './RetroHoverCard';
 import { useActiveTab } from '../store/navigationStore';
 import {

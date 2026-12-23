@@ -3,40 +3,59 @@ import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { collabDataRepository } from '../../src/store/domain/collabDataStore';
+import { notesRepository } from '../../src/store/domain/notesStore';
+import { plannerDataRepository } from '../../src/store/domain/plannerDataStore';
+import { settingsRepository } from '../../src/store/domain/settingsStore';
+import { todosRepository } from '../../src/store/domain/todosStore';
+import { filterRepository } from '../../src/store/filterStore';
+import { navigationRepository } from '../../src/store/navigationStore';
+import { selectionRepository } from '../../src/store/selectionStore';
+
+const REPOSITORIES = {
+  notes: notesRepository,
+  todos: todosRepository,
+  planner: plannerDataRepository,
+  collab: collabDataRepository,
+  settings: settingsRepository,
+  navigation: navigationRepository,
+  filter: filterRepository,
+  selection: selectionRepository,
+};
 
 const SHARED_VALUES = [
-  ['SecretaryState', 'notes', 'manifest'],
-  ['SecretaryState', 'todos', 'todosManifest'],
-  ['SecretaryState', 'todos', 'todosLoadState'],
-  ['SecretaryState', 'planner', 'plannerEvents'],
-  ['SecretaryState', 'planner', 'plannerLoadState'],
-  ['SecretaryState', 'collab', 'colleaguesDb'],
-  ['SecretaryState', 'collab', 'colleaguesById'],
-  ['SecretaryState', 'collab', 'colleaguesByNormLabel'],
-  ['SecretaryState', 'collab', 'colleaguesLoadState'],
-  ['SecretaryState', 'collab', 'decisionsList'],
-  ['SecretaryState', 'collab', 'pendingDecisionsList'],
-  ['SecretaryState', 'settings', 'settings'],
-  ['SecretaryUI', 'navigation', 'activeTab'],
-  ['SecretaryUI', 'navigation', 'boardMode'],
-  ['SecretaryUI', 'navigation', 'notesViewMode'],
-  ['SecretaryUI', 'navigation', 'plannerViewMode'],
-  ['SecretaryUI', 'filter', 'activeFilter'],
-  ['SecretaryUI', 'filter', 'activeGroup'],
-  ['SecretaryUI', 'filter', 'searchQuery'],
-  ['SecretaryUI', 'filter', 'searchInContent'],
-  ['SecretaryUI', 'filter', 'searchCaseSensitive'],
-  ['SecretaryUI', 'filter', 'searchRegex'],
-  ['SecretaryUI', 'filter', 'showDoneTodos'],
-  ['SecretaryUI', 'selection', 'currentNote'],
-  ['SecretaryUI', 'selection', 'selectedPlannerEventId'],
-  ['SecretaryUI', 'selection', 'notesReaderTarget'],
-  ['SecretaryUI', 'selection', 'expandedLaneVal'],
+  ['notes', 'manifest'],
+  ['todos', 'todosManifest'],
+  ['todos', 'todosLoadState'],
+  ['planner', 'plannerEvents'],
+  ['planner', 'plannerLoadState'],
+  ['collab', 'colleaguesDb'],
+  ['collab', 'colleaguesById'],
+  ['collab', 'colleaguesByNormLabel'],
+  ['collab', 'colleaguesLoadState'],
+  ['collab', 'decisionsList'],
+  ['collab', 'pendingDecisionsList'],
+  ['settings', 'settings'],
+  ['navigation', 'activeTab'],
+  ['navigation', 'boardMode'],
+  ['navigation', 'notesViewMode'],
+  ['navigation', 'plannerViewMode'],
+  ['filter', 'activeFilter'],
+  ['filter', 'activeGroup'],
+  ['filter', 'searchQuery'],
+  ['filter', 'searchInContent'],
+  ['filter', 'searchCaseSensitive'],
+  ['filter', 'searchRegex'],
+  ['filter', 'showDoneTodos'],
+  ['selection', 'currentNote'],
+  ['selection', 'selectedPlannerEventId'],
+  ['selection', 'notesReaderTarget'],
+  ['selection', 'expandedLaneVal'],
 ];
 
 const bare = (expression) => vm.runInThisContext(expression);
 
-describe('Shared state repositories (js/app-state.js)', () => {
+describe('Shared state repositories (src/modules/appState.ts & TS stores)', () => {
   const unsubscribers = [];
   const listen = (repository, listener) => {
     unsubscribers.push(repository.subscribe(listener));
@@ -50,8 +69,8 @@ describe('Shared state repositories (js/app-state.js)', () => {
     vi.restoreAllMocks();
   });
 
-  it.each(SHARED_VALUES)('%s.%s: bare, window and repository access to %s agree and notify', (area, section, name) => {
-    const repository = window[area][section];
+  it.each(SHARED_VALUES)('%s: bare, window and repository access to %s agree and notify', (section, name) => {
+    const repository = REPOSITORIES[section];
     const original = repository.get(name);
     const listener = listen(repository, vi.fn());
 
@@ -71,10 +90,9 @@ describe('Shared state repositories (js/app-state.js)', () => {
   });
 
   it('only notifies the domain that changed, and stops after unsubscribing', () => {
-    const { notes, todos } = window.SecretaryState;
-    const onTodos = listen(todos, vi.fn());
+    const onTodos = listen(todosRepository, vi.fn());
     const onNotes = vi.fn();
-    const unsubscribe = notes.subscribe(onNotes);
+    const unsubscribe = notesRepository.subscribe(onNotes);
 
     window.manifest = [];
     unsubscribe();
@@ -85,25 +103,24 @@ describe('Shared state repositories (js/app-state.js)', () => {
   });
 
   it('touch() announces an in-place change without copying the list', () => {
-    const { planner } = window.SecretaryState;
     window.plannerEvents = [];
     const events = window.plannerEvents;
-    const version = planner.getVersion();
-    const listener = listen(planner, vi.fn());
+    const version = plannerDataRepository.getVersion();
+    const listener = listen(plannerDataRepository, vi.fn());
 
     events.push({ id: 'evt-1' });
-    planner.touch();
+    plannerDataRepository.touch();
 
     expect(listener).toHaveBeenCalledTimes(1);
-    expect(planner.getVersion()).toBeGreaterThan(version);
+    expect(plannerDataRepository.getVersion()).toBeGreaterThan(version);
     expect(window.plannerEvents).toBe(events);
     window.plannerEvents = [];
   });
 
   it('keeps notifying other listeners when one throws', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    listen(window.SecretaryState.notes, () => { throw new Error('broken listener'); });
-    const healthy = listen(window.SecretaryState.notes, vi.fn());
+    listen(notesRepository, () => { throw new Error('broken listener'); });
+    const healthy = listen(notesRepository, vi.fn());
 
     expect(() => { window.manifest = []; }).not.toThrow();
     expect(healthy).toHaveBeenCalledTimes(1);
@@ -111,7 +128,7 @@ describe('Shared state repositories (js/app-state.js)', () => {
   });
 
   it('no classic script declares a variable that would hide a repository value', () => {
-    const names = SHARED_VALUES.map(([, , name]) => name);
+    const names = SHARED_VALUES.map(([, name]) => name);
     const declaration = new RegExp(`^(?:let|const|var|function|class)\\s+(?:${names.join('|')})\\b.*`, 'gm');
     const jsDir = path.resolve(process.cwd(), 'js');
     const hidden = fs.readdirSync(jsDir)

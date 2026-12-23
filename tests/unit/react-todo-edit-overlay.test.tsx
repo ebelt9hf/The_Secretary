@@ -5,13 +5,14 @@ import { TodoEditOverlay } from '../../src/components/todo-editor/TodoEditOverla
 import { TodoMatrixPickerModal } from '../../src/components/todo-editor/TodoMatrixPickerModal';
 import '../../src/bridge/stateBus';
 import { resetTodoEditorStore, updateTodoEditorState } from '../../src/store/todosOverlaysStore';
+import { overlaysRepository } from '../../src/store/ui/overlaysRepository';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 /**
  * 4-Point Audit:
  * 1. Protected Behavior:
- *    - TodoEditOverlay and TodoMatrixPickerModal render from SecretaryUI.overlays and the todo editor
- *      store, and js/app-todos-board.js drives them only through these.
+ *    - TodoEditOverlay and TodoMatrixPickerModal render from `overlaysRepository` and the todo editor
+ *      store, and `src/modules/todosBoard.ts` drives them only through these.
  * 2. Regression Target:
  *    - Fails if a field, list, visibility, busy state or handler of the two overlays is not wired.
  * 3. Coverage Overlap & Redundancy:
@@ -30,8 +31,8 @@ describe('TodoEditOverlay & TodoMatrixPickerModal React Modules', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
     resetTodoEditorStore();
-    window.SecretaryUI.overlays.set('todoEdit', false);
-    window.SecretaryUI.overlays.set('todoMatrixPicker', false);
+    overlaysRepository.set('todoEdit', false);
+    overlaysRepository.set('todoMatrixPicker', false);
     window.t = (key: string, fallback?: Record<string, string | number> | string) =>
       typeof fallback === 'string' ? fallback : key;
   });
@@ -200,8 +201,8 @@ describe('TodoEditOverlay & TodoMatrixPickerModal React Modules', () => {
 
     act(() => {
       updateTodoEditorState({ zIndex: '4050' });
-      window.SecretaryUI.overlays.set('todoEdit', true);
-      window.SecretaryUI.overlays.set('todoMatrixPicker', true);
+      overlaysRepository.set('todoEdit', true);
+      overlaysRepository.set('todoMatrixPicker', true);
     });
 
     act(() => {

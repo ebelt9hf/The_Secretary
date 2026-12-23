@@ -13,6 +13,9 @@ import {
   isAppModalActive,
   openAppModal,
 } from '../store/modalStore';
+import { touchNotes } from '../store/domain/notesStore';
+import { touchTodos } from '../store/domain/todosStore';
+import { newTodoDraftRepository } from '../store/ui/newTodoDraftRepository';
 /** Extract plain text from an HTML string using token-safe string stripping. */
 function htmlToPlainText(html) {
   if (!html) return '';
@@ -390,7 +393,7 @@ async function ensureTodosManifestFullyLoaded() {
 let _saveTodosQueue = Promise.resolve();
 async function saveTodosManifest(options = {}) {
   // Announces changes made to the todos themselves (`todo.status = ...`) right away.
-  SecretaryState.todos.touch();
+  touchTodos();
   const deletedIds = Array.isArray(options?.deletedIds) ? [...options.deletedIds] : [];
   const run = _saveTodosQueue.then(() => _doSaveTodosManifest({ ...options, deletedIds }));
   _saveTodosQueue = run.catch(() => {});
@@ -1290,7 +1293,7 @@ async function _doSaveManifestDirect() {
 
 async function saveManifest(options = {}) {
   // Announces changes made to the entries themselves (`note.title = ...`) right away.
-  SecretaryState.notes.touch();
+  touchNotes();
   if (options && options.force) {
     if (_saveManifestTimer) {
       clearTimeout(_saveManifestTimer);
@@ -3064,7 +3067,7 @@ window.handleTodoScheduling = async function (todoId, todoTitle, scheduleOption)
 }
 
 async function createNewTodo() {
-  const draft = SecretaryUI.newTodoDraft;
+  const draft = newTodoDraftRepository;
   // The dialog shows these defaults while the draft has no value (see WorkspaceModals).
   const scheduleOption = draft.get('schedule') || 'next-slot';
   const priority = draft.get('priority') || 'Q2';

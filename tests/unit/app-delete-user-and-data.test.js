@@ -152,13 +152,10 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
       window.showLandingStep = vi.fn();
       window.updateCloudSyncUI = vi.fn();
 
-      const setNav = vi.fn();
-      const setStart = vi.fn();
-      window.SecretaryUI = {
-        ...(window.SecretaryUI || {}),
-        navigation: { set: setNav },
-        startScreen: { set: setStart },
-      };
+      const { navigationRepository } = await import('../../src/store/navigationStore');
+      const { startScreenRepository } = await import('../../src/store/ui/startScreenRepository');
+      const setNav = vi.spyOn(navigationRepository, 'set');
+      const setStart = vi.spyOn(startScreenRepository, 'set');
 
       const screenMain = document.createElement('div');
       screenMain.id = 'screen-main';

@@ -2,14 +2,16 @@ import { act, cleanup, fireEvent, render, renderHook } from '@testing-library/re
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceModals } from '../../src/components/modals/WorkspaceModals';
 import { TopbarNav } from '../../src/components/TopbarNav';
-import { useActiveFilter } from '../../src/store/filterStore';
-import { useActiveTab, useNotesViewMode } from '../../src/store/navigationStore';
-import { getCurrentNote, useCurrentNote } from '../../src/store/selectionStore';
+import { filterRepository, useActiveFilter } from '../../src/store/filterStore';
+import { navigationRepository, useActiveTab, useNotesViewMode } from '../../src/store/navigationStore';
+import { getCurrentNote, selectionRepository, useCurrentNote } from '../../src/store/selectionStore';
 import { registerMainEditorElement } from '../../src/store/noteEditorHostStore';
 import '../helpers/load-app-state.js';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
-const { navigation, filter, selection } = window.SecretaryUI;
+const navigation = navigationRepository;
+const filter = filterRepository;
+const selection = selectionRepository;
 
 describe('Typed UI stores', () => {
   beforeAll(() => {

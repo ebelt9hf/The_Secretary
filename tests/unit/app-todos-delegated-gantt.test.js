@@ -3,6 +3,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vite
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { getTodoEditorState, updateTodoEditorState } from '../../src/store/todosOverlaysStore';
 import { mountTodosOverlaysForTest } from '../helpers/mount-todos-overlays.tsx';
+import { newNoteDraftRepository } from '../../src/store/ui/newNoteDraftRepository';
 
 describe('Delegated Tasks & Gantt Timeline View', () => {
   let unmountTodosOverlays = null;
@@ -322,10 +323,10 @@ describe('Delegated Tasks & Gantt Timeline View', () => {
       await createSyncNoteForCollaborator('Alice');
 
       expect(openModal).toHaveBeenCalledWith('modal-new-note');
-      expect(SecretaryUI.newNoteDraft.get('title')).toBe('Sync Point @Alice');
-      expect(SecretaryUI.newNoteDraft.get('group')).toBe('Sync');
-      expect(SecretaryUI.newNoteDraft.get('topic')).toBe('Alice');
-      const content = SecretaryUI.newNoteDraft.get('content');
+      expect(newNoteDraftRepository.get('title')).toBe('Sync Point @Alice');
+      expect(newNoteDraftRepository.get('group')).toBe('Sync');
+      expect(newNoteDraftRepository.get('topic')).toBe('Alice');
+      const content = newNoteDraftRepository.get('content');
       expect(content).toContain('@Alice Project roadmap');
       expect(content).toContain('Implement Auth Service');
       expect(content).toContain('(Expected: 2026-09-28)');

@@ -26,6 +26,8 @@ import {
   isNoteEditOverlayOpen,
 } from '../store/noteEditorHostStore';
 import { isPlannerDynamicModalOpen } from '../store/plannerDialogsStore';
+import { newTodoDraftRepository } from '../store/ui/newTodoDraftRepository';
+import { overlaysRepository } from '../store/ui/overlaysRepository';
 
 let matrixCollapsedCols = new Set();
 let matrixCollapsedRows = new Set();
@@ -1248,9 +1250,7 @@ async function openTodoOverlayInEditMode(todoId) {
 let _draggingTodoId = null;
 
 function updateNewTodoPinColor(priorityValue) {
-  if (typeof SecretaryUI !== 'undefined' && SecretaryUI.newTodoDraft) {
-    SecretaryUI.newTodoDraft.set('priority', String(priorityValue || ''));
-  }
+  newTodoDraftRepository.set('priority', String(priorityValue || ''));
 }
 window.updateNewTodoPinColor = updateNewTodoPinColor;
 
@@ -1381,7 +1381,7 @@ let _todoModalOnCreated = null;
 
 // ═══ Todo editor state ═══
 // React renders #todo-edit-overlay and #todo-matrix-picker-overlay (src/components/todo-editor/)
-// from the store in src/store/todosOverlaysStore.ts. Whether each is open: SecretaryUI.overlays.
+// from the store in src/store/todosOverlaysStore.ts. Whether each is open: `overlaysRepository`.
 function _todoEditorStore() {
   return (typeof window !== 'undefined' && window.__secretaryTodoEditor) || null;
 }
@@ -1403,13 +1403,11 @@ function setTodoMatrixPickerUi(patch) {
 }
 
 function _setTodoOverlayOpen(key, isOpen) {
-  const overlays = globalThis.SecretaryUI && globalThis.SecretaryUI.overlays;
-  if (overlays && overlays.get(key) !== isOpen) overlays.set(key, isOpen);
+  if (overlaysRepository.get(key) !== isOpen) overlaysRepository.set(key, isOpen);
 }
 
 function isTodoEditOverlayOpen() {
-  const overlays = globalThis.SecretaryUI && globalThis.SecretaryUI.overlays;
-  return !!(overlays && overlays.get('todoEdit'));
+  return Boolean(overlaysRepository.get('todoEdit'));
 }
 window.isTodoEditOverlayOpen = isTodoEditOverlayOpen;
 

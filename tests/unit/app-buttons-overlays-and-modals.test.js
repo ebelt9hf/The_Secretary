@@ -11,7 +11,6 @@ import { TrashBinModal } from '../../src/components/TrashBinModal';
 import { KnowledgeGraphModal } from '../../src/components/KnowledgeGraphModal';
 import { QuickStashModal } from '../../src/components/QuickStashModal';
 import { WorkspaceModals } from '../../src/components/modals/WorkspaceModals';
-import '../helpers/install-secretary-ui.js';
 import { RefactorModals } from '../../src/components/modals/RefactorModals';
 import { CloudSyncModals } from '../../src/components/modals/CloudSyncModals';
 import { AccountModals } from '../../src/components/modals/AccountModals';

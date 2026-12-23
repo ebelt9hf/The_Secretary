@@ -10,6 +10,10 @@ import { dailyReviewStoreBridge, getDrElement } from '../store/dailyReviewStore'
 import { getPlannerPanelElement, setPlannerEmbeddedInDailyReview } from '../store/plannerStore';
 import { isPlannerEventModalOpen } from '../store/plannerDialogsStore';
 import { isAppModalClosedOrClosing, openAppModal } from '../store/modalStore';
+import { newNoteDraftRepository } from '../store/ui/newNoteDraftRepository';
+import { newTodoDraftRepository } from '../store/ui/newTodoDraftRepository';
+import { noteEditorRepository } from '../store/ui/noteEditorRepository';
+import { overlaysRepository } from '../store/ui/overlaysRepository';
 
 'use strict';
 
@@ -88,17 +92,14 @@ const DailyReviewController = {
     return dailyReviewStoreBridge?.getView?.() || null;
   },
 
-  /** Marks the overlay open or closed for other scripts (SecretaryUI.overlays.dailyReview). */
+  /** Marks the overlay open or closed for other modules (`overlaysRepository`). */
   setOverlayOpen(open) {
-    if (typeof SecretaryUI !== 'undefined' && SecretaryUI.overlays) {
-      SecretaryUI.overlays.set('dailyReview', !!open);
-    }
+    overlaysRepository.set('dailyReview', !!open);
   },
 
   /** Shows or hides the note editor's overlay dialog, and renders it before returning. */
   setNoteEditOverlayVisible(isVisible) {
-    if (typeof SecretaryUI === 'undefined' || !SecretaryUI.overlays) return;
-    SecretaryUI.overlays.set('noteEdit', !!isVisible);
+    overlaysRepository.set('noteEdit', !!isVisible);
     if (typeof window !== 'undefined') noteEditorStoreBridge?.flush?.();
   },
 
@@ -455,7 +456,7 @@ const DailyReviewController = {
     if (!notePath || !editorContainer) {
       this.lockedNoteWindow = null;
       this.setView({ noteLock: null });
-      if (typeof SecretaryUI !== 'undefined') SecretaryUI.noteEditor.set('isExternalLocked', false);
+      noteEditorRepository.set('isExternalLocked', false);
       if (textarea) textarea.contentEditable = 'true';
       if (summaryArea) summaryArea.contentEditable = 'true';
       return;
@@ -467,13 +468,13 @@ const DailyReviewController = {
     if (isNoteOpen) {
       this.lockedNoteWindow = { noteId: note?.id || null, notePath };
       this.setView({ noteLock: { host, noteId: note?.id || null, notePath } });
-      if (typeof SecretaryUI !== 'undefined') SecretaryUI.noteEditor.set('isExternalLocked', true);
+      noteEditorRepository.set('isExternalLocked', true);
       if (textarea) textarea.contentEditable = 'false';
       if (summaryArea) summaryArea.contentEditable = 'false';
     } else {
       this.lockedNoteWindow = null;
       this.setView({ noteLock: null });
-      if (typeof SecretaryUI !== 'undefined') SecretaryUI.noteEditor.set('isExternalLocked', false);
+      noteEditorRepository.set('isExternalLocked', false);
       if (textarea) textarea.contentEditable = 'true';
       if (summaryArea) summaryArea.contentEditable = 'true';
     }
@@ -1062,9 +1063,8 @@ const DailyReviewController = {
   },
 
   setStep3OverlayActionMode(reviewMode) {
-    if (typeof SecretaryUI === 'undefined' || !SecretaryUI.noteEditor) return;
-    SecretaryUI.noteEditor.set('isValidateVisible', Boolean(reviewMode));
-    SecretaryUI.noteEditor.set('isCloseVisible', !reviewMode);
+    noteEditorRepository.set('isValidateVisible', Boolean(reviewMode));
+    noteEditorRepository.set('isCloseVisible', !reviewMode);
   },
 
   revealStep3NotePreviewPane() {},
@@ -1646,10 +1646,8 @@ const DailyReviewController = {
     this.activeRoutingModalId = 'modal-new-todo';
     
     // Prefill dialog fields
-    if (typeof SecretaryUI !== 'undefined' && SecretaryUI.newTodoDraft) {
-      SecretaryUI.newTodoDraft.set('text', text);
-      SecretaryUI.newTodoDraft.set('title', '');
-    }
+    newTodoDraftRepository.set('text', text);
+    newTodoDraftRepository.set('title', '');
 
     if (typeof populateCollaboratorPicker === 'function') {
       populateCollaboratorPicker('nt-owner-picker', 'me', { allowEmpty: false });
@@ -1662,11 +1660,9 @@ const DailyReviewController = {
     this.activeRoutingStashId = id;
     this.activeRoutingModalId = 'modal-new-note';
 
-    if (typeof SecretaryUI !== 'undefined' && SecretaryUI.newNoteDraft) {
-      SecretaryUI.newNoteDraft.set('content', text);
-      SecretaryUI.newNoteDraft.set('date', this.getReviewDateValue());
-      SecretaryUI.newNoteDraft.set('title', '');
-    }
+    newNoteDraftRepository.set('content', text);
+    newNoteDraftRepository.set('date', this.getReviewDateValue());
+    newNoteDraftRepository.set('title', '');
 
     openAppModal('modal-new-note');
   },
@@ -2428,9 +2424,7 @@ const DailyReviewController = {
       this.updateMarkReviewedButtonState();
       
       if (activeNote && activeNote.path === notePath) {
-        if (typeof SecretaryUI !== 'undefined' && SecretaryUI.noteEditor) {
-          SecretaryUI.noteEditor.set('isNoteReviewed', Boolean(isReviewed));
-        }
+        noteEditorRepository.set('isNoteReviewed', Boolean(isReviewed));
       }
 
       toast(isReviewed ? (t('dailyreview.noteValidatedToast') || 'Note validated') : 'Note unvalidated');

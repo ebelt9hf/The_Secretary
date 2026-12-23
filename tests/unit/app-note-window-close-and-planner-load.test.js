@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vite
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountNoteEditorOverlayForTest } from '../helpers/mount-note-editor-overlay.tsx';
 import { getNoteInspectorState, setNoteInspectorState } from '../../src/store/noteInspectorStore.ts';
+import { overlaysRepository } from '../../src/store/ui/overlaysRepository';
 import fs from 'fs';
 import path from 'path';
 
@@ -103,7 +104,7 @@ describe('Note Window Close Button & Planner Loading State', () => {
       const renderInspectorSpy = vi.spyOn(globalThis, 'renderInspectorPanel').mockResolvedValue(undefined);
 
       act(() => {
-        globalThis.SecretaryUI.overlays.set('noteEdit', true);
+        overlaysRepository.set('noteEdit', true);
         setNoteInspectorState({
           ...getNoteInspectorState(),
           synced: true,

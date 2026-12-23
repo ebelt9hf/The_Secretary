@@ -279,7 +279,7 @@ export interface DecisionEntry {
 
 export type LoadState = 'idle' | 'loading' | 'partial' | 'ready' | 'error';
 
-/** The values each repository in `window.SecretaryState` holds (js/app-state.js). */
+/** The values each domain state repository holds (`src/store/domain/*`). */
 export interface DomainValues {
   notes: { manifest: RetroNoteEntry[] };
   todos: { todosManifest: RetroTodoEntry[]; todosLoadState: LoadState };
@@ -307,7 +307,7 @@ export interface OpenNote extends Omit<RetroNoteEntry, 'path'> {
   originalHTML?: string | null;
 }
 
-/** The values each repository in `window.SecretaryUI` holds (js/app-state.js). */
+/** The values each UI state repository holds (`src/store/ui/*`, `navigationStore`, `filterStore`, `selectionStore`). */
 export type NoteEditorFormatKey =
   | 'bold' | 'italic' | 'underline' | 'strike' | 'h1' | 'h2' | 'h3' | 'p' | 'quote' | 'code'
   | 'highlight' | 'ul' | 'ol' | 'checklist' | 'hasActiveStyle';
@@ -3325,8 +3325,6 @@ export interface InlineCorrectionMenuBridgeApi {
 declare global {
   interface Window {
     StateBus?: StateBusApi;
-    SecretaryState: { [D in keyof DomainValues]: StateRepository<DomainValues[D]> };
-    SecretaryUI: { [S in keyof UiValues]: StateRepository<UiValues[S]> };
     t?: (key: string, vars?: Record<string, string | number> | string) => string;
     word?: (nounKey: string, count: number) => string;
     getAppLanguage?: () => string;

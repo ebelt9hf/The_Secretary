@@ -7,6 +7,7 @@ import { mountUncertaintyHoverPopoverForTest, mountRefactorModalsForTest } from 
 import { mountNoteEditorOverlayForTest } from '../helpers/mount-note-editor-overlay.tsx';
 import { mountDailyReviewForTest } from '../helpers/mount-dailyreview.tsx';
 import { dailyReviewStoreBridge } from '../../src/store/dailyReviewStore';
+import { refactorRepository } from '../../src/store/ui/refactorRepository';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -270,7 +271,7 @@ describe('Perfect Note Informal Notes, Image Injection & Verification Fixes', ()
     });
 
     it('shows the preview for editable proposal tabs and hides it for the scratchpad', () => {
-      const state = window.SecretaryUI.refactor;
+      const state = refactorRepository;
       RefactorModalController.proposalA = '<p>Executive Proposal A</p>';
       RefactorModalController.proposalB = '<p>Comprehensive Proposal B</p>';
       RefactorModalController.scratchpadLog = [{ step: 1, title: 'Analysis', content: 'Rationale' }];
@@ -286,7 +287,7 @@ describe('Perfect Note Informal Notes, Image Injection & Verification Fixes', ()
     it('marks the tab as edited only when the user makes a change', () => {
       const modalsHarness = mountRefactorModalsForTest();
       try {
-        const state = window.SecretaryUI.refactor;
+        const state = refactorRepository;
         const htmlContainer = document.getElementById('refactor-proposal-html');
         expect(htmlContainer).not.toBeNull();
 
@@ -775,7 +776,7 @@ describe('Perfect Note Todo & Action Item Tag Formatting (app-llm.js)', () => {
 
   describe('RefactorModalController Option C & State Reset', () => {
     it('resets feedback input and proposal C state when closing modal', () => {
-      const state = window.SecretaryUI.refactor;
+      const state = refactorRepository;
       state.set('isProposalsOpen', true);
       state.set('feedbackText', 'Make it concise');
       state.set('isFeedbackDrawerOpen', true);
