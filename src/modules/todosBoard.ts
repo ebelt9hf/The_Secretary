@@ -4801,7 +4801,7 @@ function showEisenhowerQuickActionPopover(e, todoId, targetEl) {
     <div class="eq-popover-title">${escH(cleanTitle)}</div>
     ${(ownerLabel || dueInfo || wsName) ? `
       <div class="eq-popover-meta">
-        ${wsName ? `<span class="todo-badge-workstream" title="${escA((t('todo.workstreamLabel') || 'Workstream') + ': ' + wsName)}">${(typeof AppIcons !== 'undefined' && AppIcons.get) ? AppIcons.get('workstream', { size: 11 }) : ''} <span>${escH(wsName)}</span></span>` : ''}
+        ${wsName ? `<span class="todo-badge-workstream" title="${escA((t('todo.workstreamLabel') || 'Workstream') + ': ' + wsName)}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 9v12"/><path d="M18 9a9 9 0 0 0-9 9"/></svg> <span>${escH(wsName)}</span></span>` : ''}
         ${ownerLabel ? `<span>👤 ${escH(ownerLabel)}</span>` : ''}
         ${dueInfo ? `<span>📅 ${escH(dueInfo.date)}</span>` : ''}
       </div>

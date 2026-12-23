@@ -294,7 +294,6 @@ describe('Notes Tab Enhancements (Infinite Scroll, Today Button, OOO Exclusion, 
       loadScriptsIntoGlobal([
         'js/translations.js',
         'js/app-i18n.js',
-        'js/app-icons.js',
         'js/app-utils.js',
         'js/app-state.js',
         'js/app-notes.js',

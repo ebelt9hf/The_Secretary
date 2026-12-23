@@ -265,6 +265,7 @@ describe('React Omnibar UI (src/components/OmnibarUI.tsx)', () => {
         'react',
         [
           { title: 'React Migration Plan', meta: 'Notes', icon: '📝', cat: 'Notes', type: 'note' },
+          { title: 'Planner', meta: '→ Planner', icon: 'planner', cat: 'Navigation', type: 'nav' },
         ],
         0,
       );
@@ -276,6 +277,7 @@ describe('React Omnibar UI (src/components/OmnibarUI.tsx)', () => {
       'omnibar-item-0',
     );
     expect(resultsEl.querySelector('mark')?.textContent).toBe('React');
+    expect(document.getElementById('omnibar-item-1')?.querySelector('.omnibar-result-icon svg')).not.toBeNull();
 
     fireEvent.click(document.getElementById('omnibar-item-0')!);
     expect(window.OmnibarController?.selectResultIndex).toHaveBeenCalledWith(0);

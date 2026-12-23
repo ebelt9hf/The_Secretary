@@ -3376,9 +3376,6 @@ declare global {
       promptInstall: () => void;
       updateInstallUI?: () => void;
     };
-    AppIcons?: {
-      get: (name: string, opts?: { size?: number }) => string;
-    };
     switchTab?: (tab: string) => Promise<void> | void;
     switchPrefsTab?: (tabId: PrefsTabId) => void;
     toggleFloatingChat?: () => void;

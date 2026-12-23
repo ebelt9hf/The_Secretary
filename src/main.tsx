@@ -7,7 +7,6 @@ import { initMarkdownService } from './services/markdownService';
 import { startSecretaryApp } from './services/bootstrapService';
 import { installPopoverManager } from './modules/popoverManager';
 import { installPwaManager } from './modules/pwaManager';
-import { installAppIcons } from './modules/appIcons';
 import { installKnowledgeGraphViewer } from './modules/knowledgeGraph';
 import { installRetroModule } from './modules/retro';
 import { installTutorialModule } from './modules/tutorial';
@@ -126,7 +125,6 @@ export function mountSecretaryReactApp(): void {
   installChatModule();
   installPopoverManager();
   installPwaManager();
-  installAppIcons();
   installKnowledgeGraphViewer();
   installRetroModule();
   installTutorialModule();

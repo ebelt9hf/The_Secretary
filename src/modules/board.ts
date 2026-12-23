@@ -1279,6 +1279,20 @@ function _serializeNoteCardData(n, laneVal, opts = {}) {
 }
 
 // ═══ Notes Board ═══
+function _boardIconSvg(name, size) {
+  const s = size;
+  switch (name) {
+    case 'workstream':
+      return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 9v12"/><path d="M18 9a9 9 0 0 0-9 9"/></svg>`;
+    case 'calendar':
+      return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`;
+    case 'bookOpen':
+      return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`;
+    default:
+      return '';
+  }
+}
+
 function renderNoteCard(n, laneVal, opts = {}) {
   const isPlannedNote   = !!n.isPlannedNote;
   const isSelected     = !isPlannedNote && currentNote?.path === n.path;
@@ -1289,9 +1303,8 @@ function renderNoteCard(n, laneVal, opts = {}) {
   const wsName = getNoteWorkstreamName(n);
   let topHeaderTagsHTML = '';
 
-  const workstreamIcon = (typeof AppIcons !== 'undefined' && AppIcons.get) ? AppIcons.get('workstream', { size: 12 }) : '';
-  const calendarIcon   = (typeof AppIcons !== 'undefined' && AppIcons.get) ? AppIcons.get('calendar', { size: 11 }) : '';
-  const sparklesIcon   = (typeof AppIcons !== 'undefined' && AppIcons.get) ? AppIcons.get('sparkles', { size: 12 }) : '';
+  const workstreamIcon = _boardIconSvg('workstream', 12);
+  const calendarIcon   = _boardIconSvg('calendar', 11);
 
   if (!hideTags) {
     if (wsName) {
@@ -1741,9 +1754,7 @@ function buildGroupNavFiltersSection() {
     ? `<button class="group-nav-filter-chip danger" onclick="clearFilter()" title="${escA(t('board.clearFilterTooltip'))}">${escH(t('board.clearFilter'))}</button>`
     : '';
 
-  const workstreamIcon = (typeof AppIcons !== 'undefined' && AppIcons.get)
-    ? AppIcons.get('workstream', { size: 12 })
-    : '<svg class="app-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 9v12"/><path d="M18 9a9 9 0 0 0-9 9"/></svg>';
+  const workstreamIcon = _boardIconSvg('workstream', 12);
 
   const workstreamRow = workstreams.length
     ? `<div class="group-nav-filter-row">
@@ -2819,7 +2830,7 @@ function _buildMapMilestoneData(milestoneKey, milestoneLabel, notes, opts = {}) 
 }
 
 function renderMapMilestoneHTML(milestoneKey, milestoneLabel, notes, opts = {}) {
-  const iconRead = (typeof AppIcons !== 'undefined' && AppIcons.get) ? AppIcons.get('bookOpen', { size: 13 }) : '';
+  const iconRead = _boardIconSvg('bookOpen', 13);
   const isFuture = !!opts.isFuture;
   const todayStr = formatLocalDateValue(new Date());
 

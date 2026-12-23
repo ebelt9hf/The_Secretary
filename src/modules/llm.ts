@@ -656,17 +656,11 @@ const _defaultLLMService = {
 
     const formattedContent = escFn(text).replace(/\n/g, '<br>');
 
-    const brainSvg = (typeof AppIcons !== 'undefined' && typeof AppIcons.get === 'function')
-      ? AppIcons.get('brain', { size: 14, className: 'chat-thinking-svg' })
-      : `<svg class="chat-thinking-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.04z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.04z"/></svg>`;
+    const brainSvg = `<svg class="chat-thinking-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.04z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.04z"/></svg>`;
 
-    const copySvg = (typeof AppIcons !== 'undefined' && typeof AppIcons.get === 'function')
-      ? AppIcons.get('copy', { size: 13, className: 'chat-thinking-copy-icon' })
-      : `<svg class="chat-thinking-copy-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+    const copySvg = `<svg class="chat-thinking-copy-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
 
-    const chevronSvg = (typeof AppIcons !== 'undefined' && typeof AppIcons.get === 'function')
-      ? AppIcons.get('chevronDown', { size: 12, className: 'chat-thinking-chevron-icon' })
-      : `<svg class="chat-thinking-chevron-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
+    const chevronSvg = `<svg class="chat-thinking-chevron-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
 
     return `
       <details class="chat-thinking-accordion" ${isDefaultOpen} title="${escAttr(toggleHint)}">
@@ -695,9 +689,7 @@ const _defaultLLMService = {
     const content = accordion?.querySelector('.chat-thinking-content-body')?.innerText || '';
     if (content && typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(content).then(() => {
-        const checkSvg = (typeof AppIcons !== 'undefined' && typeof AppIcons.get === 'function')
-          ? AppIcons.get('check', { size: 13, className: 'chat-thinking-check-icon' })
-          : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>`;
+        const checkSvg = `<svg class="chat-thinking-check-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
         const origHTML = btn.innerHTML;
         btn.innerHTML = checkSvg;
         setTimeout(() => { btn.innerHTML = origHTML; }, 1500);

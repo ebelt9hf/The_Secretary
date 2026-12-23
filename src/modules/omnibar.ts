@@ -475,15 +475,15 @@ const OmnibarController = {
 
     // 1. Navigation Targets
     const navs = [
-      { id: 'nav-notes', label: t('topbar.notes'), tab: 'notes', icon: typeof AppIcons !== 'undefined' ? AppIcons.get('notes', { size: 16 }) : '📝', cat: t('omnibar.sectionNavigation') },
-      { id: 'nav-planner', label: t('topbar.planner'), tab: 'planner', icon: typeof AppIcons !== 'undefined' ? AppIcons.get('planner', { size: 16 }) : '📅', cat: t('omnibar.sectionNavigation') },
-      { id: 'nav-todos', label: t('topbar.todos'), tab: 'todos', icon: typeof AppIcons !== 'undefined' ? AppIcons.get('todos', { size: 16 }) : '✅', cat: t('omnibar.sectionNavigation') },
-      { id: 'nav-decisions', label: t('topbar.workstreams'), tab: 'decisions', icon: typeof AppIcons !== 'undefined' ? AppIcons.get('workstream', { size: 16 }) : '⚖️', cat: t('omnibar.sectionNavigation') },
-      { id: 'nav-retro', label: t('topbar.retro'), tab: 'retro', icon: typeof AppIcons !== 'undefined' ? AppIcons.get('retro', { size: 16 }) : '🔄', cat: t('omnibar.sectionNavigation') },
-      { id: 'nav-review', label: t('topbar.dailyReview'), tab: 'daily-review', icon: typeof AppIcons !== 'undefined' ? AppIcons.get('dailyReview', { size: 16 }) : '🌅', cat: t('omnibar.sectionNavigation') },
-      { id: 'nav-chat', label: t('topbar.chat'), tab: 'chat', icon: typeof AppIcons !== 'undefined' ? AppIcons.get('ai', { size: 16 }) : '🤖', cat: t('omnibar.sectionNavigation') },
-      { id: 'nav-team', label: t('topbar.team'), tab: 'team', icon: typeof AppIcons !== 'undefined' ? AppIcons.get('team', { size: 16 }) : '👥', cat: t('omnibar.sectionNavigation') },
-      { id: 'nav-prefs', label: t('topbar.prefsTitle'), tab: 'prefs', icon: typeof AppIcons !== 'undefined' ? AppIcons.get('prefs', { size: 16 }) : '⚙️', cat: t('omnibar.sectionNavigation') }
+      { id: 'nav-notes', label: t('topbar.notes'), tab: 'notes', icon: 'notes', cat: t('omnibar.sectionNavigation') },
+      { id: 'nav-planner', label: t('topbar.planner'), tab: 'planner', icon: 'planner', cat: t('omnibar.sectionNavigation') },
+      { id: 'nav-todos', label: t('topbar.todos'), tab: 'todos', icon: 'todos', cat: t('omnibar.sectionNavigation') },
+      { id: 'nav-decisions', label: t('topbar.workstreams'), tab: 'decisions', icon: 'workstream', cat: t('omnibar.sectionNavigation') },
+      { id: 'nav-retro', label: t('topbar.retro'), tab: 'retro', icon: 'retro', cat: t('omnibar.sectionNavigation') },
+      { id: 'nav-review', label: t('topbar.dailyReview'), tab: 'daily-review', icon: 'dailyReview', cat: t('omnibar.sectionNavigation') },
+      { id: 'nav-chat', label: t('topbar.chat'), tab: 'chat', icon: 'ai', cat: t('omnibar.sectionNavigation') },
+      { id: 'nav-team', label: t('topbar.team'), tab: 'team', icon: 'team', cat: t('omnibar.sectionNavigation') },
+      { id: 'nav-prefs', label: t('topbar.prefsTitle'), tab: 'prefs', icon: 'prefs', cat: t('omnibar.sectionNavigation') }
     ];
 
     const matchedNavs = [];

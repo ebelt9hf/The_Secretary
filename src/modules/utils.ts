@@ -488,12 +488,7 @@ export function btnLabel(icon, key, fallback) {
   // Strip leading emoji from translated string if present
   txt = txt.replace(/^[\u{10000}-\u{10ffff}\u2600-\u27ff\u2300-\u23ff\u2b50\u2b55\ufe0f\u200d✓✔✕✗★☆]+\s*/u, '').trim();
 
-  let renderedIcon = iconText;
-  if (typeof AppIcons !== 'undefined' && iconText) {
-    if (AppIcons.has(iconText) || AppIcons.EMOJI_MAP[iconText] || AppIcons.ICONS[iconText]) {
-      renderedIcon = `<span class="ui-icon-wrap">${AppIcons.get(iconText, { size: 15 })}</span>`;
-    }
-  }
+  const renderedIcon = iconText;
 
   return `${renderedIcon} <span class="planner-ctx-text">${escH(txt)}</span>`;
 }

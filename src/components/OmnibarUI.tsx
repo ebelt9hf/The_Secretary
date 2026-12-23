@@ -1,6 +1,17 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../bridge/useI18n';
+import {
+  BarChartIcon,
+  CalendarIcon,
+  CheckSquareIcon,
+  DocIcon,
+  MoonIcon,
+  SettingsIcon,
+  SparklesIcon,
+  UsersIcon,
+  WorkstreamIcon,
+} from './ui/Icons';
 import type {
   OmnibarPreviewCard,
   OmnibarResultItem,
@@ -17,6 +28,31 @@ import {
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 const WEEKDAY_LABELS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] as const;
 const QUICK_TIMES = ['09:00', '10:00', '11:00', '13:00', '14:00', '15:00', '15:30', '16:00', '17:00'] as const;
+
+function renderOmnibarResultIcon(icon?: string): React.ReactNode {
+  switch (icon) {
+    case 'notes':
+      return <DocIcon size={16} />;
+    case 'planner':
+      return <CalendarIcon size={16} />;
+    case 'todos':
+      return <CheckSquareIcon size={16} />;
+    case 'workstream':
+      return <WorkstreamIcon size={16} />;
+    case 'retro':
+      return <BarChartIcon size={16} />;
+    case 'dailyReview':
+      return <MoonIcon size={16} />;
+    case 'ai':
+      return <SparklesIcon size={16} />;
+    case 'team':
+      return <UsersIcon size={16} />;
+    case 'prefs':
+      return <SettingsIcon size={16} />;
+    default:
+      return icon || '📝';
+  }
+}
 
 function formatIsoDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -585,7 +621,7 @@ export function OmnibarModal(): React.ReactPortal | null {
                         onClick={() => window.OmnibarController?.selectResultIndex?.(index)}
                       >
                         <div className="omnibar-result-icon" aria-hidden="true">
-                          {item.icon || '📝'}
+                          {renderOmnibarResultIcon(item.icon)}
                         </div>
                         <div className="omnibar-result-content">
                           <div className="omnibar-result-title">
