@@ -114,11 +114,11 @@ const QuickStashController = {
     };
   },
 
-  openModal() {
+  openModal: () => {
     openQuickStash();
   },
 
-  closeModal() {
+  closeModal: () => {
     closeQuickStash();
   },
 
@@ -133,7 +133,7 @@ const QuickStashController = {
     window.addEventListener('keydown', (e) => {
       if (this.isQuickStashShortcut(e)) {
         e.preventDefault();
-        this.openModal();
+        openQuickStash();
       }
     });
   }

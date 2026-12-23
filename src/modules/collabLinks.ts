@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { collabOverlaysStoreBridge, isEditorAutocompleteOpen } from '../store/collabOverlaysStore';
+import { closeAppModal, openAppModal } from '../store/modalStore';
 
 // Extracted companion module from js/app-collab.js (lines 11882-13913)
 // ─── Bidirectional Backlinks Resolver ────────────────────────────────────────
@@ -83,9 +84,7 @@ function createNoteFromBacklink(title) {
     SecretaryUI.newNoteDraft.set('title', title || '');
     SecretaryUI.newNoteDraft.set('date', formatLocalDateValue(new Date()));
   }
-  if (typeof openModal === 'function') {
-    openModal('modal-new-note');
-  }
+  openAppModal('modal-new-note');
 }
 
 // ─── Editor Autocomplete Component ──────────────────────────────────────────
@@ -1079,23 +1078,23 @@ function showCollaboratorModal(name) {
       _saveCollabTagsChange(dbLabel, rawTags, name);
     },
     onOpenColleague: (modalName) => {
-      closeModal('modal-collab-details');
+      closeAppModal('modal-collab-details');
       showCollaboratorModal(modalName);
     },
     onCreateSyncNote: () => {
-      closeModal('modal-collab-details');
+      closeAppModal('modal-collab-details');
       createSyncNoteForCollaborator(cleanName);
     },
     onOpenNote: (path) => {
-      closeModal('modal-collab-details');
+      closeAppModal('modal-collab-details');
       openNoteFromCollaborator(path, dbLabel);
     },
     onOpenTodo: (todoId) => {
-      closeModal('modal-collab-details');
+      closeAppModal('modal-collab-details');
       openTodoOverlay(todoId);
     },
     onAssignTask: () => {
-      closeModal('modal-collab-details');
+      closeAppModal('modal-collab-details');
       assignTaskToCollaborator(dbLabel, { closeModalFirst: true });
     },
     onRename: () => renameCollaboratorGlobal(dbLabel),
@@ -1104,7 +1103,7 @@ function showCollaboratorModal(name) {
     onDeleteEntirely: () => deleteColleagueEntirelyGlobal(dbLabel),
   });
 
-  openModal('modal-collab-details');
+  openAppModal('modal-collab-details');
 }
 window.showCollaboratorModal = showCollaboratorModal;
 
@@ -1260,7 +1259,7 @@ window.renameCollaboratorGlobal = async function(oldName) {
   await dedupeColleaguesWorkspaceData({ persist: true });
 
   // 7. Refresh UI
-  closeModal('modal-collab-details');
+  closeAppModal('modal-collab-details');
   renderTeamPanel();
   if (typeof renderBoard === 'function') renderBoard();
   if (typeof refreshTodoViews === 'function') refreshTodoViews();
@@ -1331,7 +1330,7 @@ window.deleteCollaboratorGlobal = async function(oldName) {
     await savePlanner();
   }
 
-  closeModal('modal-collab-details');
+  closeAppModal('modal-collab-details');
   renderTeamPanel();
   if (typeof renderBoard === 'function') renderBoard();
   if (typeof refreshTodoViews === 'function') refreshTodoViews();
@@ -1450,7 +1449,7 @@ window.deleteColleagueEntirelyGlobal = async function(oldName) {
   await dedupeColleaguesWorkspaceData({ persist: true });
 
   // 8. Refresh UI
-  closeModal('modal-collab-details');
+  closeAppModal('modal-collab-details');
   renderTeamPanel();
   if (typeof renderBoard === 'function') renderBoard();
   if (typeof refreshTodoViews === 'function') refreshTodoViews();
@@ -1565,7 +1564,7 @@ async function _executeCollabMerge(primaryId, primaryName, selectedList, onDismi
   await dedupeColleaguesWorkspaceData({ persist: true });
 
   // 8. Refresh UI
-  closeModal('modal-collab-details');
+  closeAppModal('modal-collab-details');
   renderTeamPanel();
   if (typeof renderBoard === 'function') renderBoard();
   toast(t('team.mergeSuccessToast', { name: primaryName }) || `Successfully merged selected colleagues into ${primaryName}.`);

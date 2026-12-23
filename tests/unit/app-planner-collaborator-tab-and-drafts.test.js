@@ -12,7 +12,6 @@ import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutoba
 import { installPlannerModule } from '../../src/modules/planner';
 import { installCollabModule } from '../../src/modules/collab';
 import { installOverlayMediaModule } from '../../src/modules/overlayMedia';
-import { installOverlayModalsModule } from '../../src/modules/overlayModals';
 import { installOverlayModule } from '../../src/modules/overlay';
 import { registerContainerElement } from '../../src/store/noteEditorHostStore';
 
@@ -35,7 +34,6 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
 
     installCollabModule();
     installOverlayMediaModule();
-    installOverlayModalsModule();
     installOverlayModule();
 
     const setupCode = `

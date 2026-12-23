@@ -6,7 +6,7 @@
 import { getConnectScreenElement } from '../store/appChromeStore';
 import { getDrElement } from '../store/dailyReviewStore';
 import { hasActiveDialog } from '../store/dialogStore';
-import { getActiveRegisteredModals } from '../store/modalStore';
+import { getActiveRegisteredModals, requestCloseModalOverlay } from '../store/modalStore';
 import {
   getMainEditorElement,
   getNoteEditOverlayElement,
@@ -410,11 +410,7 @@ document.addEventListener('keydown', e => {
     const activeModals = getActiveRegisteredModals();
     const topModal = activeModals[activeModals.length - 1];
     if (topModal) {
-      if (typeof _requestCloseModalOverlay === 'function') {
-        _requestCloseModalOverlay(topModal);
-      } else {
-        topModal.classList.remove('active');
-      }
+      void requestCloseModalOverlay(topModal);
       return;
     }
     const overlay = getNoteEditOverlayElement();

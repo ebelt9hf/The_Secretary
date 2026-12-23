@@ -42,6 +42,7 @@ import {
   openTrashBin,
   refreshTrashBin,
 } from '../store/trashBinStore';
+import { closeAppModal, openAppModal } from '../store/modalStore';
 // ═══ Notes Board DnD ═══
 
 let _draggingFromLane = null; // set on dragstart, used to block same-lane hover
@@ -1875,7 +1876,7 @@ function closeLabelManager() {
   closeLabelManagerDropdown();
   syncLabelManagerWithFlush(null);
   labelManagerState = null;
-  closeModal('modal-label-manager');
+  closeAppModal('modal-label-manager');
 }
 
 function openLabelManager(type, label, tab = 'rename') {
@@ -1888,7 +1889,7 @@ function openLabelManager(type, label, tab = 'rename') {
     promoteType: defaultPromoteTargetType(type),
   };
   renderLabelManager();
-  openModal('modal-label-manager');
+  openAppModal('modal-label-manager');
 }
 
 function setLabelManagerTab(tab) {

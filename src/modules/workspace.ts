@@ -6,6 +6,7 @@ import {
 } from '../store/appChromeStore';
 import { getFloatingChatWindowEl } from '../store/chatPanelStore';
 import { focusCloudDialogElement } from '../store/cloudSyncDialogsStore';
+import { openAppModal } from '../store/modalStore';
 import { notifyNoteWindowReady } from '../services/platformGateway';
 /**
  * Workspace mounting, folder picker, landing screen, and electron open-note handling.
@@ -526,14 +527,14 @@ export function queueBackgroundHydration(isNewWorkspaceFolder = false) {
                     window.FirebaseSyncService.state.status = window.FirebaseSyncService.STATUS.LOCKED;
                     if (typeof updateCloudSyncUI === 'function') updateCloudSyncUI();
                     setTimeout(() => {
-                      if (typeof openModal === 'function') openModal('modal-cloud-sync-unlock');
+                      openAppModal('modal-cloud-sync-unlock');
                     }, 500);
                   }
                 });
               }
             } else if (!settings.disableCloudSyncPrompt && !settings.storageEngine && !isNewWorkspaceFolder) {
               setTimeout(() => {
-                if (typeof openModal === 'function') openModal('modal-cloud-sync-setup');
+                openAppModal('modal-cloud-sync-setup');
               }, 600);
             }
           }
@@ -753,11 +754,7 @@ export function copyWebAppUrl() {
 window.copyWebAppUrl = copyWebAppUrl;
 
 export function openCustomFirebaseSetupFromLanding() {
-  if (typeof openModal === 'function') {
-    openModal('modal-cloud-sync-setup');
-  } else if (typeof window.openModal === 'function') {
-    window.openModal('modal-cloud-sync-setup');
-  }
+  openAppModal('modal-cloud-sync-setup');
   SecretaryUI.cloudSync.set('isCustomConfigOpen', true);
   if (typeof switchSyncSetupTab === 'function') switchSyncSetupTab('signup');
   if (typeof setCloudSyncStep === 'function') setCloudSyncStep('config');
@@ -767,11 +764,7 @@ export function openCustomFirebaseSetupFromLanding() {
 window.openCustomFirebaseSetupFromLanding = openCustomFirebaseSetupFromLanding;
 
 export function openManagedFirebaseSetupFromLanding() {
-  if (typeof openModal === 'function') {
-    openModal('modal-cloud-sync-setup');
-  } else if (typeof window.openModal === 'function') {
-    window.openModal('modal-cloud-sync-setup');
-  }
+  openAppModal('modal-cloud-sync-setup');
   SecretaryUI.cloudSync.set('isCustomConfigOpen', false);
   if (typeof switchSyncSetupTab === 'function') switchSyncSetupTab('signup');
   globalThis._cloudSyncCameFromConfig = false;

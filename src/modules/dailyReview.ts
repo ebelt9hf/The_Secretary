@@ -9,7 +9,7 @@ import { setNoteInspectorCollapsed } from '../store/noteInspectorStore';
 import { dailyReviewStoreBridge, getDrElement } from '../store/dailyReviewStore';
 import { getPlannerPanelElement, setPlannerEmbeddedInDailyReview } from '../store/plannerStore';
 import { isPlannerEventModalOpen } from '../store/plannerDialogsStore';
-import { isAppModalClosedOrClosing } from '../store/modalStore';
+import { isAppModalClosedOrClosing, openAppModal } from '../store/modalStore';
 
 'use strict';
 
@@ -1655,7 +1655,7 @@ const DailyReviewController = {
       populateCollaboratorPicker('nt-owner-picker', 'me', { allowEmpty: false });
       populateCollaboratorPicker('nt-asked-by-picker', '', { allowEmpty: true });
     }
-    openModal('modal-new-todo');
+    openAppModal('modal-new-todo');
   },
 
   routeStashToNote(id, text) {
@@ -1668,7 +1668,7 @@ const DailyReviewController = {
       SecretaryUI.newNoteDraft.set('title', '');
     }
 
-    openModal('modal-new-note');
+    openAppModal('modal-new-note');
   },
 
   routeStashToBloc(id, text) {

@@ -39,7 +39,7 @@ let closeNote: unknown;
 beforeAll(() => {
   loadScriptsIntoGlobal([
     'js/translations.js', 'js/app-i18n.js', 'js/app-calendar-sync.js', 'js/app-state.js', 'js/app-utils.js',
-    'js/app-fs.js', 'js/app-idb.js', 'js/app-storage.js', 'js/app-overlay.js', 'js/app-overlay-modals.js',
+    'js/app-fs.js', 'js/app-idb.js', 'js/app-storage.js', 'js/app-overlay.js',
     'js/app-planner.js', 'js/app-planner-autobalance.js', 'js/app-todos-board.js', 'js/app-init.js',
   ]);
 });

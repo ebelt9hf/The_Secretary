@@ -118,13 +118,19 @@ let leftPaneElement: HTMLDivElement | null = null;
 let editorPageElement: HTMLDivElement | null = null;
 let noteEditOverlayElement: HTMLElement | null = null;
 let overlayPanelElement: HTMLElement | null = null;
+let overlayMainLayoutElement: HTMLDivElement | null = null;
+let noteEditContainerElement: HTMLDivElement | null = null;
 let inspectorPanelElement: HTMLDivElement | null = null;
+let inspectorResizeHandleElement: HTMLDivElement | null = null;
+let decisionPickerElement: HTMLDivElement | null = null;
 let workstreamChipSelectorElement: HTMLDivElement | null = null;
 let formatAaPopoverElement: HTMLDivElement | null = null;
 let formatAaButtonElement: HTMLButtonElement | null = null;
 let insertItemsPopoverElement: HTMLDivElement | null = null;
 let insertItemsButtonElement: HTMLButtonElement | null = null;
 let todoLinkButtonElement: HTMLButtonElement | null = null;
+let linkNoteButtonElement: HTMLButtonElement | null = null;
+let summaryAiButtonElement: HTMLButtonElement | null = null;
 let recoveredNotesModalElement: HTMLElement | null = null;
 
 const containerElementRegistry = new Map<string, HTMLElement>();
@@ -194,12 +200,44 @@ export function getOverlayPanelElement(): HTMLElement | null {
   return overlayPanelElement;
 }
 
+export function registerOverlayMainLayoutElement(el: HTMLDivElement | null): void {
+  overlayMainLayoutElement = el;
+}
+
+export function getOverlayMainLayoutElement(): HTMLDivElement | null {
+  return overlayMainLayoutElement;
+}
+
+export function registerNoteEditContainerElement(el: HTMLDivElement | null): void {
+  noteEditContainerElement = el;
+}
+
+export function getNoteEditContainerElement(): HTMLDivElement | null {
+  return noteEditContainerElement;
+}
+
 export function registerInspectorPanelElement(el: HTMLDivElement | null): void {
   inspectorPanelElement = el;
 }
 
 export function getInspectorPanelElement(): HTMLDivElement | null {
   return inspectorPanelElement;
+}
+
+export function registerInspectorResizeHandleElement(el: HTMLDivElement | null): void {
+  inspectorResizeHandleElement = el;
+}
+
+export function getInspectorResizeHandleElement(): HTMLDivElement | null {
+  return inspectorResizeHandleElement;
+}
+
+export function registerDecisionPickerElement(el: HTMLDivElement | null): void {
+  decisionPickerElement = el;
+}
+
+export function getDecisionPickerElement(): HTMLDivElement | null {
+  return decisionPickerElement;
 }
 
 export function registerWorkstreamChipSelectorElement(el: HTMLDivElement | null): void {
@@ -248,6 +286,22 @@ export function registerTodoLinkButtonElement(el: HTMLButtonElement | null): voi
 
 export function getTodoLinkButtonElement(): HTMLButtonElement | null {
   return todoLinkButtonElement;
+}
+
+export function registerLinkNoteButtonElement(el: HTMLButtonElement | null): void {
+  linkNoteButtonElement = el;
+}
+
+export function getLinkNoteButtonElement(): HTMLButtonElement | null {
+  return linkNoteButtonElement;
+}
+
+export function registerSummaryAiButtonElement(el: HTMLButtonElement | null): void {
+  summaryAiButtonElement = el;
+}
+
+export function getSummaryAiButtonElement(): HTMLButtonElement | null {
+  return summaryAiButtonElement;
 }
 
 export function registerRecoveredNotesModalElement(el: HTMLElement | null): void {
@@ -314,13 +368,19 @@ export function resetNoteEditorHostStore(): void {
   editorPageElement = null;
   noteEditOverlayElement = null;
   overlayPanelElement = null;
+  overlayMainLayoutElement = null;
+  noteEditContainerElement = null;
   inspectorPanelElement = null;
+  inspectorResizeHandleElement = null;
+  decisionPickerElement = null;
   workstreamChipSelectorElement = null;
   formatAaPopoverElement = null;
   formatAaButtonElement = null;
   insertItemsPopoverElement = null;
   insertItemsButtonElement = null;
   todoLinkButtonElement = null;
+  linkNoteButtonElement = null;
+  summaryAiButtonElement = null;
   recoveredNotesModalElement = null;
   store.setState({
     host: 'overlay',

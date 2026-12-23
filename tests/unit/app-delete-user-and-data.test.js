@@ -254,8 +254,8 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
     const match = appInitCode.match(/async function signOutAndLockVault\(\)\s*\{[\s\S]*?\n\}\nwindow\.confirmLogOffWithLocalWipeUI = confirmLogOffWithLocalWipeUI;/);
     expect(match).not.toBeNull();
 
-    const evalFn = new Function(match[0] + '; return confirmLogOffWithLocalWipeUI;');
-    const confirmLogOffWithLocalWipeUI = evalFn();
+    const evalFn = new Function('closeAppModal', match[0] + '; return confirmLogOffWithLocalWipeUI;');
+    const confirmLogOffWithLocalWipeUI = evalFn(globalThis.closeModal);
 
     const res = await confirmLogOffWithLocalWipeUI();
     expect(res).toBe(true);
@@ -293,8 +293,8 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
     const match = appInitCode.match(/async function confirmDeleteUserAndDataUI\([^)]*\)\s*\{[\s\S]*?\n\}\nwindow\.confirmDeleteUserAndDataUI = confirmDeleteUserAndDataUI;/);
     expect(match).not.toBeNull();
 
-    const evalFn = new Function(match[0] + '; return confirmDeleteUserAndDataUI;');
-    const confirmDeleteUserAndDataUI = evalFn();
+    const evalFn = new Function('closeAppModal', match[0] + '; return confirmDeleteUserAndDataUI;');
+    const confirmDeleteUserAndDataUI = evalFn(globalThis.closeModal);
 
     const res = await confirmDeleteUserAndDataUI({ confirmation: 'DELETE' });
     expect(res).toBe(true);
