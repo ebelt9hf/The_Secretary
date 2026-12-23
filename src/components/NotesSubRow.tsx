@@ -13,6 +13,7 @@ import {
 import { startScreenRepository } from '../store/ui/startScreenRepository';
 import { useNotesViewMode } from '../store/navigationStore';
 import {
+  registerNoteSearchInputElement,
   setNotesToolbarState,
   useIsNotesBoard,
   useNotesToolbarState,
@@ -228,6 +229,7 @@ export function NotesSubRow(): React.ReactElement {
           {searchMatchText}
         </span>
         <input
+          ref={registerNoteSearchInputElement}
           type="search"
           id="note-search"
           name="note-search"

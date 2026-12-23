@@ -5,6 +5,12 @@
  */
 import { flushSync } from 'react-dom';
 import {
+  getNoteEditOverlayElement,
+  isNoteEditOverlayOpen,
+} from '../store/noteEditorHostStore';
+import {
+  getOmnibarInputElement,
+  getOmnibarSegmentedInputElement,
   hideOmnibarResultsStore,
   setOmnibarGhostStore,
   setOmnibarParamBadgesStore,
@@ -149,7 +155,7 @@ const OmnibarController = {
   },
 
   handleInputKeyDown(e) {
-    const input = e?.target || (typeof document !== 'undefined' ? document.getElementById('omnibar-input') : null);
+    const input = e?.target || getOmnibarInputElement();
     if (!input) return;
 
     if (e.key === 'ArrowDown') {
@@ -184,7 +190,8 @@ const OmnibarController = {
   isEditingInsideRichText(e) {
     const active = document.activeElement;
     if (!active) return false;
-    const isModalOpen = document.getElementById('note-edit-overlay')?.style.display === 'flex';
+    const overlayEl = getNoteEditOverlayElement();
+    const isModalOpen = isNoteEditOverlayOpen() || overlayEl?.style.display === 'flex';
     // If inside note edit overlay text editor, allow Cmd+K for link insertion
     if (isModalOpen && (active.id === 'edit-textarea' || active.isContentEditable)) {
       return true;
@@ -326,7 +333,7 @@ const OmnibarController = {
       wide: typeId === 'search' ? false : ['block', 'call'].includes(typeId)
     });
 
-    const input = typeof document !== 'undefined' ? document.getElementById('omnibar-input') : null;
+    const input = getOmnibarInputElement();
     if (input) {
       input.focus();
     }
@@ -363,7 +370,7 @@ const OmnibarController = {
   },
 
   setCommandPrefix(prefix) {
-    const input = document.getElementById('omnibar-input');
+    const input = getOmnibarInputElement();
     const locCmd = this.getLocalizedCommand(prefix);
     const match = this.matchCommandType(prefix.startsWith('/') ? prefix : '/' + prefix);
     if (match && ['todo', 'dec', 'block', 'note', 'call', 'stash'].includes(match.type)) {
@@ -379,7 +386,7 @@ const OmnibarController = {
   },
 
   appendToken(token) {
-    const input = document.getElementById('omnibar-input');
+    const input = getOmnibarInputElement();
     if (!input) return;
     let val = input.value.trim();
     if (val.length > 0) {
@@ -442,8 +449,7 @@ const OmnibarController = {
    * Performs Live Fuzzy Search across workspace objects and commands
    */
   performLiveSearch() {
-    if (typeof document === 'undefined' || !document || typeof document.getElementById !== 'function') return;
-    const input = document.getElementById('omnibar-input');
+    const input = getOmnibarInputElement();
     if (!input) return;
 
     const query = input.value.trim();
@@ -657,7 +663,7 @@ const OmnibarController = {
     if (this.history.length === 0) return;
     this.historyIndex = (this.historyIndex + 1) % this.history.length;
     const pastCmd = this.history[this.historyIndex];
-    const input = document.getElementById('omnibar-input');
+    const input = getOmnibarInputElement();
     if (input && pastCmd) {
       input.value = pastCmd;
       input.setSelectionRange(input.value.length, input.value.length);
@@ -667,7 +673,7 @@ const OmnibarController = {
   },
 
   async executeSelected(isMeta = false) {
-    const input = document.getElementById('omnibar-input');
+    const input = getOmnibarInputElement();
     if (!input) return;
     const val = input.value.trim();
 
@@ -1363,7 +1369,7 @@ const OmnibarController = {
     } else {
       this.closeCombo();
       this.renderSegmentedBar();
-      const inputEl = document.getElementById('omnibar-segmented-input') || document.getElementById('omnibar-input');
+      const inputEl = getOmnibarSegmentedInputElement() || getOmnibarInputElement();
       if (inputEl) inputEl.focus();
     }
   },
@@ -1495,7 +1501,7 @@ const OmnibarController = {
     if (!sec.isSelective) {
       this.closeCombo();
       this.renderSegmentedBar();
-      const inputEl = document.getElementById('omnibar-segmented-input') || document.getElementById('omnibar-input');
+      const inputEl = getOmnibarSegmentedInputElement() || getOmnibarInputElement();
       if (inputEl) {
         inputEl.focus();
         inputEl.selectionStart = inputEl.selectionEnd = inputEl.value.length;
@@ -1506,7 +1512,7 @@ const OmnibarController = {
   },
 
   renderLivePreview() {
-    const input = typeof document !== 'undefined' ? document.getElementById('omnibar-input') : null;
+    const input = getOmnibarInputElement();
     const action = this.selectedType || this.segmentedState.action || 'stash';
     if (action === 'search') {
       const q = (input?.value || '').trim();
@@ -1846,7 +1852,7 @@ const OmnibarController = {
   },
 
   updateGhostSuggestion() {
-    const input = typeof document !== 'undefined' ? document.getElementById('omnibar-input') : null;
+    const input = getOmnibarInputElement();
     if (!input) return;
 
     const val = input.value;
@@ -1873,7 +1879,7 @@ const OmnibarController = {
   },
 
   updateParamIndicator() {
-    const input = typeof document !== 'undefined' ? document.getElementById('omnibar-input') : null;
+    const input = getOmnibarInputElement();
     if (!input) return;
 
     const val = input.value;
@@ -2260,7 +2266,7 @@ const OmnibarController = {
   },
 
   handleTabCompletion(isReverse = false) {
-    const input = document.getElementById('omnibar-input');
+    const input = getOmnibarInputElement();
     if (!input) return;
 
     const val = input.value;
@@ -2330,7 +2336,7 @@ const OmnibarController = {
   },
 
   async submit() {
-    const input = document.getElementById('omnibar-input');
+    const input = getOmnibarInputElement();
     const value = (input ? input.value : (this.segmentedState.data.title || '')).trim();
 
     if (this.segmentedState.active && (!value || !value.startsWith('/'))) {

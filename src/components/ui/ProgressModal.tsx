@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../bridge/useI18n';
+import { acquireBlockingDialogOverlay } from '../../store/dialogStore';
 
 export interface ProgressModalProps {
   isOpen: boolean;
@@ -90,6 +91,11 @@ export function ProgressModal({
   dataAttrs,
 }: ProgressModalProps): React.ReactElement | null {
   const { t } = useI18n();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    return acquireBlockingDialogOverlay();
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

@@ -1,6 +1,12 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import type { FocusLaneViewState } from '../../types/secretary';
+import {
+  registerFocusContainerElement,
+  registerFocusNoteCardElement,
+  registerFocusNotePreviewElement,
+  registerFocusRightScrollElement,
+} from '../../store/workspaceBoardStore';
 import { EmptyState } from '../ui/EmptyState';
 import { CalendarIcon, CloseIcon, DocIcon, ExternalLinkIcon, FolderIcon, TagIcon } from '../ui/Icons';
 import { TabBar } from '../ui/TabBar';
@@ -60,7 +66,12 @@ export function FocusLaneView({ state }: FocusLaneViewProps): React.ReactElement
     state.tagBank.topics.length > 0;
 
   return (
-    <div className={containerClass} data-react-focus-lane="true" data-lane-val={state.laneVal}>
+    <div
+      className={containerClass}
+      ref={registerFocusContainerElement}
+      data-react-focus-lane="true"
+      data-lane-val={state.laneVal}
+    >
       <div className="fl-topbar">
         <button
           type="button"
@@ -128,7 +139,7 @@ export function FocusLaneView({ state }: FocusLaneViewProps): React.ReactElement
 
       <div className="fl-body">
         <div className="fl-right-main">
-          <div className="fl-right">
+          <div className="fl-right" ref={registerFocusRightScrollElement}>
             {state.visibleCards.length === 0 ? (
               <EmptyState
                 title={t('focus.noNotesSelected', 'No notes selected')}
@@ -138,6 +149,7 @@ export function FocusLaneView({ state }: FocusLaneViewProps): React.ReactElement
               state.visibleCards.map((card) => (
                 <div
                   key={card.path}
+                  ref={(el) => registerFocusNoteCardElement(card.path, el)}
                   className="fl-note-card"
                   data-path={card.path}
                   onContextMenu={(e) => callbacks.onCardContextMenu(e, card.path)}
@@ -227,7 +239,12 @@ export function FocusLaneView({ state }: FocusLaneViewProps): React.ReactElement
                       callbacks.onEditNote(card.path);
                     }}
                   >
-                    <div className="fl-note-preview" id={card.previewDomId} data-path={card.path}>
+                    <div
+                      className="fl-note-preview"
+                      id={card.previewDomId}
+                      data-path={card.path}
+                      ref={(el) => registerFocusNotePreviewElement(card.path, el)}
+                    >
                       <em style={{ color: '#aaa', fontSize: '0.8rem' }}>
                         {t('focus.loading', 'Loading...')}
                       </em>

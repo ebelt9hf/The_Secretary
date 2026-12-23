@@ -88,6 +88,12 @@ export function isAppModalOpen(id: string): boolean {
   return store.getState().openModalIds.has(id);
 }
 
+export function getActiveRegisteredModals(): HTMLElement[] {
+  return Array.from(registeredModalElements.values()).filter((el) =>
+    el.classList.contains('active'),
+  );
+}
+
 export function resetModalStore(): void {
   registeredModalElements.clear();
   if (store.getState().openModalIds.size === 0) return;

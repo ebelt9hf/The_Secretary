@@ -288,6 +288,10 @@ export function setSelectedNoteCardPath(path: string | undefined): void {
   store.patchState({ selectedNoteCardPath: path });
 }
 
+export function isNestedNoteVisible(): boolean {
+  return Boolean(store.getState().nestedNote.visible);
+}
+
 export function isNoteEditOverlayOpen(): boolean {
   const g = typeof window !== 'undefined'
     ? (window as unknown as { SecretaryUI?: { overlays?: { get?: (key: string) => unknown } } })

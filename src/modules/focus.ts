@@ -3,6 +3,7 @@
  * Focus Lane Mode, inline focus editor, tag drag-and-drop, and Mini PiP HUD controller.
  * Replaces legacy `js/app-focus.js`.
  */
+import { getAppMainElement } from '../store/appChromeStore';
 import {
   startFocusPip,
   stopFocusPip,
@@ -10,9 +11,24 @@ import {
   triggerFocusPipCelebration,
 } from '../store/focusPipStore';
 import {
+  getFocusContainerElement,
+  getFocusNoteCardElement,
+  getFocusNotePreviewElement,
+  getFocusRightScrollElement,
+  getSwimlaneBoardElement,
   setWorkspaceBoardModeWithFlush,
   syncNotesBoardWithFlush,
 } from '../store/workspaceBoardStore';
+
+function getFocusNoteInlineTextarea(path) {
+  const card = getFocusNoteCardElement(path);
+  return card ? card.querySelector('textarea') : null;
+}
+
+function getFocusNoteSaveIndicator(path) {
+  const card = getFocusNoteCardElement(path);
+  return card ? card.querySelector('.fl-save-ind') : null;
+}
 
 // ── Secretary: Focus / Lane Expanded View ──
 function openLaneFocus(laneVal) {
@@ -29,9 +45,9 @@ function openLaneFocus(laneVal) {
   renderBoard();
   // Ensure the new focus view starts at the top, especially when opening from deep week lanes.
   setTimeout(() => {
-    const main = document.getElementById('app-main');
+    const main = getAppMainElement();
     if (main) main.scrollTop = 0;
-    const focusScroll = document.querySelector('#swimlane-board .fl-right');
+    const focusScroll = getFocusRightScrollElement();
     if (focusScroll) focusScroll.scrollTop = 0;
   }, 0);
   updateUrlHash();
@@ -185,7 +201,7 @@ function buildFocusNotesTreeHTML(laneNotes) {
 
 // Initialize dynamic event handlers for the rebuilt tree (single/double click, expand/collapse)
 function initFocusTreeEvents() {
-  const board = document.getElementById('swimlane-board');
+  const board = getSwimlaneBoardElement();
   if (!board) return;
   board.querySelectorAll('.fl-tree-header').forEach(hdr => {
     const node = hdr.closest('.fl-tree-node');
@@ -279,7 +295,7 @@ function initFocusTreeEvents() {
       setTimeout(() => {
         const path = leaf.dataset.path;
         if (!path) return;
-        const card = document.querySelector(`.fl-note-card[data-path="${CSS.escape(path)}"]`);
+        const card = getFocusNoteCardElement(path);
         if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 80);
     });
@@ -329,7 +345,7 @@ function buildFocusNotesTreeData(laneNotes) {
 }
 
 async function renderExpandedLaneView() {
-  const board = setWorkspaceBoardModeWithFlush('notes') || document.getElementById('swimlane-board');
+  const board = setWorkspaceBoardModeWithFlush('notes') || getSwimlaneBoardElement();
   if (!board) return;
 
   const laneVal = expandedLaneVal;
@@ -452,7 +468,7 @@ async function renderExpandedLaneView() {
 
 async function loadFocusNoteContents(notes) {
   for (const n of notes) {
-    const el = document.getElementById(pathToId(n.path) + '-preview');
+    const el = getFocusNotePreviewElement(n.path);
     if (!el) continue;
     try {
       let mainHTML;
@@ -487,7 +503,7 @@ async function loadFocusNoteContents(notes) {
 }
 
 function wireFocusPreviewTodoClicks() {
-  const board = document.getElementById('swimlane-board');
+  const board = getSwimlaneBoardElement();
   if (!board || board.dataset.focusTodoClicksBound === '1') return;
   board.dataset.focusTodoClicksBound = '1';
   board.addEventListener('click', e => {
@@ -502,7 +518,7 @@ function wireFocusPreviewTodoClicks() {
 }
 
 function adjustTagButtonAnimation() {
-  const container = document.querySelector('#swimlane-board .fl-container');
+  const container = getFocusContainerElement();
   if (!container) return;
   const tagsBtn = container.querySelector('.fl-topbar-btn[data-target="tags"]');
   const notesBtn = container.querySelector('.fl-topbar-btn[data-target="notes"]');
@@ -579,7 +595,7 @@ function toggleFocusNoteCard(event, path) {
   // Single click: debounce so it won't fire if a second click follows
   cardClickTimers['fl-' + path] = setTimeout(() => {
     delete cardClickTimers['fl-' + path];
-    const card = document.querySelector(`.fl-note-card[data-path="${CSS.escape(path)}"]`);
+    const card = getFocusNoteCardElement(path);
     if (!card) return;
     const body = card.querySelector('.fl-note-card-body');
     const icon = card.querySelector('.fl-note-toggle-icon');
@@ -607,7 +623,7 @@ function openFocusTagInput(event, path, type) {
 // Recompute button animations on resize (bind once)
 if (!window._secretary_focus_resize_bound) {
   window.addEventListener('resize', () => setTimeout(() => {
-    if (document.getElementById('swimlane-board')?.querySelector('.fl-container')) adjustTagButtonAnimation();
+    if (getFocusContainerElement()) adjustTagButtonAnimation();
   }, 80));
   window._secretary_focus_resize_bound = true;
 }
@@ -774,7 +790,8 @@ function initCardPreviews() {
     }
   }, { rootMargin: '400px 0px' });
 
-  document.querySelectorAll('.sl-card-preview-area[data-path]').forEach(el => {
+  const board = getSwimlaneBoardElement();
+  (board ? board.querySelectorAll('.sl-card-preview-area[data-path]') : []).forEach(el => {
     const cached = lruGet(previewLRUCache, el.dataset.path, { hitScope: 'caches', hitKey: 'previewHits', missKey: 'previewMisses' }) || notePreviewCache[el.dataset.path];
     if (cached != null) {
       const data = typeof cached === 'object' ? cached : { text: cached || '', highlights: [] };
@@ -813,17 +830,17 @@ function autoResizeFocusTextarea(ta) {
 }
 
 function onFocusNoteInput(path) {
-  const ta = document.getElementById(pathToId(path));
+  const ta = getFocusNoteInlineTextarea(path);
   if (ta) { autoResizeFocusTextarea(ta); if (focusNoteCache[path]) focusNoteCache[path].md = ta.value; }
-  const ind = document.getElementById(pathToId(path) + '-save');
+  const ind = getFocusNoteSaveIndicator(path);
   if (ind) { ind.textContent = t('common.saveIndicatorSaving'); ind.className = 'fl-save-ind fl-si-saving'; }
   clearTimeout(focusSaveTimers[path]);
   focusSaveTimers[path] = setTimeout(() => saveFocusNote(path), 600);
 }
 
 async function saveFocusNote(path) {
-  const ta  = document.getElementById(pathToId(path));
-  const ind = document.getElementById(pathToId(path) + '-save');
+  const ta  = getFocusNoteInlineTextarea(path);
+  const ind = getFocusNoteSaveIndicator(path);
   const cache = focusNoteCache[path];
   if (!cache) return;
   const md = ta ? ta.value : cache.md;
@@ -845,14 +862,14 @@ async function saveFocusNote(path) {
     if (entry) { entry.modified = new Date().toISOString(); }
     await saveManifest();
     if (ind) { ind.textContent = t('common.saveIndicatorSaved'); ind.className = 'fl-save-ind fl-si-saved'; }
-    setTimeout(() => { const el = document.getElementById(pathToId(path) + '-save'); if (el) el.textContent = ''; }, 2000);
+    setTimeout(() => { const el = getFocusNoteSaveIndicator(path); if (el) el.textContent = ''; }, 2000);
   } catch(e) {
     if (ind) { ind.textContent = t('common.saveIndicatorError'); ind.className = 'fl-save-ind fl-si-error'; }
   }
 }
 
 function insertFocusMd(path, type) {
-  const ta = document.getElementById(pathToId(path));
+  const ta = getFocusNoteInlineTextarea(path);
   if (!ta) return;
   const s = ta.selectionStart, e = ta.selectionEnd;
   const sel = ta.value.slice(s, e);
@@ -913,7 +930,7 @@ async function focusTagDrop(e) {
     const cache = focusNoteCache[path];
     const parsed = parseNoteHTML(cache.html);
     const entry  = manifest.find(m => m.path === path);
-    const ta     = document.getElementById(pathToId(path));
+    const ta     = getFocusNoteInlineTextarea(path);
     const changes = {
       title:            parsed.title || entry?.title || '',
       date:             entry?.date || '',
@@ -936,7 +953,7 @@ async function focusTagDrop(e) {
     toast(t('common.tagAdded', { tag }));
 
     // Patch just the tags area in the DOM (avoid full re-render)
-    const cardEl = document.querySelector(`.fl-note-card[data-path="${CSS.escape(path)}"]`);
+    const cardEl = getFocusNoteCardElement(path);
     if (cardEl) {
       const tagsArea = cardEl.querySelector('.fl-note-tags-display') || cardEl.querySelector('.fl-note-tags-area');
       if (tagsArea) {

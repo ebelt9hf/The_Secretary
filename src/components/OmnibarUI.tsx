@@ -8,6 +8,8 @@ import type {
   OmnibarSegmentedBarState,
 } from '../types/secretary';
 import {
+  registerOmnibarInputElement,
+  registerOmnibarSegmentedInputElement,
   setOmnibarSegmentedTextStore,
   useOmnibarState,
 } from '../store/omnibarStore';
@@ -208,6 +210,7 @@ function OmnibarSegmentedSection({
         role="textbox"
       >
         <input
+          ref={registerOmnibarSegmentedInputElement}
           type="text"
           className="omnibar-section-input"
           id="omnibar-segmented-input"
@@ -486,6 +489,7 @@ export function OmnibarModal(): React.ReactPortal | null {
               ) : null}
             </div>
             <input
+              ref={registerOmnibarInputElement}
               type="text"
               className="omnibar-input"
               id="omnibar-input"

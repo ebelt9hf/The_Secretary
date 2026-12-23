@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ModalCloseButton } from './ui/ModalPrimitives';
 import { useOverlayLifecycle } from '../hooks/useOverlayLifecycle';
+import { registerModalElement } from '../store/modalStore';
 import { useI18n } from '../bridge/useI18n';
 import type {
   KnowledgeGraphData,
@@ -446,6 +447,7 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
   const workstreamPills = ['all', ...graphData.workstreams];
 
   const initOverlayHost = useCallback((el: HTMLDivElement | null) => {
+    registerModalElement('modal-knowledge-graph', el);
     if (el && !el.dataset.reactModalOverlayInit) {
       el.dataset.reactModalOverlayInit = '1';
       el.className = 'modal-overlay';

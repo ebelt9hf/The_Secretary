@@ -229,7 +229,10 @@ export function NoteRecoveryModalsHost(): React.ReactElement {
   return (
     <>
       <div
-        ref={registerRecoveredNotesModalElement}
+        ref={(el) => {
+          registerRecoveredNotesModalElement(el);
+          registerModalElement('recovered-notes-modal', el);
+        }}
         className="modal-overlay"
         id="recovered-notes-modal"
         data-react-modal="true"

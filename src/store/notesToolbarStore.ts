@@ -19,6 +19,15 @@ const INITIAL_STATE: NotesToolbarStoreState = {
 };
 
 const store = createExternalStore<NotesToolbarStoreState>({ ...INITIAL_STATE });
+let noteSearchInputEl: HTMLInputElement | null = null;
+
+export function registerNoteSearchInputElement(el: HTMLInputElement | null): void {
+  noteSearchInputEl = el;
+}
+
+export function getNoteSearchInputElement(): HTMLInputElement | null {
+  return noteSearchInputEl;
+}
 
 export function setNotesToolbarState(partial: Partial<NotesToolbarStoreState>): void {
   store.patchState(partial);
@@ -42,6 +51,7 @@ export function refreshFilterBarStore(): void {
 }
 
 export function resetNotesToolbarStore(overrides?: Partial<NotesToolbarStoreState>): void {
+  noteSearchInputEl = null;
   store.setState({
     ...INITIAL_STATE,
     ...overrides,
