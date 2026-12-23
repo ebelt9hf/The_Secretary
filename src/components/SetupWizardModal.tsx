@@ -232,12 +232,12 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
               <span>{t('prefs.selectFileBtn') || 'Select File'}</span>
             </button>
             <input
+              id="wizard-external-file-picker"
+              type="file"
               ref={(el) => {
                 fileInputRef.current = el;
                 registerWizardExternalFilePicker(el);
               }}
-              type="file"
-              id="wizard-external-file-picker"
               accept=".json,.ics"
               style={{ display: 'none' }}
               onChange={(e) => ctrl()?.handleCorporateFileInput?.(e)}
