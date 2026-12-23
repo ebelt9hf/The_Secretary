@@ -3,7 +3,18 @@
  * Tab switching, responsive layout, and draggable windows.
  * Replaces legacy `js/app-shell.js`.
  */
-import { setNotesToolbarState } from '../store/notesToolbarStore';
+import { getConnectScreenElement } from '../store/appChromeStore';
+import { getDrElement } from '../store/dailyReviewStore';
+import { hasActiveDialog } from '../store/dialogStore';
+import { getActiveRegisteredModals } from '../store/modalStore';
+import {
+  getMainEditorElement,
+  getNoteEditOverlayElement,
+  getOverlayPanelElement,
+  isNestedNoteVisible,
+  isNoteEditOverlayOpen,
+} from '../store/noteEditorHostStore';
+import { getNoteSearchInputElement, setNotesToolbarState } from '../store/notesToolbarStore';
 import { closeElectronWindow, getElectronApi } from '../services/platformGateway';
 
 // App shell: tabs, layout refresh, global keyboard shortcuts and draggable windows.
@@ -59,8 +70,8 @@ export async function switchTab(tab) {
     notifyLoadingDependency();
   }
 
-  const overlay = document.getElementById('note-edit-overlay');
-  const isOverlayVisible = overlay && overlay.style.display !== 'none';
+  const overlay = getNoteEditOverlayElement();
+  const isOverlayVisible = isNoteEditOverlayOpen() || Boolean(overlay && overlay.style.display !== 'none');
   if (isOverlayVisible && currentNote) {
     if (typeof autoSaveNote === 'function') {
       await autoSaveNote({ silent: true, isFinal: true });
@@ -70,6 +81,9 @@ export async function switchTab(tab) {
     lastActiveNoteForTab[activeTab] = null;
   }
 
+  if (typeof SecretaryUI !== 'undefined' && SecretaryUI.overlays?.set) {
+    SecretaryUI.overlays.set('noteEdit', false);
+  }
   if (overlay) overlay.style.display = 'none';
 
   if (activeTab === 'daily-review' && tab !== 'daily-review') {
@@ -81,12 +95,6 @@ export async function switchTab(tab) {
   activeTab = tab;
   if (typeof window.updateRetroFlashAndHoverState === 'function') {
     window.updateRetroFlashAndHoverState();
-  }
-
-  // Toggle chat-panel visibility
-  const chatPanel = document.getElementById('chat-panel');
-  if (chatPanel) {
-    chatPanel.style.display = (tab === 'chat') ? 'flex' : 'none';
   }
 
   if (tab === 'notes' || tab === 'todos') {
@@ -225,7 +233,8 @@ export async function refreshOpenNoteIfChanged(reason = 'focus') {
     return;
   }
 
-  const overlayVisible = document.getElementById('note-edit-overlay')?.style.display !== 'none';
+  const overlayEl = getNoteEditOverlayElement();
+  const overlayVisible = isNoteEditOverlayOpen() || overlayEl?.style.display !== 'none';
   const dailyReviewStepOpen = typeof DailyReviewController !== 'undefined'
     && DailyReviewController
     && typeof activeTab !== 'undefined'
@@ -244,10 +253,10 @@ export async function refreshOpenNoteIfChanged(reason = 'focus') {
 
     const parsed = parseNoteHTML(html || '');
 
-    const isViewMode = document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode');
+    const isViewMode = getOverlayPanelElement()?.classList.contains('overlay-view-mode');
     if (isViewMode) {
       currentNote = { ...currentNote, originalHTML: html, ...parsed };
-      const ta = document.getElementById('edit-textarea');
+      const ta = getMainEditorElement();
       if (ta) {
         let cleanHTML = parsed.mainHTML || '<p><br></p>';
         if (typeof resolveNoteImages === 'function') {
@@ -387,21 +396,18 @@ document.addEventListener('keydown', e => {
       return;
     }
     // They close themselves. React also crashes if the nodes of its dialogs are removed.
-    if (document.querySelector('.dialog-overlay')) return;
-    const nestedOverlay = document.getElementById('nested-note-overlay');
-    if (nestedOverlay && nestedOverlay.style.display !== 'none') { closeNestedNoteOverlay(); return; }
-    const matrixPickerOverlay = document.getElementById('todo-matrix-picker-overlay');
-    if (matrixPickerOverlay && matrixPickerOverlay.style.display !== 'none') {
+    if (hasActiveDialog()) return;
+    if (isNestedNoteVisible()) { closeNestedNoteOverlay(); return; }
+    if (typeof SecretaryUI !== 'undefined' && SecretaryUI.overlays?.get('todoMatrixPicker')) {
       if (typeof closeSingleTodoMatrixPicker === 'function') closeSingleTodoMatrixPicker();
       return;
     }
-    const todoOverlay = document.getElementById('todo-edit-overlay');
-    if (todoOverlay && (todoOverlay.style.display === 'flex' || todoOverlay.style.display === 'block' || todoOverlay.classList.contains('active'))) {
+    if (typeof SecretaryUI !== 'undefined' && SecretaryUI.overlays?.get('todoEdit')) {
       if (typeof requestCloseTodoOverlay === 'function') requestCloseTodoOverlay();
       else if (typeof closeTodoOverlay === 'function') closeTodoOverlay();
       return;
     }
-    const activeModals = Array.from(document.querySelectorAll('.modal-overlay.active'));
+    const activeModals = getActiveRegisteredModals();
     const topModal = activeModals[activeModals.length - 1];
     if (topModal) {
       if (typeof _requestCloseModalOverlay === 'function') {
@@ -411,18 +417,19 @@ document.addEventListener('keydown', e => {
       }
       return;
     }
-    const overlay = document.getElementById('note-edit-overlay');
-    if (overlay && overlay.classList.contains('active') && overlay.style.display !== 'none' && (typeof activeTab === 'undefined' || activeTab !== 'daily-review' || typeof DailyReviewController === 'undefined' || !DailyReviewController.currentStep)) {
+    const overlay = getNoteEditOverlayElement();
+    const isNoteEditActive = isNoteEditOverlayOpen() || Boolean(overlay && overlay.classList.contains('active') && overlay.style.display !== 'none');
+    if (isNoteEditActive && (typeof activeTab === 'undefined' || activeTab !== 'daily-review' || typeof DailyReviewController === 'undefined' || !DailyReviewController.currentStep)) {
       if (typeof requestCloseNoteOverlay === 'function') requestCloseNoteOverlay();
       else if (typeof closeNoteOverlay === 'function') closeNoteOverlay();
       return;
     }
-    const drOverlay = document.getElementById('daily-review-overlay');
+    const drOverlay = getDrElement('overlay');
     if (drOverlay && drOverlay.style.display !== 'none' && typeof activeTab !== 'undefined' && activeTab === 'daily-review' && typeof DailyReviewController !== 'undefined' && DailyReviewController.currentStep > 0) {
       DailyReviewController.confirmQuit();
       return;
     }
-    if (document.getElementById('screen-connect') && SecretaryUI.startScreen.get('step') === 'setup') {
+    if (getConnectScreenElement() && typeof SecretaryUI !== 'undefined' && SecretaryUI.startScreen?.get('step') === 'setup') {
       if (typeof showLandingStep === 'function') {
         showLandingStep('welcome');
         return;
@@ -435,7 +442,7 @@ document.addEventListener('keydown', e => {
   const isEditing = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable);
   if (!isEditing) {
     if (e.key === '/' || ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'k'))) {
-      const searchInput = document.getElementById('note-search');
+      const searchInput = getNoteSearchInputElement();
       if (searchInput && searchInput.offsetParent !== null) {
         e.preventDefault();
         searchInput.focus();

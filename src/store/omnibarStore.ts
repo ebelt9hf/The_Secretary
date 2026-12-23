@@ -200,7 +200,28 @@ export function setOmnibarSegmentedTextStore(value: string): void {
   emit();
 }
 
+let omnibarInputEl: HTMLInputElement | null = null;
+let omnibarSegmentedInputEl: HTMLInputElement | null = null;
+
+export function registerOmnibarInputElement(el: HTMLInputElement | null): void {
+  omnibarInputEl = el;
+}
+
+export function getOmnibarInputElement(): HTMLInputElement | null {
+  return omnibarInputEl;
+}
+
+export function registerOmnibarSegmentedInputElement(el: HTMLInputElement | null): void {
+  omnibarSegmentedInputEl = el;
+}
+
+export function getOmnibarSegmentedInputElement(): HTMLInputElement | null {
+  return omnibarSegmentedInputEl;
+}
+
 export function resetOmnibarStore(): void {
+  omnibarInputEl = null;
+  omnibarSegmentedInputEl = null;
   state = createInitialState();
   emit();
 }

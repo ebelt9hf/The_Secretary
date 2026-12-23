@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { getSupportedLanguages, useI18n } from '../bridge/useI18n';
-import { readAppVersion, useBrowserCompatVisible, usePwaInstallable } from '../store/appChromeStore';
+import {
+  readAppVersion,
+  registerConnectScreenElement,
+  useBrowserCompatVisible,
+  usePwaInstallable,
+} from '../store/appChromeStore';
 import { useScreen } from '../store/navigationStore';
 import { startScreenRepository } from '../store/ui/startScreenRepository';
 import { AppVersionBanner } from './AppVersionBanner';
@@ -105,6 +110,7 @@ export function ConnectScreen(): React.ReactElement {
 
   return (
     <div
+      ref={registerConnectScreenElement}
       id="screen-connect"
       className={isBusy ? 'loading' : undefined}
       style={screen === 'main' ? { display: 'none' } : undefined}

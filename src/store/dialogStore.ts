@@ -75,6 +75,21 @@ export type ActiveDialogRequest =
 
 const store = createExternalStore<{ queue: ActiveDialogRequest[] }>({ queue: [] });
 let nextId = 1;
+let activeBlockingOverlayCount = 0;
+
+export function acquireBlockingDialogOverlay(): () => void {
+  activeBlockingOverlayCount += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    activeBlockingOverlayCount = Math.max(0, activeBlockingOverlayCount - 1);
+  };
+}
+
+export function hasActiveDialog(): boolean {
+  return store.getState().queue.length > 0 || activeBlockingOverlayCount > 0;
+}
 
 function enqueue<T extends ActiveDialogRequest>(req: T): void {
   store.setState((prev) => ({ queue: [...prev.queue, req] }));
@@ -177,6 +192,7 @@ export function resolveActiveDialog(
 }
 
 export function resetDialogStore(): void {
+  activeBlockingOverlayCount = 0;
   store.setState({ queue: [] });
 }
 

@@ -25,6 +25,10 @@ const store = createExternalStore<WorkspaceBoardStoreState>({
 
 let swimlaneBoardEl: HTMLElement | null = null;
 let mapScrollSentinelEl: HTMLElement | null = null;
+let focusContainerEl: HTMLDivElement | null = null;
+let focusRightScrollEl: HTMLDivElement | null = null;
+const focusNoteCardEls = new Map<string, HTMLDivElement>();
+const focusNotePreviewEls = new Map<string, HTMLDivElement>();
 const readerNoteEls = new Map<number, HTMLElement>();
 
 export function registerSwimlaneBoardElement(el: HTMLElement | null): void {
@@ -33,6 +37,42 @@ export function registerSwimlaneBoardElement(el: HTMLElement | null): void {
 
 export function getSwimlaneBoardElement(): HTMLElement | null {
   return swimlaneBoardEl;
+}
+
+export function registerFocusContainerElement(el: HTMLDivElement | null): void {
+  focusContainerEl = el;
+}
+
+export function getFocusContainerElement(): HTMLDivElement | null {
+  return focusContainerEl;
+}
+
+export function registerFocusRightScrollElement(el: HTMLDivElement | null): void {
+  focusRightScrollEl = el;
+}
+
+export function getFocusRightScrollElement(): HTMLDivElement | null {
+  return focusRightScrollEl;
+}
+
+export function registerFocusNoteCardElement(path: string, el: HTMLDivElement | null): void {
+  if (!path) return;
+  if (el) focusNoteCardEls.set(path, el);
+  else focusNoteCardEls.delete(path);
+}
+
+export function getFocusNoteCardElement(path: string): HTMLDivElement | null {
+  return path ? (focusNoteCardEls.get(path) ?? null) : null;
+}
+
+export function registerFocusNotePreviewElement(path: string, el: HTMLDivElement | null): void {
+  if (!path) return;
+  if (el) focusNotePreviewEls.set(path, el);
+  else focusNotePreviewEls.delete(path);
+}
+
+export function getFocusNotePreviewElement(path: string): HTMLDivElement | null {
+  return path ? (focusNotePreviewEls.get(path) ?? null) : null;
 }
 
 export function registerMapScrollSentinelElement(el: HTMLElement | null): void {
@@ -181,6 +221,10 @@ export function resetWorkspaceBoardStore(): void {
   scatterDotEls.clear();
   swimlaneBoardEl = null;
   mapScrollSentinelEl = null;
+  focusContainerEl = null;
+  focusRightScrollEl = null;
+  focusNoteCardEls.clear();
+  focusNotePreviewEls.clear();
   readerNoteEls.clear();
   store.setState({
     mode: 'notes',

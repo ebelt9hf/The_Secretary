@@ -469,20 +469,24 @@ describe('Omnibar Engine & Parameter Indicator (app-omnibar.js)', () => {
       modalOverlay.id = 'note-edit-overlay';
       modalOverlay.style.display = 'flex';
       document.body.appendChild(modalOverlay);
+      SecretaryUI.overlays.set('noteEdit', true);
 
-      const event = new KeyboardEvent('keydown', {
-        ctrlKey: true,
-        shiftKey: true,
-        code: 'Space',
-        key: ' ',
-        bubbles: true,
-        cancelable: true
-      });
-      document.dispatchEvent(event);
-      expect(OmnibarController.isOpen).toBe(true);
-
-      modalOverlay.remove();
-      textarea.remove();
+      try {
+        const event = new KeyboardEvent('keydown', {
+          ctrlKey: true,
+          shiftKey: true,
+          code: 'Space',
+          key: ' ',
+          bubbles: true,
+          cancelable: true
+        });
+        document.dispatchEvent(event);
+        expect(OmnibarController.isOpen).toBe(true);
+      } finally {
+        SecretaryUI.overlays.set('noteEdit', false);
+        modalOverlay.remove();
+        textarea.remove();
+      }
     });
 
     it('prevents Cmd+K from opening Omnibar when actively typing inside note editor overlay', () => {
@@ -496,19 +500,23 @@ describe('Omnibar Engine & Parameter Indicator (app-omnibar.js)', () => {
       modalOverlay.id = 'note-edit-overlay';
       modalOverlay.style.display = 'flex';
       document.body.appendChild(modalOverlay);
+      SecretaryUI.overlays.set('noteEdit', true);
 
-      const event = new KeyboardEvent('keydown', {
-        metaKey: true,
-        key: 'k',
-        code: 'KeyK',
-        bubbles: true,
-        cancelable: true
-      });
-      document.dispatchEvent(event);
-      expect(OmnibarController.isOpen).toBe(false);
-
-      modalOverlay.remove();
-      textarea.remove();
+      try {
+        const event = new KeyboardEvent('keydown', {
+          metaKey: true,
+          key: 'k',
+          code: 'KeyK',
+          bubbles: true,
+          cancelable: true
+        });
+        document.dispatchEvent(event);
+        expect(OmnibarController.isOpen).toBe(false);
+      } finally {
+        SecretaryUI.overlays.set('noteEdit', false);
+        modalOverlay.remove();
+        textarea.remove();
+      }
     });
 
     it('closes on Escape key press', () => {
