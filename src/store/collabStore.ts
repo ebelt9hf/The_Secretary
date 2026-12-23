@@ -156,7 +156,7 @@ export const useCollabState = store.useStore;
 function clearImperativeHostIfTransitioningToReact(): void {
   const prev = getCollabStateSnapshot();
   if (!prev.meViewState && !prev.orgViewState && !prev.registerViewState) {
-    const host = collabLayoutHostElement ?? document.getElementById('collab-team-layout-host');
+    const host = collabLayoutHostElement;
     if (host) {
       host.innerHTML = '';
     }
@@ -171,7 +171,7 @@ function syncCollabWithFlush(view: CollabViewMode): HTMLElement | null {
   } catch {
     syncCollabViewStore(view);
   }
-  return collabLayoutHostElement ?? document.getElementById('collab-team-layout-host');
+  return collabLayoutHostElement;
 }
 
 function syncCollabMeWithFlush(state: CollabMeViewState): void {

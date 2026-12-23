@@ -12,7 +12,11 @@ import {
   useRetroFlashActive,
 } from '../store/appChromeStore';
 import { registerRetroTabButton } from '../store/retroHoverStore';
-import { useTutorialStore } from '../store/tutorialStore';
+import {
+  getTutorialTargetRefRegistrar,
+  registerTutorialTargetElement,
+  useTutorialStore,
+} from '../store/tutorialStore';
 import { toggleWindowMaximizeIfElectron } from '../services/platformGateway';
 import { buildCloudSyncVisual } from './cloudSyncDisplay';
 
@@ -84,6 +88,7 @@ export function TopbarNav(): React.ReactElement {
       </div>
 
       <button
+        ref={getTutorialTargetRefRegistrar('#tab-planner')}
         type="button"
         className={`tab-btn${activeTab === 'planner' ? ' active' : ''}`}
         id="tab-planner"
@@ -102,6 +107,7 @@ export function TopbarNav(): React.ReactElement {
       </button>
 
       <button
+        ref={getTutorialTargetRefRegistrar('#tab-todos-mode')}
         type="button"
         className={`tab-btn${activeTab === 'todos' ? ' active' : ''}`}
         id="tab-todos-mode"
@@ -124,7 +130,10 @@ export function TopbarNav(): React.ReactElement {
         onMouseLeave={() => window.hideRetroHoverCard?.()}
       >
         <button
-          ref={registerRetroTabButton}
+          ref={(el) => {
+            registerRetroTabButton(el);
+            registerTutorialTargetElement('#tab-retro', el);
+          }}
           type="button"
           className={`tab-btn${activeTab === 'retro' ? ' active' : ''}${retroFlashActive ? ' retro-flash-active' : ''}`}
           id="tab-retro"
@@ -147,6 +156,7 @@ export function TopbarNav(): React.ReactElement {
       </div>
 
       <button
+        ref={getTutorialTargetRefRegistrar('#tab-notes')}
         type="button"
         className={`tab-btn${activeTab === 'notes' ? ' active' : ''}`}
         id="tab-notes"
@@ -165,6 +175,7 @@ export function TopbarNav(): React.ReactElement {
       </button>
 
       <button
+        ref={getTutorialTargetRefRegistrar('#tab-decisions')}
         type="button"
         className={`tab-btn${activeTab === 'decisions' ? ' active' : ''}`}
         id="tab-decisions"
@@ -183,6 +194,7 @@ export function TopbarNav(): React.ReactElement {
       </button>
 
       <button
+        ref={getTutorialTargetRefRegistrar('#tab-team')}
         type="button"
         className={`tab-btn${activeTab === 'team' ? ' active' : ''}`}
         id="tab-team"

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import {
   clearPlannerSwipeAnimStore,
@@ -12,6 +12,8 @@ import {
   usePlannerSwipeAnim,
 } from '../../store/plannerStore';
 import {
+  getTutorialTargetRefRegistrar,
+  registerTutorialTargetElement,
   useTutorialCreateBlockTargetDate,
   useTutorialOpenBlockTargetActive,
 } from '../../store/tutorialStore';
@@ -77,6 +79,7 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
 
   const dayColRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const eventCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const tutorialTargetSlotRef = useRef<HTMLDivElement | null>(null);
 
   const days = grid.days || [];
   const tutorialTargetDayStr =
@@ -89,10 +92,25 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
   const hasIntroTutorialCard =
     tutorialOpenBlockTargetActive &&
     days.some((d) => d.events.some((ev) => !ev.isProposed && ev.id === 'evt-intro-tutorial'));
+  const firstAnyRegularEventId =
+    days.flatMap((d) => d.events).find((ev) => !ev.isProposed)?.id ?? null;
   const firstRegularEventId =
-    tutorialOpenBlockTargetActive && !hasIntroTutorialCard
-      ? (days.flatMap((d) => d.events).find((ev) => !ev.isProposed)?.id ?? null)
-      : null;
+    tutorialOpenBlockTargetActive && !hasIntroTutorialCard ? firstAnyRegularEventId : null;
+
+  useLayoutEffect(() => {
+    registerTutorialTargetElement(
+      '.planner-empty-slot.tutorial-target-slot',
+      tutorialTargetDayStr ? tutorialTargetSlotRef.current : null,
+    );
+    registerTutorialTargetElement(
+      '.planner-event-card',
+      firstAnyRegularEventId ? (eventCardRefs.current[firstAnyRegularEventId] ?? null) : null,
+    );
+    return () => {
+      registerTutorialTargetElement('.planner-empty-slot.tutorial-target-slot', null);
+      registerTutorialTargetElement('.planner-event-card', null);
+    };
+  }, [tutorialTargetDayStr, firstAnyRegularEventId, days]);
 
   useEffect(() => {
     if (!scrollRequest?.focusDateStr) return;
@@ -584,6 +602,7 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
 
   return (
     <div
+      ref={getTutorialTargetRefRegistrar('#planner-grid-body')}
       className={`planner-calendar-grid${swipeAnimCls}`}
       id="planner-grid-body"
       onAnimationEnd={() => {
@@ -681,6 +700,7 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
               return (
                 <div
                   key={`slot-${day.dateStr}-${slot.timeCursor}`}
+                  ref={isTutorialTargetSlot ? tutorialTargetSlotRef : undefined}
                   className={
                     isTutorialTargetSlot
                       ? 'planner-empty-slot tutorial-target-slot'

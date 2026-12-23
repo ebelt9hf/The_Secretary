@@ -1,4 +1,6 @@
 import { getSettings } from '../store/domain/settingsStore';
+import { setFloatingChatOpenStore } from '../store/appChromeStore';
+import { getFloatingChatWindowEl } from '../store/chatPanelStore';
 
 /**
  * Application startup & lifecycle bootstrap service (Step 3.5b).
@@ -54,8 +56,9 @@ export function initHashRouting(): void {
     document.body.classList.contains('secretary-window-standalone');
   if (isCompanion) {
     document.body.classList.add('chat-window-mode');
+    setFloatingChatOpenStore(true);
     setTimeout(() => {
-      const floating = document.getElementById('floating-secretary-chat');
+      const floating = getFloatingChatWindowEl();
       if (floating) floating.classList.add('is-open');
     }, 50);
   }

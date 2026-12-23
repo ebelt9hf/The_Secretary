@@ -26,7 +26,7 @@ import {
  */
 describe('React Quick Stash Capture Modal (src/components/QuickStashModal.tsx)', () => {
   beforeEach(() => {
-    document.body.innerHTML = '<div class="modal-overlay" id="modal-quick-stash"><div>Legacy placeholder</div></div>';
+    document.body.innerHTML = '';
     resetQuickStashStore();
     window.t = (key: string, vars?: Record<string, string | number> | string) => {
       if (typeof vars === 'object' && vars && typeof vars.fallback === 'string') return vars.fallback;

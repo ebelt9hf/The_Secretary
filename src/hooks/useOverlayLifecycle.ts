@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { getRegisteredModalElement } from '../store/modalStore';
 import { useEscapeToClose } from './useEscapeToClose';
 
 /**
@@ -16,7 +17,7 @@ export function useOverlayLifecycle(
 ): void {
   useEffect(() => {
     if (isOpen === undefined) return;
-    const overlay = document.getElementById(slotId);
+    const overlay = getRegisteredModalElement(slotId);
     if (!overlay) return;
 
     if (!isOpen) {
@@ -39,6 +40,6 @@ export function useOverlayLifecycle(
     };
   }, [slotId, isOpen, onClose]);
   useEscapeToClose(() => {
-    if (document.getElementById(slotId)) onClose();
+    if (getRegisteredModalElement(slotId)) onClose();
   }, Boolean(isOpen));
 }

@@ -24,6 +24,8 @@ const store = createExternalStore<WorkspaceBoardStoreState>({
 });
 
 let swimlaneBoardEl: HTMLElement | null = null;
+let notesBoardSlotEl: HTMLElement | null = null;
+let todosBoardSlotEl: HTMLElement | null = null;
 let mapScrollSentinelEl: HTMLElement | null = null;
 let focusContainerEl: HTMLDivElement | null = null;
 let focusRightScrollEl: HTMLDivElement | null = null;
@@ -37,6 +39,14 @@ export function registerSwimlaneBoardElement(el: HTMLElement | null): void {
 
 export function getSwimlaneBoardElement(): HTMLElement | null {
   return swimlaneBoardEl;
+}
+
+export function registerNotesBoardSlotElement(el: HTMLElement | null): void {
+  notesBoardSlotEl = el;
+}
+
+export function registerTodosBoardSlotElement(el: HTMLElement | null): void {
+  todosBoardSlotEl = el;
 }
 
 export function registerFocusContainerElement(el: HTMLDivElement | null): void {
@@ -220,6 +230,8 @@ export function resetWorkspaceBoardStore(): void {
   clusterGroupEls.clear();
   scatterDotEls.clear();
   swimlaneBoardEl = null;
+  notesBoardSlotEl = null;
+  todosBoardSlotEl = null;
   mapScrollSentinelEl = null;
   focusContainerEl = null;
   focusRightScrollEl = null;
@@ -236,9 +248,7 @@ export function resetWorkspaceBoardStore(): void {
 }
 
 export function getBoardSlotHost(mode: WorkspaceBoardMode): HTMLElement | null {
-  return typeof document !== 'undefined'
-    ? document.getElementById(mode === 'todos' ? 'todos-board-slot' : 'notes-board-slot')
-    : null;
+  return mode === 'todos' ? todosBoardSlotEl : notesBoardSlotEl;
 }
 
 export function setWorkspaceBoardModeWithFlush(mode: WorkspaceBoardMode): HTMLElement | null {

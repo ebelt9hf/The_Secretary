@@ -15,6 +15,7 @@ import React from 'react';
 import { render, act, cleanup } from '@testing-library/react';
 import { TutorialOverlay } from '../../src/components/TutorialOverlay';
 import {
+  registerTutorialTargetElement,
   resetTutorialStore,
   setSetupWizardViewState,
   setTutorialOverlayState,
@@ -135,6 +136,7 @@ describe('React TutorialOverlay & SetupWizardModal', () => {
       toJSON: () => ({}),
     });
     document.body.appendChild(target);
+    registerTutorialTargetElement('#tab-planner', target);
 
     act(() => {
       setTutorialOverlayState({

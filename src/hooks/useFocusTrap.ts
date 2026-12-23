@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { getRegisteredModalElement } from '../store/modalStore';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -21,7 +22,7 @@ export function useFocusTrap(slotId: string, isOpen: boolean | undefined): void 
     const previouslyFocused = document.activeElement as HTMLElement | null;
 
     const getPanel = (): HTMLElement | null =>
-      document.getElementById(slotId)?.querySelector<HTMLElement>('.modal') ?? null;
+      getRegisteredModalElement(slotId)?.querySelector<HTMLElement>('.modal') ?? null;
 
     const focusTimer = window.setTimeout(() => {
       const panel = getPanel();

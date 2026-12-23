@@ -6,6 +6,7 @@ import {
   closeAppModal,
   isAppModalOpen,
   openAppModal,
+  registerModalElement,
   resetModalStore,
   useOpenModalIds,
 } from '../../src/store/modalStore';
@@ -47,7 +48,12 @@ function ModalStateHarness(): React.ReactElement {
       <button type="button" onClick={() => ui.toast('Saved cleanly', false)}>
         Trigger Toast
       </button>
-      <div id="sample-modal" className="modal-overlay" style={{ display: 'none' }} />
+      <div
+        id="sample-modal"
+        ref={(el) => registerModalElement('sample-modal', el)}
+        className="modal-overlay"
+        style={{ display: 'none' }}
+      />
     </div>
   );
 }
@@ -74,23 +80,33 @@ describe('App UI Stores & useAppUI Hook', () => {
   });
 
   it('tracks open modals in modalStore and toggles DOM visibility directly without window.openModal', () => {
-    const { getByTestId, getByText } = render(<ModalStateHarness />);
-    const modal = document.getElementById('sample-modal')!;
+    vi.useFakeTimers();
+    try {
+      const { getByTestId, getByText } = render(<ModalStateHarness />);
+      const modal = document.getElementById('sample-modal')!;
 
-    expect(getByTestId('open-count').textContent).toBe('0');
-    expect(isAppModalOpen('sample-modal')).toBe(false);
+      expect(getByTestId('open-count').textContent).toBe('0');
+      expect(isAppModalOpen('sample-modal')).toBe(false);
 
-    fireEvent.click(getByText('Open Sample'));
-    expect(getByTestId('open-count').textContent).toBe('1');
-    expect(isAppModalOpen('sample-modal')).toBe(true);
-    expect(modal.style.display).toBe('flex');
-    expect(modal.classList.contains('active')).toBe(true);
+      fireEvent.click(getByText('Open Sample'));
+      expect(getByTestId('open-count').textContent).toBe('1');
+      expect(isAppModalOpen('sample-modal')).toBe(true);
+      expect(modal.style.display).toBe('flex');
+      expect(modal.classList.contains('active')).toBe(true);
 
-    fireEvent.click(getByText('Close Sample'));
-    expect(getByTestId('open-count').textContent).toBe('0');
-    expect(isAppModalOpen('sample-modal')).toBe(false);
-    expect(modal.style.display).toBe('none');
-    expect(modal.classList.contains('active')).toBe(false);
+      fireEvent.click(getByText('Close Sample'));
+      expect(getByTestId('open-count').textContent).toBe('0');
+      expect(isAppModalOpen('sample-modal')).toBe(false);
+      expect(modal.classList.contains('closing')).toBe(true);
+      act(() => {
+        vi.advanceTimersByTime(160);
+      });
+      expect(modal.style.display).toBe('');
+      expect(modal.classList.contains('active')).toBe(false);
+      expect(modal.classList.contains('closing')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('delegates openAppModal/closeAppModal to window.openModal/window.closeModal when present', () => {

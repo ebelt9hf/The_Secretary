@@ -31,10 +31,7 @@ function getGlobals(): ModalLifecycleGlobals {
 
 function resolveModalElement(id: string): HTMLElement | null {
   if (!id) return null;
-  return (
-    registeredModalElements.get(id) ??
-    (typeof document !== 'undefined' ? document.getElementById(id) : null)
-  );
+  return registeredModalElements.get(id) ?? null;
 }
 
 function clearPendingCloseTimer(el: HTMLElement): void {

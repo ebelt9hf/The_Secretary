@@ -34,6 +34,13 @@ const store = createExternalStore<BoardOverlaysStoreState>({
 });
 
 let tagSuggestDropdownOpen = false;
+const openBreadcrumbTriggers = new Set<HTMLElement>();
+
+export function registerOpenBreadcrumbTrigger(el: HTMLElement | null): void {
+  if (!el) return;
+  el.setAttribute('data-dropdown-open', 'true');
+  openBreadcrumbTriggers.add(el);
+}
 
 export function setTagSuggestDropdownOpen(open: boolean): void {
   tagSuggestDropdownOpen = open;
@@ -94,6 +101,7 @@ export function syncLabelManagerStore(next: LabelManagerState | null): void {
 
 export function resetBoardOverlaysStore(): void {
   labelManagerHandlers = null;
+  clearBreadcrumbTriggerAttrs();
   store.setState({
     contextMenu: null,
     breadcrumbDropdown: null,
@@ -102,10 +110,10 @@ export function resetBoardOverlaysStore(): void {
 }
 
 export function clearBreadcrumbTriggerAttrs(): void {
-  if (typeof document === 'undefined') return;
-  document.querySelectorAll('[data-dropdown-open="true"]').forEach((el) => {
+  for (const el of openBreadcrumbTriggers) {
     el.removeAttribute('data-dropdown-open');
-  });
+  }
+  openBreadcrumbTriggers.clear();
 }
 
 export function closeBreadcrumbDropdownWithAttrs(): void {

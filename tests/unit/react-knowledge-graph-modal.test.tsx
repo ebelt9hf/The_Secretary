@@ -27,7 +27,7 @@ import {
  */
 describe('React Knowledge Graph Modal (src/components/KnowledgeGraphModal.tsx)', () => {
   beforeEach(() => {
-    document.body.innerHTML = '<div class="modal-overlay" id="modal-knowledge-graph"><div>Legacy graph</div></div>';
+    document.body.innerHTML = '';
     resetKnowledgeGraphStore();
 
     window.t = (key: string, vars?: Record<string, string | number> | string) => {

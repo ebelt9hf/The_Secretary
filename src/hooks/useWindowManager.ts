@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { getScreenMainElement } from '../store/appChromeStore';
+import { getNoteEditOverlayElement } from '../store/noteEditorHostStore';
+import { getTodoEditOverlayElement } from '../store/todosOverlaysStore';
 
 export type WindowSurfaceTone = 'dark' | 'light';
 
@@ -21,11 +24,11 @@ export function hasDarkHeaderSurface(): boolean {
   ) {
     return true;
   }
-  const screenMain = document.getElementById('screen-main');
+  const screenMain = getScreenMainElement();
   if (screenMain && screenMain.classList.contains('active')) {
     return true;
   }
-  const noteOverlay = document.getElementById('note-edit-overlay');
+  const noteOverlay = getNoteEditOverlayElement();
   if (
     noteOverlay &&
     (noteOverlay.classList.contains('active') ||
@@ -33,7 +36,7 @@ export function hasDarkHeaderSurface(): boolean {
   ) {
     return true;
   }
-  const todoOverlay = document.getElementById('todo-edit-overlay');
+  const todoOverlay = getTodoEditOverlayElement();
   if (
     todoOverlay &&
     (todoOverlay.classList.contains('active') ||
@@ -188,8 +191,11 @@ export function useWindowManager(): WindowManagerState {
           attributeFilter: ['class', 'style'],
           subtree: false,
         });
-        for (const id of ['screen-main', 'note-edit-overlay', 'todo-edit-overlay']) {
-          const el = document.getElementById(id);
+        for (const el of [
+          getScreenMainElement(),
+          getNoteEditOverlayElement(),
+          getTodoEditOverlayElement(),
+        ]) {
           if (el) {
             observer.observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
           }

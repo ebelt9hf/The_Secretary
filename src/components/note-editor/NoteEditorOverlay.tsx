@@ -4,6 +4,7 @@ import { useI18n } from '../../bridge/useI18n';
 import { CalendarIcon } from '../ui/Icons';
 import {
   getNoteEditorHost,
+  registerNestedNoteOverlayElement,
   registerNoteEditContainerElement,
   registerNoteEditOverlayElement,
   registerOverlayMainLayoutElement,
@@ -120,6 +121,7 @@ function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactE
 
         {/* Nested note overlay that slides in over the editor */}
         <div
+          ref={registerNestedNoteOverlayElement}
           id="nested-note-overlay"
           className={`nested-note-overlay${nestedNote.visible ? ' active' : ''}`}
           style={{ display: nestedNote.visible ? 'flex' : 'none' }}

@@ -5,6 +5,7 @@ import { MapPinIcon } from '../ui/Icons';
 import { overlaysRepository } from '../../store/ui/overlaysRepository';
 import {
   registerMatrixPickerCanvas,
+  registerMatrixPickerOverlayElement,
   useTodoMatrixPickerState,
 } from '../../store/todosOverlaysStore';
 import { TodoOverlayHost } from './TodoOverlayHost';
@@ -34,6 +35,7 @@ export function TodoMatrixPickerModal(): React.ReactElement | null {
   return (
     <TodoOverlayHost
       id="todo-matrix-picker-overlay"
+      hostRef={registerMatrixPickerOverlayElement}
       className={isOpen ? 'eisenhower-quadrant-overlay-backdrop visible' : 'eisenhower-quadrant-overlay-backdrop'}
       style={{ display: isOpen ? 'flex' : 'none', zIndex: isOpen ? '9999' : '2000' }}
       ariaLabelledBy="todo-matrix-picker-title"

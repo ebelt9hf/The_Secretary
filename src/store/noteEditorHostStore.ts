@@ -118,6 +118,7 @@ let dateInputElement: HTMLInputElement | null = null;
 let leftPaneElement: HTMLDivElement | null = null;
 let editorPageElement: HTMLDivElement | null = null;
 let noteEditOverlayElement: HTMLElement | null = null;
+let nestedNoteOverlayElement: HTMLElement | null = null;
 let overlayPanelElement: HTMLElement | null = null;
 let overlayMainLayoutElement: HTMLDivElement | null = null;
 let noteEditContainerElement: HTMLDivElement | null = null;
@@ -191,6 +192,14 @@ export function registerNoteEditOverlayElement(el: HTMLElement | null): void {
 
 export function getNoteEditOverlayElement(): HTMLElement | null {
   return noteEditOverlayElement;
+}
+
+export function registerNestedNoteOverlayElement(el: HTMLElement | null): void {
+  nestedNoteOverlayElement = el;
+}
+
+export function getNestedNoteOverlayElement(): HTMLElement | null {
+  return nestedNoteOverlayElement;
 }
 
 export function registerOverlayPanelElement(el: HTMLElement | null): void {
@@ -359,6 +368,7 @@ export function resetNoteEditorHostStore(): void {
   leftPaneElement = null;
   editorPageElement = null;
   noteEditOverlayElement = null;
+  nestedNoteOverlayElement = null;
   overlayPanelElement = null;
   overlayMainLayoutElement = null;
   noteEditContainerElement = null;

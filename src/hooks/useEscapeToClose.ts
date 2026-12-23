@@ -1,12 +1,60 @@
 import { useEffect, useRef } from 'react';
+import { getActiveRegisteredModals } from '../store/modalStore';
+import {
+  getNestedNoteOverlayElement,
+  getNoteEditOverlayElement,
+  isNestedNoteVisible,
+} from '../store/noteEditorHostStore';
+import {
+  getMatrixPickerOverlayElement,
+  getTodoEditOverlayElement,
+} from '../store/todosOverlaysStore';
+import { overlaysRepository } from '../store/ui/overlaysRepository';
 
 /** The overlays of js/app-*.js that are open. React's own full-screen overlays can be among them. */
-function findOpenAppOverlays(): HTMLElement[] {
-  const selector =
-    '.modal-overlay.active:not(.closing), #note-edit-overlay.active, #nested-note-overlay, #todo-edit-overlay, #todo-matrix-picker-overlay';
-  return Array.from(document.querySelectorAll<HTMLElement>(selector)).filter(
-    (el) => getComputedStyle(el).display !== 'none',
-  );
+function findOpenAppOverlays(): Array<HTMLElement | string> {
+  const open: Array<HTMLElement | string> = [];
+
+  for (const el of getActiveRegisteredModals()) {
+    if (!el.classList.contains('closing') && getComputedStyle(el).display !== 'none') {
+      open.push(el);
+    }
+  }
+
+  const noteEl = getNoteEditOverlayElement();
+  if (
+    overlaysRepository.get('noteEdit') ||
+    (noteEl && noteEl.classList.contains('active') && getComputedStyle(noteEl).display !== 'none')
+  ) {
+    open.push('overlay:noteEdit');
+  }
+
+  const nestedEl = getNestedNoteOverlayElement();
+  if (
+    overlaysRepository.get('nestedNote') ||
+    isNestedNoteVisible() ||
+    (nestedEl && getComputedStyle(nestedEl).display !== 'none')
+  ) {
+    open.push('overlay:nestedNote');
+  }
+
+  const todoEl = getTodoEditOverlayElement();
+  if (
+    overlaysRepository.get('todoEdit') ||
+    (todoEl && getComputedStyle(todoEl).display !== 'none')
+  ) {
+    open.push('overlay:todoEdit');
+  }
+
+  const pickerEl = getMatrixPickerOverlayElement();
+  if (
+    overlaysRepository.get('todoMatrixPicker') ||
+    (pickerEl && getComputedStyle(pickerEl).display !== 'none')
+  ) {
+    open.push('overlay:todoMatrixPicker');
+  }
+
+  return open;
 }
 
 /**

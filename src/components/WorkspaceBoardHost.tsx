@@ -3,7 +3,9 @@ import { useActiveTab } from '../store/navigationStore';
 import { NotesBoardView } from './board/NotesBoardView';
 import { TodosBoardView } from './board/TodosBoardView';
 import {
+  registerNotesBoardSlotElement,
   registerSwimlaneBoardElement,
+  registerTodosBoardSlotElement,
   useWorkspaceBoardState,
 } from '../store/workspaceBoardStore';
 
@@ -35,6 +37,7 @@ export function WorkspaceBoardHost(): React.ReactElement {
       }}
     >
       <div
+        ref={registerNotesBoardSlotElement}
         id="notes-board-slot"
           data-react-workspace-board="true"
           data-board-slot="notes"
@@ -49,6 +52,7 @@ export function WorkspaceBoardHost(): React.ReactElement {
           {boardState.notesBoard ? <NotesBoardView state={boardState.notesBoard} /> : null}
         </div>
         <div
+          ref={registerTodosBoardSlotElement}
           id="todos-board-slot"
           data-react-workspace-board="true"
           data-board-slot="todos"

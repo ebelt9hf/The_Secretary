@@ -19,6 +19,7 @@ import {
   openBoardContextMenuStore,
   openBreadcrumbDropdownStore,
   pickLabelManagerSuggestionStore,
+  registerOpenBreadcrumbTrigger,
   syncLabelManagerWithFlush,
 } from '../store/boardOverlaysStore';
 import {
@@ -2280,7 +2281,7 @@ function showBreadcrumbDropdown(event, levelType) {
     triggerEl.removeAttribute('data-dropdown-open');
     return;
   }
-  triggerEl.setAttribute('data-dropdown-open', 'true');
+  registerOpenBreadcrumbTrigger(triggerEl);
 
   const manifestList = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : [];
   let options = [];

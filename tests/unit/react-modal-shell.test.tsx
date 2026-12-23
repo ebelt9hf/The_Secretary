@@ -4,6 +4,7 @@ import { render, fireEvent, cleanup, renderHook } from '@testing-library/react';
 import { useOverlayLifecycle } from '../../src/hooks/useOverlayLifecycle';
 import { act } from '@testing-library/react';
 import { Modal, ModalBody, ModalFooter } from '../../src/components/ui/Modal';
+import { registerModalElement, resetModalStore } from '../../src/store/modalStore';
 
 /**
  * 4-Point Audit:
@@ -25,6 +26,7 @@ function addHost(id: string): HTMLElement {
   el.id = id;
   el.className = 'modal-overlay';
   document.body.appendChild(el);
+  registerModalElement(id, el);
   return el;
 }
 
@@ -32,11 +34,13 @@ describe('useOverlayLifecycle', () => {
   let host: HTMLElement;
 
   beforeEach(() => {
+    resetModalStore();
     host = addHost('test-overlay');
   });
 
   afterEach(() => {
     cleanup();
+    resetModalStore();
     host.remove();
     vi.restoreAllMocks();
   });

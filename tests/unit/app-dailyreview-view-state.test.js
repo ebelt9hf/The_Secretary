@@ -5,6 +5,7 @@ import { mountDailyReviewForTest } from '../helpers/mount-dailyreview.tsx';
 import { newNoteDraftRepository } from '../../src/store/ui/newNoteDraftRepository';
 import { newTodoDraftRepository } from '../../src/store/ui/newTodoDraftRepository';
 import { overlaysRepository } from '../../src/store/ui/overlaysRepository';
+import { registerModalElement, resetModalStore } from '../../src/store/modalStore';
 
 /**
  * The controller hands the wizard's state to React and does not touch these elements itself.
@@ -121,6 +122,7 @@ describe('Daily Review view state (app-dailyreview.js to DailyReviewOverlay)', (
       dialog = document.createElement('div');
       dialog.id = 'modal-new-todo';
       document.body.append(dialog);
+      registerModalElement('modal-new-todo', dialog);
       global.openModal = (id) => document.getElementById(id)?.classList.add('active');
       global.StashService = { delete: vi.fn().mockResolvedValue(), list: async () => [] };
       vi.spyOn(controller, 'loadStep').mockResolvedValue();
@@ -134,6 +136,7 @@ describe('Daily Review view state (app-dailyreview.js to DailyReviewOverlay)', (
 
     afterEach(() => {
       controller.unhookInterceptors();
+      resetModalStore();
       dialog.remove();
       delete window.createNewTodo;
       delete global.StashService;

@@ -4,6 +4,15 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act, render, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { WindowControls } from '../../src/components/WindowControls';
 import App from '../../src/App';
+import {
+  registerScreenMainElement,
+  resetAppChromeStore,
+} from '../../src/store/appChromeStore';
+import { resetNoteEditorHostStore } from '../../src/store/noteEditorHostStore';
+import {
+  registerTodoEditorRefs,
+  resetTodoEditorStore,
+} from '../../src/store/todosOverlaysStore';
 
 /**
  * 4-Point Audit:
@@ -33,6 +42,9 @@ describe('WindowControls & useWindowManager', () => {
   const realStateBus = window.StateBus;
 
   beforeEach(() => {
+    resetAppChromeStore();
+    resetNoteEditorHostStore();
+    resetTodoEditorStore();
     document.documentElement.className = '';
     document.body.className = '';
     document.body.innerHTML = '';
@@ -41,6 +53,9 @@ describe('WindowControls & useWindowManager', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    resetAppChromeStore();
+    resetNoteEditorHostStore();
+    resetTodoEditorStore();
     document.documentElement.className = '';
     document.body.className = '';
     document.documentElement.style.removeProperty('--win-system-accent');
@@ -166,6 +181,10 @@ describe('WindowControls & useWindowManager', () => {
       <div id="screen-main"></div>
       <div id="todo-edit-overlay" style="display:none;"></div>
     `;
+    registerScreenMainElement(document.getElementById('screen-main'));
+    registerTodoEditorRefs({
+      overlayEl: document.getElementById('todo-edit-overlay') as HTMLDivElement | null,
+    });
 
     let fullscreenCb: ((isFullscreen: boolean) => void) | undefined;
     window.AppBridge = {

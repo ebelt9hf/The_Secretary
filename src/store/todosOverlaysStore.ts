@@ -298,6 +298,7 @@ const DEFAULT_TODO_EDITOR_REFS: TodoEditorRefs = {
 };
 
 let todoEditorRefs: TodoEditorRefs = { ...DEFAULT_TODO_EDITOR_REFS };
+let matrixPickerOverlayEl: HTMLDivElement | null = null;
 let matrixPickerCanvasEl: HTMLDivElement | null = null;
 
 export function registerTodoEditorRefs(patch: Partial<TodoEditorRefs>): void {
@@ -312,6 +313,14 @@ export function getTodoEditOverlayElement(): HTMLDivElement | null {
   return todoEditorRefs.overlayEl;
 }
 
+export function registerMatrixPickerOverlayElement(el: HTMLDivElement | null): void {
+  matrixPickerOverlayEl = el;
+}
+
+export function getMatrixPickerOverlayElement(): HTMLDivElement | null {
+  return matrixPickerOverlayEl;
+}
+
 export function registerMatrixPickerCanvas(el: HTMLDivElement | null): void {
   matrixPickerCanvasEl = el;
 }
@@ -322,6 +331,7 @@ export function getMatrixPickerCanvas(): HTMLDivElement | null {
 
 export function resetTodoEditorStore(): void {
   todoEditorRefs = { ...DEFAULT_TODO_EDITOR_REFS };
+  matrixPickerOverlayEl = null;
   matrixPickerCanvasEl = null;
   todoEditorStore.setState({
     editor: createTodoEditorState(),

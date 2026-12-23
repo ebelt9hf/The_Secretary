@@ -25,7 +25,7 @@ import {
  */
 describe('React Trash Bin Modal (src/components/TrashBinModal.tsx)', () => {
   beforeEach(() => {
-    document.body.innerHTML = '<div class="modal-overlay" id="modal-trash-bin"><div>Legacy trash</div></div>';
+    document.body.innerHTML = '';
     resetTrashBinStore();
 
     window.t = (key: string, vars?: Record<string, string | number> | string) => {
