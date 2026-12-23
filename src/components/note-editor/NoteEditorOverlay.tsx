@@ -4,7 +4,9 @@ import { useI18n } from '../../bridge/useI18n';
 import { CalendarIcon } from '../ui/Icons';
 import {
   getNoteEditorHost,
+  registerNoteEditContainerElement,
   registerNoteEditOverlayElement,
+  registerOverlayMainLayoutElement,
   registerOverlayPanelElement,
   setNestedNoteState,
   setNoteEditorAiControls,
@@ -97,8 +99,9 @@ function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactE
       style={embeddedPanelStyle || fadedStyle ? { ...embeddedPanelStyle, ...fadedStyle } : undefined}
     >
       <NoteEditorHeader />
-      <div className="overlay-main-layout" style={embeddedMainLayoutStyle}>
+      <div ref={registerOverlayMainLayoutElement} className="overlay-main-layout" style={embeddedMainLayoutStyle}>
         <div
+          ref={registerNoteEditContainerElement}
           id="note-edit"
           className={isExternalLocked ? 'dr-note-locked-external' : undefined}
           style={{

@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { appChromeStoreBridge } from '../store/appChromeStore';
 import { focusCloudDialogElement } from '../store/cloudSyncDialogsStore';
+import { openAppModal } from '../store/modalStore';
 /**
  * Cloud sync setup dialog state, invite code, and version banner helpers.
  * Replaces legacy `js/app-cloud-setup.js`.
@@ -88,19 +89,15 @@ export function openCloudSyncModalOrPrefs() {
         return;
       }
     } else if (errType === 'auth') {
-      if (typeof openModal === 'function') {
-        openModal('modal-cloud-sync-unlock');
-        return;
-      }
+      openAppModal('modal-cloud-sync-unlock');
+      return;
     }
   }
 
   const isVirtual = Boolean(rootHandle?.isVirtual || rootHandle?.isDemo || rootHandle?.name === 'Demo Workspace (Sandbox)');
   if (!isVirtual && window.FirebaseSyncService?.state?.engine === 'firebase' && !window.FirebaseSyncService?.state?.isUnlocked) {
-    if (typeof openModal === 'function') {
-      openModal('modal-cloud-sync-unlock');
-      return;
-    }
+    openAppModal('modal-cloud-sync-unlock');
+    return;
   }
   if (typeof switchTab === 'function') {
     switchTab('prefs');

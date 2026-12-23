@@ -5,6 +5,7 @@ import {
   registerFormatAaPopoverElement,
   registerInsertItemsButtonElement,
   registerInsertItemsPopoverElement,
+  registerLinkNoteButtonElement,
   registerTodoLinkButtonElement,
 } from '../../store/noteEditorHostStore';
 import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
@@ -211,6 +212,7 @@ export function NoteEditorToolbar(): React.ReactElement {
             <LinkIcon />
           </button>
           <button
+            ref={registerLinkNoteButtonElement}
             type="button"
             className="fmt-btn fmt-link-note"
             {...restricted}

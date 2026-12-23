@@ -11,6 +11,7 @@ import {
   setTutorialOverlayState,
 } from '../store/tutorialStore';
 import { getNoteEditOverlayElement, isNoteEditOverlayOpen } from '../store/noteEditorHostStore';
+import { openAppModal } from '../store/modalStore';
 import { getLanguageNamesMap } from '../services/constants';
 import { getChatCompletionsUrl } from '../services/llmService';
 import type {
@@ -799,9 +800,7 @@ export const SetupWizardController = {
   openCloudSignIn(): void {
     const w = host();
     this.close();
-    if (typeof w.openModal === 'function') {
-      w.openModal('modal-cloud-sync-setup');
-    }
+    openAppModal('modal-cloud-sync-setup');
     if (typeof w.switchSyncSetupTab === 'function') {
       w.switchSyncSetupTab('signin');
     }

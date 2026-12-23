@@ -7,6 +7,7 @@ import { RefactorModals } from '../../src/components/modals/RefactorModals';
 import '../../src/bridge/stateBus';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { collabDialogsStoreBridge, resetCollabOverlaysStore } from '../../src/store/collabOverlaysStore';
+import { installModalBackdropListeners, installModalWindowCompat } from '../../src/store/modalStore';
 import { resetNoteDialogsStore } from '../../src/store/noteDialogsStore';
 
 /**
@@ -260,7 +261,9 @@ describe('WorkspaceModals renders its dialogs from state', () => {
     ['modal-new-todo', 'newTodoDraft', { text: 'Stashed text', title: 'Idea', priority: 'Q1' },
       { text: 'nt-text', title: 'nt-title', priority: 'nt-priority' }],
   ] as const)('%s shows a draft prefilled before opening, and clears it once closed', async (modalId, name, values, ids) => {
-    loadScriptsIntoGlobal(['js/app-utils.js', 'js/app-overlay-modals.js']);
+    loadScriptsIntoGlobal(['js/app-utils.js']);
+    installModalBackdropListeners();
+    installModalWindowCompat();
     document.body.innerHTML = '';
     render(<WorkspaceModals />);
     const draft = window.SecretaryUI[name] as unknown as {

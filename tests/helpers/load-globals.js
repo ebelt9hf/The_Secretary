@@ -25,7 +25,7 @@ export function registerEsModuleShim(legacyRelPath, installer, migratedRelPath =
 }
 
 const COMPANION_SCRIPTS = {
-  'js/app-overlay.js': ['js/app-overlay-media.js', 'js/app-overlay-modals.js'],
+  'js/app-overlay.js': ['js/app-overlay-media.js'],
   'js/app-llm.js': ['js/app-llm-refactor.js'],
   'js/app-collab.js': ['js/app-collab-links.js'],
   'js/app-planner.js': ['js/app-planner-autobalance.js', 'js/app-planner-proposals.js'],

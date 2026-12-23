@@ -10,6 +10,7 @@ import {
   closeAppModal,
   getRegisteredModalElement,
   isAppModalActive,
+  openAppModal,
 } from '../store/modalStore';
 /**
  * Window close, save-on-exit, and cloud exit confirmation.
@@ -23,22 +24,21 @@ if (typeof globalThis._isExiting === 'undefined') globalThis._isExiting = false;
 if (typeof globalThis._isClosePromptActive === 'undefined') globalThis._isClosePromptActive = false;
 
 let _cloudExitResolver = null;
+let _isClosingCloudExitModal = false;
 let _activeCloseProgressOverlay = null;
 
 export function resolveCloudExitDialog(choice = 'cancel') {
-  const modal = getRegisteredModalElement('modal-cloud-exit-confirm');
-  if (typeof closeModal === 'function') {
-    closeModal('modal-cloud-exit-confirm');
-  } else if (modal) {
-    modal.style.display = 'none';
-    modal.classList.remove('active');
-  } else {
+  if (_isClosingCloudExitModal) return;
+  _isClosingCloudExitModal = true;
+  try {
     closeAppModal('modal-cloud-exit-confirm');
-  }
-  if (typeof _cloudExitResolver === 'function') {
-    const res = _cloudExitResolver;
-    _cloudExitResolver = null;
-    res(choice || 'cancel');
+    if (typeof _cloudExitResolver === 'function') {
+      const res = _cloudExitResolver;
+      _cloudExitResolver = null;
+      res(choice || 'cancel');
+    }
+  } finally {
+    _isClosingCloudExitModal = false;
   }
 }
 window.resolveCloudExitDialog = resolveCloudExitDialog;
@@ -46,12 +46,12 @@ window.resolveCloudExitDialog = resolveCloudExitDialog;
 export function showCloudExitConfirmDialog() {
   return new Promise(resolve => {
     const modal = getRegisteredModalElement('modal-cloud-exit-confirm');
-    if (modal && typeof openModal === 'function') {
+    if (modal) {
       _cloudExitResolver = (choice) => {
         _cloudExitResolver = null;
         resolve(choice || 'cancel');
       };
-      openModal('modal-cloud-exit-confirm');
+      openAppModal('modal-cloud-exit-confirm');
     } else {
       const overlay = document.createElement('div');
       overlay.className = 'dialog-overlay';

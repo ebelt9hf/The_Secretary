@@ -2661,13 +2661,7 @@ function previewRecoveredNoteReadOnly(notePath) {
   const recModal = getRecoveredNotesModalElement() || getRegisteredModalElement('recovered-notes-modal');
   if (isAppModalActive('recovered-notes-modal') || (recModal && (recModal.classList.contains('active') || recModal.style.display !== 'none'))) {
     if (typeof window !== 'undefined') window._restoreRecoveredNotesModalOnClose = true;
-    if (typeof closeModal === 'function') closeModal('recovered-notes-modal');
-    else if (recModal) {
-      recModal.style.display = 'none';
-      recModal.classList.remove('active');
-    } else {
-      closeAppModal('recovered-notes-modal');
-    }
+    closeAppModal('recovered-notes-modal');
   }
   const staged = _findStagedRecoveredItem(notePath);
   const previewOpts = {
@@ -2802,15 +2796,7 @@ function openRecoveredBlocPickerModal(noteId, rowId = '') {
       onAssign: (nId, eId, rId) => assignRecoveredNoteToBlocById(nId, eId, rId),
     });
 
-    const modalEl = getRegisteredModalElement('recovered-bloc-picker-modal');
-    if (typeof openModal === 'function') {
-      openModal('recovered-bloc-picker-modal');
-    } else if (modalEl) {
-      modalEl.style.display = 'flex';
-      modalEl.classList.add('active');
-    } else {
-      openAppModal('recovered-bloc-picker-modal');
-    }
+    openAppModal('recovered-bloc-picker-modal');
     const searchEl = getContainerElement('recovered-bloc-picker-search');
     if (searchEl && typeof searchEl.focus === 'function') {
       setTimeout(() => searchEl.focus(), 20);
@@ -2879,13 +2865,7 @@ async function assignRecoveredNoteToBlocById(noteId, eventId, rowId = '') {
 
   const pickerModal = getRegisteredModalElement('recovered-bloc-picker-modal');
   if (pickerModal || isAppModalActive('recovered-bloc-picker-modal')) {
-    if (typeof closeModal === 'function') closeModal('recovered-bloc-picker-modal');
-    else if (pickerModal) {
-      pickerModal.style.display = 'none';
-      pickerModal.classList.remove('active');
-    } else {
-      closeAppModal('recovered-bloc-picker-modal');
-    }
+    closeAppModal('recovered-bloc-picker-modal');
   }
 
   _syncRecoveredNotesToReact();
@@ -2904,15 +2884,7 @@ function openRecoveredNotesModal(recoveredNotes = []) {
   if (!Array.isArray(recoveredNotes) || recoveredNotes.length === 0) return;
   _stagedRecoveredNotes = recoveredNotes;
   if (_syncRecoveredNotesToReact()) {
-    const modalEl = getRecoveredNotesModalElement() || getRegisteredModalElement('recovered-notes-modal');
-    if (typeof openModal === 'function') {
-      openModal('recovered-notes-modal');
-    } else if (modalEl) {
-      modalEl.style.display = 'flex';
-      modalEl.classList.add('active');
-    } else {
-      openAppModal('recovered-notes-modal');
-    }
+    openAppModal('recovered-notes-modal');
   }
 }
 
@@ -3139,7 +3111,7 @@ async function createNewTodo() {
     todosManifest = [...todosManifest, todo];
     await (window.saveTodosManifest || saveTodosManifest)();
     if (typeof refreshTodoViews === 'function') refreshTodoViews();
-    closeModal('modal-new-todo');
+    closeAppModal('modal-new-todo');
     ['title', 'text', 'context', 'dueDate', 'owner', 'askedBy'].forEach(key => draft.set(key, ''));
     toast(t('common.todoAddedToPriority', { priority }));
     await (window.handleTodoScheduling || handleTodoScheduling)(todoId, todo.title, scheduleOption);

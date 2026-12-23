@@ -176,6 +176,7 @@ describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
       editor.id = 'edit-textarea';
       editor.contentEditable = 'true';
       document.body.appendChild(editor);
+      registerMainEditorElement(editor);
 
       insertLinkedNoteWikiLink({
         id: 'note_target_2',
@@ -189,6 +190,7 @@ describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
       expect(link.getAttribute('data-note-path')).toBe('notes/target.md');
       expect(link.textContent).toContain('Project Roadmap');
 
+      registerMainEditorElement(null);
       editor.remove();
     });
   });
@@ -256,6 +258,7 @@ describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
       editor.id = 'edit-textarea';
       editor.innerHTML = '<p>We need to align with the roadmap discussion.</p>';
       document.body.appendChild(editor);
+      registerMainEditorElement(editor);
 
       renderAiSuggestions({
         general_comment: 'Link the relevant note',
@@ -290,6 +293,7 @@ describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
       expect(link.getAttribute('data-note-path')).toBe('notes/target.md');
       expect(link.textContent).toContain('Project Roadmap');
 
+      registerMainEditorElement(null);
       editor.remove();
     });
 

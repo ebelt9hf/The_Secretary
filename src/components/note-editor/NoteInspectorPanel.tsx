@@ -8,7 +8,9 @@ import {
 } from '../ui/Icons';
 import {
   getContainerRefRegistrar,
+  registerDecisionPickerElement,
   registerInspectorPanelElement,
+  registerInspectorResizeHandleElement,
 } from '../../store/noteEditorHostStore';
 import {
   setNoteInspectorState,
@@ -385,6 +387,7 @@ function InspectorTabB({ state }: { state: NoteInspectorState }): React.ReactEle
 
       {state.showDecisionPicker ? (
         <div
+          ref={registerDecisionPickerElement}
           className="decision-picker-dropdown"
           style={{
             border: '1px solid var(--card-border)',
@@ -859,6 +862,7 @@ export function NoteInspectorPanel(): React.ReactElement {
   return (
     <>
       <div
+        ref={registerInspectorResizeHandleElement}
         id="overlay-inspector-resize-handle"
         className={`edit-resize-handle inspector-resize-handle${isExpanded ? '' : ' hidden'}`}
         title={t('editor.resizeInspectorTooltip', 'Resize inspector pane')}

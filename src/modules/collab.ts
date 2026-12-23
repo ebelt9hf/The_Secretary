@@ -993,7 +993,7 @@ function openNoteFromCollaborator(path, collaboratorName = '') {
 }
 
 function assignTaskToCollaborator(name, options = {}) {
-  if (options.closeModalFirst) closeModal('modal-collab-details');
+  if (options.closeModalFirst) closeAppModal('modal-collab-details');
   if (typeof window.openNewTodoForOwner === 'function') {
     window.openNewTodoForOwner(name, { priority: 'Q1', focusTitle: true });
     return;
@@ -3373,7 +3373,7 @@ function openEditDecisionModal(dec, options = {}) {
     populateTagEditor('ed-major-topic', majorTags, 'major');
   }
 
-  if (typeof openModal === 'function') openModal('modal-edit-decision');
+  openAppModal('modal-edit-decision');
 }
 window.openEditDecisionModal = openEditDecisionModal;
 
@@ -6335,7 +6335,7 @@ async function createSyncNoteForCollaborator(name) {
   draft.set('group', 'Sync');
   draft.set('topic', name);
   draft.set('content', content);
-  if (typeof openModal === 'function') openModal('modal-new-note');
+  openAppModal('modal-new-note');
 
   // Update preview
   showMdTab('write');

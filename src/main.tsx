@@ -38,7 +38,6 @@ import { installLlmModule } from './modules/llm';
 import { installLlmRefactorModule } from './modules/llmRefactor';
 import { installDailyReviewModule } from './modules/dailyReview';
 import { installOverlayMediaModule } from './modules/overlayMedia';
-import { installOverlayModalsModule } from './modules/overlayModals';
 import { installOverlayModule } from './modules/overlay';
 import { installChatModule } from './modules/chat';
 import { installI18nModule } from './modules/i18n';
@@ -121,7 +120,6 @@ export function mountSecretaryReactApp(): void {
   installLlmRefactorModule();
   installDailyReviewModule();
   installOverlayMediaModule();
-  installOverlayModalsModule();
   installOverlayModule();
   installChatModule();
   installPopoverManager();

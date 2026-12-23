@@ -5,6 +5,7 @@ import {
   registerEditorPageElement,
   registerLeftPaneElement,
   registerMainEditorElement,
+  registerSummaryAiButtonElement,
   registerSummaryEditorElement,
   useNoteEditorAiControls,
 } from '../../store/noteEditorHostStore';
@@ -183,6 +184,7 @@ export function NoteEditorBody(): React.ReactElement {
               <div className="note-summary-title-container" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <span className="note-summary-title">{t('editor.summary', 'Summary')}</span>
                 <button
+                  ref={registerSummaryAiButtonElement}
                   type="button"
                   id="btn-generate-summary-ai"
                   className="summary-ai-btn"
