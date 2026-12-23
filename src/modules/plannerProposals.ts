@@ -1,7 +1,71 @@
-// @ts-nocheck
 // Extracted companion module from js/app-planner.js (lines 1795-2346)
 // Replaces legacy `js/app-planner-proposals.js`.
 // ═══ External Agent Planner Proposals Engine ═══
+
+export interface PlannerProposal {
+  id: string;
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  duration: number;
+  type: string;
+  description: string;
+  context?: string;
+  source: string;
+  collaborators: string[];
+  status: string;
+  timezone?: string;
+  originalTimezone?: string;
+  originalStartTime?: string;
+  originalDate?: string;
+  originalEndTime?: string;
+  isDraft?: boolean;
+  collaboratorIds?: unknown[];
+  todoId?: string;
+  prepForEventId?: string;
+  noteId?: string;
+  linkedNoteIds?: string[];
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  allDay?: boolean;
+}
+
+interface PlannerEventLike {
+  id?: string;
+  proposalId?: string;
+  [key: string]: unknown;
+}
+
+declare let plannerProposals: PlannerProposal[];
+declare let showPlannerProposals: boolean;
+declare let _lastProposalsJSON: string;
+declare let plannerEvents: PlannerEventLike[];
+
+declare const StorageAPI: {
+  hasPlannerProposals?: () => Promise<boolean>;
+  readPlannerProposals: () => Promise<{ _notice?: string; version?: number; proposals?: unknown[]; events?: unknown[] } | unknown[]>;
+  writePlannerProposals: (payload: unknown) => Promise<void>;
+};
+
+declare function formatLocalDateValue(d: Date): string;
+declare function convertEventToLocalTime(
+  date: string,
+  startTime: string,
+  endTime: string,
+  timezone: string,
+  duration: number | null,
+): { date: string; startTime: string; endTime?: string; converted: boolean } | null;
+declare function timeToMinutes(timeStr: string, isEnd?: boolean): number;
+declare function minutesToTime(mins: number): string;
+declare function inferPlannerEventType(title: string, description: string): string;
+declare function t(key: string): string;
+declare function broadcastSync(payload: unknown): void;
+declare function savePlanner(): Promise<void>;
+
+const winRec = (): Record<string, unknown> => window as unknown as Record<string, unknown>;
+const globalRec = (): Record<string, unknown> => globalThis as unknown as Record<string, unknown>;
 
 /**
  * Parses flexible duration representations into total minutes.
@@ -13,7 +77,7 @@
  * @param {number|null} [fallback=null]
  * @returns {number|null} Duration in minutes, or fallback.
  */
-function parsePlannerDuration(raw, fallback = null) {
+function parsePlannerDuration(raw: unknown, fallback: number | null = null): number | null {
   if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean' || typeof raw === 'function' || typeof raw === 'symbol') {
     return fallback;
   }
@@ -118,7 +182,7 @@ const MAX_PLANNER_PROPOSALS_CAP = 1000;
  * @param {Date} [now=new Date()]
  * @returns {boolean}
  */
-function isPlannerProposalInPast(proposal, now = new Date()) {
+function isPlannerProposalInPast(proposal: PlannerProposal | null | undefined, now: Date = new Date()): boolean {
   if (!proposal || !proposal.date) return false;
   if (proposal.isDraft || proposal.source === 'Draft') return false;
   const todayStr = (typeof formatLocalDateValue === 'function')
@@ -146,15 +210,16 @@ function isPlannerProposalInPast(proposal, now = new Date()) {
  * Checks against existing plannerEvents to ensure already accepted proposals do not overlap or duplicate.
  * Hardened against malicious payloads (prototype pollution, SQL/XSS strings, non-array inputs, corrupt dates, DoS entry floods).
  */
-function normalizePlannerProposals(rawProposals, currentPlannerEvents = []) {
-  let list = [];
+function normalizePlannerProposals(rawProposals: unknown, currentPlannerEvents: PlannerEventLike[] = []): PlannerProposal[] {
+  let list: unknown[] = [];
   if (Array.isArray(rawProposals)) {
     list = rawProposals;
   } else if (rawProposals && typeof rawProposals === 'object') {
-    if (Array.isArray(rawProposals.proposals)) {
-      list = rawProposals.proposals;
-    } else if (Array.isArray(rawProposals.events)) {
-      list = rawProposals.events;
+    const obj = rawProposals as { proposals?: unknown; events?: unknown };
+    if (Array.isArray(obj.proposals)) {
+      list = obj.proposals;
+    } else if (Array.isArray(obj.events)) {
+      list = obj.events;
     }
   }
 
@@ -163,7 +228,7 @@ function normalizePlannerProposals(rawProposals, currentPlannerEvents = []) {
     list = list.slice(-MAX_PLANNER_PROPOSALS_CAP);
   }
 
-  const existingAcceptedIds = new Set();
+  const existingAcceptedIds = new Set<string>();
   (Array.isArray(currentPlannerEvents) ? currentPlannerEvents : []).forEach(e => {
     if (e && e.proposalId) {
       existingAcceptedIds.add(String(e.proposalId).trim());
@@ -171,15 +236,16 @@ function normalizePlannerProposals(rawProposals, currentPlannerEvents = []) {
   });
 
   const validTypes = new Set(['call', 'sync', 'prep', 'todo', 'work', 'ooo', 'custom', 'personal']);
-  const dedupMap = new Map();
+  const dedupMap = new Map<string, PlannerProposal>();
 
-  list.forEach((item, idx) => {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) return;
+  list.forEach((rawItem, idx) => {
+    if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) return;
+    const item = rawItem as Record<string, unknown>;
 
     const rawId = (typeof item.id === 'string' || typeof item.id === 'number')
       ? String(item.id).trim()
       : ((typeof item.proposalId === 'string' || typeof item.proposalId === 'number') ? String(item.proposalId).trim() : '');
-    const id = (rawId || ('prop-' + (item.date || 'date') + '-' + idx)).slice(0, 128);
+    const id = (rawId || ('prop-' + (typeof item.date === 'string' ? item.date : 'date') + '-' + idx)).slice(0, 128);
 
     if (dedupMap.size >= MAX_PLANNER_PROPOSALS_CAP && !dedupMap.has(id)) return;
 
@@ -235,9 +301,9 @@ function normalizePlannerProposals(rawProposals, currentPlannerEvents = []) {
       parsedDuration === 1439
     );
 
-    let origDate = rawDate;
-    let origStartTime = rawStartTime;
-    let origEndTime = rawEndTime;
+    const origDate = rawDate;
+    const origStartTime = rawStartTime;
+    const origEndTime = rawEndTime;
     let wasConverted = false;
 
     if (!isExplicitAllDay && rawTimezone && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) && /^\d{1,2}:\d{2}$/.test(rawStartTime)) {
@@ -337,7 +403,7 @@ function normalizePlannerProposals(rawProposals, currentPlannerEvents = []) {
       status = 'pending';
     }
 
-    const normalized = {
+    const normalized: PlannerProposal = {
       id,
       title,
       date,
@@ -364,14 +430,14 @@ function normalizePlannerProposals(rawProposals, currentPlannerEvents = []) {
     if (item.isDraft || source === 'Draft') {
       normalized.isDraft = true;
     }
-    if (item.collaboratorIds) normalized.collaboratorIds = item.collaboratorIds;
-    if (item.todoId) normalized.todoId = item.todoId;
-    if (item.prepForEventId) normalized.prepForEventId = item.prepForEventId;
-    if (item.noteId) normalized.noteId = item.noteId;
-    if (item.linkedNoteIds) normalized.linkedNoteIds = item.linkedNoteIds;
-    if (item.group_tags) normalized.group_tags = item.group_tags;
-    if (item.major_topic_tags) normalized.major_topic_tags = item.major_topic_tags;
-    if (item.topic_tags) normalized.topic_tags = item.topic_tags;
+    if (Array.isArray(item.collaboratorIds)) normalized.collaboratorIds = item.collaboratorIds;
+    if (typeof item.todoId === 'string') normalized.todoId = item.todoId;
+    if (typeof item.prepForEventId === 'string') normalized.prepForEventId = item.prepForEventId;
+    if (typeof item.noteId === 'string') normalized.noteId = item.noteId;
+    if (Array.isArray(item.linkedNoteIds)) normalized.linkedNoteIds = item.linkedNoteIds as string[];
+    if (Array.isArray(item.group_tags)) normalized.group_tags = item.group_tags as string[];
+    if (Array.isArray(item.major_topic_tags)) normalized.major_topic_tags = item.major_topic_tags as string[];
+    if (Array.isArray(item.topic_tags)) normalized.topic_tags = item.topic_tags as string[];
 
     if (isExplicitAllDay) {
       normalized.allDay = true;
@@ -384,7 +450,7 @@ function normalizePlannerProposals(rawProposals, currentPlannerEvents = []) {
   return Array.from(dedupMap.values());
 }
 
-async function loadPlannerProposals() {
+async function loadPlannerProposals(): Promise<void> {
   try {
     if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.hasPlannerProposals === 'function' && await StorageAPI.hasPlannerProposals()) {
       const raw = await StorageAPI.readPlannerProposals();
@@ -406,7 +472,7 @@ async function loadPlannerProposals() {
       }
     }
     if (typeof window !== 'undefined') {
-      window.plannerProposals = plannerProposals;
+      winRec().plannerProposals = plannerProposals;
     }
   } catch (err) {
     console.warn('Could not load planner-proposals.json:', err);
@@ -415,12 +481,15 @@ async function loadPlannerProposals() {
 }
 
 /** Saves the given proposals. The others stay as they are in the file, where agents may have added some. */
-async function persistPlannerProposals(changes = plannerProposals) {
+async function persistPlannerProposals(changes: PlannerProposal[] = plannerProposals): Promise<void> {
   try {
     if (typeof StorageAPI === 'undefined' || typeof StorageAPI.writePlannerProposals !== 'function') return;
-    let existingRaw = null;
+    let existingRaw: { _notice?: string; version?: number } | null = null;
     if (typeof StorageAPI.hasPlannerProposals === 'function' && await StorageAPI.hasPlannerProposals()) {
-      existingRaw = await StorageAPI.readPlannerProposals();
+      const raw = await StorageAPI.readPlannerProposals();
+      if (raw && !Array.isArray(raw)) {
+        existingRaw = raw;
+      }
     }
     const notice = (existingRaw && existingRaw._notice) || "IMPORTANT FOR AGENTS: Do NOT delete or overwrite existing proposed events in this file. Only append new proposals. Secretary tracks processed/accepted proposals by their unique 'id' to prevent duplicate entries and calendar overlaps.";
     const version = (existingRaw && existingRaw.version) || 1;
@@ -436,25 +505,26 @@ async function persistPlannerProposals(changes = plannerProposals) {
   }
 }
 
-function getPlannerProposals() {
+function getPlannerProposals(): PlannerProposal[] {
   if (plannerProposals && plannerProposals.length > 0) return plannerProposals;
-  if (typeof window !== 'undefined' && Array.isArray(window.plannerProposals) && window.plannerProposals.length > 0) {
-    return window.plannerProposals;
+  const winProps = typeof window !== 'undefined' ? winRec().plannerProposals : undefined;
+  if (Array.isArray(winProps) && winProps.length > 0) {
+    return winProps as PlannerProposal[];
   }
   return plannerProposals || [];
 }
 
-function setPlannerProposals(list) {
+function setPlannerProposals(list: PlannerProposal[]): void {
   plannerProposals = Array.isArray(list) ? list : [];
   if (typeof window !== 'undefined') {
-    window.plannerProposals = plannerProposals;
+    winRec().plannerProposals = plannerProposals;
   }
 }
 
-function _emitPlannerProposalEvent(eventName, payload) {
+function _emitPlannerProposalEvent(eventName: string, payload: unknown): boolean {
   const bus =
-    (typeof window !== 'undefined' && window.__secretaryEventBus) ||
-    (typeof globalThis !== 'undefined' && globalThis.__secretaryEventBus);
+    ((typeof window !== 'undefined' && winRec().__secretaryEventBus) ||
+    (typeof globalThis !== 'undefined' && globalRec().__secretaryEventBus)) as { emit?: (name: string, data: unknown) => void } | undefined;
   if (bus && typeof bus.emit === 'function') {
     bus.emit(eventName, payload);
     return true;
@@ -462,10 +532,10 @@ function _emitPlannerProposalEvent(eventName, payload) {
   return false;
 }
 
-function togglePlannerProposalsView() {
+function togglePlannerProposalsView(): void {
   showPlannerProposals = !showPlannerProposals;
   if (typeof window !== 'undefined') {
-    window.showPlannerProposals = showPlannerProposals;
+    winRec().showPlannerProposals = showPlannerProposals;
   }
   _emitPlannerProposalEvent('planner:changed', {
     reason: 'toggle-proposals',
@@ -473,7 +543,7 @@ function togglePlannerProposalsView() {
   });
 }
 
-function openPlanEventModalFromProposal(proposalId) {
+function openPlanEventModalFromProposal(proposalId: string): void {
   const proposal = getPlannerProposals().find(p => p.id === proposalId);
   if (!proposal) return;
   _emitPlannerProposalEvent('planner:open-event-modal', {
@@ -501,14 +571,14 @@ function openPlanEventModalFromProposal(proposalId) {
   });
 }
 
-async function savePlannerProposals() {
+async function savePlannerProposals(): Promise<void> {
   return await persistPlannerProposals();
 }
 
-async function quickAcceptPlannerProposal(proposalId) {
+async function quickAcceptPlannerProposal(proposalId: string): Promise<void> {
   const proposal = getPlannerProposals().find(p => p.id === proposalId);
   if (!proposal) return;
-  const newEvent = {
+  const newEvent: PlannerEventLike = {
     id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
     proposalId: proposal.id,
     title: proposal.title || 'Event',
@@ -540,12 +610,12 @@ async function quickAcceptPlannerProposal(proposalId) {
   });
 }
 
-async function discardPlannerDraft(draft) {
+async function discardPlannerDraft(draft: PlannerProposal): Promise<void> {
   setPlannerProposals(getPlannerProposals().filter(p => p !== draft));
   await persistPlannerProposals([{ ...draft, status: 'dismissed' }]);
 }
 
-async function dismissPlannerProposal(proposalId) {
+async function dismissPlannerProposal(proposalId: string): Promise<void> {
   const proposal = getPlannerProposals().find(p => p.id === proposalId);
   if (!proposal) return;
   const isDraft = proposal.isDraft || proposal.source === 'Draft';
@@ -569,7 +639,7 @@ async function dismissPlannerProposal(proposalId) {
   });
 }
 
-async function markPlannerProposalAccepted(proposalId) {
+async function markPlannerProposalAccepted(proposalId: string): Promise<void> {
   const proposal = getPlannerProposals().find(p => p.id === proposalId);
   if (proposal) {
     proposal.status = 'accepted';
@@ -577,19 +647,22 @@ async function markPlannerProposalAccepted(proposalId) {
   }
 }
 
-window.getPlannerProposals = getPlannerProposals;
-window.setPlannerProposals = setPlannerProposals;
-window.parsePlannerDuration = parsePlannerDuration;
-window.normalizePlannerProposals = normalizePlannerProposals;
-window.loadPlannerProposals = loadPlannerProposals;
-window.persistPlannerProposals = persistPlannerProposals;
-window.togglePlannerProposalsView = togglePlannerProposalsView;
-window.openPlanEventModalFromProposal = openPlanEventModalFromProposal;
-window.quickAcceptPlannerProposal = quickAcceptPlannerProposal;
-window.discardPlannerDraft = discardPlannerDraft;
-window.dismissPlannerProposal = dismissPlannerProposal;
-window.markPlannerProposalAccepted = markPlannerProposalAccepted;
-window.isPlannerProposalInPast = isPlannerProposalInPast;
+if (typeof window !== 'undefined') {
+  const w = winRec();
+  w.getPlannerProposals = getPlannerProposals;
+  w.setPlannerProposals = setPlannerProposals;
+  w.parsePlannerDuration = parsePlannerDuration;
+  w.normalizePlannerProposals = normalizePlannerProposals;
+  w.loadPlannerProposals = loadPlannerProposals;
+  w.persistPlannerProposals = persistPlannerProposals;
+  w.togglePlannerProposalsView = togglePlannerProposalsView;
+  w.openPlanEventModalFromProposal = openPlanEventModalFromProposal;
+  w.quickAcceptPlannerProposal = quickAcceptPlannerProposal;
+  w.discardPlannerDraft = discardPlannerDraft;
+  w.dismissPlannerProposal = dismissPlannerProposal;
+  w.markPlannerProposalAccepted = markPlannerProposalAccepted;
+  w.isPlannerProposalInPast = isPlannerProposalInPast;
+}
 
 export function installPlannerProposalsModule(): void {
   const g = (typeof window !== 'undefined' ? window : globalThis) as unknown as Record<string, unknown>;

@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Tab switching, responsive layout, and draggable windows.
  * Replaces legacy `js/app-shell.js`.
@@ -20,12 +19,105 @@ import { noteEditorRepository } from '../store/ui/noteEditorRepository';
 import { overlaysRepository } from '../store/ui/overlaysRepository';
 import { startScreenRepository } from '../store/ui/startScreenRepository';
 
+interface ShellNoteItem {
+  id?: string;
+  path?: string;
+  mainHTML?: string;
+  originalHTML?: string;
+  title?: string;
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  extra_tags?: string[];
+  [key: string]: unknown;
+}
+
+declare let laneAxis: string;
+declare let weekSubGrouping: string;
+declare let activeTab: string;
+declare let boardMode: string;
+declare let expandedLaneVal: string | null;
+declare let currentNote: ShellNoteItem | null;
+declare const lastActiveNoteForTab: Record<string, string | null | undefined>;
+declare let showDoneTodos: boolean;
+declare let activeCollabView: string | undefined;
+declare const rootHandle: unknown;
+declare const StorageAPI: {
+  getStorageEngine?: () => string;
+  _syncQueue?: Set<string>;
+  readNoteContent: (path: string) => Promise<string>;
+};
+declare const _lastNoteSelfSavedAt: number | undefined;
+declare const _activeSavePromise: unknown;
+declare const DailyReviewController: {
+  currentStep?: number;
+  activeNotePath?: string | null;
+  confirmQuit: () => void;
+} | undefined;
+declare const _isFocusedMode: boolean;
+declare const editMode: boolean;
+declare const RefactorModalController: { cancelRefactor: () => void } | undefined;
+
+declare function renderNotesWorkstreamBar(): void;
+declare function renderNotesBreadcrumbBar(): void;
+declare function t(key: string, vars?: Record<string, string | number>): string;
+declare function toast(msg: string, isError?: boolean): void;
+declare function autoSaveNote(opts?: { silent?: boolean; isFinal?: boolean }): Promise<void>;
+declare function ensureTodosManifestFullyLoaded(): Promise<void>;
+declare function renderBoard(): void;
+declare function renderGroupNav(): void;
+declare function renderPrefs(): void;
+declare function renderPlanner(): void;
+declare function renderTeamPanel(): void;
+declare function renderRetroPanel(): void;
+declare function openNoteOverlay(path: string): Promise<void>;
+declare function updateUrlHash(): void;
+declare function getTodosByPriority(priority: string): unknown[];
+declare function showConfirmDialog(msg: string, opts?: { isDanger?: boolean; confirmLabel?: string }): Promise<boolean>;
+declare function clearDone(): Promise<void>;
+declare function isSaveInProgress(): boolean;
+declare function parseNoteHTML(html: string): Partial<ShellNoteItem>;
+declare function resolveNoteImages(html: string): Promise<string>;
+declare function syncPreview(): void;
+declare function dismissReloadBanner(): void;
+declare function populateTagEditor(id: string, tags: string[] | undefined, type: string): void;
+declare function saveCurrentNote(): void;
+declare function closeNoteOverlay(): void;
+declare function getAiActionState(): string;
+declare function closeNestedNoteOverlay(): void;
+declare function closeSingleTodoMatrixPicker(): void;
+declare function requestCloseTodoOverlay(): void;
+declare function closeTodoOverlay(): void;
+declare function requestCloseNoteOverlay(): void;
+declare function showLandingStep(step: string): void;
+
+type ShellWindow = Window & {
+  __SECRETARY_REACT_MOUNTED__?: boolean;
+  notifyLoadingDependency?: typeof notifyLoadingDependency;
+  _plannerInitialScrollDone?: boolean;
+  _secretaryResponsiveHooksBound?: boolean;
+  _lastNoteSelfSavedAt?: number;
+  cleanHtmlBeforeSave?: (html: string) => string;
+  showToast?: (msg: string, isError?: boolean) => void;
+  toast?: (msg: string, isError?: boolean) => void;
+  __secretaryEscapeStack?: Array<{ isOnTop: () => boolean }>;
+  makeDraggable?: typeof makeDraggable;
+};
+
+type ShellGlobal = typeof globalThis & {
+  startupState?: string;
+  _lastFocusedNoteRefreshAt?: number;
+  _lastNoteSelfSavedAt?: number;
+};
+
 // App shell: tabs, layout refresh, global keyboard shortcuts and draggable windows.
 
 (function initElectronEnvironment() {
   const applyEnv = () => {
-    if (!window.__SECRETARY_REACT_MOUNTED__ && window.AppBridge?.windowManager) {
-      window.AppBridge.windowManager.init();
+    const w = window as ShellWindow;
+    const bridge = w.AppBridge as { windowManager?: { init: () => void } } | undefined;
+    if (!w.__SECRETARY_REACT_MOUNTED__ && bridge?.windowManager) {
+      bridge.windowManager.init();
     }
   };
   if (document.readyState === 'loading') {
@@ -39,7 +131,7 @@ import { startScreenRepository } from '../store/ui/startScreenRepository';
  * Refreshes the toolbars of the notes board after a change of tab or lane axis. React shows them
  * only on the notes board (`useIsNotesBoard` in src/store/notesToolbarStore.ts).
  */
-export function updateSubRowVisibility() {
+export function updateSubRowVisibility(): void {
   setNotesToolbarState({ laneAxis, weekSubGrouping });
   if (activeTab !== 'notes' || boardMode !== 'notes') {
     setNotesToolbarState({ filterBarOpen: false });
@@ -50,7 +142,7 @@ export function updateSubRowVisibility() {
 }
 
 let _lastDependencyLoadingHintAt = 0;
-export function notifyLoadingDependency(featureLabel = '') {
+export function notifyLoadingDependency(featureLabel = ''): void {
   const now = Date.now();
   if (now - _lastDependencyLoadingHintAt < 1200) return;
   _lastDependencyLoadingHintAt = now;
@@ -59,17 +151,18 @@ export function notifyLoadingDependency(featureLabel = '') {
   const suffix = featureLabel ? ` ${featureLabel}` : '';
   toast(`${loadingLabel}${suffix}`.trim(), false);
 }
-window.notifyLoadingDependency = notifyLoadingDependency;
+(window as ShellWindow).notifyLoadingDependency = notifyLoadingDependency;
 
 // ═══ UI – Tab switching ═══
-export async function switchTab(tab) {
+export async function switchTab(tab: string): Promise<void> {
   if (tab === 'chat') {
     if (typeof window.toggleFloatingChat === 'function') {
       window.toggleFloatingChat();
     }
     return;
   }
-  if (typeof globalThis.startupState !== 'undefined' && globalThis.startupState !== 'BOOT_READY' && tab !== 'notes' && tab !== 'todos' && tab !== 'chat') {
+  const g = globalThis as ShellGlobal;
+  if (typeof g.startupState !== 'undefined' && g.startupState !== 'BOOT_READY' && tab !== 'notes' && tab !== 'todos' && tab !== 'chat') {
     notifyLoadingDependency();
   }
 
@@ -87,9 +180,10 @@ export async function switchTab(tab) {
   overlaysRepository.set('noteEdit', false);
   if (overlay) overlay.style.display = 'none';
 
+  const drCtrl = window.DailyReviewController as { pause?: () => void; resume?: () => void } | undefined;
   if (activeTab === 'daily-review' && tab !== 'daily-review') {
-    if (window.DailyReviewController && typeof window.DailyReviewController.pause === 'function') {
-      window.DailyReviewController.pause();
+    if (drCtrl && typeof drCtrl.pause === 'function') {
+      drCtrl.pause();
     }
   }
 
@@ -115,7 +209,7 @@ export async function switchTab(tab) {
     renderPrefs();
   } else if (tab === 'planner') {
     updateSubRowVisibility();
-    window._plannerInitialScrollDone = false; // Allow auto-scroll
+    (window as ShellWindow)._plannerInitialScrollDone = false; // Allow auto-scroll
     renderPlanner();
   } else if (tab === 'decisions') {
     if (typeof activeCollabView !== 'undefined') {
@@ -134,19 +228,21 @@ export async function switchTab(tab) {
     renderRetroPanel();
   } else if (tab === 'daily-review') {
     updateSubRowVisibility();
-    if (window.DailyReviewController && typeof window.DailyReviewController.resume === 'function') {
-      window.DailyReviewController.resume();
+    if (drCtrl && typeof drCtrl.resume === 'function') {
+      drCtrl.resume();
     } else {
       notifyLoadingDependency('Daily Review');
       setTimeout(() => {
-        if (activeTab === 'daily-review' && window.DailyReviewController && typeof window.DailyReviewController.resume === 'function') {
-          window.DailyReviewController.resume();
+        const latestDr = window.DailyReviewController as { resume?: () => void } | undefined;
+        if (activeTab === 'daily-review' && latestDr && typeof latestDr.resume === 'function') {
+          latestDr.resume();
         }
       }, 120);
     }
   } else if (tab === 'chat') {
     updateSubRowVisibility();
-    if (window.AIChatController) window.AIChatController.render();
+    const chatCtrl = window.AIChatController as { render?: () => void } | undefined;
+    if (chatCtrl?.render) chatCtrl.render();
   }
 
   const nextNotePath = lastActiveNoteForTab[tab];
@@ -160,12 +256,12 @@ export async function switchTab(tab) {
   }
 }
 
-export function toggleShowDone() {
+export function toggleShowDone(): void {
   showDoneTodos = !showDoneTodos;
   renderBoard();
 }
 
-export async function confirmClearDone() {
+export async function confirmClearDone(): Promise<void> {
   const n = getTodosByPriority('Done').length;
   if (!n) { toast(t('common.noDoneTodos')); return; }
   const confirmed = await showConfirmDialog(t('confirm.deleteDoneTodos', { count: n }), { isDanger: true, confirmLabel: '🗑️ ' + (t('todo.delete') || 'Delete') });
@@ -175,15 +271,16 @@ export async function confirmClearDone() {
 
 // Keep viewport-dependent layouts stable across monitor moves and browser resize.
 let _lastViewportSig = '';
-let _layoutRefreshTimer = null;
-if (typeof globalThis._lastFocusedNoteRefreshAt === 'undefined') globalThis._lastFocusedNoteRefreshAt = 0;
+let _layoutRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+const shellGlobal = globalThis as ShellGlobal;
+if (typeof shellGlobal._lastFocusedNoteRefreshAt === 'undefined') shellGlobal._lastFocusedNoteRefreshAt = 0;
 
-export function updateViewportCssVars() {
+export function updateViewportCssVars(): void {
   const vh = Math.max(320, Math.round(window.visualViewport?.height || window.innerHeight || 0));
   document.documentElement.style.setProperty('--app-vh', `${vh}px`);
 }
 
-export function queueResponsiveRefresh() {
+export function queueResponsiveRefresh(): void {
   if (_layoutRefreshTimer) clearTimeout(_layoutRefreshTimer);
   _layoutRefreshTimer = setTimeout(async () => {
     _layoutRefreshTimer = null;
@@ -204,8 +301,9 @@ export function queueResponsiveRefresh() {
       renderRetroPanel();
       return;
     }
-    if (activeTab === 'chat' && window.AIChatController) {
-      window.AIChatController.render();
+    const chatCtrl = window.AIChatController as { render?: () => void } | undefined;
+    if (activeTab === 'chat' && chatCtrl?.render) {
+      chatCtrl.render();
       return;
     }
     if (typeof renderBoard === 'function') {
@@ -214,17 +312,19 @@ export function queueResponsiveRefresh() {
   }, 120);
 }
 
-export async function refreshOpenNoteIfChanged(reason = 'focus') {
+export async function refreshOpenNoteIfChanged(reason = 'focus'): Promise<void> {
   const isStorageReady = Boolean(rootHandle || (typeof StorageAPI !== 'undefined' && typeof StorageAPI.getStorageEngine === 'function' && StorageAPI.getStorageEngine() === 'firebase'));
   if (!currentNote?.path || !isStorageReady) return;
 
+  const g = globalThis as ShellGlobal;
+  const w = (typeof window !== 'undefined' ? window : {}) as ShellWindow;
   const now = Date.now();
-  if (now - (globalThis._lastFocusedNoteRefreshAt || 0) < 1000) return;
-  globalThis._lastFocusedNoteRefreshAt = now;
+  if (now - (g._lastFocusedNoteRefreshAt || 0) < 1000) return;
+  g._lastFocusedNoteRefreshAt = now;
 
   const selfSavedAt = (typeof _lastNoteSelfSavedAt !== 'undefined' ? _lastNoteSelfSavedAt : 0) ||
-                      (typeof window !== 'undefined' && window._lastNoteSelfSavedAt ? window._lastNoteSelfSavedAt : 0) ||
-                      (typeof globalThis !== 'undefined' && globalThis._lastNoteSelfSavedAt ? globalThis._lastNoteSelfSavedAt : 0);
+                      (w._lastNoteSelfSavedAt || 0) ||
+                      (g._lastNoteSelfSavedAt || 0);
   if (now - selfSavedAt < 8000) return;
 
   const cleanNoteId = currentNote.id || String(currentNote.path || '').replace(/^notes\//, '').replace(/\.html$/, '');
@@ -268,9 +368,9 @@ export async function refreshOpenNoteIfChanged(reason = 'focus') {
       syncPreview();
       dismissReloadBanner();
     } else {
-      const cleanFn = (typeof window !== 'undefined' && typeof window.cleanHtmlBeforeSave === 'function')
-        ? window.cleanHtmlBeforeSave
-        : ((s) => String(s || '').trim());
+      const cleanFn = (typeof w.cleanHtmlBeforeSave === 'function')
+        ? w.cleanHtmlBeforeSave
+        : ((s: string) => String(s || '').trim());
       const diskMainHTML = cleanFn(parsed.mainHTML || '').trim();
       const currentMainHTML = cleanFn(currentNote.mainHTML || '').trim();
       const diskTitle = (parsed.title || '').trim();
@@ -303,9 +403,10 @@ export async function refreshOpenNoteIfChanged(reason = 'focus') {
   }
 }
 
-export function bindResponsiveLayoutHooks() {
-  if (window._secretaryResponsiveHooksBound) return;
-  window._secretaryResponsiveHooksBound = true;
+export function bindResponsiveLayoutHooks(): void {
+  const w = window as ShellWindow;
+  if (w._secretaryResponsiveHooksBound) return;
+  w._secretaryResponsiveHooksBound = true;
 
   updateViewportCssVars();
 
@@ -346,11 +447,12 @@ export function bindResponsiveLayoutHooks() {
 }
 
 if (typeof window !== 'undefined') {
-  window.showToast = window.showToast || function(msg, isError = false) {
+  const w = window as ShellWindow;
+  w.showToast = w.showToast || function(msg: string, isError = false) {
     if (typeof toast === 'function') {
       toast(msg, isError);
-    } else if (typeof window.toast === 'function') {
-      window.toast(msg, isError);
+    } else if (typeof w.toast === 'function') {
+      w.toast(msg, isError);
     } else {
       console.warn('[Toast]', msg);
     }
@@ -359,7 +461,7 @@ if (typeof window !== 'undefined') {
 
 // Keyboard shortcuts
 // ═══ Keyboard & Resize ═══
-document.addEventListener('keydown', e => {
+document.addEventListener('keydown', (e: KeyboardEvent) => {
   if ((e.ctrlKey || e.metaKey) && e.key === 's') {
     e.preventDefault();
     if (editMode && typeof saveCurrentNote === 'function') saveCurrentNote();
@@ -389,10 +491,10 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'Escape') {
     if (e.defaultPrevented) return;
-    const reactOverlay = window.__secretaryEscapeStack?.at(-1); // see useEscapeToClose.ts
+    const reactOverlay = (window as ShellWindow).__secretaryEscapeStack?.at(-1); // see useEscapeToClose.ts
     if (reactOverlay?.isOnTop()) return;
     if (reactOverlay) e.preventDefault(); // it is below the one that closes now
-    if (typeof getAiActionState === 'function' && getAiActionState() === 'refactoring' && typeof RefactorModalController !== 'undefined') {
+    if (typeof getAiActionState === 'function' && getAiActionState() === 'refactoring' && typeof RefactorModalController !== 'undefined' && RefactorModalController) {
       RefactorModalController.cancelRefactor();
       return;
     }
@@ -416,14 +518,14 @@ document.addEventListener('keydown', e => {
     }
     const overlay = getNoteEditOverlayElement();
     const isNoteEditActive = isNoteEditOverlayOpen() || Boolean(overlay && overlay.classList.contains('active') && overlay.style.display !== 'none');
-    if (isNoteEditActive && (typeof activeTab === 'undefined' || activeTab !== 'daily-review' || typeof DailyReviewController === 'undefined' || !DailyReviewController.currentStep)) {
+    if (isNoteEditActive && (typeof activeTab === 'undefined' || activeTab !== 'daily-review' || typeof DailyReviewController === 'undefined' || !DailyReviewController?.currentStep)) {
       if (typeof requestCloseNoteOverlay === 'function') requestCloseNoteOverlay();
       else if (typeof closeNoteOverlay === 'function') closeNoteOverlay();
       return;
     }
     const drOverlay = getDrElement('overlay');
-    if (drOverlay && drOverlay.style.display !== 'none' && typeof activeTab !== 'undefined' && activeTab === 'daily-review' && typeof DailyReviewController !== 'undefined' && DailyReviewController.currentStep > 0) {
-      DailyReviewController.confirmQuit();
+    if (drOverlay && drOverlay.style.display !== 'none' && typeof activeTab !== 'undefined' && activeTab === 'daily-review' && typeof DailyReviewController !== 'undefined' && (DailyReviewController?.currentStep ?? 0) > 0) {
+      DailyReviewController!.confirmQuit();
       return;
     }
     if (getConnectScreenElement() && startScreenRepository.get('step') === 'setup') {
@@ -435,7 +537,7 @@ document.addEventListener('keydown', e => {
   }
 
   // Focus search box shortcut
-  const activeEl = document.activeElement;
+  const activeEl = document.activeElement as HTMLElement | null;
   const isEditing = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable);
   if (!isEditing) {
     if (e.key === '/' || ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'k'))) {
@@ -449,27 +551,28 @@ document.addEventListener('keydown', e => {
   }
 });
 
-export function makeDraggable(el, header) {
+export function makeDraggable(el: HTMLElement, header: HTMLElement): void {
   let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
   header.onmousedown = dragMouseDown;
 
-  function dragMouseDown(e) {
-    e = e || window.event;
-    if (e.target.closest('button') || e.target.closest('select') || e.target.closest('input')) return;
-    e.preventDefault();
-    pos3 = e.clientX;
-    pos4 = e.clientY;
+  function dragMouseDown(e: MouseEvent) {
+    const evt = e || (window.event as MouseEvent);
+    const target = evt.target as HTMLElement | null;
+    if (target?.closest('button') || target?.closest('select') || target?.closest('input')) return;
+    evt.preventDefault();
+    pos3 = evt.clientX;
+    pos4 = evt.clientY;
     document.onmouseup = closeDragElement;
     document.onmousemove = elementDrag;
   }
 
-  function elementDrag(e) {
-    e = e || window.event;
-    e.preventDefault();
-    pos1 = pos3 - e.clientX;
-    pos2 = pos4 - e.clientY;
-    pos3 = e.clientX;
-    pos4 = e.clientY;
+  function elementDrag(e: MouseEvent) {
+    const evt = e || (window.event as MouseEvent);
+    evt.preventDefault();
+    pos1 = pos3 - evt.clientX;
+    pos2 = pos4 - evt.clientY;
+    pos3 = evt.clientX;
+    pos4 = evt.clientY;
     
     let newTop = el.offsetTop - pos2;
     let newLeft = el.offsetLeft - pos1;
@@ -495,11 +598,11 @@ export function makeDraggable(el, header) {
     document.onmousemove = null;
   }
 }
-window.makeDraggable = makeDraggable;
+(window as ShellWindow).makeDraggable = makeDraggable;
 
 
 export function installShellModule(): void {
-  globalThis._lastFocusedNoteRefreshAt = 0;
+  (globalThis as ShellGlobal)._lastFocusedNoteRefreshAt = 0;
   const g = (typeof window !== "undefined" ? window : globalThis) as unknown as Record<string, unknown>;
   const exportsObj: Record<string, unknown> = {
     updateSubRowVisibility,

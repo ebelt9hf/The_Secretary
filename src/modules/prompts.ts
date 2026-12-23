@@ -1,5 +1,3 @@
-// @ts-nocheck
-
 'use strict';
 
 /**
@@ -10,6 +8,85 @@
 
 import { CANONICAL_LANGUAGE_NAMES } from '../services/constants';
 import { readAppVersion } from '../store/appChromeStore';
+
+declare const APP_LANGUAGE_NAMES: Record<string, string> | undefined;
+declare const settings: { username?: string } | undefined;
+declare const getSecretaryVersion: (() => string) | undefined;
+
+interface NoteReviewPromptParams {
+  targetLang?: string;
+  lang?: string;
+  returnPreset?: string;
+  contextPrompt?: string;
+  colleagueNames?: string[];
+}
+
+interface PerfectNotePromptParams {
+  targetLang?: string;
+  lang?: string;
+  currentUserName?: string;
+  colleagueNames?: string[];
+  availableWorkstreams?: string[];
+  currentWorkstreams?: string[];
+  currentGroup?: string;
+  currentTopic?: string;
+}
+
+interface RefinePerfectNotePromptParams {
+  targetLang?: string;
+  lang?: string;
+  currentUserName?: string;
+  userFeedback?: string;
+  currentNoteHtml?: string;
+  amendedProposal?: unknown;
+}
+
+interface ScopingQuestionsPromptParams {
+  targetLang?: string;
+  lang?: string;
+  topicName?: string;
+  candidateTitles?: string[];
+  decisionsCount?: number;
+  tasksCount?: number;
+  questionsCount?: number;
+}
+
+interface WorkstreamMemorySystemPromptParams {
+  targetLang?: string;
+  lang?: string;
+  topicName?: string;
+}
+
+interface WorkstreamMemoryUserPromptParams {
+  targetLang?: string;
+  lang?: string;
+  topicName?: string;
+  workstreamName?: string;
+  userPromptStr?: string;
+  userScopeStr?: string;
+  scratchpadStr?: string;
+  existingStr?: string;
+  existingMemory?: string;
+  decisionsStr?: string;
+  tasksStr?: string;
+  eventsStr?: string;
+  notesSummaryStr?: string;
+  recentNotesText?: string;
+  notesCount?: number;
+}
+
+interface ExternalAgentProposalPromptParams {
+  userName?: string;
+  workspacePath?: string;
+  watchedFolderName?: string;
+  isFirebase?: boolean;
+  isDefaultLocal?: boolean;
+  version?: string;
+  timezone?: string;
+  targetLang?: string;
+}
+
+const langNamesMap = CANONICAL_LANGUAGE_NAMES as Record<string, string>;
 
 const AppPrompts = {
   /**
@@ -24,10 +101,10 @@ const AppPrompts = {
    * @param {string} langCode - e.g. 'en', 'de', 'es', 'cs', etc.
    * @returns {string} Human-readable language name.
    */
-  getLanguageName(langCode) {
+  getLanguageName(langCode?: string): string {
     const code = (langCode && typeof langCode === 'string') ? langCode.toLowerCase().trim() : 'en';
-    if (CANONICAL_LANGUAGE_NAMES[code]) {
-      return CANONICAL_LANGUAGE_NAMES[code];
+    if (langNamesMap[code]) {
+      return langNamesMap[code];
     }
     if (typeof APP_LANGUAGE_NAMES !== 'undefined' && APP_LANGUAGE_NAMES && APP_LANGUAGE_NAMES[code]) {
       return APP_LANGUAGE_NAMES[code];
@@ -41,7 +118,7 @@ const AppPrompts = {
    * @param {string} [contextKey] - Optional context key or description.
    * @returns {string} Language directive clause.
    */
-  getLanguageDirective(targetLang, contextKey = '') {
+  getLanguageDirective(targetLang?: string, contextKey = ''): string {
     const code = (targetLang && typeof targetLang === 'string') ? targetLang.toLowerCase().trim() : 'en';
     const name = this.getLanguageName(code);
     const contextSuffix = contextKey ? ` for ${contextKey}` : '';
@@ -59,8 +136,8 @@ const AppPrompts = {
    * @param {string} [maybeLang='en'] - Target output language code if first arg was a preset.
    * @returns {string} Fully formulated system prompt.
    */
-  buildNoteReviewPrompt(presetOrParams = {}, maybeLang = 'en') {
-    let params = {};
+  buildNoteReviewPrompt(presetOrParams: NoteReviewPromptParams | string = {}, maybeLang = 'en'): string {
+    let params: NoteReviewPromptParams = {};
     if (typeof presetOrParams === 'string') {
       params = { returnPreset: presetOrParams, targetLang: maybeLang };
     } else {
@@ -275,7 +352,7 @@ ${jsonSchemaStr}
    * @param {Object|string} [targetLangOrParams='en'] - Target language code or options object.
    * @returns {string} System prompt.
    */
-  buildSummaryPrompt(targetLangOrParams = 'en') {
+  buildSummaryPrompt(targetLangOrParams: { targetLang?: string; lang?: string } | string = 'en'): string {
     const params = (typeof targetLangOrParams === 'string') ? { targetLang: targetLangOrParams } : (targetLangOrParams || {});
     const targetLang = params.targetLang || params.lang || 'en';
     const langDirective = this.getLanguageDirective(targetLang);
@@ -312,8 +389,8 @@ Mandatory JSON schema:
    * @param {Object|string} [paramsOrLang={}] - Options object or target language string.
    * @returns {string} System prompt.
    */
-  buildPerfectNotePrompt(paramsOrLang = {}) {
-    const params = (typeof paramsOrLang === 'string') ? { targetLang: paramsOrLang } : (paramsOrLang || {});
+  buildPerfectNotePrompt(paramsOrLang: PerfectNotePromptParams | string = {}): string {
+    const params: PerfectNotePromptParams = (typeof paramsOrLang === 'string') ? { targetLang: paramsOrLang } : (paramsOrLang || {});
     const targetLang = params.targetLang || params.lang || 'en';
     const currentUserName = params.currentUserName || 'me';
     const colleagueNames = params.colleagueNames || [];
@@ -471,8 +548,13 @@ Available Tools:
    * @param {string} [maybeLang='en']
    * @returns {string} System prompt.
    */
-  buildRefinePerfectNotePrompt(paramsOrNote = {}, maybeFeedback = '', maybeProposal = null, maybeLang = 'en') {
-    let params = {};
+  buildRefinePerfectNotePrompt(
+    paramsOrNote: RefinePerfectNotePromptParams | string = {},
+    maybeFeedback = '',
+    maybeProposal: unknown = null,
+    maybeLang = 'en',
+  ): string {
+    let params: RefinePerfectNotePromptParams = {};
     if (typeof paramsOrNote === 'string' && typeof maybeFeedback === 'string' && maybeFeedback) {
       params = {
         currentNoteHtml: paramsOrNote,
@@ -517,7 +599,11 @@ OUTPUT FORMAT: {"action": "finalize_refactoring", "properties": {"proposal_c_htm
    * @param {string} [params.feedback='']
    * @returns {string} System prompt.
    */
-  buildOptionCWithFeedbackPrompt({ targetLang = 'en', currentUserName = 'me', feedback = '' } = {}) {
+  buildOptionCWithFeedbackPrompt({
+    targetLang = 'en',
+    currentUserName = 'me',
+    feedback = '',
+  }: { targetLang?: string; currentUserName?: string; feedback?: string } = {}): string {
     const langName = this.getLanguageName(targetLang);
 
     return `You are Secretary's elite Note Refactoring Agent.
@@ -547,7 +633,7 @@ Do NOT wrap in markdown codeblocks (no \`\`\`json). Do NOT add text before or af
    * @param {string} [params.targetLang='en']
    * @returns {string} System prompt.
    */
-  buildNoteContextChatPrompt({ targetLang = 'en' } = {}) {
+  buildNoteContextChatPrompt({ targetLang = 'en' }: { targetLang?: string } = {}): string {
     const langName = this.getLanguageName(targetLang);
 
     return `You are Secretary's integrated AI assistant, a professional meeting note-taking and productivity assistant.
@@ -576,7 +662,7 @@ IMPORTANT RULES & HARNESS:
    * @param {Object|string} [paramsOrLang={}]
    * @returns {string} System prompt string for scoping.
    */
-  buildScopingQuestionsSystemPrompt(paramsOrLang = {}) {
+  buildScopingQuestionsSystemPrompt(paramsOrLang: { targetLang?: string; lang?: string } | string = {}): string {
     const params = (typeof paramsOrLang === 'string') ? { targetLang: paramsOrLang } : (paramsOrLang || {});
     const targetLang = params.targetLang || params.lang || 'en';
     const langName = this.getLanguageName(targetLang);
@@ -590,8 +676,12 @@ IMPORTANT RULES & HARNESS:
    * @param {string} [maybeLang='en']
    * @returns {string} User prompt string for scoping.
    */
-  buildScopingQuestionsPrompt(paramsOrNoteContent = {}, maybeQuestionsCount = 2, maybeLang = 'en') {
-    let params = {};
+  buildScopingQuestionsPrompt(
+    paramsOrNoteContent: ScopingQuestionsPromptParams | string = {},
+    maybeQuestionsCount = 2,
+    maybeLang = 'en',
+  ): string {
+    let params: ScopingQuestionsPromptParams = {};
     if (typeof paramsOrNoteContent === 'string') {
       params = {
         candidateTitles: [paramsOrNoteContent],
@@ -649,8 +739,8 @@ Expected JSON format:
    * @param {Object|string} [paramsOrLang={}]
    * @returns {string} System prompt for workstream memory synthesis.
    */
-  buildWorkstreamMemorySystemPrompt(paramsOrLang = {}) {
-    const params = (typeof paramsOrLang === 'string') ? { targetLang: paramsOrLang } : (paramsOrLang || {});
+  buildWorkstreamMemorySystemPrompt(paramsOrLang: WorkstreamMemorySystemPromptParams | string = {}): string {
+    const params: WorkstreamMemorySystemPromptParams = (typeof paramsOrLang === 'string') ? { targetLang: paramsOrLang } : (paramsOrLang || {});
     const targetLang = params.targetLang || params.lang || 'en';
     const topicName = params.topicName || '';
     const langName = this.getLanguageName(targetLang);
@@ -700,8 +790,8 @@ You MUST return EXCLUSIVELY a valid JSON object matching this structure:
    * @param {string} [maybeLang='en']
    * @returns {string} User message string.
    */
-  buildWorkstreamMemoryUserPrompt(params = {}, maybeLang = 'en') {
-    const p = (params && typeof params === 'object') ? params : {};
+  buildWorkstreamMemoryUserPrompt(params: WorkstreamMemoryUserPromptParams = {}, maybeLang = 'en'): string {
+    const p: WorkstreamMemoryUserPromptParams = (params && typeof params === 'object') ? params : {};
     const targetLang = p.targetLang || p.lang || maybeLang || 'en';
     const topicName = p.topicName || p.workstreamName || '';
     const userPromptStr = p.userPromptStr || '';
@@ -751,8 +841,8 @@ Generate the complete structured JSON memory dossier for this Workstream with sc
    * @param {string} [params.targetLang='en']
    * @returns {string} Formatted markdown instructions for the external agent.
    */
-  buildExternalAgentEmailProposalPrompt(params = {}) {
-    const p = (params && typeof params === 'object') ? params : {};
+  buildExternalAgentEmailProposalPrompt(params: ExternalAgentProposalPromptParams = {}): string {
+    const p: ExternalAgentProposalPromptParams = (params && typeof params === 'object') ? params : {};
     const userName = p.userName || (typeof settings !== 'undefined' && settings && settings.username) || '';
     const userClause = userName ? ` on behalf of user "${userName}"` : '';
     const watchedFolder = (p.watchedFolderName && typeof p.watchedFolderName === 'string') ? p.watchedFolderName.trim() : '';
@@ -854,10 +944,10 @@ You are an AI automation agent responsible for discovering and extracting upcomi
 };
 
 if (typeof window !== 'undefined') {
-  window.AppPrompts = AppPrompts;
+  (window as unknown as Record<string, unknown>).AppPrompts = AppPrompts;
 }
 if (typeof globalThis !== 'undefined') {
-  globalThis.AppPrompts = AppPrompts;
+  (globalThis as unknown as Record<string, unknown>).AppPrompts = AppPrompts;
 }
 
 export function installPromptsModule(): void {

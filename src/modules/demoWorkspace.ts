@@ -1,65 +1,102 @@
-// @ts-nocheck
 /**
  * Isolated virtual demo workspace handle.
  * Replaces legacy `js/app-demo-workspace.js`.
  */
 
+declare const t: ((key: string) => string) | undefined;
+declare const mountFolder: ((handle: VirtualDirectoryHandle, opts?: { usesFolderStorage?: boolean }) => Promise<void>) | undefined;
+declare const showToast: ((msg: string, isError?: boolean) => void) | undefined;
+declare const toast: ((msg: string, isError?: boolean) => void) | undefined;
+
+export interface VirtualFile {
+  name: string;
+  size: number;
+  lastModified: number;
+  type: string;
+  text: () => Promise<string>;
+}
+
+export interface VirtualWritable {
+  write: (chunk: unknown) => Promise<void>;
+  close: () => Promise<void>;
+  abort: () => Promise<void>;
+}
+
+export interface VirtualFileHandle {
+  name: string;
+  kind: 'file';
+  getFile: () => Promise<VirtualFile>;
+  createWritable: () => Promise<VirtualWritable>;
+}
+
+export interface VirtualDirectoryHandle {
+  name: string;
+  kind: 'directory';
+  isVirtual: boolean;
+  isDemo?: boolean;
+  getDirectoryHandle: (subName: string, options?: Record<string, unknown>) => Promise<VirtualDirectoryHandle>;
+  getFileHandle: (fileName: string, options?: { create?: boolean }) => Promise<VirtualFileHandle>;
+  removeEntry: (entryName: string) => Promise<void>;
+  entries: () => AsyncGenerator<[string, VirtualDirectoryHandle | VirtualFileHandle], void, unknown>;
+  values: () => AsyncGenerator<VirtualDirectoryHandle | VirtualFileHandle, void, unknown>;
+}
+
 // Demo workspace, kept in memory.
 
-export function createVirtualDirectoryHandle(rootName, initialFiles = {}) {
-  const fileStore = new Map();
+export function createVirtualDirectoryHandle(rootName: string, initialFiles: Record<string, unknown> = {}): VirtualDirectoryHandle {
+  const fileStore = new Map<string, string>();
   for (const [filePath, content] of Object.entries(initialFiles)) {
     fileStore.set(filePath.replace(/^\/+/, ''), typeof content === 'string' ? content : JSON.stringify(content, null, 2));
   }
 
-  function makeFileHandle(fullPath, fileName) {
+  function makeFileHandle(fullPath: string, fileName: string): VirtualFileHandle {
     return {
       name: fileName,
       kind: 'file',
-      async getFile() {
+      async getFile(): Promise<VirtualFile> {
         const content = fileStore.get(fullPath) || '';
         return {
           name: fileName,
           size: content.length,
           lastModified: Date.now(),
           type: fileName.endsWith('.json') ? 'application/json' : 'text/html',
-          async text() {
+          async text(): Promise<string> {
             return fileStore.get(fullPath) || '';
           }
         };
       },
-      async createWritable() {
+      async createWritable(): Promise<VirtualWritable> {
         let buffer = '';
         return {
-          async write(chunk) {
+          async write(chunk: unknown): Promise<void> {
             if (typeof chunk === 'string') {
               buffer += chunk;
-            } else if (chunk && typeof chunk.text === 'function') {
-              buffer += await chunk.text();
+            } else if (chunk && typeof (chunk as { text?: unknown }).text === 'function') {
+              buffer += await (chunk as { text: () => Promise<string> }).text();
             } else {
               buffer += String(chunk || '');
             }
           },
-          async close() {
+          async close(): Promise<void> {
             fileStore.set(fullPath, buffer);
           },
-          async abort() {}
+          async abort(): Promise<void> {}
         };
       }
     };
   }
 
-  function makeDirHandle(dirPath, dirName) {
+  function makeDirHandle(dirPath: string, dirName: string): VirtualDirectoryHandle {
     const prefix = dirPath ? `${dirPath}/` : '';
     return {
       name: dirName,
       kind: 'directory',
       isVirtual: true,
-      async getDirectoryHandle(subName, options = {}) {
+      async getDirectoryHandle(subName: string, _options: Record<string, unknown> = {}): Promise<VirtualDirectoryHandle> {
         const subPath = prefix ? `${prefix}${subName}` : subName;
         return makeDirHandle(subPath, subName);
       },
-      async getFileHandle(fileName, options = {}) {
+      async getFileHandle(fileName: string, options: { create?: boolean } = {}): Promise<VirtualFileHandle> {
         const fullPath = prefix ? `${prefix}${fileName}` : fileName;
         if (!options.create && !fileStore.has(fullPath)) {
           const err = new Error(`File not found: ${fullPath}`);
@@ -71,7 +108,7 @@ export function createVirtualDirectoryHandle(rootName, initialFiles = {}) {
         }
         return makeFileHandle(fullPath, fileName);
       },
-      async removeEntry(entryName) {
+      async removeEntry(entryName: string): Promise<void> {
         const targetPath = prefix ? `${prefix}${entryName}` : entryName;
         fileStore.delete(targetPath);
         for (const k of Array.from(fileStore.keys())) {
@@ -80,8 +117,8 @@ export function createVirtualDirectoryHandle(rootName, initialFiles = {}) {
           }
         }
       },
-      async *entries() {
-        const seen = new Set();
+      async *entries(): AsyncGenerator<[string, VirtualDirectoryHandle | VirtualFileHandle], void, unknown> {
+        const seen = new Set<string>();
         for (const k of fileStore.keys()) {
           if (prefix && !k.startsWith(prefix)) continue;
           const rest = prefix ? k.slice(prefix.length) : k;
@@ -97,7 +134,7 @@ export function createVirtualDirectoryHandle(rootName, initialFiles = {}) {
           }
         }
       },
-      async *values() {
+      async *values(): AsyncGenerator<VirtualDirectoryHandle | VirtualFileHandle, void, unknown> {
         for await (const [, handle] of this.entries()) {
           yield handle;
         }
@@ -107,15 +144,17 @@ export function createVirtualDirectoryHandle(rootName, initialFiles = {}) {
 
   return makeDirHandle('', rootName);
 }
-window.createVirtualDirectoryHandle = createVirtualDirectoryHandle;
+if (typeof window !== 'undefined') {
+  (window as unknown as Record<string, unknown>).createVirtualDirectoryHandle = createVirtualDirectoryHandle;
+}
 
-export function createDemoVirtualDirectoryHandle() {
+export function createDemoVirtualDirectoryHandle(): VirtualDirectoryHandle {
   const now = new Date();
   const dayOfWeek = now.getDay(); // 0 is Sunday, 1 is Monday, ..., 6 is Saturday
   const diffToMonday = (dayOfWeek === 0 ? -6 : 1 - dayOfWeek);
   const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
 
-  const getWeekDateStr = (offsetDays) => {
+  const getWeekDateStr = (offsetDays: number): string => {
     const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + offsetDays);
     const year = d.getFullYear();
     const month = String(d.getMonth() + 1).padStart(2, '0');
@@ -123,7 +162,7 @@ export function createDemoVirtualDirectoryHandle() {
     return `${year}-${month}-${day}`;
   };
 
-  const getWeekDateTimestamp = (offsetDays, hour = 9, minute = 0) => {
+  const getWeekDateTimestamp = (offsetDays: number, hour = 9, minute = 0): number => {
     const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + offsetDays, hour, minute, 0);
     return d.getTime();
   };
@@ -386,7 +425,9 @@ export function createDemoVirtualDirectoryHandle() {
   handle.isDemo = true;
   return handle;
 }
-window.createDemoVirtualDirectoryHandle = createDemoVirtualDirectoryHandle;
+if (typeof window !== 'undefined') {
+  (window as unknown as Record<string, unknown>).createDemoVirtualDirectoryHandle = createDemoVirtualDirectoryHandle;
+}
 
 window.startDemoWorkspaceFromLanding = async function() {
   try {

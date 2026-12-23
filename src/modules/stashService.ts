@@ -1,21 +1,30 @@
-// @ts-nocheck
 /**
  * Secretary - Stash Data Service Layer
  * Replaces legacy `js/app-stash-service.js`.
  */
 import { closeQuickStash, openQuickStash } from '../store/quickStashStore';
+import type { QuickStashProcessedInput, StashItem } from '../types/secretary';
+
+declare const rootHandle: unknown;
+declare const StorageAPI: {
+  getStorageEngine?: () => string;
+  listStashFiles: () => Promise<string[]>;
+  readStashContent: (name: string) => Promise<string>;
+  writeStashContent: (name: string, content: string) => Promise<void>;
+  deleteStashFile: (name: string) => Promise<void>;
+};
 
 export const StashService = {
   /**
    * Retrieves all items currently in the stash.
    * @returns {Promise<Array<{id: string, filename: string, text: string, created: string}>>}
    */
-  async list() {
+  async list(): Promise<StashItem[]> {
     try {
       const isStorageReady = Boolean((typeof rootHandle !== 'undefined' && rootHandle) || (typeof StorageAPI !== 'undefined' && typeof StorageAPI.getStorageEngine === 'function' && StorageAPI.getStorageEngine() === 'firebase'));
       if (!isStorageReady) return [];
       const files = await StorageAPI.listStashFiles();
-      const items = [];
+      const items: StashItem[] = [];
       for (const name of files) {
         try {
           const content = await StorageAPI.readStashContent(name);
@@ -44,7 +53,7 @@ export const StashService = {
    * @param {string} text - Raw text to store.
    * @returns {Promise<{id: string, filename: string, text: string, created: string}>}
    */
-  async add(text) {
+  async add(text: string): Promise<StashItem | null> {
     if (!text || !text.trim()) return null;
     const timestamp = Date.now();
     const filename = `capture-${timestamp}.txt`;
@@ -62,7 +71,7 @@ export const StashService = {
    * @param {string} id - The ID of the stash item to remove.
    * @returns {Promise<void>}
    */
-  async delete(id) {
+  async delete(id: string): Promise<void> {
     if (!id) return;
     await StorageAPI.deleteStashFile(id);
   },
@@ -90,7 +99,7 @@ window.StashService = StashService;
  * Handles global shortcut Cmd+Shift+S / Ctrl+Shift+S and transient quick capture modal.
  */
 const QuickStashController = {
-  isQuickStashShortcut(e) {
+  isQuickStashShortcut(e: KeyboardEvent | null | undefined): boolean {
     if (!e) return false;
     const isS = e.key === 's' || e.key === 'S';
     const isMod = !!(e.metaKey || e.ctrlKey);
@@ -98,12 +107,12 @@ const QuickStashController = {
     return isS && isMod && isShift;
   },
 
-  processRawInput(raw) {
+  processRawInput(raw: unknown): QuickStashProcessedInput {
     const text = String(raw || '').trim();
     if (!text) return { text: '', tags: [] };
 
-    const tags = [];
-    const cleanText = text.replace(/#([a-zA-Z0-9_-]+)/g, (match, tag) => {
+    const tags: string[] = [];
+    const cleanText = text.replace(/#([a-zA-Z0-9_-]+)/g, (_match, tag: string) => {
       tags.push(tag);
       return '';
     }).replace(/[ \t]+/g, ' ').replace(/[ \t]+\n/g, '\n').trim();
@@ -130,7 +139,7 @@ const QuickStashController = {
   init() {
     if (this._initialized || typeof window === 'undefined') return;
     this._initialized = true;
-    window.addEventListener('keydown', (e) => {
+    window.addEventListener('keydown', (e: KeyboardEvent) => {
       if (this.isQuickStashShortcut(e)) {
         e.preventDefault();
         openQuickStash();

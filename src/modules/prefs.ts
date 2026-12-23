@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { prefsAiStoreBridge } from '../store/prefsStore';
 import { startScreenRepository } from '../store/ui/startScreenRepository';
 // Preferences screen: general, schedule, AI and calendar sync settings.
@@ -14,16 +13,128 @@ import {
   setExternalAgentPromptStore,
   syncCalendarFeedsStore,
 } from '../store/prefsStore';
+import type {
+  AiPrefsValues,
+  CalendarGuideTabId,
+  CalendarSyncTabId,
+  PrefsAiProviderItem,
+  PrefsSaveValues,
+  PrefsTabId,
+} from '../types/secretary';
 
-let activePrefsTab = 'general';
+interface PrefsSettingsShape {
+  ui?: {
+    theme?: string;
+    accent?: string;
+    colors?: Record<string, string>;
+    laneSort?: string;
+    weekCutoffWeeks?: number | string;
+    workStartTime?: string;
+    workEndTime?: string;
+    workingDays?: number[];
+    defaultPlannerDuration?: number | string;
+  };
+  folder?: { last?: string | null; path?: string };
+  ai?: {
+    enabled?: boolean;
+    provider?: string;
+    endpoint?: string;
+    apiKey?: string;
+    model?: string;
+    language?: string;
+    returnPreset?: string;
+    suggestWorkstreams?: boolean;
+  };
+  username?: string;
+  language?: string;
+  workingLanguage?: string;
+  storageEngine?: string;
+  firstRunSetupDone?: boolean;
+  [key: string]: unknown;
+}
 
-export function switchPrefsTab(tabId) {
+declare const settings: PrefsSettingsShape;
+declare const activeTab: string;
+declare let workStartTime: string;
+declare let workEndTime: string;
+declare let defaultPlannerDuration: number;
+declare let laneSortMode: string;
+declare let weekCutoffWeeks: number;
+declare let plannerWorkingDays: number[];
+declare const rootHandle: { name?: string; path?: string } | null | undefined;
+declare const currentWorkspacePath: string | undefined;
+declare const SetupWizardController: {
+  providers?: PrefsAiProviderItem[];
+  open: () => void;
+} | undefined;
+declare const StorageAPI: {
+  hasSettings: (path: string) => Promise<boolean>;
+  readSettings: (path: string) => Promise<Record<string, unknown>>;
+  writeSettings: (s: unknown) => Promise<void>;
+  setStorageEngine?: (engine: string) => void;
+};
+declare const AppPrompts: {
+  buildExternalAgentEmailProposalPrompt?: (opts: {
+    userName: string;
+    workspacePath: string;
+    watchedFolderName: string;
+    isFirebase: boolean;
+    isDefaultLocal: boolean;
+  }) => string;
+} | undefined;
+declare const CalendarSyncService: {
+  updateExternalStatusUI: () => void;
+  getWatchedFolderPath?: () => string;
+  getWatchedFolderInfo?: () => { name?: string; mode?: string; isDefault?: boolean } | null;
+  getConfig: () => {
+    feeds?: Array<{
+      id?: string;
+      name?: string;
+      enabled?: boolean;
+      lastSynced?: string | null;
+      eventCount?: number;
+      lastError?: string | null;
+    }>;
+  };
+  addFeed: (feed: { name: string; url: string }) => Promise<void>;
+  removeFeed: (feedId: string) => Promise<void>;
+  toggleFeed: (feedId: string, enabled: boolean) => Promise<void>;
+  syncFeed: (feedId: string) => Promise<{ totalEvents: number; feedName: string }>;
+} | undefined;
+declare const plannerProposals: Array<{ id?: string; status?: string; [key: string]: unknown }> | undefined;
+declare const plannerEvents: Array<{ proposalId?: string }> | undefined;
+
+declare function saveLocalSettings(): void;
+declare function applySettings(): void;
+declare function broadcastSync(payload: unknown): void;
+declare function saveFolderSettingsDebounced(): void;
+declare function rebuildCollaborativeAggregates(): void;
+declare function renderBoard(): void;
+declare function renderTeamPanel(): void;
+declare function setAppLanguage(lang: string): void;
+declare function updateLLMToolbarVisibility(): void;
+declare function toast(msg: string, isError?: boolean): void;
+declare function t(key: string, vars?: Record<string, string | number>): string;
+declare function renderPlanner(): void;
+declare function showSecretaryFolderPicker(): Promise<unknown>;
+declare function mountFolder(handle: unknown): Promise<void>;
+declare function saveHandleIDB(handle: unknown): Promise<void>;
+declare function deepMerge(target: Record<string, unknown>, source: Record<string, unknown>): Record<string, unknown>;
+declare function refreshRememberPassphraseControl(): void;
+declare function isPlannerProposalInPast(p: unknown): boolean;
+
+const winRec = (): Record<string, unknown> => window as unknown as Record<string, unknown>;
+const getErrMsg = (e: unknown): string => (e instanceof Error ? e.message : String(e || ''));
+
+let activePrefsTab: PrefsTabId = 'general';
+
+export function switchPrefsTab(tabId: PrefsTabId): void {
   activePrefsTab = tabId;
   setActivePrefsTabStore(tabId);
 }
 window.switchPrefsTab = switchPrefsTab;
 
-function togglePassVisibility(inputId, btnEl) {
+function togglePassVisibility(inputId: string, btnEl?: HTMLElement | null): void {
   const input = getPasswordFieldInput(inputId);
   if (!input) return;
   const isPass = input.type === 'password';
@@ -34,9 +145,9 @@ function togglePassVisibility(inputId, btnEl) {
       : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
   }
 }
-window.togglePassVisibility = togglePassVisibility;
+winRec().togglePassVisibility = togglePassVisibility;
 
-function prefsThemeChanged(val) {
+function prefsThemeChanged(val: string): void {
   if (!settings.ui) settings.ui = {};
   settings.ui.theme = val;
   saveLocalSettings();
@@ -45,7 +156,7 @@ function prefsThemeChanged(val) {
   saveFolderSettingsDebounced();
 }
 
-function prefsAccentChanged(val) {
+function prefsAccentChanged(val: string): void {
   if (!settings.ui) settings.ui = {};
   settings.ui.accent = val;
   saveLocalSettings();
@@ -54,7 +165,7 @@ function prefsAccentChanged(val) {
   saveFolderSettingsDebounced();
   patchPrefsForm({ accent: val });
 }
-function prefsUsernameChanged(val) {
+function prefsUsernameChanged(val: string): void {
   settings.username = val.trim();
   saveLocalSettings();
   saveFolderSettingsDebounced();
@@ -64,24 +175,24 @@ function prefsUsernameChanged(val) {
   if (typeof renderTeamPanel === 'function' && (activeTab === 'team' || activeTab === 'decisions')) renderTeamPanel();
 }
 
-function prefsLanguageChanged(val) {
+function prefsLanguageChanged(val: string): void {
   setAppLanguage(val);
   saveFolderSettingsDebounced();
   renderBoard();
   renderPrefs();
 }
-window.prefsLanguageChanged = prefsLanguageChanged;
+winRec().prefsLanguageChanged = prefsLanguageChanged;
 
-function prefsWorkingLanguageChanged(val) {
+function prefsWorkingLanguageChanged(val: string): void {
   settings.workingLanguage = val;
   saveLocalSettings();
   saveFolderSettingsDebounced();
   broadcastSync({ type: 'SETTINGS_UPDATED', settings });
   renderPrefs();
 }
-window.prefsWorkingLanguageChanged = prefsWorkingLanguageChanged;
+winRec().prefsWorkingLanguageChanged = prefsWorkingLanguageChanged;
 
-const PREFS_AI_PROVIDERS = [
+const PREFS_AI_PROVIDERS: PrefsAiProviderItem[] = [
   {
     id: 'lmstudio',
     name: 'LM Studio',
@@ -161,14 +272,14 @@ const PREFS_AI_PROVIDERS = [
   }
 ];
 
-function getPrefsAiProviders() {
+function getPrefsAiProviders(): PrefsAiProviderItem[] {
   if (typeof SetupWizardController !== 'undefined' && Array.isArray(SetupWizardController.providers)) {
     return SetupWizardController.providers;
   }
   return PREFS_AI_PROVIDERS;
 }
 
-function renderPrefsAiProviderCards() {
+function renderPrefsAiProviderCards(): void {
   const bridge = prefsAiStoreBridge;
   if (!bridge || typeof bridge.setProviders !== 'function') return;
   const providers = getPrefsAiProviders();
@@ -176,7 +287,7 @@ function renderPrefsAiProviderCards() {
   bridge.setProviders(providers, currentProvider);
 }
 
-function selectPrefsAiProvider(providerId) {
+function selectPrefsAiProvider(providerId: string): void {
   if (!settings.ai) settings.ai = {};
   const prevProvider = settings.ai.provider;
   settings.ai.provider = providerId;
@@ -200,21 +311,21 @@ function selectPrefsAiProvider(providerId) {
   if (typeof updateLLMToolbarVisibility === 'function') updateLLMToolbarVisibility();
 }
 
-function openAiProviderLink(providerId) {
+function openAiProviderLink(providerId: string): void {
   const providers = getPrefsAiProviders();
   const found = providers.find(p => p.id === providerId);
   if (found && found.linkUrl) {
     window.open(found.linkUrl, '_blank');
   }
 }
-window.selectPrefsAiProvider = selectPrefsAiProvider;
-window.openAiProviderLink = openAiProviderLink;
+winRec().selectPrefsAiProvider = selectPrefsAiProvider;
+winRec().openAiProviderLink = openAiProviderLink;
 
 /**
  * Copies the values of the AI form into the settings; fields that are missing stay as they are.
  * The form passes `apiKey` only when the user edits the key, so that a key loaded in the meantime is kept.
  */
-function applyAiPrefsValues(values = {}) {
+function applyAiPrefsValues(values: AiPrefsValues = {}): void {
   if (!settings.ai) settings.ai = {};
   const ai = settings.ai;
   if (values.enabled !== undefined) ai.enabled = !!values.enabled;
@@ -227,7 +338,7 @@ function applyAiPrefsValues(values = {}) {
   if (values.suggestWorkstreams !== undefined) ai.suggestWorkstreams = !!values.suggestWorkstreams;
 }
 
-function prefsAiSettingChanged(values) {
+function prefsAiSettingChanged(values: AiPrefsValues): void {
   applyAiPrefsValues(values);
   saveLocalSettings();
   saveFolderSettingsDebounced();
@@ -237,7 +348,7 @@ function prefsAiSettingChanged(values) {
   if (typeof updateLLMToolbarVisibility === 'function') updateLLMToolbarVisibility();
 }
 
-function detectAiProviderFromEndpoint(endpoint) {
+function detectAiProviderFromEndpoint(endpoint: unknown): string {
   const raw = String(endpoint || '').trim().toLowerCase();
   if (!raw) return 'custom';
   if (raw.includes('127.0.0.1:1234') || raw.includes('localhost:1234') || raw.includes('lmstudio')) {
@@ -268,7 +379,7 @@ function detectAiProviderFromEndpoint(endpoint) {
   return 'custom';
 }
 
-function prefsAiProviderChanged(provider) {
+function prefsAiProviderChanged(provider: string): void {
   if (!settings.ai) settings.ai = {};
   settings.ai.provider = provider || 'custom';
   saveLocalSettings();
@@ -276,7 +387,7 @@ function prefsAiProviderChanged(provider) {
   renderPrefsAiProviderCards();
 }
 
-function toggleAiFeatureEnabled() {
+function toggleAiFeatureEnabled(): void {
   if (!settings.ai) settings.ai = {};
   settings.ai.enabled = !settings.ai.enabled;
   saveLocalSettings();
@@ -286,14 +397,14 @@ function toggleAiFeatureEnabled() {
   toast(settings.ai.enabled ? t('common.localLlmEnabled') : t('common.localLlmDisabled'));
 }
 
-async function runFirstStartSetupIfNeeded() {
+async function runFirstStartSetupIfNeeded(): Promise<void> {
   if (settings && settings.firstRunSetupDone) return;
   // If first run setup is not done, launch the Setup Wizard
   if (typeof SetupWizardController !== 'undefined') {
     SetupWizardController.open();
   }
 }
-function prefsWorkTimeChanged({ start = workStartTime, end = workEndTime } = {}) {
+function prefsWorkTimeChanged({ start = workStartTime, end = workEndTime }: { start?: string; end?: string } = {}): void {
   const s = start || '09:00';
   const e = end || '18:30';
   workStartTime = s;
@@ -306,12 +417,12 @@ function prefsWorkTimeChanged({ start = workStartTime, end = workEndTime } = {})
   saveLocalSettings();
   saveFolderSettingsDebounced();
   if (activeTab === 'planner') {
-    window._plannerInitialScrollDone = false;
+    winRec()._plannerInitialScrollDone = false;
     renderPlanner();
   }
 }
-function prefsDefaultDurationChanged(minutes = defaultPlannerDuration) {
-  const d = parseInt(minutes) || 30;
+function prefsDefaultDurationChanged(minutes: string | number = defaultPlannerDuration): void {
+  const d = parseInt(String(minutes), 10) || 30;
   defaultPlannerDuration = d;
   try { localStorage.setItem('secretaryDefaultDuration', String(d)); } catch(ex) {}
   if (!settings.ui) settings.ui = {};
@@ -319,9 +430,9 @@ function prefsDefaultDurationChanged(minutes = defaultPlannerDuration) {
   saveLocalSettings();
   saveFolderSettingsDebounced();
 }
-function prefsLaneSortChanged(val) { if (!settings.ui) settings.ui = {}; settings.ui.laneSort = val; saveLocalSettings(); saveFolderSettingsDebounced(); try { localStorage.setItem('secretaryLaneSort', val); } catch(e) {} laneSortMode = val; patchPrefsForm({ laneSort: val }); renderBoard(); }
-function prefsWeekCutoffChanged(val) {
-  const v = Math.max(1, Math.min(104, parseInt(val) || 8));
+function prefsLaneSortChanged(val: string): void { if (!settings.ui) settings.ui = {}; settings.ui.laneSort = val; saveLocalSettings(); saveFolderSettingsDebounced(); try { localStorage.setItem('secretaryLaneSort', val); } catch(e) {} laneSortMode = val; patchPrefsForm({ laneSort: val }); renderBoard(); }
+function prefsWeekCutoffChanged(val: string | number): void {
+  const v = Math.max(1, Math.min(104, parseInt(String(val), 10) || 8));
   weekCutoffWeeks = v;
   if (!settings.ui) settings.ui = {};
   settings.ui.weekCutoffWeeks = v;
@@ -330,34 +441,40 @@ function prefsWeekCutoffChanged(val) {
   saveFolderSettingsDebounced();
   renderBoard();
 }
-async function changeFolderFromPrefs() {
+async function changeFolderFromPrefs(): Promise<void> {
   try {
-    const handle = await (window.showSecretaryFolderPicker || showSecretaryFolderPicker)();
-    await (window.mountFolder || mountFolder)(handle);
+    const picker = (winRec().showSecretaryFolderPicker as typeof showSecretaryFolderPicker | undefined) || showSecretaryFolderPicker;
+    const mount = (winRec().mountFolder as typeof mountFolder | undefined) || mountFolder;
+    const handle = await picker();
+    await mount(handle);
     await saveHandleIDB(handle);
-  } catch (e) { if (e.name !== 'AbortError') toast(t('common.couldNotOpenFolder', { message: e.message }), true); }
+  } catch (e) {
+    if ((e as { name?: string })?.name !== 'AbortError') toast(t('common.couldNotOpenFolder', { message: getErrMsg(e) }), true);
+  }
 }
 
-async function clearSavedFolder() {
+async function clearSavedFolder(): Promise<void> {
   try {
     await saveHandleIDB(null);
+    if (!settings.folder) settings.folder = {};
     settings.folder.last = null;
-    globalThis.rememberedFolderHandle = null;
+    (globalThis as Record<string, unknown>).rememberedFolderHandle = null;
     saveLocalSettings();
     toast(t('common.forgotSavedFolder'));
     startScreenRepository.set('resumeFolderName', null);
-  } catch (e) { toast(t('common.couldNotClearSavedFolder', { message: e.message }), true); }
+  } catch (e) { toast(t('common.couldNotClearSavedFolder', { message: getErrMsg(e) }), true); }
 }
 
-async function loadSettingsFromFolder() {
+async function loadSettingsFromFolder(): Promise<Record<string, unknown> | null> {
   if (!rootHandle) return null;
   for (const p of ['secretary-settings.json', '.secretary/settings.json']) {
     try {
       if (await StorageAPI.hasSettings(p)) {
         const s = await StorageAPI.readSettings(p);
         deepMerge(settings, s);
-        if (settings.storageEngine === 'firebase' && window.StorageAPI) {
-          window.StorageAPI.setStorageEngine('firebase');
+        const wStorage = winRec().StorageAPI as { setStorageEngine?: (engine: string) => void } | undefined;
+        if (settings.storageEngine === 'firebase' && wStorage?.setStorageEngine) {
+          wStorage.setStorageEngine('firebase');
         }
         saveLocalSettings();
         applySettings();
@@ -368,13 +485,13 @@ async function loadSettingsFromFolder() {
   return null;
 }
 
-async function loadSettingsFromFolderUI() {
+async function loadSettingsFromFolderUI(): Promise<void> {
   try {
     const s = await loadSettingsFromFolder();
     if (s) toast(t('common.loadedSettings'));
     else toast(t('common.noSettingsFile'), true);
     renderPrefs();
-  } catch (e) { toast(t('common.loadFailed', { message: e.message }), true); }
+  } catch (e) { toast(t('common.loadFailed', { message: getErrMsg(e) }), true); }
 }
 
 /**
@@ -382,27 +499,27 @@ async function loadSettingsFromFolderUI() {
  * received yet, and those keep their stored value: its defaults must never replace saved settings.
  * rememberPassphrase is not part of it; only toggleRememberPassphraseUI and the keychain change it.
  */
-function applyPrefsValues(values = {}) {
+function applyPrefsValues(values: PrefsSaveValues = {}): void {
   if (!settings.ui) settings.ui = {};
   if (!settings.ui.colors) settings.ui.colors = {};
   if (!settings.folder) settings.folder = {};
 
   if (values.theme !== undefined) settings.ui.theme = values.theme;
   if (values.laneSort !== undefined) settings.ui.laneSort = values.laneSort;
-  if (values.weekCutoffWeeks !== undefined) settings.ui.weekCutoffWeeks = parseInt(values.weekCutoffWeeks) || 8;
+  if (values.weekCutoffWeeks !== undefined) settings.ui.weekCutoffWeeks = parseInt(values.weekCutoffWeeks, 10) || 8;
   if (values.workStartTime !== undefined) settings.ui.workStartTime = values.workStartTime;
   if (values.workEndTime !== undefined) settings.ui.workEndTime = values.workEndTime;
   if (Array.isArray(values.workingDays)) {
     settings.ui.workingDays = [...values.workingDays];
     plannerWorkingDays = settings.ui.workingDays;
   }
-  if (values.defaultPlannerDuration !== undefined) settings.ui.defaultPlannerDuration = parseInt(values.defaultPlannerDuration) || 30;
+  if (values.defaultPlannerDuration !== undefined) settings.ui.defaultPlannerDuration = parseInt(values.defaultPlannerDuration, 10) || 30;
   if (values.username !== undefined) settings.username = values.username.trim();
   if (values.language !== undefined) settings.language = values.language;
   applyAiPrefsValues(values.ai);
 }
 
-async function savePrefs(values) {
+async function savePrefs(values: PrefsSaveValues): Promise<void> {
   try {
     const oldUsername = settings.username || '';
     const oldLang = settings.language || '';
@@ -444,7 +561,7 @@ async function savePrefs(values) {
     }
     if (oldWorkStart !== newWorkStart || oldWorkEnd !== newWorkEnd || oldWorkingDays !== newWorkingDays) {
       if (activeTab === 'planner') {
-        window._plannerInitialScrollDone = false;
+        winRec()._plannerInitialScrollDone = false;
         renderPlanner();
       }
       if (typeof window.updateRetroFlashAndHoverState === 'function') {
@@ -466,11 +583,11 @@ async function savePrefs(values) {
       toast(t('common.settingsSavedLocally'));
     }
     renderPrefs();
-  } catch (e) { toast(t('common.saveFailed', { message: e.message }), true); }
+  } catch (e) { toast(t('common.saveFailed', { message: getErrMsg(e) }), true); }
 }
 
 /** Shows the current settings in the preferences form. Only reads them. The API key stays in the settings. */
-function syncPrefsForm() {
+function syncPrefsForm(): void {
   const ui = settings.ui || {};
   const ai = settings.ai || {};
   const aiProvider = ai.provider || detectAiProviderFromEndpoint(ai.endpoint);
@@ -485,7 +602,7 @@ function syncPrefsForm() {
     defaultPlannerDuration: String(ui.defaultPlannerDuration || defaultPlannerDuration || 30),
     username: settings.username || '',
     workingLanguage: settings.workingLanguage || 'en',
-    folderName: (rootHandle ? rootHandle.name : settings.folder?.last) || null,
+    folderName: (rootHandle ? (rootHandle.name ?? null) : (settings.folder?.last ?? null)) || null,
     aiEnabled: !!ai.enabled,
     aiProvider,
     aiEndpoint: ai.endpoint || 'http://localhost:1234/v1',
@@ -495,9 +612,9 @@ function syncPrefsForm() {
   });
   prefsAiStoreBridge?.reloadApiKey?.();
 }
-window.populatePrefs = syncPrefsForm;
+winRec().populatePrefs = syncPrefsForm;
 
-function renderPrefs() {
+function renderPrefs(): void {
   if (!getPrefsPanelElement()) return; // note windows have no preferences
   syncPrefsForm();
   refreshRememberPassphraseControl();
@@ -510,8 +627,8 @@ function renderPrefs() {
   if (typeof switchPrefsTab === 'function') switchPrefsTab(activePrefsTab);
 }
 
-function getAiJsonSchema(preset) {
-  const actionsEnum = [];
+function getAiJsonSchema(preset?: string): string {
+  const actionsEnum: string[] = [];
   if (!preset || preset === 'full') {
     actionsEnum.push('create_todo', 'log_decision', 'text_correction');
   } else if (preset === 'summary_actions' || preset === 'actions_only') {
@@ -520,7 +637,14 @@ function getAiJsonSchema(preset) {
     actionsEnum.push('text_correction');
   }
 
-  const schema = {
+  const schema: {
+    type: string;
+    properties: {
+      general_comment: Record<string, unknown>;
+      suggested_actions: Record<string, unknown>;
+    };
+    required: string[];
+  } = {
     type: 'object',
     properties: {
       general_comment: {
@@ -572,23 +696,23 @@ function getAiJsonSchema(preset) {
   return JSON.stringify(schema, null, 2);
 }
 
-function updateAiJsonSchemaDisplay() {
+function updateAiJsonSchemaDisplay(): void {
   prefsAiStoreBridge?.setSchema?.(getAiJsonSchema(settings.ai?.returnPreset || 'full'));
 }
 
-async function copyAiJsonSchema(schema = getAiJsonSchema(settings.ai?.returnPreset || 'full')) {
+async function copyAiJsonSchema(schema = getAiJsonSchema(settings.ai?.returnPreset || 'full')): Promise<void> {
   try {
     await navigator.clipboard.writeText(schema);
     toast(t('prefs.schemaCopied') || 'JSON Schema copied to clipboard!');
   } catch (err) {
-    toast(t('common.copyFailed', { message: err.message }), true);
+    toast(t('common.copyFailed', { message: getErrMsg(err) }), true);
   }
 }
 
-let _currentCalendarSyncTab = 'feeds';
+let _currentCalendarSyncTab: CalendarSyncTabId = 'feeds';
 
-function switchCalendarSyncTab(tabId) {
-  _currentCalendarSyncTab = tabId || 'feeds';
+function switchCalendarSyncTab(tabId?: string): void {
+  _currentCalendarSyncTab = (tabId === 'folder' || tabId === 'agent' || tabId === 'feeds') ? tabId : 'feeds';
   setCalendarSyncTabStore(_currentCalendarSyncTab);
 
   if (_currentCalendarSyncTab === 'folder' && typeof CalendarSyncService !== 'undefined') {
@@ -598,9 +722,10 @@ function switchCalendarSyncTab(tabId) {
   }
 }
 
-function buildExternalAgentPrompt() {
+function buildExternalAgentPrompt(): string {
+  const wSettings = winRec().settings as PrefsSettingsShape | undefined;
   const activeUserName = (typeof settings !== 'undefined' && settings && settings.username) ||
-    (typeof window !== 'undefined' && window.settings && window.settings.username) || '';
+    (typeof window !== 'undefined' && wSettings && wSettings.username) || '';
   const wsPath = (typeof CalendarSyncService !== 'undefined' && typeof CalendarSyncService.getWatchedFolderPath === 'function' && CalendarSyncService.getWatchedFolderPath())
     || (typeof currentWorkspacePath !== 'undefined' && currentWorkspacePath)
     || (typeof rootHandle !== 'undefined' && rootHandle && rootHandle.path)
@@ -626,27 +751,27 @@ function buildExternalAgentPrompt() {
   return promptVal;
 }
 
-function updateExternalAgentPromptDisplay() {
+function updateExternalAgentPromptDisplay(): void {
   setExternalAgentPromptStore(buildExternalAgentPrompt());
 }
 
-async function copyExternalAgentPrompt(prompt = buildExternalAgentPrompt()) {
+async function copyExternalAgentPrompt(prompt = buildExternalAgentPrompt()): Promise<void> {
   try {
     await navigator.clipboard.writeText(prompt);
     toast(t('prefs.agentPromptCopied') || 'External agent guidelines copied to clipboard!');
   } catch (err) {
-    toast(t('common.copyFailed', { message: err.message }), true);
+    toast(t('common.copyFailed', { message: getErrMsg(err) }), true);
   }
 }
 
-window.switchCalendarSyncTab = switchCalendarSyncTab;
-window.updateAiJsonSchemaDisplay = updateAiJsonSchemaDisplay;
-window.copyAiJsonSchema = copyAiJsonSchema;
-window.updateExternalAgentPromptDisplay = updateExternalAgentPromptDisplay;
-window.copyExternalAgentPrompt = copyExternalAgentPrompt;
+winRec().switchCalendarSyncTab = switchCalendarSyncTab;
+winRec().updateAiJsonSchemaDisplay = updateAiJsonSchemaDisplay;
+winRec().copyAiJsonSchema = copyAiJsonSchema;
+winRec().updateExternalAgentPromptDisplay = updateExternalAgentPromptDisplay;
+winRec().copyExternalAgentPrompt = copyExternalAgentPrompt;
 
 // ── Calendar Sync Helpers ──
-function renderCalendarSyncPrefs() {
+function renderCalendarSyncPrefs(): void {
   const pendingCount = (typeof plannerProposals !== 'undefined' && Array.isArray(plannerProposals))
     ? plannerProposals.filter(p => p && p.status === 'pending' && (typeof isPlannerProposalInPast !== 'function' || !isPlannerProposalInPast(p)) && !((typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents) ? plannerEvents : []).some(e => e && e.proposalId === p.id))).length
     : 0;
@@ -670,7 +795,7 @@ function renderCalendarSyncPrefs() {
 }
 
 /** Returns true once the feed was added, so that the form can clear its fields. */
-async function addCalendarFeedFromPrefs(feed = {}) {
+async function addCalendarFeedFromPrefs(feed: { url?: string; name?: string } = {}): Promise<boolean> {
   const url = (feed.url || '').trim();
   const name = (feed.name || '').trim() || 'Work Calendar';
 
@@ -688,24 +813,24 @@ async function addCalendarFeedFromPrefs(feed = {}) {
     }
   } catch (err) {
     console.error('Failed to add calendar feed:', err);
-    if (typeof toast === 'function') toast(err.message || 'Failed to add calendar feed', true);
+    if (typeof toast === 'function') toast(getErrMsg(err) || 'Failed to add calendar feed', true);
   }
   return false;
 }
 
-async function removeCalendarFeedFromPrefs(feedId) {
+async function removeCalendarFeedFromPrefs(feedId: string): Promise<void> {
   if (typeof CalendarSyncService === 'undefined') return;
   await CalendarSyncService.removeFeed(feedId);
   renderCalendarSyncPrefs();
 }
 
-async function toggleCalendarFeedFromPrefs(feedId, enabled) {
+async function toggleCalendarFeedFromPrefs(feedId: string, enabled: boolean): Promise<void> {
   if (typeof CalendarSyncService === 'undefined') return;
   await CalendarSyncService.toggleFeed(feedId, enabled);
   renderCalendarSyncPrefs();
 }
 
-async function syncCalendarFeedFromPrefs(feedId) {
+async function syncCalendarFeedFromPrefs(feedId: string): Promise<void> {
   if (typeof CalendarSyncService === 'undefined') return;
   try {
     const res = await CalendarSyncService.syncFeed(feedId);
@@ -714,11 +839,11 @@ async function syncCalendarFeedFromPrefs(feedId) {
     if (typeof toast === 'function') toast(msg);
   } catch (err) {
     renderCalendarSyncPrefs();
-    if (typeof toast === 'function') toast(err.message || 'Sync failed', true);
+    if (typeof toast === 'function') toast(getErrMsg(err) || 'Sync failed', true);
   }
 }
 
-async function copyWatchedFolderPath() {
+async function copyWatchedFolderPath(): Promise<void> {
   const folderPath = (typeof CalendarSyncService !== 'undefined' && typeof CalendarSyncService.getWatchedFolderPath === 'function')
     ? CalendarSyncService.getWatchedFolderPath()
     : '';
@@ -732,12 +857,12 @@ async function copyWatchedFolderPath() {
     const msg = (typeof t === 'function' ? t('prefs.folderPathCopied') : 'Observed folder path copied to clipboard!');
     if (typeof toast === 'function') toast(msg);
   } catch (err) {
-    if (typeof toast === 'function') toast((typeof t === 'function' ? t('common.copyFailed', { message: err.message }) : `Copy failed: ${err.message}`), true);
+    if (typeof toast === 'function') toast((typeof t === 'function' ? t('common.copyFailed', { message: getErrMsg(err) }) : `Copy failed: ${getErrMsg(err)}`), true);
   }
 }
-window.copyWatchedFolderPath = copyWatchedFolderPath;
+winRec().copyWatchedFolderPath = copyWatchedFolderPath;
 
-async function copyLocalCalendarSyncCmd(command = '') {
+async function copyLocalCalendarSyncCmd(command = ''): Promise<void> {
   const cmd = command.trim();
   if (!cmd) {
     const msg = (typeof t === 'function' ? t('prefs.noObservedFolderToast') : 'No observed folder configured');
@@ -748,15 +873,15 @@ async function copyLocalCalendarSyncCmd(command = '') {
     await navigator.clipboard.writeText(cmd);
     if (typeof toast === 'function') toast(t('prefs.localScriptCopied') || 'Command copied to clipboard!');
   } catch (err) {
-    if (typeof toast === 'function') toast(t('common.copyFailed', { message: err.message }), true);
+    if (typeof toast === 'function') toast(t('common.copyFailed', { message: getErrMsg(err) }), true);
   }
 }
-window.copyLocalCalendarSyncCmd = copyLocalCalendarSyncCmd;
+winRec().copyLocalCalendarSyncCmd = copyLocalCalendarSyncCmd;
 
-let _currentPrefsGuideTab = 'outlook';
+let _currentPrefsGuideTab: CalendarGuideTabId = 'outlook';
 let _prefsGuideOpen = false;
 
-function toggleCalendarGuidePrefs(isOpen = !_prefsGuideOpen) {
+function toggleCalendarGuidePrefs(isOpen = !_prefsGuideOpen): void {
   _prefsGuideOpen = isOpen;
   setCalendarGuideOpenStore(_prefsGuideOpen);
   if (_prefsGuideOpen) {
@@ -764,30 +889,31 @@ function toggleCalendarGuidePrefs(isOpen = !_prefsGuideOpen) {
   }
 }
 
-function switchPrefsCalendarGuide(providerId) {
-  _currentPrefsGuideTab = providerId;
-  const openPortalFn = (pId) => {
-    const urls = {
+function switchPrefsCalendarGuide(providerId: string): void {
+  const tab: CalendarGuideTabId = (providerId === 'google' || providerId === 'apple' || providerId === 'outlook') ? providerId : 'outlook';
+  _currentPrefsGuideTab = tab;
+  const openPortalFn = (pId: string) => {
+    const urls: Record<string, string> = {
       outlook: 'https://outlook.office.com/mail/options/calendar/SharedCalendars',
       google: 'https://calendar.google.com/calendar/r/settings',
       apple: 'https://www.icloud.com/calendar/'
     };
     window.open(urls[pId] || urls.outlook, '_blank', 'noopener,noreferrer');
   };
-  window.openCalendarProviderPortal = openPortalFn;
-  setCalendarGuideTabStore(providerId);
+  winRec().openCalendarProviderPortal = openPortalFn;
+  setCalendarGuideTabStore(tab);
 }
 
-window.renderCalendarSyncPrefs = renderCalendarSyncPrefs;
-window.addCalendarFeedFromPrefs = addCalendarFeedFromPrefs;
-window.removeCalendarFeedFromPrefs = removeCalendarFeedFromPrefs;
-window.toggleCalendarFeedFromPrefs = toggleCalendarFeedFromPrefs;
-window.syncCalendarFeedFromPrefs = syncCalendarFeedFromPrefs;
-window.copyLocalCalendarSyncCmd = copyLocalCalendarSyncCmd;
-window.toggleCalendarGuidePrefs = toggleCalendarGuidePrefs;
-window.switchPrefsCalendarGuide = switchPrefsCalendarGuide;
+winRec().renderCalendarSyncPrefs = renderCalendarSyncPrefs;
+winRec().addCalendarFeedFromPrefs = addCalendarFeedFromPrefs;
+winRec().removeCalendarFeedFromPrefs = removeCalendarFeedFromPrefs;
+winRec().toggleCalendarFeedFromPrefs = toggleCalendarFeedFromPrefs;
+winRec().syncCalendarFeedFromPrefs = syncCalendarFeedFromPrefs;
+winRec().copyLocalCalendarSyncCmd = copyLocalCalendarSyncCmd;
+winRec().toggleCalendarGuidePrefs = toggleCalendarGuidePrefs;
+winRec().switchPrefsCalendarGuide = switchPrefsCalendarGuide;
 
-function prefsWorkingDaysChanged(days = plannerWorkingDays) {
+function prefsWorkingDaysChanged(days = plannerWorkingDays): void {
   const selected = [...days];
   plannerWorkingDays = selected;
   try { localStorage.setItem('secretaryWorkingDays', JSON.stringify(selected)); } catch(e) {}

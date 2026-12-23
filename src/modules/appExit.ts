@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { closeElectronWindow, getElectronApi } from '../services/platformGateway';
 import { getTopbarMainRowElement } from '../store/appChromeStore';
 import {
@@ -17,17 +16,93 @@ import {
  * Replaces legacy `js/app-exit.js`.
  */
 
+interface CloseProgressController {
+  (): void;
+  update: (nextMessage?: string, percentage?: number) => void;
+  close: () => void;
+}
+
+interface FirebaseSyncServiceExitLike {
+  state?: {
+    engine?: string;
+    status?: string;
+    syncTimer?: unknown;
+  };
+  hasPendingCloudWrites?: () => boolean;
+  flushQueue?: () => Promise<void>;
+  purgeLocalSessionAndQuit?: (confirmed?: boolean) => Promise<void>;
+}
+
+interface StorageApiExitLike {
+  getStorageEngine?: () => string;
+  hasUnsentEdits?: () => Promise<boolean>;
+  flushPendingSaves: () => Promise<void>;
+  getSyncQueue: () => unknown[];
+}
+
+declare const _isFocusedMode: boolean;
+declare const StorageAPI: StorageApiExitLike;
+
+declare function t(key: string, vars?: Record<string, string | number>): string;
+declare function showConfirmDialog(
+  msg: string,
+  opts?: {
+    confirmLabel?: string;
+    confirmTooltip?: string;
+    cancelLabel?: string;
+    cancelTooltip?: string;
+    isDanger?: boolean;
+  },
+): Promise<boolean>;
+declare function _withStartupTimeout<T>(promise: Promise<T>, timeoutMs: number, fallback?: T): Promise<T>;
+declare function saveManifest(opts?: { force?: boolean }): Promise<void>;
+declare function saveTodosManifest(): Promise<void>;
+declare function savePlanner(): Promise<void>;
+declare function confirmLosingUnsentChanges(): Promise<boolean>;
+declare function hasUnsavedNoteOverlayChanges(): boolean;
+declare function isSaveInProgress(): boolean;
+declare function autoSaveNote(opts?: { silent?: boolean; isFinal?: boolean }): Promise<boolean>;
+declare function finalizeSaves(progress: CloseProgressController): Promise<void>;
+
+type AppExitGlobal = typeof globalThis & {
+  _isExiting?: boolean;
+  _isClosePromptActive?: boolean;
+};
+
+type AppExitWindow = Window & {
+  FirebaseSyncService?: FirebaseSyncServiceExitLike;
+  StorageAPI?: StorageApiExitLike;
+  showCloudExitConfirmDialog?: () => Promise<string>;
+  showConfirmDialog?: typeof showConfirmDialog;
+  saveThisWindowToQuit?: () => Promise<'saved' | 'lossAccepted' | false>;
+  closeOtherWindowsToQuit?: () => Promise<boolean>;
+  executeSaveAndExitWithProgressBar?: (options?: ExitProgressOptions) => Promise<boolean>;
+  showAppCloseProgressDialog?: (message?: string) => CloseProgressController;
+  resolveCloudExitDialog?: (choice?: string) => void;
+  handleMainWindowCloseRequest?: () => Promise<boolean>;
+};
+
+interface ExitProgressOptions {
+  purgeLocal?: boolean;
+  isSyncing?: boolean;
+  isLossAccepted?: boolean;
+  isUnsentLossAccepted?: boolean;
+}
+
+const gExit = globalThis as AppExitGlobal;
+const wExit = (): AppExitWindow => window as unknown as AppExitWindow;
+
 // Closing the app: saving, cloud exit dialog, and progress.
 
 // ── App Close Confirmation & Saving Progress ──
-if (typeof globalThis._isExiting === 'undefined') globalThis._isExiting = false;
-if (typeof globalThis._isClosePromptActive === 'undefined') globalThis._isClosePromptActive = false;
+if (typeof gExit._isExiting === 'undefined') gExit._isExiting = false;
+if (typeof gExit._isClosePromptActive === 'undefined') gExit._isClosePromptActive = false;
 
-let _cloudExitResolver = null;
+let _cloudExitResolver: ((choice: string) => void) | null = null;
 let _isClosingCloudExitModal = false;
-let _activeCloseProgressOverlay = null;
+let _activeCloseProgressOverlay: HTMLElement | null = null;
 
-export function resolveCloudExitDialog(choice = 'cancel') {
+export function resolveCloudExitDialog(choice = 'cancel'): void {
   if (_isClosingCloudExitModal) return;
   _isClosingCloudExitModal = true;
   try {
@@ -41,13 +116,13 @@ export function resolveCloudExitDialog(choice = 'cancel') {
     _isClosingCloudExitModal = false;
   }
 }
-window.resolveCloudExitDialog = resolveCloudExitDialog;
+wExit().resolveCloudExitDialog = resolveCloudExitDialog;
 
-export function showCloudExitConfirmDialog() {
-  return new Promise(resolve => {
+export function showCloudExitConfirmDialog(): Promise<string> {
+  return new Promise<string>(resolve => {
     const modal = getRegisteredModalElement('modal-cloud-exit-confirm');
     if (modal) {
-      _cloudExitResolver = (choice) => {
+      _cloudExitResolver = (choice: string) => {
         _cloudExitResolver = null;
         resolve(choice || 'cancel');
       };
@@ -67,6 +142,8 @@ export function showCloudExitConfirmDialog() {
 
       const actions = document.createElement('div');
       actions.className = 'dialog-actions';
+
+      let cleanup = (): void => {};
 
       const cancelBtn = document.createElement('button');
       cancelBtn.className = 'btn';
@@ -91,25 +168,25 @@ export function showCloudExitConfirmDialog() {
       registerLegacyDialogOverlay(overlay);
       document.body.appendChild(overlay);
 
-      const cleanup = () => {
+      const keyHandler = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') { cleanup(); resolve('cancel'); }
+      };
+      cleanup = () => {
         document.removeEventListener('keydown', keyHandler);
         unregisterLegacyDialogOverlay(overlay);
         overlay.remove();
       };
-      const keyHandler = e => {
-        if (e.key === 'Escape') { cleanup(); resolve('cancel'); }
-      };
       document.addEventListener('keydown', keyHandler);
-      overlay.addEventListener('click', e => {
+      overlay.addEventListener('click', (e: MouseEvent) => {
         if (e.target === overlay) { cleanup(); resolve('cancel'); }
       });
     }
   });
 }
-window.showCloudExitConfirmDialog = showCloudExitConfirmDialog;
+wExit().showCloudExitConfirmDialog = showCloudExitConfirmDialog;
 
 /** Resolves to false if another window could not save and the user wants to keep it. */
-export async function closeOtherWindowsToQuit() {
+export async function closeOtherWindowsToQuit(): Promise<boolean> {
   try {
     return await getElectronApi()?.closeOtherWindowsToQuit?.({
       message: t('confirm.closeUnsavedWindow'),
@@ -123,7 +200,7 @@ export async function closeOtherWindowsToQuit() {
 }
 
 /** Asks whether to quit although changes cannot be saved. */
-export function confirmQuitWithoutSaving() {
+export function confirmQuitWithoutSaving(): Promise<boolean> {
   return showConfirmDialog(t('confirm.closeUnsavedWindow'), {
     confirmLabel: t('confirm.closeUnsavedWindowConfirm'),
     cancelLabel: t('confirm.closeAppCancel'),
@@ -135,7 +212,7 @@ export function confirmQuitWithoutSaving() {
  * Resolves to 'saved', to 'lossAccepted' if the user quits although this window cannot save its changes,
  * or to false if they want to keep them.
  */
-export async function saveThisWindowToQuit() {
+export async function saveThisWindowToQuit(): Promise<'saved' | 'lossAccepted' | false> {
   // A save that hangs must not keep the app from quitting
   const isSaved = await _withStartupTimeout(saveBeforeWindowCloses(), 15000, false).catch((e) => {
     console.warn('Saving before quitting failed:', e);
@@ -146,7 +223,7 @@ export async function saveThisWindowToQuit() {
 }
 
 /** Saves the lists again before quitting. Resolves to false if one could not be saved. */
-export async function saveListsToQuit() {
+export async function saveListsToQuit(): Promise<boolean> {
   let isSaved = true;
   const saves = [
     () => (typeof saveManifest === 'function' ? saveManifest({ force: true }) : null),
@@ -164,21 +241,27 @@ export async function saveListsToQuit() {
   return isSaved;
 }
 
-export async function handleMainWindowCloseRequest() {
-  if (globalThis._isExiting) return true;
-  if (globalThis._isClosePromptActive) {
+export async function handleMainWindowCloseRequest(): Promise<boolean> {
+  if (gExit._isExiting) return true;
+  if (gExit._isClosePromptActive) {
     const isPromptVisible =
       hasActiveDialog() ||
       Boolean(_activeCloseProgressOverlay) ||
       isAppModalActive('modal-cloud-exit-confirm');
     if (isPromptVisible) return false;
-    globalThis._isClosePromptActive = false;
+    gExit._isClosePromptActive = false;
   }
+
+  const w = wExit();
+  const bridge = w.AppBridge as {
+    isStandaloneChildWindow?: () => boolean;
+    windowControls?: { closeAppConfirmed?: () => void };
+  } | undefined;
 
   const isFocusedStandalone = ((typeof _isFocusedMode !== 'undefined' && _isFocusedMode) || document.body.classList.contains('focused-note-mode')) &&
     !(typeof location !== 'undefined' && location.hash && location.hash.includes('tab='));
   const isStandalone = isFocusedStandalone || (!getTopbarMainRowElement() && (
-    (window.AppBridge?.isStandaloneChildWindow && window.AppBridge.isStandaloneChildWindow()) ||
+    (bridge?.isStandaloneChildWindow && bridge.isStandaloneChildWindow()) ||
     document.body.classList.contains('note-window-standalone') ||
     document.body.classList.contains('secretary-window-standalone') ||
     document.body.classList.contains('chat-window-mode') ||
@@ -195,14 +278,14 @@ export async function handleMainWindowCloseRequest() {
     return true;
   }
 
-  const isCloudMode = (window.FirebaseSyncService && window.FirebaseSyncService.state && window.FirebaseSyncService.state.engine === 'firebase') ||
-                      (window.StorageAPI && typeof window.StorageAPI.getStorageEngine === 'function' && window.StorageAPI.getStorageEngine() === 'firebase');
+  const isCloudMode = (w.FirebaseSyncService && w.FirebaseSyncService.state && w.FirebaseSyncService.state.engine === 'firebase') ||
+                      (w.StorageAPI && typeof w.StorageAPI.getStorageEngine === 'function' && w.StorageAPI.getStorageEngine() === 'firebase');
 
-  globalThis._isClosePromptActive = true;
+  gExit._isClosePromptActive = true;
   let exitAction = 'close';
   try {
     if (isCloudMode) {
-      const cloudDialogFn = typeof window.showCloudExitConfirmDialog === 'function' ? window.showCloudExitConfirmDialog : showCloudExitConfirmDialog;
+      const cloudDialogFn = typeof w.showCloudExitConfirmDialog === 'function' ? w.showCloudExitConfirmDialog : showCloudExitConfirmDialog;
       exitAction = await cloudDialogFn();
     } else {
       const confirmMessage = (typeof t === 'function' ? t('confirm.closeApp') : null) || 'Are you sure you want to close Secretary? All open windows will be closed.';
@@ -211,7 +294,7 @@ export async function handleMainWindowCloseRequest() {
       const cancelLabel = (typeof t === 'function' ? t('confirm.closeAppCancel') : null) || (typeof t === 'function' ? t('editor.cancel') : 'Cancel');
       const cancelTooltip = (typeof t === 'function' ? t('confirm.closeAppCancelTooltip') : null) || cancelLabel;
 
-      const confirmFn = typeof window.showConfirmDialog === 'function' ? window.showConfirmDialog : showConfirmDialog;
+      const confirmFn = typeof w.showConfirmDialog === 'function' ? w.showConfirmDialog : showConfirmDialog;
       const confirmed = await confirmFn(confirmMessage, {
         confirmLabel,
         confirmTooltip,
@@ -225,7 +308,7 @@ export async function handleMainWindowCloseRequest() {
     console.error('Error during close confirmation dialog:', err);
     exitAction = 'cancel';
   } finally {
-    globalThis._isClosePromptActive = false;
+    gExit._isClosePromptActive = false;
   }
 
   if (exitAction === 'cancel') {
@@ -235,64 +318,66 @@ export async function handleMainWindowCloseRequest() {
   const purgeLocal = exitAction === 'close_and_delete';
   let isLossAccepted = false;
   let isUnsentLossAccepted = false;
-  globalThis._isExiting = true; // ignore further requests to close meanwhile
+  gExit._isExiting = true; // ignore further requests to close meanwhile
   try {
-    const saveWinFn = typeof window.saveThisWindowToQuit === 'function' ? window.saveThisWindowToQuit : saveThisWindowToQuit;
+    const saveWinFn = typeof w.saveThisWindowToQuit === 'function' ? w.saveThisWindowToQuit : saveThisWindowToQuit;
     const saved = await saveWinFn();
     if (!saved) return false;
     isLossAccepted = saved === 'lossAccepted';
-    const closeOthersFn = typeof window.closeOtherWindowsToQuit === 'function' ? window.closeOtherWindowsToQuit : closeOtherWindowsToQuit;
+    const closeOthersFn = typeof w.closeOtherWindowsToQuit === 'function' ? w.closeOtherWindowsToQuit : closeOtherWindowsToQuit;
     if (!(await closeOthersFn())) return false;
     if (purgeLocal) {
       if (!(await confirmLosingUnsentChanges())) return false;
       isUnsentLossAccepted = !!(await StorageAPI.hasUnsentEdits?.());
     }
   } finally {
-    globalThis._isExiting = false;
+    gExit._isExiting = false;
   }
 
   const hasUnsavedOverlay = typeof hasUnsavedNoteOverlayChanges === 'function' && hasUnsavedNoteOverlayChanges();
   const savingInProgress = typeof isSaveInProgress === 'function' && isSaveInProgress();
   const isSyncing = !!(
-    window.FirebaseSyncService && (
-      (typeof window.FirebaseSyncService.hasPendingCloudWrites === 'function' && window.FirebaseSyncService.hasPendingCloudWrites()) ||
-      window.FirebaseSyncService.state?.status === 'syncing' ||
-      window.FirebaseSyncService.state?.syncTimer !== null
+    w.FirebaseSyncService && (
+      (typeof w.FirebaseSyncService.hasPendingCloudWrites === 'function' && w.FirebaseSyncService.hasPendingCloudWrites()) ||
+      w.FirebaseSyncService.state?.status === 'syncing' ||
+      w.FirebaseSyncService.state?.syncTimer !== null
     )
   );
 
   if (hasUnsavedOverlay || savingInProgress || purgeLocal || isSyncing) {
-    const execFn = typeof window.executeSaveAndExitWithProgressBar === 'function' ? window.executeSaveAndExitWithProgressBar : executeSaveAndExitWithProgressBar;
+    const execFn = typeof w.executeSaveAndExitWithProgressBar === 'function' ? w.executeSaveAndExitWithProgressBar : executeSaveAndExitWithProgressBar;
     return (await execFn({ purgeLocal, isSyncing, isLossAccepted, isUnsentLossAccepted })) !== false;
   } else {
-    globalThis._isExiting = true;
-    if (getElectronApi()?.closeAppConfirmed) {
-      getElectronApi().closeAppConfirmed();
-    } else if (window.AppBridge?.windowControls?.closeAppConfirmed) {
-      window.AppBridge.windowControls.closeAppConfirmed();
+    gExit._isExiting = true;
+    const electron = getElectronApi();
+    if (electron?.closeAppConfirmed) {
+      electron.closeAppConfirmed();
+    } else if (bridge?.windowControls?.closeAppConfirmed) {
+      bridge.windowControls.closeAppConfirmed();
     } else {
       window.close();
     }
   }
   return true;
 }
-window.handleMainWindowCloseRequest = handleMainWindowCloseRequest;
+wExit().handleMainWindowCloseRequest = handleMainWindowCloseRequest;
 
 /** Every step has a time limit. Resolves to false if the user stays because something could not be saved. */
-export async function executeSaveAndExitWithProgressBar(options = {}) {
+export async function executeSaveAndExitWithProgressBar(options: ExitProgressOptions = {}): Promise<boolean> {
   let isStaying = false;
-  globalThis._isExiting = true;
-  const isSyncingMode = !!(options.isSyncing || (window.FirebaseSyncService && (
-    (typeof window.FirebaseSyncService.hasPendingCloudWrites === 'function' && window.FirebaseSyncService.hasPendingCloudWrites()) ||
-    window.FirebaseSyncService.state?.status === 'syncing' ||
-    window.FirebaseSyncService.state?.syncTimer !== null
+  gExit._isExiting = true;
+  const w = wExit();
+  const isSyncingMode = !!(options.isSyncing || (w.FirebaseSyncService && (
+    (typeof w.FirebaseSyncService.hasPendingCloudWrites === 'function' && w.FirebaseSyncService.hasPendingCloudWrites()) ||
+    w.FirebaseSyncService.state?.status === 'syncing' ||
+    w.FirebaseSyncService.state?.syncTimer !== null
   )));
 
   const initialMsg = isSyncingMode
     ? ((typeof t === 'function' ? t('sync.statusSyncing') : null) || 'Syncing changes with cloud...')
     : ((typeof t === 'function' ? t('editor.closingAppMessage') : null) || 'Please wait while all changes are saved to disk...');
 
-  const progressFn = typeof window.showAppCloseProgressDialog === 'function' ? window.showAppCloseProgressDialog : showAppCloseProgressDialog;
+  const progressFn = typeof w.showAppCloseProgressDialog === 'function' ? w.showAppCloseProgressDialog : showAppCloseProgressDialog;
   let progress = progressFn(initialMsg);
   progress.update(initialMsg, 15);
 
@@ -317,41 +402,41 @@ export async function executeSaveAndExitWithProgressBar(options = {}) {
       await finalizeSaves(progress);
     }
 
-    if (window.FirebaseSyncService) {
-      const hasPending = typeof window.FirebaseSyncService.hasPendingCloudWrites === 'function' && window.FirebaseSyncService.hasPendingCloudWrites();
-      const inFlightSync = window.FirebaseSyncService.state?.status === 'syncing' || window.FirebaseSyncService.state?.syncTimer !== null;
+    if (w.FirebaseSyncService) {
+      const hasPending = typeof w.FirebaseSyncService.hasPendingCloudWrites === 'function' && w.FirebaseSyncService.hasPendingCloudWrites();
+      const inFlightSync = w.FirebaseSyncService.state?.status === 'syncing' || w.FirebaseSyncService.state?.syncTimer !== null;
       if (hasPending || inFlightSync) {
         const isOnline = typeof navigator !== 'undefined' && navigator.onLine !== undefined ? navigator.onLine : true;
         if (isOnline) {
           progress.update((typeof t === 'function' ? t('sync.statusSyncing') : null) || 'Syncing changes with cloud...', 80);
           try {
-            if (typeof window.FirebaseSyncService.flushQueue === 'function') {
+            if (typeof w.FirebaseSyncService.flushQueue === 'function') {
               // What is not sent in time stays in this device's journal
-              await _withStartupTimeout(window.FirebaseSyncService.flushQueue(), 8000);
+              await _withStartupTimeout(w.FirebaseSyncService.flushQueue(), 8000);
             }
           } catch (e) {
             console.warn('Failed to flush cloud queue on exit:', e);
           }
           const syncStart = Date.now();
-          while (window.FirebaseSyncService.state?.status === 'syncing' && Date.now() - syncStart < 3000) {
+          while (w.FirebaseSyncService.state?.status === 'syncing' && Date.now() - syncStart < 3000) {
             await new Promise(r => setTimeout(r, 100));
           }
         }
       }
     }
 
-    if (options.purgeLocal && !options.isUnsentLossAccepted && window.FirebaseSyncService?.hasPendingCloudWrites?.()) {
+    if (options.purgeLocal && !options.isUnsentLossAccepted && w.FirebaseSyncService?.hasPendingCloudWrites?.()) {
       progress.close();
       isStaying = !(await confirmLosingUnsentChanges());
       if (isStaying) return false;
       progress = progressFn(initialMsg);
     }
 
-    if (options.purgeLocal && window.FirebaseSyncService && typeof window.FirebaseSyncService.purgeLocalSessionAndQuit === 'function') {
+    if (options.purgeLocal && w.FirebaseSyncService && typeof w.FirebaseSyncService.purgeLocalSessionAndQuit === 'function') {
       progress.update((typeof t === 'function' ? t('confirm.cloudExitPurgeOptionTitle') : null) || 'Deleting local copies...', 95);
       try {
         // Everything was sent above, or the user accepted to lose it.
-        await _withStartupTimeout(window.FirebaseSyncService.purgeLocalSessionAndQuit(true), 15000);
+        await _withStartupTimeout(w.FirebaseSyncService.purgeLocalSessionAndQuit(true), 15000);
       } catch (e) {
         console.warn('Failed to purge local session on exit:', e);
       }
@@ -363,13 +448,15 @@ export async function executeSaveAndExitWithProgressBar(options = {}) {
     console.error('Error finalizing saves on close:', err);
   } finally {
     progress.close();
-    globalThis._isExiting = false;
+    gExit._isExiting = false;
+    const electron = getElectronApi();
+    const bridge = w.AppBridge as { windowControls?: { closeAppConfirmed?: () => void } } | undefined;
     if (isStaying) {
       // Keep the app open
-    } else if (getElectronApi()?.closeAppConfirmed) {
-      getElectronApi().closeAppConfirmed();
-    } else if (window.AppBridge?.windowControls?.closeAppConfirmed) {
-      window.AppBridge.windowControls.closeAppConfirmed();
+    } else if (electron?.closeAppConfirmed) {
+      electron.closeAppConfirmed();
+    } else if (bridge?.windowControls?.closeAppConfirmed) {
+      bridge.windowControls.closeAppConfirmed();
     } else {
       window.close();
     }
@@ -377,11 +464,13 @@ export async function executeSaveAndExitWithProgressBar(options = {}) {
   return true;
 }
 
-window.addEventListener('beforeunload', (e) => {
+window.addEventListener('beforeunload', (e: BeforeUnloadEvent) => {
+  const w = wExit();
+  const bridge = w.AppBridge as { isStandaloneChildWindow?: () => boolean } | undefined;
   const isFocusedStandalone = ((typeof _isFocusedMode !== 'undefined' && _isFocusedMode) || document.body.classList.contains('focused-note-mode')) &&
     !(typeof location !== 'undefined' && location.hash && location.hash.includes('tab='));
   const isStandalone = isFocusedStandalone || (!getTopbarMainRowElement() && (
-    (window.AppBridge?.isStandaloneChildWindow && window.AppBridge.isStandaloneChildWindow()) ||
+    (bridge?.isStandaloneChildWindow && bridge.isStandaloneChildWindow()) ||
     document.body.classList.contains('note-window-standalone') ||
     document.body.classList.contains('secretary-window-standalone') ||
     document.body.classList.contains('chat-window-mode') ||
@@ -398,13 +487,13 @@ window.addEventListener('beforeunload', (e) => {
 
   const hasUnsavedNote = typeof hasUnsavedNoteOverlayChanges === 'function' && hasUnsavedNoteOverlayChanges();
   const isSaving = typeof isSaveInProgress === 'function' && isSaveInProgress();
-  const hasCloudPending = window.FirebaseSyncService && (
-    (typeof window.FirebaseSyncService.hasPendingCloudWrites === 'function' && window.FirebaseSyncService.hasPendingCloudWrites()) ||
-    window.FirebaseSyncService.state?.status === 'syncing' ||
-    window.FirebaseSyncService.state?.syncTimer !== null
+  const hasCloudPending = w.FirebaseSyncService && (
+    (typeof w.FirebaseSyncService.hasPendingCloudWrites === 'function' && w.FirebaseSyncService.hasPendingCloudWrites()) ||
+    w.FirebaseSyncService.state?.status === 'syncing' ||
+    w.FirebaseSyncService.state?.syncTimer !== null
   );
   if (isSaving || hasUnsavedNote || hasCloudPending) {
-    if (globalThis._isExiting) return;
+    if (gExit._isExiting) return;
     if (hasUnsavedNote && typeof autoSaveNote === 'function') {
       autoSaveNote({ silent: true, isFinal: true }).catch(() => {});
     }
@@ -414,10 +503,10 @@ window.addEventListener('beforeunload', (e) => {
     // The browser asks, and this page only goes on if the user stays. The desktop app does not ask.
     if (!getElectronApi()) return;
     setTimeout(() => {
-      const stillPending = window.FirebaseSyncService && (
-        (typeof window.FirebaseSyncService.hasPendingCloudWrites === 'function' && window.FirebaseSyncService.hasPendingCloudWrites()) ||
-        window.FirebaseSyncService.state?.status === 'syncing' ||
-        window.FirebaseSyncService.state?.syncTimer !== null
+      const stillPending = w.FirebaseSyncService && (
+        (typeof w.FirebaseSyncService.hasPendingCloudWrites === 'function' && w.FirebaseSyncService.hasPendingCloudWrites()) ||
+        w.FirebaseSyncService.state?.status === 'syncing' ||
+        w.FirebaseSyncService.state?.syncTimer !== null
       );
       if ((typeof isSaveInProgress === 'function' && isSaveInProgress()) || 
           (typeof hasUnsavedNoteOverlayChanges === 'function' && hasUnsavedNoteOverlayChanges()) ||
@@ -429,29 +518,29 @@ window.addEventListener('beforeunload', (e) => {
 });
 
 if (getElectronApi()?.onMainWindowCloseRequest) {
-  getElectronApi().onMainWindowCloseRequest(() => {
+  getElectronApi()!.onMainWindowCloseRequest!(() => {
     handleMainWindowCloseRequest();
   });
 }
 
 /** Resolves to false if this window has changes that could not be saved. */
-export async function saveBeforeWindowCloses({ sendToCloud = false } = {}) {
+export async function saveBeforeWindowCloses({ sendToCloud = false }: { sendToCloud?: boolean } = {}): Promise<boolean> {
   if (hasUnsavedNoteOverlayChanges() && !(await autoSaveNote({ silent: true, isFinal: true }))) return false;
   await StorageAPI.flushPendingSaves();
   if (StorageAPI.getSyncQueue().length > 0) return false;
-  const sync = window.FirebaseSyncService;
+  const sync = wExit().FirebaseSyncService;
   if (sendToCloud && sync?.hasPendingCloudWrites?.()) {
     // What is not sent in time stays in this device's journal
-    await _withStartupTimeout(sync.flushQueue(), 8000).catch((e) => console.warn('Sending the last changes failed:', e));
+    await _withStartupTimeout(sync.flushQueue?.() ?? Promise.resolve(), 8000).catch((e) => console.warn('Sending the last changes failed:', e));
   }
   return true;
 }
 
 if (getElectronApi()?.onRequestSave) {
-  getElectronApi().onRequestSave(async (options) => {
+  getElectronApi()!.onRequestSave!(async (options?: unknown) => {
     let isSaved = false;
     try {
-      isSaved = await saveBeforeWindowCloses(options);
+      isSaved = await saveBeforeWindowCloses((options as { sendToCloud?: boolean } | undefined) || {});
     } catch (e) {
       console.warn('Saving before the window closes failed:', e);
     }
@@ -459,7 +548,7 @@ if (getElectronApi()?.onRequestSave) {
   });
 }
 
-export function showAppCloseProgressDialog(message) {
+export function showAppCloseProgressDialog(message?: string): CloseProgressController {
   if (_activeCloseProgressOverlay && _activeCloseProgressOverlay.parentNode) {
     _activeCloseProgressOverlay.parentNode.removeChild(_activeCloseProgressOverlay);
   }
@@ -520,15 +609,16 @@ export function showAppCloseProgressDialog(message) {
     }
   }, 10000);
 
-  const controller = Object.assign(
+  const controller: CloseProgressController = Object.assign(
     () => controller.close(),
     {
-      update(nextMessage, percentage) {
+      update(nextMessage?: string, percentage?: number) {
         if (body) body.textContent = nextMessage || body.textContent;
         if (barFill && percentage !== undefined) {
           barFill.style.width = percentage + '%';
-          if (typeof percentage === 'number' && typeof window !== 'undefined' && window.AppBridge?.setProgressBar) {
-            try { window.AppBridge.setProgressBar(Math.min(1, Math.max(0, percentage / 100))); } catch (e) {}
+          const bridge = typeof window !== 'undefined' ? (window.AppBridge as { setProgressBar?: (progress: number) => void } | undefined) : undefined;
+          if (typeof percentage === 'number' && bridge?.setProgressBar) {
+            try { bridge.setProgressBar(Math.min(1, Math.max(0, percentage / 100))); } catch (e) {}
           }
         }
       },
@@ -536,8 +626,9 @@ export function showAppCloseProgressDialog(message) {
         if (isClosed) return;
         isClosed = true;
         clearTimeout(watchdogTimer);
-        if (typeof window !== 'undefined' && window.AppBridge?.setProgressBar) {
-          try { window.AppBridge.setProgressBar(-1); } catch (e) {}
+        const bridge = typeof window !== 'undefined' ? (window.AppBridge as { setProgressBar?: (progress: number) => void } | undefined) : undefined;
+        if (bridge?.setProgressBar) {
+          try { bridge.setProgressBar(-1); } catch (e) {}
         }
         if (_activeCloseProgressOverlay === overlay) _activeCloseProgressOverlay = null;
         if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
