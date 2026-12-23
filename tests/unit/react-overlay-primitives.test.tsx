@@ -85,13 +85,13 @@ describe('OverlayPrimitives', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('OverlayBackdrop portals to document.body, preserves imperative classes across re-renders, and blocks drag-out clicks', () => {
+  it('OverlayBackdrop portals to document.body, renders declarative props across re-renders, and blocks drag-out clicks', () => {
     const onBackdropClick = vi.fn();
     const { rerender } = render(
       <OverlayBackdrop
         id="test-backdrop"
         initialClassName="base-backdrop"
-        initialStyle={{ display: 'none', zIndex: '1001' }}
+        initialStyle={{ display: 'none', zIndex: 1001 }}
         ariaLabelledBy="test-title"
         onBackdropClick={onBackdropClick}
       >
@@ -110,13 +110,11 @@ describe('OverlayPrimitives', () => {
     expect(backdrop.getAttribute('aria-modal')).toBe('true');
     expect(backdrop.getAttribute('aria-labelledby')).toBe('test-title');
 
-    backdrop.classList.add('active');
-    backdrop.style.display = 'flex';
     rerender(
       <OverlayBackdrop
         id="test-backdrop"
-        initialClassName="base-backdrop"
-        initialStyle={{ display: 'none', zIndex: '1001' }}
+        initialClassName="base-backdrop active"
+        initialStyle={{ display: 'flex', zIndex: 1001 }}
         ariaLabelledBy="test-title"
         onBackdropClick={onBackdropClick}
       >

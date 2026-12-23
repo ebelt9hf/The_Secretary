@@ -1,11 +1,11 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseIcon } from './Icons';
 
 export interface OverlayBackdropProps {
   id: string;
   initialClassName?: string;
-  initialStyle?: Partial<CSSStyleDeclaration>;
+  initialStyle?: React.CSSProperties;
   ariaLabelledBy?: string;
   onBackdropClick?: (event: React.MouseEvent<HTMLDivElement>) => void;
   onClick?: (event: React.MouseEvent<HTMLDivElement>) => void;
@@ -14,9 +14,6 @@ export interface OverlayBackdropProps {
 
 /**
  * Shared full-screen overlay backdrop portaled directly into `document.body`.
- * Applies `initialClassName` and `initialStyle` once on mount so legacy JS
- * imperative mutations (`classList`, `style.display`, `style.zIndex`) survive
- * React re-renders.
  */
 export function OverlayBackdrop({
   id,
@@ -29,26 +26,13 @@ export function OverlayBackdrop({
 }: OverlayBackdropProps): React.ReactPortal | null {
   const panelMouseDownRef = useRef(false);
 
-  const initHost = useCallback(
-    (el: HTMLDivElement | null) => {
-      if (!el || el.dataset.reactOverlayHostInit) return;
-      el.dataset.reactOverlayHostInit = '1';
-      if (initialClassName) {
-        el.className = initialClassName;
-      }
-      if (initialStyle) {
-        Object.assign(el.style, initialStyle);
-      }
-    },
-    [initialClassName, initialStyle],
-  );
-
   if (typeof document === 'undefined' || !document.body) return null;
 
   return createPortal(
     <div
       id={id}
-      ref={initHost}
+      className={initialClassName}
+      style={initialStyle}
       role="dialog"
       aria-modal="true"
       aria-labelledby={ariaLabelledBy}
