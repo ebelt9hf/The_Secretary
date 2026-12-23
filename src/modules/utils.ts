@@ -726,84 +726,6 @@ export function el(tag, props = {}, children = []) {
   return element;
 }
 
-export function showCustomModal({ title, body, actions = [], zIndex = 3000, width = '360px', onClose = null }) {
-  return new Promise(resolve => {
-    const overlay = el('div', { className: 'dialog-overlay', style: { zIndex } });
-    const box = el('div', { className: 'dialog-box', style: width ? { width, maxWidth: '95vw' } : {} });
-
-    if (title) {
-      box.appendChild(el('div', { className: 'dialog-message', style: { fontWeight: 'bold', marginBottom: '12px' } }, title));
-    }
-
-    if (body) {
-      if (typeof body === 'string') {
-        box.appendChild(el('div', { className: 'dialog-body', innerHTML: body }));
-      } else if (body instanceof Node) {
-        box.appendChild(body);
-      }
-    }
-
-    const actionsContainer = el('div', { className: 'dialog-actions', style: { marginTop: '16px' } });
-
-    const cleanup = (result) => {
-      document.removeEventListener('keydown', keyHandler);
-      overlay.remove();
-      if (typeof onClose === 'function') onClose(result);
-      resolve(result);
-    };
-
-    if (Array.isArray(actions) && actions.length > 0) {
-      actions.forEach(action => {
-        const btnTitle = action.title || (typeof t === 'function' ? (action.isPrimary ? t('common.saveTooltip') : (action.isDanger ? t('common.delete') : t('common.cancelTooltip'))) : (action.label || 'Action'));
-        const btn = el('button', {
-          className: action.className || (action.isPrimary ? 'btn btn-save' : action.isDanger ? 'btn btn-danger' : 'btn'),
-          textContent: action.label || 'OK',
-          title: btnTitle,
-          onClick: async (e) => {
-            e.stopPropagation();
-            let res = action.value !== undefined ? action.value : action.label;
-            if (typeof action.onClick === 'function') {
-              const handlerRes = await action.onClick(e, box);
-              if (handlerRes === false) return;
-              if (handlerRes !== undefined) res = handlerRes;
-            }
-            cleanup(res);
-          }
-        });
-        actionsContainer.appendChild(btn);
-      });
-    } else {
-      const okBtn = el('button', {
-        className: 'btn btn-save',
-        textContent: typeof t === 'function' ? t('common.ok') : 'OK',
-        title: typeof t === 'function' ? t('common.closeTooltip') : 'OK',
-        onClick: () => cleanup(true)
-      });
-      actionsContainer.appendChild(okBtn);
-    }
-
-    box.appendChild(actionsContainer);
-    overlay.appendChild(box);
-    document.body.appendChild(overlay);
-
-    const firstInput = box.querySelector('input, select, textarea, button');
-    if (firstInput) firstInput.focus();
-
-    const keyHandler = e => {
-      if (e.key === 'Escape') {
-        cleanup(null);
-      }
-    };
-    document.addEventListener('keydown', keyHandler);
-
-    overlay.addEventListener('click', e => {
-      if (e.target === overlay) {
-        cleanup(null);
-      }
-    });
-  });
-}
-
 export function getReviewedDailyReviewDates() {
   const reviewedDates = settings?.ui?.reviewedDates;
   if (!Array.isArray(reviewedDates)) return new Set();
@@ -3391,7 +3313,6 @@ export function installUtilsModule(): void {
     debounce,
     throttle,
     el,
-    showCustomModal,
     getReviewedDailyReviewDates,
     isDateCoveredByOoo,
     getCoveringOooEvent,
