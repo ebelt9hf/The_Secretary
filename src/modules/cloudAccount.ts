@@ -4,6 +4,8 @@
  * Replaces legacy `js/app-cloud-account.js`.
  */
 import { openMigrationProgress } from "../store/migrationProgressStore";
+import { focusCloudDialogElement } from "../store/cloudSyncDialogsStore";
+import { hasRegisteredModalElement, isRegisteredModalActive } from "../store/modalStore";
 import { getCloudDialog, setCloudSyncValue, updateCloudDialog } from "./cloudSetup";
 
 // Cloud account and vault: changing storage, unlocking, signing in and out, passphrase, and deletion.
@@ -205,8 +207,7 @@ export function answerPassphraseRequest(pass) {
 
 /** The vault was locked, because another device changed its passphrase. */
 export function askForChangedPassphrase() {
-  const rotateModal = document.getElementById('modal-cloud-sync-password-rotate');
-  if (rotateModal?.classList.contains('active')) closeModal('modal-cloud-sync-password-rotate');
+  if (isRegisteredModalActive('modal-cloud-sync-password-rotate')) closeModal('modal-cloud-sync-password-rotate');
   openModal('modal-cloud-sync-unlock');
   showUnlockError();
   updateCloudSyncUI();
@@ -860,7 +861,7 @@ export async function submitCloudSyncMagicLink({ email: typedEmail = '', passphr
     if (typeof showToast === 'function') {
       showToast(typeof t === 'function' ? t('sync.emailRequired') : 'Please enter a valid email address', true);
     }
-    document.getElementById('sync-setup-email')?.focus();
+    focusCloudDialogElement('sync-setup-email');
     return;
   }
 
@@ -912,14 +913,14 @@ export async function handleLogOffUI() {
   // Not by rootHandle: a vault has one as well
   const isDataSavedLocally = StorageAPI.getStorageEngine() !== 'firebase';
 
-  if (document.getElementById('modal-logoff-confirm') && typeof openModal === 'function') {
+  if (hasRegisteredModalElement('modal-logoff-confirm') && typeof openModal === 'function') {
     updateCloudDialog('logOff', { isFolderNoteVisible: Boolean(_getFolderThatStays()), isKeepCacheVisible: !isDataSavedLocally });
     openModal('modal-logoff-confirm');
     return true;
   }
 
   if (isDataSavedLocally) {
-    if (typeof openModal === 'function' && document.getElementById('modal-logoff-local-warning')) {
+    if (typeof openModal === 'function' && hasRegisteredModalElement('modal-logoff-local-warning')) {
       openModal('modal-logoff-local-warning');
     }
     if (typeof showToast === 'function') {
@@ -1050,7 +1051,7 @@ export function openDeleteUserConfirmModalUI() {
   updateCloudDialog('deleteUser', { confirmation: '', isFolderNoteVisible: Boolean(_getFolderThatStays()) });
   if (typeof openModal === 'function') {
     openModal('modal-delete-user-confirm');
-    setTimeout(() => document.getElementById('delete-user-confirm-input')?.focus(), 60);
+    focusCloudDialogElement('delete-user-confirm-input', 60);
   }
 }
 window.openDeleteUserConfirmModalUI = openDeleteUserConfirmModalUI;

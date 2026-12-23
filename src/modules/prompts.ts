@@ -9,6 +9,7 @@
  */
 
 import { CANONICAL_LANGUAGE_NAMES } from '../services/constants';
+import { readAppVersion } from '../store/appChromeStore';
 
 const AppPrompts = {
   /**
@@ -770,7 +771,7 @@ Generate the complete structured JSON memory dossier for this Workstream with sc
       ? `watched folder "${cleanWs || cleanFolder}"`
       : (watchedFolder ? `watched folder "${watchedFolder}"` : 'root Secretary workspace folder');
 
-    const appVersion = p.version || (typeof getSecretaryVersion === 'function' ? getSecretaryVersion() : '') || (typeof document !== 'undefined' && document.getElementById('connect-version-hint')?.getAttribute('data-version')) || '';
+    const appVersion = p.version || (typeof getSecretaryVersion === 'function' ? getSecretaryVersion() : '') || readAppVersion() || '';
     const versionHeader = appVersion ? ` (Secretary v${appVersion})` : '';
     const userLocalTz = p.timezone || (typeof Intl !== 'undefined' && Intl.DateTimeFormat ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC');
 

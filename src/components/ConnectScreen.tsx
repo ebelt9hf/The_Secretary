@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { getSupportedLanguages, useI18n } from '../bridge/useI18n';
-import { readAppVersion, useBrowserCompatVisible, usePwaInstallable } from '../store/appChromeStore';
+import {
+  readAppVersion,
+  registerLandingStepSetupElement,
+  registerScreenConnectElement,
+  useBrowserCompatVisible,
+  usePwaInstallable,
+} from '../store/appChromeStore';
 import { useScreen } from '../store/navigationStore';
 import { startScreenRepository } from '../store/ui/startScreenRepository';
 import { AppVersionBanner } from './AppVersionBanner';
@@ -105,6 +111,7 @@ export function ConnectScreen(): React.ReactElement {
 
   return (
     <div
+      ref={registerScreenConnectElement}
       id="screen-connect"
       className={isBusy ? 'loading' : undefined}
       style={screen === 'main' ? { display: 'none' } : undefined}
@@ -519,6 +526,7 @@ export function ConnectScreen(): React.ReactElement {
 
         {/* Step 2: Storage Setup Screen */}
         <div
+          ref={registerLandingStepSetupElement}
           id="landing-step-setup"
           className="landing-step-view landing-step-setup"
           style={{ display: isSetupStep ? 'flex' : 'none' }}

@@ -1,4 +1,6 @@
 // @ts-nocheck
+import { setDocumentMetaContent } from '../store/appChromeStore';
+
 /**
  * Settings persistence and theme application.
  * Replaces legacy `js/app-settings.js`.
@@ -78,10 +80,7 @@ let _themeStorageListenerBound = false;
 
 export function _syncThemeAttributes(themeVal) {
   const normalized = (themeVal === 'dark' || themeVal === 'light') ? themeVal : 'system';
-  const meta = document.querySelector('meta[name="color-scheme"]');
-  if (meta) {
-    meta.content = normalized === 'system' ? 'light dark' : normalized;
-  }
+  setDocumentMetaContent('color-scheme', normalized === 'system' ? 'light dark' : normalized);
   const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   const resolved = normalized === 'system' ? (prefersDark ? 'dark' : 'light') : normalized;
   document.documentElement.setAttribute('data-theme', resolved);
@@ -91,10 +90,7 @@ export function _syncThemeAttributes(themeVal) {
   if (window.PwaManager && typeof window.PwaManager.syncThemeColor === 'function') {
     window.PwaManager.syncThemeColor(resolved);
   } else {
-    const themeMeta = document.querySelector('meta[name="theme-color"]');
-    if (themeMeta) {
-      themeMeta.setAttribute('content', resolved === 'dark' ? '#090e18' : '#1e1b4b');
-    }
+    setDocumentMetaContent('theme-color', resolved === 'dark' ? '#090e18' : '#1e1b4b');
   }
 }
 

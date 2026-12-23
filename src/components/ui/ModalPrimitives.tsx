@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { registerPasswordFieldInput } from '../../store/prefsStore';
 import { CloseIcon, EyeIcon, EyeOffIcon } from './Icons';
 
 export interface ModalCloseButtonProps {
@@ -180,13 +181,20 @@ export function PasswordField({
   const { t } = useI18n();
   const resolvedToggleTitle =
     toggleTitle || t('common.togglePasswordVisibility', 'Toggle password visibility');
+  const setInputRef = useCallback(
+    (el: HTMLInputElement | null) => {
+      registerPasswordFieldInput(id, el);
+      inputRef?.(el);
+    },
+    [id, inputRef],
+  );
 
   return (
     <div className="sc-modal-password-wrap" style={wrapperStyle}>
       <input
         id={id}
         name={name || id}
-        ref={inputRef}
+        ref={setInputRef}
         type={isVisible ? 'text' : 'password'}
         autoComplete={autoComplete}
         placeholder={placeholder}

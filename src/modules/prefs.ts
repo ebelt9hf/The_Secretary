@@ -3,6 +3,8 @@ import { prefsAiStoreBridge } from '../store/prefsStore';
 // Preferences screen: general, schedule, AI and calendar sync settings.
 // Replaces legacy `js/app-prefs.js`.
 import {
+  getPasswordFieldInput,
+  getPrefsPanelElement,
   patchPrefsForm,
   setActivePrefsTabStore,
   setCalendarGuideOpenStore,
@@ -21,7 +23,7 @@ export function switchPrefsTab(tabId) {
 window.switchPrefsTab = switchPrefsTab;
 
 function togglePassVisibility(inputId, btnEl) {
-  const input = document.getElementById(inputId);
+  const input = getPasswordFieldInput(inputId);
   if (!input) return;
   const isPass = input.type === 'password';
   input.type = isPass ? 'text' : 'password';
@@ -495,7 +497,7 @@ function syncPrefsForm() {
 window.populatePrefs = syncPrefsForm;
 
 function renderPrefs() {
-  if (!document.getElementById('prefs-panel')) return; // note windows have no preferences
+  if (!getPrefsPanelElement()) return; // note windows have no preferences
   syncPrefsForm();
   refreshRememberPassphraseControl();
 

@@ -3,7 +3,7 @@ import { useI18n } from '../../../bridge/useI18n';
 import { RefreshIcon } from '../../ui/Icons';
 import { DialogButton } from '../../ui/ConfirmModal';
 import { FormModal } from '../../ui/FormModal';
-import { useCloudSyncDialog } from '../../../store/cloudSyncDialogsStore';
+import { getCloudDialogElementRef, useCloudSyncDialog } from '../../../store/cloudSyncDialogsStore';
 import { closeAppModal } from '../../../store/modalStore';
 import { SecretField, useSecretField, VaultUsernameField } from './SecretField';
 
@@ -73,6 +73,7 @@ export function CloudPasswordRotateModal(): React.ReactElement {
           field={current}
           id="sync-rotate-current-pass"
           name="current-password"
+          inputRef={getCloudDialogElementRef('sync-rotate-current-pass')}
           autoComplete="current-password"
           placeholder={t('sync.currentPasswordTooltip', 'Current passphrase...')}
           title={t('sync.currentPasswordTooltip', 'Enter your current passphrase')}

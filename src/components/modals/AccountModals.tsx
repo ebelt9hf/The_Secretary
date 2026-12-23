@@ -1,7 +1,11 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { closeAppModal } from '../../store/modalStore';
-import { updateCloudSyncDialog, useCloudSyncDialog } from '../../store/cloudSyncDialogsStore';
+import {
+  getCloudDialogElementRef,
+  updateCloudSyncDialog,
+  useCloudSyncDialog,
+} from '../../store/cloudSyncDialogsStore';
 import {
   CloudIcon,
   InfoCircleIcon,
@@ -385,6 +389,7 @@ export function AccountModals(): React.ReactElement {
           <input
             id="delete-user-confirm-input"
             name="delete-user-confirm-input"
+            ref={getCloudDialogElementRef('delete-user-confirm-input')}
             type="text"
             className="prefs-input"
             placeholder="DELETE"

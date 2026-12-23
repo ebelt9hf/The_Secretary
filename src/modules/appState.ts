@@ -1,3 +1,9 @@
+import {
+  getAppModeStore,
+  isReactMountPendingStore,
+  readAppVersion,
+} from '../store/appChromeStore';
+
 /**
  * Shared State Repositories & Reactive StateBus.
  * Replaces legacy `js/app-state.js`.
@@ -140,8 +146,8 @@ function safeSessionGet(key: string, fallback: string | null = null): string | n
 export function installAppStateModule(): void {
   const g = host();
 
-  if (typeof window !== 'undefined' && !window.__SECRETARY_APP_VERSION__ && typeof document !== 'undefined') {
-    const metaVer = document.querySelector('meta[name="secretary-version"]')?.getAttribute('content')?.trim();
+  if (typeof window !== 'undefined' && !window.__SECRETARY_APP_VERSION__) {
+    const metaVer = readAppVersion();
     if (metaVer) {
       window.__SECRETARY_APP_VERSION__ = metaVer;
     }
@@ -150,10 +156,7 @@ export function installAppStateModule(): void {
   if (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted !== 'function') {
     window.__onSecretaryReactMounted = function (fn: () => void) {
       if (typeof fn !== 'function') return;
-      if (
-        window.__SECRETARY_REACT_MOUNTED__ ||
-        (typeof document !== 'undefined' && !document.getElementById('react-root'))
-      ) {
+      if (window.__SECRETARY_REACT_MOUNTED__ || !isReactMountPendingStore()) {
         fn();
       } else {
         (window.__secretaryReactMountQueue = window.__secretaryReactMountQueue || []).push(fn);
@@ -432,11 +435,9 @@ export function installAppStateModule(): void {
     notePreviewCache: {},
     cardClickTimers: {},
     _isFocusedMode:
-      typeof document !== 'undefined' &&
-      Boolean(
-        document.getElementById('react-root')?.dataset?.appMode === 'note-window' ||
-          document.body?.classList?.contains('note-window-standalone'),
-      ),
+      getAppModeStore() === 'note-window' ||
+      (typeof document !== 'undefined' &&
+        Boolean(document.body?.classList?.contains('note-window-standalone'))),
     _isMountingFolder: false,
     _windowId: 'w-' + Date.now() + '-' + Math.random().toString(36).slice(2),
     _syncChannel: null,

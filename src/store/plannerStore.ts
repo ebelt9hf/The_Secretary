@@ -55,7 +55,10 @@ const swipeAnimStore = createExternalStore<{ value: PlannerSwipeAnim | null }>({
 const focusEventStore = createExternalStore<{ value: PlannerFocusEventRequest | null }>({ value: null });
 const panelMetricsStore = createExternalStore<{ width: number }>({ width: 0 });
 const embeddedInDailyReviewStore = createExternalStore<{ value: boolean }>({ value: false });
+const dissolvingEventIdsStore = createExternalStore<{ ids: ReadonlySet<string> }>({ ids: new Set() });
+const plannerEventCardElements = new Map<string, HTMLElement>();
 let plannerPanelElement: HTMLDivElement | null = null;
+let plannerMoreButtonElement: HTMLButtonElement | null = null;
 let _seq = 1;
 
 export function registerPlannerPanelElement(el: HTMLDivElement | null): void {
@@ -64,6 +67,46 @@ export function registerPlannerPanelElement(el: HTMLDivElement | null): void {
 
 export function getPlannerPanelElement(): HTMLDivElement | null {
   return plannerPanelElement;
+}
+
+export function registerPlannerMoreButtonElement(el: HTMLButtonElement | null): void {
+  plannerMoreButtonElement = el;
+}
+
+export function getPlannerMoreButtonElement(): HTMLButtonElement | null {
+  return plannerMoreButtonElement;
+}
+
+export function registerPlannerEventCardElement(id: string, el: HTMLElement | null): void {
+  if (!id) return;
+  if (el) plannerEventCardElements.set(id, el);
+  else plannerEventCardElements.delete(id);
+}
+
+export function getPlannerEventCardElement(id: string): HTMLElement | null {
+  return id ? (plannerEventCardElements.get(id) ?? null) : null;
+}
+
+export function addDissolvingPlannerEventId(id: string): void {
+  if (!id) return;
+  const prev = dissolvingEventIdsStore.getState().ids;
+  if (prev.has(id)) return;
+  const next = new Set(prev);
+  next.add(id);
+  try {
+    flushSync(() => dissolvingEventIdsStore.setState({ ids: next }));
+  } catch {
+    dissolvingEventIdsStore.setState({ ids: next });
+  }
+}
+
+export function removeDissolvingPlannerEventId(id: string): void {
+  if (!id) return;
+  const prev = dissolvingEventIdsStore.getState().ids;
+  if (!prev.has(id)) return;
+  const next = new Set(prev);
+  next.delete(id);
+  dissolvingEventIdsStore.setState({ ids: next });
 }
 
 export function setPlannerEmbeddedInDailyReview(embedded: boolean): void {
@@ -185,11 +228,16 @@ export function resetPlannerStore(): void {
   focusEventStore.setState({ value: null });
   panelMetricsStore.setState({ width: 0 });
   embeddedInDailyReviewStore.setState({ value: false });
+  dissolvingEventIdsStore.setState({ ids: new Set() });
+  plannerEventCardElements.clear();
   plannerPanelElement = null;
+  plannerMoreButtonElement = null;
 }
 
 export const usePlannerShellState = shellStore.useStore;
 export const usePlannerEmbeddedInDailyReview = (): boolean => embeddedInDailyReviewStore.useSelector((s) => s.value);
+export const useDissolvingPlannerEventIds = (): ReadonlySet<string> =>
+  dissolvingEventIdsStore.useSelector((s) => s.ids);
 export const usePlannerUnassignedTodos = (): PlannerSideTodoItem[] => unassignedStore.useSelector((s) => s.items);
 export const usePlannerNotDoneTodos = (): PlannerSideTodoItem[] => notDoneStore.useSelector((s) => s.items);
 export const usePlannerInspectorState = (): PlannerInspectorState | null => inspectorStore.useSelector((s) => s.value);

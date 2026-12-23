@@ -14,7 +14,7 @@
  *    - 1-click execution commands & scheduled sync instructions
  */
 
-import { setCalendarExternalStatusStore } from '../store/prefsStore';
+import { getExternalAgentFilePicker, setCalendarExternalStatusStore } from '../store/prefsStore';
 
 export function installCalendarSyncModule(): void {
 (function (global) {
@@ -1451,7 +1451,7 @@ Write-Host "✨ Sync complete!"
           if (err?.name === 'AbortError') return;
         }
       }
-      const picker = (typeof document !== 'undefined') ? document.getElementById('external-agent-file-picker') : null;
+      const picker = getExternalAgentFilePicker();
       if (picker) {
         picker.value = '';
         picker.click();
@@ -1674,7 +1674,7 @@ Write-Host "✨ Sync complete!"
       this._externalLoadedInfo = null;
       this._customFolderPath = null;
 
-      const picker = (typeof document !== 'undefined') ? document.getElementById('external-agent-file-picker') : null;
+      const picker = getExternalAgentFilePicker();
       if (picker) picker.value = '';
 
       this.updateExternalStatusUI();

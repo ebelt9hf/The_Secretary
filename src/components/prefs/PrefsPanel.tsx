@@ -7,7 +7,7 @@ import { PrefsScheduleSection } from './PrefsScheduleSection';
 import { PrefsGeneralSection } from './PrefsGeneralSection';
 import { PrefsAISection } from './PrefsAISection';
 import { PrefsSystemSection } from './PrefsSystemSection';
-import { getPrefsSaveValues } from '../../store/prefsStore';
+import { getPrefsSaveValues, registerPrefsPanelElement } from '../../store/prefsStore';
 import { readAppVersion } from '../../store/appChromeStore';
 import { useActiveTab } from '../../store/navigationStore';
 
@@ -30,6 +30,7 @@ export function PrefsPanel(): React.ReactElement {
 
   return (
     <div
+      ref={registerPrefsPanelElement}
       id="prefs-panel"
       className="prefs-panel"
       style={{

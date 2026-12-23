@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import '../../src/store/cloudSyncDialogsStore.ts';
+import { registerModalElement, resetModalStore } from '../../src/store/modalStore.ts';
 import { createFakeCloud } from '../helpers/fake-cloud.js';
 
 const OLD = 'the-old-passphrase';
@@ -84,6 +85,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  resetModalStore();
   vi.restoreAllMocks();
   sync.lockVault();
   clearTimeout(sync.state.syncTimer);
@@ -242,7 +244,10 @@ describe('Another device, unlocked with the old passphrase', () => {
   });
 
   it.each([true, false])('closes the dialog for changing the passphrase only if it is open (%s)', async (isOpen) => {
-    document.body.insertAdjacentHTML('beforeend', `<div id="modal-cloud-sync-password-rotate" class="${isOpen ? 'active' : ''}"></div>`);
+    const modalEl = document.createElement('div');
+    modalEl.id = 'modal-cloud-sync-password-rotate';
+    modalEl.className = isOpen ? 'active' : '';
+    registerModalElement('modal-cloud-sync-password-rotate', modalEl);
     await changeElsewhere();
     await sync._checkForChangedPassphrase();
     expect(closeModal).toHaveBeenCalledTimes(isOpen ? 1 : 0);

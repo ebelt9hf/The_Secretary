@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountNoteEditorOverlayForTest } from '../helpers/mount-note-editor-overlay.tsx';
+import { getNoteInspectorState, setNoteInspectorState } from '../../src/store/noteInspectorStore.ts';
 import fs from 'fs';
 import path from 'path';
 
@@ -95,16 +96,28 @@ describe('Note Window Close Button & Planner Loading State', () => {
   });
 
   it('refreshOverlayPlannerBlocksIfOpen refreshes both overlay blocks and visible inspector panel', () => {
-    const renderBlocksSpy = vi.spyOn(globalThis, '_renderPlannerBlocksForNote').mockImplementation(() => {});
-    const renderInspectorSpy = vi.spyOn(globalThis, 'renderInspectorPanel').mockResolvedValue(undefined);
+    document.body.innerHTML = '';
+    const { act, unmount } = mountNoteEditorOverlayForTest({ withOverlaysHost: true });
+    try {
+      const renderBlocksSpy = vi.spyOn(globalThis, '_renderPlannerBlocksForNote').mockImplementation(() => {});
+      const renderInspectorSpy = vi.spyOn(globalThis, 'renderInspectorPanel').mockResolvedValue(undefined);
 
-    const rightPanel = document.getElementById('overlay-right-panel');
-    rightPanel.style.display = 'flex';
+      act(() => {
+        globalThis.SecretaryUI.overlays.set('noteEdit', true);
+        setNoteInspectorState({
+          ...getNoteInspectorState(),
+          synced: true,
+          visible: true,
+        });
+      });
 
-    globalThis.refreshOverlayPlannerBlocksIfOpen();
+      globalThis.refreshOverlayPlannerBlocksIfOpen();
 
-    expect(renderBlocksSpy).toHaveBeenCalledWith('note-1');
-    expect(renderInspectorSpy).toHaveBeenCalledTimes(1);
+      expect(renderBlocksSpy).toHaveBeenCalledWith('note-1');
+      expect(renderInspectorSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      unmount();
+    }
   });
 
   it('does not show loadingPlannedBlocks when plannerLoadState is error', async () => {
