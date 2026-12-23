@@ -14,6 +14,18 @@ export function registerModalElement(id: string, el: HTMLElement | null): void {
   }
 }
 
+export function getRegisteredModalElement(id: string): HTMLElement | null {
+  if (!id) return null;
+  return registeredModalElements.get(id) ?? null;
+}
+
+export function isAppModalActive(id: string): boolean {
+  if (!id) return false;
+  if (store.getState().openModalIds.has(id)) return true;
+  const modal = registeredModalElements.get(id);
+  return Boolean(modal && modal.classList.contains('active'));
+}
+
 export function isAppModalClosedOrClosing(id: string): boolean {
   const modal =
     registeredModalElements.get(id) ??

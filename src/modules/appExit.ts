@@ -1,5 +1,16 @@
 // @ts-nocheck
 import { closeElectronWindow, getElectronApi } from '../services/platformGateway';
+import { getTopbarMainRowElement } from '../store/appChromeStore';
+import {
+  hasActiveDialog,
+  registerLegacyDialogOverlay,
+  unregisterLegacyDialogOverlay,
+} from '../store/dialogStore';
+import {
+  closeAppModal,
+  getRegisteredModalElement,
+  isAppModalActive,
+} from '../store/modalStore';
 /**
  * Window close, save-on-exit, and cloud exit confirmation.
  * Replaces legacy `js/app-exit.js`.
@@ -12,16 +23,17 @@ if (typeof globalThis._isExiting === 'undefined') globalThis._isExiting = false;
 if (typeof globalThis._isClosePromptActive === 'undefined') globalThis._isClosePromptActive = false;
 
 let _cloudExitResolver = null;
+let _activeCloseProgressOverlay = null;
 
 export function resolveCloudExitDialog(choice = 'cancel') {
-  const modal = document.getElementById('modal-cloud-exit-confirm');
-  if (modal) {
-    if (typeof closeModal === 'function') {
-      closeModal('modal-cloud-exit-confirm');
-    } else {
-      modal.style.display = 'none';
-      modal.classList.remove('active');
-    }
+  const modal = getRegisteredModalElement('modal-cloud-exit-confirm');
+  if (typeof closeModal === 'function') {
+    closeModal('modal-cloud-exit-confirm');
+  } else if (modal) {
+    modal.style.display = 'none';
+    modal.classList.remove('active');
+  } else {
+    closeAppModal('modal-cloud-exit-confirm');
   }
   if (typeof _cloudExitResolver === 'function') {
     const res = _cloudExitResolver;
@@ -33,7 +45,7 @@ window.resolveCloudExitDialog = resolveCloudExitDialog;
 
 export function showCloudExitConfirmDialog() {
   return new Promise(resolve => {
-    const modal = document.getElementById('modal-cloud-exit-confirm');
+    const modal = getRegisteredModalElement('modal-cloud-exit-confirm');
     if (modal && typeof openModal === 'function') {
       _cloudExitResolver = (choice) => {
         _cloudExitResolver = null;
@@ -76,10 +88,12 @@ export function showCloudExitConfirmDialog() {
 
       box.appendChild(actions);
       overlay.appendChild(box);
+      registerLegacyDialogOverlay(overlay);
       document.body.appendChild(overlay);
 
       const cleanup = () => {
         document.removeEventListener('keydown', keyHandler);
+        unregisterLegacyDialogOverlay(overlay);
         overlay.remove();
       };
       const keyHandler = e => {
@@ -153,14 +167,17 @@ export async function saveListsToQuit() {
 export async function handleMainWindowCloseRequest() {
   if (globalThis._isExiting) return true;
   if (globalThis._isClosePromptActive) {
-    const isPromptVisible = document.querySelector('.dialog-overlay, #modal-cloud-exit-confirm.active');
+    const isPromptVisible =
+      hasActiveDialog() ||
+      Boolean(_activeCloseProgressOverlay) ||
+      isAppModalActive('modal-cloud-exit-confirm');
     if (isPromptVisible) return false;
     globalThis._isClosePromptActive = false;
   }
 
   const isFocusedStandalone = ((typeof _isFocusedMode !== 'undefined' && _isFocusedMode) || document.body.classList.contains('focused-note-mode')) &&
     !(typeof location !== 'undefined' && location.hash && location.hash.includes('tab='));
-  const isStandalone = isFocusedStandalone || (!document.getElementById('topbar-main-row') && (
+  const isStandalone = isFocusedStandalone || (!getTopbarMainRowElement() && (
     (window.AppBridge?.isStandaloneChildWindow && window.AppBridge.isStandaloneChildWindow()) ||
     document.body.classList.contains('note-window-standalone') ||
     document.body.classList.contains('secretary-window-standalone') ||
@@ -363,7 +380,7 @@ export async function executeSaveAndExitWithProgressBar(options = {}) {
 window.addEventListener('beforeunload', (e) => {
   const isFocusedStandalone = ((typeof _isFocusedMode !== 'undefined' && _isFocusedMode) || document.body.classList.contains('focused-note-mode')) &&
     !(typeof location !== 'undefined' && location.hash && location.hash.includes('tab='));
-  const isStandalone = isFocusedStandalone || (!document.getElementById('topbar-main-row') && (
+  const isStandalone = isFocusedStandalone || (!getTopbarMainRowElement() && (
     (window.AppBridge?.isStandaloneChildWindow && window.AppBridge.isStandaloneChildWindow()) ||
     document.body.classList.contains('note-window-standalone') ||
     document.body.classList.contains('secretary-window-standalone') ||
@@ -443,8 +460,10 @@ if (getElectronApi()?.onRequestSave) {
 }
 
 export function showAppCloseProgressDialog(message) {
-  const existing = document.getElementById('app-close-progress-overlay');
-  if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+  if (_activeCloseProgressOverlay && _activeCloseProgressOverlay.parentNode) {
+    _activeCloseProgressOverlay.parentNode.removeChild(_activeCloseProgressOverlay);
+  }
+  _activeCloseProgressOverlay = null;
 
   const overlay = document.createElement('div');
   overlay.id = 'app-close-progress-overlay';
@@ -490,6 +509,7 @@ export function showAppCloseProgressDialog(message) {
   box.appendChild(body);
   box.appendChild(barContainer);
   overlay.appendChild(box);
+  _activeCloseProgressOverlay = overlay;
   document.body.appendChild(overlay);
 
   let isClosed = false;
@@ -519,6 +539,7 @@ export function showAppCloseProgressDialog(message) {
         if (typeof window !== 'undefined' && window.AppBridge?.setProgressBar) {
           try { window.AppBridge.setProgressBar(-1); } catch (e) {}
         }
+        if (_activeCloseProgressOverlay === overlay) _activeCloseProgressOverlay = null;
         if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
       }
     }

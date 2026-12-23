@@ -3,7 +3,14 @@
  * Replaces legacy `js/app-tutorial.js`.
  */
 
-import { setSetupWizardViewState, setTutorialOverlayState } from '../store/tutorialStore';
+import {
+  getWizardExternalFilePicker,
+  setSetupWizardViewState,
+  setTutorialCreateBlockTarget,
+  setTutorialOpenBlockTarget,
+  setTutorialOverlayState,
+} from '../store/tutorialStore';
+import { getNoteEditOverlayElement, isNoteEditOverlayOpen } from '../store/noteEditorHostStore';
 import { getLanguageNamesMap } from '../services/constants';
 import { getChatCompletionsUrl } from '../services/llmService';
 import type {
@@ -175,6 +182,8 @@ export const TutorialController = {
       this._positionTimer = null;
     }
 
+    setTutorialCreateBlockTarget(null);
+    setTutorialOpenBlockTarget(false);
     this.syncTutorialUI();
   },
 
@@ -315,74 +324,25 @@ export const TutorialController = {
 
   setupCreateBlockTargetSlot(): void {
     const w = host();
-    if (typeof document === 'undefined') return;
-    document
-      .querySelectorAll('.planner-empty-slot.tutorial-target-slot')
-      .forEach((el) => el.classList.remove('tutorial-target-slot'));
-
     const todayStr =
       typeof w.formatLocalDateValue === 'function'
         ? w.formatLocalDateValue(new Date())
         : new Date().toISOString().slice(0, 10);
-
-    const dayCol =
-      document.querySelector(`.planner-day-col[data-date="${todayStr}"]`) ||
-      document.querySelector('.planner-day-col.today');
-    let slotEl: HTMLElement | null = null;
-
-    if (dayCol) {
-      const emptySlots = Array.from(dayCol.querySelectorAll<HTMLElement>('.planner-empty-slot'));
-      slotEl =
-        emptySlots.find((s) => {
-          const title = s.getAttribute('title') || '';
-          return title.includes('09:00') || title.includes('09:30') || title.includes('10:00');
-        }) ||
-        emptySlots[0] ||
-        null;
-    }
-
-    if (!slotEl) {
-      slotEl = document.querySelector<HTMLElement>('.planner-empty-slot');
-    }
-
-    if (slotEl) {
-      slotEl.classList.add('tutorial-target-slot');
-      slotEl.onclick = (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        void TutorialController.scheduleIntroBlock();
-      };
-    }
+    setTutorialCreateBlockTarget(todayStr);
   },
 
   setupOpenBlockTargetCard(): void {
-    if (typeof document === 'undefined') return;
-    const card =
-      document.querySelector<HTMLElement>('.planner-event-card[data-event-id="evt-intro-tutorial"]') ||
-      document.querySelector<HTMLElement>('.planner-event-card');
-    if (card) {
-      card.onclick = (e) => {
-        e.stopPropagation();
-        void TutorialController.openIntroBlock();
-      };
-      card.ondblclick = (e) => {
-        e.stopPropagation();
-        void TutorialController.openIntroBlock();
-      };
-    }
+    setTutorialOpenBlockTarget(true);
   },
 
   async scheduleIntroBlock(): Promise<void> {
     await this.ensureIntroBlockAndNote();
-    if (typeof document !== 'undefined') {
-      document
-        .querySelectorAll('.planner-empty-slot.tutorial-target-slot')
-        .forEach((el) => el.classList.remove('tutorial-target-slot'));
-    }
+    setTutorialCreateBlockTarget(null);
     await this.goToStep(8);
   },
 
   async openIntroBlock(): Promise<void> {
+    setTutorialOpenBlockTarget(false);
     await this.ensureIntroNoteOpen();
     await this.goToStep(9);
   },
@@ -404,10 +364,10 @@ export const TutorialController = {
     const eventsList: Array<Record<string, unknown>> = Array.isArray(w.plannerEvents) ? w.plannerEvents : [];
     const ev = eventsList.find((e) => e && (e.id === 'evt-intro-tutorial' || e.isIntroTutorial));
 
-    const overlay = typeof document !== 'undefined' ? document.getElementById('note-edit-overlay') : null;
+    const overlay = getNoteEditOverlayElement();
+    const isOverlayOpen = isNoteEditOverlayOpen() || Boolean(overlay && overlay.style.display !== 'none');
     const isAlreadyOpen =
-      overlay &&
-      overlay.style.display !== 'none' &&
+      isOverlayOpen &&
       typeof w.currentNote !== 'undefined' &&
       w.currentNote &&
       (w.currentNote.id === noteId || w.currentNote.path === notePath);
@@ -424,8 +384,9 @@ export const TutorialController = {
 
   closeIntroNote(): void {
     const w = host();
-    const overlay = typeof document !== 'undefined' ? document.getElementById('note-edit-overlay') : null;
-    if (overlay && overlay.style.display !== 'none' && typeof w.closeNoteOverlay === 'function') {
+    const overlay = getNoteEditOverlayElement();
+    const isOverlayOpen = isNoteEditOverlayOpen() || Boolean(overlay && overlay.style.display !== 'none');
+    if (isOverlayOpen && typeof w.closeNoteOverlay === 'function') {
       w.closeNoteOverlay(true);
     }
   },
@@ -436,6 +397,12 @@ export const TutorialController = {
     this.currentStep = index;
 
     const step = this.steps[index];
+    if (step.id !== 'create-block') {
+      setTutorialCreateBlockTarget(null);
+    }
+    if (step.id !== 'open-block') {
+      setTutorialOpenBlockTarget(false);
+    }
 
     if (step.tab && typeof w.switchTab === 'function') {
       await w.switchTab(step.tab);
@@ -889,7 +856,7 @@ export const SetupWizardController = {
 
   selectCorporateFile(): void {
     const cs = host().CalendarSyncService;
-    const input = typeof document !== 'undefined' ? document.getElementById('wizard-external-file-picker') : null;
+    const input = getWizardExternalFilePicker();
     if (input) {
       input.click();
     } else if (cs && typeof cs.selectExternalAgentFile === 'function') {

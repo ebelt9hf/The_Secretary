@@ -4,6 +4,7 @@ import { useI18n } from '../bridge/useI18n';
 import { TabBar, type TabBarItem } from './ui/TabBar';
 import type { SetupWizardViewState } from '../types/secretary';
 import { useEscapeToClose } from '../hooks/useEscapeToClose';
+import { registerWizardExternalFilePicker } from '../store/tutorialStore';
 
 interface SetupWizardModalProps {
   wizard: SetupWizardViewState | null;
@@ -231,7 +232,10 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
               <span>{t('prefs.selectFileBtn') || 'Select File'}</span>
             </button>
             <input
-              ref={fileInputRef}
+              ref={(el) => {
+                fileInputRef.current = el;
+                registerWizardExternalFilePicker(el);
+              }}
               type="file"
               id="wizard-external-file-picker"
               accept=".json,.ics"

@@ -3,6 +3,14 @@
  * Replaces legacy `js/app-platform.js`.
  */
 
+import {
+  getScreenMainElement,
+  getTopbarMainRowElement,
+  getWindowControlsRefs,
+} from '../store/appChromeStore';
+import { getNoteEditOverlayElement } from '../store/noteEditorHostStore';
+import { getTodoEditOverlayElement } from '../store/todosOverlaysStore';
+
 const host = (): Record<string, any> => (typeof window !== 'undefined' ? window : globalThis) as unknown as Record<string, any>;
 
 export function createAppBridge() {
@@ -91,7 +99,7 @@ export function createAppBridge() {
         const isStandaloneChild =
           isFocusedStandalone ||
           (typeof document !== 'undefined' &&
-            !document.getElementById('topbar-main-row') &&
+            !getTopbarMainRowElement() &&
             (Boolean(AppBridge.isStandaloneChildWindow?.()) ||
               document.body?.classList.contains('note-window-standalone') ||
               document.body?.classList.contains('secretary-window-standalone') ||
@@ -285,10 +293,17 @@ export function createAppBridge() {
         });
 
         if ((AppBridge.isWin || AppBridge.isLinux) && AppBridge.isElectron) {
-          const winControls = document.getElementById('win-controls');
-          const minBtn = document.getElementById('win-min') as (HTMLElement & { _bound?: boolean }) | null;
-          const maxBtn = document.getElementById('win-max') as (HTMLElement & { _bound?: boolean }) | null;
-          const closeBtn = document.getElementById('win-close') as (HTMLElement & { _bound?: boolean }) | null;
+          const {
+            controlsEl: winControls,
+            minBtn,
+            maxBtn,
+            closeBtn,
+          } = getWindowControlsRefs() as {
+            controlsEl: HTMLElement | null;
+            minBtn: (HTMLButtonElement & { _bound?: boolean }) | null;
+            maxBtn: (HTMLButtonElement & { _bound?: boolean }) | null;
+            closeBtn: (HTMLButtonElement & { _bound?: boolean }) | null;
+          };
 
           if (minBtn && !minBtn._bound) {
             minBtn._bound = true;
@@ -359,18 +374,18 @@ export function createAppBridge() {
         ) {
           return true;
         }
-        const screenMain = document.getElementById('screen-main');
+        const screenMain = getScreenMainElement();
         if (screenMain && screenMain.classList.contains('active')) {
           return true;
         }
-        const noteOverlay = document.getElementById('note-edit-overlay');
+        const noteOverlay = getNoteEditOverlayElement();
         if (
           noteOverlay &&
           (noteOverlay.classList.contains('active') || (noteOverlay.style.display && noteOverlay.style.display !== 'none'))
         ) {
           return true;
         }
-        const todoOverlay = document.getElementById('todo-edit-overlay');
+        const todoOverlay = getTodoEditOverlayElement();
         if (
           todoOverlay &&
           (todoOverlay.classList.contains('active') || (todoOverlay.style.display && todoOverlay.style.display !== 'none'))
@@ -382,7 +397,7 @@ export function createAppBridge() {
 
       updateContrast() {
         if (typeof document === 'undefined') return;
-        const winControls = document.getElementById('win-controls');
+        const winControls = getWindowControlsRefs().controlsEl;
         if (!winControls) return;
         const isDark = this.hasDarkHeader();
         winControls.classList.toggle('on-dark-header', isDark);
@@ -400,11 +415,11 @@ export function createAppBridge() {
             attributeFilter: ['class', 'style'],
             subtree: false,
           });
-          const screenMain = document.getElementById('screen-main');
+          const screenMain = getScreenMainElement();
           if (screenMain) {
             observer.observe(screenMain, { attributes: true, attributeFilter: ['class', 'style'] });
           }
-          const noteOverlay = document.getElementById('note-edit-overlay');
+          const noteOverlay = getNoteEditOverlayElement();
           if (noteOverlay) {
             observer.observe(noteOverlay, { attributes: true, attributeFilter: ['class', 'style'] });
           }
@@ -733,7 +748,7 @@ export function createAppBridge() {
         ) {
           return true;
         }
-        if (document.getElementById('topbar-main-row')) {
+        if (getTopbarMainRowElement()) {
           return false;
         }
       }

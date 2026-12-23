@@ -1,5 +1,10 @@
 // @ts-nocheck
 import { noteEditorOverlaysStoreBridge } from '../store/noteEditorOverlaysStore';
+import {
+  getContainerElement,
+  getMainEditorElement,
+  getSummaryEditorElement,
+} from '../store/noteEditorHostStore';
 
 // Extracted companion module from js/app-overlay.js (lines 6250-7789)
 // ═══ Image paste + resize ═══
@@ -26,9 +31,9 @@ function _resolveActiveNoteEditor(e) {
     const direct = target.closest('#edit-summary, #nn-content, #edit-textarea, [contenteditable="true"], textarea');
     if (direct) return direct;
   }
-  const summaryEl = document.getElementById('edit-summary');
+  const summaryEl = getSummaryEditorElement();
   if (summaryEl && document.activeElement === summaryEl) return summaryEl;
-  return document.getElementById('edit-textarea') || document.getElementById('nn-content') || summaryEl;
+  return getMainEditorElement() || getContainerElement('nn-content') || summaryEl;
 }
 
 function _findExistingAssetForDataUrl(editorEl, dataUrl) {
@@ -556,7 +561,7 @@ function tableAddRow(cell, position) {
     newRow.cells[0].focus();
   }
 
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (ta) {
     ta.dispatchEvent(new Event('input', { bubbles: true }));
   }
@@ -574,7 +579,7 @@ function tableDeleteRow(cell) {
     table.remove();
   }
   
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (ta) {
     ta.dispatchEvent(new Event('input', { bubbles: true }));
   }
@@ -607,7 +612,7 @@ function tableAddColumn(cell, position) {
     }
   });
 
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (ta) {
     ta.dispatchEvent(new Event('input', { bubbles: true }));
   }
@@ -637,7 +642,7 @@ function tableDeleteColumn(cell) {
     table.remove();
   }
 
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (ta) {
     ta.dispatchEvent(new Event('input', { bubbles: true }));
   }
@@ -646,7 +651,7 @@ function tableDeleteColumn(cell) {
 function tableDeleteTable(table) {
   hideTableToolbar();
   table.remove();
-  const ta = document.getElementById('edit-textarea');
+  const ta = getMainEditorElement();
   if (ta) {
     ta.dispatchEvent(new Event('input', { bubbles: true }));
   }
@@ -714,7 +719,7 @@ function selectEditorImage(imgEl, editorEl) {
     imgEl.title = (typeof t === 'function' ? t('editor.imageDblClickFullscreen') : null) || 'Double-click to view fullscreen';
   }
   
-  const targetEditor = editorEl || imgEl.closest('#edit-textarea, #edit-summary, [contenteditable="true"]') || document.getElementById('edit-textarea');
+  const targetEditor = editorEl || imgEl.closest('#edit-textarea, #edit-summary, [contenteditable="true"]') || getMainEditorElement();
 
   const overlaysBridge = noteEditorOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.showImageOverlay === 'function') {
@@ -974,7 +979,7 @@ function _attachCaptionKeydownHandler(caption, editor) {
 
 function toggleOrFocusImageCaption(imgEl, targetEditor) {
   if (!imgEl) return null;
-  const editor = targetEditor || imgEl.closest('#edit-textarea, #edit-summary, [contenteditable="true"]') || document.getElementById('edit-textarea');
+  const editor = targetEditor || imgEl.closest('#edit-textarea, #edit-summary, [contenteditable="true"]') || getMainEditorElement();
   let figure = imgEl.closest('.note-image-figure');
   let caption = figure ? figure.querySelector('.note-image-caption') : null;
 
@@ -1089,7 +1094,7 @@ function handleImageClickForResize(e) {
   if (img.closest('#overlay-images-strip, .edit-img-strip')) return;
   
   e.preventDefault();
-  const editorEl = img.closest('#edit-textarea, #edit-summary, [contenteditable="true"]') || document.getElementById('edit-textarea');
+  const editorEl = img.closest('#edit-textarea, #edit-summary, [contenteditable="true"]') || getMainEditorElement();
   selectEditorImage(img, editorEl);
 }
 window.handleImageClickForResize = handleImageClickForResize;
@@ -1264,8 +1269,8 @@ document.addEventListener('beforeinput', (e) => {
 // ═══ Note Image Fullscreen Lightbox ═══
 function openNoteImageLightbox(src, maybeCaption = '') {
   if (!src) return;
-  const dialog = document.getElementById('note-image-lightbox');
-  const img = document.getElementById('note-image-lightbox-img');
+  const dialog = getContainerElement('note-image-lightbox');
+  const img = getContainerElement('note-image-lightbox-img');
   if (!dialog || !img) return;
 
   if (typeof hideImageActiveOverlay === 'function') {
@@ -1302,8 +1307,8 @@ function openNoteImageLightbox(src, maybeCaption = '') {
 window.openNoteImageLightbox = openNoteImageLightbox;
 
 function closeNoteImageLightbox() {
-  const dialog = document.getElementById('note-image-lightbox');
-  const img = document.getElementById('note-image-lightbox-img');
+  const dialog = getContainerElement('note-image-lightbox');
+  const img = getContainerElement('note-image-lightbox-img');
   if (!dialog) return;
 
   try {

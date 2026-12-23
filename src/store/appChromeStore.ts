@@ -109,6 +109,23 @@ let overlayAiButtonEl: HTMLButtonElement | null = null;
 let appBodyEl: HTMLElement | null = null;
 let appMainEl: HTMLElement | null = null;
 let screenMainEl: HTMLElement | null = null;
+let topbarMainRowEl: HTMLElement | null = null;
+
+export interface WindowControlsRefs {
+  controlsEl: HTMLElement | null;
+  minBtn: HTMLButtonElement | null;
+  maxBtn: HTMLButtonElement | null;
+  closeBtn: HTMLButtonElement | null;
+}
+
+const DEFAULT_WINDOW_CONTROLS_REFS: WindowControlsRefs = {
+  controlsEl: null,
+  minBtn: null,
+  maxBtn: null,
+  closeBtn: null,
+};
+
+let windowControlsRefs: WindowControlsRefs = { ...DEFAULT_WINDOW_CONTROLS_REFS };
 
 export function registerTopbarAiButton(el: HTMLButtonElement | null): void {
   topbarAiButtonEl = el;
@@ -150,12 +167,30 @@ export function getScreenMainElement(): HTMLElement | null {
   return screenMainEl;
 }
 
+export function registerTopbarMainRowElement(el: HTMLElement | null): void {
+  topbarMainRowEl = el;
+}
+
+export function getTopbarMainRowElement(): HTMLElement | null {
+  return topbarMainRowEl;
+}
+
+export function registerWindowControlsRefs(patch: Partial<WindowControlsRefs>): void {
+  windowControlsRefs = { ...windowControlsRefs, ...patch };
+}
+
+export function getWindowControlsRefs(): WindowControlsRefs {
+  return windowControlsRefs;
+}
+
 export function resetAppChromeStore(): void {
   topbarAiButtonEl = null;
   overlayAiButtonEl = null;
   appBodyEl = null;
   appMainEl = null;
   screenMainEl = null;
+  topbarMainRowEl = null;
+  windowControlsRefs = { ...DEFAULT_WINDOW_CONTROLS_REFS };
   store.setState({ ...DEFAULT_STATE });
 }
 

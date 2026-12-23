@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 
 export interface TodoOverlayHostProps {
   id: string;
+  hostRef?: React.Ref<HTMLDivElement>;
   className?: string;
   style: React.CSSProperties;
   ariaLabelledBy: string;
@@ -17,6 +18,7 @@ export interface TodoOverlayHostProps {
  */
 export function TodoOverlayHost({
   id,
+  hostRef,
   className,
   style,
   ariaLabelledBy,
@@ -28,6 +30,7 @@ export function TodoOverlayHost({
 
   return createPortal(
     <div
+      ref={hostRef}
       id={id}
       className={className}
       style={style}

@@ -1,5 +1,18 @@
 // @ts-nocheck
 import { noteEditorModalsStoreBridge } from '../store/noteEditorModalsStore';
+import {
+  getContainerElement,
+  getNoteEditOverlayElement,
+  getOverlayPanelElement,
+  getRecoveredNotesModalElement,
+  isNoteEditOverlayOpen,
+} from '../store/noteEditorHostStore';
+import {
+  closeAppModal,
+  getRegisteredModalElement,
+  isAppModalActive,
+  openAppModal,
+} from '../store/modalStore';
 /** Extract plain text from an HTML string using token-safe string stripping. */
 function htmlToPlainText(html) {
   if (!html) return '';
@@ -1564,8 +1577,9 @@ async function updateNoteAtPath(path, transform) {
       mainHTML: normalized.mainHTML,
       summary: normalized.summary,
     };
-    if (document.getElementById('note-edit-overlay')?.style.display !== 'none' &&
-      document.querySelector('.overlay-panel')?.classList.contains('overlay-view-mode')) {
+    const noteOverlayEl = getNoteEditOverlayElement();
+    if ((isNoteEditOverlayOpen() || (noteOverlayEl && noteOverlayEl.style.display !== 'none')) &&
+      getOverlayPanelElement()?.classList.contains('overlay-view-mode')) {
       setOverlayViewMode(true);
     }
   }
@@ -2644,13 +2658,15 @@ function _findStagedRecoveredItem(noteIdOrPath) {
 
 function previewRecoveredNoteReadOnly(notePath) {
   if (!notePath || typeof openNoteOverlay !== 'function') return;
-  const recModal = document.getElementById('recovered-notes-modal');
-  if (recModal && (recModal.classList.contains('active') || recModal.style.display !== 'none')) {
+  const recModal = getRecoveredNotesModalElement() || getRegisteredModalElement('recovered-notes-modal');
+  if (isAppModalActive('recovered-notes-modal') || (recModal && (recModal.classList.contains('active') || recModal.style.display !== 'none'))) {
     if (typeof window !== 'undefined') window._restoreRecoveredNotesModalOnClose = true;
     if (typeof closeModal === 'function') closeModal('recovered-notes-modal');
-    else {
+    else if (recModal) {
       recModal.style.display = 'none';
       recModal.classList.remove('active');
+    } else {
+      closeAppModal('recovered-notes-modal');
     }
   }
   const staged = _findStagedRecoveredItem(notePath);
@@ -2786,14 +2802,16 @@ function openRecoveredBlocPickerModal(noteId, rowId = '') {
       onAssign: (nId, eId, rId) => assignRecoveredNoteToBlocById(nId, eId, rId),
     });
 
-    const modalEl = document.getElementById('recovered-bloc-picker-modal');
+    const modalEl = getRegisteredModalElement('recovered-bloc-picker-modal');
     if (typeof openModal === 'function') {
       openModal('recovered-bloc-picker-modal');
     } else if (modalEl) {
       modalEl.style.display = 'flex';
       modalEl.classList.add('active');
+    } else {
+      openAppModal('recovered-bloc-picker-modal');
     }
-    const searchEl = document.getElementById('recovered-bloc-picker-search');
+    const searchEl = getContainerElement('recovered-bloc-picker-search');
     if (searchEl && typeof searchEl.focus === 'function') {
       setTimeout(() => searchEl.focus(), 20);
     }
@@ -2859,12 +2877,14 @@ async function assignRecoveredNoteToBlocById(noteId, eventId, rowId = '') {
     stagedForBadge.assignedBlocTitle = event.title || '';
   }
 
-  const pickerModal = document.getElementById('recovered-bloc-picker-modal');
-  if (pickerModal) {
+  const pickerModal = getRegisteredModalElement('recovered-bloc-picker-modal');
+  if (pickerModal || isAppModalActive('recovered-bloc-picker-modal')) {
     if (typeof closeModal === 'function') closeModal('recovered-bloc-picker-modal');
-    else {
+    else if (pickerModal) {
       pickerModal.style.display = 'none';
       pickerModal.classList.remove('active');
+    } else {
+      closeAppModal('recovered-bloc-picker-modal');
     }
   }
 
@@ -2875,7 +2895,7 @@ async function assignRecoveredNoteToBlocById(noteId, eventId, rowId = '') {
 }
 
 async function assignRecoveredNoteToBloc(noteId, selectId, rowId) {
-  const selectEl = document.getElementById(selectId);
+  const selectEl = getContainerElement(selectId);
   const eventId = selectEl ? String(selectEl.value || '').trim() : '';
   return assignRecoveredNoteToBlocById(noteId, eventId, rowId);
 }
@@ -2884,12 +2904,14 @@ function openRecoveredNotesModal(recoveredNotes = []) {
   if (!Array.isArray(recoveredNotes) || recoveredNotes.length === 0) return;
   _stagedRecoveredNotes = recoveredNotes;
   if (_syncRecoveredNotesToReact()) {
-    const modalEl = document.getElementById('recovered-notes-modal');
+    const modalEl = getRecoveredNotesModalElement() || getRegisteredModalElement('recovered-notes-modal');
     if (typeof openModal === 'function') {
       openModal('recovered-notes-modal');
     } else if (modalEl) {
       modalEl.style.display = 'flex';
       modalEl.classList.add('active');
+    } else {
+      openAppModal('recovered-notes-modal');
     }
   }
 }
@@ -3092,7 +3114,7 @@ async function createNewTodo() {
   const titleForCreation = titleFromInput || text;
   if (!titleForCreation) {
     toast(t('common.taskTextRequired'), true);
-    document.getElementById('nt-text')?.focus();
+    getContainerElement('nt-text')?.focus();
     return;
   }
 

@@ -74,7 +74,20 @@ export type ActiveDialogRequest =
   | ChoiceDialogRequest;
 
 const store = createExternalStore<{ queue: ActiveDialogRequest[] }>({ queue: [] });
+const activeLegacyDialogOverlays = new Set<HTMLElement>();
 let nextId = 1;
+
+export function registerLegacyDialogOverlay(el: HTMLElement | null): void {
+  if (el) activeLegacyDialogOverlays.add(el);
+}
+
+export function unregisterLegacyDialogOverlay(el: HTMLElement | null): void {
+  if (el) activeLegacyDialogOverlays.delete(el);
+}
+
+export function hasActiveDialog(): boolean {
+  return store.getState().queue.length > 0 || activeLegacyDialogOverlays.size > 0;
+}
 
 function enqueue<T extends ActiveDialogRequest>(req: T): void {
   store.setState((prev) => ({ queue: [...prev.queue, req] }));
@@ -177,6 +190,7 @@ export function resolveActiveDialog(
 }
 
 export function resetDialogStore(): void {
+  activeLegacyDialogOverlays.clear();
   store.setState({ queue: [] });
 }
 

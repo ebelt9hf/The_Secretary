@@ -1160,6 +1160,7 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
       editor.contentEditable = 'true';
       overlay.appendChild(editor);
       document.body.appendChild(overlay);
+      registerMainEditorElement(editor);
 
       const fakeImageBlob = new Blob(['mock-binary'], { type: 'image/png' });
       const pasteEvent = {
@@ -1192,6 +1193,7 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
       expect(img).not.toBeNull();
       expect(img.src).toContain('mockOverlayPasteData123');
 
+      registerMainEditorElement(null);
       overlay.remove();
     });
 
@@ -1662,6 +1664,8 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
         if (typeof dialog.close !== 'function') {
           dialog.close = function() { dialog.removeAttribute('open'); dialog.open = false; };
         }
+        registerContainerElement('note-image-lightbox', dialog);
+        registerContainerElement('note-image-lightbox-img', document.getElementById('note-image-lightbox-img'));
 
         openNoteImageLightbox('notes/_assets/full-diagram.png');
         const img = document.getElementById('note-image-lightbox-img');
@@ -1670,6 +1674,8 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
 
         closeNoteImageLightbox();
         expect(dialog.hasAttribute('open') && dialog.open).toBe(false);
+        registerContainerElement('note-image-lightbox', null);
+        registerContainerElement('note-image-lightbox-img', null);
       });
 
       it('triggers openNoteImageLightbox on dblclick on note image', () => {
@@ -1686,10 +1692,13 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
         if (typeof dialog.close !== 'function') {
           dialog.close = function() { dialog.removeAttribute('open'); dialog.open = false; };
         }
+        registerContainerElement('note-image-lightbox', dialog);
+        registerContainerElement('note-image-lightbox-img', document.getElementById('note-image-lightbox-img'));
 
         const editor = document.createElement('div');
         editor.id = 'edit-textarea';
         document.body.appendChild(editor);
+        registerMainEditorElement(editor);
 
         const noteImg = document.createElement('img');
         noteImg.src = 'notes/_assets/screenshot.png';
@@ -1703,6 +1712,9 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
         expect(dialog.hasAttribute('open') || dialog.open).toBe(true);
 
         closeNoteImageLightbox();
+        registerMainEditorElement(null);
+        registerContainerElement('note-image-lightbox', null);
+        registerContainerElement('note-image-lightbox-img', null);
       });
     });
   });

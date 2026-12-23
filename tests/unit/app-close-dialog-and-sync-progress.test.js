@@ -1,5 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach, beforeAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { registerTopbarMainRowElement, resetAppChromeStore } from '../../src/store/appChromeStore';
+import { registerModalElement, resetModalStore } from '../../src/store/modalStore';
 
 describe('App Close Dialog & Sync Progress Engine (app-exit.js)', () => {
   beforeAll(() => {
@@ -35,6 +37,13 @@ describe('App Close Dialog & Sync Progress Engine (app-exit.js)', () => {
     globalThis.hasUnsavedNoteOverlayChanges = () => false;
     globalThis.autoSaveNote = vi.fn().mockResolvedValue(true);
     globalThis.StorageAPI = { flushPendingSaves: vi.fn(), getSyncQueue: () => [] };
+    registerTopbarMainRowElement(document.getElementById('topbar-main-row'));
+    registerModalElement('modal-cloud-exit-confirm', document.getElementById('modal-cloud-exit-confirm'));
+  });
+
+  afterEach(() => {
+    resetAppChromeStore();
+    resetModalStore();
   });
 
   it('opens confirmation dialog on main window even when location.hash contains note=id', async () => {

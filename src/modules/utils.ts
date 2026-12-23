@@ -12,6 +12,11 @@ import {
   openPromptDialog,
   openUnsavedChangesDialog,
 } from "../store/dialogStore";
+import { setFloatingChatOpenStore } from "../store/appChromeStore";
+import { getFloatingChatWindowEl } from "../store/chatPanelStore";
+import { getDrElement } from "../store/dailyReviewStore";
+import { getContainerElement } from "../store/noteEditorHostStore";
+import { getTodoEditOverlayElement } from "../store/todosOverlaysStore";
 
 // ── Secretary: Utils ──
 export function cleanTaskTitleText(str = '') {
@@ -300,9 +305,11 @@ export function refreshTodoViews() {
   if (typeof activeTab !== 'undefined' && activeTab === 'team' && typeof renderTeamPanel === 'function') renderTeamPanel();
   if (typeof activeTab !== 'undefined' && activeTab === 'retro' && typeof renderRetroPanel === 'function') renderRetroPanel();
 
-  if (typeof document === 'undefined' || !document || typeof document.getElementById !== 'function') return;
-  const overlay = document.getElementById('todo-edit-overlay');
-  if (overlay && overlay.style.display !== 'none' && typeof _todoOverlayFile !== 'undefined' && _todoOverlayFile) {
+  const overlay = getTodoEditOverlayElement();
+  const isOverlayOpen =
+    Boolean(globalThis.SecretaryUI?.overlays?.get?.('todoEdit')) ||
+    Boolean(overlay && overlay.style.display !== 'none');
+  if (isOverlayOpen && typeof _todoOverlayFile !== 'undefined' && _todoOverlayFile) {
     if (typeof openTodoOverlay === 'function') {
       openTodoOverlay(_todoOverlayFile);
     }
@@ -1485,12 +1492,13 @@ export function updateUrlHash() {
     return;
   }
   const parts = [];
-  const dailyReviewOverlay = document.getElementById('daily-review-overlay');
+  const dailyReviewOverlay = getDrElement('overlay');
   const dailyReviewController = typeof DailyReviewController !== 'undefined' ? DailyReviewController : null;
   const dailyReviewVisible = !!(
     activeTab === 'daily-review' &&
-    dailyReviewOverlay &&
-    (dailyReviewOverlay.style.display === 'flex' || dailyReviewOverlay.style.display === 'block' || (window.getComputedStyle && getComputedStyle(dailyReviewOverlay).display !== 'none'))
+    (dailyReviewOverlay
+      ? (dailyReviewOverlay.style.display === 'flex' || dailyReviewOverlay.style.display === 'block' || (window.getComputedStyle && getComputedStyle(dailyReviewOverlay).display !== 'none'))
+      : true)
   );
 
   if (dailyReviewVisible && dailyReviewController && typeof dailyReviewController.getReviewDateValue === 'function') {
@@ -1534,7 +1542,8 @@ export async function applyHashState() {
     const params = new URLSearchParams(hash);
     if (params.get('chat-window') === 'true' || hash.includes('chat-window=true')) {
       document.body.classList.add('chat-window-mode');
-      const floating = document.getElementById('floating-secretary-chat');
+      setFloatingChatOpenStore(true);
+      const floating = getFloatingChatWindowEl();
       if (floating) floating.classList.add('is-open');
       return;
     }
@@ -1650,7 +1659,7 @@ export async function applyHashState() {
       }
     } else {
       // Ensure daily review is paused if we are on a normal tab
-      const dailyReviewOverlay = document.getElementById('daily-review-overlay');
+      const dailyReviewOverlay = getDrElement('overlay');
       const dailyReviewVisible = !!(dailyReviewOverlay && dailyReviewOverlay.style.display !== 'none');
       const dailyReviewController = typeof DailyReviewController !== 'undefined' ? DailyReviewController : null;
       if (dailyReviewVisible && dailyReviewController && typeof dailyReviewController.pause === 'function') {
@@ -2665,9 +2674,9 @@ export async function syncTagsBetweenBlocAndNote(event, noteOrIdOrPath) {
 
   // Update tag editors in DOM if visible
   if (typeof populateTagEditor === 'function') {
-    if (document.getElementById('editor-group')) populateTagEditor('editor-group', mergedGroups, 'group');
-    if (document.getElementById('editor-major')) populateTagEditor('editor-major', mergedMajors, 'major');
-    if (document.getElementById('editor-topic')) populateTagEditor('editor-topic', mergedTopics, 'topic');
+    if (getContainerElement('editor-group')) populateTagEditor('editor-group', mergedGroups, 'group');
+    if (getContainerElement('editor-major')) populateTagEditor('editor-major', mergedMajors, 'major');
+    if (getContainerElement('editor-topic')) populateTagEditor('editor-topic', mergedTopics, 'topic');
   }
   if (typeof _updateMetaTitlePreview === 'function') {
     _updateMetaTitlePreview();

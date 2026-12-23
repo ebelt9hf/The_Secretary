@@ -1,5 +1,15 @@
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import {
+  registerScreenMainElement,
+  registerTopbarMainRowElement,
+  registerWindowControlsRefs,
+  resetAppChromeStore,
+} from '../../src/store/appChromeStore';
+import {
+  registerNoteEditOverlayElement,
+  resetNoteEditorHostStore,
+} from '../../src/store/noteEditorHostStore';
 import fs from 'fs';
 import path from 'path';
 
@@ -49,6 +59,20 @@ describe('Unified Window Manager and Topbar Across All Windows', () => {
         </div>
       </div>
     `;
+    registerWindowControlsRefs({
+      controlsEl: document.getElementById('win-controls'),
+      minBtn: document.getElementById('win-min'),
+      maxBtn: document.getElementById('win-max'),
+      closeBtn: document.getElementById('win-close'),
+    });
+    registerScreenMainElement(document.getElementById('screen-main'));
+    registerTopbarMainRowElement(document.getElementById('topbar-main-row'));
+    registerNoteEditOverlayElement(document.getElementById('note-edit-overlay'));
+  });
+
+  afterEach(() => {
+    resetAppChromeStore();
+    resetNoteEditorHostStore();
   });
 
   it('exposes AppBridge.windowManager and window.AppWindowManager', () => {

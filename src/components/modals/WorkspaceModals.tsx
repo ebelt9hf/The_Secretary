@@ -16,7 +16,10 @@ import { ModalHeader } from '../ui/ModalPrimitives';
 import { DialogButton } from '../ui/ConfirmModal';
 import { Modal, ModalFooter } from '../ui/Modal';
 import { closeAppModal } from '../../store/modalStore';
-import { getContainerRefRegistrar } from '../../store/noteEditorHostStore';
+import {
+  getContainerRefRegistrar,
+  registerContainerElement,
+} from '../../store/noteEditorHostStore';
 import {
   setDecisionsExportFormat,
   useDecisionsExportFormat,
@@ -140,8 +143,15 @@ function NewNoteContent(
   );
 }
 
-function NewTodoInput({ field, ...props }: InputProps & { field: NewTodoDraftField }): React.ReactElement {
-  return <input {...props} id={props.id} name={props.name} {...useDraftField(newTodoDraft, field)} />;
+function NewTodoInput({
+  field,
+  inputRef,
+  ...props
+}: InputProps & {
+  field: NewTodoDraftField;
+  inputRef?: React.Ref<HTMLInputElement>;
+}): React.ReactElement {
+  return <input ref={inputRef} {...props} id={props.id} name={props.name} {...useDraftField(newTodoDraft, field)} />;
 }
 
 /** The new todo dialog shows Q2 while the draft has no priority (js/app-notes.js reads the same). */
@@ -690,6 +700,7 @@ export function WorkspaceModals(): React.ReactElement {
   const topicTagOptions = useMemo(() => uniqueOrderedTags(notes, (n) => n.topic_tags), [notes]);
 
   const initLightboxHost = useCallback((el: HTMLDialogElement | null) => {
+    registerContainerElement('note-image-lightbox', el);
     if (el && !el.dataset.reactLightboxInit) {
       el.dataset.reactLightboxInit = '1';
       el.setAttribute('closedby', 'any');
@@ -933,6 +944,7 @@ export function WorkspaceModals(): React.ReactElement {
           <label htmlFor="nt-text">{t('todo.description', 'Description')}</label>
           <NewTodoInput
             field="text"
+            inputRef={getContainerRefRegistrar('nt-text')}
             id="nt-text"
             name="nt-text"
             type="text"
@@ -1844,6 +1856,7 @@ export function WorkspaceModals(): React.ReactElement {
                   <CloseIcon size={18} strokeWidth={2.5} />
                 </button>
                 <img
+                  ref={getContainerRefRegistrar('note-image-lightbox-img')}
                   id="note-image-lightbox-img"
                   className="note-image-lightbox-img"
                   alt="Full preview"

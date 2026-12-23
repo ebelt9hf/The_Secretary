@@ -4,6 +4,8 @@ import type { SetupWizardViewState, TutorialOverlayState } from '../types/secret
 export interface TutorialStoreSnapshot {
   tutorial: TutorialOverlayState;
   setupWizard: SetupWizardViewState | null;
+  createBlockTargetDate: string | null;
+  openBlockTargetActive: boolean;
 }
 
 const DEFAULT_TUTORIAL_STATE: TutorialOverlayState = {
@@ -16,7 +18,30 @@ const DEFAULT_TUTORIAL_STATE: TutorialOverlayState = {
 const store = createExternalStore<TutorialStoreSnapshot>({
   tutorial: DEFAULT_TUTORIAL_STATE,
   setupWizard: null,
+  createBlockTargetDate: null,
+  openBlockTargetActive: false,
 });
+
+let wizardExternalFilePickerEl: HTMLInputElement | null = null;
+
+export function registerWizardExternalFilePicker(el: HTMLInputElement | null): void {
+  wizardExternalFilePickerEl = el;
+}
+
+export function getWizardExternalFilePicker(): HTMLInputElement | null {
+  return wizardExternalFilePickerEl;
+}
+
+export function setTutorialCreateBlockTarget(dateStr: string | null): void {
+  if (store.getState().createBlockTargetDate === dateStr) return;
+  store.patchState({ createBlockTargetDate: dateStr });
+}
+
+export function setTutorialOpenBlockTarget(active: boolean): void {
+  const next = Boolean(active);
+  if (store.getState().openBlockTargetActive === next) return;
+  store.patchState({ openBlockTargetActive: next });
+}
 
 export function setTutorialOverlayState(next: TutorialOverlayState | null): void {
   store.patchState({
@@ -49,9 +74,12 @@ export function setSetupWizardViewState(next: SetupWizardViewState | null): void
 }
 
 export function resetTutorialStore(): void {
+  wizardExternalFilePickerEl = null;
   store.setState({
     tutorial: DEFAULT_TUTORIAL_STATE,
     setupWizard: null,
+    createBlockTargetDate: null,
+    openBlockTargetActive: false,
   });
 }
 
@@ -86,3 +114,9 @@ export function resolveTutorialTargetRect(selector: string | null | undefined): 
 }
 
 export const useTutorialStore = store.useStore;
+
+export const useTutorialCreateBlockTargetDate = (): string | null =>
+  store.useSelector((s) => s.createBlockTargetDate);
+
+export const useTutorialOpenBlockTargetActive = (): boolean =>
+  store.useSelector((s) => s.openBlockTargetActive);

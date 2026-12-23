@@ -280,6 +280,7 @@ export function updateTodoMatrixPickerState(patch: Partial<TodoMatrixPickerState
 }
 
 export interface TodoEditorRefs {
+  overlayEl: HTMLDivElement | null;
   titleInput: HTMLInputElement | null;
   dueDateInput: HTMLInputElement | null;
   ownerPicker: HTMLDivElement | null;
@@ -288,6 +289,7 @@ export interface TodoEditorRefs {
 }
 
 const DEFAULT_TODO_EDITOR_REFS: TodoEditorRefs = {
+  overlayEl: null,
   titleInput: null,
   dueDateInput: null,
   ownerPicker: null,
@@ -304,6 +306,10 @@ export function registerTodoEditorRefs(patch: Partial<TodoEditorRefs>): void {
 
 export function getTodoEditorRefs(): TodoEditorRefs {
   return todoEditorRefs;
+}
+
+export function getTodoEditOverlayElement(): HTMLDivElement | null {
+  return todoEditorRefs.overlayEl;
 }
 
 export function registerMatrixPickerCanvas(el: HTMLDivElement | null): void {

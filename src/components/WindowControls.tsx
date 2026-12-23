@@ -2,6 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../bridge/useI18n';
 import { useWindowManager } from '../hooks/useWindowManager';
+import { registerWindowControlsRefs } from '../store/appChromeStore';
 
 /**
  * Custom Windows/Linux window controls portaled directly into `document.body`
@@ -24,10 +25,12 @@ export function WindowControls(): React.ReactPortal | null {
 
   return createPortal(
     <div
+      ref={(el) => registerWindowControlsRefs({ controlsEl: el })}
       id="win-controls"
       className={`win-controls ${surfaceClass}${isMaximized ? ' is-maximized' : ''}`}
     >
       <button
+        ref={(el) => registerWindowControlsRefs({ minBtn: el })}
         type="button"
         className="win-ctrl-btn"
         id="win-min"
@@ -45,6 +48,7 @@ export function WindowControls(): React.ReactPortal | null {
         </svg>
       </button>
       <button
+        ref={(el) => registerWindowControlsRefs({ maxBtn: el })}
         type="button"
         className="win-ctrl-btn"
         id="win-max"
@@ -93,6 +97,7 @@ export function WindowControls(): React.ReactPortal | null {
         </svg>
       </button>
       <button
+        ref={(el) => registerWindowControlsRefs({ closeBtn: el })}
         type="button"
         className="win-ctrl-btn win-ctrl-close"
         id="win-close"

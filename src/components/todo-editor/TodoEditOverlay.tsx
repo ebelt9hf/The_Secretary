@@ -175,6 +175,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
   return (
     <TodoOverlayHost
       id="todo-edit-overlay"
+      hostRef={(el) => registerTodoEditorRefs({ overlayEl: el })}
       style={{
         ...OVERLAY_BASE_STYLE,
         display: isOpen ? 'flex' : 'none',

@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { registerNoteEditOverlayElement, resetNoteEditorHostStore } from '../../src/store/noteEditorHostStore';
 
 describe('Interactive Tutorial Controller (app-tutorial.js)', () => {
   beforeEach(() => {
@@ -37,6 +38,11 @@ describe('Interactive Tutorial Controller (app-tutorial.js)', () => {
       'js/app-i18n.js',
       'js/app-tutorial.js'
     ]);
+    registerNoteEditOverlayElement(document.getElementById('note-edit-overlay'));
+  });
+
+  afterEach(() => {
+    resetNoteEditorHostStore();
   });
 
   it('initializes 12 steps covering tabs, 15-minute block creation, and note tasks', () => {

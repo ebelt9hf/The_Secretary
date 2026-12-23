@@ -5,6 +5,7 @@ import { RetroHoverCard } from './RetroHoverCard';
 import { useActiveTab } from '../store/navigationStore';
 import {
   registerTopbarAiButton,
+  registerTopbarMainRowElement,
   useCloudSyncUiState,
   useIsFloatingChatOpen,
   usePwaInstallable,
@@ -50,6 +51,7 @@ export function TopbarNav(): React.ReactElement {
 
   return (
     <div
+      ref={registerTopbarMainRowElement}
       className="topbar-row topbar-main-row"
       id="topbar-main-row"
       onDoubleClick={handleRowDoubleClick}
