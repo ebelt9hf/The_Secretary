@@ -1,15 +1,211 @@
-// @ts-nocheck
 import { collabOverlaysStoreBridge, isEditorAutocompleteOpen } from '../store/collabOverlaysStore';
 import { closeAppModal, openAppModal } from '../store/modalStore';
 import { newNoteDraftRepository } from '../store/ui/newNoteDraftRepository';
 
 // Extracted companion module from js/app-collab.js (lines 11882-13913)
+// ─── Legacy Global Types & Declarations ──────────────────────────────────────
+
+interface NoteRecord {
+  id?: string;
+  path: string;
+  title?: string;
+  date?: string;
+  modified?: string;
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+}
+
+interface NoteContentCacheEntry {
+  modified?: string;
+  text?: string;
+  rawContent?: string;
+  notFound?: boolean;
+}
+
+interface TodoRecord {
+  id?: string;
+  title?: string;
+  priority?: string;
+  owner?: string;
+  ownerId?: string;
+  askedBy?: string;
+  collaborators?: string[];
+  noteId?: string;
+  [key: string]: unknown;
+}
+
+interface PlannerEventRecord {
+  id?: string;
+  title?: string;
+  date?: string;
+  startTime?: string;
+  endTime?: string;
+  type?: string;
+  recurrenceId?: string;
+  collaboratorName?: string;
+  collaborators?: string[];
+  collaboratorIds?: string[];
+  [key: string]: unknown;
+}
+
+interface ColleagueRecord {
+  id: string;
+  label: string;
+  teamId?: string;
+  [key: string]: unknown;
+}
+
+interface TeamRecord {
+  id: string;
+  name: string;
+  managerId?: string;
+  [key: string]: unknown;
+}
+
+interface ColleaguesDbShape {
+  me: ColleagueRecord;
+  colleagues: ColleagueRecord[];
+  teams: TeamRecord[];
+  [key: string]: unknown;
+}
+
+interface CollaboratorDelegation {
+  text?: string;
+  status?: string;
+  todoId?: string;
+  collaborator?: string;
+}
+
+interface CollaboratorMapEntry {
+  agenda: unknown[];
+  delegations: CollaboratorDelegation[];
+}
+
+interface CollaborativeDataCacheEntry {
+  mentions?: Array<{ collaborator: string }>;
+  delegations?: Array<{ collaborator: string }>;
+}
+
+interface DecisionEntry {
+  text: string;
+  date?: string;
+}
+
+interface AutocompleteItem {
+  label: string;
+  value: string;
+  caretOffset?: number;
+  note?: NoteRecord;
+  html?: string;
+}
+
+interface AutocompleteExtra {
+  collaborator?: string;
+  quoted?: boolean;
+}
+
+declare let noteGraphIndex: { isHydrated?: boolean; backlinks?: Map<string, Set<string>> } | undefined;
+declare function rebuildNoteGraphIndex(): Promise<void>;
+declare let manifest: NoteRecord[];
+declare let noteContentCache: Record<string, NoteContentCacheEntry>;
+declare let currentNote: NoteRecord | null;
+declare let todosManifest: TodoRecord[];
+declare let decisionsList: DecisionEntry[];
+declare let plannerEvents: PlannerEventRecord[];
+declare let collaboratorsMap: Record<string, CollaboratorMapEntry>;
+declare let colleaguesDb: ColleaguesDbShape;
+declare let colleaguesById: Map<string, ColleagueRecord>;
+declare let collaborativeDataCache: Record<string, CollaborativeDataCacheEntry>;
+
+declare const StorageAPI: {
+  readNoteContent: (path: string) => Promise<string>;
+};
+
+declare function parseNoteHTML(html: string): { mainHTML?: string; topic_tags?: string[] };
+declare function formatLocalDateValue(d: Date): string;
+declare function getVisibleCollaboratorNames(): string[];
+declare function getRelatedNotesForTags(tags: string[], excludeNoteId?: string, limit?: number): NoteRecord[];
+declare function compareTodoDates(a: TodoRecord, b: TodoRecord): number;
+declare function isUserTask(todo: TodoRecord): boolean;
+declare function refreshDecisionListFromMetadataIfAvailable(): boolean;
+declare function searchMetadataDecisionEntries(query: string): DecisionEntry[];
+declare function t(key: string, vars?: Record<string, string | number>): string;
+declare function escA(val: string): string;
+declare function escH(val: string): string;
+declare function generateTodoId(): string;
+declare function resolveColleagueId(nameOrId: string, opts?: { allowCreate?: boolean; allowMe?: boolean }): string;
+declare function getCollaboratorDisplayName(name: string): string;
+declare function syncPlannerAssociationsFromNote(noteId: string, opts?: { addedNoteId?: string }): Promise<void>;
+declare function _renderPlannerBlocksForNote(noteId: string): void;
+declare function renderInspectorPanel(): void;
+declare function createTeamCombobox(opts: {
+  currentTeamId: string;
+  allowCreate?: boolean;
+  onCreateTeam: () => Promise<void> | void;
+  onSelect: (newTeamId: string) => Promise<void> | void;
+}): HTMLElement;
+declare function showPromptDialog(
+  message: string,
+  defaultValue?: string,
+  options?: Record<string, unknown>,
+): Promise<string | null>;
+declare function showConfirmDialog(message: string, options?: Record<string, unknown>): Promise<boolean>;
+declare function showAlertDialog(message: string, options?: Record<string, unknown>): Promise<void>;
+declare function saveColleaguesDb(): Promise<void>;
+declare function reindexColleaguesDb(): void;
+declare function renderTeamPanel(): void;
+declare function renderBoard(): void;
+declare function setCollaboratorLabels(label: string, tags: string[]): void;
+declare function getCollaboratorLabels(label: string): string[];
+declare function colorForGroup(name: string): { bg: string; text: string };
+declare function ensureColleaguesDbShape(db: unknown): ColleaguesDbShape;
+declare function getColleagueManagerId(id: string): string;
+declare function getColleagueManagerChain(id: string): string[];
+declare function getColleaguePeers(id: string): ColleagueRecord[];
+declare function getColleagueDirects(id: string): ColleagueRecord[];
+declare function getUpcomingCollaboratorPlannerEvents(name: string, opts?: { syncOnly?: boolean }): PlannerEventRecord[];
+declare function getPlannerEventLinkedNote(event: PlannerEventRecord): NoteRecord | null;
+declare function normalizeCollaboratorKey(name: string): string;
+declare function comparePlannerEventsByStart(a: PlannerEventRecord, b: PlannerEventRecord): number;
+declare function getPlannerSeriesInfo(event: PlannerEventRecord): { cadence?: string } | null;
+declare function createSyncNoteForCollaborator(name: string): void;
+declare function openNoteFromCollaborator(path: string, dbLabel: string): void;
+declare function openTodoOverlay(todoId: string): void;
+declare function assignTaskToCollaborator(dbLabel: string, opts?: { closeModalFirst?: boolean }): void;
+declare function getAppSettingsRef(): { hiddenCollaborators?: string[]; [key: string]: unknown };
+declare function getCollaboratorRegistryState(): { keys: string[] };
+declare function getCollaboratorAliasMap(): Record<string, string>;
+declare function getCollaboratorLabelsMap(): Record<string, string[]>;
+declare function getCollaboratorHiddenSet(): Set<string>;
+declare function getTeamGroupsState(): { groups: Array<{ members?: string[]; [key: string]: unknown }> };
+declare function saveCollaboratorSettings(): void;
+declare function saveTodosManifest(): Promise<void>;
+declare function savePlanner(): Promise<void>;
+declare function dedupeColleaguesWorkspaceData(opts?: { persist?: boolean }): Promise<void>;
+declare function refreshTodoViews(): void;
+declare function renderPlanner(): void;
+declare function broadcastSync(payload: unknown): void;
+declare function toast(msg: string, isError?: boolean): void;
+declare function getDefaultMeLabel(): string;
+declare function getAllColleagueRecords(opts?: { includeMe?: boolean; includeHidden?: boolean }): ColleagueRecord[];
+declare function updateNoteAtPath(
+  path: string,
+  updater: (base: { mainHTML?: string; topic_tags?: string[] }) => { mainHTML?: string; topic_tags?: string[] },
+): Promise<void>;
+declare function updateNoteInCollabIndex(path: string): Promise<void>;
+
+const collabWinRec = (): Record<string, unknown> => window as unknown as Record<string, unknown>;
+
 // ─── Bidirectional Backlinks Resolver ────────────────────────────────────────
 
-async function getBacklinksForNote(targetNote) {
+async function getBacklinksForNote(targetNote: NoteRecord | null | undefined): Promise<NoteRecord[]> {
   if (!targetNote) return [];
-  if (typeof window.getBacklinksForNote === 'function' && window.getBacklinksForNote !== getBacklinksForNote) {
-    return await window.getBacklinksForNote(targetNote);
+  const winGetBacklinks = collabWinRec().getBacklinksForNote as
+    | ((note: NoteRecord) => Promise<NoteRecord[]>)
+    | undefined;
+  if (typeof winGetBacklinks === 'function' && winGetBacklinks !== getBacklinksForNote) {
+    return await winGetBacklinks(targetNote);
   }
   if (typeof noteGraphIndex !== 'undefined' && noteGraphIndex?.backlinks) {
     if (!noteGraphIndex.isHydrated && typeof rebuildNoteGraphIndex === 'function') {
@@ -17,15 +213,17 @@ async function getBacklinksForNote(targetNote) {
     }
     const sourcePaths = noteGraphIndex.backlinks.get(targetNote.path);
     if (sourcePaths && sourcePaths.size > 0 && typeof manifest !== 'undefined') {
-      return Array.from(sourcePaths).map(p => manifest.find(n => n.path === p)).filter(Boolean);
+      return Array.from(sourcePaths)
+        .map((p) => manifest.find((n) => n.path === p))
+        .filter((n): n is NoteRecord => Boolean(n));
     }
   }
 
   const targetTitleLower = (targetNote.title || '').toLowerCase().trim();
   if (!targetTitleLower || !targetNote.path) return [];
   
-  const candidates = (typeof manifest !== 'undefined' ? manifest : []).filter(n => n.id !== targetNote.id);
-  const backlinks = [];
+  const candidates = (typeof manifest !== 'undefined' ? manifest : []).filter((n) => n.id !== targetNote.id);
+  const backlinks: NoteRecord[] = [];
 
   const batchSize = 50;
   for (let i = 0; i < candidates.length; i += batchSize) {
@@ -48,8 +246,9 @@ async function getBacklinksForNote(targetNote) {
               };
             }
             content = html;
-          } catch (readErr) {
-            if (readErr?.name === 'NotFoundError') {
+          } catch (readErr: unknown) {
+            const errName = (readErr as { name?: string } | null)?.name;
+            if (errName === 'NotFoundError') {
               if (typeof noteContentCache !== 'undefined') {
                 noteContentCache[n.path] = {
                   modified: n.modified || '',
@@ -68,8 +267,9 @@ async function getBacklinksForNote(targetNote) {
             content.toLowerCase().includes('[[' + targetTitleLower + ']]'))) {
           backlinks.push(n);
         }
-      } catch (e) {
-        if (e?.name !== 'NotFoundError') {
+      } catch (e: unknown) {
+        const errName = (e as { name?: string } | null)?.name;
+        if (errName !== 'NotFoundError') {
           console.warn('Failed to parse backlink candidate', n.path, e);
         }
       }
@@ -79,8 +279,7 @@ async function getBacklinksForNote(targetNote) {
 }
 
 // Link helper called when clicking on a broken wiki-link
-// Link helper called when clicking on a broken wiki-link
-function createNoteFromBacklink(title) {
+function createNoteFromBacklink(title?: string): void {
   newNoteDraftRepository.set('title', title || '');
   newNoteDraftRepository.set('date', formatLocalDateValue(new Date()));
   openAppModal('modal-new-note');
@@ -88,16 +287,16 @@ function createNoteFromBacklink(title) {
 
 // ─── Editor Autocomplete Component ──────────────────────────────────────────
 
-let activeAutocompleteTextarea = null;
+let activeAutocompleteTextarea: HTMLElement | null = null;
 let autocompleteStartPos = 0;
 let autocompleteType = '';
-let autocompleteItems = [];
+let autocompleteItems: AutocompleteItem[] = [];
 let autocompleteSelectedIndex = 0;
 let autocompleteQuery = '';
 
-function getCaretPositionInContentEditable(element) {
+function getCaretPositionInContentEditable(element: HTMLElement): number {
   const selection = window.getSelection();
-  if (!selection.rangeCount) return 0;
+  if (!selection || !selection.rangeCount) return 0;
   const range = selection.getRangeAt(0);
   const preCaretRange = range.cloneRange();
   preCaretRange.selectNodeContents(element);
@@ -105,41 +304,42 @@ function getCaretPositionInContentEditable(element) {
   return preCaretRange.toString().length;
 }
 
-function setCaretPositionInContentEditable(element, offset) {
+function setCaretPositionInContentEditable(element: HTMLElement, offset: number): void {
   const range = document.createRange();
   const selection = window.getSelection();
   
   let currentOffset = 0;
   let found = false;
   
-  function traverse(node) {
+  function traverse(node: Node): void {
     if (found) return;
     if (node.nodeType === Node.TEXT_NODE) {
-      if (currentOffset + node.length >= offset) {
-        range.setStart(node, offset - currentOffset);
-        range.setEnd(node, offset - currentOffset);
+      const textNode = node as Text;
+      if (currentOffset + textNode.length >= offset) {
+        range.setStart(textNode, offset - currentOffset);
+        range.setEnd(textNode, offset - currentOffset);
         found = true;
       } else {
-        currentOffset += node.length;
+        currentOffset += textNode.length;
       }
     } else {
-      for (let child of node.childNodes) {
+      for (const child of Array.from(node.childNodes)) {
         traverse(child);
       }
     }
   }
   
   traverse(element);
-  if (found) {
+  if (found && selection) {
     selection.removeAllRanges();
     selection.addRange(range);
   }
 }
 
-function handleEditorAutocomplete(event) {
-  const target = event.target;
+function handleEditorAutocomplete(event: { target: EventTarget | null }): void {
+  const target = event.target instanceof Element ? event.target : null;
   if (!target) return;
-  const rootEditor = target.closest('#edit-textarea, #nn-content');
+  const rootEditor = target.closest<HTMLElement>('#edit-textarea, #nn-content');
   if (!rootEditor) return;
   
   const isRich = rootEditor.isContentEditable;
@@ -148,17 +348,17 @@ function handleEditorAutocomplete(event) {
   
   if (isRich) {
     const sel = window.getSelection();
-    if (sel.rangeCount > 0) {
+    if (sel && sel.rangeCount > 0) {
       const range = sel.getRangeAt(0);
       
-      let blockNode = range.endContainer;
+      let blockNode: Node | null = range.endContainer;
       if (blockNode.nodeType === Node.TEXT_NODE) {
         blockNode = blockNode.parentNode;
       }
       
       const blockTags = ['p', 'li', 'h1', 'h2', 'h3', 'blockquote', 'div'];
       while (blockNode && blockNode !== rootEditor) {
-        if (blockTags.includes(blockNode.tagName?.toLowerCase())) {
+        if (blockNode instanceof Element && blockTags.includes(blockNode.tagName.toLowerCase())) {
           break;
         }
         blockNode = blockNode.parentNode;
@@ -168,10 +368,12 @@ function handleEditorAutocomplete(event) {
         blockNode = range.endContainer.nodeType === Node.TEXT_NODE ? range.endContainer.parentNode : range.endContainer;
       }
       
-      const preCaretRange = range.cloneRange();
-      preCaretRange.selectNodeContents(blockNode);
-      preCaretRange.setEnd(range.endContainer, range.endOffset);
-      textBefore = preCaretRange.toString();
+      if (blockNode) {
+        const preCaretRange = range.cloneRange();
+        preCaretRange.selectNodeContents(blockNode);
+        preCaretRange.setEnd(range.endContainer, range.endOffset);
+        textBefore = preCaretRange.toString();
+      }
       pos = getCaretPositionInContentEditable(rootEditor);
     } else {
       const text = rootEditor.innerText || '';
@@ -179,8 +381,9 @@ function handleEditorAutocomplete(event) {
       textBefore = text.slice(0, pos);
     }
   } else {
-    pos = rootEditor.selectionStart;
-    textBefore = rootEditor.value.slice(0, pos);
+    const ta = rootEditor as HTMLTextAreaElement;
+    pos = ta.selectionStart ?? 0;
+    textBefore = (ta.value || '').slice(0, pos);
   }
   
   // 1. !done @collaborator "task query
@@ -288,7 +491,13 @@ function handleEditorAutocomplete(event) {
   closeAutocomplete();
 }
 
-function showAutocompleteSuggestions(textarea, type, query, startPos, extra = {}) {
+function showAutocompleteSuggestions(
+  textarea: HTMLElement,
+  type: string,
+  query: string,
+  startPos: number,
+  extra: AutocompleteExtra = {},
+): void {
   if (activeAutocompleteTextarea === textarea && 
       autocompleteType === type && 
       autocompleteStartPos === startPos && 
@@ -305,7 +514,7 @@ function showAutocompleteSuggestions(textarea, type, query, startPos, extra = {}
     refreshDecisionListFromMetadataIfAvailable();
   }
   
-  let items = [];
+  let items: AutocompleteItem[] = [];
   if (type === 'mention') {
     const known = getVisibleCollaboratorNames();
     const filtered = known.filter(name => name.toLowerCase().includes(query));
@@ -324,14 +533,14 @@ function showAutocompleteSuggestions(textarea, type, query, startPos, extra = {}
     const filtered = known.filter(name => name.toLowerCase().includes(query));
     items = filtered.map(name => ({ label: `@${name}`, value: `@${name} "` }));
   } else if (type === 'done-task-collab') {
-    const collaborator = extra.collaborator;
+    const collaborator = extra.collaborator || '';
     let filteredTodos = todosManifest.filter(t => t.priority !== 'Done' && t.owner && t.owner.trim().toLowerCase() === collaborator.toLowerCase());
     if (query) {
       filteredTodos = filteredTodos.filter(t => (t.title || '').toLowerCase().includes(query));
     }
-    const relatedNoteIds = new Set();
+    const relatedNoteIds = new Set<string>();
     if (currentNote) {
-      relatedNoteIds.add(currentNote.id);
+      if (currentNote.id) relatedNoteIds.add(currentNote.id);
       const tags = (currentNote.group_tags || []).concat(currentNote.major_topic_tags || []).concat(currentNote.topic_tags || []);
       if (typeof getRelatedNotesForTags === 'function') {
         const relatedNotes = getRelatedNotesForTags(tags, currentNote.id, 9999);
@@ -340,22 +549,22 @@ function showAutocompleteSuggestions(textarea, type, query, startPos, extra = {}
         }
       }
     }
-    const relatedGroup = [];
-    const otherGroup = [];
+    const relatedGroup: TodoRecord[] = [];
+    const otherGroup: TodoRecord[] = [];
     filteredTodos.forEach(t => {
       if (t.noteId && relatedNoteIds.has(t.noteId)) relatedGroup.push(t);
       else otherGroup.push(t);
     });
     const sorted = relatedGroup.sort(compareTodoDates).concat(otherGroup.sort(compareTodoDates));
-    items = sorted.map(t => ({ label: t.title, value: t.title + '" ' }));
+    items = sorted.map(t => ({ label: t.title || '', value: (t.title || '') + '" ' }));
   } else if (type === 'done-task-quote' || type === 'done-task-direct' || type === 'done-start') {
     let filteredTodos = todosManifest.filter(t => t.priority !== 'Done' && isUserTask(t));
     if (query) {
       filteredTodos = filteredTodos.filter(t => (t.title || '').toLowerCase().includes(query));
     }
-    const relatedNoteIds = new Set();
+    const relatedNoteIds = new Set<string>();
     if (currentNote) {
-      relatedNoteIds.add(currentNote.id);
+      if (currentNote.id) relatedNoteIds.add(currentNote.id);
       const tags = (currentNote.group_tags || []).concat(currentNote.major_topic_tags || []).concat(currentNote.topic_tags || []);
       if (typeof getRelatedNotesForTags === 'function') {
         const relatedNotes = getRelatedNotesForTags(tags, currentNote.id, 9999);
@@ -364,8 +573,8 @@ function showAutocompleteSuggestions(textarea, type, query, startPos, extra = {}
         }
       }
     }
-    const relatedGroup = [];
-    const otherGroup = [];
+    const relatedGroup: TodoRecord[] = [];
+    const otherGroup: TodoRecord[] = [];
     filteredTodos.forEach(t => {
       if (t.noteId && relatedNoteIds.has(t.noteId)) relatedGroup.push(t);
       else otherGroup.push(t);
@@ -373,12 +582,12 @@ function showAutocompleteSuggestions(textarea, type, query, startPos, extra = {}
     const sorted = relatedGroup.sort(compareTodoDates).concat(otherGroup.sort(compareTodoDates));
     
     if (type === 'done-task-direct' || type === 'done-start') {
-      items = sorted.map(t => ({ label: t.title, value: '"' + t.title + '" ' }));
+      items = sorted.map(t => ({ label: t.title || '', value: '"' + (t.title || '') + '" ' }));
     } else {
-      items = sorted.map(t => ({ label: t.title, value: t.title + '" ' }));
+      items = sorted.map(t => ({ label: t.title || '', value: (t.title || '') + '" ' }));
     }
   } else if (type === 'decision-status') {
-    const opts = [
+    const opts: AutocompleteItem[] = [
       { label: '💡 !decision:active', value: '!decision:active ""', caretOffset: 18 },
       { label: '❌ !decision:superseded', value: '!decision:superseded ""', caretOffset: 22 }
     ];
@@ -391,8 +600,8 @@ function showAutocompleteSuggestions(textarea, type, query, startPos, extra = {}
     if (!useMetadataSearch && query) {
       filtered = decisionsList.filter(d => d.text.toLowerCase().includes(query));
     }
-    const seen = new Set();
-    const deduped = [];
+    const seen = new Set<string>();
+    const deduped: DecisionEntry[] = [];
     filtered.forEach(d => {
       const txt = d.text.trim();
       if (!seen.has(txt)) {
@@ -476,29 +685,30 @@ function showAutocompleteSuggestions(textarea, type, query, startPos, extra = {}
   }
 }
 
-function renderAutocompleteDropdown() {
+function renderAutocompleteDropdown(): void {
   const overlaysBridge = collabOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.updateAutocompleteSelection === 'function') {
     overlaysBridge.updateAutocompleteSelection(autocompleteSelectedIndex);
   }
 }
 
-function selectAutocompleteItem(idx) {
+function selectAutocompleteItem(idx: number): void {
   if (!activeAutocompleteTextarea || idx < 0 || idx >= autocompleteItems.length) return;
   
   const item = autocompleteItems[idx];
   const ta = activeAutocompleteTextarea;
+  const taInput = ta as HTMLTextAreaElement;
   const isRich = ta ? ta.isContentEditable : false;
-  const pos = isRich ? getCaretPositionInContentEditable(ta) : (ta ? ta.selectionStart : 0);
-  const val = isRich ? ta.innerText : (ta ? ta.value : '');
+  const pos = isRich ? getCaretPositionInContentEditable(ta) : (taInput ? taInput.selectionStart ?? 0 : 0);
+  const val = isRich ? ta.innerText : (taInput ? taInput.value : '');
   
-  let insertedValue = item.value;
-  let todoId = null;
+  const insertedValue = item.value;
+  let todoId: string | null = null;
   let isDecision = false;
   
   if (isRich) {
-    let htmlToInsert = null;
-    let nodeToFocus = null;
+    let htmlToInsert: string | null = null;
+    let nodeToFocus: HTMLElement | null = null;
     
     if (item.value.startsWith('{todo:')) {
       const priority = item.value.split(':')[1].split('|')[0] || 'Medium';
@@ -525,7 +735,7 @@ function selectAutocompleteItem(idx) {
     }
 
     const sel = window.getSelection();
-    if (sel.rangeCount > 0) {
+    if (sel && sel.rangeCount > 0) {
       const range = sel.getRangeAt(0);
       const textNode = range.endContainer;
       if (textNode.nodeType === Node.TEXT_NODE) {
@@ -540,7 +750,7 @@ function selectAutocompleteItem(idx) {
         const tempDiv = document.createElement('div');
         tempDiv.innerHTML = htmlToInsert;
         
-        let lastInserted = null;
+        let lastInserted: Node | null = null;
         while (tempDiv.firstChild) {
           const child = tempDiv.firstChild;
           range.insertNode(child);
@@ -555,13 +765,13 @@ function selectAutocompleteItem(idx) {
             let hasContentAfter = false;
             let next = lastInserted.nextSibling;
             while (next) {
-              if (next.nodeType === Node.ELEMENT_NODE || (next.nodeType === Node.TEXT_NODE && next.textContent.trim().length > 0)) {
+              if (next.nodeType === Node.ELEMENT_NODE || (next.nodeType === Node.TEXT_NODE && (next.textContent || '').trim().length > 0)) {
                 hasContentAfter = true;
                 break;
               }
               next = next.nextSibling;
             }
-            if (!hasContentAfter) {
+            if (!hasContentAfter && lastInserted.parentNode) {
               const spaceNode = document.createTextNode(' ');
               lastInserted.parentNode.insertBefore(spaceNode, lastInserted.nextSibling);
               lastInserted = spaceNode;
@@ -575,17 +785,23 @@ function selectAutocompleteItem(idx) {
           sel.addRange(newRange);
         }
         
-        nodeToFocus = lastInserted?.closest?.('.note-todo-text, .note-decision-text') || lastInserted?.querySelector?.('.note-todo-text, .note-decision-text');
-        if (!nodeToFocus && lastInserted && (lastInserted.classList?.contains('note-todo-text') || lastInserted.classList?.contains('note-decision-text'))) {
-          nodeToFocus = lastInserted;
+        const lastEl = lastInserted instanceof Element ? lastInserted : null;
+        nodeToFocus =
+          lastEl?.closest<HTMLElement>('.note-todo-text, .note-decision-text') ||
+          lastEl?.querySelector<HTMLElement>('.note-todo-text, .note-decision-text') ||
+          null;
+        if (!nodeToFocus && lastEl && (lastEl.classList.contains('note-todo-text') || lastEl.classList.contains('note-decision-text'))) {
+          nodeToFocus = lastEl as HTMLElement;
         }
 
         if (nodeToFocus) {
+          const targetFocus = nodeToFocus;
           setTimeout(() => {
-            if (typeof window.focusAndSelectElementContents === 'function') {
-              window.focusAndSelectElementContents(nodeToFocus);
+            const focusFn = collabWinRec().focusAndSelectElementContents as ((el: HTMLElement) => void) | undefined;
+            if (typeof focusFn === 'function') {
+              focusFn(targetFocus);
             } else {
-              nodeToFocus.focus();
+              targetFocus.focus();
             }
           }, 50);
         }
@@ -604,9 +820,9 @@ function selectAutocompleteItem(idx) {
         if (currentNote?.id && typeof syncPlannerAssociationsFromNote === 'function') {
           syncPlannerAssociationsFromNote(currentNote.id, { addedNoteId: item.note.id })
             .then(() => {
-              if (typeof _renderPlannerBlocksForNote === 'function') _renderPlannerBlocksForNote(currentNote.id);
+              if (currentNote?.id && typeof _renderPlannerBlocksForNote === 'function') _renderPlannerBlocksForNote(currentNote.id);
             })
-            .catch(err => console.warn('Could not sync planner note association from note link', err));
+            .catch((err: unknown) => console.warn('Could not sync planner note association from note link', err));
         }
         if (typeof renderInspectorPanel === 'function') renderInspectorPanel();
       }
@@ -627,19 +843,19 @@ function selectAutocompleteItem(idx) {
       if (currentNote?.id && typeof syncPlannerAssociationsFromNote === 'function') {
         syncPlannerAssociationsFromNote(currentNote.id, { addedNoteId: item.note.id })
           .then(() => {
-            if (typeof _renderPlannerBlocksForNote === 'function') _renderPlannerBlocksForNote(currentNote.id);
+            if (currentNote?.id && typeof _renderPlannerBlocksForNote === 'function') _renderPlannerBlocksForNote(currentNote.id);
           })
-          .catch(err => console.warn('Could not sync planner note association from note link', err));
+          .catch((err: unknown) => console.warn('Could not sync planner note association from note link', err));
       }
       if (typeof renderInspectorPanel === 'function') renderInspectorPanel();
     }
     const newVal = val.slice(0, autocompleteStartPos) + finalInsertedValue + val.slice(pos);
-    ta.value = newVal;
+    taInput.value = newVal;
     let caretPos = autocompleteStartPos + finalInsertedValue.length;
     if (item.caretOffset !== undefined) {
       caretPos = autocompleteStartPos + item.caretOffset;
     }
-    ta.selectionStart = ta.selectionEnd = caretPos;
+    taInput.selectionStart = taInput.selectionEnd = caretPos;
     
     ta.dispatchEvent(new Event('input', { bubbles: true }));
     closeAutocomplete();
@@ -649,9 +865,11 @@ function selectAutocompleteItem(idx) {
       handleEditorAutocomplete({ target: ta });
     }
   }
+  void todoId;
+  void isDecision;
 }
 
-function closeAutocomplete() {
+function closeAutocomplete(): void {
   const overlaysBridge = collabOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.closeAutocomplete === 'function') {
     overlaysBridge.closeAutocomplete();
@@ -665,7 +883,7 @@ function closeAutocomplete() {
 }
 
 // Intercept key events for autocomplete selection
-function handleAutocompleteKeydown(e) {
+function handleAutocompleteKeydown(e: KeyboardEvent): boolean {
   if (!isEditorAutocompleteOpen()) return false;
   
   if (e.key === 'ArrowDown') {
@@ -694,10 +912,10 @@ function handleAutocompleteKeydown(e) {
 }
 
 // Caret position finder for absolute positioning of the autocomplete dropdown
-function getCaretCoordinates(element, position) {
+function getCaretCoordinates(element: HTMLElement, position: number): { left: number; top: number } {
   if (element.isContentEditable) {
     const selection = window.getSelection();
-    if (selection.rangeCount > 0) {
+    if (selection && selection.rangeCount > 0) {
       const range = selection.getRangeAt(0).cloneRange();
       let rect = range.getBoundingClientRect();
       // If rect is empty, insert temporary character to get dimensions
@@ -707,8 +925,10 @@ function getCaretCoordinates(element, position) {
         range.insertNode(span);
         rect = span.getBoundingClientRect();
         const parent = span.parentNode;
-        parent.removeChild(span);
-        parent.normalize();
+        if (parent) {
+          parent.removeChild(span);
+          parent.normalize();
+        }
       }
       return {
         left: rect.left,
@@ -719,6 +939,7 @@ function getCaretCoordinates(element, position) {
     return { left: elementRect.left, top: elementRect.top };
   }
 
+  const ta = element as HTMLTextAreaElement;
   const div = document.createElement('div');
   const style = window.getComputedStyle(element);
   
@@ -736,18 +957,20 @@ function getCaretCoordinates(element, position) {
   div.style.whiteSpace = 'pre-wrap';
   div.style.wordWrap = 'break-word';
   
+  const styleRec = style as unknown as Record<string, string>;
+  const divStyleRec = div.style as unknown as Record<string, string>;
   properties.forEach(prop => {
-    div.style[prop] = style[prop];
+    divStyleRec[prop] = styleRec[prop] || '';
   });
   
   // Add matching scroll offsets
   div.style.overflow = 'hidden';
   
-  const text = element.value.substring(0, position);
+  const text = (ta.value || '').substring(0, position);
   div.textContent = text;
   
   const span = document.createElement('span');
-  span.textContent = element.value.substring(position) || '.';
+  span.textContent = (ta.value || '').substring(position) || '.';
   div.appendChild(span);
   
   document.body.appendChild(div);
@@ -764,7 +987,20 @@ function getCaretCoordinates(element, position) {
   };
 }
 
-function _mountCollabDetailsTeamCombobox(mountEl, { name, targetId, currentTeamId, onAfterTeamSelect }) {
+function _mountCollabDetailsTeamCombobox(
+  mountEl: HTMLElement | null,
+  {
+    name,
+    targetId,
+    currentTeamId,
+    onAfterTeamSelect,
+  }: {
+    name: string;
+    targetId: string;
+    currentTeamId: string;
+    onAfterTeamSelect?: (teamId: string) => void;
+  },
+): void {
   if (!mountEl || typeof createTeamCombobox !== 'function') return;
   const teamCombo = createTeamCombobox({
     currentTeamId,
@@ -773,7 +1009,7 @@ function _mountCollabDetailsTeamCombobox(mountEl, { name, targetId, currentTeamI
       const teamName = await showPromptDialog(t('team.newTeamNamePrompt') || "Nom de la nouvelle équipe / New team name:");
       if (!teamName || !teamName.trim()) return;
 
-      const newTeam = {
+      const newTeam: TeamRecord = {
         id: 'team-' + Date.now(),
         name: teamName.trim(),
         managerId: ''
@@ -793,7 +1029,7 @@ function _mountCollabDetailsTeamCombobox(mountEl, { name, targetId, currentTeamI
       if (typeof renderBoard === 'function') renderBoard();
       showCollaboratorModal(name);
     },
-    onSelect: async (newTeamId) => {
+    onSelect: async (newTeamId: string) => {
       if (targetId === 'me') {
         colleaguesDb.me.teamId = newTeamId;
       } else {
@@ -817,7 +1053,12 @@ function _mountCollabDetailsTeamCombobox(mountEl, { name, targetId, currentTeamI
   mountEl.appendChild(teamCombo);
 }
 
-async function _handleCollabManagerCheckboxChange(targetId, activeTeamId, checked, name) {
+async function _handleCollabManagerCheckboxChange(
+  targetId: string,
+  activeTeamId: string,
+  checked: boolean,
+  name: string,
+): Promise<void> {
   if (!activeTeamId || activeTeamId === 'team-other-bucket') return;
   const team = colleaguesDb.teams.find(t => t.id === activeTeamId);
   if (team) {
@@ -836,7 +1077,7 @@ async function _handleCollabManagerCheckboxChange(targetId, activeTeamId, checke
   showCollaboratorModal(name);
 }
 
-function _saveCollabTagsChange(dbLabel, rawTags, name) {
+function _saveCollabTagsChange(dbLabel: string, rawTags: string, name: string): void {
   const tags = String(rawTags || '').split(',').map(s => s.trim()).filter(Boolean);
   setCollaboratorLabels(dbLabel, tags);
   if (typeof renderTeamPanel === 'function') renderTeamPanel();
@@ -844,7 +1085,7 @@ function _saveCollabTagsChange(dbLabel, rawTags, name) {
   showCollaboratorModal(name);
 }
 
-function showCollaboratorModal(name) {
+function showCollaboratorModal(name: string): void {
   if (!name) return;
   const cleanName = name.trim().charAt(0).toUpperCase() + name.trim().slice(1);
   const color = colorForGroup(cleanName);
@@ -861,7 +1102,7 @@ function showCollaboratorModal(name) {
   const targetId = (cleanName.toLowerCase() === (colleaguesDb.me.label || '').toLowerCase() || name.toLowerCase() === 'me') ? 'me' : (colleaguesDb.colleagues.find(c => c.label.toLowerCase() === cleanName.toLowerCase())?.id || '');
   const rec = colleaguesById.get(targetId);
   const dbLabel = rec ? rec.label : cleanName;
-  const currentTeamId = rec ? rec.teamId : 'team-other-bucket';
+  const currentTeamId = (rec ? rec.teamId : undefined) || 'team-other-bucket';
 
   const currentTeam = colleaguesDb.teams.find(t => t.id === currentTeamId);
   const isManagerOfCurrentTeam = currentTeam ? currentTeam.managerId === targetId : false;
@@ -869,7 +1110,7 @@ function showCollaboratorModal(name) {
   const collabTags = typeof getCollaboratorLabels === 'function' ? getCollaboratorLabels(dbLabel) : [];
 
   const mgrId = getColleagueManagerId(targetId);
-  let managerRef = null;
+  let managerRef: { id: string; label: string; modalName: string; isMe: boolean; badge?: string } | null = null;
   if (mgrId && !mgrId.startsWith('virtual-manager-')) {
     const mgrLabel = mgrId === 'me' ? (colleaguesDb.me.label) : (colleaguesById.get(mgrId)?.label || mgrId);
     const mgrNameForModal = mgrId === 'me' ? 'me' : mgrLabel;
@@ -903,8 +1144,8 @@ function showCollaboratorModal(name) {
   const hasUpcomingSync = upcomingSyncEvents.length > 0;
   const todayStr = formatLocalDateValue(new Date());
 
-  const syncEventsForDisplay = [];
-  const addedSyncKeys = new Set();
+  const syncEventsForDisplay: PlannerEventRecord[] = [];
+  const addedSyncKeys = new Set<string>();
   for (const e of upcomingSyncEvents) {
     const key = e.recurrenceId ? `series:${e.recurrenceId}` : `single:${e.id || e.date || ''}:${e.startTime || ''}`;
     const countForKey = addedSyncKeys.has(key) ? 1 : 0;
@@ -921,7 +1162,7 @@ function showCollaboratorModal(name) {
     if (syncEventsForDisplay.length >= 10) break;
   }
 
-  const linkedShownPaths = new Set();
+  const linkedShownPaths = new Set<string>();
   syncEventsForDisplay.forEach(e => {
     const linked = getPlannerEventLinkedNote(e);
     if (linked?.path) linkedShownPaths.add(linked.path);
@@ -942,7 +1183,7 @@ function showCollaboratorModal(name) {
     return hasTopic || hasMention;
   }).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
-  const relatedNotesMap = new Map();
+  const relatedNotesMap = new Map<string, NoteRecord>();
   taggedNotes
     .filter(n => !linkedShownPaths.has(n.path))
     .forEach(n => relatedNotesMap.set(n.path, n));
@@ -951,13 +1192,13 @@ function showCollaboratorModal(name) {
   const pendingDelegations = (col.delegations || []).filter(d => (d.status || '').toLowerCase() !== 'done');
   const syncTop10 = syncEventsForDisplay;
 
-  const startOfWeek = (date) => {
+  const startOfWeek = (date: Date): Date => {
     const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
     const day = (d.getDay() + 6) % 7;
     d.setDate(d.getDate() - day);
     return d;
   };
-  const formatInstanceLabel = (event) => {
+  const formatInstanceLabel = (event: PlannerEventRecord): string => {
     if (!event?.date) return `${event.startTime || ''} - ${event.endTime || ''}`.trim();
     const target = new Date(`${event.date}T00:00:00`);
     const now = new Date();
@@ -971,13 +1212,13 @@ function showCollaboratorModal(name) {
     return `${prefix} ${event.date} · ${event.startTime || ''} - ${event.endTime || ''}`.trim();
   };
 
-  let groupedSyncItems = [];
+  let groupedSyncItems: Array<{ key: string; list: PlannerEventRecord[] }> = [];
   if (syncTop10.length > 0) {
-    const seriesGroups = new Map();
+    const seriesGroups = new Map<string, PlannerEventRecord[]>();
     syncTop10.forEach(e => {
       const key = e.recurrenceId || `single:${e.id || e.date || ''}:${e.startTime || ''}`;
       if (!seriesGroups.has(key)) seriesGroups.set(key, []);
-      seriesGroups.get(key).push(e);
+      seriesGroups.get(key)!.push(e);
     });
     groupedSyncItems = Array.from(seriesGroups.entries())
       .map(([key, list]) => ({ key, list: list.sort(comparePlannerEventsByStart) }))
@@ -990,7 +1231,7 @@ function showCollaboratorModal(name) {
     const isSeries = !!first?.recurrenceId;
     const info = isSeries ? getPlannerSeriesInfo(first) : null;
     const cadence = info && info.cadence ? ` (${info.cadence})` : undefined;
-    const toInstance = (evt) => {
+    const toInstance = (evt: PlannerEventRecord) => {
       const linked = getPlannerEventLinkedNote(evt);
       return {
         label: formatInstanceLabel(evt),
@@ -1009,7 +1250,7 @@ function showCollaboratorModal(name) {
 
   const delegationItems = pendingDelegations.slice(0, 10).map((d, idx) => {
     const rawStatus = String(d.status || 'pending').toLowerCase();
-    const statusClass = rawStatus === 'done'
+    const statusClass: 'done' | 'wip' | 'high' | 'med' | 'low' | 'pending' = rawStatus === 'done'
       ? 'done'
       : rawStatus === 'wip'
         ? 'wip'
@@ -1104,15 +1345,15 @@ function showCollaboratorModal(name) {
 
   openAppModal('modal-collab-details');
 }
-window.showCollaboratorModal = showCollaboratorModal;
+collabWinRec().showCollaboratorModal = showCollaboratorModal;
 
 // --- Global Collaborator Rename & Delete ---
 
-function escapeRegexLiteral(value) {
+function escapeRegexLiteral(value: unknown): string {
   return String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function remapCollaboratorKeyAcrossSettings(oldName, newName) {
+function remapCollaboratorKeyAcrossSettings(oldName: string, newName: string): boolean {
   const oldKey = normalizeCollaboratorKey(oldName);
   const newKey = normalizeCollaboratorKey(newName);
   if (!oldKey || !newKey || oldKey === newKey) return false;
@@ -1173,7 +1414,7 @@ function remapCollaboratorKeyAcrossSettings(oldName, newName) {
   return changed;
 }
 
-window.renameCollaboratorGlobal = async function(oldName) {
+async function renameCollaboratorGlobal(oldName: string): Promise<void> {
   const newName = await showPromptDialog(
     t('team.renameCollaboratorPrompt', { name: oldName }),
     oldName,
@@ -1266,9 +1507,10 @@ window.renameCollaboratorGlobal = async function(oldName) {
   if (typeof broadcastSync === 'function') {
     broadcastSync({ type: 'COLLEAGUES_UPDATED' });
   }
-};
+}
+collabWinRec().renameCollaboratorGlobal = renameCollaboratorGlobal;
 
-window.deleteCollaboratorGlobal = async function(oldName) {
+async function deleteCollaboratorGlobal(oldName: string): Promise<void> {
   const confirmed = await showConfirmDialog(
     t('team.confirmDeleteCollaboratorMentions', { name: oldName }),
     { isDanger: true, confirmLabel: t('team.deleteCollaboratorMentions') }
@@ -1337,9 +1579,10 @@ window.deleteCollaboratorGlobal = async function(oldName) {
   if (typeof broadcastSync === 'function') {
     broadcastSync({ type: 'COLLEAGUES_UPDATED' });
   }
-};
+}
+collabWinRec().deleteCollaboratorGlobal = deleteCollaboratorGlobal;
 
-window.deleteColleagueEntirelyGlobal = async function(oldName) {
+async function deleteColleagueEntirelyGlobal(oldName: string): Promise<void> {
   const confirmed = await showConfirmDialog(
     t('team.deleteColleagueEntirelyConfirm', { name: oldName }) || `Are you sure you want to delete ${oldName} entirely? This will remove them from the database, clear their team assignments, and remove their mentions from all notes.`,
     { isDanger: true, confirmLabel: t('team.deleteColleagueEntirely') || "Delete Entirely" }
@@ -1457,9 +1700,15 @@ window.deleteColleagueEntirelyGlobal = async function(oldName) {
     broadcastSync({ type: 'COLLEAGUES_UPDATED' });
   }
   toast(t('team.deleteSuccessToast', { name: oldName }) || `Colleague ${oldName} deleted entirely.`);
-};
+}
+collabWinRec().deleteColleagueEntirelyGlobal = deleteColleagueEntirelyGlobal;
 
-async function _executeCollabMerge(primaryId, primaryName, selectedList, onDismiss) {
+async function _executeCollabMerge(
+  primaryId: string,
+  primaryName: string,
+  selectedList: Array<{ id: string; label: string }>,
+  onDismiss?: () => void,
+): Promise<boolean> {
   if (!selectedList || selectedList.length === 0) {
     await showAlertDialog(t('team.pleaseSelectColleague') || "Please select at least one colleague to merge.");
     return false;
@@ -1570,7 +1819,7 @@ async function _executeCollabMerge(primaryId, primaryName, selectedList, onDismi
   return true;
 }
 
-window.mergeColleagueGlobal = async function(primaryName) {
+async function mergeColleagueGlobal(primaryName: string): Promise<void> {
   const primaryId = resolveColleagueId(primaryName, { allowCreate: false, allowMe: true });
   if (!primaryId) return;
 
@@ -1596,31 +1845,32 @@ window.mergeColleagueGlobal = async function(primaryName) {
       ),
     });
   }
-};
+}
+collabWinRec().mergeColleagueGlobal = mergeColleagueGlobal;
 
-function showProgressModal(titleText, statusText) {
+function showProgressModal(titleText: string, statusText: string): void {
   const overlaysBridge = collabOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.showProgress === 'function') {
     overlaysBridge.showProgress({ title: titleText, status: statusText, percent: 0 });
   }
 }
 
-function updateProgressModal(statusText, percent) {
+function updateProgressModal(statusText: string, percent: number): void {
   const overlaysBridge = collabOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.updateProgress === 'function') {
     overlaysBridge.updateProgress(statusText, percent);
   }
 }
 
-function hideProgressModal() {
+function hideProgressModal(): void {
   const overlaysBridge = collabOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.hideProgress === 'function') {
     overlaysBridge.hideProgress();
   }
 }
 
-async function updateCollaboratorInAllNotes(oldName, newName) {
-  const affectedNotes = new Set();
+async function updateCollaboratorInAllNotes(oldName: string, newName: string | null): Promise<void> {
+  const affectedNotes = new Set<string>();
   
   // Find affected notes using cache
   Object.keys(collaborativeDataCache).forEach(path => {
@@ -1685,9 +1935,9 @@ async function updateCollaboratorInAllNotes(oldName, newName) {
         });
 
         // Helper text node walker
-        const walkTextNodes = (node, fn) => {
+        const walkTextNodes = (node: Node, fn: (textNode: Text) => void): void => {
           if (node.nodeType === Node.TEXT_NODE) {
-            fn(node);
+            fn(node as Text);
           } else {
             for (let i = 0; i < node.childNodes.length; i++) {
               walkTextNodes(node.childNodes[i], fn);
@@ -1697,7 +1947,7 @@ async function updateCollaboratorInAllNotes(oldName, newName) {
 
         // 2. Walk all text nodes and replace references (case-insensitive) using boundary lookahead
         walkTextNodes(doc.body, (textNode) => {
-          const originalText = textNode.nodeValue;
+          const originalText = textNode.nodeValue || '';
           let newText = originalText;
           
           if (newName) {
@@ -1715,7 +1965,7 @@ async function updateCollaboratorInAllNotes(oldName, newName) {
 
         updatedHtml = doc.body.innerHTML;
         
-        let newTopics = base.topic_tags || [];
+        const newTopics = base.topic_tags || [];
         const topicIdx = newTopics.findIndex(t => t.toLowerCase() === oldName.toLowerCase());
         if (topicIdx !== -1) {
             if (newName) {
@@ -1737,10 +1987,11 @@ async function updateCollaboratorInAllNotes(oldName, newName) {
     
     updateProgressModal("Done", 100);
     setTimeout(hideProgressModal, 300);
-  } catch (err) {
+  } catch (err: unknown) {
     hideProgressModal();
     console.error("Error updating collaborators:", err);
-    await showAlertDialog(t('team.updateCollaboratorsError', { message: err.message }));
+    const msg = err instanceof Error ? err.message : String(err);
+    await showAlertDialog(t('team.updateCollaboratorsError', { message: msg }));
   }
 }
 
