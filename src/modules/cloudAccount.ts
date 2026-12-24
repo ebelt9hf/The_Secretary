@@ -3,7 +3,12 @@
  * Replaces legacy `js/app-cloud-account.js`.
  */
 import { openMigrationProgress } from "../store/migrationProgressStore";
-import { focusCloudDialogElement } from "../store/cloudSyncDialogsStore";
+import {
+  focusCloudDialogElement,
+  type CloudSetupDialogState,
+  type SyncConflictInfo as StoreSyncConflictInfo,
+  type SyncConflictStrategy,
+} from "../store/cloudSyncDialogsStore";
 import { closeAppModal, hasRegisteredModalElement, isRegisteredModalActive, openAppModal } from "../store/modalStore";
 import { getCloudDialog, setCloudSyncValue, updateCloudDialog } from "./cloudSetup";
 import { navigationRepository } from "../store/navigationStore";
@@ -445,7 +450,7 @@ export function answerSyncConflict(answer: SyncConflictAnswer): void {
   resolve?.(answer);
 }
 
-export function selectConflictStrategyUI(strategy: string): void {
+export function selectConflictStrategyUI(strategy: SyncConflictStrategy): void {
   updateCloudDialog('conflict', { strategy });
 }
 cloudWin().selectConflictStrategyUI = selectConflictStrategyUI;
@@ -453,7 +458,10 @@ cloudWin().selectConflictStrategyUI = selectConflictStrategyUI;
 export function showSyncConflictModalUI(conflictInfo: SyncConflictInfo): Promise<SyncConflictAnswer> {
   return new Promise((resolve) => {
     _syncConflictResolver = resolve;
-    updateCloudDialog('conflict', { info: conflictInfo, strategy: 'merge' });
+    updateCloudDialog('conflict', {
+      info: conflictInfo as unknown as StoreSyncConflictInfo,
+      strategy: 'merge',
+    });
     openAppModal('modal-sync-conflict-resolution');
   });
 }
@@ -1650,7 +1658,9 @@ export function toggleCustomFirebaseSetupUI(): void {
 cloudWin().toggleCustomFirebaseSetupUI = toggleCustomFirebaseSetupUI;
 
 export function updateCustomFirebaseStatusUI(): void {
-  updateCloudDialog('setup', { backend: getCloudBackend() });
+  updateCloudDialog('setup', {
+    backend: getCloudBackend() as CloudSetupDialogState['backend'],
+  });
   const customCfg = cloudWin().FirebaseSyncService?.getCustomFirebaseConfig?.();
   if (customCfg && !cloudSyncRepository.get('customConfigJson')) {
     setCloudSyncValue('customConfigJson', JSON.stringify(customCfg, null, 2));
