@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Core Application Utilities, Sanitization, Dates, Tags, Dialogs & Toast Helpers.
  * Replaces legacy `js/app-utils.js`.
@@ -11,6 +10,8 @@ import {
   openConfirmDialog,
   openPromptDialog,
   openUnsavedChangesDialog,
+  type DialogChoice,
+  type SystemDialogOptions,
 } from "../store/dialogStore";
 import { setFloatingChatOpenStore } from "../store/appChromeStore";
 import { getFloatingChatWindowEl } from "../store/chatPanelStore";
@@ -19,8 +20,233 @@ import { getContainerElement } from "../store/noteEditorHostStore";
 import { getTodoEditOverlayElement } from "../store/todosOverlaysStore";
 import { overlaysRepository } from "../store/ui/overlaysRepository";
 
+export interface UtilsColleagueRecord {
+  id?: string;
+  name?: string;
+  [key: string]: unknown;
+}
+
+export interface UtilsNoteRecord {
+  id?: string;
+  path?: string;
+  title?: string;
+  date?: string;
+  reviewed?: boolean;
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  extra_tags?: string[];
+  other_tags?: string[];
+  tags?: string[];
+  workstreams?: string[];
+  workstream?: string;
+  originalHTML?: string;
+  [key: string]: unknown;
+}
+
+export interface UtilsTodoRecord {
+  id?: string;
+  title?: string;
+  priority?: string;
+  originalPriority?: string;
+  status?: string;
+  workflow_state?: string;
+  owner?: string;
+  ownerId?: string;
+  askedBy?: string;
+  askedById?: string;
+  dueDate?: string;
+  modified?: string;
+  created?: string;
+  date?: string;
+  eisenhowerQuadrant?: string;
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  major_topic?: string;
+  topic_tags?: string[];
+  [key: string]: unknown;
+}
+
+export interface UtilsPlannerEventRecord {
+  id?: string;
+  title?: string;
+  type?: string;
+  date?: string;
+  endDate?: string;
+  startTime?: string;
+  endTime?: string;
+  duration?: number | null;
+  allDay?: boolean;
+  description?: string;
+  withWhom?: unknown;
+  todoId?: string;
+  linkedTodoIds?: string[];
+  noteId?: string;
+  linkedNoteIds?: string[];
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  tags?: string[];
+  [key: string]: unknown;
+}
+
+export interface UtilsTopicMemoryTagGroup {
+  group?: string;
+  major?: string;
+  topic?: string;
+  [key: string]: unknown;
+}
+
+export interface UtilsTopicMemoryRecord {
+  key?: string;
+  topicName?: string;
+  majorTopic?: string;
+  status?: string;
+  mappedTags?: {
+    tagGroups?: UtilsTopicMemoryTagGroup[];
+    group_tags?: string[];
+    major_topic_tags?: string[];
+    topic_tags?: string[];
+  };
+  tagGroups?: UtilsTopicMemoryTagGroup[];
+  [key: string]: unknown;
+}
+
+export interface UtilsSettingsShape {
+  username?: string;
+  workingLanguage?: string;
+  language?: string;
+  ai?: { language?: string; [key: string]: unknown };
+  ui?: { reviewedDates?: string[]; [key: string]: unknown };
+  [key: string]: unknown;
+}
+
+interface UtilsAppBridge {
+  fs?: { getWorkspacePath(): Promise<string | null> };
+  noteWindow?: { notifyActiveNote?: (id: string, path: string) => void };
+}
+
+interface UtilsOpenerWindow {
+  closed?: boolean;
+  rootHandle?: unknown;
+  manifest?: UtilsNoteRecord[];
+}
+
+interface DomPurifyLike {
+  sanitize(dirty: string, options?: Record<string, unknown>): string;
+}
+
+interface ProgressStep {
+  label: string;
+  percentage: number;
+  duration?: number;
+  action?: () => unknown | Promise<unknown>;
+}
+
+interface KnownTagsCache {
+  group: string[];
+  major: string[];
+  topic: string[];
+  extra: string[];
+  [key: string]: string[];
+}
+
+interface KnownTagsCacheMeta {
+  manifest: UtilsNoteRecord[] | null;
+  manifestLen: number;
+  planner: UtilsPlannerEventRecord[] | null;
+  plannerLen: number;
+  todos: UtilsTodoRecord[] | null;
+  todosLen: number;
+  topicIndex: { topics?: UtilsTopicMemoryRecord[] } | null;
+}
+
+type EisenhowerQuadrant = 'Q1' | 'Q2' | 'Q3' | 'Q4';
+
+declare const APP_LANGUAGE_NAMES: Record<string, string> | undefined;
+declare const DOMPurify: DomPurifyLike | undefined;
+declare const DailyReviewController: {
+  currentStep: number;
+  getReviewDateValue?: () => string | null;
+  start?: (date: string | null, step: number) => Promise<void>;
+  resume?: () => Promise<void>;
+  loadStep?: (step: number) => Promise<void>;
+  pause?: () => void;
+} | undefined;
+declare const StorageAPI: {
+  getNoteFromCache?: (path: string) => string | null | undefined;
+  readNoteContent(path: string): Promise<string | null>;
+  writeNoteContent(path: string, content: string): Promise<void>;
+} | undefined;
+declare const _assetDataUrlCache: Map<string, string> | undefined;
+declare let _isApplyingHash: boolean;
+declare let _isFocusedMode: boolean;
+declare let _isMountingFolder: boolean;
+declare let _todoOverlayFile: string | null | undefined;
+declare const _topicMemoriesIndexCache: { topics?: UtilsTopicMemoryRecord[] } | null | undefined;
+declare const _topicMemoryByTopicName: Record<string, UtilsTopicMemoryRecord> | undefined;
+declare const _updateMetaTitlePreview: (() => void) | undefined;
+declare let activeTab: string;
+declare const applyNoteEdits: ((html: string, edits: Record<string, unknown>) => string) | undefined;
+declare function closeLaneFocus(): void;
+declare function closeNoteOverlay(): Promise<void>;
+declare const collabLRUCache: Map<unknown, unknown> | undefined;
+declare const collaborativeDataCache: Record<string, unknown> | undefined;
+declare const colleaguesManifest: UtilsColleagueRecord[] | undefined;
+declare const convertMentionsToPills: ((html: string) => string) | undefined;
+declare const currentNote: UtilsNoteRecord | null | undefined;
+declare const escapeHtml: ((str: string) => string) | undefined;
+declare let expandedLaneVal: string | null | undefined;
+declare const getColleagueLabelById: ((id: string, fallback?: string) => string) | undefined;
+declare const getColleagueManagerChain: ((id: string) => string[]) | undefined;
+declare const getKnownWorkstreamsList: (() => string[]) | undefined;
+declare const getMajorTopicMemorySync: ((name: string) => UtilsTopicMemoryRecord | null) | undefined;
+declare function getNoteById(id: string): UtilsNoteRecord | null | undefined;
+declare const getNoteByPath: ((path: string) => UtilsNoteRecord | null | undefined) | undefined;
+declare const htmlLRUCache: Map<unknown, unknown> | undefined;
+declare const katex: { renderToString(tex: string, options?: Record<string, unknown>): string } | undefined;
+declare function loadManifest(): Promise<void>;
+declare let manifest: UtilsNoteRecord[];
+declare const marked: { parse(md: string): string } | undefined;
+declare let metadataBuffer: UtilsNoteRecord[];
+declare const metadataHydrationProgress: { running?: boolean } | undefined;
+declare function mountFolder(handle: unknown): Promise<void>;
+declare const noteContentCache: Record<string, unknown> | undefined;
+declare const notePreviewCache: Record<string, unknown> | undefined;
+declare const notifyLoadingDependency: ((dep: string) => void) | undefined;
+declare function openLaneFocus(lane: string): void;
+declare function openNoteOverlay(path: string, ...args: unknown[]): Promise<void>;
+declare const openTodoOverlay: ((file: string) => void) | undefined;
+declare const perfTelemetry: Record<string, Record<string, number>> | undefined;
+declare let plannerEvents: UtilsPlannerEventRecord[];
+declare const populateTagEditor: ((id: string, tags: string[], type: string) => void) | undefined;
+declare const previewLRUCache: Map<unknown, unknown> | undefined;
+declare const renderBoard: (() => void) | undefined;
+declare const renderFocusPipHud: (() => void) | undefined;
+declare const renderMathInElement: ((el: Element | DocumentFragment, options?: Record<string, unknown>) => void) | undefined;
+declare const renderPlanner: (() => void) | undefined;
+declare const renderRetroPanel: (() => void) | undefined;
+declare const renderTeamPanel: (() => void) | undefined;
+declare const require: ((id: string) => unknown) | undefined;
+declare const resolveColleagueId: ((raw: string, opts?: { allowCreate?: boolean; allowMe?: boolean }) => string | null | undefined) | undefined;
+declare let rootHandle: unknown;
+declare const sanitizeTopicMemoryKey: ((name: string) => string) | undefined;
+declare const saveFolderSettingsDebounced: (() => void) | undefined;
+declare function saveLocalSettings(): void;
+declare const saveManifest: ((opts?: { force?: boolean }) => Promise<void>) | undefined;
+declare const savePlanner: (() => void) | undefined;
+declare let settings: UtilsSettingsShape | undefined;
+declare function switchTab(tab: string): Promise<void>;
+declare const syncMetadataIndexes: (() => void) | undefined;
+declare function t(key: string, params?: Record<string, unknown>): string;
+declare let todosManifest: UtilsTodoRecord[];
+declare const upsertManifest: ((note: UtilsNoteRecord) => void) | undefined;
+
+const utilsWinRec = (): Record<string, unknown> => window as unknown as Record<string, unknown>;
+const utilsGlobalRec = (): Record<string, unknown> => globalThis as unknown as Record<string, unknown>;
+
 // ── Secretary: Utils ──
-export function cleanTaskTitleText(str = '') {
+export function cleanTaskTitleText(str = ''): string {
   if (typeof str !== 'string') return '';
   let clean = str;
   // Remove HTML tags
@@ -47,10 +273,10 @@ export function cleanTaskTitleText(str = '') {
   // Remove repeated priority / urgency prefix tokens (e.g. "Medium Medium Etienne ...", "High High Sarah ...", "High Medium ...", "Medium Low ...")
   clean = clean.replace(/^(?:(?:High|Medium|Low|WIP|Done|Q[1-4])\s+){2,}(?:@?[\p{L}\p{N}_\-]+\s+)?/iu, '');
   // Remove single priority token followed by colleague name or @mention or username when followed by actual title
-  clean = clean.replace(/^(?:(?:High|Medium|Low|WIP|Done|Q[1-4])\s+)(?:👤\s*|@)?([\p{L}\p{N}_\-]+)\s+(?=[A-Za-zÀ-ÖØ-öø-ÿ0-9])/iu, (match, possibleName) => {
+  clean = clean.replace(/^(?:(?:High|Medium|Low|WIP|Done|Q[1-4])\s+)(?:👤\s*|@)?([\p{L}\p{N}_\-]+)\s+(?=[A-Za-zÀ-ÖØ-öø-ÿ0-9])/iu, (match: string, possibleName: string) => {
     if (typeof isUserCollaborator === 'function' && isUserCollaborator(possibleName)) return '';
-    if (typeof colleaguesManifest !== 'undefined' && Array.isArray(colleaguesManifest) && colleaguesManifest.some(c => c && (c.name?.toLowerCase() === possibleName.toLowerCase() || c.id?.toLowerCase() === possibleName.toLowerCase()))) return '';
-    if (typeof manifest !== 'undefined' && Array.isArray(manifest) && manifest.some(n => (n.topic_tags || []).some(t => t && t.toLowerCase() === possibleName.toLowerCase()))) return '';
+    if (typeof colleaguesManifest !== 'undefined' && Array.isArray(colleaguesManifest) && colleaguesManifest.some((c) => c && (c.name?.toLowerCase() === possibleName.toLowerCase() || c.id?.toLowerCase() === possibleName.toLowerCase()))) return '';
+    if (typeof manifest !== 'undefined' && Array.isArray(manifest) && manifest.some((n) => (n.topic_tags || []).some((tag) => tag && tag.toLowerCase() === possibleName.toLowerCase()))) return '';
     if (/^[A-ZÀ-ÖØ-öø-ÿ]/.test(possibleName)) return '';
     return match;
   });
@@ -64,10 +290,10 @@ export function cleanTaskTitleText(str = '') {
   clean = clean.replace(/\s+/g, ' ').trim();
   return clean;
 }
-if (typeof globalThis !== 'undefined') globalThis.cleanTaskTitleText = cleanTaskTitleText;
-if (typeof window !== 'undefined') window.cleanTaskTitleText = cleanTaskTitleText;
+if (typeof globalThis !== 'undefined') utilsGlobalRec().cleanTaskTitleText = cleanTaskTitleText;
+if (typeof window !== 'undefined') utilsWinRec().cleanTaskTitleText = cleanTaskTitleText;
 
-export function isUserCollaborator(name) {
+export function isUserCollaborator(name?: unknown): boolean {
   if (!name) return true; // empty owner means "me"
   const cleanName = String(name || '').trim();
   if (!cleanName) return true;
@@ -83,7 +309,7 @@ export function isUserCollaborator(name) {
   return false;
 }
 
-export function getTodoOwnerId(todo) {
+export function getTodoOwnerId(todo: UtilsTodoRecord | null | undefined): string {
   if (!todo || typeof todo !== 'object') return 'me';
   const raw = String(todo.ownerId || todo.owner || 'me').trim() || 'me';
   if (typeof resolveColleagueId === 'function') {
@@ -93,15 +319,16 @@ export function getTodoOwnerId(todo) {
   return raw;
 }
 
-export function getTodoOwnerLabel(todo) {
+export function getTodoOwnerLabel(todo: UtilsTodoRecord | null | undefined): string {
   const ownerId = getTodoOwnerId(todo);
+  const myUsername = (typeof settings !== 'undefined' && settings?.username) || 'Me';
   if (typeof getColleagueLabelById === 'function') {
-    return getColleagueLabelById(ownerId, ownerId === 'me' ? ((settings && settings.username) || 'Me') : String(todo?.owner || '').trim());
+    return getColleagueLabelById(ownerId, ownerId === 'me' ? myUsername : String(todo?.owner || '').trim());
   }
-  return String(todo?.owner || '').trim() || (ownerId === 'me' ? ((settings && settings.username) || 'Me') : ownerId);
+  return String(todo?.owner || '').trim() || (ownerId === 'me' ? myUsername : ownerId);
 }
 
-export function getTodoAskedById(todo) {
+export function getTodoAskedById(todo: UtilsTodoRecord | null | undefined): string {
   if (!todo || typeof todo !== 'object' || !todo.askedById) return '';
   if (typeof resolveColleagueId === 'function') {
     return resolveColleagueId(todo.askedById, { allowCreate: false, allowMe: true }) || '';
@@ -109,20 +336,21 @@ export function getTodoAskedById(todo) {
   return String(todo.askedById).trim() || '';
 }
 
-export function getTodoAskedByLabel(todo) {
+export function getTodoAskedByLabel(todo: UtilsTodoRecord | null | undefined): string {
   const askedById = getTodoAskedById(todo);
   if (!askedById) return '';
+  const myUsername = (typeof settings !== 'undefined' && settings?.username) || 'Me';
   if (typeof getColleagueLabelById === 'function') {
-    return getColleagueLabelById(askedById, askedById === 'me' ? ((settings && settings.username) || 'Me') : askedById);
+    return getColleagueLabelById(askedById, askedById === 'me' ? myUsername : askedById);
   }
-  return askedById === 'me' ? ((settings && settings.username) || 'Me') : askedById;
+  return askedById === 'me' ? myUsername : askedById;
 }
 
-export function isUserTask(todo) {
+export function isUserTask(todo: UtilsTodoRecord | null | undefined): boolean {
   if (!todo) return false;
   return isUserCollaborator(getTodoOwnerId(todo));
 }
-export function isSameCollaborator(nameA, nameB) {
+export function isSameCollaborator(nameA: unknown, nameB: unknown): boolean {
   const cleanA = String(nameA || '').trim();
   const cleanB = String(nameB || '').trim();
   if (!cleanA && !cleanB) return true;
@@ -138,16 +366,16 @@ export function isSameCollaborator(nameA, nameB) {
   return false;
 }
 
-export function getTodoById(id)        { return todosManifest.find(t => t.id === id); }
-export function getTodosByPriority(p)  { return todosManifest.filter(t => t.priority === p); }
-export function getTodosByStatus(status) { return todosManifest.filter(t => t.status === status); }
-export function isTodoWip(todo)       { return !!todo && (todo.status === 'WIP' || todo.priority === 'WIP'); }
-export function isTodoWontDo(todo) {
+export function getTodoById(id: string): UtilsTodoRecord | undefined        { return todosManifest.find((item) => item.id === id); }
+export function getTodosByPriority(p: string): UtilsTodoRecord[]  { return todosManifest.filter((item) => item.priority === p); }
+export function getTodosByStatus(status: string): UtilsTodoRecord[] { return todosManifest.filter((item) => item.status === status); }
+export function isTodoWip(todo: UtilsTodoRecord | null | undefined): boolean       { return !!todo && (todo.status === 'WIP' || todo.priority === 'WIP'); }
+export function isTodoWontDo(todo: UtilsTodoRecord | null | undefined): boolean {
   if (!todo) return false;
   const status = String(todo.status || todo.workflow_state || '').toLowerCase();
   return status === "won't do" || status === "wont do" || status === "wont_do" || status === 'cancelled';
 }
-export function getTodoEffectivePriority(todo) {
+export function getTodoEffectivePriority(todo: UtilsTodoRecord | null | undefined): string {
   const priority = todo?.priority || 'Medium';
   if (priority === 'WIP') {
     const original = todo?.originalPriority;
@@ -156,7 +384,17 @@ export function getTodoEffectivePriority(todo) {
   return priority;
 }
 
-export const EISENHOWER_QUADRANTS = {
+export const EISENHOWER_QUADRANTS: Record<EisenhowerQuadrant, {
+  id: EisenhowerQuadrant;
+  key: string;
+  shortKey: string;
+  color: string;
+  bg: string;
+  text: string;
+  defaultX: number;
+  defaultY: number;
+  priority: string;
+}> = {
   Q1: { id: 'Q1', key: 'q1', shortKey: 'q1Short', color: '#ef4444', bg: 'color-mix(in srgb, #ef4444 10%, var(--card-bg))', text: 'var(--color-high-text)', defaultX: 25, defaultY: 25, priority: 'High' },
   Q2: { id: 'Q2', key: 'q2', shortKey: 'q2Short', color: '#f59e0b', bg: 'color-mix(in srgb, #f59e0b 10%, var(--card-bg))', text: 'var(--color-medium-text)', defaultX: 75, defaultY: 25, priority: 'Medium' },
   Q3: { id: 'Q3', key: 'q3', shortKey: 'q3Short', color: '#6366f1', bg: 'color-mix(in srgb, #6366f1 10%, var(--card-bg))', text: 'var(--color-wip-text)', defaultX: 25, defaultY: 75, priority: 'Low' },
@@ -169,9 +407,11 @@ export const EisenhowerUtils = {
   MAX_SCATTER_PCT: 94,
   QUADRANT_MIDPOINT: 50,
   
-  getQuadrant(todo) {
+  getQuadrant(todo: UtilsTodoRecord | null | undefined): EisenhowerQuadrant {
     if (!todo) return 'Q2';
-    if (['Q1', 'Q2', 'Q3', 'Q4'].includes(todo.eisenhowerQuadrant)) return todo.eisenhowerQuadrant;
+    if (todo.eisenhowerQuadrant && ['Q1', 'Q2', 'Q3', 'Q4'].includes(todo.eisenhowerQuadrant)) {
+      return todo.eisenhowerQuadrant as EisenhowerQuadrant;
+    }
     if (typeof isAskedByManagerChain === 'function' && isAskedByManagerChain(todo)) return 'Q2';
     const prio = (todo.priority === 'Done' && todo.originalPriority && todo.originalPriority !== 'Done' && todo.originalPriority !== 'WIP') ? todo.originalPriority : todo.priority;
     if (prio === 'High') return 'Q1';
@@ -180,13 +420,13 @@ export const EisenhowerUtils = {
     return 'Q2';
   },
 
-  getPriorityForQuadrant(quadrant) {
+  getPriorityForQuadrant(quadrant: string): string {
     if (quadrant === 'Q1') return 'High';
     if (quadrant === 'Q2') return 'Medium';
     return 'Low';
   },
 
-  getQuadrantFromCoords(pctX, pctY) {
+  getQuadrantFromCoords(pctX: number, pctY: number): EisenhowerQuadrant {
     const isUrgent = pctX < 50;
     const isImportant = pctY < 50;
     if (isUrgent && isImportant) return 'Q1';
@@ -195,9 +435,9 @@ export const EisenhowerUtils = {
     return 'Q4';
   },
 
-  getDefaultCoordsForQuadrant(quadrant, todoId = '') {
-    const meta = EISENHOWER_QUADRANTS[quadrant] || EISENHOWER_QUADRANTS.Q2;
-    let base = { x: meta.defaultX, y: meta.defaultY };
+  getDefaultCoordsForQuadrant(quadrant: string, todoId = ''): { x: number; y: number } {
+    const meta = (EISENHOWER_QUADRANTS as Record<string, { defaultX: number; defaultY: number }>)[quadrant] || EISENHOWER_QUADRANTS.Q2;
+    const base = { x: meta.defaultX, y: meta.defaultY };
     
     // Deterministic jitter based on todoId hash to prevent exact overlap
     if (todoId) {
@@ -214,7 +454,7 @@ export const EisenhowerUtils = {
     return base;
   },
 
-  parseQuadrantTag(tag) {
+  parseQuadrantTag(tag: unknown): { quadrant: EisenhowerQuadrant; priority: string } {
     const q = String(tag || '').trim().toUpperCase();
     if (q === 'NOW' || q === 'Q1' || q === 'HIGH' || q === 'MAINTENANT' || q === 'SOFORT' || q === 'AHORA' || q === 'SUBITO' || q === 'HNED' || q === 'TERAZ' || q === 'MOST' || q === 'ACUM' || q === 'СЕЙЧАС' || q === 'ŞİMDİ' || q === 'SIMDI' || q === 'ЗАРАЗ') return { quadrant: 'Q1', priority: 'High' };
     if (q === 'PLAN' || q === 'PLANIFIER' || q === 'PLANEN' || q === 'PLANEAR' || q === 'PIANIFICA' || q === 'PLANNEN' || q === 'ZAPLANUJ' || q === 'PLANEJAR' || q === 'NAPLANOVAT' || q === 'TERVEZ' || q === 'PROGRAMEAZA' || q === 'ЗАПЛАНИРОВАТЬ' || q === 'PLANERA' || q === 'PLANLA' || q === 'ЗАПЛАНУВАТИ' || q === 'Q2' || q === 'MEDIUM' || q === 'MED') return { quadrant: 'Q2', priority: 'Medium' };
@@ -223,15 +463,15 @@ export const EisenhowerUtils = {
     return { quadrant: 'Q2', priority: 'Medium' };
   },
 
-  cleanTaskTitle(todo) {
+  cleanTaskTitle(todo: UtilsTodoRecord | string | null | undefined): string {
     if (!todo) return '';
     const raw = (typeof todo === 'string') ? todo : (todo.title || todo.id || '');
-    return cleanTaskTitleText(raw) || (typeof todo === 'object' ? todo.id : raw);
+    return cleanTaskTitleText(raw) || (typeof todo === 'object' ? (todo.id || '') : raw);
   }
 };
-window.EisenhowerUtils = EisenhowerUtils;
+if (typeof window !== 'undefined') utilsWinRec().EisenhowerUtils = EisenhowerUtils;
 
-export function isAskedByManagerChain(todo) {
+export function isAskedByManagerChain(todo: UtilsTodoRecord | null | undefined): boolean {
   if (!todo || !todo.askedBy) return false;
   if (typeof getColleagueManagerChain !== 'function') return false;
   const askedById = (typeof getTodoAskedById === 'function') ? getTodoAskedById(todo) : todo.askedBy;
@@ -240,23 +480,23 @@ export function isAskedByManagerChain(todo) {
   return chain.includes(askedById);
 }
 
-export function getTodoQuadrant(todo) {
+export function getTodoQuadrant(todo: UtilsTodoRecord | null | undefined): EisenhowerQuadrant {
   return EisenhowerUtils.getQuadrant(todo);
 }
 
-export function getTodosByQuadrant(q) {
+export function getTodosByQuadrant(q: string): UtilsTodoRecord[] {
   if (typeof todosManifest === 'undefined' || !Array.isArray(todosManifest)) return [];
-  return todosManifest.filter(t => t && t.priority !== 'Done' && getTodoQuadrant(t) === q);
+  return todosManifest.filter((item) => item && item.priority !== 'Done' && getTodoQuadrant(item) === q);
 }
 
-export function getTodoPlannerAssociations(todoId) {
-  const result = { workSessions: [], meetings: [] };
+export function getTodoPlannerAssociations(todoId: string): { workSessions: UtilsPlannerEventRecord[]; meetings: UtilsPlannerEventRecord[] } {
+  const result: { workSessions: UtilsPlannerEventRecord[]; meetings: UtilsPlannerEventRecord[] } = { workSessions: [], meetings: [] };
   if (!todoId || typeof plannerEvents === 'undefined' || !Array.isArray(plannerEvents)) return result;
   const targetId = String(todoId).trim();
   for (const ev of plannerEvents) {
     if (!ev) continue;
     const isPrimary = String(ev.todoId || '').trim() === targetId;
-    const isLinked = Array.isArray(ev.linkedTodoIds) && ev.linkedTodoIds.some(id => String(id).trim() === targetId);
+    const isLinked = Array.isArray(ev.linkedTodoIds) && ev.linkedTodoIds.some((id) => String(id).trim() === targetId);
     if (!isPrimary && !isLinked) continue;
 
     const titleLower = String(ev.title || '').toLowerCase();
@@ -270,7 +510,13 @@ export function getTodoPlannerAssociations(todoId) {
   return result;
 }
 
-export function getTodoDueDateInfo(todo) {
+export function getTodoDueDateInfo(todo: UtilsTodoRecord | null | undefined): {
+  date: string;
+  daysUntil: number;
+  bracket: string;
+  urgencyClass: string;
+  sortValue: number;
+} | null {
   const dueDate = formatLocalDateValue(todo?.dueDate || '');
   if (!dueDate) return null;
 
@@ -300,7 +546,7 @@ export function getTodoDueDateInfo(todo) {
   };
 }
 
-export function refreshTodoViews() {
+export function refreshTodoViews(): void {
   if (typeof renderBoard === 'function') renderBoard();
   if (typeof activeTab !== 'undefined' && activeTab === 'planner' && typeof renderPlanner === 'function') renderPlanner();
   if (typeof activeTab !== 'undefined' && activeTab === 'team' && typeof renderTeamPanel === 'function') renderTeamPanel();
@@ -317,61 +563,67 @@ export function refreshTodoViews() {
   }
 }
 
-export function compareTodosByDueDate(a, b) {
+export function compareTodosByDueDate(a: UtilsTodoRecord | null | undefined, b: UtilsTodoRecord | null | undefined): number {
   const ad = getTodoDueDateInfo(a);
   const bd = getTodoDueDateInfo(b);
   const av = ad ? ad.sortValue : Number.MAX_SAFE_INTEGER;
   const bv = bd ? bd.sortValue : Number.MAX_SAFE_INTEGER;
   if (av !== bv) return av - bv;
 
-  const priorityRank = { High: 1, Medium: 2, Low: 3, Done: 4 };
-  const ap = priorityRank[a?.priority] || 99;
-  const bp = priorityRank[b?.priority] || 99;
+  const priorityRank: Record<string, number> = { High: 1, Medium: 2, Low: 3, Done: 4 };
+  const ap = priorityRank[a?.priority || ''] || 99;
+  const bp = priorityRank[b?.priority || ''] || 99;
   if (ap !== bp) return ap - bp;
 
   return String(a?.title || a?.id || '').localeCompare(String(b?.title || b?.id || ''));
 }
 
-export function telemetryIncrement(scope, key, amount = 1) {
-  if (!perfTelemetry || !perfTelemetry[scope]) return;
+export function telemetryIncrement(scope: string, key: string, amount = 1): void {
+  if (typeof perfTelemetry === 'undefined' || !perfTelemetry || !perfTelemetry[scope]) return;
   perfTelemetry[scope][key] = Number(perfTelemetry[scope][key] || 0) + amount;
 }
 
-export function lruGet(cacheMap, key, { hitScope = null, hitKey = null, missKey = null } = {}) {
+export function lruGet<K, V>(
+  cacheMap: Map<K, V> | unknown,
+  key: K,
+  { hitScope = null, hitKey = null, missKey = null }: { hitScope?: string | null; hitKey?: string | null; missKey?: string | null } = {}
+): V | undefined {
   if (!(cacheMap instanceof Map)) return undefined;
   if (!cacheMap.has(key)) {
     if (hitScope && missKey) telemetryIncrement(hitScope, missKey, 1);
     return undefined;
   }
-  const value = cacheMap.get(key);
+  const value = cacheMap.get(key) as V;
   cacheMap.delete(key);
   cacheMap.set(key, value);
   if (hitScope && hitKey) telemetryIncrement(hitScope, hitKey, 1);
   return value;
 }
 
-export function lruSet(cacheMap, key, value, limit) {
+export function lruSet<K, V>(cacheMap: Map<K, V> | unknown, key: K, value: V, limit: number): void {
   if (!(cacheMap instanceof Map)) return;
   if (cacheMap.has(key)) cacheMap.delete(key);
   cacheMap.set(key, value);
   while (cacheMap.size > limit) {
     const oldestKey = cacheMap.keys().next().value;
+    if (oldestKey === undefined) break;
     cacheMap.delete(oldestKey);
+    const keyStr = String(oldestKey);
 
     // Keep legacy object caches aligned with LRU eviction bounds.
-    if (cacheMap === htmlLRUCache && noteContentCache && Object.prototype.hasOwnProperty.call(noteContentCache, oldestKey)) {
-      delete noteContentCache[oldestKey];
+    if (typeof htmlLRUCache !== 'undefined' && cacheMap === htmlLRUCache && typeof noteContentCache !== 'undefined' && noteContentCache && Object.prototype.hasOwnProperty.call(noteContentCache, keyStr)) {
+      delete noteContentCache[keyStr];
     }
-    if (cacheMap === previewLRUCache && notePreviewCache && Object.prototype.hasOwnProperty.call(notePreviewCache, oldestKey)) {
-      delete notePreviewCache[oldestKey];
+    if (typeof previewLRUCache !== 'undefined' && cacheMap === previewLRUCache && typeof notePreviewCache !== 'undefined' && notePreviewCache && Object.prototype.hasOwnProperty.call(notePreviewCache, keyStr)) {
+      delete notePreviewCache[keyStr];
     }
-    if (cacheMap === collabLRUCache && collaborativeDataCache && Object.prototype.hasOwnProperty.call(collaborativeDataCache, oldestKey)) {
-      delete collaborativeDataCache[oldestKey];
+    if (typeof collabLRUCache !== 'undefined' && cacheMap === collabLRUCache && typeof collaborativeDataCache !== 'undefined' && collaborativeDataCache && Object.prototype.hasOwnProperty.call(collaborativeDataCache, keyStr)) {
+      delete collaborativeDataCache[keyStr];
     }
   }
 }
 // ═══ Toast ═══
-export function toast(msg, isError = false) {
+export function toast(msg: string, isError = false): void {
   if (typeof showToast === 'function') {
     showToast(msg, isError);
     return;
@@ -381,35 +633,39 @@ export function toast(msg, isError = false) {
   }
 }
 if (typeof window !== 'undefined') {
-  if (!window.toast) {
-    window.toast = toast;
+  const win = utilsWinRec();
+  if (!win.toast) {
+    win.toast = toast;
   }
-  window.showToast = function(msg, isError = false) {
-    if (typeof window.toast === 'function') {
-      window.toast(msg, isError);
+  win.showToast = function(msg: string, isError = false) {
+    if (typeof win.toast === 'function') {
+      (win.toast as (m: string, err?: boolean) => void)(msg, isError);
     } else {
       toast(msg, isError);
     }
   };
 }
 
-export function safeToast(msg, isError = false) {
-  if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
-    window.showToast(msg, isError);
+export function safeToast(msg: string, isError = false): void {
+  const win = typeof window !== 'undefined' ? utilsWinRec() : null;
+  if (win && typeof win.showToast === 'function') {
+    (win.showToast as (m: string, err?: boolean) => void)(msg, isError);
   } else if (typeof showToast === 'function') {
     showToast(msg, isError);
   } else if (typeof toast === 'function') {
     toast(msg, isError);
-  } else if (typeof window !== 'undefined' && typeof window.toast === 'function') {
-    window.toast(msg, isError);
+  } else if (win && typeof win.toast === 'function') {
+    (win.toast as (m: string, err?: boolean) => void)(msg, isError);
   } else {
     console.warn('[Toast]', msg);
   }
 }
-if (typeof globalThis !== 'undefined') globalThis.safeToast = safeToast;
-if (typeof window !== 'undefined') window.safeToast = safeToast;
+if (typeof globalThis !== 'undefined') utilsGlobalRec().safeToast = safeToast;
+if (typeof window !== 'undefined') utilsWinRec().safeToast = safeToast;
 
-export function setElementLoadingState(element, isLoading, loadingText = '') {
+type LoadingTargetElement = HTMLElement & { disabled?: boolean; _origHtml?: string };
+
+export function setElementLoadingState(element: LoadingTargetElement | null | undefined, isLoading: boolean, loadingText = ''): void {
   if (!element) return;
   if (isLoading) {
     if (element._origHtml === undefined) element._origHtml = element.innerHTML;
@@ -429,14 +685,15 @@ export function setElementLoadingState(element, isLoading, loadingText = '') {
     }
   }
 }
-if (typeof globalThis !== 'undefined') globalThis.setElementLoadingState = setElementLoadingState;
-if (typeof window !== 'undefined') window.setElementLoadingState = setElementLoadingState;
+if (typeof globalThis !== 'undefined') utilsGlobalRec().setElementLoadingState = setElementLoadingState;
+if (typeof window !== 'undefined') utilsWinRec().setElementLoadingState = setElementLoadingState;
 
-export function normalizeNoteId(input) {
+export function normalizeNoteId(input: unknown): string {
   if (!input) return '';
   if (typeof input === 'object') {
-    if (input.id) return normalizeNoteId(input.id);
-    if (input.path) return normalizeNoteId(input.path);
+    const rec = input as { id?: unknown; path?: unknown };
+    if (rec.id) return normalizeNoteId(rec.id);
+    if (rec.path) return normalizeNoteId(rec.path);
     return '';
   }
   return String(input)
@@ -445,14 +702,15 @@ export function normalizeNoteId(input) {
     .replace(/^notes\//i, '')
     .replace(/\.html$/i, '');
 }
-if (typeof globalThis !== 'undefined') globalThis.normalizeNoteId = normalizeNoteId;
-if (typeof window !== 'undefined') window.normalizeNoteId = normalizeNoteId;
+if (typeof globalThis !== 'undefined') utilsGlobalRec().normalizeNoteId = normalizeNoteId;
+if (typeof window !== 'undefined') utilsWinRec().normalizeNoteId = normalizeNoteId;
 
-export function normalizeNotePath(input) {
+export function normalizeNotePath(input: unknown): string {
   if (!input) return '';
   if (typeof input === 'object') {
-    if (input.path) return normalizeNotePath(input.path);
-    if (input.id) return normalizeNotePath(input.id);
+    const rec = input as { id?: unknown; path?: unknown };
+    if (rec.path) return normalizeNotePath(rec.path);
+    if (rec.id) return normalizeNotePath(rec.id);
     return '';
   }
   const clean = String(input).replace(/\\/g, '/').trim();
@@ -460,12 +718,12 @@ export function normalizeNotePath(input) {
   const cleanId = clean.replace(/^notes\//i, '').replace(/\.html$/i, '');
   return cleanId ? `notes/${cleanId}.html` : '';
 }
-if (typeof globalThis !== 'undefined') globalThis.normalizeNotePath = normalizeNotePath;
-if (typeof window !== 'undefined') window.normalizeNotePath = normalizeNotePath;
+if (typeof globalThis !== 'undefined') utilsGlobalRec().normalizeNotePath = normalizeNotePath;
+if (typeof window !== 'undefined') utilsWinRec().normalizeNotePath = normalizeNotePath;
 
 
 // Show a toast with an action button (e.g., Undo). actionFn may be async. duration in ms (default 7000).
-export function toastAction(msg, actionLabel, actionFn, duration = 7000) {
+export function toastAction(msg: string, actionLabel: string, actionFn: () => unknown | Promise<unknown>, duration = 7000): void {
   if (typeof showToastAction === 'function') {
     showToastAction(msg, actionLabel, actionFn, duration);
     return;
@@ -475,13 +733,13 @@ export function toastAction(msg, actionLabel, actionFn, duration = 7000) {
   }
 }
 // ═══ String helpers ═══
-export function escH(s)  { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-export function escA(s)  { return escH(s).replace(/'/g,'&#39;'); }
+export function escH(s: unknown): string  { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+export function escA(s: unknown): string  { return escH(s).replace(/'/g,'&#39;'); }
 // jq: JSON.stringify a value for safe use inside an HTML attribute (e.g. onclick="fn(jq(val))")
-export function jq(val)  { return JSON.stringify(val).replace(/"/g,'&quot;'); }
+export function jq(val: unknown): string  { return JSON.stringify(val).replace(/"/g,'&quot;'); }
 
 // Button label helpers: return HTML for vector icon + escaped label text
-export function btnLabel(icon, key, fallback) {
+export function btnLabel(icon: unknown, key: string, fallback?: string): string {
   const raw = (typeof t === 'function' && key) ? (t(key) || fallback || '') : (fallback || '');
   const iconText = String(icon || '').trim();
   let txt = String(raw || '').trim();
@@ -494,14 +752,14 @@ export function btnLabel(icon, key, fallback) {
   return `${renderedIcon} <span class="planner-ctx-text">${escH(txt)}</span>`;
 }
 
-export function newBtnLabel(icon, key, fallback) {
+export function newBtnLabel(icon: unknown, key: string, fallback?: string): string {
   return btnLabel(icon, key, fallback);
 }
 
-export function parseLocalDateValue(value) {
+export function parseLocalDateValue(value: unknown): Date | null {
   if (!value) return null;
   if (value instanceof Date) {
-    if (isNaN(value)) return null;
+    if (isNaN(value.getTime())) return null;
     return new Date(value.getFullYear(), value.getMonth(), value.getDate());
   }
   const str = String(value).trim();
@@ -512,7 +770,7 @@ export function parseLocalDateValue(value) {
     const month = parseInt(ymd[2], 10) - 1;
     const day = parseInt(ymd[3], 10);
     const localDate = new Date(year, month, day);
-    if (isNaN(localDate) ||
+    if (isNaN(localDate.getTime()) ||
         localDate.getFullYear() !== year ||
         localDate.getMonth() !== month ||
         localDate.getDate() !== day) {
@@ -521,34 +779,34 @@ export function parseLocalDateValue(value) {
     return localDate;
   }
   const parsed = new Date(str);
-  if (isNaN(parsed)) return null;
+  if (isNaN(parsed.getTime())) return null;
   return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
 }
 
-export function formatLocalDateValue(value) {
+export function formatLocalDateValue(value: unknown): string {
   const d = parseLocalDateValue(value);
   return d ? toLocalDateStr(d) : '';
 }
 
-export function getStartOfDay(date = new Date()) {
+export function getStartOfDay(date: Date | string | number = new Date()): Date {
   const d = parseLocalDateValue(date) || (date instanceof Date ? date : new Date(date));
-  if (!d || isNaN(d)) return new Date();
+  if (!d || isNaN(d.getTime())) return new Date();
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
-export function isSameDay(d1, d2) {
+export function isSameDay(d1: unknown, d2: unknown): boolean {
   const f1 = formatLocalDateValue(d1);
   const f2 = formatLocalDateValue(d2);
   return !!f1 && f1 === f2;
 }
 
-export function addDays(date, days) {
+export function addDays(date: Date | string | number, days: number): Date {
   const start = getStartOfDay(date);
   start.setDate(start.getDate() + days);
   return start;
 }
 
-export function parseDateTimeInTimezone(dateStr, timeStr, timeZone) {
+export function parseDateTimeInTimezone(dateStr: string, timeStr: string, timeZone: string): Date | null {
   if (!timeZone || typeof timeZone !== 'string') return null;
   const cleanTz = timeZone.trim();
   if (!cleanTz || !dateStr || !timeStr) return null;
@@ -562,7 +820,7 @@ export function parseDateTimeInTimezone(dateStr, timeStr, timeZone) {
   // 2. Fixed offset (+HH:MM, -HH:MM, +HHMM, -HHMM, UTC+H, etc.)
   const offsetMatch = cleanTz.match(/^([+-])(\d{1,2})(?::?(\d{2}))?$/) || cleanTz.match(/^UTC([+-]\d{1,2}(?::?\d{2})?)$/i);
   if (offsetMatch) {
-    let sign, hours, mins;
+    let sign: string | undefined, hours: string | undefined, mins: string | undefined;
     if (offsetMatch[1] && offsetMatch[2]) {
       sign = offsetMatch[1];
       hours = offsetMatch[2].padStart(2, '0');
@@ -595,8 +853,8 @@ export function parseDateTimeInTimezone(dateStr, timeStr, timeZone) {
     });
     for (let i = 0; i < 3; i++) {
       const parts = dtf.formatToParts(new Date(guessMs));
-      const p = {};
-      parts.forEach(pt => { p[pt.type] = pt.value; });
+      const p: Record<string, string> = {};
+      parts.forEach((pt) => { p[pt.type] = pt.value; });
       const tzH = p.hour === '24' ? 0 : Number(p.hour);
       const tzDateInMs = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), tzH, Number(p.minute), Number(p.second));
       const diff = Date.UTC(y, m - 1, d, h, min, 0) - tzDateInMs;
@@ -610,7 +868,20 @@ export function parseDateTimeInTimezone(dateStr, timeStr, timeZone) {
   }
 }
 
-export function convertEventToLocalTime(dateStr, startTimeStr, endTimeStr, timezoneStr, durationMins = null) {
+export function convertEventToLocalTime(
+  dateStr: string,
+  startTimeStr: string,
+  endTimeStr: string | null | undefined,
+  timezoneStr: string | null | undefined,
+  durationMins: number | null = null
+): {
+  date: string;
+  startTime: string;
+  endTime: string | null | undefined;
+  duration: number | null;
+  converted: boolean;
+  timestamp?: number;
+} {
   if (!timezoneStr || !dateStr || !startTimeStr) {
     return { date: dateStr, startTime: startTimeStr, endTime: endTimeStr, duration: durationMins, converted: false };
   }
@@ -620,7 +891,7 @@ export function convertEventToLocalTime(dateStr, startTimeStr, endTimeStr, timez
     return { date: dateStr, startTime: startTimeStr, endTime: endTimeStr, duration: durationMins, converted: false };
   }
 
-  const pad = n => String(n).padStart(2, '0');
+  const pad = (n: number) => String(n).padStart(2, '0');
   const localDate = `${startDate.getFullYear()}-${pad(startDate.getMonth() + 1)}-${pad(startDate.getDate())}`;
   const localStartTime = `${pad(startDate.getHours())}:${pad(startDate.getMinutes())}`;
 
@@ -657,26 +928,26 @@ export function convertEventToLocalTime(dateStr, startTimeStr, endTimeStr, timez
 }
 
 if (typeof globalThis !== 'undefined') {
-  globalThis.parseDateTimeInTimezone = parseDateTimeInTimezone;
-  globalThis.convertEventToLocalTime = convertEventToLocalTime;
+  utilsGlobalRec().parseDateTimeInTimezone = parseDateTimeInTimezone;
+  utilsGlobalRec().convertEventToLocalTime = convertEventToLocalTime;
 }
 if (typeof window !== 'undefined') {
-  window.parseDateTimeInTimezone = parseDateTimeInTimezone;
-  window.convertEventToLocalTime = convertEventToLocalTime;
+  utilsWinRec().parseDateTimeInTimezone = parseDateTimeInTimezone;
+  utilsWinRec().convertEventToLocalTime = convertEventToLocalTime;
 }
 
-export function debounce(fn, wait = 250) {
-  let timeout;
-  return function (...args) {
+export function debounce<T extends (...args: unknown[]) => unknown>(fn: T, wait = 250): (...args: Parameters<T>) => void {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  return function (this: unknown, ...args: Parameters<T>) {
     const context = this;
     clearTimeout(timeout);
     timeout = setTimeout(() => fn.apply(context, args), wait);
   };
 }
 
-export function throttle(fn, limit = 250) {
+export function throttle<T extends (...args: unknown[]) => unknown>(fn: T, limit = 250): (...args: Parameters<T>) => void {
   let inThrottle = false;
-  return function (...args) {
+  return function (this: unknown, ...args: Parameters<T>) {
     const context = this;
     if (!inThrottle) {
       fn.apply(context, args);
@@ -686,27 +957,27 @@ export function throttle(fn, limit = 250) {
   };
 }
 
-export function el(tag, props = {}, children = []) {
+export function el(tag: string, props: Record<string, unknown> = {}, children: unknown = []): HTMLElement {
   const element = document.createElement(tag);
   if (props) {
     for (const [key, value] of Object.entries(props)) {
       if (key === 'className' || key === 'class') {
-        element.className = value;
-      } else if (key === 'style' && typeof value === 'object') {
+        element.className = String(value ?? '');
+      } else if (key === 'style' && typeof value === 'object' && value !== null) {
         Object.assign(element.style, value);
       } else if (key === 'style' && typeof value === 'string') {
         element.style.cssText = value;
       } else if (key.startsWith('on') && typeof value === 'function') {
         const eventName = key.slice(2).toLowerCase();
-        element.addEventListener(eventName, value);
-      } else if (key === 'dataset' && typeof value === 'object') {
-        Object.assign(element.dataset, value);
+        element.addEventListener(eventName, value as EventListener);
+      } else if (key === 'dataset' && typeof value === 'object' && value !== null) {
+        Object.assign(element.dataset, value as Record<string, string>);
       } else if (key === 'textContent' || key === 'innerText') {
-        element.textContent = value;
+        element.textContent = value == null ? '' : String(value);
       } else if (key === 'innerHTML') {
-        element.innerHTML = value;
+        element.innerHTML = value == null ? '' : String(value);
       } else if (value !== false && value != null) {
-        element.setAttribute(key, value === true ? '' : value);
+        element.setAttribute(key, value === true ? '' : String(value));
       }
     }
   }
@@ -722,17 +993,17 @@ export function el(tag, props = {}, children = []) {
   return element;
 }
 
-export function getReviewedDailyReviewDates() {
-  const reviewedDates = settings?.ui?.reviewedDates;
+export function getReviewedDailyReviewDates(): Set<string> {
+  const reviewedDates = typeof settings !== 'undefined' ? settings?.ui?.reviewedDates : undefined;
   if (!Array.isArray(reviewedDates)) return new Set();
-  return new Set(reviewedDates.map(dateStr => formatLocalDateValue(dateStr)).filter(Boolean));
+  return new Set(reviewedDates.map((dateStr) => formatLocalDateValue(dateStr)).filter(Boolean));
 }
 
-export function isDateCoveredByOoo(dateStr, events = null) {
+export function isDateCoveredByOoo(dateStr: unknown, events: UtilsPlannerEventRecord[] | null = null): boolean {
   const normalizedDate = typeof formatLocalDateValue === 'function' ? formatLocalDateValue(dateStr) : String(dateStr || '').slice(0, 10);
   if (!normalizedDate) return false;
   const list = Array.isArray(events) ? events : (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents) ? plannerEvents : []);
-  return list.some(ev => {
+  return list.some((ev) => {
     if (!ev || ev.type !== 'ooo') return false;
     const start = ev.date || '';
     const end = ev.endDate || ev.date || '';
@@ -743,11 +1014,11 @@ export function isDateCoveredByOoo(dateStr, events = null) {
   });
 }
 
-export function getCoveringOooEvent(dateStr, events = null) {
+export function getCoveringOooEvent(dateStr: unknown, events: UtilsPlannerEventRecord[] | null = null): UtilsPlannerEventRecord | null {
   const normalizedDate = typeof formatLocalDateValue === 'function' ? formatLocalDateValue(dateStr) : String(dateStr || '').slice(0, 10);
   if (!normalizedDate) return null;
   const list = Array.isArray(events) ? events : (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents) ? plannerEvents : []);
-  return list.find(ev => {
+  return list.find((ev) => {
     if (!ev || ev.type !== 'ooo') return false;
     const start = ev.date || '';
     const end = ev.endDate || ev.date || '';
@@ -758,7 +1029,7 @@ export function getCoveringOooEvent(dateStr, events = null) {
   }) || null;
 }
 
-export function isDailyReviewDateReviewed(dateStr) {
+export function isDailyReviewDateReviewed(dateStr: unknown): boolean {
   const normalizedDate = formatLocalDateValue(dateStr);
   if (!normalizedDate) return false;
 
@@ -767,25 +1038,25 @@ export function isDailyReviewDateReviewed(dateStr) {
 
   // Do not mark the day being reviewed as reviewed/passed while the daily review is active
   if (typeof DailyReviewController !== 'undefined' && DailyReviewController.currentStep > 0) {
-    if (normalizedDate === DailyReviewController.getReviewDateValue()) {
+    if (normalizedDate === DailyReviewController.getReviewDateValue?.()) {
       return false;
     }
   }
 
   if (getReviewedDailyReviewDates().has(normalizedDate)) return true;
 
-  const notesForDate = (typeof manifest !== 'undefined' ? manifest : []).filter(note => {
+  const notesForDate = (typeof manifest !== 'undefined' ? manifest : []).filter((note) => {
     return note && note.date === normalizedDate && !String(note.id || '').startsWith('retro-');
   });
 
   if (notesForDate.length === 0) return false;
-  return notesForDate.every(note => !!note.reviewed);
+  return notesForDate.every((note) => !!note.reviewed);
 }
 
 
-export function markDailyReviewDateReviewed(dateStr) {
+export function markDailyReviewDateReviewed(dateStr: unknown): boolean {
   const normalizedDate = formatLocalDateValue(dateStr);
-  if (!normalizedDate) return false;
+  if (!normalizedDate || typeof settings === 'undefined' || !settings) return false;
 
   if (!settings.ui) settings.ui = {};
   const reviewedDates = Array.isArray(settings.ui.reviewedDates) ? settings.ui.reviewedDates.slice() : [];
@@ -805,14 +1076,14 @@ export function markDailyReviewDateReviewed(dateStr) {
   return false;
 }
 
-export function sanitizeFilename(text, max = 80) {
+export function sanitizeFilename(text: string, max = 80): string {
   return text.replace(/[\\/:*?"<>|]/g,'-').replace(/\s+/g,' ').trim().replace(/^[\s.\-]+|[\s.\-]+$/g,'').slice(0, max);
 }
-export function slugify(text) {
+export function slugify(text: string): string {
   return text.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
-export function downloadTextFile(filename, content) {
+export function downloadTextFile(filename: string, content: string): void {
   const blob = new Blob([content], { type: 'text/markdown;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const element = document.createElement('a');
@@ -831,7 +1102,7 @@ export function downloadTextFile(filename, content) {
 
 
 
-export function getTodoClassForTag(tag) {
+export function getTodoClassForTag(tag: unknown): string | null {
   if (!tag) return null;
   const s = String(tag).toLowerCase();
   if (!s.includes('todo')) return null;
@@ -842,31 +1113,31 @@ export function getTodoClassForTag(tag) {
 }
 
 // Safe JSON — escapes < > so manifest data can be safely embedded in inline script tags
-export function safeJSON(data) {
+export function safeJSON(data: unknown): string {
   return JSON.stringify(data).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
 }
-export function pathToId(path) {
+export function pathToId(path: string): string {
   return 'fp-' + path.replace(/[^a-zA-Z0-9]/g, '-');
 }
-export function generateNoteId() {
+export function generateNoteId(): string {
   return `note-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
-export function getLabelField(type) {
+export function getLabelField(type: string): string {
   if (type === 'group') return 'group_tags';
   if (type === 'major') return 'major_topic_tags';
   return 'topic_tags';
 }
-export function getLabelTypeTitle(type) {
+export function getLabelTypeTitle(type: string): string {
   if (type === 'group') return t('week.group');
   if (type === 'major') return t('week.major');
   return t('week.topic');
 }
-export function getCanonicalNotePath(noteOrId) {
+export function getCanonicalNotePath(noteOrId: UtilsNoteRecord | string | null | undefined): string {
   const id = typeof noteOrId === 'string' ? noteOrId : noteOrId?.id;
   const stem = sanitizeFilename(String(id || '')).trim() || generateNoteId();
   return `notes/${stem}.html`;
 }
-export function colorForGroup(name) {
+export function colorForGroup(name: unknown): { bg: string; text: string } {
   let h = 0;
   const str = String(name || '');
   for (let i = 0; i < str.length; i++) {
@@ -887,28 +1158,29 @@ export function colorForGroup(name) {
   };
 }
 
-export function hslWithAlpha(hsl, alpha) {
+export function hslWithAlpha(hsl: string, alpha: number | string): string {
   const match = String(hsl || '').match(/^hsl\(\s*([0-9.]+)\s*,\s*([0-9.]+)%\s*,\s*([0-9.]+)%\s*\)$/i);
   if (!match) return hsl;
   return `hsl(${match[1]} ${match[2]}% ${match[3]}% / ${alpha})`;
 }
-let _knownTagsCache = null;
-let _knownTagsCacheMeta = { manifest: null, manifestLen: 0, planner: null, plannerLen: 0, todos: null, todosLen: 0, topicIndex: null };
+let _knownTagsCache: KnownTagsCache | null = null;
+let _knownTagsCacheMeta: KnownTagsCacheMeta = { manifest: null, manifestLen: 0, planner: null, plannerLen: 0, todos: null, todosLen: 0, topicIndex: null };
 
-export function invalidateKnownTagsCache() {
+export function invalidateKnownTagsCache(): void {
   _knownTagsCache = null;
 }
 
-export function knownTagsForType(type) {
-  const noteList = (typeof manifest !== 'undefined' && Array.isArray(manifest))
+export function knownTagsForType(type: string): string[] {
+  const win = typeof window !== 'undefined' ? utilsWinRec() : null;
+  const noteList: UtilsNoteRecord[] = (typeof manifest !== 'undefined' && Array.isArray(manifest))
     ? manifest
-    : (typeof window !== 'undefined' && Array.isArray(window.manifest) ? window.manifest : []);
-  const plannerList = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents))
+    : (win && Array.isArray(win.manifest) ? (win.manifest as UtilsNoteRecord[]) : []);
+  const plannerList: UtilsPlannerEventRecord[] = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents))
     ? plannerEvents
-    : (typeof window !== 'undefined' && Array.isArray(window.plannerEvents) ? window.plannerEvents : []);
-  const todoList = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest))
+    : (win && Array.isArray(win.plannerEvents) ? (win.plannerEvents as UtilsPlannerEventRecord[]) : []);
+  const todoList: UtilsTodoRecord[] = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest))
     ? todosManifest
-    : (typeof window !== 'undefined' && Array.isArray(window.todosManifest) ? window.todosManifest : []);
+    : (win && Array.isArray(win.todosManifest) ? (win.todosManifest as UtilsTodoRecord[]) : []);
   const topicCache = (typeof _topicMemoriesIndexCache !== 'undefined' && _topicMemoriesIndexCache)
     ? _topicMemoriesIndexCache
     : null;
@@ -922,15 +1194,15 @@ export function knownTagsForType(type) {
     _knownTagsCacheMeta.todosLen === todoList.length &&
     _knownTagsCacheMeta.topicIndex === topicCache;
 
-  if (isCacheValid && _knownTagsCache[type]) {
+  if (isCacheValid && _knownTagsCache && _knownTagsCache[type]) {
     return _knownTagsCache[type];
   }
 
   // Single high-performance pass over all data sources to establish truth sets
-  const groupSet = new Set();
-  const majorSet = new Set();
-  const topicSet = new Set();
-  const extraSet = new Set();
+  const groupSet = new Set<string>();
+  const majorSet = new Set<string>();
+  const topicSet = new Set<string>();
+  const extraSet = new Set<string>();
 
   for (let i = 0; i < noteList.length; i++) {
     const n = noteList[i];
@@ -985,27 +1257,27 @@ export function knownTagsForType(type) {
   }
 
   for (let i = 0; i < todoList.length; i++) {
-    const t = todoList[i];
-    if (!t) continue;
-    if (t.group_tags) {
-      for (let j = 0; j < t.group_tags.length; j++) {
-        const v = String(t.group_tags[j] || '').trim();
+    const td = todoList[i];
+    if (!td) continue;
+    if (td.group_tags) {
+      for (let j = 0; j < td.group_tags.length; j++) {
+        const v = String(td.group_tags[j] || '').trim();
         if (v) groupSet.add(v);
       }
     }
-    if (t.major_topic_tags) {
-      for (let j = 0; j < t.major_topic_tags.length; j++) {
-        const v = String(t.major_topic_tags[j] || '').trim();
+    if (td.major_topic_tags) {
+      for (let j = 0; j < td.major_topic_tags.length; j++) {
+        const v = String(td.major_topic_tags[j] || '').trim();
         if (v) majorSet.add(v);
       }
     }
-    if (t.major_topic) {
-      const v = String(t.major_topic || '').trim();
+    if (td.major_topic) {
+      const v = String(td.major_topic || '').trim();
       if (v) majorSet.add(v);
     }
-    if (t.topic_tags) {
-      for (let j = 0; j < t.topic_tags.length; j++) {
-        const v = String(t.topic_tags[j] || '').trim();
+    if (td.topic_tags) {
+      for (let j = 0; j < td.topic_tags.length; j++) {
+        const v = String(td.topic_tags[j] || '').trim();
         if (v) topicSet.add(v);
       }
     }
@@ -1024,9 +1296,9 @@ export function knownTagsForType(type) {
         if (tg.major && tg.major !== '*') majorSet.add(String(tg.major).trim());
         if (tg.topic && tg.topic !== '*') topicSet.add(String(tg.topic).trim());
       }
-      (tm.mappedTags?.group_tags || []).forEach(g => g && g !== '*' && groupSet.add(String(g).trim()));
-      (tm.mappedTags?.major_topic_tags || []).forEach(m => m && m !== '*' && majorSet.add(String(m).trim()));
-      (tm.mappedTags?.topic_tags || []).forEach(t => t && t !== '*' && topicSet.add(String(t).trim()));
+      (tm.mappedTags?.group_tags || []).forEach((g) => g && g !== '*' && groupSet.add(String(g).trim()));
+      (tm.mappedTags?.major_topic_tags || []).forEach((m) => m && m !== '*' && majorSet.add(String(m).trim()));
+      (tm.mappedTags?.topic_tags || []).forEach((tp) => tp && tp !== '*' && topicSet.add(String(tp).trim()));
     }
   }
 
@@ -1052,17 +1324,12 @@ export function knownTagsForType(type) {
 
 /**
  * Normalizes, trims, and deduplicates a list or comma-separated string of tags.
- * @param {Array|Set|string} tags
- * @param {Object} [options]
- * @param {boolean} [options.toLowerCase=false] - Whether to lowercase all tags
- * @param {boolean} [options.dedupe=true] - Whether to case-insensitively deduplicate
- * @returns {string[]}
  */
-export function cleanTagList(tags, options = {}) {
+export function cleanTagList(tags: unknown, options: { toLowerCase?: boolean; dedupe?: boolean } = {}): string[] {
   if (!tags) return [];
   const toLower = !!options.toLowerCase;
   const dedupe = options.dedupe !== false;
-  let list;
+  let list: unknown[];
   if (Array.isArray(tags) || tags instanceof Set) {
     list = Array.from(tags);
   } else if (typeof tags === 'string') {
@@ -1070,8 +1337,8 @@ export function cleanTagList(tags, options = {}) {
   } else {
     list = [tags];
   }
-  const result = [];
-  const seen = new Set();
+  const result: string[] = [];
+  const seen = new Set<string>();
   for (const raw of list) {
     if (raw === null || raw === undefined) continue;
     let s = String(raw).trim();
@@ -1089,11 +1356,9 @@ export function cleanTagList(tags, options = {}) {
 
 /**
  * Merges multiple tag arrays, sets, or comma-separated strings into a clean, deduplicated array.
- * @param {...(Array|Set|string)} lists
- * @returns {string[]}
  */
-export function mergeTagLists(...lists) {
-  const combined = [];
+export function mergeTagLists(...lists: unknown[]): string[] {
+  const combined: string[] = [];
   for (const l of lists) {
     if (l) combined.push(...cleanTagList(l));
   }
@@ -1103,10 +1368,8 @@ export function mergeTagLists(...lists) {
 /**
  * Canonical normalization for comparing and cataloging workstreams.
  * Strips accents, lowercases, and converts spaces/dashes/symbols to clean underscores.
- * @param {string} name
- * @returns {string}
  */
-export function normalizeWorkstreamKey(name) {
+export function normalizeWorkstreamKey(name: unknown): string {
   if (!name || typeof name !== 'string') return '';
   const clean = name.trim();
   if (!clean) return '';
@@ -1127,15 +1390,11 @@ export function normalizeWorkstreamKey(name) {
 /**
  * Extracts and consolidates all tag fields from a note, todo, or planner event entity.
  * Supports group_tags, major_topic_tags, topic_tags, extra_tags, other_tags, tags, and workstreams.
- * @param {Object} entity
- * @param {Object} [options]
- * @param {boolean} [options.includeWorkstreams=true]
- * @returns {string[]}
  */
-export function getAllEntityTags(entity, options = {}) {
+export function getAllEntityTags(entity: Record<string, unknown> | null | undefined, options: { includeWorkstreams?: boolean; toLowerCase?: boolean; dedupe?: boolean } = {}): string[] {
   if (!entity || typeof entity !== 'object') return [];
   const includeWorkstreams = options.includeWorkstreams !== false;
-  const raw = [
+  const raw: unknown[] = [
     ...(Array.isArray(entity.group_tags) ? entity.group_tags : []),
     ...(Array.isArray(entity.major_topic_tags) ? entity.major_topic_tags : []),
     ...(Array.isArray(entity.topic_tags) ? entity.topic_tags : []),
@@ -1153,11 +1412,8 @@ export const getAllNoteTags = getAllEntityTags;
 
 /**
  * Finds a workstream topic entry matching a given name or key.
- * @param {string} nameOrKey
- * @param {Array} [topicsList]
- * @returns {Object|null}
  */
-export function findWorkstreamByNameOrKey(nameOrKey, topicsList = null) {
+export function findWorkstreamByNameOrKey(nameOrKey: unknown, topicsList: UtilsTopicMemoryRecord[] | null = null): UtilsTopicMemoryRecord | null {
   if (!nameOrKey || typeof nameOrKey !== 'string') return null;
   const clean = nameOrKey.trim().toLowerCase();
   if (!clean) return null;
@@ -1165,13 +1421,13 @@ export function findWorkstreamByNameOrKey(nameOrKey, topicsList = null) {
   const list = Array.isArray(topicsList)
     ? topicsList
     : ((typeof _topicMemoriesIndexCache !== 'undefined' && Array.isArray(_topicMemoriesIndexCache?.topics)) ? _topicMemoriesIndexCache.topics : []);
-  for (const t of list) {
-    if (!t) continue;
-    const tName = String(t.topicName || t.majorTopic || '').trim().toLowerCase();
-    const tKey = String(t.key || '').trim().toLowerCase();
-    const tNorm = normalizeWorkstreamKey(t.topicName || t.key || '');
+  for (const item of list) {
+    if (!item) continue;
+    const tName = String(item.topicName || item.majorTopic || '').trim().toLowerCase();
+    const tKey = String(item.key || '').trim().toLowerCase();
+    const tNorm = normalizeWorkstreamKey(item.topicName || item.key || '');
     if (tName === clean || tKey === clean || (norm && tNorm === norm)) {
-      return t;
+      return item;
     }
   }
   return null;
@@ -1179,12 +1435,10 @@ export function findWorkstreamByNameOrKey(nameOrKey, topicsList = null) {
 
 /**
  * Extracts a deduplicated array of workstreams from an entity (note, todo, event).
- * @param {Object} entity
- * @returns {string[]}
  */
-export function extractEntityWorkstreams(entity) {
+export function extractEntityWorkstreams(entity: Record<string, unknown> | null | undefined): string[] {
   if (!entity || typeof entity !== 'object') return [];
-  const results = [];
+  const results: string[] = [];
   if (Array.isArray(entity.workstreams)) {
     results.push(...cleanTagList(entity.workstreams));
   }
@@ -1196,26 +1450,25 @@ export function extractEntityWorkstreams(entity) {
 
 /**
  * Normalizes an item or raw tag collection into separate group, major, and topic string arrays (lowercased & trimmed).
- * @param {Object|Array} itemOrTags
- * @returns {{ groups: string[], majors: string[], topics: string[] }}
  */
-export function normalizeItemTagSets(itemOrTags) {
+export function normalizeItemTagSets(itemOrTags: unknown): { groups: string[]; majors: string[]; topics: string[] } {
   if (!itemOrTags) return { groups: [], majors: [], topics: [] };
   if (Array.isArray(itemOrTags)) {
     const list = cleanTagList(itemOrTags, { toLowerCase: true });
     return { groups: list, majors: list, topics: list };
   }
 
-  const groups = cleanTagList(itemOrTags.group_tags || itemOrTags.group || [], { toLowerCase: true });
-  let majors = cleanTagList(itemOrTags.major_topic_tags || itemOrTags.major_topic || itemOrTags.major || [], { toLowerCase: true });
-  const topics = cleanTagList(itemOrTags.topic_tags || itemOrTags.topic || [], { toLowerCase: true });
+  const obj = itemOrTags as Record<string, unknown>;
+  const groups = cleanTagList(obj.group_tags || obj.group || [], { toLowerCase: true });
+  const majors = cleanTagList(obj.major_topic_tags || obj.major_topic || obj.major || [], { toLowerCase: true });
+  const topics = cleanTagList(obj.topic_tags || obj.topic || [], { toLowerCase: true });
 
-  if (itemOrTags.tags && Array.isArray(itemOrTags.tags)) {
-    const allTags = cleanTagList(itemOrTags.tags, { toLowerCase: true });
-    allTags.forEach(t => {
-      if (!groups.includes(t)) groups.push(t);
-      if (!majors.includes(t)) majors.push(t);
-      if (!topics.includes(t)) topics.push(t);
+  if (obj.tags && Array.isArray(obj.tags)) {
+    const allTags = cleanTagList(obj.tags, { toLowerCase: true });
+    allTags.forEach((tag) => {
+      if (!groups.includes(tag)) groups.push(tag);
+      if (!majors.includes(tag)) majors.push(tag);
+      if (!topics.includes(tag)) topics.push(tag);
     });
   }
 
@@ -1224,37 +1477,38 @@ export function normalizeItemTagSets(itemOrTags) {
 
 /**
  * Checks if a set of tags satisfies a specific selection group rule.
- * @param {Object|Array} itemOrTags - Item with tag arrays or raw tag collection
- * @param {Object} rule - { group, major, topic }
- * @returns {boolean}
  */
-export function matchTagsToSelectionGroup(itemOrTags, rule) {
+export function matchTagsToSelectionGroup(itemOrTags: unknown, rule: UtilsTopicMemoryTagGroup | null | undefined): boolean {
   if (!rule || typeof rule !== 'object') return false;
   const g = String(rule.group || '').trim().toLowerCase();
   const m = String(rule.major || '').trim().toLowerCase();
-  const t = String(rule.topic || '').trim().toLowerCase();
+  const tp = String(rule.topic || '').trim().toLowerCase();
 
   // If rule is completely blank with no criteria, it is not a valid match rule
-  if (!g && !m && !t) return false;
+  if (!g && !m && !tp) return false;
 
-  const isCatchAll = (!g || g === '*') && (!m || m === '*') && (!t || t === '*');
-  if (isCatchAll && (g === '*' || m === '*' || t === '*')) return true;
+  const isCatchAll = (!g || g === '*') && (!m || m === '*') && (!tp || tp === '*');
+  if (isCatchAll && (g === '*' || m === '*' || tp === '*')) return true;
 
+  const globalNormalizer = typeof globalThis !== 'undefined' && typeof utilsGlobalRec().normalizeItemTagSets === 'function'
+    ? (utilsGlobalRec().normalizeItemTagSets as typeof normalizeItemTagSets)
+    : null;
   const normalizer = typeof normalizeItemTagSets === 'function'
     ? normalizeItemTagSets
-    : (typeof globalThis !== 'undefined' && typeof globalThis.normalizeItemTagSets === 'function' ? globalThis.normalizeItemTagSets : null);
+    : globalNormalizer;
 
+  const fallbackObj = (itemOrTags && typeof itemOrTags === 'object') ? (itemOrTags as Record<string, unknown>) : {};
   const { groups, majors, topics } = normalizer
     ? normalizer(itemOrTags)
     : {
-        groups: (itemOrTags?.group_tags || []).map(x => String(x || '').trim().toLowerCase()),
-        majors: (itemOrTags?.major_topic_tags || []).map(x => String(x || '').trim().toLowerCase()),
-        topics: (itemOrTags?.topic_tags || []).map(x => String(x || '').trim().toLowerCase())
+        groups: (Array.isArray(fallbackObj.group_tags) ? fallbackObj.group_tags : []).map((x) => String(x || '').trim().toLowerCase()),
+        majors: (Array.isArray(fallbackObj.major_topic_tags) ? fallbackObj.major_topic_tags : []).map((x) => String(x || '').trim().toLowerCase()),
+        topics: (Array.isArray(fallbackObj.topic_tags) ? fallbackObj.topic_tags : []).map((x) => String(x || '').trim().toLowerCase())
       };
 
   const matchG = !g || g === '*' || groups.includes(g);
   const matchM = !m || m === '*' || majors.includes(m);
-  const matchT = !t || t === '*' || topics.includes(t);
+  const matchT = !tp || tp === '*' || topics.includes(tp);
 
   return matchG && matchM && matchT;
 }
@@ -1262,23 +1516,23 @@ export function matchTagsToSelectionGroup(itemOrTags, rule) {
 /**
  * Matches tags against all selection groups of a workstream (or a raw list of tagGroups).
  * Returns match result with matchedGroup and matchedGroupIndex.
- * @param {Object|Array} itemOrTags
- * @param {string|Object|Array} workstreamOrMemoryOrTagGroups
- * @returns {{ matched: boolean, matchedGroup: Object|null, matchedGroupIndex: number }}
  */
-export function matchTagsToWorkstreamSelectionGroups(itemOrTags, workstreamOrMemoryOrTagGroups) {
+export function matchTagsToWorkstreamSelectionGroups(
+  itemOrTags: unknown,
+  workstreamOrMemoryOrTagGroups: string | UtilsTopicMemoryRecord | UtilsTopicMemoryTagGroup[] | null | undefined
+): { matched: boolean; matchedGroup: UtilsTopicMemoryTagGroup | null; matchedGroupIndex: number } {
   if (!itemOrTags || !workstreamOrMemoryOrTagGroups) {
     return { matched: false, matchedGroup: null, matchedGroupIndex: -1 };
   }
 
-  let tagGroups = [];
+  let tagGroups: UtilsTopicMemoryTagGroup[] = [];
   if (Array.isArray(workstreamOrMemoryOrTagGroups)) {
     tagGroups = workstreamOrMemoryOrTagGroups;
   } else if (typeof workstreamOrMemoryOrTagGroups === 'object') {
     tagGroups = workstreamOrMemoryOrTagGroups.mappedTags?.tagGroups || workstreamOrMemoryOrTagGroups.tagGroups || [];
   } else if (typeof workstreamOrMemoryOrTagGroups === 'string') {
     const wsName = workstreamOrMemoryOrTagGroups.trim();
-    let mem = null;
+    let mem: UtilsTopicMemoryRecord | null | undefined = null;
     if (typeof getMajorTopicMemorySync === 'function') {
       mem = getMajorTopicMemorySync(wsName);
     }
@@ -1286,7 +1540,7 @@ export function matchTagsToWorkstreamSelectionGroups(itemOrTags, workstreamOrMem
       mem = _topicMemoryByTopicName[wsName];
     }
     if (!mem && typeof _topicMemoriesIndexCache !== 'undefined' && _topicMemoriesIndexCache?.topics) {
-      mem = _topicMemoriesIndexCache.topics.find(t => (t.topicName || t.key || '').toLowerCase() === wsName.toLowerCase());
+      mem = _topicMemoriesIndexCache.topics.find((item) => (item.topicName || item.key || '').toLowerCase() === wsName.toLowerCase());
     }
     tagGroups = mem?.mappedTags?.tagGroups || [];
   }
@@ -1295,9 +1549,12 @@ export function matchTagsToWorkstreamSelectionGroups(itemOrTags, workstreamOrMem
     return { matched: false, matchedGroup: null, matchedGroupIndex: -1 };
   }
 
+  const globalMatcher = typeof globalThis !== 'undefined' && typeof utilsGlobalRec().matchTagsToSelectionGroup === 'function'
+    ? (utilsGlobalRec().matchTagsToSelectionGroup as typeof matchTagsToSelectionGroup)
+    : null;
   const matcher = typeof matchTagsToSelectionGroup === 'function'
     ? matchTagsToSelectionGroup
-    : (typeof globalThis !== 'undefined' && typeof globalThis.matchTagsToSelectionGroup === 'function' ? globalThis.matchTagsToSelectionGroup : null);
+    : globalMatcher;
 
   for (let i = 0; i < tagGroups.length; i++) {
     const tg = tagGroups[i];
@@ -1310,73 +1567,79 @@ export function matchTagsToWorkstreamSelectionGroups(itemOrTags, workstreamOrMem
 }
 
 if (typeof globalThis !== 'undefined') {
-  globalThis.cleanTagList = cleanTagList;
-  globalThis.mergeTagLists = mergeTagLists;
-  globalThis.normalizeWorkstreamKey = normalizeWorkstreamKey;
-  globalThis.getAllEntityTags = getAllEntityTags;
-  globalThis.getAllNoteTags = getAllNoteTags;
-  globalThis.findWorkstreamByNameOrKey = findWorkstreamByNameOrKey;
-  globalThis.extractEntityWorkstreams = extractEntityWorkstreams;
-  globalThis.normalizeItemTagSets = normalizeItemTagSets;
-  globalThis.matchTagsToSelectionGroup = matchTagsToSelectionGroup;
-  globalThis.matchTagsToWorkstreamSelectionGroups = matchTagsToWorkstreamSelectionGroups;
+  const gRec = utilsGlobalRec();
+  gRec.cleanTagList = cleanTagList;
+  gRec.mergeTagLists = mergeTagLists;
+  gRec.normalizeWorkstreamKey = normalizeWorkstreamKey;
+  gRec.getAllEntityTags = getAllEntityTags;
+  gRec.getAllNoteTags = getAllNoteTags;
+  gRec.findWorkstreamByNameOrKey = findWorkstreamByNameOrKey;
+  gRec.extractEntityWorkstreams = extractEntityWorkstreams;
+  gRec.normalizeItemTagSets = normalizeItemTagSets;
+  gRec.matchTagsToSelectionGroup = matchTagsToSelectionGroup;
+  gRec.matchTagsToWorkstreamSelectionGroups = matchTagsToWorkstreamSelectionGroups;
 }
 
 // ═══ Custom Dialog Modals (replacing native alert/confirm/prompt) ═══
-export function showConfirmDialog(message, options = {}) {
+export function showConfirmDialog(message: string, options: SystemDialogOptions = {}): Promise<boolean> {
   return openConfirmDialog(message, options);
   return Promise.resolve(false);
 }
 
-export function showPromptDialog(message, defaultValue = '', options = {}) {
+export function showPromptDialog(message: string, defaultValue = '', options: SystemDialogOptions = {}): Promise<string | null> {
   return openPromptDialog(message, defaultValue, options);
   return Promise.resolve(null);
 }
 
-export function showAlertDialog(message, options = {}) {
+export function showAlertDialog(message: string, options: SystemDialogOptions = {}): Promise<void> {
   return openAlertDialog(message, options);
   return Promise.resolve();
 }
 
-export function _serializeDialogFieldValue(el) {
-  if (!el) return '';
-  if (el.tagName === 'SELECT') {
-    if (el.multiple) return JSON.stringify(Array.from(el.selectedOptions).map(o => o.value));
-    return String(el.value || '');
+export function _serializeDialogFieldValue(fieldEl: Element | null | undefined): string {
+  if (!fieldEl) return '';
+  if (fieldEl instanceof HTMLSelectElement) {
+    if (fieldEl.multiple) return JSON.stringify(Array.from(fieldEl.selectedOptions).map((o) => o.value));
+    return String(fieldEl.value || '');
   }
-  if (el.tagName === 'TEXTAREA') return String(el.value || '');
-  if (el.tagName === 'INPUT') {
-    const type = String(el.type || 'text').toLowerCase();
-    if (type === 'checkbox' || type === 'radio') return el.checked ? '1' : '0';
-    return String(el.value || '');
+  if (fieldEl instanceof HTMLTextAreaElement) return String(fieldEl.value || '');
+  if (fieldEl instanceof HTMLInputElement) {
+    const type = String(fieldEl.type || 'text').toLowerCase();
+    if (type === 'checkbox' || type === 'radio') return fieldEl.checked ? '1' : '0';
+    return String(fieldEl.value || '');
   }
-  if (el.isContentEditable) return String(el.textContent || '');
-  return String(el.value || el.textContent || '');
+  if (fieldEl instanceof HTMLElement && fieldEl.isContentEditable) return String(fieldEl.textContent || '');
+  const val = (fieldEl as { value?: unknown }).value;
+  return String(val || fieldEl.textContent || '');
 }
 
-export function _serializeDialogFormState(container) {
+export function _serializeDialogFormState(container: ParentNode | null | undefined): string {
   if (!container) return '[]';
   const fields = Array.from(container.querySelectorAll('input, textarea, select, [contenteditable="true"]'));
   const parts = fields
-    .filter(el => !el.disabled && el.type !== 'button' && el.type !== 'submit' && el.type !== 'reset')
-    .map((el, idx) => {
-      const key = el.id || el.name || `${el.tagName.toLowerCase()}-${idx}`;
-      return `${key}:${_serializeDialogFieldValue(el)}`;
+    .filter((fieldEl) => {
+      const f = fieldEl as { disabled?: boolean; type?: string };
+      return !f.disabled && f.type !== 'button' && f.type !== 'submit' && f.type !== 'reset';
+    })
+    .map((fieldEl, idx) => {
+      const nameAttr = (fieldEl as { name?: string }).name;
+      const key = fieldEl.id || nameAttr || `${fieldEl.tagName.toLowerCase()}-${idx}`;
+      return `${key}:${_serializeDialogFieldValue(fieldEl)}`;
     });
   return JSON.stringify(parts);
 }
 
-export function rememberDialogFormState(container) {
+export function rememberDialogFormState(container: HTMLElement | null | undefined): void {
   if (!container) return;
   container.dataset.dialogBaselineState = _serializeDialogFormState(container);
 }
 
-export function clearDialogFormState(container) {
+export function clearDialogFormState(container: HTMLElement | null | undefined): void {
   if (!container) return;
   delete container.dataset.dialogBaselineState;
 }
 
-export function hasDialogUnsavedChanges(container) {
+export function hasDialogUnsavedChanges(container: HTMLElement | null | undefined): boolean {
   if (!container) return false;
   const baseline = container.dataset.dialogBaselineState;
   if (baseline == null) return false;
@@ -1384,17 +1647,17 @@ export function hasDialogUnsavedChanges(container) {
 }
 
 /** `choices` are { value, label, description, isDanger }, the first is the default. Resolves to null if cancelled. */
-export function showChoiceDialog(message, choices, options = {}) {
+export function showChoiceDialog(message: string, choices: DialogChoice[], options: SystemDialogOptions = {}): Promise<string | null> {
   return openChoiceDialog(message, choices, options);
 }
 
-export function showUnsavedChangesDialog(options = {}) {
+export function showUnsavedChangesDialog(options: SystemDialogOptions = {}): Promise<'cancel' | 'discard' | 'save'> {
   return openUnsavedChangesDialog(options);
   return Promise.resolve('cancel');
 }
 
 // ═══ Hash-based Routing (SPA State Sync) ═══
-export function updateUrlHash() {
+export function updateUrlHash(): void {
   if (_isApplyingHash) return;
   if (_isFocusedMode && currentNote && currentNote.id) {
     const newHash = `#note=${encodeURIComponent(currentNote.id)}`;
@@ -1415,7 +1678,7 @@ export function updateUrlHash() {
   const dailyReviewVisible = !!(
     activeTab === 'daily-review' &&
     (dailyReviewOverlay
-      ? (dailyReviewOverlay.style.display === 'flex' || dailyReviewOverlay.style.display === 'block' || (window.getComputedStyle && getComputedStyle(dailyReviewOverlay).display !== 'none'))
+      ? (dailyReviewOverlay.style.display === 'flex' || dailyReviewOverlay.style.display === 'block' || (typeof window.getComputedStyle === 'function' && getComputedStyle(dailyReviewOverlay).display !== 'none'))
       : true)
   );
 
@@ -1444,7 +1707,7 @@ export function updateUrlHash() {
   }
 }
 
-export async function applyHashState() {
+export async function applyHashState(): Promise<void> {
   if (_isApplyingHash) return;
   _isApplyingHash = true;
   try {
@@ -1489,35 +1752,38 @@ export async function applyHashState() {
           await switchTab(targetTab);
         }
       }
-      if (!rootHandle && !_isMountingFolder && window.checkSavedFolderPromise) {
+      const win = utilsWinRec();
+      if (!rootHandle && !_isMountingFolder && win.checkSavedFolderPromise) {
         try {
           await Promise.race([
-            window.checkSavedFolderPromise,
-            new Promise(r => setTimeout(r, 2000))
+            win.checkSavedFolderPromise as Promise<unknown>,
+            new Promise((r) => setTimeout(r, 2000))
           ]);
         } catch (e) {}
       }
-      if (!rootHandle && window.AppBridge?.fs) {
+      const bridge = win.AppBridge as UtilsAppBridge | undefined;
+      if (!rootHandle && bridge?.fs) {
         try {
-          const ws = await window.AppBridge.fs.getWorkspacePath();
+          const ws = await bridge.fs.getWorkspacePath();
           if (ws) await mountFolder(ws);
         } catch (e) {}
       }
-      if (!rootHandle && window.opener && !window.opener.closed && window.opener.rootHandle) {
+      const openerWin = window.opener as UtilsOpenerWindow | null;
+      if (!rootHandle && openerWin && !openerWin.closed && openerWin.rootHandle) {
         try {
-          await mountFolder(window.opener.rootHandle);
+          await mountFolder(openerWin.rootHandle);
         } catch (e) {}
       }
       // Not with a different workspace mounted: a later save would write the opener's notes into it.
-      if ((!manifest || manifest.length === 0) && window.opener && !window.opener.closed && (!rootHandle || rootHandle === window.opener.rootHandle) && Array.isArray(window.opener.manifest) && window.opener.manifest.length > 0) {
-        manifest = window.opener.manifest.map(entry => ({ ...entry }));
-        metadataBuffer = manifest.map(entry => ({ ...entry }));
+      if ((!manifest || manifest.length === 0) && openerWin && !openerWin.closed && (!rootHandle || rootHandle === openerWin.rootHandle) && Array.isArray(openerWin.manifest) && openerWin.manifest.length > 0) {
+        manifest = openerWin.manifest.map((entry) => ({ ...entry }));
+        metadataBuffer = manifest.map((entry) => ({ ...entry }));
         if (typeof syncMetadataIndexes === 'function') syncMetadataIndexes();
       }
       if ((!manifest || manifest.length === 0) && typeof metadataHydrationProgress !== 'undefined' && metadataHydrationProgress?.running) {
         let attempts = 0;
         while ((!manifest || manifest.length === 0) && metadataHydrationProgress.running && attempts < 20) {
-          await new Promise(r => setTimeout(r, 50));
+          await new Promise((r) => setTimeout(r, 50));
           attempts++;
         }
       }
@@ -1539,8 +1805,8 @@ export async function applyHashState() {
         if (!currentNote || currentNote.path !== resolvedPath) {
           await openNoteOverlay(resolvedPath, null, null, false, null, { sameWindow: true });
         }
-        if (currentNote && window.AppBridge?.noteWindow?.notifyActiveNote) {
-          window.AppBridge.noteWindow.notifyActiveNote(currentNote.id, currentNote.path);
+        if (currentNote && bridge?.noteWindow?.notifyActiveNote) {
+          bridge.noteWindow.notifyActiveNote(currentNote.id || '', currentNote.path || '');
         }
       }
       return;
@@ -1607,8 +1873,8 @@ export async function applyHashState() {
   }
 }
 
-export function showProgressDialog(title, steps) {
-  return new Promise(resolve => {
+export function showProgressDialog(title: string, steps: ProgressStep[]): Promise<void> {
+  return new Promise<void>((resolve) => {
     const overlay = document.createElement('div');
     overlay.className = 'dialog-overlay';
     
@@ -1662,7 +1928,7 @@ export function showProgressDialog(title, steps) {
             console.error('Error during progress dialog step action:', err);
           }
         }
-        await new Promise(r => setTimeout(r, step.duration || 300));
+        await new Promise((r) => setTimeout(r, step.duration || 300));
       }
       overlay.remove();
       resolve();
@@ -2098,11 +2364,11 @@ export const NOTE_TRANSLATIONS = {
 
 export const SUPPORTED_APP_LANGUAGES = ['en', 'de', 'fr', 'cs', 'es', 'hu', 'it', 'nl', 'pl', 'pt', 'ro', 'ru', 'sv', 'tr', 'uk'];
 
-export function getAppLanguageDisplayName(langCode) {
+export function getAppLanguageDisplayName(langCode: string): string {
   if (typeof APP_LANGUAGE_NAMES !== 'undefined' && APP_LANGUAGE_NAMES && APP_LANGUAGE_NAMES[langCode]) {
     return APP_LANGUAGE_NAMES[langCode];
   }
-  const fallback = {
+  const fallback: Record<string, string> = {
     en: 'English', de: 'Deutsch', fr: 'Français', cs: 'Čeština', es: 'Español',
     hu: 'Magyar', it: 'Italiano', nl: 'Nederlands', pl: 'Polski', pt: 'Português',
     ro: 'Română', ru: 'Русский', sv: 'Svenska', tr: 'Türkçe', uk: 'Українська'
@@ -2110,7 +2376,7 @@ export function getAppLanguageDisplayName(langCode) {
   return fallback[langCode] || 'English';
 }
 
-export function detectTextLanguage(sampleText, fallbackLang = 'en') {
+export function detectTextLanguage(sampleText: string, fallbackLang = 'en'): string {
   if (!sampleText || typeof sampleText !== 'string' || !sampleText.trim()) {
     return fallbackLang;
   }
@@ -2130,7 +2396,7 @@ export function detectTextLanguage(sampleText, fallbackLang = 'en') {
   }
 
   // Language profiles for all 13 Latin-alphabet European languages supported by Secretary
-  const patterns = {
+  const patterns: Record<string, RegExp> = {
     fr: /\b(le|la|les|et|est|dans|pour|avec|une|des|sont|sur|qui|que|cette|ce|du|par)\b/g,
     de: /\b(der|die|das|und|ist|in|für|mit|eine|den|nicht|dem|ein|auf|von|zu|des|als)\b/g,
     es: /\b(el|la|los|las|en|por|para|con|una|del|que|como|este|esta|son|pero|sobre)\b/g,
@@ -2160,7 +2426,7 @@ export function detectTextLanguage(sampleText, fallbackLang = 'en') {
   return maxCount >= 2 ? bestLang : fallbackLang;
 }
 
-export function getWorkingLanguage() {
+export function getWorkingLanguage(): string {
   if (typeof settings !== 'undefined' && settings && settings.workingLanguage) {
     const lang = String(settings.workingLanguage).toLowerCase().split('-')[0];
     if (SUPPORTED_APP_LANGUAGES.includes(lang)) {
@@ -2169,9 +2435,9 @@ export function getWorkingLanguage() {
   }
   return 'en';
 }
-window.getWorkingLanguage = getWorkingLanguage;
+if (typeof window !== 'undefined') utilsWinRec().getWorkingLanguage = getWorkingLanguage;
 
-export function getNoteLanguage(sampleText = '') {
+export function getNoteLanguage(sampleText = ''): string {
   let lang = 'en'; // default fallback
   if (typeof settings !== 'undefined' && settings) {
     if (settings.workingLanguage) {
@@ -2190,9 +2456,9 @@ export function getNoteLanguage(sampleText = '') {
   }
   return 'en';
 }
-window.getNoteLanguage = getNoteLanguage;
+if (typeof window !== 'undefined') utilsWinRec().getNoteLanguage = getNoteLanguage;
 
-export function renderLatexToString(latex, isBlock = false) {
+export function renderLatexToString(latex: string, isBlock = false): string {
   if (!latex || typeof latex !== 'string') return '';
   const trimmed = latex.trim();
   if (!trimmed) return '';
@@ -2210,16 +2476,16 @@ export function renderLatexToString(latex, isBlock = false) {
   return typeof escH === 'function' ? escH(trimmed) : trimmed;
 }
 
-export function renderLatexInElement(element) {
+export function renderLatexInElement(element: HTMLElement | DocumentFragment | null | undefined): void {
   if (!element || !(element instanceof HTMLElement || element instanceof DocumentFragment)) return;
 
   // 1. Render all structured .note-math and .note-math-block nodes
   const mathNodes = element.querySelectorAll ? element.querySelectorAll('.note-math, .note-math-block') : [];
-  mathNodes.forEach(node => {
+  mathNodes.forEach((node) => {
     let latex = node.getAttribute('data-latex');
     const isBlock = node.classList.contains('note-math-block') || node.getAttribute('data-math-mode') === 'block';
     if (!latex) {
-      latex = node.textContent.replace(/^\$\$?|\$\$?$/g, '').trim();
+      latex = (node.textContent || '').replace(/^\$\$?|\$\$?$/g, '').trim();
       node.setAttribute('data-latex', latex);
     }
     if (latex) {
@@ -2254,11 +2520,11 @@ export function renderLatexInElement(element) {
   }
 }
 
-export function preprocessLatexMath(text) {
+export function preprocessLatexMath(text: string): string {
   if (typeof text !== 'string') return text;
 
   // 1. Replace display block math $$...$$
-  let res = text.replace(/\$\$([\s\S]+?)\$\$/g, (match, latex) => {
+  let res = text.replace(/\$\$([\s\S]+?)\$\$/g, (match: string, latex: string) => {
     const trimmed = latex.trim();
     if (!trimmed) return match;
     const rendered = renderLatexToString(trimmed, true);
@@ -2267,7 +2533,7 @@ export function preprocessLatexMath(text) {
   });
 
   // 2. Replace inline math $...$ (avoid pure numbers / currency like $10 or $ 50)
-  res = res.replace(/(^|[^\\])\$([^\$\n\r]+?)\$/g, (match, prefix, latex) => {
+  res = res.replace(/(^|[^\\])\$([^\$\n\r]+?)\$/g, (match: string, prefix: string, latex: string) => {
     const trimmed = latex.trim();
     if (!trimmed || /^\d+(\.\d+)?$/.test(trimmed)) return match;
     const rendered = renderLatexToString(trimmed, false);
@@ -2291,7 +2557,7 @@ export function preprocessLatexMath(text) {
  * Sanitize generated note markdown before HTML conversion.
  * Normalizes headers, cleans non-usable placeholder links/brackets, and eliminates clutter.
  */
-export function sanitizeGeneratedNoteMarkdown(md) {
+export function sanitizeGeneratedNoteMarkdown(md: unknown): string {
   if (!md || typeof md !== 'string') return '';
   let text = md;
 
@@ -2323,17 +2589,19 @@ export function sanitizeGeneratedNoteMarkdown(md) {
  * Strips executable scripts, event handlers, and javascript: URIs while preserving rich text formatting,
  * math elements, note links, and todo checkboxes.
  */
-export function sanitizeHTML(dirty, options = {}) {
+export function sanitizeHTML(dirty: unknown, options: Record<string, unknown> = {}): string {
   if (typeof dirty !== 'string') return '';
   if (!dirty) return '';
 
-  let purifyInstance = typeof DOMPurify !== 'undefined'
+  const winDomPurify = typeof window !== 'undefined' ? (utilsWinRec().DOMPurify as DomPurifyLike | undefined) : undefined;
+  const globalDomPurify = typeof globalThis !== 'undefined' ? (utilsGlobalRec().DOMPurify as DomPurifyLike | undefined) : undefined;
+  let purifyInstance: DomPurifyLike | null | undefined = typeof DOMPurify !== 'undefined'
     ? DOMPurify
-    : (typeof window !== 'undefined' && window.DOMPurify ? window.DOMPurify : (typeof globalThis !== 'undefined' && globalThis.DOMPurify ? globalThis.DOMPurify : null));
+    : (winDomPurify || globalDomPurify || null);
 
   if (!purifyInstance && typeof require === 'function') {
     try {
-      purifyInstance = require('./vendor/dompurify.min.js');
+      purifyInstance = require('./vendor/dompurify.min.js') as DomPurifyLike | null;
     } catch (_) {}
   }
 
@@ -2353,14 +2621,14 @@ export function sanitizeHTML(dirty, options = {}) {
 
   if (typeof DOMParser !== 'undefined') {
     const doc = new DOMParser().parseFromString(`<body>${dirty}</body>`, 'text/html');
-    doc.body.querySelectorAll('script, style, iframe, object, embed').forEach(el => el.remove());
-    doc.body.querySelectorAll('*').forEach(el => {
-      for (let i = el.attributes.length - 1; i >= 0; i--) {
-        const attr = el.attributes[i];
+    doc.body.querySelectorAll('script, style, iframe, object, embed').forEach((node) => node.remove());
+    doc.body.querySelectorAll('*').forEach((node) => {
+      for (let i = node.attributes.length - 1; i >= 0; i--) {
+        const attr = node.attributes[i];
         if (/^on/i.test(attr.name)) {
-          el.removeAttribute(attr.name);
+          node.removeAttribute(attr.name);
         } else if (/^(?:href|src|action)$/i.test(attr.name) && /^\s*(?:javascript|data|vbscript):/i.test(attr.value)) {
-          el.removeAttribute(attr.name);
+          node.removeAttribute(attr.name);
         }
       }
     });
@@ -2369,7 +2637,7 @@ export function sanitizeHTML(dirty, options = {}) {
 
   // Defensive fallback for non-DOM environments without DOMParser or DOMPurify
   let str = dirty;
-  let prev;
+  let prev: string;
   do {
     prev = str;
     str = str.split(/<\/?(?:script|style)\b[^>]*>/i).join('');
@@ -2385,7 +2653,7 @@ export function sanitizeHTML(dirty, options = {}) {
  * mdToPreviewHTML — minimal Markdown→HTML converter for LLM-generated and programmatic notes.
  * Converts markdown, cleans non-usable links, formats headers cleanly, and injects interactive pills.
  */
-export function mdToPreviewHTML(md) {
+export function mdToPreviewHTML(md: string): string {
   if (!md) return '';
   try {
     let cleanMd = sanitizeGeneratedNoteMarkdown(md);
@@ -2395,32 +2663,32 @@ export function mdToPreviewHTML(md) {
       let html = marked.parse(processed);
 
       // Convert [[Note Title]] wiki-links into interactive note links
-      html = html.replace(/\[\[([^\]]+)\]\]/g, (_match, rawTitle) => {
+      html = html.replace(/\[\[([^\]]+)\]\]/g, (_match: string, rawTitle: string) => {
         const title = rawTitle.trim();
-        let targetNote = null;
+        let targetNote: UtilsNoteRecord | undefined = undefined;
         if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
-          targetNote = manifest.find(n => (n.title || '').toLowerCase() === title.toLowerCase() || n.id === title || n.path === title);
+          targetNote = manifest.find((n) => (n.title || '').toLowerCase() === title.toLowerCase() || n.id === title || n.path === title);
         }
         const noteId = targetNote?.id || '';
         const notePath = targetNote?.path || '';
         const displayTitle = targetNote?.title || title;
         const tooltip = (typeof t === 'function' ? t('editor.openNoteLinkTooltip') || 'Open note' : 'Open note') + ': ' + displayTitle;
-        const escAFn = typeof escA === 'function' ? escA : s => String(s).replace(/"/g, '&quot;');
-        const escHFn = typeof escH === 'function' ? escH : s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const escAFn = typeof escA === 'function' ? escA : (s: unknown) => String(s).replace(/"/g, '&quot;');
+        const escHFn = typeof escH === 'function' ? escH : (s: unknown) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         return `<a href="#" class="note-link wiki-link" data-note-id="${escAFn(noteId)}" data-note-path="${escAFn(notePath)}" title="${escAFn(tooltip)}">📝 ${escHFn(displayTitle)}</a>&nbsp;`;
       });
 
       // Normalize markdown links pointing to notes files (e.g. [Title](notes/xxx.html))
-      html = html.replace(/<a\b([^>]*\bhref=["'](notes\/[^"']+)["'][^>]*)>(.*?)<\/a>/gi, (_match, _attrs, href, label) => {
-        let targetNote = null;
+      html = html.replace(/<a\b([^>]*\bhref=["'](notes\/[^"']+)["'][^>]*)>(.*?)<\/a>/gi, (_match: string, _attrs: string, href: string, label: string) => {
+        let targetNote: UtilsNoteRecord | undefined = undefined;
         if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
-          targetNote = manifest.find(n => n.path === href);
+          targetNote = manifest.find((n) => n.path === href);
         }
         const noteId = targetNote?.id || '';
         const displayTitle = targetNote?.title || label.replace(/^[📝\s]+/, '').trim();
         const tooltip = (typeof t === 'function' ? t('editor.openNoteLinkTooltip') || 'Open note' : 'Open note') + ': ' + displayTitle;
-        const escAFn = typeof escA === 'function' ? escA : s => String(s).replace(/"/g, '&quot;');
-        const escHFn = typeof escH === 'function' ? escH : s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const escAFn = typeof escA === 'function' ? escA : (s: unknown) => String(s).replace(/"/g, '&quot;');
+        const escHFn = typeof escH === 'function' ? escH : (s: unknown) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         return `<a href="#" class="note-link wiki-link" data-note-id="${escAFn(noteId)}" data-note-path="${escAFn(href)}" title="${escAFn(tooltip)}">📝 ${escHFn(displayTitle)}</a>`;
       });
 
@@ -2428,8 +2696,8 @@ export function mdToPreviewHTML(md) {
       html = html.replace(/<a\b(?![^>]*(?:note-link|wiki-link|data-note-id|data-note-path))[^>]*href=["'](?:#|javascript:[^"']*|https?:\/\/(?:example\.com|placeholder)[^"']*)["'][^>]*>(.*?)<\/a>/gi, '$1');
 
       // Unwrap <p> and <div> inside <li> to prevent two-line bullets with paragraph linebreaks
-      html = html.replace(/<li(\b[^>]*)>([\s\S]*?)<\/li>/gi, (_match, attrs, content) => {
-        let cleanContent = content
+      html = html.replace(/<li(\b[^>]*)>([\s\S]*?)<\/li>/gi, (_match: string, attrs: string, content: string) => {
+        const cleanContent = content
           .replace(/<p\b[^>]*>([\s\S]*?)<\/p>/gi, '$1<br>')
           .replace(/<div\b[^>]*>([\s\S]*?)<\/div>/gi, '$1<br>')
           .replace(/^\s*(?:<br\s*\/?>\s*)+/gi, '')
@@ -2455,11 +2723,11 @@ export function mdToPreviewHTML(md) {
   return `<div>${(typeof escH === 'function' ? escH(md) : md).replace(/\n/g, '<br>')}</div>`;
 }
 
-export function normalizeMarkdownIndentation(md) {
+export function normalizeMarkdownIndentation(md: unknown): string {
   if (!md) return '';
   return String(md)
     .replace(/\u00a0/g, ' ')
-    .replace(/^\t+/gm, tabs => '    '.repeat(tabs.length));
+    .replace(/^\t+/gm, (tabs) => '    '.repeat(tabs.length));
 }
 
 /**
@@ -2467,18 +2735,21 @@ export function normalizeMarkdownIndentation(md) {
  * Merges group_tags, major_topic_tags, topic_tags so both have all tags.
  * Updates the note manifest & file on disk if modified, as well as the planner event.
  */
-export async function syncTagsBetweenBlocAndNote(event, noteOrIdOrPath) {
+export async function syncTagsBetweenBlocAndNote(
+  event: UtilsPlannerEventRecord | null | undefined,
+  noteOrIdOrPath?: UtilsNoteRecord | string | null
+): Promise<boolean> {
   if (!event) return false;
 
-  let note = null;
+  let note: UtilsNoteRecord | null = null;
   if (typeof noteOrIdOrPath === 'object' && noteOrIdOrPath !== null) {
     note = noteOrIdOrPath;
   } else if (typeof noteOrIdOrPath === 'string' && noteOrIdOrPath.trim()) {
     const s = noteOrIdOrPath.trim();
-    note = (typeof manifest !== 'undefined' ? manifest : []).find(n => n.id === s || n.path === s) || null;
+    note = (typeof manifest !== 'undefined' ? manifest : []).find((n) => n.id === s || n.path === s) || null;
   }
   if (!note && event.noteId) {
-    note = (typeof manifest !== 'undefined' ? manifest : []).find(n => n.id === event.noteId) || null;
+    note = (typeof manifest !== 'undefined' ? manifest : []).find((n) => n.id === event.noteId) || null;
   }
   if (!note && typeof currentNote !== 'undefined' && currentNote) {
     if (event.noteId && currentNote.id === event.noteId) {
@@ -2512,8 +2783,8 @@ export async function syncTagsBetweenBlocAndNote(event, noteOrIdOrPath) {
 
   // Also sync to any other plannerEvents linked to this note
   const resolvedNoteId = note.id || (typeof currentNote !== 'undefined' && currentNote?.id) || '';
-  if (Array.isArray(plannerEvents) && resolvedNoteId) {
-    plannerEvents.forEach(pe => {
+  if (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents) && resolvedNoteId) {
+    plannerEvents.forEach((pe) => {
       if (pe && (String(pe.noteId || '').trim() === resolvedNoteId || (Array.isArray(pe.linkedNoteIds) && pe.linkedNoteIds.includes(resolvedNoteId)))) {
         const peG = cleanTagList(pe.group_tags);
         const peM = cleanTagList(pe.major_topic_tags);
@@ -2552,7 +2823,7 @@ export async function syncTagsBetweenBlocAndNote(event, noteOrIdOrPath) {
 
   // Update manifest entry if distinct
   if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
-    const manifestItem = manifest.find(n => n.id === note.id || (note.path && n.path === note.path));
+    const manifestItem = manifest.find((n) => n.id === note.id || (note.path && n.path === note.path));
     if (manifestItem && manifestItem !== note) {
       manifestItem.group_tags = [...mergedGroups];
       manifestItem.major_topic_tags = [...mergedMajors];
@@ -2602,7 +2873,7 @@ export async function syncTagsBetweenBlocAndNote(event, noteOrIdOrPath) {
   return eventChanged || noteChanged;
 }
 
-export function isWorkstreamTag(tagName) {
+export function isWorkstreamTag(tagName: unknown): boolean {
   if (!tagName || typeof tagName !== 'string') return false;
   const clean = tagName.trim().toLowerCase();
   if (!clean) return false;
@@ -2610,7 +2881,7 @@ export function isWorkstreamTag(tagName) {
   if (typeof getKnownWorkstreamsList === 'function') {
     const list = getKnownWorkstreamsList();
     if (list && list.length > 0) {
-      return list.some(w => {
+      return list.some((w) => {
         const itemClean = String(w || '').trim().toLowerCase();
         if (itemClean === clean) return true;
         if (norm && typeof normalizeWorkstreamKey === 'function' && normalizeWorkstreamKey(itemClean) === norm) return true;
@@ -2619,26 +2890,29 @@ export function isWorkstreamTag(tagName) {
     }
   }
   if (typeof _topicMemoriesIndexCache !== 'undefined' && _topicMemoriesIndexCache?.topics && Array.isArray(_topicMemoriesIndexCache.topics)) {
-    return _topicMemoriesIndexCache.topics.some(t => {
-      if (!t || t.status === 'archived') return false;
-      const name = String(t.topicName || t.majorTopic || '').trim().toLowerCase();
-      const key = String(t.key || (typeof sanitizeTopicMemoryKey === 'function' ? sanitizeTopicMemoryKey(t.topicName || '') : '')).trim().toLowerCase();
-      const normKey = typeof normalizeWorkstreamKey === 'function' ? normalizeWorkstreamKey(t.topicName || t.key || '') : key;
+    return _topicMemoriesIndexCache.topics.some((item) => {
+      if (!item || item.status === 'archived') return false;
+      const name = String(item.topicName || item.majorTopic || '').trim().toLowerCase();
+      const key = String(item.key || (typeof sanitizeTopicMemoryKey === 'function' ? sanitizeTopicMemoryKey(item.topicName || '') : '')).trim().toLowerCase();
+      const normKey = typeof normalizeWorkstreamKey === 'function' ? normalizeWorkstreamKey(item.topicName || item.key || '') : key;
       return name === clean || key === clean || (norm && normKey === norm);
     });
   }
   return false;
 }
 
-window.isWorkstreamTag = isWorkstreamTag;
-window.syncTagsBetweenBlocAndNote = syncTagsBetweenBlocAndNote;
-window.renderLatexToString = renderLatexToString;
-window.renderLatexInElement = renderLatexInElement;
-window.preprocessLatexMath = preprocessLatexMath;
+if (typeof window !== 'undefined') {
+  const win = utilsWinRec();
+  win.isWorkstreamTag = isWorkstreamTag;
+  win.syncTagsBetweenBlocAndNote = syncTagsBetweenBlocAndNote;
+  win.renderLatexToString = renderLatexToString;
+  win.renderLatexInElement = renderLatexInElement;
+  win.preprocessLatexMath = preprocessLatexMath;
+}
 
 // ── Secretary: Shared Consolidated Utilities & UI Helpers ──
 
-export function formatMinutesToHHMM(mins) {
+export function formatMinutesToHHMM(mins: unknown): string {
   if (mins === null || mins === undefined || mins === '') return '';
   let num = Number(mins);
   if (isNaN(num)) return '';
@@ -2649,7 +2923,7 @@ export function formatMinutesToHHMM(mins) {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
-export function compareTodoDates(a, b) {
+export function compareTodoDates(a: UtilsTodoRecord | null | undefined, b: UtilsTodoRecord | null | undefined): number {
   if (!a && !b) return 0;
   if (!a) return 1;
   if (!b) return -1;
@@ -2658,26 +2932,26 @@ export function compareTodoDates(a, b) {
   return dateB.localeCompare(dateA);
 }
 
-export function tagArrayContains(tagList, targetTag) {
+export function tagArrayContains(tagList: unknown, targetTag: unknown): boolean {
   if (!tagList || !targetTag) return false;
   const cleanTarget = String(targetTag).trim().toLowerCase();
   if (!cleanTarget) return false;
   if (Array.isArray(tagList)) {
-    return tagList.some(t => String(t || '').trim().toLowerCase() === cleanTarget);
+    return tagList.some((tag) => String(tag || '').trim().toLowerCase() === cleanTarget);
   }
   if (tagList instanceof Set) {
-    for (const t of tagList) {
-      if (String(t || '').trim().toLowerCase() === cleanTarget) return true;
+    for (const tag of tagList) {
+      if (String(tag || '').trim().toLowerCase() === cleanTarget) return true;
     }
     return false;
   }
   if (typeof tagList === 'string') {
-    return tagList.split(',').some(t => t.trim().toLowerCase() === cleanTarget);
+    return tagList.split(',').some((tag) => tag.trim().toLowerCase() === cleanTarget);
   }
   return false;
 }
 
-export function noteHasTag(note, tag) {
+export function noteHasTag(note: UtilsNoteRecord | null | undefined, tag: unknown): boolean {
   if (!note || typeof note !== 'object' || !tag) return false;
   const cleanTag = String(tag).trim().toLowerCase();
   if (!cleanTag) return false;
@@ -2691,15 +2965,15 @@ export function noteHasTag(note, tag) {
          tagArrayContains(note.workstream, cleanTag);
 }
 
-export function noteHasAnyTag(note, tagList) {
+export function noteHasAnyTag(note: UtilsNoteRecord | null | undefined, tagList: unknown[]): boolean {
   if (!note || !Array.isArray(tagList) || !tagList.length) return false;
-  return tagList.some(t => noteHasTag(note, t));
+  return tagList.some((tag) => noteHasTag(note, tag));
 }
 
-export function stripHtmlTags(html) {
+export function stripHtmlTags(html: unknown): string {
   if (html === null || html === undefined) return '';
   let str = String(html);
-  let prev;
+  let prev: string;
   do {
     prev = str;
     str = str.split(/<script\b[^>]*>[\s\S]*?<\/script[^>]*>/i).join('');
@@ -2709,7 +2983,7 @@ export function stripHtmlTags(html) {
   return str.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
 }
 
-export function truncateText(str, maxLen = 50, suffix = '...') {
+export function truncateText(str: unknown, maxLen = 50, suffix = '...'): string {
   if (str === null || str === undefined) return '';
   const clean = String(str).trim();
   if (!clean) return '';
@@ -2718,13 +2992,21 @@ export function truncateText(str, maxLen = 50, suffix = '...') {
   return clean.slice(0, limit).trim() + suffix;
 }
 
-export function generateUniqueId(prefix = 'id') {
+export function generateUniqueId(prefix = 'id'): string {
   const safePrefix = String(prefix || 'id').trim();
   const rand = Math.random().toString(36).slice(2, 8);
   return `${safePrefix}-${Date.now()}-${rand}`;
 }
 
-export function createTagPill(tag, options = {}) {
+export interface CreateTagPillOptions {
+  type?: string;
+  cssClass?: string;
+  icon?: string;
+  onRemove?: ((tag: string, pill: HTMLSpanElement) => void) | null;
+  title?: string;
+}
+
+export function createTagPill(tag: string, options: CreateTagPillOptions = {}): HTMLSpanElement {
   const {
     type = 'extra',
     cssClass = '',
@@ -2756,7 +3038,19 @@ export function createTagPill(tag, options = {}) {
   return pill;
 }
 
-export function makeTagChip(tag, options = {}) {
+export interface MakeTagChipOptions {
+  isAssigned?: boolean;
+  extraClass?: string;
+  isMatch?: boolean;
+  isAssociated?: boolean;
+  isWorkstream?: boolean;
+  bg?: string;
+  fg?: string;
+  onSelect?: ((tag: string, chip: HTMLButtonElement) => void) | null;
+  onRemove?: ((tag: string, chip: HTMLButtonElement) => void) | null;
+}
+
+export function makeTagChip(tag: string, options: MakeTagChipOptions = {}): HTMLButtonElement {
   const {
     isAssigned = false,
     extraClass = '',
@@ -2788,7 +3082,7 @@ export function makeTagChip(tag, options = {}) {
     : (typeof t === 'function' ? t('common.clickToAddTag', { tag: cleanTag }) : `Add tag ${cleanTag}`);
   chip.title = chipTitle;
 
-  const handleTrigger = (e) => {
+  const handleTrigger = (e: Event) => {
     e.preventDefault();
     if (isAssigned && typeof onRemove === 'function') {
       onRemove(cleanTag, chip);
@@ -2803,7 +3097,7 @@ export function makeTagChip(tag, options = {}) {
   return chip;
 }
 
-export function positionTagDropdown(dropdown, containerEl) {
+export function positionTagDropdown(dropdown: HTMLElement | null | undefined, containerEl: HTMLElement | null | undefined): void {
   if (!dropdown || !containerEl) return;
   const rect = containerEl.getBoundingClientRect();
   const dropdownHeight = dropdown.offsetHeight || 180;
@@ -2817,7 +3111,14 @@ export function positionTagDropdown(dropdown, containerEl) {
   dropdown.style.left = rect.left + 'px';
 }
 
-export function setupModalDismissHandlers(options = {}) {
+export interface SetupModalDismissOptions {
+  element?: HTMLElement | null;
+  onClose?: ((e: KeyboardEvent | MouseEvent) => void) | null;
+  escKey?: boolean;
+  outsideClick?: boolean;
+}
+
+export function setupModalDismissHandlers(options: SetupModalDismissOptions = {}): () => void {
   const {
     element = null,
     onClose = null,
@@ -2827,14 +3128,14 @@ export function setupModalDismissHandlers(options = {}) {
 
   if (typeof onClose !== 'function') return () => {};
 
-  const handleKeyDown = (e) => {
+  const handleKeyDown = (e: KeyboardEvent) => {
     if (escKey && e.key === 'Escape') {
       onClose(e);
     }
   };
 
-  const handleOutsideClick = (e) => {
-    if (outsideClick && element && !element.contains(e.target)) {
+  const handleOutsideClick = (e: MouseEvent) => {
+    if (outsideClick && element && e.target instanceof Node && !element.contains(e.target)) {
       onClose(e);
     }
   };
@@ -2854,43 +3155,43 @@ export function setupModalDismissHandlers(options = {}) {
   };
 }
 
-export function normalizePlannerLinkedNoteIds(noteIds, primaryNoteId = '') {
+export function normalizePlannerLinkedNoteIds(noteIds: unknown, primaryNoteId = ''): string[] {
   const primary = String(primaryNoteId || '').trim();
   const cleaned = Array.from(new Set((Array.isArray(noteIds) ? noteIds : [])
-    .map(v => String(v || '').trim())
+    .map((v) => String(v || '').trim())
     .filter(Boolean)));
   if (primary && !cleaned.includes(primary)) cleaned.unshift(primary);
   return cleaned;
 }
 
-export function normalizePlannerLinkedTodoIds(todoIds, primaryTodoId = '') {
+export function normalizePlannerLinkedTodoIds(todoIds: unknown, primaryTodoId = ''): string[] {
   const primary = String(primaryTodoId || '').trim();
   const cleaned = Array.from(new Set((Array.isArray(todoIds) ? todoIds : [])
-    .map(v => String(v || '').trim())
+    .map((v) => String(v || '').trim())
     .filter(Boolean)));
   if (primary && !cleaned.includes(primary)) cleaned.unshift(primary);
   return cleaned;
 }
 
-export function getPlannerEventLinkedNoteIds(event, options = {}) {
+export function getPlannerEventLinkedNoteIds(event: UtilsPlannerEventRecord | null | undefined, options: { includePrimary?: boolean } = {}): string[] {
   const includePrimary = options.includePrimary !== false;
   if (!event || typeof event !== 'object') return [];
   const primary = String(event.noteId || '').trim();
   const linked = Array.isArray(event.linkedNoteIds) ? event.linkedNoteIds : [];
   if (includePrimary) return normalizePlannerLinkedNoteIds([primary, ...linked], primary);
-  return normalizePlannerLinkedNoteIds(linked).filter(id => id !== primary);
+  return normalizePlannerLinkedNoteIds(linked).filter((id) => id !== primary);
 }
 
-export function getPlannerEventLinkedTodoIds(event, options = {}) {
+export function getPlannerEventLinkedTodoIds(event: UtilsPlannerEventRecord | null | undefined, options: { includePrimary?: boolean } = {}): string[] {
   const includePrimary = options.includePrimary !== false;
   if (!event || typeof event !== 'object') return [];
   const primary = String(event.todoId || '').trim();
   const linked = Array.isArray(event.linkedTodoIds) ? event.linkedTodoIds : [];
   if (includePrimary) return normalizePlannerLinkedTodoIds([primary, ...linked], primary);
-  return normalizePlannerLinkedTodoIds(linked).filter(id => id !== primary);
+  return normalizePlannerLinkedTodoIds(linked).filter((id) => id !== primary);
 }
 
-export function formatNoteContextForAI(note, content = '') {
+export function formatNoteContextForAI(note: UtilsNoteRecord | string | null | undefined, content = ''): string {
   if (!note && !content) return '';
   const title = typeof note === 'object' && note ? (note.title || note.path || 'Untitled Note') : String(note || 'Untitled Note');
   const path = typeof note === 'object' && note?.path ? ` [Path: ${note.path}]` : '';
@@ -2898,7 +3199,7 @@ export function formatNoteContextForAI(note, content = '') {
   return `Note attachée: "${title}"${path}\nContenu:\n${text}\n\n`;
 }
 
-export function formatTaskContextForAI(todo) {
+export function formatTaskContextForAI(todo: UtilsTodoRecord | null | undefined): string {
   if (!todo || typeof todo !== 'object') return '';
   const prio = todo.priority || 'Medium';
   const status = todo.status || 'Todo';
@@ -2907,7 +3208,7 @@ export function formatTaskContextForAI(todo) {
   return `Tâche attachée: [${prio}] [Status: ${status}] "${title}" (Assigné: ${owner})\n\n`;
 }
 
-export function formatPlannerEventContextForAI(event) {
+export function formatPlannerEventContextForAI(event: UtilsPlannerEventRecord | null | undefined): string {
   if (!event || typeof event !== 'object') return '';
   const date = event.date || '';
   const time = (event.startTime || event.endTime) ? `${event.startTime || ''}-${event.endTime || ''}` : '';
@@ -2917,7 +3218,7 @@ export function formatPlannerEventContextForAI(event) {
   return `Événement planifié attaché: [${date}] ${time} "${title}"${type}${desc}\n\n`;
 }
 
-export function sanitizeHtmlContent(htmlString, options = {}) {
+export function sanitizeHtmlContent(htmlString: unknown, _options: Record<string, unknown> = {}): string {
   if (htmlString === null || htmlString === undefined || htmlString === '') return '';
   const rawStr = String(htmlString);
   if (!rawStr.trim()) return '';
@@ -2937,20 +3238,23 @@ export function sanitizeHtmlContent(htmlString, options = {}) {
 
     const dangerousUriRegex = /^\s*(?:javascript|vbscript|data:\s*text\/html)/i;
 
-    function sanitizeNode(node) {
+    const winAssetCache = typeof window !== 'undefined' ? (utilsWinRec()._assetDataUrlCache as Map<string, string> | undefined) : undefined;
+
+    function sanitizeNode(node: Node): Node | null {
       if (node.nodeType === Node.TEXT_NODE) {
         return node.cloneNode(true);
       }
 
       if (node.nodeType === Node.ELEMENT_NODE) {
-        const tagName = node.tagName.toLowerCase();
+        const sourceEl = node as Element;
+        const tagName = sourceEl.tagName.toLowerCase();
         if (forbiddenTags.has(tagName)) {
           return null;
         }
 
         const cleanEl = document.createElement(tagName);
 
-        for (const attr of Array.from(node.attributes)) {
+        for (const attr of Array.from(sourceEl.attributes)) {
           const attrName = attr.name.toLowerCase();
           const attrVal = attr.value;
 
@@ -2963,7 +3267,7 @@ export function sanitizeHtmlContent(htmlString, options = {}) {
           }
 
           if (tagName === 'img' && attrName === 'src' && !attrVal.startsWith('data:') && !attrVal.startsWith('http://') && !attrVal.startsWith('https://')) {
-            const cache = (typeof _assetDataUrlCache !== 'undefined' ? _assetDataUrlCache : null) || (typeof window !== 'undefined' && window._assetDataUrlCache ? window._assetDataUrlCache : null);
+            const cache = (typeof _assetDataUrlCache !== 'undefined' ? _assetDataUrlCache : null) || winAssetCache || null;
             if (cache) {
               const cleanPath = attrVal.replace(/^(\.\/|\.\.\/)+/, '');
               const normPath = cleanPath.startsWith('notes/') ? cleanPath : `notes/${cleanPath}`;
@@ -2980,7 +3284,7 @@ export function sanitizeHtmlContent(htmlString, options = {}) {
           cleanEl.setAttribute(attr.name, attrVal);
         }
 
-        for (const child of Array.from(node.childNodes)) {
+        for (const child of Array.from(sourceEl.childNodes)) {
           const cleanChild = sanitizeNode(child);
           if (cleanChild) {
             cleanEl.appendChild(cleanChild);
@@ -3012,7 +3316,7 @@ export function sanitizeHtmlContent(htmlString, options = {}) {
  * Tokenize a title string into meaningful lowercase words,
  * stripping common stopwords, diacritics, and punctuation.
  */
-export function tokenizeTitle(title) {
+export function tokenizeTitle(title: unknown): string[] {
   if (!title || typeof title !== 'string') return [];
   const stopWords = new Set([
     'a', 'about', 'above', 'after', 'again', 'against', 'all', 'am', 'an', 'and', 'any', 'are', 'as', 'at',
@@ -3041,15 +3345,15 @@ export function tokenizeTitle(title) {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9\s_-]/g, ' ')
     .split(/[\s_-]+/)
-    .map(w => w.trim())
-    .filter(w => w.length >= 2 && !stopWords.has(w));
+    .map((w) => w.trim())
+    .filter((w) => w.length >= 2 && !stopWords.has(w));
 }
 
 /**
  * Calculate similarity between two titles (0.0 to 1.0)
  * utilizing token overlap, prefix/stem matching, and substring detection.
  */
-export function calculateTitleSimilarity(titleA, titleB) {
+export function calculateTitleSimilarity(titleA: unknown, titleB: unknown): number {
   if (!titleA || !titleB) return 0;
   const cleanA = String(titleA).trim().toLowerCase();
   const cleanB = String(titleB).trim().toLowerCase();
@@ -3069,8 +3373,8 @@ export function calculateTitleSimilarity(titleA, titleB) {
   if (!tokensA.length || !tokensB.length) return 0;
 
   let matchedCount = 0;
-  tokensA.forEach(tA => {
-    const hasMatch = tokensB.some(tB => {
+  tokensA.forEach((tA) => {
+    const hasMatch = tokensB.some((tB) => {
       if (tA === tB) return true;
       if (tA.length >= 4 && tB.length >= 4 && (tA.startsWith(tB) || tB.startsWith(tA))) {
         return true;
@@ -3087,6 +3391,16 @@ export function calculateTitleSimilarity(titleA, titleB) {
   return Math.max(overlapRatio, minRatio * 0.8);
 }
 
+export interface ComputeTagScoresOptions {
+  type?: string;
+  candidates?: string[];
+  title?: string;
+  selectedTags?: string[];
+  associatedTags?: Set<string> | string[];
+  manifest?: UtilsNoteRecord[];
+  todosManifest?: UtilsTodoRecord[];
+}
+
 /**
  * Compute relevance scores for candidate tags based on:
  * - Title keyword match
@@ -3095,33 +3409,37 @@ export function calculateTitleSimilarity(titleA, titleB) {
  * - Associated entities (linked todo, linked notes, collaborators)
  * - Workstream bonus
  */
-export function computeTagScores(options = {}) {
+export function computeTagScores(options: ComputeTagScoresOptions = {}): Record<string, number> {
+  const win = typeof window !== 'undefined' ? utilsWinRec() : null;
   const {
     type = 'major',
     candidates = [],
     title = '',
     selectedTags = [],
-    associatedTags = new Set(),
-    manifest = (typeof window !== 'undefined' && Array.isArray(window.manifest) ? window.manifest : []),
-    todosManifest = (typeof window !== 'undefined' && Array.isArray(window.todosManifest) ? window.todosManifest : [])
+    associatedTags = new Set<string>(),
+    manifest = (win && Array.isArray(win.manifest) ? (win.manifest as UtilsNoteRecord[]) : []),
+    todosManifest: _todosManifest = (win && Array.isArray(win.todosManifest) ? (win.todosManifest as UtilsTodoRecord[]) : [])
   } = options;
 
-  const scores = {};
+  const scores: Record<string, number> = {};
   if (!Array.isArray(candidates) || !candidates.length) return scores;
 
-  candidates.forEach(c => { scores[c] = 0; });
+  candidates.forEach((c) => { scores[c] = 0; });
 
   const titleTokens = tokenizeTitle(title);
   const titleLower = String(title || '').trim().toLowerCase();
   const selectedTagSet = new Set(cleanTagList(selectedTags, { toLowerCase: true }));
   const associatedTagSet = new Set(cleanTagList(associatedTags, { toLowerCase: true }));
 
-  const isWs = t => (typeof isWorkstreamTag === 'function' ? isWorkstreamTag(t) : false);
+  const isWs = (tagName: string) => (typeof isWorkstreamTag === 'function' ? isWorkstreamTag(tagName) : false);
 
   // Precompute note title similarities and tag lookups
-  const scoredNotes = [];
+  const scoredNotes: Array<{ note: UtilsNoteRecord; similarity: number; coOccurMatches: number }> = [];
+  const winNoteHasTag = win && typeof win.noteHasTag === 'function'
+    ? (win.noteHasTag as (n: UtilsNoteRecord, tag: string) => boolean)
+    : null;
   if (Array.isArray(manifest) && (titleLower || selectedTagSet.size > 0)) {
-    manifest.forEach(n => {
+    manifest.forEach((n) => {
       if (!n) return;
       let sim = 0;
       if (titleLower && n.title) {
@@ -3130,11 +3448,11 @@ export function computeTagScores(options = {}) {
 
       let coOccurMatches = 0;
       if (selectedTagSet.size > 0) {
-        selectedTagSet.forEach(sTag => {
-          if (typeof window.noteHasTag === 'function' ? window.noteHasTag(n, sTag) : false) {
+        selectedTagSet.forEach((sTag) => {
+          if (winNoteHasTag ? winNoteHasTag(n, sTag) : false) {
             coOccurMatches++;
           } else {
-            const has = (arr) => (arr || []).some(x => String(x).trim().toLowerCase() === sTag);
+            const has = (arr?: string[]) => (arr || []).some((x) => String(x).trim().toLowerCase() === sTag);
             if (has(n.group_tags) || has(n.major_topic_tags) || has(n.topic_tags) || has(n.extra_tags)) {
               coOccurMatches++;
             }
@@ -3152,7 +3470,7 @@ export function computeTagScores(options = {}) {
     });
   }
 
-  candidates.forEach(tag => {
+  candidates.forEach((tag) => {
     let score = 0;
     const tagClean = String(tag || '').trim();
     const tagLower = tagClean.toLowerCase();
@@ -3162,9 +3480,9 @@ export function computeTagScores(options = {}) {
     if (titleLower) {
       if (titleLower.includes(tagLower)) {
         score += 60;
-      } else if (tagTokens.length && tagTokens.every(tk => titleTokens.includes(tk))) {
+      } else if (tagTokens.length && tagTokens.every((tk) => titleTokens.includes(tk))) {
         score += 45;
-      } else if (tagTokens.some(tk => titleTokens.includes(tk))) {
+      } else if (tagTokens.some((tk) => titleTokens.includes(tk))) {
         score += 25;
       }
     }
@@ -3179,7 +3497,7 @@ export function computeTagScores(options = {}) {
             ? (note.topic_tags || [])
             : (note.extra_tags || []);
 
-      const hasThisTag = noteTags.some(t => String(t).trim().toLowerCase() === tagLower);
+      const hasThisTag = noteTags.some((tagItem) => String(tagItem).trim().toLowerCase() === tagLower);
       if (hasThisTag) {
         if (similarity > 0.2) {
           score += Math.round(similarity * 50);
@@ -3207,44 +3525,47 @@ export function computeTagScores(options = {}) {
   return scores;
 }
 
-window.tokenizeTitle = tokenizeTitle;
-window.calculateTitleSimilarity = calculateTitleSimilarity;
-window.computeTagScores = computeTagScores;
+if (typeof window !== 'undefined') {
+  const win = utilsWinRec();
+  win.tokenizeTitle = tokenizeTitle;
+  win.calculateTitleSimilarity = calculateTitleSimilarity;
+  win.computeTagScores = computeTagScores;
 
-window.formatMinutesToHHMM = formatMinutesToHHMM;
-window.formatTime = formatMinutesToHHMM;
-window.compareTodoDates = compareTodoDates;
-window.tagArrayContains = tagArrayContains;
-window.noteHasTag = noteHasTag;
-window.noteHasAnyTag = noteHasAnyTag;
-window.stripHtmlTags = stripHtmlTags;
-window.truncateText = truncateText;
-window.generateUniqueId = generateUniqueId;
-window.createTagPill = createTagPill;
-window.makeTagChip = makeTagChip;
-window.positionTagDropdown = positionTagDropdown;
-window.knownTagsForType = knownTagsForType;
-window.invalidateKnownTagsCache = invalidateKnownTagsCache;
-window.cleanTagList = cleanTagList;
-window.mergeTagLists = mergeTagLists;
-window.normalizeWorkstreamKey = normalizeWorkstreamKey;
-window.getAllEntityTags = getAllEntityTags;
-window.getAllNoteTags = getAllNoteTags;
-window.findWorkstreamByNameOrKey = findWorkstreamByNameOrKey;
-window.extractEntityWorkstreams = extractEntityWorkstreams;
-window.normalizeItemTagSets = normalizeItemTagSets;
-window.matchTagsToSelectionGroup = matchTagsToSelectionGroup;
-window.matchTagsToWorkstreamSelectionGroups = matchTagsToWorkstreamSelectionGroups;
-window.setupModalDismissHandlers = setupModalDismissHandlers;
+  win.formatMinutesToHHMM = formatMinutesToHHMM;
+  win.formatTime = formatMinutesToHHMM;
+  win.compareTodoDates = compareTodoDates;
+  win.tagArrayContains = tagArrayContains;
+  win.noteHasTag = noteHasTag;
+  win.noteHasAnyTag = noteHasAnyTag;
+  win.stripHtmlTags = stripHtmlTags;
+  win.truncateText = truncateText;
+  win.generateUniqueId = generateUniqueId;
+  win.createTagPill = createTagPill;
+  win.makeTagChip = makeTagChip;
+  win.positionTagDropdown = positionTagDropdown;
+  win.knownTagsForType = knownTagsForType;
+  win.invalidateKnownTagsCache = invalidateKnownTagsCache;
+  win.cleanTagList = cleanTagList;
+  win.mergeTagLists = mergeTagLists;
+  win.normalizeWorkstreamKey = normalizeWorkstreamKey;
+  win.getAllEntityTags = getAllEntityTags;
+  win.getAllNoteTags = getAllNoteTags;
+  win.findWorkstreamByNameOrKey = findWorkstreamByNameOrKey;
+  win.extractEntityWorkstreams = extractEntityWorkstreams;
+  win.normalizeItemTagSets = normalizeItemTagSets;
+  win.matchTagsToSelectionGroup = matchTagsToSelectionGroup;
+  win.matchTagsToWorkstreamSelectionGroups = matchTagsToWorkstreamSelectionGroups;
+  win.setupModalDismissHandlers = setupModalDismissHandlers;
 
-window.normalizePlannerLinkedNoteIds = normalizePlannerLinkedNoteIds;
-window.normalizePlannerLinkedTodoIds = normalizePlannerLinkedTodoIds;
-window.getPlannerEventLinkedNoteIds = getPlannerEventLinkedNoteIds;
-window.getPlannerEventLinkedTodoIds = getPlannerEventLinkedTodoIds;
-window.formatNoteContextForAI = formatNoteContextForAI;
-window.formatTaskContextForAI = formatTaskContextForAI;
-window.formatPlannerEventContextForAI = formatPlannerEventContextForAI;
-export function hasValidNoteSummary(summary) {
+  win.normalizePlannerLinkedNoteIds = normalizePlannerLinkedNoteIds;
+  win.normalizePlannerLinkedTodoIds = normalizePlannerLinkedTodoIds;
+  win.getPlannerEventLinkedNoteIds = getPlannerEventLinkedNoteIds;
+  win.getPlannerEventLinkedTodoIds = getPlannerEventLinkedTodoIds;
+  win.formatNoteContextForAI = formatNoteContextForAI;
+  win.formatTaskContextForAI = formatTaskContextForAI;
+  win.formatPlannerEventContextForAI = formatPlannerEventContextForAI;
+}
+export function hasValidNoteSummary(summary: unknown): boolean {
   if (!summary || typeof summary !== 'string') return false;
   const stripped = stripHtmlTags(summary)
     .replace(/&nbsp;/gi, ' ')
@@ -3252,11 +3573,11 @@ export function hasValidNoteSummary(summary) {
     .trim();
   return stripped.length > 0;
 }
-window.hasValidNoteSummary = hasValidNoteSummary;
-if (typeof globalThis !== 'undefined') globalThis.hasValidNoteSummary = hasValidNoteSummary;
+if (typeof window !== 'undefined') utilsWinRec().hasValidNoteSummary = hasValidNoteSummary;
+if (typeof globalThis !== 'undefined') utilsGlobalRec().hasValidNoteSummary = hasValidNoteSummary;
 
-window.isTodoWontDo = isTodoWontDo;
-if (typeof globalThis !== 'undefined') globalThis.isTodoWontDo = isTodoWontDo;
+if (typeof window !== 'undefined') utilsWinRec().isTodoWontDo = isTodoWontDo;
+if (typeof globalThis !== 'undefined') utilsGlobalRec().isTodoWontDo = isTodoWontDo;
 
 
 

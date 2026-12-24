@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Secretary Calendar Synchronization Engine (WebCal / iCal & Local OS Calendar Helper)
  * Replaces legacy `js/app-calendar-sync.js`.
@@ -15,9 +14,127 @@
  */
 
 import { getExternalAgentFilePicker, setCalendarExternalStatusStore } from '../store/prefsStore';
+import type { CalendarExternalStatus } from '../types/secretary';
+
+interface CalendarFeed {
+  id: string;
+  name: string;
+  url: string;
+  color?: string;
+  enabled: boolean;
+  lastSynced?: number | null;
+  eventCount?: number;
+  lastError?: string | null;
+}
+
+interface CalendarSyncConfig {
+  enabled: boolean;
+  feeds: CalendarFeed[];
+  pollIntervalMinutes: number;
+  mode: string;
+  watchedFolderPath?: string;
+}
+
+interface CalendarSyncSettingsShape {
+  calendarSync?: Partial<CalendarSyncConfig>;
+  ui?: {
+    calendarSync?: Partial<CalendarSyncConfig>;
+  };
+  folder?: {
+    path?: string;
+    last?: string | null;
+  };
+}
+
+interface ParsedCalendarEvent {
+  id: string;
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  duration: number;
+  type: string;
+  description: string;
+  source: string;
+  status: string;
+  allDay: boolean;
+  timezone?: string;
+  [key: string]: unknown;
+}
+
+interface ICSDateResult {
+  date: string;
+  time: string;
+  allDay: boolean;
+  isUtc: boolean;
+  timezone?: string;
+  timestamp?: number;
+}
+
+interface ExternalFileHandle {
+  getFile: () => Promise<File>;
+  createWritable?: () => Promise<{ write: (data: string) => Promise<void>; close: () => Promise<void> }>;
+}
+
+interface ExternalDirectoryHandle {
+  name: string;
+  path?: string;
+  getFileHandle: (name: string, opts?: { create?: boolean }) => Promise<ExternalFileHandle>;
+}
+
+interface WatchedFolderInfo {
+  type: 'custom' | 'notes' | 'none';
+  name: string;
+  handle: ExternalDirectoryHandle | null;
+  isDefault: boolean;
+  mode: 'firebase' | 'local';
+}
+
+interface ExtendedAppBridge {
+  calendarSync?: {
+    isSupported?: () => boolean;
+    runLocalSyncScript?: (workspacePath?: string) => Promise<{ success?: boolean; error?: string }>;
+    getSyncScriptPath?: () => Promise<string | null>;
+  };
+  fs?: {
+    getWorkspacePath?: () => Promise<{ path?: string } | null>;
+  };
+}
+
+declare let settings: CalendarSyncSettingsShape | undefined;
+declare let rootHandle: ExternalDirectoryHandle | null | undefined;
+declare let plannerEvents: Array<{ proposalId?: string; [key: string]: unknown }> | undefined;
+declare const process: { platform?: string } | undefined;
+
+declare const StorageAPI: {
+  readPlannerProposals?: () => Promise<{ _notice?: string; version?: number; proposals?: Array<{ id?: string; [key: string]: unknown }> } | Array<{ id?: string; [key: string]: unknown }>>;
+  writePlannerProposals?: (payload: unknown) => Promise<void>;
+  getStorageEngine?: () => string;
+};
+
+declare const SyncWorkerEngine: {
+  parseCalendarResults?: (text: string, fileType: string, opts?: Record<string, unknown>) => Promise<unknown>;
+} | undefined;
+
+declare function saveSettings(): Promise<void>;
+declare function convertEventToLocalTime(
+  date: string,
+  startTime: string,
+  endTime: string | null,
+  timezone: string,
+): { date?: string; startTime?: string; timestamp?: number } | null;
+declare function t(key: string, vars?: Record<string, string | number>): string;
+declare function inferPlannerEventType(title: string, description: string): string;
+declare function loadPlannerProposals(): Promise<void>;
+declare function renderPlanner(): void;
+declare function toast(msg: string, isError?: boolean): void;
+declare function checkPlannerRefresh(): Promise<void>;
+declare function updateExternalAgentPromptDisplay(): void;
+
+const calWinRec = (): Record<string, unknown> => window as unknown as Record<string, unknown>;
 
 export function installCalendarSyncModule(): void {
-(function (global) {
+(function (global: Record<string, unknown>) {
   'use strict';
 
   const MIN_POLL_INTERVAL_MINS = 5;
@@ -25,7 +142,8 @@ export function installCalendarSyncModule(): void {
   const FETCH_TIMEOUT_MS = 12000;
 
   const CalendarSyncService = {
-    _pollTimer: null,
+    _pollTimer: null as ReturnType<typeof setInterval> | null,
+    _initialSyncTimer: null as ReturnType<typeof setTimeout> | null,
     _lastSyncTs: 0,
     _isSyncing: false,
 
@@ -33,7 +151,7 @@ export function installCalendarSyncModule(): void {
      * Normalize URL schemes (webcal:// and webcals:// to https://)
      * and validate format.
      */
-    normalizeCalendarUrl(url) {
+    normalizeCalendarUrl(url: string): string {
       if (!url || typeof url !== 'string') return '';
       let cleaned = url.trim();
       if (/^webcal:\/\//i.test(cleaned)) {
@@ -48,7 +166,7 @@ export function installCalendarSyncModule(): void {
      * Validate calendar URL structure.
      * Enforces https:// protocol and blocks loopback/local addresses to protect against SSRF.
      */
-    isValidCalendarUrl(url) {
+    isValidCalendarUrl(url: string): boolean {
       const normalized = this.normalizeCalendarUrl(url);
       try {
         const parsed = new URL(normalized);
@@ -65,7 +183,7 @@ export function installCalendarSyncModule(): void {
           return false;
         }
         return true;
-      } catch (e) {
+      } catch (_e) {
         return false;
       }
     },
@@ -73,12 +191,12 @@ export function installCalendarSyncModule(): void {
     /**
      * Sanitize URL for logs or user display by stripping sensitive query parameters and secret tokens.
      */
-    sanitizeUrlForLog(url) {
+    sanitizeUrlForLog(url: string): string {
       if (!url || typeof url !== 'string') return '';
       try {
         const parsed = new URL(url);
         return `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
-      } catch (e) {
+      } catch (_e) {
         return '[protected-url]';
       }
     },
@@ -86,27 +204,33 @@ export function installCalendarSyncModule(): void {
     /**
      * Retrieve calendar sync configuration from settings.
      */
-    getConfig() {
-      const s = (typeof settings !== 'undefined' && settings) || {};
-      const cs = s.calendarSync || (s.ui && s.ui.calendarSync) || {};
+    getConfig(): CalendarSyncConfig {
+      const s: CalendarSyncSettingsShape = (typeof settings !== 'undefined' && settings) || {};
+      const cs: Partial<CalendarSyncConfig> = s.calendarSync || (s.ui && s.ui.calendarSync) || {};
       return {
         enabled: cs.enabled !== false,
         feeds: Array.isArray(cs.feeds) ? cs.feeds : [],
         pollIntervalMinutes: Math.max(MIN_POLL_INTERVAL_MINS, Number(cs.pollIntervalMinutes) || DEFAULT_POLL_INTERVAL_MINS),
-        mode: cs.mode || 'proposals' // 'proposals' (default safe review) or 'planner'
+        mode: cs.mode || 'proposals', // 'proposals' (default safe review) or 'planner'
+        ...(typeof cs.watchedFolderPath === 'string' ? { watchedFolderPath: cs.watchedFolderPath } : {}),
       };
     },
 
     /**
      * Persist calendar sync configuration to settings.
      */
-    async saveConfig(config) {
+    async saveConfig(config: CalendarSyncConfig): Promise<void> {
       if (typeof settings === 'undefined' || !settings) return;
       if (!settings.calendarSync) settings.calendarSync = {};
       settings.calendarSync.enabled = config.enabled !== false;
       settings.calendarSync.feeds = Array.isArray(config.feeds) ? config.feeds : [];
       settings.calendarSync.pollIntervalMinutes = Math.max(MIN_POLL_INTERVAL_MINS, Number(config.pollIntervalMinutes) || DEFAULT_POLL_INTERVAL_MINS);
       settings.calendarSync.mode = config.mode || 'proposals';
+      if (typeof config.watchedFolderPath === 'string') {
+        settings.calendarSync.watchedFolderPath = config.watchedFolderPath;
+      } else {
+        delete settings.calendarSync.watchedFolderPath;
+      }
 
       if (typeof saveSettings === 'function') {
         await saveSettings();
@@ -116,7 +240,7 @@ export function installCalendarSyncModule(): void {
     /**
      * Fetch raw iCal/ICS content from URL with timeout and CORS fallback.
      */
-    async fetchFeedContent(url) {
+    async fetchFeedContent(url: string): Promise<string> {
       const normalizedUrl = this.normalizeCalendarUrl(url);
       if (!this.isValidCalendarUrl(normalizedUrl)) {
         throw new Error('Invalid calendar URL. Please provide a valid webcal:// or https:// link.');
@@ -159,8 +283,9 @@ export function installCalendarSyncModule(): void {
             return text;
           }
         }
-      } catch (proxyErr) {
-        console.warn(`CORS fallback calendar fetch failed for ${this.sanitizeUrlForLog(normalizedUrl)}:`, proxyErr?.message || proxyErr);
+      } catch (proxyErr: unknown) {
+        const msg = proxyErr instanceof Error ? proxyErr.message : String(proxyErr);
+        console.warn(`CORS fallback calendar fetch failed for ${this.sanitizeUrlForLog(normalizedUrl)}:`, msg);
       }
 
       throw new Error('Could not fetch calendar feed. Check URL access permissions or use the local macOS sync helper.');
@@ -169,18 +294,18 @@ export function installCalendarSyncModule(): void {
     /**
      * Parse raw ICS string into structured event objects.
      */
-    parseICS(icsText, feedInfo = {}) {
+    parseICS(icsText: string, feedInfo: { id?: string; name?: string } = {}): ParsedCalendarEvent[] {
       if (!icsText || typeof icsText !== 'string') return [];
 
       // RFC 5545 Line unfolding: CRLF/LF followed by space or tab
       const unfolded = icsText.replace(/\r?\n[ \t]/g, '');
       const lines = unfolded.split(/\r?\n/);
 
-      const events = [];
+      const events: ParsedCalendarEvent[] = [];
       let inEvent = false;
-      let currentProps = {};
+      let currentProps: Record<string, string> = {};
 
-      const unescapeICS = (val) => {
+      const unescapeICS = (val: string): string => {
         if (!val) return '';
         return val
           .replace(/\\n/gi, '\n')
@@ -189,7 +314,7 @@ export function installCalendarSyncModule(): void {
           .replace(/\\\\/g, '\\');
       };
 
-      const parseICSDate = (raw, tzid = null) => {
+      const parseICSDate = (raw: string | undefined, tzid: string | null = null): ICSDateResult | null => {
         if (!raw) return null;
         const clean = raw.trim();
         // Check for all-day date: YYYYMMDD
@@ -234,13 +359,16 @@ export function installCalendarSyncModule(): void {
           const rawTime = `${dtMatch[4]}:${dtMatch[5]}`;
 
           if (tzid) {
-            const convFn = (typeof convertEventToLocalTime === 'function')
+            type ConvFn = (d: string, st: string, et: string | null, tz: string) => { date?: string; startTime?: string; timestamp?: number } | null;
+            const globalConv = (global && typeof global.convertEventToLocalTime === 'function')
+              ? (global.convertEventToLocalTime as ConvFn)
+              : null;
+            const gtConv = (typeof globalThis !== 'undefined' && typeof (globalThis as Record<string, unknown>).convertEventToLocalTime === 'function')
+              ? ((globalThis as Record<string, unknown>).convertEventToLocalTime as ConvFn)
+              : null;
+            const convFn: ConvFn | null = (typeof convertEventToLocalTime === 'function')
               ? convertEventToLocalTime
-              : ((typeof global !== 'undefined' && global && typeof global.convertEventToLocalTime === 'function')
-                  ? global.convertEventToLocalTime
-                  : ((typeof globalThis !== 'undefined' && typeof globalThis.convertEventToLocalTime === 'function')
-                      ? globalThis.convertEventToLocalTime
-                      : null));
+              : (globalConv || gtConv);
             const conv = convFn ? convFn(rawDate, rawTime, null, tzid) : null;
             if (conv && conv.date && conv.startTime) {
               return {
@@ -371,7 +499,7 @@ export function installCalendarSyncModule(): void {
     /**
      * Fallback event type classifier.
      */
-    _inferEventType(title, description = '') {
+    _inferEventType(title: string, description = ''): string {
       const combined = `${title} ${description}`.toLowerCase();
       if (/\b(prep|briefing|preparation|vorbereitung)\b/.test(combined)) return 'prep';
       if (/\b(call|meeting|zoom|teams|meet|webex|conference|huddle|1:1|demo|interview)\b/.test(combined)) return 'call';
@@ -382,7 +510,7 @@ export function installCalendarSyncModule(): void {
       return 'work';
     },
 
-    _hashString(str) {
+    _hashString(str: string): string {
       let hash = 0;
       for (let i = 0; i < str.length; i++) {
         hash = ((hash << 5) - hash) + str.charCodeAt(i);
@@ -394,7 +522,7 @@ export function installCalendarSyncModule(): void {
     /**
      * Test a calendar feed URL and return event count without persisting.
      */
-    async testCalendarFeed(url) {
+    async testCalendarFeed(url: string): Promise<{ success: boolean; eventCount: number; events: ParsedCalendarEvent[] }> {
       const text = await this.fetchFeedContent(url);
       const parsed = this.parseICS(text, { name: 'Test Feed' });
       return {
@@ -407,7 +535,7 @@ export function installCalendarSyncModule(): void {
     /**
      * Synchronize a specific feed by ID into planner-proposals.json.
      */
-    async syncFeed(feedId) {
+    async syncFeed(feedId: string): Promise<{ success: boolean; feedName: string; totalEvents: number; added: number; skipped: number }> {
       const config = this.getConfig();
       const feed = config.feeds.find(f => f.id === feedId);
       if (!feed) throw new Error('Feed not found');
@@ -431,8 +559,8 @@ export function installCalendarSyncModule(): void {
           added: mergeResult.added,
           skipped: mergeResult.skipped
         };
-      } catch (err) {
-        feed.lastError = err.message || 'Sync failed';
+      } catch (err: unknown) {
+        feed.lastError = err instanceof Error ? err.message : 'Sync failed';
         await this.saveConfig(config);
         throw err;
       }
@@ -441,7 +569,7 @@ export function installCalendarSyncModule(): void {
     /**
      * Synchronize all enabled calendar feeds.
      */
-    async syncAllFeeds(force = false) {
+    async syncAllFeeds(force = false): Promise<{ success: boolean; added: number; skipped: number; total: number; errors?: string[] } | null> {
       if (this._isSyncing && !force) return null;
       this._isSyncing = true;
 
@@ -454,7 +582,7 @@ export function installCalendarSyncModule(): void {
       let totalAdded = 0;
       let totalSkipped = 0;
       let totalEvents = 0;
-      const errors = [];
+      const errors: string[] = [];
 
       try {
         for (const feed of config.feeds) {
@@ -464,8 +592,9 @@ export function installCalendarSyncModule(): void {
             totalAdded += res.added;
             totalSkipped += res.skipped;
             totalEvents += res.totalEvents;
-          } catch (feedErr) {
-            errors.push(`${feed.name}: ${feedErr.message}`);
+          } catch (feedErr: unknown) {
+            const msg = feedErr instanceof Error ? feedErr.message : String(feedErr);
+            errors.push(`${feed.name}: ${msg}`);
           }
         }
         this._lastSyncTs = Date.now();
@@ -485,18 +614,18 @@ export function installCalendarSyncModule(): void {
     /**
      * Merge parsed events into planner-proposals.json preserving existing entries.
      */
-    async _mergeIntoProposals(newEvents) {
+    async _mergeIntoProposals(newEvents: Array<{ id?: string; [key: string]: unknown }>): Promise<{ added: number; skipped: number }> {
       if (!Array.isArray(newEvents) || !newEvents.length) {
         return { added: 0, skipped: 0 };
       }
 
-      let existingProposals = [];
-      let rawData = null;
+      let existingProposals: Array<{ id?: string; [key: string]: unknown }> = [];
+      let rawData: { _notice?: string; version?: number; proposals?: Array<{ id?: string; [key: string]: unknown }> } | Array<{ id?: string; [key: string]: unknown }> | null = null;
 
       if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.readPlannerProposals === 'function') {
         try {
           rawData = await StorageAPI.readPlannerProposals();
-          if (rawData && Array.isArray(rawData.proposals)) {
+          if (rawData && !Array.isArray(rawData) && Array.isArray(rawData.proposals)) {
             existingProposals = rawData.proposals;
           } else if (Array.isArray(rawData)) {
             existingProposals = rawData;
@@ -506,8 +635,8 @@ export function installCalendarSyncModule(): void {
         }
       }
 
-      const existingIds = new Set(
-        existingProposals.map(p => p && p.id).filter(Boolean)
+      const existingIds = new Set<string>(
+        existingProposals.map(p => p && p.id).filter((id): id is string => Boolean(id))
       );
 
       // Also check accepted events in plannerEvents to avoid re-proposing accepted meetings
@@ -521,19 +650,20 @@ export function installCalendarSyncModule(): void {
       let skipped = 0;
 
       for (const ev of newEvents) {
-        if (existingIds.has(ev.id)) {
+        if (ev.id && existingIds.has(ev.id)) {
           skipped++;
           continue;
         }
         existingProposals.push(ev);
-        existingIds.add(ev.id);
+        if (ev.id) existingIds.add(ev.id);
         added++;
       }
 
       if (added > 0 && typeof StorageAPI !== 'undefined' && typeof StorageAPI.writePlannerProposals === 'function') {
+        const noticeObj = rawData && !Array.isArray(rawData) ? rawData : null;
         const payload = {
-          _notice: (rawData && rawData._notice) || "IMPORTANT FOR AGENTS: Do NOT delete or overwrite existing proposed events in this file. Only append new proposals. Secretary tracks processed/accepted proposals by their unique 'id'.",
-          version: (rawData && rawData.version) || 1,
+          _notice: (noticeObj && noticeObj._notice) || "IMPORTANT FOR AGENTS: Do NOT delete or overwrite existing proposed events in this file. Only append new proposals. Secretary tracks processed/accepted proposals by their unique 'id'.",
+          version: (noticeObj && noticeObj.version) || 1,
           proposals: existingProposals
         };
         await StorageAPI.writePlannerProposals(payload);
@@ -553,14 +683,14 @@ export function installCalendarSyncModule(): void {
     /**
      * Add a new feed to configuration.
      */
-    async addFeed({ name, url, color = '#4f46e5', syncImmediately = true }) {
+    async addFeed({ name, url, color = '#4f46e5', syncImmediately = true }: { name?: string; url: string; color?: string; syncImmediately?: boolean }): Promise<CalendarFeed> {
       const normalized = this.normalizeCalendarUrl(url);
       if (!this.isValidCalendarUrl(normalized)) {
         throw new Error('Invalid calendar URL.');
       }
 
       const config = this.getConfig();
-      const newFeed = {
+      const newFeed: CalendarFeed = {
         id: 'feed-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
         name: (name || 'Work Calendar').trim(),
         url: normalized,
@@ -589,7 +719,7 @@ export function installCalendarSyncModule(): void {
     /**
      * Remove a feed by ID.
      */
-    async removeFeed(feedId) {
+    async removeFeed(feedId: string): Promise<void> {
       const config = this.getConfig();
       config.feeds = config.feeds.filter(f => f.id !== feedId);
       await this.saveConfig(config);
@@ -598,7 +728,7 @@ export function installCalendarSyncModule(): void {
     /**
      * Toggle feed enabled status.
      */
-    async toggleFeed(feedId, enabled) {
+    async toggleFeed(feedId: string, enabled: boolean): Promise<void> {
       const config = this.getConfig();
       const feed = config.feeds.find(f => f.id === feedId);
       if (feed) {
@@ -610,7 +740,7 @@ export function installCalendarSyncModule(): void {
     /**
      * Starts background auto-sync timer.
      */
-    startAutoSync() {
+    startAutoSync(): void {
       this.stopAutoSync();
       const config = this.getConfig();
       if (!config.enabled || !config.feeds.length) return;
@@ -629,26 +759,29 @@ export function installCalendarSyncModule(): void {
     /**
      * Stops background auto-sync timers.
      */
-    stopAutoSync() {
-      clearTimeout(this._initialSyncTimer);
+    stopAutoSync(): void {
+      if (this._initialSyncTimer) {
+        clearTimeout(this._initialSyncTimer);
+        this._initialSyncTimer = null;
+      }
       if (this._pollTimer) {
         clearInterval(this._pollTimer);
         this._pollTimer = null;
       }
     },
 
-    _externalFolderHandle: null,
-    _externalFolderTimer: null,
-    _externalLoadedInfo: null,
-    _platformOverride: null,
-    _customFolderPath: null,
-    _detectedScriptPath: null,
-    _detectedWorkspacePath: null,
+    _externalFolderHandle: null as ExternalDirectoryHandle | null,
+    _externalFolderTimer: null as ReturnType<typeof setInterval> | null,
+    _externalLoadedInfo: null as { type: 'folder' | 'file'; name: string; count: number } | null,
+    _platformOverride: null as 'win' | 'mac' | null,
+    _customFolderPath: null as string | null,
+    _detectedScriptPath: null as string | null,
+    _detectedWorkspacePath: null as string | null,
 
     /**
      * Sets the automatically detected workspace folder path (e.g. from Electron AppBridge).
      */
-    setDetectedWorkspacePath(newPath) {
+    setDetectedWorkspacePath(newPath: string): void {
       if (typeof newPath === 'string' && newPath.trim()) {
         this._detectedWorkspacePath = newPath.trim();
         if (typeof this.updateExternalStatusUI === 'function') {
@@ -660,7 +793,7 @@ export function installCalendarSyncModule(): void {
     /**
      * Sets the detected sync script path on disk (e.g. from Electron AppBridge).
      */
-    setDetectedScriptPath(scriptPath) {
+    setDetectedScriptPath(scriptPath: string): void {
       if (typeof scriptPath === 'string' && scriptPath.trim()) {
         this._detectedScriptPath = scriptPath.trim();
         if (typeof this.updateExternalStatusUI === 'function') {
@@ -673,7 +806,7 @@ export function installCalendarSyncModule(): void {
      * Resolves the absolute path to the watched folder.
      * Checks custom user input, saved configuration, external folder handles, Electron bridge, and workspace settings.
      */
-    getWatchedFolderPath(workspacePath = '') {
+    getWatchedFolderPath(workspacePath = ''): string {
       if (workspacePath && typeof workspacePath === 'string' && workspacePath.trim()) {
         return workspacePath.trim();
       }
@@ -694,8 +827,9 @@ export function installCalendarSyncModule(): void {
         return rootHandle.path;
       }
       if (typeof window !== 'undefined') {
-        if (window.folderPath) return window.folderPath;
-        if (window.currentWorkspacePath) return window.currentWorkspacePath;
+        const win = calWinRec();
+        if (typeof win.folderPath === 'string' && win.folderPath) return win.folderPath;
+        if (typeof win.currentWorkspacePath === 'string' && win.currentWorkspacePath) return win.currentWorkspacePath;
       }
       if (typeof settings !== 'undefined') {
         if (settings?.folder?.path) return settings.folder.path;
@@ -714,7 +848,7 @@ export function installCalendarSyncModule(): void {
     /**
      * Sets a custom absolute folder path for the watched folder (persisted in config).
      */
-    async setWatchedFolderPath(newPath) {
+    async setWatchedFolderPath(newPath: string): Promise<void> {
       this._customFolderPath = (typeof newPath === 'string') ? newPath.trim() : '';
       const config = this.getConfig();
       config.watchedFolderPath = this._customFolderPath;
@@ -725,7 +859,7 @@ export function installCalendarSyncModule(): void {
     /**
      * Live handler for user typing or pasting into the watched folder path input.
      */
-    handleCustomFolderPathInput(val) {
+    handleCustomFolderPathInput(val: string): void {
       this._customFolderPath = (typeof val === 'string') ? val.trim() : '';
       const config = this.getConfig();
       config.watchedFolderPath = this._customFolderPath;
@@ -737,9 +871,9 @@ export function installCalendarSyncModule(): void {
      * Helper to format an absolute script path for Windows or macOS / Linux.
      * Returns empty string if no valid folder path is provided, preventing dummy placeholder paths.
      */
-    _formatScriptPath(folderPath, scriptFileName, platform) {
+    _formatScriptPath(folderPath: string, scriptFileName: string, platform: 'win' | 'mac'): string {
       const isWin = platform === 'win';
-      let path = (typeof folderPath === 'string') ? folderPath.trim() : '';
+      const path = (typeof folderPath === 'string') ? folderPath.trim() : '';
 
       if (!path) {
         return '';
@@ -761,7 +895,7 @@ export function installCalendarSyncModule(): void {
      * In local filesystem mode: default is local notes folder (rootHandle / settings.folder.last).
      * In Firebase mode: requires explicit folder selection via linkExternalAgentFolder().
      */
-    getWatchedFolderInfo() {
+    getWatchedFolderInfo(): WatchedFolderInfo {
       const isFirebase = (typeof StorageAPI !== 'undefined' && typeof StorageAPI.getStorageEngine === 'function' && StorageAPI.getStorageEngine() === 'firebase');
       if (this._externalFolderHandle) {
         return {
@@ -773,9 +907,10 @@ export function installCalendarSyncModule(): void {
         };
       }
       if (!isFirebase) {
+        const winFolderPath = typeof window !== 'undefined' ? (calWinRec().folderPath as string | undefined) : undefined;
         const name = (typeof rootHandle !== 'undefined' && rootHandle && rootHandle.name)
           || (typeof settings !== 'undefined' && settings?.folder?.last)
-          || (typeof window !== 'undefined' && window.folderPath)
+          || winFolderPath
           || 'Local Notes Folder';
         return {
           type: 'notes',
@@ -797,7 +932,7 @@ export function installCalendarSyncModule(): void {
     /**
      * Reverts custom watched folder back to default notes workspace (in local mode).
      */
-    resetWatchedFolderToDefault() {
+    resetWatchedFolderToDefault(): void {
       this.disconnectExternalAgentFolder();
       this._customFolderPath = null;
       const config = this.getConfig();
@@ -815,7 +950,7 @@ export function installCalendarSyncModule(): void {
     /**
      * Sets platform override ('win' or 'mac') for command display.
      */
-    setPlatformOverride(platform) {
+    setPlatformOverride(platform: string | null): void {
       this._platformOverride = (platform === 'win' || platform === 'mac') ? platform : null;
       this.updateExternalStatusUI();
     },
@@ -823,7 +958,7 @@ export function installCalendarSyncModule(): void {
     /**
      * Detects if the current host environment is Windows.
      */
-    isWindows() {
+    isWindows(): boolean {
       if (typeof process !== 'undefined' && process?.platform) {
         return process.platform === 'win32';
       }
@@ -840,7 +975,7 @@ export function installCalendarSyncModule(): void {
      * If inWatchedFolder is true, returns command with absolute path to the script in the watched folder.
      * Returns empty string if no watched folder path is resolved, preventing fake placeholder paths.
      */
-    getLocalSyncCommand(workspacePath = '', targetPlatform = null, inWatchedFolder = false) {
+    getLocalSyncCommand(workspacePath = '', targetPlatform: 'win' | 'mac' | null = null, inWatchedFolder = false): string {
       const activePlatform = targetPlatform || this._platformOverride;
       const isWin = activePlatform === 'win' || (activePlatform !== 'mac' && this.isWindows());
       const scriptFileName = isWin ? 'sync_local_calendar.ps1' : 'sync_local_calendar.sh';
@@ -1354,7 +1489,7 @@ Write-Host "✨ Sync complete!"
      * Places the sync script (sync_local_calendar.ps1 and sync_local_calendar.sh) directly into the watched folder.
      * Falls back to browser download if the folder handle is not writable.
      */
-    async placeSyncScriptInWatchedFolder(targetPlatform = null) {
+    async placeSyncScriptInWatchedFolder(targetPlatform: 'win' | 'mac' | null = null): Promise<boolean> {
       const activePlatform = targetPlatform || this._platformOverride;
       const isWin = activePlatform === 'win' || (activePlatform !== 'mac' && this.isWindows());
       const info = this.getWatchedFolderInfo();
@@ -1399,7 +1534,7 @@ Write-Host "✨ Sync complete!"
     /**
      * Downloads sync script (.sh on macOS or .ps1 on Windows) to user's computer via browser.
      */
-    async downloadSyncScript(targetPlatform = null) {
+    async downloadSyncScript(targetPlatform: 'win' | 'mac' | null = null): Promise<void> {
       const isWin = targetPlatform === 'win' || (targetPlatform !== 'mac' && this.isWindows());
       const fileName = isWin ? 'sync_local_calendar.ps1' : 'sync_local_calendar.sh';
       const mimeType = isWin ? 'text/plain;charset=utf-8' : 'text/x-sh;charset=utf-8';
@@ -1430,10 +1565,12 @@ Write-Host "✨ Sync complete!"
     /**
      * Lets user select an input file (.json or .ics) from their computer.
      */
-    async selectExternalAgentFile() {
-      if (typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function') {
+    async selectExternalAgentFile(): Promise<void> {
+      type ShowOpenFilePickerFn = (opts?: unknown) => Promise<ExternalFileHandle[]>;
+      const showOpenPicker = typeof window !== 'undefined' ? (calWinRec().showOpenFilePicker as ShowOpenFilePickerFn | undefined) : undefined;
+      if (typeof showOpenPicker === 'function') {
         try {
-          const [fileHandle] = await window.showOpenFilePicker({
+          const [fileHandle] = await showOpenPicker({
             types: [{
               description: 'Calendar & Agent Proposals',
               accept: {
@@ -1447,8 +1584,8 @@ Write-Host "✨ Sync complete!"
             await this.handleExternalFile(file);
           }
           return;
-        } catch (err) {
-          if (err?.name === 'AbortError') return;
+        } catch (err: unknown) {
+          if ((err as { name?: string } | null)?.name === 'AbortError') return;
         }
       }
       const picker = getExternalAgentFilePicker();
@@ -1461,8 +1598,9 @@ Write-Host "✨ Sync complete!"
     /**
      * Executes the local calendar sync shell script asynchronously in a separate process/thread.
      */
-    async runLocalSyncScript(workspacePath = '') {
-      if (typeof window !== 'undefined' && window.AppBridge?.calendarSync?.isSupported?.()) {
+    async runLocalSyncScript(workspacePath = ''): Promise<{ success?: boolean; error?: string } | null> {
+      const bridge = typeof window !== 'undefined' ? (calWinRec().AppBridge as ExtendedAppBridge | undefined) : undefined;
+      if (bridge?.calendarSync?.isSupported?.() && typeof bridge.calendarSync.runLocalSyncScript === 'function') {
         try {
           if (typeof toast === 'function') {
             const msg = (typeof t === 'function')
@@ -1470,7 +1608,7 @@ Write-Host "✨ Sync complete!"
               : 'Running local calendar sync in background...';
             toast(msg);
           }
-          const result = await window.AppBridge.calendarSync.runLocalSyncScript(workspacePath);
+          const result = await bridge.calendarSync.runLocalSyncScript(workspacePath);
           if (result && result.success) {
             if (typeof toast === 'function') {
               const msg = (typeof t === 'function')
@@ -1488,10 +1626,11 @@ Write-Host "✨ Sync complete!"
             }
           }
           return result;
-        } catch (err) {
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err);
           console.error('Failed to run local sync script in separate process:', err);
-          if (typeof toast === 'function') toast(err.message || 'Execution error', true);
-          return { success: false, error: err.message };
+          if (typeof toast === 'function') toast(msg || 'Execution error', true);
+          return { success: false, error: msg };
         }
       }
       return null;
@@ -1500,17 +1639,20 @@ Write-Host "✨ Sync complete!"
     /**
      * Parses and normalizes proposals or calendar results in a background Web Worker thread.
      */
-    async parseResultsInWorker(text, fileName = 'calendar-result', existingEvents = []) {
+    async parseResultsInWorker(text: string, fileName = 'calendar-result', existingEvents: unknown[] = []): Promise<Array<{ id?: string; [key: string]: unknown }>> {
       if (!text || typeof text !== 'string') return [];
       const isIcs = fileName.endsWith('.ics') || text.includes('BEGIN:VCALENDAR');
       const fileType = isIcs ? 'ics' : 'json';
 
       // 1. Try background Web Worker pipeline first (separate thread)
-      if (typeof window !== 'undefined' && window.SyncPipeline && typeof window.SyncPipeline.parseCalendarResults === 'function') {
+      const syncPipeline = typeof window !== 'undefined'
+        ? (calWinRec().SyncPipeline as { parseCalendarResults?: (t: string, ft: string, opts?: Record<string, unknown>) => Promise<unknown> } | undefined)
+        : undefined;
+      if (syncPipeline && typeof syncPipeline.parseCalendarResults === 'function') {
         try {
-          const workerRes = await window.SyncPipeline.parseCalendarResults(text, fileType, { name: fileName, existingEvents });
+          const workerRes = await syncPipeline.parseCalendarResults(text, fileType, { name: fileName, existingEvents });
           if (Array.isArray(workerRes)) {
-            return workerRes;
+            return workerRes as Array<{ id?: string; [key: string]: unknown }>;
           }
         } catch (workerErr) {
           console.warn('[CalendarSyncService] Worker thread parsing failed, falling back to async parser:', workerErr);
@@ -1518,11 +1660,11 @@ Write-Host "✨ Sync complete!"
       }
 
       // 2. Direct SyncWorkerEngine fallback (if in Node/worker scope without Worker constructor)
-      if (typeof SyncWorkerEngine !== 'undefined' && typeof SyncWorkerEngine.parseCalendarResults === 'function') {
+      if (typeof SyncWorkerEngine !== 'undefined' && SyncWorkerEngine && typeof SyncWorkerEngine.parseCalendarResults === 'function') {
         try {
           const engineRes = await SyncWorkerEngine.parseCalendarResults(text, fileType, { name: fileName, existingEvents });
           if (Array.isArray(engineRes)) {
-            return engineRes;
+            return engineRes as Array<{ id?: string; [key: string]: unknown }>;
           }
         } catch (_engineErr) {}
       }
@@ -1531,19 +1673,24 @@ Write-Host "✨ Sync complete!"
       if (isIcs) {
         return this.parseICS(text, { name: fileName });
       }
-      const parsed = JSON.parse(text);
-      if (typeof window !== 'undefined' && typeof window.normalizePlannerProposals === 'function') {
-        return window.normalizePlannerProposals(parsed, existingEvents);
+      const parsed = JSON.parse(text) as unknown;
+      const normalizeFn = typeof window !== 'undefined'
+        ? (calWinRec().normalizePlannerProposals as ((p: unknown, ev: unknown[]) => Array<{ id?: string; [key: string]: unknown }>) | undefined)
+        : undefined;
+      if (typeof normalizeFn === 'function') {
+        return normalizeFn(parsed, existingEvents);
       }
-      if (Array.isArray(parsed)) return parsed;
-      if (parsed && Array.isArray(parsed.proposals)) return parsed.proposals;
+      if (Array.isArray(parsed)) return parsed as Array<{ id?: string; [key: string]: unknown }>;
+      if (parsed && typeof parsed === 'object' && Array.isArray((parsed as { proposals?: unknown[] }).proposals)) {
+        return (parsed as { proposals: Array<{ id?: string; [key: string]: unknown }> }).proposals;
+      }
       return [];
     },
 
     /**
      * Handles file input change from input element fallback.
      */
-    async handleFileInputChange(e) {
+    async handleFileInputChange(e: { target?: { files?: FileList | null } } | null): Promise<void> {
       const file = e?.target?.files?.[0];
       if (file) {
         await this.handleExternalFile(file);
@@ -1553,7 +1700,7 @@ Write-Host "✨ Sync complete!"
     /**
      * Reads and parses external agent proposals or calendar file in background thread.
      */
-    async handleExternalFile(file) {
+    async handleExternalFile(file: File | null | undefined): Promise<void> {
       if (!file) return;
       try {
         const text = await file.text();
@@ -1574,12 +1721,13 @@ Write-Host "✨ Sync complete!"
         } else {
           if (typeof toast === 'function') toast('No proposals found in file', true);
         }
-      } catch (err) {
+      } catch (err: unknown) {
+        const errMsg = err instanceof Error ? err.message : '';
         console.error('Failed reading external agent file:', err);
         if (typeof toast === 'function') {
           const msg = (typeof t === 'function')
-            ? t('prefs.externalFileError', { error: err.message || 'Parse error' })
-            : `Could not read proposals file: ${err.message || ''}`;
+            ? t('prefs.externalFileError', { error: errMsg || 'Parse error' })
+            : `Could not read proposals file: ${errMsg || ''}`;
           toast(msg, true);
         }
       }
@@ -1588,8 +1736,10 @@ Write-Host "✨ Sync complete!"
     /**
      * Links local folder (via showDirectoryPicker) where script runs and writes planner-proposals.json.
      */
-    async linkExternalAgentFolder() {
-      if (typeof window === 'undefined' || typeof window.showDirectoryPicker !== 'function') {
+    async linkExternalAgentFolder(): Promise<void> {
+      type ShowDirPickerFn = (opts?: unknown) => Promise<ExternalDirectoryHandle | null>;
+      const showDirPicker = typeof window !== 'undefined' ? (calWinRec().showDirectoryPicker as ShowDirPickerFn | undefined) : undefined;
+      if (typeof showDirPicker !== 'function') {
         if (typeof toast === 'function') {
           toast('Folder picker not supported in this browser. Please use "Select File" instead.', true);
         }
@@ -1597,7 +1747,7 @@ Write-Host "✨ Sync complete!"
       }
 
       try {
-        const dirHandle = await window.showDirectoryPicker({
+        const dirHandle = await showDirPicker({
           id: 'secretary-external-agent-folder',
           mode: 'read'
         });
@@ -1618,10 +1768,11 @@ Write-Host "✨ Sync complete!"
             : `Connected folder: ${dirHandle.name}`;
           toast(msg);
         }
-      } catch (err) {
-        if (err?.name === 'AbortError') return;
+      } catch (err: unknown) {
+        if ((err as { name?: string } | null)?.name === 'AbortError') return;
         console.error('Failed linking external agent folder:', err);
-        if (typeof toast === 'function') toast(err.message || 'Could not link folder', true);
+        const msg = err instanceof Error ? err.message : 'Could not link folder';
+        if (typeof toast === 'function') toast(msg, true);
       }
     },
 
@@ -1687,12 +1838,13 @@ Write-Host "✨ Sync complete!"
       const info = this.getWatchedFolderInfo();
       const folderPath = (this.getWatchedFolderPath() || '').trim();
       const loaded = this._externalLoadedInfo;
-      let linked = null;
+      let linked: { type: 'folder' | 'file'; name: string; count: number } | null = null;
       if (this._externalFolderHandle) {
         linked = { type: 'folder', name: this._externalFolderHandle.name, count: loaded?.count || 0 };
       } else if (loaded) {
-        linked = { type: 'file', name: loaded.name, count: loaded.count };
+        linked = { type: loaded.type, name: loaded.name, count: loaded.count };
       }
+      const bridge = typeof window !== 'undefined' ? (calWinRec().AppBridge as ExtendedAppBridge | undefined) : undefined;
       return {
         linked,
         folderType: info.type,
@@ -1701,17 +1853,18 @@ Write-Host "✨ Sync complete!"
         folderPath,
         isWindowsCommand: (this._platformOverride === 'win') || (this._platformOverride !== 'mac' && this.isWindows()),
         command: this.getLocalSyncCommand(folderPath, this._platformOverride, true),
-        isRunSupported: Boolean(typeof window !== 'undefined' && window.AppBridge?.calendarSync?.isSupported?.())
+        isRunSupported: Boolean(bridge?.calendarSync?.isSupported?.())
       };
     },
 
     /**
      * Shows the current status in the preferences and, while it is open, in the setup wizard.
      */
-    updateExternalStatusUI() {
+    updateExternalStatusUI(): void {
       if (typeof window === 'undefined') return;
       setCalendarExternalStatusStore(this.getExternalStatus());
-      if (window.SetupWizardController?.isOpen) window.SetupWizardController.render?.();
+      const wiz = calWinRec().SetupWizardController as { isOpen?: boolean; render?: () => void } | undefined;
+      if (wiz?.isOpen) wiz.render?.();
       if (typeof updateExternalAgentPromptDisplay === 'function') {
         updateExternalAgentPromptDisplay();
       }
@@ -1720,20 +1873,21 @@ Write-Host "✨ Sync complete!"
     /**
      * Initialize service on application start.
      */
-    async init() {
+    async init(): Promise<void> {
       this.startAutoSync();
-      if (typeof window !== 'undefined' && window.AppBridge) {
-        if (window.AppBridge.fs && typeof window.AppBridge.fs.getWorkspacePath === 'function') {
+      const bridge = typeof window !== 'undefined' ? (calWinRec().AppBridge as ExtendedAppBridge | undefined) : undefined;
+      if (bridge) {
+        if (bridge.fs && typeof bridge.fs.getWorkspacePath === 'function') {
           try {
-            const ws = await window.AppBridge.fs.getWorkspacePath();
+            const ws = await bridge.fs.getWorkspacePath();
             if (ws && ws.path) {
               this.setDetectedWorkspacePath(ws.path);
             }
           } catch (_wsErr) {}
         }
-        if (window.AppBridge.calendarSync && typeof window.AppBridge.calendarSync.getSyncScriptPath === 'function') {
+        if (bridge.calendarSync && typeof bridge.calendarSync.getSyncScriptPath === 'function') {
           try {
-            const sp = await window.AppBridge.calendarSync.getSyncScriptPath();
+            const sp = await bridge.calendarSync.getSyncScriptPath();
             if (sp) {
               this.setDetectedScriptPath(sp);
             }
@@ -1745,11 +1899,11 @@ Write-Host "✨ Sync complete!"
 
   // Expose globally
   if (typeof window !== 'undefined') {
-    window.CalendarSyncService = CalendarSyncService;
+    calWinRec().CalendarSyncService = CalendarSyncService;
   }
   if (typeof globalThis !== 'undefined') {
-    globalThis.CalendarSyncService = CalendarSyncService;
+    (globalThis as unknown as Record<string, unknown>).CalendarSyncService = CalendarSyncService;
   }
 
-})(typeof globalThis !== 'undefined' ? globalThis : window);
+})(typeof globalThis !== 'undefined' ? (globalThis as unknown as Record<string, unknown>) : (window as unknown as Record<string, unknown>));
 }

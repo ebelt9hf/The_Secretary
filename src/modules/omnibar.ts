@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Secretary - Super Modern Omnibar & Command Palette Engine
  * Replaces legacy `js/app-omnibar.js`.
@@ -22,6 +21,152 @@ import {
   setOmnibarTypeMenuOpenStore,
   syncOmnibarShellStore,
 } from '../store/omnibarStore';
+import type {
+  OmnibarGhostState,
+  OmnibarParamBadge,
+  OmnibarPreviewCard,
+  OmnibarResultItem,
+  OmnibarSectionDef,
+  OmnibarSegmentedBarState,
+  OmnibarShellState,
+  OmnibarThemeClass,
+  OmnibarTypeItem,
+} from '../types/secretary';
+
+interface OmniNoteRecord {
+  id: string;
+  path: string;
+  title?: string;
+  date?: string;
+  workstream?: string;
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  extra_tags?: string[];
+  collaborators?: string[];
+  mainHTML?: string;
+  originalHTML?: string;
+}
+
+interface OmniTodoRecord {
+  id: string;
+  title: string;
+  priority?: string;
+  eisenhowerQuadrant?: string;
+  status?: string;
+  owner?: string;
+  dueDate?: string;
+  noteId?: string;
+  noteTodoMarkerId?: string;
+  context?: string;
+  created?: string;
+  modified?: string;
+}
+
+interface OmniPlannerEvent {
+  id: string;
+  type?: string;
+  title: string;
+  date?: string;
+  startTime?: string;
+  endTime?: string;
+  noteId?: string;
+}
+
+interface OmniSearchResult extends OmnibarResultItem {
+  id?: string;
+  tab?: string;
+  cmd?: string;
+  path?: string;
+  todo?: OmniTodoRecord;
+  event?: OmniPlannerEvent;
+  text?: string;
+  score?: number;
+}
+
+interface OmniGhostInfo {
+  ghostSuffix: string;
+  tabComplete: string;
+  options: string[];
+  tokenType: string;
+}
+
+interface OmniParamBreakdownItem {
+  label: string;
+  startIndex: number;
+  endIndex?: number;
+  isActive: boolean;
+  isFilled: boolean;
+  title: string;
+}
+
+interface OmniCommandMatch {
+  type: string;
+  matchedAlias: string;
+  cmdLen: number;
+}
+
+interface OmniSettingsShape {
+  username?: string;
+  defaultGroup?: string;
+  plannerDefaultDuration?: string | number;
+  workstreams?: string[];
+}
+
+declare let rootHandle: unknown;
+declare let manifest: OmniNoteRecord[] | undefined;
+declare let todosManifest: OmniTodoRecord[];
+declare let plannerEvents: OmniPlannerEvent[];
+declare let settings: OmniSettingsShape | undefined;
+declare let activeTab: string | undefined;
+declare let activeGroup: string | undefined;
+
+declare const StorageAPI: {
+  getStorageEngine?: () => string;
+  writeNoteContent: (path: string, html: string) => Promise<void>;
+  readNoteContent: (path: string) => Promise<string>;
+};
+
+declare const StashService: {
+  add: (text: string) => Promise<unknown>;
+};
+
+declare const EisenhowerUtils: {
+  parseQuadrantTag?: (tag: string) => { quadrant: string; priority: string };
+} | undefined;
+
+declare function t(key: string, vars?: Record<string, string | number>): string;
+declare function toast(msg: string, isError?: boolean): void;
+declare function openNoteOverlay(path: string | null): Promise<void>;
+declare function enterOverlayEditMode(): void;
+declare function switchTab(tab: string): Promise<void>;
+declare function getCanonicalNotePath(noteId: string): string;
+declare function formatLocalDateValue(d: Date): string;
+declare function performGlobalSearch(query: string): void;
+declare function renderBoard(): void;
+declare function renderTodosBoard(): void;
+declare function renderPlanner(): void;
+declare function renderFilterChips(): void;
+declare function saveTodosManifest(): Promise<void>;
+declare function savePlanner(): Promise<void>;
+declare function inferPlannerEventType(title: string, description: string): string;
+declare function escH(val: string): string;
+declare function generateNoteId(): string;
+declare function buildNewNoteHTML(note: OmniNoteRecord): string;
+declare function parseNoteHTML(html: string): {
+  mainHTML?: string;
+  title?: string;
+  date?: string;
+  group_tags?: string[];
+  topic_tags?: string[];
+};
+declare function applyNoteEdits(html: string, changes: Record<string, unknown>): string;
+declare function upsertManifest(note: OmniNoteRecord): void;
+declare function saveManifest(opts?: { force?: boolean }): Promise<void>;
+declare function rebuildIndexHTML(): Promise<void>;
+declare function hydrateMetadataFromManifestIncremental(opts?: { chunkSize?: number }): Promise<void>;
+
+const omniWinRec = (): Record<string, unknown> => window as unknown as Record<string, unknown>;
 
 let _omnibarFlushing = false;
 function runWithFlush(fn: () => void): void {
@@ -40,42 +185,47 @@ function runWithFlush(fn: () => void): void {
 }
 
 const _omnibarStoreBridge = {
-  syncShell: (patch) => runWithFlush(() => syncOmnibarShellStore(patch)),
-  renderResults: (query, results, selectedIndex) =>
+  syncShell: (patch: Partial<OmnibarShellState>) => runWithFlush(() => syncOmnibarShellStore(patch)),
+  renderResults: (query: string, results: OmnibarResultItem[], selectedIndex: number) =>
     runWithFlush(() => setOmnibarResultsStore(query, results, selectedIndex)),
-  renderPreviewCard: (card) => runWithFlush(() => setOmnibarPreviewCardStore(card)),
+  renderPreviewCard: (card: OmnibarPreviewCard) => runWithFlush(() => setOmnibarPreviewCardStore(card)),
   hideResults: () => runWithFlush(() => hideOmnibarResultsStore()),
-  renderTypeMenu: (types, selectedType) =>
+  renderTypeMenu: (types: OmnibarTypeItem[], selectedType: string) =>
     runWithFlush(() => setOmnibarTypeMenuItemsStore(types, selectedType)),
-  setTypeMenuOpen: (isOpen) => runWithFlush(() => setOmnibarTypeMenuOpenStore(isOpen)),
-  setGhost: (ghost) => runWithFlush(() => setOmnibarGhostStore(ghost)),
-  setParamBadges: (badges) => runWithFlush(() => setOmnibarParamBadgesStore(badges)),
-  setSegmentedBar: (segmented) => runWithFlush(() => setOmnibarSegmentedBarStore(segmented)),
-  setSegmentedText: (value) => runWithFlush(() => setOmnibarSegmentedTextStore(value)),
+  setTypeMenuOpen: (isOpen: boolean) => runWithFlush(() => setOmnibarTypeMenuOpenStore(isOpen)),
+  setGhost: (ghost: OmnibarGhostState | null) => runWithFlush(() => setOmnibarGhostStore(ghost)),
+  setParamBadges: (badges: OmnibarParamBadge[]) => runWithFlush(() => setOmnibarParamBadgesStore(badges)),
+  setSegmentedBar: (segmented: OmnibarSegmentedBarState) => runWithFlush(() => setOmnibarSegmentedBarStore(segmented)),
+  setSegmentedText: (value: string) => runWithFlush(() => setOmnibarSegmentedTextStore(value)),
 };
 const OmnibarController = {
+  _initialized: false,
+  _isClosing: false,
+  _closeTimer: null as ReturnType<typeof setTimeout> | null,
+  _segmentedFocusTimer: null as ReturnType<typeof setTimeout> | null,
   isOpen: false,
   selectedType: 'stash',
   typeMenuOpen: false,
-  results: [],
+  results: [] as OmniSearchResult[],
   selectedIndex: 0,
-  history: [],
+  history: [] as string[],
   historyIndex: -1,
   currentQuery: '',
-  searchDebounceTimer: null,
+  searchDebounceTimer: null as ReturnType<typeof setTimeout> | null,
   tabCycle: {
     active: false,
     tokenType: '',
-    options: [],
-    index: 0
+    options: [] as string[],
+    index: 0,
+    baseVal: ''
   },
 
   _getBridge() {
     return _omnibarStoreBridge;
   },
 
-  _getPlaceholderForType(typeId) {
-    const placeholders = {
+  _getPlaceholderForType(typeId: string): string {
+    const placeholders: Record<string, string> = {
       stash: (typeof t === 'function' && t('omnibar.placeholderStash')) || 'Capture quick thought into stash...',
       block: (typeof t === 'function' && t('omnibar.placeholderBlock')) || 'Event title...',
       note: (typeof t === 'function' && t('omnibar.placeholderNote')) || 'Note title...',
@@ -87,15 +237,20 @@ const OmnibarController = {
     return placeholders[typeId] || placeholders.stash;
   },
 
-  _getThemeState(typeId = this.segmentedState?.action || this.selectedType, isSegmented = this.segmentedState?.active) {
-    if (!isSegmented) {
+  _getThemeState(
+    typeId?: string,
+    isSegmented?: boolean,
+  ): { theme: OmnibarThemeClass; urgency: string | null } {
+    const resolvedType = typeId !== undefined ? typeId : (this.segmentedState?.action || this.selectedType);
+    const resolvedSegmented = isSegmented !== undefined ? isSegmented : this.segmentedState?.active;
+    if (!resolvedSegmented) {
       return { theme: '', urgency: null };
     }
-    if (typeId === 'dec') return { theme: 'theme-decision', urgency: null };
-    if (typeId === 'todo') return { theme: 'theme-todo', urgency: this.segmentedState?.data?.priority || 'plan' };
-    if (typeId === 'block') return { theme: 'theme-block', urgency: null };
-    if (typeId === 'note') return { theme: 'theme-note', urgency: null };
-    if (typeId === 'call') return { theme: 'theme-call', urgency: null };
+    if (resolvedType === 'dec') return { theme: 'theme-decision', urgency: null };
+    if (resolvedType === 'todo') return { theme: 'theme-todo', urgency: this.segmentedState?.data?.priority || 'plan' };
+    if (resolvedType === 'block') return { theme: 'theme-block', urgency: null };
+    if (resolvedType === 'note') return { theme: 'theme-note', urgency: null };
+    if (resolvedType === 'call') return { theme: 'theme-call', urgency: null };
     return { theme: '', urgency: null };
   },
 
@@ -119,20 +274,22 @@ const OmnibarController = {
     });
 
     // Listen for Electron global shortcut (Cmd/Ctrl+Shift+Space)
-    if (window.AppBridge?.omnibar?.onTrigger) {
-      window.AppBridge.omnibar.onTrigger(() => {
+    const bridge = omniWinRec().AppBridge as { omnibar?: { onTrigger?: (cb: () => void) => void } } | undefined;
+    if (bridge?.omnibar?.onTrigger) {
+      bridge.omnibar.onTrigger(() => {
         this.open();
       });
     }
 
-    document.addEventListener('click', (e) => {
-      if (this.typeMenuOpen && e.target && typeof e.target.closest === 'function' && !e.target.closest('#omnibar-type-selector-wrapper')) {
+    document.addEventListener('click', (e: MouseEvent) => {
+      const target = e.target instanceof Element ? e.target : null;
+      if (this.typeMenuOpen && target && !target.closest('#omnibar-type-selector-wrapper')) {
         this.toggleTypeMenu(false);
       }
     });
   },
 
-  handleInputEvent(val) {
+  handleInputEvent(val: string): void {
     const strVal = String(val || '');
     const isWide = strVal.trim().length > 30 || ['block', 'call'].includes(this.selectedType);
     this._getBridge()?.syncShell?.({ wide: isWide });
@@ -154,8 +311,8 @@ const OmnibarController = {
     }
   },
 
-  handleInputKeyDown(e) {
-    const input = e?.target || getOmnibarInputElement();
+  handleInputKeyDown(e: KeyboardEvent): void {
+    const input = (e?.target as HTMLInputElement | null) || getOmnibarInputElement();
     if (!input) return;
 
     if (e.key === 'ArrowDown') {
@@ -187,8 +344,8 @@ const OmnibarController = {
     }
   },
 
-  isEditingInsideRichText(e) {
-    const active = document.activeElement;
+  isEditingInsideRichText(_e?: KeyboardEvent): boolean {
+    const active = document.activeElement as HTMLElement | null;
     if (!active) return false;
     const overlayEl = getNoteEditOverlayElement();
     const isModalOpen = isNoteEditOverlayOpen() || overlayEl?.style.display === 'flex';
@@ -312,13 +469,13 @@ const OmnibarController = {
     this._getBridge()?.renderTypeMenu?.(types, this.selectedType);
   },
 
-  toggleTypeMenu(forceState) {
+  toggleTypeMenu(forceState?: boolean): void {
     const isOpen = typeof forceState === 'boolean' ? forceState : !this.typeMenuOpen;
     this.typeMenuOpen = isOpen;
     this._getBridge()?.setTypeMenuOpen?.(isOpen);
   },
 
-  setType(typeId) {
+  setType(typeId: string): void {
     this.selectedType = typeId;
     this.segmentedState.active = (typeId !== 'search');
     this.segmentedState.action = typeId;
@@ -347,10 +504,10 @@ const OmnibarController = {
     }
   },
 
-  getLocalizedCommand(cmdOrType) {
+  getLocalizedCommand(cmdOrType: string): string {
     if (!cmdOrType) return t('omnibar.cmdTodo') || '/todo';
     const clean = String(cmdOrType).replace(/^\//, '').toLowerCase();
-    const map = {
+    const map: Record<string, string> = {
       todo: t('omnibar.cmdTodo') || '/todo',
       task: t('omnibar.cmdTodo') || '/todo',
       block: t('omnibar.cmdBlock') || '/block',
@@ -369,7 +526,7 @@ const OmnibarController = {
     return cmdOrType.startsWith('/') ? cmdOrType : '/' + cmdOrType;
   },
 
-  setCommandPrefix(prefix) {
+  setCommandPrefix(prefix: string): void {
     const input = getOmnibarInputElement();
     const locCmd = this.getLocalizedCommand(prefix);
     const match = this.matchCommandType(prefix.startsWith('/') ? prefix : '/' + prefix);
@@ -385,10 +542,10 @@ const OmnibarController = {
     }
   },
 
-  appendToken(token) {
+  appendToken(token: string): void {
     const input = getOmnibarInputElement();
     if (!input) return;
-    let val = input.value.trim();
+    const val = input.value.trim();
     if (val.length > 0) {
       input.value = val + ' ' + token + ' ';
     } else {
@@ -411,7 +568,7 @@ const OmnibarController = {
   /**
    * Calculates a relevance score (0-100+) for search items based on Apple Spotlight ranking heuristics
    */
-  calculateRelevanceScore(query, title, subtitle = '', tags = []) {
+  calculateRelevanceScore(query: string, title: string, subtitle = '', tags: Array<string | undefined> = []): number {
     if (!query || !title) return 0;
     const cleanQ = query.trim().toLowerCase();
     const cleanTitle = String(title).toLowerCase();
@@ -486,7 +643,7 @@ const OmnibarController = {
       { id: 'nav-prefs', label: t('topbar.prefsTitle'), tab: 'prefs', icon: 'prefs', cat: t('omnibar.sectionNavigation') }
     ];
 
-    const matchedNavs = [];
+    const matchedNavs: OmniSearchResult[] = [];
     navs.forEach(nav => {
       const score = this.calculateRelevanceScore(lower, nav.label, nav.tab);
       if (score > 0 || nav.label.toLowerCase().includes(lower) || nav.tab.includes(lower)) {
@@ -502,7 +659,7 @@ const OmnibarController = {
         });
       }
     });
-    matchedNavs.sort((a, b) => b.score - a.score);
+    matchedNavs.sort((a, b) => (b.score || 0) - (a.score || 0));
 
     // 2. Command Palette Actions
     const cmdTodo = t('omnibar.cmdTodo') || '/todo';
@@ -524,7 +681,7 @@ const OmnibarController = {
     ];
 
     const allKnown = this.getKnownCommands();
-    const matchedCmds = [];
+    const matchedCmds: OmniSearchResult[] = [];
     cmds.forEach(c => {
       const aliases = allKnown[c.type] || [c.cmd, c.alt];
       const matchesAlias = aliases.some(a => a.toLowerCase().includes(lower));
@@ -545,10 +702,10 @@ const OmnibarController = {
         });
       }
     });
-    matchedCmds.sort((a, b) => b.score - a.score);
+    matchedCmds.sort((a, b) => (b.score || 0) - (a.score || 0));
 
     // 3. Notes (from Manifest)
-    const matchedNotes = [];
+    const matchedNotes: OmniSearchResult[] = [];
     if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
       manifest.forEach(n => {
         if (!n || !n.title) return;
@@ -567,11 +724,11 @@ const OmnibarController = {
           });
         }
       });
-      matchedNotes.sort((a, b) => b.score - a.score);
+      matchedNotes.sort((a, b) => (b.score || 0) - (a.score || 0));
     }
 
     // 4. Tasks (from TodosManifest)
-    const matchedTodos = [];
+    const matchedTodos: OmniSearchResult[] = [];
     if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
       todosManifest.forEach(td => {
         if (!td || !td.title) return;
@@ -590,11 +747,11 @@ const OmnibarController = {
           });
         }
       });
-      matchedTodos.sort((a, b) => b.score - a.score);
+      matchedTodos.sort((a, b) => (b.score || 0) - (a.score || 0));
     }
 
     // 5. Planner Events (from PlannerEvents)
-    const matchedEvents = [];
+    const matchedEvents: OmniSearchResult[] = [];
     if (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) {
       plannerEvents.forEach(ev => {
         if (!ev || !ev.title) return;
@@ -612,11 +769,11 @@ const OmnibarController = {
           });
         }
       });
-      matchedEvents.sort((a, b) => b.score - a.score);
+      matchedEvents.sort((a, b) => (b.score || 0) - (a.score || 0));
     }
 
     // Combine items
-    const items = [
+    const items: OmniSearchResult[] = [
       ...matchedNavs.slice(0, 5),
       ...matchedCmds.slice(0, 5),
       ...matchedNotes.slice(0, 8),
@@ -642,24 +799,24 @@ const OmnibarController = {
     this.renderResults(query);
   },
 
-  renderResults(query) {
+  renderResults(query: string): void {
     this._getBridge()?.renderResults?.(query, this.results, this.selectedIndex);
   },
 
-  navigateResults(delta) {
+  navigateResults(delta: number): void {
     if (this.results.length === 0) return;
     this.selectedIndex = (this.selectedIndex + delta + this.results.length) % this.results.length;
     this.renderResults(this.currentQuery);
   },
 
-  selectResultIndex(index) {
+  selectResultIndex(index: number): void {
     if (index >= 0 && index < this.results.length) {
       this.selectedIndex = index;
       this.executeSelected();
     }
   },
 
-  navigateHistory() {
+  navigateHistory(): void {
     if (this.history.length === 0) return;
     this.historyIndex = (this.historyIndex + 1) % this.history.length;
     const pastCmd = this.history[this.historyIndex];
@@ -672,7 +829,7 @@ const OmnibarController = {
     }
   },
 
-  async executeSelected(isMeta = false) {
+  async executeSelected(_isMeta = false): Promise<void> {
     const input = getOmnibarInputElement();
     if (!input) return;
     const val = input.value.trim();
@@ -685,16 +842,16 @@ const OmnibarController = {
 
       try {
         if (item.type === 'note') {
-          if (typeof openNoteOverlay === 'function') {
+          if (typeof openNoteOverlay === 'function' && item.path) {
             await openNoteOverlay(item.path);
           }
         } else if (item.type === 'nav') {
-          if (typeof switchTab === 'function') {
+          if (typeof switchTab === 'function' && item.tab) {
             await switchTab(item.tab);
           }
         } else if (item.type === 'cmd') {
           this.open();
-          this.setCommandPrefix(item.cmd);
+          if (item.cmd) this.setCommandPrefix(item.cmd);
         } else if (item.type === 'todo') {
           if (typeof switchTab === 'function') {
             await switchTab('todos');
@@ -710,9 +867,10 @@ const OmnibarController = {
           await StashService.add(item.text || val);
           toast(t('omnibar.stashSuccess'));
         }
-      } catch (err) {
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
         console.error('Omnibar action failed', err);
-        toast(err.message, true);
+        toast(msg, true);
       }
       return;
     }
@@ -721,12 +879,12 @@ const OmnibarController = {
     await this.submit();
   },
 
-  recordHistory(cmd) {
+  recordHistory(cmd: string): void {
     if (!cmd || !cmd.trim()) return;
     this.history = [cmd.trim(), ...this.history.filter(c => c !== cmd.trim())].slice(0, 30);
   },
 
-  getKnownCommands() {
+  getKnownCommands(): Record<string, string[]> {
     const tCmdTodo = (t('omnibar.cmdTodo') || '/todo').toLowerCase();
     const tCmdBlock = (t('omnibar.cmdBlock') || '/block').toLowerCase();
     const tCmdCall = (t('omnibar.cmdCall') || '/call').toLowerCase();
@@ -746,7 +904,7 @@ const OmnibarController = {
     };
   },
 
-  matchCommandType(val) {
+  matchCommandType(val: string): OmniCommandMatch | null {
     if (!val || typeof val !== 'string') return null;
     const lower = val.toLowerCase().trimStart();
     const firstWord = lower.split(/\s+/)[0];
@@ -764,21 +922,15 @@ const OmnibarController = {
   /**
    * Calculates ghost text suggestions and Tab completion options
    */
-  getGhostSuggestionInfo(val) {
+  getGhostSuggestionInfo(val: string): OmniGhostInfo {
     if (!val || typeof val !== 'string') {
       return { ghostSuffix: '', tabComplete: '', options: [], tokenType: '' };
     }
 
-    const trimmed = val.trim();
     const hasTrailingSpace = val.endsWith(' ');
     const lower = val.toLowerCase();
 
     const pLabel = t('omnibar.paramLabel') || '<label>';
-    const pDate = t('omnibar.paramDate') || '<date>';
-    const pTime = t('omnibar.paramTime') || '<time>';
-    const pDuration = t('omnibar.paramDuration') || '<duration>';
-    const pTopic = t('omnibar.paramTopic') || '<topic>';
-    const pGroup = t('omnibar.paramGroup') || '<group>';
     const pThought = t('omnibar.paramThought') || '<thought>';
     const pQuery = t('omnibar.paramQuery') || '<query>';
 
@@ -945,8 +1097,8 @@ const OmnibarController = {
     return topics.length ? topics : ['Architecture', 'Product', 'Process', 'Tech'];
   },
 
-  getKnownWorkstreams() {
-    const list = new Set();
+  getKnownWorkstreams(): string[] {
+    const list = new Set<string>();
     if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
       manifest.forEach(n => {
         if (n && n.workstream) list.add(n.workstream);
@@ -960,9 +1112,9 @@ const OmnibarController = {
     return arr.length ? arr : ['General', 'Architecture', 'Product', 'Tech'];
   },
 
-  getMostUsedTagsForWorkstream(workstreamName) {
+  getMostUsedTagsForWorkstream(workstreamName: string): string[] {
     if (!workstreamName) return [];
-    const counts = {};
+    const counts: Record<string, number> = {};
     if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
       manifest.forEach(n => {
         if (!n) return;
@@ -1059,7 +1211,7 @@ const OmnibarController = {
     this.close();
   },
 
-  translateSectionState(newAction) {
+  translateSectionState(newAction: string): void {
     if (!newAction) return;
     this.selectedType = newAction;
     const data = this.segmentedState.data;
@@ -1105,8 +1257,8 @@ const OmnibarController = {
     this._getBridge()?.syncShell?.(themeState);
   },
 
-  getKnownColleagues() {
-    const list = new Set(['Team']);
+  getKnownColleagues(): string[] {
+    const list = new Set<string>(['Team']);
     if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
       manifest.forEach(n => {
         if (Array.isArray(n.collaborators)) {
@@ -1117,17 +1269,17 @@ const OmnibarController = {
     return Array.from(list);
   },
 
-  getSectionDefinitions() {
+  getSectionDefinitions(): OmnibarSectionDef[] {
     const action = this.segmentedState.action || this.selectedType || 'stash';
     const data = this.segmentedState.data;
 
     // Section 0 is always Action
-    const actionSec = {
+    const actionSec: OmnibarSectionDef = {
       type: 'action',
       label: t('omnibar.sectionAction') || 'Action',
       value: action,
-      displayValue: { stash: t('omnibar.labelStash') || 'Stash', todo: t('omnibar.labelTodo') || 'Task', dec: t('omnibar.labelDec') || 'Decision', block: t('omnibar.labelBlock') || 'Block', note: t('omnibar.labelNote') || 'Note', call: t('omnibar.labelCall') || 'Call' }[action] || '⚡',
-      icon: { stash: '📥', todo: '✅', dec: '⚖️', block: '📅', note: '📝', call: '📞' }[action] || '⚡',
+      displayValue: ({ stash: t('omnibar.labelStash') || 'Stash', todo: t('omnibar.labelTodo') || 'Task', dec: t('omnibar.labelDec') || 'Decision', block: t('omnibar.labelBlock') || 'Block', note: t('omnibar.labelNote') || 'Note', call: t('omnibar.labelCall') || 'Call' } as Record<string, string>)[action] || '⚡',
+      icon: ({ stash: '📥', todo: '✅', dec: '⚖️', block: '📅', note: '📝', call: '📞' } as Record<string, string>)[action] || '⚡',
       isSelective: true,
       options: [
         { id: 'stash', label: t('omnibar.labelStash') || 'Stash', meta: t('omnibar.hintStash') || 'Thought', icon: '📥' },
@@ -1234,7 +1386,7 @@ const OmnibarController = {
           type: 'priority',
           label: t('omnibar.sectionPriority') || 'Priority',
           value: data.priority,
-          displayValue: { now: 'NOW', plan: 'PLAN', delegate: 'DEL', later: 'LATER' }[data.priority] || data.priority,
+          displayValue: ({ now: 'NOW', plan: 'PLAN', delegate: 'DEL', later: 'LATER' } as Record<string, string>)[data.priority] || data.priority,
           badgeClass: `badge-urgency badge-${data.priority}`,
           isSelective: true,
           options: [
@@ -1293,7 +1445,7 @@ const OmnibarController = {
           type: 'status',
           label: t('omnibar.sectionStatus') || 'Status',
           value: data.status,
-          displayValue: { active: t('omnibar.statusActive') || 'Active', draft: t('omnibar.statusDraft') || 'Draft', blocked: t('omnibar.statusBlocked') || 'Blocked' }[data.status] || data.status,
+          displayValue: ({ active: t('omnibar.statusActive') || 'Active', draft: t('omnibar.statusDraft') || 'Draft', blocked: t('omnibar.statusBlocked') || 'Blocked' } as Record<string, string>)[data.status] || data.status,
           isSelective: true,
           options: [
             { id: 'active', label: t('omnibar.statusActive') || 'Active', icon: '🟢' },
@@ -1331,20 +1483,20 @@ const OmnibarController = {
     });
   },
 
-  setDateTimeDate(dateStr) {
+  setDateTimeDate(dateStr: string): void {
     this.segmentedState.data.date = dateStr;
     this.renderSegmentedBar();
     this.renderLivePreview();
   },
 
-  setDateTimeTime(timeStr) {
+  setDateTimeTime(timeStr: string): void {
     if (!timeStr) return;
     this.segmentedState.data.time = timeStr;
     this.renderSegmentedBar();
     this.renderLivePreview();
   },
 
-  changeCalMonth(delta) {
+  changeCalMonth(delta: number): void {
     let m = this.segmentedState.calMonth + delta;
     let y = this.segmentedState.calYear;
     if (m < 0) { m = 11; y--; }
@@ -1354,7 +1506,7 @@ const OmnibarController = {
     this.renderSegmentedBar();
   },
 
-  onSectionClick(index) {
+  onSectionClick(index: number): void {
     const defs = this.getSectionDefinitions();
     const sec = defs[index];
     if (!sec) return;
@@ -1374,7 +1526,7 @@ const OmnibarController = {
     }
   },
 
-  openCombo(index) {
+  openCombo(index: number): void {
     const defs = this.getSectionDefinitions();
     const sec = defs[index];
     if (!sec || !sec.isSelective) return;
@@ -1391,7 +1543,7 @@ const OmnibarController = {
     this.renderSegmentedBar();
   },
 
-  navigateCombo(delta) {
+  navigateCombo(delta: number): void {
     const defs = this.getSectionDefinitions();
     const sec = defs[this.segmentedState.comboSectionIndex];
     if (!sec || !sec.options) return;
@@ -1412,7 +1564,7 @@ const OmnibarController = {
     }
   },
 
-  selectComboOption(sectionIndex, value) {
+  selectComboOption(sectionIndex: number, value: string): void {
     const defs = this.getSectionDefinitions();
     const sec = defs[sectionIndex];
     if (!sec) return;
@@ -1444,13 +1596,13 @@ const OmnibarController = {
     this.focusSection(nextIdx);
   },
 
-  onFreeTextInput(value) {
+  onFreeTextInput(value: string): void {
     this.segmentedState.data.title = value;
     this._getBridge()?.setSegmentedText?.(value);
     this.renderLivePreview();
   },
 
-  onSectionKeyDown(e, sectionIndex) {
+  onSectionKeyDown(e: KeyboardEvent, sectionIndex: number): void {
     const defs = this.getSectionDefinitions();
 
     if (e.key === 'Tab') {
@@ -1491,7 +1643,7 @@ const OmnibarController = {
     }
   },
 
-  focusSection(index) {
+  focusSection(index: number): void {
     const defs = this.getSectionDefinitions();
     if (index < 0 || index >= defs.length) return;
 
@@ -1533,7 +1685,7 @@ const OmnibarController = {
 
     const data = this.segmentedState.data;
     const enterHint = t('omnibar.enterToCreate') || 'Press Enter to create';
-    let card = null;
+    let card: OmnibarPreviewCard | null = null;
 
     if (action === 'todo') {
       const prioMatch = content.match(/^(now|plan|delegate|del|later|q1|q2|q3|q4|high|medium|med|low)\s+(.+)$/i);
@@ -1551,12 +1703,12 @@ const OmnibarController = {
       this.applyTheme();
 
       const fallbackPlan = { label: t('omnibar.tokenPlan') || 'Schedule', badge: 'badge-plan', text: 'PLAN' };
-      const qMeta = {
+      const qMeta = ({
         now: { label: t('omnibar.tokenNow') || 'Do Now (Urgent & Important)', badge: 'badge-now', text: 'NOW' },
         plan: { label: t('omnibar.tokenPlan') || 'Schedule (Important)', badge: 'badge-plan', text: 'PLAN' },
         delegate: { label: t('omnibar.tokenDelegate') || 'Delegate (Urgent)', badge: 'badge-delegate', text: 'DELEGATE' },
         later: { label: t('omnibar.tokenLater') || 'Later (Low priority)', badge: 'badge-later', text: 'LATER' }
-      }[pKey] || fallbackPlan;
+      } as Record<string, { label: string; badge: string; text: string }>)[pKey] || fallbackPlan;
 
       const displayTitle = taskTitle || data.title || t('omnibar.placeholderTask') || 'What needs to be done?';
       const ws = data.workstream || 'General';
@@ -1581,11 +1733,11 @@ const OmnibarController = {
       this.applyTheme();
 
       const fallbackActive = { icon: '🟢', label: t('omnibar.statusActive') || 'Active' };
-      const statusMeta = {
+      const statusMeta = ({
         active: { icon: '🟢', label: t('omnibar.statusActive') || 'Active' },
         draft: { icon: '🟡', label: t('omnibar.statusDraft') || 'Draft' },
         blocked: { icon: '🔴', label: t('omnibar.statusBlocked') || 'Blocked' }
-      }[data.status] || fallbackActive;
+      } as Record<string, { icon: string; label: string }>)[data.status] || fallbackActive;
 
       const displayTitle = decTitle || data.title || t('omnibar.placeholderDecision') || 'Decision summary...';
       const inheritedTags = this.getMostUsedTagsForWorkstream(ws);
@@ -1627,7 +1779,7 @@ const OmnibarController = {
       }
 
       const displayTitle = blockContent || data.title || t('omnibar.placeholderBlock') || 'Event title...';
-      const typeIcons = { work: '🔷', sync: '🟣', call: '🟢', prep: '🟠', personal: '🟡' };
+      const typeIcons: Record<string, string> = { work: '🔷', sync: '🟣', call: '🟢', prep: '🟠', personal: '🟡' };
 
       card = {
         typeIcon: '📅',
@@ -1691,7 +1843,7 @@ const OmnibarController = {
     }
   },
 
-  renderRawCommandLivePreview(cmdMatch, query) {
+  renderRawCommandLivePreview(cmdMatch: OmniCommandMatch, query: string): void {
     if (!cmdMatch) return;
 
     const rest = query.substring(cmdMatch.cmdLen).trim();
@@ -1713,12 +1865,12 @@ const OmnibarController = {
       }
       bridge?.syncShell?.({ theme: 'theme-todo', urgency: pKey });
       const fallbackPlanRaw = { label: t('omnibar.tokenPlan'), badge: 'badge-plan', text: 'PLAN' };
-      const qMeta = {
+      const qMeta = ({
         now: { label: t('omnibar.tokenNow') || 'Do Now (Urgent & Important)', badge: 'badge-now', text: 'NOW' },
         plan: { label: t('omnibar.tokenPlan') || 'Schedule (Important)', badge: 'badge-plan', text: 'PLAN' },
         delegate: { label: t('omnibar.tokenDelegate') || 'Delegate (Urgent)', badge: 'badge-delegate', text: 'DELEGATE' },
         later: { label: t('omnibar.tokenLater') || 'Later (Low priority)', badge: 'badge-later', text: 'LATER' }
-      }[pKey] || fallbackPlanRaw;
+      } as Record<string, { label: string; badge: string; text: string }>)[pKey] || fallbackPlanRaw;
 
       bridge?.renderPreviewCard?.({
         typeIcon: '✅',
@@ -1807,8 +1959,9 @@ const OmnibarController = {
           dateVal = typeof formatLocalDateValue === 'function' ? formatLocalDateValue(tom) : tom.toISOString().slice(0, 10);
         }
         const timeVal = data.time || this.getSmartDefaultTime();
-        if (typeof window.quickCreateCallAndOpenNote === 'function') {
-          await window.quickCreateCallAndOpenNote(title, dateVal, timeVal);
+        const quickCreateCall = omniWinRec().quickCreateCallAndOpenNote as ((t: string, d?: string, tm?: string) => Promise<void>) | undefined;
+        if (typeof quickCreateCall === 'function') {
+          await quickCreateCall(title, dateVal, timeVal);
         } else {
           await this.handleCallCommand(`/call ${title}`);
         }
@@ -1820,9 +1973,10 @@ const OmnibarController = {
           toast(t('omnibar.stashSuccess'));
         }
       }
-    } catch (err) {
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
       console.error('Segmented submit failed', err);
-      toast(t('omnibar.captureError', { message: err.message }), true);
+      toast(t('omnibar.captureError', { message: msg }), true);
     }
   },
 
@@ -1910,7 +2064,7 @@ const OmnibarController = {
     this._getBridge()?.setParamBadges?.([]);
   },
 
-  getParamBreakdown(val, cursorPos) {
+  getParamBreakdown(val: string, cursorPos: number): OmniParamBreakdownItem[] {
     if (!val || !val.startsWith('/')) return [];
     const lower = val.toLowerCase();
 
@@ -2047,7 +2201,7 @@ const OmnibarController = {
         }
       }
 
-      const params = [];
+      const params: OmniParamBreakdownItem[] = [];
 
       params.push({
         label: t('omnibar.paramLabel') || '<label>',
@@ -2294,6 +2448,10 @@ const OmnibarController = {
         this.tabCycle.index = (this.tabCycle.index + 1) % this.tabCycle.options.length;
       }
 
+      const cmdTodo = t('omnibar.cmdTodo') || '/todo';
+      const cmdNote = t('omnibar.cmdNote') || '/note';
+      const cmdDec = t('omnibar.cmdDec') || '/dec';
+
       if (info.tokenType === 'cmd') {
         input.value = opt;
       } else if (info.tokenType === 'todoPriority') {
@@ -2331,7 +2489,7 @@ const OmnibarController = {
     // Hints below have been removed per user specification
   },
 
-  renderDynamicHints(val, info) {
+  renderDynamicHints(_val: string, _info: OmniGhostInfo): void {
     // Hints below have been removed per user specification
   },
 
@@ -2360,8 +2518,9 @@ const OmnibarController = {
         match?.type === 'secretary'
       ) {
         const query = value.replace(/^(\/|@)?\S+\s*/i, '').trim();
-        if (query && window.AIChatController) {
-          await window.AIChatController.askFromOmnibar(query);
+        const aiChat = omniWinRec().AIChatController as { askFromOmnibar?: (q: string) => Promise<void> } | undefined;
+        if (query && aiChat?.askFromOmnibar) {
+          await aiChat.askFromOmnibar(query);
         } else {
           await switchTab('chat');
         }
@@ -2392,13 +2551,14 @@ const OmnibarController = {
         await StashService.add(stashText);
         toast(t('omnibar.stashSuccess'));
       }
-    } catch (err) {
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
       console.error('Omnibar submit failed', err);
-      toast(t('omnibar.captureError', { message: err.message }), true);
+      toast(t('omnibar.captureError', { message: msg }), true);
     }
   },
 
-  async handleTodoCommand(cmdStr) {
+  async handleTodoCommand(cmdStr: string): Promise<void> {
     const content = cmdStr.replace(/^\/\S+\s*/i, '').trim();
     if (!content) {
       toast(t('omnibar.todoSyntax'), true);
@@ -2449,7 +2609,7 @@ const OmnibarController = {
     toast(t('omnibar.todoSuccess', { title: todo.title, priority: quadrant }));
   },
 
-  async handleBlockCommand(cmdStr) {
+  async handleBlockCommand(cmdStr: string): Promise<void> {
     let content = cmdStr.replace(/^\/\S+\s*/i, '').trim();
     if (!content) {
       toast(t('omnibar.blockSyntax') || 'Syntax: /block [title] [today|tomorrow|YYYY-MM-DD] [14:00] [30m|1h]', true);
@@ -2459,7 +2619,7 @@ const OmnibarController = {
     const now = new Date();
     let dateStr = typeof formatLocalDateValue === 'function' ? formatLocalDateValue(now) : now.toISOString().slice(0, 10);
     let startTimeStr = '';
-    let durationMins = (typeof settings !== 'undefined' && settings?.plannerDefaultDuration) ? parseInt(settings.plannerDefaultDuration, 10) : 30;
+    let durationMins = (typeof settings !== 'undefined' && settings?.plannerDefaultDuration) ? parseInt(String(settings.plannerDefaultDuration), 10) : 30;
 
     // 1. Extract Duration (e.g. 30m, 45min, 1h, 1h30, 2h)
     const durMatch = content.match(/\b(\d+)\s*(h|hr|hrs|heures?|m|min|mins|minutes?)\s*(\d+)?\b/i);
@@ -2551,7 +2711,7 @@ const OmnibarController = {
     toast(t('omnibar.blockSuccess', { title, date: dateStr, time: startTimeStr }) || `Block scheduled: ${title} (${dateStr} ${startTimeStr})`);
   },
 
-  async handleDecisionCommand(cmdStr) {
+  async handleDecisionCommand(cmdStr: string): Promise<void> {
     const content = cmdStr.replace(/^\/\S+\s*/i, '').trim();
     if (!content) {
       toast(t('omnibar.decSyntax'), true);
@@ -2593,7 +2753,7 @@ const OmnibarController = {
     }
 
     const todayStr = formatLocalDateValue(new Date());
-    let todayNote = typeof manifest !== 'undefined' && Array.isArray(manifest)
+    const todayNote = typeof manifest !== 'undefined' && Array.isArray(manifest)
       ? manifest.find(n => n.date === todayStr && !n.id.startsWith('retro-'))
       : null;
 
@@ -2602,7 +2762,7 @@ const OmnibarController = {
     if (!todayNote) {
       const noteId = generateNoteId();
       const path = getCanonicalNotePath(noteId);
-      const newNote = {
+      const newNote: OmniNoteRecord = {
         id: noteId,
         path: path,
         title: `Notes du ${todayStr}`,
@@ -2622,7 +2782,7 @@ const OmnibarController = {
       await saveManifest({ force: true });
       await rebuildIndexHTML();
     } else {
-      let html = await StorageAPI.readNoteContent(todayNote.path);
+      const html = await StorageAPI.readNoteContent(todayNote.path);
       const parsed = parseNoteHTML(html);
       let mainHTML = parsed.mainHTML || '';
       
@@ -2660,7 +2820,7 @@ const OmnibarController = {
     toast(t('omnibar.decSuccess', { topic: majorTopic }));
   },
 
-  async handleNoteCommand(cmdStr) {
+  async handleNoteCommand(cmdStr: string): Promise<void> {
     const content = cmdStr.replace(/^\/\S+\s*/i, '').trim();
     
     // If no content passed, immediately open the note overlay in creation mode
@@ -2706,7 +2866,7 @@ const OmnibarController = {
     const noteId = generateNoteId();
     const path = getCanonicalNotePath(noteId);
     const todayStr = formatLocalDateValue(new Date());
-    const newNote = {
+    const newNote: OmniNoteRecord = {
       id: noteId,
       path: path,
       title: title,
@@ -2739,20 +2899,22 @@ const OmnibarController = {
     toast(t('omnibar.noteSuccess', { title: title }));
   },
 
-  async handleCallCommand(cmdStr) {
+  async handleCallCommand(cmdStr: string): Promise<void> {
     const title = cmdStr.replace(/^\/\S+\s*/i, '').trim();
-    if (typeof window.quickCreateCallAndOpenNote === 'function') {
-      await window.quickCreateCallAndOpenNote(title);
+    const quickCreateCall = omniWinRec().quickCreateCallAndOpenNote as ((t: string) => Promise<void>) | undefined;
+    if (typeof quickCreateCall === 'function') {
+      await quickCreateCall(title);
     } else {
       toast('Planner module not available', true);
     }
   },
 
-  async handleAdhocCommand(cmdStr) {
+  async handleAdhocCommand(cmdStr: string): Promise<void> {
     const content = cmdStr.replace(/^\/\S+\s*/i, '').trim();
     const title = content.replace(/^call\b\s*/i, '').trim();
-    if (typeof window.quickCreateCallAndOpenNote === 'function') {
-      await window.quickCreateCallAndOpenNote(title);
+    const quickCreateCall = omniWinRec().quickCreateCallAndOpenNote as ((t: string) => Promise<void>) | undefined;
+    if (typeof quickCreateCall === 'function') {
+      await quickCreateCall(title);
     } else {
       toast('Planner module not available', true);
     }
