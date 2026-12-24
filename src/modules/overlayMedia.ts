@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { noteEditorOverlaysStoreBridge } from '../store/noteEditorOverlaysStore';
 import { newNoteDraftRepository } from '../store/ui/newNoteDraftRepository';
 import {
@@ -7,37 +6,93 @@ import {
   getSummaryEditorElement,
 } from '../store/noteEditorHostStore';
 
+type NoteEditorElement = HTMLElement & { value?: string };
+
+interface OverlayMediaWindow {
+  ImageOptimizer?: {
+    compressImage?: (input: string | HTMLImageElement, quality: string) => Promise<string>;
+  };
+  FirebaseSyncService?: {
+    saveAsset?: (assetPath: string, dataUrl: string) => Promise<void>;
+  };
+  StorageAPI?: {
+    getStorageEngine?: () => string;
+  };
+  clipboardData?: DataTransfer | null;
+  _findExistingAssetForDataUrl?: typeof _findExistingAssetForDataUrl;
+  hideImageActiveOverlay?: typeof hideImageActiveOverlay;
+  hideResizeToolbar?: typeof hideResizeToolbar;
+  selectEditorImage?: typeof selectEditorImage;
+  toggleOrFocusImageCaption?: typeof toggleOrFocusImageCaption;
+  showImageResizeToolbar?: typeof showImageResizeToolbar;
+  applyImageResize?: typeof applyImageResize;
+  handleImageClickForResize?: typeof handleImageClickForResize;
+  _handleCopyEditorImage?: typeof _handleCopyEditorImage;
+  _copyEditorImageToClipboard?: typeof _copyEditorImageToClipboard;
+  openNoteImageLightbox?: typeof openNoteImageLightbox;
+  closeNoteImageLightbox?: typeof closeNoteImageLightbox;
+}
+
+const omWin = (): OverlayMediaWindow => window as unknown as OverlayMediaWindow;
+
+declare const _assetDataUrlCache: Map<string, string>;
+declare const _savedAssetPaths: Set<string>;
+declare const _savedAssetDataUrls: Map<string, string>;
+declare const _imgTokenMap: Record<string, string>;
+declare const editMode: boolean;
+declare const StorageAPI: {
+  writeAsset?: (assetPath: string, dataUrl: string) => Promise<void>;
+  getStorageEngine?: () => string;
+};
+declare const turndownService: {
+  turndown: (html: string) => string;
+};
+
+declare function writeFile(path: string, content: string): Promise<void>;
+declare function t(key: string, params?: Record<string, unknown>): string;
+declare function toast(msg: string, isError?: boolean): void;
+declare function escA(s: string): string;
+declare function escH(s: string): string;
+declare function syncImageStrip(): void;
+declare function resolveLiFromBoundary(node: Node, offset: number): HTMLLIElement | null;
+declare function sanitizePastedHTML(html: string): string;
+declare function insertHTMLIntoListItem(li: HTMLLIElement, html: string, editor: HTMLElement): void;
+declare function insertTextIntoListItem(li: HTMLLIElement, text: string, editor: HTMLElement): void;
+declare function normalizeListStructure(editor: HTMLElement): void;
+declare function showConfirmDialog(message: string, opts?: { isDanger?: boolean }): Promise<boolean>;
+
 // Extracted companion module from js/app-overlay.js (lines 6250-7789)
 // ═══ Image paste + resize ═══
-function insertAtCursor(textarea, text) {
+function insertAtCursor(textarea: HTMLTextAreaElement, text: string): void {
   const s = textarea.selectionStart, e = textarea.selectionEnd;
   textarea.value = textarea.value.substring(0, s) + text + textarea.value.substring(e);
   textarea.selectionStart = textarea.selectionEnd = s + text.length;
   if (textarea.id === 'nn-content') newNoteDraftRepository.set('content', textarea.value);
 }
 
-function _resolveActiveNoteEditor(e) {
-  if (e?.currentTarget && e.currentTarget !== window && e.currentTarget !== document) {
-    if (e.currentTarget.isContentEditable || e.currentTarget.getAttribute?.('contenteditable') === 'true' || e.currentTarget.id === 'edit-textarea' || e.currentTarget.id === 'edit-summary' || e.currentTarget.id === 'nn-content' || e.currentTarget.tagName === 'TEXTAREA') {
-      return e.currentTarget;
+function _resolveActiveNoteEditor(e?: Event | null): NoteEditorElement | null {
+  const ct = e?.currentTarget as NoteEditorElement | Window | Document | null | undefined;
+  if (ct && ct !== window && ct !== document && ct instanceof HTMLElement) {
+    if (ct.isContentEditable || ct.getAttribute?.('contenteditable') === 'true' || ct.id === 'edit-textarea' || ct.id === 'edit-summary' || ct.id === 'nn-content' || ct.tagName === 'TEXTAREA') {
+      return ct;
     }
   }
   const active = document.activeElement;
   if (active) {
-    const direct = active.closest?.('#edit-summary, #nn-content, #edit-textarea, [contenteditable="true"], textarea');
+    const direct = active.closest?.<NoteEditorElement>('#edit-summary, #nn-content, #edit-textarea, [contenteditable="true"], textarea');
     if (direct) return direct;
   }
-  const target = e?.target;
+  const target = e?.target as Element | null | undefined;
   if (target && target.closest) {
-    const direct = target.closest('#edit-summary, #nn-content, #edit-textarea, [contenteditable="true"], textarea');
+    const direct = target.closest<NoteEditorElement>('#edit-summary, #nn-content, #edit-textarea, [contenteditable="true"], textarea');
     if (direct) return direct;
   }
   const summaryEl = getSummaryEditorElement();
   if (summaryEl && document.activeElement === summaryEl) return summaryEl;
-  return getMainEditorElement() || getContainerElement('nn-content') || summaryEl;
+  return getMainEditorElement() || (getContainerElement('nn-content') as NoteEditorElement | null) || summaryEl;
 }
 
-function _findExistingAssetForDataUrl(editorEl, dataUrl) {
+function _findExistingAssetForDataUrl(editorEl: NoteEditorElement | null, dataUrl: string): string | null {
   if (!dataUrl) return null;
   if (editorEl) {
     if (typeof editorEl.querySelectorAll === 'function') {
@@ -75,16 +130,17 @@ function _findExistingAssetForDataUrl(editorEl, dataUrl) {
   return null;
 }
 if (typeof window !== 'undefined') {
-  window._findExistingAssetForDataUrl = _findExistingAssetForDataUrl;
+  omWin()._findExistingAssetForDataUrl = _findExistingAssetForDataUrl;
 }
 
-function _findDuplicateImageInEditor(editorEl, dataUrl) {
+function _findDuplicateImageInEditor(editorEl: NoteEditorElement | null, dataUrl: string): HTMLImageElement | boolean | null {
   if (!editorEl || !dataUrl) return null;
   if (editorEl.tagName === 'TEXTAREA' || typeof editorEl.value === 'string') {
-    if (editorEl.value.includes(dataUrl)) return true;
+    const val = editorEl.value || '';
+    if (val.includes(dataUrl)) return true;
     if (typeof _assetDataUrlCache !== 'undefined') {
       for (const [path, cachedUrl] of _assetDataUrlCache.entries()) {
-        if (cachedUrl === dataUrl && editorEl.value.includes(path)) return true;
+        if (cachedUrl === dataUrl && val.includes(path)) return true;
       }
     }
     return null;
@@ -101,7 +157,7 @@ function _findDuplicateImageInEditor(editorEl, dataUrl) {
   return null;
 }
 
-function handleImagePaste(e) {
+function handleImagePaste(e: ClipboardEvent & { _secretaryPasteHandled?: boolean }): void {
   if (!e || e._secretaryPasteHandled) return;
   e._secretaryPasteHandled = true;
 
@@ -114,7 +170,7 @@ function handleImagePaste(e) {
   ) : false;
 
   // Synchronously capture cursor range before async FileReader read
-  let savedRange = null;
+  let savedRange: Range | null = null;
   const sel = window.getSelection();
   if (sel && sel.rangeCount > 0 && rootEditor && rootEditor.contains(sel.anchorNode)) {
     savedRange = sel.getRangeAt(0).cloneRange();
@@ -128,12 +184,14 @@ function handleImagePaste(e) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = async () => {
+      if (typeof reader.result !== 'string') return;
       let ext = (file.type.split('/')[1] || 'png').replace('+xml', '');
       const id  = 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
       let dataUrl = reader.result;
-      if (typeof window !== 'undefined' && window.ImageOptimizer?.compressImage) {
+      const optimizer = omWin().ImageOptimizer;
+      if (typeof window !== 'undefined' && optimizer?.compressImage) {
         try {
-          const optimized = await window.ImageOptimizer.compressImage(dataUrl, 'standard');
+          const optimized = await optimizer.compressImage(dataUrl, 'standard');
           if (optimized && typeof optimized === 'string' && optimized.startsWith('data:image/') && !optimized.startsWith('data:,') && optimized.length > 15) {
             dataUrl = optimized;
             const mimeSub = (dataUrl.match(/^data:image\/([a-zA-Z0-9+]+)/)?.[1] || ext).replace('+xml', '');
@@ -151,20 +209,20 @@ function handleImagePaste(e) {
       if (existingAssetPath) {
         assetPath = existingAssetPath;
       }
-      
+
       if (typeof _assetDataUrlCache !== 'undefined') {
         _assetDataUrlCache.set(assetPath, dataUrl);
         _assetDataUrlCache.set(`${id}.${ext}`, dataUrl);
         _assetDataUrlCache.set(assetPath.replace(/^notes\//, ''), dataUrl);
       }
-      
+
       if (!alreadyUploaded) {
         try {
           if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.writeAsset === 'function') {
             await StorageAPI.writeAsset(assetPath, dataUrl);
           } else {
-            if (typeof window !== 'undefined' && window.FirebaseSyncService?.saveAsset && window.StorageAPI?.getStorageEngine() === 'firebase') {
-              await window.FirebaseSyncService.saveAsset(assetPath, dataUrl);
+            if (typeof window !== 'undefined' && omWin().FirebaseSyncService?.saveAsset && omWin().StorageAPI?.getStorageEngine?.() === 'firebase') {
+              await omWin().FirebaseSyncService?.saveAsset?.(assetPath, dataUrl);
             }
             if (typeof writeFile === 'function') {
               await writeFile(assetPath, dataUrl);
@@ -180,7 +238,7 @@ function handleImagePaste(e) {
           console.warn('Failed to write pasted image asset:', err);
         }
       }
-      
+
       if (isRich && rootEditor) {
         const img = document.createElement('img');
         img.dataset.id = id;
@@ -191,7 +249,7 @@ function handleImagePaste(e) {
         img.style.width = '600px';
         img.style.display = 'block';
         img.style.margin = '0.6rem 0';
-        
+
         let inserted = false;
         if (savedRange && rootEditor.contains(savedRange.commonAncestorContainer)) {
           try {
@@ -212,7 +270,7 @@ function handleImagePaste(e) {
               newSel.addRange(afterRange);
             }
             inserted = true;
-          } catch (_) {}
+          } catch {}
         }
 
         if (!inserted) {
@@ -234,7 +292,7 @@ function handleImagePaste(e) {
               liveSel.removeAllRanges();
               liveSel.addRange(afterRange);
               inserted = true;
-            } catch (_) {}
+            } catch {}
           }
         }
 
@@ -243,14 +301,14 @@ function handleImagePaste(e) {
           const space = document.createTextNode(' ');
           rootEditor.appendChild(space);
         }
-        
+
         try {
           img.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           if (typeof selectEditorImage === 'function') {
             selectEditorImage(img, rootEditor);
           }
-        } catch (scrollErr) {}
-      } else if (rootEditor && (rootEditor.tagName === 'TEXTAREA' || typeof rootEditor.value === 'string')) {
+        } catch {}
+      } else if (rootEditor && rootEditor instanceof HTMLTextAreaElement) {
         const tag = `<img data-id="${id}" data-asset-path="${assetPath}" src="${dataUrl}" style="max-width:100%;width:600px">`;
         insertAtCursor(rootEditor, `\n${tag}\n`);
       }
@@ -265,20 +323,20 @@ function handleImagePaste(e) {
   }
 
   // Priority 2: Text / HTML paste sanitation for rich editor
-  if (isRich) {
+  if (isRich && rootEditor) {
     e.preventDefault();
     const htmlItem = items.find(i => i.type === 'text/html');
     const textItem = items.find(i => i.type === 'text/plain');
 
     const selLive = window.getSelection();
-    let currentLi = null;
+    let currentLi: HTMLLIElement | null = null;
     if (selLive && selLive.rangeCount > 0) {
       const node = selLive.getRangeAt(0).startContainer;
       currentLi = resolveLiFromBoundary(node, selLive.getRangeAt(0).startOffset);
     }
 
     if (htmlItem) {
-      htmlItem.getAsString(html => {
+      htmlItem.getAsString((html: string) => {
         const cleanHTML = sanitizePastedHTML(html);
         if (currentLi && rootEditor.contains(currentLi)) {
           insertHTMLIntoListItem(currentLi, cleanHTML, rootEditor);
@@ -291,7 +349,7 @@ function handleImagePaste(e) {
         }
       });
     } else if (textItem) {
-      textItem.getAsString(text => {
+      textItem.getAsString((text: string) => {
         if (!text) return;
         const trimmed = text.trim();
         const mdLink = trimmed.match(/^\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+|www\.[^\s)]+)\)$/i);
@@ -341,11 +399,12 @@ function handleImagePaste(e) {
     const htmlItem = items.find(i => i.type === 'text/html');
     if (htmlItem && typeof turndownService !== 'undefined') {
       e.preventDefault();
-      htmlItem.getAsString(html => {
-        let md;
+      const targetTa = e.target instanceof HTMLTextAreaElement ? e.target : null;
+      htmlItem.getAsString((html: string) => {
+        let md: string;
         try { md = turndownService.turndown(html); }
         catch (err) { console.warn('Paste HTML→MD failed', err); return; }
-        insertAtCursor(e.target, md);
+        if (targetTa) insertAtCursor(targetTa, md);
         if (rootEditor) {
           rootEditor.dispatchEvent(new Event('input', { bubbles: true }));
         }
@@ -354,7 +413,7 @@ function handleImagePaste(e) {
   }
 }
 
-function handleImageDrop(e) {
+function handleImageDrop(e: DragEvent): void {
   const dt = e.dataTransfer;
   if (!dt) return;
   const files = [...(dt.files || [])];
@@ -362,21 +421,23 @@ function handleImageDrop(e) {
   if (imgFile) {
     e.preventDefault();
     e.stopPropagation();
-    
+
     const rootEditor = _resolveActiveNoteEditor(e);
     const isRich = rootEditor ? (
       (rootEditor.isContentEditable || rootEditor.getAttribute?.('contenteditable') === 'true' || rootEditor.id === 'edit-textarea' || rootEditor.id === 'edit-summary')
       && rootEditor.tagName !== 'TEXTAREA'
     ) : false;
-    
+
     const reader = new FileReader();
     reader.onload = async () => {
+      if (typeof reader.result !== 'string') return;
       let ext = (imgFile.type.split('/')[1] || 'png').replace('+xml', '');
       const id  = 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
       let dataUrl = reader.result;
-      if (typeof window !== 'undefined' && window.ImageOptimizer?.compressImage) {
+      const optimizer = omWin().ImageOptimizer;
+      if (typeof window !== 'undefined' && optimizer?.compressImage) {
         try {
-          const optimized = await window.ImageOptimizer.compressImage(dataUrl, 'standard');
+          const optimized = await optimizer.compressImage(dataUrl, 'standard');
           if (optimized && typeof optimized === 'string' && optimized.startsWith('data:image/') && !optimized.startsWith('data:,') && optimized.length > 15) {
             dataUrl = optimized;
             const mimeSub = (dataUrl.match(/^data:image\/([a-zA-Z0-9+]+)/)?.[1] || ext).replace('+xml', '');
@@ -394,20 +455,20 @@ function handleImageDrop(e) {
       if (existingAssetPath) {
         assetPath = existingAssetPath;
       }
-      
+
       if (typeof _assetDataUrlCache !== 'undefined') {
         _assetDataUrlCache.set(assetPath, dataUrl);
         _assetDataUrlCache.set(`${id}.${ext}`, dataUrl);
         _assetDataUrlCache.set(assetPath.replace(/^notes\//, ''), dataUrl);
       }
-      
+
       if (!alreadyUploaded) {
         try {
           if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.writeAsset === 'function') {
             await StorageAPI.writeAsset(assetPath, dataUrl);
           } else {
-            if (typeof window !== 'undefined' && window.FirebaseSyncService?.saveAsset && window.StorageAPI?.getStorageEngine() === 'firebase') {
-              await window.FirebaseSyncService.saveAsset(assetPath, dataUrl);
+            if (typeof window !== 'undefined' && omWin().FirebaseSyncService?.saveAsset && omWin().StorageAPI?.getStorageEngine?.() === 'firebase') {
+              await omWin().FirebaseSyncService?.saveAsset?.(assetPath, dataUrl);
             }
             if (typeof writeFile === 'function') {
               await writeFile(assetPath, dataUrl);
@@ -423,7 +484,7 @@ function handleImageDrop(e) {
           console.warn('Failed to write dropped image asset:', err);
         }
       }
-      
+
       if (isRich && rootEditor) {
         const img = document.createElement('img');
         img.dataset.id = id;
@@ -434,8 +495,11 @@ function handleImageDrop(e) {
         img.style.width = '600px';
         img.style.display = 'block';
         img.style.margin = '0.6rem 0';
-        
+
         let inserted = false;
+        const docAny = document as Document & {
+          caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+        };
         if (document.caretRangeFromPoint) {
           const range = document.caretRangeFromPoint(e.clientX, e.clientY);
           if (range && rootEditor.contains(range.startContainer)) {
@@ -446,8 +510,8 @@ function handleImageDrop(e) {
             }
             inserted = true;
           }
-        } else if (document.caretPositionFromPoint) {
-          const pos = document.caretPositionFromPoint(e.clientX, e.clientY);
+        } else if (docAny.caretPositionFromPoint) {
+          const pos = docAny.caretPositionFromPoint(e.clientX, e.clientY);
           if (pos && rootEditor.contains(pos.offsetNode)) {
             const range = document.createRange();
             range.setStart(pos.offsetNode, pos.offset);
@@ -470,8 +534,8 @@ function handleImageDrop(e) {
           if (typeof selectEditorImage === 'function') {
             selectEditorImage(img, rootEditor);
           }
-        } catch (scrollErr) {}
-      } else if (rootEditor && (rootEditor.tagName === 'TEXTAREA' || typeof rootEditor.value === 'string')) {
+        } catch {}
+      } else if (rootEditor && rootEditor instanceof HTMLTextAreaElement) {
         const tag = `<img data-id="${id}" data-asset-path="${assetPath}" src="${dataUrl}" style="max-width:100%;width:600px">`;
         insertAtCursor(rootEditor, `\n${tag}\n`);
       }
@@ -486,12 +550,12 @@ function handleImageDrop(e) {
 }
 
 
-function hideTableToolbar() {
+function hideTableToolbar(): void {
   const overlaysBridge = noteEditorOverlaysStoreBridge;
   overlaysBridge?.hideTableToolbar?.();
 }
 
-function showTableContextToolbar(cell, table) {
+function showTableContextToolbar(cell: HTMLTableCellElement, table: HTMLTableElement): void {
   // If the toolbar is already present, recreate it to ensure fresh references
   hideTableToolbar();
 
@@ -519,13 +583,13 @@ function showTableContextToolbar(cell, table) {
   }
 }
 
-function tableAddRow(cell, position) {
+function tableAddRow(cell: HTMLTableCellElement, position: 'above' | 'below'): void {
   const row = cell.closest('tr');
   if (!row) return;
   const table = row.closest('table');
   const numCells = row.cells.length;
   const newRow = document.createElement('tr');
-  
+
   const isHeaderRow = row.parentElement && row.parentElement.tagName.toLowerCase() === 'thead';
   for (let i = 0; i < numCells; i++) {
     const isHeaderCell = row.cells[i].tagName.toLowerCase() === 'th';
@@ -537,7 +601,7 @@ function tableAddRow(cell, position) {
   }
 
   if (position === 'above') {
-    row.parentNode.insertBefore(newRow, row);
+    row.parentNode?.insertBefore(newRow, row);
   } else {
     if (isHeaderRow && table) {
       let tbody = table.querySelector('tbody');
@@ -547,7 +611,7 @@ function tableAddRow(cell, position) {
       }
       tbody.insertBefore(newRow, tbody.firstChild);
     } else {
-      row.parentNode.insertBefore(newRow, row.nextSibling);
+      row.parentNode?.insertBefore(newRow, row.nextSibling);
     }
   }
 
@@ -557,8 +621,8 @@ function tableAddRow(cell, position) {
     const sel = window.getSelection();
     range.selectNodeContents(newRow.cells[0]);
     range.collapse(true);
-    sel.removeAllRanges();
-    sel.addRange(range);
+    sel?.removeAllRanges();
+    sel?.addRange(range);
     newRow.cells[0].focus();
   }
 
@@ -568,25 +632,25 @@ function tableAddRow(cell, position) {
   }
 }
 
-function tableDeleteRow(cell) {
+function tableDeleteRow(cell: HTMLTableCellElement): void {
   const row = cell.closest('tr');
   if (!row) return;
   const table = row.closest('table');
-  
+
   hideTableToolbar();
   row.remove();
-  
+
   if (table && table.rows.length === 0) {
     table.remove();
   }
-  
+
   const ta = getMainEditorElement();
   if (ta) {
     ta.dispatchEvent(new Event('input', { bubbles: true }));
   }
 }
 
-function tableAddColumn(cell, position) {
+function tableAddColumn(cell: HTMLTableCellElement, position: 'left' | 'right'): void {
   const row = cell.closest('tr');
   if (!row) return;
   const colIndex = cell.cellIndex;
@@ -596,11 +660,11 @@ function tableAddColumn(cell, position) {
   Array.from(table.rows).forEach(r => {
     const sampleCell = r.cells[colIndex] || r.cells[r.cells.length - 1];
     const cellTagName = sampleCell ? sampleCell.tagName.toLowerCase() : 'td';
-    
+
     const newCell = document.createElement(cellTagName);
     newCell.style.cssText = 'border: 1px solid var(--card-border); padding: 8px;';
     newCell.innerHTML = '<br>';
-    
+
     const targetCell = r.cells[colIndex];
     if (targetCell) {
       if (position === 'left') {
@@ -619,7 +683,7 @@ function tableAddColumn(cell, position) {
   }
 }
 
-function tableDeleteColumn(cell) {
+function tableDeleteColumn(cell: HTMLTableCellElement): void {
   const colIndex = cell.cellIndex;
   const table = cell.closest('table');
   if (!table) return;
@@ -649,7 +713,7 @@ function tableDeleteColumn(cell) {
   }
 }
 
-function tableDeleteTable(table) {
+function tableDeleteTable(table: HTMLTableElement): void {
   hideTableToolbar();
   table.remove();
   const ta = getMainEditorElement();
@@ -658,16 +722,17 @@ function tableDeleteTable(table) {
   }
 }
 
-function handleTableContext(e) {
+function handleTableContext(e: Event): void {
   if (!editMode) return;
-  if (e.target.closest('.table-context-toolbar')) return;
+  const target = e.target as Element | null;
+  if (!target || target.closest('.table-context-toolbar')) return;
 
-  const cell = e.target.closest('td, th');
+  const cell = target.closest<HTMLTableCellElement>('td, th');
   if (!cell) {
     hideTableToolbar();
     return;
   }
-  const table = cell.closest('table');
+  const table = cell.closest<HTMLTableElement>('table');
   if (!table) {
     hideTableToolbar();
     return;
@@ -675,11 +740,11 @@ function handleTableContext(e) {
   showTableContextToolbar(cell, table);
 }
 
-let _activeEditorImage = null;
-let _imageOverlayRepositionFn = null;
-let _activeImageResizeObserver = null;
+let _activeEditorImage: HTMLImageElement | null = null;
+let _imageOverlayRepositionFn: (() => void) | null = null;
+let _activeImageResizeObserver: ResizeObserver | null = null;
 
-function hideImageActiveOverlay() {
+function hideImageActiveOverlay(): void {
   const overlaysBridge = noteEditorOverlaysStoreBridge;
   overlaysBridge?.hideImageOverlay?.();
   if (_imageOverlayRepositionFn) {
@@ -696,31 +761,31 @@ function hideImageActiveOverlay() {
     _activeEditorImage = null;
   }
 }
-window.hideImageActiveOverlay = hideImageActiveOverlay;
+omWin().hideImageActiveOverlay = hideImageActiveOverlay;
 
-function hideResizeToolbar() {
+function hideResizeToolbar(): void {
   hideImageActiveOverlay();
 }
-window.hideResizeToolbar = hideResizeToolbar;
+omWin().hideResizeToolbar = hideResizeToolbar;
 
-function selectEditorImage(imgEl, editorEl) {
+function selectEditorImage(imgEl: HTMLImageElement | null, editorEl?: NoteEditorElement | null): void {
   if (!imgEl) {
     hideImageActiveOverlay();
     return;
   }
-  
+
   hideImageActiveOverlay();
   _activeEditorImage = imgEl;
   imgEl.classList.add('editor-img-selected');
-  
+
   if (!imgEl.dataset.id) {
     imgEl.dataset.id = 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
   }
   if (!imgEl.title) {
     imgEl.title = (typeof t === 'function' ? t('editor.imageDblClickFullscreen') : null) || 'Double-click to view fullscreen';
   }
-  
-  const targetEditor = editorEl || imgEl.closest('#edit-textarea, #edit-summary, [contenteditable="true"]') || getMainEditorElement();
+
+  const targetEditor = editorEl || imgEl.closest<HTMLElement>('#edit-textarea, #edit-summary, [contenteditable="true"]') || getMainEditorElement();
 
   const overlaysBridge = noteEditorOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.showImageOverlay === 'function') {
@@ -781,12 +846,12 @@ function selectEditorImage(imgEl, editorEl) {
       });
     };
 
-    const applyWidthReact = (w) => {
-      const clamped = Math.max(60, Math.min(1400, parseInt(w, 10) || 600));
+    const applyWidthReact = (w: number | string) => {
+      const clamped = Math.max(60, Math.min(1400, parseInt(String(w), 10) || 600));
       imgEl.style.width = `${clamped}px`;
       imgEl.style.maxWidth = '100%';
       imgEl.style.height = 'auto';
-      const figure = imgEl.closest('.note-image-figure');
+      const figure = imgEl.closest<HTMLElement>('.note-image-figure');
       if (figure) {
         figure.style.width = `${clamped}px`;
         figure.style.maxWidth = '100%';
@@ -825,7 +890,7 @@ function selectEditorImage(imgEl, editorEl) {
       quality: imgEl.dataset.quality || 'standard',
       hasCaption: getHasCaption(),
       onApplyWidth: applyWidthReact,
-      onPresetPercent: (pct) => {
+      onPresetPercent: (pct: number) => {
         const parentW = targetEditor ? targetEditor.getBoundingClientRect().width : 700;
         const targetW = Math.round((parentW - 20) * (pct / 100));
         applyWidthReact(targetW);
@@ -834,12 +899,13 @@ function selectEditorImage(imgEl, editorEl) {
         toggleOrFocusImageCaption(imgEl, targetEditor);
         updateReactOverlayPosition();
       },
-      onChangeQuality: async (q) => {
+      onChangeQuality: async (q: string) => {
         imgEl.dataset.quality = q;
         overlaysBridge.updateImageOverlay({ quality: q });
-        if (typeof window !== 'undefined' && window.ImageOptimizer?.compressImage) {
+        const optimizer = omWin().ImageOptimizer;
+        if (typeof window !== 'undefined' && optimizer?.compressImage) {
           try {
-            const newSrc = await window.ImageOptimizer.compressImage(imgEl, q);
+            const newSrc = await optimizer.compressImage(imgEl, q);
             if (newSrc && (newSrc.startsWith('data:') || newSrc.startsWith('http') || newSrc.startsWith('blob:'))) {
               imgEl.src = newSrc;
               const currentAssetPath = imgEl.dataset.assetPath;
@@ -865,11 +931,11 @@ function selectEditorImage(imgEl, editorEl) {
         }
       },
       onDelete: handleDeleteImage,
-      onCornerMouseDown: (pos, startX, startY) => {
+      onCornerMouseDown: (pos: 'nw' | 'ne' | 'sw' | 'se', startX: number, startY: number) => {
         const rect = imgEl.getBoundingClientRect();
         const startWidth = rect.width;
         const startHeight = rect.height;
-        const onMouseMove = (moveEvent) => {
+        const onMouseMove = (moveEvent: MouseEvent) => {
           const dx = moveEvent.clientX - startX;
           const dy = moveEvent.clientY - startY;
           let newWidth = startWidth;
@@ -892,7 +958,7 @@ function selectEditorImage(imgEl, editorEl) {
           imgEl.style.width = `${newWidth}px`;
           imgEl.style.maxWidth = '100%';
           imgEl.style.height = 'auto';
-          const figure = imgEl.closest('.note-image-figure');
+          const figure = imgEl.closest<HTMLElement>('.note-image-figure');
           if (figure) {
             figure.style.width = `${newWidth}px`;
             figure.style.maxWidth = '100%';
@@ -938,12 +1004,15 @@ function selectEditorImage(imgEl, editorEl) {
     document.addEventListener('scroll', _imageOverlayRepositionFn, true);
   }
 }
-window.selectEditorImage = selectEditorImage;
+omWin().selectEditorImage = selectEditorImage;
 
-function _attachCaptionKeydownHandler(caption, editor) {
+function _attachCaptionKeydownHandler(
+  caption: (HTMLElement & { _hasCaptionHandler?: boolean }) | null,
+  editor: NoteEditorElement | null,
+): void {
   if (!caption || caption._hasCaptionHandler) return;
   caption._hasCaptionHandler = true;
-  caption.addEventListener('keydown', (e) => {
+  caption.addEventListener('keydown', (e: KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       const figure = caption.closest('.note-image-figure') || caption;
@@ -961,8 +1030,8 @@ function _attachCaptionKeydownHandler(caption, editor) {
         const range = document.createRange();
         range.setStart(p, 0);
         range.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(range);
+        sel?.removeAllRanges();
+        sel?.addRange(range);
       }
       p.focus();
       if (editor) editor.dispatchEvent(new Event('input', { bubbles: true }));
@@ -978,11 +1047,11 @@ function _attachCaptionKeydownHandler(caption, editor) {
   });
 }
 
-function toggleOrFocusImageCaption(imgEl, targetEditor) {
+function toggleOrFocusImageCaption(imgEl: HTMLImageElement | null, targetEditor?: NoteEditorElement | null): HTMLElement | null {
   if (!imgEl) return null;
-  const editor = targetEditor || imgEl.closest('#edit-textarea, #edit-summary, [contenteditable="true"]') || getMainEditorElement();
-  let figure = imgEl.closest('.note-image-figure');
-  let caption = figure ? figure.querySelector('.note-image-caption') : null;
+  const editor = targetEditor || imgEl.closest<HTMLElement>('#edit-textarea, #edit-summary, [contenteditable="true"]') || getMainEditorElement();
+  let figure = imgEl.closest<HTMLElement>('.note-image-figure');
+  let caption = figure ? figure.querySelector<HTMLElement>('.note-image-caption') : null;
 
   if (!figure) {
     figure = document.createElement('figure');
@@ -991,9 +1060,9 @@ function toggleOrFocusImageCaption(imgEl, targetEditor) {
       figure.style.width = imgEl.style.width;
       figure.style.maxWidth = '100%';
     }
-    const parent = imgEl.parentNode;
+    const parent = imgEl.parentNode as HTMLElement | null;
     if (parent && parent.tagName === 'P' && parent.childNodes.length === 1) {
-      parent.parentNode.insertBefore(figure, parent);
+      parent.parentNode?.insertBefore(figure, parent);
       figure.appendChild(imgEl);
       parent.remove();
     } else if (parent) {
@@ -1020,8 +1089,8 @@ function toggleOrFocusImageCaption(imgEl, targetEditor) {
     const range = document.createRange();
     range.selectNodeContents(caption);
     range.collapse(false);
-    sel.removeAllRanges();
-    sel.addRange(range);
+    sel?.removeAllRanges();
+    sel?.addRange(range);
   }
 
   if (editor) {
@@ -1029,20 +1098,20 @@ function toggleOrFocusImageCaption(imgEl, targetEditor) {
   }
   return caption;
 }
-window.toggleOrFocusImageCaption = toggleOrFocusImageCaption;
+omWin().toggleOrFocusImageCaption = toggleOrFocusImageCaption;
 
-function showImageResizeToolbar(imgEl, textareaEl) {
+function showImageResizeToolbar(imgEl: HTMLImageElement | null, textareaEl?: NoteEditorElement | null): void {
   selectEditorImage(imgEl, textareaEl);
 }
-window.showImageResizeToolbar = showImageResizeToolbar;
+omWin().showImageResizeToolbar = showImageResizeToolbar;
 
-function applyImageResize(textarea, imgId, width) {
+function applyImageResize(textarea: NoteEditorElement | null, imgId: string, width: number): void {
   if (!imgId) return;
   const isRich = textarea?.contentEditable === 'true';
   const newStyle = `style="max-width:100%;width:${width}px"`;
-  
+
   if (isRich && textarea) {
-    const imgEl = textarea.querySelector(`img[data-id="${imgId}"]`);
+    const imgEl = textarea.querySelector<HTMLImageElement>(`img[data-id="${imgId}"]`);
     if (imgEl) {
       imgEl.style.width = width + 'px';
       imgEl.style.maxWidth = '100%';
@@ -1051,7 +1120,7 @@ function applyImageResize(textarea, imgId, width) {
     }
     return;
   }
-  
+
   for (const token in _imgTokenMap) {
     if (!Object.prototype.hasOwnProperty.call(_imgTokenMap, token)) continue;
     if (!_imgTokenMap[token].includes(`data-id="${imgId}"`)) continue;
@@ -1063,7 +1132,7 @@ function applyImageResize(textarea, imgId, width) {
     textarea?.dispatchEvent(new Event('input', { bubbles: true }));
     return;
   }
-  
+
   if (textarea && typeof textarea.value === 'string') {
     let updated = textarea.value.replace(
       new RegExp(`(<img[^>]*data-id="${imgId}"[^>]*)style="[^"]*"([^>]*>)`, 'i'),
@@ -1079,37 +1148,39 @@ function applyImageResize(textarea, imgId, width) {
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
   }
 }
-window.applyImageResize = applyImageResize;
+omWin().applyImageResize = applyImageResize;
 
-function handleImageClickForResize(e) {
+function handleImageClickForResize(e: Event): void {
   if (!editMode) return;
-  const img = e.target.closest('img');
+  const target = e.target as Element | null;
+  const img = target?.closest('img');
   if (!img) {
     // If clicking outside an active overlay/toolbar, dismiss
-    if (!e.target.closest('.editor-img-active-overlay, .img-resize-toolbar, .edit-img-thumb')) {
+    if (!target?.closest('.editor-img-active-overlay, .img-resize-toolbar, .edit-img-thumb')) {
       hideImageActiveOverlay();
     }
     return;
   }
   // Ignore clicks on strip thumbnails (they have their own locator click handler)
   if (img.closest('#overlay-images-strip, .edit-img-strip')) return;
-  
+
   e.preventDefault();
-  const editorEl = img.closest('#edit-textarea, #edit-summary, [contenteditable="true"]') || getMainEditorElement();
+  const editorEl = img.closest<HTMLElement>('#edit-textarea, #edit-summary, [contenteditable="true"]') || getMainEditorElement();
   selectEditorImage(img, editorEl);
 }
-window.handleImageClickForResize = handleImageClickForResize;
+omWin().handleImageClickForResize = handleImageClickForResize;
 
 // Global dismiss listeners
-document.addEventListener('click', (e) => {
+document.addEventListener('click', (e: MouseEvent) => {
   if (!_activeEditorImage) return;
-  if (e.target.closest('.editor-img-active-overlay, .img-resize-toolbar, .edit-img-thumb') || e.target === _activeEditorImage) {
+  const target = e.target as Element | null;
+  if (target?.closest('.editor-img-active-overlay, .img-resize-toolbar, .edit-img-thumb') || target === _activeEditorImage) {
     return;
   }
   hideImageActiveOverlay();
 });
 
-function _handleCopyEditorImage(e, img) {
+function _handleCopyEditorImage(e: ClipboardEvent | null, img: HTMLImageElement | null): void {
   if (!img) return;
   const src = img.src || '';
   const assetPath = img.dataset?.assetPath || img.getAttribute?.('data-asset-path') || '';
@@ -1123,7 +1194,7 @@ function _handleCopyEditorImage(e, img) {
 
   const cleanTag = `<img data-asset-path="${escA(assetPath)}" src="${escA(dataUrl)}" alt="${escA(alt)}" style="${escA(style)}">`;
 
-  const cd = e?.clipboardData || (typeof window !== 'undefined' && window.clipboardData) || null;
+  const cd = e?.clipboardData || (typeof window !== 'undefined' ? omWin().clipboardData : null) || null;
   if (cd && typeof cd.setData === 'function') {
     cd.setData('text/html', cleanTag);
     cd.setData('text/plain', dataUrl);
@@ -1137,11 +1208,11 @@ function _handleCopyEditorImage(e, img) {
   }
 }
 if (typeof window !== 'undefined') {
-  window._handleCopyEditorImage = _handleCopyEditorImage;
-  window._copyEditorImageToClipboard = _copyEditorImageToClipboard;
+  omWin()._handleCopyEditorImage = _handleCopyEditorImage;
+  omWin()._copyEditorImageToClipboard = _copyEditorImageToClipboard;
 }
 
-async function _copyEditorImageToClipboard(img) {
+async function _copyEditorImageToClipboard(img: HTMLImageElement | null): Promise<void> {
   if (!img) return;
   const src = img.src || '';
   const assetPath = img.dataset?.assetPath || img.getAttribute?.('data-asset-path') || '';
@@ -1157,7 +1228,7 @@ async function _copyEditorImageToClipboard(img) {
 
   try {
     if (typeof navigator !== 'undefined' && navigator.clipboard?.write) {
-      const items = {
+      const items: Record<string, Blob> = {
         'text/html': new Blob([cleanTag], { type: 'text/html' }),
         'text/plain': new Blob([dataUrl], { type: 'text/plain' })
       };
@@ -1175,7 +1246,7 @@ async function _copyEditorImageToClipboard(img) {
           if (mime === 'image/png') {
             items['image/png'] = blob;
           }
-        } catch (_) {}
+        } catch {}
       }
       await navigator.clipboard.write([new ClipboardItem(items)]);
       if (typeof toast === 'function') {
@@ -1183,12 +1254,12 @@ async function _copyEditorImageToClipboard(img) {
       }
       return;
     }
-  } catch (_) {}
+  } catch {}
 
   try {
-    const listener = (evt) => {
-      evt.clipboardData.setData('text/html', cleanTag);
-      evt.clipboardData.setData('text/plain', dataUrl);
+    const listener = (evt: ClipboardEvent) => {
+      evt.clipboardData?.setData('text/html', cleanTag);
+      evt.clipboardData?.setData('text/plain', dataUrl);
       evt.preventDefault();
     };
     document.addEventListener('copy', listener, { once: true });
@@ -1196,16 +1267,16 @@ async function _copyEditorImageToClipboard(img) {
     if (typeof toast === 'function') {
       toast((typeof t === 'function' ? t('share.copiedSuccess') : null) || 'Copied to clipboard!');
     }
-  } catch (_) {}
+  } catch {}
 }
 
-document.addEventListener('copy', (e) => {
+document.addEventListener('copy', (e: ClipboardEvent) => {
   if (_activeEditorImage) {
     _handleCopyEditorImage(e, _activeEditorImage);
   }
 });
 
-document.addEventListener('cut', (e) => {
+document.addEventListener('cut', (e: ClipboardEvent) => {
   if (_activeEditorImage) {
     _handleCopyEditorImage(e, _activeEditorImage);
     const img = _activeEditorImage;
@@ -1219,14 +1290,16 @@ document.addEventListener('cut', (e) => {
   }
 });
 
-document.addEventListener('keydown', (e) => {
+document.addEventListener('keydown', (e: KeyboardEvent) => {
   if (!_activeEditorImage) return;
-  if (e.target && e.target.closest && e.target.closest('.img-resize-toolbar, .editor-img-active-overlay')) return;
+  const target = e.target as Element | null;
+  if (target && target.closest && target.closest('.img-resize-toolbar, .editor-img-active-overlay')) return;
   if (e.key === 'Escape') {
     hideImageActiveOverlay();
     return;
   }
-  if ((e.key === 'Delete' || e.key === 'Backspace') && !document.activeElement?.isContentEditable && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+  const activeEl = document.activeElement as HTMLElement | null;
+  if ((e.key === 'Delete' || e.key === 'Backspace') && !activeEl?.isContentEditable && activeEl?.tagName !== 'INPUT' && activeEl?.tagName !== 'TEXTAREA') {
     const img = _activeEditorImage;
     const parentEditor = img.closest('#edit-textarea, #edit-summary, [contenteditable="true"]');
     hideImageActiveOverlay();
@@ -1238,11 +1311,11 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if ((e.metaKey || e.ctrlKey) && (e.key === 'c' || e.key === 'C')) {
-    _copyEditorImageToClipboard(_activeEditorImage);
+    void _copyEditorImageToClipboard(_activeEditorImage);
     return;
   }
-  if ((e.metaKey || e.ctrlKey) && (e.key === 'x' || e.key === 'X') && !document.activeElement?.isContentEditable && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
-    _copyEditorImageToClipboard(_activeEditorImage);
+  if ((e.metaKey || e.ctrlKey) && (e.key === 'x' || e.key === 'X') && !activeEl?.isContentEditable && activeEl?.tagName !== 'INPUT' && activeEl?.tagName !== 'TEXTAREA') {
+    void _copyEditorImageToClipboard(_activeEditorImage);
     const img = _activeEditorImage;
     const parentEditor = img.closest('#edit-textarea, #edit-summary, [contenteditable="true"]');
     hideImageActiveOverlay();
@@ -1259,19 +1332,20 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-document.addEventListener('beforeinput', (e) => {
+document.addEventListener('beforeinput', (e: Event) => {
   if (!_activeEditorImage) return;
-  if (e.target && e.target.closest && e.target.closest('.img-resize-toolbar, .editor-img-active-overlay')) return;
+  const target = e.target as Element | null;
+  if (target && target.closest && target.closest('.img-resize-toolbar, .editor-img-active-overlay')) return;
   hideImageActiveOverlay();
 });
 
 // Preview, textarea, and summary click/scroll bindings are registered via bindNoteEditorDomEvents() below.
 
 // ═══ Note Image Fullscreen Lightbox ═══
-function openNoteImageLightbox(src, maybeCaption = '') {
+function openNoteImageLightbox(src: string, maybeCaption = ''): void {
   if (!src) return;
-  const dialog = getContainerElement('note-image-lightbox');
-  const img = getContainerElement('note-image-lightbox-img');
+  const dialog = getContainerElement('note-image-lightbox') as (HTMLDialogElement & { _lightboxInit?: boolean }) | null;
+  const img = getContainerElement('note-image-lightbox-img') as HTMLImageElement | null;
   if (!dialog || !img) return;
 
   if (typeof hideImageActiveOverlay === 'function') {
@@ -1280,7 +1354,7 @@ function openNoteImageLightbox(src, maybeCaption = '') {
 
   img.src = src;
 
-  let captionEl = dialog.querySelector('.note-image-lightbox-caption');
+  let captionEl = dialog.querySelector<HTMLElement>('.note-image-lightbox-caption');
   if (!captionEl) {
     captionEl = document.createElement('div');
     captionEl.className = 'note-image-lightbox-caption';
@@ -1300,16 +1374,16 @@ function openNoteImageLightbox(src, maybeCaption = '') {
       dialog.setAttribute('open', '');
       dialog.style.display = 'flex';
     }
-  } catch (_) {
+  } catch {
     dialog.setAttribute('open', '');
     dialog.style.display = 'flex';
   }
 }
-window.openNoteImageLightbox = openNoteImageLightbox;
+omWin().openNoteImageLightbox = openNoteImageLightbox;
 
-function closeNoteImageLightbox() {
-  const dialog = getContainerElement('note-image-lightbox');
-  const img = getContainerElement('note-image-lightbox-img');
+function closeNoteImageLightbox(): void {
+  const dialog = getContainerElement('note-image-lightbox') as HTMLDialogElement | null;
+  const img = getContainerElement('note-image-lightbox-img') as HTMLImageElement | null;
   if (!dialog) return;
 
   try {
@@ -1319,22 +1393,22 @@ function closeNoteImageLightbox() {
       dialog.removeAttribute('open');
       dialog.style.display = 'none';
     }
-  } catch (_) {
+  } catch {
     dialog.removeAttribute('open');
     dialog.style.display = 'none';
   }
   if (img) img.src = '';
-  const captionEl = dialog.querySelector('.note-image-lightbox-caption');
+  const captionEl = dialog.querySelector<HTMLElement>('.note-image-lightbox-caption');
   if (captionEl) captionEl.style.display = 'none';
 }
-window.closeNoteImageLightbox = closeNoteImageLightbox;
+omWin().closeNoteImageLightbox = closeNoteImageLightbox;
 
-function _initNoteImageLightbox(dialog) {
+function _initNoteImageLightbox(dialog: (HTMLDialogElement & { _lightboxInit?: boolean }) | null): void {
   if (!dialog || dialog._lightboxInit) return;
   dialog._lightboxInit = true;
 
   // Fallback light-dismiss for browsers without native closedby support
-  dialog.addEventListener('click', (event) => {
+  dialog.addEventListener('click', (event: MouseEvent) => {
     if (event.target === dialog) {
       closeNoteImageLightbox();
       return;
@@ -1354,8 +1428,9 @@ function _initNoteImageLightbox(dialog) {
 }
 
 // Global double-click on any note image to open in fullscreen lightbox
-document.addEventListener('dblclick', (e) => {
-  const img = e.target.closest('img');
+document.addEventListener('dblclick', (e: MouseEvent) => {
+  const target = e.target as Element | null;
+  const img = target?.closest('img');
   if (!img) return;
   if (img.closest('#note-image-lightbox')) {
     closeNoteImageLightbox();

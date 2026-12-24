@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Extracted companion module from js/app-planner.js (lines 49-1793)
 // Replaces legacy `js/app-planner-autobalance.js`.
 import { plannerDialogsStoreBridge } from '../store/plannerDialogsStore';
@@ -12,10 +11,150 @@ import {
   getInspectorPanelElement,
   isNoteEditOverlayOpen,
 } from '../store/noteEditorHostStore';
+import type {
+  PlannerAutoBalanceLimit,
+  PlannerAutoBalanceScope,
+} from '../types/secretary';
+
 const _plannerDialogsBridge = plannerDialogsStoreBridge;
+
+interface PlannerRecurrenceRule {
+  startDate?: string;
+  unit?: string;
+  weekdays?: number[];
+  [key: string]: unknown;
+}
+
+interface PlannerEventItem {
+  id: string;
+  title?: string;
+  date: string;
+  startTime?: string;
+  endTime?: string;
+  type?: string;
+  description?: string;
+  context?: string;
+  location?: string;
+  allDay?: boolean;
+  todoId?: string;
+  linkedTodoIds?: string[];
+  noteId?: string;
+  linkedNoteIds?: string[];
+  prepForEventId?: string;
+  recurrenceId?: string;
+  recurrenceRule?: PlannerRecurrenceRule;
+  recurrenceExceptions?: string[];
+  color?: string;
+  icsUid?: string;
+  timezone?: string;
+  [key: string]: unknown;
+}
+
+interface PlannerTodoItem {
+  id: string;
+  title?: string;
+  priority?: string;
+  durationMins?: number;
+  eisenhowerQuadrant?: string;
+  context?: string;
+  [key: string]: unknown;
+}
+
+interface PlannerGapItem {
+  date: string;
+  startMins: number;
+  endMins: number;
+  duration: number;
+  startTime: string;
+  endTime: string;
+}
+
+interface PlannerSimulatedAssignment {
+  todo: PlannerTodoItem;
+  date: string;
+  startTime: string;
+  endTime: string;
+  startMins: number;
+  endMins: number;
+  durationMins: number;
+}
+
+interface PlannerAutobalanceWindow {
+  PlannerScheduler?: typeof PlannerScheduler;
+  openPlannerAutoBalanceModal?: typeof openPlannerAutoBalanceModal;
+  triggerPlannerAutoBalance?: typeof triggerPlannerAutoBalance;
+  getPlannerDaysToDisplay?: () => Date[];
+  parseLocalDateValue?: (s: string) => Date | null;
+  parseDateTimeInTimezone?: typeof parseDateTimeInTimezone;
+  convertEventToLocalTime?: typeof convertEventToLocalTime;
+  plannerLoadState?: string;
+  recordPlannerSeriesMoveException?: typeof recordPlannerSeriesMoveException;
+  togglePlannerMoreDropdown?: typeof togglePlannerMoreDropdown;
+  deletePlannerEventWithDissolve?: typeof deletePlannerEventWithDissolve;
+}
+
+interface PlannerAutobalanceGlobalScope {
+  parseDateTimeInTimezone?: typeof parseDateTimeInTimezone;
+  convertEventToLocalTime?: typeof convertEventToLocalTime;
+}
+
+const paWin = (): PlannerAutobalanceWindow => window as unknown as PlannerAutobalanceWindow;
+const paGlobal = (): PlannerAutobalanceGlobalScope => globalThis as unknown as PlannerAutobalanceGlobalScope;
+
+declare let plannerEvents: PlannerEventItem[];
+declare let selectedPlannerEventId: string | null;
+declare let plannerLoadState: string;
+declare let _lastPlannerSelfSavedAt: number;
+declare let _plannerQuietHoursCollapsed: boolean;
+
+declare const workStartTime: string;
+declare const workEndTime: string;
+declare const defaultPlannerDuration: number;
+declare const plannerWorkingDays: number[];
+declare const todosManifest: PlannerTodoItem[];
+declare const manifest: Array<{ id?: string; date?: string }>;
+declare const currentNote: { id?: string } | null | undefined;
+declare const _plannerSidePriorityFilter: string;
+declare const _plannerSideSearchQuery: string;
+declare const _plannerUndoStack: Array<{ description: string; events: PlannerEventItem[] }>;
+declare const _plannerRedoStack: Array<{ events: PlannerEventItem[] }>;
+declare const _plannerCategoryFilters: Set<string>;
+declare const StateBus: { emit: (topic: string, payload?: unknown) => void };
+declare const TaskGraphEngine: { isBlocked: (todoId: string) => boolean };
+declare const StorageAPI: {
+  startLoad?: () => unknown;
+  hasPlanner: () => Promise<boolean>;
+  readPlanner: () => Promise<{ events?: PlannerEventItem[] } | null>;
+  writePlanner: (data: { events: PlannerEventItem[] }) => Promise<void>;
+  isLoadOutdated?: (load: unknown) => boolean;
+  allowListSaves?: (listName: string, load?: unknown, data?: unknown) => void;
+};
+
+declare function timeToMinutes(timeStr?: string | null): number;
+declare function minutesToTime(mins: number): string;
+declare function formatLocalDateValue(date: Date): string;
+declare function parseLocalDateValue(dateStr: string): Date | null;
+declare function isUserTask(todo: PlannerTodoItem): boolean;
+declare function getTodoQuadrant(todo: PlannerTodoItem): string;
+declare function getCleanTaskTitle(todo: PlannerTodoItem): string;
+declare function getQuadrantMeta(quad: string): { color?: string } | null | undefined;
+declare function _filterTodosBySideQueryAndPriority(todos: PlannerTodoItem[]): PlannerTodoItem[];
+declare function getPlannerDaysToDisplay(): Date[];
+declare function getTodoById(id: string): PlannerTodoItem | null | undefined;
+declare function shouldEventOccurOnDate(event: PlannerEventItem, dateStr: string): boolean;
+declare function renderPlanner(): void;
+declare function t(key: string, params?: Record<string, unknown>): string;
+declare function toast(msg: string, isError?: boolean): void;
+declare function _renderPlannerBlocksForNote(noteId: string): void;
+declare function renderInspectorPanel(): Promise<void> | void;
+declare function normalizePlannerLinkedNoteIds(ids: unknown[], primaryId?: string): string[];
+declare function normalizePlannerLinkedTodoIds(ids: unknown[]): string[];
+declare function loadPlannerProposals(): Promise<void>;
+declare function broadcastSync(msg: { type: string }): void;
+
 // ═══ Smart Planner Timeline Collision Detector & Auto-Balancing Engine ═══
 const PlannerScheduler = {
-  detectCollisions(dateStr, eventsList = plannerEvents) {
+  detectCollisions(dateStr: string, eventsList: PlannerEventItem[] = plannerEvents): Map<string, PlannerEventItem[]> {
     if (!dateStr || !Array.isArray(eventsList)) return new Map();
     const dayEvents = eventsList.filter(e => e && e.date === dateStr && !e.allDay && e.startTime && e.endTime);
     const intervals = dayEvents.map(e => ({
@@ -24,7 +163,7 @@ const PlannerScheduler = {
       end: timeToMinutes(e.endTime)
     })).filter(it => it.start !== null && it.end !== null && it.end > it.start);
 
-    const collisionMap = new Map();
+    const collisionMap = new Map<string, PlannerEventItem[]>();
 
     for (let i = 0; i < intervals.length; i++) {
       for (let j = i + 1; j < intervals.length; j++) {
@@ -33,15 +172,21 @@ const PlannerScheduler = {
         if (Math.max(a.start, b.start) < Math.min(a.end, b.end)) {
           if (!collisionMap.has(a.event.id)) collisionMap.set(a.event.id, []);
           if (!collisionMap.has(b.event.id)) collisionMap.set(b.event.id, []);
-          collisionMap.get(a.event.id).push(b.event);
-          collisionMap.get(b.event.id).push(a.event);
+          collisionMap.get(a.event.id)!.push(b.event);
+          collisionMap.get(b.event.id)!.push(a.event);
         }
       }
     }
     return collisionMap;
   },
 
-  findAvailableGaps(dateStr, workStart = (typeof workStartTime !== 'undefined' ? workStartTime : '09:00'), workEnd = (typeof workEndTime !== 'undefined' ? workEndTime : '18:30'), eventsList = plannerEvents, options = {}) {
+  findAvailableGaps(
+    dateStr: string,
+    workStart: string = (typeof workStartTime !== 'undefined' ? workStartTime : '09:00'),
+    workEnd: string = (typeof workEndTime !== 'undefined' ? workEndTime : '18:30'),
+    eventsList: PlannerEventItem[] = plannerEvents,
+    options: { futureOnly?: boolean; now?: Date } = {},
+  ): PlannerGapItem[] {
     if (!dateStr) return [];
     const futureOnly = options?.futureOnly !== false;
     const now = options?.now || new Date();
@@ -73,7 +218,7 @@ const PlannerScheduler = {
     })).filter(it => it.end > it.start)
       .sort((a, b) => a.start - b.start);
 
-    const mergedBusy = [];
+    const mergedBusy: Array<{ start: number; end: number }> = [];
     busyIntervals.forEach(curr => {
       if (mergedBusy.length === 0) {
         mergedBusy.push({ ...curr });
@@ -87,7 +232,7 @@ const PlannerScheduler = {
       }
     });
 
-    const gaps = [];
+    const gaps: PlannerGapItem[] = [];
     let currentPointer = effectiveStartMins;
 
     mergedBusy.forEach(busy => {
@@ -132,11 +277,19 @@ const PlannerScheduler = {
     eventsList = plannerEvents,
     bufferRatio = 0,
     options = {}
-  } = {}) {
+  }: {
+    candidateTodos?: PlannerTodoItem[];
+    targetDays?: string[] | string;
+    workStart?: string;
+    workEnd?: string;
+    eventsList?: PlannerEventItem[];
+    bufferRatio?: number;
+    options?: { futureOnly?: boolean; now?: Date };
+  } = {}): PlannerSimulatedAssignment[] {
     const dates = Array.isArray(targetDays) ? targetDays : (targetDays ? [targetDays] : []);
     if (!dates.length || !candidateTodos.length) return [];
 
-    const allGaps = [];
+    const allGaps: Array<PlannerGapItem & { usableDuration: number; currentOffset: number }> = [];
     for (const d of dates) {
       if (!d) continue;
       const dayGaps = this.findAvailableGaps(d, workStart, workEnd, eventsList, options);
@@ -154,7 +307,7 @@ const PlannerScheduler = {
 
     if (!allGaps.length) return [];
 
-    const assignments = [];
+    const assignments: PlannerSimulatedAssignment[] = [];
     let gapIdx = 0;
 
     for (const todo of candidateTodos) {
@@ -194,7 +347,10 @@ const PlannerScheduler = {
     return assignments;
   },
 
-  async autoBalanceSchedule(targetDays, options = {}) {
+  async autoBalanceSchedule(
+    targetDays: string[] | string,
+    options: { bufferRatio?: number; futureOnly?: boolean; now?: Date } = {},
+  ): Promise<number> {
     const dates = Array.isArray(targetDays) ? targetDays : (targetDays ? [targetDays] : []);
     if (!dates.length) {
       toast(t('planner.noFutureSlotsInView') || 'Cannot schedule in the past. Please navigate to today or a future date.', true);
@@ -205,13 +361,13 @@ const PlannerScheduler = {
       (plannerEvents || []).filter(e => e && e.todoId).map(e => String(e.todoId))
     );
 
-    const candidateTodos = (typeof todosManifest !== 'undefined' ? todosManifest : []).filter(t => {
-      if (!t || t.priority === 'Done' || (typeof isUserTask === 'function' && !isUserTask(t))) return false;
-      if (scheduledTodoIds.has(String(t.id))) return false;
-      if (typeof TaskGraphEngine !== 'undefined' && TaskGraphEngine.isBlocked(t.id)) return false;
+    const quadRank: Record<string, number> = { Q1: 4, Q2: 3, Q3: 2, Q4: 1 };
+    const candidateTodos = (typeof todosManifest !== 'undefined' ? todosManifest : []).filter(td => {
+      if (!td || td.priority === 'Done' || (typeof isUserTask === 'function' && !isUserTask(td))) return false;
+      if (scheduledTodoIds.has(String(td.id))) return false;
+      if (typeof TaskGraphEngine !== 'undefined' && TaskGraphEngine.isBlocked(td.id)) return false;
       return true;
     }).sort((a, b) => {
-      const quadRank = { Q1: 4, Q2: 3, Q3: 2, Q4: 1 };
       const qA = quadRank[typeof getTodoQuadrant === 'function' ? getTodoQuadrant(a) : (a.eisenhowerQuadrant || 'Q2')] || 2;
       const qB = quadRank[typeof getTodoQuadrant === 'function' ? getTodoQuadrant(b) : (b.eisenhowerQuadrant || 'Q2')] || 2;
       return qB - qA;
@@ -237,11 +393,11 @@ const PlannerScheduler = {
     return this.applyAssignments(assignments, dates);
   },
 
-  async applyAssignments(assignments, targetDates = []) {
+  async applyAssignments(assignments: PlannerSimulatedAssignment[], targetDates: string[] = []): Promise<number> {
     if (!assignments || !assignments.length) return 0;
     pushPlannerUndoState('Auto-balance schedule');
 
-    const newEvents = assignments.map(item => {
+    const newEvents: PlannerEventItem[] = assignments.map(item => {
       const todo = item.todo;
       return {
         id: 'evt_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
@@ -269,14 +425,14 @@ const PlannerScheduler = {
     return assignments.length;
   },
 
-  async autoBalanceDaySchedule(dateStr, options = {}) {
+  async autoBalanceDaySchedule(dateStr: string, options: { bufferRatio?: number; futureOnly?: boolean; now?: Date } = {}): Promise<number> {
     return this.autoBalanceSchedule([dateStr], options);
   }
 };
 
-window.PlannerScheduler = PlannerScheduler;
+paWin().PlannerScheduler = PlannerScheduler;
 
-function openPlannerAutoBalanceModal() {
+function openPlannerAutoBalanceModal(): void {
   const now = new Date();
   const todayStr = typeof formatLocalDateValue === 'function' ? formatLocalDateValue(now) : now.toISOString().slice(0, 10);
   const nowMins = now.getHours() * 60 + now.getMinutes();
@@ -286,9 +442,9 @@ function openPlannerAutoBalanceModal() {
   const activeWorkingDays = (typeof plannerWorkingDays !== 'undefined' && plannerWorkingDays.length > 0) ? plannerWorkingDays : [1, 2, 3, 4, 5];
 
   // Compute scopes
-  function getNextWorkingDays(count, startFromDate) {
-    const days = [];
-    let curr = new Date(startFromDate);
+  function getNextWorkingDays(count: number, startFromDate: Date): string[] {
+    const days: string[] = [];
+    const curr = new Date(startFromDate);
     let guard = 0;
     while (days.length < count && guard < 30) {
       guard++;
@@ -305,33 +461,33 @@ function openPlannerAutoBalanceModal() {
   const scopeTodayDays = todayHasRemainingHours ? [todayStr] : getNextWorkingDays(1, startDateForScope);
   const scopeNext3Days = getNextWorkingDays(3, startDateForScope);
 
-  const getDaysFn = (typeof window !== 'undefined' && typeof window.getPlannerDaysToDisplay === 'function')
-    ? window.getPlannerDaysToDisplay
+  const getDaysFn = (typeof window !== 'undefined' && typeof paWin().getPlannerDaysToDisplay === 'function')
+    ? paWin().getPlannerDaysToDisplay
     : (typeof getPlannerDaysToDisplay === 'function' ? getPlannerDaysToDisplay : null);
   const displayedDays = getDaysFn ? getDaysFn().map(d => formatLocalDateValue(d)) : [];
   const weekDays = displayedDays.filter(d => d >= todayStr);
   const scopeWeekDays = weekDays.length > 0 ? weekDays : scopeNext3Days;
 
-  let currentScope = 'today';
-  let currentLimit = 'top3';
-  let meetingBufferEnabled = true;
+  const currentScope: PlannerAutoBalanceScope = 'today';
+  let currentLimit: PlannerAutoBalanceLimit = 'top3';
+  const meetingBufferEnabled = true;
 
   const scheduledTodoIds = new Set(
     (plannerEvents || []).filter(e => e && e.todoId).map(e => String(e.todoId))
   );
 
-  const baseCandidateTodos = (typeof todosManifest !== 'undefined' ? todosManifest : []).filter(t => {
-    if (!t || t.priority === 'Done' || (typeof isUserTask === 'function' && !isUserTask(t))) return false;
-    if (scheduledTodoIds.has(String(t.id))) return false;
-    if (typeof TaskGraphEngine !== 'undefined' && TaskGraphEngine.isBlocked(t.id)) return false;
+  const baseCandidateTodos = (typeof todosManifest !== 'undefined' ? todosManifest : []).filter(td => {
+    if (!td || td.priority === 'Done' || (typeof isUserTask === 'function' && !isUserTask(td))) return false;
+    if (scheduledTodoIds.has(String(td.id))) return false;
+    if (typeof TaskGraphEngine !== 'undefined' && TaskGraphEngine.isBlocked(td.id)) return false;
     return true;
   });
   const filteredCandidateTodos = (typeof _filterTodosBySideQueryAndPriority === 'function')
     ? _filterTodosBySideQueryAndPriority(baseCandidateTodos)
     : baseCandidateTodos;
 
+  const quadRank: Record<string, number> = { Q1: 4, Q2: 3, Q3: 2, Q4: 1 };
   const allCandidateTodos = filteredCandidateTodos.sort((a, b) => {
-    const quadRank = { Q1: 4, Q2: 3, Q3: 2, Q4: 1 };
     const qA = quadRank[typeof getTodoQuadrant === 'function' ? getTodoQuadrant(a) : (a.eisenhowerQuadrant || 'Q2')] || 2;
     const qB = quadRank[typeof getTodoQuadrant === 'function' ? getTodoQuadrant(b) : (b.eisenhowerQuadrant || 'Q2')] || 2;
     return qB - qA;
@@ -343,35 +499,43 @@ function openPlannerAutoBalanceModal() {
     currentLimit = 'all';
   }
 
-  const selectedTodoIds = new Set();
-  function syncSelectedIdsToLimit() {
+  const selectedTodoIds = new Set<string>();
+  function syncSelectedIdsToLimit(): void {
     selectedTodoIds.clear();
-    let candidatesToSelect = [];
+    let candidatesToSelect: PlannerTodoItem[] = [];
     if (currentLimit === 'top3') {
       candidatesToSelect = allCandidateTodos.slice(0, 3);
     } else if (currentLimit === 'top5') {
       candidatesToSelect = allCandidateTodos.slice(0, 5);
     } else if (currentLimit === 'q1q2') {
-      candidatesToSelect = allCandidateTodos.filter(t => {
-        const q = typeof getTodoQuadrant === 'function' ? getTodoQuadrant(t) : (t.eisenhowerQuadrant || 'Q2');
+      candidatesToSelect = allCandidateTodos.filter(td => {
+        const q = typeof getTodoQuadrant === 'function' ? getTodoQuadrant(td) : (td.eisenhowerQuadrant || 'Q2');
         return q === 'Q1' || q === 'Q2';
       });
     } else {
       candidatesToSelect = allCandidateTodos;
     }
-    candidatesToSelect.forEach(t => selectedTodoIds.add(t.id));
+    candidatesToSelect.forEach(td => selectedTodoIds.add(td.id));
   }
   syncSelectedIdsToLimit();
 
   const dialogsBridge = typeof window !== 'undefined' ? _plannerDialogsBridge : null;
   if (dialogsBridge && typeof dialogsBridge.openAutoBalance === 'function') {
-    const resolveScopeDays = (scopeName) => {
+    const resolveScopeDays = (scopeName: PlannerAutoBalanceScope): string[] => {
       if (scopeName === 'today') return scopeTodayDays;
       if (scopeName === 'next3days') return scopeNext3Days;
       return scopeWeekDays;
     };
 
-    const runSimulation = ({ scope: nextScope, selectedIds: nextSelectedIds, meetingBufferEnabled: nextBuffer }) => {
+    const runSimulation = ({
+      scope: nextScope,
+      selectedIds: nextSelectedIds,
+      meetingBufferEnabled: nextBuffer,
+    }: {
+      scope: PlannerAutoBalanceScope;
+      selectedIds: string[];
+      meetingBufferEnabled: boolean;
+    }) => {
       const selectedSet = new Set(nextSelectedIds || []);
       const checkedTodos = allCandidateTodos.filter(td => selectedSet.has(td.id));
       const assignments = PlannerScheduler.simulateSchedule({
@@ -425,11 +589,11 @@ function openPlannerAutoBalanceModal() {
   }
 }
 
-window.openPlannerAutoBalanceModal = openPlannerAutoBalanceModal;
+paWin().openPlannerAutoBalanceModal = openPlannerAutoBalanceModal;
 
-async function triggerPlannerAutoBalance() {
-  const getDaysFn = (typeof window !== 'undefined' && typeof window.getPlannerDaysToDisplay === 'function')
-    ? window.getPlannerDaysToDisplay
+async function triggerPlannerAutoBalance(): Promise<void> {
+  const getDaysFn = (typeof window !== 'undefined' && typeof paWin().getPlannerDaysToDisplay === 'function')
+    ? paWin().getPlannerDaysToDisplay
     : (typeof getPlannerDaysToDisplay === 'function' ? getPlannerDaysToDisplay : null);
   const activeDays = getDaysFn ? getDaysFn().map(d => formatLocalDateValue(d)) : [];
   const todayStr = typeof formatLocalDateValue === 'function' ? formatLocalDateValue(new Date()) : new Date().toISOString().slice(0, 10);
@@ -442,35 +606,35 @@ async function triggerPlannerAutoBalance() {
 
   openPlannerAutoBalanceModal();
 }
-window.triggerPlannerAutoBalance = triggerPlannerAutoBalance;
+paWin().triggerPlannerAutoBalance = triggerPlannerAutoBalance;
 
-function duplicatePlannerSelectedEvent() {
+function duplicatePlannerSelectedEvent(): void {
   if (!selectedPlannerEventId) return;
   const evt = plannerEvents.find(e => e.id === selectedPlannerEventId);
   if (!evt) return;
   pushPlannerUndoState('Duplicate event');
-  const clone = JSON.parse(JSON.stringify(evt));
+  const clone = JSON.parse(JSON.stringify(evt)) as PlannerEventItem;
   clone.id = 'evt_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
   clone.title = (clone.title || 'Event') + ' (Copy)';
   delete clone.recurrenceRule;
   delete clone.recurrenceId;
   delete clone.recurrenceExceptions;
-  
+
   const startMin = timeToMinutes(clone.startTime) || 540;
   const endMin = timeToMinutes(clone.endTime) || 570;
   const dur = Math.max(15, endMin - startMin);
   const newStart = Math.min(1440 - dur, endMin);
   clone.startTime = minutesToTime(newStart);
   clone.endTime = minutesToTime(newStart + dur);
-  
+
   plannerEvents = [...plannerEvents, clone];
   selectedPlannerEventId = clone.id;
-  savePlanner();
+  void savePlanner();
   renderPlanner();
   toast(t('planner.eventDuplicated') || 'Event duplicated (Cmd+D)');
 }
 
-function nudgePlannerSelectedEventTime(deltaMins) {
+function nudgePlannerSelectedEventTime(deltaMins: number): void {
   if (!selectedPlannerEventId) return;
   const evt = plannerEvents.find(e => e.id === selectedPlannerEventId);
   if (!evt) return;
@@ -478,23 +642,23 @@ function nudgePlannerSelectedEventTime(deltaMins) {
   const startMins = timeToMinutes(evt.startTime) || 540;
   const endMins = timeToMinutes(evt.endTime) || 570;
   const dur = endMins - startMins;
-  
+
   const newStart = Math.max(0, Math.min(1440 - dur, startMins + deltaMins));
   evt.startTime = minutesToTime(newStart);
   evt.endTime = minutesToTime(newStart + dur);
-  
-  savePlanner();
+
+  void savePlanner();
   renderPlanner();
 }
 
-function recordPlannerSeriesMoveException(evt, prevDate, newDate) {
+function recordPlannerSeriesMoveException(evt: PlannerEventItem | null | undefined, prevDate: string, newDate: string): void {
   if (!evt || !prevDate || !newDate || prevDate === newDate) return;
   const seriesRecId = evt.recurrenceId || '';
   if (!seriesRecId && !evt.recurrenceRule) return;
 
-  const parseFn = typeof parseLocalDateValue === 'function'
+  const parseFn: (s: string) => Date | null = typeof parseLocalDateValue === 'function'
     ? parseLocalDateValue
-    : (typeof window !== 'undefined' && typeof window.parseLocalDateValue === 'function' ? window.parseLocalDateValue : (s => new Date(s)));
+    : (typeof window !== 'undefined' && typeof paWin().parseLocalDateValue === 'function' ? paWin().parseLocalDateValue! : ((s: string) => new Date(s)));
 
   // If this event itself is the master parent holding recurrenceRule
   if (evt.recurrenceRule) {
@@ -523,7 +687,7 @@ function recordPlannerSeriesMoveException(evt, prevDate, newDate) {
 
   // Otherwise, find parent event in plannerEvents
   const parent = (plannerEvents || []).find(e => e && e.recurrenceId === seriesRecId && e.recurrenceRule);
-  if (parent) {
+  if (parent && parent.recurrenceRule) {
     if (!parent.recurrenceRule.startDate) {
       parent.recurrenceRule.startDate = parent.date;
     }
@@ -547,7 +711,7 @@ function recordPlannerSeriesMoveException(evt, prevDate, newDate) {
   }
 }
 
-function shiftPlannerSelectedEventDay(daysOffset) {
+function shiftPlannerSelectedEventDay(daysOffset: number): void {
   if (!selectedPlannerEventId) return;
   const evt = plannerEvents.find(e => e.id === selectedPlannerEventId);
   if (!evt) return;
@@ -558,7 +722,7 @@ function shiftPlannerSelectedEventDay(daysOffset) {
   d.setDate(d.getDate() + daysOffset);
   const newDate = formatLocalDateValue(d);
   evt.date = newDate;
-  
+
   if (prevDate !== newDate) {
     recordPlannerSeriesMoveException(evt, prevDate, newDate);
   }
@@ -573,11 +737,11 @@ function shiftPlannerSelectedEventDay(daysOffset) {
     }
   });
 
-  savePlanner();
+  void savePlanner();
   renderPlanner();
 }
 
-function deletePlannerEventWithDissolve(eventId) {
+function deletePlannerEventWithDissolve(eventId: string): void {
   const card = getPlannerEventCardElement(eventId);
   const recordRecurrenceException = () => {
     const target = (plannerEvents || []).find(e => e && e.id === eventId);
@@ -585,7 +749,7 @@ function deletePlannerEventWithDissolve(eventId) {
     if (target.recurrenceRule) {
       const otherOcc = (plannerEvents || []).find(e => e && e.id !== target.id && e.recurrenceId === target.recurrenceId && e.type === target.type);
       if (otherOcc) {
-        otherOcc.recurrenceRule = JSON.parse(JSON.stringify(target.recurrenceRule));
+        otherOcc.recurrenceRule = JSON.parse(JSON.stringify(target.recurrenceRule)) as PlannerRecurrenceRule;
         if (!otherOcc.recurrenceRule.startDate) otherOcc.recurrenceRule.startDate = target.date;
         if (otherOcc.recurrenceRule.unit === 'week' && (!Array.isArray(otherOcc.recurrenceRule.weekdays) || otherOcc.recurrenceRule.weekdays.length === 0)) {
           const td = parseLocalDateValue(target.date);
@@ -614,7 +778,7 @@ function deletePlannerEventWithDissolve(eventId) {
       recordRecurrenceException();
       plannerEvents = plannerEvents.filter(e => e.id !== eventId);
       if (typeof selectedPlannerEventId !== 'undefined' && selectedPlannerEventId === eventId) selectedPlannerEventId = null;
-      savePlanner();
+      void savePlanner();
       renderPlanner();
       toast(t('planner.eventDeleted') || 'Event deleted');
     }, 220);
@@ -623,81 +787,81 @@ function deletePlannerEventWithDissolve(eventId) {
     recordRecurrenceException();
     plannerEvents = plannerEvents.filter(e => e.id !== eventId);
     if (typeof selectedPlannerEventId !== 'undefined' && selectedPlannerEventId === eventId) selectedPlannerEventId = null;
-    savePlanner();
+    void savePlanner();
     renderPlanner();
   }
 }
 
-function pushPlannerUndoState(actionDescription = 'Planner change') {
+function pushPlannerUndoState(actionDescription = 'Planner change'): void {
   if (_plannerUndoStack.length >= 30) _plannerUndoStack.shift();
   _plannerUndoStack.push({
     description: actionDescription,
-    events: JSON.parse(JSON.stringify(plannerEvents || []))
+    events: JSON.parse(JSON.stringify(plannerEvents || [])) as PlannerEventItem[]
   });
   _plannerRedoStack.length = 0;
 }
 
-function undoPlannerAction() {
+function undoPlannerAction(): void {
   if (!_plannerUndoStack.length) {
     toast(t('planner.nothingToUndo') || 'Nothing to undo');
     return;
   }
   _plannerRedoStack.push({
-    events: JSON.parse(JSON.stringify(plannerEvents || []))
+    events: JSON.parse(JSON.stringify(plannerEvents || [])) as PlannerEventItem[]
   });
-  const prev = _plannerUndoStack.pop();
+  const prev = _plannerUndoStack.pop()!;
   plannerEvents = prev.events;
-  savePlanner();
+  void savePlanner();
   renderPlanner();
   toast((t('planner.undoneAction') || 'Undone: {action}').replace('{action}', prev.description));
 }
 
-function redoPlannerAction() {
+function redoPlannerAction(): void {
   if (!_plannerRedoStack.length) {
     toast(t('planner.nothingToRedo') || 'Nothing to redo');
     return;
   }
   _plannerUndoStack.push({
     description: 'Redo',
-    events: JSON.parse(JSON.stringify(plannerEvents || []))
+    events: JSON.parse(JSON.stringify(plannerEvents || [])) as PlannerEventItem[]
   });
-  const next = _plannerRedoStack.pop();
+  const next = _plannerRedoStack.pop()!;
   plannerEvents = next.events;
-  savePlanner();
+  void savePlanner();
   renderPlanner();
   toast(t('planner.redoneAction') || 'Action redone');
 }
 
-function detectVideoCallUrl(event) {
+function detectVideoCallUrl(event: PlannerEventItem | null | undefined): string | null {
   if (!event) return null;
   const text = `${event.title || ''} ${event.description || ''}`;
   const match = text.match(/(https?:\/\/[^\s<"']*(?:zoom\.us|teams\.microsoft\.com|meet\.google\.com|webex\.com|jitsi\.org)[^\s<"']*)/i);
   return match ? match[1] : null;
 }
 
-function setPlannerEventDuration(eventId, durationMins) {
+function setPlannerEventDuration(eventId: string, durationMins: number): void {
   const evt = plannerEvents.find(e => e.id === eventId);
   if (!evt) return;
   pushPlannerUndoState('Change duration');
   const startMin = timeToMinutes(evt.startTime);
   const endMin = Math.min(1440, startMin + durationMins);
   evt.endTime = minutesToTime(endMin);
-  savePlanner();
+  void savePlanner();
   renderPlanner();
-  toast((t('planner.durationUpdated') || 'Duration set to {mins}m').replace('{mins}', durationMins));
+  toast((t('planner.durationUpdated') || 'Duration set to {mins}m').replace('{mins}', String(durationMins)));
 }
 
-function setPlannerEventType(eventId, newType) {
+function setPlannerEventType(eventId: string, newType: string): void {
   const evt = plannerEvents.find(e => e.id === eventId);
   if (!evt) return;
   pushPlannerUndoState('Change event type');
   evt.type = newType;
-  savePlanner();
+  void savePlanner();
   renderPlanner();
   toast(t('planner.typeUpdated') || 'Event category updated');
 }
 
-function togglePlannerCategoryFilter(type) {
+function togglePlannerCategoryFilter(type: string): void {
   if (_plannerCategoryFilters.has(type)) {
     _plannerCategoryFilters.delete(type);
   } else {
@@ -706,26 +870,27 @@ function togglePlannerCategoryFilter(type) {
   renderPlanner();
 }
 
-function togglePlannerQuietHours() {
+function togglePlannerQuietHours(): void {
   _plannerQuietHoursCollapsed = !_plannerQuietHoursCollapsed;
   renderPlanner();
 }
 
-function openPlannerShortcutsModal() {
+function openPlannerShortcutsModal(): void {
   const dialogsBridge = typeof window !== 'undefined' ? _plannerDialogsBridge : null;
   if (dialogsBridge && typeof dialogsBridge.openShortcuts === 'function') {
     dialogsBridge.openShortcuts();
   }
 }
 
-function unescapeICSValue(val) {
+function unescapeICSValue(val: string): string {
   if (!val) return '';
-  return val.replace(/\\([,;\\nN])/g, (_, ch) => (ch.toLowerCase() === 'n' ? '\n' : ch)).trim();
+  return val.replace(/\\([,;\\nN])/g, (_, ch: string) => (ch.toLowerCase() === 'n' ? '\n' : ch)).trim();
 }
 
-function parseDateTimeInTimezone(dateStr, timeStr, timeZone) {
-  if (typeof globalThis !== 'undefined' && typeof globalThis.parseDateTimeInTimezone === 'function' && globalThis.parseDateTimeInTimezone !== parseDateTimeInTimezone) {
-    const res = globalThis.parseDateTimeInTimezone(dateStr, timeStr, timeZone);
+function parseDateTimeInTimezone(dateStr: string, timeStr: string, timeZone: string | null | undefined): Date | null {
+  const gFn = typeof globalThis !== 'undefined' ? paGlobal().parseDateTimeInTimezone : undefined;
+  if (typeof gFn === 'function' && gFn !== parseDateTimeInTimezone) {
+    const res = gFn(dateStr, timeStr, timeZone);
     if (res) return res;
   }
   if (!timeZone || typeof timeZone !== 'string') return null;
@@ -739,7 +904,9 @@ function parseDateTimeInTimezone(dateStr, timeStr, timeZone) {
 
   const offsetMatch = cleanTz.match(/^([+-])(\d{1,2})(?::?(\d{2}))?$/) || cleanTz.match(/^UTC([+-]\d{1,2}(?::?\d{2})?)$/i);
   if (offsetMatch) {
-    let sign, hours, mins;
+    let sign: string | undefined;
+    let hours: string | undefined;
+    let mins: string | undefined;
     if (offsetMatch[1] && offsetMatch[2]) {
       sign = offsetMatch[1];
       hours = offsetMatch[2].padStart(2, '0');
@@ -753,7 +920,7 @@ function parseDateTimeInTimezone(dateStr, timeStr, timeZone) {
         mins = (m[3] || '00').padStart(2, '0');
       }
     }
-    if (sign && hours) {
+    if (sign && hours && mins) {
       const d = new Date(dateStr + 'T' + timeStr + (timeStr.length === 5 ? ':00' : '') + sign + hours + ':' + mins);
       return isNaN(d.getTime()) ? null : d;
     }
@@ -771,7 +938,7 @@ function parseDateTimeInTimezone(dateStr, timeStr, timeZone) {
     });
     for (let i = 0; i < 3; i++) {
       const parts = dtf.formatToParts(new Date(guessMs));
-      const p = {};
+      const p: Record<string, string> = {};
       parts.forEach(pt => { p[pt.type] = pt.value; });
       const tzH = p.hour === '24' ? 0 : Number(p.hour);
       const tzDateInMs = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), tzH, Number(p.minute), Number(p.second));
@@ -781,14 +948,30 @@ function parseDateTimeInTimezone(dateStr, timeStr, timeZone) {
     }
     const finalDate = new Date(guessMs);
     return isNaN(finalDate.getTime()) ? null : finalDate;
-  } catch (e) {
+  } catch {
     return null;
   }
 }
 
-function convertEventToLocalTime(dateStr, startTimeStr, endTimeStr, timezoneStr, durationMins = null) {
-  if (typeof globalThis !== 'undefined' && typeof globalThis.convertEventToLocalTime === 'function' && globalThis.convertEventToLocalTime !== convertEventToLocalTime) {
-    const res = globalThis.convertEventToLocalTime(dateStr, startTimeStr, endTimeStr, timezoneStr, durationMins);
+interface ConvertedEventTime {
+  date: string;
+  startTime: string;
+  endTime: string | null;
+  duration: number | null;
+  converted: boolean;
+  timestamp?: number;
+}
+
+function convertEventToLocalTime(
+  dateStr: string,
+  startTimeStr: string,
+  endTimeStr: string | null,
+  timezoneStr: string | null | undefined,
+  durationMins: number | null = null,
+): ConvertedEventTime {
+  const gFn = typeof globalThis !== 'undefined' ? paGlobal().convertEventToLocalTime : undefined;
+  if (typeof gFn === 'function' && gFn !== convertEventToLocalTime) {
+    const res = gFn(dateStr, startTimeStr, endTimeStr, timezoneStr, durationMins);
     if (res) return res;
   }
   if (!timezoneStr || !dateStr || !startTimeStr) {
@@ -800,7 +983,7 @@ function convertEventToLocalTime(dateStr, startTimeStr, endTimeStr, timezoneStr,
     return { date: dateStr, startTime: startTimeStr, endTime: endTimeStr, duration: durationMins, converted: false };
   }
 
-  const pad = n => String(n).padStart(2, '0');
+  const pad = (n: number) => String(n).padStart(2, '0');
   const localDate = `${startDate.getFullYear()}-${pad(startDate.getMonth() + 1)}-${pad(startDate.getDate())}`;
   const localStartTime = `${pad(startDate.getHours())}:${pad(startDate.getMinutes())}`;
 
@@ -836,7 +1019,10 @@ function convertEventToLocalTime(dateStr, startTimeStr, endTimeStr, timezoneStr,
   };
 }
 
-function parseICSDateTime(dtStr, tzid = null) {
+function parseICSDateTime(
+  dtStr: string | undefined,
+  tzid: string | null = null,
+): { date: string; time: string; allDay: boolean; timezone?: string } | null {
   if (!dtStr) return null;
   const str = String(dtStr).trim();
 
@@ -900,15 +1086,15 @@ function parseICSDateTime(dtStr, tzid = null) {
 }
 
 if (typeof globalThis !== 'undefined') {
-  globalThis.parseDateTimeInTimezone = parseDateTimeInTimezone;
-  globalThis.convertEventToLocalTime = convertEventToLocalTime;
+  paGlobal().parseDateTimeInTimezone = parseDateTimeInTimezone;
+  paGlobal().convertEventToLocalTime = convertEventToLocalTime;
 }
 if (typeof window !== 'undefined') {
-  window.parseDateTimeInTimezone = parseDateTimeInTimezone;
-  window.convertEventToLocalTime = convertEventToLocalTime;
+  paWin().parseDateTimeInTimezone = parseDateTimeInTimezone;
+  paWin().convertEventToLocalTime = convertEventToLocalTime;
 }
 
-function inferPlannerEventType(summary, description) {
+function inferPlannerEventType(summary: string | undefined, description: string | undefined): string {
   const text = `${summary || ''} ${description || ''}`.toLowerCase();
   if (/\b(ooo|out of office|vacation|holiday|leave|pto)\b/.test(text)) return 'ooo';
   if (/\b(prep|briefing|preparation)\b/.test(text)) return 'prep';
@@ -918,15 +1104,15 @@ function inferPlannerEventType(summary, description) {
   return 'work';
 }
 
-function parseICSContent(icsText) {
+function parseICSContent(icsText: string): PlannerEventItem[] {
   if (!icsText || typeof icsText !== 'string') return [];
   // RFC 5545 line unfolding: replace CRLF or LF followed by space or tab
   const unfolded = icsText.replace(/\r?\n[ \t]/g, '');
   const lines = unfolded.split(/\r?\n/);
 
-  const events = [];
+  const events: PlannerEventItem[] = [];
   let inEvent = false;
-  let currentProps = {};
+  let currentProps: Record<string, string> = {};
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
@@ -952,12 +1138,11 @@ function parseICSContent(icsText) {
 
         const startParsed = parseICSDateTime(dtStartRaw, dtStartTzid);
         if (startParsed) {
-          let endParsed = parseICSDateTime(dtEndRaw, dtEndTzid);
-          let startTime = startParsed.time;
+          const endParsed = parseICSDateTime(dtEndRaw, dtEndTzid);
+          const startTime = startParsed.allDay ? '09:00' : startParsed.time;
           let endTime = '17:00';
 
           if (startParsed.allDay) {
-            startTime = '09:00';
             endTime = '17:00';
           } else if (endParsed && endParsed.time && endParsed.time !== startTime) {
             endTime = endParsed.time;
@@ -970,7 +1155,7 @@ function parseICSContent(icsText) {
           }
 
           const evtType = inferPlannerEventType(summary, description);
-          const newEvt = {
+          const newEvt: PlannerEventItem = {
             id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
             title: summary,
             date: startParsed.date,
@@ -1007,19 +1192,20 @@ function parseICSContent(icsText) {
   return events;
 }
 
-function importPlannerICS() {
+function importPlannerICS(): void {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = '.ics,text/calendar';
-  input.onchange = (evt) => {
-    const file = evt.target.files?.[0];
+  input.onchange = (evt: Event) => {
+    const target = evt.target as HTMLInputElement | null;
+    const file = target?.files?.[0];
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (e) => {
+    reader.onload = (e: ProgressEvent<FileReader>) => {
       try {
         const text = e.target?.result;
-        if (!text) return;
+        if (typeof text !== 'string' || !text) return;
         const parsedEvents = parseICSContent(text);
         if (!parsedEvents.length) {
           toast(t('planner.icsNoEventsFound') || 'No valid events found in the ICS file', true);
@@ -1033,7 +1219,7 @@ function importPlannerICS() {
         pushPlannerUndoState('Import ICS');
 
         parsedEvents.forEach(newEvent => {
-          const isDuplicate = events.some(existing => 
+          const isDuplicate = events.some(existing =>
             existing.date === newEvent.date &&
             existing.startTime === newEvent.startTime &&
             existing.endTime === newEvent.endTime &&
@@ -1050,19 +1236,20 @@ function importPlannerICS() {
 
         if (importedCount > 0) {
           plannerEvents = events;
-          savePlanner();
+          void savePlanner();
           renderPlanner();
         }
 
         const msgTemplate = t('planner.icsImportedCount') || 'Imported {count} event(s) into Planner ({skipped} duplicates skipped)';
         const msg = msgTemplate
-          .replace('{count}', importedCount)
-          .replace('{skipped}', skippedCount);
+          .replace('{count}', String(importedCount))
+          .replace('{skipped}', String(skippedCount));
         toast(msg);
-      } catch (err) {
+      } catch (err: unknown) {
         console.error('Failed to import ICS:', err);
         const errTemplate = t('planner.icsImportFailed') || 'Failed to import ICS file: {error}';
-        toast(errTemplate.replace('{error}', err.message), true);
+        const msg = err instanceof Error ? err.message : String(err ?? '');
+        toast(errTemplate.replace('{error}', msg), true);
       }
     };
     reader.readAsText(file);
@@ -1070,11 +1257,11 @@ function importPlannerICS() {
   input.click();
 }
 
-function exportPlannerWeekToICS() {
+function exportPlannerWeekToICS(): void {
   try {
     const daysToDisplay = getPlannerDaysToDisplay().map(d => formatLocalDateValue(d));
     const eventsToExport = plannerEvents.filter(e => daysToDisplay.includes(e.date));
-    
+
     let icsContent = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Secretary App//Planner//EN\r\nCALSCALE:GREGORIAN\r\n";
     eventsToExport.forEach(evt => {
       const linkedTodo = (evt.todoId && typeof getTodoById === 'function') ? getTodoById(evt.todoId) : null;
@@ -1096,32 +1283,33 @@ function exportPlannerWeekToICS() {
       icsContent += "END:VEVENT\r\n";
     });
     icsContent += "END:VCALENDAR\r\n";
-    
+
     const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
     link.download = `planner-export-${daysToDisplay[0]}-to-${daysToDisplay[daysToDisplay.length - 1]}.ics`;
     link.click();
     toast(t('planner.icsExported') || 'Calendar exported to ICS');
-  } catch (err) {
+  } catch (err: unknown) {
     console.error('Failed to export ICS:', err);
-    toast('Export failed: ' + err.message, true);
+    const msg = err instanceof Error ? err.message : String(err ?? '');
+    toast('Export failed: ' + msg, true);
   }
 }
 
-function closePlannerMoreDropdown() {
+function closePlannerMoreDropdown(): void {
   if (typeof window !== 'undefined' && typeof _plannerDialogsBridge?.closeMoreDropdown === 'function') {
     _plannerDialogsBridge.closeMoreDropdown();
   }
 }
 
-function closePlannerICSDropdown() {
+function closePlannerICSDropdown(): void {
   closePlannerMoreDropdown();
 }
 
-function togglePlannerMoreDropdown(event) {
+function togglePlannerMoreDropdown(event?: Event | null): void {
   if (event) event.stopPropagation();
-  const btn = event?.currentTarget || getPlannerMoreButtonElement();
+  const btn = (event?.currentTarget as HTMLElement | null | undefined) || getPlannerMoreButtonElement();
   if (!btn) return;
   const rect = btn.getBoundingClientRect();
 
@@ -1135,18 +1323,18 @@ function togglePlannerMoreDropdown(event) {
   }
 }
 
-function togglePlannerICSDropdown(event) {
+function togglePlannerICSDropdown(event?: Event | null): void {
   togglePlannerMoreDropdown(event);
 }
 
-function getPlannerWeeklyStats() {
+function getPlannerWeeklyStats(): { totalHours: string; callHours: string; workHours: string; prepHours: string } {
   const daysToDisplay = getPlannerDaysToDisplay().map(d => formatLocalDateValue(d));
   const weekEvents = (plannerEvents || []).filter(e => daysToDisplay.includes(e.date));
   let totalMins = 0;
   let callMins = 0;
   let workMins = 0;
   let prepMins = 0;
-  
+
   weekEvents.forEach(e => {
     const dur = Math.max(0, timeToMinutes(e.endTime) - timeToMinutes(e.startTime));
     totalMins += dur;
@@ -1154,7 +1342,7 @@ function getPlannerWeeklyStats() {
     else if (e.type === 'work' || e.type === 'todo') workMins += dur;
     else if (e.type === 'prep') prepMins += dur;
   });
-  
+
   return {
     totalHours: (totalMins / 60).toFixed(1),
     callHours: (callMins / 60).toFixed(1),
@@ -1164,7 +1352,7 @@ function getPlannerWeeklyStats() {
 }
 
 
-function refreshOverlayPlannerBlocksIfOpen() {
+function refreshOverlayPlannerBlocksIfOpen(): void {
   if (typeof _renderPlannerBlocksForNote !== 'function') return;
   if (typeof currentNote === 'undefined' || !currentNote) return;
   if (!isNoteEditOverlayOpen()) return;
@@ -1177,9 +1365,9 @@ function refreshOverlayPlannerBlocksIfOpen() {
   }
 }
 
-function normalizePlannerEventsStrict(events) {
+function normalizePlannerEventsStrict(events: PlannerEventItem[]): { events: PlannerEventItem[]; mutated: boolean } {
   const source = Array.isArray(events) ? events : [];
-  const normalized = source.map(e => ({ ...(e || {}) }));
+  const normalized: PlannerEventItem[] = source.map(e => ({ ...(e || {}) }));
   let mutated = false;
 
   const validTypes = new Set(['call', 'sync', 'prep', 'todo', 'work', 'ooo', 'custom', 'personal']);
@@ -1196,7 +1384,7 @@ function normalizePlannerEventsStrict(events) {
     }
   });
 
-  const getPrepAnchorId = (event) => {
+  const getPrepAnchorId = (event: PlannerEventItem | null | undefined): string => {
     if (!event) return '';
     const type = String(event.type || '').toLowerCase();
     if (type === 'prep') return String(event.prepForEventId || '').trim();
@@ -1204,19 +1392,19 @@ function normalizePlannerEventsStrict(events) {
     return '';
   };
 
-  const sharesPrepFamily = (a, b) => {
+  const sharesPrepFamily = (a: PlannerEventItem, b: PlannerEventItem): boolean => {
     const aAnchor = getPrepAnchorId(a);
     const bAnchor = getPrepAnchorId(b);
     return !!aAnchor && !!bAnchor && aAnchor === bAnchor;
   };
 
-  const noteDateById = new Map(
+  const noteDateById = new Map<string, string>(
     (Array.isArray(manifest) ? manifest : [])
-      .filter(n => n && n.id)
+      .filter((n): n is { id: string; date?: string } => Boolean(n && n.id))
       .map(n => [n.id, String(n.date || '').trim()])
   );
 
-  const dayDistance = (eventDate, noteDate) => {
+  const dayDistance = (eventDate: string, noteDate: string): number => {
     const a = parseLocalDateValue(eventDate || '');
     const b = parseLocalDateValue(noteDate || '');
     if (!a || !b || Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return Number.POSITIVE_INFINITY;
@@ -1224,7 +1412,7 @@ function normalizePlannerEventsStrict(events) {
     return Math.floor(ms / 86400000);
   };
 
-  const sortCandidateNoteIds = (ids, eventDate, preferredId = '') => {
+  const sortCandidateNoteIds = (ids: string[], eventDate: string, preferredId = ''): string[] => {
     return ids.slice().sort((a, b) => {
       const aDist = dayDistance(eventDate, noteDateById.get(a) || '');
       const bDist = dayDistance(eventDate, noteDateById.get(b) || '');
@@ -1241,7 +1429,7 @@ function normalizePlannerEventsStrict(events) {
     });
   };
 
-  const clearPrimaryForEvent = (event, noteIdToClear) => {
+  const clearPrimaryForEvent = (event: PlannerEventItem, noteIdToClear: string): void => {
     if (!event) return;
     const beforePrimary = String(event.noteId || '');
     const nextLinked = normalizePlannerLinkedNoteIds(event.linkedNoteIds || []).filter(id => id !== noteIdToClear);
@@ -1336,8 +1524,13 @@ function normalizePlannerEventsStrict(events) {
   });
 
   // Pass 2: enforce strict uniqueness: a note can be primary for only one bloc.
-  const ownerByNoteId = new Map();
-  const compareOwners = (curr, next) => {
+  interface OwnerEntry {
+    idx: number;
+    event: PlannerEventItem;
+    distance: number;
+  }
+  const ownerByNoteId = new Map<string, OwnerEntry>();
+  const compareOwners = (curr: OwnerEntry, next: OwnerEntry): boolean => {
     if (next.distance !== curr.distance) return next.distance < curr.distance;
     const nextDate = next.event.date || '';
     const currDate = curr.event.date || '';
@@ -1351,7 +1544,7 @@ function normalizePlannerEventsStrict(events) {
   normalized.forEach((event, idx) => {
     const noteId = String(event.noteId || '').trim();
     if (!noteId) return;
-    const candidate = {
+    const candidate: OwnerEntry = {
       idx,
       event,
       distance: dayDistance(event.date || '', noteDateById.get(noteId) || '')
@@ -1446,12 +1639,12 @@ function normalizePlannerEventsStrict(events) {
 
 
 // Load planner data from disk
-async function loadPlanner() {
+async function loadPlanner(): Promise<void> {
   const load = StorageAPI.startLoad?.();
   if (typeof plannerLoadState !== 'undefined') {
     plannerLoadState = 'loading';
   } else if (typeof window !== 'undefined') {
-    window.plannerLoadState = 'loading';
+    paWin().plannerLoadState = 'loading';
   }
   refreshOverlayPlannerBlocksIfOpen();
   try {
@@ -1477,7 +1670,7 @@ async function loadPlanner() {
     if (typeof plannerLoadState !== 'undefined') {
       plannerLoadState = 'ready';
     } else if (typeof window !== 'undefined') {
-      window.plannerLoadState = 'ready';
+      paWin().plannerLoadState = 'ready';
     }
   } catch (e) {
     if (StorageAPI.isLoadOutdated?.(load)) return;
@@ -1486,7 +1679,7 @@ async function loadPlanner() {
     if (typeof plannerLoadState !== 'undefined') {
       plannerLoadState = 'error';
     } else if (typeof window !== 'undefined') {
-      window.plannerLoadState = 'error';
+      paWin().plannerLoadState = 'error';
     }
   } finally {
     StorageAPI.allowListSaves?.('planner', load);
@@ -1495,7 +1688,7 @@ async function loadPlanner() {
 }
 
 // Save planner data to disk
-async function savePlanner() {
+async function savePlanner(): Promise<void> {
   try {
     _lastPlannerSelfSavedAt = Date.now();
     const result = normalizePlannerEventsStrict(plannerEvents);
@@ -1511,13 +1704,14 @@ async function savePlanner() {
         _renderPlannerBlocksForNote(currentNote.id);
       }
     }
-  } catch (e) {
-    toast('Failed to save planner data: ' + e.message, true);
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e ?? '');
+    toast('Failed to save planner data: ' + msg, true);
   }
 }
-window.recordPlannerSeriesMoveException = recordPlannerSeriesMoveException;
-window.togglePlannerMoreDropdown = togglePlannerMoreDropdown;
-window.deletePlannerEventWithDissolve = deletePlannerEventWithDissolve;
+paWin().recordPlannerSeriesMoveException = recordPlannerSeriesMoveException;
+paWin().togglePlannerMoreDropdown = togglePlannerMoreDropdown;
+paWin().deletePlannerEventWithDissolve = deletePlannerEventWithDissolve;
 
 export function installPlannerAutobalanceModule(): void {
   const g = (typeof window !== 'undefined' ? window : globalThis) as unknown as Record<string, unknown>;

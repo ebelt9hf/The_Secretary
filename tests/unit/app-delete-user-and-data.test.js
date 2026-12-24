@@ -246,13 +246,7 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
       wipeAllLocalData: wipeMock
     };
 
-    // Extract confirmLogOffWithLocalWipeUI from app-cloud-account.js
-    const appInitCode = fs.readFileSync(path.join(process.cwd(), 'src/modules/cloudAccount.ts'), 'utf-8').replace(/^export /gm, '');
-    const match = appInitCode.match(/async function signOutAndLockVault\(\)\s*\{[\s\S]*?\n\}\nwindow\.confirmLogOffWithLocalWipeUI = confirmLogOffWithLocalWipeUI;/);
-    expect(match).not.toBeNull();
-
-    const evalFn = new Function('closeAppModal', match[0] + '; return confirmLogOffWithLocalWipeUI;');
-    const confirmLogOffWithLocalWipeUI = evalFn(globalThis.closeModal);
+    const { confirmLogOffWithLocalWipeUI } = await import('../../src/modules/cloudAccount');
 
     const res = await confirmLogOffWithLocalWipeUI();
     expect(res).toBe(true);
@@ -286,12 +280,7 @@ describe('Delete User and Data & Red Log Off Wipe Engine (tests/unit/app-delete-
     };
     globalThis._getFolderThatStays = () => '';
 
-    const appInitCode = fs.readFileSync(path.join(process.cwd(), 'src/modules/cloudAccount.ts'), 'utf-8').replace(/^export /gm, '');
-    const match = appInitCode.match(/async function confirmDeleteUserAndDataUI\([^)]*\)\s*\{[\s\S]*?\n\}\nwindow\.confirmDeleteUserAndDataUI = confirmDeleteUserAndDataUI;/);
-    expect(match).not.toBeNull();
-
-    const evalFn = new Function('closeAppModal', match[0] + '; return confirmDeleteUserAndDataUI;');
-    const confirmDeleteUserAndDataUI = evalFn(globalThis.closeModal);
+    const { confirmDeleteUserAndDataUI } = await import('../../src/modules/cloudAccount');
 
     const res = await confirmDeleteUserAndDataUI({ confirmation: 'DELETE' });
     expect(res).toBe(true);

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import {
   getUncertaintyPopoverElement,
   uncertaintyPopoverStoreBridge,
@@ -16,23 +15,243 @@ import { dailyReviewStoreBridge } from '../store/dailyReviewStore';
 import { getNoteWorkstreamNames } from '../services/collabService';
 import { noteEditorRepository } from '../store/ui/noteEditorRepository';
 import { refactorRepository } from '../store/ui/refactorRepository';
+import type { RefactorTabKey, UiValues } from '../types/secretary';
+
+interface RefactorNoteItem {
+  id?: string;
+  path?: string;
+  title?: string;
+  content?: string;
+  mainHTML?: string;
+  summary?: string;
+  group?: string;
+  topic?: string;
+  group_tags?: string[];
+  topic_tags?: string[];
+  major_topic_tags?: string[];
+  workstream?: string;
+  workstreams?: string[];
+  [key: string]: unknown;
+}
+
+interface RefactorDecisionAction {
+  text?: string;
+  [key: string]: unknown;
+}
+
+interface RefactorTodoAction {
+  title?: string;
+  importance?: string;
+  priority?: string;
+  urgency?: string;
+  owner?: string;
+  [key: string]: unknown;
+}
+
+interface RefactorProposalActions {
+  decisions?: RefactorDecisionAction[];
+  todos?: RefactorTodoAction[];
+  colleagues?: Array<string | { name?: string }>;
+  notes?: Array<string | { title?: string }>;
+}
+
+interface RefactorTopicMemory {
+  topicName?: string;
+  majorTopic?: string;
+  summary?: string;
+  keyFacts?: unknown[];
+  [key: string]: unknown;
+}
+
+interface RefactorTopicSplit {
+  topicName?: string;
+  initialSummary?: string;
+  reason?: string;
+}
+
+interface RefactorClarificationQuestion {
+  id?: string;
+  question?: string;
+  context?: string;
+}
+
+interface RefactorScratchpadLogEntry {
+  step: number;
+  title?: string;
+  content?: unknown;
+}
+
+interface RefactorTodoManifestItem {
+  id: string;
+  title?: string;
+  priority?: string;
+  importance?: string;
+  urgency?: string;
+  owner?: string;
+  ownerId?: string;
+  status?: string;
+  date?: string;
+  modified?: string;
+  noteId?: string;
+}
+
+interface RefactorAgentLoopResult {
+  status: string;
+  scratchpad: string;
+  scratchpadLog: RefactorScratchpadLogEntry[];
+  topicMemories: RefactorTopicMemory[];
+  questions?: RefactorClarificationQuestion[];
+  proposalA: string;
+  proposalB: string;
+  meetingSummary?: string;
+  meetingSummaryA?: string;
+  meetingSummaryB?: string;
+  proposedDecisionsA?: unknown;
+  proposedTodosA?: unknown;
+  proposedColleaguesA?: unknown;
+  proposedNotesA?: unknown;
+  proposedDecisionsB?: unknown;
+  proposedTodosB?: unknown;
+  proposedColleaguesB?: unknown;
+  proposedNotesB?: unknown;
+  proposedWorkstreams?: string[];
+  proposedGroup?: string | null;
+  proposedTopic?: string | null;
+  tagChangeReason?: string;
+}
+
+interface RefactorWindow {
+  acceptInlineUncertainty?: (target: unknown) => void;
+  revertInlineUncertainty?: (target: unknown) => void;
+  setupUncertaintyHoverCards?: (containerEl: HTMLElement | null) => void;
+  _activeUncertainSpan?: HTMLElement | null;
+  RefactorModalController?: typeof RefactorModalController;
+  refactorCurrentNoteWithLLM?: typeof refactorCurrentNoteWithLLM;
+  AppBridge?: {
+    noteWindow?: {
+      open: (noteId?: string, path?: string) => void;
+    };
+  };
+}
+
+const lrWin = (): RefactorWindow => window as unknown as RefactorWindow;
+
+declare let currentNote: RefactorNoteItem | null | undefined;
+declare let metadataCollapsed: boolean;
+declare let todosManifest: RefactorTodoManifestItem[];
+
+declare const settings: { username?: string; [key: string]: unknown } | undefined;
+declare const DailyReviewController: {
+  active?: boolean;
+  currentStep: number;
+  noteProposals?: Record<string, unknown>;
+  renderStep3ListBadges?: () => void;
+  renderIntegratedProposalView?: (path: string) => void;
+  updateNoteSummaryBadge?: (notePath: string, summary: string) => void;
+};
+declare const StorageAPI: {
+  saveSnapshot?: (path: string, content: string, reason: string) => Promise<void>;
+};
+declare const LLMService: {
+  isEnabled: () => boolean;
+  renderThinkingAccordionHTML?: (text: string, opts?: { isOpen?: boolean; title?: string }) => string;
+  runRefactorAgentLoop: (
+    note: RefactorNoteItem | null,
+    content: string,
+    opts: Record<string, unknown>,
+  ) => Promise<RefactorAgentLoopResult>;
+  refineAmendedProposal: (
+    note: RefactorNoteItem | null,
+    content: string,
+    editedHtml: string,
+    feedback: string,
+    opts: { controller: AbortController },
+  ) => Promise<{
+    proposalC: string;
+    meetingSummary?: string;
+    proposedDecisions?: unknown;
+    proposedTodos?: unknown;
+    proposedColleagues?: unknown;
+    proposedNotes?: unknown;
+  }>;
+  generateOptionCWithFeedback: (
+    note: RefactorNoteItem | null,
+    content: string,
+    scratchpad: string,
+    feedback: string,
+    opts: { controller: AbortController },
+  ) => Promise<{
+    proposalC: string;
+    meetingSummary?: string;
+    proposedDecisions?: unknown;
+    proposedTodos?: unknown;
+    proposedColleagues?: unknown;
+    proposedNotes?: unknown;
+  }>;
+};
+
+declare function t(key: string, params?: Record<string, unknown>): string;
+declare function toast(msg: string, isError?: boolean): void;
+declare function escH(s: string): string;
+declare function escA(s: string): string;
+declare function llmText(key: string, fallback: string): string;
+declare function getNoteWorkstreams(note: RefactorNoteItem): string[];
+declare function assignNoteToWorkstream(ws: string): Promise<void>;
+declare function populateTagEditor(id: string, tags: string[], type: string): void;
+declare function toggleMetadataCollapse(): void;
+declare function _applyMetadataCollapseState(): void;
+declare function getAiState(note: RefactorNoteItem): { controller?: AbortController } | null;
+declare function setAiActionState(state: string): void;
+declare function getCleanEditorText(): string;
+declare function getDefaultMeLabel(): string;
+declare function cleanProposalHtml(html: string): string;
+declare function restoreOriginalImagesToProposal(origHtml: string, proposalHtml: string): string;
+declare function cleanMeetingSummaryHtml(html: string, userName: string): string;
+declare function extractProposedActionsFromProposal(
+  html: string,
+  extra?: Record<string, unknown>,
+): RefactorProposalActions;
+declare function attachRichTextShortcutsAndToolbar(el: HTMLElement): void;
+declare function saveMajorTopicMemory(topicName: string, payload: Record<string, unknown>): Promise<void>;
+declare function resolveNoteImagesSync(html: string): string;
+declare function resolveNoteImages(html: string): Promise<string>;
+declare function sanitizeHTML(html: string): string;
+declare function setupUncertaintyHoverCards(containerEl: HTMLElement | null): void;
+declare function resolveColleagueId(
+  owner: string | undefined,
+  opts?: { allowCreate?: boolean; allowMe?: boolean },
+): string | null;
+declare function stripCaptionHtml(html: string): string;
+declare function formatRichTextInEditor(el: HTMLElement, cmd: string): void;
+declare function autoSaveNote(opts?: { silent?: boolean }): void;
+declare function saveCurrentNote(): void;
+declare function syncPreview(): void;
+declare function encodeTagListToStorage(tags: string[]): string;
+declare function readCollaboratorPicker(pickerId: string): string;
+declare function getColleagueLabelById(id: string, fallback?: string): string;
+declare function formatTodoTitleWithMetadata(title: string, ownerDisplay: string, urgency: string): string;
+declare function getTodoMarkerTitleText(el: Element): string;
+declare function saveTodosManifest(): void;
+declare function formatLocalDateValue(date: Date): string;
+declare function writeSummaryMetadataHTML(html: string): void;
 
 // Extracted companion module from js/app-llm.js (lines 8512-10603)
 /* ── 🌟 Inline Uncertainty Highlight & Hover Actions Engine ── */
-window.acceptInlineUncertainty = function(target) {
-  let span = null;
-  if (target && target.nodeType === 1) {
-    span = target.classList.contains('inline-uncertain-text') ? target : target.closest('.inline-uncertain-text');
+lrWin().acceptInlineUncertainty = function(target: unknown): void {
+  let span: HTMLElement | null = null;
+  if (target && typeof target === 'object' && 'nodeType' in target && (target as Node).nodeType === 1) {
+    const el = target as HTMLElement;
+    span = el.classList.contains('inline-uncertain-text') ? el : el.closest<HTMLElement>('.inline-uncertain-text');
   } else if (typeof target === 'string') {
-    span = getRefactorProposalHtmlElement()?.querySelector(target)
-      || getMainEditorElement()?.querySelector(target)
+    span = getRefactorProposalHtmlElement()?.querySelector<HTMLElement>(target)
+      || getMainEditorElement()?.querySelector<HTMLElement>(target)
       || null;
   }
   if (!span) return;
   const parent = span.parentNode;
   if (!parent) return;
 
-  const text = span.textContent;
+  const text = span.textContent || '';
   const textNode = document.createTextNode(text);
   parent.replaceChild(textNode, span);
   parent.dispatchEvent(new Event('input', { bubbles: true }));
@@ -46,13 +265,14 @@ window.acceptInlineUncertainty = function(target) {
   }
 };
 
-window.revertInlineUncertainty = function(target) {
-  let span = null;
-  if (target && target.nodeType === 1) {
-    span = target.classList.contains('inline-uncertain-text') ? target : target.closest('.inline-uncertain-text');
+lrWin().revertInlineUncertainty = function(target: unknown): void {
+  let span: HTMLElement | null = null;
+  if (target && typeof target === 'object' && 'nodeType' in target && (target as Node).nodeType === 1) {
+    const el = target as HTMLElement;
+    span = el.classList.contains('inline-uncertain-text') ? el : el.closest<HTMLElement>('.inline-uncertain-text');
   } else if (typeof target === 'string') {
-    span = getRefactorProposalHtmlElement()?.querySelector(target)
-      || getMainEditorElement()?.querySelector(target)
+    span = getRefactorProposalHtmlElement()?.querySelector<HTMLElement>(target)
+      || getMainEditorElement()?.querySelector<HTMLElement>(target)
       || null;
   }
   if (!span) return;
@@ -77,10 +297,10 @@ window.revertInlineUncertainty = function(target) {
   }
 };
 
-window.setupUncertaintyHoverCards = function(containerEl) {
+lrWin().setupUncertaintyHoverCards = function(containerEl: HTMLElement | null): void {
   if (!containerEl || typeof document === 'undefined') return;
 
-  const spans = containerEl.querySelectorAll('.inline-uncertain-text');
+  const spans = containerEl.querySelectorAll<HTMLElement & { _hasHoverListener?: boolean }>('.inline-uncertain-text');
   spans.forEach(span => {
     if (span._hasHoverListener) return;
     span._hasHoverListener = true;
@@ -110,7 +330,7 @@ window.setupUncertaintyHoverCards = function(containerEl) {
         }
       }
 
-      window._activeUncertainSpan = span;
+      lrWin()._activeUncertainSpan = span;
 
       if (activeBridge && typeof activeBridge.show === 'function') {
         activeBridge.cancelHide?.();
@@ -129,45 +349,56 @@ window.setupUncertaintyHoverCards = function(containerEl) {
 
 /* ── 🌟 Perfect Note Refactoring Controller & Modals ── */
 // React renders the modals and the editor's progress banner from `refactorRepository`.
-function refactorUIGet(key) {
+function refactorUIGet<K extends keyof UiValues['refactor']>(key: K): UiValues['refactor'][K] {
   return refactorRepository.get(key);
 }
-function refactorUISet(key, value) {
+function refactorUISet<K extends keyof UiValues['refactor']>(key: K, value: UiValues['refactor'][K]): void {
   refactorRepository.set(key, value);
 }
 
+interface RefactorTagsBannerProposal {
+  proposedWorkstreams?: string[];
+  proposedGroup?: string | null;
+  proposedTopic?: string | null;
+  tagChangeReason?: string;
+  acceptedTagChanges?: boolean;
+}
+
 const RefactorModalController = {
-  activeNote: null,
+  activeNote: null as RefactorNoteItem | null,
   activeNoteContent: '',
   originalHtmlSnapshot: '',
   originalHtml: '',
-  activeTab: null,
+  activeTab: null as RefactorTabKey | null,
   proposalA: '',
   proposalB: '',
   proposalC: '',
-  proposalActionsA: null,
-  proposalActionsB: null,
-  proposalActionsC: null,
+  proposalActionsA: null as RefactorProposalActions | null,
+  proposalActionsB: null as RefactorProposalActions | null,
+  proposalActionsC: null as RefactorProposalActions | null,
   meetingSummary: '',
   meetingSummaryA: '',
   meetingSummaryB: '',
   meetingSummaryC: '',
-  proposedWorkstreams: [],
-  proposedGroup: null,
-  proposedTopic: null,
+  proposedWorkstreams: [] as string[],
+  proposedGroup: null as string | null,
+  proposedTopic: null as string | null,
   tagChangeReason: '',
   acceptedTagChanges: false,
-  tabBaselineHtml: { A: '', B: '', C: '', original: '' },
+  tabBaselineHtml: { A: '', B: '', C: '', original: '' } as Record<'A' | 'B' | 'C' | 'original', string>,
+  hasUserEditedTab: { A: false, B: false, C: false, original: false } as Record<'A' | 'B' | 'C' | 'original', boolean>,
+  lastAppliedSnapshot: null as { notePath: string; html: string; timestamp: number } | null,
+  _actionsReviewId: 0,
   scratchpad: '',
-  scratchpadLog: [],
-  topicMemories: [],
-  proposedTopicSplits: [],
-  clarificationQuestions: [],
-  clarificationAnswers: {},
-  currentAbortController: null,
-  _boundKeyHandler: null,
+  scratchpadLog: [] as RefactorScratchpadLogEntry[],
+  topicMemories: [] as RefactorTopicMemory[],
+  proposedTopicSplits: [] as RefactorTopicSplit[],
+  clarificationQuestions: [] as RefactorClarificationQuestion[],
+  clarificationAnswers: {} as Record<string, string>,
+  currentAbortController: null as AbortController | null,
+  _boundKeyHandler: null as ((e: KeyboardEvent) => void) | null,
 
-  toggleAcceptTags() {
+  toggleAcceptTags(): void {
     this.acceptedTagChanges = !this.acceptedTagChanges;
     const bridge = refactorModalStoreBridge;
     if (bridge && typeof bridge.setTagsAccepted === 'function') {
@@ -178,22 +409,32 @@ const RefactorModalController = {
     }
   },
 
-  _currentNoteTags(note) {
+  _currentNoteTags(note: RefactorNoteItem | null | undefined): {
+    currentWorkstreams: string[];
+    currentGroup: string;
+    currentTopic: string;
+  } {
     const currentWorkstreams = (typeof getNoteWorkstreams === 'function' && note)
       ? getNoteWorkstreams(note)
-      : (note ? getNoteWorkstreamNames(note) : []);
+      : (note ? getNoteWorkstreamNames(note as Parameters<typeof getNoteWorkstreamNames>[0]) : []);
     const currentGroup = note?.group || (Array.isArray(note?.group_tags) && note.group_tags.length ? note.group_tags.join(', ') : '') || '';
     const currentTopic = note?.topic || (Array.isArray(note?.topic_tags) && note.topic_tags.length ? note.topic_tags.join(', ') : '') || '';
     return { currentWorkstreams, currentGroup, currentTopic };
   },
 
   /** The tags banner of the proposals modal (React renders it from the bridge store). */
-  _syncModalTagsBanner(note, proposal = this, isAccepted = this.acceptedTagChanges) {
+  _syncModalTagsBanner(
+    note: RefactorNoteItem | null | undefined,
+    proposal?: RefactorTagsBannerProposal,
+    isAccepted?: boolean,
+  ): void {
     const bridge = refactorModalStoreBridge;
     if (!bridge || typeof bridge.syncTagsBanner !== 'function') return;
-    const proposedWorkstreams = Array.isArray(proposal.proposedWorkstreams) ? proposal.proposedWorkstreams : [];
-    const proposedGroup = proposal.proposedGroup || null;
-    const proposedTopic = proposal.proposedTopic || null;
+    const p = proposal ?? this;
+    const accepted = isAccepted ?? this.acceptedTagChanges;
+    const proposedWorkstreams = Array.isArray(p.proposedWorkstreams) ? p.proposedWorkstreams : [];
+    const proposedGroup = p.proposedGroup || null;
+    const proposedTopic = p.proposedTopic || null;
     if (proposedWorkstreams.length === 0 && !proposedGroup && !proposedTopic) {
       bridge.syncTagsBanner(null);
       return;
@@ -206,12 +447,20 @@ const RefactorModalController = {
       proposedWorkstreams: [...proposedWorkstreams],
       proposedGroup,
       proposedTopic,
-      tagChangeReason: proposal.tagChangeReason || '',
-      accepted: !!isAccepted,
+      tagChangeReason: p.tagChangeReason || '',
+      accepted: !!accepted,
     });
   },
 
-  renderTagsBanner(container, options = {}) {
+  renderTagsBanner(
+    container: HTMLElement | null,
+    options: {
+      note?: RefactorNoteItem | null;
+      proposal?: RefactorTagsBannerProposal;
+      accepted?: boolean;
+      onToggle?: string | ((btn: HTMLElement, e: MouseEvent) => void);
+    } = {},
+  ): void {
     if (!container) return;
     const note = options.note || this.activeNote || (typeof currentNote !== 'undefined' ? currentNote : null);
     const proposal = options.proposal || this;
@@ -249,7 +498,7 @@ const RefactorModalController = {
       ? currentWorkstreams.map(w => `<span class="workstream-chip" style="font-size:0.75rem; opacity:0.85;">${escH(w)}</span>`).join(' ')
       : `<span style="color:var(--text-muted); font-size:0.78rem;">${escH(noneLabel)}</span>`;
 
-    const currentMetaParts = [];
+    const currentMetaParts: string[] = [];
     if (currentGroup) currentMetaParts.push(`${escH(groupLabel)}: <strong>${escH(currentGroup)}</strong>`);
     if (currentTopic) currentMetaParts.push(`${escH(topicLabel)}: <strong>${escH(currentTopic)}</strong>`);
     const currentMetaHtml = currentMetaParts.length ? currentMetaParts.join(' • ') : '';
@@ -259,7 +508,7 @@ const RefactorModalController = {
       ? proposedWorkstreams.map(w => `<span class="workstream-chip active-workstream-chip" style="font-size:0.78rem; font-weight:600;">${escH(w)}</span>`).join(' ')
       : `<span style="color:var(--text-muted); font-size:0.78rem;">${escH(noneLabel)}</span>`;
 
-    const proposedMetaParts = [];
+    const proposedMetaParts: string[] = [];
     if (proposedGroup) proposedMetaParts.push(`${escH(groupLabel)}: <strong>${escH(proposedGroup)}</strong>`);
     if (proposedTopic) proposedMetaParts.push(`${escH(topicLabel)}: <strong>${escH(proposedTopic)}</strong>`);
     const proposedMetaHtml = proposedMetaParts.join(' • ');
@@ -291,12 +540,15 @@ const RefactorModalController = {
     `;
 
     if (typeof onToggle === 'function') {
-      const btn = container.querySelector('.refactor-accept-tags-btn');
-      if (btn) btn.onclick = (e) => onToggle(btn, e);
+      const btn = container.querySelector<HTMLButtonElement>('.refactor-accept-tags-btn');
+      if (btn) btn.onclick = (e: MouseEvent) => onToggle(btn, e);
     }
   },
 
-  async commitWorkstreamAndTagChanges(note, proposal) {
+  async commitWorkstreamAndTagChanges(
+    note: RefactorNoteItem | null | undefined,
+    proposal: RefactorTagsBannerProposal | null | undefined,
+  ): Promise<void> {
     if (!proposal) return;
     const isAccepted = proposal.acceptedTagChanges ?? this.acceptedTagChanges;
     if (!isAccepted) return;
@@ -332,14 +584,14 @@ const RefactorModalController = {
     }
   },
 
-  popoutAuxiliaryWindow() {
+  popoutAuxiliaryWindow(): void {
     const note = this.activeNote || (typeof currentNote !== 'undefined' ? currentNote : null);
-    if (note && window.AppBridge?.noteWindow) {
-      window.AppBridge.noteWindow.open(note.id, note.path);
+    if (note && lrWin().AppBridge?.noteWindow) {
+      lrWin().AppBridge?.noteWindow?.open(note.id, note.path);
     }
   },
 
-  setRefactorLockState(locked) {
+  setRefactorLockState(locked: boolean): void {
     const editor = getMainEditorElement();
     if (editor && typeof editor.setAttribute === 'function') {
       if (locked) {
@@ -382,7 +634,12 @@ const RefactorModalController = {
    * Shows the agent's progress: in the proposals modal while it is open, else in the note editor
    * (both rendered by React from `progress`).
    */
-  updateRefactorProgress(pct, statusMsg, thinkingText = '', customTitle = null) {
+  updateRefactorProgress(
+    pct: number | false | null,
+    statusMsg?: string,
+    thinkingText = '',
+    customTitle: string | null = null,
+  ): void {
     const isModalVisible = !!refactorUIGet('isProposalsOpen');
 
     if (pct === false || pct === null) {
@@ -411,16 +668,16 @@ const RefactorModalController = {
     });
   },
 
-  cancelRefactor() {
+  cancelRefactor(): void {
     if (this.currentAbortController) {
       try {
         this.currentAbortController.abort();
-      } catch (_e) {}
+      } catch {}
     }
     if (typeof currentNote !== 'undefined' && currentNote) {
       const activeAiState = typeof getAiState === 'function' ? getAiState(currentNote) : null;
       if (activeAiState && activeAiState.controller) {
-        try { activeAiState.controller.abort(); } catch (_e) {}
+        try { activeAiState.controller.abort(); } catch {}
       }
     }
     this.closeClarificationsModal();
@@ -433,7 +690,7 @@ const RefactorModalController = {
     toast(t('refactor.generationStopped') || 'Generation stopped.');
   },
 
-  async startRefactor(note = currentNote) {
+  async startRefactor(note: RefactorNoteItem | null | undefined = currentNote): Promise<void> {
     if (!LLMService.isEnabled()) {
       toast(llmText('llm.disabledToast', 'Local LLM is disabled. Enable it in Preferences first.'), true);
       return;
@@ -498,7 +755,7 @@ const RefactorModalController = {
       const result = await LLMService.runRefactorAgentLoop(note, this.activeNoteContent, {
         noteHtml: this.originalHtmlSnapshot || note?.content || '',
         controller: this.currentAbortController,
-        onProgress: (pct, msg) => this.updateRefactorProgress(pct, msg)
+        onProgress: (pct: number, msg: string) => this.updateRefactorProgress(pct, msg)
       });
 
       if (result.status === 'clarifications_needed') {
@@ -533,14 +790,15 @@ const RefactorModalController = {
         this.acceptedTagChanges = false;
         this._presentProposals(note);
       }
-    } catch (err) {
-      if (err && err.name === 'AbortError') {
+    } catch (err: unknown) {
+      if (err && typeof err === 'object' && 'name' in err && (err as { name?: unknown }).name === 'AbortError') {
         toast(t('refactor.generationStopped') || 'Generation stopped.');
         if (typeof setAiActionState === 'function') setAiActionState('idle');
         return;
       }
       console.error('Refactor failed', err);
-      toast(`Refactor failed: ${err.message}`, true);
+      const msg = err instanceof Error ? err.message : String(err ?? '');
+      toast(`Refactor failed: ${msg}`, true);
       if (typeof setAiActionState === 'function') setAiActionState('idle');
     } finally {
       const isModalActive = !!refactorUIGet('isProposalsOpen') || !!refactorUIGet('isClarificationsOpen');
@@ -551,13 +809,13 @@ const RefactorModalController = {
     }
   },
 
-  _presentProposals(note = this.activeNote) {
+  _presentProposals(note?: RefactorNoteItem | null): void {
     const targetNote = note || this.activeNote || (typeof currentNote !== 'undefined' ? currentNote : null);
     const isInsideDailyReview = typeof DailyReviewController !== 'undefined' &&
                                 DailyReviewController.active &&
                                 DailyReviewController.currentStep === 3 &&
                                 targetNote?.path;
-    if (isInsideDailyReview) {
+    if (isInsideDailyReview && targetNote?.path) {
       if (!DailyReviewController.noteProposals) DailyReviewController.noteProposals = {};
       DailyReviewController.noteProposals[targetNote.path] = {
         status: 'ready',
@@ -596,7 +854,7 @@ const RefactorModalController = {
     }
   },
 
-  showClarificationsModal(questions) {
+  showClarificationsModal(questions: RefactorClarificationQuestion[] | undefined): void {
     this.clarificationQuestions = Array.isArray(questions) ? questions : [];
     const bridge = refactorModalStoreBridge;
 
@@ -614,10 +872,10 @@ const RefactorModalController = {
 
     refactorUISet('clarificationAnswers', {});
     refactorUISet('isClarificationsOpen', true);
-    this._bindModalKeys('clarifications', () => this.submitClarifications());
+    this._bindModalKeys('clarifications', () => { void this.submitClarifications(); });
   },
 
-  closeClarificationsModal() {
+  closeClarificationsModal(): void {
     refactorUISet('isClarificationsOpen', false);
     this._unbindModalKeys();
     if (!refactorUIGet('isProposalsOpen')) {
@@ -625,8 +883,8 @@ const RefactorModalController = {
     }
   },
 
-  async submitClarifications() {
-    const answers = {};
+  async submitClarifications(): Promise<void> {
+    const answers: Record<string, string> = {};
     Object.entries(refactorUIGet('clarificationAnswers') || {}).forEach(([qId, value]) => {
       const val = String(value || '').trim();
       if (qId && val) answers[qId] = val;
@@ -651,7 +909,7 @@ const RefactorModalController = {
         initialLog: this.scratchpadLog,
         clarificationAnswers: answers,
         skipClarifications: true,
-        onProgress: (pct, msg) => this.updateRefactorProgress(pct, msg)
+        onProgress: (pct: number, msg: string) => this.updateRefactorProgress(pct, msg)
       });
 
       this.proposalA = cleanProposalHtml(result.proposalA);
@@ -671,10 +929,11 @@ const RefactorModalController = {
       this.tagChangeReason = result.tagChangeReason || '';
       this.acceptedTagChanges = false;
       this._presentProposals(this.activeNote);
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
+    } catch (err: unknown) {
+      if (err && typeof err === 'object' && 'name' in err && (err as { name?: unknown }).name === 'AbortError') return;
       console.error('Error submitting clarifications', err);
-      toast(`Refactor failed: ${err.message}`, true);
+      const msg = err instanceof Error ? err.message : String(err ?? '');
+      toast(`Refactor failed: ${msg}`, true);
     } finally {
       this.setRefactorLockState(false);
       this.updateRefactorProgress(false);
@@ -684,7 +943,7 @@ const RefactorModalController = {
     }
   },
 
-  async skipClarifications() {
+  async skipClarifications(): Promise<void> {
     this.closeClarificationsModal();
     toast(`✨ ${t('refactor.refactoringInProgress') || 'Refactoring directly...'}`);
 
@@ -703,7 +962,7 @@ const RefactorModalController = {
         initialScratchpad: this.scratchpad,
         initialLog: this.scratchpadLog,
         skipClarifications: true,
-        onProgress: (pct, msg) => this.updateRefactorProgress(pct, msg)
+        onProgress: (pct: number, msg: string) => this.updateRefactorProgress(pct, msg)
       });
 
       this.proposalA = cleanProposalHtml(result.proposalA);
@@ -723,10 +982,11 @@ const RefactorModalController = {
       this.tagChangeReason = result.tagChangeReason || '';
       this.acceptedTagChanges = false;
       this._presentProposals(this.activeNote);
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
+    } catch (err: unknown) {
+      if (err && typeof err === 'object' && 'name' in err && (err as { name?: unknown }).name === 'AbortError') return;
       console.error('Error skipping clarifications', err);
-      toast(`Refactor failed: ${err.message}`, true);
+      const msg = err instanceof Error ? err.message : String(err ?? '');
+      toast(`Refactor failed: ${msg}`, true);
     } finally {
       this.setRefactorLockState(false);
       this.updateRefactorProgress(false);
@@ -736,14 +996,14 @@ const RefactorModalController = {
     }
   },
 
-  showProposalsModal() {
+  showProposalsModal(): void {
     const refactorBridge = refactorModalStoreBridge;
 
     // Set topic memory badge
     if (refactorBridge && typeof refactorBridge.syncTopicMemoryNames === 'function') {
       refactorBridge.syncTopicMemoryNames(
         this.topicMemories && this.topicMemories.length > 0
-          ? this.topicMemories.map(m => m.topicName || m.majorTopic).join(', ')
+          ? this.topicMemories.map(m => m.topicName || m.majorTopic || '').filter(Boolean).join(', ')
           : null,
       );
     }
@@ -756,7 +1016,7 @@ const RefactorModalController = {
       refactorBridge.syncTopicSplits(
         this.proposedTopicSplits && this.proposedTopicSplits.length > 0
           ? this.proposedTopicSplits
-              .filter(s => s && s.topicName)
+              .filter((s): s is RefactorTopicSplit & { topicName: string } => Boolean(s && s.topicName))
               .map(s => ({
                 topicName: s.topicName,
                 initialSummary: s.initialSummary || '',
@@ -768,11 +1028,11 @@ const RefactorModalController = {
 
     refactorUISet('isOptionCAvailable', !!this.proposalC);
 
-    const previewPane = getRefactorPreviewPaneElement();
+    const previewPane = getRefactorPreviewPaneElement() as (HTMLElement & { _boundRefactorInput?: boolean }) | null;
     if (previewPane && !previewPane._boundRefactorInput) {
       previewPane._boundRefactorInput = true;
       previewPane.addEventListener('input', () => {
-        if (this.hasUserEditedTab && this.activeTab) {
+        if (this.hasUserEditedTab && this.activeTab && this.activeTab !== 'scratchpad') {
           this.hasUserEditedTab[this.activeTab] = true;
         }
         const htmlContainer = getRefactorProposalHtmlElement();
@@ -806,10 +1066,10 @@ const RefactorModalController = {
     this.toggleFeedbackDrawer(false);
     this.switchTab('A');
     refactorUISet('isProposalsOpen', true);
-    this._bindModalKeys('proposals', () => this.applyCurrentProposal());
+    this._bindModalKeys('proposals', () => { void this.applyCurrentProposal(); });
   },
 
-  async confirmCreateTopicSplit(topicName, initialSummary) {
+  async confirmCreateTopicSplit(topicName: string, initialSummary?: string): Promise<void> {
     if (!topicName || typeof saveMajorTopicMemory !== 'function') return;
     await saveMajorTopicMemory(topicName, {
       summary: initialSummary || `${t('refactor.workstreamCreatedFromNote') || 'Workstream created from note'} "${this.activeNote?.title || 'Note'}"`,
@@ -822,7 +1082,7 @@ const RefactorModalController = {
     this.showProposalsModal();
   },
 
-  async reperfectWithEdits() {
+  async reperfectWithEdits(): Promise<void> {
     const htmlContainer = getRefactorProposalHtmlElement() || getRefactorPreviewPaneElement();
     const editedHtml = htmlContainer ? htmlContainer.innerHTML : '';
     if (!editedHtml || !editedHtml.trim()) {
@@ -868,10 +1128,11 @@ const RefactorModalController = {
       this.toggleFeedbackDrawer(false);
       this.switchTab('C');
       toast(t('refactor.reperfectReady') || '🎉 Proposal re-perfected with edits!');
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
+    } catch (err: unknown) {
+      if (err && typeof err === 'object' && 'name' in err && (err as { name?: unknown }).name === 'AbortError') return;
       console.error('Failed to re-perfect proposal', err);
-      toast(`${t('common.error') || 'Error'}: ${err.message}`, true);
+      const msg = err instanceof Error ? err.message : String(err ?? '');
+      toast(`${t('common.error') || 'Error'}: ${msg}`, true);
     } finally {
       this.setRefactorLockState(false);
       this.updateRefactorProgress(false);
@@ -880,9 +1141,9 @@ const RefactorModalController = {
     }
   },
 
-  closeProposalsModal() {
+  closeProposalsModal(): void {
     if (this.currentAbortController) {
-      try { this.currentAbortController.abort(); } catch (_e) {}
+      try { this.currentAbortController.abort(); } catch {}
     }
     this._unbindModalKeys();
     refactorUISet('isProposalsOpen', false);
@@ -914,11 +1175,12 @@ const RefactorModalController = {
    * Keyboard shortcuts of the open modal: Ctrl+Enter, and the tab keys of the proposals modal.
    * The modal itself closes on Escape and on a click on its backdrop (see RefactorModals.tsx).
    */
-  _bindModalKeys(kind, onCtrlEnter) {
+  _bindModalKeys(kind: 'clarifications' | 'proposals', onCtrlEnter: () => void): void {
     this._unbindModalKeys();
-    this._boundKeyHandler = (e) => {
+    this._boundKeyHandler = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return; // e.g. Ctrl+Enter in a clarification answer submits once
-      const isEditing = e.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
+      const target = e.target as HTMLElement | null;
+      const isEditing = Boolean(target?.isContentEditable || (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)));
 
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
@@ -940,14 +1202,14 @@ const RefactorModalController = {
     window.addEventListener('keydown', this._boundKeyHandler);
   },
 
-  _unbindModalKeys() {
+  _unbindModalKeys(): void {
     if (this._boundKeyHandler) {
       window.removeEventListener('keydown', this._boundKeyHandler);
       this._boundKeyHandler = null;
     }
   },
 
-  isCurrentTabEdited() {
+  isCurrentTabEdited(): boolean {
     if (!this.activeTab || this.activeTab === 'scratchpad') return false;
     if (!this.hasUserEditedTab || !this.hasUserEditedTab[this.activeTab]) return false;
     const currentContainer = getRefactorProposalHtmlElement() || getRefactorPreviewPaneElement();
@@ -960,11 +1222,11 @@ const RefactorModalController = {
   },
 
   /** "Re-perfect with Edits" shows, and "Keep Original" becomes "Apply Original", once the shown tab is edited. */
-  updateReperfectButtonState() {
+  updateReperfectButtonState(): void {
     refactorUISet('isTabEdited', this.activeTab !== 'scratchpad' && this.isCurrentTabEdited());
   },
 
-  switchTab(tabKey) {
+  switchTab(tabKey: RefactorTabKey): void {
     // Preserve any manual edits made to the current preview HTML before switching
     const currentHtmlContainer = getRefactorProposalHtmlElement() || getRefactorPreviewPaneElement();
     if (currentHtmlContainer && this.activeTab && this.activeTab !== 'scratchpad') {
@@ -1041,13 +1303,13 @@ const RefactorModalController = {
   },
 
   /** The proposed decisions, todos and links under the proposal, which the user reviews before applying. */
-  renderActionsReviewPanel(tabKey) {
-    if (tabKey === 'original') {
+  renderActionsReviewPanel(tabKey: RefactorTabKey): void {
+    if (tabKey === 'original' || tabKey === 'scratchpad') {
       refactorUISet('actionsReview', null);
       return;
     }
 
-    let actions = null;
+    let actions: RefactorProposalActions | null = null;
     if (tabKey === 'A') actions = this.proposalActionsA;
     else if (tabKey === 'B') actions = this.proposalActionsB;
     else if (tabKey === 'C') actions = this.proposalActionsC;
@@ -1068,7 +1330,7 @@ const RefactorModalController = {
     }
 
     // As in a select without a matching option, an unknown level becomes the first one.
-    const toLevel = value => (['High', 'Medium', 'Low'].includes(value) ? value : 'High');
+    const toLevel = (value: string | undefined): string => (value && ['High', 'Medium', 'Low'].includes(value) ? value : 'High');
     this._actionsReviewId = (this._actionsReviewId || 0) + 1;
     refactorUISet('actionsReview', {
       id: this._actionsReviewId, // new rows (and owner pickers) for each list, also on the same tab
@@ -1088,7 +1350,7 @@ const RefactorModalController = {
     });
   },
 
-  renderScratchpadView() {
+  renderScratchpadView(): void {
     const bridge = refactorModalStoreBridge;
     if (bridge && typeof bridge.syncScratchpad === 'function') {
       const thinkingHtml =
@@ -1120,7 +1382,7 @@ const RefactorModalController = {
     }
   },
 
-  copyScratchpadBuffer() {
+  copyScratchpadBuffer(): void {
     if (!this.scratchpad) return;
     navigator.clipboard.writeText(this.scratchpad).then(() => {
       toast('📋 Scratchpad buffer copied to clipboard!');
@@ -1129,7 +1391,7 @@ const RefactorModalController = {
     });
   },
 
-  copyCurrentProposal() {
+  copyCurrentProposal(): void {
     const htmlContainer = getRefactorProposalHtmlElement();
     const html = htmlContainer ? htmlContainer.innerHTML : (this.activeTab === 'A' ? this.proposalA : (this.activeTab === 'B' ? this.proposalB : this.proposalC));
     if (!html) return;
@@ -1140,22 +1402,22 @@ const RefactorModalController = {
       const item = new ClipboardItem({ 'text/html': blob, 'text/plain': textBlob });
       navigator.clipboard.write([item]).then(() => {
         toast(t('common.copied') || '📋 Proposal copied to clipboard!');
-      }).catch(_e => {
-        navigator.clipboard.writeText(html);
+      }).catch(() => {
+        void navigator.clipboard.writeText(html);
         toast(t('common.copied') || '📋 Proposal copied to clipboard!');
       });
     } else if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(html);
+      void navigator.clipboard.writeText(html);
       toast(t('common.copied') || '📋 Proposal copied to clipboard!');
     }
   },
 
-  toggleFeedbackDrawer(show) {
+  toggleFeedbackDrawer(show?: boolean): void {
     const isOpen = show === undefined ? !refactorUIGet('isFeedbackDrawerOpen') : !!show;
     refactorUISet('isFeedbackDrawerOpen', isOpen);
   },
 
-  onFeedbackPresetSelected(presetValue) {
+  onFeedbackPresetSelected(presetValue: string): void {
     if (!presetValue) return;
     const current = String(refactorUIGet('feedbackText') || '').trim();
     if (!current) {
@@ -1165,7 +1427,7 @@ const RefactorModalController = {
     }
   },
 
-  async generateOptionC() {
+  async generateOptionC(): Promise<void> {
     const feedback = String(refactorUIGet('feedbackText') || '').trim();
     if (!feedback) {
       toast(t('refactor.enterFeedbackPrompt') || 'Please enter some feedback or select guidance chips.', true);
@@ -1212,10 +1474,11 @@ const RefactorModalController = {
       refactorUISet('feedbackText', '');
       this.switchTab('C');
       toast('✨ Option C is ready!');
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
+    } catch (err: unknown) {
+      if (err && typeof err === 'object' && 'name' in err && (err as { name?: unknown }).name === 'AbortError') return;
       console.error('Failed generating Option C', err);
-      toast(`Failed to generate Option C: ${err.message}`, true);
+      const msg = err instanceof Error ? err.message : String(err ?? '');
+      toast(`Failed to generate Option C: ${msg}`, true);
     } finally {
       this.setRefactorLockState(false);
       this.updateRefactorProgress(false);
@@ -1224,12 +1487,12 @@ const RefactorModalController = {
     }
   },
 
-  formatProposal(cmd) {
+  formatProposal(cmd: string): void {
     const previewPane = getRefactorPreviewPaneElement();
     if (!previewPane) return;
     if (typeof formatRichTextInEditor === 'function') {
       formatRichTextInEditor(previewPane, cmd);
-      if (this.hasUserEditedTab && this.activeTab) {
+      if (this.hasUserEditedTab && this.activeTab && this.activeTab !== 'scratchpad') {
         this.hasUserEditedTab[this.activeTab] = true;
       }
       const htmlContainer = getRefactorProposalHtmlElement();
@@ -1242,7 +1505,7 @@ const RefactorModalController = {
     }
   },
 
-  async applyCurrentProposal() {
+  async applyCurrentProposal(): Promise<void> {
     let chosenHtml = '';
     const htmlContainer = getRefactorProposalHtmlElement();
     if (htmlContainer && htmlContainer.innerHTML) {
@@ -1274,7 +1537,7 @@ const RefactorModalController = {
         if (preContent) {
           await StorageAPI.saveSnapshot(currentNote.path, preContent, 'pre-ai-refactor');
         }
-      } catch (e) {}
+      } catch {}
     }
 
     if (!chosenHtml || !chosenHtml.trim()) {
@@ -1291,7 +1554,7 @@ const RefactorModalController = {
     const editor = getMainEditorElement();
     if (editor) {
       this.lastAppliedSnapshot = {
-        notePath: this.activeNote?.path || (typeof currentNote !== 'undefined' ? currentNote?.path : ''),
+        notePath: this.activeNote?.path || (typeof currentNote !== 'undefined' ? currentNote?.path : '') || '',
         html: editor.innerHTML,
         timestamp: Date.now()
       };
@@ -1346,8 +1609,8 @@ const RefactorModalController = {
 
           // Check if an existing decision wrapper exists
           const existingWrapper = Array.from(rootDiv.querySelectorAll('.note-decision-wrapper')).find(w => {
-            const t = (w.querySelector('.note-decision-text')?.textContent || w.getAttribute('data-decision-text') || '').trim();
-            return t === decText || t.toLowerCase() === decText.toLowerCase();
+            const txt = (w.querySelector('.note-decision-text')?.textContent || w.getAttribute('data-decision-text') || '').trim();
+            return txt === decText || txt.toLowerCase() === decText.toLowerCase();
           });
 
           if (existingWrapper) {
@@ -1356,7 +1619,7 @@ const RefactorModalController = {
             // Find a matching <li> or <p> whose text matches or contains decText
             const allItems = Array.from(rootDiv.querySelectorAll('li, p'));
             const matchingItem = allItems.find(el => {
-              const elText = el.textContent.trim();
+              const elText = (el.textContent || '').trim();
               return elText === decText || (elText.length < decText.length + 40 && elText.includes(decText));
             });
 
@@ -1365,7 +1628,7 @@ const RefactorModalController = {
             } else {
               // Look for decisions section header
               const headers = Array.from(rootDiv.querySelectorAll('h2, h3, h4'));
-              const decHeader = headers.find(h => /decisions|décisions|entscheidungen|decisiones/i.test(h.textContent));
+              const decHeader = headers.find(h => /decisions|décisions|entscheidungen|decisiones/i.test(h.textContent || ''));
               if (decHeader && decHeader.nextElementSibling && (decHeader.nextElementSibling.tagName === 'UL' || decHeader.nextElementSibling.tagName === 'OL')) {
                 const li = doc.createElement('li');
                 li.innerHTML = chipHtml;
@@ -1398,14 +1661,14 @@ const RefactorModalController = {
           const urg = todo.urgency || 'Medium';
           const title = formatTodoTitleWithMetadata(rawTitle, ownerDisplayName, urg);
           // Check if an existing open todo already matches by ID or clean title
-          let matchedManifestTodo = null;
+          let matchedManifestTodo: RefactorTodoManifestItem | null = null;
           if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
             const rawClean = (rawTitle || '').trim().toLowerCase();
-            matchedManifestTodo = todosManifest.find(t =>
-              t && t.priority !== 'Done' && (
-                (t.title && t.title.trim().toLowerCase() === rawClean)
+            matchedManifestTodo = todosManifest.find(td =>
+              td && td.priority !== 'Done' && (
+                (td.title && td.title.trim().toLowerCase() === rawClean)
               )
-            );
+            ) || null;
           }
           const todoId = matchedManifestTodo ? matchedManifestTodo.id : `td_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
@@ -1421,8 +1684,8 @@ const RefactorModalController = {
 
           // Check if an existing todo element exists with matching ID or text
           const existingTodo = Array.from(rootDiv.querySelectorAll('.note-todo')).find(td => {
-            const t = (typeof getTodoMarkerTitleText === 'function') ? getTodoMarkerTitleText(td) : (td.querySelector('.note-todo-text')?.textContent || td.textContent || '').trim();
-            return t === title || t.toLowerCase() === title.toLowerCase();
+            const txt = (typeof getTodoMarkerTitleText === 'function') ? getTodoMarkerTitleText(td) : (td.querySelector('.note-todo-text')?.textContent || td.textContent || '').trim();
+            return txt === title || txt.toLowerCase() === title.toLowerCase();
           });
 
           if (existingTodo) {
@@ -1432,7 +1695,7 @@ const RefactorModalController = {
             const allItems = Array.from(rootDiv.querySelectorAll('li, p'));
             const matchingItem = allItems.find(el => {
               if (el.querySelector('.note-decision-wrapper')) return false;
-              const elText = el.textContent.trim();
+              const elText = (el.textContent || '').trim();
               return elText === title || elText.includes(title) || (ownerDisplayName && elText.includes(`@${ownerDisplayName}`) && elText.includes(title.slice(0, 15)));
             });
 
@@ -1441,7 +1704,7 @@ const RefactorModalController = {
             } else {
               // Look for Next Steps / Action Items section header
               const headers = Array.from(rootDiv.querySelectorAll('h2, h3, h4'));
-              const actionHeader = headers.find(h => /next steps|action items|actions|prochaines étapes|nächste schritte|aufgaben/i.test(h.textContent));
+              const actionHeader = headers.find(h => /next steps|action items|actions|prochaines étapes|nächste schritte|aufgaben/i.test(h.textContent || ''));
               if (actionHeader && actionHeader.nextElementSibling && (actionHeader.nextElementSibling.tagName === 'UL' || actionHeader.nextElementSibling.tagName === 'OL')) {
                 const li = doc.createElement('li');
                 li.innerHTML = todoChipHtml;
@@ -1465,7 +1728,7 @@ const RefactorModalController = {
               if (typeof saveTodosManifest === 'function') {
                 saveTodosManifest();
               }
-            } else if (!todosManifest.some(t => t.id === todoId)) {
+            } else if (!todosManifest.some(td => td.id === todoId)) {
               todosManifest = [...todosManifest, {
                 id: todoId,
                 title: title,
@@ -1558,7 +1821,7 @@ const RefactorModalController = {
     this.closeProposalsModal();
   },
 
-  revertLastRefactor() {
+  revertLastRefactor(): void {
     if (!this.lastAppliedSnapshot || !this.lastAppliedSnapshot.html) {
       toast(t('refactor.noSnapshotFound') || 'No previous snapshot found to revert.', true);
       return;
@@ -1580,12 +1843,12 @@ const RefactorModalController = {
   }
 };
 
-window.RefactorModalController = RefactorModalController;
+lrWin().RefactorModalController = RefactorModalController;
 
-async function refactorCurrentNoteWithLLM() {
+async function refactorCurrentNoteWithLLM(): Promise<void> {
   await RefactorModalController.startRefactor(currentNote);
 }
-window.refactorCurrentNoteWithLLM = refactorCurrentNoteWithLLM;
+lrWin().refactorCurrentNoteWithLLM = refactorCurrentNoteWithLLM;
 
 export function installLlmRefactorModule(): void {
   const g: Record<string, unknown> = typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : (globalThis as unknown as Record<string, unknown>);
@@ -1594,9 +1857,9 @@ export function installLlmRefactorModule(): void {
     refactorUISet,
     RefactorModalController,
     refactorCurrentNoteWithLLM,
-    acceptInlineUncertainty: typeof window !== 'undefined' ? window.acceptInlineUncertainty : undefined,
-    revertInlineUncertainty: typeof window !== 'undefined' ? window.revertInlineUncertainty : undefined,
-    setupUncertaintyHoverCards: typeof window !== 'undefined' ? window.setupUncertaintyHoverCards : undefined
+    acceptInlineUncertainty: typeof window !== 'undefined' ? lrWin().acceptInlineUncertainty : undefined,
+    revertInlineUncertainty: typeof window !== 'undefined' ? lrWin().revertInlineUncertainty : undefined,
+    setupUncertaintyHoverCards: typeof window !== 'undefined' ? lrWin().setupUncertaintyHoverCards : undefined
   };
   for (const [k, v] of Object.entries(exportsObj)) {
     if (typeof v !== "undefined") {
