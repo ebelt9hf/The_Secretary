@@ -1,4 +1,3 @@
-// @ts-nocheck
 import {
   appChromeStoreBridge,
   getLandingStepSetupElement,
@@ -18,71 +17,332 @@ import { startScreenRepository } from '../store/ui/startScreenRepository';
 
 // Workspace lifecycle: start screen, folder picker, opening a workspace, and loading its data.
 
+interface WorkspaceFolderHandle {
+  name: string;
+  path?: string;
+  isVirtual?: boolean;
+  isDemo?: boolean;
+  queryPermission?: (descriptor?: { mode?: 'read' | 'readwrite' }) => Promise<PermissionState | string>;
+  requestPermission?: (descriptor?: { mode?: 'read' | 'readwrite' }) => Promise<PermissionState | string>;
+}
+
+interface WorkspaceSettings {
+  storageEngine?: string;
+  folder?: {
+    last?: string;
+    path?: string;
+  };
+  rememberPassphrase?: boolean;
+  folderInitialized?: boolean;
+  firstRunSetupDone?: boolean;
+  disableCloudSyncPrompt?: boolean;
+  language?: string;
+  [key: string]: unknown;
+}
+
+interface WorkspaceNoteEntry {
+  id: string;
+  path: string;
+  [key: string]: unknown;
+}
+
+interface WorkspaceStorageAPI {
+  setStorageEngine?: (engine: string) => void;
+  closeOtherWindows?: () => Promise<void>;
+  flushPendingSaves?: () => Promise<void>;
+  blockListSavesUntilLoaded?: () => void;
+  clearNoteCache?: () => void;
+  closeWorkspace?: () => void;
+  startLoad?: () => unknown;
+  isWorkspaceLeft?: (token: unknown) => boolean;
+  allowListSaves?: (listName: string) => void;
+  sendLockedEdits?: () => Promise<void>;
+  preloadRecentNotes?: (opts?: { weeks?: number; maxNotes?: number }) => Promise<void>;
+}
+
+interface WorkspaceFirebaseSyncService {
+  STATUS?: {
+    DISCONNECTED?: string;
+    LOCKED?: string;
+    [key: string]: string | undefined;
+  };
+  state?: {
+    engine?: string;
+    status?: string;
+    isUnlocked?: boolean;
+    [key: string]: unknown;
+  };
+  loadPersistedVaultMeta: () => Promise<void>;
+  getSavedPassphrase?: () => Promise<string | null>;
+  unlockVault: (passphrase: string) => Promise<boolean>;
+  purgeLegacyPassphraseStorage?: () => void;
+  clearSavedPassphrase: () => Promise<void>;
+  requiresInviteCode?: () => boolean;
+}
+
+interface WorkspaceAppBridge {
+  isElectron?: boolean;
+  setProgressBar?: (progress: number) => void;
+  fs?: {
+    selectFolder: () => Promise<WorkspaceFolderHandle | null>;
+    hasNativeFS: () => boolean;
+    setWorkspacePath?: (
+      path: string | null,
+      opts?: { isTemporary?: boolean; isReopened?: boolean },
+    ) => Promise<boolean>;
+    getWorkspacePath?: () => Promise<WorkspaceFolderHandle | null>;
+  };
+  sync?: {
+    onMessage: (cb: (msg: unknown) => void) => () => void;
+  };
+  noteWindow?: {
+    notifyActiveNote?: (noteId: string, path: string) => void;
+  };
+}
+
+interface WorkspaceWindow {
+  AppBridge?: WorkspaceAppBridge;
+  FirebaseSyncService?: WorkspaceFirebaseSyncService;
+  StorageAPI?: WorkspaceStorageAPI;
+  CalendarSyncService?: {
+    stopAutoSync?: () => void;
+    setDetectedWorkspacePath?: (path: string) => void;
+    init?: () => void;
+  };
+  AIChatController?: {
+    loadChatHistoryFromFolder?: () => Promise<void>;
+    render?: () => void;
+  };
+  WorkstreamMemoryEngine?: {
+    preloadAllWorkstreamMemories?: () => Promise<void>;
+  };
+  showDirectoryPicker?: (options?: {
+    mode?: string;
+    id?: string;
+    startIn?: unknown;
+  }) => Promise<WorkspaceFolderHandle>;
+  folderPath?: string;
+  currentWorkspacePath?: string;
+  rootHandle?: WorkspaceFolderHandle | null;
+  initTranslationsPromise?: Promise<unknown>;
+  checkSavedFolderPromise?: Promise<unknown>;
+  mountFolder?: typeof mountFolder;
+  showSecretaryFolderPicker?: typeof showSecretaryFolderPicker;
+  resumeSavedFolder?: typeof resumeSavedFolder;
+  openLocalFolderFromLanding?: typeof openLocalFolderFromLanding;
+  copyWebAppUrl?: typeof copyWebAppUrl;
+  openCustomFirebaseSetupFromLanding?: typeof openCustomFirebaseSetupFromLanding;
+  openManagedFirebaseSetupFromLanding?: typeof openManagedFirebaseSetupFromLanding;
+  isLocalFilesystemSupported?: typeof isLocalFilesystemSupported;
+  isSafariBrowser?: typeof isSafariBrowser;
+  isLocalFolderOptionAvailable?: typeof isLocalFolderOptionAvailable;
+  renderBrowserCompatibilityOptions?: typeof renderBrowserCompatibilityOptions;
+  showLandingStep?: typeof showLandingStep;
+  changeLandingLanguage?: typeof changeLandingLanguage;
+  setFocusedMode?: typeof setFocusedMode;
+  handleElectronOpenNote?: typeof handleElectronOpenNote;
+  opener?: (Window & {
+    closed?: boolean;
+    rootHandle?: WorkspaceFolderHandle | null;
+    settings?: WorkspaceSettings;
+  }) | null;
+}
+
+interface WorkspaceGlobalScope {
+  rememberedFolderHandle?: WorkspaceFolderHandle | null;
+  _hasOpenedWorkspace?: boolean;
+  collaborativeDataCache?: Record<string, unknown>;
+  _cloudSyncCameFromConfig?: boolean;
+}
+
+declare let settings: WorkspaceSettings;
+declare let rootHandle: WorkspaceFolderHandle | null;
+declare let rememberedFolderHandle: WorkspaceFolderHandle | null;
+declare let startupState: string;
+declare let _isMountingFolder: boolean;
+declare let _isFocusedMode: boolean;
+declare let _isApplyingHash: boolean;
+declare let _syncChannel: BroadcastChannel | null;
+declare let _unsubscribeElectronSync: (() => void) | null;
+declare let manifest: unknown[];
+declare let todosManifest: unknown[];
+declare let plannerEvents: unknown[];
+declare let colleaguesDb: unknown;
+declare let metadataBuffer: unknown[];
+declare let metadataById: Map<unknown, unknown>;
+declare let metadataByPath: Map<unknown, unknown>;
+declare let metadataShardIndexCache: unknown;
+declare let metadataHydrationProgress: { done: number; total: number; running: boolean };
+declare let plannerLoadState: string;
+declare let noteContentCache: Record<string, unknown>;
+declare let notePreviewCache: Record<string, unknown>;
+declare let htmlLRUCache: Map<unknown, unknown>;
+declare let previewLRUCache: Map<unknown, unknown>;
+declare let collabLRUCache: Map<unknown, unknown>;
+declare let activeTab: string;
+declare let appLanguage: string;
+declare let currentNote: WorkspaceNoteEntry | null;
+declare let perfTelemetry: {
+  startup?: {
+    mountStartedAt?: number;
+    plannerVisibleMs?: number;
+    hydrationStartedAt?: number;
+    hydrationDurationMs?: number;
+  };
+};
+
+declare const StorageAPI: WorkspaceStorageAPI;
+declare const CalendarSyncService: {
+  setDetectedWorkspacePath?: (path: string) => void;
+  init?: () => void;
+};
+declare const SetupWizardController: { open: () => void };
+declare const TutorialController: { startDayOnboarding: () => void };
+
+declare function saveLocalSettings(): void;
+declare function saveFolderSettingsDebounced(): void;
+declare function t(key: string, params?: Record<string, unknown>): string;
+declare function word(name: string, count: number): string;
+declare function toast(msg: string, isError?: boolean): void;
+declare function showToast(msg: string): void;
+declare function isDemoOpen(): boolean;
+declare function clearTopicMemoryCaches(): void;
+declare function handleSyncMessage(event: { data: unknown }): void;
+declare function loadSettingsFromFolder(): Promise<void>;
+declare function loadManifest(): Promise<void>;
+declare function isFocusedNoteWindow(): boolean;
+declare function applyHashState(): Promise<void>;
+declare function loadPlanner(): Promise<void>;
+declare function loadTodosManifest(opts?: { nonDoneOnly?: boolean }): Promise<void>;
+declare function rebuildCollaborativeAggregates(): void;
+declare function ensureColleaguesWorkspaceReady(): Promise<void>;
+declare function runFirstStartSetupIfNeeded(): Promise<void>;
+declare function switchTab(tab: string): Promise<void>;
+declare function renderPlanner(): void;
+declare function setupGroupNavResize(): void;
+declare function updateSubRowVisibility(): void;
+declare function renderPrefs(): void;
+declare function preloadAllWorkstreamMemories(): Promise<void>;
+declare function ensureNoteStoragePaths(): Promise<void>;
+declare function ensureTodosManifestFullyLoaded(): Promise<void>;
+declare function hydrateMetadataFromManifestIncremental(opts?: {
+  chunkSize?: number;
+  maxAgeDays?: number;
+}): Promise<void>;
+declare function indexCollaborativeData(opts?: { maxAgeDays?: number }): Promise<void>;
+declare function migrateFavicons(): Promise<void>;
+declare function renderFilterChips(): void;
+declare function renderBoard(): void;
+declare function updateCloudSyncUI(): void;
+declare function reloadListsFromVault(): Promise<void>;
+declare function applyLocalizedUI(): void;
+declare function deepMerge(target: Record<string, unknown>, source: Record<string, unknown>): void;
+declare function loadHandleIDB(): Promise<WorkspaceFolderHandle | null>;
+declare function saveHandleIDB(handle: WorkspaceFolderHandle): Promise<void>;
+declare function switchSyncSetupTab(tab: string): void;
+declare function setCloudSyncStep(step: string): void;
+declare function updateCustomFirebaseStatusUI(): void;
+declare function normalizeLanguageCode(code: string): string;
+declare function setLanguage(code: string): void;
+declare function getNoteById(id: string): WorkspaceNoteEntry | null;
+declare function getNoteByPath(path: string): WorkspaceNoteEntry | null;
+declare function getCanonicalNotePath(id: string): string;
+declare function openNoteOverlay(
+  path: string,
+  arg2: null,
+  arg3: null,
+  arg4: boolean,
+  arg5: null,
+  opts?: { sameWindow?: boolean },
+): Promise<void>;
+
+const win = (): WorkspaceWindow => window as unknown as WorkspaceWindow;
+const g = (): WorkspaceGlobalScope => globalThis as unknown as WorkspaceGlobalScope;
+
+function getErrorName(err: unknown): string {
+  return err && typeof err === 'object' && 'name' in err
+    ? String((err as { name?: unknown }).name || '')
+    : '';
+}
+
+function getErrorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (err && typeof err === 'object' && 'message' in err) {
+    return String((err as { message?: unknown }).message || '');
+  }
+  return String(err ?? '');
+}
+
 export const SECRETARY_FOLDER_PICKER_ID = 'secretary-last-folder';
-globalThis.rememberedFolderHandle = null;
-let _resumableFolderHandle = null; // the folder behind the start screen's resume button
+g().rememberedFolderHandle = null;
+let _resumableFolderHandle: WorkspaceFolderHandle | null = null; // the folder behind the start screen's resume button
 
 /**
  * When opening a folder or the demo from the landing screen. After signing out, the app would
  * otherwise still use the locked vault and drop every save. A folder that belongs to a vault
  * switches back to it when its settings are loaded.
  */
-export function useFolderStorage() {
+export function useFolderStorage(): void {
   if (typeof settings === 'object' && settings) {
     settings.storageEngine = 'filesystem';
-    try { saveLocalSettings(); } catch (e) {}
+    try { saveLocalSettings(); } catch {}
   }
   if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.setStorageEngine === 'function') {
     StorageAPI.setStorageEngine('filesystem');
   }
-  if (window.FirebaseSyncService?.state) {
-    window.FirebaseSyncService.state.engine = 'filesystem';
-    window.FirebaseSyncService.state.status = window.FirebaseSyncService.STATUS?.DISCONNECTED || 'disconnected';
+  const fb = win().FirebaseSyncService;
+  if (fb?.state) {
+    fb.state.engine = 'filesystem';
+    fb.state.status = fb.STATUS?.DISCONNECTED || 'disconnected';
   }
 }
 
-export function getPreferredFolderStartInHandle() {
-  return rootHandle || globalThis.rememberedFolderHandle || null;
+export function getPreferredFolderStartInHandle(): WorkspaceFolderHandle | null {
+  return rootHandle || g().rememberedFolderHandle || null;
 }
 
-export async function showSecretaryFolderPicker(startInHandle = null) {
-  if (window.AppBridge?.fs) {
-    const res = await window.AppBridge.fs.selectFolder();
+export async function showSecretaryFolderPicker(
+  startInHandle: WorkspaceFolderHandle | null = null,
+): Promise<WorkspaceFolderHandle | undefined> {
+  const fsBridge = win().AppBridge?.fs;
+  if (fsBridge) {
+    const res = await fsBridge.selectFolder();
     if (res) return res;
-    if (window.AppBridge.fs.hasNativeFS()) {
+    if (fsBridge.hasNativeFS()) {
       const err = new Error('Folder selection canceled');
       err.name = 'AbortError';
       throw err;
     }
   }
-  const options = { mode: 'readwrite' };
+  const options: { mode: string; startIn?: unknown } = { mode: 'readwrite' };
   const preferredHandle = startInHandle || getPreferredFolderStartInHandle();
   if (preferredHandle) {
     options.startIn = preferredHandle;
   }
 
+  const pickDir = win().showDirectoryPicker;
+  if (!pickDir) {
+    throw new Error('Directory picker unavailable');
+  }
+
   try {
-    return await window.showDirectoryPicker({ ...options, id: SECRETARY_FOLDER_PICKER_ID });
-  } catch (e) {
-    if (e.name === 'AbortError') throw e;
+    return await pickDir({ ...options, id: SECRETARY_FOLDER_PICKER_ID });
+  } catch (e: unknown) {
+    if (getErrorName(e) === 'AbortError') throw e;
 
     // If the error was not an abort, it might be due to an invalid/stale startIn handle.
     // Try to open the picker without the startIn option.
     const cleanOptions = { mode: 'readwrite' };
     try {
-      return await window.showDirectoryPicker({ ...cleanOptions, id: SECRETARY_FOLDER_PICKER_ID });
-    } catch (fallbackErr) {
-      if (fallbackErr && fallbackErr.name === 'AbortError') throw fallbackErr;
-      try {
-        return await window.showDirectoryPicker({ mode: 'readwrite' });
-      } catch (lastErr) {
-        throw lastErr;
-      }
+      return await pickDir({ ...cleanOptions, id: SECRETARY_FOLDER_PICKER_ID });
+    } catch (fallbackErr: unknown) {
+      if (getErrorName(fallbackErr) === 'AbortError') throw fallbackErr;
+      return await pickDir({ mode: 'readwrite' });
     }
   }
 }
 
-export function updateStartupProgress(pct, stepText) {
+export function updateStartupProgress(pct: number, stepText?: string): void {
   const clampedPct = Math.min(100, Math.max(0, Math.round(pct)));
   startScreenRepository.set('isProgressVisible', true);
   startScreenRepository.set('progressPercent', clampedPct);
@@ -90,19 +350,19 @@ export function updateStartupProgress(pct, stepText) {
 
   // Mirror startup progress to native Windows taskbar
   if (clampedPct >= 100) {
-    window.AppBridge?.setProgressBar(-1);
+    win().AppBridge?.setProgressBar?.(-1);
   } else {
-    window.AppBridge?.setProgressBar(clampedPct / 100);
+    win().AppBridge?.setProgressBar?.(clampedPct / 100);
   }
 }
 
-export function setLandingBusy(isBusy, message = '') {
+export function setLandingBusy(isBusy: boolean, message = ''): void {
   startScreenRepository.set('isBusy', !!isBusy);
   startScreenRepository.set('statusText', isBusy ? (message || (typeof t === 'function' ? t('common.loading') : 'Loading…')) : '');
   startScreenRepository.set('isProgressVisible', !!isBusy);
 }
 
-export function setStartupState(nextState) {
+export function setStartupState(nextState: string): void {
   startupState = nextState;
   const base = (typeof rootHandle !== 'undefined' && rootHandle?.name) || settings?.folder?.last || '';
   if (!base) return;
@@ -110,12 +370,15 @@ export function setStartupState(nextState) {
 }
 
 // The first workspace that this window opens can be the one of the other windows, such as after a reload
-globalThis._hasOpenedWorkspace = false;
+g()._hasOpenedWorkspace = false;
 
 /** Mount a directory handle: load data and switch to the main screen. */
 // ═══ App Init ═══
 /** With `usesFolderStorage`, the app leaves the vault once the desktop app has accepted the folder. */
-export async function mountFolder(handle, { usesFolderStorage = false } = {}) {
+export async function mountFolder(
+  handle: WorkspaceFolderHandle,
+  { usesFolderStorage = false }: { usesFolderStorage?: boolean } = {},
+): Promise<void> {
   if (rootHandle) await StorageAPI.closeOtherWindows?.();
   _isMountingFolder = true;
   if (typeof showLandingStep === 'function') {
@@ -130,7 +393,7 @@ export async function mountFolder(handle, { usesFolderStorage = false } = {}) {
 
   const storage = typeof StorageAPI !== 'undefined' ? StorageAPI : null;
   if (rootHandle) await storage?.flushPendingSaves?.();
-  window.CalendarSyncService?.stopAutoSync?.(); // starts again after loading
+  win().CalendarSyncService?.stopAutoSync?.(); // starts again after loading
 
   // Reset folder-scoped runtime caches before loading a new workspace folder. From here on, timers
   // must not save a list until the new workspace's data is in it.
@@ -148,17 +411,21 @@ export async function mountFolder(handle, { usesFolderStorage = false } = {}) {
   plannerLoadState = 'idle';
   noteContentCache = {};
   notePreviewCache = {};
-  globalThis.collaborativeDataCache = {};
+  g().collaborativeDataCache = {};
   htmlLRUCache = new Map();
   previewLRUCache = new Map();
   collabLRUCache = new Map();
 
   rootHandle = handle;
   try {
-    if (window.AppBridge?.fs?.setWorkspacePath) {
+    const fsBridge = win().AppBridge?.fs;
+    if (fsBridge?.setWorkspacePath) {
       // Without a path, the desktop app must not go on with the previous folder.
-      const opened = await window.AppBridge.fs.setWorkspacePath(handle?.path || null, { isTemporary: isDemoOpen(), isReopened: Boolean(globalThis._hasOpenedWorkspace) }).catch(() => null);
-      if (!opened && window.AppBridge.fs.hasNativeFS?.()) {
+      const opened = await fsBridge.setWorkspacePath(handle?.path || null, {
+        isTemporary: isDemoOpen(),
+        isReopened: Boolean(g()._hasOpenedWorkspace),
+      }).catch(() => null);
+      if (!opened && fsBridge.hasNativeFS?.()) {
         // The desktop app still writes to the previous folder.
         storage?.closeWorkspace?.();
         throw new Error(handle?.path || handle?.name);
@@ -167,8 +434,8 @@ export async function mountFolder(handle, { usesFolderStorage = false } = {}) {
       storage?.blockListSavesUntilLoaded?.();
     }
     if (usesFolderStorage) useFolderStorage();
-    globalThis._hasOpenedWorkspace = true;
-    globalThis.rememberedFolderHandle = handle;
+    g()._hasOpenedWorkspace = true;
+    g().rememberedFolderHandle = handle;
     if (typeof settings !== 'undefined' && settings) {
       if (!settings.folder) settings.folder = {};
       settings.folder.last = handle?.name || '';
@@ -177,8 +444,8 @@ export async function mountFolder(handle, { usesFolderStorage = false } = {}) {
       }
     }
     if (handle?.path) {
-      window.folderPath = handle.path;
-      window.currentWorkspacePath = handle.path;
+      win().folderPath = handle.path;
+      win().currentWorkspacePath = handle.path;
       if (typeof CalendarSyncService !== 'undefined' && typeof CalendarSyncService.setDetectedWorkspacePath === 'function') {
         CalendarSyncService.setDetectedWorkspacePath(handle.path);
       }
@@ -196,20 +463,21 @@ export async function mountFolder(handle, { usesFolderStorage = false } = {}) {
     storage?.allowListSaves?.('todos');
 
     // Set up cross-window sync channel
-    if (typeof _syncChannel !== 'undefined' && _syncChannel) { try { _syncChannel.close(); } catch(e) {} }
+    if (typeof _syncChannel !== 'undefined' && _syncChannel) { try { _syncChannel.close(); } catch {} }
     if (typeof BroadcastChannel !== 'undefined' && typeof _syncChannel !== 'undefined') {
       _syncChannel = new BroadcastChannel('secretary-sync');
       if (typeof handleSyncMessage === 'function') {
         _syncChannel.onmessage = handleSyncMessage;
       }
     }
-    
+
     if (typeof _unsubscribeElectronSync !== 'undefined' && typeof _unsubscribeElectronSync === 'function') {
-      try { _unsubscribeElectronSync(); } catch(e) {}
+      try { _unsubscribeElectronSync(); } catch {}
       _unsubscribeElectronSync = null;
     }
-    if (window.AppBridge?.sync && typeof handleSyncMessage === 'function') {
-      const unsub = window.AppBridge.sync.onMessage((msg) => {
+    const syncBridge = win().AppBridge?.sync;
+    if (syncBridge && typeof handleSyncMessage === 'function') {
+      const unsub = syncBridge.onMessage((msg: unknown) => {
         handleSyncMessage({ data: msg });
       });
       if (typeof _unsubscribeElectronSync !== 'undefined') {
@@ -221,32 +489,35 @@ export async function mountFolder(handle, { usesFolderStorage = false } = {}) {
     const isVirtualWorkspace = Boolean(handle?.isVirtual || handle?.isDemo || handle?.name === 'Demo Workspace (Sandbox)');
     if (isVirtualWorkspace) {
       if (typeof settings === 'object' && settings) settings.storageEngine = 'filesystem';
-      if (window.StorageAPI) window.StorageAPI.setStorageEngine('filesystem');
-      if (window.FirebaseSyncService?.state) {
-        window.FirebaseSyncService.state.engine = 'filesystem';
-        window.FirebaseSyncService.state.status = window.FirebaseSyncService.STATUS?.DISCONNECTED || 'disconnected';
+      win().StorageAPI?.setStorageEngine?.('filesystem');
+      const fb = win().FirebaseSyncService;
+      if (fb?.state) {
+        fb.state.engine = 'filesystem';
+        fb.state.status = fb.STATUS?.DISCONNECTED || 'disconnected';
       }
     }
 
     // Critical path: settings & storageEngine first, then auto-unlock if firebase, then metadata/manifest.
-    try { await loadSettingsFromFolder(); } catch (e) { /* ignore */ }
+    try { await loadSettingsFromFolder(); } catch { /* ignore */ }
     if (isVirtualWorkspace) {
       if (typeof settings === 'object' && settings) settings.storageEngine = 'filesystem';
-      if (window.StorageAPI) window.StorageAPI.setStorageEngine('filesystem');
-      if (window.FirebaseSyncService?.state) {
-        window.FirebaseSyncService.state.engine = 'filesystem';
-        window.FirebaseSyncService.state.status = window.FirebaseSyncService.STATUS?.DISCONNECTED || 'disconnected';
+      win().StorageAPI?.setStorageEngine?.('filesystem');
+      const fb = win().FirebaseSyncService;
+      if (fb?.state) {
+        fb.state.engine = 'filesystem';
+        fb.state.status = fb.STATUS?.DISCONNECTED || 'disconnected';
       }
     }
     if (!isVirtualWorkspace && settings && settings.storageEngine === 'firebase') {
-      if (window.StorageAPI) window.StorageAPI.setStorageEngine('firebase');
-      if (window.FirebaseSyncService) {
+      win().StorageAPI?.setStorageEngine?.('firebase');
+      const fb = win().FirebaseSyncService;
+      if (fb) {
         try {
-          await window.FirebaseSyncService.loadPersistedVaultMeta();
-          if (settings.rememberPassphrase === true && typeof window.FirebaseSyncService.getSavedPassphrase === 'function') {
-            const savedPass = await window.FirebaseSyncService.getSavedPassphrase();
+          await fb.loadPersistedVaultMeta();
+          if (settings.rememberPassphrase === true && typeof fb.getSavedPassphrase === 'function') {
+            const savedPass = await fb.getSavedPassphrase();
             if (savedPass) {
-              await window.FirebaseSyncService.unlockVault(savedPass);
+              await fb.unlockVault(savedPass);
             }
           }
         } catch (e) {
@@ -271,7 +542,7 @@ export async function mountFolder(handle, { usesFolderStorage = false } = {}) {
         await applyHashState();
       }
       if (typeof loadPlanner === 'function') {
-        loadPlanner().catch(e => console.warn('Background planner load failed in focused mode:', e));
+        loadPlanner().catch((e: unknown) => console.warn('Background planner load failed in focused mode:', e));
       }
       return;
     }
@@ -286,19 +557,21 @@ export async function mountFolder(handle, { usesFolderStorage = false } = {}) {
       setLandingBusy(false);
 
       // Lightweight index for tasks/context attachments without scanning/preloading note contents
-      try { await loadTodosManifest({ nonDoneOnly: true }); } catch (e) {}
+      try { await loadTodosManifest({ nonDoneOnly: true }); } catch {}
 
       // Restore chat history from workspace folder
       try {
-        if (window.AIChatController && typeof window.AIChatController.loadChatHistoryFromFolder === 'function') {
-          await window.AIChatController.loadChatHistoryFromFolder();
+        const aiChat = win().AIChatController;
+        if (aiChat && typeof aiChat.loadChatHistoryFromFolder === 'function') {
+          await aiChat.loadChatHistoryFromFolder();
         }
       } catch (e) {
         console.warn('Failed restoring chat history on mount', e);
       }
 
-      if (window.AIChatController && typeof window.AIChatController.render === 'function') {
-        window.AIChatController.render();
+      const aiChat = win().AIChatController;
+      if (aiChat && typeof aiChat.render === 'function') {
+        aiChat.render();
       }
 
       const floating = getFloatingChatWindowEl();
@@ -413,18 +686,20 @@ export function queueBackgroundHydration(isNewWorkspaceFolder = false) {
         }
       }
       try {
+        const wsMemo = win().WorkstreamMemoryEngine;
         if (typeof preloadAllWorkstreamMemories === 'function') {
           await preloadAllWorkstreamMemories();
           if (isOutdated()) return;
-        } else if (window.WorkstreamMemoryEngine && typeof window.WorkstreamMemoryEngine.preloadAllWorkstreamMemories === 'function') {
-          await window.WorkstreamMemoryEngine.preloadAllWorkstreamMemories();
+        } else if (wsMemo && typeof wsMemo.preloadAllWorkstreamMemories === 'function') {
+          await wsMemo.preloadAllWorkstreamMemories();
         }
       } catch (e) {
         console.warn('Failed preloading workstream memories in background', e);
       }
       try {
-        if (window.AIChatController && typeof window.AIChatController.loadChatHistoryFromFolder === 'function') {
-          await window.AIChatController.loadChatHistoryFromFolder();
+        const aiChat = win().AIChatController;
+        if (aiChat && typeof aiChat.loadChatHistoryFromFolder === 'function') {
+          await aiChat.loadChatHistoryFromFolder();
         }
       } catch (e) {
         console.warn('Failed restoring chat history in background', e);
@@ -452,8 +727,8 @@ export function queueBackgroundHydration(isNewWorkspaceFolder = false) {
       if (activeTab === 'planner') {
         try { renderPlanner(); } catch (e) {}
       }
-      if (activeTab === 'chat' && window.AIChatController) {
-        try { window.AIChatController.render(); } catch (e) {}
+      if (activeTab === 'chat' && win().AIChatController) {
+        try { win().AIChatController?.render?.(); } catch {}
       }
       if (typeof perfTelemetry !== 'undefined' && perfTelemetry?.startup) {
         perfTelemetry.startup.hydrationDurationMs = Math.round(performance.now() - (perfTelemetry.startup.hydrationStartedAt || performance.now()));
@@ -490,28 +765,29 @@ export function queueBackgroundHydration(isNewWorkspaceFolder = false) {
           const isVirtualWorkspace = Boolean(rootHandle?.isVirtual || rootHandle?.isDemo || rootHandle?.name === 'Demo Workspace (Sandbox)');
           if (isVirtualWorkspace) {
             if (typeof settings === 'object' && settings) settings.storageEngine = 'filesystem';
-            if (window.StorageAPI) window.StorageAPI.setStorageEngine('filesystem');
+            win().StorageAPI?.setStorageEngine?.('filesystem');
           } else if (typeof settings === 'object' && settings) {
             if (settings.storageEngine === 'firebase') {
-              if (window.StorageAPI) window.StorageAPI.setStorageEngine('firebase');
-              if (window.FirebaseSyncService && !window.FirebaseSyncService.state.isUnlocked) {
-                window.FirebaseSyncService.loadPersistedVaultMeta().then(async () => {
+              win().StorageAPI?.setStorageEngine?.('firebase');
+              const fb = win().FirebaseSyncService;
+              if (fb && !fb.state?.isUnlocked) {
+                fb.loadPersistedVaultMeta().then(async () => {
                   let autoUnlocked = false;
-                  if (typeof window.FirebaseSyncService.purgeLegacyPassphraseStorage === 'function') {
-                    window.FirebaseSyncService.purgeLegacyPassphraseStorage();
+                  if (typeof fb.purgeLegacyPassphraseStorage === 'function') {
+                    fb.purgeLegacyPassphraseStorage();
                   }
-                  if (settings.rememberPassphrase === true && typeof window.FirebaseSyncService.getSavedPassphrase === 'function') {
+                  if (settings.rememberPassphrase === true && typeof fb.getSavedPassphrase === 'function') {
                     try {
-                      const savedPass = await window.FirebaseSyncService.getSavedPassphrase();
+                      const savedPass = await fb.getSavedPassphrase();
                       if (savedPass) {
-                        const success = await window.FirebaseSyncService.unlockVault(savedPass);
+                        const success = await fb.unlockVault(savedPass);
                         if (success) {
                           autoUnlocked = true;
                           if (typeof updateCloudSyncUI === 'function') updateCloudSyncUI();
                           await reloadListsFromVault();
                         } else {
                           // Passphrase was incorrect or changed on another device: clear stale saved passphrase
-                          await window.FirebaseSyncService.clearSavedPassphrase();
+                          await fb.clearSavedPassphrase();
                         }
                       }
                     } catch (e) {
@@ -519,7 +795,9 @@ export function queueBackgroundHydration(isNewWorkspaceFolder = false) {
                     }
                   }
                   if (!autoUnlocked) {
-                    window.FirebaseSyncService.state.status = window.FirebaseSyncService.STATUS.LOCKED;
+                    if (fb.state) {
+                      fb.state.status = fb.STATUS?.LOCKED || 'locked';
+                    }
                     if (typeof updateCloudSyncUI === 'function') updateCloudSyncUI();
                     setTimeout(() => {
                       openAppModal('modal-cloud-sync-unlock');
@@ -541,11 +819,11 @@ export function queueBackgroundHydration(isNewWorkspaceFolder = false) {
   }, 0);
 }
 
-export function _withStartupTimeout(promise, ms, fallbackValue) {
-  let timer = null;
+export function _withStartupTimeout<T>(promise: Promise<T> | T, ms: number, fallbackValue: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
   return Promise.race([
     Promise.resolve(promise),
-    new Promise((resolve) => {
+    new Promise<T>((resolve) => {
       timer = setTimeout(() => resolve(fallbackValue), ms);
     })
   ]).finally(() => {
@@ -554,10 +832,10 @@ export function _withStartupTimeout(promise, ms, fallbackValue) {
 }
 
 /** Return true if a workspace (including Demo) is currently mounting or already active. */
-export function _hasActiveOrMountingWorkspace() {
+export function _hasActiveOrMountingWorkspace(): boolean {
   if (typeof _isMountingFolder !== 'undefined' && _isMountingFolder) return true;
   if (typeof rootHandle !== 'undefined' && rootHandle) return true;
-  if (typeof window !== 'undefined' && window.rootHandle) return true;
+  if (typeof window !== 'undefined' && win().rootHandle) return true;
   if (typeof startupState !== 'undefined' && startupState !== 'BOOT_MINIMAL') return true;
   if (typeof document !== 'undefined') {
     const isStandalone = document.body && (
@@ -575,22 +853,24 @@ export function _hasActiveOrMountingWorkspace() {
 }
 
 /** On page load: check IDB for a saved handle and surface the Resume button. */
-export async function checkSavedFolder() {
+export async function checkSavedFolder(): Promise<void> {
   if (_hasActiveOrMountingWorkspace()) return;
   try {
-    if (window.initTranslationsPromise) {
-      await _withStartupTimeout(window.initTranslationsPromise, 4000, null);
+    const initTranslations = win().initTranslationsPromise;
+    if (initTranslations) {
+      await _withStartupTimeout(initTranslations, 4000, null);
     }
     if (_hasActiveOrMountingWorkspace()) return;
     if (typeof applyLocalizedUI === 'function') {
       try { applyLocalizedUI(); } catch (e) { console.warn('applyLocalizedUI failed on startup', e); }
     }
-    if (window.AppBridge?.fs && typeof window.AppBridge.fs.getWorkspacePath === 'function') {
+    const fsBridge = win().AppBridge?.fs;
+    if (fsBridge && typeof fsBridge.getWorkspacePath === 'function') {
       try {
-        const ws = await _withStartupTimeout(window.AppBridge.fs.getWorkspacePath(), 4000, null);
+        const ws = await _withStartupTimeout(fsBridge.getWorkspacePath(), 4000, null);
         if (_hasActiveOrMountingWorkspace()) return;
         if (ws) {
-          await (window.mountFolder || mountFolder)(ws);
+          await (win().mountFolder || mountFolder)(ws);
           return;
         }
       } catch (e) {
@@ -599,22 +879,23 @@ export async function checkSavedFolder() {
     }
     if (_hasActiveOrMountingWorkspace()) return;
     if (settings && settings.storageEngine === 'firebase') {
-      await (window.mountFolder || mountFolder)({ name: 'Firebase Cloud Vault' });
+      await (win().mountFolder || mountFolder)({ name: 'Firebase Cloud Vault' });
       return;
     }
     // If opened as a popup or new tab from an active Secretary window, inherit the folder handle
-    if (window.opener && !window.opener.closed) {
+    const openerWin = win().opener;
+    if (openerWin && !openerWin.closed) {
       try {
-        if (window.opener.rootHandle) {
+        if (openerWin.rootHandle) {
           if (_hasActiveOrMountingWorkspace()) return;
-          if (window.opener.settings && typeof settings === 'object') {
+          if (openerWin.settings && typeof settings === 'object') {
             if (typeof deepMerge === 'function') {
-              deepMerge(settings, window.opener.settings);
+              deepMerge(settings, openerWin.settings);
             } else {
-              Object.assign(settings, window.opener.settings);
+              Object.assign(settings, openerWin.settings);
             }
           }
-          await (window.mountFolder || mountFolder)(window.opener.rootHandle);
+          await (win().mountFolder || mountFolder)(openerWin.rootHandle);
           return;
         }
       } catch (e) {
@@ -622,10 +903,10 @@ export async function checkSavedFolder() {
       }
     }
 
-    let handle = null;
+    let handle: WorkspaceFolderHandle | null = null;
     try {
       handle = await _withStartupTimeout(loadHandleIDB(), 5000, null);
-    } catch (e) {
+    } catch {
       if (!_hasActiveOrMountingWorkspace()) setLandingBusy(false);
       return;
     }
@@ -644,8 +925,8 @@ export async function checkSavedFolder() {
 
     // Try to auto-mount if permission already survived the refresh or if running in Electron / focused note mode.
     try {
-      const isElectronEnv = !!(window.AppBridge?.isElectron);
-      let perm = 'prompt';
+      const isElectronEnv = !!(win().AppBridge?.isElectron);
+      let perm: string = 'prompt';
       if (typeof handle.queryPermission === 'function') {
         perm = await _withStartupTimeout(handle.queryPermission({ mode: 'readwrite' }), 3000, 'prompt');
       }
@@ -658,7 +939,7 @@ export async function checkSavedFolder() {
         updateStartupProgress(3, (typeof t === 'function' ? t('landing.loadingFolder') : null) || 'Loading folder…');
         await _withStartupTimeout(saveHandleIDB(handle), 3000, null);
         if (_hasActiveOrMountingWorkspace()) return;
-        await (window.mountFolder || mountFolder)(handle);
+        await (win().mountFolder || mountFolder)(handle);
         return;
       }
     } catch (e) {
@@ -679,39 +960,40 @@ export async function checkSavedFolder() {
 }
 
 /** Reopens the folder of the resume button. Must run on a click: the browser asks for permission. */
-export async function resumeSavedFolder() {
+export async function resumeSavedFolder(): Promise<void> {
   const handle = _resumableFolderHandle;
   if (!handle) return;
   try {
-    let perm = 'prompt';
+    let perm: string = 'prompt';
     if (typeof handle.requestPermission === 'function') {
       perm = await handle.requestPermission({ mode: 'readwrite' });
     }
     if (perm === 'granted') {
       updateStartupProgress(3, (typeof t === 'function' ? t('landing.loadingFolder') : null) || 'Loading folder…');
       await saveHandleIDB(handle);
-      await (window.mountFolder || mountFolder)(handle, { usesFolderStorage: true });
+      await (win().mountFolder || mountFolder)(handle, { usesFolderStorage: true });
       return;
     }
-  } catch (e) {
-    if (e.name !== 'AbortError') console.warn('Resume permission request failed', e);
+  } catch (e: unknown) {
+    if (getErrorName(e) !== 'AbortError') console.warn('Resume permission request failed', e);
   }
 
   try {
-    const pickedHandle = await (window.showSecretaryFolderPicker || showSecretaryFolderPicker)(handle);
-    await (window.mountFolder || mountFolder)(pickedHandle, { usesFolderStorage: true });
+    const pickedHandle = await (win().showSecretaryFolderPicker || showSecretaryFolderPicker)(handle);
+    if (!pickedHandle) return;
+    await (win().mountFolder || mountFolder)(pickedHandle, { usesFolderStorage: true });
     await saveHandleIDB(pickedHandle);
-  } catch (e) {
-    if (e.name !== 'AbortError') toast(t('common.couldNotResume', { message: e.message }), true);
+  } catch (e: unknown) {
+    if (getErrorName(e) !== 'AbortError') toast(t('common.couldNotResume', { message: getErrorMessage(e) }), true);
   }
 }
-window.resumeSavedFolder = resumeSavedFolder;
+win().resumeSavedFolder = resumeSavedFolder;
 
 /** The "open a local folder" button of the start screen. */
-export async function openLocalFolderFromLanding() {
-  if (typeof isLocalFolderOptionAvailable === 'function' ? !isLocalFolderOptionAvailable() : (typeof window.showDirectoryPicker === 'undefined' && !window.AppBridge?.fs?.hasNativeFS())) {
-    if (typeof window.copyWebAppUrl === 'function') {
-      window.copyWebAppUrl();
+export async function openLocalFolderFromLanding(): Promise<void> {
+  if (typeof isLocalFolderOptionAvailable === 'function' ? !isLocalFolderOptionAvailable() : (typeof win().showDirectoryPicker === 'undefined' && !win().AppBridge?.fs?.hasNativeFS())) {
+    if (typeof win().copyWebAppUrl === 'function') {
+      win().copyWebAppUrl?.();
     }
     const msg = (typeof isSafariBrowser === 'function' && isSafariBrowser())
       ? (typeof t === 'function' ? t('landing.safariUnsupportedToast') : 'Local folder storage is not supported in Safari. Please choose a Cloud Vault option or use Google Chrome or the Desktop App.')
@@ -724,30 +1006,31 @@ export async function openLocalFolderFromLanding() {
     return;
   }
   try {
-    const handle = await (window.showSecretaryFolderPicker || showSecretaryFolderPicker)();
-    await (window.mountFolder || mountFolder)(handle, { usesFolderStorage: true });
+    const handle = await (win().showSecretaryFolderPicker || showSecretaryFolderPicker)();
+    if (!handle) return;
+    await (win().mountFolder || mountFolder)(handle, { usesFolderStorage: true });
     await saveHandleIDB(handle);   // remember for next time
-  } catch (err) {
-    if (err.name !== 'AbortError') toast(t('common.couldNotOpenFolder', { message: err.message }), true);
+  } catch (err: unknown) {
+    if (getErrorName(err) !== 'AbortError') toast(t('common.couldNotOpenFolder', { message: getErrorMessage(err) }), true);
   }
 }
-window.openLocalFolderFromLanding = openLocalFolderFromLanding;
+win().openLocalFolderFromLanding = openLocalFolderFromLanding;
 
-let _urlCopiedTimer = null;
+let _urlCopiedTimer: ReturnType<typeof setTimeout> | null = null;
 
-export function copyWebAppUrl() {
+export function copyWebAppUrl(): void {
   const url = window.location.href.split('#')[0];
   if (navigator.clipboard?.writeText) {
     navigator.clipboard.writeText(url).then(() => {
       startScreenRepository.set('isUrlCopied', true);
-      clearTimeout(_urlCopiedTimer);
+      if (_urlCopiedTimer) clearTimeout(_urlCopiedTimer);
       _urlCopiedTimer = setTimeout(() => startScreenRepository.set('isUrlCopied', false), 2500);
     }).catch(() => {});
   }
 }
-window.copyWebAppUrl = copyWebAppUrl;
+win().copyWebAppUrl = copyWebAppUrl;
 
-export function openCustomFirebaseSetupFromLanding() {
+export function openCustomFirebaseSetupFromLanding(): void {
   openAppModal('modal-cloud-sync-setup');
   cloudSyncRepository.set('isCustomConfigOpen', true);
   if (typeof switchSyncSetupTab === 'function') switchSyncSetupTab('signup');
@@ -755,14 +1038,14 @@ export function openCustomFirebaseSetupFromLanding() {
   if (typeof updateCustomFirebaseStatusUI === 'function') updateCustomFirebaseStatusUI();
   focusCloudDialogElement('sync-custom-firebase-json', 150);
 }
-window.openCustomFirebaseSetupFromLanding = openCustomFirebaseSetupFromLanding;
+win().openCustomFirebaseSetupFromLanding = openCustomFirebaseSetupFromLanding;
 
-export function openManagedFirebaseSetupFromLanding() {
+export function openManagedFirebaseSetupFromLanding(): void {
   openAppModal('modal-cloud-sync-setup');
   cloudSyncRepository.set('isCustomConfigOpen', false);
   if (typeof switchSyncSetupTab === 'function') switchSyncSetupTab('signup');
-  globalThis._cloudSyncCameFromConfig = false;
-  if (window.FirebaseSyncService?.requiresInviteCode?.()) {
+  g()._cloudSyncCameFromConfig = false;
+  if (win().FirebaseSyncService?.requiresInviteCode?.()) {
     if (typeof setCloudSyncStep === 'function') setCloudSyncStep('invite');
   } else {
     if (typeof setCloudSyncStep === 'function') setCloudSyncStep('intent');
@@ -770,29 +1053,30 @@ export function openManagedFirebaseSetupFromLanding() {
   if (typeof updateCustomFirebaseStatusUI === 'function') updateCustomFirebaseStatusUI();
   focusCloudDialogElement('sync-setup-email', 150);
 }
-window.openManagedFirebaseSetupFromLanding = openManagedFirebaseSetupFromLanding;
+win().openManagedFirebaseSetupFromLanding = openManagedFirebaseSetupFromLanding;
 
-export function isLocalFilesystemSupported() {
+export function isLocalFilesystemSupported(): boolean {
   if (typeof window === 'undefined') return false;
-  if (window.AppBridge?.fs?.hasNativeFS && window.AppBridge.fs.hasNativeFS()) return true;
-  return typeof window.showDirectoryPicker === 'function' || typeof window.showDirectoryPicker === 'object';
+  const fsBridge = win().AppBridge?.fs;
+  if (fsBridge?.hasNativeFS && fsBridge.hasNativeFS()) return true;
+  return typeof win().showDirectoryPicker === 'function' || typeof win().showDirectoryPicker === 'object';
 }
-window.isLocalFilesystemSupported = isLocalFilesystemSupported;
+win().isLocalFilesystemSupported = isLocalFilesystemSupported;
 
-export function isSafariBrowser() {
+export function isSafariBrowser(): boolean {
   if (typeof navigator === 'undefined') return false;
   const ua = navigator.userAgent || '';
   const vendor = navigator.vendor || '';
   return (/^((?!chrome|android).)*safari/i.test(ua) || vendor.includes('Apple')) && !ua.includes('Electron');
 }
-window.isSafariBrowser = isSafariBrowser;
+win().isSafariBrowser = isSafariBrowser;
 
-export function isLocalFolderOptionAvailable() {
+export function isLocalFolderOptionAvailable(): boolean {
   return isLocalFilesystemSupported() && !isSafariBrowser();
 }
-window.isLocalFolderOptionAvailable = isLocalFolderOptionAvailable;
+win().isLocalFolderOptionAvailable = isLocalFolderOptionAvailable;
 
-export function renderBrowserCompatibilityOptions() {
+export function renderBrowserCompatibilityOptions(): void {
   if (_hasActiveOrMountingWorkspace()) return;
   if (!getScreenConnectElement()) return;
 
@@ -809,14 +1093,14 @@ export function renderBrowserCompatibilityOptions() {
 
   appChromeStoreBridge?.setBrowserCompatVisible?.(true);
 }
-window.renderBrowserCompatibilityOptions = renderBrowserCompatibilityOptions;
+win().renderBrowserCompatibilityOptions = renderBrowserCompatibilityOptions;
 
-export function showLandingStep(step) {
+export function showLandingStep(step: string): void {
   startScreenRepository.set('step', step === 'setup' ? 'setup' : 'welcome');
 }
-window.showLandingStep = showLandingStep;
+win().showLandingStep = showLandingStep;
 
-export function changeLandingLanguage(langCode) {
+export function changeLandingLanguage(langCode: string): void {
   const normalized = normalizeLanguageCode(langCode);
   if (typeof setLanguage === 'function') {
     setLanguage(normalized);
@@ -829,17 +1113,17 @@ export function changeLandingLanguage(langCode) {
     if (typeof saveLocalSettings === 'function') saveLocalSettings();
   }
 }
-window.changeLandingLanguage = changeLandingLanguage;
+win().changeLandingLanguage = changeLandingLanguage;
 
-export function setFocusedMode(enabled) {
+export function setFocusedMode(enabled: boolean): void {
   _isFocusedMode = Boolean(enabled);
   if (typeof document !== 'undefined' && document.body && enabled) {
     document.body.classList.add('focused-note-mode');
   }
 }
-window.setFocusedMode = setFocusedMode;
+win().setFocusedMode = setFocusedMode;
 
-export async function handleElectronOpenNote({ noteId, path } = {}) {
+export async function handleElectronOpenNote({ noteId, path }: { noteId?: string; path?: string } = {}): Promise<void> {
   setFocusedMode(true);
   navigationRepository.set('screen', 'main');
 
@@ -849,26 +1133,28 @@ export async function handleElectronOpenNote({ noteId, path } = {}) {
   if (targetHash && location.hash !== targetHash) {
     try {
       history.replaceState(null, '', targetHash);
-    } catch (e) {
+    } catch {
       _isApplyingHash = true;
       location.hash = targetHash;
       setTimeout(() => { _isApplyingHash = false; }, 80);
     }
   }
 
-  if (!rootHandle && !_isMountingFolder && window.checkSavedFolderPromise) {
+  const checkSavedPromise = win().checkSavedFolderPromise;
+  if (!rootHandle && !_isMountingFolder && checkSavedPromise) {
     try {
       await Promise.race([
-        window.checkSavedFolderPromise,
-        new Promise((r) => setTimeout(r, 2000)),
+        checkSavedPromise,
+        new Promise<void>((r) => setTimeout(r, 2000)),
       ]);
-    } catch (e) {}
+    } catch {}
   }
-  if (!rootHandle && window.AppBridge?.fs) {
+  const fsBridge = win().AppBridge?.fs;
+  if (!rootHandle && fsBridge?.getWorkspacePath) {
     try {
-      const ws = await window.AppBridge.fs.getWorkspacePath();
-      if (ws) await (window.mountFolder || mountFolder)(ws);
-    } catch (e) {}
+      const ws = await fsBridge.getWorkspacePath();
+      if (ws) await (win().mountFolder || mountFolder)(ws);
+    } catch {}
   }
 
   let targetNote = (noteId ? getNoteById(noteId) : null)
@@ -881,7 +1167,7 @@ export async function handleElectronOpenNote({ noteId, path } = {}) {
       targetNote = (noteId ? getNoteById(noteId) : null)
         || (path ? (typeof getNoteByPath === 'function' ? getNoteByPath(path) : null) : null)
         || (noteId ? (typeof getNoteByPath === 'function' ? getNoteByPath(noteId) : null) : null);
-    } catch (e) {}
+    } catch {}
   }
 
   const resolvedPath =
@@ -894,20 +1180,20 @@ export async function handleElectronOpenNote({ noteId, path } = {}) {
     } catch (e) {
       console.error('Failed to open note overlay in dedicated window:', resolvedPath, e);
     }
-    if (currentNote && window.AppBridge?.noteWindow?.notifyActiveNote) {
-      window.AppBridge.noteWindow.notifyActiveNote(currentNote.id, currentNote.path);
+    if (currentNote && win().AppBridge?.noteWindow?.notifyActiveNote) {
+      win().AppBridge?.noteWindow?.notifyActiveNote?.(currentNote.id, currentNote.path);
     }
   }
   notifyNoteWindowReady();
 }
-window.handleElectronOpenNote = handleElectronOpenNote;
+win().handleElectronOpenNote = handleElectronOpenNote;
 
 
 export function installWorkspaceModule(): void {
-  globalThis.rememberedFolderHandle = null;
+  g().rememberedFolderHandle = null;
   _resumableFolderHandle = null;
-  globalThis._hasOpenedWorkspace = false;
-  const g = (typeof window !== "undefined" ? window : globalThis) as unknown as Record<string, unknown>;
+  g()._hasOpenedWorkspace = false;
+  const target = (typeof window !== "undefined" ? window : globalThis) as unknown as Record<string, unknown>;
   const exportsObj: Record<string, unknown> = {
     useFolderStorage,
     getPreferredFolderStartInHandle,
@@ -937,7 +1223,7 @@ export function installWorkspaceModule(): void {
   };
   for (const [k, v] of Object.entries(exportsObj)) {
     if (typeof v !== "undefined") {
-      g[k] = v;
+      target[k] = v;
       if (typeof globalThis !== "undefined") {
         (globalThis as unknown as Record<string, unknown>)[k] = v;
       }

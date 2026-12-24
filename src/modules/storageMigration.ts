@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Data Migration & Reconciliation Subsystem.
  * Replaces legacy `js/storage-migration.js`.
@@ -15,10 +14,221 @@
  *
  * Decoupled from normal application runtime execution to maintain clean separation of concerns.
  */
+interface MigrationNoteEntry {
+  id: string;
+  path: string;
+  title?: string;
+  date?: string;
+  tags?: string[];
+  workstream?: string;
+  contentHtml?: string;
+  html?: string;
+  updatedAt?: number;
+  bodyHash?: string;
+  deleted?: boolean;
+  _fromBackup?: boolean;
+  [key: string]: unknown;
+}
+
+interface MigrationParsedNote {
+  id?: string;
+  title?: string;
+  date?: string;
+  tags?: string[];
+  workstream?: string;
+  workstreams?: string[];
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  extra_tags?: string[];
+  summary?: string;
+  mainHTML?: string;
+  reviewed?: boolean;
+}
+
+interface MigrationProgressPayload {
+  stage?: string;
+  step?: string;
+  percent?: number;
+  done?: number;
+  total?: number;
+  message?: string;
+}
+
+type MigrationProgressCallback = (progress: MigrationProgressPayload) => void;
+
+interface MigrationTrashEntry {
+  filename: string;
+  [key: string]: unknown;
+}
+
+interface MigrationTrashNote {
+  filename: string;
+  content: string;
+  meta: MigrationTrashEntry;
+}
+
+interface MigrationStashFile {
+  name: string;
+  content: string;
+}
+
+interface MigrationAsset {
+  id: string;
+  data: string;
+}
+
+interface MigrationOtherStores {
+  todosOrder: unknown;
+  colleaguesMigration: unknown;
+  chatHistory: { messages?: Record<string, unknown[]> } | null;
+  trashManifest: MigrationTrashEntry[] | null;
+  trashNotes: MigrationTrashNote[];
+  stashFiles: MigrationStashFile[];
+  assets: MigrationAsset[];
+}
+
+interface MigrationTopicEntry {
+  key?: string;
+  topicName?: string;
+  [key: string]: unknown;
+}
+
+interface MigrationTopicIndex {
+  version?: number;
+  topics: MigrationTopicEntry[];
+}
+
+interface MigrationTopicMemoryDoc {
+  lastUpdated?: unknown;
+  [key: string]: unknown;
+}
+
+interface MigrationTopicMemoryItem {
+  key: string;
+  data: MigrationTopicMemoryDoc;
+}
+
+interface MigrationTopicMemoriesData {
+  index: MigrationTopicIndex;
+  memories: MigrationTopicMemoryItem[];
+}
+
+interface MigrationArchiveData {
+  notes?: Array<Partial<MigrationNoteEntry>>;
+  trashNotes?: MigrationTrashNote[];
+  stashFiles?: MigrationStashFile[];
+  topicMemories?: MigrationTopicMemoryItem[];
+  assets?: MigrationAsset[];
+}
+
+interface MigrationStorageAPI {
+  _readJSON?: <T>(file: string, fallback: T) => Promise<T>;
+  _writeJSON?: (file: string, data: unknown) => Promise<void>;
+  readMetadataShardsIndex?: () => Promise<{ shardFiles?: string[] } | null>;
+  readMetadataShard?: (file: string) => Promise<{ items?: MigrationNoteEntry[] } | null>;
+  listNoteFiles?: (dir: string) => Promise<string[]>;
+  listStashFiles?: () => Promise<string[]>;
+  listAssetFiles?: (dir: string) => Promise<string[]>;
+  listLegacyTodoMdFiles?: (prio: string) => Promise<string[]>;
+  getNoteFromCache?: (pathOrId: string) => string | null | undefined;
+  _collectTopicMemories?: (backupDir?: string) => Promise<MigrationTopicMemoriesData>;
+  setStorageEngine?: (engine: string | undefined) => void;
+  getStorageEngine?: () => string;
+  blockListSavesUntilLoaded?: () => void;
+  saveSnapshot?: (path: string, content: string, reason: string) => Promise<void>;
+  writeProposalsFile?: (proposals: unknown) => Promise<void>;
+}
+
+interface MigrationFirebaseSyncService {
+  state: {
+    isUnlocked?: boolean;
+    userId?: string | null;
+    manifestCache?: Map<string, MigrationNoteEntry>;
+    localCache?: Map<string, MigrationNoteEntry>;
+  };
+  _exportedVault?: string | null;
+  _normalizeId: (idOrPath: string) => string;
+  getDoc: <T = Record<string, unknown>>(kind: string, id: string) => Promise<T | null>;
+  putDoc: (kind: string, id: string, data: unknown) => Promise<void>;
+  getAsset: (id: string) => Promise<string | null>;
+  saveAsset: (id: string, data: string, meta?: Record<string, unknown>, retries?: number) => Promise<void>;
+  getNote: (id: string) => Promise<MigrationNoteEntry | null>;
+  queueSyncNote: (note: MigrationNoteEntry, delay?: number) => Promise<void>;
+  flushQueue: () => Promise<void>;
+  unlockVault: (passphrase: string) => Promise<boolean>;
+  waitForDownload?: (timeoutMs?: number) => Promise<void>;
+  isAwaitingDownload?: () => boolean;
+  migrateFromFilesystem: (
+    notes: MigrationNoteEntry[],
+    passphrase: string,
+    config: Record<string, unknown>,
+    extraStores: Record<string, unknown>,
+    onProgress: MigrationProgressCallback | null,
+  ) => Promise<Record<string, unknown>>;
+  reconcileNotes?: (notes: MigrationNoteEntry[], onProgress: MigrationProgressCallback | null) => Promise<void>;
+  fillGaps: (notes: MigrationNoteEntry[], onProgress: MigrationProgressCallback | null) => Promise<void>;
+  exportToFilesystem: (opts?: { keepLocalVault?: boolean }) => Promise<{
+    manifest?: MigrationNoteEntry[];
+    notes?: MigrationNoteEntry[];
+    todosManifest?: unknown;
+    todosOrder?: unknown;
+    planner?: unknown;
+    colleagues?: unknown;
+    colleaguesMigration?: unknown;
+    chatHistory?: unknown;
+    trashManifest?: unknown;
+    trashNotes?: MigrationTrashNote[];
+    stashFiles?: MigrationStashFile[];
+    topicMemories?: MigrationTopicMemoriesData;
+    historyDocs?: Array<{ id: string; data: Array<{ timestamp: number }> | { id: string; content: string } }>;
+    workstreamChats?: Array<{ id: string; data: unknown }>;
+    llmTraces?: Array<{ id: string; data: unknown }>;
+    assets?: MigrationAsset[];
+    settings?: Record<string, unknown> & { ui?: Record<string, unknown>; ai?: Record<string, unknown> };
+    isComplete?: boolean;
+  } | null>;
+  clearLocalVault?: () => Promise<void>;
+}
+
+interface MigrationWindow {
+  FirebaseSyncService?: MigrationFirebaseSyncService;
+  AppBridge?: {
+    fs?: {
+      readAsset?: (pathOrId: string) => Promise<string | null>;
+    };
+  };
+}
+
+const smWin = (): MigrationWindow => window as unknown as MigrationWindow;
+
+declare const StorageAPI: MigrationStorageAPI;
+declare let settings: { storageEngine?: string; [key: string]: unknown } | undefined;
+declare let _topicMemoriesIndexCache: MigrationTopicIndex | null | undefined;
+declare const _topicMemoryFileCache: Map<string, MigrationTopicMemoryDoc> | undefined;
+
+declare function parseNoteHTML(html: string): MigrationParsedNote;
+declare function htmlToPlainText(html: string): string;
+declare function formatLocalDateValue(date: Date): string;
+declare function applyNoteEdits(html: string, changes: Record<string, unknown>): string;
+declare function normalizeNoteId(itemOrPath: unknown): string | null;
+declare function normalizeNotePath(id: string): string;
+declare function readFile(path: string): Promise<string>;
+declare function writeFile(path: string, content: string): Promise<void>;
+declare function deleteFile(path: string): Promise<void>;
+declare function fileExists(path: string): Promise<boolean>;
+declare function readAssetAsDataUrl(path: string): Promise<string | null>;
+declare function mergeEdits<T>(base: T | undefined, a: T, b: T): T;
+declare function t(key: string, params?: Record<string, unknown>): string;
+declare function saveFolderSettingsDebounced(): void;
+declare function sanitizeTopicMemoryKey(key: string): string;
+declare function parseFlexibleTimestamp(ts: unknown): number;
+declare function preloadAllWorkstreamMemories(): Promise<void>;
+
 export const StorageMigration = {
 
   // ── Smart Note Content Merging ──
-  mergeNoteContents(originalHtml, newHtml) {
+  mergeNoteContents(originalHtml: string, newHtml: string): string {
     if (!originalHtml || typeof originalHtml !== 'string' || !originalHtml.trim()) {
       return newHtml || '';
     }
@@ -26,8 +236,8 @@ export const StorageMigration = {
       return originalHtml;
     }
 
-    const parsedOrig = (typeof parseNoteHTML === 'function') ? parseNoteHTML(originalHtml) : { mainHTML: originalHtml };
-    const parsedNew = (typeof parseNoteHTML === 'function') ? parseNoteHTML(newHtml) : { mainHTML: newHtml };
+    const parsedOrig: MigrationParsedNote = (typeof parseNoteHTML === 'function') ? parseNoteHTML(originalHtml) : { mainHTML: originalHtml };
+    const parsedNew: MigrationParsedNote = (typeof parseNoteHTML === 'function') ? parseNoteHTML(newHtml) : { mainHTML: newHtml };
 
     const origText = (typeof htmlToPlainText === 'function' ? htmlToPlainText(parsedOrig.mainHTML || '') : (parsedOrig.mainHTML || '')).replace(/\s+/g, ' ').trim();
     const newText = (typeof htmlToPlainText === 'function' ? htmlToPlainText(parsedNew.mainHTML || '') : (parsedNew.mainHTML || '')).replace(/\s+/g, ' ').trim();
@@ -51,7 +261,7 @@ export const StorageMigration = {
     const newBody = (parsedNew.mainHTML || '').trim();
     const mergedMainHTML = `${origBody}\n<hr class="note-merged-divider">\n<p><strong>[Appended edits]</strong></p>\n${newBody}`;
 
-    const mergeArrays = (a = [], b = []) => Array.from(new Set([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]));
+    const mergeArrays = (a: string[] = [], b: string[] = []): string[] => Array.from(new Set([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]));
     const group_tags = mergeArrays(parsedOrig.group_tags, parsedNew.group_tags);
     const major_topic_tags = mergeArrays(parsedOrig.major_topic_tags, parsedNew.major_topic_tags);
     const topic_tags = mergeArrays(parsedOrig.topic_tags, parsedNew.topic_tags);
@@ -63,7 +273,8 @@ export const StorageMigration = {
       mergedSummary = `${parsedOrig.summary}\n${parsedNew.summary}`;
     }
 
-    const isDummy = (t, id) => !t || t === id || t === 'Untitled' || t === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(t) || /^note[-_]/.test(t);
+    const isDummy = (titleStr: string | undefined, id: string | undefined): boolean =>
+      !titleStr || titleStr === id || titleStr === 'Untitled' || titleStr === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(titleStr) || /^note[-_]/.test(titleStr);
     const title = (!isDummy(parsedOrig.title, parsedOrig.id) ? parsedOrig.title : (!isDummy(parsedNew.title, parsedNew.id) ? parsedNew.title : (parsedOrig.title || parsedNew.title || 'Untitled Note')));
 
     const changes = {
@@ -87,19 +298,19 @@ export const StorageMigration = {
   },
 
   // ── Local File Collection Helpers ──
-  async _collectLocalNoteEntries(options = {}) {
+  async _collectLocalNoteEntries(options: { backupDir?: string | null; includeShards?: boolean } = {}): Promise<Map<string, MigrationNoteEntry>> {
     const backupDir = options.backupDir || null;
     const includeShards = !!options.includeShards;
     const storage = (typeof StorageAPI !== 'undefined' ? StorageAPI : null);
-    const readJSON = async (f, fb) => (storage && storage._readJSON ? storage._readJSON(f, fb) : fb);
+    const readJSON = async <T>(f: string, fb: T): Promise<T> => (storage && storage._readJSON ? storage._readJSON(f, fb) : fb);
 
-    const manifestFromDisk = await readJSON('notes/manifest.json', []);
-    const mbFromDisk = await readJSON('notes/metadata-buffer.json', { items: [] });
-    let shardItems = [];
+    const manifestFromDisk = await readJSON<MigrationNoteEntry[]>('notes/manifest.json', []);
+    const mbFromDisk = await readJSON<{ items?: MigrationNoteEntry[] }>('notes/metadata-buffer.json', { items: [] });
+    let shardItems: MigrationNoteEntry[] = [];
     if (includeShards && storage?.readMetadataShardsIndex) {
       try {
         const shardsIndex = await storage.readMetadataShardsIndex();
-        if (Array.isArray(shardsIndex?.shardFiles)) {
+        if (Array.isArray(shardsIndex?.shardFiles) && storage.readMetadataShard) {
           for (const sf of shardsIndex.shardFiles) {
             const parsed = await storage.readMetadataShard(sf);
             if (Array.isArray(parsed?.items)) {
@@ -107,13 +318,13 @@ export const StorageMigration = {
             }
           }
         }
-      } catch (e) {}
+      } catch {}
     }
     const diskHtmlFiles = (storage && typeof storage.listNoteFiles === 'function') ? (await storage.listNoteFiles('notes')) : [];
 
     // Only files count as local. The notes in memory may come from the cloud vault, and treating
     // those as local would upload them without a body and overwrite the vault's copy.
-    const localMap = new Map();
+    const localMap = new Map<string, MigrationNoteEntry>();
     for (const item of [
       ...manifestFromDisk,
       ...(Array.isArray(mbFromDisk?.items) ? mbFromDisk.items : []),
@@ -140,88 +351,90 @@ export const StorageMigration = {
           const relPath = bPath.replace(new RegExp(`^${backupDir}/`, 'i'), '');
           const normPath = relPath.startsWith('notes/') ? relPath : `notes/${relPath}`;
           const id = typeof normalizeNoteId === 'function' ? normalizeNoteId(normPath) : normPath.replace(/^notes\//i, '').replace(/\.html$/i, '');
-          if (!localMap.has(id)) {
+          if (id && !localMap.has(id)) {
             localMap.set(id, { id, path: normPath, title: '', _fromBackup: true });
           }
         }
-      } catch (e) {}
+      } catch {}
     }
 
     return localMap;
   },
 
   /** Everything in the folder besides notes, todos, planner, colleagues and workstream memory. */
-  async _collectOtherStores(backupDir = null) {
+  async _collectOtherStores(backupDir: string | null = null): Promise<MigrationOtherStores> {
     const storage = (typeof StorageAPI !== 'undefined' ? StorageAPI : null);
     const folders = backupDir ? ['', `${backupDir}/`] : [''];
-    const readFirst = async (read) => {
+    const readFirst = async <T>(read: (folder: string) => Promise<T | null | undefined>): Promise<T | null> => {
       for (const folder of folders) {
         try {
           const result = await read(folder);
           if (result) return result;
-        } catch (e) {}
+        } catch {}
       }
       return null;
     };
-    const readJSON = (file) => readFirst((folder) => storage?._readJSON?.(`${folder}${file}`, null));
-    const readText = (file) => readFirst(async (folder) => ({ content: await readFile(`${folder}${file}`) }));
+    const readJSON = <T = unknown>(file: string): Promise<T | null> => readFirst<T>(async (folder) => storage?._readJSON?.<T | null>(`${folder}${file}`, null));
+    const readText = (file: string): Promise<{ content: string } | null> => readFirst<{ content: string }>(async (folder) => ({ content: await readFile(`${folder}${file}`) }));
 
-    const trashManifest = await readJSON('.trash/manifest.json');
-    const trashNotes = [];
+    const trashManifest = await readJSON<MigrationTrashEntry[]>('.trash/manifest.json');
+    const trashNotes: MigrationTrashNote[] = [];
     for (const entry of (Array.isArray(trashManifest) ? trashManifest : [])) {
-      const file = entry?.filename && await readText(`.trash/${entry.filename}`);
+      const file = entry?.filename ? await readText(`.trash/${entry.filename}`) : null;
       if (file) trashNotes.push({ filename: entry.filename, content: file.content, meta: entry });
     }
 
-    const stashFiles = [];
-    let stashNames = [];
-    try { stashNames = (await storage?.listStashFiles?.()) || []; } catch (e) {}
+    const stashFiles: MigrationStashFile[] = [];
+    let stashNames: string[] = [];
+    try { stashNames = (await storage?.listStashFiles?.()) || []; } catch {}
     for (const name of stashNames) {
       const file = await readText(`stash/${name}`);
       if (file) stashFiles.push({ name, content: file.content });
     }
 
-    const assets = [];
-    const seenAssetIds = new Set();
+    const assets: MigrationAsset[] = [];
+    const seenAssetIds = new Set<string>();
+    const fsBridge = smWin().AppBridge?.fs;
     for (const folder of folders.flatMap((base) => [`${base}notes/_assets`, `${base}_assets`])) {
-      let paths = [];
-      try { paths = (await storage?.listAssetFiles?.(folder)) || []; } catch (e) {}
+      let paths: string[] = [];
+      try { paths = (await storage?.listAssetFiles?.(folder)) || []; } catch {}
       for (const path of paths) {
         const id = path.split('/').pop();
         if (!id || seenAssetIds.has(id)) continue;
         seenAssetIds.add(id);
         try {
           const data = (typeof readAssetAsDataUrl === 'function' ? await readAssetAsDataUrl(path) : null)
-            || (window.AppBridge?.fs?.readAsset ? await window.AppBridge.fs.readAsset(path) : null)
-            || (window.AppBridge?.fs?.readAsset ? await window.AppBridge.fs.readAsset(id) : null);
+            || (fsBridge?.readAsset ? await fsBridge.readAsset(path) : null)
+            || (fsBridge?.readAsset ? await fsBridge.readAsset(id) : null);
           if (data) assets.push({ id, data });
-        } catch (e) {}
+        } catch {}
       }
     }
 
     return {
       todosOrder: await readJSON('todos/_order.json'),
       colleaguesMigration: await readJSON('.secretary/colleagues-migration-v1.done'),
-      chatHistory: await readJSON('.secretary/chat-history.json'),
+      chatHistory: await readJSON<{ messages?: Record<string, unknown[]> }>('.secretary/chat-history.json'),
       trashManifest, trashNotes, stashFiles, assets
     };
   },
 
   /** Adds the folder's other data to the vault. What the vault already has stays as it is. */
-  async _addOtherStoresToVault(stores) {
-    const sync = window.FirebaseSyncService;
-    const addMissing = async (kind, id, data) => {
+  async _addOtherStoresToVault(stores: MigrationOtherStores): Promise<void> {
+    const sync = smWin().FirebaseSyncService;
+    if (!sync) return;
+    const addMissing = async (kind: string, id: string, data: unknown) => {
       if (data && !(await sync.getDoc(kind, id))) await sync.putDoc(kind, id, data);
     };
     await addMissing('todos', '_order', stores.todosOrder);
     await addMissing('colleagues', 'migration_v1_done', stores.colleaguesMigration);
 
     if (stores.chatHistory) {
-      const merged = mergeEdits(undefined, stores.chatHistory, await sync.getDoc('chat', 'history'));
+      const merged = mergeEdits(undefined, stores.chatHistory, await sync.getDoc<Record<string, unknown>>('chat', 'history'));
       await sync.putDoc('chat', 'history', merged);
     }
     if (stores.trashNotes.length > 0) {
-      const inVault = (await sync.getDoc('trash', 'manifest')) || [];
+      const inVault = (await sync.getDoc<MigrationTrashEntry[]>('trash', 'manifest')) || [];
       const known = new Set(inVault.map((entry) => entry.filename));
       const added = stores.trashNotes.filter((note) => !known.has(note.filename));
       for (const note of added) await sync.putDoc('trash', note.filename, note);
@@ -229,7 +442,7 @@ export const StorageMigration = {
     }
     if (stores.stashFiles.length > 0) {
       for (const file of stores.stashFiles) await addMissing('stash', file.name, file);
-      const names = await sync.getDoc('stash', 'manifest');
+      const names = await sync.getDoc<string[]>('stash', 'manifest');
       if (Array.isArray(names)) {
         await sync.putDoc('stash', 'manifest', Array.from(new Set([...names, ...stores.stashFiles.map((file) => file.name)])));
       }
@@ -240,8 +453,13 @@ export const StorageMigration = {
   },
 
   // ── Dual-Engine Migration Assistant: Migrate to Firebase ──
-  async migrateToFirebase(passphrase, config = {}, onProgress = null) {
-    if (typeof window === 'undefined' || !window.FirebaseSyncService) {
+  async migrateToFirebase(
+    passphrase: string,
+    config: { backupDir?: string; replaceOpenVault?: boolean; [key: string]: unknown } = {},
+    onProgress: MigrationProgressCallback | null = null,
+  ): Promise<Record<string, unknown>> {
+    const sync = typeof window !== 'undefined' ? smWin().FirebaseSyncService : undefined;
+    if (!sync) {
       throw new Error('FirebaseSyncService is not available');
     }
 
@@ -259,8 +477,8 @@ export const StorageMigration = {
     // 1. Collect notes comprehensively
     const noteMap = await this._collectLocalNoteEntries({ backupDir, includeShards: true });
 
-    const tryReadNoteHtml = async (pathOrId, item = {}) => {
-      let cached = (storage && storage.getNoteFromCache && storage.getNoteFromCache(pathOrId))
+    const tryReadNoteHtml = async (pathOrId: string, item: Partial<MigrationNoteEntry> = {}): Promise<string> => {
+      const cached = (storage && storage.getNoteFromCache && storage.getNoteFromCache(pathOrId))
         || (item.path && storage && storage.getNoteFromCache && storage.getNoteFromCache(item.path));
       if (cached && typeof cached === 'string' && cached.trim()) return cached;
 
@@ -281,7 +499,7 @@ export const StorageMigration = {
         `_migrated_to_cloud_backup/${cleanRel}`
       ];
 
-      const seen = new Set();
+      const seen = new Set<string>();
       for (const cand of candidates) {
         if (!cand || seen.has(cand)) continue;
         seen.add(cand);
@@ -290,20 +508,21 @@ export const StorageMigration = {
           if (text && typeof text === 'string' && text.trim()) {
             return text;
           }
-        } catch (e) {}
+        } catch {}
       }
       return '';
     };
 
-    const isDummy = (t, id) => !t || t === id || t === 'Untitled' || t === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(t) || /^note[-_]/.test(t);
-    const notesToMigrate = [];
+    const isDummy = (titleStr: string | undefined, id: string | undefined): boolean =>
+      !titleStr || titleStr === id || titleStr === 'Untitled' || titleStr === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(titleStr) || /^note[-_]/.test(titleStr);
+    const notesToMigrate: MigrationNoteEntry[] = [];
     const noteEntries = Array.from(noteMap.values());
     for (let idx = 0; idx < noteEntries.length; idx++) {
       const item = noteEntries[idx];
-      let html = await tryReadNoteHtml(item.path, item);
-      let parsed = {};
+      const html = await tryReadNoteHtml(item.path, item);
+      let parsed: MigrationParsedNote = {};
       if (html && typeof parseNoteHTML === 'function') {
-        try { parsed = parseNoteHTML(html); } catch (e) {}
+        try { parsed = parseNoteHTML(html); } catch {}
       }
       const rawTitle = (!isDummy(item.title, item.id) ? item.title : '');
       const parsedTitle = (!isDummy(parsed.title, item.id) ? parsed.title : '');
@@ -326,19 +545,19 @@ export const StorageMigration = {
       });
     }
 
-    const readJSON = async (f, fb) => (storage && storage._readJSON ? storage._readJSON(f, fb) : fb);
+    const readJSON = async <T>(f: string, fb: T): Promise<T> => (storage && storage._readJSON ? storage._readJSON(f, fb) : fb);
 
     // 2. Collect additional stores
-    let todosManifest = await readJSON('todos/manifest.json', null);
-    if (!todosManifest) todosManifest = await readJSON(`${backupDir}/todos/manifest.json`, null);
-    let planner = await readJSON('planner.json', null) || await readJSON(`${backupDir}/planner.json`, null);
-    let colleagues = await readJSON('colleagues.json', null) || await readJSON(`${backupDir}/colleagues.json`, null);
+    let todosManifest = await readJSON<unknown>('todos/manifest.json', null);
+    if (!todosManifest) todosManifest = await readJSON<unknown>(`${backupDir}/todos/manifest.json`, null);
+    const planner = await readJSON<unknown>('planner.json', null) || await readJSON<unknown>(`${backupDir}/planner.json`, null);
+    const colleagues = await readJSON<unknown>('colleagues.json', null) || await readJSON<unknown>(`${backupDir}/colleagues.json`, null);
     const { todosOrder, colleaguesMigration, chatHistory, trashManifest, trashNotes, stashFiles, assets: assetList } =
       await this._collectOtherStores(backupDir);
 
     // Collect Topic Memories
-    let topicMemoriesList = [];
-    let topicMemoriesIndex = null;
+    let topicMemoriesList: MigrationTopicMemoryItem[] = [];
+    let topicMemoriesIndex: MigrationTopicIndex | null = null;
     try {
       const topicData = storage?._collectTopicMemories ? await storage._collectTopicMemories(backupDir) : { index: { topics: [] }, memories: [] };
       topicMemoriesIndex = topicData.index;
@@ -347,14 +566,14 @@ export const StorageMigration = {
       console.warn('Failed collecting topic memories during migration', e);
     }
 
-    let exportedSettings = null;
+    let exportedSettings: unknown = null;
     try {
-      exportedSettings = await readJSON('secretary-settings.json', null);
-      if (!exportedSettings) exportedSettings = await readJSON(`${backupDir}/secretary-settings.json`, null);
-    } catch (e) {}
+      exportedSettings = await readJSON<unknown>('secretary-settings.json', null);
+      if (!exportedSettings) exportedSettings = await readJSON<unknown>(`${backupDir}/secretary-settings.json`, null);
+    } catch {}
 
     // 3. Perform Migration through FirebaseSyncService
-    const res = await window.FirebaseSyncService.migrateFromFilesystem(notesToMigrate, passphrase, config, {
+    const res = await sync.migrateFromFilesystem(notesToMigrate, passphrase, config, {
       todosManifest,
       todosOrder,
       planner,
@@ -412,38 +631,50 @@ export const StorageMigration = {
   },
 
   /** Without the vault's current data, merging could replace entries that have not arrived yet. */
-  async _waitForVault() {
-    const sync = window.FirebaseSyncService;
+  async _waitForVault(): Promise<void> {
+    const sync = smWin().FirebaseSyncService;
+    if (!sync) return;
     await sync.waitForDownload?.(15000);
     if (sync.isAwaitingDownload?.()) throw new Error(t('sync.networkTimeout'));
   },
 
   // ── Sync Conflict Detection ──
-  async detectSyncConflict(options = {}) {
+  async detectSyncConflict(_options: Record<string, unknown> = {}): Promise<{
+    hasConflict: boolean;
+    local: { noteCount: number; todoCount: number; plannerCount: number; colleagueCount: number; lastModified: number };
+    remote: { noteCount: number; todoCount: number; plannerCount: number; colleagueCount: number; lastModified: number };
+    sharedNotesCount: number;
+    differingNotesCount: number;
+    onlyLocalNotesCount: number;
+    onlyRemoteNotesCount: number;
+  }> {
     const storage = (typeof StorageAPI !== 'undefined' ? StorageAPI : null);
-    const readJSON = async (f, fb) => (storage && storage._readJSON ? storage._readJSON(f, fb) : fb);
+    const readJSON = async <T>(f: string, fb: T): Promise<T> => (storage && storage._readJSON ? storage._readJSON(f, fb) : fb);
 
-    let localNotes = [];
+    let localNotes: MigrationNoteEntry[] = [];
     try {
       const localMap = await this._collectLocalNoteEntries();
       localNotes = Array.from(localMap.values());
-    } catch (e) {}
+    } catch {}
 
-    const localTodos = await readJSON('todos/manifest.json', null);
-    const localPlanner = await readJSON('planner.json', null);
-    const localColleagues = await readJSON('colleagues.json', null);
+    const localTodos = await readJSON<unknown[] | null>('todos/manifest.json', null);
+    const localPlanner = await readJSON<{ events?: unknown[] } | null>('planner.json', null);
+    const localColleagues = await readJSON<{ colleagues?: unknown[] } | unknown[] | null>('colleagues.json', null);
+    const localCollsArr = Array.isArray(localColleagues)
+      ? localColleagues
+      : (Array.isArray(localColleagues?.colleagues) ? localColleagues.colleagues : []);
 
     const localStats = {
       noteCount: localNotes.length,
       todoCount: Array.isArray(localTodos) ? localTodos.length : 0,
       plannerCount: Array.isArray(localPlanner?.events) ? localPlanner.events.length : 0,
-      colleagueCount: Array.isArray(localColleagues?.colleagues || localColleagues) ? (localColleagues.colleagues || localColleagues).length : 0,
+      colleagueCount: localCollsArr.length,
       lastModified: Math.max(0, ...localNotes.map(n => n.updatedAt || 0))
     };
 
-    const remoteNotes = [];
-    if (typeof window !== 'undefined' && window.FirebaseSyncService) {
-      const syncService = window.FirebaseSyncService;
+    const remoteNotes: MigrationNoteEntry[] = [];
+    const syncService = typeof window !== 'undefined' ? smWin().FirebaseSyncService : undefined;
+    if (syncService) {
       if (syncService.state.manifestCache && syncService.state.manifestCache.size > 0) {
         for (const m of syncService.state.manifestCache.values()) {
           if (m && !m.deleted) remoteNotes.push(m);
@@ -455,20 +686,23 @@ export const StorageMigration = {
       }
     }
 
-    let remoteTodos = null;
-    let remotePlanner = null;
-    let remoteColleagues = null;
-    if (typeof window !== 'undefined' && window.FirebaseSyncService?.state?.isUnlocked) {
-      try { remoteTodos = await window.FirebaseSyncService.getDoc('todos', 'manifest'); } catch (e) {}
-      try { remotePlanner = await window.FirebaseSyncService.getDoc('planner', 'events'); } catch (e) {}
-      try { remoteColleagues = await window.FirebaseSyncService.getDoc('colleagues', 'database'); } catch (e) {}
+    let remoteTodos: unknown[] | null = null;
+    let remotePlanner: { events?: unknown[] } | null = null;
+    let remoteColleagues: { colleagues?: unknown[] } | unknown[] | null = null;
+    if (syncService?.state?.isUnlocked) {
+      try { remoteTodos = await syncService.getDoc<unknown[]>('todos', 'manifest'); } catch {}
+      try { remotePlanner = await syncService.getDoc<{ events?: unknown[] }>('planner', 'events'); } catch {}
+      try { remoteColleagues = await syncService.getDoc<{ colleagues?: unknown[] } | unknown[]>('colleagues', 'database'); } catch {}
     }
+    const remoteCollsArr = Array.isArray(remoteColleagues)
+      ? remoteColleagues
+      : (Array.isArray(remoteColleagues?.colleagues) ? remoteColleagues.colleagues : []);
 
     const remoteStats = {
       noteCount: remoteNotes.length,
       todoCount: Array.isArray(remoteTodos) ? remoteTodos.length : 0,
       plannerCount: Array.isArray(remotePlanner?.events) ? remotePlanner.events.length : 0,
-      colleagueCount: Array.isArray(remoteColleagues?.colleagues || remoteColleagues) ? (remoteColleagues.colleagues || remoteColleagues).length : 0,
+      colleagueCount: remoteCollsArr.length,
       lastModified: Math.max(0, ...remoteNotes.map(n => n.updatedAt || 0))
     };
 
@@ -503,27 +737,33 @@ export const StorageMigration = {
   },
 
   /** False if moving the folder into the vault would move nothing of the user's. */
-  async hasFolderData() {
+  async hasFolderData(): Promise<boolean> {
     const { local } = await this.detectSyncConflict();
     if (local.noteCount + local.todoCount + local.plannerCount + local.colleagueCount > 0) return true;
     const { chatHistory, trashNotes, stashFiles, assets } = await this._collectOtherStores();
-    const hasChat = Object.values(chatHistory?.messages || {}).some((messages) => messages?.length > 0);
+    const hasChat = Object.values(chatHistory?.messages || {}).some((messages) => Array.isArray(messages) && messages.length > 0);
     if (hasChat || trashNotes.length + stashFiles.length + assets.length > 0) return true;
-    const topics = await StorageAPI._readJSON('raw/topic-memories/index.json', null);
-    return topics?.topics?.length > 0;
+    const topics = await StorageAPI._readJSON?.<{ topics?: unknown[] } | null>('raw/topic-memories/index.json', null);
+    return (topics?.topics?.length || 0) > 0;
   },
 
   // ── Smart Reconciliation ──
-  async reconcileLocalAndCloudVault(passphrase, strategy = 'merge_local_priority', options = {}, onProgress = null) {
-    if (typeof window === 'undefined' || !window.FirebaseSyncService) {
+  async reconcileLocalAndCloudVault(
+    passphrase: string,
+    strategy = 'merge_local_priority',
+    options: { backupDir?: string; [key: string]: unknown } = {},
+    onProgress: MigrationProgressCallback | null = null,
+  ): Promise<Record<string, unknown>> {
+    const sync = typeof window !== 'undefined' ? smWin().FirebaseSyncService : undefined;
+    if (!sync) {
       throw new Error('FirebaseSyncService is not available');
     }
     const backupDir = options.backupDir || '_migrated_to_cloud_backup';
     const storage = (typeof StorageAPI !== 'undefined' ? StorageAPI : null);
-    const readJSON = async (f, fb) => (storage && storage._readJSON ? storage._readJSON(f, fb) : fb);
+    const readJSON = async <T>(f: string, fb: T): Promise<T> => (storage && storage._readJSON ? storage._readJSON(f, fb) : fb);
 
     if (strategy === 'overwrite_cloud') {
-      if (!window.FirebaseSyncService.state.isUnlocked && !(await window.FirebaseSyncService.unlockVault(passphrase))) {
+      if (!sync.state.isUnlocked && !(await sync.unlockVault(passphrase))) {
         throw new Error(t('sync.incorrectPassphrase'));
       }
       await this._waitForVault();
@@ -535,8 +775,8 @@ export const StorageMigration = {
       if (typeof onProgress === 'function') {
         onProgress({ stage: 'unlocking', percent: 20, message: typeof t === 'function' ? t('sync.reconcileUnlocking') : 'Unlocking remote vault…' });
       }
-      if (!window.FirebaseSyncService.state.isUnlocked) {
-        const unlocked = await window.FirebaseSyncService.unlockVault(passphrase);
+      if (!sync.state.isUnlocked) {
+        const unlocked = await sync.unlockVault(passphrase);
         if (!unlocked) throw new Error('Incorrect passphrase for remote vault');
       }
 
@@ -572,8 +812,8 @@ export const StorageMigration = {
       onProgress({ stage: 'unlocking', percent: 15, message: typeof t === 'function' ? t('sync.reconcileUnlocking') : 'Unlocking remote vault…' });
     }
 
-    if (!window.FirebaseSyncService.state.isUnlocked) {
-      const unlocked = await window.FirebaseSyncService.unlockVault(passphrase);
+    if (!sync.state.isUnlocked) {
+      const unlocked = await sync.unlockVault(passphrase);
       if (!unlocked) throw new Error(t('sync.incorrectPassphrase'));
     }
     await this._waitForVault();
@@ -584,13 +824,13 @@ export const StorageMigration = {
 
     const localNoteMap = await this._collectLocalNoteEntries();
 
-    const getLocalNoteContent = async (item) => {
+    const getLocalNoteContent = async (item: MigrationNoteEntry): Promise<string> => {
       const p = item.path || `notes/${item.id}.html`;
       try {
         const text = await readFile(p);
         if (text) return text;
-      } catch (e) {}
-      if (item.contentHtml || item.html) return item.contentHtml || item.html;
+      } catch {}
+      if (item.contentHtml || item.html) return item.contentHtml || item.html || '';
       return '';
     };
 
@@ -601,16 +841,16 @@ export const StorageMigration = {
     const localNotesList = Array.from(localNoteMap.values());
     for (const lNote of localNotesList) {
       const id = lNote.id;
-      const remoteNote = await window.FirebaseSyncService.getNote(id);
+      const remoteNote = await sync.getNote(id);
       const localHtml = await getLocalNoteContent(lNote);
-      let parsed = {};
+      let parsed: MigrationParsedNote = {};
       if (localHtml && typeof parseNoteHTML === 'function') {
-        try { parsed = parseNoteHTML(localHtml); } catch (e) {}
+        try { parsed = parseNoteHTML(localHtml); } catch {}
       }
       const title = parsed.title || lNote.title || id;
 
       if (!remoteNote) {
-        await window.FirebaseSyncService.queueSyncNote({
+        await sync.queueSyncNote({
           ...lNote,
           id,
           title,
@@ -626,9 +866,10 @@ export const StorageMigration = {
           if (isLocalPriority) {
             try {
               if (storage?.saveSnapshot) await storage.saveSnapshot(lNote.path || `notes/${id}.html`, remoteHtml, 'remote_conflict_backup');
-            } catch (e) {}
-            await window.FirebaseSyncService.queueSyncNote({
+            } catch {}
+            await sync.queueSyncNote({
               id,
+              path: lNote.path || `notes/${id}.html`,
               title,
               contentHtml: localHtml,
               date: lNote.date || parsed.date || remoteNote.date || formatLocalDateValue(new Date()),
@@ -639,7 +880,7 @@ export const StorageMigration = {
           } else {
             try {
               if (storage?.saveSnapshot) await storage.saveSnapshot(lNote.path || `notes/${id}.html`, localHtml, 'local_conflict_backup');
-            } catch (e) {}
+            } catch {}
           }
         }
       }
@@ -651,21 +892,21 @@ export const StorageMigration = {
 
     // Reconcile Planner
     try {
-      const localPlanner = await readJSON('planner.json', null);
-      const remotePlanner = await window.FirebaseSyncService.getDoc('planner', 'events');
+      const localPlanner = await readJSON<{ events?: Array<{ id?: string }> } | null>('planner.json', null);
+      const remotePlanner = await sync.getDoc<{ events?: Array<{ id?: string }> }>('planner', 'events');
       const localEvents = Array.isArray(localPlanner?.events) ? localPlanner.events : [];
       const remoteEvents = Array.isArray(remotePlanner?.events) ? remotePlanner.events : [];
 
-      const eventMap = new Map();
+      const eventMap = new Map<string, { id?: string }>();
       if (isLocalPriority) {
-        remoteEvents.forEach(e => { if (e && e.id) eventMap.set(e.id, e); });
-        localEvents.forEach(e => { if (e && e.id) eventMap.set(e.id, e); });
+        remoteEvents.forEach(ev => { if (ev && ev.id) eventMap.set(ev.id, ev); });
+        localEvents.forEach(ev => { if (ev && ev.id) eventMap.set(ev.id, ev); });
       } else {
-        localEvents.forEach(e => { if (e && e.id) eventMap.set(e.id, e); });
-        remoteEvents.forEach(e => { if (e && e.id) eventMap.set(e.id, e); });
+        localEvents.forEach(ev => { if (ev && ev.id) eventMap.set(ev.id, ev); });
+        remoteEvents.forEach(ev => { if (ev && ev.id) eventMap.set(ev.id, ev); });
       }
       if (eventMap.size > 0) {
-        await window.FirebaseSyncService.putDoc('planner', 'events', {
+        await sync.putDoc('planner', 'events', {
           version: 1,
           events: Array.from(eventMap.values())
         });
@@ -676,21 +917,21 @@ export const StorageMigration = {
 
     // Reconcile Todos
     try {
-      const localTodos = await readJSON('todos/manifest.json', null);
-      const remoteTodos = await window.FirebaseSyncService.getDoc('todos', 'manifest');
+      const localTodos = await readJSON<Array<{ id?: string; text?: string }> | null>('todos/manifest.json', null);
+      const remoteTodos = await sync.getDoc<Array<{ id?: string; text?: string }>>('todos', 'manifest');
       const lTodos = Array.isArray(localTodos) ? localTodos : [];
       const rTodos = Array.isArray(remoteTodos) ? remoteTodos : [];
 
-      const todoMap = new Map();
+      const todoMap = new Map<string, { id?: string; text?: string }>();
       if (isLocalPriority) {
-        rTodos.forEach(t => { if (t && (t.id || t.text)) todoMap.set(t.id || t.text, t); });
-        lTodos.forEach(t => { if (t && (t.id || t.text)) todoMap.set(t.id || t.text, t); });
+        rTodos.forEach(td => { const k = td?.id || td?.text; if (k) todoMap.set(k, td); });
+        lTodos.forEach(td => { const k = td?.id || td?.text; if (k) todoMap.set(k, td); });
       } else {
-        lTodos.forEach(t => { if (t && (t.id || t.text)) todoMap.set(t.id || t.text, t); });
-        rTodos.forEach(t => { if (t && (t.id || t.text)) todoMap.set(t.id || t.text, t); });
+        lTodos.forEach(td => { const k = td?.id || td?.text; if (k) todoMap.set(k, td); });
+        rTodos.forEach(td => { const k = td?.id || td?.text; if (k) todoMap.set(k, td); });
       }
       if (todoMap.size > 0) {
-        await window.FirebaseSyncService.putDoc('todos', 'manifest', Array.from(todoMap.values()));
+        await sync.putDoc('todos', 'manifest', Array.from(todoMap.values()));
       }
     } catch (e) {
       console.warn('Todos reconciliation warning:', e);
@@ -698,23 +939,27 @@ export const StorageMigration = {
 
     // Reconcile Colleagues
     try {
-      const localColleagues = await readJSON('colleagues.json', null);
-      const remoteColleagues = await window.FirebaseSyncService.getDoc('colleagues', 'database');
-      const lColls = Array.isArray(localColleagues?.colleagues) ? localColleagues.colleagues : (Array.isArray(localColleagues) ? localColleagues : []);
-      const rColls = Array.isArray(remoteColleagues?.colleagues) ? remoteColleagues.colleagues : (Array.isArray(remoteColleagues) ? remoteColleagues : []);
+      const localColleagues = await readJSON<{ colleagues?: Array<{ id?: string; name?: string }> } | Array<{ id?: string; name?: string }> | null>('colleagues.json', null);
+      const remoteColleagues = await sync.getDoc<{ colleagues?: Array<{ id?: string; name?: string }> } | Array<{ id?: string; name?: string }>>('colleagues', 'database');
+      const lColls = !Array.isArray(localColleagues) && Array.isArray(localColleagues?.colleagues)
+        ? localColleagues.colleagues
+        : (Array.isArray(localColleagues) ? localColleagues : []);
+      const rColls = !Array.isArray(remoteColleagues) && Array.isArray(remoteColleagues?.colleagues)
+        ? remoteColleagues.colleagues
+        : (Array.isArray(remoteColleagues) ? remoteColleagues : []);
 
-      const collMap = new Map();
+      const collMap = new Map<string, { id?: string; name?: string }>();
       if (isLocalPriority) {
-        rColls.forEach(c => { if (c && (c.id || c.name)) collMap.set(c.id || c.name, c); });
-        lColls.forEach(c => { if (c && (c.id || c.name)) collMap.set(c.id || c.name, c); });
+        rColls.forEach(c => { const k = c?.id || c?.name; if (k) collMap.set(k, c); });
+        lColls.forEach(c => { const k = c?.id || c?.name; if (k) collMap.set(k, c); });
       } else {
-        lColls.forEach(c => { if (c && (c.id || c.name)) collMap.set(c.id || c.name, c); });
-        rColls.forEach(c => { if (c && (c.id || c.name)) collMap.set(c.id || c.name, c); });
+        lColls.forEach(c => { const k = c?.id || c?.name; if (k) collMap.set(k, c); });
+        rColls.forEach(c => { const k = c?.id || c?.name; if (k) collMap.set(k, c); });
       }
       if (collMap.size > 0) {
-        const asObject = (db) => (Array.isArray(db) ? { colleagues: db } : db) || {};
+        const asObject = (db: unknown): Record<string, unknown> => ((Array.isArray(db) ? { colleagues: db } : db) as Record<string, unknown>) || {};
         const [other, preferred] = isLocalPriority ? [remoteColleagues, localColleagues] : [localColleagues, remoteColleagues];
-        await window.FirebaseSyncService.putDoc('colleagues', 'database', {
+        await sync.putDoc('colleagues', 'database', {
           ...mergeEdits(undefined, asObject(other), asObject(preferred)), // keeps teams and the user's own entry
           colleagues: Array.from(collMap.values())
         });
@@ -724,37 +969,37 @@ export const StorageMigration = {
     }
 
     // 6. Reconcile Topic Memories / Workstreams
-    let localTopicData = { index: { topics: [] }, memories: [] };
+    let localTopicData: MigrationTopicMemoriesData = { index: { topics: [] }, memories: [] };
     try {
       localTopicData = storage?._collectTopicMemories ? await storage._collectTopicMemories(backupDir) : { index: { topics: [] }, memories: [] };
-      const remoteTopicIdx = await window.FirebaseSyncService.getDoc('topic_memories', 'index');
+      const remoteTopicIdx = await sync.getDoc<MigrationTopicIndex>('topic_memories', 'index');
 
       const localTopics = Array.isArray(localTopicData?.index?.topics) ? localTopicData.index.topics : [];
       const remoteTopics = Array.isArray(remoteTopicIdx?.topics) ? remoteTopicIdx.topics : [];
 
-      const topicIndexMap = new Map();
-      const normalizeK = (t) => {
-        if (!t) return '';
-        const k = t.key || t.topicName || '';
+      const topicIndexMap = new Map<string, MigrationTopicEntry>();
+      const normalizeK = (item: MigrationTopicEntry | null | undefined): string => {
+        if (!item) return '';
+        const k = item.key || item.topicName || '';
         return (typeof sanitizeTopicMemoryKey === 'function' ? sanitizeTopicMemoryKey(k) : k.toLowerCase().trim());
       };
 
       if (isLocalPriority) {
-        remoteTopics.forEach(t => { if (t) { const nk = normalizeK(t); if (nk) topicIndexMap.set(nk, t); } });
-        localTopics.forEach(t => { if (t) { const nk = normalizeK(t); if (nk) topicIndexMap.set(nk, t); } });
+        remoteTopics.forEach(top => { if (top) { const nk = normalizeK(top); if (nk) topicIndexMap.set(nk, top); } });
+        localTopics.forEach(top => { if (top) { const nk = normalizeK(top); if (nk) topicIndexMap.set(nk, top); } });
       } else {
-        localTopics.forEach(t => { if (t) { const nk = normalizeK(t); if (nk) topicIndexMap.set(nk, t); } });
-        remoteTopics.forEach(t => { if (t) { const nk = normalizeK(t); if (nk) topicIndexMap.set(nk, t); } });
+        localTopics.forEach(top => { if (top) { const nk = normalizeK(top); if (nk) topicIndexMap.set(nk, top); } });
+        remoteTopics.forEach(top => { if (top) { const nk = normalizeK(top); if (nk) topicIndexMap.set(nk, top); } });
       }
 
       const mergedTopics = Array.from(topicIndexMap.values());
-      const mergedIndex = {
+      const mergedIndex: MigrationTopicIndex = {
         version: 1,
         topics: mergedTopics
       };
 
       if (mergedTopics.length > 0) {
-        await window.FirebaseSyncService.putDoc('topic_memories', 'index', mergedIndex);
+        await sync.putDoc('topic_memories', 'index', mergedIndex);
 
         if (typeof _topicMemoriesIndexCache !== 'undefined') {
           _topicMemoriesIndexCache = mergedIndex;
@@ -763,24 +1008,24 @@ export const StorageMigration = {
           try {
             localStorage.setItem('secretary_topic_memories_index', JSON.stringify(mergedIndex));
             localStorage.setItem('secretary_topic_memories_index_v1', JSON.stringify(mergedIndex));
-          } catch (e) {}
+          } catch {}
         }
 
         // Reconcile individual topic memory dossiers
         for (const top of mergedTopics) {
-          const k = top.key || top.topicName;
+          const k = top.key || top.topicName || '';
           const sanitized = (typeof sanitizeTopicMemoryKey === 'function' ? sanitizeTopicMemoryKey(k) : k) || k;
           if (!sanitized) continue;
 
-          let remoteDoc = null;
+          let remoteDoc: MigrationTopicMemoryDoc | null = null;
           try {
-            remoteDoc = await window.FirebaseSyncService.getDoc('topic_memories', sanitized);
-          } catch (e) {}
+            remoteDoc = await sync.getDoc<MigrationTopicMemoryDoc>('topic_memories', sanitized);
+          } catch {}
 
           const localItem = (localTopicData.memories || []).find(m => m.key === sanitized || m.key === k);
           const localDoc = localItem ? localItem.data : null;
 
-          let finalDoc = null;
+          let finalDoc: MigrationTopicMemoryDoc | null = null;
           if (localDoc && remoteDoc) {
             if (isLocalPriority) {
               finalDoc = localDoc;
@@ -796,14 +1041,14 @@ export const StorageMigration = {
           }
 
           if (finalDoc) {
-            await window.FirebaseSyncService.putDoc('topic_memories', sanitized, finalDoc);
+            await sync.putDoc('topic_memories', sanitized, finalDoc);
             if (typeof _topicMemoryFileCache !== 'undefined' && _topicMemoryFileCache instanceof Map) {
               _topicMemoryFileCache.set(sanitized, finalDoc);
             }
             if (typeof localStorage !== 'undefined') {
               try {
                 localStorage.setItem(`secretary_topic_memory_${sanitized}`, JSON.stringify(finalDoc));
-              } catch (e) {}
+              } catch {}
             }
           }
         }
@@ -817,8 +1062,8 @@ export const StorageMigration = {
 
     // Flush pending queue
     try {
-      await window.FirebaseSyncService.flushQueue();
-    } catch (e) {}
+      await sync.flushQueue();
+    } catch {}
 
     // Archive local files
     if (typeof onProgress === 'function') {
@@ -850,14 +1095,18 @@ export const StorageMigration = {
     };
   },
 
-  async reconcileMigrationBackup(config = {}, onProgress = null) {
-    if (typeof window === 'undefined' || !window.FirebaseSyncService) {
+  async reconcileMigrationBackup(
+    config: { passphrase?: string; backupDir?: string; force?: boolean; [key: string]: unknown } = {},
+    onProgress: MigrationProgressCallback | null = null,
+  ): Promise<Record<string, unknown>> {
+    const sync = typeof window !== 'undefined' ? smWin().FirebaseSyncService : undefined;
+    if (!sync) {
       return { skipped: true, reason: 'FirebaseSyncService unavailable' };
     }
 
-    if (!window.FirebaseSyncService.state.isUnlocked) {
+    if (!sync.state.isUnlocked) {
       if (config.passphrase) {
-        await window.FirebaseSyncService.unlockVault(config.passphrase);
+        await sync.unlockVault(config.passphrase);
       } else {
         return { skipped: true, reason: 'Vault locked' };
       }
@@ -866,7 +1115,7 @@ export const StorageMigration = {
     const backupDir = config.backupDir || '_migrated_to_cloud_backup';
     const force = config.force === true;
     const storage = (typeof StorageAPI !== 'undefined' ? StorageAPI : null);
-    const readJSON = async (f, fb) => (storage && storage._readJSON ? storage._readJSON(f, fb) : fb);
+    const readJSON = async <T>(f: string, fb: T): Promise<T> => (storage && storage._readJSON ? storage._readJSON(f, fb) : fb);
 
     let hasBackupDir = false;
     try {
@@ -875,9 +1124,9 @@ export const StorageMigration = {
         const backupNotes = await storage.listNoteFiles(`${backupDir}/notes`);
         if (Array.isArray(backupNotes) && backupNotes.length > 0) hasBackupDir = true;
       }
-    } catch (e) {}
+    } catch {}
 
-    const prevStatus = await window.FirebaseSyncService.getDoc('migration', 'reconciliation_v2_status');
+    const prevStatus = await sync.getDoc<{ completed?: boolean }>('migration', 'reconciliation_v2_status');
     if (prevStatus && prevStatus.completed && !force) {
       return { skipped: true, reason: 'Already reconciled' };
     }
@@ -890,12 +1139,12 @@ export const StorageMigration = {
       onProgress({ stage: 'scanning', percent: 10, message: 'Scanning migration backup for notes and documents…' });
     }
 
-    const manifestFromDisk = await readJSON('notes/manifest.json', []);
-    const manifestFromBackup = await readJSON(`${backupDir}/notes/manifest.json`, []);
-    const mbFromDisk = await readJSON('notes/metadata-buffer.json', { items: [] });
-    const mbFromBackup = await readJSON(`${backupDir}/notes/metadata-buffer.json`, { items: [] });
+    const manifestFromDisk = await readJSON<MigrationNoteEntry[]>('notes/manifest.json', []);
+    const manifestFromBackup = await readJSON<MigrationNoteEntry[]>(`${backupDir}/notes/manifest.json`, []);
+    const mbFromDisk = await readJSON<{ items?: MigrationNoteEntry[] }>('notes/metadata-buffer.json', { items: [] });
+    const mbFromBackup = await readJSON<{ items?: MigrationNoteEntry[] }>(`${backupDir}/notes/metadata-buffer.json`, { items: [] });
 
-    const noteMap = new Map();
+    const noteMap = new Map<string, MigrationNoteEntry>();
     for (const item of [
       ...manifestFromDisk,
       ...manifestFromBackup,
@@ -917,7 +1166,7 @@ export const StorageMigration = {
           if (!noteMap.has(id)) noteMap.set(id, { id, path: f, title: '' });
         }
       }
-    } catch (e) {}
+    } catch {}
 
     try {
       if (storage?.listNoteFiles) {
@@ -927,9 +1176,9 @@ export const StorageMigration = {
           if (!noteMap.has(id)) noteMap.set(id, { id, path: `notes/${id}.html`, title: '', _fromBackup: true });
         }
       }
-    } catch (e) {}
+    } catch {}
 
-    const tryReadBackupHtml = async (pathOrId, item = {}) => {
+    const tryReadBackupHtml = async (pathOrId: string, item: Partial<MigrationNoteEntry> = {}): Promise<string> => {
       const raw = String(pathOrId || item.path || (item.id ? `notes/${item.id}.html` : '')).replace(/\\/g, '/');
       if (!raw) return '';
       const cleanRel = raw.replace(/^notes\//i, '');
@@ -947,7 +1196,7 @@ export const StorageMigration = {
         `${cleanId}.html`
       ];
 
-      const seen = new Set();
+      const seen = new Set<string>();
       for (const cand of candidates) {
         if (!cand || seen.has(cand)) continue;
         seen.add(cand);
@@ -956,15 +1205,16 @@ export const StorageMigration = {
           if (text && typeof text === 'string' && text.trim()) {
             return text;
           }
-        } catch (e) {}
+        } catch {}
       }
       return '';
     };
 
     let restoredCount = 0;
     let mergedCount = 0;
-    const notesToSync = [];
-    const isDummy = (t, id) => !t || t === id || t === 'Untitled' || t === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(t) || /^note[-_]/.test(t);
+    const notesToSync: MigrationNoteEntry[] = [];
+    const isDummy = (titleStr: string | undefined, id: string | undefined): boolean =>
+      !titleStr || titleStr === id || titleStr === 'Untitled' || titleStr === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(titleStr) || /^note[-_]/.test(titleStr);
 
     const candidates = Array.from(noteMap.values());
     for (let i = 0; i < candidates.length; i++) {
@@ -972,8 +1222,8 @@ export const StorageMigration = {
       if (typeof onProgress === 'function' && (i % 3 === 0 || i === candidates.length - 1)) {
         onProgress({ stage: 'reconciling_notes', done: i + 1, total: candidates.length, message: `Reconciling notes (${i + 1}/${candidates.length})` });
       }
-      const cleanId = window.FirebaseSyncService._normalizeId(item.id || item.path);
-      const vaultNote = await window.FirebaseSyncService.getNote(cleanId);
+      const cleanId = sync._normalizeId(item.id || item.path);
+      const vaultNote = await sync.getNote(cleanId);
       const vaultHtml = vaultNote ? (vaultNote.contentHtml || vaultNote.html || '') : '';
       const backupHtml = await tryReadBackupHtml(item.path, item);
 
@@ -982,7 +1232,7 @@ export const StorageMigration = {
       }
 
       if (!vaultHtml || !vaultHtml.trim()) {
-        const parsed = (typeof parseNoteHTML === 'function') ? parseNoteHTML(backupHtml) : {};
+        const parsed: MigrationParsedNote = (typeof parseNoteHTML === 'function') ? parseNoteHTML(backupHtml) : {};
         const parsedTitle = (!isDummy(parsed.title, cleanId) ? parsed.title : '');
         const itemTitle = (!isDummy(item.title, cleanId) ? item.title : '');
         const title = parsedTitle || itemTitle || item.title || cleanId;
@@ -1000,7 +1250,7 @@ export const StorageMigration = {
       } else {
         const mergedHtml = this.mergeNoteContents(backupHtml, vaultHtml);
         if (mergedHtml !== vaultHtml) {
-          const parsed = (typeof parseNoteHTML === 'function') ? parseNoteHTML(mergedHtml) : {};
+          const parsed: MigrationParsedNote = (typeof parseNoteHTML === 'function') ? parseNoteHTML(mergedHtml) : {};
           const parsedTitle = (!isDummy(parsed.title, cleanId) ? parsed.title : '');
           const itemTitle = (!isDummy(item.title, cleanId) ? item.title : '');
           const title = parsedTitle || itemTitle || cleanId;
@@ -1020,85 +1270,88 @@ export const StorageMigration = {
     }
 
     if (notesToSync.length > 0) {
-      if (typeof window.FirebaseSyncService.reconcileNotes === 'function') {
-        await window.FirebaseSyncService.reconcileNotes(notesToSync, onProgress);
+      if (typeof sync.reconcileNotes === 'function') {
+        await sync.reconcileNotes(notesToSync, onProgress);
       } else {
-        await window.FirebaseSyncService.fillGaps(notesToSync, onProgress);
+        await sync.fillGaps(notesToSync, onProgress);
       }
     }
 
     try {
-      const existingTodos = await window.FirebaseSyncService.getDoc('todos', 'manifest');
+      const existingTodos = await sync.getDoc<unknown>('todos', 'manifest');
       if (!existingTodos || (Array.isArray(existingTodos) && existingTodos.length === 0)) {
-        const backupTodos = await readJSON(`${backupDir}/todos/manifest.json`, null) || await readJSON('todos/manifest.json', null);
+        const backupTodos = await readJSON<unknown>(`${backupDir}/todos/manifest.json`, null) || await readJSON<unknown>('todos/manifest.json', null);
         if (backupTodos) {
-          await window.FirebaseSyncService.putDoc('todos', 'manifest', backupTodos);
+          await sync.putDoc('todos', 'manifest', backupTodos);
         }
       }
-    } catch (e) {}
+    } catch {}
 
     try {
-      const existingPlanner = await window.FirebaseSyncService.getDoc('planner', 'events');
+      const existingPlanner = await sync.getDoc<unknown>('planner', 'events');
       if (!existingPlanner || (Array.isArray(existingPlanner) && existingPlanner.length === 0)) {
-        const backupPlanner = await readJSON(`${backupDir}/planner.json`, null) || await readJSON('planner.json', null);
+        const backupPlanner = await readJSON<unknown>(`${backupDir}/planner.json`, null) || await readJSON<unknown>('planner.json', null);
         if (backupPlanner) {
-          await window.FirebaseSyncService.putDoc('planner', 'events', backupPlanner);
+          await sync.putDoc('planner', 'events', backupPlanner);
         }
       }
-    } catch (e) {}
+    } catch {}
 
     try {
-      const existingColleagues = await window.FirebaseSyncService.getDoc('colleagues', 'database');
+      const existingColleagues = await sync.getDoc<unknown>('colleagues', 'database');
       if (!existingColleagues || (Array.isArray(existingColleagues) && existingColleagues.length === 0)) {
-        const backupColleagues = await readJSON(`${backupDir}/colleagues.json`, null) || await readJSON('colleagues.json', null);
+        const backupColleagues = await readJSON<unknown>(`${backupDir}/colleagues.json`, null) || await readJSON<unknown>('colleagues.json', null);
         if (backupColleagues) {
-          await window.FirebaseSyncService.putDoc('colleagues', 'database', backupColleagues);
+          await sync.putDoc('colleagues', 'database', backupColleagues);
         }
       }
-    } catch (e) {}
+    } catch {}
 
     try {
-      const existingTopicIdx = await window.FirebaseSyncService.getDoc('topic_memories', 'index');
+      const existingTopicIdx = await sync.getDoc<MigrationTopicIndex>('topic_memories', 'index');
       const backupTopicData = storage?._collectTopicMemories ? await storage._collectTopicMemories(backupDir) : { index: { topics: [] }, memories: [] };
       const backupTopicIdx = backupTopicData?.index;
 
       if (!existingTopicIdx || !Array.isArray(existingTopicIdx.topics) || existingTopicIdx.topics.length === 0) {
         if (backupTopicIdx && Array.isArray(backupTopicIdx.topics) && backupTopicIdx.topics.length > 0) {
-          await window.FirebaseSyncService.putDoc('topic_memories', 'index', backupTopicIdx);
+          await sync.putDoc('topic_memories', 'index', backupTopicIdx);
           for (const memItem of (backupTopicData.memories || [])) {
             if (memItem && memItem.key && memItem.data) {
-              await window.FirebaseSyncService.putDoc('topic_memories', memItem.key, memItem.data);
+              await sync.putDoc('topic_memories', memItem.key, memItem.data);
             }
           }
         }
       } else if (backupTopicIdx && Array.isArray(backupTopicIdx.topics)) {
-        const topicIndexMap = new Map();
-        existingTopicIdx.topics.forEach(t => {
-          const k = (typeof sanitizeTopicMemoryKey === 'function' ? sanitizeTopicMemoryKey(t.key || t.topicName) : (t.key || t.topicName));
-          if (k) topicIndexMap.set(k, t);
+        const topicIndexMap = new Map<string, MigrationTopicEntry>();
+        existingTopicIdx.topics.forEach(top => {
+          const rawKey = top.key || top.topicName || '';
+          const k = (typeof sanitizeTopicMemoryKey === 'function' ? sanitizeTopicMemoryKey(rawKey) : rawKey);
+          if (k) topicIndexMap.set(k, top);
         });
         let addedAny = false;
         for (const bt of backupTopicIdx.topics) {
-          const k = (typeof sanitizeTopicMemoryKey === 'function' ? sanitizeTopicMemoryKey(bt.key || bt.topicName) : (bt.key || bt.topicName));
+          const rawKey = bt.key || bt.topicName || '';
+          const k = (typeof sanitizeTopicMemoryKey === 'function' ? sanitizeTopicMemoryKey(rawKey) : rawKey);
           if (k && !topicIndexMap.has(k)) {
             topicIndexMap.set(k, bt);
             addedAny = true;
             const memItem = (backupTopicData.memories || []).find(m => m.key === k);
             if (memItem?.data) {
-              await window.FirebaseSyncService.putDoc('topic_memories', k, memItem.data);
+              await sync.putDoc('topic_memories', k, memItem.data);
             }
           }
         }
         if (addedAny) {
-          await window.FirebaseSyncService.putDoc('topic_memories', 'index', {
+          await sync.putDoc('topic_memories', 'index', {
             version: 1,
             topics: Array.from(topicIndexMap.values())
           });
         }
       }
-    } catch (e) {}
+    } catch {}
 
     const assetFolders = [`${backupDir}/notes/_assets`, `${backupDir}/_assets`, 'notes/_assets', '_assets'];
+    const fsBridge = smWin().AppBridge?.fs;
     for (const folder of assetFolders) {
       try {
         const aFiles = storage?.listAssetFiles ? await storage.listAssetFiles(folder) : [];
@@ -1106,19 +1359,19 @@ export const StorageMigration = {
           const fileName = aPath.split('/').pop();
           if (!fileName) continue;
           try {
-            const existingAsset = await window.FirebaseSyncService.getAsset(fileName);
+            const existingAsset = await sync.getAsset(fileName);
             if (!existingAsset) {
               const dataUrl = (typeof readAssetAsDataUrl === 'function' ? await readAssetAsDataUrl(aPath) : null)
-                || (window.AppBridge?.fs?.readAsset ? await window.AppBridge.fs.readAsset(aPath) : null)
-                || (window.AppBridge?.fs?.readAsset ? await window.AppBridge.fs.readAsset(fileName) : null);
+                || (fsBridge?.readAsset ? await fsBridge.readAsset(aPath) : null)
+                || (fsBridge?.readAsset ? await fsBridge.readAsset(fileName) : null);
               if (dataUrl) {
-                await window.FirebaseSyncService.saveAsset(fileName, dataUrl, {}, 0);
-                await window.FirebaseSyncService.saveAsset(`notes/_assets/${fileName}`, dataUrl, {}, 0);
+                await sync.saveAsset(fileName, dataUrl, {}, 0);
+                await sync.saveAsset(`notes/_assets/${fileName}`, dataUrl, {}, 0);
               }
             }
-          } catch (e) {}
+          } catch {}
         }
-      } catch (e) {}
+      } catch {}
     }
 
     // Move any remaining non-backup local files to backup folder
@@ -1126,7 +1379,7 @@ export const StorageMigration = {
       notes: notesToSync
     });
 
-    await window.FirebaseSyncService.putDoc('migration', 'reconciliation_v2_status', {
+    await sync.putDoc('migration', 'reconciliation_v2_status', {
       completed: true,
       completedAt: Date.now(),
       restoredCount,
@@ -1144,16 +1397,23 @@ export const StorageMigration = {
     };
   },
 
-  async fillMigrationGaps(passphrase, config = {}, onProgress = null) {
+  async fillMigrationGaps(
+    passphrase: string,
+    config: { backupDir?: string; [key: string]: unknown } = {},
+    onProgress: MigrationProgressCallback | null = null,
+  ): Promise<Record<string, unknown>> {
     return await this.reconcileMigrationBackup({ ...config, passphrase, force: true }, onProgress);
   },
 
   // ── File Archival Helper ──
-  async _archiveLocalFilesAfterMigration(backupDir = '_migrated_to_cloud_backup', data = {}) {
-    const movedFiles = [];
+  async _archiveLocalFilesAfterMigration(
+    backupDir = '_migrated_to_cloud_backup',
+    data: MigrationArchiveData = {},
+  ): Promise<{ backupDir: string; movedFiles: string[]; movedCount: number }> {
+    const movedFiles: string[] = [];
     const storage = (typeof StorageAPI !== 'undefined' ? StorageAPI : null);
 
-    const moveFile = async (relPath) => {
+    const moveFile = async (relPath: string) => {
       if (!relPath || relPath === 'planner-proposals.json' || relPath.startsWith('.settings') || relPath.startsWith(backupDir)) {
         return;
       }
@@ -1186,7 +1446,7 @@ export const StorageMigration = {
           await moveFile(f);
         }
       }
-    } catch (e) {}
+    } catch {}
 
     // 2. Move todos
     await moveFile('todos/manifest.json');
@@ -1200,7 +1460,7 @@ export const StorageMigration = {
             await moveFile(`todos/${prio}/${f}`);
           }
         }
-      } catch (e) {}
+      } catch {}
     }
 
     // 3. Move planner & colleagues
@@ -1240,7 +1500,7 @@ export const StorageMigration = {
           await moveFile(`stash/${sf}`);
         }
       }
-    } catch (e) {}
+    } catch {}
 
     // 8. Move asset files that are in the vault. The text copy in the backup cannot replace an image.
     try {
@@ -1248,11 +1508,12 @@ export const StorageMigration = {
         const savedIds = new Set((data.assets || []).map((asset) => asset.id));
         for (const folder of ['notes/_assets', '_assets']) {
           for (const path of ((await storage.listAssetFiles(folder)) || [])) {
-            if (savedIds.has(path.split('/').pop())) await moveFile(path);
+            const id = path.split('/').pop();
+            if (id && savedIds.has(id)) await moveFile(path);
           }
         }
       }
-    } catch (e) {}
+    } catch {}
 
     // 9. Write README
     try {
@@ -1269,7 +1530,7 @@ export const StorageMigration = {
         'You can safely delete this entire folder once you have verified your data.'
       ].join('\n');
       await writeFile(`${backupDir}/README.txt`, readmeContent);
-    } catch (e) {}
+    } catch {}
 
     return { backupDir, movedFiles, movedCount: movedFiles.length };
   },
@@ -1279,8 +1540,12 @@ export const StorageMigration = {
    * With `isCloudDeleted`, this device has the only copy: if not all of it reaches the folder, this throws
    * and the vault stays in use.
    */
-  async revertToFilesystem(onProgress = null, { isCloudDeleted = false } = {}) {
-    if (typeof window === 'undefined' || !window.FirebaseSyncService) {
+  async revertToFilesystem(
+    onProgress: MigrationProgressCallback | null = null,
+    { isCloudDeleted = false }: { isCloudDeleted?: boolean } = {},
+  ): Promise<Record<string, unknown>> {
+    const sync = typeof window !== 'undefined' ? smWin().FirebaseSyncService : undefined;
+    if (!sync) {
       throw new Error('FirebaseSyncService is not available');
     }
 
@@ -1292,10 +1557,28 @@ export const StorageMigration = {
       });
     }
 
-    const exported = await window.FirebaseSyncService.exportToFilesystem({ keepLocalVault: true });
-    const { manifest = [], notes = [], todosManifest, todosOrder, planner, colleagues, colleaguesMigration, chatHistory, trashManifest, trashNotes, stashFiles, topicMemories, historyDocs = [], workstreamChats = [], llmTraces = [], assets = [], settings: exportedSettings } = (exported || {});
+    const exported = await sync.exportToFilesystem({ keepLocalVault: true });
+    const {
+      manifest = [],
+      notes = [],
+      todosManifest,
+      todosOrder,
+      planner,
+      colleagues,
+      colleaguesMigration,
+      chatHistory,
+      trashManifest,
+      trashNotes,
+      stashFiles,
+      topicMemories,
+      historyDocs = [],
+      workstreamChats = [],
+      llmTraces = [],
+      assets = [],
+      settings: exportedSettings
+    } = (exported || {});
     const storage = (typeof StorageAPI !== 'undefined' ? StorageAPI : null);
-    const writeJSON = async (f, d) => (storage && storage._writeJSON ? storage._writeJSON(f, d) : writeFile(f, JSON.stringify(d, null, 2)));
+    const writeJSON = async (f: string, d: unknown) => (storage && storage._writeJSON ? storage._writeJSON(f, d) : writeFile(f, JSON.stringify(d, null, 2)));
 
     // Write notes. A failed write ends the export: the cloud data may be deleted after it.
     const totalNotes = notes.length;
@@ -1335,7 +1618,7 @@ export const StorageMigration = {
     if (planner) await writeJSON('planner.json', planner);
 
     // Merged into the file, which agents may have added to
-    const proposals = await window.FirebaseSyncService.getDoc?.('planner', 'proposals');
+    const proposals = await sync.getDoc?.('planner', 'proposals');
     if (proposals) await storage?.writeProposalsFile?.(proposals);
 
     // Write colleagues
@@ -1352,7 +1635,7 @@ export const StorageMigration = {
         try {
           localStorage.setItem('secretary_topic_memories_index', JSON.stringify(topicMemories.index));
           localStorage.setItem('secretary_topic_memories_index_v1', JSON.stringify(topicMemories.index));
-        } catch (e) {}
+        } catch {}
       }
     }
     if (Array.isArray(topicMemories?.memories)) {
@@ -1365,7 +1648,7 @@ export const StorageMigration = {
           if (typeof localStorage !== 'undefined') {
             try {
               localStorage.setItem(`secretary_topic_memory_${tm.key}`, JSON.stringify(tm.data));
-            } catch (e) {}
+            } catch {}
           }
         }
       }
@@ -1373,7 +1656,7 @@ export const StorageMigration = {
     if (typeof preloadAllWorkstreamMemories === 'function') {
       try {
         await preloadAllWorkstreamMemories();
-      } catch (e) {}
+      } catch {}
     }
 
     // Write chat history
@@ -1390,7 +1673,8 @@ export const StorageMigration = {
     for (const { id, data } of historyDocs) {
       if (Array.isArray(data)) {
         const path = `.history/${id.replace(/_manifest$/, '')}/manifest.json`;
-        const snapshots = mergeEdits(undefined, data, await storage._readJSON(path, []));
+        const existing = storage?._readJSON ? await storage._readJSON<Array<{ timestamp: number }>>(path, []) : [];
+        const snapshots = mergeEdits(undefined, data, existing);
         await writeJSON(path, snapshots.sort((a, b) => b.timestamp - a.timestamp));
       } else if (data?.id) {
         await writeFile(`.history/${id.slice(0, -data.id.length - 1)}/${data.id}.html`, data.content);
@@ -1418,8 +1702,8 @@ export const StorageMigration = {
 
     // Write settings
     if (exportedSettings && typeof exportedSettings === 'object') {
-      const readJSON = async (f, fb) => (storage && storage._readJSON ? storage._readJSON(f, fb) : fb);
-      const existingSettings = (await readJSON('secretary-settings.json', null)) || {};
+      const readJSON = async <T>(f: string, fb: T): Promise<T> => (storage && storage._readJSON ? storage._readJSON(f, fb) : fb);
+      const existingSettings = (await readJSON<Record<string, unknown> & { ui?: Record<string, unknown>; ai?: Record<string, unknown> } | null>('secretary-settings.json', null)) || {};
       const mergedSettings = {
         ...exportedSettings,
         ...existingSettings,
@@ -1439,12 +1723,12 @@ export const StorageMigration = {
       });
     }
 
-    let onDiskManifest = [];
+    let onDiskManifest: unknown[] = [];
     const readFn = (storage && storage._readJSON) ? storage._readJSON.bind(storage) : null;
     if (readFn) {
       try {
         onDiskManifest = (await readFn('notes/manifest.json', [])) || [];
-      } catch (e) {}
+      } catch {}
     }
     const manifestVerified = Array.isArray(onDiskManifest) && onDiskManifest.length >= Math.min(manifest.length, writtenNotes);
 
@@ -1457,15 +1741,16 @@ export const StorageMigration = {
     let isComplete = Boolean(exported?.isComplete) && manifestVerified && writtenNotes === totalNotes;
     for (const asset of assets) {
       const isImage = typeof asset?.data === 'string' && asset.data.startsWith('data:');
-      if (isImage) await writeFile(`notes/_assets/${asset.id.split('/').pop()}`, asset.data);
+      const assetFileName = asset.id.split('/').pop();
+      if (isImage && assetFileName) await writeFile(`notes/_assets/${assetFileName}`, asset.data);
       else isComplete = false;
     }
     if (isCloudDeleted && !isComplete) {
       storage?.setStorageEngine?.(previousEngine);
       throw new Error(t('sync.deletedKeepIncomplete'));
     }
-    await window.FirebaseSyncService.clearLocalVault?.();
-    window.FirebaseSyncService._exportedVault = isComplete ? window.FirebaseSyncService.state?.userId : null;
+    await sync.clearLocalVault?.();
+    sync._exportedVault = isComplete ? (sync.state?.userId ?? null) : null;
 
     if (typeof settings !== 'undefined' && settings) {
       settings.storageEngine = 'filesystem';

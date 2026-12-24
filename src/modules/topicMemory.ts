@@ -1,47 +1,294 @@
-// @ts-nocheck
 import { getLanguageNamesMap } from '../services/constants';
 
 // ── Secretary: Workstream & Topic Memory Engine ──
 // Manages persistent, evolving Topic / Workstream Memory files with 30-day auto-archiving,
 // 1-sentence summary cataloging, regex searching, and cross-note organizational context.
 
+interface TopicTagGroupRule {
+  group?: string;
+  major?: string;
+  topic?: string;
+}
+
+interface TopicMappedTags {
+  major_topic_tags?: string[];
+  group_tags?: string[];
+  topic_tags?: string[];
+  tagGroups?: TopicTagGroupRule[];
+}
+
+interface TopicMemoryIndexEntry {
+  key: string;
+  topicName: string;
+  summary: string;
+  status: string;
+  lastUpdated: string;
+  mappedTags: TopicMappedTags;
+  factsCount: number;
+  decisionsCount: number;
+  associatedNotesCount: number;
+  pinned: boolean;
+  participants?: string[];
+  associatedNotes?: Array<string | { id?: string; path?: string; title?: string }>;
+}
+
+interface TopicMemoryIndex {
+  topics: TopicMemoryIndexEntry[];
+}
+
+interface TopicMemoryDecisionItem {
+  text?: string;
+  title?: string;
+  decision?: string;
+  status?: string;
+  impact?: string;
+}
+
+interface TopicMemoryMilestoneItem {
+  text?: string;
+  title?: string;
+  status?: string;
+  dueDate?: string;
+}
+
+interface TopicMemoryParticipantItem {
+  name?: string;
+}
+
+interface TopicMemoryAssociatedNote {
+  id?: string;
+  path?: string;
+  title?: string;
+  date?: string;
+  summary?: string;
+}
+
+interface TopicSuggestedMeeting {
+  proposalType?: string;
+  existingMeetingId?: string;
+  existingMeetingTitle?: string;
+  existingMeetingDate?: string;
+  title?: string;
+  targetParticipants?: string[];
+  durationMinutes?: number;
+  reason?: string;
+  agenda?: string[];
+  proposedContext?: string;
+  [key: string]: unknown;
+}
+
+interface TopicMemoryDossier {
+  key?: string;
+  topicName: string;
+  status?: string;
+  created?: string;
+  lastUpdated?: string;
+  lastNoteId?: string;
+  lastNoteTitle?: string;
+  noteId?: string;
+  noteTitle?: string;
+  summary?: string;
+  oneSentenceSummary?: string;
+  mappedTags?: TopicMappedTags;
+  keyFacts?: unknown[];
+  key_facts?: unknown[];
+  activeMilestones?: Array<string | TopicMemoryMilestoneItem>;
+  milestones?: Array<string | TopicMemoryMilestoneItem>;
+  decisions?: Array<string | TopicMemoryDecisionItem>;
+  openThreads?: unknown[];
+  open_threads?: unknown[];
+  participants?: Array<string | TopicMemoryParticipantItem>;
+  associatedNotes?: Array<string | TopicMemoryAssociatedNote>;
+  scratchpad?: string;
+  pinned?: boolean;
+  suggestedMeetings?: TopicSuggestedMeeting[];
+  suggested_meetings?: TopicSuggestedMeeting[];
+  [key: string]: unknown;
+}
+
+interface TopicSynthesisState {
+  percent: number;
+  label: string;
+  status: string;
+  logs: string[];
+  log?: string;
+}
+
+interface TopicNoteEntry {
+  id?: string;
+  path?: string;
+  title?: string;
+  date?: string;
+  updatedAt?: string;
+  createdAt?: string;
+  mtime?: string;
+  created?: string;
+  summary?: string;
+  content?: string;
+  major_topic_tags?: string[];
+  group_tags?: string[];
+  topic_tags?: string[];
+  decisions?: unknown[];
+}
+
+interface TopicDecisionEntry {
+  noteId?: string;
+  text?: string;
+  title?: string;
+  status?: string;
+  impact?: string;
+  major_topic_tags?: string[];
+  group_tags?: string[];
+}
+
+interface TopicTodoEntry {
+  id?: string;
+  title?: string;
+  text?: string;
+  completed?: boolean;
+  dueDate?: string;
+  major_topic_tags?: string[];
+  group_tags?: string[];
+}
+
+interface TopicMeetingEvent {
+  id?: string;
+  title?: string;
+  type?: string;
+  date?: string;
+  startTime?: string;
+  endTime?: string;
+  description?: string;
+  workstream?: string;
+  major_topic_tags?: string[];
+  group_tags?: string[];
+  topic_tags?: string[];
+  noteId?: string;
+  linkedNoteIds?: string[];
+  collaborators?: string[];
+  collaboratorIds?: string[];
+  context?: string;
+}
+
+interface WorkstreamChatData {
+  topicName: string;
+  topicKey: string;
+  thinkingEffort?: string;
+  messages: unknown[];
+  lastUpdated: string;
+}
+
+interface TopicWindow {
+  FirebaseSyncService?: {
+    state?: { isUnlocked?: boolean };
+    getDoc: <T = unknown>(kind: string, id: string) => Promise<T | null>;
+    putDoc: (kind: string, id: string, data: unknown) => Promise<void>;
+    deleteDoc: (kind: string, id: string) => Promise<void>;
+  };
+  _activeWorkstreamSyntheses?: Map<string, TopicSynthesisState>;
+  preloadAllWorkstreamMemories?: typeof preloadAllWorkstreamMemories;
+  getMajorTopicMemorySync?: typeof getMajorTopicMemorySync;
+  getMajorTopicMemory?: typeof getMajorTopicMemory;
+  saveMajorTopicMemory?: typeof saveMajorTopicMemory;
+  updateSynthesisState?: typeof updateSynthesisState;
+  synthesizeWorkstreamMemoryWithAI?: typeof synthesizeWorkstreamMemoryWithAI;
+  plannerEvents?: TopicMeetingEvent[];
+  WorkstreamMemoryEngine?: Record<string, unknown>;
+}
+
+const tmWin = (): TopicWindow => window as unknown as TopicWindow;
+
+declare let workstreamCustomOrder: string[];
+
+declare const favoriteRegistryProjects: Set<string>;
+declare const manifest: TopicNoteEntry[];
+declare const notesManifest: TopicNoteEntry[];
+declare const notesDb: { notes?: TopicNoteEntry[] };
+declare const decisionsList: TopicDecisionEntry[];
+declare const todosManifest: TopicTodoEntry[];
+declare const todosList: TopicTodoEntry[];
+declare const plannerEvents: TopicMeetingEvent[];
+declare const settings: { language?: string; ai?: { language?: string } } | undefined;
+declare const StorageAPI: {
+  dataOwner?: () => string | null;
+  startLoad?: () => unknown;
+  isLoadOutdated: (load: unknown) => boolean;
+  readDocEntity?: <T = unknown>(kind: string, id: string, path: string, fallback?: T) => Promise<T | null>;
+  writeDocEntity?: (kind: string, id: string, path: string, data: unknown) => Promise<void>;
+  getStorageEngine: () => string;
+  readNotesManifest?: () => Promise<TopicNoteEntry[]>;
+  readNoteContent?: (path: string) => Promise<string>;
+};
+declare const LLMService: {
+  isEnabled: () => boolean;
+  synthesizeWorkstreamMemory?: (topicName: string, payload: Record<string, unknown>) => Promise<{
+    summary?: string;
+    oneSentenceSummary?: string;
+    keyFacts?: unknown[];
+    activeMilestones?: Array<string | TopicMemoryMilestoneItem>;
+    decisions?: Array<string | TopicMemoryDecisionItem>;
+    openThreads?: unknown[];
+    participants?: Array<string | TopicMemoryParticipantItem>;
+    scratchpad?: string;
+    associatedNoteIds?: string[];
+  } | null>;
+  chat: (
+    messages: Array<{ role: string; content: string }>,
+    opts?: { temperature?: number },
+  ) => Promise<{ parsed?: Record<string, unknown> } | null>;
+};
+
+declare function readFile(path: string): Promise<string>;
+declare function writeFile(path: string, content: string): Promise<void>;
+declare function deleteFile(path: string): Promise<void>;
+declare function t(key: string, params?: Record<string, unknown>): string;
+declare function escH(s: string): string;
+declare function matchTagsToWorkstreamSelectionGroups(
+  note: TopicNoteEntry,
+  tagGroups: TopicTagGroupRule[] | undefined,
+): { matched: boolean } | null;
+declare function readNoteContent(note: TopicNoteEntry): Promise<string>;
+declare function getAllMetadataDecisionEntries(): TopicDecisionEntry[];
+declare function detectTextLanguage(text: string, fallback: string): string;
+declare function getAppLanguage(): string;
+
 const TOPIC_MEMORY_ARCHIVE_DAYS = 30;
 const TOPIC_MEMORY_INDEX_PATH = 'raw/topic-memories/index.json';
 const TOPIC_MEMORY_INDEX_LS_KEY = 'secretary_topic_memories_index';
 
-let _topicMemoriesIndexCache = null;
+let _topicMemoriesIndexCache: TopicMemoryIndex | null = null;
 
 /** Call when another workspace is opened. */
-function clearTopicMemoryCaches() {
+function clearTopicMemoryCaches(): void {
   _topicMemoriesIndexCache = null;
   _topicMemoryFileCache.clear();
 }
 
 /** Call before using the copies in localStorage. Removes them if they are another workspace's. */
-function claimLocalTopicCopies() {
+function claimLocalTopicCopies(): void {
   const owner = typeof StorageAPI !== 'undefined' ? StorageAPI.dataOwner?.() : null;
   if (!owner) return;
   try {
     const previousOwner = localStorage.getItem('secretary_topic_memories_owner');
     if (previousOwner && previousOwner !== owner) {
       const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
-      keys.filter(key => /^secretary_(topic_memory_|topic_memories_index|ws_chat_)/.test(key))
+      keys.filter((key): key is string => Boolean(key && /^secretary_(topic_memory_|topic_memories_index|ws_chat_)/.test(key)))
         .forEach(key => localStorage.removeItem(key));
     }
     localStorage.setItem('secretary_topic_memories_owner', owner);
-  } catch (_e) {}
+  } catch {}
 }
 
-function startTopicLoad() {
+function startTopicLoad(): unknown {
   return (typeof StorageAPI !== 'undefined' && StorageAPI.startLoad?.()) || null;
 }
 
 /** True when the workspace was left since startTopicLoad(), so its data must not be used any more. */
-function isTopicLoadOutdated(load) {
+function isTopicLoadOutdated(load: unknown): boolean {
   return Boolean(load) && StorageAPI.isLoadOutdated(load);
 }
 
-function sanitizeTopicMemoryKey(majorTopic) {
+function sanitizeTopicMemoryKey(majorTopic: string | null | undefined): string {
   if (!majorTopic || typeof majorTopic !== 'string') return '';
   const clean = majorTopic.trim();
   if (!clean) return '';
@@ -63,7 +310,7 @@ function sanitizeTopicMemoryKey(majorTopic) {
 }
 
 /** Check if a topic timestamp is older than 30 days */
-function isTopicMemoryStale(lastUpdatedIso) {
+function isTopicMemoryStale(lastUpdatedIso: string | number | null | undefined): boolean {
   if (!lastUpdatedIso) return false;
   const ts = parseFlexibleTimestamp(lastUpdatedIso);
   if (!ts || isNaN(ts)) return false;
@@ -72,12 +319,12 @@ function isTopicMemoryStale(lastUpdatedIso) {
 }
 
 /** Helper to robustly parse various date formats (ISO, DD/MM/YYYY, YYYY-MM-DD) without NaN */
-function parseFlexibleTimestamp(dateStr) {
+function parseFlexibleTimestamp(dateStr: string | number | null | undefined): number {
   if (!dateStr) return 0;
   if (typeof dateStr === 'number') return dateStr;
   const s = String(dateStr).trim();
   if (!s) return 0;
-  
+
   // 1. Direct parse
   const direct = new Date(s).getTime();
   if (!isNaN(direct) && direct > 0) return direct;
@@ -95,34 +342,34 @@ function parseFlexibleTimestamp(dateStr) {
 }
 
 /** Initialize and load the Master Topic Memories Index */
-async function loadTopicMemoriesIndex() {
+async function loadTopicMemoriesIndex(): Promise<TopicMemoryIndex> {
   const load = startTopicLoad();
-  let indexData = { topics: [] };
+  let indexData: TopicMemoryIndex = { topics: [] };
 
   if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.readDocEntity === 'function') {
     try {
-      const doc = await StorageAPI.readDocEntity('topic_memories', 'index', TOPIC_MEMORY_INDEX_PATH);
+      const doc = await StorageAPI.readDocEntity<TopicMemoryIndex>('topic_memories', 'index', TOPIC_MEMORY_INDEX_PATH);
       if (doc && Array.isArray(doc.topics)) {
         indexData = doc;
       }
-    } catch (_e) {}
-  } else if (typeof StorageAPI !== 'undefined' && StorageAPI.getStorageEngine() === 'firebase' && typeof window !== 'undefined' && window.FirebaseSyncService?.state?.isUnlocked) {
+    } catch {}
+  } else if (typeof StorageAPI !== 'undefined' && StorageAPI.getStorageEngine() === 'firebase' && typeof window !== 'undefined' && tmWin().FirebaseSyncService?.state?.isUnlocked) {
     try {
-      const remoteIndex = await window.FirebaseSyncService.getDoc('topic_memories', 'index');
+      const remoteIndex = await tmWin().FirebaseSyncService?.getDoc<TopicMemoryIndex>('topic_memories', 'index');
       if (remoteIndex && Array.isArray(remoteIndex.topics)) {
         indexData = remoteIndex;
       }
-    } catch (_e) {}
+    } catch {}
   } else {
     // 1. Try file system
     try {
       if (typeof readFile === 'function') {
         const content = await readFile(TOPIC_MEMORY_INDEX_PATH);
         if (content) {
-          indexData = JSON.parse(content);
+          indexData = JSON.parse(content) as TopicMemoryIndex;
         }
       }
-    } catch (_e) {}
+    } catch {}
   }
 
   if (isTopicLoadOutdated(load)) return { topics: [] };
@@ -132,8 +379,8 @@ async function loadTopicMemoriesIndex() {
   if (!indexData.topics || indexData.topics.length === 0) {
     try {
       const cached = localStorage.getItem(TOPIC_MEMORY_INDEX_LS_KEY) || localStorage.getItem('secretary_topic_memories_index_v1');
-      if (cached) indexData = JSON.parse(cached);
-    } catch (_e) {}
+      if (cached) indexData = JSON.parse(cached) as TopicMemoryIndex;
+    } catch {}
   }
 
   if (!Array.isArray(indexData.topics)) indexData.topics = [];
@@ -158,7 +405,7 @@ async function loadTopicMemoriesIndex() {
 }
 
 /** Persist the Master Topic Memories Index */
-async function persistTopicMemoriesIndex(indexData) {
+async function persistTopicMemoriesIndex(indexData: TopicMemoryIndex | null | undefined): Promise<void> {
   if (!indexData || !Array.isArray(indexData.topics)) return;
   _topicMemoriesIndexCache = indexData;
 
@@ -168,54 +415,54 @@ async function persistTopicMemoriesIndex(indexData) {
   try {
     localStorage.setItem(TOPIC_MEMORY_INDEX_LS_KEY, jsonStr);
     localStorage.setItem('secretary_topic_memories_index_v1', jsonStr);
-  } catch (_e) {}
+  } catch {}
 
   if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.writeDocEntity === 'function') {
     try {
       await StorageAPI.writeDocEntity('topic_memories', 'index', TOPIC_MEMORY_INDEX_PATH, indexData);
-    } catch (_e) {}
-  } else if (typeof StorageAPI !== 'undefined' && StorageAPI.getStorageEngine() === 'firebase' && typeof window !== 'undefined' && window.FirebaseSyncService?.state?.isUnlocked) {
+    } catch {}
+  } else if (typeof StorageAPI !== 'undefined' && StorageAPI.getStorageEngine() === 'firebase' && typeof window !== 'undefined' && tmWin().FirebaseSyncService?.state?.isUnlocked) {
     try {
-      await window.FirebaseSyncService.putDoc('topic_memories', 'index', indexData);
-    } catch (_e) {}
+      await tmWin().FirebaseSyncService?.putDoc('topic_memories', 'index', indexData);
+    } catch {}
   } else {
     try {
       if (typeof writeFile === 'function') {
         await writeFile(TOPIC_MEMORY_INDEX_PATH, jsonStr);
       }
-    } catch (_e) {}
+    } catch {}
   }
 }
 
 /** Get a compact catalog of all topic memories with 1-sentence summaries for LLM prompt injection & UI lists */
-async function getTopicMemoriesCatalog(options = {}) {
+async function getTopicMemoriesCatalog(options: { includeArchived?: boolean } = {}): Promise<TopicMemoryIndexEntry[]> {
   const includeArchived = options.includeArchived !== false;
   const index = await loadTopicMemoriesIndex();
 
   let list = index.topics || [];
   if (!includeArchived) {
-    list = list.filter(t => t.status !== 'archived');
+    list = list.filter(item => item.status !== 'archived');
   }
 
-  return list.map(t => ({
-    key: t.key || sanitizeTopicMemoryKey(t.topicName),
-    topicName: t.topicName || t.key || 'Untitled Topic',
-    summary: t.summary || 'No summary recorded.',
-    status: t.status || 'active',
-    lastUpdated: t.lastUpdated || new Date().toISOString(),
-    mappedTags: t.mappedTags || { major_topic_tags: [], group_tags: [], topic_tags: [] },
-    factsCount: t.factsCount || 0,
-    decisionsCount: t.decisionsCount || 0,
-    associatedNotesCount: t.associatedNotesCount || 0,
-    pinned: !!t.pinned
+  return list.map(item => ({
+    key: item.key || sanitizeTopicMemoryKey(item.topicName),
+    topicName: item.topicName || item.key || 'Untitled Topic',
+    summary: item.summary || 'No summary recorded.',
+    status: item.status || 'active',
+    lastUpdated: item.lastUpdated || new Date().toISOString(),
+    mappedTags: item.mappedTags || { major_topic_tags: [], group_tags: [], topic_tags: [] },
+    factsCount: item.factsCount || 0,
+    decisionsCount: item.decisionsCount || 0,
+    associatedNotesCount: item.associatedNotesCount || 0,
+    pinned: !!item.pinned
   }));
 }
 
 // In-memory memory dossier cache to eliminate disk I/O latency on repeated access
-const _topicMemoryFileCache = new Map();
+const _topicMemoryFileCache = new Map<string, TopicMemoryDossier>();
 
 /** Preload all workstream memory files into _topicMemoryFileCache during app startup */
-async function preloadAllWorkstreamMemories() {
+async function preloadAllWorkstreamMemories(): Promise<void> {
   const load = startTopicLoad();
   try {
     const catalog = await getTopicMemoriesCatalog({ includeArchived: true });
@@ -232,56 +479,59 @@ async function preloadAllWorkstreamMemories() {
     console.warn('preloadAllWorkstreamMemories failed:', e);
   }
 }
-window.preloadAllWorkstreamMemories = preloadAllWorkstreamMemories;
+tmWin().preloadAllWorkstreamMemories = preloadAllWorkstreamMemories;
 
 /** Synchronously retrieve in-memory cached Topic Memory dossier if available */
-function getMajorTopicMemorySync(majorTopic) {
+function getMajorTopicMemorySync(majorTopic: string): TopicMemoryDossier | null {
   if (!majorTopic || typeof majorTopic !== 'string') return null;
   const sanitized = sanitizeTopicMemoryKey(majorTopic);
   if (!sanitized) return null;
   if (_topicMemoryFileCache.has(sanitized)) {
-    return _topicMemoryFileCache.get(sanitized);
+    return _topicMemoryFileCache.get(sanitized) ?? null;
   }
   return null;
 }
-window.getMajorTopicMemorySync = getMajorTopicMemorySync;
+tmWin().getMajorTopicMemorySync = getMajorTopicMemorySync;
 
 /** Read full Topic Memory dossier by key or topic name */
-async function getMajorTopicMemory(majorTopic, options = {}) {
+async function getMajorTopicMemory(
+  majorTopic: string,
+  options: { forceReload?: boolean; skipAutoArchive?: boolean } = {},
+): Promise<TopicMemoryDossier | null> {
   const sanitized = sanitizeTopicMemoryKey(majorTopic);
   if (!sanitized) return null;
 
   if (_topicMemoryFileCache.has(sanitized) && options.forceReload !== true) {
-    return _topicMemoryFileCache.get(sanitized);
+    return _topicMemoryFileCache.get(sanitized) ?? null;
   }
 
   const filePath = `raw/topic-memories/${sanitized}.json`;
-  let memoryPayload = null;
+  let memoryPayload: TopicMemoryDossier | null = null;
   const load = startTopicLoad();
 
   if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.readDocEntity === 'function') {
     try {
-      const doc = await StorageAPI.readDocEntity('topic_memories', sanitized, filePath, null);
+      const doc = await StorageAPI.readDocEntity<TopicMemoryDossier>('topic_memories', sanitized, filePath, undefined);
       if (doc && typeof doc === 'object') {
         memoryPayload = doc;
       }
-    } catch (_e) {}
-  } else if (typeof StorageAPI !== 'undefined' && StorageAPI.getStorageEngine() === 'firebase' && typeof window !== 'undefined' && window.FirebaseSyncService?.state?.isUnlocked) {
+    } catch {}
+  } else if (typeof StorageAPI !== 'undefined' && StorageAPI.getStorageEngine() === 'firebase' && typeof window !== 'undefined' && tmWin().FirebaseSyncService?.state?.isUnlocked) {
     try {
-      const remoteMem = await window.FirebaseSyncService.getDoc('topic_memories', sanitized);
+      const remoteMem = await tmWin().FirebaseSyncService?.getDoc<TopicMemoryDossier>('topic_memories', sanitized);
       if (remoteMem) {
         memoryPayload = remoteMem;
       }
-    } catch (_e) {}
+    } catch {}
   } else {
     try {
       if (typeof readFile === 'function') {
         const content = await readFile(filePath);
         if (content) {
-          memoryPayload = JSON.parse(content);
+          memoryPayload = JSON.parse(content) as TopicMemoryDossier;
         }
       }
-    } catch (_e) {}
+    } catch {}
   }
 
   if (isTopicLoadOutdated(load)) return null;
@@ -290,8 +540,8 @@ async function getMajorTopicMemory(majorTopic, options = {}) {
     claimLocalTopicCopies();
     try {
       const cached = localStorage.getItem(`secretary_topic_memory_${sanitized}`);
-      if (cached) memoryPayload = JSON.parse(cached);
-    } catch (_e) {}
+      if (cached) memoryPayload = JSON.parse(cached) as TopicMemoryDossier;
+    } catch {}
   }
 
   if (memoryPayload) {
@@ -308,10 +558,14 @@ async function getMajorTopicMemory(majorTopic, options = {}) {
 
   return memoryPayload;
 }
-window.getMajorTopicMemory = getMajorTopicMemory;
+tmWin().getMajorTopicMemory = getMajorTopicMemory;
 
 /** Save or update a Topic Memory file and refresh index */
-async function saveMajorTopicMemory(majorTopic, data, options = {}) {
+async function saveMajorTopicMemory(
+  majorTopic: string,
+  data: Partial<TopicMemoryDossier>,
+  options: { skipIndexRefresh?: boolean } = {},
+): Promise<TopicMemoryDossier | null> {
   if (!majorTopic || typeof majorTopic !== 'string' || !data) return null;
   const cleanTopicName = majorTopic.trim();
   const sanitized = sanitizeTopicMemoryKey(cleanTopicName);
@@ -350,7 +604,11 @@ async function saveMajorTopicMemory(majorTopic, data, options = {}) {
     ? Array.from(new Set([...(data.mappedTags.topic_tags || []), ...topicTagsFromRules]))
     : Array.from(new Set([...(existing?.mappedTags?.topic_tags || []), ...topicTagsFromRules]));
 
-  const payload = {
+  const keyFacts = Array.isArray(data.keyFacts) ? data.keyFacts : (Array.isArray(data.key_facts) ? data.key_facts : (existing?.keyFacts || []));
+  const decisions = Array.isArray(data.decisions) ? data.decisions : (existing?.decisions || []);
+  const associatedNotes = Array.isArray(data.associatedNotes) ? data.associatedNotes : (existing?.associatedNotes || []);
+
+  const payload: TopicMemoryDossier = {
     key: sanitized,
     topicName: cleanTopicName,
     status: data.status || existing?.status || 'active',
@@ -366,12 +624,12 @@ async function saveMajorTopicMemory(majorTopic, data, options = {}) {
       topic_tags: finalTopicTags,
       tagGroups: tagGroups
     },
-    keyFacts: Array.isArray(data.keyFacts) ? data.keyFacts : (Array.isArray(data.key_facts) ? data.key_facts : (existing?.keyFacts || [])),
+    keyFacts,
     activeMilestones: Array.isArray(data.activeMilestones) ? data.activeMilestones : (Array.isArray(data.milestones) ? data.milestones : (existing?.activeMilestones || [])),
-    decisions: Array.isArray(data.decisions) ? data.decisions : (existing?.decisions || []),
+    decisions,
     openThreads: Array.isArray(data.openThreads) ? data.openThreads : (Array.isArray(data.open_threads) ? data.open_threads : (existing?.openThreads || [])),
     participants: Array.isArray(data.participants) ? data.participants : (existing?.participants || []),
-    associatedNotes: Array.isArray(data.associatedNotes) ? data.associatedNotes : (existing?.associatedNotes || []),
+    associatedNotes,
     scratchpad: typeof data.scratchpad === 'string' ? data.scratchpad : (existing?.scratchpad || ''),
     pinned: typeof data.pinned === 'boolean' ? data.pinned : (existing?.pinned || false),
     suggestedMeetings: Array.isArray(data.suggestedMeetings) ? data.suggestedMeetings : (Array.isArray(data.suggested_meetings) ? data.suggested_meetings : (existing?.suggestedMeetings || []))
@@ -384,23 +642,23 @@ async function saveMajorTopicMemory(majorTopic, data, options = {}) {
   claimLocalTopicCopies();
   try {
     localStorage.setItem(`secretary_topic_memory_${sanitized}`, JSON.stringify(payload));
-  } catch (_e) {}
+  } catch {}
 
   // Storage engine write
   if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.writeDocEntity === 'function') {
     try {
       await StorageAPI.writeDocEntity('topic_memories', sanitized, filePath, payload);
-    } catch (_e) {}
-  } else if (typeof StorageAPI !== 'undefined' && StorageAPI.getStorageEngine() === 'firebase' && typeof window !== 'undefined' && window.FirebaseSyncService?.state?.isUnlocked) {
+    } catch {}
+  } else if (typeof StorageAPI !== 'undefined' && StorageAPI.getStorageEngine() === 'firebase' && typeof window !== 'undefined' && tmWin().FirebaseSyncService?.state?.isUnlocked) {
     try {
-      await window.FirebaseSyncService.putDoc('topic_memories', sanitized, payload);
-    } catch (_e) {}
+      await tmWin().FirebaseSyncService?.putDoc('topic_memories', sanitized, payload);
+    } catch {}
   } else {
     try {
       if (typeof writeFile === 'function') {
         await writeFile(filePath, JSON.stringify(payload, null, 2));
       }
-    } catch (_e) {}
+    } catch {}
   }
 
   // Update Index
@@ -408,19 +666,19 @@ async function saveMajorTopicMemory(majorTopic, data, options = {}) {
     if (isTopicLoadOutdated(load)) return payload;
     const index = await loadTopicMemoriesIndex();
     if (isTopicLoadOutdated(load)) return payload;
-    const existingIdx = index.topics.findIndex(t => t.key === sanitized);
+    const existingIdx = index.topics.findIndex(item => item.key === sanitized);
 
-    const indexEntry = {
+    const indexEntry: TopicMemoryIndexEntry = {
       key: sanitized,
       topicName: cleanTopicName,
       summary: oneSentenceSummary,
-      status: payload.status,
-      lastUpdated: payload.lastUpdated,
-      mappedTags: payload.mappedTags,
-      factsCount: payload.keyFacts.length,
-      decisionsCount: payload.decisions.length,
-      associatedNotesCount: payload.associatedNotes.length,
-      pinned: payload.pinned
+      status: payload.status || 'active',
+      lastUpdated: payload.lastUpdated || nowIso,
+      mappedTags: payload.mappedTags || { major_topic_tags: [], group_tags: [], topic_tags: [] },
+      factsCount: keyFacts.length,
+      decisionsCount: decisions.length,
+      associatedNotesCount: associatedNotes.length,
+      pinned: !!payload.pinned
     };
 
     if (existingIdx >= 0) {
@@ -434,13 +692,27 @@ async function saveMajorTopicMemory(majorTopic, data, options = {}) {
 
   return payload;
 }
-window.saveMajorTopicMemory = saveMajorTopicMemory;
+tmWin().saveMajorTopicMemory = saveMajorTopicMemory;
 
 /** Search across all active and archived topic memory dossiers using Regex or text matching */
-async function searchTopicMemories(queryStr) {
+async function searchTopicMemories(queryStr: string): Promise<Array<{
+  memoryKey: string;
+  topicName: string;
+  status: string;
+  lastUpdated: string;
+  summary: string;
+  snippets: Array<{ prev: string | null; match: string; next: string | null }>;
+}>> {
   if (!queryStr || typeof queryStr !== 'string' || !queryStr.trim()) return [];
   const index = await loadTopicMemoriesIndex();
-  const results = [];
+  const results: Array<{
+    memoryKey: string;
+    topicName: string;
+    status: string;
+    lastUpdated: string;
+    summary: string;
+    snippets: Array<{ prev: string | null; match: string; next: string | null }>;
+  }> = [];
 
   const escaped = queryStr.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const regex = new RegExp(escaped, 'gi');
@@ -450,7 +722,7 @@ async function searchTopicMemories(queryStr) {
     if (!memory) continue;
 
     // Convert memory object into lines for context extraction
-    const lines = [];
+    const lines: string[] = [];
     lines.push(`Topic: ${memory.topicName} (Status: ${memory.status})`);
     lines.push(`Summary: ${memory.summary}`);
     if (Array.isArray(memory.keyFacts) && memory.keyFacts.length) {
@@ -463,13 +735,13 @@ async function searchTopicMemories(queryStr) {
       lines.push(`Decisions: ${memory.decisions.map(d => typeof d === 'string' ? d : (d.text || d.title || d.decision || JSON.stringify(d))).join(' | ')}`);
     }
     if (Array.isArray(memory.openThreads) && memory.openThreads.length) {
-      lines.push(`Open Threads: ${memory.openThreads.map(t => typeof t === 'string' ? t : JSON.stringify(t)).join(' | ')}`);
+      lines.push(`Open Threads: ${memory.openThreads.map(th => typeof th === 'string' ? th : JSON.stringify(th)).join(' | ')}`);
     }
     if (Array.isArray(memory.participants) && memory.participants.length) {
       lines.push(`Participants: ${memory.participants.map(p => typeof p === 'string' ? p : (p.name || JSON.stringify(p))).join(', ')}`);
     }
 
-    const matchingSnippets = [];
+    const matchingSnippets: Array<{ prev: string | null; match: string; next: string | null }> = [];
     lines.forEach((line, idx) => {
       regex.lastIndex = 0;
       if (regex.test(line)) {
@@ -486,11 +758,11 @@ async function searchTopicMemories(queryStr) {
 
     if (matchingSnippets.length > 0) {
       results.push({
-        memoryKey: memory.key,
+        memoryKey: memory.key || '',
         topicName: memory.topicName,
-        status: memory.status,
-        lastUpdated: memory.lastUpdated,
-        summary: memory.summary,
+        status: memory.status || 'active',
+        lastUpdated: memory.lastUpdated || '',
+        summary: memory.summary || '',
         snippets: matchingSnippets
       });
     }
@@ -500,7 +772,7 @@ async function searchTopicMemories(queryStr) {
 }
 
 /** Archive a topic memory file manually */
-async function archiveTopicMemory(majorTopic) {
+async function archiveTopicMemory(majorTopic: string): Promise<TopicMemoryDossier | null> {
   const memory = await getMajorTopicMemory(majorTopic);
   if (!memory) return null;
   memory.status = 'archived';
@@ -508,7 +780,7 @@ async function archiveTopicMemory(majorTopic) {
 }
 
 /** Unarchive / Reactivate a topic memory file manually */
-async function unarchiveTopicMemory(majorTopic) {
+async function unarchiveTopicMemory(majorTopic: string): Promise<TopicMemoryDossier | null> {
   const memory = await getMajorTopicMemory(majorTopic);
   if (!memory) return null;
   memory.status = 'active';
@@ -517,7 +789,7 @@ async function unarchiveTopicMemory(majorTopic) {
 }
 
 /** Delete a topic memory file and remove from index */
-async function deleteTopicMemory(majorTopic) {
+async function deleteTopicMemory(majorTopic: string): Promise<boolean> {
   const sanitized = sanitizeTopicMemoryKey(majorTopic);
   if (!sanitized) return false;
 
@@ -527,27 +799,27 @@ async function deleteTopicMemory(majorTopic) {
   const load = startTopicLoad();
   const index = await loadTopicMemoriesIndex();
   if (isTopicLoadOutdated(load)) return false;
-  index.topics = index.topics.filter(t => t.key !== sanitized && t.topicName !== majorTopic);
+  index.topics = index.topics.filter(item => item.key !== sanitized && item.topicName !== majorTopic);
   await persistTopicMemoriesIndex(index);
 
   try {
     localStorage.removeItem(`secretary_topic_memory_${sanitized}`);
     localStorage.removeItem(`secretary_topic_memory_${majorTopic}`);
-  } catch (_e) {}
+  } catch {}
 
   try {
     if (typeof localStorage !== 'undefined') {
-      const order = JSON.parse(localStorage.getItem('secretary_workstream_custom_order') || '[]');
+      const order = JSON.parse(localStorage.getItem('secretary_workstream_custom_order') || '[]') as unknown;
       if (Array.isArray(order)) {
-        const newOrder = order.filter(w => w !== majorTopic && w !== sanitized);
+        const newOrder = (order as string[]).filter(w => w !== majorTopic && w !== sanitized);
         localStorage.setItem('secretary_workstream_custom_order', JSON.stringify(newOrder));
         if (typeof workstreamCustomOrder !== 'undefined' && Array.isArray(workstreamCustomOrder)) {
           workstreamCustomOrder = newOrder;
         }
       }
-      const favs = JSON.parse(localStorage.getItem('secretary_favorite_registry_projects') || '[]');
+      const favs = JSON.parse(localStorage.getItem('secretary_favorite_registry_projects') || '[]') as unknown;
       if (Array.isArray(favs)) {
-        const newFavs = favs.filter(w => w !== majorTopic && w !== sanitized);
+        const newFavs = (favs as string[]).filter(w => w !== majorTopic && w !== sanitized);
         localStorage.setItem('secretary_favorite_registry_projects', JSON.stringify(newFavs));
         if (typeof favoriteRegistryProjects !== 'undefined' && favoriteRegistryProjects instanceof Set) {
           favoriteRegistryProjects.delete(majorTopic);
@@ -555,48 +827,60 @@ async function deleteTopicMemory(majorTopic) {
         }
       }
     }
-  } catch (_e) {}
+  } catch {}
 
-  if (typeof StorageAPI !== 'undefined' && StorageAPI.getStorageEngine() === 'firebase' && typeof window !== 'undefined' && window.FirebaseSyncService?.state?.isUnlocked) {
+  if (typeof StorageAPI !== 'undefined' && StorageAPI.getStorageEngine() === 'firebase' && typeof window !== 'undefined' && tmWin().FirebaseSyncService?.state?.isUnlocked) {
     try {
-      await window.FirebaseSyncService.deleteDoc('topic_memories', sanitized);
-    } catch (_e) {}
+      await tmWin().FirebaseSyncService?.deleteDoc('topic_memories', sanitized);
+    } catch {}
   } else {
     try {
       if (typeof deleteFile === 'function') {
         await deleteFile(`raw/topic-memories/${sanitized}.json`);
       }
-    } catch (_e) {}
+    } catch {}
   }
 
   return true;
 }
 
-function updateSynthesisState(topicName, updates) {
+function updateSynthesisState(topicName: string, updates: Partial<TopicSynthesisState>): void {
   if (typeof window === 'undefined') return;
-  if (!window._activeWorkstreamSyntheses) window._activeWorkstreamSyntheses = new Map();
-  const current = window._activeWorkstreamSyntheses.get(topicName) || {
+  const winObj = tmWin();
+  if (!winObj._activeWorkstreamSyntheses) winObj._activeWorkstreamSyntheses = new Map();
+  const current = winObj._activeWorkstreamSyntheses.get(topicName) || {
     percent: 0,
     label: '',
     status: 'running',
     logs: []
   };
-  const updated = {
+  const updated: TopicSynthesisState = {
     ...current,
     ...updates,
     logs: updates.log ? [...(current.logs || []), updates.log] : (updates.logs || current.logs || [])
   };
-  window._activeWorkstreamSyntheses.set(topicName, updated);
+  winObj._activeWorkstreamSyntheses.set(topicName, updated);
   if (typeof window.dispatchEvent === 'function') {
     window.dispatchEvent(new CustomEvent('workstream-synthesis-progress', {
       detail: { topicName, state: updated }
     }));
   }
 }
-window.updateSynthesisState = updateSynthesisState;
+tmWin().updateSynthesisState = updateSynthesisState;
 
 /** Generate / Synthesize a Workstream Memory dossier using Secretary AI Agent */
-async function synthesizeWorkstreamMemoryWithAI(majorTopic, options = {}) {
+async function synthesizeWorkstreamMemoryWithAI(
+  majorTopic: string,
+  options: {
+    prompt?: string;
+    synthesisMode?: string;
+    mode?: string;
+    userScopeAnswers?: unknown;
+    scopingAnswers?: unknown;
+    signal?: AbortSignal;
+    onProgress?: (stage: string, data?: { thinkingText?: string; topNotesCount?: number }) => void;
+  } = {},
+): Promise<TopicMemoryDossier | null> {
   if (!majorTopic || typeof majorTopic !== 'string') return null;
   const cleanTopicName = majorTopic.trim();
   if (!cleanTopicName) return null;
@@ -610,7 +894,7 @@ async function synthesizeWorkstreamMemoryWithAI(majorTopic, options = {}) {
 
   // 1. Read existing memory dossier and mapped tags
   const load = startTopicLoad();
-  const existingMemory = await getMajorTopicMemory(cleanTopicName, { skipAutoArchive: true }) || {
+  const existingMemory: TopicMemoryDossier = await getMajorTopicMemory(cleanTopicName, { skipAutoArchive: true }) || {
     topicName: cleanTopicName,
     summary: '',
     keyFacts: [],
@@ -626,12 +910,12 @@ async function synthesizeWorkstreamMemoryWithAI(majorTopic, options = {}) {
   };
 
   const mapped = existingMemory.mappedTags || { major_topic_tags: [cleanTopicName], topic_tags: [], group_tags: [] };
-  const assignedMajors = Array.from(new Set([cleanTopicName, ...(mapped.major_topic_tags || [])])).map(t => String(t).toLowerCase());
-  const assignedGroups = (mapped.group_tags || []).map(t => String(t).toLowerCase());
-  const assignedTopics = (mapped.topic_tags || []).map(t => String(t).toLowerCase());
+  const assignedMajors = Array.from(new Set([cleanTopicName, ...(mapped.major_topic_tags || [])])).map(tag => String(tag).toLowerCase());
+  const assignedGroups = (mapped.group_tags || []).map(tag => String(tag).toLowerCase());
+  const assignedTopics = (mapped.topic_tags || []).map(tag => String(tag).toLowerCase());
 
   // 2. Multi-Stage Discovery: Read all notes from manifest
-  let allNotes = [];
+  let allNotes: TopicNoteEntry[] = [];
   if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
     allNotes = manifest;
   } else if (typeof notesManifest !== 'undefined' && Array.isArray(notesManifest)) {
@@ -644,7 +928,7 @@ async function synthesizeWorkstreamMemoryWithAI(majorTopic, options = {}) {
         const m = await StorageAPI.readNotesManifest();
         if (Array.isArray(m)) allNotes = m;
       }
-    } catch (_e) {}
+    } catch {}
   }
 
   // 35-day window for recent notes (5 weeks)
@@ -670,17 +954,17 @@ async function synthesizeWorkstreamMemoryWithAI(majorTopic, options = {}) {
   ])).map(w => w.trim()).filter(w => w && w.length >= 3 && !stopWords.has(w));
 
   // 3. First-Pass Candidate Evaluation & Scoring
-  const candidateScores = new Map();
-  const directlyTagMatchedNoteIds = new Set();
+  const candidateScores = new Map<TopicNoteEntry, number>();
+  const directlyTagMatchedNoteIds = new Set<string>();
 
   allNotes.forEach(n => {
     if (!n) return;
     const noteId = n.id || n.path || n.title;
     if (!noteId) return;
 
-    const noteMajors = (n.major_topic_tags || []).map(t => String(t || '').toLowerCase());
-    const noteGroups = (n.group_tags || []).map(t => String(t || '').toLowerCase());
-    const noteTopics = (n.topic_tags || []).map(t => String(t || '').toLowerCase());
+    const noteMajors = (n.major_topic_tags || []).map(tag => String(tag || '').toLowerCase());
+    const noteGroups = (n.group_tags || []).map(tag => String(tag || '').toLowerCase());
+    const noteTopics = (n.topic_tags || []).map(tag => String(tag || '').toLowerCase());
     const noteTitle = String(n.title || '').toLowerCase();
     const noteSummary = String(n.summary || '').toLowerCase();
 
@@ -692,17 +976,17 @@ async function synthesizeWorkstreamMemoryWithAI(majorTopic, options = {}) {
       if (!tg) return false;
       const g = (tg.group || '').trim().toLowerCase();
       const m = (tg.major || '').trim().toLowerCase();
-      const t = (tg.topic || '').trim().toLowerCase();
-      const isCatchAll = (!g || g === '*') && (!m || m === '*') && (!t || t === '*');
+      const top = (tg.topic || '').trim().toLowerCase();
+      const isCatchAll = (!g || g === '*') && (!m || m === '*') && (!top || top === '*');
       if (isCatchAll) return true;
       const matchG = !g || g === '*' || noteGroups.includes(g);
       const matchM = !m || m === '*' || noteMajors.includes(m);
-      const matchT = !t || t === '*' || noteTopics.includes(t);
+      const matchT = !top || top === '*' || noteTopics.includes(top);
       return matchG && matchM && matchT;
     });
     const hasMajorMatch = noteMajors.some(m => assignedMajors.includes(m));
     const hasGroupMatch = noteGroups.some(g => assignedGroups.includes(g));
-    const hasTopicMatch = noteTopics.some(t => assignedTopics.includes(t));
+    const hasTopicMatch = noteTopics.some(top => assignedTopics.includes(top));
     const hasTitleExactMatch = noteTitle.includes(cleanTopicName.toLowerCase());
 
     const isDirectTagMatch = hasTagGroupMatch || hasMajorMatch || hasGroupMatch || hasTopicMatch || hasTitleExactMatch;
@@ -721,7 +1005,7 @@ async function synthesizeWorkstreamMemoryWithAI(majorTopic, options = {}) {
     searchKeywords.forEach(kw => {
       if (noteTitle.includes(kw)) keywordHits += 2;
       if (noteSummary.includes(kw)) keywordHits += 1;
-      if (noteMajors.some(m => m.includes(kw)) || noteGroups.some(g => g.includes(kw)) || noteTopics.some(t => t.includes(kw))) keywordHits += 2;
+      if (noteMajors.some(m => m.includes(kw)) || noteGroups.some(g => g.includes(kw)) || noteTopics.some(top => top.includes(kw))) keywordHits += 2;
     });
 
     let score = 0;
@@ -744,7 +1028,16 @@ async function synthesizeWorkstreamMemoryWithAI(majorTopic, options = {}) {
   const topNotes = sortedCandidates.slice(0, 15);
 
   // 4. Fetch Deep Content for Top Notes
-  const notesContextList = [];
+  const notesContextList: Array<{
+    id: string;
+    path: string;
+    title: string;
+    date: string;
+    summary: string;
+    tags: { major: string[]; group: string[]; topic: string[] };
+    decisions: unknown[];
+    contentSnippet: string;
+  }> = [];
   for (const n of topNotes) {
     let noteText = '';
     try {
@@ -755,10 +1048,10 @@ async function synthesizeWorkstreamMemoryWithAI(majorTopic, options = {}) {
       } else if (n.content) {
         noteText = n.content;
       }
-    } catch (_e) {}
+    } catch {}
 
     notesContextList.push({
-      id: n.id || n.path || n.title,
+      id: n.id || n.path || n.title || '',
       path: n.path || '',
       title: n.title || 'Untitled Note',
       date: n.updatedAt || n.createdAt || n.date || '',
@@ -774,31 +1067,40 @@ async function synthesizeWorkstreamMemoryWithAI(majorTopic, options = {}) {
   }
 
   // 5. Gather Active Decisions & Tasks
-  let activeDecisions = [];
+  let activeDecisions: Array<{ noteId: string; text: string; status: string; impact: string }> = [];
   try {
     const allDec = (typeof getAllMetadataDecisionEntries === 'function') ? getAllMetadataDecisionEntries() : (typeof decisionsList !== 'undefined' ? decisionsList : []);
     activeDecisions = (Array.isArray(allDec) ? allDec : []).filter(d => {
       if (!d) return false;
-      const mTags = (d.major_topic_tags || []).map(t => String(t || '').toLowerCase());
-      const gTags = (d.group_tags || []).map(t => String(t || '').toLowerCase());
+      const mTags = (d.major_topic_tags || []).map(tag => String(tag || '').toLowerCase());
+      const gTags = (d.group_tags || []).map(tag => String(tag || '').toLowerCase());
       return mTags.some(m => assignedMajors.includes(m)) || gTags.some(g => assignedGroups.includes(g)) || String(d.text || d.title || '').toLowerCase().includes(cleanTopicName.toLowerCase());
     }).map(d => ({ noteId: d.noteId || '', text: d.text || d.title || '', status: d.status || 'active', impact: d.impact || 'normal' }));
-  } catch (_e) {}
+  } catch {}
 
-  let activeTasks = [];
+  let activeTasks: Array<{ id?: string; title: string; completed: boolean; dueDate: string }> = [];
   try {
     const rawTodos = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest))
       ? todosManifest
       : (typeof todosList !== 'undefined' && Array.isArray(todosList) ? todosList : []);
-    activeTasks = (Array.isArray(rawTodos) ? rawTodos : []).filter(t => {
-      if (!t) return false;
-      const mTags = (t.major_topic_tags || []).map(tag => String(tag || '').toLowerCase());
-      const gTags = (t.group_tags || []).map(tag => String(tag || '').toLowerCase());
-      return mTags.some(m => assignedMajors.includes(m)) || gTags.some(g => assignedGroups.includes(g)) || String(t.title || t.text || '').toLowerCase().includes(cleanTopicName.toLowerCase());
-    }).map(t => ({ id: t.id, title: t.title || t.text || '', completed: !!t.completed, dueDate: t.dueDate || '' }));
-  } catch (_e) {}
+    activeTasks = (Array.isArray(rawTodos) ? rawTodos : []).filter(td => {
+      if (!td) return false;
+      const mTags = (td.major_topic_tags || []).map(tag => String(tag || '').toLowerCase());
+      const gTags = (td.group_tags || []).map(tag => String(tag || '').toLowerCase());
+      return mTags.some(m => assignedMajors.includes(m)) || gTags.some(g => assignedGroups.includes(g)) || String(td.title || td.text || '').toLowerCase().includes(cleanTopicName.toLowerCase());
+    }).map(td => ({ id: td.id, title: td.title || td.text || '', completed: !!td.completed, dueDate: td.dueDate || '' }));
+  } catch {}
 
-  let activeEvents = [];
+  let activeEvents: Array<{
+    id?: string;
+    title: string;
+    type: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    collaborators: string[];
+    context: string;
+  }> = [];
   try {
     const rawEvents = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
     activeEvents = rawEvents.filter(ev => {
@@ -806,7 +1108,7 @@ async function synthesizeWorkstreamMemoryWithAI(majorTopic, options = {}) {
       const mTags = (ev.major_topic_tags || []).map(tag => String(tag || '').toLowerCase());
       const gTags = (ev.group_tags || []).map(tag => String(tag || '').toLowerCase());
       const tTags = (ev.topic_tags || []).map(tag => String(tag || '').toLowerCase());
-      return mTags.some(m => assignedMajors.includes(m)) || gTags.some(g => assignedGroups.includes(g)) || tTags.some(t => assignedTopics.includes(t)) || String(ev.title || '').toLowerCase().includes(cleanTopicName.toLowerCase());
+      return mTags.some(m => assignedMajors.includes(m)) || gTags.some(g => assignedGroups.includes(g)) || tTags.some(top => assignedTopics.includes(top)) || String(ev.title || '').toLowerCase().includes(cleanTopicName.toLowerCase());
     }).map(ev => ({
       id: ev.id,
       title: ev.title || 'Untitled Session',
@@ -817,17 +1119,17 @@ async function synthesizeWorkstreamMemoryWithAI(majorTopic, options = {}) {
       collaborators: ev.collaborators || [],
       context: ev.context || ''
     }));
-  } catch (_e) {}
+  } catch {}
 
   // 6. Call LLM Synthesis if available
-  const onProgressCombined = (stage, data) => {
+  const onProgressCombined = (stage: string, data?: { thinkingText?: string; topNotesCount?: number }) => {
     if (stage === 'thinking' && data?.thinkingText) {
       updateSynthesisState(cleanTopicName, { log: `🧠 ${data.thinkingText}` });
     } else if (stage === 'synthesizing') {
       updateSynthesisState(cleanTopicName, { percent: 70, label: typeof t === 'function' ? (t('workstream.runningLlmSynthesis') || 'Running neural LLM synthesis...') : 'Running neural LLM synthesis...', log: `Analyzing ${data?.topNotesCount || 10} notes...` });
     }
     if (typeof options.onProgress === 'function') {
-      try { options.onProgress(stage, data); } catch (_e) {}
+      try { options.onProgress(stage, data); } catch {}
     }
   };
 
@@ -841,7 +1143,17 @@ async function synthesizeWorkstreamMemoryWithAI(majorTopic, options = {}) {
   const isResetMode = synthesisMode === 'reset' || synthesisMode === 'scratch' || synthesisMode === 'start_0';
   const memoryContextForLLM = isResetMode ? null : existingMemory;
 
-  let generatedData = null;
+  let generatedData: {
+    summary?: string;
+    oneSentenceSummary?: string;
+    keyFacts?: unknown[];
+    activeMilestones?: Array<string | TopicMemoryMilestoneItem>;
+    decisions?: Array<string | TopicMemoryDecisionItem>;
+    openThreads?: unknown[];
+    participants?: Array<string | TopicMemoryParticipantItem>;
+    scratchpad?: string;
+    associatedNoteIds?: string[];
+  } | null = null;
   if (typeof LLMService !== 'undefined' && typeof LLMService.synthesizeWorkstreamMemory === 'function') {
     generatedData = await LLMService.synthesizeWorkstreamMemory(cleanTopicName, {
       notes: notesContextList,
@@ -859,7 +1171,7 @@ async function synthesizeWorkstreamMemoryWithAI(majorTopic, options = {}) {
 
   // Intelligent fallback synthesis if LLM is offline
   if (!generatedData) {
-    const aiSettings = (typeof settings !== 'undefined' && settings.ai) ? settings.ai : {};
+    const aiSettings = (typeof settings !== 'undefined' && settings?.ai) ? settings.ai : {};
     let targetLang = (aiSettings.language && aiSettings.language !== 'auto') ? aiSettings.language : 'auto';
     if (targetLang === 'auto') {
       const sampleText = ((cleanTopicName || '') + ' ' + notesContextList.map(n => (n.title || '') + ' ' + (n.summary || '') + ' ' + (n.contentSnippet || '')).join(' ') + ' ' + promptText);
@@ -869,11 +1181,11 @@ async function synthesizeWorkstreamMemoryWithAI(majorTopic, options = {}) {
     }
 
     const recentSummaries = notesContextList.filter(n => n.summary).map(n => n.summary);
-    const escFn = typeof escH === 'function' ? escH : (s => String(s || ''));
+    const escFn: (s: string) => string = typeof escH === 'function' ? escH : (s => String(s || ''));
 
     let oneSentence = '';
     let fallbackSummary = '';
-    let fallbackFacts = [];
+    let fallbackFacts: unknown[] = [];
     let fallbackScratchpad = '';
 
     if (targetLang === 'fr') {
@@ -902,7 +1214,7 @@ async function synthesizeWorkstreamMemoryWithAI(majorTopic, options = {}) {
 ${activeDecisions.length > 0 ? `<ul>${activeDecisions.map(d => `<li><strong>[${escFn((d.impact || 'normal').toUpperCase())}]</strong> ${escFn(d.text)}</li>`).join('')}</ul>` : '<p><em>Aucune décision critique enregistrée pour l\'instant.</em></p>'}
 
 <h2>Tasks Done & Active Deliverables</h2>
-${activeTasks.length > 0 ? `<ul>${activeTasks.map(t => `<li><strong>[${t.completed ? 'TERMINÉ' : 'EN COURS'}]</strong> ${escFn(t.title)}</li>`).join('')}</ul>` : '<p><em>Actions initiales en attente.</em></p>'}
+${activeTasks.length > 0 ? `<ul>${activeTasks.map(td => `<li><strong>[${td.completed ? 'TERMINÉ' : 'EN COURS'}]</strong> ${escFn(td.title)}</li>`).join('')}</ul>` : '<p><em>Actions initiales en attente.</em></p>'}
 
 <h2>Agent Strategic Notes & Key Insights</h2>
 <ul>
@@ -935,7 +1247,7 @@ ${activeTasks.length > 0 ? `<ul>${activeTasks.map(t => `<li><strong>[${t.complet
 ${activeDecisions.length > 0 ? `<ul>${activeDecisions.map(d => `<li><strong>[${escFn((d.impact || 'normal').toUpperCase())}]</strong> ${escFn(d.text)}</li>`).join('')}</ul>` : '<p><em>Noch keine kritischen Entscheidungen protokolliert.</em></p>'}
 
 <h2>Tasks Done & Active Deliverables</h2>
-${activeTasks.length > 0 ? `<ul>${activeTasks.map(t => `<li><strong>[${t.completed ? 'ERLEDIGT' : 'IN BEARBEITUNG'}]</strong> ${escFn(t.title)}</li>`).join('')}</ul>` : '<p><em>Erste Maßnahmen ausstehend.</em></p>'}
+${activeTasks.length > 0 ? `<ul>${activeTasks.map(td => `<li><strong>[${td.completed ? 'ERLEDIGT' : 'IN BEARBEITUNG'}]</strong> ${escFn(td.title)}</li>`).join('')}</ul>` : '<p><em>Erste Maßnahmen ausstehend.</em></p>'}
 
 <h2>Agent Strategic Notes & Key Insights</h2>
 <ul>
@@ -968,7 +1280,7 @@ ${activeTasks.length > 0 ? `<ul>${activeTasks.map(t => `<li><strong>[${t.complet
 ${activeDecisions.length > 0 ? `<ul>${activeDecisions.map(d => `<li><strong>[${escFn((d.impact || 'normal').toUpperCase())}]</strong> ${escFn(d.text)}</li>`).join('')}</ul>` : '<p><em>No critical decisions logged yet.</em></p>'}
 
 <h2>Tasks Done & Active Deliverables</h2>
-${activeTasks.length > 0 ? `<ul>${activeTasks.map(t => `<li><strong>[${t.completed ? 'DONE' : 'IN PROGRESS'}]</strong> ${escFn(t.title)}</li>`).join('')}</ul>` : '<p><em>Initial action items pending assignment.</em></p>'}
+${activeTasks.length > 0 ? `<ul>${activeTasks.map(td => `<li><strong>[${td.completed ? 'DONE' : 'IN PROGRESS'}]</strong> ${escFn(td.title)}</li>`).join('')}</ul>` : '<p><em>Initial action items pending assignment.</em></p>'}
 
 <h2>Agent Strategic Notes & Key Insights</h2>
 <ul>
@@ -981,20 +1293,20 @@ ${activeTasks.length > 0 ? `<ul>${activeTasks.map(t => `<li><strong>[${t.complet
       summary: fallbackSummary,
       oneSentenceSummary: oneSentence,
       keyFacts: Array.from(new Set(fallbackFacts)).slice(0, 6),
-      activeMilestones: existingMemory?.activeMilestones || activeTasks.slice(0, 4).map(t => ({ title: t.title, status: t.completed ? 'completed' : 'in_progress', dueDate: t.dueDate || 'TBD' })),
+      activeMilestones: existingMemory?.activeMilestones || activeTasks.slice(0, 4).map(td => ({ title: td.title, status: td.completed ? 'completed' : 'in_progress', dueDate: td.dueDate || 'TBD' })),
       decisions: activeDecisions.map(d => d.text),
       openThreads: existingMemory?.openThreads || [],
       participants: existingMemory?.participants || [],
       scratchpad: fallbackScratchpad,
-      associatedNoteIds: topNotes.map(n => n.id || n.path || n.title)
+      associatedNoteIds: topNotes.map(n => n.id || n.path || n.title || '').filter(Boolean)
     };
   }
 
   // 7. Associate Notes: Merge all directly tag-matched notes + AI identified notes
-  const associatedNotesMap = new Map();
+  const associatedNotesMap = new Map<string, TopicMemoryAssociatedNote>();
   (existingMemory?.associatedNotes || []).forEach(an => {
-    if (an && (an.id || an.path || an.title)) {
-      associatedNotesMap.set(an.id || an.path || an.title, an);
+    if (an && typeof an !== 'string' && (an.id || an.path || an.title)) {
+      associatedNotesMap.set(String(an.id || an.path || an.title), an);
     }
   });
 
@@ -1016,7 +1328,7 @@ ${activeTasks.length > 0 ? `<ul>${activeTasks.map(t => `<li><strong>[${t.complet
   const aiNoteIds = new Set(generatedData.associatedNoteIds || []);
   topNotes.forEach(n => {
     const noteId = n.id || n.path || n.title;
-    if (noteId && (aiNoteIds.has(noteId) || aiNoteIds.has(n.path) || aiNoteIds.has(n.title))) {
+    if (noteId && (aiNoteIds.has(noteId) || (n.path && aiNoteIds.has(n.path)) || (n.title && aiNoteIds.has(n.title)))) {
       associatedNotesMap.set(noteId, {
         id: n.id || n.path || n.title,
         path: n.path || '',
@@ -1043,7 +1355,7 @@ ${activeTasks.length > 0 ? `<ul>${activeTasks.map(t => `<li><strong>[${t.complet
     });
   }
 
-  const payload = {
+  const payload: TopicMemoryDossier = {
     ...existingMemory,
     topicName: cleanTopicName,
     summary: generatedData.summary || (isResetMode ? '' : (existingMemory?.summary || '')),
@@ -1061,7 +1373,7 @@ ${activeTasks.length > 0 ? `<ul>${activeTasks.map(t => `<li><strong>[${t.complet
   };
 
   if (isTopicLoadOutdated(load)) {
-    window._activeWorkstreamSyntheses?.delete(cleanTopicName);
+    tmWin()._activeWorkstreamSyntheses?.delete(cleanTopicName);
     return null;
   }
   const saved = await saveMajorTopicMemory(cleanTopicName, payload);
@@ -1072,63 +1384,61 @@ ${activeTasks.length > 0 ? `<ul>${activeTasks.map(t => `<li><strong>[${t.complet
     log: 'Synthesis complete! Workstream memory saved.'
   });
   setTimeout(() => {
-    if (window._activeWorkstreamSyntheses) {
-      window._activeWorkstreamSyntheses.delete(cleanTopicName);
-    }
+    tmWin()._activeWorkstreamSyntheses?.delete(cleanTopicName);
   }, 3000);
   return saved;
 }
-window.synthesizeWorkstreamMemoryWithAI = synthesizeWorkstreamMemoryWithAI;
+tmWin().synthesizeWorkstreamMemoryWithAI = synthesizeWorkstreamMemoryWithAI;
 
 // ── Workstream Chat Persistence & Management ──
 
-function getWorkstreamChatPath(topicName) {
+function getWorkstreamChatPath(topicName: string): string {
   const sanitized = sanitizeTopicMemoryKey(topicName);
   return sanitized ? `raw/topic-memories/${sanitized}_chat.json` : '';
 }
 
-function getWorkstreamChatLsKey(topicName) {
+function getWorkstreamChatLsKey(topicName: string): string {
   const sanitized = sanitizeTopicMemoryKey(topicName);
   return sanitized ? `secretary_ws_chat_${sanitized}` : '';
 }
 
-async function loadWorkstreamChat(topicName) {
+async function loadWorkstreamChat(topicName: string): Promise<WorkstreamChatData> {
   if (!topicName) return { topicName: '', topicKey: '', messages: [], lastUpdated: new Date().toISOString() };
   const sanitized = sanitizeTopicMemoryKey(topicName);
   const filePath = getWorkstreamChatPath(topicName);
   const lsKey = getWorkstreamChatLsKey(topicName);
 
-  let chatData = null;
+  let chatData: WorkstreamChatData | null = null;
 
   if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.readDocEntity === 'function') {
     try {
-      const doc = await StorageAPI.readDocEntity('workstream_chat', sanitized, filePath, null);
+      const doc = await StorageAPI.readDocEntity<WorkstreamChatData>('workstream_chat', sanitized, filePath, undefined);
       if (doc && Array.isArray(doc.messages)) {
         chatData = doc;
       }
-    } catch (_e) {}
-  } else if (typeof StorageAPI !== 'undefined' && StorageAPI.getStorageEngine() === 'firebase' && typeof window !== 'undefined' && window.FirebaseSyncService?.state?.isUnlocked) {
+    } catch {}
+  } else if (typeof StorageAPI !== 'undefined' && StorageAPI.getStorageEngine() === 'firebase' && typeof window !== 'undefined' && tmWin().FirebaseSyncService?.state?.isUnlocked) {
     try {
-      const remoteChat = await window.FirebaseSyncService.getDoc('workstream_chat', sanitized);
+      const remoteChat = await tmWin().FirebaseSyncService?.getDoc<WorkstreamChatData>('workstream_chat', sanitized);
       if (remoteChat && Array.isArray(remoteChat.messages)) {
         chatData = remoteChat;
       }
-    } catch (_e) {}
+    } catch {}
   } else {
     try {
       if (typeof readFile === 'function') {
         const content = await readFile(filePath);
-        if (content) chatData = JSON.parse(content);
+        if (content) chatData = JSON.parse(content) as WorkstreamChatData;
       }
-    } catch (_e) {}
+    } catch {}
   }
 
   if (!chatData || !Array.isArray(chatData.messages)) {
     claimLocalTopicCopies();
     try {
       const cached = localStorage.getItem(lsKey);
-      if (cached) chatData = JSON.parse(cached);
-    } catch (_e) {}
+      if (cached) chatData = JSON.parse(cached) as WorkstreamChatData;
+    } catch {}
   }
 
   if (!chatData || typeof chatData !== 'object') {
@@ -1144,13 +1454,16 @@ async function loadWorkstreamChat(topicName) {
   return chatData;
 }
 
-async function saveWorkstreamChat(topicName, chatData) {
+async function saveWorkstreamChat(
+  topicName: string,
+  chatData: Partial<WorkstreamChatData> | null | undefined,
+): Promise<WorkstreamChatData | undefined> {
   if (!topicName || !chatData) return;
   const sanitized = sanitizeTopicMemoryKey(topicName);
   const filePath = getWorkstreamChatPath(topicName);
   const lsKey = getWorkstreamChatLsKey(topicName);
 
-  const payload = {
+  const payload: WorkstreamChatData = {
     topicName,
     topicKey: sanitized,
     thinkingEffort: chatData.thinkingEffort || 'medium',
@@ -1163,22 +1476,22 @@ async function saveWorkstreamChat(topicName, chatData) {
   claimLocalTopicCopies();
   try {
     localStorage.setItem(lsKey, jsonStr);
-  } catch (_e) {}
+  } catch {}
 
   if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.writeDocEntity === 'function') {
     try {
       await StorageAPI.writeDocEntity('workstream_chat', sanitized, filePath, payload);
-    } catch (_e) {}
-  } else if (typeof StorageAPI !== 'undefined' && StorageAPI.getStorageEngine() === 'firebase' && typeof window !== 'undefined' && window.FirebaseSyncService?.state?.isUnlocked) {
+    } catch {}
+  } else if (typeof StorageAPI !== 'undefined' && StorageAPI.getStorageEngine() === 'firebase' && typeof window !== 'undefined' && tmWin().FirebaseSyncService?.state?.isUnlocked) {
     try {
-      await window.FirebaseSyncService.putDoc('workstream_chat', sanitized, payload);
-    } catch (_e) {}
+      await tmWin().FirebaseSyncService?.putDoc('workstream_chat', sanitized, payload);
+    } catch {}
   } else {
     try {
       if (typeof writeFile === 'function') {
         await writeFile(filePath, jsonStr);
       }
-    } catch (_e) {}
+    } catch {}
   }
 
   return payload;
@@ -1186,29 +1499,36 @@ async function saveWorkstreamChat(topicName, chatData) {
 
 // ── Workstream Calendar & Meetings Detection Engine ──
 
-function getWorkstreamMeetings(topicName, options = {}) {
+function getWorkstreamMeetings(
+  topicName: string,
+  options: { memory?: TopicMemoryDossier | TopicMemoryIndexEntry | null } = {},
+): {
+  upcoming: TopicMeetingEvent[];
+  past: TopicMeetingEvent[];
+  all?: TopicMeetingEvent[];
+  suggestions?: TopicSuggestedMeeting[];
+} {
   if (!topicName) return { upcoming: [], past: [] };
   const cleanName = String(topicName).trim().toLowerCase();
-  const rawEvents = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents))
+  const rawEvents: TopicMeetingEvent[] = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents))
     ? plannerEvents
-    : ((typeof window !== 'undefined' && Array.isArray(window.plannerEvents)) ? window.plannerEvents : []);
+    : ((typeof window !== 'undefined' && Array.isArray(tmWin().plannerEvents)) ? tmWin().plannerEvents! : []);
 
-  const memory = options.memory || (_topicMemoriesIndexCache?.topics?.find(t => (t.topicName || '').toLowerCase() === cleanName || t.key === sanitizeTopicMemoryKey(topicName))) || null;
+  const memory = options.memory || (_topicMemoriesIndexCache?.topics?.find(item => (item.topicName || '').toLowerCase() === cleanName || item.key === sanitizeTopicMemoryKey(topicName))) || null;
   const memoryParticipants = Array.isArray(memory?.participants) ? memory.participants.map(p => String(p).toLowerCase().trim()) : [];
   const memoryNotes = Array.isArray(memory?.associatedNotes) ? memory.associatedNotes.map(n => String(typeof n === 'string' ? n : (n?.id || n?.path || n?.title || '')).toLowerCase().trim()) : [];
 
   const today = new Date();
   const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
-  const matched = [];
+  const matched: TopicMeetingEvent[] = [];
 
   rawEvents.forEach(evt => {
     if (!evt || evt.type === 'prep' || !evt.date) return;
     const evtTitle = String(evt.title || '').toLowerCase();
     const evtDesc = String(evt.description || '').toLowerCase();
     const evtWs = String(evt.workstream || '').toLowerCase();
-    const evtMajors = (evt.major_topic_tags || []).map(t => String(t).toLowerCase().trim());
-    const evtGroups = (evt.group_tags || []).map(t => String(t).toLowerCase().trim());
+    const evtMajors = (evt.major_topic_tags || []).map(tag => String(tag).toLowerCase().trim());
     const evtNoteId = String(evt.noteId || '').toLowerCase().trim();
     const evtLinkedNotes = (evt.linkedNoteIds || []).map(n => String(n).toLowerCase().trim());
     const evtCollabs = [...(evt.collaborators || []), ...(evt.collaboratorIds || [])].map(c => String(c).toLowerCase().trim());
@@ -1239,12 +1559,17 @@ function getWorkstreamMeetings(topicName, options = {}) {
     return String(b.startTime || '').localeCompare(String(a.startTime || ''));
   }).slice(0, 20);
 
-  return { upcoming, past, all: matched, suggestions: memory?.suggestedMeetings || [] };
+  return {
+    upcoming,
+    past,
+    all: matched,
+    suggestions: (memory && 'suggestedMeetings' in memory && Array.isArray(memory.suggestedMeetings)) ? memory.suggestedMeetings : []
+  };
 }
 
 // ── AI Language Resolution Helper ──
 
-function getWorkstreamAiLanguageInfo(contextSampleText = '') {
+function getWorkstreamAiLanguageInfo(contextSampleText = ''): { code: string; name: string } {
   let lang = 'en';
   if (typeof settings !== 'undefined' && settings) {
     if (settings.ai && settings.ai.language && settings.ai.language !== 'auto') {
@@ -1266,9 +1591,22 @@ function getWorkstreamAiLanguageInfo(contextSampleText = '') {
 
 // ── Meeting Agenda & Topics Generator (AI Briefing) ──
 
-async function generateMeetingAgendaWithAI(topicName, meetingEvent, options = {}) {
+async function generateMeetingAgendaWithAI(
+  topicName: string,
+  meetingEvent: TopicMeetingEvent | null | undefined,
+  options: { memory?: TopicMemoryDossier | null } = {},
+): Promise<{
+  title: string;
+  date: string;
+  time: string;
+  participants: string[];
+  objective: string;
+  talkingPoints: string[];
+  decisionsToValidate: string[];
+  criticalTasksOrRisks: string[];
+} | null> {
   if (!meetingEvent) return null;
-  const memory = (options.memory || await getMajorTopicMemory(topicName, { skipAutoArchive: true })) || {};
+  const memory: Partial<TopicMemoryDossier> = (options.memory || await getMajorTopicMemory(topicName, { skipAutoArchive: true })) || {};
   const isAIEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
 
   const title = meetingEvent.title || 'Meeting';
@@ -1277,7 +1615,9 @@ async function generateMeetingAgendaWithAI(topicName, meetingEvent, options = {}
   const participants = [...(meetingEvent.collaborators || []), ...(meetingEvent.collaboratorIds || [])].filter(Boolean);
 
   const openThreads = Array.isArray(memory.openThreads) ? memory.openThreads : [];
-  const proposedDecisions = (Array.isArray(memory.decisions) ? memory.decisions : []).filter(d => (d.status || 'active') === 'proposed');
+  const proposedDecisions = (Array.isArray(memory.decisions) ? memory.decisions : []).filter(
+    (d): d is TopicMemoryDecisionItem => Boolean(d && typeof d === 'object' && (d.status || 'active') === 'proposed'),
+  );
   const activeMilestones = Array.isArray(memory.activeMilestones) ? memory.activeMilestones : [];
 
   const langInfo = getWorkstreamAiLanguageInfo(`${topicName} ${title} ${memory.summary || ''}`);
@@ -1294,8 +1634,8 @@ Attendees: ${participants.length > 0 ? participants.join(', ') : 'Workstream Tea
 Workstream Strategic Context:
 - Scope / Core Mission: ${memory.summary || 'General workstream alignment'}
 - Open Threads & Unresolved Questions: ${openThreads.length > 0 ? openThreads.join(' | ') : 'None logged'}
-- Proposed Decisions Pending Validation: ${proposedDecisions.length > 0 ? proposedDecisions.map(d => typeof d === 'string' ? d : d.text).join(' | ') : 'None'}
-- Active Milestones & Deliverables: ${activeMilestones.length > 0 ? activeMilestones.map(m => typeof m === 'string' ? m : m.title).join(' | ') : 'None'}
+- Proposed Decisions Pending Validation: ${proposedDecisions.length > 0 ? proposedDecisions.map(d => typeof d === 'string' ? d : (d.text || '')).join(' | ') : 'None'}
+- Active Milestones & Deliverables: ${activeMilestones.length > 0 ? activeMilestones.map(m => typeof m === 'string' ? m : (m.title || '')).join(' | ') : 'None'}
 
 MANDATORY LANGUAGE DIRECTIVE:
 You MUST formulate all generated text (objective, talking points, decisions to validate, critical risks) in ${langInfo.name}.
@@ -1315,15 +1655,16 @@ You MUST return STRICT JSON matching this schema:
       ], { temperature: 0.3 });
 
       if (res && res.parsed && typeof res.parsed === 'object') {
+        const parsed = res.parsed;
         return {
           title,
           date,
           time,
           participants,
-          objective: res.parsed.objective || `Strategic alignment on ${topicName}`,
-          talkingPoints: Array.isArray(res.parsed.talkingPoints) ? res.parsed.talkingPoints : [],
-          decisionsToValidate: Array.isArray(res.parsed.decisionsToValidate) ? res.parsed.decisionsToValidate : [],
-          criticalTasksOrRisks: Array.isArray(res.parsed.criticalTasksOrRisks) ? res.parsed.criticalTasksOrRisks : []
+          objective: typeof parsed.objective === 'string' ? parsed.objective : `Strategic alignment on ${topicName}`,
+          talkingPoints: Array.isArray(parsed.talkingPoints) ? (parsed.talkingPoints as string[]) : [],
+          decisionsToValidate: Array.isArray(parsed.decisionsToValidate) ? (parsed.decisionsToValidate as string[]) : [],
+          criticalTasksOrRisks: Array.isArray(parsed.criticalTasksOrRisks) ? (parsed.criticalTasksOrRisks as string[]) : []
         };
       }
     } catch (e) {
@@ -1332,12 +1673,12 @@ You MUST return STRICT JSON matching this schema:
   }
 
   // Fallback heuristic generator
-  const fallbackPoints = [];
+  const fallbackPoints: string[] = [];
   if (openThreads.length > 0) {
-    openThreads.slice(0, 3).forEach(t => fallbackPoints.push(typeof t === 'string' ? t : JSON.stringify(t)));
+    openThreads.slice(0, 3).forEach(th => fallbackPoints.push(typeof th === 'string' ? th : JSON.stringify(th)));
   }
   if (proposedDecisions.length > 0) {
-    proposedDecisions.slice(0, 2).forEach(d => fallbackPoints.push(typeof d === 'string' ? d : d.text));
+    proposedDecisions.slice(0, 2).forEach(d => fallbackPoints.push(typeof d === 'string' ? d : (d.text || '')));
   }
   if (fallbackPoints.length === 0) {
     fallbackPoints.push(`Review overall progress on Workstream "${topicName}"`);
@@ -1351,17 +1692,20 @@ You MUST return STRICT JSON matching this schema:
     participants,
     objective: `Align team and unblock open questions on ${topicName}`,
     talkingPoints: fallbackPoints,
-    decisionsToValidate: proposedDecisions.map(d => typeof d === 'string' ? d : d.text).slice(0, 3),
-    criticalTasksOrRisks: openThreads.slice(0, 2).map(t => typeof t === 'string' ? t : JSON.stringify(t))
+    decisionsToValidate: proposedDecisions.map(d => typeof d === 'string' ? d : (d.text || '')).slice(0, 3),
+    criticalTasksOrRisks: openThreads.slice(0, 2).map(th => typeof th === 'string' ? th : JSON.stringify(th))
   };
 }
 
 // ── Proactive Meeting Suggestion Engine ──
 
-async function suggestWorkstreamMeetingsWithAI(topicName, options = {}) {
+async function suggestWorkstreamMeetingsWithAI(
+  topicName: string,
+  options: { memory?: TopicMemoryDossier | null; forceRefresh?: boolean } = {},
+): Promise<TopicSuggestedMeeting[]> {
   const load = startTopicLoad();
-  const memory = (options.memory || await getMajorTopicMemory(topicName, { skipAutoArchive: true })) || {};
-  
+  const memory: Partial<TopicMemoryDossier> = (options.memory || await getMajorTopicMemory(topicName, { skipAutoArchive: true })) || {};
+
   // Return saved suggestions immediately if available and not explicitly forcing a refresh
   if (options.forceRefresh !== true && Array.isArray(memory.suggestedMeetings) && memory.suggestedMeetings.length > 0) {
     return memory.suggestedMeetings;
@@ -1370,12 +1714,16 @@ async function suggestWorkstreamMeetingsWithAI(topicName, options = {}) {
   const isAIEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
 
   const openThreads = Array.isArray(memory.openThreads) ? memory.openThreads : [];
-  const proposedDecisions = (Array.isArray(memory.decisions) ? memory.decisions : []).filter(d => (d.status || 'active') === 'proposed');
-  const participants = Array.isArray(memory.participants) ? memory.participants : [];
+  const proposedDecisions = (Array.isArray(memory.decisions) ? memory.decisions : []).filter(
+    (d): d is TopicMemoryDecisionItem => Boolean(d && typeof d === 'object' && (d.status || 'active') === 'proposed'),
+  );
+  const participants = Array.isArray(memory.participants)
+    ? memory.participants.map(p => (typeof p === 'string' ? p : (p.name || ''))).filter(Boolean)
+    : [];
   const activeMilestones = Array.isArray(memory.activeMilestones) ? memory.activeMilestones : [];
 
   // Fetch upcoming scheduled meetings for this workstream from calendar
-  const wsMeetings = typeof getWorkstreamMeetings === 'function' ? getWorkstreamMeetings(topicName, { memory }) : { upcoming: [] };
+  const wsMeetings = typeof getWorkstreamMeetings === 'function' ? getWorkstreamMeetings(topicName, { memory: memory as TopicMemoryDossier }) : { upcoming: [] };
   const upcomingMeetings = Array.isArray(wsMeetings?.upcoming) ? wsMeetings.upcoming : [];
   const upcomingFormatted = upcomingMeetings.map(m => {
     const pList = [...(m.collaborators || []), ...(m.collaboratorIds || [])].filter(Boolean).join(', ');
@@ -1384,7 +1732,7 @@ async function suggestWorkstreamMeetingsWithAI(topicName, options = {}) {
 
   const langInfo = getWorkstreamAiLanguageInfo(`${topicName} ${memory.summary || ''}`);
 
-  let suggestions = [];
+  let suggestions: TopicSuggestedMeeting[] = [];
 
   if (isAIEnabled && (openThreads.length > 0 || proposedDecisions.length > 0 || activeMilestones.length > 0 || upcomingMeetings.length > 0)) {
     try {
@@ -1394,8 +1742,8 @@ Analyze the current state of this Workstream to proactively identify high-value 
 Context:
 - Team Members & Stakeholders: ${participants.join(', ') || 'Workstream Team'}
 - Unresolved Open Threads & Blockers: ${openThreads.map(q => '- ' + q).join('\n') || 'None'}
-- Proposed Decisions Pending Validation: ${proposedDecisions.map(d => '- ' + (typeof d === 'string' ? d : d.text)).join('\n') || 'None'}
-- Active Milestones & Goals: ${activeMilestones.map(m => '- ' + (typeof m === 'string' ? m : m.title)).join('\n') || 'None'}
+- Proposed Decisions Pending Validation: ${proposedDecisions.map(d => '- ' + (typeof d === 'string' ? d : (d.text || ''))).join('\n') || 'None'}
+- Active Milestones & Goals: ${activeMilestones.map(m => '- ' + (typeof m === 'string' ? m : (m.title || ''))).join('\n') || 'None'}
 - Already Scheduled Upcoming Calendar Meetings:
 ${upcomingFormatted}
 
@@ -1446,7 +1794,7 @@ Suggest 1 or 2 essential proposals in strict JSON:
       ], { temperature: 0.3 });
 
       if (res && res.parsed && Array.isArray(res.parsed.suggestions) && res.parsed.suggestions.length > 0) {
-        suggestions = res.parsed.suggestions.map(s => {
+        suggestions = (res.parsed.suggestions as TopicSuggestedMeeting[]).map(s => {
           // Normalize proposal structure
           const isEnrich = s.proposalType === 'enrich_existing' || (s.existingMeetingId && upcomingMeetings.some(um => um.id === s.existingMeetingId));
           return {
@@ -1467,8 +1815,14 @@ Suggest 1 or 2 essential proposals in strict JSON:
   if (!suggestions || suggestions.length === 0) {
     if (proposedDecisions.length > 0 || openThreads.length > 0 || activeMilestones.length > 0) {
       const targetPeople = participants.slice(0, 2);
-      const mainQuestion = openThreads[0] || (proposedDecisions[0] ? `Arbitrage: ${proposedDecisions[0].text}` : (activeMilestones[0] ? `Milestone: ${activeMilestones[0].title || activeMilestones[0]}` : 'Strategic Alignment'));
-      
+      const firstMilestone = activeMilestones[0];
+      const milestoneLabel = firstMilestone
+        ? (typeof firstMilestone === 'string' ? firstMilestone : (firstMilestone.title || ''))
+        : '';
+      const mainQuestion = openThreads[0]
+        ? String(openThreads[0])
+        : (proposedDecisions[0] ? `Arbitrage: ${proposedDecisions[0].text || ''}` : (milestoneLabel ? `Milestone: ${milestoneLabel}` : 'Strategic Alignment'));
+
       if (upcomingMeetings.length > 0) {
         const nextMeeting = upcomingMeetings[0];
         suggestions = [{
@@ -1510,8 +1864,8 @@ Suggest 1 or 2 essential proposals in strict JSON:
         ...fullMemory,
         suggestedMeetings: suggestions
       });
-    } catch (_e) {
-      console.warn('Could not persist suggested meetings to topic memory:', _e);
+    } catch {
+      console.warn('Could not persist suggested meetings to topic memory');
     }
   }
 
@@ -1520,9 +1874,14 @@ Suggest 1 or 2 essential proposals in strict JSON:
 
 // ── Post-Meeting Note Sync & Reconciliation Engine ──
 
-async function syncPostMeetingWithAI(topicName, meetingEvent, noteContent, options = {}) {
+async function syncPostMeetingWithAI(
+  topicName: string,
+  meetingEvent: TopicMeetingEvent | null | undefined,
+  noteContent: string,
+  options: { memory?: TopicMemoryDossier | null } = {},
+): Promise<Record<string, unknown> | null> {
   if (!noteContent) return null;
-  const memory = (options.memory || await getMajorTopicMemory(topicName, { skipAutoArchive: true })) || {};
+  const memory: Partial<TopicMemoryDossier> = (options.memory || await getMajorTopicMemory(topicName, { skipAutoArchive: true })) || {};
   const isAIEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
 
   const langInfo = getWorkstreamAiLanguageInfo(`${topicName} ${meetingEvent?.title || ''} ${noteContent.slice(0, 500)}`);
@@ -1537,7 +1896,7 @@ ${noteContent}
 
 Current Workstream State:
 - Open Threads: ${JSON.stringify(memory.openThreads || [])}
-- Proposed Decisions: ${JSON.stringify((memory.decisions || []).filter(d => d.status === 'proposed'))}
+- Proposed Decisions: ${JSON.stringify((memory.decisions || []).filter(d => typeof d === 'object' && d && d.status === 'proposed'))}
 - Key Facts: ${JSON.stringify(memory.keyFacts || [])}
 
 MANDATORY LANGUAGE DIRECTIVE:
@@ -1578,7 +1937,7 @@ JSON Schema:
   };
 }
 
-window.WorkstreamMemoryEngine = {
+tmWin().WorkstreamMemoryEngine = {
   preloadAllWorkstreamMemories,
   loadTopicMemoriesIndex,
   getTopicMemoriesCatalog,
@@ -1603,7 +1962,7 @@ export function installTopicMemoryModule(): void {
   _topicMemoriesIndexCache = null;
   _topicMemoryFileCache.clear();
   const stateBindings: Array<[string, () => unknown, (v: unknown) => void]> = [
-    ["_topicMemoriesIndexCache", () => _topicMemoriesIndexCache, (v) => { _topicMemoriesIndexCache = v; }]
+    ["_topicMemoriesIndexCache", () => _topicMemoriesIndexCache, (v) => { _topicMemoriesIndexCache = v as TopicMemoryIndex | null; }]
   ];
   for (const [name, getter, setter] of stateBindings) {
     Object.defineProperty(globalThis, name, { get: getter, set: setter, configurable: true });

@@ -3,6 +3,7 @@ import { createPwaManager } from '../../src/modules/pwaManager';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { transformSync } from 'esbuild';
 
 /**
  * Unit Tests: PWA & Startup Resilience
@@ -70,10 +71,11 @@ describe('PWA & Startup Resilience', () => {
 
   it('recovers landing screen from loading state when mountFolder throws during checkSavedFolder', async () => {
     const appInitCode = fs.readFileSync(path.join(rootDir, 'src/modules/workspace.ts'), 'utf8').replace(/^export /gm, '');
-    const startIdx = appInitCode.indexOf('function _withStartupTimeout(');
+    const startIdx = appInitCode.indexOf('function _withStartupTimeout');
     const endIdx = appInitCode.indexOf('/** Reopens the folder of the resume button.');
     expect(startIdx).toBeGreaterThan(-1);
     expect(endIdx).toBeGreaterThan(startIdx);
+    const compiledSnippet = transformSync('function win() { return window; }\n' + appInitCode.slice(startIdx, endIdx), { loader: 'ts' }).code;
 
     const setLandingBusy = vi.fn();
     const sandbox = {
@@ -106,7 +108,7 @@ describe('PWA & Startup Resilience', () => {
       t: (k) => k
     };
     vm.createContext(sandbox);
-    vm.runInContext(appInitCode.slice(startIdx, endIdx), sandbox);
+    vm.runInContext(compiledSnippet, sandbox);
 
     await sandbox.checkSavedFolder();
     expect(sandbox.mountFolder).toHaveBeenCalledWith({ name: 'Firebase Cloud Vault' });
@@ -116,8 +118,9 @@ describe('PWA & Startup Resilience', () => {
   it('falls back to resume button when handle.queryPermission stalls past startup timeout', async () => {
     vi.useFakeTimers();
     const appInitCode = fs.readFileSync(path.join(rootDir, 'src/modules/workspace.ts'), 'utf8').replace(/^export /gm, '');
-    const startIdx = appInitCode.indexOf('function _withStartupTimeout(');
+    const startIdx = appInitCode.indexOf('function _withStartupTimeout');
     const endIdx = appInitCode.indexOf('/** Reopens the folder of the resume button.');
+    const compiledSnippet = transformSync('function win() { return window; }\n' + appInitCode.slice(startIdx, endIdx), { loader: 'ts' }).code;
 
     const setLandingBusy = vi.fn();
     const startScreen = { set: vi.fn() };
@@ -156,7 +159,7 @@ describe('PWA & Startup Resilience', () => {
       t: (k) => k
     };
     vm.createContext(sandbox);
-    vm.runInContext(appInitCode.slice(startIdx, endIdx), sandbox);
+    vm.runInContext(compiledSnippet, sandbox);
 
     const runPromise = sandbox.checkSavedFolder();
     await vi.advanceTimersByTimeAsync(3100);
