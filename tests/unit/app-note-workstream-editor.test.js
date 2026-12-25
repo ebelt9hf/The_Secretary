@@ -5,6 +5,8 @@ import { readScriptWithCompanions } from '../helpers/load-globals.js';
 import { mountNoteEditorOverlayForTest } from '../helpers/mount-note-editor-overlay.tsx';
 import { installLlmRefactorModule } from '../../src/modules/llmRefactor';
 import { installOverlayModule } from '../../src/modules/overlay';
+import { installNotesModule } from '../../src/modules/notes';
+import { installBoardModule } from '../../src/modules/board';
 import {
   getContainerElement,
   getWorkstreamChipSelectorElement,
@@ -269,12 +271,9 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('parses and persists workstream in note HTML metadata', () => {
-    const appNotesCode = fs.readFileSync(path.resolve(__dirname, '../../src/modules/notes.ts'), 'utf8');
-    
-    // Test parseNoteHTML
-    const parseNoteMatch = appNotesCode.match(/function parseNoteHTML\(html\)\s*\{([\s\S]*?)\n\}/);
-    expect(parseNoteMatch).toBeTruthy();
-    const parseNoteHTML = new Function('html', parseNoteMatch[1]);
+    installNotesModule();
+    const parseNoteHTML = globalThis.parseNoteHTML;
+    const applyNoteEdits = globalThis.applyNoteEdits;
 
     const sampleHTML = `<!DOCTYPE html><html><head>
       <meta name="note-id" content="note-456">
@@ -285,28 +284,14 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
     const parsed = parseNoteHTML(sampleHTML);
     expect(parsed.workstream).toBe('Transformation');
 
-    // Test applyNoteEdits
-    const applyEditsMatch = appNotesCode.match(/function applyNoteEdits\(originalHTML, changes\)\s*\{([\s\S]*?)\n\}/);
-    expect(applyEditsMatch).toBeTruthy();
-    const applyNoteEdits = new Function('originalHTML', 'changes', `
-      const encodeTagListToStorage = (tags) => (Array.isArray(tags) ? tags.join(', ') : '');
-      ${applyEditsMatch[1]}
-    `);
-
     const updatedHTML = applyNoteEdits(sampleHTML, { workstream: 'Engineering' });
     expect(updatedHTML).toContain('<meta name="workstream" content="Engineering">');
   });
 
   it('populates known workstreams strictly from authoritative memories and excludes uncreated decision tags and uncataloged note tags', () => {
-    const appBoardCode = fs.readFileSync(path.resolve(__dirname, '../../src/modules/board.ts'), 'utf8');
-    const funcMatch = appBoardCode.match(/function getKnownWorkstreamsList\(notes = \[\]\)\s*\{([\s\S]*?)\n\}\nwindow\.getKnownWorkstreamsList/);
-    expect(funcMatch).toBeTruthy();
-
-    const getNoteWorkstreamName = (n) => n?.workstream || '';
-    const getKnownWorkstreamsList = new Function('notes = []', `
-      const getNoteWorkstreamName = ${getNoteWorkstreamName.toString()};
-      ${funcMatch[1]}
-    `);
+    installNotesModule();
+    installBoardModule();
+    const getKnownWorkstreamsList = globalThis.getKnownWorkstreamsList;
 
     // Setup authoritative topic memories
     globalThis._topicMemoriesIndexCache = {
@@ -567,18 +552,9 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('serializes and parses multiple workstreams cleanly in HTML metadata roundtrip', () => {
-    const appNotesCode = fs.readFileSync(path.resolve(__dirname, '../../src/modules/notes.ts'), 'utf8');
-
-    const parseMatch = appNotesCode.match(/function parseNoteHTML\(html\)\s*\{([\s\S]*?)\n\}/);
-    const applyMatch = appNotesCode.match(/function applyNoteEdits\(originalHTML, changes\)\s*\{([\s\S]*?)\n\}/);
-    expect(parseMatch).toBeTruthy();
-    expect(applyMatch).toBeTruthy();
-
-    const parseNoteHTML = new Function('html', parseMatch[1]);
-    const applyNoteEdits = new Function('originalHTML', 'changes', `
-      const encodeTagListToStorage = (tags) => (Array.isArray(tags) ? tags.join(', ') : '');
-      ${applyMatch[1]}
-    `);
+    installNotesModule();
+    const parseNoteHTML = globalThis.parseNoteHTML;
+    const applyNoteEdits = globalThis.applyNoteEdits;
 
     const initialHTML = `<!DOCTYPE html><html><head>
       <meta name="note-id" content="multi-ws-1">
@@ -596,11 +572,8 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('matches board workstream filters when note has multiple workstreams', () => {
-    const appBoardCode = fs.readFileSync(path.resolve(__dirname, '../../src/modules/board.ts'), 'utf8');
-    const getWorkstreamsMatch = appBoardCode.match(/function getNoteWorkstreams\(n\)\s*\{([\s\S]*?)\n\}\nwindow\.getNoteWorkstreams/);
-    expect(getWorkstreamsMatch).toBeTruthy();
-
-    const getNoteWorkstreams = new Function('n', getWorkstreamsMatch[1]);
+    installBoardModule();
+    const getNoteWorkstreams = globalThis.getNoteWorkstreams;
 
     const multiNote = {
       path: 'notes/multi.html',

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { noteEditorModalsStoreBridge } from '../store/noteEditorModalsStore';
 import {
   getContainerElement,
@@ -16,25 +15,360 @@ import {
 import { touchNotes } from '../store/domain/notesStore';
 import { touchTodos } from '../store/domain/todosStore';
 import { newTodoDraftRepository } from '../store/ui/newTodoDraftRepository';
+
+interface NotesTodoRecord {
+  id: string;
+  title?: string;
+  priority?: string;
+  originalPriority?: string;
+  status?: string;
+  eisenhowerQuadrant?: string;
+  eisenhowerX?: number;
+  eisenhowerY?: number;
+  isHighPriority?: boolean;
+  assignmentStatus?: string;
+  assignmentConfirmed?: boolean;
+  ownerId?: string;
+  owner?: string;
+  askedById?: string;
+  dueDate?: string;
+  noteId?: string;
+  noteTodoMarkerId?: string;
+  context?: string;
+  workstream?: string;
+  workstreamClearedForNote?: string;
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  extra_tags?: string[];
+  depends_on?: string[];
+  created?: string;
+  modified?: string;
+  [key: string]: unknown;
+}
+
+interface NotesDecisionEntry {
+  text: string;
+  status: string;
+  isLinked: boolean;
+  major_topic_tags: string[];
+  authority: string;
+  impact: string;
+  rationale: string;
+  context: string;
+  noteId?: string;
+  noteTitle?: string;
+  notePath?: string;
+  date?: string;
+}
+
+interface NoteStatsRecord {
+  todoMarkers: number;
+  mentions: number;
+  decisions: number;
+}
+
+interface NotesRecord {
+  id?: string;
+  title?: string;
+  path: string;
+  workstream?: string;
+  workstreams?: string[];
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  extra_tags?: string[];
+  date?: string;
+  modified?: string;
+  updatedAt?: number;
+  created?: string;
+  preview?: string;
+  summary?: string;
+  mainHTML?: string;
+  originalHTML?: string;
+  body_html?: string;
+  content?: string;
+  decisionsReady?: boolean;
+  decisions?: NotesDecisionEntry[];
+  stats?: NoteStatsRecord;
+  reviewed?: boolean;
+  [key: string]: unknown;
+}
+
+interface ParsedNoteData {
+  id: string;
+  title: string;
+  date: string;
+  group_tags: string[];
+  major_topic_tags: string[];
+  topic_tags: string[];
+  extra_tags: string[];
+  mainHTML: string;
+  workstream: string;
+  workstreams: string[];
+  reviewed: boolean;
+  summary: string;
+}
+
+interface EditableNoteData {
+  id: string;
+  title: string;
+  date: string;
+  group_tags: string[];
+  major_topic_tags: string[];
+  topic_tags: string[];
+  extra_tags: string[];
+  mainHTML: string;
+  summary: string;
+  [key: string]: unknown;
+}
+
+interface NoteEditsInput {
+  path?: string;
+  title?: string;
+  date?: string;
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  extra_tags?: string[];
+  mainHTML?: string;
+  summary?: string;
+  reviewed?: boolean;
+  workstream?: string;
+  workstreams?: string[];
+}
+
+interface NotesPlannerEvent {
+  id: string;
+  type?: string;
+  title?: string;
+  date?: string;
+  startTime?: string;
+  endTime?: string;
+  todoId?: string;
+  prepForEventId?: string;
+  noteId?: string;
+  linkedNoteIds?: string[];
+  linkedTodoIds?: string[];
+  workstream?: string;
+  workstreams?: string[];
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  extra_tags?: string[];
+  [key: string]: unknown;
+}
+
+interface MetadataShardMeta {
+  file: string;
+  count: number;
+  signature: string;
+}
+
+interface MetadataShardIndex {
+  version: number;
+  updatedAt?: string;
+  total?: number;
+  shardSize?: number;
+  shardFiles: string[];
+  shards?: MetadataShardMeta[];
+}
+
+interface RecoveredNoteDuplicate {
+  id: string;
+  path: string;
+  title: string;
+  date: string;
+  timeDiffMinutes: number | null;
+}
+
+interface StagedRecoveredNote {
+  note: NotesRecord;
+  source: string;
+  rawHtml: string;
+  duplicateOf: RecoveredNoteDuplicate | null;
+  finalized: boolean;
+  assignedBlocTitle?: string;
+}
+
+interface NoteGraphIndexState {
+  forwardLinks: Map<string, Set<string>>;
+  backlinks: Map<string, Set<string>>;
+  titleToPathMap: Map<string, string>;
+  isHydrated: boolean;
+  includesDiskScan?: boolean;
+}
+
+declare let manifest: NotesRecord[];
+declare let todosManifest: NotesTodoRecord[];
+declare let todosLoadState: string;
+declare let metadataBuffer: NotesRecord[];
+declare let metadataById: Map<string, NotesRecord>;
+declare let metadataByPath: Map<string, NotesRecord>;
+declare let metadataVersion: number;
+declare let metadataStorageMode: string;
+declare let metadataShardIndexCache: MetadataShardIndex | null;
+declare let metadataHydrationProgress: { done: number; total: number; running: boolean };
+declare let _saveManifestTimer: ReturnType<typeof setTimeout> | null;
+declare let _saveManifestResolveQueue: Array<() => void>;
+declare let _manifestSaveInFlight: boolean;
+declare let _manifestSavePending: boolean;
+declare let _manifestSavePendingWaiters: Array<{ resolve: () => void; reject: (err: unknown) => void }>;
+declare let currentNote: NotesRecord | null | undefined;
+declare let plannerEvents: NotesPlannerEvent[];
+declare let noteGraphIndex: NoteGraphIndexState;
+
+declare const activeTab: string;
+declare const rootHandle: FileSystemDirectoryHandle | null | undefined;
+declare const settings: Record<string, unknown>;
+declare const htmlLRUCache: Map<string, { text?: string }>;
+declare const noteContentCache: Record<string, { text?: string } | undefined>;
+declare const perfTelemetry: {
+  sharding: {
+    mode: string;
+    shardsDeleted: number;
+    shardsWritten: number;
+    indexWrites: number;
+    partialRewriteCount: number;
+    fullRewriteCount: number;
+  };
+};
+declare const StateBus: {
+  emit: (topic: string, payload?: unknown) => void;
+  on: (topic: string, cb: (...args: unknown[]) => void) => () => void;
+};
+declare const StorageAPI: {
+  getStorageEngine?: () => string;
+  hasTodosManifest: () => Promise<boolean>;
+  readTodosManifest: () => Promise<unknown>;
+  readTodosFromBeforeUnlock: () => Promise<unknown>;
+  writeTodosManifest: (todos: NotesTodoRecord[]) => Promise<void>;
+  writeTodosIndex: (html: string) => Promise<void>;
+  isListSaveBlocked?: (listName: string) => boolean;
+  isListUnloaded: (listName: string) => boolean;
+  startLoad?: () => unknown;
+  isLoadOutdated?: (load: unknown) => boolean;
+  allowListSaves?: (listName: string, load: unknown, data: unknown) => void;
+  hasMetadataShardsIndex: () => Promise<boolean>;
+  readMetadataShardsIndex: () => Promise<MetadataShardIndex | null>;
+  writeMetadataShardsIndex: (indexPayload: MetadataShardIndex) => Promise<void>;
+  deleteMetadataShardsIndex: () => Promise<void>;
+  readMetadataShard: (shardFile: string) => Promise<{ items?: unknown[] } | null>;
+  writeMetadataShard: (shardFile: string, payload: unknown) => Promise<void>;
+  deleteMetadataShard: (shardFile: string) => Promise<void>;
+  hasMetadataBuffer: () => Promise<boolean>;
+  readMetadataBuffer: () => Promise<{ version?: number; items?: unknown[] } | null>;
+  writeMetadataBuffer: (payload: unknown) => Promise<void>;
+  hasNoteContent: (path: string) => Promise<boolean>;
+  readNoteContent: (path: string) => Promise<string>;
+  writeNoteContent: (path: string, html: string) => Promise<void>;
+  deleteNoteContent: (path: string) => Promise<void>;
+  readNotesManifest: () => Promise<NotesRecord[]>;
+  writeNotesManifest: (entries: NotesRecord[]) => Promise<void>;
+  writeNotesManifestJS: (content: string) => Promise<void>;
+  listNoteFiles?: () => Promise<string[]>;
+  listLegacyTodoMdFiles: (priority: string) => Promise<string[]>;
+  deleteLegacyTodoFile: (priority: string, filename: string) => Promise<void>;
+  deleteLegacyTodoOrderFile: () => Promise<void>;
+  writeSettings: (s: Record<string, unknown>) => Promise<void>;
+  getNoteFromCache?: (path: string) => string | null | undefined;
+  _noteCache?: Map<string, string>;
+};
+declare const FirebaseSyncService: {
+  state?: { isUnlocked?: boolean };
+  getAllNotes?: () => Promise<Array<Record<string, any>>>;
+  getNote?: (id: string) => Promise<Record<string, any> | null>;
+} | undefined;
+declare const VaultIDBStorage: {
+  getAllNotes?: () => Promise<Array<Record<string, any>>>;
+} | undefined;
+declare const EisenhowerUtils: {
+  getQuadrant?: (todo: NotesTodoRecord) => string;
+  getPriorityForQuadrant: (quadrant: string) => string;
+  getDefaultCoordsForQuadrant?: (quadrant: string, id?: string) => { x: number; y: number };
+} | undefined;
+declare const turndownService: {
+  turndown?: (html: string) => string;
+} | undefined;
+
+declare function t(key: string, params?: Record<string, unknown>): string;
+declare function escH(s: string | null | undefined): string;
+declare function escA(s: string | null | undefined): string;
+declare function toast(msg: string, isError?: boolean): void;
+declare function safeJSON(val: unknown): string;
+declare function broadcastSync(msg: Record<string, unknown>): void;
+declare function cleanTaskTitleText(str?: string): string;
+declare function getTodoById(id: string): NotesTodoRecord | undefined;
+declare function getTodosByPriority(priority: string): NotesTodoRecord[];
+declare function isTodoWip(todo: NotesTodoRecord | null | undefined): boolean;
+declare function isUserTask(todo: NotesTodoRecord | null | undefined): boolean;
+declare function getTodoEffectivePriority(todo: NotesTodoRecord | null | undefined): string;
+declare function getTodoQuadrant(todo: NotesTodoRecord | null | undefined): string;
+declare function getTodoClassForTag(tag: unknown): string | null;
+declare function getLabelField(type: string): string;
+declare function getCanonicalNotePath(noteOrId: NotesRecord | string | null | undefined): string;
+declare function generateNoteId(): string;
+declare function getNoteWorkstreamName(note: NotesRecord | null | undefined): string;
+declare function formatLocalDateValue(date: Date): string;
+declare function getWorkingLanguage(): string;
+declare function getNoteLanguage(sampleText?: string): string;
+declare function getDefaultNoteTemplateHTML(lang: string, options?: unknown): string;
+declare function findNextAvailablePlannerSlot(durationMins: number): { date: string; startTime: string; endTime: string } | null;
+declare function openPlanEventModal(prefill?: Record<string, unknown>): void;
+declare function getPlannerEventEffectiveNoteId(event: NotesPlannerEvent): string;
+declare function normalizePlannerLinkedNoteIds(noteIds: unknown, primaryNoteId?: string): string[];
+declare function syncTagsBetweenBlocAndNote(event: NotesPlannerEvent, note: NotesRecord): Promise<void>;
+declare function readCollaboratorPicker(containerId: string): string;
+declare function getColleagueLabelById(id: string, fallback?: string): string;
+declare function resolveColleagueId(value: string, options?: Record<string, unknown>): string;
+declare function saveLocalSettings(): void;
+declare function setLandingBusy(isBusy: boolean, message?: string): void;
+declare function setOverlayViewMode(isView: boolean): void;
+declare function openNoteOverlay(
+  path: string,
+  arg2?: unknown,
+  arg3?: unknown,
+  arg4?: boolean,
+  arg5?: unknown,
+  options?: Record<string, unknown>
+): unknown;
+declare function savePlanner(): Promise<void>;
+declare function renderPlanner(): void;
+declare function renderPlannerInspector(): void;
+declare function renderBoard(): void;
+declare function renderFilterChips(): void;
+declare function renderTodosBoard(): void;
+declare function refreshTodoViews(): void;
+declare function renderTeamPanel(): void;
+declare function renderRetroPanel(): void;
+declare function rebuildCollaborativeAggregates(): void;
+declare function refreshDecisionListFromMetadataIfAvailable(): void;
+
+const notesWin = (): Record<string, any> => window as unknown as Record<string, any>;
+const notesGlobal = (): Record<string, any> => globalThis as unknown as Record<string, any>;
+
 /** Extract plain text from an HTML string using token-safe string stripping. */
-function htmlToPlainText(html) {
+function htmlToPlainText(html: string | null | undefined): string {
   if (!html) return '';
   // Only strips when followed by valid HTML markup identifiers (e.g., <div>, </p>, <br/>)
   const text = html.replace(/<\/?[a-zA-Z!/][^>]*>/g, " ");
   return text.replace(/\s+/g, ' ').trim();
 }
 
-function mergeTodoEntries(base, override) {
-  const merged = { ...(base || {}) };
+function mergeTodoEntries(
+  base: Partial<NotesTodoRecord> | null | undefined,
+  override: Partial<NotesTodoRecord> | null | undefined
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = { ...(base || {}) };
   for (const [key, value] of Object.entries(override || {})) {
     if (value !== undefined) merged[key] = value;
   }
   return merged;
 }
 
-function normalizeTodoEntry(entry) {
+function normalizeTodoEntry(entry: Partial<NotesTodoRecord> | null | undefined): NotesTodoRecord | null {
   if (!entry || !entry.id) return null;
-  const todo = { ...entry };
+  const todo: NotesTodoRecord = { ...entry, id: String(entry.id) };
   if (todo.title && typeof todo.title === 'string') {
     todo.title = (typeof cleanTaskTitleText === 'function')
       ? cleanTaskTitleText(todo.title)
@@ -51,7 +385,7 @@ function normalizeTodoEntry(entry) {
     todo.originalPriority = 'Medium';
   }
   // Ensure Eisenhower quadrant
-  if (!['Q1', 'Q2', 'Q3', 'Q4'].includes(todo.eisenhowerQuadrant)) {
+  if (!todo.eisenhowerQuadrant || !['Q1', 'Q2', 'Q3', 'Q4'].includes(todo.eisenhowerQuadrant)) {
     todo.eisenhowerQuadrant = (typeof EisenhowerUtils !== 'undefined' && EisenhowerUtils.getQuadrant)
       ? EisenhowerUtils.getQuadrant(todo)
       : (todo.priority === 'High' ? 'Q1' : todo.priority === 'Low' ? 'Q3' : 'Q2');
@@ -63,19 +397,23 @@ function normalizeTodoEntry(entry) {
   }
   // Assign workstream from note if todo is linked to a note with a workstream and has no workstream assigned
   if (!todo.workstream && todo.noteId && todo.noteId !== todo.workstreamClearedForNote) {
+    const winManifest = typeof window !== 'undefined' ? (notesWin().manifest as NotesRecord[] | undefined) : undefined;
+    const globalManifest = typeof globalThis !== 'undefined' ? (notesGlobal().manifest as NotesRecord[] | undefined) : undefined;
     const linkedNote = (typeof getNoteById === 'function')
       ? getNoteById(todo.noteId)
       : ((typeof manifest !== 'undefined' && Array.isArray(manifest))
           ? manifest.find(n => n && (n.id === todo.noteId || n.path === todo.noteId))
-          : ((typeof window !== 'undefined' && Array.isArray(window.manifest))
-              ? window.manifest.find(n => n && (n.id === todo.noteId || n.path === todo.noteId))
-              : ((typeof globalThis !== 'undefined' && Array.isArray(globalThis.manifest))
-                  ? globalThis.manifest.find(n => n && (n.id === todo.noteId || n.path === todo.noteId))
+          : (Array.isArray(winManifest)
+              ? winManifest.find(n => n && (n.id === todo.noteId || n.path === todo.noteId))
+              : (Array.isArray(globalManifest)
+                  ? globalManifest.find(n => n && (n.id === todo.noteId || n.path === todo.noteId))
                   : ((typeof currentNote !== 'undefined' && currentNote && (currentNote.id === todo.noteId || currentNote.path === todo.noteId)) ? currentNote : null))));
     if (linkedNote) {
+      const winGetWs = typeof window !== 'undefined' ? notesWin().getNoteWorkstreamName : undefined;
+      const globalGetWs = typeof globalThis !== 'undefined' ? notesGlobal().getNoteWorkstreamName : undefined;
       const noteWs = (typeof getNoteWorkstreamName === 'function' ? getNoteWorkstreamName(linkedNote) : '')
-        || (typeof window !== 'undefined' && typeof window.getNoteWorkstreamName === 'function' ? window.getNoteWorkstreamName(linkedNote) : '')
-        || (typeof globalThis !== 'undefined' && typeof globalThis.getNoteWorkstreamName === 'function' ? globalThis.getNoteWorkstreamName(linkedNote) : '')
+        || (typeof winGetWs === 'function' ? winGetWs(linkedNote) : '')
+        || (typeof globalGetWs === 'function' ? globalGetWs(linkedNote) : '')
         || (linkedNote.workstream || (Array.isArray(linkedNote.workstreams) ? linkedNote.workstreams[0] : '') || '');
       if (noteWs) {
         todo.workstream = noteWs;
@@ -98,26 +436,26 @@ function normalizeTodoEntry(entry) {
   return todo;
 }
 
-const _workstreamNamesIn = value => String(value || '').split(',').map(name => name.trim()).filter(Boolean);
+const _workstreamNamesIn = (value: unknown): string[] => String(value || '').split(',').map(name => name.trim()).filter(Boolean);
 
 /** Whether a task is in a workstream; its `workstream` can list several, separated by commas. */
-function isTodoInWorkstream(todo, workstream) {
+function isTodoInWorkstream(todo: NotesTodoRecord | null | undefined, workstream: string): boolean {
   const name = String(workstream || '').trim().toLowerCase();
   return Boolean(name) && _workstreamNamesIn(todo && todo.workstream).some(n => n.toLowerCase() === name);
 }
 
 /** Renames one workstream of a task and keeps its other ones. */
-function renameTodoWorkstream(todo, from, to) {
+function renameTodoWorkstream(todo: NotesTodoRecord, from: string, to: string): void {
   const source = String(from || '').trim().toLowerCase();
   const names = _workstreamNamesIn(todo.workstream).map(name => name.toLowerCase() === source ? to : name);
   todo.workstream = [...new Set(names)].join(', ');
 }
 
 /** Takes a task out of a workstream (or of several, separated by commas) so that it stays out. */
-function removeTodoFromWorkstream(todo, workstream) {
+function removeTodoFromWorkstream(todo: NotesTodoRecord, workstream: string): void {
   const namesIn = _workstreamNamesIn;
   const removed = new Set(namesIn(workstream).map(name => name.toLowerCase()));
-  const isRemoved = name => removed.has(name.toLowerCase());
+  const isRemoved = (name: string): boolean => removed.has(name.toLowerCase());
   todo.workstream = namesIn(todo.workstream).filter(name => !isRemoved(name)).join(', ');
   todo.major_topic_tags = (todo.major_topic_tags || []).filter(tag => !namesIn(tag).some(isRemoved));
   todo.topic_tags = (todo.topic_tags || []).filter(tag => !isRemoved(tag));
@@ -127,33 +465,37 @@ function removeTodoFromWorkstream(todo, workstream) {
 
 // ═══ Task Dependency & DAG Graph Engine ═══
 const TaskGraphEngine = {
-  getPrerequisites(todoId) {
+  getPrerequisites(todoId: string): NotesTodoRecord[] {
     if (!todoId || typeof todosManifest === 'undefined' || !Array.isArray(todosManifest)) return [];
     const todo = (typeof getTodoById === 'function') ? getTodoById(todoId) : todosManifest.find(t => t.id === todoId);
     if (!todo || !Array.isArray(todo.depends_on)) return [];
     return todo.depends_on
       .map(id => (typeof getTodoById === 'function') ? getTodoById(id) : todosManifest.find(t => t.id === id))
-      .filter(Boolean);
+      .filter((t): t is NotesTodoRecord => Boolean(t));
   },
 
-  getDependents(todoId) {
+  getDependents(todoId: string): NotesTodoRecord[] {
     if (!todoId || typeof todosManifest === 'undefined' || !Array.isArray(todosManifest)) return [];
     const strId = String(todoId);
     return todosManifest.filter(t => t && Array.isArray(t.depends_on) && t.depends_on.map(String).includes(strId));
   },
 
-  isBlocked(todoId) {
+  isBlocked(todoId: string): boolean {
     const prereqs = this.getPrerequisites(todoId);
     if (!prereqs.length) return false;
     return prereqs.some(t => t.priority !== 'Done');
   },
 
-  getUnresolvedBlockers(todoId) {
+  getUnresolvedBlockers(todoId: string): NotesTodoRecord[] {
     const prereqs = this.getPrerequisites(todoId);
     return prereqs.filter(t => t && t.priority !== 'Done');
   },
 
-  validateNoCircularDependency(sourceId, candidatePrereqId, returnDetails = false) {
+  validateNoCircularDependency(
+    sourceId: string,
+    candidatePrereqId: string,
+    returnDetails = false
+  ): boolean | { valid: boolean; cyclePath: string[] } {
     if (!sourceId || !candidatePrereqId) return returnDetails ? { valid: true, cyclePath: [] } : true;
     const src = String(sourceId);
     const cand = String(candidatePrereqId);
@@ -161,17 +503,17 @@ const TaskGraphEngine = {
       return returnDetails ? { valid: false, cyclePath: [src, cand] } : false;
     }
 
-    const visited = new Set();
-    const parentMap = new Map();
-    const stack = [cand];
+    const visited = new Set<string>();
+    const parentMap = new Map<string, string>();
+    const stack: string[] = [cand];
 
     while (stack.length > 0) {
-      const currentId = stack.pop();
+      const currentId = stack.pop()!;
       if (currentId === src) {
         const cycle = [src];
         let curr = currentId;
         while (parentMap.has(curr) && curr !== cand) {
-          curr = parentMap.get(curr);
+          curr = parentMap.get(curr)!;
           cycle.unshift(curr);
         }
         cycle.unshift(cand);
@@ -192,16 +534,16 @@ const TaskGraphEngine = {
     return returnDetails ? { valid: true, cyclePath: [] } : true;
   },
 
-  calculateCriticalPath() {
+  calculateCriticalPath(): string[] {
     if (typeof todosManifest === 'undefined' || !Array.isArray(todosManifest)) return [];
     const active = todosManifest.filter(t => t && t.priority !== 'Done' && (typeof isUserTask === 'function' ? isUserTask(t) : true));
-    const activeMap = new Map(active.map(t => [String(t.id), t]));
+    const activeMap = new Map<string, NotesTodoRecord>(active.map(t => [String(t.id), t]));
     
-    const memo = new Map();
-    const pathMemo = new Map();
+    const memo = new Map<string, number>();
+    const pathMemo = new Map<string, string[]>();
 
-    function getLongestPath(id) {
-      if (memo.has(id)) return memo.get(id);
+    function getLongestPath(id: string): number {
+      if (memo.has(id)) return memo.get(id)!;
       const todo = activeMap.get(id);
       if (!todo) return 0;
 
@@ -213,7 +555,7 @@ const TaskGraphEngine = {
       }
 
       let maxLen = 0;
-      let bestNextPath = [];
+      let bestNextPath: string[] = [];
       for (const next of deps) {
         const nextId = String(next.id);
         const len = getLongestPath(nextId);
@@ -230,7 +572,7 @@ const TaskGraphEngine = {
     }
 
     let overallMax = 0;
-    let criticalPathIds = [];
+    let criticalPathIds: string[] = [];
 
     for (const t of active) {
       const len = getLongestPath(String(t.id));
@@ -243,10 +585,10 @@ const TaskGraphEngine = {
     return criticalPathIds;
   },
 
-  checkPriorityInversions() {
+  checkPriorityInversions(): Array<{ task: NotesTodoRecord; blocker: NotesTodoRecord; todoQuad: string; blockerQuad: string }> {
     if (typeof todosManifest === 'undefined' || !Array.isArray(todosManifest)) return [];
-    const inversions = [];
-    const quadRank = { Q1: 4, Q2: 3, Q3: 2, Q4: 1 };
+    const inversions: Array<{ task: NotesTodoRecord; blocker: NotesTodoRecord; todoQuad: string; blockerQuad: string }> = [];
+    const quadRank: Record<string, number> = { Q1: 4, Q2: 3, Q3: 2, Q4: 1 };
 
     for (const todo of todosManifest) {
       if (!todo || todo.priority === 'Done' || (typeof isUserTask === 'function' && !isUserTask(todo))) continue;
@@ -273,11 +615,11 @@ const TaskGraphEngine = {
 };
 
 if (typeof window !== 'undefined') {
-  window.TaskGraphEngine = TaskGraphEngine;
+  notesWin().TaskGraphEngine = TaskGraphEngine;
 }
 
 
-window.changeTodoQuadrant = async function(todoId, newQuadrant) {
+notesWin().changeTodoQuadrant = async function(todoId: string, newQuadrant: string): Promise<void> {
   const todo = getTodoById(todoId);
   if (!todo) return;
   todo.eisenhowerQuadrant = newQuadrant;
@@ -294,7 +636,7 @@ window.changeTodoQuadrant = async function(todoId, newQuadrant) {
   if (typeof renderTodosBoard === 'function') renderTodosBoard();
 };
 
-window.toggleTodoHighPriority = async function(todoId) {
+notesWin().toggleTodoHighPriority = async function(todoId: string): Promise<void> {
   const todo = getTodoById(todoId);
   if (!todo) return;
   todo.isHighPriority = !todo.isHighPriority;
@@ -303,7 +645,7 @@ window.toggleTodoHighPriority = async function(todoId) {
   if (typeof renderTodosBoard === 'function') renderTodosBoard();
 };
 
-window.confirmTodoAssignment = async function(todoId) {
+notesWin().confirmTodoAssignment = async function(todoId: string): Promise<void> {
   const todo = getTodoById(todoId);
   if (!todo) return;
   todo.assignmentStatus = 'confirmed';
@@ -314,9 +656,9 @@ window.confirmTodoAssignment = async function(todoId) {
   if (typeof toast === 'function') toast(t('todo.finallyAssigned') || 'Assignment confirmed!');
 };
 
-function normalizeTodoManifestEntries(entries) {
+function normalizeTodoManifestEntries(entries: Array<Partial<NotesTodoRecord> | null | undefined> | null | undefined): NotesTodoRecord[] {
   if (!entries || !entries.length) return [];
-  const uniqMap = new Map();
+  const uniqMap = new Map<string, NotesTodoRecord>();
 
   for (let i = 0; i < entries.length; i++) {
     const entry = entries[i];
@@ -327,15 +669,16 @@ function normalizeTodoManifestEntries(entries) {
     if (!existing) {
       uniqMap.set(todo.id, todo);
     } else {
-      uniqMap.set(todo.id, normalizeTodoEntry(mergeTodoEntries(existing, todo)));
+      const merged = normalizeTodoEntry(mergeTodoEntries(existing, todo));
+      if (merged) uniqMap.set(todo.id, merged);
     }
   }
   return Array.from(uniqMap.values());
 }
 
-let _todosFullLoadPromise = null;
+let _todosFullLoadPromise: Promise<void> | null = null;
 
-async function _readTodosManifestFromDisk() {
+async function _readTodosManifestFromDisk(): Promise<NotesTodoRecord[]> {
   const isFirebase = typeof StorageAPI !== 'undefined' && typeof StorageAPI.getStorageEngine === 'function' && StorageAPI.getStorageEngine() === 'firebase';
   const exists = await StorageAPI.hasTodosManifest();
   if (!exists) {
@@ -347,13 +690,13 @@ async function _readTodosManifestFromDisk() {
   }
   try {
     const data = await StorageAPI.readTodosManifest();
-    return normalizeTodoManifestEntries(Array.isArray(data) ? data : (todosManifest || []));
+    return normalizeTodoManifestEntries(Array.isArray(data) ? (data as Array<Partial<NotesTodoRecord>>) : (todosManifest || []));
   } catch (e) {
     return normalizeTodoManifestEntries(todosManifest || []);
   }
 }
 
-async function ensureTodosManifestFullyLoaded() {
+async function ensureTodosManifestFullyLoaded(): Promise<void> {
   if (todosLoadState === 'ready') return;
   if (_todosFullLoadPromise) {
     await _todosFullLoadPromise;
@@ -390,8 +733,8 @@ async function ensureTodosManifestFullyLoaded() {
   }
 }
 
-let _saveTodosQueue = Promise.resolve();
-async function saveTodosManifest(options = {}) {
+let _saveTodosQueue: Promise<void> = Promise.resolve();
+async function saveTodosManifest(options: { deletedIds?: Array<string | number> } = {}): Promise<void> {
   // Announces changes made to the todos themselves (`todo.status = ...`) right away.
   touchTodos();
   const deletedIds = Array.isArray(options?.deletedIds) ? [...options.deletedIds] : [];
@@ -400,7 +743,7 @@ async function saveTodosManifest(options = {}) {
   return run;
 }
 
-async function _doSaveTodosManifest(options = {}) {
+async function _doSaveTodosManifest(options: { deletedIds?: Array<string | number> } = {}): Promise<void> {
   // Writing keeps edits to a list that was loaded before the vault was unlocked for later.
   const isFromBeforeUnlock = Boolean(StorageAPI.isListSaveBlocked?.('todos'));
   if (isFromBeforeUnlock && StorageAPI.isListUnloaded('todos')) return;
@@ -410,20 +753,19 @@ async function _doSaveTodosManifest(options = {}) {
     broadcastSync({ type: 'WILL_WRITE', file: 'todos/manifest.json' });
     // Re-read-before-write: merge our in-memory state onto the latest on-disk state
     // to prevent overwriting concurrent changes from another window
-    let diskArr = [];
+    let diskArr: NotesTodoRecord[] = [];
     try {
-      diskArr = normalizeTodoManifestEntries(
-        await (isFromBeforeUnlock ? StorageAPI.readTodosFromBeforeUnlock() : StorageAPI.readTodosManifest())
-      );
+      const rawDisk = await (isFromBeforeUnlock ? StorageAPI.readTodosFromBeforeUnlock() : StorageAPI.readTodosManifest());
+      diskArr = normalizeTodoManifestEntries(Array.isArray(rawDisk) ? (rawDisk as Array<Partial<NotesTodoRecord>>) : []);
     } catch (e) { /* file may not exist yet — use in-memory array as-is */ }
 
     const diskById = new Map(diskArr.map(todo => [todo.id, todo]));
-    const merged = [];
-    const ourIds = new Set();
+    const merged: Array<Partial<NotesTodoRecord>> = [];
+    const ourIds = new Set<string>();
     for (const todo of todosManifest) {
       if (deletedTodoIds.has(String(todo.id))) continue;
       const diskTodo = diskById.get(todo.id);
-      merged.push(mergeTodoEntries(diskTodo, todo));
+      merged.push(mergeTodoEntries(diskTodo, todo) as Partial<NotesTodoRecord>);
       ourIds.add(todo.id);
     }
     for (const diskTodo of diskArr) {
@@ -441,14 +783,15 @@ async function _doSaveTodosManifest(options = {}) {
     if (typeof renderTeamPanel === 'function' && activeTab === 'team') {
       renderTeamPanel();
     }
-  } catch (e) {
-    if (e && !e.message?.includes('No root folder handle loaded')) {
+  } catch (e: unknown) {
+    const errMsg = e instanceof Error ? e.message : String(e ?? '');
+    if (e && !errMsg.includes('No root folder handle loaded')) {
       console.warn('Could not save todos manifest', e);
     }
   }
 }
 
-function manifestEntryScore(entry) {
+function manifestEntryScore(entry: Partial<NotesRecord> | null | undefined): number {
   if (!entry) return 0;
   let score = 0;
   if ((entry.group_tags || []).length) score += 8;
@@ -460,7 +803,7 @@ function manifestEntryScore(entry) {
   return score;
 }
 
-function mergeManifestEntries(a, b) {
+function mergeManifestEntries(a: NotesRecord, b: NotesRecord): NotesRecord {
   const preferred = manifestEntryScore(b) >= manifestEntryScore(a) ? b : a;
   const preferredDecisions = Array.isArray(b.decisions)
     ? b.decisions
@@ -491,8 +834,8 @@ function mergeManifestEntries(a, b) {
   };
 }
 
-function normalizeManifestEntries(entries) {
-  const byPath = new Map();
+function normalizeManifestEntries(entries: Array<NotesRecord | null | undefined> | null | undefined): NotesRecord[] {
+  const byPath = new Map<string, NotesRecord>();
   for (const entry of entries || []) {
     if (!entry || !entry.path) continue;
     const current = byPath.get(entry.path);
@@ -501,7 +844,7 @@ function normalizeManifestEntries(entries) {
   return [...byPath.values()];
 }
 
-function changeTodoPriority(id, toPriority, insertIndex) {
+function changeTodoPriority(id: string, toPriority: string, insertIndex?: number | null): void {
   const todo = getTodoById(id);
   if (!todo) return;
   if (toPriority === 'WIP') {
@@ -516,7 +859,7 @@ function changeTodoPriority(id, toPriority, insertIndex) {
   // Get the visible todos in target lane (excluding the moving one)
   const visibleTodos = otherTodos.filter(t => t.priority === targetPriority && isUserTask(t));
 
-  let insertAt;
+  let insertAt: number;
   if (typeof insertIndex === 'number' && insertIndex >= 0) {
     if (visibleTodos.length === 0) {
       // Lane is visually empty: append after the last item of targetPriority in the full manifest (if any)
@@ -553,10 +896,10 @@ function changeTodoPriority(id, toPriority, insertIndex) {
     todo.priority = toPriority;
   }
   todo.modified = new Date().toISOString().slice(0, 10);
-  todosManifest = otherTodos.toSpliced(insertAt, 0, todo);
+  todosManifest = [...otherTodos.slice(0, insertAt), todo, ...otherTodos.slice(insertAt)];
 }
 
-function changeTodoStatus(id, toStatus) {
+function changeTodoStatus(id: string, toStatus: string): void {
   const todo = getTodoById(id);
   if (!todo) return;
   const nextStatus = toStatus === 'WIP' ? 'WIP' : (toStatus === 'wont_do' ? 'wont_do' : '');
@@ -575,12 +918,12 @@ const METADATA_SHARDS_DIR = 'notes/metadata-shards';
 const METADATA_SHARDS_INDEX_PATH = `${METADATA_SHARDS_DIR}/index.json`;
 const METADATA_SHARD_SWITCH_THRESHOLD = 20000;
 const METADATA_SHARD_SIZE = 5000;
-let metadataDecisionEntriesCache = [];
-let metadataDecisionsByNoteId = new Map();
-let metadataDecisionsByPath = new Map();
-let metadataDecisionsByMajor = new Map();
+let metadataDecisionEntriesCache: NotesDecisionEntry[] = [];
+let metadataDecisionsByNoteId = new Map<string, NotesDecisionEntry[]>();
+let metadataDecisionsByPath = new Map<string, NotesDecisionEntry[]>();
+let metadataDecisionsByMajor = new Map<string, NotesDecisionEntry[]>();
 
-function normalizeMetadataDecisionText(rawText) {
+function normalizeMetadataDecisionText(rawText: unknown): string {
   if (!rawText) return '';
   let text = String(rawText);
   text = text.replace(/\\"/g, '"').replace(/\\\\/g, '\\');
@@ -597,7 +940,7 @@ function normalizeMetadataDecisionText(rawText) {
   return text;
 }
 
-function isMeaningfulMetadataDecisionText(text) {
+function isMeaningfulMetadataDecisionText(text: string): boolean {
   if (!text) return false;
   if (text.length < 4) return false;
   if (!/[\p{L}\p{N}]/u.test(text)) return false;
@@ -606,9 +949,9 @@ function isMeaningfulMetadataDecisionText(text) {
   return true;
 }
 
-function normalizeMetadataDecisions(decisions) {
-  const out = [];
-  const seen = new Set();
+function normalizeMetadataDecisions(decisions: Array<Partial<NotesDecisionEntry> | null | undefined> | null | undefined): NotesDecisionEntry[] {
+  const out: NotesDecisionEntry[] = [];
+  const seen = new Set<string>();
   for (const entry of decisions || []) {
     const statusRaw = String(entry?.status || 'active').toLowerCase();
     const status = (statusRaw === 'superseded' || statusRaw === 'proposed') ? statusRaw : 'active';
@@ -630,8 +973,8 @@ function normalizeMetadataDecisions(decisions) {
 }
 
 /** Extract decisions directly from the note's HTML (replaces the old Markdown regex parser). */
-function extractDecisionsFromHTML(mainHTML) {
-  const decisions = [];
+function extractDecisionsFromHTML(mainHTML: string | null | undefined): NotesDecisionEntry[] {
+  const decisions: Partial<NotesDecisionEntry>[] = [];
   const doc = new DOMParser().parseFromString(`<div>${mainHTML || ''}</div>`, 'text/html');
   doc.querySelectorAll('.note-decision-wrapper').forEach(el => {
     const status = (el.getAttribute('data-decision-status') || 'active').trim().toLowerCase();
@@ -650,7 +993,7 @@ function extractDecisionsFromHTML(mainHTML) {
   return normalizeMetadataDecisions(decisions);
 }
 
-function normalizeMetadataEntry(entry) {
+function normalizeMetadataEntry(entry: Partial<NotesRecord> | null | undefined): NotesRecord | null {
   if (!entry || !entry.path) return null;
   const hasDecisionsField = Object.prototype.hasOwnProperty.call(entry, 'decisions');
   const normalizedDecisions = normalizeMetadataDecisions(hasDecisionsField ? entry.decisions : []);
@@ -683,7 +1026,7 @@ function normalizeMetadataEntry(entry) {
   };
 }
 
-function manifestEntryToMetadata(entry) {
+function manifestEntryToMetadata(entry: Partial<NotesRecord>): NotesRecord | null {
   return normalizeMetadataEntry({
     ...entry,
     preview: entry.preview || '',
@@ -693,21 +1036,21 @@ function manifestEntryToMetadata(entry) {
   });
 }
 
-function hasMetadataDecisionCoverage() {
+function hasMetadataDecisionCoverage(): boolean {
   return metadataBuffer.some(item => item && item.decisionsReady === true);
 }
 
-function getAllMetadataDecisionEntries() {
+function getAllMetadataDecisionEntries(): NotesDecisionEntry[] {
   return metadataDecisionEntriesCache.slice();
 }
 
-function getMetadataDecisionEntriesForMajor(major) {
+function getMetadataDecisionEntriesForMajor(major: string): NotesDecisionEntry[] {
   const key = String(major || '').trim().toLowerCase();
   if (!key) return [];
   return (metadataDecisionsByMajor.get(key) || []).slice();
 }
 
-function getMetadataDecisionEntriesForNote(noteLike) {
+function getMetadataDecisionEntriesForNote(noteLike: { id?: string; path?: string } | null | undefined): NotesDecisionEntry[] {
   if (!noteLike) return [];
   if (noteLike.id && metadataDecisionsByNoteId.has(noteLike.id)) {
     return (metadataDecisionsByNoteId.get(noteLike.id) || []).slice();
@@ -718,7 +1061,10 @@ function getMetadataDecisionEntriesForNote(noteLike) {
   return [];
 }
 
-function searchMetadataDecisionEntries(query, { major = '', status = '' } = {}) {
+function searchMetadataDecisionEntries(
+  query: string,
+  { major = '', status = '' }: { major?: string; status?: string } = {}
+): NotesDecisionEntry[] {
   const q = String(query || '').trim().toLowerCase();
   const source = major ? getMetadataDecisionEntriesForMajor(major) : metadataDecisionEntriesCache;
   let out = source;
@@ -732,7 +1078,7 @@ function searchMetadataDecisionEntries(query, { major = '', status = '' } = {}) 
   });
 }
 
-function isNoteDecisionMetadataReady(noteLike) {
+function isNoteDecisionMetadataReady(noteLike: { id?: string; path?: string } | null | undefined): boolean {
   if (!noteLike) return false;
   const meta = (noteLike.id ? getMetaById(noteLike.id) : null)
     || (noteLike.path ? getMetaByPath(noteLike.path) : null)
@@ -740,7 +1086,7 @@ function isNoteDecisionMetadataReady(noteLike) {
   return !!meta && meta.decisionsReady === true;
 }
 
-function syncMetadataIndexes() {
+function syncMetadataIndexes(): void {
   metadataById = new Map();
   metadataByPath = new Map();
   for (const item of metadataBuffer) {
@@ -751,7 +1097,7 @@ function syncMetadataIndexes() {
   rebuildMetadataDecisionIndexes();
 }
 
-function rebuildMetadataDecisionIndexes() {
+function rebuildMetadataDecisionIndexes(): void {
   metadataDecisionEntriesCache = [];
   metadataDecisionsByNoteId = new Map();
   metadataDecisionsByPath = new Map();
@@ -759,7 +1105,7 @@ function rebuildMetadataDecisionIndexes() {
 
   for (const item of metadataBuffer) {
     if (!item || item.decisionsReady !== true) continue;
-    const localEntries = [];
+    const localEntries: NotesDecisionEntry[] = [];
     for (const d of item.decisions || []) {
       // A decision may carry its own major topic(s) (e.g. a project decision taken in a sync note
       // whose note-level major is a person). When present, those override the note's majors for
@@ -767,7 +1113,7 @@ function rebuildMetadataDecisionIndexes() {
       const decMajors = (Array.isArray(d.major_topic_tags) && d.major_topic_tags.length)
         ? d.major_topic_tags
         : (item.major_topic_tags || []);
-      const entry = {
+      const entry: NotesDecisionEntry = {
         text: d.text,
         status: d.status || 'active',
         isLinked: !!d.isLinked,
@@ -776,11 +1122,10 @@ function rebuildMetadataDecisionIndexes() {
         rationale: d.rationale || d.context || '',
         context: d.rationale || d.context || '',
         noteId: item.id || '',
-        noteTitle: item.title || item.path.split('/').pop().replace('.html', ''),
+        noteTitle: item.title || item.path.split('/').pop()!.replace('.html', ''),
         notePath: item.path,
         date: item.date || '',
         major_topic_tags: decMajors,
-        topic_tags: item.topic_tags || [],
       };
       localEntries.push(entry);
       metadataDecisionEntriesCache.push(entry);
@@ -788,7 +1133,7 @@ function rebuildMetadataDecisionIndexes() {
         const key = String(major || '').trim().toLowerCase();
         if (!key) continue;
         if (!metadataDecisionsByMajor.has(key)) metadataDecisionsByMajor.set(key, []);
-        metadataDecisionsByMajor.get(key).push(entry);
+        metadataDecisionsByMajor.get(key)!.push(entry);
       }
     }
     if (item.id) metadataDecisionsByNoteId.set(item.id, localEntries);
@@ -796,11 +1141,11 @@ function rebuildMetadataDecisionIndexes() {
   }
 }
 
-function metadataShardFileName(index) {
+function metadataShardFileName(index: number): string {
   return `metadata-${String(index).padStart(4, '0')}.json`;
 }
 
-function metadataShardSignature(items) {
+function metadataShardSignature(items: NotesRecord[] | null | undefined): string {
   const src = JSON.stringify(items || []);
   let h1 = 0xdeadbeef ^ 2166136261;
   let h2 = 0x41c6ce57 ^ 2166136261;
@@ -814,19 +1159,19 @@ function metadataShardSignature(items) {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
 }
 
-function mergeManifestWithExistingMetadata(entries) {
+function mergeManifestWithExistingMetadata(entries: Array<Partial<NotesRecord>> | null | undefined): NotesRecord[] {
   return (entries || []).map(entry => {
-    const existing = getMetaByPath(entry.path) || (entry.id ? getMetaById(entry.id) : null) || {};
+    const existing = (entry.path ? getMetaByPath(entry.path) : null) || (entry.id ? getMetaById(entry.id) : null) || ({} as Partial<NotesRecord>);
     return manifestEntryToMetadata({
       ...existing,
       ...entry,
       preview: existing.preview || entry.preview || '',
       stats: existing.stats || entry.stats || { todoMarkers: 0, mentions: 0, decisions: 0 },
     });
-  }).filter(Boolean);
+  }).filter((item): item is NotesRecord => Boolean(item));
 }
 
-async function loadMetadataShards(load) {
+async function loadMetadataShards(load: unknown): Promise<boolean> {
   if (!await StorageAPI.hasMetadataShardsIndex()) return false;
   try {
     const parsedIndex = await StorageAPI.readMetadataShardsIndex();
@@ -835,14 +1180,14 @@ async function loadMetadataShards(load) {
     const shardFiles = Array.isArray(parsedIndex?.shardFiles) ? parsedIndex.shardFiles : [];
     if (!shardFiles.length) return false;
 
-    const items = [];
+    const items: NotesRecord[] = [];
     for (const shardFile of shardFiles) {
       const shardPath = `${METADATA_SHARDS_DIR}/${shardFile}`;
       if (!await StorageAPI.hasNoteContent(shardPath)) return false;
       const parsedShard = await StorageAPI.readMetadataShard(shardFile);
       const shardItems = Array.isArray(parsedShard?.items) ? parsedShard.items : [];
       for (const item of shardItems) {
-        const normalized = normalizeMetadataEntry(item);
+        const normalized = normalizeMetadataEntry(item as Partial<NotesRecord>);
         if (normalized) items.push(normalized);
       }
     }
@@ -862,7 +1207,7 @@ async function loadMetadataShards(load) {
   }
 }
 
-async function loadMetadataBuffer(load) {
+async function loadMetadataBuffer(load: unknown): Promise<boolean> {
   const loadedSharded = await loadMetadataShards(load);
   if (loadedSharded) return true;
   if (!await StorageAPI.hasMetadataBuffer()) return false;
@@ -875,7 +1220,9 @@ async function loadMetadataBuffer(load) {
     if (StorageAPI.isLoadOutdated?.(load)) return false;
     metadataVersion = version;
     metadataShardIndexCache = null;
-    metadataBuffer = normalizeManifestEntries(parsed.items.map(normalizeMetadataEntry).filter(Boolean));
+    metadataBuffer = normalizeManifestEntries(
+      parsed.items.map(item => normalizeMetadataEntry(item as Partial<NotesRecord>)).filter((item): item is NotesRecord => Boolean(item))
+    );
     metadataStorageMode = 'single';
     perfTelemetry.sharding.mode = 'single';
     syncMetadataIndexes();
@@ -887,7 +1234,7 @@ async function loadMetadataBuffer(load) {
   }
 }
 
-async function cleanupMetadataShards(indexData = null) {
+async function cleanupMetadataShards(indexData: MetadataShardIndex | null = null): Promise<void> {
   try {
     const index = indexData || (await StorageAPI.hasMetadataShardsIndex()
       ? await StorageAPI.readMetadataShardsIndex()
@@ -912,23 +1259,23 @@ async function cleanupMetadataShards(indexData = null) {
   }
 }
 
-async function saveMetadataShards() {
-  metadataBuffer = normalizeManifestEntries(metadataBuffer.map(normalizeMetadataEntry).filter(Boolean));
+async function saveMetadataShards(): Promise<void> {
+  metadataBuffer = normalizeManifestEntries(metadataBuffer.map(normalizeMetadataEntry).filter((item): item is NotesRecord => Boolean(item)));
   syncMetadataIndexes();
 
   const shardSize = METADATA_SHARD_SIZE;
   const previousIndex = metadataShardIndexCache || (await StorageAPI.hasMetadataShardsIndex()
     ? await StorageAPI.readMetadataShardsIndex()
     : null);
-  const previousMetaByFile = new Map();
+  const previousMetaByFile = new Map<string, MetadataShardMeta>();
   const previousFiles = Array.isArray(previousIndex?.shardFiles) ? previousIndex.shardFiles : [];
   const previousShardMeta = Array.isArray(previousIndex?.shards) ? previousIndex.shards : [];
   for (const item of previousShardMeta) {
     if (item?.file) previousMetaByFile.set(item.file, item);
   }
 
-  const shardFiles = [];
-  const nextShardMeta = [];
+  const shardFiles: string[] = [];
+  const nextShardMeta: MetadataShardMeta[] = [];
   let changedShardWrites = 0;
   for (let i = 0; i < metadataBuffer.length; i += shardSize) {
     const shardIndex = Math.floor(i / shardSize);
@@ -953,7 +1300,7 @@ async function saveMetadataShards() {
       changedShardWrites += 1;
     }
 
-    const shardPayload = {
+    const shardPayload: MetadataShardMeta = {
       file: shardFile,
       count: shardItems.length,
       signature,
@@ -973,7 +1320,7 @@ async function saveMetadataShards() {
     }
   }
 
-  const indexPayload = {
+  const indexPayload: MetadataShardIndex = {
     version: METADATA_BUFFER_SCHEMA,
     updatedAt: new Date().toISOString(),
     total: metadataBuffer.length,
@@ -992,9 +1339,9 @@ async function saveMetadataShards() {
   perfTelemetry.sharding.mode = 'sharded';
 }
 
-async function saveMetadataBuffer() {
+async function saveMetadataBuffer(): Promise<void> {
   if (StorageAPI.isListSaveBlocked?.('notes')) return;
-  metadataBuffer = normalizeManifestEntries(metadataBuffer.map(normalizeMetadataEntry).filter(Boolean));
+  metadataBuffer = normalizeManifestEntries(metadataBuffer.map(normalizeMetadataEntry).filter((item): item is NotesRecord => Boolean(item)));
   syncMetadataIndexes();
 
   if (metadataBuffer.length > METADATA_SHARD_SWITCH_THRESHOLD) {
@@ -1018,18 +1365,18 @@ async function saveMetadataBuffer() {
   perfTelemetry.sharding.mode = 'single';
 }
 
-function getMetaPage(page = 0, pageSize = 200) {
+function getMetaPage(page = 0, pageSize = 200): NotesRecord[] {
   const start = Math.max(0, page) * Math.max(1, pageSize);
   const end = start + Math.max(1, pageSize);
   return metadataBuffer.slice(start, end);
 }
 
-function getMetaById(noteId) {
+function getMetaById(noteId: string): NotesRecord | null {
   if (!noteId) return null;
   return (typeof metadataById !== 'undefined' && metadataById) ? (metadataById.get(noteId) || null) : null;
 }
 
-function getMetaByPath(path) {
+function getMetaByPath(path: string): NotesRecord | null {
   if (!path) return null;
   if (typeof metadataByPath === 'undefined' || !metadataByPath) return null;
   const direct = metadataByPath.get(path);
@@ -1038,19 +1385,19 @@ function getMetaByPath(path) {
   return metadataByPath.get(norm) || null;
 }
 
-async function getNoteHtmlOnDemand(path) {
+async function getNoteHtmlOnDemand(path: string): Promise<string> {
   return await StorageAPI.readNoteContent(path);
 }
 
-function upsertMeta(meta, options = {}) {
+function upsertMeta(meta: Partial<NotesRecord> | null | undefined, options: { skipIndexSync?: boolean } = {}): void {
   if (!meta) return;
   const idx = metadataBuffer.findIndex(m => m.path === meta.path || (meta.id && m.id === meta.id));
   const hasDecisions = Object.prototype.hasOwnProperty.call(meta, 'decisions');
   const hasDecisionReady = Object.prototype.hasOwnProperty.call(meta, 'decisionsReady');
 
   if (idx >= 0) {
-    const base = metadataBuffer[idx] || {};
-    const mergedRaw = { ...base, ...meta };
+    const base = metadataBuffer[idx] || ({} as NotesRecord);
+    const mergedRaw: Partial<NotesRecord> = { ...base, ...meta };
     if (!hasDecisions) mergedRaw.decisions = base.decisions || [];
     if (!hasDecisionReady) mergedRaw.decisionsReady = base.decisionsReady === true;
     const normalized = normalizeMetadataEntry(mergedRaw);
@@ -1066,7 +1413,9 @@ function upsertMeta(meta, options = {}) {
   }
 }
 
-async function hydrateMetadataFromManifestIncremental({ chunkSize = 100, maxAgeDays = null } = {}) {
+async function hydrateMetadataFromManifestIncremental(
+  { chunkSize = 100, maxAgeDays = null }: { chunkSize?: number; maxAgeDays?: number | null } = {}
+): Promise<void> {
   const load = StorageAPI.startLoad?.();
   const normalizedChunk = Math.max(10, Number(chunkSize) || 100);
   let sourceEntries = manifest;
@@ -1108,11 +1457,11 @@ async function hydrateMetadataFromManifestIncremental({ chunkSize = 100, maxAgeD
       }
 
       let preview = current?.preview || '';
-      let decisions = current?.decisions || [];
+      let decisions: NotesDecisionEntry[] = current?.decisions || [];
       let decisionsReady = current?.decisionsReady === true;
-      let stats = current?.stats || { todoMarkers: 0, mentions: 0, decisions: 0 };
+      let stats: NoteStatsRecord = current?.stats || { todoMarkers: 0, mentions: 0, decisions: 0 };
       let parsedSummary = current?.summary || entry.summary || '';
-      let parsed = null;
+      let parsed: ParsedNoteData | null = null;
       try {
         const html = await getNoteHtmlOnDemand(entry.path);
         parsed = parseNoteHTML(html);
@@ -1132,7 +1481,8 @@ async function hydrateMetadataFromManifestIncremental({ chunkSize = 100, maxAgeD
       if (StorageAPI.isLoadOutdated?.(load)) return;
 
       let effectiveTitle = entry.title || current?.title || '';
-      const isDummy = (t, id) => !t || t === id || t === 'Untitled' || t === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(t) || /^note[-_]/.test(t);
+      const isDummy = (titleStr: string, id: string | undefined): boolean =>
+        !titleStr || titleStr === id || titleStr === 'Untitled' || titleStr === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(titleStr) || /^note[-_]/.test(titleStr);
       if (isDummy(effectiveTitle, entry.id) && parsed?.title && !isDummy(parsed.title, entry.id)) {
         effectiveTitle = parsed.title;
       }
@@ -1182,7 +1532,7 @@ async function hydrateMetadataFromManifestIncremental({ chunkSize = 100, maxAgeD
   metadataHydrationProgress.running = false;
 }
 // ═══ Manifest helpers ═══
-async function loadManifest() {
+async function loadManifest(): Promise<void> {
   const load = StorageAPI.startLoad?.();
   try {
     await _loadManifestEntries(load);
@@ -1191,7 +1541,7 @@ async function loadManifest() {
   }
 }
 
-async function _loadManifestEntries(load) {
+async function _loadManifestEntries(load: unknown): Promise<void> {
   const loadedMeta = await loadMetadataBuffer(load);
   try {
     const diskEntries = normalizeManifestEntries(await StorageAPI.readNotesManifest());
@@ -1213,14 +1563,14 @@ async function _loadManifestEntries(load) {
   syncMetadataIndexes();
 }
 
-function _syncManifestAndMetadataInMemory() {
+function _syncManifestAndMetadataInMemory(): void {
   manifest = normalizeManifestEntries(manifest);
   metadataBuffer = mergeManifestWithExistingMetadata(manifest);
-  metadataBuffer = normalizeManifestEntries(metadataBuffer.map(normalizeMetadataEntry).filter(Boolean));
+  metadataBuffer = normalizeManifestEntries(metadataBuffer.map(normalizeMetadataEntry).filter((item): item is NotesRecord => Boolean(item)));
   syncMetadataIndexes();
 }
 
-async function _flushManifestFilesOnce() {
+async function _flushManifestFilesOnce(): Promise<void> {
   _syncManifestAndMetadataInMemory();
   const manifestSnapshot = manifest.map(item => ({ ...item }));
 
@@ -1236,16 +1586,18 @@ async function _flushManifestFilesOnce() {
       broadcastSync({ type: 'WILL_WRITE', file: 'notes/manifest.js' });
       await StorageAPI.writeNotesManifestJS(jsContent);
       broadcastSync({ type: 'WRITE_DONE', file: 'notes/manifest.js' });
-    } catch (e) {
-      console.warn('Could not write notes/manifest.js:', e.message);
+    } catch (e: unknown) {
+      const errMsg = e instanceof Error ? e.message : String(e ?? '');
+      console.warn('Could not write notes/manifest.js:', errMsg);
     }
   })();
 
   const writeBufferPromise = (async () => {
     try {
       await saveMetadataBuffer();
-    } catch (e) {
-      console.warn('Could not write metadata buffer:', e.message);
+    } catch (e: unknown) {
+      const errMsg = e instanceof Error ? e.message : String(e ?? '');
+      console.warn('Could not write metadata buffer:', errMsg);
     }
   })();
 
@@ -1255,19 +1607,19 @@ async function _flushManifestFilesOnce() {
   broadcastSync({ type: 'MANIFEST_UPDATED' });
 }
 
-async function _doSaveManifestDirect() {
+async function _doSaveManifestDirect(): Promise<void> {
   // Always synchronize in-memory indexes immediately (0ms) so callers see consistent state
   _syncManifestAndMetadataInMemory();
 
   if (_manifestSaveInFlight) {
     _manifestSavePending = true;
-    return new Promise((resolve, reject) => {
+    return new Promise<void>((resolve, reject) => {
       _manifestSavePendingWaiters.push({ resolve, reject });
     });
   }
 
   _manifestSaveInFlight = true;
-  let initialError = null;
+  let initialError: unknown = null;
   try {
     try {
       await _flushManifestFilesOnce();
@@ -1291,7 +1643,7 @@ async function _doSaveManifestDirect() {
   }
 }
 
-async function saveManifest(options = {}) {
+async function saveManifest(options: { force?: boolean } = {}): Promise<void> {
   // Announces changes made to the entries themselves (`note.title = ...`) right away.
   touchNotes();
   if (options && options.force) {
@@ -1308,7 +1660,7 @@ async function saveManifest(options = {}) {
 
   if (_saveManifestTimer) clearTimeout(_saveManifestTimer);
 
-  return new Promise((resolve) => {
+  return new Promise<void>((resolve) => {
     _saveManifestResolveQueue.push(resolve);
     _saveManifestTimer = setTimeout(async () => {
       _saveManifestTimer = null;
@@ -1323,7 +1675,7 @@ async function saveManifest(options = {}) {
   });
 }
 
-function getNoteById(id) {
+function getNoteById(id: string): NotesRecord | null {
   if (!id) return null;
   const rawId = String(id).replace(/\\/g, '/').trim();
   if (!rawId) return null;
@@ -1337,7 +1689,7 @@ function getNoteById(id) {
     || (typeof currentNote !== 'undefined' && currentNote && (currentNote.id === rawId || currentNote.id === cleanId || currentNote.path === rawId || currentNote.path === cleanPath) ? currentNote : null)
     || null;
 }
-function getNoteByPath(path) {
+function getNoteByPath(path: string): NotesRecord | null {
   if (!path) return null;
   const rawPath = String(path).replace(/\\/g, '/').trim();
   if (!rawPath) return null;
@@ -1349,16 +1701,16 @@ function getNoteByPath(path) {
     || (Array.isArray(manifest) ? manifest.find(n => n && (n.path === rawPath || n.path === cleanPath || n.id === cleanId || n.id === rawPath || n.path?.replace(/\\/g, '/') === cleanPath)) : null)
     || null;
 }
-window.getNoteById = getNoteById;
-if (typeof globalThis !== 'undefined') globalThis.getNoteById = getNoteById;
-window.getNoteByPath = getNoteByPath;
-if (typeof globalThis !== 'undefined') globalThis.getNoteByPath = getNoteByPath;
+notesWin().getNoteById = getNoteById;
+if (typeof globalThis !== 'undefined') notesGlobal().getNoteById = getNoteById;
+notesWin().getNoteByPath = getNoteByPath;
+if (typeof globalThis !== 'undefined') notesGlobal().getNoteByPath = getNoteByPath;
 
-function upsertManifest(note) {
+function upsertManifest(note: Partial<NotesRecord> & { path: string }): void {
   let preview = '';
-  let decisions = [];
+  let decisions: NotesDecisionEntry[] = [];
   let decisionsReady = false;
-  let stats = { todoMarkers: 0, mentions: 0, decisions: 0 };
+  let stats: NoteStatsRecord = { todoMarkers: 0, mentions: 0, decisions: 0 };
   if (typeof note.mainHTML === 'string') {
     const previewData = extractNotePreviewData(note.mainHTML || '');
     preview = previewData?.text || '';
@@ -1371,8 +1723,8 @@ function upsertManifest(note) {
     };
   }
 
-  const existing = manifest.find(m => m.path === note.path || (note.id && m.id === note.id)) || {};
-  const entry = {
+  const existing = manifest.find(m => m.path === note.path || (note.id && m.id === note.id)) || ({} as Partial<NotesRecord>);
+  const entry: NotesRecord = {
     id: note.id || '',
     title: note.title,
     path: note.path,
@@ -1394,7 +1746,7 @@ function upsertManifest(note) {
   };
   const idx = manifest.findIndex(m => m.path === entry.path || (entry.id && m.id === entry.id));
   manifest = normalizeManifestEntries(idx >= 0
-    ? manifest.with(idx, { ...manifest[idx], ...entry })
+    ? manifest.map((item, i) => (i === idx ? { ...item, ...entry } : item))
     : [...manifest, entry]);
   upsertMeta(entry);
   if (typeof refreshDecisionListFromMetadataIfAvailable === 'function') {
@@ -1402,22 +1754,22 @@ function upsertManifest(note) {
   }
 }
 
-function normalizeLabelList(values) {
-  return [...new Set((values || []).map(v => String(v || '').trim()).filter(Boolean))];
+function normalizeLabelList(values: unknown): string[] {
+  return [...new Set((Array.isArray(values) ? values : []).map(v => String(v || '').trim()).filter(Boolean))];
 }
 
 // Tag lists (group/major/topic/extra, and per-decision data-decision-major) are stored comma-separated
 // in note <meta> tags and DOM attributes. A tag value that itself contains a comma would be split into
 // two on read; escape literal commas as %2C so values round-trip intact. Backward compatible: values
 // without commas serialize and parse exactly as before, so existing notes are unaffected.
-function encodeTagListToStorage(arr) {
+function encodeTagListToStorage(arr: unknown[] | null | undefined): string {
   return (arr || [])
     .map(v => String(v || '').trim())
     .filter(Boolean)
     .map(v => v.replace(/,/g, '%2C'))
     .join(', ');
 }
-function decodeTagListFromStorage(str) {
+function decodeTagListFromStorage(str: string | null | undefined): string[] {
   return String(str || '')
     .split(',')
     .map(s => s.trim())
@@ -1425,7 +1777,7 @@ function decodeTagListFromStorage(str) {
     .map(s => s.replace(/%2C/gi, ','));
 }
 
-function buildEditableNoteData(parsed, entry) {
+function buildEditableNoteData(parsed: ParsedNoteData, entry: NotesRecord | undefined): EditableNoteData {
   return {
     id: parsed.id || entry?.id || '',
     title: parsed.title || entry?.title || '',
@@ -1439,7 +1791,7 @@ function buildEditableNoteData(parsed, entry) {
   };
 }
 
-function injectNoteIdMeta(html, noteId) {
+function injectNoteIdMeta(html: string, noteId: string): string {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   let el = doc.querySelector('meta[name="note-id"]');
   if (!el) {
@@ -1451,14 +1803,14 @@ function injectNoteIdMeta(html, noteId) {
   return '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
 }
 
-async function ensureNoteStoragePaths() {
+async function ensureNoteStoragePaths(): Promise<boolean | undefined> {
   const load = StorageAPI.startLoad?.();
   let changed = false;
   for (const entry of manifest) {
     if (StorageAPI.isLoadOutdated?.(load)) return;
     if (!entry?.path) continue;
     const oldPath = entry.path;
-    let html = null;
+    let html: string | null = null;
     let noteId = entry.id || '';
 
     try {
@@ -1533,7 +1885,10 @@ async function ensureNoteStoragePaths() {
   return changed;
 }
 
-async function updateNoteAtPath(path, transform) {
+async function updateNoteAtPath(
+  path: string,
+  transform: (data: EditableNoteData, parsed: ParsedNoteData, entry: NotesRecord | undefined) => EditableNoteData | null | Promise<EditableNoteData | null>
+): Promise<boolean> {
   const html = await StorageAPI.readNoteContent(path);
   const parsed = parseNoteHTML(html);
   const entry = manifest.find(m => m.path === path);
@@ -1590,21 +1945,21 @@ async function updateNoteAtPath(path, transform) {
   return true;
 }
 
-function getNotesByLabel(type, label) {
+function getNotesByLabel(type: string, label: string): NotesRecord[] {
   const field = getLabelField(type);
-  return manifest.filter(n => (n[field] || []).includes(label));
+  return manifest.filter(n => ((n[field] as string[] | undefined) || []).includes(label));
 }
 
-function getSplitBuckets(sourceType, sourceLabel, partitionType) {
+function getSplitBuckets(sourceType: string, sourceLabel: string, partitionType: string): Array<[string, NotesRecord[]]> {
   const partitionField = getLabelField(partitionType);
   const notes = getNotesByLabel(sourceType, sourceLabel);
-  const buckets = new Map();
+  const buckets = new Map<string, NotesRecord[]>();
   for (const note of notes) {
     const values = normalizeLabelList(note[partitionField]);
     const bucketValues = values.length ? values : ['(Untagged)'];
     for (const value of bucketValues) {
       if (!buckets.has(value)) buckets.set(value, []);
-      buckets.get(value).push(note);
+      buckets.get(value)!.push(note);
     }
   }
   return [...buckets.entries()].sort((a, b) => {
@@ -1614,7 +1969,7 @@ function getSplitBuckets(sourceType, sourceLabel, partitionType) {
   });
 }
 
-async function syncLabelRenameAcrossEntities(type, fromLabel, toLabel) {
+async function syncLabelRenameAcrossEntities(type: string, fromLabel: string, toLabel: string): Promise<void> {
   const source = String(fromLabel || '').trim();
   const target = String(toLabel || '').trim();
   if (!source || !target || source === target) return;
@@ -1625,8 +1980,9 @@ async function syncLabelRenameAcrossEntities(type, fromLabel, toLabel) {
   if (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) {
     plannerEvents.forEach(evt => {
       if (!evt) return;
-      if (Array.isArray(evt[field]) && evt[field].includes(source)) {
-        evt[field] = normalizeLabelList(evt[field].map(tag => tag === source ? target : tag));
+      const evtField = evt[field];
+      if (Array.isArray(evtField) && evtField.includes(source)) {
+        evt[field] = normalizeLabelList(evtField.map(tag => tag === source ? target : tag));
         plannerChanged = true;
       }
     });
@@ -1640,8 +1996,9 @@ async function syncLabelRenameAcrossEntities(type, fromLabel, toLabel) {
   if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
     todosManifest.forEach(td => {
       if (!td) return;
-      if (Array.isArray(td[field]) && td[field].includes(source)) {
-        td[field] = normalizeLabelList(td[field].map(tag => tag === source ? target : tag));
+      const tdField = td[field];
+      if (Array.isArray(tdField) && tdField.includes(source)) {
+        td[field] = normalizeLabelList(tdField.map(tag => tag === source ? target : tag));
         todosChanged = true;
       }
       if (type === 'major' || field === 'major_topic_tags') {
@@ -1657,7 +2014,7 @@ async function syncLabelRenameAcrossEntities(type, fromLabel, toLabel) {
   }
 }
 
-async function syncLabelRemovalAcrossEntities(type, label) {
+async function syncLabelRemovalAcrossEntities(type: string, label: string): Promise<void> {
   const source = String(label || '').trim();
   if (!source) return;
   const field = getLabelField(type);
@@ -1667,8 +2024,9 @@ async function syncLabelRemovalAcrossEntities(type, label) {
   if (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) {
     plannerEvents.forEach(evt => {
       if (!evt) return;
-      if (Array.isArray(evt[field]) && evt[field].includes(source)) {
-        evt[field] = normalizeLabelList(evt[field].filter(tag => tag !== source));
+      const evtField = evt[field];
+      if (Array.isArray(evtField) && evtField.includes(source)) {
+        evt[field] = normalizeLabelList(evtField.filter(tag => tag !== source));
         plannerChanged = true;
       }
     });
@@ -1682,8 +2040,9 @@ async function syncLabelRemovalAcrossEntities(type, label) {
   if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
     todosManifest.forEach(td => {
       if (!td) return;
-      if (Array.isArray(td[field]) && td[field].includes(source)) {
-        td[field] = normalizeLabelList(td[field].filter(tag => tag !== source));
+      const tdField = td[field];
+      if (Array.isArray(tdField) && tdField.includes(source)) {
+        td[field] = normalizeLabelList(tdField.filter(tag => tag !== source));
         todosChanged = true;
       }
       if ((type === 'major' || field === 'major_topic_tags') && isTodoInWorkstream(td, source)) {
@@ -1697,7 +2056,7 @@ async function syncLabelRemovalAcrossEntities(type, label) {
   }
 }
 
-async function syncLabelPromotionAcrossEntities(sourceType, label, targetType, targetLabel) {
+async function syncLabelPromotionAcrossEntities(sourceType: string, label: string, targetType: string, targetLabel: string): Promise<void> {
   const source = String(label || '').trim();
   const target = String(targetLabel || '').trim();
   if (!source || !target || sourceType === targetType) return;
@@ -1709,9 +2068,10 @@ async function syncLabelPromotionAcrossEntities(sourceType, label, targetType, t
   if (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) {
     plannerEvents.forEach(evt => {
       if (!evt) return;
-      if (Array.isArray(evt[sourceField]) && evt[sourceField].includes(source)) {
-        evt[sourceField] = normalizeLabelList(evt[sourceField].filter(tag => tag !== source));
-        evt[targetField] = normalizeLabelList([...(evt[targetField] || []), target]);
+      const evtSourceField = evt[sourceField];
+      if (Array.isArray(evtSourceField) && evtSourceField.includes(source)) {
+        evt[sourceField] = normalizeLabelList(evtSourceField.filter(tag => tag !== source));
+        evt[targetField] = normalizeLabelList([...((evt[targetField] as string[] | undefined) || []), target]);
         plannerChanged = true;
       }
     });
@@ -1725,15 +2085,16 @@ async function syncLabelPromotionAcrossEntities(sourceType, label, targetType, t
   if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
     todosManifest.forEach(td => {
       if (!td) return;
-      const hasSource = Array.isArray(td[sourceField]) && td[sourceField].includes(source);
+      const tdSourceField = td[sourceField];
+      const hasSource = Array.isArray(tdSourceField) && tdSourceField.includes(source);
       // Before the label moves, as this also removes the task's label
       if (sourceType === 'major' && targetType !== 'major' && isTodoInWorkstream(td, source)) {
         removeTodoFromWorkstream(td, source);
         todosChanged = true;
       }
       if (hasSource) {
-        td[sourceField] = normalizeLabelList(td[sourceField].filter(tag => tag !== source));
-        td[targetField] = normalizeLabelList([...(td[targetField] || []), target]);
+        td[sourceField] = normalizeLabelList(tdSourceField.filter(tag => tag !== source));
+        td[targetField] = normalizeLabelList([...((td[targetField] as string[] | undefined) || []), target]);
         todosChanged = true;
       }
       if (sourceType === 'major' && targetType === 'major' && isTodoInWorkstream(td, source)) {
@@ -1750,7 +2111,7 @@ async function syncLabelPromotionAcrossEntities(sourceType, label, targetType, t
   }
 }
 
-async function syncLabelSplitAcrossEntities(sourceType, sourceLabel, bucketMappings) {
+async function syncLabelSplitAcrossEntities(sourceType: string, sourceLabel: string, bucketMappings: Record<string, string>): Promise<void> {
   const source = String(sourceLabel || '').trim();
   if (!source || !bucketMappings) return;
   const field = getLabelField(sourceType);
@@ -1762,8 +2123,9 @@ async function syncLabelSplitAcrossEntities(sourceType, sourceLabel, bucketMappi
   if (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) {
     plannerEvents.forEach(evt => {
       if (!evt) return;
-      if (Array.isArray(evt[field]) && evt[field].includes(source)) {
-        evt[field] = normalizeLabelList(evt[field].map(tag => tag === source ? target : tag));
+      const evtField = evt[field];
+      if (Array.isArray(evtField) && evtField.includes(source)) {
+        evt[field] = normalizeLabelList(evtField.map(tag => tag === source ? target : tag));
         plannerChanged = true;
       }
     });
@@ -1777,8 +2139,9 @@ async function syncLabelSplitAcrossEntities(sourceType, sourceLabel, bucketMappi
   if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
     todosManifest.forEach(td => {
       if (!td) return;
-      if (Array.isArray(td[field]) && td[field].includes(source)) {
-        td[field] = normalizeLabelList(td[field].map(tag => tag === source ? target : tag));
+      const tdField = td[field];
+      if (Array.isArray(tdField) && tdField.includes(source)) {
+        td[field] = normalizeLabelList(tdField.map(tag => tag === source ? target : tag));
         todosChanged = true;
       }
       if (sourceType === 'major' && isTodoInWorkstream(td, source)) {
@@ -1792,7 +2155,7 @@ async function syncLabelSplitAcrossEntities(sourceType, sourceLabel, bucketMappi
   }
 }
 
-async function renameLabelAcrossNotes(type, fromLabel, toLabel) {
+async function renameLabelAcrossNotes(type: string, fromLabel: string, toLabel: string): Promise<number> {
   const source = String(fromLabel || '').trim();
   const target = String(toLabel || '').trim();
   if (!source || !target) throw new Error('Label name is required');
@@ -1816,11 +2179,11 @@ async function renameLabelAcrossNotes(type, fromLabel, toLabel) {
   return changed;
 }
 
-async function mergeLabelAcrossNotes(type, sourceLabel, targetLabel) {
+async function mergeLabelAcrossNotes(type: string, sourceLabel: string, targetLabel: string): Promise<number> {
   return renameLabelAcrossNotes(type, sourceLabel, targetLabel);
 }
 
-async function promoteLabelAcrossNotes(sourceType, label, targetType, targetLabel = label) {
+async function promoteLabelAcrossNotes(sourceType: string, label: string, targetType: string, targetLabel = label): Promise<number> {
   const source = String(label || '').trim();
   const target = String(targetLabel || '').trim();
   if (!source) throw new Error('Label name is required');
@@ -1835,7 +2198,7 @@ async function promoteLabelAcrossNotes(sourceType, label, targetType, targetLabe
       const src = normalizeLabelList(data[sourceField]);
       if (!src.includes(source)) return null;
       const nextSource = src.filter(v => v !== source);
-      const nextTarget = normalizeLabelList([...(data[targetField] || []), target]);
+      const nextTarget = normalizeLabelList([...((data[targetField] as string[] | undefined) || []), target]);
       if (nextSource.join('\u0000') === src.join('\u0000') && nextTarget.join('\u0000') === normalizeLabelList(data[targetField]).join('\u0000')) return null;
       data[sourceField] = nextSource;
       data[targetField] = nextTarget;
@@ -1848,7 +2211,12 @@ async function promoteLabelAcrossNotes(sourceType, label, targetType, targetLabe
   return changed;
 }
 
-async function splitLabelAcrossNotes(sourceType, sourceLabel, partitionType, bucketMappings) {
+async function splitLabelAcrossNotes(
+  sourceType: string,
+  sourceLabel: string,
+  partitionType: string,
+  bucketMappings: Record<string, string>
+): Promise<number> {
   const source = String(sourceLabel || '').trim();
   if (!source) throw new Error('Label name is required');
   const sourceField = getLabelField(sourceType);
@@ -1863,7 +2231,7 @@ async function splitLabelAcrossNotes(sourceType, sourceLabel, partitionType, buc
       const partitionValues = normalizeLabelList(data[partitionField]);
       const bucketValues = partitionValues.length ? partitionValues : ['(Untagged)'];
       const nextSource = new Set(currentSource);
-      const additions = new Set();
+      const additions = new Set<string>();
       let keepSource = false;
 
       for (const bucketValue of bucketValues) {
@@ -1891,7 +2259,7 @@ async function splitLabelAcrossNotes(sourceType, sourceLabel, partitionType, buc
   return changed;
 }
 
-async function removeLabelAcrossNotes(type, label) {
+async function removeLabelAcrossNotes(type: string, label: string): Promise<number> {
   const source = String(label || '').trim();
   if (!source) throw new Error('Label name is required');
   const field = getLabelField(type);
@@ -1915,10 +2283,10 @@ async function removeLabelAcrossNotes(type, label) {
 // ═══ Note HTML: parse + surgical update ═══
 
 /** Parse a note's HTML to extract editable fields. */
-function parseNoteHTML(html) {
+function parseNoteHTML(html: string): ParsedNoteData {
   const safeHtml = typeof html === 'string' ? html : String(html || '');
   const doc = new DOMParser().parseFromString(safeHtml, 'text/html');
-  const getMeta = name => {
+  const getMeta = (name: string): string[] => {
     const c = doc.querySelector(`meta[name="${name}"]`)?.getAttribute('content') || '';
     return c ? decodeTagListFromStorage(c) : [];
   };
@@ -1929,7 +2297,7 @@ function parseNoteHTML(html) {
     : (doc.querySelector('meta[name="summary"]')?.getAttribute('content') || '');
   let mainHTML = doc.querySelector('main')?.innerHTML?.trim() || '';
   if (!mainHTML && doc.body) {
-    const bodyClone = doc.body.cloneNode(true);
+    const bodyClone = doc.body.cloneNode(true) as HTMLElement;
     bodyClone.querySelectorAll('header, nav, section#note-summary, script, style').forEach(el => el.remove());
     mainHTML = bodyClone.innerHTML.trim();
   }
@@ -1954,7 +2322,7 @@ function parseNoteHTML(html) {
     workstream: doc.querySelector('meta[name="workstream"]')?.getAttribute('content') || '',
     workstreams: (() => {
       const metas = [...doc.querySelectorAll('meta[name="workstream"], meta[name="workstreams"]')];
-      const all = [];
+      const all: string[] = [];
       metas.forEach(m => {
         const c = m.getAttribute('content');
         if (c) c.split(',').forEach(s => {
@@ -1969,11 +2337,11 @@ function parseNoteHTML(html) {
   };
 }
 
-function normalizePreviewText(value) {
+function normalizePreviewText(value: unknown): string {
   return String(value || '').replace(/\s+/g, ' ').trim();
 }
 
-function truncatePreviewText(value, max = 120) {
+function truncatePreviewText(value: unknown, max = 120): string {
   const text = normalizePreviewText(value);
   if (!text) return '';
   const chars = Array.from(text);
@@ -1981,7 +2349,7 @@ function truncatePreviewText(value, max = 120) {
   return chars.slice(0, Math.max(0, max - 1)).join('').trimEnd() + '…';
 }
 
-function isSentenceLikeHighlight(text) {
+function isSentenceLikeHighlight(text: string): boolean {
   const normalized = normalizePreviewText(text);
   if (!normalized) return false;
   const wordCount = normalized.split(/\s+/).filter(Boolean).length;
@@ -1989,15 +2357,15 @@ function isSentenceLikeHighlight(text) {
   return /[.!?]\s*$/.test(normalized) || normalized.length >= 20 || wordCount >= 3;
 }
 
-function extractNotePreviewData(mainHTML) {
+function extractNotePreviewData(mainHTML: string | null | undefined): { text: string; highlights: string[] } {
   const doc = new DOMParser().parseFromString(`<div>${mainHTML || ''}</div>`, 'text/html');
-  const highlights = [];
+  const highlights: string[] = [];
   doc.querySelectorAll('mark, .note-highlight').forEach(node => {
     const text = normalizePreviewText(node.textContent);
     if (isSentenceLikeHighlight(text)) highlights.push(text);
   });
-  const seen = new Set();
-  const uniqueHighlights = [];
+  const seen = new Set<string>();
+  const uniqueHighlights: string[] = [];
   for (const text of highlights) {
     if (seen.has(text)) continue;
     seen.add(text);
@@ -2009,7 +2377,10 @@ function extractNotePreviewData(mainHTML) {
   };
 }
 
-function buildNoteHighlightSectionHTML(highlights, { compact = false, label = null, showAll = false } = {}) {
+function buildNoteHighlightSectionHTML(
+  highlights: string[] | null | undefined,
+  { compact = false, label = null, showAll = false }: { compact?: boolean; label?: string | null; showAll?: boolean } = {}
+): string {
   const items = [...(highlights || [])].map(normalizePreviewText).filter(Boolean);
   if (!items.length) return '';
   const sectionLabel = label != null ? label : (typeof t === 'function' ? t('board.highlights') : 'Highlights');
@@ -2031,7 +2402,11 @@ function buildNoteHighlightSectionHTML(highlights, { compact = false, label = nu
 // renderMarkdownToPlainText and stripCallSummaryHeader removed — notes are now pure HTML.
 // Use htmlToPlainText(html) wherever plain text is needed.
 
-function buildNoteCardTooltip(baseTooltip, highlights, { maxItems = 3, maxLen = 60 } = {}) {
+function buildNoteCardTooltip(
+  baseTooltip: string,
+  highlights: string[] | null | undefined,
+  { maxItems = 3, maxLen = 60 }: { maxItems?: number; maxLen?: number } = {}
+): string {
   const items = [...(highlights || [])].map(normalizePreviewText).filter(Boolean);
   if (!items.length) return baseTooltip;
   const summary = items.slice(0, maxItems).map(text => truncatePreviewText(text, maxLen)).join(' • ');
@@ -2039,8 +2414,7 @@ function buildNoteCardTooltip(baseTooltip, highlights, { maxItems = 3, maxLen = 
 }
 
 /** Surgically update a note's HTML, preserving all structure outside of the edited parts. */
-/** Surgically update a note's HTML, preserving all structure outside of the edited parts. */
-function applyNoteEdits(originalHTML, changes) {
+function applyNoteEdits(originalHTML: string, changes: NoteEditsInput): string {
   if (!originalHTML || typeof originalHTML !== 'string') {
     return buildNewNoteHTML({
       path: changes.path || 'notes/untitled.html',
@@ -2058,11 +2432,12 @@ function applyNoteEdits(originalHTML, changes) {
 
   const doc = new DOMParser().parseFromString(originalHTML, 'text/html');
 
-  if (doc.querySelector('title')) {
-    doc.querySelector('title').textContent = changes.title || '';
+  const titleEl = doc.querySelector('title');
+  if (titleEl) {
+    titleEl.textContent = changes.title || '';
   }
 
-  const setMeta = (name, arr) => {
+  const setMeta = (name: string, arr: string[]): void => {
     let el = doc.querySelector(`meta[name="${name}"]`);
     if (!el) {
       el = doc.createElement('meta');
@@ -2131,13 +2506,13 @@ function applyNoteEdits(originalHTML, changes) {
     const topicTags = changes.topic_tags || [];
     const extraTags = changes.extra_tags || [];
     const newTags = [
-      ...groupTags.map(t => `<span class="tag group-tag">${escH(t)}</span>`),
-      ...majorTags.map(t => `<span class="tag major-tag">${escH(t)}</span>`),
-      ...topicTags.map(t => `<span class="tag topic-tag">${escH(t)}</span>`),
-      ...extraTags.map(t => {
-        const todoCls = getTodoClassForTag(t);
+      ...groupTags.map(tag => `<span class="tag group-tag">${escH(tag)}</span>`),
+      ...majorTags.map(tag => `<span class="tag major-tag">${escH(tag)}</span>`),
+      ...topicTags.map(tag => `<span class="tag topic-tag">${escH(tag)}</span>`),
+      ...extraTags.map(tag => {
+        const todoCls = getTodoClassForTag(tag);
         const cls = `extra-tag${todoCls ? ' ' + escA(todoCls) : ''}`; // Guard class string
-        return `<span class="tag ${cls}">${escH(t)}</span>`;
+        return `<span class="tag ${cls}">${escH(tag)}</span>`;
       }),
     ].join('');
     metaDiv.insertAdjacentHTML('beforeend', newTags);
@@ -2152,7 +2527,7 @@ function applyNoteEdits(originalHTML, changes) {
 }
 
 /** Build a brand-new note HTML file from scratch. */
-function buildNewNoteHTML(note) {
+function buildNewNoteHTML(note: Partial<NotesRecord> & { path?: string }): string {
   const pathParts = (note.path || '').split('/');
   const depth = Math.max(0, pathParts.length - 1);   // dirs between root and file
   const back = '../'.repeat(depth);
@@ -2163,13 +2538,13 @@ function buildNewNoteHTML(note) {
   const extraTags = note.extra_tags || [];
 
   const tagSpans = [
-    ...groupTags.map(t => `<span class="tag group-tag">${escH(t)}</span>`),
-    ...majorTags.map(t => `<span class="tag major-tag">${escH(t)}</span>`),
-    ...topicTags.map(t => `<span class="tag topic-tag">${escH(t)}</span>`),
-    ...extraTags.map(t => {
-      const todoCls = getTodoClassForTag(t);
+    ...groupTags.map(tag => `<span class="tag group-tag">${escH(tag)}</span>`),
+    ...majorTags.map(tag => `<span class="tag major-tag">${escH(tag)}</span>`),
+    ...topicTags.map(tag => `<span class="tag topic-tag">${escH(tag)}</span>`),
+    ...extraTags.map(tag => {
+      const todoCls = getTodoClassForTag(tag);
       const cls = `extra-tag${todoCls ? ' ' + todoCls : ''}`;
-      return `<span class="tag ${cls}">${escH(t)}</span>`;
+      return `<span class="tag ${cls}">${escH(tag)}</span>`;
     }),
   ].join('');
 
@@ -2259,20 +2634,20 @@ ${note.summary ? `<section id="note-summary" aria-label="Summary">${note.summary
 
 /** Rebuild index files (no-op since index.html was removed). */
 // ═══ Rebuild / Init ═══
-async function rebuildIndexHTML() {
+async function rebuildIndexHTML(): Promise<void> {
   // no-op (index.html is removed)
 }
 
-async function rebuildTodosBoardHTML() {
-  function cards(items) {
+async function rebuildTodosBoardHTML(): Promise<void> {
+  function cards(items: NotesTodoRecord[]): string {
     if (!items.length) return '<p style="color:#bbb;font-size:9pt;margin-top:8px">Empty.</p>';
-    return items.slice().sort((a, b) => Number(isTodoWip(b)) - Number(isTodoWip(a))).map(t => {
-      const display = t.title || t.id;
-      const isWip = isTodoWip(t);
+    return items.slice().sort((a, b) => Number(isTodoWip(b)) - Number(isTodoWip(a))).map(item => {
+      const display = item.title || item.id;
+      const isWip = isTodoWip(item);
       return `    <div class="task${isWip ? ' task-wip' : ''}">${escH(display)}${isWip ? '<span class="task-badge task-badge-wip">WIP</span>' : ''}</div>`;
     }).join('\n');
   }
-  const h = getTodosByPriority('High').length, m = getTodosByPriority('Medium').length, w = todosManifest.filter(t => isTodoWip(t) && t.priority !== 'Done').length, l = getTodosByPriority('Low').length, d = getTodosByPriority('Done').length;
+  const h = getTodosByPriority('High').length, m = getTodosByPriority('Medium').length, w = todosManifest.filter(item => isTodoWip(item) && item.priority !== 'Done').length, l = getTodosByPriority('Low').length, d = getTodosByPriority('Done').length;
   const html = `<!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"><title>Todo Board</title>
@@ -2325,13 +2700,13 @@ ${cards(getTodosByPriority('Done'))}
 }
 
 const RECOVERED_DUPLICATE_WINDOW_MS = 30 * 60 * 1000;
-let _stagedRecoveredNotes = [];
+let _stagedRecoveredNotes: StagedRecoveredNote[] = [];
 
-function _normalizeRecoveredTitle(title) {
+function _normalizeRecoveredTitle(title: unknown): string {
   return String(title || '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
-function _extractRecoveredDate(entry) {
+function _extractRecoveredDate(entry: Partial<NotesRecord> | null | undefined): string {
   const explicit = String(entry?.date || '').trim();
   if (/^\d{4}-\d{2}-\d{2}/.test(explicit)) return explicit.slice(0, 10);
   const ts = _extractRecoveredNoteTimestamp(entry);
@@ -2343,7 +2718,7 @@ function _extractRecoveredDate(entry) {
   return explicit;
 }
 
-function _extractRecoveredNoteTimestamp(entry) {
+function _extractRecoveredNoteTimestamp(entry: Partial<NotesRecord> | null | undefined): number | null {
   if (!entry) return null;
   if (typeof entry.updatedAt === 'number' && Number.isFinite(entry.updatedAt)) {
     return entry.updatedAt;
@@ -2362,7 +2737,10 @@ function _extractRecoveredNoteTimestamp(entry) {
   return null;
 }
 
-function findRecoveredNoteDuplicate(candidateEntry, existingList = []) {
+function findRecoveredNoteDuplicate(
+  candidateEntry: Partial<NotesRecord> | null | undefined,
+  existingList: Array<Partial<NotesRecord> | null | undefined> = []
+): RecoveredNoteDuplicate | null {
   const normTitle = _normalizeRecoveredTitle(candidateEntry?.title);
   if (!normTitle) return null;
   const candDate = _extractRecoveredDate(candidateEntry);
@@ -2371,8 +2749,8 @@ function findRecoveredNoteDuplicate(candidateEntry, existingList = []) {
 
   for (const existing of (existingList || [])) {
     if (!existing) continue;
-    if (candidateEntry.id && existing.id && candidateEntry.id === existing.id) continue;
-    if (candidateEntry.path && existing.path && candidateEntry.path === existing.path) continue;
+    if (candidateEntry?.id && existing.id && candidateEntry.id === existing.id) continue;
+    if (candidateEntry?.path && existing.path && candidateEntry.path === existing.path) continue;
     const existTitle = _normalizeRecoveredTitle(existing.title);
     if (!existTitle || existTitle !== normTitle) continue;
     const existDate = _extractRecoveredDate(existing);
@@ -2402,10 +2780,10 @@ function findRecoveredNoteDuplicate(candidateEntry, existingList = []) {
   return null;
 }
 
-function _buildRecoveredManifestEntry(raw, fallbackPath = '') {
+function _buildRecoveredManifestEntry(raw: Partial<NotesRecord> | null | undefined, fallbackPath = ''): NotesRecord {
   const id = String(raw?.id || '').trim() || (typeof generateNoteId === 'function' ? generateNoteId() : ('note-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)));
   const path = String(raw?.path || fallbackPath || '').trim() || (typeof getCanonicalNotePath === 'function' ? getCanonicalNotePath(id) : `notes/${id}.html`);
-  const title = String(raw?.title || '').trim() || path.split('/').pop().replace(/\.html$/, '') || (typeof t === 'function' ? t('common.untitledNote') : 'Untitled Note');
+  const title = String(raw?.title || '').trim() || path.split('/').pop()!.replace(/\.html$/, '') || (typeof t === 'function' ? t('common.untitledNote') : 'Untitled Note');
   return {
     id,
     title,
@@ -2423,25 +2801,25 @@ function _buildRecoveredManifestEntry(raw, fallbackPath = '') {
   };
 }
 
-async function rebuildAll() {
+async function rebuildAll(): Promise<StagedRecoveredNote[]> {
   try {
     const engine = (typeof StorageAPI !== 'undefined' && typeof StorageAPI.getStorageEngine === 'function')
       ? StorageAPI.getStorageEngine()
       : 'filesystem';
     const hasLocalFS = Boolean(
-      (typeof window !== 'undefined' && window.AppBridge?.fs?.hasNativeFS?.()) ||
+      (typeof window !== 'undefined' && (window.AppBridge as { fs?: { hasNativeFS?: () => boolean } } | undefined)?.fs?.hasNativeFS?.()) ||
       (typeof rootHandle !== 'undefined' && rootHandle)
     );
 
-    const recoveredNotes = [];
-    const seenRecoveredKeys = new Set();
+    const recoveredNotes: StagedRecoveredNote[] = [];
+    const seenRecoveredKeys = new Set<string>();
     let removed = 0;
 
-    const isRegistered = (id, path) => {
+    const isRegistered = (id: string | undefined, path: string | undefined): boolean => {
       return manifest.some(m => (id && m.id === id) || (path && m.path === path));
     };
 
-    const stageRecovered = (rawEntry, source, rawHtml = '') => {
+    const stageRecovered = (rawEntry: Partial<NotesRecord>, source: string, rawHtml = ''): boolean => {
       const entry = _buildRecoveredManifestEntry(rawEntry);
       if (isRegistered(entry.id, entry.path)) return false;
       const dedupKey = entry.id || entry.path;
@@ -2498,7 +2876,7 @@ async function rebuildAll() {
           const path = String(rec.path || '').trim() || (id && typeof getCanonicalNotePath === 'function' ? getCanonicalNotePath(id) : '');
           if (isRegistered(id, path)) continue;
           const html = String(rec.contentHtml || rec.html || '').trim();
-          const meta = html ? parseNoteHTML(html) : {};
+          const meta: Partial<ParsedNoteData> = html ? parseNoteHTML(html) : {};
           if (!html && !rec.title) continue;
           if (html && !String(meta.mainHTML || '').trim() && !rec.title) continue;
           stageRecovered({
@@ -2540,7 +2918,7 @@ async function rebuildAll() {
           const path = String(resolved.path || '').trim() || (id && typeof getCanonicalNotePath === 'function' ? getCanonicalNotePath(id) : '');
           if (isRegistered(id, path)) continue;
           const html = String(resolved.contentHtml || resolved.html || '').trim();
-          const meta = html ? parseNoteHTML(html) : {};
+          const meta: Partial<ParsedNoteData> = html ? parseNoteHTML(html) : {};
           if (!html && !resolved.title) continue;
           if (html && !String(meta.mainHTML || '').trim() && !resolved.title) continue;
           stageRecovered({
@@ -2603,13 +2981,14 @@ async function rebuildAll() {
     }
 
     return recoveredNotes;
-  } catch (e) {
-    toast(t('common.rebuildError', { message: e.message }), true);
+  } catch (e: unknown) {
+    const errMsg = e instanceof Error ? e.message : String(e ?? '');
+    toast(t('common.rebuildError', { message: errMsg }), true);
     return [];
   }
 }
 
-function _getRecoveredSourceLabel(source) {
+function _getRecoveredSourceLabel(source: string): string {
   switch (source) {
     case 'firebase': return (typeof t === 'function' ? t('recovery.sourceFirebase') : '') || 'Firebase Cloud';
     case 'indexeddb': return (typeof t === 'function' ? t('recovery.sourceIndexeddb') : '') || 'Browser Cache (IndexedDB)';
@@ -2618,7 +2997,7 @@ function _getRecoveredSourceLabel(source) {
   }
 }
 
-function _syncRecoveredNotesToReact() {
+function _syncRecoveredNotesToReact(): boolean {
   const bridge = noteEditorModalsStoreBridge;
   if (!bridge || typeof bridge.syncRecoveredNotes !== 'function') return false;
 
@@ -2626,7 +3005,7 @@ function _syncRecoveredNotesToReact() {
   const hasAssignableBlocs = events.some(e => e && e.id && e.type !== 'ooo' && e.type !== 'personal' && e.type !== 'custom');
 
   const items = (_stagedRecoveredNotes || []).map((item, idx) => {
-    const note = item?.note || item;
+    const note = item?.note || (item as unknown as NotesRecord);
     const sourceLabel = _getRecoveredSourceLabel(item?.source || 'local');
     const duplicateTooltip = item?.duplicateOf
       ? (t('recovery.duplicateTooltip', { date: item.duplicateOf.date || '' }) || `A note with the same title on ${item.duplicateOf.date || ''} already exists in your index`)
@@ -2647,27 +3026,27 @@ function _syncRecoveredNotesToReact() {
   bridge.syncRecoveredNotes({
     items,
     hasAssignableBlocs,
-    onPreview: (notePath) => previewRecoveredNoteReadOnly(notePath),
-    onLinkBloc: (noteId, rowId) => openRecoveredBlocPickerModal(noteId, rowId),
-    onFinalize: (noteId, rowId) => finalizeRecoveredNote(noteId, { rowId }),
+    onPreview: (notePath: string) => previewRecoveredNoteReadOnly(notePath),
+    onLinkBloc: (noteId: string, rowId: string) => openRecoveredBlocPickerModal(noteId, rowId),
+    onFinalize: (noteId: string, rowId: string) => finalizeRecoveredNote(noteId, { rowId }),
     onFinalizeAll: () => finalizeAllNonDuplicateRecoveredNotes(),
   });
   return true;
 }
 
-function _findStagedRecoveredItem(noteIdOrPath) {
+function _findStagedRecoveredItem(noteIdOrPath: string): StagedRecoveredNote | null {
   return _stagedRecoveredNotes.find(item => item && item.note && (item.note.id === noteIdOrPath || item.note.path === noteIdOrPath)) || null;
 }
 
-function previewRecoveredNoteReadOnly(notePath) {
+function previewRecoveredNoteReadOnly(notePath: string): Promise<unknown> | undefined {
   if (!notePath || typeof openNoteOverlay !== 'function') return;
   const recModal = getRecoveredNotesModalElement() || getRegisteredModalElement('recovered-notes-modal');
   if (isAppModalActive('recovered-notes-modal') || (recModal && (recModal.classList.contains('active') || recModal.style.display !== 'none'))) {
-    if (typeof window !== 'undefined') window._restoreRecoveredNotesModalOnClose = true;
+    if (typeof window !== 'undefined') notesWin()._restoreRecoveredNotesModalOnClose = true;
     closeAppModal('recovered-notes-modal');
   }
   const staged = _findStagedRecoveredItem(notePath);
-  const previewOpts = {
+  const previewOpts: Record<string, unknown> = {
     viewMode: true,
     sameWindow: true,
     previewOnly: true,
@@ -2676,8 +3055,11 @@ function previewRecoveredNoteReadOnly(notePath) {
   return Promise.resolve(openNoteOverlay(notePath, null, null, false, null, previewOpts));
 }
 
-async function finalizeRecoveredNote(noteId, options = {}) {
-  const { save = true, silent = false, rowId = '' } = options;
+async function finalizeRecoveredNote(
+  noteId: string,
+  options: { save?: boolean; silent?: boolean; rowId?: string } = {}
+): Promise<NotesRecord | null> {
+  const { save = true, silent = false } = options;
   const staged = _findStagedRecoveredItem(noteId);
   const note = staged?.note
     || (typeof getNoteById === 'function' ? getNoteById(noteId) : null)
@@ -2719,14 +3101,14 @@ async function finalizeRecoveredNote(noteId, options = {}) {
     toast(t('recovery.mergedToast', { title: note.title || '' }) || `Recovered note "${note.title || ''}" merged into index`);
   }
 
-  return (typeof getNoteById === 'function' ? getNoteById(note.id) : null) || note;
+  return (typeof getNoteById === 'function' && note.id ? getNoteById(note.id) : null) || note;
 }
 
-async function finalizeAllNonDuplicateRecoveredNotes() {
+async function finalizeAllNonDuplicateRecoveredNotes(): Promise<number> {
   let count = 0;
   for (let i = 0; i < _stagedRecoveredNotes.length; i++) {
     const item = _stagedRecoveredNotes[i];
-    if (!item || item.finalized || item.duplicateOf) continue;
+    if (!item || item.finalized || item.duplicateOf || !item.note.id) continue;
     await finalizeRecoveredNote(item.note.id, { save: false, silent: true, rowId: `recovered-note-row-${i}` });
     count++;
   }
@@ -2740,7 +3122,7 @@ async function finalizeAllNonDuplicateRecoveredNotes() {
   return count;
 }
 
-function openRecoveredBlocPickerModal(noteId, rowId = '') {
+function openRecoveredBlocPickerModal(noteId: string, rowId = ''): void {
   const staged = _findStagedRecoveredItem(noteId);
   const note = staged?.note
     || (typeof getNoteById === 'function' ? getNoteById(noteId) : null)
@@ -2791,12 +3173,12 @@ function openRecoveredBlocPickerModal(noteId, rowId = '') {
     });
 
     modalsBridge.syncRecoveredBlocPicker({
-      noteId: note.id,
+      noteId: note.id || '',
       noteTitle: note.title || note.path || '',
       noteDate: rawNoteDate || '—',
       rowId,
       items,
-      onAssign: (nId, eId, rId) => assignRecoveredNoteToBlocById(nId, eId, rId),
+      onAssign: (nId: string, eId: string, rId: string) => assignRecoveredNoteToBlocById(nId, eId, rId),
     });
 
     openAppModal('recovered-bloc-picker-modal');
@@ -2807,7 +3189,7 @@ function openRecoveredBlocPickerModal(noteId, rowId = '') {
   }
 }
 
-async function assignRecoveredNoteToBlocById(noteId, eventId, rowId = '') {
+async function assignRecoveredNoteToBlocById(noteId: string, eventId: string, rowId = ''): Promise<boolean> {
   if (!eventId) {
     toast(t('recovery.selectBlocFirst') || 'Please select a calendar bloc first', true);
     return false;
@@ -2825,7 +3207,7 @@ async function assignRecoveredNoteToBlocById(noteId, eventId, rowId = '') {
     event.linkedNoteIds = normalizePlannerLinkedNoteIds([note.id, ...(event.linkedNoteIds || [])], note.id);
   } else {
     const existing = Array.isArray(event.linkedNoteIds) ? event.linkedNoteIds : [];
-    event.linkedNoteIds = [note.id, ...existing.filter(id => id !== note.id)];
+    event.linkedNoteIds = [note.id!, ...existing.filter(id => id !== note.id)];
   }
 
   if (event.type === 'call' || event.type === 'sync') {
@@ -2836,7 +3218,7 @@ async function assignRecoveredNoteToBlocById(noteId, eventId, rowId = '') {
           pe.linkedNoteIds = normalizePlannerLinkedNoteIds([note.id, ...(pe.linkedNoteIds || [])], note.id);
         } else {
           const peExisting = Array.isArray(pe.linkedNoteIds) ? pe.linkedNoteIds : [];
-          pe.linkedNoteIds = [note.id, ...peExisting.filter(id => id !== note.id)];
+          pe.linkedNoteIds = [note.id!, ...peExisting.filter(id => id !== note.id)];
         }
       }
     });
@@ -2877,13 +3259,13 @@ async function assignRecoveredNoteToBlocById(noteId, eventId, rowId = '') {
   return true;
 }
 
-async function assignRecoveredNoteToBloc(noteId, selectId, rowId) {
-  const selectEl = getContainerElement(selectId);
+async function assignRecoveredNoteToBloc(noteId: string, selectId: string, rowId: string): Promise<boolean> {
+  const selectEl = getContainerElement(selectId) as HTMLSelectElement | HTMLInputElement | null;
   const eventId = selectEl ? String(selectEl.value || '').trim() : '';
   return assignRecoveredNoteToBlocById(noteId, eventId, rowId);
 }
 
-function openRecoveredNotesModal(recoveredNotes = []) {
+function openRecoveredNotesModal(recoveredNotes: StagedRecoveredNote[] = []): void {
   if (!Array.isArray(recoveredNotes) || recoveredNotes.length === 0) return;
   _stagedRecoveredNotes = recoveredNotes;
   if (_syncRecoveredNotesToReact()) {
@@ -2892,42 +3274,42 @@ function openRecoveredNotesModal(recoveredNotes = []) {
 }
 
 if (typeof window !== 'undefined') {
-  window.openRecoveredNotesModal = openRecoveredNotesModal;
-  window.openRecoveredBlocPickerModal = openRecoveredBlocPickerModal;
-  window.previewRecoveredNoteReadOnly = previewRecoveredNoteReadOnly;
-  window.assignRecoveredNoteToBloc = assignRecoveredNoteToBloc;
-  window.assignRecoveredNoteToBlocById = assignRecoveredNoteToBlocById;
-  window.finalizeRecoveredNote = finalizeRecoveredNote;
-  window.finalizeAllNonDuplicateRecoveredNotes = finalizeAllNonDuplicateRecoveredNotes;
-  window.findRecoveredNoteDuplicate = findRecoveredNoteDuplicate;
+  notesWin().openRecoveredNotesModal = openRecoveredNotesModal;
+  notesWin().openRecoveredBlocPickerModal = openRecoveredBlocPickerModal;
+  notesWin().previewRecoveredNoteReadOnly = previewRecoveredNoteReadOnly;
+  notesWin().assignRecoveredNoteToBloc = assignRecoveredNoteToBloc;
+  notesWin().assignRecoveredNoteToBlocById = assignRecoveredNoteToBlocById;
+  notesWin().finalizeRecoveredNote = finalizeRecoveredNote;
+  notesWin().finalizeAllNonDuplicateRecoveredNotes = finalizeAllNonDuplicateRecoveredNotes;
+  notesWin().findRecoveredNoteDuplicate = findRecoveredNoteDuplicate;
 }
 if (typeof globalThis !== 'undefined') {
-  globalThis.openRecoveredNotesModal = openRecoveredNotesModal;
-  globalThis.openRecoveredBlocPickerModal = openRecoveredBlocPickerModal;
-  globalThis.previewRecoveredNoteReadOnly = previewRecoveredNoteReadOnly;
-  globalThis.assignRecoveredNoteToBloc = assignRecoveredNoteToBloc;
-  globalThis.assignRecoveredNoteToBlocById = assignRecoveredNoteToBlocById;
-  globalThis.finalizeRecoveredNote = finalizeRecoveredNote;
-  globalThis.finalizeAllNonDuplicateRecoveredNotes = finalizeAllNonDuplicateRecoveredNotes;
-  globalThis.findRecoveredNoteDuplicate = findRecoveredNoteDuplicate;
+  notesGlobal().openRecoveredNotesModal = openRecoveredNotesModal;
+  notesGlobal().openRecoveredBlocPickerModal = openRecoveredBlocPickerModal;
+  notesGlobal().previewRecoveredNoteReadOnly = previewRecoveredNoteReadOnly;
+  notesGlobal().assignRecoveredNoteToBloc = assignRecoveredNoteToBloc;
+  notesGlobal().assignRecoveredNoteToBlocById = assignRecoveredNoteToBlocById;
+  notesGlobal().finalizeRecoveredNote = finalizeRecoveredNote;
+  notesGlobal().finalizeAllNonDuplicateRecoveredNotes = finalizeAllNonDuplicateRecoveredNotes;
+  notesGlobal().findRecoveredNoteDuplicate = findRecoveredNoteDuplicate;
 }
 // LEGACY — replaced by loadTodosManifest / saveTodosManifest
-async function loadTodosOrder() { return { High: [], Medium: [], Low: [], Done: [] }; }
-async function saveTodosOrder() { /* LEGACY */ }
-async function loadAllTodos() { /* LEGACY */ }
-async function moveTodoFile(filename, fromPriority, toPriority, skipConfirm = false, insertIndex = null) { /* LEGACY */ }
-async function renameTodoFile(oldFilename, priority, newTitle) { /* LEGACY */ }
+async function loadTodosOrder(): Promise<{ High: unknown[]; Medium: unknown[]; Low: unknown[]; Done: unknown[] }> { return { High: [], Medium: [], Low: [], Done: [] }; }
+async function saveTodosOrder(): Promise<void> { /* LEGACY */ }
+async function loadAllTodos(): Promise<void> { /* LEGACY */ }
+async function moveTodoFile(_filename: string, _fromPriority: string, _toPriority: string, _skipConfirm = false, _insertIndex: number | null = null): Promise<void> { /* LEGACY */ }
+async function renameTodoFile(_oldFilename: string, _priority: string, _newTitle: string): Promise<void> { /* LEGACY */ }
 
 // Clear all done todos
-async function clearDone() {
-  const deletedIds = todosManifest.filter(t => t.priority === 'Done').map(t => t.id);
-  todosManifest = todosManifest.filter(t => t.priority !== 'Done');
+async function clearDone(): Promise<void> {
+  const deletedIds = todosManifest.filter(item => item.priority === 'Done').map(item => item.id);
+  todosManifest = todosManifest.filter(item => item.priority !== 'Done');
   await saveTodosManifest({ deletedIds });
   if (typeof refreshTodoViews === 'function') refreshTodoViews();
   toast(t('common.clearedDoneTasks'));
 }
 
-async function loadTodosManifest(options = {}) {
+async function loadTodosManifest(options: { nonDoneOnly?: boolean } = {}): Promise<void> {
   const nonDoneOnly = !!options.nonDoneOnly;
   const load = StorageAPI.startLoad?.();
   todosLoadState = 'loading';
@@ -2946,15 +3328,16 @@ async function loadTodosManifest(options = {}) {
   }
 }
 
-async function migrateToManifest() {
+async function migrateToManifest(): Promise<void> {
   // Step 1: Stamp note IDs on all existing notes missing one
   for (const entry of manifest) {
     if (entry.id) continue;
     try {
-      let html = await StorageAPI.readNoteContent(entry.path);
+      const html = await StorageAPI.readNoteContent(entry.path);
       const doc = new DOMParser().parseFromString(html, 'text/html');
-      if (doc.querySelector('meta[name="note-id"]')) {
-        const existingId = doc.querySelector('meta[name="note-id"]').getAttribute('content');
+      const existingNoteIdMeta = doc.querySelector('meta[name="note-id"]');
+      if (existingNoteIdMeta) {
+        const existingId = existingNoteIdMeta.getAttribute('content') || '';
         entry.id = existingId;
         continue;
       }
@@ -2970,7 +3353,7 @@ async function migrateToManifest() {
   await saveManifest({ force: true });
 
   // Step 2: Build todos/manifest.json from .md files
-  const todosArr = [];
+  const todosArr: NotesTodoRecord[] = [];
   for (const p of ['High', 'Medium', 'Low', 'Done']) {
     const files = await StorageAPI.listLegacyTodoMdFiles(p);
     for (const filename of files) {
@@ -3015,7 +3398,7 @@ async function migrateToManifest() {
   // Step 4: Strip data-todo-file from all note HTML spans
   for (const entry of manifest) {
     try {
-      let html = await StorageAPI.readNoteContent(entry.path);
+      const html = await StorageAPI.readNoteContent(entry.path);
       if (!html.includes('data-todo-file')) continue;
       const doc = new DOMParser().parseFromString(html, 'text/html');
       doc.querySelectorAll('[data-todo-file]').forEach(el => el.removeAttribute('data-todo-file'));
@@ -3030,12 +3413,12 @@ async function migrateToManifest() {
   toast(t('common.migratedTodos'));
 }
 
-window.handleTodoScheduling = async function (todoId, todoTitle, scheduleOption) {
+async function handleTodoScheduling(todoId: string, todoTitle: string, scheduleOption: string): Promise<void> {
   if (scheduleOption === 'next-slot') {
     const defDur = 30;
     const slot = (typeof findNextAvailablePlannerSlot === 'function') ? findNextAvailablePlannerSlot(defDur) : null;
     if (slot) {
-      const newEvent = {
+      const newEvent: NotesPlannerEvent = {
         id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
         type: 'todo',
         title: todoTitle,
@@ -3065,8 +3448,11 @@ window.handleTodoScheduling = async function (todoId, todoTitle, scheduleOption)
     }, 100);
   }
 }
+if (typeof window !== 'undefined') {
+  notesWin().handleTodoScheduling = handleTodoScheduling;
+}
 
-async function createNewTodo() {
+async function createNewTodo(): Promise<void> {
   const draft = newTodoDraftRepository;
   // The dialog shows these defaults while the draft has no value (see WorkspaceModals).
   const scheduleOption = draft.get('schedule') || 'next-slot';
@@ -3096,7 +3482,7 @@ async function createNewTodo() {
   // Creating new todo
   const date = formatLocalDateValue(new Date());
   const todoId = 'todo-' + Date.now();
-  const todo = {
+  const todo: NotesTodoRecord = {
     id: todoId,
     title: titleForCreation.slice(0, 120),
     priority,
@@ -3112,23 +3498,30 @@ async function createNewTodo() {
   };
   try {
     todosManifest = [...todosManifest, todo];
-    await (window.saveTodosManifest || saveTodosManifest)();
+    const saveFn = (typeof window !== 'undefined' && notesWin().saveTodosManifest) || saveTodosManifest;
+    await saveFn();
     if (typeof refreshTodoViews === 'function') refreshTodoViews();
     closeAppModal('modal-new-todo');
-    ['title', 'text', 'context', 'dueDate', 'owner', 'askedBy'].forEach(key => draft.set(key, ''));
+    (['title', 'text', 'context', 'dueDate', 'owner', 'askedBy'] as const).forEach(key => draft.set(key, ''));
     toast(t('common.todoAddedToPriority', { priority }));
-    await (window.handleTodoScheduling || handleTodoScheduling)(todoId, todo.title, scheduleOption);
-  } catch (e) { toast(t('common.createTodoFailed', { message: e.message }), true); }
+    const schedFn = (typeof window !== 'undefined' && notesWin().handleTodoScheduling) || handleTodoScheduling;
+    await schedFn(todoId, todo.title || '', scheduleOption);
+  } catch (e: unknown) {
+    const errMsg = e instanceof Error ? e.message : String(e ?? '');
+    toast(t('common.createTodoFailed', { message: errMsg }), true);
+  }
 }
 if (typeof window !== 'undefined') {
-  window.createNewTodo = createNewTodo;
+  notesWin().createNewTodo = createNewTodo;
 }
-function generateTodoId() {
+function generateTodoId(): string {
   return 'ntodo-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 }
-window.generateTodoId = generateTodoId;
+if (typeof window !== 'undefined') {
+  notesWin().generateTodoId = generateTodoId;
+}
 
-async function migrateFavicons() {
+async function migrateFavicons(): Promise<void> {
   if (!rootHandle) return;
 
   // Check migration flags
@@ -3206,12 +3599,12 @@ async function migrateFavicons() {
 }
 
 // ═══ Wikilinks & Knowledge Graph Index ═══
-async function rebuildNoteGraphIndex(options = {}) {
+async function rebuildNoteGraphIndex(options: { fetchDisk?: boolean } = {}): Promise<NoteGraphIndexState | undefined> {
   if (typeof manifest === 'undefined' || !Array.isArray(manifest)) return;
 
-  const forwardLinks = new Map(); // path -> Set<path>
-  const backlinks = new Map();    // path -> Set<path>
-  const titleToPathMap = new Map();
+  const forwardLinks = new Map<string, Set<string>>(); // path -> Set<path>
+  const backlinks = new Map<string, Set<string>>();    // path -> Set<path>
+  const titleToPathMap = new Map<string, string>();
 
   manifest.forEach(note => {
     if (note && note.path && note.title) {
@@ -3221,12 +3614,12 @@ async function rebuildNoteGraphIndex(options = {}) {
 
   const wikiLinkRegex = /\[\[([^\]]+)\]\]/g;
 
-  const extractLinksForNote = (note, content) => {
-    const outgoing = new Set();
+  const extractLinksForNote = (note: NotesRecord, content: string): void => {
+    const outgoing = new Set<string>();
     // Exclude code and pre blocks from wikilink parsing
     const cleanContent = String(content || '').replace(/<pre[\s\S]*?<\/pre>/gi, '').replace(/<code[\s\S]*?<\/code>/gi, '');
     wikiLinkRegex.lastIndex = 0;
-    let m;
+    let m: RegExpExecArray | null;
     while ((m = wikiLinkRegex.exec(cleanContent)) !== null) {
       const targetTitle = m[1].trim().toLowerCase();
       const targetPath = titleToPathMap.get(targetTitle);
@@ -3237,7 +3630,7 @@ async function rebuildNoteGraphIndex(options = {}) {
     forwardLinks.set(note.path, outgoing);
   };
 
-  const missingNotes = [];
+  const missingNotes: NotesRecord[] = [];
   for (const note of manifest) {
     if (!note || !note.path) continue;
     const path = note.path;
@@ -3265,8 +3658,8 @@ async function rebuildNoteGraphIndex(options = {}) {
         let content = '';
         if (typeof StorageAPI !== 'undefined' && StorageAPI.readNoteContent) {
           try {
-            const raw = await StorageAPI.readNoteContent(path);
-            content = typeof raw === 'string' ? raw : (raw?.text || '');
+            const raw: unknown = await StorageAPI.readNoteContent(path);
+            content = typeof raw === 'string' ? raw : (String((raw as { text?: unknown } | null)?.text || ''));
           } catch (e) {}
         }
         extractLinksForNote(note, content);
@@ -3279,7 +3672,7 @@ async function rebuildNoteGraphIndex(options = {}) {
       if (!backlinks.has(targetPath)) {
         backlinks.set(targetPath, new Set());
       }
-      backlinks.get(targetPath).add(sourcePath);
+      backlinks.get(targetPath)!.add(sourcePath);
     });
   });
 
@@ -3296,9 +3689,11 @@ async function rebuildNoteGraphIndex(options = {}) {
   }
   return noteGraphIndex;
 }
-window.rebuildNoteGraphIndex = rebuildNoteGraphIndex;
+if (typeof window !== 'undefined') {
+  notesWin().rebuildNoteGraphIndex = rebuildNoteGraphIndex;
+}
 
-async function getBacklinksForNote(note) {
+async function getBacklinksForNote(note: NotesRecord | null | undefined): Promise<NotesRecord[]> {
   if (!note || !note.path) return [];
   if (!noteGraphIndex.isHydrated) {
     await rebuildNoteGraphIndex();
@@ -3307,19 +3702,21 @@ async function getBacklinksForNote(note) {
   if (!sourcePaths || sourcePaths.size === 0) return [];
   return Array.from(sourcePaths)
     .map(p => manifest.find(n => n.path === p))
-    .filter(Boolean);
+    .filter((n): n is NotesRecord => Boolean(n));
 }
-window.getBacklinksForNote = getBacklinksForNote;
+if (typeof window !== 'undefined') {
+  notesWin().getBacklinksForNote = getBacklinksForNote;
+}
 
-async function getUnlinkedMentionsForNote(note) {
+async function getUnlinkedMentionsForNote(note: NotesRecord | null | undefined): Promise<Array<{ note: NotesRecord; snippet: string }>> {
   if (!note || !note.path || !note.title) return [];
   const title = (note.title || '').trim();
   if (title.length < 3) return [];
 
-  const escapeReg = str => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escapeReg = (str: string): string => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   // Safe cross-browser matching without lookbehind assertion
   const titlePattern = new RegExp(`(^|[^\\[\\w])(${escapeReg(title)})(?=[^\\]\\w]|$)`, 'gi');
-  const unlinked = [];
+  const unlinked: Array<{ note: NotesRecord; snippet: string }> = [];
 
   for (const otherNote of (manifest || [])) {
     if (!otherNote || otherNote.path === note.path) continue;
@@ -3351,11 +3748,13 @@ async function getUnlinkedMentionsForNote(note) {
 
   return unlinked;
 }
-window.getUnlinkedMentionsForNote = getUnlinkedMentionsForNote;
+if (typeof window !== 'undefined') {
+  notesWin().getUnlinkedMentionsForNote = getUnlinkedMentionsForNote;
+}
 
 // ═══ Note Templates Engine ═══
 const NoteTemplateManager = {
-  getTemplates(lang) {
+  getTemplates(lang?: string) {
     const l = lang || (typeof getWorkingLanguage === 'function' ? getWorkingLanguage() : (typeof getNoteLanguage === 'function' ? getNoteLanguage() : 'en'));
     return [
       {
@@ -3431,7 +3830,7 @@ const NoteTemplateManager = {
     ];
   },
 
-  getTemplateHTML(templateId, lang, options = {}) {
+  getTemplateHTML(templateId: string, lang?: string, options: string | { context?: string; description?: string } = {}): string {
     const l = lang || (typeof getWorkingLanguage === 'function' ? getWorkingLanguage() : (typeof getNoteLanguage === 'function' ? getNoteLanguage() : 'en'));
     const context = (typeof options === 'string' ? options : (options?.context || options?.description || '')).trim();
     const goalTitle = t('common.goal', { lang: l }) || 'Goal';
@@ -3506,13 +3905,15 @@ const NoteTemplateManager = {
     }
   }
 };
-window.NoteTemplateManager = NoteTemplateManager;
+if (typeof window !== 'undefined') {
+  notesWin().NoteTemplateManager = NoteTemplateManager;
+}
 
 // ═══ Note Share & Export Formatter ═══
 const NoteShareFormatter = {
-  formatForSlack(title, html) {
+  formatForSlack(title: string | null | undefined, html: string | null | undefined): string {
     const raw = String(html || '');
-    let text = `*${title || 'Note'}*\n\n`;
+    const text = `*${title || 'Note'}*\n\n`;
     
     let parsed = raw
       .replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, '\n*$1*\n')
@@ -3527,13 +3928,13 @@ const NoteShareFormatter = {
       .replace(/!decision:(?:active|replaced|superseded)\s+"([^"]+)"/gi, '📜 *Decision:* $1')
       .replace(/#todo:([a-zA-Z0-9_-]+)/gi, '✅ *Task:*');
 
-    let prevParsed;
+    let prevParsed: string;
     do {
       prevParsed = parsed;
       parsed = parsed.replace(/<[^>]+>/g, '');
     } while (parsed !== prevParsed);
 
-    const shareEntityMap = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&amp;': '&' };
+    const shareEntityMap: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&amp;': '&' };
     parsed = parsed
       .replace(/&(?:amp|lt|gt|quot|#39);/g, m => shareEntityMap[m] || m)
       .replace(/\n{3,}/g, '\n\n')
@@ -3542,7 +3943,7 @@ const NoteShareFormatter = {
     return text + parsed;
   },
 
-  formatForEmail(title, html) {
+  formatForEmail(title: string | null | undefined, html: string | null | undefined): string {
     const cleanTitle = typeof escH === 'function' ? escH(title || 'Note') : (title || 'Note');
     return `<!DOCTYPE html>
 <html>
@@ -3559,7 +3960,7 @@ const NoteShareFormatter = {
 </html>`;
   },
 
-  formatForMarkdown(title, html) {
+  formatForMarkdown(title: string | null | undefined, html: string | null | undefined): string {
     let md = `# ${title || 'Note'}\n\n`;
     if (typeof turndownService !== 'undefined' && typeof turndownService.turndown === 'function') {
       md += turndownService.turndown(html || '');
@@ -3573,39 +3974,41 @@ const NoteShareFormatter = {
         .replace(/<strong>([\s\S]*?)<\/strong>/gi, '**$1**')
         .replace(/<em>([\s\S]*?)<\/em>/gi, '*$1*');
 
-      let prevClean;
+      let prevClean: string;
       do {
         prevClean = clean;
         clean = clean.replace(/<[^>]+>/g, '');
       } while (clean !== prevClean);
 
-      const mdEntityMap = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&amp;': '&' };
+      const mdEntityMap: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&amp;': '&' };
       md += clean.replace(/&(?:amp|lt|gt|quot|#39);/g, m => mdEntityMap[m] || m).trim();
     }
     return md;
   }
 };
-window.NoteShareFormatter = NoteShareFormatter;
+if (typeof window !== 'undefined') {
+  notesWin().NoteShareFormatter = NoteShareFormatter;
+}
 
 /**
  * Secretary - Standalone Note File Export Engine
  * Generates standalone markdown files and manages PDF printing.
  */
 const NoteFileExportEngine = {
-  getSanitizedFilename(title) {
+  getSanitizedFilename(title: string | null | undefined): string {
     const raw = String(title || '').trim().toLowerCase();
     const clean = raw.replace(/[^a-z0-9]+/gi, '_').replace(/^_+|_+$/g, '');
     return (clean || 'note') + '.md';
   },
 
-  generateMarkdownContent(note) {
+  generateMarkdownContent(note: Partial<NotesRecord> | null | undefined): string {
     if (!note) return '';
     const title = note.title || 'Note';
     const html = note.mainHTML || note.body_html || note.content || '';
     return NoteShareFormatter.formatForMarkdown(title, html);
   },
 
-  downloadMarkdown(note) {
+  downloadMarkdown(note: Partial<NotesRecord> | null | undefined): void {
     if (!note) return;
     const md = this.generateMarkdownContent(note);
     const filename = this.getSanitizedFilename(note.title);
@@ -3625,11 +4028,13 @@ const NoteFileExportEngine = {
     }
   },
 
-  printToPdf() {
+  printToPdf(): void {
     window.print();
   }
 };
-window.NoteFileExportEngine = NoteFileExportEngine;
+if (typeof window !== 'undefined') {
+  notesWin().NoteFileExportEngine = NoteFileExportEngine;
+}
 
 export function installNotesModule(): void {
   const g = (typeof window !== 'undefined' ? window : globalThis) as unknown as Record<string, unknown>;

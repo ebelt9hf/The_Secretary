@@ -1,5 +1,5 @@
-// @ts-nocheck
 // ── Secretary: Notes Board ──
+import type React from 'react';
 import { noteEditorRepository } from '../store/ui/noteEditorRepository';
 import {
   getMapScrollSentinelElement,
@@ -45,17 +45,232 @@ import {
   refreshTrashBin,
 } from '../store/trashBinStore';
 import { closeAppModal, openAppModal } from '../store/modalStore';
+import type {
+  BreadcrumbDropdownIcon,
+  FilterBarSnapshot,
+  NotesBoardCardData,
+  NotesBoardCardTag,
+  NotesBoardLaneData,
+  NotesBoardLanesCallbacks,
+  NotesBoardMapMilestoneData,
+  NotesBoardSubTabData,
+  NotesBoardViewState,
+} from '../types/secretary';
+
+interface BoardPlannerEvent {
+  id: string;
+  type?: string;
+  title?: string;
+  noteTitle?: string;
+  date?: string;
+  startTime?: string;
+  endTime?: string;
+  noteId?: string;
+  notePath?: string;
+  linkedNoteIds?: string[];
+  recurrenceId?: string;
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  workstream?: string;
+  [key: string]: unknown;
+}
+
+interface BoardNoteRecord {
+  id?: string;
+  path: string;
+  title?: string;
+  date?: string;
+  time?: string;
+  modified?: string;
+  workstream?: string;
+  workstreams?: string[];
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  extra_tags?: string[];
+  other_tags?: string[];
+  summary?: string;
+  preview?: string;
+  mainHTML?: string;
+  isPlannedNote?: boolean;
+  isPastBlocWithoutNote?: boolean;
+  event?: BoardPlannerEvent;
+  [key: string]: unknown;
+}
+
+interface BoardTodoRecord {
+  id: string;
+  noteId?: string;
+  linkedNoteIds?: string[];
+  workstream?: string;
+  major_topic_tags?: string[];
+  [key: string]: unknown;
+}
+
+interface BoardParsedNote {
+  id?: string;
+  title?: string;
+  date?: string;
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  extra_tags?: string[];
+  mainHTML?: string;
+  summary?: string;
+  [key: string]: unknown;
+}
+
+interface BoardLabelManagerState {
+  type: string;
+  label: string;
+  tab: 'rename' | 'merge' | 'promote' | 'split';
+  partitionType: string;
+  promoteType: string;
+  mergeTargetValue?: string;
+  mergeTargetNonce?: number;
+}
+
+interface BoardTopicMemoryEntry {
+  key?: string;
+  topicName?: string;
+  status?: string;
+  pinned?: boolean;
+}
+
+declare let manifest: BoardNoteRecord[];
+declare let todosManifest: BoardTodoRecord[];
+declare let plannerEvents: BoardPlannerEvent[];
+declare let currentNote: BoardNoteRecord | null | undefined;
+declare let activeFilter: { type: string; value: string } | null;
+declare let activeGroup: string;
+declare let laneAxis: string;
+declare let laneSubcols: Record<string, string>;
+declare let laneSortMode: string;
+declare let groupNavState: string;
+declare let notesViewMode: string;
+declare let mapZoomLevel: string;
+declare let notesReaderTarget: { type: string; value: string } | null;
+declare let weekSubGrouping: string;
+declare let searchQuery: string;
+declare let searchInContent: boolean;
+declare let searchCaseSensitive: boolean;
+declare let searchRegex: boolean;
+declare let labelManagerState: BoardLabelManagerState | null;
+declare let _topicMemoriesIndexCache: { topics?: BoardTopicMemoryEntry[] } | null | undefined;
+
+declare const activeTab: string;
+declare const boardMode: string;
+declare const collapsedLanes: Set<string>;
+declare const maximizedLanes: Set<string>;
+declare const laneLimits: Record<string, number>;
+declare const expandedLaneVal: string | null | undefined;
+declare const weekCutoffWeeks: number;
+declare const notesTreeOpenNodes: Set<string>;
+declare const notePreviewCache: Record<string, { text?: string; highlights?: string[] } | string | undefined>;
+declare const noteContentCache: Record<string, { modified?: string; text: string } | undefined>;
+declare const htmlLRUCache: Map<string, { modified?: string; text: string }>;
+declare const HTML_LRU_LIMIT: number;
+declare const _topicMemoryFileCache: Map<string, BoardTopicMemoryEntry> | undefined;
+declare const workstreamCustomOrder: string[] | undefined;
+declare const favoriteRegistryProjects: Set<string> | undefined;
+
+declare const StorageAPI: {
+  _deleteNoteTier1?: (noteId: string | null, path: string) => Promise<void>;
+  moveToTrash: (path: string, meta?: Record<string, unknown>) => Promise<void>;
+  restoreFromTrash: (filename: string) => Promise<void>;
+  permanentDeleteFromTrash: (filename: string) => Promise<void>;
+  emptyTrash: () => Promise<void>;
+  readNoteContent: (path: string) => Promise<string>;
+  writeNoteContent: (path: string, html: string) => Promise<void>;
+};
+
+declare function t(key: string, params?: Record<string, unknown>): string;
+declare function escH(s: string | null | undefined): string;
+declare function escA(s: string | null | undefined): string;
+declare function jq(s: unknown): string;
+declare function toast(msg: string, isError?: boolean): void;
+declare function word(nounKey: string, count: number): string;
+declare function slugify(text: string): string;
+declare function broadcastSync(msg: Record<string, unknown>): void;
+declare function showConfirmDialog(message: string, options?: Record<string, unknown>): Promise<boolean>;
+declare function showPromptDialog(message: string, defaultValue?: string, options?: Record<string, unknown>): Promise<string | null>;
+declare function getNoteByPath(path: string): BoardNoteRecord | null;
+declare function saveManifest(options?: { force?: boolean }): Promise<void>;
+declare function saveTodosManifest(options?: Record<string, unknown>): Promise<void>;
+declare function savePlanner(): Promise<void>;
+declare function renderPlanner(): void;
+declare function renderPlannerInspector(): void;
+declare function renderTodosBoard(): void;
+declare function refreshTodoViews(): void;
+declare function rebuildAll(): Promise<unknown>;
+declare function rebuildIndexHTML(): Promise<void>;
+declare function parseNoteHTML(html: string): BoardParsedNote;
+declare function applyNoteEdits(originalHTML: string, changes: Record<string, unknown>): string;
+declare function htmlToPlainText(html: string | null | undefined): string;
+declare function buildNoteHighlightSectionHTML(highlights: string[], opts?: { compact?: boolean; label?: string | null; showAll?: boolean }): string;
+declare function openNoteOverlay(
+  path: string | null,
+  group?: string | null,
+  major?: string | null,
+  arg4?: boolean,
+  arg5?: unknown,
+  options?: Record<string, unknown>
+): Promise<unknown> | unknown;
+declare function openNoteOverlayInEditMode(path: string): Promise<unknown> | unknown;
+declare function closeNoteOverlay(forceCloseAll?: boolean): Promise<void>;
+declare function openNoteForEvent(event: BoardPlannerEvent | unknown): Promise<unknown> | unknown;
+declare function populateTagEditor(containerId: string, tags: string[], type: string, onChange?: unknown): void;
+declare function updateTitleRenameHint(): void;
+declare function syncPreview(): void;
+declare function getStartOfDay(): Date;
+declare function addDays(date: Date, days: number): Date;
+declare function parseLocalDateValue(dateStr: string): Date | null;
+declare function formatLocalDateValue(date: Date | string): string;
+declare function formatMonthShort(date: Date): string;
+declare function getDayName(index: number): string;
+declare function parseFlexibleTimestamp(dateStr: string | number | null | undefined): number;
+declare function colorForGroup(name: unknown): { bg: string; text: string };
+declare function hslWithAlpha(hsl: string, alpha: number | string): string;
+declare function lruGet<K, V>(cacheMap: Map<K, V>, key: K, opts?: Record<string, unknown>): V | undefined;
+declare function lruSet<K, V>(cacheMap: Map<K, V>, key: K, value: V, limit: number): void;
+declare function detectWorkstreamsForNote(note: BoardNoteRecord): string[];
+declare function normalizeWorkstreamKey(name: string): string;
+declare function sanitizeTopicMemoryKey(name: string): string;
+declare function getPlannerEventsForNote(noteId: string): BoardPlannerEvent[];
+declare function initCardPreviews(): void;
+declare function renderExpandedLaneView(): Promise<void>;
+declare function openLaneFocus(laneVal: string): void;
+declare function closeLaneFocus(): void;
+declare function updateSubRowVisibility(): void;
+declare function prefsLaneSortChanged(val: string): void;
+declare function getLabelTypeTitle(type: string): string;
+declare function knownTagsForType(type: string): string[];
+declare function getNotesByLabel(type: string, label: string): BoardNoteRecord[];
+declare function getSplitBuckets(sourceType: string, sourceLabel: string, partitionType: string): Array<[string, BoardNoteRecord[]]>;
+declare function renameLabelAcrossNotes(type: string, fromLabel: string, toLabel: string): Promise<number>;
+declare function mergeLabelAcrossNotes(type: string, sourceLabel: string, targetLabel: string): Promise<number>;
+declare function promoteLabelAcrossNotes(sourceType: string, label: string, targetType: string, targetLabel?: string): Promise<number>;
+declare function splitLabelAcrossNotes(sourceType: string, sourceLabel: string, partitionType: string, bucketMappings: Record<string, string>): Promise<number>;
+declare function removeLabelAcrossNotes(type: string, label: string): Promise<number>;
+declare function resolveNoteImages(html: string): Promise<string>;
+
+const boardWin = (): Record<string, any> => window as unknown as Record<string, any>;
+const boardGlobal = (): Record<string, any> => globalThis as unknown as Record<string, any>;
+
 // ═══ Notes Board DnD ═══
 
-let _draggingFromLane = null; // set on dragstart, used to block same-lane hover
+let _draggingFromLane: string | null = null; // set on dragstart, used to block same-lane hover
 
-function attachNotesBoardDnD() {
+function attachNotesBoardDnD(): void {
   // Drag and drop handlers are bound declaratively inside NotesBoardView.tsx
 }
 
-function noteBoardDragStart(e) {
-  const card = e.currentTarget.closest('.sl-card');
-  _draggingFromLane = card.dataset.laneVal;
+function noteBoardDragStart(e: React.DragEvent<HTMLElement> | DragEvent): void {
+  const target = e.currentTarget as HTMLElement | null;
+  const card = target?.closest('.sl-card') as HTMLElement | null;
+  if (!card || !e.dataTransfer) return;
+  _draggingFromLane = card.dataset.laneVal ?? null;
   e.dataTransfer.setData('text/plain', JSON.stringify({
     path:    card.dataset.path,
     laneVal: card.dataset.laneVal
@@ -64,15 +279,16 @@ function noteBoardDragStart(e) {
   card.classList.add('note-dragging');
 }
 
-function noteBoardDragEnd(e) {
+function noteBoardDragEnd(e: React.DragEvent<HTMLElement> | DragEvent): void {
   _draggingFromLane = null;
-  const card = e?.currentTarget?.closest?.('.sl-card');
+  const target = e?.currentTarget as HTMLElement | null;
+  const card = target?.closest?.('.sl-card');
   if (card) card.classList.remove('note-dragging');
 }
 
 // ─── Event delegation: board-level click listener (one-time setup) ────────────
 let _boardInteractionsReady = false;
-function setupBoardInteractions() {
+function setupBoardInteractions(): void {
   const board = getSwimlaneBoardElement();
   if (typeof initNotesScrollIndicator === 'function') {
     initNotesScrollIndicator();
@@ -82,7 +298,7 @@ function setupBoardInteractions() {
 }
 
 // Right-click context menu on note cards — offers quick actions (edit/open/create/copy/delete)
-function onNoteCardContextMenu(e, path) {
+function onNoteCardContextMenu(e: React.MouseEvent | MouseEvent, path: string): void {
   try {
     e.preventDefault();
     openBoardContextMenuStore({
@@ -92,18 +308,18 @@ function onNoteCardContextMenu(e, path) {
       pageY: e.pageY,
       zIndex: 4000,
       items: [
-        { id: 'edit', icon: 'edit', label: t('editor.editNote') || 'Edit Note', title: t('editor.editNoteTooltip'), onClick: async () => openNoteOverlayInEditMode(path) },
-        { id: 'open', icon: 'doc', label: t('board.openNote') || 'Open Note', title: t('board.openNoteTooltip'), onClick: async () => openNoteOverlay(path) },
-        { id: 'new-window', icon: 'newWindow', label: t('board.openInNewWindow') || 'Open in New Window', title: t('editor.openInNewWindowTooltip'), onClick: async () => openNoteOverlay(path, null, null, false, null, { openInNewWindow: true }) },
+        { id: 'edit', icon: 'edit', label: t('editor.editNote') || 'Edit Note', title: t('editor.editNoteTooltip'), onClick: async () => { await openNoteOverlayInEditMode(path); } },
+        { id: 'open', icon: 'doc', label: t('board.openNote') || 'Open Note', title: t('board.openNoteTooltip'), onClick: async () => { await openNoteOverlay(path); } },
+        { id: 'new-window', icon: 'newWindow', label: t('board.openInNewWindow') || 'Open in New Window', title: t('editor.openInNewWindowTooltip'), onClick: async () => { await openNoteOverlay(path, null, null, false, null, { openInNewWindow: true }); } },
         { id: 'new-from-this', icon: 'plus', label: t('board.newNoteFromThis') || 'New Note from This', title: t('board.newNoteFromThisTooltip'), onClick: async () => createNewNoteFromNote(path) },
         { id: 'copy-tags', icon: 'copy', label: t('board.copyTags') || 'Copy Tags', title: t('board.copyTagsTooltip'), onClick: async () => copyNoteTagsToClipboard(path) },
         { id: 'delete', icon: 'trash', label: t('editor.deleteNote') || 'Delete Note', title: t('editor.deleteNoteTooltip'), danger: true, onClick: async () => deleteNoteFromCard(path) },
       ],
     });
-  } catch (e) { console.warn('Context menu failed', e); }
+  } catch (err) { console.warn('Context menu failed', err); }
 }
 
-function onNoteCardClick(e, path) {
+function onNoteCardClick(e: React.MouseEvent | MouseEvent, path: string): void {
   if (!e || e.defaultPrevented) return;
   if (e.ctrlKey || e.metaKey) {
     e.preventDefault();
@@ -112,7 +328,7 @@ function onNoteCardClick(e, path) {
   }
 }
 
-function onNoteCardAuxClick(e, path) {
+function onNoteCardAuxClick(e: React.MouseEvent | MouseEvent, path: string): void {
   if (e && e.button === 1) {
     e.preventDefault();
     e.stopPropagation();
@@ -120,7 +336,7 @@ function onNoteCardAuxClick(e, path) {
   }
 }
 
-function onLabelNavContextMenu(e, type, label) {
+function onLabelNavContextMenu(e: React.MouseEvent | MouseEvent, type: string, label: string): boolean {
   try {
     e.preventDefault();
     if (!label || label === '(Untagged)' || type === 'week') return false;
@@ -148,7 +364,7 @@ function onLabelNavContextMenu(e, type, label) {
 }
 
 // Delete a note by path with confirmation dialog (no delayed delete/undo)
-async function deleteNoteFromCard(path) {
+async function deleteNoteFromCard(path: string): Promise<void> {
   try {
     const meta = (typeof getNoteByPath === 'function' ? getNoteByPath(path) : null)
       || (manifest && manifest.find(m => m && (m.path === path || m.path?.replace(/\\/g, '/') === String(path).replace(/\\/g, '/'))));
@@ -169,7 +385,7 @@ async function deleteNoteFromCard(path) {
     } catch (e) {}
 
     const idx = manifest.findIndex(m => m && (m.path === targetPath || m.path === path || m.id === meta.id));
-    if (idx >= 0) manifest = manifest.toSpliced(idx, 1);
+    if (idx >= 0) manifest = [...manifest.slice(0, idx), ...manifest.slice(idx + 1)];
 
     // 2. Immediately clean up plannerEvents in memory
     if (deletedNoteId && typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) {
@@ -227,10 +443,13 @@ async function deleteNoteFromCard(path) {
 
     await StorageAPI.moveToTrash(targetPath, { title: meta.title });
     await saveManifest();
-  } catch (e) { toast(t('common.deleteFailed', { message: e.message }), true); }
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e ?? '');
+    toast(t('common.deleteFailed', { message: msg }), true);
+  }
 }
 
-async function createNewNoteFromNote(path) {
+async function createNewNoteFromNote(path: string): Promise<void> {
   try {
     const html = await StorageAPI.readNoteContent(path);
     const parsed = parseNoteHTML(html);
@@ -244,21 +463,24 @@ async function createNewNoteFromNote(path) {
     const ta = getMainEditorElement();
     if (ta) {
       if (ta.contentEditable === 'true') ta.innerHTML = '<p><br></p>';
-      else ta.value = '';
+      else (ta as unknown as HTMLTextAreaElement).value = '';
     }
     updateTitleRenameHint(); syncPreview();
-  } catch (e) { toast(t('common.couldNotCreateNote', { message: e.message }), true); }
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e ?? '');
+    toast(t('common.couldNotCreateNote', { message: msg }), true);
+  }
 }
 
-async function copyNoteTagsToClipboard(path) {
+async function copyNoteTagsToClipboard(path: string): Promise<void> {
   try {
     const html = await StorageAPI.readNoteContent(path);
     const parsed = parseNoteHTML(html);
-    const parts = [];
-    if ((parsed.group_tags||[]).length) parts.push(`${t('axis.groups')}: ` + parsed.group_tags.join(', '));
-    if ((parsed.major_topic_tags||[]).length) parts.push(`${t('week.major')}: ` + parsed.major_topic_tags.join(', '));
-    if ((parsed.topic_tags||[]).length) parts.push(`${t('axis.topics')}: ` + parsed.topic_tags.join(', '));
-    if ((parsed.extra_tags||[]).length) parts.push(`${t('editor.extra')}: ` + parsed.extra_tags.join(', '));
+    const parts: string[] = [];
+    if ((parsed.group_tags||[]).length) parts.push(`${t('axis.groups')}: ` + parsed.group_tags!.join(', '));
+    if ((parsed.major_topic_tags||[]).length) parts.push(`${t('week.major')}: ` + parsed.major_topic_tags!.join(', '));
+    if ((parsed.topic_tags||[]).length) parts.push(`${t('axis.topics')}: ` + parsed.topic_tags!.join(', '));
+    if ((parsed.extra_tags||[]).length) parts.push(`${t('editor.extra')}: ` + parsed.extra_tags!.join(', '));
     const txt = parts.join(' | ') || '';
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(txt);
@@ -266,79 +488,88 @@ async function copyNoteTagsToClipboard(path) {
     } else {
       await showPromptDialog(t('prompt.copyTags'), txt);
     }
-  } catch (e) { toast(t('common.copyFailed', { message: e.message }), true); }
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e ?? '');
+    toast(t('common.copyFailed', { message: msg }), true);
+  }
 }
 
 // Duplicate definition removed — the undo-capable deleteNoteFromCard above is the only implementation.
 
 // ═══ Trash Bin UI Handlers (React TrashBinModal) ═══
-async function openTrashBinModal() {
+async function openTrashBinModal(): Promise<void> {
   openTrashBin();
 }
-window.openTrashBinModal = openTrashBinModal;
+boardWin().openTrashBinModal = openTrashBinModal;
 
-async function renderTrashBinList() {
+async function renderTrashBinList(): Promise<void> {
   refreshTrashBin();
 }
-window.renderTrashBinList = renderTrashBinList;
+boardWin().renderTrashBinList = renderTrashBinList;
 
-async function restoreNoteFromTrashUI(filename) {
+async function restoreNoteFromTrashUI(filename: string): Promise<void> {
   try {
     await StorageAPI.restoreFromTrash(filename);
     await rebuildAll();
     await renderTrashBinList();
     toast(t('trash.noteRestored') || 'Note restored successfully!');
     renderBoard();
-  } catch (err) {
-    toast(t('common.saveFailed', { message: err.message }), true);
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err ?? '');
+    toast(t('common.saveFailed', { message: msg }), true);
   }
 }
-window.restoreNoteFromTrashUI = restoreNoteFromTrashUI;
+boardWin().restoreNoteFromTrashUI = restoreNoteFromTrashUI;
 
-async function permanentDeleteTrashUI(filename) {
+async function permanentDeleteTrashUI(filename: string): Promise<void> {
   const confirmed = await showConfirmDialog(t('confirm.permanentDelete') || 'Permanently delete this note? This action cannot be undone.', { isDanger: true });
   if (!confirmed) return;
   try {
     await StorageAPI.permanentDeleteFromTrash(filename);
     await renderTrashBinList();
     toast(t('trash.permanentlyDeleted') || 'Note permanently deleted.');
-  } catch (err) {
-    toast(err.message, true);
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err ?? '');
+    toast(msg, true);
   }
 }
-window.permanentDeleteTrashUI = permanentDeleteTrashUI;
+boardWin().permanentDeleteTrashUI = permanentDeleteTrashUI;
 
-async function emptyTrashFromUI() {
+async function emptyTrashFromUI(): Promise<void> {
   const confirmed = await showConfirmDialog(t('confirm.emptyTrash') || 'Permanently empty the entire trash bin? This action cannot be undone.', { isDanger: true });
   if (!confirmed) return;
   try {
     await StorageAPI.emptyTrash();
     await renderTrashBinList();
     toast(t('trash.trashEmptied') || 'Trash emptied.');
-  } catch (err) {
-    toast(err.message, true);
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err ?? '');
+    toast(msg, true);
   }
 }
-window.emptyTrashFromUI = emptyTrashFromUI;
+boardWin().emptyTrashFromUI = emptyTrashFromUI;
 
-function noteBoardLaneDragOver(e) {
-  if (!e.dataTransfer.types.includes('text/plain')) return;
-  if (e.currentTarget.dataset.laneVal === _draggingFromLane) return; // same lane — no highlight, no drop
+function noteBoardLaneDragOver(e: React.DragEvent<HTMLElement> | DragEvent): void {
+  const lane = e.currentTarget as HTMLElement | null;
+  if (!lane || !e.dataTransfer || !e.dataTransfer.types.includes('text/plain')) return;
+  if (lane.dataset.laneVal === _draggingFromLane) return; // same lane — no highlight, no drop
   e.preventDefault();
-  e.currentTarget.classList.add('note-drag-over');
+  lane.classList.add('note-drag-over');
   e.dataTransfer.dropEffect = e.ctrlKey ? 'copy' : 'move';
 }
 
-function noteBoardLaneDragLeave(e) {
-  e.currentTarget.classList.remove('note-drag-over');
+function noteBoardLaneDragLeave(e: React.DragEvent<HTMLElement> | DragEvent): void {
+  const lane = e.currentTarget as HTMLElement | null;
+  lane?.classList.remove('note-drag-over');
 }
 
-async function noteBoardLaneDrop(e) {
+async function noteBoardLaneDrop(e: React.DragEvent<HTMLElement> | DragEvent): Promise<void> {
   e.preventDefault();
-  const lane = e.currentTarget;
+  const lane = e.currentTarget as HTMLElement | null;
+  if (!lane || !e.dataTransfer) return;
   lane.classList.remove('note-drag-over');
   try {
-    const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+    const data = JSON.parse(e.dataTransfer.getData('text/plain')) as { path: string; laneVal: string };
     const { path, laneVal: fromVal } = data;
     const toVal = lane.dataset.laneVal;
     if (!toVal || toVal === fromVal) return;
@@ -351,24 +582,24 @@ async function noteBoardLaneDrop(e) {
  * addOnly=true (Ctrl): adds toVal without removing fromVal.
  * addOnly=false: replaces fromVal with toVal.
  */
-async function retagNoteForLane(path, fromVal, toVal, addOnly) {
+async function retagNoteForLane(path: string, fromVal: string, toVal: string, addOnly: boolean): Promise<void> {
   const entry = (typeof getNoteByPath === 'function' ? getNoteByPath(path) : null)
     || (manifest && manifest.find(m => m && (m.path === path || m.path?.replace(/\\/g, '/') === String(path).replace(/\\/g, '/'))));
   if (!entry) return;
   const targetPath = entry.path || String(path).replace(/\\/g, '/');
-  let html;
+  let html: string;
   try { html = await StorageAPI.readNoteContent(targetPath); }
   catch(e) { toast(t('common.couldNotReadNote'), true); return; }
 
   const parsed = parseNoteHTML(html);
   const field = laneAxis === 'group' ? 'group_tags' : 'major_topic_tags';
-  let tags = [...(parsed[field] || [])];
+  let tags = [...((parsed[field] as string[] | undefined) || [])];
 
   if (addOnly) {
     if (toVal !== '(Untagged)' && !tags.includes(toVal)) tags.push(toVal);
     else return; // nothing to do
   } else {
-    tags = tags.filter(t => t !== fromVal);
+    tags = tags.filter(tag => tag !== fromVal);
     if (toVal !== '(Untagged)' && !tags.includes(toVal)) tags.push(toVal);
   }
 
@@ -393,20 +624,20 @@ async function retagNoteForLane(path, fromVal, toVal, addOnly) {
   toast(addOnly ? t('common.tagAdded', { tag: toVal }) : t('board.movedTo', { value: toVal }));
   renderBoard();
 }
-function renderGroupFilterChips() { /* groups rendered in the right filter panel via renderFilterChips() */ }
+function renderGroupFilterChips(): void { /* groups rendered in the right filter panel via renderFilterChips() */ }
 
-function clearGroupFilter() {
+function clearGroupFilter(): void {
   activeGroup = 'All';
   renderBoard();
 }
 
-function renderHierarchicalNotes() { /* removed — replaced by renderBoard() */ }
+function renderHierarchicalNotes(): void { /* removed — replaced by renderBoard() */ }
 
 // ─── ISO-week helper ───────────────────────────────────────────────────────
-function getNoteWeekKey(dateStr) {
+function getNoteWeekKey(dateStr: Date | string | null | undefined): { key: string; label: string } {
   if (!dateStr) return { key: '0000-W00', label: t('week.unknown') };
-  const d = parseLocalDateValue(dateStr);
-  if (!d || isNaN(d)) return { key: '0000-W00', label: t('week.unknown') };
+  const d = dateStr instanceof Date ? dateStr : parseLocalDateValue(dateStr);
+  if (!d || isNaN(d.getTime())) return { key: '0000-W00', label: t('week.unknown') };
   // Monday of the week
   const daysFromMon = (d.getDay() + 6) % 7;
   const monday = new Date(d); monday.setDate(d.getDate() - daysFromMon);
@@ -414,7 +645,7 @@ function getNoteWeekKey(dateStr) {
   const thu = new Date(monday); thu.setDate(monday.getDate() + 3);
   const jan4 = new Date(thu.getFullYear(), 0, 4);
   const jan4Mon = new Date(jan4); jan4Mon.setDate(jan4.getDate() - (jan4.getDay() + 6) % 7);
-  const weekNum = Math.round((monday - jan4Mon) / (7 * 86400000)) + 1;
+  const weekNum = Math.round((monday.getTime() - jan4Mon.getTime()) / (7 * 86400000)) + 1;
   const isoYear = thu.getFullYear();
   const monthName = formatMonthShort(monday);
   const year = monday.getFullYear();
@@ -425,7 +656,7 @@ function getNoteWeekKey(dateStr) {
 }
 
 // ─── Week axis helpers ────────────────────────────────────────────────────────
-function getWeekLaneColor(index, total) {
+function getWeekLaneColor(index: number, total: number): { bg: string; text: string } {
   // Gradient: newest = green (hue 140) → oldest = amber/red (hue 30)
   const isDark = document.body && document.body.getAttribute('data-theme') === 'dark';
   if (total <= 1) {
@@ -440,7 +671,7 @@ function getWeekLaneColor(index, total) {
   return { bg: `hsl(${hue},55%,94%)`, text: `hsl(${hue},45%,28%)` };
 }
 
-function getWeekLaneLabel(isoKey, currentWeekKey, lastWeekKey) {
+function getWeekLaneLabel(isoKey: string, currentWeekKey: string, lastWeekKey: string): string {
   if (isoKey === '__older__') return t('board.olderNotesLane');
   const [yearStr, wPart] = isoKey.split('-W');
   const weekNum = parseInt(wPart, 10);
@@ -462,12 +693,12 @@ function getWeekLaneLabel(isoKey, currentWeekKey, lastWeekKey) {
 
 const _DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-function getNoteSubGroupKey(n) {
+function getNoteSubGroupKey(n: BoardNoteRecord): string {
   switch (weekSubGrouping) {
     case 'day': {
       if (!n.date) return '7'; // unknown → sort to end
       const d = new Date(n.date);
-      if (isNaN(d)) return '7';
+      if (isNaN(d.getTime())) return '7';
       return String((d.getDay() + 6) % 7); // Mon=0 … Sun=6, unknown=7
     }
     case 'group': return (n.group_tags         && n.group_tags[0])         || '(Untagged)';
@@ -477,7 +708,7 @@ function getNoteSubGroupKey(n) {
   }
 }
 
-function getNoteSubGroupLabel(key) {
+function getNoteSubGroupLabel(key: string): string {
   if (weekSubGrouping === 'day') {
     const idx = parseInt(key, 10);
     return isNaN(idx) ? t('week.unknown') : getDayName(idx);
@@ -486,21 +717,21 @@ function getNoteSubGroupLabel(key) {
 }
 
 // ─── Week-axis lane rendering ─────────────────────────────────────────────────
-async function renderWeekAxisBoard(board, items) {
+async function renderWeekAxisBoard(board: HTMLElement, items: BoardNoteRecord[]): Promise<void> {
   const today       = getStartOfDay();
   const cutoffDate  = addDays(today, -weekCutoffWeeks * 7);
   const { key: currentWeekKey } = getNoteWeekKey(today);
   const { key: lastWeekKey }    = getNoteWeekKey(addDays(today, -7));
 
-  const weekMap    = new Map(); // isoKey → notes[]
-  const olderNotes = [];
+  const weekMap    = new Map<string, BoardNoteRecord[]>(); // isoKey → notes[]
+  const olderNotes: BoardNoteRecord[] = [];
   for (const n of items) {
     if (!n.date) { olderNotes.push(n); continue; }
     const d = parseLocalDateValue(n.date);
-    if (!d || isNaN(d) || d < cutoffDate) { olderNotes.push(n); continue; }
+    if (!d || isNaN(d.getTime()) || d < cutoffDate) { olderNotes.push(n); continue; }
     const { key } = getNoteWeekKey(n.date);
     if (!weekMap.has(key)) weekMap.set(key, []);
-    weekMap.get(key).push(n);
+    weekMap.get(key)!.push(n);
   }
 
   const weekKeys   = [...weekMap.keys()].sort((a, b) => b.localeCompare(a)); // newest first
@@ -509,7 +740,7 @@ async function renderWeekAxisBoard(board, items) {
   const weekLanesData = weekKeys.map((weekKey, index) => {
     const label = getWeekLaneLabel(weekKey, currentWeekKey, lastWeekKey);
     const color = getWeekLaneColor(index, total);
-    return _buildWeekLaneData(weekKey, label, weekMap.get(weekKey), color);
+    return _buildWeekLaneData(weekKey, label, weekMap.get(weekKey) || [], color);
   });
   if (olderNotes.length > 0) {
     const olderColor = { bg: 'hsl(220, 14%, 96%)', text: 'hsl(215, 16%, 47%)' };
@@ -523,7 +754,7 @@ async function renderWeekAxisBoard(board, items) {
   }
 
   // Preserve horizontal scroll positions across renders
-  const savedScrollPositions = new Map();
+  const savedScrollPositions = new Map<string, number>();
   board.querySelectorAll('.sl-cards[data-lane-val]').forEach(el => {
     const laneVal = el.getAttribute('data-lane-val');
     if (laneVal != null) savedScrollPositions.set(laneVal, el.scrollLeft);
@@ -551,10 +782,10 @@ async function renderWeekAxisBoard(board, items) {
 
 
 // ─── Lane scroll helpers & infinite loading ────────────────────────────────────
-let _laneLoadingTimers = {};
-let _laneSentinelObserver = null;
+let _laneLoadingTimers: Record<string, ReturnType<typeof setTimeout> | undefined> = {};
+let _laneSentinelObserver: IntersectionObserver | null = null;
 
-function triggerInfiniteLaneLoad(laneVal) {
+function triggerInfiniteLaneLoad(laneVal: string): void {
   if (!laneVal || _laneLoadingTimers[laneVal]) return;
   _laneLoadingTimers[laneVal] = setTimeout(() => {
     delete _laneLoadingTimers[laneVal];
@@ -564,7 +795,7 @@ function triggerInfiniteLaneLoad(laneVal) {
   }, 40);
 }
 
-function initLaneHScroll() {
+function initLaneHScroll(): void {
   const board = getSwimlaneBoardElement();
   if (!board) return;
 
@@ -588,7 +819,7 @@ function initLaneHScroll() {
     });
 
     board.querySelectorAll('.sl-lane-loading-sentinel').forEach(el => {
-      _laneSentinelObserver.observe(el);
+      _laneSentinelObserver!.observe(el);
     });
   }
 
@@ -607,14 +838,14 @@ function initLaneHScroll() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-function toggleSearchOption(opt) {
+function toggleSearchOption(opt: string): void {
   if (opt === 'content') searchInContent = !searchInContent;
   else if (opt === 'case') searchCaseSensitive = !searchCaseSensitive;
   else if (opt === 'regex') searchRegex = !searchRegex;
   renderBoard();
 }
 
-function setFilter(type, value) {
+function setFilter(type: string, value: string): Promise<void> | void {
   if (typeof mapMilestonesLimit !== 'undefined') mapMilestonesLimit = 8;
   if (type === 'group') {
     if ((activeFilter?.type === 'group' && activeFilter?.value === value) || (activeGroup === value && !activeFilter)) {
@@ -633,10 +864,10 @@ function setFilter(type, value) {
   return renderBoard();
 }
 
-function toggleGroupsMode() { /* removed — no left sidebar in swimlane design */ }
+function toggleGroupsMode(): void { /* removed — no left sidebar in swimlane design */ }
 
 // ═══ Filter Bar ═══
-function compareLaneOrderValues(a, b, latestByValue = new Map()) {
+function compareLaneOrderValues(a: string, b: string, latestByValue: Map<string, string> = new Map()): number {
   if (a === '(Untagged)') return 1;
   if (b === '(Untagged)') return -1;
   if (laneSortMode === 'recent') {
@@ -648,51 +879,55 @@ function compareLaneOrderValues(a, b, latestByValue = new Map()) {
   return a.localeCompare(b);
 }
 
-function getOrderedTagsFromNotes(notes, getTags) {
-  const latestByValue = new Map();
-  const values = new Set();
+function getOrderedTagsFromNotes(
+  notes: BoardNoteRecord[],
+  getTags: (note: BoardNoteRecord) => string[] | undefined
+): string[] {
+  const latestByValue = new Map<string, string>();
+  const values = new Set<string>();
   for (const note of notes || []) {
     const date = formatLocalDateValue(note?.date || '');
     for (const rawValue of (getTags(note) || [])) {
       const value = String(rawValue || '').trim();
       if (!value) continue;
       values.add(value);
-      if (!latestByValue.has(value) || date > latestByValue.get(value)) latestByValue.set(value, date);
+      const prev = latestByValue.get(value);
+      if (!prev || date > prev) latestByValue.set(value, date);
     }
   }
   return [...values].sort((a, b) => compareLaneOrderValues(a, b, latestByValue));
 }
 
-function getLanePrimaryValue(note, axis = laneAxis) {
+function getLanePrimaryValue(note: BoardNoteRecord | null | undefined, axis = laneAxis): string {
   const values = axis === 'group' ? (note?.group_tags || []) : (note?.major_topic_tags || []);
   return values[0] || '(Untagged)';
 }
 
-function getOrderedLaneValues(notes, axis = laneAxis) {
+function getOrderedLaneValues(notes: BoardNoteRecord[], axis = laneAxis): string[] {
   return getOrderedTagsFromNotes(notes, note => [getLanePrimaryValue(note, axis)]);
 }
 
-function setLaneHover(laneVal) {
+function setLaneHover(laneVal: string | null): void {
   const board = getSwimlaneBoardElement();
   if (!board) return;
   board.querySelectorAll('.sl-lane.lane-hovered').forEach(el => el.classList.remove('lane-hovered'));
   if (!laneVal) return;
   board.querySelectorAll('.sl-lane').forEach(el => {
-    if (el.dataset.lane === laneVal) el.classList.add('lane-hovered');
+    if ((el as HTMLElement).dataset.lane === laneVal) el.classList.add('lane-hovered');
   });
 }
 
-function clearLaneHover() {
+function clearLaneHover(): void {
   setLaneHover(null);
 }
 
-function renderFilterChips() {
+function renderFilterChips(): void {
   renderBoard();
 }
 
-function renderSidebarGroups() { /* removed — groups are now swimlane headers */ }
+function renderSidebarGroups(): void { /* removed — groups are now swimlane headers */ }
 
-function clearFilter() {
+function clearFilter(): void {
   if (typeof mapMilestonesLimit !== 'undefined') mapMilestonesLimit = 8;
   activeGroup = 'All';
   activeFilter = null;
@@ -703,8 +938,8 @@ function clearFilter() {
 
 // ═══ Swimlane board ═══
 
-async function getAllNotes() {
-  const byPath = new Map();
+async function getAllNotes(): Promise<BoardNoteRecord[]> {
+  const byPath = new Map<string, BoardNoteRecord>();
   for (const note of manifest) {
     if (!note?.path) continue;
     const current = byPath.get(note.path);
@@ -733,8 +968,8 @@ async function getAllNotes() {
   return [...byPath.values()];
 }
 
-async function batchPromises(items, batchSize, fn) {
-  const results = [];
+async function batchPromises<T, R>(items: T[], batchSize: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = [];
   for (let i = 0; i < items.length; i += batchSize) {
     const batch = items.slice(i, i + batchSize);
     const batchResults = await Promise.all(batch.map(fn));
@@ -743,7 +978,7 @@ async function batchPromises(items, batchSize, fn) {
   return results;
 }
 
-async function getFilteredNotes() {
+async function getFilteredNotes(): Promise<BoardNoteRecord[]> {
   let items = await getAllNotes();
   if (activeGroup && activeGroup !== 'All') {
     if (activeGroup === '(Untagged)') {
@@ -780,20 +1015,20 @@ async function getFilteredNotes() {
   if (searchQuery) {
     const q = String(searchQuery || '').trim();
     const qLower = q.toLowerCase();
-    let re = null;
+    let re: RegExp | null = null;
     if (searchRegex) {
       try { re = new RegExp(q, searchCaseSensitive ? '' : 'i'); } catch(e) { re = null; }
     }
     const metaMatches = items.filter(n => {
       const title = n.title || '';
       const tags = [...(n.group_tags||[]), ...(n.major_topic_tags||[]), ...(n.topic_tags||[]), ...(n.extra_tags||[])];
-      if (re) return re.test(title) || tags.some(t => re.test(t));
-      if (searchCaseSensitive) return title.includes(q) || tags.some(t => t.includes(q));
-      return title.toLowerCase().includes(qLower) || tags.some(t => t.toLowerCase().includes(qLower));
+      if (re) return re.test(title) || tags.some(tag => re!.test(tag));
+      if (searchCaseSensitive) return title.includes(q) || tags.some(tag => tag.includes(q));
+      return title.toLowerCase().includes(qLower) || tags.some(tag => tag.toLowerCase().includes(qLower));
     });
     if (searchInContent) {
       const toCheck = items.filter(n => !metaMatches.includes(n));
-      const results = await batchPromises(toCheck, 25, async n => {
+      const results = await batchPromises(toCheck, 25, async (n): Promise<BoardNoteRecord | null> => {
         try {
           let text = '';
           const cached = lruGet(htmlLRUCache, n.path, { hitScope: 'caches', hitKey: 'htmlHits', missKey: 'htmlMisses' }) || noteContentCache[n.path];
@@ -815,7 +1050,7 @@ async function getFilteredNotes() {
           return text.toLowerCase().includes(qLower) ? n : null;
         } catch(e) { return null; }
       });
-      items = [...metaMatches, ...results.filter(Boolean)];
+      items = [...metaMatches, ...results.filter((n): n is BoardNoteRecord => Boolean(n))];
     } else {
       items = metaMatches;
     }
@@ -823,9 +1058,9 @@ async function getFilteredNotes() {
   return items;
 }
 
-function getNoteWorkstreams(n) {
+function getNoteWorkstreams(n: BoardNoteRecord | null | undefined): string[] {
   if (!n) return [];
-  const results = new Set();
+  const results = new Set<string>();
   if (Array.isArray(n.workstreams)) {
     n.workstreams.forEach(w => {
       const trimmed = String(w || '').trim();
@@ -840,10 +1075,10 @@ function getNoteWorkstreams(n) {
   }
   return [...results];
 }
-window.getNoteWorkstreams = getNoteWorkstreams;
-if (typeof globalThis !== 'undefined') globalThis.getNoteWorkstreams = getNoteWorkstreams;
+boardWin().getNoteWorkstreams = getNoteWorkstreams;
+if (typeof globalThis !== 'undefined') boardGlobal().getNoteWorkstreams = getNoteWorkstreams;
 
-function getNoteWorkstreamName(n) {
+function getNoteWorkstreamName(n: BoardNoteRecord | null | undefined): string {
   if (!n) return '';
   if (n.workstream && typeof n.workstream === 'string' && n.workstream.trim()) {
     return n.workstream.trim();
@@ -860,7 +1095,7 @@ function getNoteWorkstreamName(n) {
   const catalog = (typeof _topicMemoriesIndexCache !== 'undefined' && _topicMemoriesIndexCache && Array.isArray(_topicMemoriesIndexCache.topics))
     ? _topicMemoriesIndexCache.topics
     : [];
-  const activeWsNames = catalog.filter(t => t && t.status !== 'archived').map(t => t.topicName || t.key).filter(Boolean);
+  const activeWsNames = catalog.filter(item => item && item.status !== 'archived').map(item => item.topicName || item.key).filter((name): name is string => Boolean(name));
   const allTags = [...(n.group_tags || []), ...(n.major_topic_tags || []), ...(n.topic_tags || [])];
   for (const tag of allTags) {
     const cleanTag = String(tag || '').trim().toLowerCase();
@@ -869,20 +1104,20 @@ function getNoteWorkstreamName(n) {
   }
   return '';
 }
-window.getNoteWorkstreamName = getNoteWorkstreamName;
-if (typeof globalThis !== 'undefined') globalThis.getNoteWorkstreamName = getNoteWorkstreamName;
+boardWin().getNoteWorkstreamName = getNoteWorkstreamName;
+if (typeof globalThis !== 'undefined') boardGlobal().getNoteWorkstreamName = getNoteWorkstreamName;
 
-function getKnownWorkstreamsList(notes = []) {
-  const canonicalMap = new Map(); // normalizedKey -> { displayName, score, pinned }
-  const archivedSet = new Set();
-  const ignoredSet = new Set(['other', 'autre', '(untagged)', '*', 'uncategorized', 'non classé', 'non catégorisé']);
+function getKnownWorkstreamsList(notes: BoardNoteRecord[] = []): string[] {
+  const canonicalMap = new Map<string, { displayName: string; score: number; pinned: boolean }>(); // normalizedKey -> { displayName, score, pinned }
+  const archivedSet = new Set<string>();
+  const ignoredSet = new Set<string>(['other', 'autre', '(untagged)', '*', 'uncategorized', 'non classé', 'non catégorisé']);
 
-  const normalizeKey = (name) => {
+  const normalizeKey = (name: string): string => {
     if (typeof normalizeWorkstreamKey === 'function') {
       return normalizeWorkstreamKey(name);
     }
-    if (typeof globalThis !== 'undefined' && typeof globalThis.normalizeWorkstreamKey === 'function') {
-      return globalThis.normalizeWorkstreamKey(name);
+    if (typeof globalThis !== 'undefined' && typeof boardGlobal().normalizeWorkstreamKey === 'function') {
+      return boardGlobal().normalizeWorkstreamKey(name);
     }
     if (!name || typeof name !== 'string') return '';
     const clean = name.trim();
@@ -894,7 +1129,7 @@ function getKnownWorkstreamsList(notes = []) {
     return clean.toLowerCase().replace(/[\s\-_]+/g, '_');
   };
 
-  const getScore = (name, sourcePriority = 1) => {
+  const getScore = (name: string, sourcePriority = 1): number => {
     let score = sourcePriority * 100;
     if (!name) return score;
     // Prefer human-readable formatted names with spaces over underscores/dashes
@@ -907,14 +1142,14 @@ function getKnownWorkstreamsList(notes = []) {
     return score;
   };
 
-  const isValidWs = (name) => {
+  const isValidWs = (name: string): boolean => {
     if (!name || typeof name !== 'string') return false;
     const clean = name.trim();
     const norm = normalizeKey(clean);
     return clean.length > 0 && !ignoredSet.has(clean.toLowerCase()) && !ignoredSet.has(norm) && !archivedSet.has(clean.toLowerCase()) && !archivedSet.has(norm);
   };
 
-  const addCandidate = (rawName, priority = 1, pinned = false) => {
+  const addCandidate = (rawName: string, priority = 1, pinned = false): void => {
     if (!rawName || typeof rawName !== 'string') return;
     const clean = rawName.trim();
     if (!clean) return;
@@ -938,20 +1173,20 @@ function getKnownWorkstreamsList(notes = []) {
 
   // 1. In-memory topic memories cache or fallback to localStorage (Authoritative source: Workstreams tab)
   let hasAuthoritativeIndex = false;
-  const ingestTopicList = (topicArray, priority = 4) => {
+  const ingestTopicList = (topicArray: BoardTopicMemoryEntry[], priority = 4): void => {
     if (!Array.isArray(topicArray)) return;
-    for (const t of topicArray) {
-      if (!t) continue;
-      const rawKey = (t.key || '').trim();
-      const rawName = (t.topicName || rawKey).trim();
+    for (const item of topicArray) {
+      if (!item) continue;
+      const rawKey = (item.key || '').trim();
+      const rawName = (item.topicName || rawKey).trim();
       const normKey = normalizeKey(rawKey || rawName);
-      if (t.status === 'archived') {
+      if (item.status === 'archived') {
         if (normKey) archivedSet.add(normKey);
         if (rawName) archivedSet.add(rawName.toLowerCase());
         if (rawKey) archivedSet.add(rawKey.toLowerCase());
         if (normKey) canonicalMap.delete(normKey);
       } else if (rawName && isValidWs(rawName)) {
-        addCandidate(rawName, priority, !!t.pinned);
+        addCandidate(rawName, priority, !!item.pinned);
       }
     }
   };
@@ -963,7 +1198,7 @@ function getKnownWorkstreamsList(notes = []) {
     try {
       const cached = localStorage.getItem('secretary_topic_memories_index_v1') || localStorage.getItem('secretary_topic_memories_index');
       if (cached) {
-        const parsed = JSON.parse(cached);
+        const parsed = JSON.parse(cached) as { topics?: BoardTopicMemoryEntry[] } | null;
         if (parsed && Array.isArray(parsed.topics)) {
           hasAuthoritativeIndex = true;
           if (typeof _topicMemoriesIndexCache !== 'undefined' && !_topicMemoriesIndexCache) {
@@ -1012,9 +1247,9 @@ function getKnownWorkstreamsList(notes = []) {
       });
     }
 
-    const candidateTodos = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest))
+    const candidateTodos: BoardTodoRecord[] = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest))
       ? todosManifest
-      : ((typeof window !== 'undefined' && Array.isArray(window.todosManifest)) ? window.todosManifest : []);
+      : ((typeof window !== 'undefined' && Array.isArray(boardWin().todosManifest)) ? (boardWin().todosManifest as BoardTodoRecord[]) : []);
 
     for (const todo of candidateTodos) {
       if (!todo) continue;
@@ -1038,28 +1273,28 @@ function getKnownWorkstreamsList(notes = []) {
     }
   }
 
-  const customOrder = (typeof workstreamCustomOrder !== 'undefined' && Array.isArray(workstreamCustomOrder))
+  const customOrder: string[] = (typeof workstreamCustomOrder !== 'undefined' && Array.isArray(workstreamCustomOrder))
     ? workstreamCustomOrder
     : (() => {
         try {
           if (typeof localStorage !== 'undefined') {
             const co = localStorage.getItem('secretary_workstream_custom_order');
-            if (co) return JSON.parse(co);
+            if (co) return JSON.parse(co) as string[];
           }
         } catch (_) {}
         return [];
       })();
 
-  const favs = (typeof favoriteRegistryProjects !== 'undefined' && favoriteRegistryProjects instanceof Set)
+  const favs: Set<string> = (typeof favoriteRegistryProjects !== 'undefined' && favoriteRegistryProjects instanceof Set)
     ? favoriteRegistryProjects
     : (() => {
         try {
           if (typeof localStorage !== 'undefined') {
             const f = localStorage.getItem('secretary_favorite_registry_projects');
-            if (f) return new Set(JSON.parse(f));
+            if (f) return new Set(JSON.parse(f) as string[]);
           }
         } catch (_) {}
-        return new Set();
+        return new Set<string>();
       })();
 
   const resultList = Array.from(canonicalMap.values()).map(v => v.displayName).filter(Boolean);
@@ -1084,16 +1319,16 @@ function getKnownWorkstreamsList(notes = []) {
     return a.localeCompare(b);
   });
 }
-window.getKnownWorkstreamsList = getKnownWorkstreamsList;
+boardWin().getKnownWorkstreamsList = getKnownWorkstreamsList;
 
-function _isReactNotesBoardActive(board) {
+function _isReactNotesBoardActive(board: HTMLElement | null): boolean {
   return Boolean(
     board &&
     board.id === 'notes-board-slot'
   );
 }
 
-function _syncNotesBoardIfReact(board, state) {
+function _syncNotesBoardIfReact(board: HTMLElement | null, state: NotesBoardViewState): boolean {
   if (_isReactNotesBoardActive(board)) {
     syncNotesBoardWithFlush(state);
     return true;
@@ -1101,11 +1336,11 @@ function _syncNotesBoardIfReact(board, state) {
   return false;
 }
 
-function _buildNotesBoardCallbacks() {
+function _buildNotesBoardCallbacks(): NotesBoardLanesCallbacks {
   return {
     onToggleLane: (laneKey) => toggleLane(laneKey),
     onFilterLane: (axisType, laneKey) => setFilter(axisType, laneKey),
-    onNewNoteInLane: (laneKey) => newNoteInLane(laneKey),
+    onNewNoteInLane: () => newNoteInLane(),
     onOpenLaneFocus: (laneKey) => openLaneFocus(laneKey),
     onOpenLabelManager: (axis, laneKey) => openLabelManager(axis, laneKey),
     onToggleMaximize: (laneKey) => toggleMaximizedLane(laneKey),
@@ -1135,7 +1370,7 @@ function _buildNotesBoardCallbacks() {
       }
     },
     onCardContextMenu: (e, card) => onNoteCardContextMenu(e, card.path),
-    onCardPlannerClick: (e, card) => {
+    onCardPlannerClick: (_e, card) => {
       if (card.isPlannedNote) {
         if (typeof openNoteForEvent === 'function') {
           openNoteForEvent((typeof plannerEvents !== 'undefined' ? plannerEvents.find(ev => ev.id === card.plannedEventId) : null) || card.plannedEvent);
@@ -1148,18 +1383,23 @@ function _buildNotesBoardCallbacks() {
   };
 }
 
-function _buildWeekLaneData(laneKey, laneLabel, laneNotes, color) {
+function _buildWeekLaneData(
+  laneKey: string,
+  laneLabel: string,
+  laneNotes: BoardNoteRecord[],
+  color: { bg: string; text: string }
+): NotesBoardLaneData {
   const isCollapsed = collapsedLanes.has(laneKey);
   const isMax = maximizedLanes.has(laneKey);
-  const subGroupMap = new Map();
-  const subGroupOrder = [];
+  const subGroupMap = new Map<string, BoardNoteRecord[]>();
+  const subGroupOrder: string[] = [];
   const sorted = laneNotes.slice().sort((a, b) => (b.date || '') > (a.date || '') ? 1 : -1);
   const currentLimit = laneLimits[laneKey] || 30;
   const sliced = sorted.slice(0, currentLimit);
   for (const n of sliced) {
     const subKey = getNoteSubGroupKey(n);
     if (!subGroupMap.has(subKey)) { subGroupMap.set(subKey, []); subGroupOrder.push(subKey); }
-    subGroupMap.get(subKey).push(n);
+    subGroupMap.get(subKey)!.push(n);
   }
   if (weekSubGrouping === 'day') {
     subGroupOrder.sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
@@ -1173,7 +1413,7 @@ function _buildWeekLaneData(laneKey, laneLabel, laneNotes, color) {
   const groups = subGroupOrder.map(subKey => ({
     key: subKey,
     label: getNoteSubGroupLabel(subKey),
-    cards: subGroupMap.get(subKey).map(n => _serializeNoteCardData(n, laneKey, { showDragHandle: false, showContextTags: true })),
+    cards: (subGroupMap.get(subKey) || []).map(n => _serializeNoteCardData(n, laneKey, { showDragHandle: false, showContextTags: true })),
   }));
   return {
     laneKey,
@@ -1195,14 +1435,27 @@ function _buildWeekLaneData(laneKey, laneLabel, laneNotes, color) {
   };
 }
 
-function _serializeNoteCardData(n, laneVal, opts = {}) {
+interface SerializeNoteCardOptions {
+  showDragHandle?: boolean;
+  showContextTags?: boolean;
+  hideTags?: boolean;
+  hideTimeBadge?: boolean;
+  showCardDate?: boolean;
+  tintColor?: string | null;
+}
+
+function _serializeNoteCardData(
+  n: BoardNoteRecord,
+  laneVal: string | null | undefined,
+  opts: SerializeNoteCardOptions = {}
+): NotesBoardCardData {
   const isPlannedNote = !!n.isPlannedNote;
   const isSelected = !isPlannedNote && currentNote?.path === n.path;
   const showDragHandle = opts.showDragHandle !== false && !isPlannedNote;
   const showContextTags = opts.showContextTags === true;
   const hideTags = opts.hideTags === true;
   const wsName = !hideTags ? getNoteWorkstreamName(n) : '';
-  const tags = [];
+  const tags: NotesBoardCardTag[] = [];
   if (!hideTags && !wsName) {
     if (showContextTags) {
       (n.group_tags || []).forEach(tg => tags.push({ label: tg, kind: 'group' }));
@@ -1213,7 +1466,7 @@ function _serializeNoteCardData(n, laneVal, opts = {}) {
       tags.push({ label: tg, kind: 'topic', bg: tc.bg, text: tc.text });
     });
   }
-  const badges = [];
+  const badges: Array<{ kind: 'high' | 'med' | 'wip' | 'low'; badgeText: string }> = [];
   const extra = n.extra_tags || [];
   if (extra.includes('TODO HIGH')) badges.push({ kind: 'high', badgeText: 'Q1' });
   if (extra.includes('TODO MED')) badges.push({ kind: 'med', badgeText: 'Q2' });
@@ -1235,7 +1488,7 @@ function _serializeNoteCardData(n, laneVal, opts = {}) {
 
   const typeOhneNotizText = t('board.typeOhneNotiz', { type: blockTypeName }) || `${blockTypeName} ohne Notiz`;
   const previewData = notePreviewCache[n.path];
-  const cachedPreview = previewData && typeof previewData === 'object' ? previewData.text : (previewData != null ? previewData : (n.preview || ''));
+  const cachedPreview = previewData && typeof previewData === 'object' ? (previewData.text || '') : (previewData != null ? previewData : (n.preview || ''));
   const highlights = previewData && typeof previewData === 'object' && Array.isArray(previewData.highlights) ? previewData.highlights : [];
   const hasHighlights = highlights.length > 0;
   const summaryVal = n.summary || cachedPreview || '';
@@ -1258,7 +1511,7 @@ function _serializeNoteCardData(n, laneVal, opts = {}) {
   return {
     path: n.path || '',
     laneVal: laneVal != null ? String(laneVal) : null,
-    title: n.title || (n.path ? n.path.split('/').pop() : ''),
+    title: n.title || (n.path ? (n.path.split('/').pop() || '') : ''),
     date: n.date || '',
     showCardDate: Boolean(opts.showCardDate && n.date),
     isPlannedNote,
@@ -1280,7 +1533,7 @@ function _serializeNoteCardData(n, laneVal, opts = {}) {
 }
 
 // ═══ Notes Board ═══
-function _boardIconSvg(name, size) {
+function _boardIconSvg(name: string, size: number): string {
   const s = size;
   switch (name) {
     case 'workstream':
@@ -1294,7 +1547,7 @@ function _boardIconSvg(name, size) {
   }
 }
 
-function renderNoteCard(n, laneVal, opts = {}) {
+function renderNoteCard(n: BoardNoteRecord, laneVal: string | null | undefined, opts: SerializeNoteCardOptions = {}): string {
   const isPlannedNote   = !!n.isPlannedNote;
   const isSelected     = !isPlannedNote && currentNote?.path === n.path;
   const showDragHandle  = opts.showDragHandle  !== false && !isPlannedNote; // default true
@@ -1313,15 +1566,15 @@ function renderNoteCard(n, laneVal, opts = {}) {
       topHeaderTagsHTML = `<div class="sl-card-workstream-pill" title="${escA(t('topbar.workstreamsTooltip') || 'Workstream')}">${workstreamIcon} <span class="ws-name">${escH(wsName)}</span></div>`;
     } else {
       // Tag chips — display only, no click interaction
-      const groupTags = (n.group_tags || []).map(t =>
-        `<span class="tag group-tag">${escH(t)}</span>`
+      const groupTags = (n.group_tags || []).map(tag =>
+        `<span class="tag group-tag">${escH(tag)}</span>`
       ).join('');
-      const majorTags = (n.major_topic_tags || []).map(t =>
-        `<span class="tag major-tag">${escH(t)}</span>`
+      const majorTags = (n.major_topic_tags || []).map(tag =>
+        `<span class="tag major-tag">${escH(tag)}</span>`
       ).join('');
-      const topicTags = (n.topic_tags || []).map(t => {
-        const tc = colorForGroup(t);
-        return `<span class="tag" style="background:${tc.bg};color:${tc.text}">${escH(t)}</span>`;
+      const topicTags = (n.topic_tags || []).map(tag => {
+        const tc = colorForGroup(tag);
+        return `<span class="tag" style="background:${tc.bg};color:${tc.text}">${escH(tag)}</span>`;
       }).join('');
 
       const tagsHTML = showContextTags
@@ -1334,7 +1587,7 @@ function renderNoteCard(n, laneVal, opts = {}) {
     }
   }
 
-  const badges = [];
+  const badges: string[] = [];
   const extra  = n.extra_tags || [];
   if (extra.includes('TODO HIGH')) badges.push('<span class="sl-badge sl-badge-high">Q1</span>');
   if (extra.includes('TODO MED'))  badges.push('<span class="sl-badge sl-badge-med">Q2</span>');
@@ -1361,7 +1614,7 @@ function renderNoteCard(n, laneVal, opts = {}) {
 
   const laneAttr      = laneVal != null ? ` data-lane-val="${escA(laneVal)}"` : '';
   const previewData   = notePreviewCache[n.path];
-  const cachedPreview = previewData && typeof previewData === 'object' ? previewData.text : (previewData != null ? previewData : (n.preview || ''));
+  const cachedPreview = previewData && typeof previewData === 'object' ? (previewData.text || '') : (previewData != null ? previewData : (n.preview || ''));
   const highlights    = previewData && typeof previewData === 'object' && Array.isArray(previewData.highlights) ? previewData.highlights : [];
   const hasHighlights  = highlights.length > 0;
 
@@ -1448,7 +1701,7 @@ function renderNoteCard(n, laneVal, opts = {}) {
     </div>
   </div>`;
 }
-async function renderBoard() {
+async function renderBoard(): Promise<void> {
   if (typeof expandedLaneVal !== 'undefined' && expandedLaneVal != null) {
     document.body.classList.add('reading-mode-active');
   } else {
@@ -1467,7 +1720,7 @@ async function renderBoard() {
   const board = setWorkspaceBoardModeWithFlush('notes') || getSwimlaneBoardElement();
   if (!board) return;
 
-  let items = await getFilteredNotes();
+  const items = await getFilteredNotes();
 
   // Update dynamic search match count
   setNotesToolbarState({
@@ -1482,14 +1735,14 @@ async function renderBoard() {
   // Fallback: Dispatch to week-axis renderer when axis = 'week'
   if (laneAxis === 'week') { await renderWeekAxisBoard(board, items); return; }
 
-  const getSubVal = n => {
+  const getSubVal = (n: BoardNoteRecord): string => {
     const arr = laneAxis === 'group' ? (n.major_topic_tags || []) : (n.topic_tags || []);
     return arr[0] || '—';
   };
 
   const laneValues = getOrderedLaneValues(items, laneAxis);
 
-  const lanesData = [];
+  const lanesData: NotesBoardLaneData[] = [];
 
   for (const laneVal of laneValues) {
     const laneNotes = items.filter(n => getLanePrimaryValue(n, laneAxis) === laneVal);
@@ -1512,7 +1765,7 @@ async function renderBoard() {
     const activeSubCol = laneSubcols[laneVal] || 'All';
     const visibleNotes = activeSubCol === 'All' ? laneNotes : laneNotes.filter(n => getSubVal(n) === activeSubCol);
 
-    const subtabDataList = subVals.length > 1
+    const subtabDataList: NotesBoardSubTabData[] = subVals.length > 1
       ? subVals.map(v => {
           if (v === 'All') {
             return { value: v, active: activeSubCol === v, title: t('board.showAllNotes') };
@@ -1527,11 +1780,11 @@ async function renderBoard() {
     const sorted = visibleNotes.slice().sort((a,b) => (b.date||'') > (a.date||'') ? 1 : -1);
     const currentLimit = laneLimits[laneVal] || 30;
     const sliced = sorted.slice(0, currentLimit);
-    const weekGroups = new Map();
+    const weekGroups = new Map<string, { label: string; notes: BoardNoteRecord[] }>();
     for (const n of sliced) {
       const { key, label } = getNoteWeekKey(n.date);
       if (!weekGroups.has(key)) weekGroups.set(key, { label, notes: [] });
-      weekGroups.get(key).notes.push(n);
+      weekGroups.get(key)!.notes.push(n);
     }
 
     const groupsData = [];
@@ -1570,7 +1823,7 @@ async function renderBoard() {
   }
 
   // Preserve horizontal scroll positions across renders
-  const savedScrollPositions = new Map();
+  const savedScrollPositions = new Map<string, number>();
   board.querySelectorAll('.sl-cards[data-lane-val]').forEach(el => {
     const laneVal = el.getAttribute('data-lane-val');
     if (laneVal != null) savedScrollPositions.set(laneVal, el.scrollLeft);
@@ -1598,7 +1851,7 @@ async function renderBoard() {
 
 
 
-function toggleLane(laneVal) {
+function toggleLane(laneVal: string): void {
   // Cycle states: collapsed -> normal -> maximized -> collapsed
   const isCollapsed = collapsedLanes.has(laneVal);
   const isMax = maximizedLanes.has(laneVal);
@@ -1623,7 +1876,7 @@ function toggleLane(laneVal) {
   }
 }
 
-function toggleMaximizedLane(laneVal) {
+function toggleMaximizedLane(laneVal: string): void {
   if (maximizedLanes.has(laneVal)) {
     maximizedLanes.delete(laneVal);
   } else {
@@ -1639,14 +1892,14 @@ function toggleMaximizedLane(laneVal) {
   }
 }
 
-function restoreDefaultLaneHeight(laneVal) {
+function restoreDefaultLaneHeight(laneVal: string): void {
   maximizedLanes.delete(laneVal);
   collapsedLanes.delete(laneVal);
   try { localStorage.setItem('secretaryCollapsedLanes', JSON.stringify([...collapsedLanes])); } catch(e) {}
   renderBoard();
 }
 
-function maximizeLane(laneVal) {
+function maximizeLane(laneVal: string): void {
   maximizedLanes.clear(); // Ensure only one lane is maximized at a time
   maximizedLanes.add(laneVal);
   collapsedLanes.delete(laneVal);
@@ -1656,19 +1909,19 @@ function maximizeLane(laneVal) {
   if (main) main.scrollTop = 0;
 }
 
-function minimizeLane(laneVal) {
+function minimizeLane(laneVal: string): void {
   maximizedLanes.delete(laneVal);
   collapsedLanes.add(laneVal);
   try { localStorage.setItem('secretaryCollapsedLanes', JSON.stringify([...collapsedLanes])); } catch(e) {}
   renderBoard();
 }
 
-function setLaneSubcol(laneVal, subVal) {
+function setLaneSubcol(laneVal: string, subVal: string): void {
   laneSubcols[laneVal] = subVal;
   renderBoard();
 }
 
-function toggleLaneAxis() {
+function toggleLaneAxis(): void {
   if (typeof expandedLaneVal !== 'undefined' && expandedLaneVal != null) {
     if (typeof closeLaneFocus === 'function') closeLaneFocus();
   }
@@ -1681,7 +1934,7 @@ function toggleLaneAxis() {
   renderBoard();
 }
 
-function setLaneAxis(axis) {
+function setLaneAxis(axis: string): void {
   if (typeof expandedLaneVal !== 'undefined' && expandedLaneVal != null) {
     if (typeof closeLaneFocus === 'function') closeLaneFocus();
   }
@@ -1692,7 +1945,7 @@ function setLaneAxis(axis) {
   renderBoard();
 }
 
-function setWeekSubGrouping(val) {
+function setWeekSubGrouping(val: string): void {
   weekSubGrouping = val;
   try { localStorage.setItem('secretaryWeekSubGrouping', val); } catch(e) {}
   setNotesToolbarState({ laneAxis, weekSubGrouping });
@@ -1702,14 +1955,14 @@ function setWeekSubGrouping(val) {
 
 
 
-function toggleFilterBar() {
+function toggleFilterBar(): void {
   const isNotes = (typeof activeTab === 'undefined' || activeTab === 'notes')
     && (typeof boardMode === 'undefined' || boardMode === 'notes');
   if (!isNotes) return;
   toggleNotesFilterBarStore();
 }
 
-function getFilterBarSnapshot() {
+function getFilterBarSnapshot(): FilterBarSnapshot {
   const isNotes = (typeof activeTab === 'undefined' || activeTab === 'notes')
     && (typeof boardMode === 'undefined' || boardMode === 'notes');
   return {
@@ -1722,28 +1975,28 @@ function getFilterBarSnapshot() {
     activeGroup: typeof activeGroup !== 'undefined' ? activeGroup : 'All',
   };
 }
-if (typeof window !== 'undefined') window.getFilterBarSnapshot = getFilterBarSnapshot;
+if (typeof window !== 'undefined') boardWin().getFilterBarSnapshot = getFilterBarSnapshot;
 
-function renderFilterBarChips() {
+function renderFilterBarChips(): void {
   refreshFilterBarStore();
 }
 
-function getNotesNavFiltersOpen() {
-  if (typeof window._notesNavFiltersOpen !== 'boolean') {
+function getNotesNavFiltersOpen(): boolean {
+  if (typeof boardWin()._notesNavFiltersOpen !== 'boolean') {
     let open = false;
     try { open = (localStorage.getItem('secretaryNotesNavFiltersOpen') || '0') === '1'; } catch(e) {}
-    window._notesNavFiltersOpen = open;
+    boardWin()._notesNavFiltersOpen = open;
   }
-  return !!window._notesNavFiltersOpen;
+  return !!boardWin()._notesNavFiltersOpen;
 }
 
-function toggleNotesNavFilters() {
-  window._notesNavFiltersOpen = !getNotesNavFiltersOpen();
-  try { localStorage.setItem('secretaryNotesNavFiltersOpen', window._notesNavFiltersOpen ? '1' : '0'); } catch(e) {}
+function toggleNotesNavFilters(): void {
+  boardWin()._notesNavFiltersOpen = !getNotesNavFiltersOpen();
+  try { localStorage.setItem('secretaryNotesNavFiltersOpen', boardWin()._notesNavFiltersOpen ? '1' : '0'); } catch(e) {}
   renderGroupNav();
 }
 
-function buildGroupNavFiltersSection() {
+function buildGroupNavFiltersSection(): string {
   const groups = getOrderedTagsFromNotes(manifest, n => n.group_tags || []);
   const workstreams = getKnownWorkstreamsList(manifest);
   const majors = getOrderedTagsFromNotes(manifest, n => n.major_topic_tags || []);
@@ -1812,40 +2065,40 @@ function buildGroupNavFiltersSection() {
 
 
 
-function defaultSplitPartitionType(type) {
+function defaultSplitPartitionType(type: string): string {
   if (type === 'major') return 'group';
   if (type === 'group') return 'major';
   return 'major';
 }
 
-function defaultPromoteTargetType(type) {
+function defaultPromoteTargetType(type: string): string {
   if (type === 'topic') return 'major';
   if (type === 'major') return 'group';
   return 'major';
 }
 
-function getLabelManagerTargetInputId(tab = labelManagerState?.tab) {
+function getLabelManagerTargetInputId(tab = labelManagerState?.tab): string | null {
   if (tab === 'rename') return 'lm-rename-target';
   if (tab === 'merge') return 'lm-merge-target';
   if (tab === 'promote') return 'lm-promote-label';
   return null;
 }
 
-function getLabelManagerBadgeStyle(type, label) {
+function getLabelManagerBadgeStyle(type: string, label: string): { bg: string; text: string } {
   if (type === 'group') return { bg: '#dbeafe', text: '#1e40af' };
   if (type === 'major') return { bg: '#fef3c7', text: '#92400e' };
   return colorForGroup(label);
 }
 
-function closeLabelManagerDropdown() {
+function closeLabelManagerDropdown(): void {
   closeLabelManagerDropdownStore();
 }
 
-function focusLabelManagerPrimaryInput() {
+function focusLabelManagerPrimaryInput(): void {
   focusLabelManagerPrimaryInputStore();
 }
 
-function labelManagerPickSuggestion(event, label, inputId) {
+function labelManagerPickSuggestion(event: React.MouseEvent | MouseEvent | Event | null | undefined, label: string, inputId: string): void {
   if (event) {
     event.preventDefault();
     event.stopPropagation();
@@ -1865,21 +2118,21 @@ function labelManagerPickSuggestion(event, label, inputId) {
   pickLabelManagerSuggestionStore(label, inputId);
 }
 
-function getLabelManagerSuggestionType(input) {
+function getLabelManagerSuggestionType(input: HTMLElement | null | undefined): string {
   if (!input) return labelManagerState?.type || 'topic';
   if (input.dataset.suggestType) return input.dataset.suggestType;
   if (labelManagerState?.tab === 'promote') return labelManagerState.promoteType || defaultPromoteTargetType(labelManagerState.type);
   return labelManagerState?.type || 'topic';
 }
 
-function closeLabelManager() {
+function closeLabelManager(): void {
   closeLabelManagerDropdown();
   syncLabelManagerWithFlush(null);
   labelManagerState = null;
   closeAppModal('modal-label-manager');
 }
 
-function openLabelManager(type, label, tab = 'rename') {
+function openLabelManager(type: string, label: string, tab: 'rename' | 'merge' | 'promote' | 'split' = 'rename'): void {
   if (type === 'week' || !label || label === '(Untagged)') return;
   labelManagerState = {
     type,
@@ -1892,25 +2145,25 @@ function openLabelManager(type, label, tab = 'rename') {
   openAppModal('modal-label-manager');
 }
 
-function setLabelManagerTab(tab) {
+function setLabelManagerTab(tab: 'rename' | 'merge' | 'promote' | 'split'): void {
   if (!labelManagerState) return;
   labelManagerState.tab = tab;
   renderLabelManager();
 }
 
-function setLabelManagerPartitionType(val) {
+function setLabelManagerPartitionType(val: string): void {
   if (!labelManagerState) return;
   labelManagerState.partitionType = val;
   renderLabelManager();
 }
 
-function setLabelManagerPromoteType(val) {
+function setLabelManagerPromoteType(val: string): void {
   if (!labelManagerState) return;
   labelManagerState.promoteType = val;
   renderLabelManager();
 }
 
-function renderLabelManager() {
+function renderLabelManager(): void {
   if (!labelManagerState) return;
   closeLabelManagerDropdown();
 
@@ -1943,7 +2196,7 @@ function renderLabelManager() {
         count: notes.length,
         safeId: `lm-bucket-${slugify(bucket || 'untagged')}-${Math.random().toString(36).slice(2, 6)}`,
       })),
-      getSuggestions: (suggestType, query) => {
+      getSuggestions: (suggestType: string, query: string) => {
         const q = String(query || '').trim().toLowerCase();
         const labels = [...new Set(knownTagsForType(suggestType).map(v => String(v || '').trim()).filter(Boolean))];
         labels.sort((a, b) => {
@@ -1971,7 +2224,7 @@ function renderLabelManager() {
   requestAnimationFrame(focusLabelManagerPrimaryInput);
 }
 
-async function applyLabelManagerAction() {
+async function applyLabelManagerAction(): Promise<void> {
   if (!labelManagerState) return;
   const { type, label, tab, partitionType } = labelManagerState;
   const formValues = getLabelManagerFormValues();
@@ -2018,12 +2271,13 @@ async function applyLabelManagerAction() {
     }
     toast(t('common.updatedNotes', { count: changed, noteWord: word('note', changed) }));
     closeLabelManager();
-  } catch (e) {
-    toast(t('common.labelUpdateFailed', { message: e.message }), true);
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e ?? '');
+    toast(t('common.labelUpdateFailed', { message: msg }), true);
   }
 }
 
-async function removeLabelFromManager() {
+async function removeLabelFromManager(): Promise<void> {
   if (!labelManagerState) return;
   const { type, label } = labelManagerState;
   const count = getNotesByLabel(type, label).length;
@@ -2051,26 +2305,27 @@ async function removeLabelFromManager() {
     }
     toast(t('common.labelManagerRemoved', { count: changed, noteWord: word('note', changed) }));
     closeLabelManager();
-  } catch (e) {
-    toast(t('common.labelRemovalFailed', { message: e.message }), true);
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e ?? '');
+    toast(t('common.labelRemovalFailed', { message: msg }), true);
   }
 }
 
-function cycleGroupNavState() {
+function cycleGroupNavState(): void {
   const states = ['full', 'compact'];
   groupNavState = states[(states.indexOf(groupNavState) + 1) % states.length];
   try { localStorage.setItem('secretaryGroupNavState', groupNavState); } catch(e) {}
   renderGroupNav();
 }
 
-function computeGroupNavState() {
+function computeGroupNavState(): string {
   const w = getAppBodyElement()?.offsetWidth || 0;
   if (w >= 1200) return 'full';
   return 'compact';
 }
 
-let _groupNavResizeObserver = null;
-function setupGroupNavResize() {
+let _groupNavResizeObserver: ResizeObserver | null = null;
+function setupGroupNavResize(): void {
   if (_groupNavResizeObserver) _groupNavResizeObserver.disconnect();
   const appBody = getAppBodyElement();
   if (!appBody || typeof ResizeObserver === 'undefined') return;
@@ -2082,7 +2337,7 @@ function setupGroupNavResize() {
   _groupNavResizeObserver.observe(appBody);
 }
 
-function toggleLaneSortMode() {
+function toggleLaneSortMode(): void {
   const next = laneSortMode === 'recent' ? 'alpha' : 'recent';
   if (typeof prefsLaneSortChanged === 'function') {
     prefsLaneSortChanged(next);
@@ -2093,7 +2348,7 @@ function toggleLaneSortMode() {
   }
 }
 
-function _applyLaneScrollAndPulse(lane) {
+function _applyLaneScrollAndPulse(lane: Element): void {
   if (!lane) return;
   const main = getAppMainElement();
   if (main) {
@@ -2104,12 +2359,12 @@ function _applyLaneScrollAndPulse(lane) {
     lane.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   lane.classList.remove('lane-pulse-target');
-  void lane.offsetWidth;
+  void (lane as HTMLElement).offsetWidth;
   lane.classList.add('lane-pulse-target');
   setTimeout(() => lane.classList.remove('lane-pulse-target'), 1200);
 }
 
-function scrollToLane(laneVal) {
+function scrollToLane(laneVal: string): void {
   const board = getSwimlaneBoardElement();
   const lane = board?.querySelector(`.sl-lane[data-lane="${CSS.escape(laneVal)}"]`);
   if (!lane) {
@@ -2123,7 +2378,7 @@ function scrollToLane(laneVal) {
   _applyLaneScrollAndPulse(lane);
 }
 
-async function navClickLane(laneVal) {
+async function navClickLane(laneVal: string): Promise<void> {
   // If a filter is currently active and hiding this lane, reset the filter so the lane is visible
   if (laneAxis === 'group' && activeGroup !== 'All' && activeGroup !== laneVal) {
     activeGroup = 'All';
@@ -2137,7 +2392,7 @@ async function navClickLane(laneVal) {
   scrollToLane(laneVal);
 }
 
-async function navDoubleClickLane(laneVal) {
+async function navDoubleClickLane(laneVal: string): Promise<void> {
   if (laneAxis === 'group') {
     await setFilter('group', laneVal);
   } else if (laneAxis === 'major') {
@@ -2146,16 +2401,16 @@ async function navDoubleClickLane(laneVal) {
   scrollToLane(laneVal);
 }
 
-function newNoteInLane() {
+function newNoteInLane(): void {
   openNoteOverlay(null);
 }
 
-function loadMoreNotesInLane(laneVal) {
+function loadMoreNotesInLane(laneVal: string): void {
   triggerInfiniteLaneLoad(laneVal);
 }
 
 // ── Notes Tab View Mode State & Handlers ─────────────────────────────────────
-function setNotesViewMode(mode) {
+function setNotesViewMode(mode: string): void {
   if (mode === 'tree') mode = 'map';
   if (!['map', 'reader'].includes(mode)) return;
   notesViewMode = mode;
@@ -2164,7 +2419,7 @@ function setNotesViewMode(mode) {
   renderBoard();
 }
 
-function setMapZoomLevel(zoom) {
+function setMapZoomLevel(zoom: string): void {
   if (!['weeks', 'months', 'years'].includes(zoom)) return;
   mapZoomLevel = zoom;
   try { localStorage.setItem('secretaryMapZoomLevel', zoom); } catch(e) {}
@@ -2172,17 +2427,17 @@ function setMapZoomLevel(zoom) {
   renderBoard();
 }
 
-function reviewTreeNode(type, value) {
+function reviewTreeNode(type: string, value: string): void {
   notesReaderTarget = { type, value };
   setNotesViewMode('reader');
 }
 
-function clearNotesReaderTarget() {
+function clearNotesReaderTarget(): void {
   notesReaderTarget = null;
   renderBoard();
 }
 
-function toggleNotesTreeNode(nodeKey) {
+function toggleNotesTreeNode(nodeKey: string): void {
   if (notesTreeOpenNodes.has(nodeKey)) {
     notesTreeOpenNodes.delete(nodeKey);
   } else {
@@ -2191,7 +2446,7 @@ function toggleNotesTreeNode(nodeKey) {
   renderBoard();
 }
 
-function expandAllNotesTreeNodes() {
+function expandAllNotesTreeNodes(): void {
   const items = manifest || [];
   for (const n of items) {
     const g = (n.group_tags && n.group_tags[0]) || '(Untagged)';
@@ -2204,15 +2459,15 @@ function expandAllNotesTreeNodes() {
   renderBoard();
 }
 
-function collapseAllNotesTreeNodes() {
+function collapseAllNotesTreeNodes(): void {
   notesTreeOpenNodes.clear();
   renderBoard();
 }
 
-function getMapMilestoneInfo(dateStr, zoomLevel = mapZoomLevel) {
+function getMapMilestoneInfo(dateStr: string | null | undefined, zoomLevel = mapZoomLevel): { key: string; label: string } {
   if (!dateStr) return { key: '__older__', label: t('board.olderNotesLane') || 'Older Notes' };
   const d = parseLocalDateValue(dateStr);
-  if (!d || isNaN(d)) return { key: '__older__', label: t('board.olderNotesLane') || 'Older Notes' };
+  if (!d || isNaN(d.getTime())) return { key: '__older__', label: t('board.olderNotesLane') || 'Older Notes' };
 
   if (zoomLevel === 'weeks') {
     return getNoteWeekKey(dateStr);
@@ -2235,7 +2490,7 @@ function getMapMilestoneInfo(dateStr, zoomLevel = mapZoomLevel) {
 }
 
 // ── Notes Breadcrumb & Navigation Scrubber ────────────────────────────────────
-function renderNotesBreadcrumbBar() {
+function renderNotesBreadcrumbBar(): void {
   const isNotes = boardMode === 'notes'
     && activeTab !== 'prefs'
     && activeTab !== 'planner'
@@ -2265,14 +2520,14 @@ function renderNotesBreadcrumbBar() {
     visible: true,
     activeGroup: hasGroupFilter ? activeGroup : null,
     groupColorText: hasGroupFilter ? colorForGroup(activeGroup).text : null,
-    activeFilterValue: hasTagFilter ? activeFilter.value : null,
-    readerTargetValue: hasTarget ? notesReaderTarget.value : null,
+    activeFilterValue: hasTagFilter ? activeFilter!.value : null,
+    readerTargetValue: hasTarget ? notesReaderTarget!.value : null,
   });
 }
 
-function showBreadcrumbDropdown(event, levelType) {
+function showBreadcrumbDropdown(event: React.MouseEvent | MouseEvent, levelType: string): void {
   event.stopPropagation();
-  const triggerEl = event.currentTarget;
+  const triggerEl = event.currentTarget as HTMLElement | null;
   if (!triggerEl) return;
 
   const currentlyOpenLevel = getOpenBreadcrumbLevelSnapshot();
@@ -2284,17 +2539,17 @@ function showBreadcrumbDropdown(event, levelType) {
   registerOpenBreadcrumbTrigger(triggerEl);
 
   const manifestList = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : [];
-  let options = [];
+  let options: Array<{ label: string; value: string; icon: string }> = [];
 
   if (levelType === 'group') {
-    const groups = new Set();
+    const groups = new Set<string>();
     manifestList.forEach(n => {
       if (n.group_tags && n.group_tags.length) n.group_tags.forEach(g => groups.add(g));
     });
     options = [{ label: t('notes.allGroups') || 'All Groups', value: 'All', icon: '📁' },
       ...[...groups].sort().map(g => ({ label: g, value: g, icon: '🏷️' }))];
   } else if (levelType === 'tag') {
-    const tags = new Set();
+    const tags = new Set<string>();
     manifestList.forEach(n => {
       const allTags = [...(n.group_tags || []), ...(n.major_topic_tags || []), ...(n.topic_tags || []), ...(n.other_tags || [])];
       allTags.forEach(tg => tags.add(tg));
@@ -2302,21 +2557,21 @@ function showBreadcrumbDropdown(event, levelType) {
     options = [...tags].sort().map(tg => ({ label: tg, value: tg, icon: '#' }));
   } else if (levelType === 'target') {
     if (notesReaderTarget && notesReaderTarget.type === 'group') {
-      const groups = new Set();
+      const groups = new Set<string>();
       manifestList.forEach(n => {
         if (n.group_tags && n.group_tags.length) n.group_tags.forEach(g => groups.add(g));
       });
       options = [{ label: t('notes.allGroups') || 'All Groups', value: 'All', icon: '📁' },
         ...[...groups].sort().map(g => ({ label: g, value: g, icon: '🏷️' }))];
     } else if (notesReaderTarget && (notesReaderTarget.type === 'major' || notesReaderTarget.type === 'topic' || notesReaderTarget.type === 'tag')) {
-      const tags = new Set();
+      const tags = new Set<string>();
       manifestList.forEach(n => {
         const allTags = [...(n.group_tags || []), ...(n.major_topic_tags || []), ...(n.topic_tags || []), ...(n.other_tags || [])];
         allTags.forEach(tg => tags.add(tg));
       });
       options = [...tags].sort().map(tg => ({ label: tg, value: tg, icon: '#' }));
     } else {
-      const targets = new Set();
+      const targets = new Set<string>();
       manifestList.forEach(n => {
         if (n.date) {
           const year = n.date.slice(0, 4);
@@ -2341,7 +2596,7 @@ function showBreadcrumbDropdown(event, levelType) {
     topPos = Math.max(10, rect.top - popoverMaxHeight - 6);
   }
   const leftPos = Math.max(10, Math.min(rect.left, window.innerWidth - popoverWidth - 10));
-  const iconMap = { '📁': 'folder', '🏷️': 'tag', '#': 'hash', '📅': 'calendar', '🚩': 'pin' };
+  const iconMap: Record<string, BreadcrumbDropdownIcon> = { '📁': 'folder', '🏷️': 'tag', '#': 'hash', '📅': 'calendar', '🚩': 'pin' };
   openBreadcrumbDropdownStore({
     levelType,
     top: topPos,
@@ -2355,7 +2610,7 @@ function showBreadcrumbDropdown(event, levelType) {
   });
 }
 
-function selectBreadcrumbOption(levelType, value) {
+function selectBreadcrumbOption(levelType: string, value: string): void {
   closeBreadcrumbDropdownWithAttrs();
 
   if (levelType === 'group') {
@@ -2397,7 +2652,7 @@ function selectBreadcrumbOption(levelType, value) {
   }
 }
 
-function setGroupFilter(value) {
+function setGroupFilter(value: string): Promise<void> | void {
   activeGroup = (!value || value === 'All') ? 'All' : value;
   if (notesViewMode === 'reader') {
     if (activeGroup !== 'All') {
@@ -2410,11 +2665,11 @@ function setGroupFilter(value) {
   return renderBoard();
 }
 
-function setTagFilter(type, value) {
+function setTagFilter(type: string, value: string): Promise<void> | void {
   return setFilter(type, value);
 }
 
-function setNotesReaderTarget(type, value) {
+function setNotesReaderTarget(type: string, value: string): void {
   if (!type && !value) {
     clearNotesReaderTarget();
     return;
@@ -2427,11 +2682,14 @@ function setNotesReaderTarget(type, value) {
   }
 }
 
-function renderGroupNav() {
+function renderGroupNav(): void {
   renderNotesBreadcrumbBar();
 }
 
-function getPlannedNotesFromBlocs(existingItems = [], allVaultNotes = null) {
+function getPlannedNotesFromBlocs(
+  existingItems: BoardNoteRecord[] = [],
+  allVaultNotes: BoardNoteRecord[] | null = null
+): BoardNoteRecord[] {
   if (typeof plannerEvents === 'undefined' || !Array.isArray(plannerEvents)) return [];
 
   // 1. Identify all events that are already associated with a note in the vault
@@ -2439,7 +2697,7 @@ function getPlannedNotesFromBlocs(existingItems = [], allVaultNotes = null) {
   const allVaultIds = new Set(vaultNotes.map(n => n.id).filter(Boolean));
   const allVaultPaths = new Set(vaultNotes.map(n => n.path).filter(Boolean));
   const existingPaths = new Set((existingItems || []).map(n => n.path).filter(Boolean));
-  const plannedNotes = [];
+  const plannedNotes: BoardNoteRecord[] = [];
   const todayStr = formatLocalDateValue(new Date());
 
   for (const ev of plannerEvents) {
@@ -2463,7 +2721,7 @@ function getPlannedNotesFromBlocs(existingItems = [], allVaultNotes = null) {
       ? (t('board.blocWithoutNote') || 'Bloc without Note')
       : (t('board.plannedNote') || 'Planned Note');
 
-    const plannedNote = {
+    const plannedNote: BoardNoteRecord = {
       isPlannedNote: true,
       isPastBlocWithoutNote: isPastBloc,
       id: `planned-${ev.id}`,
@@ -2523,7 +2781,7 @@ function getPlannedNotesFromBlocs(existingItems = [], allVaultNotes = null) {
       const q = String(searchQuery || '').trim();
       if (q) {
         const qLower = q.toLowerCase();
-        let re = null;
+        let re: RegExp | null = null;
         if (typeof searchRegex !== 'undefined' && searchRegex) {
           try { re = new RegExp(q, (typeof searchCaseSensitive !== 'undefined' && searchCaseSensitive) ? '' : 'i'); } catch(e) { re = null; }
         }
@@ -2534,11 +2792,11 @@ function getPlannedNotesFromBlocs(existingItems = [], allVaultNotes = null) {
 
         let matches = false;
         if (re) {
-          matches = re.test(title) || tags.some(t => re.test(t)) || re.test(summary) || re.test(preview);
+          matches = re.test(title) || tags.some(tag => re!.test(tag)) || re.test(summary) || re.test(preview);
         } else if (typeof searchCaseSensitive !== 'undefined' && searchCaseSensitive) {
-          matches = title.includes(q) || tags.some(t => t.includes(q)) || summary.includes(q) || preview.includes(q);
+          matches = title.includes(q) || tags.some(tag => tag.includes(q)) || summary.includes(q) || preview.includes(q);
         } else {
-          matches = title.toLowerCase().includes(qLower) || tags.some(t => t.toLowerCase().includes(qLower)) || summary.toLowerCase().includes(qLower) || preview.toLowerCase().includes(qLower);
+          matches = title.toLowerCase().includes(qLower) || tags.some(tag => tag.toLowerCase().includes(qLower)) || summary.toLowerCase().includes(qLower) || preview.toLowerCase().includes(qLower);
         }
         if (!matches) continue;
       }
@@ -2552,21 +2810,21 @@ function getPlannedNotesFromBlocs(existingItems = [], allVaultNotes = null) {
 
 // ── Chronological Map View Renderer & Infinite Scroll ─────────────────────────
 let mapMilestonesLimit = 8;
-let _mapSentinelObserver = null;
-let _mapLoadingTimer = null;
+let _mapSentinelObserver: IntersectionObserver | null = null;
+let _mapLoadingTimer: ReturnType<typeof setTimeout> | null = null;
 
-function isDailySummaryNote(n) {
+function isDailySummaryNote(n: BoardNoteRecord | null | undefined): boolean {
   if (!n) return false;
   if (Array.isArray(n.major_topic_tags) && n.major_topic_tags.includes("Daily Summary")) return true;
-  if (Array.isArray(n.group_tags) && n.group_tags.includes("Summary") && Array.isArray(n.major_topic_tags) && n.major_topic_tags.some(t => /daily|journal/i.test(t))) return true;
+  if (Array.isArray(n.group_tags) && n.group_tags.includes("Summary") && Array.isArray(n.major_topic_tags) && n.major_topic_tags.some(tag => /daily|journal/i.test(tag))) return true;
   if (typeof n.path === 'string' && (/daily-summary-\d{4}-\d{2}-\d{2}\.html$/.test(n.path) || /daily-review-\d{4}-\d{2}-\d{2}\.html$/.test(n.path))) return true;
   if (typeof n.id === 'string' && (n.id.startsWith('summary-') || n.id.startsWith('daily-summary-'))) return true;
   if (typeof n.title === 'string' && /^(Résumé quotidien|Daily Summary|Daily Review|Tagesrückblick|Denní přehled|Revisión diaria|Napi áttekintés|Revisione giornaliera|Dagelijkse review|Przegląd dzienny|Revizuire zilnică|Ежедневный обзор|Daglig genomgång|Günlük İnceleme|Щоденний огляд)\b/i.test(n.title)) return true;
   return false;
 }
-window.isDailySummaryNote = isDailySummaryNote;
+if (typeof window !== 'undefined') boardWin().isDailySummaryNote = isDailySummaryNote;
 
-function loadMoreMapMilestones() {
+function loadMoreMapMilestones(): void {
   if (_mapLoadingTimer) return;
   _mapLoadingTimer = setTimeout(() => {
     _mapLoadingTimer = null;
@@ -2575,7 +2833,7 @@ function loadMoreMapMilestones() {
   }, 40);
 }
 
-function initMapScrollObserver() {
+function initMapScrollObserver(): void {
   if (_mapSentinelObserver) {
     _mapSentinelObserver.disconnect();
     _mapSentinelObserver = null;
@@ -2600,7 +2858,7 @@ function initMapScrollObserver() {
   }
 
   if (appMain) {
-    const onScroll = () => {
+    const onScroll = (): void => {
       if (appMain.scrollTop + appMain.clientHeight >= appMain.scrollHeight - 350) {
         loadMoreMapMilestones();
       }
@@ -2609,7 +2867,7 @@ function initMapScrollObserver() {
   }
 }
 
-async function renderChronologicalMapView(board, items) {
+async function renderChronologicalMapView(board: HTMLElement, items: BoardNoteRecord[]): Promise<void> {
   const allVaultNotes = (typeof manifest !== 'undefined' && Array.isArray(manifest) && manifest.length > 0)
     ? manifest
     : ((typeof getAllNotes === 'function') ? await getAllNotes() : (items || []));
@@ -2626,8 +2884,8 @@ async function renderChronologicalMapView(board, items) {
   }
 
   // Milestone grouping
-  const milestoneMap = new Map();
-  const olderNotes = [];
+  const milestoneMap = new Map<string, { label: string; notes: BoardNoteRecord[] }>();
+  const olderNotes: BoardNoteRecord[] = [];
 
   for (const n of allItems) {
     const { key, label } = getMapMilestoneInfo(n.date, mapZoomLevel);
@@ -2635,7 +2893,7 @@ async function renderChronologicalMapView(board, items) {
       olderNotes.push(n);
     } else {
       if (!milestoneMap.has(key)) milestoneMap.set(key, { label, notes: [] });
-      milestoneMap.get(key).notes.push(n);
+      milestoneMap.get(key)!.notes.push(n);
     }
   }
 
@@ -2656,7 +2914,7 @@ async function renderChronologicalMapView(board, items) {
   const prevScrollTop = (!isSearchActive && appMain) ? appMain.scrollTop : null;
 
   const mapMilestones = visibleKeys.map((key) => {
-    const { label, notes } = milestoneMap.get(key);
+    const { label, notes } = milestoneMap.get(key)!;
     const isFutureKey = notes.length > 0 && notes.every(n => n.date && n.date > todayStr);
     return _buildMapMilestoneData(key, label, notes, { isFuture: isFutureKey });
   });
@@ -2686,7 +2944,7 @@ async function renderChronologicalMapView(board, items) {
   if (typeof updateNotesScrollIndicator === 'function') updateNotesScrollIndicator();
   initMapScrollObserver();
 
-  if (prevScrollTop !== null && prevScrollTop > 0) {
+  if (appMain && prevScrollTop !== null && prevScrollTop > 0) {
     appMain.scrollTop = prevScrollTop;
   } else {
     const todayEl = board.querySelector('.map-day-section[data-is-today="true"]')
@@ -2706,7 +2964,7 @@ async function renderChronologicalMapView(board, items) {
   }
 }
 
-function formatMapDayLabel(dateStr) {
+function formatMapDayLabel(dateStr: string | null | undefined): string {
   if (!dateStr || dateStr === 'no-date' || dateStr === '__older__') return t('board.olderNotesLane') || 'Older Notes';
   const ts = (typeof parseFlexibleTimestamp === 'function')
     ? parseFlexibleTimestamp(dateStr)
@@ -2727,7 +2985,7 @@ function formatMapDayLabel(dateStr) {
   return `${dayName} - ${monthName} ${dayNum}, ${year}`;
 }
 
-function getItemTimeInfo(n) {
+function getItemTimeInfo(n: BoardNoteRecord): string {
   let timeStr = '';
   if (n.event && n.event.startTime) {
     timeStr = n.event.startTime;
@@ -2750,28 +3008,33 @@ function getItemTimeInfo(n) {
   return timeStr;
 }
 
-function _buildMapMilestoneData(milestoneKey, milestoneLabel, notes, opts = {}) {
+function _buildMapMilestoneData(
+  milestoneKey: string,
+  milestoneLabel: string,
+  notes: BoardNoteRecord[],
+  opts: { isFuture?: boolean } = {}
+): NotesBoardMapMilestoneData {
   const isFuture = !!opts.isFuture;
   const todayStr = formatLocalDateValue(new Date());
-  const dayGroups = new Map();
+  const dayGroups = new Map<string, BoardNoteRecord[]>();
   for (const n of notes) {
     const dStr = n.date || 'no-date';
     if (!dayGroups.has(dStr)) dayGroups.set(dStr, []);
-    dayGroups.get(dStr).push(n);
+    dayGroups.get(dStr)!.push(n);
   }
 
   const sortedDates = [...dayGroups.keys()].sort((a, b) => b.localeCompare(a));
   let firstFutureDiff = 0;
   if (isFuture && sortedDates.length > 0 && sortedDates[0] > todayStr) {
-    const ts0 = parseFlexibleTimestamp ? parseFlexibleTimestamp(sortedDates[0]) : Date.parse(sortedDates[0]);
-    const tsToday = parseFlexibleTimestamp ? parseFlexibleTimestamp(todayStr) : Date.parse(todayStr);
+    const ts0 = typeof parseFlexibleTimestamp === 'function' ? parseFlexibleTimestamp(sortedDates[0]) : Date.parse(sortedDates[0]);
+    const tsToday = typeof parseFlexibleTimestamp === 'function' ? parseFlexibleTimestamp(todayStr) : Date.parse(todayStr);
     if (ts0 && tsToday) {
       firstFutureDiff = Math.max(1, Math.round((ts0 - tsToday) / 86400000));
     }
   }
 
   const days = sortedDates.map((dStr) => {
-    const dayNotes = dayGroups.get(dStr);
+    const dayNotes = dayGroups.get(dStr)!;
     const dailySummaryIndex = dayNotes.findIndex(isDailySummaryNote);
     const dailySummaryNote = dailySummaryIndex >= 0 ? dayNotes[dailySummaryIndex] : null;
     const displayDayNotes = dailySummaryNote ? dayNotes.filter((_, idx) => idx !== dailySummaryIndex) : dayNotes;
@@ -2802,8 +3065,8 @@ function _buildMapMilestoneData(milestoneKey, milestoneLabel, notes, opts = {}) 
     const isToday = dStr === todayStr;
     let futureIntensity = 0;
     if (isDayFuture) {
-      const tsDay = parseFlexibleTimestamp ? parseFlexibleTimestamp(dStr) : Date.parse(dStr);
-      const tsToday = parseFlexibleTimestamp ? parseFlexibleTimestamp(todayStr) : Date.parse(todayStr);
+      const tsDay = typeof parseFlexibleTimestamp === 'function' ? parseFlexibleTimestamp(dStr) : Date.parse(dStr);
+      const tsToday = typeof parseFlexibleTimestamp === 'function' ? parseFlexibleTimestamp(todayStr) : Date.parse(todayStr);
       const dayDiff = (tsDay && tsToday) ? Math.max(1, Math.round((tsDay - tsToday) / 86400000)) : 1;
       futureIntensity = Math.min(22, 5 + Math.round(Math.min(dayDiff, 60) * 0.28));
     }
@@ -2830,34 +3093,39 @@ function _buildMapMilestoneData(milestoneKey, milestoneLabel, notes, opts = {}) 
   };
 }
 
-function renderMapMilestoneHTML(milestoneKey, milestoneLabel, notes, opts = {}) {
+function renderMapMilestoneHTML(
+  milestoneKey: string,
+  milestoneLabel: string,
+  notes: BoardNoteRecord[],
+  opts: { isFuture?: boolean } = {}
+): string {
   const iconRead = _boardIconSvg('bookOpen', 13);
   const isFuture = !!opts.isFuture;
   const todayStr = formatLocalDateValue(new Date());
 
   // Group notes inside the milestone by date (YYYY-MM-DD)
-  const dayGroups = new Map();
+  const dayGroups = new Map<string, BoardNoteRecord[]>();
   for (const n of notes) {
     const dStr = n.date || 'no-date';
     if (!dayGroups.has(dStr)) dayGroups.set(dStr, []);
-    dayGroups.get(dStr).push(n);
+    dayGroups.get(dStr)!.push(n);
   }
 
   // Sort dates descending (newest/future first)
   const sortedDates = [...dayGroups.keys()].sort((a, b) => b.localeCompare(a));
-  const daySections = [];
+  const daySections: string[] = [];
 
   let firstFutureDiff = 0;
   if (isFuture && sortedDates.length > 0 && sortedDates[0] > todayStr) {
-    const ts0 = parseFlexibleTimestamp ? parseFlexibleTimestamp(sortedDates[0]) : Date.parse(sortedDates[0]);
-    const tsToday = parseFlexibleTimestamp ? parseFlexibleTimestamp(todayStr) : Date.parse(todayStr);
+    const ts0 = typeof parseFlexibleTimestamp === 'function' ? parseFlexibleTimestamp(sortedDates[0]) : Date.parse(sortedDates[0]);
+    const tsToday = typeof parseFlexibleTimestamp === 'function' ? parseFlexibleTimestamp(todayStr) : Date.parse(todayStr);
     if (ts0 && tsToday) {
       firstFutureDiff = Math.max(1, Math.round((ts0 - tsToday) / 86400000));
     }
   }
 
   for (const dStr of sortedDates) {
-    const dayNotes = dayGroups.get(dStr);
+    const dayNotes = dayGroups.get(dStr)!;
     const dailySummaryIndex = dayNotes.findIndex(isDailySummaryNote);
     const dailySummaryNote = dailySummaryIndex >= 0 ? dayNotes[dailySummaryIndex] : null;
     const displayDayNotes = dailySummaryNote ? dayNotes.filter((_, idx) => idx !== dailySummaryIndex) : dayNotes;
@@ -2903,8 +3171,8 @@ function renderMapMilestoneHTML(milestoneKey, milestoneLabel, notes, opts = {}) 
     let dayTitleStyle = 'color: var(--text-muted); font-weight: 700;';
 
     if (isDayFuture) {
-      const tsDay = parseFlexibleTimestamp ? parseFlexibleTimestamp(dStr) : Date.parse(dStr);
-      const tsToday = parseFlexibleTimestamp ? parseFlexibleTimestamp(todayStr) : Date.parse(todayStr);
+      const tsDay = typeof parseFlexibleTimestamp === 'function' ? parseFlexibleTimestamp(dStr) : Date.parse(dStr);
+      const tsToday = typeof parseFlexibleTimestamp === 'function' ? parseFlexibleTimestamp(todayStr) : Date.parse(todayStr);
       const dayDiff = (tsDay && tsToday) ? Math.max(1, Math.round((tsDay - tsToday) / 86400000)) : 1;
       const intensity = Math.min(22, 5 + Math.round(Math.min(dayDiff, 60) * 0.28));
       dayBgStyle = `background: color-mix(in srgb, #8b5cf6 ${intensity}%, var(--card-bg)); border-radius: var(--radius-md, 8px); padding: 0.65rem 0.85rem; border: 1px dashed color-mix(in srgb, #8b5cf6 30%, transparent);`;
@@ -2966,14 +3234,14 @@ function renderMapMilestoneHTML(milestoneKey, milestoneLabel, notes, opts = {}) 
 }
 
 // ── Modern Apple Photos-Style Visual Tree View Renderer ────────────────────
-async function renderNotesTreeView(board, items) {
+async function renderNotesTreeView(board: HTMLElement, items: BoardNoteRecord[]): Promise<void> {
   if (!items || !items.length) {
     _syncNotesBoardIfReact(board, { kind: 'empty', message: t('board.noNotesMatchFilter'), padding: '3rem 2rem', fontSize: '0.9rem' });
     renderNotesBreadcrumbBar();
     return;
   }
 
-  const groups = {};
+  const groups: Record<string, Record<string, Record<string, BoardNoteRecord[]>>> = {};
   for (const n of items) {
     const g = (n.group_tags && n.group_tags[0]) || '(Untagged)';
     const m = (n.major_topic_tags && n.major_topic_tags[0]) || '(Untagged)';
@@ -3037,26 +3305,26 @@ async function renderNotesTreeView(board, items) {
 }
 
 let isReaderProgrammaticScroll = false;
-let readerScrollTimer = null;
+let readerScrollTimer: ReturnType<typeof setTimeout> | null = null;
 
-function setReaderProgrammaticScroll(val, timeoutMs = 0) {
+function setReaderProgrammaticScroll(val: boolean, timeoutMs = 0): void {
   isReaderProgrammaticScroll = val;
-  if (typeof window !== 'undefined') window.isReaderProgrammaticScroll = val;
+  if (typeof window !== 'undefined') boardWin().isReaderProgrammaticScroll = val;
   if (readerScrollTimer) clearTimeout(readerScrollTimer);
   if (val && timeoutMs > 0) {
     readerScrollTimer = setTimeout(() => {
       isReaderProgrammaticScroll = false;
-      if (typeof window !== 'undefined') window.isReaderProgrammaticScroll = false;
+      if (typeof window !== 'undefined') boardWin().isReaderProgrammaticScroll = false;
     }, timeoutMs);
   }
 }
 
-function scrollTocSidebarToItem(activeItem) {
+function scrollTocSidebarToItem(activeItem: Element | null): void {
   if (!activeItem) return;
-  const sidebar = activeItem.closest('.reader-toc-sidebar');
+  const sidebar = activeItem.closest('.reader-toc-sidebar') as HTMLElement | null;
   if (!sidebar) return;
-  const itemTop = activeItem.offsetTop - sidebar.offsetTop;
-  const itemBottom = itemTop + activeItem.offsetHeight;
+  const itemTop = (activeItem as HTMLElement).offsetTop - sidebar.offsetTop;
+  const itemBottom = itemTop + (activeItem as HTMLElement).offsetHeight;
   if (itemTop < sidebar.scrollTop) {
     sidebar.scrollTop = Math.max(0, itemTop - 10);
   } else if (itemBottom > sidebar.scrollTop + sidebar.clientHeight) {
@@ -3064,7 +3332,7 @@ function scrollTocSidebarToItem(activeItem) {
   }
 }
 
-function scrollToReaderNote(idx) {
+function scrollToReaderNote(idx: number): void {
   const el = getReaderNoteElement(idx);
   if (!el) return;
   const topOffset = 16;
@@ -3090,17 +3358,17 @@ function scrollToReaderNote(idx) {
   }
 }
 if (typeof window !== 'undefined') {
-  window.scrollToReaderNote = scrollToReaderNote;
-  window.isReaderProgrammaticScroll = isReaderProgrammaticScroll;
-  window.setGroupFilter = setGroupFilter;
-  window.setTagFilter = setTagFilter;
-  window.setNotesReaderTarget = setNotesReaderTarget;
-  window.clearNotesReaderTarget = clearNotesReaderTarget;
-  window.selectBreadcrumbOption = selectBreadcrumbOption;
-  window.showBreadcrumbDropdown = showBreadcrumbDropdown;
+  boardWin().scrollToReaderNote = scrollToReaderNote;
+  boardWin().isReaderProgrammaticScroll = isReaderProgrammaticScroll;
+  boardWin().setGroupFilter = setGroupFilter;
+  boardWin().setTagFilter = setTagFilter;
+  boardWin().setNotesReaderTarget = setNotesReaderTarget;
+  boardWin().clearNotesReaderTarget = clearNotesReaderTarget;
+  boardWin().selectBreadcrumbOption = selectBreadcrumbOption;
+  boardWin().showBreadcrumbDropdown = showBreadcrumbDropdown;
 }
 
-function initReaderScrollObserver(totalNotes) {
+function initReaderScrollObserver(totalNotes: number): void {
   if (typeof IntersectionObserver === 'undefined') return;
 
   const appMain = getAppMainElement();
@@ -3128,7 +3396,7 @@ function initReaderScrollObserver(totalNotes) {
 }
 
 // ── Integrated Reader & Review Mode Renderer ────────────────────────────────
-async function renderIntegratedReaderView(board, items) {
+async function renderIntegratedReaderView(board: HTMLElement, items: BoardNoteRecord[]): Promise<void> {
   let targetItems = items.slice();
 
   if (notesReaderTarget && notesReaderTarget.type && notesReaderTarget.value) {
@@ -3204,8 +3472,8 @@ async function renderIntegratedReaderView(board, items) {
     onClearFilter: () => clearNotesReaderTarget(),
   });
 
-  const loadedReaderIndices = new Set();
-  const loadContentForIdx = async (idx) => {
+  const loadedReaderIndices = new Set<number>();
+  const loadContentForIdx = async (idx: number): Promise<void> => {
     const n = sortedNotes[idx];
     if (!n || loadedReaderIndices.has(idx)) return;
     loadedReaderIndices.add(idx);
@@ -3243,7 +3511,7 @@ async function renderIntegratedReaderView(board, items) {
     const readerObserver = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         if (entry.isIntersecting) {
-          const idx = parseInt(entry.target.getAttribute('data-reader-idx'), 10);
+          const idx = parseInt(entry.target.getAttribute('data-reader-idx') || '', 10);
           if (!isNaN(idx)) {
             loadContentForIdx(idx);
             readerObserver.unobserve(entry.target);
@@ -3270,9 +3538,9 @@ async function renderIntegratedReaderView(board, items) {
 
 // ── Notes Scrollbar Timeline HUD & Today Indicator ──────────────────────────
 let _notesScrollIndicatorInitialized = false;
-let _notesScrollHudTimer = null;
+let _notesScrollHudTimer: ReturnType<typeof setTimeout> | null = null;
 
-function getNotesScrollTimelineInfo() {
+function getNotesScrollTimelineInfo(): { label: string; isToday: boolean; isCurrentPeriod: boolean } {
   const appMain = getAppMainElement();
   if (!appMain) return { label: '', isToday: false, isCurrentPeriod: false };
 
@@ -3289,7 +3557,7 @@ function getNotesScrollTimelineInfo() {
 
   // Find candidate timeline elements
   const candidates = appMain.querySelectorAll('.map-milestone, .map-day-section, .reader-note-card, .tree-group-section, .sl-lane');
-  let activeElement = null;
+  let activeElement: Element | null = null;
 
   for (const el of candidates) {
     const r = el.getBoundingClientRect();
@@ -3414,7 +3682,7 @@ function getNotesScrollTimelineInfo() {
   return { label, isToday, isCurrentPeriod };
 }
 
-function scrollToTodayNotes() {
+function scrollToTodayNotes(): void {
   const appMain = getAppMainElement();
   if (!appMain) return;
   const todayStr = (typeof formatLocalDateValue === 'function') ? formatLocalDateValue(new Date()) : new Date().toISOString().slice(0, 10);
@@ -3467,7 +3735,7 @@ function scrollToTodayNotes() {
   }
 }
 
-function updateNotesScrollIndicator() {
+function updateNotesScrollIndicator(): void {
   const appMain = getAppMainElement();
   if (!appMain) return;
 
@@ -3539,7 +3807,7 @@ function updateNotesScrollIndicator() {
   }, 1200);
 }
 
-function initNotesScrollIndicator() {
+function initNotesScrollIndicator(): void {
   const appMain = getAppMainElement();
   if (!appMain) return;
 
@@ -3555,17 +3823,10 @@ function initNotesScrollIndicator() {
 }
 
 // ── Notes Workstream Filter Bar ──────────────────────────────────────────────
-function renderNotesWorkstreamBar() {
-  const isNotes = (typeof activeTab === 'undefined' || activeTab === 'notes')
-    && (typeof boardMode === 'undefined' || boardMode === 'notes')
-    && activeTab !== 'prefs'
-    && activeTab !== 'planner'
-    && activeTab !== 'team'
-    && activeTab !== 'decisions'
-    && activeTab !== 'retro'
-    && activeTab !== 'daily-review'
-    && activeTab !== 'todos'
-    && activeTab !== 'chat';
+function renderNotesWorkstreamBar(): void {
+  const currentTab: string = typeof activeTab === 'undefined' ? 'notes' : activeTab;
+  const currentMode: string = typeof boardMode === 'undefined' ? 'notes' : boardMode;
+  const isNotes = currentTab === 'notes' && currentMode === 'notes';
 
   if (!isNotes) {
     syncWorkstreamBarStore({
@@ -3728,20 +3989,20 @@ export function installBoardModule(): void {
 }
 
 if (typeof window !== 'undefined') {
-  window.initNotesScrollIndicator = initNotesScrollIndicator;
-  window.updateNotesScrollIndicator = updateNotesScrollIndicator;
-  window.getNotesScrollTimelineInfo = getNotesScrollTimelineInfo;
-  window.scrollToTodayNotes = scrollToTodayNotes;
-  window.setNotesViewMode = setNotesViewMode;
-  window.toggleSearchOption = toggleSearchOption;
-  window.toggleFilterBar = toggleFilterBar;
-  window.setFilter = setFilter;
-  window.clearFilter = clearFilter;
-  window.setLaneAxis = setLaneAxis;
-  window.setWeekSubGrouping = setWeekSubGrouping;
-  window.renderNotesWorkstreamBar = renderNotesWorkstreamBar;
-  window.renderNotesBreadcrumbBar = renderNotesBreadcrumbBar;
-  window.isDailySummaryNote = isDailySummaryNote;
-  window.loadMoreMapMilestones = loadMoreMapMilestones;
+  boardWin().initNotesScrollIndicator = initNotesScrollIndicator;
+  boardWin().updateNotesScrollIndicator = updateNotesScrollIndicator;
+  boardWin().getNotesScrollTimelineInfo = getNotesScrollTimelineInfo;
+  boardWin().scrollToTodayNotes = scrollToTodayNotes;
+  boardWin().setNotesViewMode = setNotesViewMode;
+  boardWin().toggleSearchOption = toggleSearchOption;
+  boardWin().toggleFilterBar = toggleFilterBar;
+  boardWin().setFilter = setFilter;
+  boardWin().clearFilter = clearFilter;
+  boardWin().setLaneAxis = setLaneAxis;
+  boardWin().setWeekSubGrouping = setWeekSubGrouping;
+  boardWin().renderNotesWorkstreamBar = renderNotesWorkstreamBar;
+  boardWin().renderNotesBreadcrumbBar = renderNotesBreadcrumbBar;
+  boardWin().isDailySummaryNote = isDailySummaryNote;
+  boardWin().loadMoreMapMilestones = loadMoreMapMilestones;
 }
 
