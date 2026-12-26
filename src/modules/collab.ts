@@ -1,4 +1,4 @@
-// @ts-nocheck
+import type React from 'react';
 import {
   collabStoreBridge,
   getCollabLayoutHostElement,
@@ -17,8 +17,565 @@ import { markdownToHtml, sanitizeHtml as sanitizeHtmlFromService } from '../serv
 import { touchCollabData } from '../store/domain/collabDataStore';
 import { touchPlannerEvents } from '../store/domain/plannerDataStore';
 import { newNoteDraftRepository } from '../store/ui/newNoteDraftRepository';
+import type {
+  AssignTagGroupEvaluation,
+  CollabContextMenuItem,
+  CollabDetailsDelegationItem,
+  CollabDetailsMeetingItem,
+  CollabDetailsNoteItem,
+  CollabDetailsPersonRef,
+  CollabDetailsSyncGroup,
+  CollabMePersonRef,
+  CollabMeViewState,
+  CollabMergeCandidate,
+  CollabOrgBadgeKind,
+  CollabOrgNodeCardData,
+  CollabOrgTreeNode,
+  CollabOrgViewState,
+  CollabRegisterDecisionItem,
+  CollabRegisterDecisionViewMode,
+  CollabRegisterNoteItem,
+  CollabRegisterNoteWeekGroup,
+  CollabRegisterSubTab,
+  CollabRegisterTabItem,
+  CollabRegisterTaskItem,
+  CollabRegisterViewState,
+  CollabViewMode,
+  CreateWorkstreamEvaluation,
+  PostMeetingSyncData,
+  ScheduleMeetingExistingEvent,
+  TeamSettingsLeaderOption,
+  WorkstreamChatData,
+  WorkstreamChatMessage,
+  WorkstreamChatState,
+  WorkstreamHeaderState,
+  WorkstreamHierarchyNotice,
+  WorkstreamMatchedDecisionItem,
+  WorkstreamMatchedNoteItem,
+  WorkstreamMatchedTaskItem,
+  WorkstreamMeetingItem,
+  WorkstreamMeetingsState,
+  WorkstreamOverviewState,
+  WorkstreamPointKind,
+  WorkstreamSuggestedMeeting,
+  WorkstreamSynthesisConsoleEntry,
+  WorkstreamSynthesisProgress,
+  WorkstreamSynthesisQuestion,
+  WorkstreamTagGroupItem,
+  WorkstreamTagRuleValue,
+  WorkstreamTagSuggestionOption,
+  WorkstreamTagType,
+} from '../types/secretary';
 
-function _closeOtherContextMenus() {
+// ─── File-Local Types & Legacy Global Declarations ──────────────────────────
+
+interface CollabDecisionRef {
+  noteId?: string;
+  notePath?: string;
+  noteTitle?: string;
+  date?: string;
+}
+
+interface DecisionModalNoteEntry {
+  notePath: string;
+  noteTitle: string;
+  date: string;
+  isCurrentNote?: boolean;
+  isNewLink?: boolean;
+}
+
+interface CollabDecisionRecord {
+  id?: string;
+  text: string;
+  title?: string;
+  status?: string;
+  authority?: string;
+  impact?: string;
+  rationale?: string;
+  context?: string;
+  project?: string;
+  workstream?: string;
+  workstreams?: string[];
+  isNew?: boolean;
+  isLinked?: boolean;
+  date?: string;
+  noteId?: string;
+  notePath?: string;
+  noteTitle?: string;
+  takenNotes?: CollabDecisionRef[];
+  linkedNotes?: CollabDecisionRef[];
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  group?: string;
+  major?: string;
+  topic?: string;
+  [key: string]: unknown;
+}
+
+interface CollabMentionEntry {
+  collaborator?: string;
+  colleagueId?: string;
+  text?: string;
+  date?: string;
+  noteId?: string;
+  notePath?: string;
+  noteTitle?: string;
+  [key: string]: unknown;
+}
+
+interface CollabDelegationEntry {
+  collaborator?: string;
+  colleagueId?: string;
+  text?: string;
+  status?: string;
+  todoId?: string;
+  dueDate?: string;
+  noteId?: string;
+  notePath?: string;
+  noteTitle?: string;
+  [key: string]: unknown;
+}
+
+interface CollabCacheEntry {
+  modified?: string;
+  decisions?: CollabDecisionRecord[];
+  mentions?: CollabMentionEntry[];
+  delegations?: CollabDelegationEntry[];
+  [key: string]: unknown;
+}
+
+interface CollaboratorMapRecord {
+  agenda: CollabMentionEntry[];
+  delegations: CollabDelegationEntry[];
+  [key: string]: unknown;
+}
+
+interface CollabNoteRecord {
+  id?: string;
+  path: string;
+  title?: string;
+  date?: string;
+  modified?: string;
+  summary?: string;
+  originalHTML?: string;
+  mainHTML?: string;
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  collaborators?: string[];
+  [key: string]: unknown;
+}
+
+interface CollabTodoRecord {
+  id: string;
+  title?: string;
+  text?: string;
+  priority?: string;
+  originalPriority?: string;
+  status?: string;
+  completed?: boolean;
+  done?: boolean;
+  dueDate?: string;
+  owner?: string;
+  ownerId?: string;
+  askedBy?: string;
+  askedById?: string;
+  delegatedTo?: string;
+  delegatedToColleagueId?: string;
+  workstream?: string;
+  workstreams?: string[];
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  noteId?: string;
+  linkedNoteIds?: string[];
+  collaborators?: string[];
+  updates?: Array<{ type?: string; text?: string }>;
+  [key: string]: unknown;
+}
+
+interface CollabPlannerEventRecord {
+  id: string;
+  title?: string;
+  date?: string;
+  startTime?: string;
+  endTime?: string;
+  type?: string;
+  description?: string;
+  notes?: string;
+  summary?: string;
+  noteId?: string;
+  notePath?: string;
+  linkedNoteIds?: string[];
+  prepNoteId?: string;
+  prepForEventId?: string;
+  linkedPrepEventId?: string;
+  agenda?: string[];
+  workstream?: string;
+  major_topic_tags?: string[];
+  allDay?: boolean;
+  collaborators?: string[];
+  collaboratorIds?: string[];
+  collaboratorName?: string;
+  recurrenceId?: string;
+  [key: string]: unknown;
+}
+
+interface CollabColleagueRecord {
+  id: string;
+  label: string;
+  normLabel?: string;
+  teamId?: string;
+  managerId?: string;
+  reportsTo?: string;
+  role?: string;
+  isManager?: boolean;
+  email?: string;
+  bio?: string;
+  avatar?: string;
+  important?: boolean;
+  tags?: string[];
+  autoCreated?: boolean;
+  deleted?: boolean;
+  [key: string]: unknown;
+}
+
+interface CollabTeamRecord {
+  id: string;
+  name: string;
+  managerId?: string;
+  order?: number;
+  [key: string]: unknown;
+}
+
+interface ColleaguesDbState {
+  version?: number;
+  me: CollabColleagueRecord;
+  colleagues: CollabColleagueRecord[];
+  teams: CollabTeamRecord[];
+  [key: string]: unknown;
+}
+
+interface TopicMemoryIndexEntry {
+  topic?: string;
+  topicName?: string;
+  key?: string;
+  pinned?: boolean;
+  archived?: boolean;
+  summary?: string;
+  lastUpdated?: string;
+  mappedTags?: {
+    major_topic_tags?: string[];
+    group_tags?: string[];
+    topic_tags?: string[];
+    tagGroups?: WorkstreamTagRuleValue[];
+  };
+  [key: string]: unknown;
+}
+
+interface TopicMemoryIndex {
+  topics?: TopicMemoryIndexEntry[];
+  [key: string]: unknown;
+}
+
+interface TopicMemoryRecord {
+  topic?: string;
+  topicName?: string;
+  key?: string;
+  summary?: string;
+  oneSentenceSummary?: string;
+  scratchpad?: string;
+  keyFacts?: unknown[];
+  milestones?: unknown[];
+  openThreads?: unknown[];
+  open_threads?: unknown[];
+  status?: string;
+  pinned?: boolean;
+  archived?: boolean;
+  userPrompt?: string;
+  tagGroups?: WorkstreamTagRuleValue[];
+  tagSelectionGroups?: WorkstreamTagRuleValue[];
+  mappedTags?: {
+    major_topic_tags?: string[];
+    group_tags?: string[];
+    topic_tags?: string[];
+    tagGroups?: WorkstreamTagRuleValue[];
+  };
+  manualNoteIds?: string[];
+  manualNotePaths?: string[];
+  excludedNoteIds?: string[];
+  excludedNotePaths?: string[];
+  excludedTodoIds?: string[];
+  suggestedMeetings?: WorkstreamSuggestedMeeting[];
+  activeMilestones?: unknown[];
+  decisions?: CollabDecisionRecord[];
+  associatedNotes?: Array<string | { id?: string; title?: string; path?: string }>;
+  participants?: string[];
+  chat?: WorkstreamChatData;
+  lastSynthesizedAt?: string;
+  [key: string]: unknown;
+}
+
+interface TeamGroupEntry {
+  id: string;
+  name: string;
+  hidden: boolean;
+  members: string[];
+}
+
+interface CollabSettingsShape {
+  pinnedProjects?: string[];
+  archivedProjects?: string[];
+  workstreamOrder?: string[];
+  collaboratorLabels?: Record<string, string[]>;
+  collaboratorAliases?: Record<string, string>;
+  collaboratorRegistry?: { keys: string[]; initialized: boolean };
+  hiddenCollaborators?: string[];
+  teamGroups?: { groups: TeamGroupEntry[] };
+  userDisplayName?: string;
+  language?: string;
+  ai?: { language?: string; [key: string]: unknown };
+  aiLanguage?: string;
+  workingLanguage?: string;
+  [key: string]: unknown;
+}
+
+interface TeamComboboxOptions {
+  currentTeamId?: string;
+  onSelect?: (teamId: string, team: CollabTeamRecord) => void;
+  allowCreate?: boolean;
+  onCreateTeam?: () => Promise<void> | void;
+  inputId?: string;
+  placeholder?: string;
+}
+
+interface TeamComboboxElement extends HTMLDivElement {
+  setValue: (id: string) => void;
+  getValue: () => string;
+  destroy: () => void;
+}
+
+interface CollabWindow {
+  settings?: CollabSettingsShape;
+  manifest?: CollabNoteRecord[];
+  notesManifest?: CollabNoteRecord[];
+  todosManifest?: CollabTodoRecord[];
+  todosList?: CollabTodoRecord[];
+  _collabReturnContext?: { restore?: boolean; collabView?: string; collaboratorName?: string };
+  _activeWorkstreamSyntheses?: Map<string, WorkstreamSynthesisProgress>;
+  openNewTodoForOwner?: (owner: string, opts?: Record<string, unknown>) => void;
+  openCreateWorkstreamModal?: (initialData?: OpenCreateWorkstreamOptions) => void;
+  openWorkstreamSynthesisModal?: (topicName: string, opts?: Record<string, unknown>) => void;
+  openWorkstreamDossier?: (topicName: string) => void;
+  openEditScratchpadModal?: (topicName: string, memory?: TopicMemoryRecord | null) => void;
+  openDeleteWorkstreamModal?: (topicName: string) => void;
+  openDecisionNoteOverlay?: (path: string, decId?: string) => void;
+  openEditDecisionModal?: (rawDec: unknown, options?: { element?: HTMLElement | null; mode?: string }) => void;
+  openNewProposedDecisionDialog?: () => void;
+  openExportDecisionsModal?: () => void;
+  saveDecisionFromModal?: () => Promise<void>;
+  deleteDecisionFromModal?: () => Promise<void>;
+  deleteDecisionItem?: (rawDec: unknown) => Promise<void>;
+  persistKanbanDecisionStatus?: (rawDec: unknown, decIdOrText: string, newStatus: string) => Promise<void>;
+  updateDecisionStatus?: (decIdOrText: string, newStatus: string) => void | Promise<void>;
+  updateDecisionInFile?: (notePath: string, oldText: string, updates: Record<string, unknown>) => Promise<boolean>;
+  saveDecisionModalToNote?: (element: HTMLElement, decObj: CollabDecisionRecord) => void;
+  removeDecisionFromNoteFile?: (notePath: string, decText: string) => Promise<void>;
+  promoteProposedDecisionToActive?: (decIdOrText: string) => Promise<void>;
+  createTodoFromDecision?: (decText: string) => void;
+  copyDecisionHashLink?: (decIdOrText: string) => void;
+  copyDecisionToClipboard?: (decText: string) => void;
+  highlightDecisionFromHash?: () => void;
+  toggleFavoriteProject?: (topicName: string) => void | Promise<void>;
+  renderTeamPanel?: () => void;
+  renameCollaboratorGlobal?: (oldName: string) => Promise<void>;
+  mergeColleagueGlobal?: (primaryName: string) => Promise<void>;
+  deleteColleagueEntirelyGlobal?: (idOrName: string) => Promise<void>;
+  pruneUnusedAutoCreatedColleagues?: () => boolean;
+  registerCollaboratorsFromNoteHTML?: (html: string) => void;
+  registerCollaboratorsFromEditedMarkdown?: (md: string) => void;
+  createTeamCombobox?: (options?: TeamComboboxOptions) => TeamComboboxElement;
+  doesItemMatchWorkstream?: (item: unknown, topicName: string, mem?: TopicMemoryRecord | null) => boolean;
+  doesNoteMatchWorkstreamTags?: (note: CollabNoteRecord, topicName: string, mem?: TopicMemoryRecord | null) => boolean;
+  formatTagGroupSummary?: (g: WorkstreamTagRuleValue) => string;
+  detectTagGroupHierarchy?: (g: WorkstreamTagRuleValue, topicName?: string) => Array<{ type: string; workstream: string; otherRule: WorkstreamTagRuleValue; summary: string }>;
+  buildWorkstreamSystemPrompt?: (topicName: string, memory?: TopicMemoryRecord, options?: Record<string, unknown>) => string;
+  createTagPill?: (tag: string, options?: { type?: string; cssClass?: string; icon?: string; title?: string; onRemove?: () => void }) => HTMLElement;
+  makeTagChip?: (tag: string, options?: { isAssigned?: boolean; isMatch?: boolean; bg?: string; fg?: string; onRemove?: () => void; onSelect?: (selectedTag: string) => void }) => HTMLElement;
+  positionTagDropdown?: (dropdown: HTMLElement, anchor: HTMLElement) => void;
+  exportDecisionsAsMarkdown?: (decisions: CollabDecisionRecord[], title?: string) => void;
+  exportDecisionsAsJSON?: (decisions: CollabDecisionRecord[], title?: string) => void;
+  exportDecisionsAsCSV?: (decisions: CollabDecisionRecord[], title?: string) => void;
+  confirmExportDecisions?: () => void;
+  [key: string]: unknown;
+}
+
+interface CollabGlobalScope {
+  colleaguesDb?: ColleaguesDbState;
+  colleaguesById?: Map<string, CollabColleagueRecord>;
+  colleaguesByNormLabel?: Map<string, CollabColleagueRecord>;
+  [key: string]: unknown;
+}
+
+const cbWin = (): CollabWindow => window as unknown as CollabWindow;
+const cbGlobal = (): CollabGlobalScope => globalThis as unknown as CollabGlobalScope;
+
+declare let colleaguesDb: ColleaguesDbState;
+declare let colleaguesById: Map<string, CollabColleagueRecord>;
+declare let colleaguesByNormLabel: Map<string, CollabColleagueRecord>;
+declare let colleaguesLoadState: string;
+declare let decisionsList: CollabDecisionRecord[];
+declare let pendingDecisionsList: CollabDecisionRecord[];
+declare let decisionsByMajor: Record<string, CollabDecisionRecord[]>;
+declare let manifest: CollabNoteRecord[];
+declare let notesManifest: CollabNoteRecord[];
+declare let todosManifest: CollabTodoRecord[];
+declare let todosList: CollabTodoRecord[];
+declare let todosLoadState: string;
+declare let plannerEvents: CollabPlannerEventRecord[];
+declare let currentNote: CollabNoteRecord | null | undefined;
+declare let settings: CollabSettingsShape;
+declare let activeTab: string;
+declare let rootHandle: unknown;
+declare let _topicMemoriesIndexCache: TopicMemoryIndex | null;
+declare let _topicMemoryFileCache: Map<string, TopicMemoryRecord> | Record<string, TopicMemoryRecord>;
+
+declare const workstreamsList: string[];
+declare const cachedPreviews: Record<string, string>;
+declare const uncategorizedProjectLabel: string | undefined;
+declare const APP_LANGUAGE_NAMES: Record<string, string>;
+
+declare const StorageAPI: {
+  getStorageEngine?: () => string;
+  startLoad?: () => unknown;
+  isLoadOutdated?: (load: unknown) => boolean;
+  isWorkspaceLeft?: (load: unknown) => boolean;
+  allowListSaves?: (list: string, load?: unknown, data?: unknown) => void;
+  isListUnloaded?: (list: string) => boolean;
+  isDataLost?: (path: string) => boolean;
+  readJSON?: (path: string) => Promise<unknown>;
+  writeJSON?: (path: string, data: unknown) => Promise<void>;
+  fileExists?: (path: string) => Promise<boolean>;
+  hasColleagues?: () => Promise<boolean>;
+  readColleagues?: () => Promise<ColleaguesDbState | null>;
+  writeColleagues?: (db: ColleaguesDbState) => Promise<void>;
+  hasColleaguesMigration?: () => Promise<boolean>;
+  writeColleaguesMigration?: (data: unknown) => Promise<void>;
+  hasNoteContent?: (path: string) => Promise<boolean>;
+  readNoteContent: (path: string) => Promise<string>;
+  writeNoteContent: (path: string, content: string) => Promise<void>;
+  readDecisions?: () => Promise<CollabDecisionRecord[]>;
+  writeDecisions?: (decisions: CollabDecisionRecord[]) => Promise<void>;
+  writePlanner?: (data: { events: CollabPlannerEventRecord[] }) => Promise<void>;
+  deleteFile?: (path: string) => Promise<void>;
+  [key: string]: unknown;
+};
+
+declare const WorkstreamMemoryEngine: {
+  getTopicMemoriesCatalog: (opts?: { includeArchived?: boolean }) => Promise<TopicMemoryIndexEntry[]>;
+  saveMajorTopicMemory: (topic: string, data: TopicMemoryRecord) => Promise<void>;
+  archiveTopicMemory: (topic: string) => Promise<TopicMemoryRecord | null>;
+  unarchiveTopicMemory: (topic: string) => Promise<TopicMemoryRecord | null>;
+  deleteTopicMemory: (topic: string) => Promise<boolean>;
+  synthesizeWorkstreamMemoryWithAI: (topic: string, opts?: Record<string, unknown>) => Promise<TopicMemoryRecord>;
+  loadWorkstreamChat: (topic: string) => Promise<WorkstreamChatData | null>;
+  saveWorkstreamChat: (topic: string, chat: WorkstreamChatData) => Promise<void>;
+  getWorkstreamMeetings: (topic: string, opts?: Record<string, unknown>) => { upcoming: CollabPlannerEventRecord[]; past: CollabPlannerEventRecord[]; all?: CollabPlannerEventRecord[]; suggestions?: WorkstreamSuggestedMeeting[] };
+  generateMeetingAgendaWithAI: (topic: string, event: CollabPlannerEventRecord, opts?: Record<string, unknown>) => Promise<Record<string, unknown>>;
+  suggestWorkstreamMeetingsWithAI: (topic: string, opts?: Record<string, unknown>) => Promise<WorkstreamSuggestedMeeting[]>;
+  syncPostMeetingWithAI: (topic: string, event: CollabPlannerEventRecord, noteText?: string) => Promise<PostMeetingSyncData | null>;
+};
+
+declare const LLMService: {
+  isSetup?: () => boolean;
+  isConfigured?: () => boolean;
+  chat?: (messages: Array<Record<string, unknown>>, opts?: Record<string, unknown>) => Promise<{ reply?: string; parsed?: { suggestedMeetings?: WorkstreamSuggestedMeeting[] }; [key: string]: unknown } | null | undefined>;
+  generateWorkstreamClarifyingQuestions?: (topicName: string, context?: Record<string, unknown>) => Promise<{ isAiGenerated?: boolean; isFromAi?: boolean; questions?: WorkstreamSynthesisQuestion[] } | (WorkstreamSynthesisQuestion[] & { isAiGenerated?: boolean })>;
+  complete?: (...args: unknown[]) => Promise<string>;
+};
+
+declare const PlannerEngine: {
+  findAvailableGaps: (dateStr: string, workStart?: string, workEnd?: string, eventsList?: CollabPlannerEventRecord[], options?: Record<string, unknown>) => Array<{ startTime: string; endTime: string; duration: number; [key: string]: unknown }>;
+};
+
+declare const DailyReviewController: {
+  openWorkstreamDossier: (topicName: string) => void;
+};
+
+declare const turndownService: {
+  turndown: (html: string) => string;
+};
+
+declare function t(key: string, params?: Record<string, unknown>): string;
+declare function escH(s: string): string;
+declare function escA(s: string): string;
+declare function toast(msg: string, isError?: boolean): void;
+declare function showConfirmDialog(msg: string, opts?: { title?: string; confirmLabel?: string; cancelLabel?: string; isDanger?: boolean }): Promise<boolean>;
+declare function showPromptDialog(msg: string, defaultVal?: string, opts?: Record<string, unknown>): Promise<string | null>;
+declare function formatLocalDateValue(date: Date): string;
+declare function getNoteWeekKey(dateOrStr: Date | string): { key: string };
+declare function getWeekLaneLabel(laneVal: string, currentWeekKey: string, lastWeekKey: string): string;
+declare function colorForGroup(label: string): { bg: string; text: string };
+declare function renderBoard(): void;
+declare function renderPlanner(): void;
+declare function savePlanner(): Promise<void>;
+declare function saveTodosManifest(opts?: unknown): Promise<void>;
+declare function saveLocalSettings(): void;
+declare function saveManifest(opts?: { force?: boolean }): Promise<void>;
+declare function openNoteOverlay(path: string, ...args: unknown[]): Promise<void> | void;
+declare function switchTab(tab: string): void;
+declare function showMdTab(tab: string): void;
+declare function renderNotesWorkstreamBar(): void;
+declare function getKnownWorkstreamsList(notes?: CollabNoteRecord[]): string[];
+declare function getMajorTopicMemory(topic: string, opts?: Record<string, unknown>): Promise<TopicMemoryRecord | null>;
+declare function getMajorTopicMemorySync(topic: string): TopicMemoryRecord | null;
+declare function saveMajorTopicMemory(topic: string, data: TopicMemoryRecord): Promise<void>;
+declare function openTopicMemoryModal(topic: string): void;
+declare function hasMetadataDecisionCoverage(): boolean;
+declare function getAllMetadataDecisionEntries(): CollabDecisionRecord[];
+declare function updateDecisionStatusInFile(notePath: string, decText: string, status: string): Promise<boolean>;
+declare function extractDecisionsFromHTML(html: string): CollabDecisionRecord[];
+declare function parseNoteHTML(html: string): Partial<CollabNoteRecord>;
+declare function buildNewNoteHTML(opts: Record<string, unknown>): string;
+declare function generateNoteId(): string;
+declare function getCanonicalNotePath(path: string): string;
+declare function getNoteById(id: string): CollabNoteRecord | undefined;
+declare function getNoteByPath(path: string): CollabNoteRecord | undefined;
+declare function getMetaByPath(path: string): (Record<string, unknown> & { decisions?: CollabDecisionRecord[]; title?: string; date?: string; summary?: string; modified?: string; group_tags?: string[]; major_topic_tags?: string[]; topic_tags?: string[] }) | undefined;
+declare function upsertMeta(meta: Record<string, unknown>, options?: Record<string, unknown>): void;
+declare function upsertManifest(entry: CollabNoteRecord): void;
+declare function applyNoteEdits(html: string, changes: Record<string, unknown>): string;
+declare function mergeEdits<T>(a: T, b: T, c: T): T;
+declare function scheduleAutoSave(): void;
+declare function stripHtmlTags(html: string): string;
+declare function attachRichTextShortcutsAndToolbar(el: HTMLElement): void;
+declare function encodeTagListToStorage(tags: string[]): string;
+declare function populateTagEditor(id: string, tags: string[], type: string): void;
+declare function readTagEditor(id: string): string[];
+declare function knownTagsForType(type: string): string[];
+declare function matchTagsToSelectionGroup(tags: WorkstreamTagRuleValue | { group_tags?: string[]; major_topic_tags?: string[]; topic_tags?: string[] }, group: WorkstreamTagRuleValue | null | undefined): boolean;
+declare function matchTagsToWorkstreamSelectionGroups(tags: WorkstreamTagRuleValue | { group_tags?: string[]; major_topic_tags?: string[]; topic_tags?: string[] }, groups: string | TopicMemoryRecord | WorkstreamTagRuleValue[] | null | undefined): { matched: boolean; matchedGroup: WorkstreamTagRuleValue | null; matchedGroupIndex: number };
+declare function isUserCollaborator(idOrName: string): boolean;
+declare function isSameCollaborator(a: string, b: string): boolean;
+declare function getPlannerEventLinkedNoteIds(ev: CollabPlannerEventRecord): string[];
+declare function normalizePlannerLinkedNoteIds(noteIds: unknown, primaryNoteId?: string): string[];
+declare function timeToMinutes(timeStr: string): number;
+declare function minutesToTime(mins: number): string;
+declare function openPlanEventModal(opts?: CollabPlannerEventRecord | Record<string, unknown>): void;
+declare function openNewTodoDialog(opts?: Record<string, unknown>): void;
+declare function showNewTodo(opts?: Record<string, unknown>): void;
+declare function showCollaboratorModal(name: string): void;
+declare function setTodoDoneById(id: string): Promise<boolean>;
+declare function reopenTodoById(id: string, priority?: string): Promise<boolean>;
+declare function isTodoWip(todo: CollabTodoRecord): boolean;
+declare function removeTodoFromWorkstream(todo: CollabTodoRecord, ws?: string): void;
+declare function getWorkingLanguage(): string;
+declare function getNoteLanguage(sampleText?: string): string;
+declare function detectTextLanguage(text: string, fallback?: string): string;
+declare function broadcastSync(payload?: unknown): void;
+
+function _closeOtherContextMenus(): void {
   closeBoardContextMenuStore();
   closeTodoContextMenuStore();
   closePlannerContextMenuStore();
@@ -26,29 +583,29 @@ function _closeOtherContextMenus() {
 
 // ── Secretary: Collaborative & Backlinks Features ──
 
-let collaborativeDataCache = {}; // path -> { modified, decisions: [], mentions: [], delegations: [] }
-let collaboratorsMap = {};       // name -> { agenda: [], delegations: [] }
+let collaborativeDataCache: Record<string, CollabCacheEntry> = {}; // path -> { modified, decisions: [], mentions: [], delegations: [] }
+let collaboratorsMap: Record<string, CollaboratorMapRecord> = {};       // name -> { agenda: [], delegations: [] }
 let activeCollabSubTab = 'registry'; // 'registry', 'waiting', or 'collaborator:[name]'
 let collabSearchQuery = '';
-let activeCollabView = 'org';
+let activeCollabView: CollabViewMode = 'org';
 let selectedRegistryProject = '';
-let expandedCollaborators = new Set();
-let collabManagerSelection = new Set();
+let expandedCollaborators = new Set<string>();
+let collabManagerSelection = new Set<string>();
 let teamManagerPaneOpen = true;
 let decisionProjectsPaneOpen = true;
-let _teamTodosLoadingRefreshTimer = null;
+let _teamTodosLoadingRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 let activeTeamGroupTab = '__all__';
 let activeTeamManagerTab = 'collaborators';
 let teamPlannerPaneOpen = true;
-let teamGroupInputMode = null; // null | 'create' | `rename:<groupId>`
+let teamGroupInputMode: string | null = null; // null | 'create' | `rename:<groupId>`
 let teamGroupInputValue = '';
-let teamTabDragGroupId = null;
-let teamGroupManagerDragId = null;
+let teamTabDragGroupId: string | null = null;
+let teamGroupManagerDragId: string | null = null;
 const REGISTRY_ALL_PROJECTS_KEY = '__all__';
 
 const COLLEAGUES_DB_PATH = 'colleagues.json';
 const COLLEAGUES_MIGRATION_MARKER_PATH = '.secretary/colleagues-migration-v1.done';
-let _colleaguesSaveTimer = null;
+let _colleaguesSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
 try { teamManagerPaneOpen = (localStorage.getItem('secretaryTeamManagerPaneOpen') || '1') === '1'; } catch(e) {}
 try { decisionProjectsPaneOpen = (localStorage.getItem('secretaryDecisionProjectsPaneOpen') || '1') === '1'; } catch(e) {}
@@ -95,20 +652,20 @@ function scheduleTeamTodosLoadingRefresh() {
   }, 700);
 }
 
-function normalizeCollaboratorKey(name) {
+function normalizeCollaboratorKey(name: string | null | undefined): string {
   return (name || '').trim().toLowerCase();
 }
 
-function getDefaultMeLabel() {
+function getDefaultMeLabel(): string {
   const username = (typeof settings !== 'undefined' && settings && typeof settings.username === 'string') ? settings.username.trim() : '';
   return username || 'Me';
 }
 
-function normalizeColleagueLabel(value) {
+function normalizeColleagueLabel(value: unknown): string {
   return String(value || '').replace(/\s+/g, ' ').trim();
 }
 
-function toColleagueSlug(value) {
+function toColleagueSlug(value: unknown): string {
   const base = normalizeColleagueLabel(value).toLowerCase();
   const cleaned = base
     .replace(/[^a-z0-9\s-]/g, '')
@@ -118,12 +675,12 @@ function toColleagueSlug(value) {
   return cleaned || 'colleague';
 }
 
-function generateColleagueId(label = '') {
+function generateColleagueId(label = ''): string {
   const slug = toColleagueSlug(label);
   return `col-${slug}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-function looksLikeSyntheticColleagueToken(value) {
+function looksLikeSyntheticColleagueToken(value: unknown): boolean {
   const raw = String(value || '').trim();
   if (!raw) return false;
   if (/^col-[a-z0-9-]+$/i.test(raw)) return true;
@@ -132,7 +689,7 @@ function looksLikeSyntheticColleagueToken(value) {
   return false;
 }
 
-function _colleagueLabelScore(label) {
+function _colleagueLabelScore(label: unknown): number {
   const text = String(label || '').trim();
   if (!text) return -1000;
   let score = 0;
@@ -143,7 +700,7 @@ function _colleagueLabelScore(label) {
   return score;
 }
 
-function pickPreferredColleagueLabel(existing, candidate) {
+function pickPreferredColleagueLabel(existing: unknown, candidate: unknown): string {
   const a = normalizeColleagueLabel(existing);
   const b = normalizeColleagueLabel(candidate);
   if (!a) return b;
@@ -155,7 +712,7 @@ function pickPreferredColleagueLabel(existing, candidate) {
   return b.length < a.length ? b : a;
 }
 
-function scheduleColleaguesDbSave() {
+function scheduleColleaguesDbSave(): void {
   const isStorageReady = Boolean((typeof rootHandle !== 'undefined' && rootHandle) || (typeof StorageAPI !== 'undefined' && typeof StorageAPI.getStorageEngine === 'function' && StorageAPI.getStorageEngine() === 'firebase'));
   if (!isStorageReady) return;
   if (_colleaguesSaveTimer) return;
@@ -169,28 +726,30 @@ function scheduleColleaguesDbSave() {
   }, 120);
 }
 
-function ensureColleaguesDbShape(raw) {
+function ensureColleaguesDbShape(raw: unknown): ColleaguesDbState {
   const meLabel = getDefaultMeLabel();
-  const base = (raw && typeof raw === 'object') ? raw : {};
-  const next = {
+  const base = (raw && typeof raw === 'object') ? (raw as Record<string, unknown>) : {};
+  const rawMe = (base.me && typeof base.me === 'object') ? (base.me as Record<string, unknown>) : {};
+  const next: ColleaguesDbState = {
     version: 1,
     me: {
       id: 'me',
-      label: normalizeColleagueLabel(base.me && base.me.label ? base.me.label : meLabel) || meLabel,
-      teamId: base.me && base.me.teamId ? String(base.me.teamId).trim() : 'team-my-own-team',
+      label: normalizeColleagueLabel(rawMe.label ? rawMe.label : meLabel) || meLabel,
+      teamId: rawMe.teamId ? String(rawMe.teamId).trim() : 'team-my-own-team',
     },
     colleagues: [],
-    teams: Array.isArray(base.teams) ? base.teams.map(t => ({
-      id: String(t.id).trim(),
-      name: String(t.name).trim(),
-      managerId: String(t.managerId || '').trim()
+    teams: Array.isArray(base.teams) ? base.teams.map((tItem: Record<string, unknown>) => ({
+      id: String(tItem.id).trim(),
+      name: String(tItem.name).trim(),
+      managerId: String(tItem.managerId || '').trim()
     })) : []
   };
 
   const seen = new Set(['me']);
   const incoming = Array.isArray(base.colleagues) ? base.colleagues : [];
-  incoming.forEach(item => {
-    if (!item || typeof item !== 'object') return;
+  incoming.forEach((rawItem: unknown) => {
+    if (!rawItem || typeof rawItem !== 'object') return;
+    const item = rawItem as Record<string, unknown>;
     let id = String(item.id || '').trim();
     const label = normalizeColleagueLabel(item.label || item.name || '');
     if (!label) return;
@@ -233,7 +792,7 @@ function ensureColleaguesDbShape(raw) {
   return next;
 }
 
-function getTeamDisplayName(teamOrId) {
+function getTeamDisplayName(teamOrId: CollabTeamRecord | string | null | undefined): string {
   if (!teamOrId) return '';
   if (!colleaguesDb || !Array.isArray(colleaguesDb.teams)) {
     return typeof teamOrId === 'string' ? teamOrId : (teamOrId.name || '');
@@ -256,12 +815,12 @@ function getTeamDisplayName(teamOrId) {
   return name;
 }
 
-function reindexColleaguesDb() {
+function reindexColleaguesDb(): void {
   if (typeof colleaguesDb === 'undefined' || !colleaguesDb || typeof colleaguesDb !== 'object') {
-    globalThis.colleaguesDb = ensureColleaguesDbShape(null);
+    cbGlobal().colleaguesDb = ensureColleaguesDbShape(null);
   }
-  globalThis.colleaguesById = new Map();
-  globalThis.colleaguesByNormLabel = new Map();
+  cbGlobal().colleaguesById = new Map<string, CollabColleagueRecord>();
+  cbGlobal().colleaguesByNormLabel = new Map<string, CollabColleagueRecord>();
 
   // Ensure default teams exist on colleaguesDb.teams
   if (!colleaguesDb.teams) colleaguesDb.teams = [];
@@ -282,7 +841,7 @@ function reindexColleaguesDb() {
     }
   });
 
-  const meRecord = {
+  const meRecord: CollabColleagueRecord = {
     id: 'me',
     label: normalizeColleagueLabel(colleaguesDb.me && colleaguesDb.me.label ? colleaguesDb.me.label : getDefaultMeLabel()) || getDefaultMeLabel(),
     teamId: colleaguesDb.me && colleaguesDb.me.teamId ? String(colleaguesDb.me.teamId).trim() : 'team-my-own-team',
@@ -296,7 +855,7 @@ function reindexColleaguesDb() {
   colleaguesByNormLabel.set(normalizeCollaboratorKey(meRecord.label), meRecord);
   colleaguesByNormLabel.set('me', meRecord);
 
-  const clean = [];
+  const clean: CollabColleagueRecord[] = [];
   const seen = new Set(['me']);
   (Array.isArray(colleaguesDb.colleagues) ? colleaguesDb.colleagues : []).forEach(item => {
     if (!item || typeof item !== 'object') return;
@@ -304,7 +863,7 @@ function reindexColleaguesDb() {
     const label = normalizeColleagueLabel(item.label || '');
     if (!id || !label || seen.has(id)) return;
     seen.add(id);
-    const rec = {
+    const rec: CollabColleagueRecord = {
       id,
       label,
       teamId: item.teamId ? String(item.teamId).trim() : 'team-other-bucket',
@@ -322,7 +881,7 @@ function reindexColleaguesDb() {
 }
 
 // ── Hierarchy Helper Functions ──
-function getColleagueManagerId(colleagueId) {
+function getColleagueManagerId(colleagueId?: string): string {
   if (!colleaguesDb) return '';
   const id = colleagueId || 'me';
   const rec = colleaguesById.get(id);
@@ -347,9 +906,9 @@ function getColleagueManagerId(colleagueId) {
   return '';
 }
 
-function getColleagueManagerChain(colleagueId) {
-  const chain = [];
-  const visited = new Set();
+function getColleagueManagerChain(colleagueId?: string): string[] {
+  const chain: string[] = [];
+  const visited = new Set<string>();
   let current = colleagueId || 'me';
   while (current) {
     visited.add(current);
@@ -365,14 +924,14 @@ function getColleagueManagerChain(colleagueId) {
   return chain;
 }
 
-function getColleaguePeers(colleagueId) {
+function getColleaguePeers(colleagueId?: string): CollabColleagueRecord[] {
   if (!colleaguesDb) return [];
   const id = colleagueId || 'me';
   const rec = colleaguesById.get(id);
   if (!rec || !rec.teamId) return [];
   const teamId = rec.teamId;
   
-  const allMembers = [];
+  const allMembers: CollabColleagueRecord[] = [];
   if (colleaguesDb.me.teamId === teamId) allMembers.push(colleaguesDb.me);
   colleaguesDb.colleagues.forEach(c => {
     if (c.teamId === teamId) allMembers.push(c);
@@ -381,13 +940,13 @@ function getColleaguePeers(colleagueId) {
   return allMembers.filter(m => m.id !== id);
 }
 
-function getColleagueDirects(colleagueId) {
+function getColleagueDirects(colleagueId?: string): CollabColleagueRecord[] {
   if (!colleaguesDb) return [];
   const id = colleagueId || 'me';
   
   if (typeof id === 'string' && id.startsWith('virtual-manager-')) {
     const teamId = id.substring('virtual-manager-'.length);
-    const directs = [];
+    const directs: CollabColleagueRecord[] = [];
     if (colleaguesDb.me.teamId === teamId && colleaguesDb.me.id !== id) {
       if (getColleagueManagerId('me') === id) directs.push(colleaguesDb.me);
     }
@@ -399,7 +958,7 @@ function getColleagueDirects(colleagueId) {
     return directs;
   }
   
-  const directs = [];
+  const directs: CollabColleagueRecord[] = [];
   if (id !== 'me' && getColleagueManagerId('me') === id) {
     directs.push(colleaguesDb.me);
   }
@@ -411,7 +970,7 @@ function getColleagueDirects(colleagueId) {
   return directs;
 }
 
-function isColleagueImportant(colleagueId) {
+function isColleagueImportant(colleagueId: string): boolean {
   if (!colleagueId) return false;
   const rec = colleaguesById.get(colleagueId);
   const name = rec ? rec.label : colleagueId;
@@ -431,7 +990,7 @@ function isColleagueImportant(colleagueId) {
   return false;
 }
 
-function getUltimateManagerId(colleagueId) {
+function getUltimateManagerId(colleagueId?: string): string {
   const id = colleagueId || 'me';
   const chain = getColleagueManagerChain(id);
   if (chain.length === 0) {
@@ -444,14 +1003,14 @@ function getUltimateManagerId(colleagueId) {
   return chain[chain.length - 1];
 }
 
-function getAllColleagueRecords(options = {}) {
+function getAllColleagueRecords(options: { includeMe?: boolean; includeHidden?: boolean } = {}): Array<{ id: string; label: string }> {
   const includeMe = options.includeMe !== false;
   const includeHidden = options.includeHidden === true;
   if (typeof colleaguesDb === 'undefined' || !colleaguesDb) {
-    globalThis.colleaguesDb = ensureColleaguesDbShape(null);
+    cbGlobal().colleaguesDb = ensureColleaguesDbShape(null);
     reindexColleaguesDb();
   }
-  const out = [];
+  const out: Array<{ id: string; label: string }> = [];
   if (includeMe) out.push({ id: 'me', label: colleaguesDb.me.label });
   colleaguesDb.colleagues.forEach(rec => out.push({ id: rec.id, label: rec.label }));
   if (!includeHidden && typeof isCollaboratorHidden === 'function') {
@@ -460,7 +1019,7 @@ function getAllColleagueRecords(options = {}) {
   return out;
 }
 
-function normalizePlannerCollaboratorIds(values, options = {}) {
+function normalizePlannerCollaboratorIds(values: unknown, options: { allowCreate?: boolean } = {}): string[] {
   const allowCreate = options.allowCreate === true;
   const source = Array.isArray(values) ? values : [];
   return Array.from(new Set(source
@@ -469,11 +1028,11 @@ function normalizePlannerCollaboratorIds(values, options = {}) {
     .filter(id => id !== 'me')));
 }
 
-function pruneUnusedAutoCreatedColleagues() {
+function pruneUnusedAutoCreatedColleagues(): boolean {
   if (typeof colleaguesDb === 'undefined' || !colleaguesDb || !Array.isArray(colleaguesDb.colleagues)) return false;
 
-  const usedIds = new Set();
-  const usedLabels = new Set();
+  const usedIds = new Set<string>();
+  const usedLabels = new Set<string>();
 
   // 1. Planner events
   if (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) {
@@ -550,31 +1109,31 @@ function pruneUnusedAutoCreatedColleagues() {
   }
   return modified;
 }
-window.pruneUnusedAutoCreatedColleagues = pruneUnusedAutoCreatedColleagues;
+cbWin().pruneUnusedAutoCreatedColleagues = pruneUnusedAutoCreatedColleagues;
 
-function getPlannerCollaboratorLabelsByIds(ids) {
+function getPlannerCollaboratorLabelsByIds(ids: unknown): string[] {
   return normalizePlannerCollaboratorIds(ids, { allowCreate: false })
     .map(id => getColleagueLabelById(id, ''))
     .filter(Boolean);
 }
 
-function getColleagueLabelById(id, fallback = '') {
+function getColleagueLabelById(id: string | null | undefined, fallback = ''): string {
   const cleanId = String(id || '').trim();
   if (!cleanId) return fallback;
   if (typeof colleaguesById === 'undefined' || !colleaguesById || !(colleaguesById instanceof Map) || colleaguesById.size === 0) {
     reindexColleaguesDb();
   }
-  return (colleaguesById.get(cleanId) || {}).label || fallback;
+  return (colleaguesById.get(cleanId) || { label: undefined }).label || fallback;
 }
 
-function resolveColleagueId(value, options = {}) {
+function resolveColleagueId(value: unknown, options: { allowCreate?: boolean; allowMe?: boolean } = {}): string {
   const allowCreate = options.allowCreate === true;
   const allowMe = options.allowMe !== false;
   const raw = String(value || '').trim();
   if (!raw) return allowMe ? 'me' : '';
 
   if (typeof colleaguesDb === 'undefined' || !colleaguesDb) {
-    globalThis.colleaguesDb = ensureColleaguesDbShape(null);
+    cbGlobal().colleaguesDb = ensureColleaguesDbShape(null);
     reindexColleaguesDb();
   }
 
@@ -614,10 +1173,10 @@ function resolveColleagueId(value, options = {}) {
   return id;
 }
 
-function buildCanonicalColleagueSet() {
-  const canonicalByKey = new Map();
-  const idRemap = new Map();
-  const canonical = [];
+function buildCanonicalColleagueSet(): { canonical: CollabColleagueRecord[]; idRemap: Map<string, string> } {
+  const canonicalByKey = new Map<string, CollabColleagueRecord>();
+  const idRemap = new Map<string, string>();
+  const canonical: CollabColleagueRecord[] = [];
 
   (Array.isArray(colleaguesDb?.colleagues) ? colleaguesDb.colleagues : []).forEach(item => {
     if (!item || typeof item !== 'object') return;
@@ -633,7 +1192,7 @@ function buildCanonicalColleagueSet() {
 
     const existing = canonicalByKey.get(key);
     if (!existing) {
-      const rec = { 
+      const rec: CollabColleagueRecord = { 
         id, 
         label, 
         teamId: item.teamId ? String(item.teamId).trim() : 'team-other-bucket' 
@@ -655,7 +1214,7 @@ function buildCanonicalColleagueSet() {
   return { canonical, idRemap };
 }
 
-async function dedupeColleaguesWorkspaceData(options = {}) {
+async function dedupeColleaguesWorkspaceData(options: { persist?: boolean } = {}): Promise<boolean> {
   const persist = options.persist !== false;
   if (!colleaguesDb || typeof colleaguesDb !== 'object') return false;
 
@@ -689,7 +1248,7 @@ async function dedupeColleaguesWorkspaceData(options = {}) {
   if (Array.isArray(plannerEvents)) {
     plannerEvents.forEach(event => {
       if (!event || typeof event !== 'object') return;
-      const sourceIds = [];
+      const sourceIds: string[] = [];
       if (Array.isArray(event.collaboratorIds)) sourceIds.push(...event.collaboratorIds);
       if (Array.isArray(event.collaborators)) {
         event.collaborators.forEach(name => {
@@ -734,7 +1293,7 @@ async function dedupeColleaguesWorkspaceData(options = {}) {
   return dbChanged || todosChanged || plannerChanged;
 }
 
-async function saveColleaguesDb() {
+async function saveColleaguesDb(): Promise<void> {
   const isStorageReady = Boolean((typeof rootHandle !== 'undefined' && rootHandle) || (typeof StorageAPI !== 'undefined' && typeof StorageAPI.getStorageEngine === 'function' && StorageAPI.getStorageEngine() === 'firebase'));
   if (!isStorageReady) return;
   if (!colleaguesDb) {
@@ -742,24 +1301,24 @@ async function saveColleaguesDb() {
   }
   if (StorageAPI.isListUnloaded?.('colleagues')) {
     // Not loaded yet, and note windows never load it: add what is new to the stored data.
-    const load = StorageAPI.startLoad();
-    const stored = await StorageAPI.readColleagues();
-    if (StorageAPI.isLoadOutdated(load)) return;
-    colleaguesDb = ensureColleaguesDbShape(mergeEdits(undefined, colleaguesDb, stored));
-    StorageAPI.allowListSaves('colleagues', load);
+    const load = StorageAPI.startLoad?.();
+    const stored = await StorageAPI.readColleagues?.();
+    if (StorageAPI.isLoadOutdated?.(load)) return;
+    colleaguesDb = ensureColleaguesDbShape(mergeEdits(undefined, colleaguesDb, stored || undefined));
+    StorageAPI.allowListSaves?.('colleagues', load);
   }
   reindexColleaguesDb();
-  await StorageAPI.writeColleagues(colleaguesDb);
+  await StorageAPI.writeColleagues?.(colleaguesDb);
   if (typeof broadcastSync === 'function') {
     broadcastSync({ type: 'COLLEAGUES_UPDATED' });
   }
 }
 
-function mergeLegacyCollaboratorsIntoDb() {
+function mergeLegacyCollaboratorsIntoDb(): boolean {
   return false;
 }
 
-async function loadColleaguesDb() {
+async function loadColleaguesDb(): Promise<ColleaguesDbState> {
   colleaguesLoadState = 'loading';
   const load = StorageAPI.startLoad?.();
   const meLabel = getDefaultMeLabel();
@@ -772,10 +1331,10 @@ async function loadColleaguesDb() {
     return colleaguesDb;
   }
 
-  let raw = null;
+  let raw: ColleaguesDbState | null = null;
   try {
-    if (await StorageAPI.hasColleagues()) {
-      raw = await StorageAPI.readColleagues();
+    if (await StorageAPI.hasColleagues?.()) {
+      raw = (await StorageAPI.readColleagues?.()) ?? null;
     }
   } catch (e) {
     console.warn('Could not read colleagues DB, rebuilding', e);
@@ -798,7 +1357,7 @@ async function loadColleaguesDb() {
   return colleaguesDb;
 }
 
-async function migrateCollaboratorReferencesToIds() {
+async function migrateCollaboratorReferencesToIds(): Promise<void> {
   let todosChanged = false;
   let plannerChanged = false;
 
@@ -821,7 +1380,7 @@ async function migrateCollaboratorReferencesToIds() {
   if (Array.isArray(plannerEvents)) {
     plannerEvents.forEach(event => {
       if (!event || typeof event !== 'object') return;
-      const source = [];
+      const source: string[] = [];
       if (Array.isArray(event.collaboratorIds)) source.push(...event.collaboratorIds);
       if (Array.isArray(event.collaborators)) source.push(...event.collaborators);
       const nextIds = Array.from(new Set(source
@@ -854,7 +1413,7 @@ async function migrateCollaboratorReferencesToIds() {
   }
 }
 
-async function ensureColleaguesWorkspaceReady() {
+async function ensureColleaguesWorkspaceReady(): Promise<void> {
   await loadColleaguesDb();
   // Without the colleagues, the steps below would remove them from todos and events.
   if (StorageAPI.isDataLost?.('colleagues.json')) return;
@@ -864,7 +1423,7 @@ async function ensureColleaguesWorkspaceReady() {
   if (!isStorageReady) return;
   let hasMarker = false;
   try {
-    hasMarker = await StorageAPI.hasColleaguesMigration();
+    hasMarker = Boolean(await StorageAPI.hasColleaguesMigration?.());
   } catch (e) {
     hasMarker = false;
   }
@@ -873,23 +1432,23 @@ async function ensureColleaguesWorkspaceReady() {
     await migrateCollaboratorReferencesToIds();
     await dedupeColleaguesWorkspaceData();
     try {
-      await StorageAPI.writeColleaguesMigration({ version: 1, doneAt: new Date().toISOString() });
+      await StorageAPI.writeColleaguesMigration?.({ version: 1, doneAt: new Date().toISOString() });
     } catch (e) {
       console.warn('Could not persist colleagues migration marker', e);
     }
   }
 }
 
-function getAppSettingsRef() {
-  if (!window.settings || typeof window.settings !== 'object') window.settings = {};
-  return window.settings;
+function getAppSettingsRef(): CollabSettingsShape {
+  if (!cbWin().settings || typeof cbWin().settings !== 'object') cbWin().settings = {};
+  return cbWin().settings!;
 }
 
-function extractPlannerCollaborators(event) {
+function extractPlannerCollaborators(event: CollabPlannerEventRecord | null | undefined): string[] {
   if (!event || typeof event !== 'object') return [];
-  const names = new Set();
+  const names = new Set<string>();
 
-  const addName = (value) => {
+  const addName = (value: unknown) => {
     if (!value) return;
     const clean = String(value).trim();
     if (!clean || isUserCollaborator(clean)) return;
@@ -899,7 +1458,7 @@ function extractPlannerCollaborators(event) {
   if (Array.isArray(event.collaborators)) {
     event.collaborators.forEach(addName);
   } else if (typeof event.collaborators === 'string') {
-    event.collaborators
+    (event.collaborators as string)
       .split(/[;,/|]/)
       .map(x => x.trim())
       .forEach(addName);
@@ -917,7 +1476,7 @@ function extractPlannerCollaborators(event) {
     const isSyncNote = linkedNote && Array.isArray(linkedNote.group_tags)
       ? linkedNote.group_tags.some(g => (g || '').toLowerCase() === 'sync')
       : false;
-    if (isSyncNote && Array.isArray(linkedNote.topic_tags)) {
+    if (isSyncNote && linkedNote && Array.isArray(linkedNote.topic_tags)) {
       linkedNote.topic_tags.forEach(addName);
     }
   }
@@ -925,11 +1484,11 @@ function extractPlannerCollaborators(event) {
   return Array.from(names);
 }
 
-function comparePlannerEventsByStart(a, b) {
+function comparePlannerEventsByStart(a: CollabPlannerEventRecord, b: CollabPlannerEventRecord): number {
   return (a.date || '').localeCompare(b.date || '') || (a.startTime || '').localeCompare(b.startTime || '');
 }
 
-function getUpcomingCollaboratorPlannerEvents(name, options = {}) {
+function getUpcomingCollaboratorPlannerEvents(name: string, options: { syncOnly?: boolean; fromDate?: string } = {}): CollabPlannerEventRecord[] {
   const key = normalizeCollaboratorKey(name);
   if (!key) return [];
   const syncOnly = options.syncOnly === true;
@@ -947,7 +1506,7 @@ function getUpcomingCollaboratorPlannerEvents(name, options = {}) {
     .sort(comparePlannerEventsByStart);
 }
 
-function getPlannerSeriesInfo(event) {
+function getPlannerSeriesInfo(event: CollabPlannerEventRecord | null | undefined): { upcomingCount: number; totalCount: number; cadence: string } | null {
   if (!event || !event.recurrenceId || !Array.isArray(plannerEvents)) return null;
   const all = plannerEvents
     .filter(e => e && e.recurrenceId === event.recurrenceId)
@@ -955,7 +1514,7 @@ function getPlannerSeriesInfo(event) {
   if (all.length === 0) return null;
 
   const todayStr = formatLocalDateValue(new Date());
-  const upcoming = all.filter(e => e.date >= todayStr);
+  const upcoming = all.filter(e => (e.date || '') >= todayStr);
 
   let cadence = '';
   if (all.length >= 2) {
@@ -975,36 +1534,36 @@ function getPlannerSeriesInfo(event) {
   };
 }
 
-function getPlannerEventLinkedNote(event) {
+function getPlannerEventLinkedNote(event: CollabPlannerEventRecord | null | undefined): CollabNoteRecord | null {
   if (!event || (typeof manifest === 'undefined' || !Array.isArray(manifest))) return null;
   if (typeof getPlannerEventLinkedNoteIds === 'function') {
     const ids = getPlannerEventLinkedNoteIds(event);
     if (!ids.length) return null;
-    return manifest.find(n => n && ids.includes(n.id)) || null;
+    return manifest.find(n => n && n.id && ids.includes(n.id)) || null;
   }
   return manifest.find(n => n && n.id === event.noteId) || null;
 }
 
-function openNoteFromCollaborator(path, collaboratorName = '') {
+function openNoteFromCollaborator(path: string, collaboratorName = ''): void {
   if (!path) return;
-  window._collabReturnContext = {
+  cbWin()._collabReturnContext = {
     restore: true,
     collaboratorName: collaboratorName || '',
     collabView: activeCollabView || 'team'
   };
-  openNoteOverlay(path);
+  void openNoteOverlay(path);
 }
 
-function assignTaskToCollaborator(name, options = {}) {
+function assignTaskToCollaborator(name: string, options: { closeModalFirst?: boolean } = {}): void {
   if (options.closeModalFirst) closeAppModal('modal-collab-details');
-  if (typeof window.openNewTodoForOwner === 'function') {
-    window.openNewTodoForOwner(name, { priority: 'Q1', focusTitle: true });
+  if (typeof cbWin().openNewTodoForOwner === 'function') {
+    cbWin().openNewTodoForOwner!(name, { priority: 'Q1', focusTitle: true });
     return;
   }
   if (typeof showNewTodo === 'function') showNewTodo();
 }
 
-function getCollaboratorAliasMap() {
+function getCollaboratorAliasMap(): Record<string, string> {
   const settingsRef = getAppSettingsRef();
   if (!settingsRef.collaboratorAliases || typeof settingsRef.collaboratorAliases !== 'object') {
     settingsRef.collaboratorAliases = {};
@@ -1012,7 +1571,7 @@ function getCollaboratorAliasMap() {
   return settingsRef.collaboratorAliases;
 }
 
-function getCollaboratorLabelsMap() {
+function getCollaboratorLabelsMap(): Record<string, string[]> {
   const settingsRef = getAppSettingsRef();
   if (!settingsRef.collaboratorLabels || typeof settingsRef.collaboratorLabels !== 'object') {
     settingsRef.collaboratorLabels = {};
@@ -1025,14 +1584,14 @@ function getCollaboratorLabelsMap() {
   return labelsMap;
 }
 
-function getCollaboratorLabels(name) {
+function getCollaboratorLabels(name: string): string[] {
   const key = normalizeCollaboratorKey(name);
   if (!key) return [];
   const labelsMap = getCollaboratorLabelsMap();
   return Array.isArray(labelsMap[key]) ? [...labelsMap[key]] : [];
 }
 
-function setCollaboratorLabels(name, labels) {
+function setCollaboratorLabels(name: string, labels: string[]): boolean {
   const key = normalizeCollaboratorKey(name);
   if (!key) return false;
   const labelsMap = getCollaboratorLabelsMap();
@@ -1045,7 +1604,7 @@ function setCollaboratorLabels(name, labels) {
   return true;
 }
 
-function addCollaboratorLabel(name, label) {
+function addCollaboratorLabel(name: string, label: string): boolean {
   const next = getCollaboratorLabels(name);
   const clean = String(label || '').trim();
   if (!clean || next.includes(clean)) return false;
@@ -1053,14 +1612,14 @@ function addCollaboratorLabel(name, label) {
   return setCollaboratorLabels(name, next);
 }
 
-function removeCollaboratorLabel(name, label) {
+function removeCollaboratorLabel(name: string, label: string): boolean {
   const clean = String(label || '').trim();
   if (!clean) return false;
   const next = getCollaboratorLabels(name).filter(v => v !== clean);
   return setCollaboratorLabels(name, next);
 }
 
-function renameCollaboratorLabel(name, oldLabel, newLabel) {
+function renameCollaboratorLabel(name: string, oldLabel: string, newLabel: string): boolean {
   const oldClean = String(oldLabel || '').trim();
   const newClean = String(newLabel || '').trim();
   if (!oldClean || !newClean || oldClean === newClean) return false;
@@ -1071,7 +1630,7 @@ function renameCollaboratorLabel(name, oldLabel, newLabel) {
   return setCollaboratorLabels(name, next);
 }
 
-function getCollaboratorRegistryState() {
+function getCollaboratorRegistryState(): { keys: string[]; initialized: boolean } {
   const settingsRef = getAppSettingsRef();
   const current = settingsRef.collaboratorRegistry;
   let touched = false;
@@ -1080,7 +1639,7 @@ function getCollaboratorRegistryState() {
     touched = true;
   }
 
-  const registry = settingsRef.collaboratorRegistry;
+  const registry = settingsRef.collaboratorRegistry!;
   if (!Array.isArray(registry.keys)) {
     registry.keys = [];
     touched = true;
@@ -1104,11 +1663,11 @@ function getCollaboratorRegistryState() {
   return registry;
 }
 
-function getCollaboratorRegistryKeySet() {
+function getCollaboratorRegistryKeySet(): Set<string> {
   return new Set(getCollaboratorRegistryState().keys);
 }
 
-function setCollaboratorRegistryKeys(keys, options = {}) {
+function setCollaboratorRegistryKeys(keys: string[], options: { persist?: boolean } = {}): boolean {
   const persist = options.persist !== false;
   const registry = getCollaboratorRegistryState();
   const cleaned = Array.from(new Set(
@@ -1123,7 +1682,7 @@ function setCollaboratorRegistryKeys(keys, options = {}) {
   return true;
 }
 
-function markCollaboratorRegistryInitialized(options = {}) {
+function markCollaboratorRegistryInitialized(options: { persist?: boolean } = {}): boolean {
   const persist = options.persist !== false;
   const registry = getCollaboratorRegistryState();
   if (registry.initialized) return false;
@@ -1132,7 +1691,7 @@ function markCollaboratorRegistryInitialized(options = {}) {
   return true;
 }
 
-function addCollaboratorsToRegistry(names, options = {}) {
+function addCollaboratorsToRegistry(names: string[], options: { persist?: boolean } = {}): boolean {
   const persist = options.persist !== false;
   const registry = getCollaboratorRegistryState();
   const next = new Set(registry.keys);
@@ -1149,11 +1708,11 @@ function addCollaboratorsToRegistry(names, options = {}) {
   return true;
 }
 
-function collectCollaboratorBootstrapCandidates() {
+function collectCollaboratorBootstrapCandidates(): string[] {
   return [];
 }
 
-function ensureCollaboratorRegistryBootstrapped() {
+function ensureCollaboratorRegistryBootstrapped(): { keys: string[]; initialized: boolean } {
   const registry = getCollaboratorRegistryState();
   if (registry.initialized && registry.keys.length > 0) {
     return registry;
@@ -1173,7 +1732,7 @@ function ensureCollaboratorRegistryBootstrapped() {
   return getCollaboratorRegistryState();
 }
 
-function normalizeCollaboratorHiddenAgainstRegistry(options = {}) {
+function normalizeCollaboratorHiddenAgainstRegistry(options: { persist?: boolean } = {}): void {
   const persist = options.persist !== false;
   const registry = ensureCollaboratorRegistryBootstrapped();
   const allowed = new Set(registry.keys);
@@ -1189,13 +1748,13 @@ function normalizeCollaboratorHiddenAgainstRegistry(options = {}) {
       .filter(key => key && allowed.has(key))
   ));
   const changed = clean.length !== settingsRef.hiddenCollaborators.length
-    || clean.some((k, idx) => k !== settingsRef.hiddenCollaborators[idx]);
+    || clean.some((k, idx) => k !== settingsRef.hiddenCollaborators![idx]);
   if (!changed) return;
   settingsRef.hiddenCollaborators = clean;
   if (persist) saveCollaboratorSettings();
 }
 
-function getCollaboratorHiddenSet() {
+function getCollaboratorHiddenSet(): Set<string> {
   normalizeCollaboratorHiddenAgainstRegistry({ persist: false });
   const settingsRef = getAppSettingsRef();
   if (!Array.isArray(settingsRef.hiddenCollaborators)) {
@@ -1208,13 +1767,13 @@ function getCollaboratorHiddenSet() {
   return new Set(settingsRef.hiddenCollaborators);
 }
 
-function saveCollaboratorSettings() {
+function saveCollaboratorSettings(): void {
   if (typeof saveLocalSettings === 'function') {
     saveLocalSettings();
   }
 }
 
-function getCollaboratorDisplayName(name) {
+function getCollaboratorDisplayName(name: string): string {
   const key = normalizeCollaboratorKey(name);
   if (!key) return '';
   const aliases = getCollaboratorAliasMap();
@@ -1223,7 +1782,7 @@ function getCollaboratorDisplayName(name) {
   return raw.charAt(0).toUpperCase() + raw.slice(1);
 }
 
-function getAllKnownCollaboratorNames() {
+function getAllKnownCollaboratorNames(): string[] {
   if (colleaguesDb && Array.isArray(colleaguesDb.colleagues)) {
     return colleaguesDb.colleagues
       .map(c => c.label)
@@ -1237,11 +1796,11 @@ function getAllKnownCollaboratorNames() {
     .sort((a, b) => a.localeCompare(b));
 }
 
-function isCollaboratorHidden(name) {
+function isCollaboratorHidden(name: string): boolean {
   return getCollaboratorHiddenSet().has(normalizeCollaboratorKey(name));
 }
 
-function setCollaboratorsHidden(names, hidden) {
+function setCollaboratorsHidden(names: string[], hidden: boolean): void {
   addCollaboratorsToRegistry(names, { persist: false });
   const hiddenSet = getCollaboratorHiddenSet();
   names.forEach(name => {
@@ -1255,19 +1814,19 @@ function setCollaboratorsHidden(names, hidden) {
   saveCollaboratorSettings();
 }
 
-function getVisibleCollaboratorNames() {
+function getVisibleCollaboratorNames(): string[] {
   return getAllKnownCollaboratorNames().filter(name => !isCollaboratorHidden(name));
 }
 
-function hideCollaborator(name) {
+function hideCollaborator(name: string): void {
   setCollaboratorsHidden([name], true);
 }
 
-function unhideCollaborator(name) {
+function unhideCollaborator(name: string): void {
   setCollaboratorsHidden([name], false);
 }
 
-function getTeamGroupsState() {
+function getTeamGroupsState(): { groups: TeamGroupEntry[] } {
   const settingsRef = getAppSettingsRef();
   if (!settingsRef.teamGroups || typeof settingsRef.teamGroups !== 'object') {
     settingsRef.teamGroups = { groups: [] };
@@ -1276,8 +1835,8 @@ function getTeamGroupsState() {
     settingsRef.teamGroups.groups = [];
   }
 
-  const seenIds = new Set();
-  const normalizedGroups = [];
+  const seenIds = new Set<string>();
+  const normalizedGroups: TeamGroupEntry[] = [];
   settingsRef.teamGroups.groups.forEach((raw, idx) => {
     const name = String(raw?.name || '').trim();
     if (!name) return;
@@ -1304,7 +1863,7 @@ function saveTeamGroupsState() {
   saveCollaboratorSettings();
 }
 
-function getTeamGroupById(groupId) {
+function getTeamGroupById(groupId: string): TeamGroupEntry | null {
   if (!groupId || groupId === '__all__') return null;
   const state = getTeamGroupsState();
   return state.groups.find(g => g.id === groupId) || null;
@@ -1318,7 +1877,7 @@ function normalizeTeamGroupsUiState() {
   }
 }
 
-function createTeamGroup(name) {
+function createTeamGroup(name: string) {
   const cleanName = String(name || '').trim();
   if (!cleanName) return { ok: false, reason: 'empty' };
   const state = getTeamGroupsState();
@@ -1336,7 +1895,7 @@ function createTeamGroup(name) {
   return { ok: true };
 }
 
-function renameTeamGroup(groupId, nextName) {
+function renameTeamGroup(groupId: string, nextName: string) {
   const group = getTeamGroupById(groupId);
   if (!group) return { ok: false, reason: 'missing' };
   const cleanName = String(nextName || '').trim();
@@ -1350,7 +1909,7 @@ function renameTeamGroup(groupId, nextName) {
   return { ok: true };
 }
 
-function setTeamGroupHidden(groupId, hidden) {
+function setTeamGroupHidden(groupId: string, hidden: boolean) {
   const group = getTeamGroupById(groupId);
   if (!group) return;
   group.hidden = !!hidden;
@@ -1358,7 +1917,7 @@ function setTeamGroupHidden(groupId, hidden) {
   normalizeTeamGroupsUiState();
 }
 
-function deleteTeamGroup(groupId) {
+function deleteTeamGroup(groupId: string) {
   const state = getTeamGroupsState();
   const idx = state.groups.findIndex(g => g.id === groupId);
   if (idx === -1) return;
@@ -1367,7 +1926,7 @@ function deleteTeamGroup(groupId) {
   normalizeTeamGroupsUiState();
 }
 
-function moveTeamGroupBefore(sourceId, targetId) {
+function moveTeamGroupBefore(sourceId: string, targetId: string) {
   if (!sourceId || !targetId || sourceId === targetId) return;
   const state = getTeamGroupsState();
   const sourceIdx = state.groups.findIndex(g => g.id === sourceId);
@@ -1379,20 +1938,20 @@ function moveTeamGroupBefore(sourceId, targetId) {
   saveTeamGroupsState();
 }
 
-function getCollaboratorGroupIds(name) {
+function getCollaboratorGroupIds(name: string): string[] {
   const state = getTeamGroupsState();
   const key = normalizeCollaboratorKey(name);
   if (!key) return [];
   return state.groups.filter(g => g.members.includes(key)).map(g => g.id);
 }
 
-function isCollaboratorInGroup(name, groupId) {
+function isCollaboratorInGroup(name: string, groupId: string): boolean {
   const group = getTeamGroupById(groupId);
   if (!group) return false;
   return group.members.includes(normalizeCollaboratorKey(name));
 }
 
-function addCollaboratorToGroup(name, groupId) {
+function addCollaboratorToGroup(name: string, groupId: string): boolean {
   const group = getTeamGroupById(groupId);
   if (!group) return false;
   const key = normalizeCollaboratorKey(name);
@@ -1404,7 +1963,7 @@ function addCollaboratorToGroup(name, groupId) {
   return true;
 }
 
-function removeCollaboratorFromGroup(name, groupId) {
+function removeCollaboratorFromGroup(name: string, groupId: string): boolean {
   const group = getTeamGroupById(groupId);
   if (!group) return false;
   const key = normalizeCollaboratorKey(name);
@@ -1415,7 +1974,7 @@ function removeCollaboratorFromGroup(name, groupId) {
   return true;
 }
 
-function removeCollaboratorFromAllGroups(name) {
+function removeCollaboratorFromAllGroups(name: string): boolean {
   const key = normalizeCollaboratorKey(name);
   if (!key) return false;
   const state = getTeamGroupsState();
@@ -1429,11 +1988,11 @@ function removeCollaboratorFromAllGroups(name) {
   return changed;
 }
 
-function getVisibleTeamGroups() {
+function getVisibleTeamGroups(): TeamGroupEntry[] {
   return getTeamGroupsState().groups.filter(g => !g.hidden);
 }
 
-function getCollaboratorsForActiveTeamGroup(sortedVisibleCollaborators) {
+function getCollaboratorsForActiveTeamGroup(sortedVisibleCollaborators: string[]): string[] {
   if (activeTeamGroupTab === '__all__') return sortedVisibleCollaborators;
   const group = getTeamGroupById(activeTeamGroupTab);
   if (!group) return [];
@@ -1441,8 +2000,8 @@ function getCollaboratorsForActiveTeamGroup(sortedVisibleCollaborators) {
   return sortedVisibleCollaborators.filter(name => set.has(normalizeCollaboratorKey(name)));
 }
 
-let _activeContextMenuCloser = null;
-function registerContextMenuCloser(closer) {
+let _activeContextMenuCloser: ((e: MouseEvent) => void) | null = null;
+function registerContextMenuCloser(closer: ((e: MouseEvent) => void) | null) {
   if (_activeContextMenuCloser) {
     document.removeEventListener('click', _activeContextMenuCloser);
   }
@@ -1452,7 +2011,7 @@ function registerContextMenuCloser(closer) {
   }
 }
 
-function onTeamGroupTabContextMenu(e, groupId) {
+function onTeamGroupTabContextMenu(e: MouseEvent | React.MouseEvent, groupId: string) {
   e.preventDefault();
   const group = getTeamGroupById(groupId);
   if (!group) return;
@@ -1503,7 +2062,7 @@ function onTeamGroupTabContextMenu(e, groupId) {
   }
 }
 
-function highlightTextMatch(text, query) {
+function highlightTextMatch(text: string, query: string): string {
   if (!text) return '';
   if (!query) return escH(text);
   const cleanQ = String(query).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -1512,7 +2071,7 @@ function highlightTextMatch(text, query) {
   return escH(text).replace(regex, '<strong style="font-weight:700; color:var(--accent, #3b82f6); text-decoration:underline;">$1</strong>');
 }
 
-function getTeamBossInfo(team) {
+function getTeamBossInfo(team: CollabTeamRecord | null | undefined): { id: string; label: string; hasBoss: boolean } {
   if (!team || !team.managerId) {
     return { id: '', label: '', hasBoss: false };
   }
@@ -1526,7 +2085,7 @@ function getTeamBossInfo(team) {
   return { id: managerId, label, hasBoss: true };
 }
 
-function createTeamCombobox(options = {}) {
+function createTeamCombobox(options: TeamComboboxOptions = {}): TeamComboboxElement {
   const currentTeamId = options.currentTeamId || 'team-other-bucket';
   const onSelect = typeof options.onSelect === 'function' ? options.onSelect : () => {};
   const allowCreate = options.allowCreate !== false;
@@ -1538,7 +2097,7 @@ function createTeamCombobox(options = {}) {
   let isOpen = false;
   let activeIndex = -1;
 
-  const container = document.createElement('div');
+  const container = document.createElement('div') as TeamComboboxElement;
   container.className = 'team-combobox-wrap';
   container.style.cssText = 'position:relative; width:100%; display:flex; flex-direction:column;';
 
@@ -1563,7 +2122,7 @@ function createTeamCombobox(options = {}) {
   input.spellcheck = false;
   input.style.cssText = 'width:100%; box-sizing:border-box; padding:8px 32px 8px 32px; background:var(--card-bg); color:var(--text); border:1px solid var(--card-border); border-radius:6px; font-size:0.88rem; outline:none; transition:border-color 0.15s ease, box-shadow 0.15s ease;';
 
-  const getTeamName = (id) => {
+  const getTeamName = (id: string) => {
     const tRec = (colleaguesDb && colleaguesDb.teams) ? colleaguesDb.teams.find(t => t.id === id) : null;
     return tRec ? getTeamDisplayName(tRec) : '';
   };
@@ -1605,7 +2164,7 @@ function createTeamCombobox(options = {}) {
   dropdown.style.cssText = 'position:absolute; top:calc(100% + 4px); left:0; right:0; max-height:220px; overflow-y:auto; background:var(--card-bg); border:1px solid var(--card-border); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,0.18); z-index:3200; display:none; padding:4px 0;';
   container.appendChild(dropdown);
 
-  let filteredTeams = [];
+  let filteredTeams: CollabTeamRecord[] = [];
 
   function renderList(query = '') {
     dropdown.innerHTML = '';
@@ -1680,7 +2239,7 @@ function createTeamCombobox(options = {}) {
     });
   }
 
-  function selectTeam(tRec) {
+  function selectTeam(tRec: CollabTeamRecord) {
     selectedId = tRec.id;
     input.value = getTeamDisplayName(tRec);
     closeDropdown();
@@ -1739,7 +2298,7 @@ function createTeamCombobox(options = {}) {
   });
 
   function updateActiveVisual() {
-    const items = dropdown.querySelectorAll('.team-combobox-item');
+    const items = dropdown.querySelectorAll<HTMLElement>('.team-combobox-item');
     items.forEach((it, i) => {
       if (i === activeIndex) {
         it.style.background = 'var(--card-bg-alt, rgba(0,0,0,0.05))';
@@ -1751,14 +2310,14 @@ function createTeamCombobox(options = {}) {
     });
   }
 
-  const onDocClick = (e) => {
-    if (!container.contains(e.target)) {
+  const onDocClick = (e: PointerEvent) => {
+    if (!container.contains(e.target as Node | null)) {
       if (isOpen) closeDropdown();
     }
   };
   document.addEventListener('pointerdown', onDocClick);
 
-  container.setValue = (id) => {
+  container.setValue = (id: string) => {
     selectedId = id;
     input.value = getTeamName(id);
   };
@@ -1769,9 +2328,9 @@ function createTeamCombobox(options = {}) {
 
   return container;
 }
-window.createTeamCombobox = createTeamCombobox;
+cbWin().createTeamCombobox = createTeamCombobox;
 
-function _getTeamAssignPreviewInfo(teamId) {
+function _getTeamAssignPreviewInfo(teamId: string) {
   const team = colleaguesDb.teams.find(t => t.id === teamId);
   const teamName = team ? getTeamDisplayName(team) : '';
   const boss = getTeamBossInfo(team);
@@ -1781,7 +2340,7 @@ function _getTeamAssignPreviewInfo(teamId) {
   return { teamName, memberCount, bossLabel: boss.label, hasBoss: !!boss.hasBoss };
 }
 
-async function _applyTeamAssignment(targetId, newTeamId) {
+async function _applyTeamAssignment(targetId: string, newTeamId: string) {
   if (targetId === 'me') {
     colleaguesDb.me.teamId = newTeamId;
   } else {
@@ -1801,7 +2360,7 @@ async function _applyTeamAssignment(targetId, newTeamId) {
   if (typeof renderBoard === 'function') renderBoard();
 }
 
-function _mountTeamAssignCombobox(mountEl, currentTeamId, onTeamSelected) {
+function _mountTeamAssignCombobox(mountEl: HTMLElement | null, currentTeamId: string, onTeamSelected?: (teamId: string) => void): TeamComboboxElement {
   const combobox = createTeamCombobox({
     currentTeamId,
     allowCreate: true,
@@ -1827,7 +2386,7 @@ function _mountTeamAssignCombobox(mountEl, currentTeamId, onTeamSelected) {
   return combobox;
 }
 
-function showTeamAssignDialog(colleagueName) {
+function showTeamAssignDialog(colleagueName: string): Promise<boolean> {
   return new Promise(async (resolve) => {
     const cleanName = colleagueName.trim();
     if (!colleaguesDb) {
@@ -1842,13 +2401,13 @@ function showTeamAssignDialog(colleagueName) {
       return;
     }
     const rec = colleaguesById.get(targetId);
-    let currentTeamId = rec ? rec.teamId : (targetId === 'me' ? (colleaguesDb.me.teamId || 'team-my-own-team') : 'team-other-bucket');
+    const currentTeamId = (rec ? rec.teamId : (targetId === 'me' ? (colleaguesDb.me.teamId || 'team-my-own-team') : 'team-other-bucket')) || 'team-other-bucket';
     const color = colorForGroup(cleanName);
 
     const overlaysBridge = collabOverlaysStoreBridge;
     if (overlaysBridge && typeof overlaysBridge.openTeamAssignModal === 'function') {
       let settled = false;
-      const settle = (val) => {
+      const settle = (val: boolean) => {
         if (settled) return;
         settled = true;
         resolve(val);
@@ -1860,12 +2419,12 @@ function showTeamAssignDialog(colleagueName) {
         colorText: color.text,
         currentTeamName: getTeamDisplayName(currentTeamId) || t('team.otherColleagues') || 'Other',
         initialTeamId: currentTeamId,
-        getPreview: (teamId) => _getTeamAssignPreviewInfo(teamId),
-        onMountCombobox: (el, onTeamSelected) => {
+        getPreview: (teamId: string) => _getTeamAssignPreviewInfo(teamId),
+        onMountCombobox: (el: HTMLElement, onTeamSelected: (teamId: string) => void) => {
           const combo = _mountTeamAssignCombobox(el, currentTeamId, onTeamSelected);
           return () => combo.destroy();
         },
-        onSave: async (selectedTeamId) => {
+        onSave: async (selectedTeamId: string) => {
           await _applyTeamAssignment(targetId, selectedTeamId);
           settle(true);
           return true;
@@ -1878,7 +2437,7 @@ function showTeamAssignDialog(colleagueName) {
   });
 }
 
-function _buildCollaboratorCardContextActions(name) {
+function _buildCollaboratorCardContextActions(name: string) {
   const visibleGroups = getVisibleTeamGroups();
   const deleteViewOnlyAction = async () => {
     const targetId = resolveColleagueId(name, { allowCreate: false, allowMe: false });
@@ -1895,14 +2454,14 @@ function _buildCollaboratorCardContextActions(name) {
       if (typeof renderBoard === 'function') renderBoard();
       toast(t('team.removedFromTeamsToast', { name }) || `Removed ${name} from teams.`);
     } else {
-      await window.deleteColleagueEntirelyGlobal(name);
+      await cbWin().deleteColleagueEntirelyGlobal?.(name);
     }
   };
 
   return { visibleGroups, deleteViewOnlyAction };
 }
 
-function onCollaboratorCardContextMenu(e, name) {
+function onCollaboratorCardContextMenu(e: MouseEvent | React.MouseEvent, name: string) {
   try {
     e.preventDefault();
     _closeOtherContextMenus();
@@ -1912,20 +2471,20 @@ function onCollaboratorCardContextMenu(e, name) {
 
     const { visibleGroups, deleteViewOnlyAction } = _buildCollaboratorCardContextActions(name);
 
-    const items = [
+    const items: CollabContextMenuItem[] = [
       {
         kind: 'action',
         id: 'collab-rename',
         label: t('team.renameCollaborator'),
         tooltip: t('team.renameCollaboratorPrompt', { name }) || t('team.renameCollaborator'),
-        onSelect: async () => { await window.renameCollaboratorGlobal(name); },
+        onSelect: async () => { await cbWin().renameCollaboratorGlobal?.(name); },
       },
       {
         kind: 'action',
         id: 'collab-merge',
         label: t('team.mergeColleague') || 'Merge colleague...',
         tooltip: t('team.mergeColleagueTooltip') || t('team.mergeColleague') || 'Merge colleague',
-        onSelect: async () => { await window.mergeColleagueGlobal(name); },
+        onSelect: async () => { await cbWin().mergeColleagueGlobal?.(name); },
       },
       {
         kind: 'action',
@@ -1971,7 +2530,7 @@ function onCollaboratorCardContextMenu(e, name) {
         tooltip: t('team.deleteColleagueEntirelyConfirm', { name }) || t('team.deleteColleagueEntirely'),
         danger: true,
         onSelect: async () => {
-          await window.deleteColleagueEntirelyGlobal(name);
+          await cbWin().deleteColleagueEntirelyGlobal?.(name);
         },
       },
     ];
@@ -2019,7 +2578,7 @@ function onCollaboratorCardContextMenu(e, name) {
 }
 
 // Re-index all notes when mounting a folder, using cached results where possible
-async function indexCollaborativeData({ maxAgeDays = null } = {}) {
+async function indexCollaborativeData({ maxAgeDays = null }: { maxAgeDays?: number | null } = {}) {
   const currentPaths = new Set(manifest.map(n => n.path));
   
   // Clean cache of deleted files
@@ -2054,7 +2613,7 @@ async function indexCollaborativeData({ maxAgeDays = null } = {}) {
     const batch = entriesToProcess.slice(i, i + batchSize);
     await Promise.all(batch.map(async (entry) => {
       try {
-        if (await StorageAPI.hasNoteContent(entry.path)) {
+        if (await StorageAPI.hasNoteContent?.(entry.path)) {
           const html = await StorageAPI.readNoteContent(entry.path);
           const parsed = parseNoteContentForCollab(html, entry.path);
           collaborativeDataCache[entry.path] = {
@@ -2063,7 +2622,7 @@ async function indexCollaborativeData({ maxAgeDays = null } = {}) {
           };
         }
       } catch (e) {
-        if (e?.name !== 'NotFoundError') {
+        if ((e as { name?: string } | null)?.name !== 'NotFoundError') {
           console.warn('Could not index collaborative data for', entry.path, e);
         }
       }
@@ -2075,12 +2634,12 @@ async function indexCollaborativeData({ maxAgeDays = null } = {}) {
 }
 
 // Re-index a single note when saved/modified
-async function updateNoteInCollabIndex(notePath) {
+async function updateNoteInCollabIndex(notePath: string) {
   try {
     const entry = getNoteByPath(notePath);
     if (!entry) return;
     
-    if (await StorageAPI.hasNoteContent(notePath)) {
+    if (await StorageAPI.hasNoteContent?.(notePath)) {
       const html = await StorageAPI.readNoteContent(notePath);
       const parsed = parseNoteContentForCollab(html, notePath);
       collaborativeDataCache[notePath] = {
@@ -2100,7 +2659,7 @@ async function updateNoteInCollabIndex(notePath) {
 }
 
 // Parse helper to extract @mentions, !decisions and To-do -> @delegations
-function normalizeDecisionText(rawText) {
+function normalizeDecisionText(rawText: string): string {
   if (!rawText) return '';
   let text = String(rawText);
 
@@ -2119,7 +2678,7 @@ function normalizeDecisionText(rawText) {
   return text;
 }
 
-function isMeaningfulDecisionText(text) {
+function isMeaningfulDecisionText(text: string): boolean {
   if (!text) return false;
   if (text.length < 4) return false;
   if (!/[A-Za-zÀ-ÿ0-9]/.test(text)) return false;
@@ -2128,13 +2687,13 @@ function isMeaningfulDecisionText(text) {
   return true;
 }
 
-function isValidMentionPrefix(line, atIndex) {
+function isValidMentionPrefix(line: string, atIndex: number): boolean {
   if (atIndex <= 0) return true;
   const prev = line[atIndex - 1] || '';
   return /\s|[\(\[\{<>'"`]/.test(prev) || prev === '>';
 }
 
-function parseMentionAt(line, atIndex) {
+function parseMentionAt(line: string, atIndex: number): { collaborator: string; start: number; end: number } | null {
   if (!line || atIndex < 0 || atIndex >= line.length || line[atIndex] !== '@') return null;
   if (!isValidMentionPrefix(line, atIndex)) return null;
 
@@ -2165,9 +2724,9 @@ function parseMentionAt(line, atIndex) {
   };
 }
 
-function extractCollaboratorsFromEditorMarkdown(markdown) {
+function extractCollaboratorsFromEditorMarkdown(markdown: string): string[] {
   const text = String(markdown || '');
-  const names = [];
+  const names: string[] = [];
   let scanIdx = 0;
   while (scanIdx < text.length) {
     const atIdx = text.indexOf('@', scanIdx);
@@ -2183,28 +2742,28 @@ function extractCollaboratorsFromEditorMarkdown(markdown) {
   return Array.from(new Set(names.map(normalizeCollaboratorKey).filter(Boolean))).map(getCollaboratorDisplayName);
 }
 
-window.registerCollaboratorsFromNoteHTML = function(html) {
+cbWin().registerCollaboratorsFromNoteHTML = function(_html: string) {
   return false;
 };
 
 // Legacy alias (kept for any remaining callers)
-window.registerCollaboratorsFromEditedMarkdown = function(markdown) {
+cbWin().registerCollaboratorsFromEditedMarkdown = function(_markdown: string) {
   return false;
 };
 
-function parseNoteContentForCollab(html, path) {
+function parseNoteContentForCollab(html: string, _path?: string) {
   const parsed = parseNoteHTML(html);
   const doc = new DOMParser().parseFromString(`<div>${parsed.mainHTML || ''}</div>`, 'text/html');
 
-  const decisions = [];
-  const mentions = [];
-  const delegations = [];
+  const decisions: CollabDecisionRecord[] = [];
+  const mentions: CollabMentionEntry[] = [];
+  const delegations: CollabDelegationEntry[] = [];
 
   // 1. Decisions
   doc.querySelectorAll('.note-decision-wrapper').forEach(el => {
     const status = (el.getAttribute('data-decision-status') || 'active').trim().toLowerCase();
     const textEl = el.querySelector('.note-decision-text');
-    const rawText = (textEl ? textEl.textContent : (el.getAttribute('data-decision-text') || el.textContent || '')).trim();
+    const rawText = (textEl ? textEl.textContent : (el.getAttribute('data-decision-text') || el.textContent || '') || '').trim();
     const text = normalizeDecisionText(rawText);
     if (isMeaningfulDecisionText(text)) {
       decisions.push({ text, status, isLinked: false });
@@ -2219,7 +2778,7 @@ function parseNoteContentForCollab(html, path) {
       col = getColleagueLabelById(colId);
     }
     if (!col) {
-      const rawCol = el.getAttribute('data-owner') || el.getAttribute('data-colleague-label') || el.textContent.replace(/^⏳\s*Delegated to\s*/i, '').trim();
+      const rawCol = el.getAttribute('data-owner') || el.getAttribute('data-colleague-label') || (el.textContent || '').replace(/^⏳\s*Delegated to\s*/i, '').trim();
       const cleanCol = String(rawCol || '').replace(/^@/, '').trim();
       if (cleanCol && typeof resolveColleagueId === 'function') {
         const resolvedId = resolveColleagueId(cleanCol, { allowCreate: false, allowMe: false });
@@ -2230,7 +2789,7 @@ function parseNoteContentForCollab(html, path) {
       if (!col) col = cleanCol;
     }
     if (!col) return;
-    const parentText = (el.parentElement?.textContent || '').replace(el.textContent, '').trim();
+    const parentText = (el.parentElement?.textContent || '').replace(el.textContent || '', '').trim();
     const isDone = el.closest('.note-todo-done') != null;
     const isWip = el.closest('[data-todo-status="WIP"]') != null;
     const status = isDone ? 'Done' : (isWip ? 'WIP' : 'Pending');
@@ -2247,7 +2806,7 @@ function parseNoteContentForCollab(html, path) {
       col = getColleagueLabelById(colId);
     }
     if (!col) {
-      const rawCol = el.getAttribute('data-colleague-label') || el.textContent.replace(/^@/, '').trim();
+      const rawCol = el.getAttribute('data-colleague-label') || (el.textContent || '').replace(/^@/, '').trim();
       const cleanCol = String(rawCol || '').replace(/^@/, '').trim();
       if (cleanCol && typeof resolveColleagueId === 'function') {
         const resolvedId = resolveColleagueId(cleanCol, { allowCreate: false, allowMe: false });
@@ -2258,7 +2817,7 @@ function parseNoteContentForCollab(html, path) {
       if (!col) col = cleanCol;
     }
     if (!col) return;
-    const text = (el.parentElement?.textContent || '').replace(el.textContent, '').trim();
+    const text = (el.parentElement?.textContent || '').replace(el.textContent || '', '').trim();
     if (text) mentions.push({ collaborator: col, colleagueId: colId, text });
   });
 
@@ -2268,9 +2827,9 @@ function parseNoteContentForCollab(html, path) {
 // Rebuild aggregates after changes
 function rebuildCollaborativeAggregates() {
   collaboratorsMap = {};
-  const discoveredCollaborators = new Set();
+  const discoveredCollaborators = new Set<string>();
 
-  const trackDiscoveredCollaborator = (name) => {
+  const trackDiscoveredCollaborator = (name: string) => {
     const key = normalizeCollaboratorKey(name);
     if (!key || isUserCollaborator(key)) return;
     discoveredCollaborators.add(key);
@@ -2284,7 +2843,7 @@ function rebuildCollaborativeAggregates() {
     : [];
   
   // Helper to get or create collaborator
-  const getCol = name => {
+  const getCol = (name: string) => {
     const cleanName = getCollaboratorDisplayName(name);
     if (!collaboratorsMap[cleanName]) {
       collaboratorsMap[cleanName] = { agenda: [], delegations: [] };
@@ -2297,7 +2856,7 @@ function rebuildCollaborativeAggregates() {
     if (!note) continue;
     
     const noteId = note.id || '';
-    const noteTitle = note.title || path.split('/').pop().replace('.html', '');
+    const noteTitle = note.title || (path.split('/').pop() || path).replace('.html', '');
     const noteDate = note.date || '';
     
     // Process Decisions (fallback path when metadata decisions are not ready yet)
@@ -2319,7 +2878,7 @@ function rebuildCollaborativeAggregates() {
     
     // Process Mentions (Agenda items)
     for (const m of entry.mentions || []) {
-      if (isUserCollaborator(m.collaborator)) continue;
+      if (!m.collaborator || isUserCollaborator(m.collaborator)) continue;
       const col = getCol(m.collaborator);
       col.agenda.push({
         text: m.text,
@@ -2331,12 +2890,13 @@ function rebuildCollaborativeAggregates() {
     
     // Process Delegations
     for (const d of entry.delegations || []) {
-      if (isUserCollaborator(d.collaborator)) continue;
+      if (!d.collaborator || isUserCollaborator(d.collaborator)) continue;
       const col = getCol(d.collaborator);
       
+      const dTextClean = (d.text || '').trim().toLowerCase();
       const matchedTodo = (typeof todosManifest !== 'undefined') ? todosManifest.find(t => 
-        (t.title || '').trim().toLowerCase() === d.text.trim().toLowerCase() &&
-        isSameCollaborator(t.owner, d.collaborator)
+        (t.title || '').trim().toLowerCase() === dTextClean &&
+        isSameCollaborator(t.owner || '', d.collaborator || '')
       ) : null;
 
       col.delegations.push({
@@ -2363,7 +2923,7 @@ function rebuildCollaborativeAggregates() {
       const col = getCol(ownerClean);
       const status = (todo.priority === 'Done') ? 'Done' : (isTodoWip(todo) ? 'WIP' : 'Pending');
       
-      const existing = col.delegations.find(d => d.text.trim().toLowerCase() === (todo.title || '').trim().toLowerCase());
+      const existing = col.delegations.find(d => (d.text || '').trim().toLowerCase() === (todo.title || '').trim().toLowerCase());
       if (existing) {
         if (!existing.todoId) existing.todoId = todo.id;
       } else {
@@ -2372,7 +2932,7 @@ function rebuildCollaborativeAggregates() {
           text: todo.title || t('team.taskFallback'),
           status: status,
           noteId: todo.noteId || '',
-          noteTitle: linkedNote ? linkedNote.title : (todo.noteId ? todo.noteId : t('team.boardTaskLabel')),
+          noteTitle: linkedNote ? (linkedNote.title || todo.noteId || '') : (todo.noteId ? todo.noteId : t('team.boardTaskLabel')),
           notePath: linkedNote ? linkedNote.path : '',
           todoId: todo.id
         });
@@ -2397,7 +2957,7 @@ function rebuildCollaborativeAggregates() {
  * @param {string} [topicName] - Target workstream topic name. Defaults to selectedRegistryProject.
  * @returns {boolean} True if the note matches the selection of tags for the workstream.
  */
-function doesNoteMatchWorkstreamTags(note, topicName) {
+function doesNoteMatchWorkstreamTags(note: CollabNoteRecord | Record<string, unknown> | null | undefined, topicName?: string): boolean {
   if (!note || typeof note !== 'object') return false;
 
   const targetTopic = topicName || (typeof selectedRegistryProject !== 'undefined' ? selectedRegistryProject : '');
@@ -2407,25 +2967,25 @@ function doesNoteMatchWorkstreamTags(note, topicName) {
     return true;
   }
 
-  const clean = s => String(s || '').trim().toLowerCase();
+  const clean = (s: unknown) => String(s || '').trim().toLowerCase();
   const cleanTopicName = clean(targetTopic);
 
-  const noteMajors = (note.major_topic_tags || []).map(clean).filter(Boolean);
-  const noteGroups = (note.group_tags || []).map(clean).filter(Boolean);
-  const noteTopics = (note.topic_tags || []).map(clean).filter(Boolean);
-  const noteExtras = (note.extra_tags || []).map(clean).filter(Boolean);
-  const noteTitle = clean(note.title);
+  const noteRec = note as CollabNoteRecord;
+  const noteMajors = (Array.isArray(noteRec.major_topic_tags) ? noteRec.major_topic_tags : []).map(clean).filter(Boolean);
+  const noteGroups = (Array.isArray(noteRec.group_tags) ? noteRec.group_tags : []).map(clean).filter(Boolean);
+  const noteTopics = (Array.isArray(noteRec.topic_tags) ? noteRec.topic_tags : []).map(clean).filter(Boolean);
+  const noteTitle = clean(noteRec.title);
 
-  let memory = null;
+  let memory: TopicMemoryRecord | null = null;
   if (typeof getMajorTopicMemorySync === 'function') {
     memory = getMajorTopicMemorySync(targetTopic);
   }
 
   const mapped = memory?.mappedTags || {
     major_topic_tags: [targetTopic],
-    group_tags: [],
-    topic_tags: [],
-    tagGroups: []
+    group_tags: [] as string[],
+    topic_tags: [] as string[],
+    tagGroups: [] as WorkstreamTagRuleValue[]
   };
 
   const assignedMajors = Array.from(new Set([cleanTopicName, ...(mapped.major_topic_tags || []).map(clean)])).filter(Boolean);
@@ -2462,16 +3022,16 @@ function doesNoteMatchWorkstreamTags(note, topicName) {
 
   return false;
 }
-window.doesNoteMatchWorkstreamTags = doesNoteMatchWorkstreamTags;
+cbWin().doesNoteMatchWorkstreamTags = doesNoteMatchWorkstreamTags;
 
 /**
  * Formats a tag selection rule/group into a concise human-readable string.
  * @param {Object} rule - { group, major, topic }
  * @returns {string} e.g. "Calls / Leo", "Calls", or "All matching"
  */
-function formatTagGroupSummary(rule) {
+function formatTagGroupSummary(rule: WorkstreamTagRuleValue | null | undefined): string {
   if (!rule || typeof rule !== 'object') return '';
-  const parts = [];
+  const parts: string[] = [];
   if (rule.group && rule.group !== '*') parts.push(String(rule.group).trim());
   if (rule.major && rule.major !== '*') parts.push(String(rule.major).trim());
   if (rule.topic && rule.topic !== '*') parts.push(String(rule.topic).trim());
@@ -2480,7 +3040,7 @@ function formatTagGroupSummary(rule) {
   }
   return parts.join(' / ');
 }
-window.formatTagGroupSummary = formatTagGroupSummary;
+cbWin().formatTagGroupSummary = formatTagGroupSummary;
 
 /**
  * Detects relationships (part_of, contains, matches) between a tag group rule and other workstreams.
@@ -2488,9 +3048,9 @@ window.formatTagGroupSummary = formatTagGroupSummary;
  * @param {string} [currentWorkstreamName] - Current workstream name to avoid comparing against self.
  * @returns {Array<{ type: string, workstream: string, otherRule: Object, summary: string }>}
  */
-function detectTagGroupHierarchy(rule, currentWorkstreamName = '') {
+function detectTagGroupHierarchy(rule: WorkstreamTagRuleValue | null | undefined, currentWorkstreamName = '') {
   if (!rule || typeof rule !== 'object') return [];
-  const clean = s => String(s || '').trim().toLowerCase();
+  const clean = (s: unknown) => String(s || '').trim().toLowerCase();
   const curG = clean(rule.group);
   const curM = clean(rule.major);
   const curT = clean(rule.topic);
@@ -2501,15 +3061,15 @@ function detectTagGroupHierarchy(rule, currentWorkstreamName = '') {
   const curTopicName = clean(currentWorkstreamName);
 
   // Gather list of workstream topics from cache, index, or catalog
-  const topicsList = [];
+  const topicsList: Array<TopicMemoryIndexEntry | TopicMemoryRecord> = [];
   if (typeof _topicMemoriesIndexCache !== 'undefined' && _topicMemoriesIndexCache && Array.isArray(_topicMemoriesIndexCache.topics)) {
     _topicMemoriesIndexCache.topics.forEach(t => topicsList.push(t));
   } else if (typeof _topicMemoryFileCache !== 'undefined' && _topicMemoryFileCache instanceof Map) {
     _topicMemoryFileCache.forEach(v => topicsList.push(v));
   }
 
-  const results = [];
-  const seenWorkstreams = new Set();
+  const results: Array<{ type: string; workstream: string; otherRule: WorkstreamTagRuleValue; summary: string }> = [];
+  const seenWorkstreams = new Set<string>();
 
   for (const topicMeta of topicsList) {
     if (!topicMeta) continue;
@@ -2517,7 +3077,7 @@ function detectTagGroupHierarchy(rule, currentWorkstreamName = '') {
     if (!wsName || clean(wsName) === curTopicName) continue;
     if (seenWorkstreams.has(clean(wsName))) continue;
 
-    let mem = null;
+    let mem: TopicMemoryRecord | null = null;
     if (typeof getMajorTopicMemorySync === 'function') {
       mem = getMajorTopicMemorySync(wsName);
     }
@@ -2538,7 +3098,7 @@ function detectTagGroupHierarchy(rule, currentWorkstreamName = '') {
       const othM = clean(otherG.major);
       const othT = clean(otherG.topic);
 
-      const matchesField = (valSpecific, valBroad) => {
+      const matchesField = (valSpecific: string, valBroad: string) => {
         if (!valBroad || valBroad === '*') return true;
         return valSpecific === valBroad;
       };
@@ -2596,7 +3156,7 @@ function detectTagGroupHierarchy(rule, currentWorkstreamName = '') {
 
   return results;
 }
-window.detectTagGroupHierarchy = detectTagGroupHierarchy;
+cbWin().detectTagGroupHierarchy = detectTagGroupHierarchy;
 
 function renderTeamPanel() {
   refreshDecisionListFromMetadataIfAvailable();
@@ -2618,7 +3178,7 @@ function renderTeamPanel() {
     }
   }
 }
-window.renderTeamPanel = renderTeamPanel;
+cbWin().renderTeamPanel = renderTeamPanel;
 
 let orgZoomLevel = 1.0;
 try {
@@ -2642,16 +3202,16 @@ try {
 
 function saveOrgState() {
   try {
-    localStorage.setItem('secretaryOrgZoomLevel', orgZoomLevel);
-    localStorage.setItem('secretaryOrgScrollLeft', orgScrollLeft);
-    localStorage.setItem('secretaryOrgScrollTop', orgScrollTop);
+    localStorage.setItem('secretaryOrgZoomLevel', String(orgZoomLevel));
+    localStorage.setItem('secretaryOrgScrollLeft', String(orgScrollLeft));
+    localStorage.setItem('secretaryOrgScrollTop', String(orgScrollTop));
   } catch(e) {}
 }
 
 let orgSearchQuery = '';
-let orgCollapsedNodes = new Set();
+let orgCollapsedNodes = new Set<string>();
 
-function _buildOrgNodeCardData(nodeId) {
+function _buildOrgNodeCardData(nodeId: string): CollabOrgNodeCardData {
   const isMe = nodeId === 'me';
   const isVirtualManager = typeof nodeId === 'string' && nodeId.startsWith('virtual-manager-');
   if (isVirtualManager) {
@@ -2686,8 +3246,8 @@ function _buildOrgNodeCardData(nodeId) {
   const manages = colleaguesDb.teams.filter(t => t.managerId === nodeId);
   const isTopBoss = manages.length > 0 && getColleagueManagerId(nodeId) === '';
 
-  let badgeKind = null;
-  let directorLevel;
+  let badgeKind: CollabOrgBadgeKind = null;
+  let directorLevel: number | undefined;
   if (isTopBoss) {
     badgeKind = 'topBoss';
   } else if (chainIndex === 0) {
@@ -2713,7 +3273,7 @@ function _buildOrgNodeCardData(nodeId) {
   };
 }
 
-function _buildOrgTreeNodeData(nodeId, visited = new Set(), globalRendered = null) {
+function _buildOrgTreeNodeData(nodeId: string, visited = new Set<string>(), globalRendered: Set<string> | null = null): CollabOrgTreeNode | null {
   if (!nodeId || visited.has(nodeId)) return null;
   if (globalRendered && globalRendered.has(nodeId)) return null;
   visited.add(nodeId);
@@ -2735,7 +3295,7 @@ function _buildOrgTreeNodeData(nodeId, visited = new Set(), globalRendered = nul
 
   const directs = getColleagueDirects(nodeId);
   const isCollapsed = orgCollapsedNodes.has(nodeId);
-  const children = [];
+  const children: CollabOrgTreeNode[] = [];
 
   if (!isCollapsed && directs.length > 0) {
     directs.forEach(child => {
@@ -2755,12 +3315,12 @@ function _buildOrgTreeNodeData(nodeId, visited = new Set(), globalRendered = nul
   };
 }
 
-function _buildOrgViewState(container) {
+function _buildOrgViewState(container: HTMLElement): CollabOrgViewState {
   const cleanMeName = (colleaguesDb && colleaguesDb.me) ? (colleaguesDb.me.label || (t('team.meTab') || 'Me')) : (t('team.meTab') || 'Me');
-  const globalRenderedIds = new Set();
+  const globalRenderedIds = new Set<string>();
   const mainRootId = getUltimateManagerId('me');
 
-  const allRoots = new Set();
+  const allRoots = new Set<string>();
   if (mainRootId) allRoots.add(mainRootId);
 
   colleaguesDb.teams.forEach(t => {
@@ -2781,10 +3341,10 @@ function _buildOrgViewState(container) {
     return bDirects - aDirects;
   });
 
-  const roots = [];
+  const roots: CollabOrgTreeNode[] = [];
   rootList.forEach(rootId => {
     if (globalRenderedIds.has(rootId)) return;
-    const treeNode = _buildOrgTreeNodeData(rootId, new Set(), globalRenderedIds);
+    const treeNode = _buildOrgTreeNodeData(rootId, new Set<string>(), globalRenderedIds);
     if (treeNode) roots.push(treeNode);
   });
 
@@ -2857,7 +3417,7 @@ function _buildOrgViewState(container) {
   };
 }
 
-function renderOrgView(container) {
+function renderOrgView(container: HTMLElement | null) {
   if (
     collabStoreBridge &&
     typeof collabStoreBridge.syncOrgView === 'function' &&
@@ -2868,7 +3428,7 @@ function renderOrgView(container) {
   }
 }
 
-function getTeamManagedBy(nodeId) {
+function getTeamManagedBy(nodeId: string): CollabTeamRecord | null {
   if (!colleaguesDb) return null;
   if (typeof nodeId === 'string' && nodeId.startsWith('virtual-manager-')) {
     const teamId = nodeId.substring('virtual-manager-'.length);
@@ -2883,9 +3443,9 @@ function getTeamManagedBy(nodeId) {
   return null;
 }
 
-function _getTeamSettingsLeaderOptions() {
+function _getTeamSettingsLeaderOptions(): TeamSettingsLeaderOption[] {
   const meTag = t('team.meTab') || 'Me';
-  const options = [
+  const options: TeamSettingsLeaderOption[] = [
     { value: '', label: t('team.notDefined') || 'Not set' },
     { value: 'me', label: `${colleaguesDb.me.label || meTag} (${meTag})` },
   ];
@@ -2895,7 +3455,7 @@ function _getTeamSettingsLeaderOptions() {
   return options;
 }
 
-async function _createColleagueQuickForTeam() {
+async function _createColleagueQuickForTeam(): Promise<{ newId: string; leaderOptions: TeamSettingsLeaderOption[] } | null> {
   const name = await showPromptDialog(t('team.enterColleagueName') || 'Enter the name of the new colleague:');
   if (!name) return null;
   const cleanName = name.trim();
@@ -2913,7 +3473,7 @@ async function _createColleagueQuickForTeam() {
   return { newId: id, leaderOptions: _getTeamSettingsLeaderOptions() };
 }
 
-async function _saveTeamSettingsChanges(team, newName, newManagerId) {
+async function _saveTeamSettingsChanges(team: CollabTeamRecord, newName: string, newManagerId: string) {
   if (newName) {
     team.name = newName;
   }
@@ -2934,7 +3494,7 @@ async function _saveTeamSettingsChanges(team, newName, newManagerId) {
   renderTeamPanel();
 }
 
-function showTeamSettingsModal(teamId) {
+function showTeamSettingsModal(teamId: string) {
   const team = colleaguesDb.teams.find(t => t.id === teamId);
   if (!team) return;
 
@@ -2953,7 +3513,7 @@ function showTeamSettingsModal(teamId) {
   }
 }
 
-function _buildMeViewState(container) {
+function _buildMeViewState(container: HTMLElement): CollabMeViewState {
   const cleanName = colleaguesDb.me.label || (t('team.meTab') || 'Me');
   const color = colorForGroup(cleanName);
   const currentTeamId = colleaguesDb.me.teamId || 'team-my-own-team';
@@ -2962,7 +3522,7 @@ function _buildMeViewState(container) {
   const collabTags = typeof getCollaboratorLabels === 'function' ? getCollaboratorLabels(cleanName) : [];
 
   const mgrId = getColleagueManagerId('me');
-  let manager = null;
+  let manager: CollabMePersonRef | null = null;
   if (mgrId && !mgrId.startsWith('virtual-manager-')) {
     const mgrLabel = mgrId === 'me' ? colleaguesDb.me.label : (colleaguesById.get(mgrId)?.label || mgrId);
     manager = {
@@ -2998,7 +3558,7 @@ function _buildMeViewState(container) {
     manager,
     peers,
     directs,
-    mountTeamCombobox: (mountEl) => {
+    mountTeamCombobox: (mountEl: HTMLElement) => {
       const teamCombo = createTeamCombobox({
         currentTeamId,
         allowCreate: true,
@@ -3020,7 +3580,7 @@ function _buildMeViewState(container) {
           if (typeof renderBoard === 'function') renderBoard();
           renderMeView(container);
         },
-        onSelect: async (newTeamId) => {
+        onSelect: async (newTeamId: string) => {
           colleaguesDb.me.teamId = newTeamId;
           if (newTeamId === 'team-other-bucket') {
             const team = colleaguesDb.teams.find(t => t.id === newTeamId);
@@ -3035,7 +3595,7 @@ function _buildMeViewState(container) {
       });
       mountEl.appendChild(teamCombo);
     },
-    onToggleManager: async (checked) => {
+    onToggleManager: async (checked: boolean) => {
       const activeTeamId = colleaguesDb.me.teamId;
       if (!activeTeamId || activeTeamId === 'team-other-bucket') return;
 
@@ -3053,19 +3613,19 @@ function _buildMeViewState(container) {
       if (typeof renderTeamPanel === 'function') renderTeamPanel();
       if (typeof renderBoard === 'function') renderBoard();
     },
-    onTagsChange: async (rawValue) => {
+    onTagsChange: async (rawValue: string) => {
       const tags = String(rawValue || '').split(',').map(tag => tag.trim()).filter(Boolean);
       setCollaboratorLabels(cleanName, tags);
       if (typeof renderTeamPanel === 'function') renderTeamPanel();
       if (typeof renderBoard === 'function') renderBoard();
     },
-    onOpenCollaborator: (modalName) => {
+    onOpenCollaborator: (modalName: string) => {
       showCollaboratorModal(modalName);
     },
   };
 }
 
-function renderMeView(container) {
+function renderMeView(container: HTMLElement | null) {
   if (
     collabStoreBridge &&
     typeof collabStoreBridge.syncMeView === 'function' &&
@@ -3081,11 +3641,11 @@ let registryStatusFilter = 'all'; // 'all' | 'active' | 'proposed' | 'superseded
 let registryViewMode = 'cards'; // 'cards' | 'compact' | 'timeline' | 'kanban' | 'analytics'
 let registryAuthorityFilter = 'all'; // 'all' | 'manager'
 let registryImpactFilter = 'all'; // 'all' | 'high' | 'med' | 'low'
-let favoriteRegistryProjects = new Set();
-let _draggedWorkstreamTab = null;
-let workstreamCustomOrder = [];
+let favoriteRegistryProjects = new Set<string>();
+let _draggedWorkstreamTab: HTMLElement | null = null;
+let workstreamCustomOrder: string[] = [];
 
-function getWsIcon(name, size = 15, className = "") {
+function getWsIcon(name: string, size = 15, className = "") {
   const cls = className ? ` class="${className}"` : '';
   const s = size;
   switch (name) {
@@ -3111,7 +3671,7 @@ try {
   }
 } catch (e) {}
 
-function saveWorkstreamOrder(order) {
+function saveWorkstreamOrder(order: string[]) {
   workstreamCustomOrder = order;
   try {
     localStorage.setItem('secretaryWorkstreamOrder', JSON.stringify(order));
@@ -3119,22 +3679,22 @@ function saveWorkstreamOrder(order) {
 }
 
 
-function openDecisionNoteOverlay(notePath) {
-  window._collabReturnContext = { restore: true, collabView: 'registry' };
+function openDecisionNoteOverlay(notePath: string) {
+  cbWin()._collabReturnContext = { restore: true, collabView: 'registry' };
   if (typeof openNoteOverlay === 'function') openNoteOverlay(notePath);
 }
-window.openDecisionNoteOverlay = openDecisionNoteOverlay;
+cbWin().openDecisionNoteOverlay = openDecisionNoteOverlay;
 
-function copyDecisionToClipboard(text) {
+function copyDecisionToClipboard(text: string) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(() => {
       if (typeof toast === 'function') toast(t('team.decisionCopied') || 'Décision copiée dans le presse-papier !');
     }).catch(() => {});
   }
 }
-window.copyDecisionToClipboard = copyDecisionToClipboard;
+cbWin().copyDecisionToClipboard = copyDecisionToClipboard;
 
-function copyDecisionHashLink(decId) {
+function copyDecisionHashLink(decId: string) {
   const url = `${window.location.origin}${window.location.pathname}#tab=decisions&dec=${encodeURIComponent(decId)}`;
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(url).then(() => {
@@ -3142,22 +3702,22 @@ function copyDecisionHashLink(decId) {
     }).catch(() => {});
   }
 }
-window.copyDecisionHashLink = copyDecisionHashLink;
+cbWin().copyDecisionHashLink = copyDecisionHashLink;
 
-function toggleFavoriteProject(major) {
+function toggleFavoriteProject(major: string) {
   if (favoriteRegistryProjects.has(major)) favoriteRegistryProjects.delete(major);
   else favoriteRegistryProjects.add(major);
   _refreshTeamPanelRegisterView();
 }
-window.toggleFavoriteProject = toggleFavoriteProject;
+cbWin().toggleFavoriteProject = toggleFavoriteProject;
 
-async function promoteProposedDecisionToActive(decId) {
+async function promoteProposedDecisionToActive(decId: string) {
   let dec = pendingDecisionsList.find(d => (d.id && d.id === decId) || d.text === decId);
   if (!dec) dec = decisionsList.find(d => (d.id && d.id === decId) || d.text === decId);
 
   if (dec) {
     const decisionText = dec.text || decId;
-    const notePaths = [];
+    const notePaths: string[] = [];
     for (const n of [...(dec.takenNotes || []), ...(dec.linkedNotes || [])]) {
       if (n && n.notePath && !notePaths.includes(n.notePath)) notePaths.push(n.notePath);
     }
@@ -3187,7 +3747,7 @@ async function promoteProposedDecisionToActive(decId) {
     const item = pendingDecisionsList[pendingIndex];
     item.status = 'active';
     item.date = formatLocalDateValue(new Date());
-    pendingDecisionsList = pendingDecisionsList.toSpliced(pendingIndex, 1);
+    pendingDecisionsList = pendingDecisionsList.filter((_, idx) => idx !== pendingIndex);
     decisionsList = [item, ...decisionsList];
   } else {
     const item = decisionsList.find(d => d.id === decId || d.text === decId);
@@ -3199,7 +3759,7 @@ async function promoteProposedDecisionToActive(decId) {
   if (typeof toast === 'function') toast(t('team.decisionValidated') || 'Décision validée et activée !');
   _refreshTeamPanelRegisterView();
 }
-window.promoteProposedDecisionToActive = promoteProposedDecisionToActive;
+cbWin().promoteProposedDecisionToActive = promoteProposedDecisionToActive;
 
 function openNewProposedDecisionDialog(defaultMajor = '') {
   const newDec = {
@@ -3221,12 +3781,12 @@ function openNewProposedDecisionDialog(defaultMajor = '') {
 
   openEditDecisionModal(newDec);
 }
-window.openNewProposedDecisionDialog = openNewProposedDecisionDialog;
+cbWin().openNewProposedDecisionDialog = openNewProposedDecisionDialog;
 
 function openExportDecisionsModal() {
   openAppModal('modal-export-decisions');
 }
-window.openExportDecisionsModal = openExportDecisionsModal;
+cbWin().openExportDecisionsModal = openExportDecisionsModal;
 
 function confirmExportDecisions() {
   const selectedFormat = getDecisionsExportFormat() || 'md';
@@ -3239,7 +3799,7 @@ function confirmExportDecisions() {
     toast(t('team.exportSuccessToast') || 'Fichier d\'exportation généré avec succès !');
   }
 }
-window.confirmExportDecisions = confirmExportDecisions;
+cbWin().confirmExportDecisions = confirmExportDecisions;
 
 function exportDecisionsAsMarkdown() {
   refreshDecisionListFromMetadataIfAvailable();
@@ -3266,7 +3826,7 @@ function exportDecisionsAsMarkdown() {
   a.click();
   URL.revokeObjectURL(url);
 }
-window.exportDecisionsAsMarkdown = exportDecisionsAsMarkdown;
+cbWin().exportDecisionsAsMarkdown = exportDecisionsAsMarkdown;
 
 function exportDecisionsAsJSON() {
   refreshDecisionListFromMetadataIfAvailable();
@@ -3280,7 +3840,7 @@ function exportDecisionsAsJSON() {
   a.click();
   URL.revokeObjectURL(url);
 }
-window.exportDecisionsAsJSON = exportDecisionsAsJSON;
+cbWin().exportDecisionsAsJSON = exportDecisionsAsJSON;
 
 function exportDecisionsAsCSV() {
   refreshDecisionListFromMetadataIfAvailable();
@@ -3307,19 +3867,19 @@ function exportDecisionsAsCSV() {
   a.click();
   URL.revokeObjectURL(url);
 }
-window.exportDecisionsAsCSV = exportDecisionsAsCSV;
+cbWin().exportDecisionsAsCSV = exportDecisionsAsCSV;
 
-let editingDecisionRef = null;
-let editingDecisionElement = null; // inline .note-decision-wrapper span when editing a note decision
+let editingDecisionRef: CollabDecisionRecord | null = null;
+let editingDecisionElement: HTMLElement | null = null; // inline .note-decision-wrapper span when editing a note decision
 let editingDecisionMode = 'registry'; // 'registry' | 'note'
 let editingDecisionOriginalText = ''; // decision text at open time, used to match spans in note files
-let editingDecisionAssocNotes = []; // working list of associated notes
-let editingDecisionRemovedNotes = []; // notes removed during this modal session
+let editingDecisionAssocNotes: DecisionModalNoteEntry[] = []; // working list of associated notes
+let editingDecisionRemovedNotes: DecisionModalNoteEntry[] = []; // notes removed during this modal session
 
 // Note paths a (grouped) registry decision is recorded in, so edits can be written back to disk.
-function _decisionNotePaths(dec) {
-  const paths = [];
-  const add = (p) => { const v = String(p || '').trim(); if (v && !paths.includes(v)) paths.push(v); };
+function _decisionNotePaths(dec: CollabDecisionRecord | null | undefined): string[] {
+  const paths: string[] = [];
+  const add = (p?: string | null) => { const v = String(p || '').trim(); if (v && !paths.includes(v)) paths.push(v); };
   if (dec) {
     for (const n of [...(dec.takenNotes || []), ...(dec.linkedNotes || [])]) add(n && n.notePath);
     add(dec.notePath);
@@ -3328,19 +3888,26 @@ function _decisionNotePaths(dec) {
 }
 
 // Notes that contain the decision currently being edited (deduped by note path).
-function _decisionModalAssocNoteEntries() {
+function _decisionModalAssocNoteEntries(): DecisionModalNoteEntry[] {
   const decText = editingDecisionRef?.text || '';
   if (!decText || typeof getAllMetadataDecisionEntries !== 'function') return [];
   const norm = decText.trim().toLowerCase();
-  const byPath = new Map();
+  const byPath = new Map<string, DecisionModalNoteEntry>();
   for (const e of getAllMetadataDecisionEntries()) {
     if (String(e.text || '').trim().toLowerCase() !== norm) continue;
-    if (e.notePath && !byPath.has(e.notePath)) byPath.set(e.notePath, e);
+    if (e.notePath && !byPath.has(e.notePath)) {
+      byPath.set(e.notePath, {
+        notePath: e.notePath,
+        noteTitle: e.noteTitle || '',
+        date: e.date || '',
+      });
+    }
   }
   return Array.from(byPath.values());
 }
 
-function openEditDecisionModal(dec, options = {}) {
+function openEditDecisionModal(rawDec: unknown, options: { element?: HTMLElement | null; mode?: string } = {}) {
+  const dec = rawDec as CollabDecisionRecord | null | undefined;
   if (!dec) return;
   editingDecisionRef = dec;
   editingDecisionElement = options.element || null;
@@ -3354,10 +3921,10 @@ function openEditDecisionModal(dec, options = {}) {
 
   // If in note mode and currentNote is open, ensure current note is in the list
   if (editingDecisionMode === 'note' && typeof currentNote !== 'undefined' && currentNote && currentNote.path) {
-    if (!editingDecisionAssocNotes.some(n => n.notePath === currentNote.path)) {
+    if (!editingDecisionAssocNotes.some(n => n.notePath === currentNote?.path)) {
       editingDecisionAssocNotes.push({
         notePath: currentNote.path,
-        noteTitle: currentNote.title || currentNote.path.split('/').pop().replace('.html', ''),
+        noteTitle: currentNote.title || (currentNote.path.split('/').pop() || currentNote.path).replace('.html', ''),
         date: currentNote.date || '',
         isCurrentNote: true
       });
@@ -3393,10 +3960,10 @@ function openEditDecisionModal(dec, options = {}) {
 
   openAppModal('modal-edit-decision');
 }
-window.openEditDecisionModal = openEditDecisionModal;
+cbWin().openEditDecisionModal = openEditDecisionModal;
 
-function _decisionNoteTitle(note) {
-  return note.title || note.path.split('/').pop().replace('.html', '');
+function _decisionNoteTitle(note: CollabNoteRecord): string {
+  return note.title || (note.path.split('/').pop() || note.path).replace('.html', '');
 }
 
 function _decisionModalNoteLinks() {
@@ -3412,7 +3979,7 @@ function _syncDecisionModalNotes() {
 }
 
 /** Notes that the decision dialog's search box offers: not linked yet, matching the query. */
-function _searchDecisionModalNotes(rawQuery) {
+function _searchDecisionModalNotes(rawQuery: string) {
   const query = String(rawQuery || '').trim().toLowerCase();
   const existingPaths = new Set(editingDecisionAssocNotes.map(n => n.notePath));
   const allNotes = Array.isArray(manifest) ? manifest : [];
@@ -3426,7 +3993,7 @@ function _searchDecisionModalNotes(rawQuery) {
   }).slice(0, 15).map(m => ({ notePath: m.path, noteTitle: _decisionNoteTitle(m), date: m.date || '' }));
 }
 
-function _addDecisionModalNote(note) {
+function _addDecisionModalNote(note: { notePath: string; noteTitle: string; date: string }) {
   if (!note || !note.notePath) return;
   editingDecisionAssocNotes.push({ ...note, isNewLink: true });
   // If it was in removed list, un-remove it
@@ -3434,7 +4001,7 @@ function _addDecisionModalNote(note) {
   _syncDecisionModalNotes();
 }
 
-function _removeDecisionModalNote(idx) {
+function _removeDecisionModalNote(idx: number) {
   const removed = editingDecisionAssocNotes.splice(idx, 1)[0];
   if (removed && !removed.isNewLink) {
     editingDecisionRemovedNotes.push(removed);
@@ -3442,7 +4009,7 @@ function _removeDecisionModalNote(idx) {
   _syncDecisionModalNotes();
 }
 
-function _openDecisionModalNote(notePath) {
+function _openDecisionModalNote(notePath: string) {
   if (!notePath) return;
   if (typeof openDecisionNoteOverlay === 'function') openDecisionNoteOverlay(notePath);
   else if (typeof openNoteOverlay === 'function') openNoteOverlay(notePath);
@@ -3454,24 +4021,24 @@ async function saveDecisionFromModal() {
     return;
   }
 
-  const form = collabDialogsStoreBridge?.getDecisionEditModal() || {};
+  const form = collabDialogsStoreBridge?.getDecisionEditModal();
   const majorTags = (typeof readTagEditor === 'function') ? readTagEditor('ed-major-topic') : [];
 
-  const textVal = String(form.text || '').trim();
+  const textVal = String(form?.text || '').trim();
   if (!textVal) {
     if (typeof toast === 'function') toast(t('team.decisionTitleRequired') || 'Veuillez saisir un intitulé de décision.');
     return;
   }
 
-  const statusVal = form.status || 'active';
-  const authorityVal = form.authority || 'team';
-  const impactVal = form.impact || 'high';
-  const rationaleVal = String(form.rationale || '').trim();
+  const statusVal = form?.status || 'active';
+  const authorityVal = form?.authority || 'team';
+  const impactVal = form?.impact || 'high';
+  const rationaleVal = String(form?.rationale || '').trim();
 
   // ── Note-backed decision opened from note editor: write attributes back to the inline span and persist via the editor. ──
   if (editingDecisionMode === 'note' && editingDecisionElement) {
-    if (typeof window.saveDecisionModalToNote === 'function') {
-      window.saveDecisionModalToNote(editingDecisionElement, {
+    if (typeof cbWin().saveDecisionModalToNote === 'function') {
+      cbWin().saveDecisionModalToNote?.(editingDecisionElement, {
         status: statusVal,
         text: textVal,
         authority: authorityVal,
@@ -3484,8 +4051,8 @@ async function saveDecisionFromModal() {
 
   // ── Handle unlinking notes ──
   for (const r of editingDecisionRemovedNotes) {
-    if (r.notePath && typeof window.removeDecisionFromNoteFile === 'function') {
-      await window.removeDecisionFromNoteFile(r.notePath, editingDecisionOriginalText || textVal);
+    if (r.notePath && typeof cbWin().removeDecisionFromNoteFile === 'function') {
+      await cbWin().removeDecisionFromNoteFile?.(r.notePath, editingDecisionOriginalText || textVal);
     }
   }
 
@@ -3534,9 +4101,9 @@ async function saveDecisionFromModal() {
     if (n.notePath && !n.isNewLink && !notePaths.includes(n.notePath)) notePaths.push(n.notePath);
   }
 
-  if (notePaths.length && typeof window.updateDecisionInFile === 'function') {
+  if (notePaths.length && typeof cbWin().updateDecisionInFile === 'function') {
     for (const p of notePaths) {
-      await window.updateDecisionInFile(p, editingDecisionOriginalText, {
+      await cbWin().updateDecisionInFile?.(p, editingDecisionOriginalText, {
         status: statusVal,
         authority: authorityVal,
         impact: impactVal,
@@ -3548,27 +4115,28 @@ async function saveDecisionFromModal() {
   }
 
   // Update in-memory reference
-  editingDecisionRef.text = textVal;
-  editingDecisionRef.status = statusVal;
-  editingDecisionRef.authority = authorityVal;
-  editingDecisionRef.impact = impactVal;
-  editingDecisionRef.major_topic_tags = majorTags;
-  editingDecisionRef.rationale = rationaleVal;
+  const currentRef = editingDecisionRef;
+  currentRef.text = textVal;
+  currentRef.status = statusVal;
+  currentRef.authority = authorityVal;
+  currentRef.impact = impactVal;
+  currentRef.major_topic_tags = majorTags;
+  currentRef.rationale = rationaleVal;
 
-  if (editingDecisionRef.isNew) {
-    delete editingDecisionRef.isNew;
-    pendingDecisionsList = [{ ...editingDecisionRef }, ...pendingDecisionsList];
+  if (currentRef.isNew) {
+    delete currentRef.isNew;
+    pendingDecisionsList = [{ ...currentRef }, ...pendingDecisionsList];
   } else {
-    const matchIndex = pendingDecisionsList.findIndex(d => d.id === editingDecisionRef.id || d.text === editingDecisionOriginalText);
+    const matchIndex = pendingDecisionsList.findIndex(d => d.id === currentRef.id || d.text === editingDecisionOriginalText);
     if (matchIndex !== -1) {
-      pendingDecisionsList = pendingDecisionsList.with(matchIndex, { ...pendingDecisionsList[matchIndex], ...editingDecisionRef });
+      pendingDecisionsList = pendingDecisionsList.map((d, idx) => idx === matchIndex ? { ...d, ...currentRef } : d);
     }
-    const decIndex = decisionsList.findIndex(d => d.id === editingDecisionRef.id || d.text === editingDecisionOriginalText);
+    const decIndex = decisionsList.findIndex(d => d.id === currentRef.id || d.text === editingDecisionOriginalText);
     if (decIndex !== -1) {
-      decisionsList = decisionsList.with(decIndex, { ...decisionsList[decIndex], ...editingDecisionRef });
+      decisionsList = decisionsList.map((d, idx) => idx === decIndex ? { ...d, ...currentRef } : d);
     }
     if (matchIndex === -1 && decIndex === -1) {
-      pendingDecisionsList = [{ ...editingDecisionRef }, ...pendingDecisionsList];
+      pendingDecisionsList = [{ ...currentRef }, ...pendingDecisionsList];
     }
   }
 
@@ -3584,9 +4152,9 @@ async function saveDecisionFromModal() {
 
   _refreshTeamPanelRegisterView();
 }
-window.saveDecisionFromModal = saveDecisionFromModal;
+cbWin().saveDecisionFromModal = saveDecisionFromModal;
 
-window.deleteDecisionFromModal = async function() {
+cbWin().deleteDecisionFromModal = async function() {
   if (!editingDecisionRef) return;
   const dec = editingDecisionRef;
   const decName = dec.text || t('team.thisDecision') || 'cette décision';
@@ -3613,17 +4181,17 @@ window.deleteDecisionFromModal = async function() {
 
   // Registry mode: remove from all note files containing this decision
   const norm = (dec.text || '').trim().toLowerCase();
-  if (typeof getAllMetadataDecisionEntries === 'function' && typeof window.removeDecisionFromNoteFile === 'function') {
+  if (typeof getAllMetadataDecisionEntries === 'function' && typeof cbWin().removeDecisionFromNoteFile === 'function') {
     const targets = getAllMetadataDecisionEntries().filter(e => String(e.text || '').trim().toLowerCase() === norm);
-    const paths = [...new Set(targets.map(x => x.notePath).filter(Boolean))];
-    for (const p of paths) await window.removeDecisionFromNoteFile(p, dec.text);
+    const paths = [...new Set(targets.map(x => x.notePath).filter((p): p is string => Boolean(p)))];
+    for (const p of paths) await cbWin().removeDecisionFromNoteFile?.(p, dec.text);
   }
 
   const pIdx = pendingDecisionsList.findIndex(d => d.id === dec.id || d.text === dec.text);
-  if (pIdx !== -1) pendingDecisionsList = pendingDecisionsList.toSpliced(pIdx, 1);
+  if (pIdx !== -1) pendingDecisionsList = pendingDecisionsList.filter((_, idx) => idx !== pIdx);
 
   const dIdx = decisionsList.findIndex(d => d.id === dec.id || d.text === dec.text);
-  if (dIdx !== -1) decisionsList = decisionsList.toSpliced(dIdx, 1);
+  if (dIdx !== -1) decisionsList = decisionsList.filter((_, idx) => idx !== dIdx);
 
   editingDecisionRef = null;
   editingDecisionElement = null;
@@ -3635,7 +4203,8 @@ window.deleteDecisionFromModal = async function() {
   _refreshTeamPanelRegisterView();
 };
 
-async function deleteDecisionItem(dec) {
+async function deleteDecisionItem(rawDec: unknown) {
+  const dec = rawDec as CollabDecisionRecord | null | undefined;
   if (!dec) return;
   const decName = dec.text || t('team.thisDecision') || 'cette décision';
   const confirmMsg = t('team.confirmDeleteDecision', { name: decName }) || `Supprimer cette décision ?`;
@@ -3645,22 +4214,22 @@ async function deleteDecisionItem(dec) {
   if (!ok) return;
 
   const norm = (dec.text || '').trim().toLowerCase();
-  if (typeof getAllMetadataDecisionEntries === 'function' && typeof window.removeDecisionFromNoteFile === 'function') {
+  if (typeof getAllMetadataDecisionEntries === 'function' && typeof cbWin().removeDecisionFromNoteFile === 'function') {
     const targets = getAllMetadataDecisionEntries().filter(e => String(e.text || '').trim().toLowerCase() === norm);
-    const paths = [...new Set(targets.map(x => x.notePath).filter(Boolean))];
-    for (const p of paths) await window.removeDecisionFromNoteFile(p, dec.text);
+    const paths = [...new Set(targets.map(x => x.notePath).filter((p): p is string => Boolean(p)))];
+    for (const p of paths) await cbWin().removeDecisionFromNoteFile?.(p, dec.text);
   }
 
   const pIdx = pendingDecisionsList.findIndex(d => d.id === dec.id || d.text === dec.text);
-  if (pIdx !== -1) pendingDecisionsList = pendingDecisionsList.toSpliced(pIdx, 1);
+  if (pIdx !== -1) pendingDecisionsList = pendingDecisionsList.filter((_, idx) => idx !== pIdx);
 
   const dIdx = decisionsList.findIndex(d => d.id === dec.id || d.text === dec.text);
-  if (dIdx !== -1) decisionsList = decisionsList.toSpliced(dIdx, 1);
+  if (dIdx !== -1) decisionsList = decisionsList.filter((_, idx) => idx !== dIdx);
 
   if (typeof toast === 'function') toast(t('team.decisionDeleted') || 'Décision supprimée.');
   _refreshTeamPanelRegisterView();
 }
-window.deleteDecisionItem = deleteDecisionItem;
+cbWin().deleteDecisionItem = deleteDecisionItem;
 
 function highlightDecisionFromHash() {
   const hash = window.location.hash || '';
@@ -3673,10 +4242,10 @@ function highlightDecisionFromHash() {
     highlightDecisionInStore(decId);
   }, 250);
 }
-window.highlightDecisionFromHash = highlightDecisionFromHash;
+cbWin().highlightDecisionFromHash = highlightDecisionFromHash;
 
 
-function createTodoFromDecision(decText) {
+function createTodoFromDecision(decText: string) {
   if (typeof openNewTodoDialog === 'function') {
     openNewTodoDialog({
       title: `[Décision] ${decText}`,
@@ -3684,7 +4253,7 @@ function createTodoFromDecision(decText) {
     });
   }
 }
-window.createTodoFromDecision = createTodoFromDecision;
+cbWin().createTodoFromDecision = createTodoFromDecision;
 
 let activeWorkstreamSubTab = 'overview'; // 'overview' | 'decisions' | 'tasks' | 'notes' | 'meetings' | 'chat'
 let isWorkstreamLoading = false;
@@ -3695,19 +4264,19 @@ function _getCollabOverlaysBridge() {
   return collabOverlaysStoreBridge;
 }
 
-function _stripWorkstreamHtml(raw) {
+function _stripWorkstreamHtml(raw: unknown): string {
   return String(raw || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-function _getWorkstreamNotesSource() {
+function _getWorkstreamNotesSource(): CollabNoteRecord[] {
   if (typeof manifest !== 'undefined' && Array.isArray(manifest)) return manifest;
   if (typeof notesManifest !== 'undefined' && Array.isArray(notesManifest)) return notesManifest;
-  if (typeof window !== 'undefined' && Array.isArray(window.manifest)) return window.manifest;
-  if (typeof window !== 'undefined' && Array.isArray(window.notesManifest)) return window.notesManifest;
+  if (typeof window !== 'undefined' && Array.isArray(cbWin().manifest)) return cbWin().manifest || [];
+  if (typeof window !== 'undefined' && Array.isArray(cbWin().notesManifest)) return cbWin().notesManifest || [];
   return [];
 }
 
-function _toWorkstreamNotePreview(n) {
+function _toWorkstreamNotePreview(n: CollabNoteRecord) {
   let summaryText = '';
   if (n.summary) {
     summaryText = _stripWorkstreamHtml(n.summary);
@@ -3725,14 +4294,14 @@ function _toWorkstreamNotePreview(n) {
   };
 }
 
-function _buildWorkstreamHierarchyNotice(rule, workstreamName) {
+function _buildWorkstreamHierarchyNotice(rule: WorkstreamTagRuleValue, workstreamName: string): WorkstreamHierarchyNotice | null {
   const relations = detectTagGroupHierarchy(rule, workstreamName);
   if (!relations || relations.length === 0) return null;
   const primary = relations[0];
   const tagsFormatted = formatTagGroupSummary(primary.otherRule);
   const params = { workstream: primary.workstream, tags: tagsFormatted };
-  let msg;
-  let type;
+  let msg: string;
+  let type: WorkstreamHierarchyNotice['type'];
   if (primary.type === 'part_of') {
     type = 'part_of';
     msg = (typeof t === 'function' && t('workstream.partOfWorkstream', params)) || `Part of workstream: ${primary.workstream}: ${tagsFormatted}`;
@@ -3746,10 +4315,10 @@ function _buildWorkstreamHierarchyNotice(rule, workstreamName) {
   return { type, msg };
 }
 
-function _suggestWorkstreamTags(type, query, context) {
+function _suggestWorkstreamTags(type: 'group' | 'major' | 'topic', query: string, context?: WorkstreamTagRuleValue): WorkstreamTagSuggestionOption[] {
   const fl = String(query || '').trim().toLowerCase();
   const known = getKnownWorkstreamTags(type).filter(tag => !fl || tag.toLowerCase().includes(fl));
-  const ctx = context || {};
+  const ctx: Partial<WorkstreamTagRuleValue> = context || {};
   const otherG = (type !== 'group' && ctx.group && ctx.group !== '*') ? ctx.group.toLowerCase() : null;
   const otherM = (type !== 'major' && ctx.major && ctx.major !== '*') ? ctx.major.toLowerCase() : null;
   const otherT = (type !== 'topic' && ctx.topic && ctx.topic !== '*') ? ctx.topic.toLowerCase() : null;
@@ -3780,17 +4349,25 @@ function _refreshTeamPanelRegisterView() {
   if (c && typeof renderRegisterView === 'function') renderRegisterView(c);
 }
 
-function openCreateWorkstreamModal(initialData = {}) {
+interface OpenCreateWorkstreamOptions {
+  topicName?: string;
+  scope?: string;
+  prompt?: string;
+  tags?: WorkstreamTagRuleValue;
+  onCreated?: (name: string) => void;
+}
+
+function openCreateWorkstreamModal(initialData: OpenCreateWorkstreamOptions = {}) {
   const bridge = _getCollabOverlaysBridge();
   if (!bridge) return;
 
-  const evaluateSelection = (tags, currentWsName) => {
+  const evaluateSelection = (tags: WorkstreamTagRuleValue, currentWsName: string): CreateWorkstreamEvaluation => {
     const groupVal = (tags.group || '').trim().toLowerCase();
     const majorVal = (tags.major || '').trim().toLowerCase();
     const topicVal = (tags.topic || '').trim().toLowerCase();
     const notes = _getWorkstreamNotesSource();
 
-    let matchingNotes;
+    let matchingNotes: CollabNoteRecord[];
     if (!groupVal && !majorVal && !topicVal) {
       matchingNotes = notes.slice(0, 10);
     } else {
@@ -3813,7 +4390,7 @@ function openCreateWorkstreamModal(initialData = {}) {
     };
   };
 
-  const finishCreation = async ({ name, prompt, tags }, withSynthesis) => {
+  const finishCreation = async ({ name, prompt, tags }: { name: string; prompt: string; tags: WorkstreamTagRuleValue }, withSynthesis: boolean): Promise<'focus-name' | 'stay'> => {
     if (!name) {
       toast(t('workstream.nameRequired') || 'Workstream name required!');
       return 'focus-name';
@@ -3878,7 +4455,7 @@ function openCreateWorkstreamModal(initialData = {}) {
     return 'stay';
   };
 
-  const initTags = initialData?.tags || {};
+  const initTags: Partial<WorkstreamTagRuleValue> = initialData?.tags || {};
   bridge.openCreateWorkstreamModal({
     initialTopicName: initialData?.topicName || '',
     initialPrompt: initialData?.scope || initialData?.prompt || '',
@@ -3890,8 +4467,8 @@ function openCreateWorkstreamModal(initialData = {}) {
     onCreateAndSynthesize: (params) => finishCreation(params, true)
   });
 }
-window.openCreateWorkstreamModal = openCreateWorkstreamModal;
-window.openWorkstreamDossier = (topicName) => {
+cbWin().openCreateWorkstreamModal = openCreateWorkstreamModal;
+cbWin().openWorkstreamDossier = (topicName: string) => {
   if (typeof DailyReviewController !== 'undefined' && DailyReviewController.openWorkstreamDossier) {
     DailyReviewController.openWorkstreamDossier(topicName);
   } else {
@@ -3904,7 +4481,7 @@ window.openWorkstreamDossier = (topicName) => {
  * Interactive Workstream AI Synthesis Modal
  * Features: Live step progress loop, candidate scanning stats, interactive agent scoping questions form, and deep synthesis with progress bar and console log
  */
-async function openWorkstreamSynthesisModal(topicName, options = {}) {
+async function openWorkstreamSynthesisModal(topicName: string, options: { prompt?: string } = {}) {
   if (!topicName) return;
   const bridge = _getCollabOverlaysBridge();
   if (!bridge) return;
@@ -3912,17 +4489,17 @@ async function openWorkstreamSynthesisModal(topicName, options = {}) {
   let logSeq = 0;
   const stamp = () => {
     const d = new Date();
-    const pad = (n) => String(n).padStart(2, '0');
+    const pad = (n: number) => String(n).padStart(2, '0');
     return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   };
-  const makeLog = (text, type) => ({ id: `ws-log-${++logSeq}`, timestamp: stamp(), text, type });
-  const patch = (partial) => bridge.updateWorkstreamSynthesisModal((prev) => ({ ...prev, ...partial }));
-  const addLog = (text, type = 'info') => bridge.updateWorkstreamSynthesisModal((prev) => ({
+  const makeLog = (text: string, type: WorkstreamSynthesisConsoleEntry['type']) => ({ id: `ws-log-${++logSeq}`, timestamp: stamp(), text, type });
+  const patch = (partial: Record<string, unknown>) => bridge.updateWorkstreamSynthesisModal((prev) => ({ ...prev, ...partial }));
+  const addLog = (text: string, type: WorkstreamSynthesisConsoleEntry['type'] = 'info') => bridge.updateWorkstreamSynthesisModal((prev) => ({
     ...prev,
     consoleLogs: [...prev.consoleLogs, makeLog(text, type)]
   }));
-  const progress = (percent, label, logMessage, logType = 'active') => {
-    const safePercent = Math.min(100, Math.max(0, parseInt(percent, 10) || 0));
+  const progress = (percent: number | string, label?: string, logMessage?: string, logType: WorkstreamSynthesisConsoleEntry['type'] = 'active') => {
+    const safePercent = Math.min(100, Math.max(0, parseInt(String(percent), 10) || 0));
     bridge.updateWorkstreamSynthesisModal((prev) => ({
       ...prev,
       progressPercent: safePercent,
@@ -3931,9 +4508,9 @@ async function openWorkstreamSynthesisModal(topicName, options = {}) {
     }));
   };
 
-  let lastParams = null;
+  let lastParams: { answers: Record<string, unknown>; selectedMode: 'incremental' | 'reset' } | null = null;
 
-  const runSynthesisExecution = async (customAnswers, selectedMode) => {
+  const runSynthesisExecution = async (customAnswers: Record<string, unknown>, selectedMode: 'incremental' | 'reset') => {
     const isReset = selectedMode === 'reset';
     patch({
       step: 3,
@@ -3946,13 +4523,13 @@ async function openWorkstreamSynthesisModal(topicName, options = {}) {
     try {
       progress(35, 'Analyzing candidate notes & context...', 'Parsing excerpts from top candidate notes...');
 
-      let result = null;
+      let result: TopicMemoryRecord | null = null;
       if (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine.synthesizeWorkstreamMemoryWithAI) {
         result = await WorkstreamMemoryEngine.synthesizeWorkstreamMemoryWithAI(topicName, {
           prompt: options.prompt || '',
           userScopeAnswers: customAnswers,
           synthesisMode: selectedMode,
-          onProgress: (stage, data) => {
+          onProgress: (stage: string, data?: { thinkingText?: string; topNotesCount?: number }) => {
             if (stage === 'thinking' && data?.thinkingText) {
               addLog(data.thinkingText, 'thinking');
             } else if (stage === 'synthesizing') {
@@ -3979,8 +4556,9 @@ async function openWorkstreamSynthesisModal(topicName, options = {}) {
       _refreshTeamPanelRegisterView();
     } catch (err) {
       console.error('Synthesis failed:', err);
-      progress(100, 'Synthesis failed', `Error: ${err.message || err}`, 'error');
-      patch({ errorMessage: `Failed to synthesize workstream: ${err.message || String(err)}` });
+      const errMsg = err instanceof Error ? err.message : String(err);
+      progress(100, 'Synthesis failed', `Error: ${errMsg}`, 'error');
+      patch({ errorMessage: `Failed to synthesize workstream: ${errMsg}` });
     }
   };
 
@@ -4056,7 +4634,7 @@ async function openWorkstreamSynthesisModal(topicName, options = {}) {
 
   progress(75, 'Formulating scoping questions with Secretary AI...', `Identified ${activeDecisions.length} decisions associated with this workstream.`);
 
-  let scopingQuestionsRes = null;
+  let scopingQuestionsRes: { isAiGenerated?: boolean; isFromAi?: boolean; questions?: WorkstreamSynthesisQuestion[] } | (WorkstreamSynthesisQuestion[] & { isAiGenerated?: boolean }) | null = null;
   let isQuestionsFromAi = false;
   try {
     if (typeof LLMService !== 'undefined' && typeof LLMService.generateWorkstreamClarifyingQuestions === 'function') {
@@ -4068,8 +4646,8 @@ async function openWorkstreamSynthesisModal(topicName, options = {}) {
     }
   } catch (_e) {}
 
-  let scopingQuestions = [];
-  if (scopingQuestionsRes && typeof scopingQuestionsRes === 'object' && Array.isArray(scopingQuestionsRes.questions)) {
+  let scopingQuestions: WorkstreamSynthesisQuestion[] = [];
+  if (scopingQuestionsRes && !Array.isArray(scopingQuestionsRes) && Array.isArray(scopingQuestionsRes.questions)) {
     scopingQuestions = scopingQuestionsRes.questions;
     isQuestionsFromAi = !!scopingQuestionsRes.isAiGenerated;
   } else if (Array.isArray(scopingQuestionsRes)) {
@@ -4079,7 +4657,7 @@ async function openWorkstreamSynthesisModal(topicName, options = {}) {
 
   if (!Array.isArray(scopingQuestions) || scopingQuestions.length === 0) {
     isQuestionsFromAi = false;
-    const tr = (key, fallback) => (typeof t === 'function' ? (t(key) || fallback) : fallback);
+    const tr = (key: string, fallback: string) => (typeof t === 'function' ? (t(key) || fallback) : fallback);
     scopingQuestions = [
       {
         id: 'scope_focus',
@@ -4108,22 +4686,22 @@ async function openWorkstreamSynthesisModal(topicName, options = {}) {
   const hasExistingMemory = !!(memory && (memory.summary || memory.scratchpad || (memory.keyFacts && memory.keyFacts.length > 0)));
   patch({ step: 2, hasExistingMemory, isQuestionsFromAi, scopingQuestions });
 }
-window.openWorkstreamSynthesisModal = openWorkstreamSynthesisModal;
+cbWin().openWorkstreamSynthesisModal = openWorkstreamSynthesisModal;
 
 /**
  * Edit Scratchpad Memory Modal (Dark & Light Theme Compliant with Tab Indentation Support)
  */
-async function _saveWorkstreamScratchpad(topicName, memory, finalContent) {
+async function _saveWorkstreamScratchpad(topicName: string, memory: TopicMemoryRecord | null | undefined, finalContent: string) {
   if (typeof saveMajorTopicMemory !== 'function') return;
   await saveMajorTopicMemory(topicName, {
-    ...memory,
+    ...(memory || {}),
     scratchpad: finalContent
   });
   toast(`${t('common.saved') || 'Scratchpad memory updated!'}`);
   _refreshTeamPanelRegisterView();
 }
 
-function openEditScratchpadModal(topicName, memory) {
+function openEditScratchpadModal(topicName: string, memory?: TopicMemoryRecord | null) {
   const initialText = (memory?.scratchpad || '').trim();
   const initialHtml =
     initialText && !initialText.includes('<') && (initialText.includes('#') || initialText.includes('*') || initialText.includes('-'))
@@ -4145,10 +4723,10 @@ function openEditScratchpadModal(topicName, memory) {
     });
   }
 }
-window.openEditScratchpadModal = openEditScratchpadModal;
+cbWin().openEditScratchpadModal = openEditScratchpadModal;
 
-function getKnownWorkstreamTags(type) {
-  const extraSet = new Set();
+function getKnownWorkstreamTags(type: string): string[] {
+  const extraSet = new Set<string>();
   if (typeof knownTagsForType === 'function') {
     (knownTagsForType(type) || []).forEach(t => t && extraSet.add(String(t).trim()));
   }
@@ -4181,7 +4759,13 @@ function getKnownWorkstreamTags(type) {
   return Array.from(extraSet).filter(Boolean).sort((a, b) => a.localeCompare(b));
 }
 
-function setupWorkstreamSelectionTagEditor(containerEl, initialVal, type, onTagSelect = null, getContextSelected = null) {
+function setupWorkstreamSelectionTagEditor(
+  containerEl: HTMLElement | null,
+  initialVal: string,
+  type: 'group' | 'major' | 'topic' | string,
+  onTagSelect: ((val: string) => void) | null = null,
+  getContextSelected: (() => WorkstreamTagRuleValue | null) | null = null
+) {
   if (!containerEl) return null;
   const tagCss = type === 'group' ? 'group-tag' : type === 'major' ? 'major-tag' : 'topic-tag';
   const tagBg = type === 'group' ? '#bfdbfe' : type === 'major' ? '#fde68a' : '#bbf7d0';
@@ -4191,13 +4775,14 @@ function setupWorkstreamSelectionTagEditor(containerEl, initialVal, type, onTagS
   containerEl.innerHTML = '';
   let currentVal = initialVal ? String(initialVal).trim() : '';
 
-  const renderPill = (val) => {
+  const renderPill = (val: string) => {
     const existingPill = containerEl.querySelector('.tag-pill');
     if (existingPill) existingPill.remove();
 
     if (!val) return;
-    if (typeof window.createTagPill === 'function') {
-      const pill = window.createTagPill(val, {
+    const createTagPillFn = cbWin().createTagPill;
+    if (typeof createTagPillFn === 'function') {
+      const pill = createTagPillFn(val, {
         type,
         cssClass: val === '*' ? 'extra-tag' : '',
         icon: val === '*' ? getWsIcon('globe', 12) : typeIcon,
@@ -4239,7 +4824,7 @@ function setupWorkstreamSelectionTagEditor(containerEl, initialVal, type, onTagS
   containerEl.appendChild(input);
   if (currentVal) renderPill(currentVal);
 
-  let dropdown = null;
+  let dropdown: HTMLDivElement | null = null;
 
   function closeDropdown() {
     if (dropdown) {
@@ -4248,7 +4833,7 @@ function setupWorkstreamSelectionTagEditor(containerEl, initialVal, type, onTagS
     }
   }
 
-  function isTagCoOccurring(tag) {
+  function isTagCoOccurring(tag: string): boolean {
     if (!tag || tag === '*' || typeof getContextSelected !== 'function') return false;
     const ctx = getContextSelected();
     if (!ctx) return false;
@@ -4276,7 +4861,7 @@ function setupWorkstreamSelectionTagEditor(containerEl, initialVal, type, onTagS
     });
   }
 
-  function renderDropdown(filter) {
+  function renderDropdown(filter: string) {
     if (!dropdown) {
       dropdown = document.createElement('div');
       dropdown.className = 'tag-suggest-dropdown';
@@ -4289,23 +4874,24 @@ function setupWorkstreamSelectionTagEditor(containerEl, initialVal, type, onTagS
     const allKnown = getKnownWorkstreamTags(type);
     const matching = allKnown.filter(t => !fl || t.toLowerCase().includes(fl));
 
-    function makeChip(tag, isAssigned) {
+    function makeChip(tag: string, isAssigned: boolean): HTMLElement {
       const isCoOccurring = !isAssigned && isTagCoOccurring(tag);
-      if (typeof window.makeTagChip === 'function') {
-        return window.makeTagChip(tag, {
+      const makeTagChipFn = cbWin().makeTagChip;
+      if (typeof makeTagChipFn === 'function') {
+        return makeTagChipFn(tag, {
           isAssigned,
           isMatch: isCoOccurring,
           bg: isAssigned ? 'var(--accent)' : tagBg,
           fg: isAssigned ? 'var(--text-on-accent)' : tagFg,
           onRemove: () => {
             currentVal = '';
-            const p = containerEl.querySelector('.tag-pill');
+            const p = containerEl?.querySelector('.tag-pill');
             if (p) p.remove();
             input.placeholder = t('common.addTagPlaceholder') || '+ Add tag...';
             closeDropdown();
             if (typeof onTagSelect === 'function') onTagSelect(currentVal);
           },
-          onSelect: (selectedTag) => {
+          onSelect: (selectedTag: string) => {
             currentVal = selectedTag;
             renderPill(selectedTag);
             input.value = '';
@@ -4332,7 +4918,7 @@ function setupWorkstreamSelectionTagEditor(containerEl, initialVal, type, onTagS
         e.preventDefault();
         if (isAssigned) {
           currentVal = '';
-          const p = containerEl.querySelector('.tag-pill');
+          const p = containerEl?.querySelector('.tag-pill');
           if (p) p.remove();
           input.placeholder = t('common.addTagPlaceholder') || '+ Add tag...';
         } else {
@@ -4377,10 +4963,11 @@ function setupWorkstreamSelectionTagEditor(containerEl, initialVal, type, onTagS
       dropdown.appendChild(em);
     }
 
-    if (typeof window.positionTagDropdown === 'function') {
-      window.positionTagDropdown(dropdown, containerEl);
+    const posFn = cbWin().positionTagDropdown;
+    if (typeof posFn === 'function') {
+      posFn(dropdown, containerEl!);
     } else {
-      const rect = containerEl.getBoundingClientRect();
+      const rect = containerEl!.getBoundingClientRect();
       const dropdownHeight = dropdown.offsetHeight || 180;
       const spaceBelow = window.innerHeight - rect.bottom;
       if (spaceBelow < dropdownHeight && rect.top > dropdownHeight) {
@@ -4450,7 +5037,7 @@ function setupWorkstreamSelectionTagEditor(containerEl, initialVal, type, onTagS
 
   return {
     getValue: () => currentVal,
-    setValue: (v) => {
+    setValue: (v: string) => {
       currentVal = v ? String(v).trim() : '';
       renderPill(currentVal);
       input.placeholder = currentVal ? '' : (t('common.addTagPlaceholder') || '+ Add tag...');
@@ -4463,7 +5050,7 @@ function setupWorkstreamSelectionTagEditor(containerEl, initialVal, type, onTagS
   };
 }
 
-function openAssignTagModal(topicName, memory, editGroupIndex = -1) {
+function openAssignTagModal(topicName: string, memory: TopicMemoryRecord | null | undefined, editGroupIndex = -1) {
   const bridge = _getCollabOverlaysBridge();
   if (!bridge) return;
 
@@ -4473,13 +5060,14 @@ function openAssignTagModal(topicName, memory, editGroupIndex = -1) {
   const existingRule = (editGroupIndex >= 0 && currentTagGroups[editGroupIndex]) ? currentTagGroups[editGroupIndex] : null;
   const isEditMode = editGroupIndex >= 0 && !!existingRule;
 
-  const pickList = (primary, winKey) => {
+  const pickList = <T>(primary: T[] | null | undefined, winKey: string): T[] => {
     if (Array.isArray(primary) && primary.length > 0) return primary;
-    if (typeof window !== 'undefined' && Array.isArray(window[winKey])) return window[winKey];
+    const winVal = cbWin()[winKey];
+    if (typeof window !== 'undefined' && Array.isArray(winVal)) return winVal as T[];
     return Array.isArray(primary) ? primary : [];
   };
 
-  const evaluateSelection = (tags) => {
+  const evaluateSelection = (tags: WorkstreamTagRuleValue): AssignTagGroupEvaluation => {
     const groupVal = (tags.group || '').trim().toLowerCase();
     const majorVal = (tags.major || '').trim().toLowerCase();
     const topicVal = (tags.topic || '').trim().toLowerCase();
@@ -4487,7 +5075,7 @@ function openAssignTagModal(topicName, memory, editGroupIndex = -1) {
     const isAllEmpty = !groupVal && !majorVal && !topicVal;
     const isWildcardAll = (!groupVal || groupVal === '*') && (!majorVal || majorVal === '*') && (!topicVal || topicVal === '*');
 
-    const matchEntity = (item) => {
+    const matchEntity = (item: { group_tags?: string[]; group?: string; major_topic_tags?: string[]; major?: string; workstream?: string; topic_tags?: string[]; topic?: string } | null | undefined) => {
       if (!item) return false;
       if (isAllEmpty || isWildcardAll) return true;
       const itemGs = (item.group_tags || (item.group ? [item.group] : [])).map(v => String(v || '').trim().toLowerCase());
@@ -4507,11 +5095,11 @@ function openAssignTagModal(topicName, memory, editGroupIndex = -1) {
     const allDecisions = [...pendingListSource, ...decListSource];
     const matchingDecisions = isAllEmpty ? allDecisions : allDecisions.filter(matchEntity);
 
-    let allTasks = [];
+    let allTasks: CollabTodoRecord[] = [];
     if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest) && todosManifest.length > 0) allTasks = todosManifest;
     else if (typeof todosList !== 'undefined' && Array.isArray(todosList) && todosList.length > 0) allTasks = todosList;
-    else if (typeof window !== 'undefined' && Array.isArray(window.todosManifest)) allTasks = window.todosManifest;
-    else if (typeof window !== 'undefined' && Array.isArray(window.todosList)) allTasks = window.todosList;
+    else if (typeof window !== 'undefined' && Array.isArray(cbWin().todosManifest)) allTasks = cbWin().todosManifest || [];
+    else if (typeof window !== 'undefined' && Array.isArray(cbWin().todosList)) allTasks = cbWin().todosList || [];
     const matchingTasks = isAllEmpty ? allTasks : allTasks.filter(matchEntity);
 
     return {
@@ -4526,17 +5114,17 @@ function openAssignTagModal(topicName, memory, editGroupIndex = -1) {
       previewDecisions: matchingDecisions.slice(0, 10).map(d => ({
         text: d.text || d.title || 'Decision',
         status: d.status || 'Active',
-        groupTag: d.group_tags?.[0] || d.group || '',
-        majorTag: d.major_topic_tags?.[0] || d.major || '',
-        topicTag: d.topic_tags?.[0] || d.topic || ''
+        groupTag: d.group_tags?.[0] || String(d.group || ''),
+        majorTag: d.major_topic_tags?.[0] || String(d.major || ''),
+        topicTag: d.topic_tags?.[0] || String(d.topic || '')
       })),
       previewTasks: matchingTasks.slice(0, 10).map(tItem => ({
         title: tItem.title || tItem.text || 'Task',
         dueDate: tItem.dueDate || '',
         isDone: Boolean(tItem.priority === 'Done' || tItem.status === 'completed' || tItem.completed === true || tItem.done === true),
-        groupTag: tItem.group_tags?.[0] || tItem.group || '',
-        majorTag: tItem.major_topic_tags?.[0] || tItem.major || tItem.workstream || '',
-        topicTag: tItem.topic_tags?.[0] || tItem.topic || ''
+        groupTag: tItem.group_tags?.[0] || String(tItem.group || ''),
+        majorTag: tItem.major_topic_tags?.[0] || String(tItem.major || tItem.workstream || ''),
+        topicTag: tItem.topic_tags?.[0] || String(tItem.topic || '')
       }))
     };
   };
@@ -4563,10 +5151,11 @@ function openAssignTagModal(topicName, memory, editGroupIndex = -1) {
       }
 
       if (typeof saveMajorTopicMemory === 'function') {
-        const mapped = memory.mappedTags || { major_topic_tags: [], topic_tags: [], group_tags: [], tagGroups: [] };
+        const memObj = memory || {};
+        const mapped = memObj.mappedTags || { major_topic_tags: [], topic_tags: [], group_tags: [], tagGroups: [] };
         const tagGroups = Array.isArray(mapped.tagGroups) ? [...mapped.tagGroups] : [];
         const newRule = {
-          id: existingRule?.id || `rule_${Date.now()}`,
+          id: (existingRule as (WorkstreamTagRuleValue & { id?: string }) | null)?.id || `rule_${Date.now()}`,
           group: groupVal,
           major: majorVal,
           topic: topicVal
@@ -4578,7 +5167,7 @@ function openAssignTagModal(topicName, memory, editGroupIndex = -1) {
         }
         mapped.tagGroups = tagGroups;
 
-        await saveMajorTopicMemory(topicName, { ...memory, mappedTags: mapped });
+        await saveMajorTopicMemory(topicName, { ...memObj, mappedTags: mapped });
         toast(`${t('common.saved') || 'Tag selection saved!'}`);
         _refreshTeamPanelRegisterView();
       }
@@ -4587,13 +5176,14 @@ function openAssignTagModal(topicName, memory, editGroupIndex = -1) {
     onDelete: isEditMode ? async () => {
       if (!confirm(t('workstream.deleteSelectionConfirm') || 'Delete this selection group?')) return false;
       if (typeof saveMajorTopicMemory === 'function') {
-        const mapped = memory.mappedTags || { major_topic_tags: [], topic_tags: [], group_tags: [], tagGroups: [] };
+        const memObj = memory || {};
+        const mapped = memObj.mappedTags || { major_topic_tags: [], topic_tags: [], group_tags: [], tagGroups: [] };
         const tagGroups = Array.isArray(mapped.tagGroups) ? [...mapped.tagGroups] : [];
         if (editGroupIndex >= 0 && editGroupIndex < tagGroups.length) {
           tagGroups.splice(editGroupIndex, 1);
         }
         mapped.tagGroups = tagGroups;
-        await saveMajorTopicMemory(topicName, { ...memory, mappedTags: mapped });
+        await saveMajorTopicMemory(topicName, { ...memObj, mappedTags: mapped });
         toast(`${t('common.saved') || 'Selection group removed'}`);
         _refreshTeamPanelRegisterView();
       }
@@ -4602,11 +5192,11 @@ function openAssignTagModal(topicName, memory, editGroupIndex = -1) {
   });
 }
 
-function isFullTopicMemory(mem) {
+function isFullTopicMemory(mem: TopicMemoryRecord | null | undefined): boolean {
   return !!(mem && (Array.isArray(mem.keyFacts) || Array.isArray(mem.activeMilestones) || Array.isArray(mem.decisions) || typeof mem.scratchpad === 'string' || mem.mappedTags));
 }
 
-function openDeleteWorkstreamModal(topicName) {
+function openDeleteWorkstreamModal(topicName: string) {
   if (!topicName) return;
   if (!collabDialogsStoreBridge?.openDeleteWorkstreamModal) {
     if (confirm((typeof t === 'function' ? t('workstream.deleteModalMessage', { name: topicName }) : '') || `Delete workstream "${topicName}"?`)) {
@@ -4638,13 +5228,13 @@ function openDeleteWorkstreamModal(topicName) {
 
   openAppModal('modal-delete-workstream');
 }
-window.openDeleteWorkstreamModal = openDeleteWorkstreamModal;
+cbWin().openDeleteWorkstreamModal = openDeleteWorkstreamModal;
 
 /**
  * Resolve a workstream's memory and hand it to `build`. Answers synchronously when the memory is
  * cached, so React can render the view without an empty first frame.
  */
-function _withWorkstreamMemory(topicName, existingMemory, build) {
+function _withWorkstreamMemory<T>(topicName: string, existingMemory: TopicMemoryRecord | null | undefined, build: (mem: TopicMemoryRecord) => T): T | Promise<T> {
   // Views reload while `existingMemory` may be outdated by their own autosave, so the cache goes first
   const cached = _latestWorkstreamMemory(topicName) || (isFullTopicMemory(existingMemory) ? existingMemory : null);
   if (cached) return build(cached);
@@ -4668,11 +5258,11 @@ function _withWorkstreamMemory(topicName, existingMemory, build) {
 }
 
 /** Saving replaces the cached memory, so always edit the latest copy, never one captured at render time. */
-function _latestWorkstreamMemory(topicName) {
+function _latestWorkstreamMemory(topicName: string): TopicMemoryRecord | null {
   return typeof getMajorTopicMemorySync === 'function' ? getMajorTopicMemorySync(topicName) : null;
 }
 
-function _buildWorkstreamHeaderState(topicName, memory) {
+function _buildWorkstreamHeaderState(topicName: string, memory: TopicMemoryRecord): WorkstreamHeaderState {
   const isArchived = memory.status === 'archived';
   const isPinned = Boolean(memory.pinned);
   const refresh = () => {
@@ -4705,7 +5295,13 @@ function _buildWorkstreamHeaderState(topicName, memory) {
   };
 }
 
-const WORKSTREAM_POINT_KINDS = {
+const WORKSTREAM_POINT_KINDS: Record<WorkstreamPointKind, {
+  read: (memory: TopicMemoryRecord) => unknown;
+  write: (list: unknown[]) => Partial<TopicMemoryRecord>;
+  addedToast: string;
+  updatedToast: string;
+  removedToast: string;
+}> = {
   fact: {
     read: memory => memory.keyFacts,
     write: list => ({ keyFacts: list }),
@@ -4729,18 +5325,24 @@ const WORKSTREAM_POINT_KINDS = {
   }
 };
 
-function _readWorkstreamPoints(memory, kind) {
+function _readWorkstreamPoints(memory: TopicMemoryRecord, kind: WorkstreamPointKind): unknown[] {
   const list = WORKSTREAM_POINT_KINDS[kind].read(memory);
   return Array.isArray(list) ? list : [];
 }
 
-function _workstreamPointText(point) {
-  return typeof point === 'string' ? point : (point?.title || point?.text || JSON.stringify(point));
+function _workstreamPointText(point: unknown): string {
+  if (typeof point === 'string') return point;
+  if (point && typeof point === 'object') {
+    const pObj = point as { title?: unknown; text?: unknown };
+    return String(pObj.title || pObj.text || JSON.stringify(point));
+  }
+  return JSON.stringify(point);
 }
 
-function _buildWorkstreamTagGroupItem(tagGroup, topicName) {
+function _buildWorkstreamTagGroupItem(tagGroup: WorkstreamTagRuleValue, topicName: string): WorkstreamTagGroupItem {
   const relation = detectTagGroupHierarchy(tagGroup, topicName)[0];
-  const prefix = { part_of: '↳', contains: '↱' }[relation?.type] || '≈';
+  const prefixMap: Record<string, string> = { part_of: '↳', contains: '↱' };
+  const prefix = (relation?.type && prefixMap[relation.type]) || '≈';
   const note = typeof currentNote !== 'undefined' ? currentNote : null;
   return {
     group: tagGroup.group || '',
@@ -4756,25 +5358,25 @@ function _buildWorkstreamTagGroupItem(tagGroup, topicName) {
   };
 }
 
-function _buildWorkstreamOverviewState(topicName, memory) {
+function _buildWorkstreamOverviewState(topicName: string, memory: TopicMemoryRecord): WorkstreamOverviewState {
   const mapped = memory.mappedTags || {};
   const tagGroups = Array.isArray(mapped.tagGroups) ? mapped.tagGroups : [];
-  const looseTags = [
-    ...(mapped.group_tags || []).map(tag => ({ type: 'group', tag })),
-    ...(mapped.major_topic_tags || []).map(tag => ({ type: 'major', tag })),
-    ...(mapped.topic_tags || []).map(tag => ({ type: 'topic', tag }))
+  const looseTags: Array<{ type: WorkstreamTagType; tag: string }> = [
+    ...(mapped.group_tags || []).map(tag => ({ type: 'group' as WorkstreamTagType, tag })),
+    ...(mapped.major_topic_tags || []).map(tag => ({ type: 'major' as WorkstreamTagType, tag })),
+    ...(mapped.topic_tags || []).map(tag => ({ type: 'topic' as WorkstreamTagType, tag }))
   ].filter(item => item.tag);
   const matchesEverything = tagGroups.length === 0 &&
     (looseTags.length === 0 || looseTags.some(item => item.tag === '*'));
 
   const latest = () => _latestWorkstreamMemory(topicName) || memory;
-  const save = async (changes, toastKey) => {
+  const save = async (changes: Partial<TopicMemoryRecord>, toastKey: string) => {
     if (typeof saveMajorTopicMemory !== 'function') return;
     await saveMajorTopicMemory(topicName, { ...latest(), ...changes });
     toast(t(toastKey));
     _refreshTeamPanelRegisterView();
   };
-  const savePoints = (kind, change, toastKey) => {
+  const savePoints = (kind: WorkstreamPointKind, change: (list: unknown[]) => void, toastKey: string) => {
     const list = [..._readWorkstreamPoints(latest(), kind)];
     change(list);
     return save(WORKSTREAM_POINT_KINDS[kind].write(list), toastKey);
@@ -4790,7 +5392,7 @@ function _buildWorkstreamOverviewState(topicName, memory) {
     tagGroups: tagGroups.map(tg => _buildWorkstreamTagGroupItem(tg, topicName)),
     matchesEverything,
     looseTags: tagGroups.length > 0 || matchesEverything ? [] : looseTags,
-    synthesis: window._activeWorkstreamSyntheses?.get(topicName) || null,
+    synthesis: cbWin()._activeWorkstreamSyntheses?.get(topicName) || null,
     // Runs while the user is typing, so it neither shows a toast nor refreshes the view
     onSaveSummary: async (html, plainText) => {
       if (typeof saveMajorTopicMemory !== 'function') return;
@@ -4805,7 +5407,7 @@ function _buildWorkstreamOverviewState(topicName, memory) {
       savePoints(kind, list => list.push(text), WORKSTREAM_POINT_KINDS[kind].addedToast),
     onEditPoint: (kind, index, text) => savePoints(kind, list => {
       const point = list[index];
-      list[index] = point && typeof point === 'object' ? { ...point, title: text, text } : text;
+      list[index] = point && typeof point === 'object' ? { ...(point as Record<string, unknown>), title: text, text } : text;
     }, WORKSTREAM_POINT_KINDS[kind].updatedToast),
     onRemovePoint: (kind, index) =>
       savePoints(kind, list => list.splice(index, 1), WORKSTREAM_POINT_KINDS[kind].removedToast),
@@ -4817,7 +5419,8 @@ function _buildWorkstreamOverviewState(topicName, memory) {
       }, 'common.saved');
     },
     onRemoveTag: (type, tag) => {
-      const field = { group: 'group_tags', major: 'major_topic_tags', topic: 'topic_tags' }[type];
+      const fieldMap: Record<WorkstreamTagType, 'group_tags' | 'major_topic_tags' | 'topic_tags'> = { group: 'group_tags', major: 'major_topic_tags', topic: 'topic_tags' };
+      const field = fieldMap[type];
       const current = latest().mappedTags || {};
       return save({
         mappedTags: { ...current, [field]: (current[field] || []).filter(item => item !== tag) }
@@ -4827,10 +5430,10 @@ function _buildWorkstreamOverviewState(topicName, memory) {
   };
 }
 
-async function _associateNoteWithWorkstream(topicName, note) {
+async function _associateNoteWithWorkstream(topicName: string, note: { id?: string; title?: string; path: string }) {
   if (!note || typeof getMajorTopicMemory !== 'function') return;
   const memory = await getMajorTopicMemory(topicName, { skipAutoArchive: true }) || { topicName, associatedNotes: [] };
-  const currentNotes = Array.isArray(memory.associatedNotes) ? memory.associatedNotes : [];
+  const currentNotes = Array.isArray(memory.associatedNotes) ? [...memory.associatedNotes] : [];
   if (!currentNotes.some(x => (typeof x === 'string' ? x : x.path) === note.path)) {
     currentNotes.push({ id: note.id, title: note.title, path: note.path });
     await saveMajorTopicMemory(topicName, { ...memory, associatedNotes: currentNotes });
@@ -4839,7 +5442,7 @@ async function _associateNoteWithWorkstream(topicName, note) {
   }
 }
 
-function openAssociateNoteModal(topicName) {
+function openAssociateNoteModal(topicName: string) {
   const notes = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : ((typeof notesManifest !== 'undefined' && Array.isArray(notesManifest)) ? notesManifest : []);
 
   const overlaysBridge = collabOverlaysStoreBridge;
@@ -4852,7 +5455,7 @@ function openAssociateNoteModal(topicName) {
   }
 }
 
-async function deassociateNoteFromWorkstream(topicName, notePathOrId) {
+async function deassociateNoteFromWorkstream(topicName: string, notePathOrId: string) {
   if (!topicName || typeof getMajorTopicMemory !== 'function') return;
   const memory = await getMajorTopicMemory(topicName, { skipAutoArchive: true });
   if (memory) {
@@ -4866,7 +5469,7 @@ async function deassociateNoteFromWorkstream(topicName, notePathOrId) {
   }
 }
 
-async function deassociateDecisionFromWorkstream(topicName, decisionIdOrText) {
+async function deassociateDecisionFromWorkstream(topicName: string, decisionIdOrText: string) {
   let found = pendingDecisionsList.find(d => (d.id && d.id === decisionIdOrText) || d.text === decisionIdOrText);
   if (!found) found = decisionsList.find(d => (d.id && d.id === decisionIdOrText) || d.text === decisionIdOrText);
   if (found) {
@@ -4876,9 +5479,9 @@ async function deassociateDecisionFromWorkstream(topicName, decisionIdOrText) {
     touchCollabData();
 
     const notePaths = _decisionNotePaths(found);
-    if (notePaths.length && typeof window.updateDecisionInFile === 'function') {
+    if (notePaths.length && typeof cbWin().updateDecisionInFile === 'function') {
       for (const p of notePaths) {
-        await window.updateDecisionInFile(p, found.text, {
+        await cbWin().updateDecisionInFile?.(p, found.text, {
           status: found.status || 'active',
           authority: found.authority || 'team',
           impact: found.impact || 'high',
@@ -4894,7 +5497,7 @@ async function deassociateDecisionFromWorkstream(topicName, decisionIdOrText) {
   }
 }
 
-async function deassociateTaskFromWorkstream(topicName, taskIdOrTitle) {
+async function deassociateTaskFromWorkstream(topicName: string, taskIdOrTitle: string) {
   const rawTodos = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest))
     ? todosManifest
     : (typeof todosList !== 'undefined' && Array.isArray(todosList) ? todosList : []);
@@ -4907,33 +5510,43 @@ async function deassociateTaskFromWorkstream(topicName, taskIdOrTitle) {
   }
 }
 
-function doesItemMatchWorkstream(item, topicName, memory) {
+function doesItemMatchWorkstream(item: unknown, topicName: string, memory?: TopicMemoryRecord | null): boolean {
   if (!topicName || topicName === REGISTRY_ALL_PROJECTS_KEY) return true;
   if (topicName === REGISTRY_OTHER_PROJECTS_KEY) return false;
+  const itemObj = (item && typeof item === 'object') ? (item as {
+    id?: string;
+    path?: string;
+    title?: string;
+    workstream?: string;
+    workstreams?: string[];
+    major_topic_tags?: string[];
+    group_tags?: string[];
+    topic_tags?: string[];
+  }) : null;
 
   // 1. Check if explicitly in memory.associatedNotes (for notes)
   const assocList = Array.isArray(memory?.associatedNotes) ? memory.associatedNotes : [];
   const isManuallyAssoc = assocList.some(an => {
     if (!an) return false;
     const p = typeof an === 'string' ? an : (an.path || an.id);
-    return p && (p === item?.path || p === item?.id || (item?.title && (an.title === item?.title || p === item?.title)));
+    return Boolean(p && (p === itemObj?.path || p === itemObj?.id || (itemObj?.title && (typeof an === 'object' && an.title === itemObj.title || p === itemObj.title))));
   });
   if (isManuallyAssoc) return true;
 
   const mapped = memory?.mappedTags || {};
   const tagGroups = Array.isArray(mapped.tagGroups) ? mapped.tagGroups : [];
 
-  const itemMajors = (item?.major_topic_tags || []).map(t => String(t || '').trim().toLowerCase());
-  const itemGroups = (item?.group_tags || []).map(t => String(t || '').trim().toLowerCase());
-  const itemTopics = (item?.topic_tags || []).map(t => String(t || '').trim().toLowerCase());
+  const itemMajors = (itemObj?.major_topic_tags || []).map(t => String(t || '').trim().toLowerCase());
+  const itemGroups = (itemObj?.group_tags || []).map(t => String(t || '').trim().toLowerCase());
+  const itemTopics = (itemObj?.topic_tags || []).map(t => String(t || '').trim().toLowerCase());
 
   const topicLower = topicName.toLowerCase();
   if (itemMajors.includes(topicLower)) return true;
-  if (item?.workstream && String(item.workstream).toLowerCase().split(',').map(s => s.trim()).includes(topicLower)) return true;
-  if (Array.isArray(item?.workstreams) && item.workstreams.some(w => String(w || '').trim().toLowerCase() === topicLower)) return true;
+  if (itemObj?.workstream && String(itemObj.workstream).toLowerCase().split(',').map(s => s.trim()).includes(topicLower)) return true;
+  if (Array.isArray(itemObj?.workstreams) && itemObj.workstreams.some(w => String(w || '').trim().toLowerCase() === topicLower)) return true;
 
   if (typeof matchTagsToWorkstreamSelectionGroups === 'function') {
-    const matchRes = matchTagsToWorkstreamSelectionGroups(item, tagGroups);
+    const matchRes = matchTagsToWorkstreamSelectionGroups(itemObj || {}, tagGroups);
     if (matchRes.matched) return true;
   } else if (tagGroups.length > 0) {
     const hasMatch = tagGroups.some(tg => {
@@ -4961,11 +5574,11 @@ function doesItemMatchWorkstream(item, topicName, memory) {
 
   return false;
 }
-window.doesItemMatchWorkstream = doesItemMatchWorkstream;
+cbWin().doesItemMatchWorkstream = doesItemMatchWorkstream;
 
 let _isFetchingCatalogForRegistry = false;
 
-function _serializeRegisterDecisionItem(d) {
+function _serializeRegisterDecisionItem(d: CollabDecisionRecord): CollabRegisterDecisionItem {
   const taken = (d.takenNotes && d.takenNotes.length > 0)
     ? d.takenNotes.map(n => ({ noteTitle: n.noteTitle || 'Note', notePath: n.notePath || '' }))
     : (d.noteTitle && d.notePath ? [{ noteTitle: d.noteTitle, notePath: d.notePath }] : []);
@@ -4983,9 +5596,17 @@ function _serializeRegisterDecisionItem(d) {
   };
 }
 
-function _buildGroupedRegisterDecisions(projectDecs) {
-  const groupedProjectDecs = [];
-  const groupedByDecisionKey = new Map();
+function _buildGroupedRegisterDecisions(projectDecs: CollabDecisionRecord[]): CollabDecisionRecord[] {
+  const groupedProjectDecs: CollabDecisionRecord[] = [];
+  const groupedByDecisionKey = new Map<string, {
+    id: string;
+    status: string;
+    text: string;
+    authority: string;
+    impact: string;
+    taken: CollabDecisionRecord[];
+    linked: CollabDecisionRecord[];
+  }>();
   for (const decision of projectDecs) {
     const key = `${decision.status || 'active'}::${(decision.text || '').trim().toLowerCase()}`;
     if (!groupedByDecisionKey.has(key)) {
@@ -4999,7 +5620,7 @@ function _buildGroupedRegisterDecisions(projectDecs) {
         linked: []
       });
     }
-    const bucket = groupedByDecisionKey.get(key);
+    const bucket = groupedByDecisionKey.get(key)!;
     if (decision.isLinked) bucket.linked.push(decision);
     else bucket.taken.push(decision);
   }
@@ -5032,7 +5653,7 @@ function _buildGroupedRegisterDecisions(projectDecs) {
   return groupedProjectDecs;
 }
 
-function _buildRegisterNoteWeekGroups(projectNotes, manualAssocList) {
+function _buildRegisterNoteWeekGroups(projectNotes: CollabNoteRecord[], manualAssocList: Array<string | { id?: string; title?: string; path?: string }>): CollabRegisterNoteWeekGroup[] {
   if (!projectNotes || projectNotes.length === 0) return [];
   const sortedNotes = [...projectNotes].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const today = formatLocalDateValue(new Date());
@@ -5042,12 +5663,12 @@ function _buildRegisterNoteWeekGroups(projectNotes, manualAssocList) {
   const lastWeekStr = formatLocalDateValue(lastWeekDate);
   const lastWeekKey = typeof getNoteWeekKey === 'function' ? getNoteWeekKey(lastWeekStr).key : '';
 
-  const weekGroupsMap = new Map();
+  const weekGroupsMap = new Map<string, CollabRegisterNoteWeekGroup>();
   sortedNotes.forEach(n => {
-    const weekInfo = (typeof getNoteWeekKey === 'function') ? getNoteWeekKey(n.date) : { key: 'unknown', label: n.date || 'Other' };
+    const weekInfo = (typeof getNoteWeekKey === 'function') ? getNoteWeekKey(n.date || '') : { key: 'unknown', label: n.date || 'Other' };
     const wKey = weekInfo.key || 'unknown';
     if (!weekGroupsMap.has(wKey)) {
-      const label = (typeof getWeekLaneLabel === 'function') ? getWeekLaneLabel(wKey, currentWeekKey, lastWeekKey) : (weekInfo.label || wKey);
+      const label = (typeof getWeekLaneLabel === 'function') ? getWeekLaneLabel(wKey, currentWeekKey, lastWeekKey) : ((weekInfo as { label?: string }).label || wKey);
       weekGroupsMap.set(wKey, { key: wKey, label, notes: [] });
     }
     let summaryHtml = '';
@@ -5059,9 +5680,9 @@ function _buildRegisterNoteWeekGroups(projectNotes, manualAssocList) {
     const isManuallyAssoc = manualAssocList.some(an => {
       if (!an) return false;
       const p = typeof an === 'string' ? an : (an.path || an.id);
-      return p && (p === n.path || p === n.id || (n.title && (an.title === n.title || p === n.title)));
+      return Boolean(p && (p === n.path || p === n.id || (n.title && (typeof an === 'object' && an.title === n.title || p === n.title))));
     });
-    weekGroupsMap.get(wKey).notes.push({
+    weekGroupsMap.get(wKey)!.notes.push({
       id: n.id || '',
       path: n.path || '',
       title: n.title || 'Untitled Note',
@@ -5076,12 +5697,12 @@ function _buildRegisterNoteWeekGroups(projectNotes, manualAssocList) {
   return Array.from(weekGroupsMap.values());
 }
 
-function _buildRegisterViewState(container, prevScrollTop) {
+function _buildRegisterViewState(container: HTMLElement, prevScrollTop: number): CollabRegisterViewState {
   refreshDecisionListFromMetadataIfAvailable();
   const decisionSource = [...pendingDecisionsList, ...decisionsList];
   const uncategorizedProjectLabel = t('team.uncategorizedDecisions') || 'Uncategorized';
 
-  const registeredWorkstreams = new Set();
+  const registeredWorkstreams = new Set<string>();
   if (typeof _topicMemoriesIndexCache !== 'undefined' && _topicMemoriesIndexCache && Array.isArray(_topicMemoriesIndexCache.topics)) {
     _topicMemoriesIndexCache.topics.forEach(tm => {
       if (tm && tm.status !== 'archived') {
@@ -5093,7 +5714,7 @@ function _buildRegisterViewState(container, prevScrollTop) {
     try {
       const cached = localStorage.getItem('secretary_topic_memories_index_v1');
       if (cached) {
-        const parsed = JSON.parse(cached);
+        const parsed = JSON.parse(cached) as TopicMemoryIndex | null;
         if (parsed?.topics && Array.isArray(parsed.topics)) {
           parsed.topics.forEach(tm => {
             if (tm && tm.status !== 'archived') {
@@ -5118,15 +5739,17 @@ function _buildRegisterViewState(container, prevScrollTop) {
     } catch (_) {}
   }
   if (typeof settings !== 'undefined' && Array.isArray(settings?.workstreams)) {
-    settings.workstreams.forEach(ws => {
+    (settings.workstreams as Array<string | { name?: string; status?: string }>).forEach(ws => {
       const name = typeof ws === 'string' ? ws : ws?.name;
-      if (name && ws?.status !== 'archived') registeredWorkstreams.add(String(name).trim());
+      const wsStatus = typeof ws === 'string' ? undefined : ws?.status;
+      if (name && wsStatus !== 'archived') registeredWorkstreams.add(String(name).trim());
     });
   }
   if (typeof workstreamsList !== 'undefined' && Array.isArray(workstreamsList)) {
-    workstreamsList.forEach(ws => {
+    (workstreamsList as Array<string | { name?: string; status?: string }>).forEach(ws => {
       const name = typeof ws === 'string' ? ws : ws?.name;
-      if (name && ws?.status !== 'archived') registeredWorkstreams.add(String(name).trim());
+      const wsStatus = typeof ws === 'string' ? undefined : ws?.status;
+      if (name && wsStatus !== 'archived') registeredWorkstreams.add(String(name).trim());
     });
   }
   for (const dec of decisionSource) {
@@ -5155,7 +5778,7 @@ function _buildRegisterViewState(container, prevScrollTop) {
     });
   }
 
-  const decisionsByMajor = new Map();
+  const decisionsByMajor = new Map<string, CollabDecisionRecord[]>();
   decisionsByMajor.set(uncategorizedProjectLabel, []);
   registeredWorkstreams.forEach(name => decisionsByMajor.set(name, []));
 
@@ -5164,7 +5787,7 @@ function _buildRegisterViewState(container, prevScrollTop) {
     let matchedAny = false;
     for (const major of majors) {
       if (decisionsByMajor.has(major)) {
-        decisionsByMajor.get(major).push(dec);
+        decisionsByMajor.get(major)!.push(dec);
         matchedAny = true;
       }
     }
@@ -5178,7 +5801,7 @@ function _buildRegisterViewState(container, prevScrollTop) {
       }
     }
     if (!matchedAny) {
-      decisionsByMajor.get(uncategorizedProjectLabel).push(dec);
+      decisionsByMajor.get(uncategorizedProjectLabel)!.push(dec);
     }
   }
 
@@ -5204,12 +5827,12 @@ function _buildRegisterViewState(container, prevScrollTop) {
     activeWorkstreamSubTab = 'decisions';
   }
 
-  let currentWsMemory = (typeof getMajorTopicMemorySync === 'function') ? getMajorTopicMemorySync(selectedRegistryProject) : null;
+  let currentWsMemory: TopicMemoryRecord | null = (typeof getMajorTopicMemorySync === 'function') ? getMajorTopicMemorySync(selectedRegistryProject) : null;
   if (!currentWsMemory && typeof _topicMemoriesIndexCache !== 'undefined' && _topicMemoriesIndexCache?.topics) {
-    currentWsMemory = _topicMemoriesIndexCache.topics.find(tm => tm.topicName === selectedRegistryProject || tm.key === selectedRegistryProject);
+    currentWsMemory = (_topicMemoriesIndexCache.topics.find(tm => tm.topicName === selectedRegistryProject || tm.key === selectedRegistryProject) as TopicMemoryRecord | undefined) || null;
   }
 
-  let projectDecisions = [];
+  let projectDecisions: CollabDecisionRecord[] = [];
   if (selectedRegistryProject === REGISTRY_OTHER_PROJECTS_KEY) {
     projectDecisions = decisionsByMajor.get(uncategorizedProjectLabel) || [];
   } else if (selectedRegistryProject === REGISTRY_ALL_PROJECTS_KEY) {
@@ -5221,7 +5844,7 @@ function _buildRegisterViewState(container, prevScrollTop) {
     }
   }
 
-  let projectNotes = [];
+  let projectNotes: CollabNoteRecord[] = [];
   const allNotesList = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : ((typeof notesManifest !== 'undefined' && Array.isArray(notesManifest)) ? notesManifest : []);
   if (selectedRegistryProject === REGISTRY_OTHER_PROJECTS_KEY) {
     projectNotes = allNotesList.filter(n => !(n.major_topic_tags || []).some(tag => allMajors.includes(tag)));
@@ -5229,7 +5852,7 @@ function _buildRegisterViewState(container, prevScrollTop) {
     projectNotes = allNotesList.filter(n => doesItemMatchWorkstream(n, selectedRegistryProject, currentWsMemory));
   }
 
-  let projectTasks = [];
+  let projectTasks: CollabTodoRecord[] = [];
   const allTasksList = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) ? todosManifest : ((typeof todosList !== 'undefined' && Array.isArray(todosList)) ? todosList : []);
   if (selectedRegistryProject === REGISTRY_OTHER_PROJECTS_KEY) {
     projectTasks = allTasksList.filter(tsk => !(tsk.major_topic_tags || []).some(tag => allMajors.includes(tag)));
@@ -5237,7 +5860,7 @@ function _buildRegisterViewState(container, prevScrollTop) {
     projectTasks = allTasksList.filter(tsk => doesItemMatchWorkstream(tsk, selectedRegistryProject, currentWsMemory));
   }
 
-  let projectMeetingsData = { upcoming: [], past: [] };
+  let projectMeetingsData: { upcoming: CollabPlannerEventRecord[]; past: CollabPlannerEventRecord[]; all?: CollabPlannerEventRecord[]; suggestions?: WorkstreamSuggestedMeeting[] } = { upcoming: [], past: [] };
   if (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine.getWorkstreamMeetings) {
     projectMeetingsData = WorkstreamMemoryEngine.getWorkstreamMeetings(selectedRegistryProject, { memory: currentWsMemory });
   }
@@ -5257,7 +5880,7 @@ function _buildRegisterViewState(container, prevScrollTop) {
     isOther,
     isWorkstreamLoading: Boolean(isWorkstreamLoading),
     workstreamLoadingName: workstreamLoadingName || '',
-    activeSubTab: activeWorkstreamSubTab || 'overview',
+    activeSubTab: (activeWorkstreamSubTab || 'overview') as CollabRegisterSubTab,
     prevScrollTop,
     tasks: projectTasks.map(tItem => ({
       id: tItem.id || tItem.title || 'chk',
@@ -5276,7 +5899,7 @@ function _buildRegisterViewState(container, prevScrollTop) {
     statusFilter: registryStatusFilter,
     authorityFilter: registryAuthorityFilter,
     impactFilter: registryImpactFilter,
-    viewMode: registryViewMode,
+    viewMode: registryViewMode as CollabRegisterDecisionViewMode,
     onSelectProject: (projectKey) => {
       selectedRegistryProject = projectKey;
       renderRegisterView(container);
@@ -5329,7 +5952,7 @@ function _buildRegisterViewState(container, prevScrollTop) {
       deassociateNoteFromWorkstream(selectedRegistryProject, notePathOrId);
     },
     onEditDecision: (rawDecision) => {
-      openEditDecisionModal(rawDecision);
+      openEditDecisionModal(rawDecision as CollabDecisionRecord);
     },
     onValidateDecision: (decIdOrText) => {
       promoteProposedDecisionToActive(decIdOrText);
@@ -5344,10 +5967,10 @@ function _buildRegisterViewState(container, prevScrollTop) {
       copyDecisionToClipboard(decText);
     },
     onDeleteDecision: (rawDecision) => {
-      deleteDecisionItem(rawDecision);
+      deleteDecisionItem(rawDecision as CollabDecisionRecord);
     },
     onPersistKanbanStatus: (rawDecision, decIdOrText, newStatus) => {
-      persistKanbanDecisionStatus(rawDecision, decIdOrText, newStatus);
+      persistKanbanDecisionStatus(rawDecision as CollabDecisionRecord, decIdOrText, newStatus);
     },
     loadWorkstreamHeader: () => topicName === REGISTRY_ALL_PROJECTS_KEY
       ? null
@@ -5361,7 +5984,7 @@ function _buildRegisterViewState(container, prevScrollTop) {
   };
 }
 
-function renderRegisterView(container) {
+function renderRegisterView(container: HTMLElement | null) {
   let prevScrollTop = 0;
   const existingUnified = getRegisterUnifiedToolbarElement();
   if (existingUnified) {
@@ -5380,12 +6003,22 @@ function renderRegisterView(container) {
 
 // ── Workstream AI Copilot Tab View ──
 
-function buildWorkstreamSystemPrompt(topicName, memory = {}, options = {}) {
+interface WorkstreamPromptOptions {
+  langInfo?: { code: string; name: string };
+  allMajors?: string[];
+  todosList?: CollabTodoRecord[];
+  decisionsList?: CollabDecisionRecord[];
+  activeDec?: CollabDecisionRecord[];
+  activeTasks?: CollabTodoRecord[];
+  meetingsData?: { upcoming: CollabPlannerEventRecord[]; past: CollabPlannerEventRecord[] };
+}
+
+function buildWorkstreamSystemPrompt(topicName: string, memory: TopicMemoryRecord = {}, options: WorkstreamPromptOptions = {}): string {
   const isOther = (topicName === REGISTRY_OTHER_PROJECTS_KEY);
   const langInfo = options.langInfo || { code: 'en', name: 'English' };
 
   if (isOther) {
-    const allMajors = options.allMajors || (typeof decisionsByMajor !== 'undefined' ? Array.from(decisionsByMajor.keys()).filter(k => k !== uncategorizedProjectLabel) : []);
+    const allMajors = options.allMajors || (typeof decisionsByMajor !== 'undefined' ? Array.from(Object.keys(decisionsByMajor)).filter(k => k !== uncategorizedProjectLabel) : []);
     const rawTodos = options.todosList || (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest) ? todosManifest : []);
     const allDec = options.decisionsList || (typeof getAllMetadataDecisionEntries === 'function' ? getAllMetadataDecisionEntries() : []);
 
@@ -5394,9 +6027,9 @@ function buildWorkstreamSystemPrompt(topicName, memory = {}, options = {}) {
     const uncategorizedDecisions = (Array.isArray(allDec) ? allDec : []).filter(d => ((d.status || 'active') === 'active' || d.status === 'proposed') && !(d.major_topic_tags || []).some(tag => allMajors.includes(tag)));
 
     const workstreamsSummary = allMajors.map(wsName => {
-      const wsMemory = (typeof getMajorTopicMemorySync === 'function' ? getMajorTopicMemorySync(wsName) : null) || {};
+      const wsMemory: TopicMemoryRecord = (typeof getMajorTopicMemorySync === 'function' ? getMajorTopicMemorySync(wsName) : null) || {};
       const wsTasks = activeTasks.filter(t => (t.major_topic_tags || []).includes(wsName));
-      const wsMilestones = (wsMemory.activeMilestones || []).map(m => typeof m === 'string' ? m : m.title);
+      const wsMilestones = (wsMemory.activeMilestones || []).map(m => typeof m === 'string' ? m : (m as { title?: string })?.title || '');
       return {
         name: wsName,
         summary: wsMemory.oneSentenceSummary || wsMemory.summary || 'No summary registered',
@@ -5460,7 +6093,7 @@ ${memory.summary || 'Not specified'}
 ${(memory.keyFacts || []).map(f => '- ' + f).join('\n') || 'None logged'}
 
 3. ACTIVE MILESTONES & GOALS:
-${(memory.activeMilestones || []).map(m => '- ' + (typeof m === 'string' ? m : m.title)).join('\n') || 'None'}
+${(memory.activeMilestones || []).map(m => '- ' + (typeof m === 'string' ? m : (m as { title?: string })?.title || '')).join('\n') || 'None'}
 
 4. DECISION REGISTER (${activeDec.length}):
 ${activeDec.map(d => '- [' + (d.status || 'active') + '] ' + (d.text || d.title)).join('\n') || 'None'}
@@ -5496,11 +6129,11 @@ EXCELLENCE & INTERACTION DIRECTIVES:
 }
 
 if (typeof window !== 'undefined') {
-  window.buildWorkstreamSystemPrompt = buildWorkstreamSystemPrompt;
+  cbWin().buildWorkstreamSystemPrompt = buildWorkstreamSystemPrompt;
 }
 
 /** Split a copilot reply into its text and the meetings it proposes as JSON. */
-function _parseCopilotReply(reply, parsedReply) {
+function _parseCopilotReply(reply: string, parsedReply?: { suggestedMeetings?: WorkstreamSuggestedMeeting[] } | null) {
   const match = reply.match(/```(?:json)?\s*(\{[\s\S]*?"suggestedMeetings"[\s\S]*?\})\s*```/i) ||
     reply.match(/(\{\s*"suggestedMeetings"[\s\S]*\})\s*$/i);
   let meetings = parsedReply?.suggestedMeetings;
@@ -5517,7 +6150,7 @@ function _parseCopilotReply(reply, parsedReply) {
   };
 }
 
-function _getCopilotLanguage(sampleText) {
+function _getCopilotLanguage(sampleText: string): { code: string; name: string } {
   const preferred = settings?.ai?.language;
   const appLang = settings?.language || 'en';
   let lang = appLang;
@@ -5528,8 +6161,8 @@ function _getCopilotLanguage(sampleText) {
   return name ? { code, name } : { code: 'en', name: 'English' };
 }
 
-async function _requestCopilotReply(topicName, allMajors, chat) {
-  const memory = _latestWorkstreamMemory(topicName) ||
+async function _requestCopilotReply(topicName: string, allMajors: string[], chat: WorkstreamChatData): Promise<WorkstreamChatMessage> {
+  const memory: TopicMemoryRecord = _latestWorkstreamMemory(topicName) ||
     (await getMajorTopicMemory(topicName, { skipAutoArchive: true })) || {};
   const allDecisions = typeof getAllMetadataDecisionEntries === 'function' ? getAllMetadataDecisionEntries() : decisionsList;
   const decisions = Array.isArray(allDecisions) ? allDecisions : [];
@@ -5545,7 +6178,7 @@ async function _requestCopilotReply(topicName, allMajors, chat) {
     todosList: todos,
     decisionsList: decisions
   });
-  const res = await LLMService.chat([
+  const res = await LLMService.chat?.([
     { role: 'system', content: systemPrompt },
     ...chat.messages.slice(-6).map(m => ({ role: m.role, content: m.content }))
   ], { reasoningEffort: chat.thinkingEffort });
@@ -5558,7 +6191,7 @@ async function _requestCopilotReply(topicName, allMajors, chat) {
   };
 }
 
-function _buildWorkstreamChatState(topicName, allMajors) {
+function _buildWorkstreamChatState(topicName: string, allMajors: string[]): WorkstreamChatState {
   const isPortfolio = topicName === REGISTRY_OTHER_PROJECTS_KEY;
   let displayName = topicName;
   if (isPortfolio) displayName = t('workstream.otherTab');
@@ -5567,7 +6200,7 @@ function _buildWorkstreamChatState(topicName, allMajors) {
   // An answer can arrive after another workspace was opened.
   const storage = typeof StorageAPI !== 'undefined' ? StorageAPI : null;
   const load = storage?.startLoad?.();
-  const saveChat = async (chat) => {
+  const saveChat = async (chat: WorkstreamChatData) => {
     if (!storage?.isWorkspaceLeft?.(load)) await WorkstreamMemoryEngine.saveWorkstreamChat(topicName, chat);
   };
 
@@ -5577,7 +6210,7 @@ function _buildWorkstreamChatState(topicName, allMajors) {
     isPortfolio,
     isAiReady: typeof LLMService !== 'undefined' && typeof LLMService.isSetup === 'function' && LLMService.isSetup(),
     loadChat: async () => {
-      let saved = null;
+      let saved: WorkstreamChatData | null = null;
       try {
         saved = await WorkstreamMemoryEngine.loadWorkstreamChat(topicName);
       } catch (err) {
@@ -5594,7 +6227,8 @@ function _buildWorkstreamChatState(topicName, allMajors) {
       try {
         return await _requestCopilotReply(topicName, allMajors, chat);
       } catch (err) {
-        toast(`${t('common.error')}: ${err.message || err}`, true);
+        const errMsg = err instanceof Error ? err.message : String(err);
+        toast(`${t('common.error')}: ${errMsg}`, true);
         return null;
       }
     },
@@ -5604,11 +6238,11 @@ function _buildWorkstreamChatState(topicName, allMajors) {
 
 // ── Workstream Meetings Tab View & Helpers ──
 
-async function getMeetingLinkedNotes(meetingEvent, topicName = '') {
+async function getMeetingLinkedNotes(meetingEvent: CollabPlannerEventRecord | null | undefined, topicName = '') {
   const rawPlanner = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
-  const liveEvt = rawPlanner.find(e => e && e.id === meetingEvent?.id) || meetingEvent || {};
+  const liveEvt: Partial<CollabPlannerEventRecord> = rawPlanner.find(e => e && e.id === meetingEvent?.id) || meetingEvent || {};
 
-  const candidateIds = new Set();
+  const candidateIds = new Set<string>();
   if (liveEvt.noteId) candidateIds.add(String(liveEvt.noteId).trim());
   if (Array.isArray(liveEvt.linkedNoteIds)) {
     liveEvt.linkedNoteIds.forEach(id => {
@@ -5631,7 +6265,7 @@ async function getMeetingLinkedNotes(meetingEvent, topicName = '') {
   }
 
   const manifestList = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : [];
-  const resolvedNotes = [];
+  const resolvedNotes: CollabNoteRecord[] = [];
 
   candidateIds.forEach(cand => {
     if (!cand) return;
@@ -5666,7 +6300,7 @@ async function getMeetingLinkedNotes(meetingEvent, topicName = '') {
   }
 
   // Read contents of resolved notes
-  const noteTexts = [];
+  const noteTexts: string[] = [];
   for (const n of resolvedNotes) {
     if (n && n.path && typeof StorageAPI !== 'undefined' && StorageAPI.readNoteContent) {
       try {
@@ -5700,9 +6334,9 @@ async function getMeetingLinkedNotes(meetingEvent, topicName = '') {
   };
 }
 
-function _findLinkedNotes(candidateIds) {
+function _findLinkedNotes(candidateIds: Array<string | undefined | null>): CollabNoteRecord[] {
   const manifestList = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : [];
-  const found = new Set();
+  const found = new Set<CollabNoteRecord>();
   candidateIds.forEach(candidate => {
     const id = String(candidate || '').trim().toLowerCase();
     if (!id) return;
@@ -5716,7 +6350,7 @@ function _findLinkedNotes(candidateIds) {
   return [...found];
 }
 
-function _buildWorkstreamMeetingItem(meeting, rawPlanner, today) {
+function _buildWorkstreamMeetingItem(meeting: CollabPlannerEventRecord, rawPlanner: CollabPlannerEventRecord[], today: string): WorkstreamMeetingItem {
   const event = rawPlanner.find(pe => pe && pe.id && pe.id === meeting.id) || meeting;
   const hasPrep = Boolean(event.linkedPrepEventId) ||
     rawPlanner.some(pe => pe && pe.type === 'prep' && pe.prepForEventId === event.id);
@@ -5739,12 +6373,12 @@ function _buildWorkstreamMeetingItem(meeting, rawPlanner, today) {
   };
 }
 
-function _workstreamMeetingKey(meeting) {
+function _workstreamMeetingKey(meeting: CollabPlannerEventRecord): string {
   return String(meeting.id || `${meeting.date}_${meeting.startTime}_${meeting.title}`);
 }
 
 /** Group a workstream's meetings by ISO week, newest first. */
-function _groupWorkstreamMeetingsByWeek(meetings) {
+function _groupWorkstreamMeetingsByWeek(meetings: CollabPlannerEventRecord[]) {
   const rawPlanner = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
   const today = formatLocalDateValue(new Date());
   const lastWeek = new Date();
@@ -5752,21 +6386,21 @@ function _groupWorkstreamMeetingsByWeek(meetings) {
   const currentWeekKey = getNoteWeekKey(today).key;
   const lastWeekKey = getNoteWeekKey(formatLocalDateValue(lastWeek)).key;
 
-  const weeks = new Map();
+  const weeks = new Map<string, { key: string; label: string; meetings: WorkstreamMeetingItem[] }>();
   [...meetings]
     .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.startTime || '').localeCompare(a.startTime || ''))
     .forEach(meeting => {
-      const { key } = getNoteWeekKey(meeting.date);
+      const { key } = getNoteWeekKey(meeting.date || '');
       if (!weeks.has(key)) {
         weeks.set(key, { key, label: getWeekLaneLabel(key, currentWeekKey, lastWeekKey), meetings: [] });
       }
-      weeks.get(key).meetings.push(_buildWorkstreamMeetingItem(meeting, rawPlanner, today));
+      weeks.get(key)!.meetings.push(_buildWorkstreamMeetingItem(meeting, rawPlanner, today));
     });
   return [...weeks.values()];
 }
 
 /** Append a suggestion's context to the planned meeting it refers to; false if that meeting is gone. */
-async function _applySuggestedContext(suggestion) {
+async function _applySuggestedContext(suggestion: WorkstreamSuggestedMeeting): Promise<boolean> {
   const events = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
   const wantedTitle = (suggestion.existingMeetingTitle || '').toLowerCase();
   const event = (suggestion.existingMeetingId && events.find(e => e.id === suggestion.existingMeetingId)) ||
@@ -5790,7 +6424,11 @@ async function _applySuggestedContext(suggestion) {
   return true;
 }
 
-function _buildWorkstreamMeetingsState(topicName, memory, projectMeetingsData) {
+function _buildWorkstreamMeetingsState(
+  topicName: string,
+  memory: TopicMemoryRecord,
+  projectMeetingsData: { upcoming?: CollabPlannerEventRecord[]; past?: CollabPlannerEventRecord[]; all?: CollabPlannerEventRecord[]; suggestions?: WorkstreamSuggestedMeeting[] } | null | undefined
+): WorkstreamMeetingsState {
   const provided = projectMeetingsData?.all ||
     [...(projectMeetingsData?.upcoming || []), ...(projectMeetingsData?.past || [])];
   const meetings = [...new Map(
@@ -5820,10 +6458,10 @@ function _buildWorkstreamMeetingsState(topicName, memory, projectMeetingsData) {
     onApplyContext: _applySuggestedContext,
     onSchedule: (suggestion) => openScheduleMeetingModal(suggestion, topicName),
     onOpenMeeting: (meeting) => {
-      if (typeof openPlanEventModal === 'function') openPlanEventModal(meeting.rawEvent);
+      if (typeof openPlanEventModal === 'function') openPlanEventModal(meeting.rawEvent as CollabPlannerEventRecord);
     },
-    onSyncMeeting: (meeting) => openPostMeetingSyncModal(meeting.rawEvent, topicName),
-    onPrepareMeeting: (meeting) => openMeetingPrepBriefingModal(meeting.rawEvent, topicName),
+    onSyncMeeting: (meeting) => openPostMeetingSyncModal(meeting.rawEvent as CollabPlannerEventRecord, topicName),
+    onPrepareMeeting: (meeting) => openMeetingPrepBriefingModal(meeting.rawEvent as CollabPlannerEventRecord, topicName),
     onOpenNote: (path) => openDecisionNoteOverlay(path),
     onOpenPlanner: () => {
       if (typeof switchTab === 'function') switchTab('planner');
@@ -5833,11 +6471,21 @@ function _buildWorkstreamMeetingsState(topicName, memory, projectMeetingsData) {
 
 // ── Meeting Prep & Agenda Briefing Modal ──
 
-async function openMeetingPrepBriefingModal(meetingEvent, topicName) {
+interface PrepBriefingPayload {
+  title?: string;
+  date?: string;
+  objective?: string;
+  participants?: string[];
+  talkingPoints?: string[];
+  decisionsToValidate?: string[];
+  criticalTasksOrRisks?: string[];
+}
+
+async function openMeetingPrepBriefingModal(meetingEvent: CollabPlannerEventRecord, topicName: string) {
   const bridge = _getCollabOverlaysBridge();
   if (!bridge) return;
 
-  let rawBriefing = null;
+  let rawBriefing: PrepBriefingPayload | null = null;
   // The planner can be loaded again while the briefing is written, which replaces its events.
   const getLiveEvent = () => plannerEvents.find(e => e && e.id === meetingEvent.id) || meetingEvent;
   const persistPlanner = async () => {
@@ -5849,7 +6497,7 @@ async function openMeetingPrepBriefingModal(meetingEvent, topicName) {
     const b = rawBriefing;
     if (!b) return;
     const agendaText = `Ordre du Jour : ${meetingEvent.title || 'Réunion'}
-Objectif : ${b.objective}
+Objectif : ${b.objective || ''}
 
 Points à aborder :
 ${(b.talkingPoints || []).map((p, i) => `${i + 1}. ${p}`).join('\n')}
@@ -5866,7 +6514,7 @@ ${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
   const onInjectPlannerDesc = async () => {
     const b = rawBriefing;
     if (!b) return;
-    const agendaDesc = `Objectif : ${b.objective}\n\nOrdre du jour :\n${(b.talkingPoints || []).map((p, i) => `${i + 1}. ${p}`).join('\n')}`;
+    const agendaDesc = `Objectif : ${b.objective || ''}\n\nOrdre du jour :\n${(b.talkingPoints || []).map((p, i) => `${i + 1}. ${p}`).join('\n')}`;
     const liveEvent = getLiveEvent();
     liveEvent.description = (liveEvent.description ? liveEvent.description + '\n\n' : '') + agendaDesc;
     await persistPlanner();
@@ -5883,7 +6531,7 @@ ${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
 <p><strong>Participants :</strong> ${escH((b.participants || []).join(', ') || 'Équipe')}</p>
 
 <h2>Objectif Principal</h2>
-<p>${escH(b.objective)}</p>
+<p>${escH(b.objective || '')}</p>
 
 <h2>Ordre du Jour & Sujets à aborder</h2>
 <ul>
@@ -5907,7 +6555,7 @@ ${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
     const noteId = (typeof generateNoteId === 'function') ? generateNoteId() : ('note-' + Date.now());
     const notePath = (typeof getCanonicalNotePath === 'function') ? getCanonicalNotePath(noteId) : `raw/notes/${noteId}.html`;
 
-    const noteEntry = {
+    const noteEntry: CollabNoteRecord = {
       id: noteId,
       path: notePath,
       title: `Prep : ${meetingEvent.title || 'Réunion'}`,
@@ -5915,7 +6563,7 @@ ${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
       group_tags: [],
       major_topic_tags: [topicName],
       topic_tags: ['Prep', 'Réunion'],
-      summary: `<p>Préparation de réunion : ${escH(b.objective)}</p>`,
+      summary: `<p>Préparation de réunion : ${escH(b.objective || '')}</p>`,
       mainHTML: prepNoteHtml
     };
 
@@ -5936,7 +6584,8 @@ ${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
         openNoteOverlay(notePath);
       }
     } catch (err) {
-      toast(`Erreur création note : ${err.message || err}`, true);
+      const errMsg = err instanceof Error ? err.message : String(err);
+      toast(`Erreur création note : ${errMsg}`, true);
     }
   };
 
@@ -5950,7 +6599,7 @@ ${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
 
   try {
     if (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine.generateMeetingAgendaWithAI) {
-      rawBriefing = await WorkstreamMemoryEngine.generateMeetingAgendaWithAI(topicName, meetingEvent);
+      rawBriefing = (await WorkstreamMemoryEngine.generateMeetingAgendaWithAI(topicName, meetingEvent)) as PrepBriefingPayload | null;
     }
   } catch (e) {
     console.error('Error generating agenda briefing:', e);
@@ -5979,17 +6628,17 @@ ${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
 
 // ── Schedule Meeting Modal ──
 
-async function openScheduleMeetingModal(suggestion, topicName) {
+async function openScheduleMeetingModal(suggestion: WorkstreamSuggestedMeeting | null | undefined, topicName: string) {
   const bridge = _getCollabOverlaysBridge();
   if (!bridge) return;
 
-  const toMins = (tStr) => {
+  const toMins = (tStr: string) => {
     if (typeof timeToMinutes === 'function') return timeToMinutes(tStr);
     const parts = String(tStr || '').split(':').map(Number);
     return (parts[0] || 0) * 60 + (parts[1] || 0);
   };
 
-  const toTimeStr = (mins) => {
+  const toTimeStr = (mins: number) => {
     if (typeof minutesToTime === 'function') return minutesToTime(mins);
     const clamped = Math.max(0, Math.min(1439, Math.round(mins)));
     const h = Math.floor(clamped / 60);
@@ -5997,7 +6646,7 @@ async function openScheduleMeetingModal(suggestion, topicName) {
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
   };
 
-  const formatDisplayDate = (dStr) => {
+  const formatDisplayDate = (dStr: string) => {
     try {
       const d = new Date(dStr + 'T00:00:00');
       const lang = (typeof settings !== 'undefined' && settings?.language) || 'fr';
@@ -6016,7 +6665,7 @@ async function openScheduleMeetingModal(suggestion, topicName) {
   const todayStr = formatLocalDateValue(today);
   const tomorrowStr = formatLocalDateValue(tomorrow);
 
-  const durationMins = parseInt(suggestion?.durationMinutes, 10) || 30;
+  const durationMins = parseInt(String(suggestion?.durationMinutes ?? ''), 10) || 30;
   let initialStartMins = 600;
 
   if (typeof PlannerEngine !== 'undefined' && typeof PlannerEngine.findAvailableGaps === 'function') {
@@ -6054,7 +6703,7 @@ async function openScheduleMeetingModal(suggestion, topicName) {
       const startMins = toMins(startTime);
       const endTime = toTimeStr(startMins + dur);
 
-      const newMeetingEvt = {
+      const newMeetingEvt: CollabPlannerEventRecord = {
         id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
         type: 'call',
         title,
@@ -6069,10 +6718,10 @@ async function openScheduleMeetingModal(suggestion, topicName) {
         collaboratorIds: parts
       };
 
-      const newEvents = [];
+      const newEvents: CollabPlannerEventRecord[] = [];
       if (hasPrep) {
         const prepStartTime = toTimeStr(Math.max(0, startMins - prepDurationMins));
-        const prepEvt = {
+        const prepEvt: CollabPlannerEventRecord = {
           id: 'evt-' + Date.now() + '-prep-' + Math.random().toString(36).slice(2, 6),
           type: 'prep',
           title: `Prep : ${title}`,
@@ -6117,19 +6766,24 @@ async function openScheduleMeetingModal(suggestion, topicName) {
 
 // ── Post-Meeting Sync Modal ──
 
-async function openPostMeetingSyncModal(meetingEvent, topicName) {
+async function openPostMeetingSyncModal(meetingEvent: CollabPlannerEventRecord | null | undefined, topicName: string) {
   const bridge = _getCollabOverlaysBridge();
   if (!bridge) return;
 
   const rawPlanner = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
-  const liveEvt = rawPlanner.find(e => e && e.id === meetingEvent?.id) || meetingEvent || {};
+  const liveEvt: Partial<CollabPlannerEventRecord> = rawPlanner.find(e => e && e.id === meetingEvent?.id) || meetingEvent || {};
 
-  let resThreads = [];
-  let valDecisions = [];
-  let newFacts = [];
-  let newTasks = [];
+  let resThreads: string[] = [];
+  let valDecisions: string[] = [];
+  let newFacts: string[] = [];
+  let newTasks: Array<string | { title: string; assignee?: string; dueDate?: string }> = [];
 
-  const onApply = async (selected) => {
+  const onApply = async (selected: {
+    resolvedThreadIndices: number[];
+    validatedDecisionIndices: number[];
+    newFactIndices: number[];
+    newTaskIndices: number[];
+  }) => {
     try {
       const memory = (typeof getMajorTopicMemory === 'function') ? await getMajorTopicMemory(topicName, { skipAutoArchive: true }) : null;
       if (!memory) return;
@@ -6160,7 +6814,7 @@ async function openPostMeetingSyncModal(meetingEvent, topicName) {
 
       const checkedTasks = selected.newTaskIndices.map(i => newTasks[i]);
       if (checkedTasks.length > 0 && typeof todosManifest !== 'undefined') {
-        const addedTodos = checkedTasks.map(taskObj => {
+        const addedTodos: CollabTodoRecord[] = checkedTasks.map(taskObj => {
           const taskTitle = typeof taskObj === 'string' ? taskObj : taskObj.title;
           return {
             id: 'todo-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
@@ -6168,8 +6822,8 @@ async function openPostMeetingSyncModal(meetingEvent, topicName) {
             completed: false,
             workstream: topicName,
             major_topic_tags: [topicName],
-            owner: taskObj.assignee || '',
-            dueDate: taskObj.dueDate || ''
+            owner: typeof taskObj === 'string' ? '' : (taskObj.assignee || ''),
+            dueDate: typeof taskObj === 'string' ? '' : (taskObj.dueDate || '')
           };
         });
         todosManifest = [...todosManifest, ...addedTodos];
@@ -6180,19 +6834,20 @@ async function openPostMeetingSyncModal(meetingEvent, topicName) {
       bridge.closePostMeetingSyncModal();
       _refreshTeamPanelRegisterView();
     } catch (e) {
-      toast(`Erreur synchronisation : ${e.message || e}`, true);
+      const errMsg = e instanceof Error ? e.message : String(e);
+      toast(`Erreur synchronisation : ${errMsg}`, true);
     }
   };
 
   bridge.openPostMeetingSyncModal({ status: 'loading', data: null, onApply });
 
-  const linkedData = await getMeetingLinkedNotes(liveEvt, topicName);
+  const linkedData = await getMeetingLinkedNotes(liveEvt as CollabPlannerEventRecord, topicName);
   const noteText = linkedData.combinedText || liveEvt.description || liveEvt.title || '';
 
-  let syncResult = null;
+  let syncResult: PostMeetingSyncData | null = null;
   try {
     if (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine.syncPostMeetingWithAI) {
-      syncResult = await WorkstreamMemoryEngine.syncPostMeetingWithAI(topicName, liveEvt, noteText);
+      syncResult = await WorkstreamMemoryEngine.syncPostMeetingWithAI(topicName, liveEvt as CollabPlannerEventRecord, noteText);
     }
   } catch (e) {
     console.error('Post meeting sync error:', e);
@@ -6223,7 +6878,7 @@ async function openPostMeetingSyncModal(meetingEvent, topicName) {
 
 
 
-function updateDecisionStatus(decIdOrText, newStatus) {
+function updateDecisionStatus(decIdOrText: string, newStatus: string) {
   let found = pendingDecisionsList.find(d => (d.id && d.id === decIdOrText) || d.text === decIdOrText);
   if (found) {
     found.status = newStatus;
@@ -6235,7 +6890,7 @@ function updateDecisionStatus(decIdOrText, newStatus) {
     }
   }
   if (typeof toast === 'function') {
-    const statusLabels = {
+    const statusLabels: Record<string, string> = {
       active: t('team.filterActive') || 'Active',
       proposed: t('team.filterProposed') || 'Proposée',
       superseded: t('team.filterSuperseded') || 'Remplacée'
@@ -6245,14 +6900,15 @@ function updateDecisionStatus(decIdOrText, newStatus) {
   const container = getCollabLayoutHostElement();
   if (container) renderRegisterView(container);
 }
-window.updateDecisionStatus = updateDecisionStatus;
+cbWin().updateDecisionStatus = updateDecisionStatus;
 
 // Persist a status change coming from the decision kanban.
 // Note-backed decisions are written to their note file(s) (source of truth) and mirrored into the
 // in-memory metadata buffer so the registry reflects the change instead of overwriting it on re-render.
-async function persistKanbanDecisionStatus(dec, decIdOrText, newStatus) {
+async function persistKanbanDecisionStatus(rawDec: unknown, decIdOrText: string, newStatus: string) {
+  const dec = rawDec as CollabDecisionRecord | null | undefined;
   const decisionText = (dec && dec.text) ? dec.text : decIdOrText;
-  const notePaths = [];
+  const notePaths: string[] = [];
   if (dec) {
     for (const n of [...(dec.takenNotes || []), ...(dec.linkedNotes || [])]) {
       if (n && n.notePath && !notePaths.includes(n.notePath)) notePaths.push(n.notePath);
@@ -6279,7 +6935,7 @@ async function persistKanbanDecisionStatus(dec, decIdOrText, newStatus) {
       }
     }
     if (typeof toast === 'function') {
-      const statusLabels = {
+      const statusLabels: Record<string, string> = {
         active: t('team.filterActive') || 'Active',
         proposed: t('team.filterProposed') || 'Proposée',
         superseded: t('team.filterSuperseded') || 'Remplacée'
@@ -6292,9 +6948,9 @@ async function persistKanbanDecisionStatus(dec, decIdOrText, newStatus) {
     updateDecisionStatus(decIdOrText, newStatus);
   }
 }
-window.persistKanbanDecisionStatus = persistKanbanDecisionStatus;
+cbWin().persistKanbanDecisionStatus = persistKanbanDecisionStatus;
 
-async function createSyncNoteForCollaborator(name) {
+async function createSyncNoteForCollaborator(name: string) {
   const col = collaboratorsMap[name] || { agenda: [], delegations: [] };
   const dateStr = formatLocalDateValue(new Date());
   const lang = typeof getWorkingLanguage === 'function' ? getWorkingLanguage() : (typeof getNoteLanguage === 'function' ? getNoteLanguage() : 'en');
@@ -6405,19 +7061,19 @@ export function installCollabModule(): void {
 
   const g: Record<string, unknown> = typeof window !== 'undefined' ? (window as unknown as Record<string, unknown>) : (globalThis as unknown as Record<string, unknown>);
   const stateBindings: Array<[string, () => unknown, (v: unknown) => void]> = [
-    ['collaborativeDataCache', () => collaborativeDataCache, (v) => { collaborativeDataCache = v; }],
-    ['collaboratorsMap', () => collaboratorsMap, (v) => { collaboratorsMap = v; }],
-    ['activeCollabSubTab', () => activeCollabSubTab, (v) => { activeCollabSubTab = v; }],
-    ['collabSearchQuery', () => collabSearchQuery, (v) => { collabSearchQuery = v; }],
-    ['activeCollabView', () => activeCollabView, (v) => { activeCollabView = v; }],
-    ['selectedRegistryProject', () => selectedRegistryProject, (v) => { selectedRegistryProject = v; }],
-    ['expandedCollaborators', () => expandedCollaborators, (v) => { expandedCollaborators = v; }],
-    ['collabManagerSelection', () => collabManagerSelection, (v) => { collabManagerSelection = v; }],
-    ['teamManagerPaneOpen', () => teamManagerPaneOpen, (v) => { teamManagerPaneOpen = v; }],
-    ['decisionProjectsPaneOpen', () => decisionProjectsPaneOpen, (v) => { decisionProjectsPaneOpen = v; }],
-    ['activeTeamGroupTab', () => activeTeamGroupTab, (v) => { activeTeamGroupTab = v; }],
-    ['activeTeamManagerTab', () => activeTeamManagerTab, (v) => { activeTeamManagerTab = v; }],
-    ['teamPlannerPaneOpen', () => teamPlannerPaneOpen, (v) => { teamPlannerPaneOpen = v; }],
+    ['collaborativeDataCache', () => collaborativeDataCache, (v) => { collaborativeDataCache = v as Record<string, CollabCacheEntry>; }],
+    ['collaboratorsMap', () => collaboratorsMap, (v) => { collaboratorsMap = v as Record<string, CollaboratorMapRecord>; }],
+    ['activeCollabSubTab', () => activeCollabSubTab, (v) => { activeCollabSubTab = v as string; }],
+    ['collabSearchQuery', () => collabSearchQuery, (v) => { collabSearchQuery = v as string; }],
+    ['activeCollabView', () => activeCollabView, (v) => { activeCollabView = v as CollabViewMode; }],
+    ['selectedRegistryProject', () => selectedRegistryProject, (v) => { selectedRegistryProject = v as string; }],
+    ['expandedCollaborators', () => expandedCollaborators, (v) => { expandedCollaborators = v as Set<string>; }],
+    ['collabManagerSelection', () => collabManagerSelection, (v) => { collabManagerSelection = v as Set<string>; }],
+    ['teamManagerPaneOpen', () => teamManagerPaneOpen, (v) => { teamManagerPaneOpen = v as boolean; }],
+    ['decisionProjectsPaneOpen', () => decisionProjectsPaneOpen, (v) => { decisionProjectsPaneOpen = v as boolean; }],
+    ['activeTeamGroupTab', () => activeTeamGroupTab, (v) => { activeTeamGroupTab = v as string; }],
+    ['activeTeamManagerTab', () => activeTeamManagerTab, (v) => { activeTeamManagerTab = v as string; }],
+    ['teamPlannerPaneOpen', () => teamPlannerPaneOpen, (v) => { teamPlannerPaneOpen = v as boolean; }],
   ];
   for (const [name, getter, setter] of stateBindings) {
     Object.defineProperty(globalThis, name, { get: getter, set: setter, configurable: true });

@@ -1,5 +1,5 @@
-// @ts-nocheck
 /* ── Secretary: Eisenhower Matrix & Todos Board ── */
+import type React from 'react';
 import {
   getAllClusterGroupElements,
   getClusterGroupElement,
@@ -19,6 +19,16 @@ import {
   openTodoContextMenuStore,
   openTodoQuadrantOverlayWithFlush,
   openTodoQuickUpdateWithFlush,
+  type TodoEditorChecklistItem,
+  type TodoEditorDependsChip,
+  type TodoEditorDependsOption,
+  type TodoEditorMergeCandidate,
+  type TodoEditorNoteChip,
+  type TodoEditorNoteOption,
+  type TodoEditorState,
+  type TodoEditorStatus,
+  type TodoEditorUpdate,
+  type TodoMatrixPickerState,
 } from '../store/todosOverlaysStore';
 import {
   getMainEditorElement,
@@ -28,25 +38,352 @@ import {
 import { isPlannerDynamicModalOpen } from '../store/plannerDialogsStore';
 import { newTodoDraftRepository } from '../store/ui/newTodoDraftRepository';
 import { overlaysRepository } from '../store/ui/overlaysRepository';
+import type {
+  TodoCardCallbacks,
+  TodoCardData,
+  TodoContextMenuItem,
+  TodoGanttRowViewData,
+  TodoQuadrantId,
+  TodoScatterClusterData,
+  TodoScatterDotData,
+  TodosBoardCallbacks,
+  TodosBoardViewState,
+} from '../types/secretary';
 
-let matrixCollapsedCols = new Set();
-let matrixCollapsedRows = new Set();
+// ─── File-Local Types & Legacy Global Declarations ──────────────────────────
 
-function setGanttTimeScale(scale) {
+interface TodoRecurrenceConfig {
+  enabled?: boolean;
+  freq?: string;
+  interval?: number | string;
+}
+
+interface BoardTodoUpdate extends TodoEditorUpdate {
+  id?: string;
+  created?: string;
+}
+
+interface BoardTodoRecord {
+  id: string;
+  title?: string;
+  priority?: string;
+  originalPriority?: string;
+  status?: string;
+  workflow_state?: string;
+  eisenhowerQuadrant?: string;
+  eisenhowerX?: number;
+  eisenhowerY?: number;
+  isHighPriority?: boolean;
+  isDelegated?: boolean;
+  delegatedTo?: string;
+  delegated_to?: string;
+  delegatedToColleagueId?: string;
+  delegatedDate?: string;
+  startDate?: string;
+  dueDate?: string;
+  created?: string;
+  created_at?: string;
+  createdAt?: string;
+  modified?: string;
+  completedAt?: string;
+  updated_at?: string;
+  ownerId?: string;
+  owner?: string;
+  askedBy?: string;
+  askedById?: string;
+  assignmentStatus?: string;
+  assignmentConfirmed?: boolean;
+  collaborators?: string[];
+  noteId?: string;
+  notePath?: string;
+  noteTodoMarkerId?: string;
+  linkedNoteIds?: string[];
+  workstream?: string;
+  major_topic_tags?: string[];
+  tags?: string[];
+  context?: string;
+  pendingComm?: boolean;
+  depends_on?: string[];
+  checklist?: TodoEditorChecklistItem[];
+  checklists?: Array<{ items?: TodoEditorChecklistItem[] }>;
+  subtasks?: TodoEditorChecklistItem[];
+  updates?: BoardTodoUpdate[];
+  recurrence?: TodoRecurrenceConfig | null;
+  [key: string]: unknown;
+}
+
+interface NewTodoDialogOptions {
+  priority?: string;
+  ownerId?: string;
+  owner?: string;
+  askedById?: string;
+  askedBy?: string;
+  focusTitle?: boolean;
+  eisenhowerQuadrant?: string | null;
+  eisenhowerX?: number | null;
+  eisenhowerY?: number | null;
+  title?: string;
+  context?: string;
+  dueDate?: string;
+  delegatedDate?: string;
+  workstream?: string;
+  onCreated?: ((todo: BoardTodoRecord) => void) | null;
+}
+
+interface TodoFilterCriteria {
+  query?: string;
+  assignee?: string;
+  priority?: string;
+  status?: string;
+  workstream?: string;
+}
+
+interface EisenhowerCanvasElement extends HTMLDivElement {
+  _onPointerDown?: (e: PointerEvent) => void;
+}
+
+interface BoardNoteRecord {
+  id?: string;
+  path: string;
+  title?: string;
+  date?: string;
+  modified?: string;
+  originalHTML?: string;
+  mainHTML?: string;
+  major_topic_tags?: string[];
+  [key: string]: unknown;
+}
+
+interface BoardColleagueRecord {
+  id: string;
+  label?: string;
+  name?: string;
+  [key: string]: unknown;
+}
+
+interface BoardPlannerEvent {
+  id?: string;
+  title?: string;
+  date?: string;
+  startTime?: string;
+  endTime?: string;
+  type?: string;
+  todoId?: string;
+  linkedTodoIds?: string[];
+  [key: string]: unknown;
+}
+
+interface TodoDueDateInfo {
+  date: string;
+  bracket: string;
+  urgencyClass?: string;
+  isOverdue?: boolean;
+  [key: string]: unknown;
+}
+
+interface TodoEditorStoreBridge {
+  get: () => TodoEditorState;
+  update: (patch: Partial<TodoEditorState>) => void;
+  getMatrixPicker: () => TodoMatrixPickerState;
+  updateMatrixPicker: (patch: Partial<TodoMatrixPickerState>) => void;
+}
+
+interface GanttWeekItem {
+  index: number;
+  weekNum: number;
+  dateLabel: string;
+  dateRangeStr: string;
+  startTs: number;
+  endTs: number;
+  startDateStr: string;
+  endDateStr: string;
+  isCurrent: boolean;
+  isCurrentWeek: boolean;
+  key: string;
+}
+
+interface GanttBounds {
+  minTime: number;
+  maxTime: number;
+  startMs: number;
+  endMs: number;
+  numWeeks: number;
+  totalDuration: number;
+  todayTs: number;
+  todayStr: string;
+  todayPct: number;
+  getPercent: (ts: number) => number;
+  getTimeFromPercent: (pct: number) => number;
+  weeks: GanttWeekItem[];
+}
+
+interface ScatterItem {
+  todo: BoardTodoRecord;
+  x: number;
+  y: number;
+  rank?: number;
+}
+
+interface ScatterCluster {
+  id: string;
+  cx: number;
+  cy: number;
+  items: ScatterItem[];
+}
+
+interface TodosBoardWindow {
+  __secretaryTodoEditor?: TodoEditorStoreBridge;
+  renderTodosBoard?: typeof renderTodosBoard;
+  saveTodosManifest?: (opts?: unknown) => Promise<void>;
+  assignTodoToDirectReport?: (todoId: string, directReportId: string) => Promise<void>;
+  openNewTodoDialog?: (opts?: NewTodoDialogOptions) => Promise<void>;
+  [key: string]: unknown;
+}
+
+interface TodosBoardGlobalScope {
+  todosManifest?: BoardTodoRecord[];
+  [key: string]: unknown;
+}
+
+const tbWin = (): TodosBoardWindow => window as unknown as TodosBoardWindow;
+const tbGlobal = (): TodosBoardGlobalScope => globalThis as unknown as TodosBoardGlobalScope;
+
+declare let ganttTimeScale: '4w' | '8w' | '12w' | 'fit';
+declare let ganttTaskScope: 'delegated' | 'all';
+declare let eisenhowerWorkstreamFilter: string | null;
+declare let showDelegatedTodos: boolean;
+declare let eisenhowerViewMode: string;
+declare let showEisenhowerCriticalPath: boolean;
+declare let showDoneTodos: boolean;
+declare let todosManifest: BoardTodoRecord[];
+declare let _todoOverlayFile: string | null;
+declare let _todoModalDependsOn: string[];
+declare let _todoModalDelegatedDate: string;
+declare let _todoModalUpdates: BoardTodoUpdate[];
+declare let _selectedMergeCandidateId: string | null;
+
+declare const delegatedWorkstreamCollapsed: Set<string>;
+declare const manifest: BoardNoteRecord[];
+declare const currentNote: BoardNoteRecord | null | undefined;
+declare const plannerEvents: BoardPlannerEvent[];
+declare const currentUsername: string | undefined;
+declare const collapsedLanes: Set<string>;
+
+declare const EisenhowerUtils: {
+  QUADRANTS: Record<TodoQuadrantId, { id: TodoQuadrantId; color: string; [key: string]: unknown }>;
+  MIN_SCATTER_PCT: number;
+  MAX_SCATTER_PCT: number;
+  QUADRANT_MIDPOINT: number;
+  getQuadrant: (todo: BoardTodoRecord | null | undefined) => TodoQuadrantId;
+  getPriorityForQuadrant: (quadrant: string) => string;
+  getQuadrantFromCoords: (pctX: number, pctY: number) => TodoQuadrantId;
+  getDefaultCoordsForQuadrant: (quadrant: string, todoId?: string) => { x: number; y: number };
+  cleanTaskTitle: (todo: BoardTodoRecord | string | null | undefined) => string;
+};
+
+declare const TaskGraphEngine: {
+  getPrerequisites: (todoId: string) => BoardTodoRecord[];
+  getDependents: (todoId: string) => BoardTodoRecord[];
+  isBlocked: (todoId: string) => boolean;
+  getUnresolvedBlockers: (todoId: string) => BoardTodoRecord[];
+  validateNoCircularDependency: (sourceId: string, candidateId: string, returnDetails?: boolean) => boolean | { valid: boolean; cyclePath: string[] };
+  calculateCriticalPath: () => string[];
+  checkPriorityInversions: () => Array<{ task: BoardTodoRecord; blocker: BoardTodoRecord; todoQuad: string; blockerQuad: string }>;
+};
+
+declare const StorageAPI: {
+  readNoteContent: (path: string) => Promise<string>;
+  writeNoteContent: (path: string, content: string) => Promise<void>;
+  writePlanner: (data: { events: BoardPlannerEvent[] }) => Promise<void>;
+  writeTodosManifest: (manifest: BoardTodoRecord[]) => Promise<void>;
+};
+
+declare const StateBus: {
+  emit: (event: string, payload?: unknown) => void;
+};
+
+declare const AIChatController: {
+  pruneTask?: (todoId: string) => void;
+};
+
+declare function t(key: string, params?: Record<string, unknown>): string;
+declare function escH(s: string): string;
+declare function escA(s: string): string;
+declare function jq(s: string): string;
+declare function toast(msg: string, isError?: boolean): void;
+declare function toastAction(msg: string, actionLabel: string, onAction: () => Promise<void> | void, duration?: number): void;
+declare function showConfirmDialog(message: string, opts?: { title?: string; confirmLabel?: string; cancelLabel?: string; isDanger?: boolean }): Promise<boolean>;
+declare function showProgressDialog(title: string, steps: Array<{ label: string; percentage?: number; duration?: number; action?: () => Promise<void> | void }>): Promise<void>;
+declare function saveTodosManifest(opts?: unknown): Promise<void>;
+declare function getTodoById(id: string): BoardTodoRecord | undefined;
+declare function getTodosByPriority(priority: string): BoardTodoRecord[];
+declare function getTodoQuadrant(todo: BoardTodoRecord | null | undefined): TodoQuadrantId;
+declare function isTodoWontDo(todo: BoardTodoRecord | null | undefined): boolean;
+declare function isTodoWip(todo: BoardTodoRecord | null | undefined): boolean;
+declare function isUserTask(todo: BoardTodoRecord | null | undefined): boolean;
+declare function getTodoOwnerId(todo: BoardTodoRecord | null | undefined): string;
+declare function isUserCollaborator(id: string): boolean;
+declare function getTodoOwnerLabel(todo: BoardTodoRecord | null | undefined): string;
+declare function getTodoAskedByLabel(todo: BoardTodoRecord | null | undefined): string;
+declare function getTodoAskedById(todo: BoardTodoRecord | null | undefined): string;
+declare function isAskedByManagerChain(todo: BoardTodoRecord | null | undefined): boolean;
+declare function isColleagueImportant(colleagueId: string): boolean;
+declare function getColleagueDirects(colleagueId: string): BoardColleagueRecord[];
+declare function getColleagueLabelById(id: string, fallback?: string): string;
+declare function getDefaultMeLabel(): string;
+declare function getKnownWorkstreamsList(notes?: BoardNoteRecord[]): string[];
+declare function getNoteById(noteId: string): BoardNoteRecord | undefined;
+declare function getTodoDueDateInfo(todo: BoardTodoRecord | null | undefined): TodoDueDateInfo | null;
+declare function getTodoPlannerAssociations(todoId: string): { workSessions: BoardPlannerEvent[]; meetings: BoardPlannerEvent[] };
+declare function formatLocalDateValue(date: Date): string;
+declare function parseLocalDateValue(dateStr: string): Date | null;
+declare function cleanTaskTitleText(str?: string): string;
+declare function refreshTodoViews(opts?: unknown): void;
+declare function toggleTodoHighPriority(todoId: string): Promise<void> | void;
+declare function confirmTodoAssignment(todoId: string): Promise<void> | void;
+declare function changeTodoQuadrant(todoId: string, quadrant: string): Promise<void> | void;
+declare function changeTodoPriority(todoId: string, priority: string, insertIndex?: number): Promise<void> | void;
+declare function changeTodoStatus(todoId: string, status: string): Promise<void> | void;
+declare function toggleShowDone(): void;
+declare function toggleLane(laneId: string): void;
+declare function confirmClearDone(): Promise<void> | void;
+declare function openNoteOverlay(path: string, ...args: unknown[]): Promise<void> | void;
+declare function openPlanEventModal(opts?: unknown): void;
+declare function quickScheduleTodo(todoId: string, titleOrOpts?: unknown): void;
+declare function renderPlanner(): void;
+declare function renderPlannerInspector(): void;
+declare function renderInspectorPanel(): Promise<void>;
+declare function savePlanner(): Promise<void> | void;
+declare function notifyDailyReviewNoteChanged(path?: string, opts?: unknown): void;
+declare function createSyncNoteForCollaborator(colleagueId: string, opts?: unknown): Promise<void> | void;
+declare function populateCollaboratorPicker(containerEl: HTMLElement | string | null, value?: string, opts?: Record<string, unknown>): void;
+declare function readCollaboratorPicker(containerEl: HTMLElement | string | null): string;
+declare function getCollaboratorPickerValue(containerEl: HTMLElement | string | null): string;
+declare function updateNoteTodoMarkerInHTML(html: string, markerId: string, title: string, priority: string, originalPriority?: string, status?: string): string;
+declare function patchNoteSpanInText(text: string, markerId: string, opts?: Record<string, unknown>): string;
+declare function removeTodoFromWorkstream(todo: BoardTodoRecord, workstream?: string): void;
+declare function mergeEdits<T>(shownBefore: T, edited: T, current: T): T;
+declare function broadcastSync(payload?: unknown): void;
+declare function syncPreview(): void;
+
+let matrixCollapsedCols = new Set<string>();
+let matrixCollapsedRows = new Set<string>();
+
+function setGanttTimeScale(scale: '4w' | '8w' | '12w' | 'fit'): void {
   ganttTimeScale = scale;
   try { if (typeof localStorage !== 'undefined') localStorage.setItem('ganttTimeScale', scale); } catch (_) {}
-  (window.renderTodosBoard || renderTodosBoard)();
+  (tbWin().renderTodosBoard || renderTodosBoard)();
 }
-window.setGanttTimeScale = setGanttTimeScale;
+tbWin().setGanttTimeScale = setGanttTimeScale;
 
-function setGanttTaskScope(scope) {
+function setGanttTaskScope(scope: 'delegated' | 'all'): void {
   ganttTaskScope = scope;
   try { if (typeof localStorage !== 'undefined') localStorage.setItem('ganttTaskScope', scope); } catch (_) {}
-  (window.renderTodosBoard || renderTodosBoard)();
+  (tbWin().renderTodosBoard || renderTodosBoard)();
 }
-window.setGanttTaskScope = setGanttTaskScope;
+tbWin().setGanttTaskScope = setGanttTaskScope;
 
-function isTodoDelegated(todo) {
+function isTodoDelegated(todo: BoardTodoRecord | null | undefined): boolean {
   if (!todo) return false;
   if (todo.isDelegated || todo.delegatedTo || todo.delegated_to || todo.delegatedToColleagueId) return true;
   if (typeof isUserTask === 'function' && isUserTask(todo)) return false;
@@ -55,30 +392,30 @@ function isTodoDelegated(todo) {
   return false;
 }
 
-function toggleDelegatedWorkstreamGroup(wsKey) {
+function toggleDelegatedWorkstreamGroup(wsKey: string): void {
   if (delegatedWorkstreamCollapsed.has(wsKey)) delegatedWorkstreamCollapsed.delete(wsKey);
   else delegatedWorkstreamCollapsed.add(wsKey);
-  (window.renderTodosBoard || renderTodosBoard)();
+  (tbWin().renderTodosBoard || renderTodosBoard)();
 }
-window.toggleDelegatedWorkstreamGroup = toggleDelegatedWorkstreamGroup;
+tbWin().toggleDelegatedWorkstreamGroup = toggleDelegatedWorkstreamGroup;
 
-function getDefinedWorkstreamsList() {
+function getDefinedWorkstreamsList(): string[] {
   if (typeof getKnownWorkstreamsList === 'function') {
     return getKnownWorkstreamsList();
   }
   return [];
 }
 
-function setEisenhowerWorkstreamFilter(ws) {
+function setEisenhowerWorkstreamFilter(ws: string | null): void {
   eisenhowerWorkstreamFilter = ws;
   try {
     if (ws) localStorage.setItem('eisenhowerWorkstreamFilter', ws);
     else localStorage.removeItem('eisenhowerWorkstreamFilter');
   } catch (e) {}
-  (window.renderTodosBoard || renderTodosBoard)();
+  (tbWin().renderTodosBoard || renderTodosBoard)();
 }
 
-function toggleShowDelegatedTodos() {
+function toggleShowDelegatedTodos(): void {
   showDelegatedTodos = !showDelegatedTodos;
   try {
     localStorage.setItem('showDelegatedTodos', String(showDelegatedTodos));
@@ -86,33 +423,33 @@ function toggleShowDelegatedTodos() {
   renderTodosBoard();
 }
 
-function toggleMatrixColumn(colKey) {
+function toggleMatrixColumn(colKey: string): void {
   if (matrixCollapsedCols.has(colKey)) matrixCollapsedCols.delete(colKey);
   else matrixCollapsedCols.add(colKey);
   renderTodosBoard();
 }
 
-function toggleMatrixRow(rowKey) {
+function toggleMatrixRow(rowKey: string): void {
   if (matrixCollapsedRows.has(rowKey)) matrixCollapsedRows.delete(rowKey);
   else matrixCollapsedRows.add(rowKey);
   renderTodosBoard();
 }
 
-function setEisenhowerViewMode(mode) {
+function setEisenhowerViewMode(mode: string): void {
   eisenhowerViewMode = mode;
   try { localStorage.setItem('eisenhowerViewMode', mode); } catch (e) {}
   renderTodosBoard();
 }
 
-window.toggleMatrixColumn = toggleMatrixColumn;
-window.toggleMatrixRow = toggleMatrixRow;
-window.setEisenhowerViewMode = setEisenhowerViewMode;
-window.isTodoDelegated = isTodoDelegated;
-window.getDefinedWorkstreamsList = getDefinedWorkstreamsList;
-window.setEisenhowerWorkstreamFilter = setEisenhowerWorkstreamFilter;
-window.toggleShowDelegatedTodos = toggleShowDelegatedTodos;
+tbWin().toggleMatrixColumn = toggleMatrixColumn;
+tbWin().toggleMatrixRow = toggleMatrixRow;
+tbWin().setEisenhowerViewMode = setEisenhowerViewMode;
+tbWin().isTodoDelegated = isTodoDelegated;
+tbWin().getDefinedWorkstreamsList = getDefinedWorkstreamsList;
+tbWin().setEisenhowerWorkstreamFilter = setEisenhowerWorkstreamFilter;
+tbWin().toggleShowDelegatedTodos = toggleShowDelegatedTodos;
 
-function getTodoScatterCoordinates(todo, index, totalTodos) {
+function getTodoScatterCoordinates(todo: BoardTodoRecord, index: number, _totalTodos?: number): { x: number; y: number } {
   let x = typeof todo.eisenhowerX === 'number' ? todo.eisenhowerX : null;
   let y = typeof todo.eisenhowerY === 'number' ? todo.eisenhowerY : null;
 
@@ -136,7 +473,7 @@ function getTodoScatterCoordinates(todo, index, totalTodos) {
   return { x, y };
 }
 
-function getCleanTaskTitle(todo) {
+function getCleanTaskTitle(todo: BoardTodoRecord | string | null | undefined): string {
   if (typeof EisenhowerUtils !== 'undefined' && EisenhowerUtils.cleanTaskTitle) {
     return EisenhowerUtils.cleanTaskTitle(todo);
   }
@@ -148,14 +485,14 @@ function getCleanTaskTitle(todo) {
   return raw;
 }
 
-function truncateTaskText(text, maxLen = 20) {
+function truncateTaskText(text: string, maxLen = 20): string {
   if (!text) return '';
   if (text.length <= maxLen) return text;
   return text.substring(0, maxLen - 1).trim() + '…';
 }
 
-function clusterScatterItems(scatterItems, threshold = 4.2) {
-  const clusters = [];
+function clusterScatterItems(scatterItems: ScatterItem[], threshold = 4.2): ScatterCluster[] {
+  const clusters: ScatterCluster[] = [];
   scatterItems.forEach((item, index) => {
     item.rank = index + 1;
     let added = false;
@@ -184,8 +521,8 @@ function clusterScatterItems(scatterItems, threshold = 4.2) {
   return clusters;
 }
 
-function getQuadrantMeta(qKey) {
-  const defaults = {
+function getQuadrantMeta(qKey: string): { label: string; shortLabel: string; actionTitle: string; desc: string; motto: string; color: string } {
+  const defaults: Record<TodoQuadrantId, { label: string; shortLabel: string; actionTitle: string; desc: string; motto: string; color: string }> = {
     Q1: {
       label: t('todo.q1') || 'À faire immédiatement (Urgent & Important)',
       shortLabel: t('todo.q1Short') || 'À faire',
@@ -219,10 +556,10 @@ function getQuadrantMeta(qKey) {
       color: '#14b8a6'
     }
   };
-  return defaults[qKey] || defaults.Q2;
+  return defaults[qKey as TodoQuadrantId] || defaults.Q2;
 }
 
-function buildTodoCardData(todo, rank) {
+function buildTodoCardData(todo: BoardTodoRecord, rank: number | null): TodoCardData {
   const display = getCleanTaskTitle(todo);
   const priority = todo.priority || 'Medium';
   const quadrant = getTodoQuadrant(todo);
@@ -230,8 +567,8 @@ function buildTodoCardData(todo, rank) {
   const isWontDo = typeof isTodoWontDo === 'function' ? isTodoWontDo(todo) : (todo.status === 'wont_do');
   const isWip = isTodoWip(todo) && !isDone && !isWontDo;
   const isHighStar = Boolean(todo.isHighPriority);
-  const badgeKind = isDone ? 'done' : isWontDo ? 'wontdo' : isWip ? 'wip' : quadrant === 'Q1' ? 'high' : quadrant === 'Q2' ? 'med' : 'low';
-  const qBadgeMap = {
+  const badgeKind: TodoCardData['badgeKind'] = isDone ? 'done' : isWontDo ? 'wontdo' : isWip ? 'wip' : quadrant === 'Q1' ? 'high' : quadrant === 'Q2' ? 'med' : 'low';
+  const qBadgeMap: Record<TodoQuadrantId, string> = {
     Q1: `⚡ ${getQuadrantMeta('Q1').shortLabel}`,
     Q2: `☕ ${getQuadrantMeta('Q2').shortLabel}`,
     Q3: `💬 ${getQuadrantMeta('Q3').shortLabel}`,
@@ -253,7 +590,7 @@ function buildTodoCardData(todo, rank) {
   const hasMeeting = plannerAssoc.meetings.length > 0;
   const hasNextStep = hasWorkSession || hasMeeting;
 
-  const metaParts = [];
+  const metaParts: string[] = [];
   const ownerLabel = typeof getTodoOwnerLabel === 'function' ? getTodoOwnerLabel(todo) : (todo.owner || '');
   if (ownerLabel) metaParts.push(`👤 ${ownerLabel}`);
   const askedByLabel = typeof getTodoAskedByLabel === 'function' ? getTodoAskedByLabel(todo) : '';
@@ -267,7 +604,7 @@ function buildTodoCardData(todo, rank) {
   const blockers = isBlocked && !isDone ? TaskGraphEngine.getUnresolvedBlockers(todo.id) : [];
   const blockerNames = blockers.length > 0 ? blockers.map(b => getCleanTaskTitle(b)).join(', ') : undefined;
 
-  let checklistText;
+  let checklistText: string | undefined;
   let checklistDone = false;
   if (Array.isArray(todo.checklist) && todo.checklist.length > 0 && typeof TodoChecklistEngine !== 'undefined') {
     const chkProgress = TodoChecklistEngine.getProgress(todo);
@@ -275,7 +612,7 @@ function buildTodoCardData(todo, rank) {
     checklistDone = chkProgress.completed === chkProgress.total;
   }
 
-  let directReportOptions;
+  let directReportOptions: Array<{ id: string; label: string }> | undefined;
   if (quadrant === 'Q3' && !isDone && (!todo.ownerId || todo.ownerId === 'me' || !todo.owner)) {
     const directs = typeof getColleagueDirects === 'function' ? getColleagueDirects('me') : [];
     if (directs.length > 0) {
@@ -317,29 +654,30 @@ function buildTodoCardData(todo, rank) {
   };
 }
 
-function buildTodoCardCallbacks() {
+function buildTodoCardCallbacks(): TodoCardCallbacks {
   return {
-    onOpenTodo: (todoId) => {
-      if (typeof openTodoOverlay === 'function') openTodoOverlay(todoId);
+    onOpenTodo: (todoId: string) => {
+      if (typeof openTodoOverlay === 'function') void openTodoOverlay(todoId);
     },
-    onToggleTodoStar: (todoId) => {
+    onToggleTodoStar: (todoId: string) => {
       if (typeof toggleTodoHighPriority === 'function') void toggleTodoHighPriority(todoId);
     },
-    onTodoContextMenu: (e, todoId) => {
-      const nativeEv = e?.nativeEvent || e;
+    onTodoContextMenu: (e: React.MouseEvent, todoId: string) => {
+      const nativeEv = e?.nativeEvent || (e as unknown as MouseEvent);
       if (typeof showTodoCardContextMenu === 'function') showTodoCardContextMenu(nativeEv, todoId);
     },
-    onConfirmTodoAssignment: (todoId) => {
+    onConfirmTodoAssignment: (todoId: string) => {
       if (typeof confirmTodoAssignment === 'function') void confirmTodoAssignment(todoId);
     },
-    onAssignTodoToDirectReport: (todoId, directId) => {
-      if (typeof window.assignTodoToDirectReport === 'function') void window.assignTodoToDirectReport(todoId, directId);
+    onAssignTodoToDirectReport: (todoId: string, directId: string) => {
+      const fn = tbWin().assignTodoToDirectReport;
+      if (typeof fn === 'function') void fn(todoId, directId);
     },
   };
 }
 
-function buildTodosBoardViewState() {
-  let doneCards = [];
+function buildTodosBoardViewState(): TodosBoardViewState {
+  let doneCards: TodoCardData[] = [];
   if (showDoneTodos) {
     let doneItems = getTodosByPriority('Done').filter(isUserTask);
     if (typeof TodoFilterEngine !== 'undefined' && TodoFilterEngine.currentFilter.query) {
@@ -352,13 +690,14 @@ function buildTodosBoardViewState() {
   if (!showDelegatedTodos) {
     activeTodos = activeTodos.filter(item => !isTodoDelegated(item));
   }
-  if (eisenhowerWorkstreamFilter) {
+  const activeWsFilter = eisenhowerWorkstreamFilter;
+  if (activeWsFilter) {
     activeTodos = activeTodos.filter(item => {
       const ws = (item.workstream || (Array.isArray(item.major_topic_tags) && item.major_topic_tags[0]) || '').trim();
-      if (eisenhowerWorkstreamFilter === 'Other' || eisenhowerWorkstreamFilter === 'Autre') {
+      if (activeWsFilter === 'Other' || activeWsFilter === 'Autre') {
         return !ws || ['other', 'autre'].includes(ws.toLowerCase());
       }
-      return ws.toLowerCase() === eisenhowerWorkstreamFilter.toLowerCase();
+      return ws.toLowerCase() === activeWsFilter.toLowerCase();
     });
   }
   if (typeof TodoFilterEngine !== 'undefined' && TodoFilterEngine.currentFilter.query) {
@@ -374,12 +713,12 @@ function buildTodosBoardViewState() {
     return xa - xb;
   });
 
-  const scatterItems = activeTodos.map((item, idx) => {
+  const scatterItems: ScatterItem[] = activeTodos.map((item, idx) => {
     const coords = getTodoScatterCoordinates(item, idx, activeTodos.length);
     return { todo: item, x: coords.x, y: coords.y };
   });
 
-  const todoCoordsMap = new Map();
+  const todoCoordsMap = new Map<string, { x: number; y: number }>();
   scatterItems.forEach(it => {
     if (it.todo && it.todo.id) {
       todoCoordsMap.set(String(it.todo.id), { x: it.x, y: it.y });
@@ -389,7 +728,7 @@ function buildTodosBoardViewState() {
   const criticalPathList = (showEisenhowerCriticalPath && typeof TaskGraphEngine !== 'undefined') ? TaskGraphEngine.calculateCriticalPath() : [];
   const criticalPathSet = new Set(criticalPathList.map(String));
 
-  const depVectors = [];
+  const depVectors: TodosBoardViewState['depVectors'] = [];
   activeTodos.forEach(depTodo => {
     if (Array.isArray(depTodo.depends_on)) {
       const toCoord = todoCoordsMap.get(String(depTodo.id));
@@ -414,21 +753,21 @@ function buildTodosBoardViewState() {
     }
   });
 
-  const quadrantCounts = {
+  const quadrantCounts: Record<TodoQuadrantId, number> = {
     Q1: activeTodos.filter(item => getTodoQuadrant(item) === 'Q1').length,
     Q2: activeTodos.filter(item => getTodoQuadrant(item) === 'Q2').length,
     Q3: activeTodos.filter(item => getTodoQuadrant(item) === 'Q3').length,
     Q4: activeTodos.filter(item => getTodoQuadrant(item) === 'Q4').length,
   };
 
-  const quadrantMeta = {
+  const quadrantMeta: TodosBoardViewState['quadrantMeta'] = {
     Q1: getQuadrantMeta('Q1'),
     Q2: getQuadrantMeta('Q2'),
     Q3: getQuadrantMeta('Q3'),
     Q4: getQuadrantMeta('Q4'),
   };
 
-  const toDotData = (item, maxLen) => {
+  const toDotData = (item: ScatterItem, maxLen: number): TodoScatterDotData => {
     const todo = item.todo;
     const quad = getTodoQuadrant(todo);
     const meta = quadrantMeta[quad];
@@ -457,7 +796,7 @@ function buildTodosBoardViewState() {
   _clusterMap = {};
   rawClusters.forEach(cl => { _clusterMap[cl.id] = cl; });
 
-  const clusters = rawClusters.map(cluster => {
+  const clusters: TodoScatterClusterData[] = rawClusters.map(cluster => {
     if (cluster.items.length === 1) {
       const dot = toDotData(cluster.items[0], 20);
       return {
@@ -525,14 +864,14 @@ function buildTodosBoardViewState() {
 
   let overdueCount = 0;
   let awaitingFeedbackCount = 0;
-  const wsMap = new Map();
+  const wsMap = new Map<string, TodoGanttRowViewData[]>();
   filteredGantt.forEach(todo => {
     const dCreated = todo.created || '';
     const dDelegated = todo.delegatedDate || todo.created || todayStr;
     const dDue = todo.dueDate || '';
     const quad = getTodoQuadrant(todo);
     const meta = quadrantMeta[quad];
-    const ownerName = todo.owner || (typeof getColleagueLabelById === 'function' ? getColleagueLabelById(todo.ownerId, todo.ownerId) : todo.ownerId) || (isTodoDelegated(todo) ? 'Colleague' : 'Me');
+    const ownerName = todo.owner || (typeof getColleagueLabelById === 'function' ? getColleagueLabelById(todo.ownerId || '', todo.ownerId) : (todo.ownerId || '')) || (isTodoDelegated(todo) ? 'Colleague' : 'Me');
     const askedByName = todo.askedBy || '';
     const cleanTitle = getCleanTaskTitle(todo);
 
@@ -566,7 +905,7 @@ function buildTodosBoardViewState() {
       : Math.max(4, Math.abs(bounds.todayPct - startPct));
     const daysDelegated = !isNaN(startTs) ? Math.max(0, Math.floor((todayTs - startTs) / 86400000)) : 0;
 
-    const milestoneFlags = [];
+    const milestoneFlags: TodoGanttRowViewData['milestoneFlags'] = [];
     if (Array.isArray(todo.updates)) {
       todo.updates.forEach((u, updateIndex) => {
         if (!u || !u.date) return;
@@ -590,7 +929,7 @@ function buildTodosBoardViewState() {
 
     const wsName = (todo.workstream || (Array.isArray(todo.major_topic_tags) && todo.major_topic_tags[0]) || t('todo.delegatedWorkstreamOther') || 'General').trim();
     if (!wsMap.has(wsName)) wsMap.set(wsName, []);
-    wsMap.get(wsName).push({
+    wsMap.get(wsName)!.push({
       todoId: String(todo.id),
       quadrant: quad,
       quadrantColor: meta.color,
@@ -613,7 +952,7 @@ function buildTodosBoardViewState() {
     });
   });
 
-  const ganttGroups = [];
+  const ganttGroups: TodosBoardViewState['gantt']['groups'] = [];
   for (const [workstream, rows] of wsMap.entries()) {
     ganttGroups.push({ workstream, rows });
   }
@@ -655,73 +994,73 @@ function buildTodosBoardViewState() {
     },
     callbacks: {
       ...buildTodoCardCallbacks(),
-      onSearchInput: (query) => onTodosSearchInput(query),
-      onSelectWorkstreamFilter: (ws) => setEisenhowerWorkstreamFilter(ws),
+      onSearchInput: (query: string) => onTodosSearchInput(query),
+      onSelectWorkstreamFilter: (ws: string | null) => setEisenhowerWorkstreamFilter(ws),
       onToggleCriticalPath: () => toggleEisenhowerCriticalPath(),
       onToggleShowDone: () => {
         if (typeof toggleShowDone === 'function') toggleShowDone();
       },
       onConfirmClearDone: () => {
-        if (typeof confirmClearDone === 'function') confirmClearDone();
+        if (typeof confirmClearDone === 'function') void confirmClearDone();
       },
-      onOpenNewTodo: (opts) => {
-        if (typeof openNewTodoDialog === 'function') openNewTodoDialog(opts);
+      onOpenNewTodo: (opts?: Record<string, unknown>) => {
+        if (typeof openNewTodoDialog === 'function') void openNewTodoDialog(opts as NewTodoDialogOptions | undefined);
       },
-      onPromoteBlocker: (todoId) => {
+      onPromoteBlocker: (todoId: string) => {
         if (typeof changeTodoQuadrant === 'function') void changeTodoQuadrant(todoId, 'Q1');
       },
-      onOpenQuadrantOverlay: (qKey) => openQuadrantDetailOverlay(qKey),
-      onToggleLane: (laneId) => {
+      onOpenQuadrantOverlay: (qKey: TodoQuadrantId) => openQuadrantDetailOverlay(qKey),
+      onToggleLane: (laneId: string) => {
         if (typeof toggleLane === 'function') toggleLane(laneId);
       },
-      onCanvasDoubleClick: (pctX, pctY) => {
+      onCanvasDoubleClick: (pctX: number, pctY: number) => {
         const quad = (typeof EisenhowerUtils !== 'undefined' && EisenhowerUtils.getQuadrantFromCoords)
           ? EisenhowerUtils.getQuadrantFromCoords(pctX, pctY)
           : (pctX < 50 ? (pctY < 50 ? 'Q1' : 'Q3') : (pctY < 50 ? 'Q2' : 'Q4'));
         const pri = (typeof EisenhowerUtils !== 'undefined' && EisenhowerUtils.getPriorityForQuadrant)
           ? EisenhowerUtils.getPriorityForQuadrant(quad)
           : (quad === 'Q1' ? 'High' : quad === 'Q2' ? 'Medium' : 'Low');
-        openNewTodoDialog({
+        void openNewTodoDialog({
           priority: pri,
           eisenhowerQuadrant: quad,
           eisenhowerX: Math.round(pctX * 10) / 10,
           eisenhowerY: Math.round(pctY * 10) / 10,
         });
       },
-      onScatterDotMouseEnter: (e, todoId) => handleScatterDotMouseEnter(e?.nativeEvent || e, todoId),
-      onScatterDotMouseLeave: (e, todoId) => handleScatterDotMouseLeave(e?.nativeEvent || e, todoId),
-      onScatterDotContextMenu: (e, todoId) => showScatterDotContextMenu(e?.nativeEvent || e, todoId),
-      onScatterDotKeyDown: (e, todoId) => handleScatterDotKeyDown(e?.nativeEvent || e, todoId),
-      onClusterMouseEnter: (el, clusterId) => handleClusterMouseEnter(el, clusterId),
-      onClusterMouseLeave: (el, clusterId) => handleClusterMouseLeave(el, clusterId),
-      onClusterClick: (e, clusterId) => handleClusterClick(e?.nativeEvent || e, clusterId),
-      onSetGanttScope: (scope) => setGanttTaskScope(scope),
-      onSetGanttTimeScale: (scale) => setGanttTimeScale(scale),
-      onToggleGanttWorkstreamGroup: (wsName) => toggleDelegatedWorkstreamGroup(wsName),
-      onAddQuickTaskToWorkstream: (wsName) => addQuickTaskToWorkstream(wsName),
-      onToggleTodoDoneFromGantt: (todoId) => {
+      onScatterDotMouseEnter: (e: React.MouseEvent, todoId: string) => handleScatterDotMouseEnter(e?.nativeEvent || (e as unknown as MouseEvent), todoId),
+      onScatterDotMouseLeave: (e: React.MouseEvent, todoId: string) => handleScatterDotMouseLeave(e?.nativeEvent || (e as unknown as MouseEvent), todoId),
+      onScatterDotContextMenu: (e: React.MouseEvent, todoId: string) => showScatterDotContextMenu(e?.nativeEvent || (e as unknown as MouseEvent), todoId),
+      onScatterDotKeyDown: (e: React.KeyboardEvent, todoId: string) => handleScatterDotKeyDown(e?.nativeEvent || (e as unknown as KeyboardEvent), todoId),
+      onClusterMouseEnter: (el: HTMLElement, clusterId: string) => handleClusterMouseEnter(el, clusterId),
+      onClusterMouseLeave: (el: HTMLElement, clusterId: string) => handleClusterMouseLeave(el, clusterId),
+      onClusterClick: (e: React.MouseEvent, clusterId: string) => handleClusterClick(e?.nativeEvent || (e as unknown as MouseEvent), clusterId),
+      onSetGanttScope: (scope: 'delegated' | 'all') => setGanttTaskScope(scope),
+      onSetGanttTimeScale: (scale: '4w' | '8w' | '12w' | 'fit') => setGanttTimeScale(scale),
+      onToggleGanttWorkstreamGroup: (wsName: string) => toggleDelegatedWorkstreamGroup(wsName),
+      onAddQuickTaskToWorkstream: (wsName: string) => addQuickTaskToWorkstream(wsName),
+      onToggleTodoDoneFromGantt: (todoId: string) => {
         void toggleTodoDoneFromGantt(todoId);
       },
-      onPushTodoTo1on1: (todoId) => {
+      onPushTodoTo1on1: (todoId: string) => {
         void pushTodoTo1on1(todoId);
       },
-      onOpenQuickUpdate: (todoId, e) => {
-        if (typeof openQuickUpdatePopover === 'function') openQuickUpdatePopover(todoId, e?.nativeEvent || e);
+      onOpenQuickUpdate: (todoId: string, e: React.MouseEvent) => {
+        if (typeof openQuickUpdatePopover === 'function') openQuickUpdatePopover(todoId, e?.nativeEvent || (e as unknown as MouseEvent));
       },
-      onSetDelegatedReturnDate: (todoId) => {
+      onSetDelegatedReturnDate: (todoId: string) => {
         void setDelegatedReturnDateInline(todoId);
       },
-      onScheduleTodoAtDateFromGantt: (todoId, dateStr) => {
+      onScheduleTodoAtDateFromGantt: (todoId: string, dateStr: string) => {
         void scheduleTodoAtDateFromGantt(todoId, dateStr);
       },
-      onGanttHoverEnter: (e, todoId) => showGanttHoverCard(e?.nativeEvent || e, todoId),
+      onGanttHoverEnter: (e: React.MouseEvent, todoId: string) => showGanttHoverCard(e?.nativeEvent || (e as unknown as MouseEvent), todoId),
       onGanttHoverLeave: () => hideGanttHoverCard(),
-      onGanttMilestoneHoverEnter: (e, todoId, updateIdx) => showGanttMilestoneHoverCard(e?.nativeEvent || e, todoId, updateIdx),
+      onGanttMilestoneHoverEnter: (e: React.MouseEvent, todoId: string, updateIdx: number) => showGanttMilestoneHoverCard(e?.nativeEvent || (e as unknown as MouseEvent), todoId, updateIdx),
     },
   };
 }
 
-function finalizeTodosBoardInteractions() {
+function finalizeTodosBoardInteractions(): void {
   initScatterplotDragAndDrop();
   if (typeof initGanttDragAndResize === 'function') initGanttDragAndResize();
 
@@ -739,7 +1078,7 @@ function finalizeTodosBoardInteractions() {
   }
 }
 
-function renderTodosBoard() {
+function renderTodosBoard(): void {
   if (typeof window === 'undefined') return;
   const board = setWorkspaceBoardModeWithFlush('todos');
   if (!board) return;
@@ -751,16 +1090,17 @@ function renderTodosBoard() {
   finalizeTodosBoardInteractions();
 }
 
-function handleScatterDotKeyDown(event, todoId) {
+function handleScatterDotKeyDown(event: KeyboardEvent, todoId: string): void {
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
-    const dot = event.currentTarget || (event.target && event.target.closest ? event.target.closest('.eisenhower-task-text') : null);
+    const targetEl = event.target as Element | null;
+    const dot = (event.currentTarget as HTMLElement | null) || (targetEl && targetEl.closest ? targetEl.closest<HTMLElement>('.eisenhower-task-text') : null);
     showEisenhowerQuickActionPopover(event, todoId, dot);
     return;
   }
   if (event.key === 's' || event.key === 'S') {
     event.preventDefault();
-    toggleTodoHighPriority(todoId);
+    void toggleTodoHighPriority(todoId);
     return;
   }
   if (['1', '2', '3', '4'].includes(event.key)) {
@@ -810,15 +1150,15 @@ function handleScatterDotKeyDown(event, todoId) {
   }
 }
 
-function showNewTodoInQuadrant(quadrant) {
+function showNewTodoInQuadrant(quadrant: string): void {
   const priority = quadrant === 'Q1' ? 'High' : quadrant === 'Q2' ? 'Medium' : 'Low';
-  openNewTodoDialog({
+  void openNewTodoDialog({
     priority,
     eisenhowerQuadrant: quadrant
   });
 }
 
-window.assignTodoToDirectReport = async function(todoId, directReportId) {
+async function assignTodoToDirectReport(todoId: string, directReportId: string): Promise<void> {
   if (!directReportId) return;
   const todo = getTodoById(todoId);
   if (!todo) return;
@@ -831,13 +1171,14 @@ window.assignTodoToDirectReport = async function(todoId, directReportId) {
   if (typeof saveTodosManifest === 'function') await saveTodosManifest();
   if (typeof renderTodosBoard === 'function') renderTodosBoard();
   if (typeof toast === 'function') toast(`Assigned to ${todo.owner} (${t('todo.pendingCommunication') || 'Pending Comm'})`);
-};
+}
+tbWin().assignTodoToDirectReport = assignTodoToDirectReport;
 
-function closeTodoContextMenu() {
+function closeTodoContextMenu(): void {
   closeTodoContextMenuStore();
 }
 
-function showTodoCardContextMenu(e, todoId) {
+function showTodoCardContextMenu(e: MouseEvent, todoId: string): boolean {
   e.preventDefault();
   e.stopPropagation();
   const todo = getTodoById(todoId);
@@ -848,13 +1189,13 @@ function showTodoCardContextMenu(e, todoId) {
   if (true) {
     const directs = typeof getColleagueDirects === 'function' ? getColleagueDirects('me') : [];
     const isWontDo = todo.status === 'wont_do' || (typeof isTodoWontDo === 'function' && isTodoWontDo(todo));
-    const items = [
+    const items: TodoContextMenuItem[] = [
       {
         id: 'edit',
         icon: 'edit',
         text: t('todo.editTodo') || 'Edit Todo',
         tooltip: t('todo.editTodoTooltip'),
-        onClick: async () => openTodoOverlayInEditMode(todoId),
+        onClick: async () => { await openTodoOverlayInEditMode(todoId); },
       },
       {
         id: 'schedule-work',
@@ -893,7 +1234,7 @@ function showTodoCardContextMenu(e, todoId) {
           icon: 'user',
           text: `${t('todo.assignToDirectReport') || 'Assign'}: ${d.label || d.id}`,
           tooltip: t('todo.assignToDirectReportTooltip') || t('todo.assignToDirectReport'),
-          onClick: async () => assignTodoToDirectReport(todo.id, d.id),
+          onClick: async () => { await assignTodoToDirectReport(todo.id, d.id); },
         });
       });
     }
@@ -902,7 +1243,7 @@ function showTodoCardContextMenu(e, todoId) {
       icon: 'star',
       text: t('todo.starPriority') || 'High Priority Star',
       tooltip: t('todo.starPriority') || 'High Priority Star',
-      onClick: async () => toggleTodoHighPriority(todoId),
+      onClick: async () => { await toggleTodoHighPriority(todoId); },
     });
     if (todo.assignmentStatus === 'pending_communication') {
       items.push({
@@ -910,7 +1251,7 @@ function showTodoCardContextMenu(e, todoId) {
         icon: 'bell',
         text: t('todo.confirmCommunicated') || 'Confirm Communicated',
         tooltip: t('todo.confirmCommunicated'),
-        onClick: async () => confirmTodoAssignment(todoId),
+        onClick: async () => { await confirmTodoAssignment(todoId); },
       });
     }
     if (todo.priority !== 'Done') {
@@ -919,14 +1260,14 @@ function showTodoCardContextMenu(e, todoId) {
         icon: 'clock',
         text: todo.status === 'WIP' ? (t('todo.clearInProgress') || 'Clear In Progress') : (t('todo.markInProgress') || 'Mark In Progress'),
         tooltip: t('todo.toggleInProgressTooltip'),
-        onClick: async () => toggleTodoWipById(todoId),
+        onClick: async () => { await toggleTodoWipById(todoId); },
       });
       items.push({
         id: 'wont-do',
         icon: 'ban',
         text: isWontDo ? (t('todo.clearWontDo') || "Clear Won't Do") : (t('todo.markWontDo') || "Won't Do"),
         tooltip: t('todo.markWontDoTooltip') || "Mark this task as won't do",
-        onClick: async () => setTodoQuickStatus(todoId, isWontDo ? 'pending' : 'wont_do'),
+        onClick: async () => { await setTodoQuickStatus(todoId, isWontDo ? 'pending' : 'wont_do'); },
       });
     }
     if (todo.priority === 'Done') {
@@ -936,7 +1277,7 @@ function showTodoCardContextMenu(e, todoId) {
         icon: 'undo',
         text: `${t('todo.reopenAs') || 'Reopen in'} ${quad}`,
         tooltip: t('todo.reopenAsTooltip'),
-        onClick: async () => reopenTodoById(todoId, todo.originalPriority || 'Medium'),
+        onClick: async () => { await reopenTodoById(todoId, todo.originalPriority || 'Medium'); },
       });
     } else {
       items.push({
@@ -944,7 +1285,7 @@ function showTodoCardContextMenu(e, todoId) {
         icon: 'check',
         text: t('todo.setDone') || 'Set Done',
         tooltip: t('todo.setDoneTooltip'),
-        onClick: async () => setTodoDoneById(todoId),
+        onClick: async () => { await setTodoDoneById(todoId); },
       });
     }
     items.push({
@@ -953,7 +1294,7 @@ function showTodoCardContextMenu(e, todoId) {
       text: t('todo.delete') || 'Delete',
       tooltip: t('todo.deleteTooltip'),
       danger: true,
-      onClick: async () => deleteTodoById(todoId),
+      onClick: async () => { await deleteTodoById(todoId); },
     });
     openTodoContextMenuStore({
       pageX: e.pageX,
@@ -965,7 +1306,13 @@ function showTodoCardContextMenu(e, todoId) {
   return false;
 }
 
-async function updateTodoLinkedNote(todo, newTitle, newPriority, originalPriority = '', newStatus = '') {
+async function updateTodoLinkedNote(
+  todo: BoardTodoRecord | null | undefined,
+  newTitle: string,
+  newPriority: string,
+  originalPriority = '',
+  newStatus = ''
+): Promise<void> {
   if (!todo?.noteId) return;
   const linkedNote = getNoteById(todo.noteId);
   if (!linkedNote?.path) return;
@@ -990,21 +1337,22 @@ async function updateTodoLinkedNote(todo, newTitle, newPriority, originalPriorit
             ta.dispatchEvent(new Event('input', { bubbles: true }));
           }
         } else {
-          const cursorStart = ta.selectionStart;
-          const cursorEnd = ta.selectionEnd;
-          ta.value = patchNoteSpanInText(ta.value, todo.noteTodoMarkerId || todo.id, {
+          const taText = ta as unknown as HTMLTextAreaElement;
+          const cursorStart = taText.selectionStart;
+          const cursorEnd = taText.selectionEnd;
+          taText.value = patchNoteSpanInText(taText.value, todo.noteTodoMarkerId || todo.id, {
             setAttr: {
               'data-todo-priority': newPriority,
               'data-todo-original-priority': originalPriority || todo.originalPriority || '',
               'data-todo-status': newStatus
             }
           });
-          ta.selectionStart = cursorStart;
-          ta.selectionEnd = cursorEnd;
+          taText.selectionStart = cursorStart;
+          taText.selectionEnd = cursorEnd;
         }
       }
       if (typeof renderInspectorPanel === 'function') {
-        renderInspectorPanel().catch(err => console.warn('Could not re-render inspector panel', err));
+        renderInspectorPanel().catch((err: unknown) => console.warn('Could not re-render inspector panel', err));
       }
     }
     if (typeof notifyDailyReviewNoteChanged === 'function') {
@@ -1015,7 +1363,11 @@ async function updateTodoLinkedNote(todo, newTitle, newPriority, originalPriorit
   }
 }
 
-async function removeTodoFromAllNotes(todoId, fallbackTitle = 'todo', todoRef = null) {
+async function removeTodoFromAllNotes(
+  todoId: string,
+  fallbackTitle = 'todo',
+  todoRef: BoardTodoRecord | null = null
+): Promise<void> {
   if (typeof manifest === 'undefined' || !Array.isArray(manifest) || manifest.length === 0) return;
 
   const todo = todoRef || (typeof getTodoById === 'function' ? getTodoById(todoId) : null);
@@ -1034,7 +1386,7 @@ async function removeTodoFromAllNotes(todoId, fallbackTitle = 'todo', todoRef = 
 
   const totalNotes = notesToScan.length;
   const chunkSize = Math.max(1, Math.ceil(totalNotes / 10));
-  const steps = [];
+  const steps: Array<{ label: string; percentage: number; duration: number; action: () => Promise<void> }> = [];
   const title = t('confirm.deleteTodoTitle') || 'Cleaning up note references...';
 
   for (let i = 0; i < totalNotes; i += chunkSize) {
@@ -1052,7 +1404,7 @@ async function removeTodoFromAllNotes(todoId, fallbackTitle = 'todo', todoRef = 
         for (const entry of chunk) {
           if (!entry || !entry.path) continue;
           try {
-            let html = await StorageAPI.readNoteContent(entry.path);
+            const html = await StorageAPI.readNoteContent(entry.path);
             if (!html || !html.includes(todoId)) continue;
 
             const parser = new DOMParser();
@@ -1060,9 +1412,9 @@ async function removeTodoFromAllNotes(todoId, fallbackTitle = 'todo', todoRef = 
             const marker = doc.querySelector(`[data-todo-id="${todoId}"]`);
             if (marker) {
               const textSpan = marker.querySelector('.note-todo-text');
-              const todoText = (textSpan ? textSpan.textContent.trim() : marker.textContent.replace(/^todo urgency:\s*(?:High|Medium|Low|Q1|Q2|Q3|Q4|\s*)*/i, '').trim()) || fallbackTitle;
+              const todoText = (textSpan ? (textSpan.textContent || '').trim() : (marker.textContent || '').replace(/^todo urgency:\s*(?:High|Medium|Low|Q1|Q2|Q3|Q4|\s*)*/i, '').trim()) || fallbackTitle;
               const textNode = doc.createTextNode(todoText);
-              marker.parentNode.replaceChild(textNode, marker);
+              marker.parentNode?.replaceChild(textNode, marker);
 
               const nextHtml = '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
               await StorageAPI.writeNoteContent(entry.path, nextHtml);
@@ -1078,19 +1430,20 @@ async function removeTodoFromAllNotes(todoId, fallbackTitle = 'todo', todoRef = 
                     const editorMarker = ta.querySelector(`[data-todo-id="${todoId}"]`);
                     if (editorMarker) {
                       const editorTextSpan = editorMarker.querySelector('.note-todo-text');
-                      const editorTodoText = (editorTextSpan ? editorTextSpan.textContent.trim() : editorMarker.textContent.replace(/^todo urgency:\s*(?:High|Medium|Low|Q1|Q2|Q3|Q4|\s*)*/i, '').trim()) || fallbackTitle;
+                      const editorTodoText = (editorTextSpan ? (editorTextSpan.textContent || '').trim() : (editorMarker.textContent || '').replace(/^todo urgency:\s*(?:High|Medium|Low|Q1|Q2|Q3|Q4|\s*)*/i, '').trim()) || fallbackTitle;
                       const editorTextNode = document.createTextNode(editorTodoText);
-                      editorMarker.parentNode.replaceChild(editorTextNode, editorMarker);
+                      editorMarker.parentNode?.replaceChild(editorTextNode, editorMarker);
                     }
                   } else {
+                    const taText = ta as unknown as HTMLTextAreaElement;
                     const regex = new RegExp(`\\{todo:[a-zA-Z]+:${todoId}(?::[a-zA-Z]+)?\\|([^\\}]+)\\}`, 'g');
-                    ta.value = ta.value.replace(regex, (match, text) => text);
+                    taText.value = taText.value.replace(regex, (_match: string, text: string) => text);
                   }
                   ta.dispatchEvent(new Event('input', { bubbles: true }));
                 }
                 if (typeof syncPreview === 'function') syncPreview();
                 if (typeof renderInspectorPanel === 'function') {
-                  renderInspectorPanel().catch(err => console.warn('Could not re-render inspector panel', err));
+                  renderInspectorPanel().catch((err: unknown) => console.warn('Could not re-render inspector panel', err));
                 }
               }
             }
@@ -1111,7 +1464,7 @@ async function removeTodoFromAllNotes(todoId, fallbackTitle = 'todo', todoRef = 
   }
 }
 
-async function deleteTodoById(todoId, { confirmDelete = true } = {}) {
+async function deleteTodoById(todoId: string, { confirmDelete = true }: { confirmDelete?: boolean } = {}): Promise<boolean> {
   const todo = getTodoById(todoId);
   if (!todo) return false;
   if (confirmDelete) {
@@ -1166,7 +1519,7 @@ async function deleteTodoById(todoId, { confirmDelete = true } = {}) {
   return true;
 }
 
-async function setTodoDoneById(todoId) {
+async function setTodoDoneById(todoId: string): Promise<boolean> {
   const todo = getTodoById(todoId);
   if (!todo || todo.priority === 'Done') return false;
   const previousPriority = todo.priority;
@@ -1174,12 +1527,12 @@ async function setTodoDoneById(todoId) {
 
   // Track blocked dependents before completing
   const dependents = (typeof TaskGraphEngine !== 'undefined') ? TaskGraphEngine.getDependents(todoId) : [];
-  const previouslyBlockedMap = new Map();
+  const previouslyBlockedMap = new Map<string, boolean>();
   dependents.forEach(dep => {
     previouslyBlockedMap.set(dep.id, TaskGraphEngine.isBlocked(dep.id));
   });
 
-  changeTodoPriority(todoId, 'Done');
+  await changeTodoPriority(todoId, 'Done');
   await updateTodoLinkedNote(todo, todo.title || '', 'Done', todo.originalPriority || previousPriority || '', previousStatus);
   await saveTodosManifest();
 
@@ -1190,7 +1543,7 @@ async function setTodoDoneById(todoId) {
     tObj.priority = restorePri;
     tObj.status = previousStatus || '';
     tObj.modified = new Date().toISOString().slice(0, 10);
-    await updateTodoLinkedNote(tObj, tObj.title, tObj.priority, tObj.originalPriority || '', 'Done');
+    await updateTodoLinkedNote(tObj, tObj.title || '', tObj.priority, tObj.originalPriority || '', 'Done');
     if (typeof saveTodosManifest === 'function') await saveTodosManifest();
     if (typeof StateBus !== 'undefined') StateBus.emit(`todo:update:${tObj.id}`, { todo: tObj });
     if (typeof refreshTodoViews === 'function') refreshTodoViews();
@@ -1214,10 +1567,10 @@ async function setTodoDoneById(todoId) {
   return true;
 }
 
-async function reopenTodoById(todoId, newPriority = 'Medium') {
+async function reopenTodoById(todoId: string, newPriority = 'Medium'): Promise<boolean> {
   const todo = getTodoById(todoId);
   if (!todo) return false;
-  changeTodoPriority(todoId, newPriority);
+  await changeTodoPriority(todoId, newPriority);
   
   const targetQuad = (typeof EisenhowerUtils !== 'undefined') ? EisenhowerUtils.getQuadrant(todo) : 'Q2';
   todo.eisenhowerQuadrant = targetQuad;
@@ -1229,32 +1582,32 @@ async function reopenTodoById(todoId, newPriority = 'Medium') {
   return true;
 }
 
-async function toggleTodoWipById(todoId) {
+async function toggleTodoWipById(todoId: string): Promise<boolean> {
   const todo = getTodoById(todoId);
   if (!todo || todo.priority === 'Done') return false;
   const previousPriority = todo.priority;
   const nextStatus = (todo.status || '') === 'WIP' ? '' : 'WIP';
-  changeTodoStatus(todoId, nextStatus);
-  await updateTodoLinkedNote(todo, todo.title || '', todo.priority, todo.originalPriority || previousPriority || '', todo.status || '');
+  await changeTodoStatus(todoId, nextStatus);
+  await updateTodoLinkedNote(todo, todo.title || '', todo.priority || '', todo.originalPriority || previousPriority || '', todo.status || '');
   await saveTodosManifest();
   toast(nextStatus === 'WIP' ? t('todo.markInProgress') : t('todo.clearInProgress'));
   if (typeof refreshTodoViews === 'function') refreshTodoViews();
   return true;
 }
 
-async function openTodoOverlayInEditMode(todoId) {
+async function openTodoOverlayInEditMode(todoId: string): Promise<void> {
   await openTodoOverlay(todoId, { edit: true });
 }
 
 // ═══ Todos Board Drag & Drop ═══
-let _draggingTodoId = null;
+let _draggingTodoId: string | null = null;
 
-function updateNewTodoPinColor(priorityValue) {
+function updateNewTodoPinColor(priorityValue: string): void {
   newTodoDraftRepository.set('priority', String(priorityValue || ''));
 }
-window.updateNewTodoPinColor = updateNewTodoPinColor;
+tbWin().updateNewTodoPinColor = updateNewTodoPinColor;
 
-async function populateTodoWorkstreamDropdown(selectedWorkstream = '') {
+async function populateTodoWorkstreamDropdown(selectedWorkstream = ''): Promise<void> {
   let wsOptions = (typeof getKnownWorkstreamsList === 'function')
     ? getKnownWorkstreamsList()
     : [];
@@ -1269,9 +1622,9 @@ async function populateTodoWorkstreamDropdown(selectedWorkstream = '') {
   _todoModalInitialWorkstream = value;
   setTodoEditorUi({ workstreamOptions: Array.from(new Set(wsOptions)), workstream: value });
 }
-window.populateTodoWorkstreamDropdown = populateTodoWorkstreamDropdown;
+tbWin().populateTodoWorkstreamDropdown = populateTodoWorkstreamDropdown;
 
-async function openNewTodoDialog(options = {}) {
+async function openNewTodoDialog(options: NewTodoDialogOptions = {}): Promise<void> {
   if (typeof removeEisenhowerDraftDot === 'function') removeEisenhowerDraftDot();
   const {
     priority = 'Medium',
@@ -1344,7 +1697,7 @@ async function openNewTodoDialog(options = {}) {
   renderTodoUpdatesInModal();
 }
 
-function enableTodoModalTitleEdit() {
+function enableTodoModalTitleEdit(): void {
   setTodoEditorUi({ isTitleEditing: true });
   const titleInp = getTodoEditorRefs().titleInput;
   if (!titleInp) return;
@@ -1360,59 +1713,59 @@ function enableTodoModalTitleEdit() {
     }
   }, 0);
 }
-window.enableTodoModalTitleEdit = enableTodoModalTitleEdit;
+tbWin().enableTodoModalTitleEdit = enableTodoModalTitleEdit;
 
-function finishTodoModalTitleEdit() {
+function finishTodoModalTitleEdit(): void {
   setTodoEditorUi({ isTitleEditing: false });
 }
-window.finishTodoModalTitleEdit = finishTodoModalTitleEdit;
+tbWin().finishTodoModalTitleEdit = finishTodoModalTitleEdit;
 
 // ═══ Todo Overlay Edit Mode & Interactive Matrix Picker ═══
-let _todoOverlayPriority = null;
-let _todoModalStatus = 'pending';
+let _todoOverlayPriority: string | null = null;
+let _todoModalStatus: TodoEditorStatus = 'pending';
 let _todoModalDueDate = '';
 let _todoModalEisenhowerX = 50;
 let _todoModalEisenhowerY = 50;
 let _todoModalQuadrant = 'Q2';
 
 let _todoModalInitialWorkstream = '';
-let _todoModalChecklistTodo = null;
-let _todoModalOnCreated = null;
+let _todoModalChecklistTodo: BoardTodoRecord | null = null;
+let _todoModalOnCreated: ((todo: BoardTodoRecord) => void) | null = null;
 
 // ═══ Todo editor state ═══
 // React renders #todo-edit-overlay and #todo-matrix-picker-overlay (src/components/todo-editor/)
 // from the store in src/store/todosOverlaysStore.ts. Whether each is open: `overlaysRepository`.
-function _todoEditorStore() {
-  return (typeof window !== 'undefined' && window.__secretaryTodoEditor) || null;
+function _todoEditorStore(): TodoEditorStoreBridge | null {
+  return (typeof window !== 'undefined' && tbWin().__secretaryTodoEditor) || null;
 }
 
-function getTodoEditorUi() {
+function getTodoEditorUi(): Partial<TodoEditorState> {
   const store = _todoEditorStore();
   return store ? store.get() : {};
 }
-window.getTodoEditorUi = getTodoEditorUi;
+tbWin().getTodoEditorUi = getTodoEditorUi;
 
-function setTodoEditorUi(patch) {
+function setTodoEditorUi(patch: Partial<TodoEditorState>): void {
   const store = _todoEditorStore();
   if (store) store.update(patch);
 }
 
-function setTodoMatrixPickerUi(patch) {
+function setTodoMatrixPickerUi(patch: Partial<TodoMatrixPickerState>): void {
   const store = _todoEditorStore();
   if (store) store.updateMatrixPicker(patch);
 }
 
-function _setTodoOverlayOpen(key, isOpen) {
+function _setTodoOverlayOpen(key: 'todoEdit' | 'todoMatrixPicker', isOpen: boolean): void {
   if (overlaysRepository.get(key) !== isOpen) overlaysRepository.set(key, isOpen);
 }
 
-function isTodoEditOverlayOpen() {
+function isTodoEditOverlayOpen(): boolean {
   return Boolean(overlaysRepository.get('todoEdit'));
 }
-window.isTodoEditOverlayOpen = isTodoEditOverlayOpen;
+tbWin().isTodoEditOverlayOpen = isTodoEditOverlayOpen;
 
 /** Form fields as they are when the editor opens, before the task's own values. */
-function _blankTodoEditorForm() {
+function _blankTodoEditorForm(): Partial<TodoEditorState> {
   return {
     isBusy: false,
     isTitleEditing: false,
@@ -1437,7 +1790,7 @@ function _blankTodoEditorForm() {
 }
 
 /** Above the note editor or the planner's dialog when the todo editor opens from them. */
-function _computeTodoOverlayZIndex() {
+function _computeTodoOverlayZIndex(): string {
   const noteOverlayVisible = isNoteEditOverlayOpen();
   const noteOverlay = getNoteEditOverlayElement();
   const noteZ = noteOverlayVisible && noteOverlay
@@ -1449,19 +1802,19 @@ function _computeTodoOverlayZIndex() {
   return '1001';
 }
 
-function setTodoOverlayBusy(isBusy, state = 'saving') {
+function setTodoOverlayBusy(isBusy: boolean, state = 'saving'): void {
   setTodoEditorUi({ isBusy: !!isBusy, busyState: state });
   // The owner and requester pickers are built by populateCollaboratorPicker (js/app-overlay.js).
   const refs = getTodoEditorRefs();
   [refs.ownerPicker, refs.askedByPicker].forEach(picker => {
     if (!picker) return;
     picker.querySelectorAll('button, input, select, textarea').forEach(el => {
-      if ('disabled' in el) el.disabled = !!isBusy;
+      if ('disabled' in el) (el as HTMLButtonElement | HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).disabled = !!isBusy;
     });
   });
 }
 
-function getEisenhowerQuadrantLabel(quad) {
+function getEisenhowerQuadrantLabel(quad: string): string {
   const q = String(quad || 'Q2').toUpperCase();
   if (q === 'Q1') return '⚡ Q1 - Do First';
   if (q === 'Q2') return '☕ Q2 - Schedule';
@@ -1471,12 +1824,12 @@ function getEisenhowerQuadrantLabel(quad) {
   return q;
 }
 
-function updateTodoDueDateDisplay(dateStr) {
+function updateTodoDueDateDisplay(dateStr: string): void {
   _todoModalDueDate = dateStr || '';
   setTodoEditorUi({ dueDate: _todoModalDueDate });
 }
 
-function triggerTodoDatePicker() {
+function triggerTodoDatePicker(): void {
   const dueInp = getTodoEditorRefs().dueDateInput;
   if (dueInp) {
     if (typeof dueInp.showPicker === 'function') {
@@ -1488,15 +1841,15 @@ function triggerTodoDatePicker() {
   }
 }
 
-function onTodoDueDateChanged(val) {
+function onTodoDueDateChanged(val: string): void {
   updateTodoDueDateDisplay(val);
 }
 
-function clearTodoDueDate() {
+function clearTodoDueDate(): void {
   updateTodoDueDateDisplay('');
 }
 
-function getTodoStatusIconSvg(status, size = 14) {
+function getTodoStatusIconSvg(status: string, size = 14): string {
   const s = String(status || 'pending').toLowerCase();
   if (s === 'wip') {
     return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8" fill="currentColor" stroke="none"/></svg>`;
@@ -1509,19 +1862,19 @@ function getTodoStatusIconSvg(status, size = 14) {
   }
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
 }
-window.getTodoStatusIconSvg = getTodoStatusIconSvg;
+tbWin().getTodoStatusIconSvg = getTodoStatusIconSvg;
 
-function openTodoStatusCombo() {
+function openTodoStatusCombo(): void {
   setTodoEditorUi({ isStatusComboOpen: true });
 }
-window.openTodoStatusCombo = openTodoStatusCombo;
+tbWin().openTodoStatusCombo = openTodoStatusCombo;
 
-function closeTodoStatusCombo() {
+function closeTodoStatusCombo(): void {
   setTodoEditorUi({ isStatusComboOpen: false });
 }
-window.closeTodoStatusCombo = closeTodoStatusCombo;
+tbWin().closeTodoStatusCombo = closeTodoStatusCombo;
 
-function toggleTodoStatusCombo(event) {
+function toggleTodoStatusCombo(event?: Event): void {
   if (event) event.stopPropagation();
   if (getTodoEditorUi().isStatusComboOpen) {
     closeTodoStatusCombo();
@@ -1529,17 +1882,17 @@ function toggleTodoStatusCombo(event) {
     openTodoStatusCombo();
   }
 }
-window.toggleTodoStatusCombo = toggleTodoStatusCombo;
+tbWin().toggleTodoStatusCombo = toggleTodoStatusCombo;
 
-function selectTodoModalStatus(status) {
+function selectTodoModalStatus(status: TodoEditorStatus): void {
   setTodoModalStatus(status);
   closeTodoStatusCombo();
 }
-window.selectTodoModalStatus = selectTodoModalStatus;
+tbWin().selectTodoModalStatus = selectTodoModalStatus;
 
-function setTodoModalStatus(status) {
-  _todoModalStatus = status || 'pending';
-  const patch = { status: _todoModalStatus };
+function setTodoModalStatus(status: TodoEditorStatus | string): void {
+  _todoModalStatus = (status || 'pending') as TodoEditorStatus;
+  const patch: Partial<TodoEditorState> = { status: _todoModalStatus };
   if (_todoModalStatus === 'done') {
     patch.quadrant = 'Done';
   } else if (getTodoEditorUi().quadrant === 'Done') {
@@ -1548,7 +1901,7 @@ function setTodoModalStatus(status) {
   setTodoEditorUi(patch);
 }
 
-function onTodoModalQuadrantChanged(val) {
+function onTodoModalQuadrantChanged(val: string): void {
   _todoModalQuadrant = val;
   setTodoEditorUi({ quadrant: val });
   if (val === 'Done') {
@@ -1566,25 +1919,25 @@ function onTodoModalQuadrantChanged(val) {
 }
 
 // ── Associated notes on a task (mirrors the bloc modal's linked-notes UI) ──
-function _todoAssocNotesTodo() {
+function _todoAssocNotesTodo(): BoardTodoRecord | null | undefined {
   return _todoOverlayFile ? getTodoById(_todoOverlayFile) : null;
 }
 
-function _findTodoAssocNote(noteId) {
+function _findTodoAssocNote(noteId: string): BoardNoteRecord | undefined {
   return (typeof getNoteById === 'function') ? getNoteById(noteId) : (manifest || []).find(n => n.id === noteId);
 }
 
-function renderTodoAssocNotes(query = '') {
+function renderTodoAssocNotes(query = ''): void {
   const todo = _todoAssocNotesTodo();
   const ids = (todo && Array.isArray(todo.linkedNoteIds)) ? todo.linkedNoteIds.slice() : [];
   const primary = String(todo?.noteId || '').trim();
 
   // Chips: the task's primary/origin note (not removable here) followed by associated notes.
-  const chipIds = [];
+  const chipIds: string[] = [];
   if (primary) chipIds.push(primary);
   ids.forEach(id => { if (id && !chipIds.includes(id)) chipIds.push(id); });
 
-  const assocNoteChips = [];
+  const assocNoteChips: TodoEditorNoteChip[] = [];
   chipIds.forEach(noteId => {
     const note = _findTodoAssocNote(noteId);
     if (!note) return;
@@ -1593,8 +1946,8 @@ function renderTodoAssocNotes(query = '') {
 
   const fl = String(query || '').toLowerCase().trim();
   const taken = new Set(chipIds);
-  const assocNoteOptions = (manifest || [])
-    .filter(n => n && n.id && !taken.has(n.id))
+  const assocNoteOptions: TodoEditorNoteOption[] = (manifest || [])
+    .filter((n): n is BoardNoteRecord & { id: string } => Boolean(n && n.id && !taken.has(n.id)))
     .filter(n => !fl || (n.title || '').toLowerCase().includes(fl))
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
     .slice(0, 50)
@@ -1602,24 +1955,24 @@ function renderTodoAssocNotes(query = '') {
 
   setTodoEditorUi({ assocNoteChips, assocNoteOptions });
 }
-window.renderTodoAssocNotes = renderTodoAssocNotes;
+tbWin().renderTodoAssocNotes = renderTodoAssocNotes;
 
-function openTodoAssocNote(noteId) {
+function openTodoAssocNote(noteId: string): void {
   const note = _findTodoAssocNote(noteId);
-  if (note && note.path && typeof openNoteOverlay === 'function') openNoteOverlay(note.path);
+  if (note && note.path && typeof openNoteOverlay === 'function') void openNoteOverlay(note.path);
 }
-window.openTodoAssocNote = openTodoAssocNote;
+tbWin().openTodoAssocNote = openTodoAssocNote;
 
-async function removeTodoAssocNote(noteId) {
+async function removeTodoAssocNote(noteId: string): Promise<void> {
   const tdo = _todoAssocNotesTodo();
   if (!tdo || !Array.isArray(tdo.linkedNoteIds)) return;
   tdo.linkedNoteIds = tdo.linkedNoteIds.filter(x => x !== noteId);
   await saveTodosManifest();
   renderTodoAssocNotes(getTodoEditorUi().assocNotesQuery || '');
 }
-window.removeTodoAssocNote = removeTodoAssocNote;
+tbWin().removeTodoAssocNote = removeTodoAssocNote;
 
-async function addTodoAssocNote(noteId) {
+async function addTodoAssocNote(noteId: string): Promise<void> {
   const tdo = _todoAssocNotesTodo();
   if (!tdo) return;
   if (!Array.isArray(tdo.linkedNoteIds)) tdo.linkedNoteIds = [];
@@ -1628,25 +1981,26 @@ async function addTodoAssocNote(noteId) {
   setTodoEditorUi({ assocNotesQuery: '', isAssocNotesListOpen: false });
   renderTodoAssocNotes('');
 }
-window.addTodoAssocNote = addTodoAssocNote;
+tbWin().addTodoAssocNote = addTodoAssocNote;
 
-function showTodoAssocNotesDropdown() {
+function showTodoAssocNotesDropdown(): void {
   setTodoEditorUi({ isAssocNotesListOpen: true });
   renderTodoAssocNotes(getTodoEditorUi().assocNotesQuery || '');
 }
-window.showTodoAssocNotesDropdown = showTodoAssocNotesDropdown;
+tbWin().showTodoAssocNotesDropdown = showTodoAssocNotesDropdown;
 
-function filterTodoAssocNotes() {
+function filterTodoAssocNotes(): void {
   renderTodoAssocNotes(getTodoEditorUi().assocNotesQuery || '');
 }
-window.filterTodoAssocNotes = filterTodoAssocNotes;
+tbWin().filterTodoAssocNotes = filterTodoAssocNotes;
 
 // Close the associate-notes and prerequisites dropdowns when clicking outside them.
-document.addEventListener('mousedown', (e) => {
+document.addEventListener('mousedown', (e: MouseEvent) => {
   const ui = getTodoEditorUi();
   if (!ui.isAssocNotesListOpen && !ui.isDependsListOpen) return;
-  const inside = (selector) => !!(e.target && e.target.closest && e.target.closest(selector));
-  const patch = {};
+  const targetEl = e.target as Element | null;
+  const inside = (selector: string): boolean => Boolean(targetEl && targetEl.closest && targetEl.closest(selector));
+  const patch: Partial<TodoEditorState> = {};
   if (ui.isAssocNotesListOpen && !inside('#todo-edit-assoc-notes-search, #todo-edit-assoc-notes-list')) {
     patch.isAssocNotesListOpen = false;
   }
@@ -1656,15 +2010,15 @@ document.addEventListener('mousedown', (e) => {
   if (Object.keys(patch).length > 0) setTodoEditorUi(patch);
 });
 
-function renderTodoDepends(query = '') {
+function renderTodoDepends(query = ''): void {
   const currentTodoId = _todoOverlayFile || '';
-  const quadInfo = (todo) => {
+  const quadInfo = (todo: BoardTodoRecord) => {
     const quad = (typeof getTodoQuadrant === 'function') ? getTodoQuadrant(todo) : (todo.eisenhowerQuadrant || 'Q2');
     const quadMeta = (typeof getQuadrantMeta === 'function') ? getQuadrantMeta(quad) : { color: '#6366f1' };
     return { quad, color: quadMeta.color };
   };
 
-  const dependsChips = [];
+  const dependsChips: TodoEditorDependsChip[] = [];
   _todoModalDependsOn.forEach(depId => {
     const depTodo = (typeof getTodoById === 'function') ? getTodoById(depId) : (todosManifest || []).find(t => t.id === depId);
     if (!depTodo) return;
@@ -1676,12 +2030,12 @@ function renderTodoDepends(query = '') {
   const taken = new Set(_todoModalDependsOn);
   if (currentTodoId) taken.add(currentTodoId);
 
-  const dependsOptions = (todosManifest || [])
+  const dependsOptions: TodoEditorDependsOption[] = (todosManifest || [])
     .filter(t => t && t.id && !taken.has(t.id) && (typeof isUserTask === 'function' ? isUserTask(t) : true))
     .filter(t => !fl || getCleanTaskTitle(t).toLowerCase().includes(fl))
     .filter(t => {
       if (!currentTodoId) return true;
-      return typeof TaskGraphEngine !== 'undefined' ? TaskGraphEngine.validateNoCircularDependency(currentTodoId, t.id) : true;
+      return typeof TaskGraphEngine !== 'undefined' ? Boolean(TaskGraphEngine.validateNoCircularDependency(currentTodoId, t.id)) : true;
     })
     .slice(0, 30)
     .map(cand => {
@@ -1691,41 +2045,41 @@ function renderTodoDepends(query = '') {
 
   setTodoEditorUi({ dependsChips, dependsOptions });
 }
-window.renderTodoDepends = renderTodoDepends;
+tbWin().renderTodoDepends = renderTodoDepends;
 
-function addTodoDependency(todoId) {
+function addTodoDependency(todoId: string): void {
   if (!_todoModalDependsOn.includes(todoId)) {
     _todoModalDependsOn.push(todoId);
   }
   setTodoEditorUi({ dependsQuery: '', isDependsListOpen: false });
   renderTodoDepends('');
 }
-window.addTodoDependency = addTodoDependency;
+tbWin().addTodoDependency = addTodoDependency;
 
-function removeTodoDependency(todoId) {
+function removeTodoDependency(todoId: string): void {
   _todoModalDependsOn = _todoModalDependsOn.filter(x => x !== todoId);
   renderTodoDepends(getTodoEditorUi().dependsQuery || '');
 }
-window.removeTodoDependency = removeTodoDependency;
+tbWin().removeTodoDependency = removeTodoDependency;
 
-function showTodoDependsDropdown() {
+function showTodoDependsDropdown(): void {
   setTodoEditorUi({ isDependsListOpen: true });
   renderTodoDepends(getTodoEditorUi().dependsQuery || '');
 }
-window.showTodoDependsDropdown = showTodoDependsDropdown;
+tbWin().showTodoDependsDropdown = showTodoDependsDropdown;
 
-function filterTodoDepends() {
+function filterTodoDepends(): void {
   renderTodoDepends(getTodoEditorUi().dependsQuery || '');
 }
-window.filterTodoDepends = filterTodoDepends;
+tbWin().filterTodoDepends = filterTodoDepends;
 
-function handleTodoDependsSearchKeydown(e) {
+function handleTodoDependsSearchKeydown(e: KeyboardEvent): void {
   if (e.key === 'ArrowDown') {
     e.preventDefault();
     setTodoEditorUi({ isDependsListOpen: true });
     // Once React has shown the list.
     setTimeout(() => {
-      const firstItem = getTodoEditorRefs().dependsList?.querySelector('.planner-dropdown-item');
+      const firstItem = getTodoEditorRefs().dependsList?.querySelector<HTMLElement>('.planner-dropdown-item');
       if (firstItem) {
         firstItem.focus();
         firstItem.scrollIntoView({ block: 'nearest' });
@@ -1735,15 +2089,34 @@ function handleTodoDependsSearchKeydown(e) {
     setTodoEditorUi({ isDependsListOpen: false });
   }
 }
-window.handleTodoDependsSearchKeydown = handleTodoDependsSearchKeydown;
+tbWin().handleTodoDependsSearchKeydown = handleTodoDependsSearchKeydown;
+
+interface TodoModalFieldsSnapshot {
+  title: string;
+  context: string;
+  workstream: string;
+  isRecurrenceEnabled: boolean;
+  recurrenceFreq: string;
+  shownQuadrant: string;
+  quadrant: string;
+  x: number;
+  y: number;
+  status: TodoEditorStatus;
+  dueDate: string;
+  delegatedDate: string;
+  dependsOn: string[];
+  updates: BoardTodoUpdate[];
+  owner: string;
+  askedBy: string;
+}
 
 // The editable fields as the task had them when the editor showed them last.
-let _todoModalShownFields = null;
+let _todoModalShownFields: TodoModalFieldsSnapshot | null = null;
 
 /** The fields of the todo editor that are saved with the Save button. */
-function _readTodoModalFields() {
+function _readTodoModalFields(): TodoModalFieldsSnapshot {
   const ui = getTodoEditorUi();
-  const readPicker = (id) => (typeof readCollaboratorPicker === 'function' ? readCollaboratorPicker(id) : '');
+  const readPicker = (id: string) => (typeof readCollaboratorPicker === 'function' ? readCollaboratorPicker(id) : '');
   return JSON.parse(JSON.stringify({
     title: ui.title || '',
     context: ui.context || '',
@@ -1761,10 +2134,10 @@ function _readTodoModalFields() {
     updates: _todoModalUpdates,
     owner: readPicker('todo-edit-owner-picker'),
     askedBy: readPicker('todo-edit-asked-by-picker'),
-  }));
+  })) as TodoModalFieldsSnapshot;
 }
 
-function _showTodoModalFields(fields) {
+function _showTodoModalFields(fields: TodoModalFieldsSnapshot): void {
   _todoModalQuadrant = fields.quadrant;
   _todoModalEisenhowerX = fields.x;
   _todoModalEisenhowerY = fields.y;
@@ -1778,7 +2151,7 @@ function _showTodoModalFields(fields) {
   _populateTodoModalPickers(fields.owner, fields.askedBy);
 }
 
-function _populateTodoModalPickers(owner, askedBy) {
+function _populateTodoModalPickers(owner: string, askedBy: string): void {
   if (typeof populateCollaboratorPicker !== 'function') return;
   populateCollaboratorPicker('todo-edit-owner-picker', owner, {
     allowEmpty: false,
@@ -1793,7 +2166,7 @@ function _populateTodoModalPickers(owner, askedBy) {
   });
 }
 
-async function openTodoOverlay(todoId, maybeOptions = {}) {
+async function openTodoOverlay(todoId: string, _maybeOptions: Record<string, unknown> = {}): Promise<void> {
   if (typeof document === 'undefined' || !document) return;
   closeTodoContextMenu();
   const todo = getTodoById(todoId);
@@ -1801,12 +2174,12 @@ async function openTodoOverlay(todoId, maybeOptions = {}) {
   // refreshTodoViews() reopens the open task: keep what is being typed and all unsaved edits.
   const current = getTodoEditorUi();
   const isRefresh = _todoOverlayFile === todoId && isTodoEditOverlayOpen();
-  const drafts = isRefresh
+  const drafts: Partial<TodoEditorState> = isRefresh
     ? { newChecklistText: current.newChecklistText, updateText: current.updateText, isTitleEditing: current.isTitleEditing }
     : {};
   const edited = isRefresh && _todoModalShownFields ? _readTodoModalFields() : null;
   _todoOverlayFile = todoId;
-  _todoOverlayPriority = todo.priority;
+  _todoOverlayPriority = todo.priority || null;
   _todoModalQuadrant = todo.priority === 'Done' ? 'Done' : (getTodoQuadrant(todo) || 'Q2');
   if (typeof todo.eisenhowerX === 'number' && typeof todo.eisenhowerY === 'number') {
     _todoModalEisenhowerX = todo.eisenhowerX;
@@ -1840,7 +2213,7 @@ async function openTodoOverlay(todoId, maybeOptions = {}) {
   });
 
   const currentWorkstream = todo.workstream || (Array.isArray(todo.major_topic_tags) && todo.major_topic_tags[0]) || '';
-  populateTodoWorkstreamDropdown(currentWorkstream); // not awaited: a second refresh must not see half of the fields
+  void populateTodoWorkstreamDropdown(currentWorkstream); // not awaited: a second refresh must not see half of the fields
 
   updateTodoDueDateDisplay(todo.dueDate || '');
   setTodoModalStatus(isDone ? 'done' : isWontDo ? 'wont_do' : isWip ? 'wip' : 'pending');
@@ -1849,7 +2222,7 @@ async function openTodoOverlay(todoId, maybeOptions = {}) {
 
   const shownBefore = _todoModalShownFields;
   _todoModalShownFields = _readTodoModalFields();
-  if (edited && typeof mergeEdits === 'function') {
+  if (edited && shownBefore && typeof mergeEdits === 'function') {
     _showTodoModalFields(mergeEdits(shownBefore, edited, _todoModalShownFields));
   }
 
@@ -1862,7 +2235,7 @@ async function openTodoOverlay(todoId, maybeOptions = {}) {
   setTodoOverlayBusy(false);
 }
 
-function renderTodoChecklistInModal(todo) {
+function renderTodoChecklistInModal(todo: BoardTodoRecord | null | undefined): void {
   _todoModalChecklistTodo = todo || null;
   const list = Array.isArray(todo?.checklist) ? todo.checklist : [];
   const progress = typeof TodoChecklistEngine !== 'undefined' ? TodoChecklistEngine.getProgress(todo) : { total: 0, completed: 0, text: '0/0' };
@@ -1871,25 +2244,25 @@ function renderTodoChecklistInModal(todo) {
     checklistProgress: progress.total > 0 ? progress.text : '',
   });
 }
-window.renderTodoChecklistInModal = renderTodoChecklistInModal;
+tbWin().renderTodoChecklistInModal = renderTodoChecklistInModal;
 
-function toggleTodoChecklistItemFromUI(itemId, done) {
+function toggleTodoChecklistItemFromUI(itemId: string, done: boolean): void {
   const todo = _todoModalChecklistTodo;
   if (!todo || typeof TodoChecklistEngine === 'undefined') return;
   TodoChecklistEngine.toggleItem(todo.id, itemId, !!done);
   renderTodoChecklistInModal(todo);
 }
-window.toggleTodoChecklistItemFromUI = toggleTodoChecklistItemFromUI;
+tbWin().toggleTodoChecklistItemFromUI = toggleTodoChecklistItemFromUI;
 
-function removeTodoChecklistItemFromUI(itemId) {
+function removeTodoChecklistItemFromUI(itemId: string): void {
   const todo = _todoModalChecklistTodo;
   if (!todo || typeof TodoChecklistEngine === 'undefined') return;
   TodoChecklistEngine.removeItem(todo.id, itemId);
   renderTodoChecklistInModal(todo);
 }
-window.removeTodoChecklistItemFromUI = removeTodoChecklistItemFromUI;
+tbWin().removeTodoChecklistItemFromUI = removeTodoChecklistItemFromUI;
 
-function addTodoChecklistItemFromUI() {
+function addTodoChecklistItemFromUI(): void {
   const text = String(getTodoEditorUi().newChecklistText || '').trim();
   if (!text || !_todoOverlayFile) return;
   if (typeof TodoChecklistEngine !== 'undefined') {
@@ -1899,45 +2272,45 @@ function addTodoChecklistItemFromUI() {
     if (todo) renderTodoChecklistInModal(todo);
   }
 }
-window.addTodoChecklistItemFromUI = addTodoChecklistItemFromUI;
+tbWin().addTodoChecklistItemFromUI = addTodoChecklistItemFromUI;
 
-function onTodoRecurrenceToggle(enabled) {
+function onTodoRecurrenceToggle(enabled: boolean): void {
   setTodoEditorUi({ isRecurrenceEnabled: !!enabled });
 }
-window.onTodoRecurrenceToggle = onTodoRecurrenceToggle;
+tbWin().onTodoRecurrenceToggle = onTodoRecurrenceToggle;
 
-async function markTodoDoneFromOverlay() {
+async function markTodoDoneFromOverlay(): Promise<void> {
   if (!_todoOverlayFile) return;
   const todoId = _todoOverlayFile;
   const success = await setTodoDoneById(todoId);
   if (success) closeTodoOverlay();
 }
 
-async function toggleWipFromOverlay() {
+async function toggleWipFromOverlay(): Promise<void> {
   if (!_todoOverlayFile) return;
   const todoId = _todoOverlayFile;
   await toggleTodoWipById(todoId);
   if (_todoOverlayFile === todoId) await openTodoOverlay(todoId);
 }
 
-async function reopenTodoFromOverlay() {
+async function reopenTodoFromOverlay(): Promise<void> {
   if (!_todoOverlayFile) return;
   const todoId = _todoOverlayFile;
   const success = await reopenTodoById(todoId, 'Q2');
   if (success && _todoOverlayFile === todoId) await openTodoOverlay(todoId);
 }
 
-async function deleteTodoFromOverlay() {
+async function deleteTodoFromOverlay(): Promise<void> {
   if (!_todoOverlayFile) return;
   const todoId = _todoOverlayFile;
   await deleteTodoById(todoId);
 }
 
-function enterTodoEditMode() {
+function enterTodoEditMode(): void {
   // Direct edit mode is always active.
 }
 
-async function saveTodoFromOverlay() {
+async function saveTodoFromOverlay(): Promise<void> {
   const ui = getTodoEditorUi();
   const editorRefs = getTodoEditorRefs();
   const ownerPicker = editorRefs.ownerPicker;
@@ -2062,7 +2435,7 @@ async function saveTodoFromOverlay() {
         ? getColleagueLabelById(askedByPickerId, askedByPickerId)
         : askedByPickerId;
 
-      const newTodo = {
+      const newTodo: BoardTodoRecord = {
         id: newId,
         title: titleVal,
         priority: finalPriority,
@@ -2115,12 +2488,12 @@ async function saveTodoFromOverlay() {
 }
 
 // ═══ Modal Delegation & Dated Updates Handlers ═══
-function onTodoDelegatedDateChanged(val) {
+function onTodoDelegatedDateChanged(val: string): void {
   _todoModalDelegatedDate = val;
 }
-window.onTodoDelegatedDateChanged = onTodoDelegatedDateChanged;
+tbWin().onTodoDelegatedDateChanged = onTodoDelegatedDateChanged;
 
-function renderTodoUpdatesInModal() {
+function renderTodoUpdatesInModal(): void {
   setTodoEditorUi({
     delegatedDate: _todoModalDelegatedDate || '',
     updateDate: getTodoEditorUi().updateDate || formatLocalDateValue(new Date()),
@@ -2131,9 +2504,9 @@ function renderTodoUpdatesInModal() {
     })),
   });
 }
-window.renderTodoUpdatesInModal = renderTodoUpdatesInModal;
+tbWin().renderTodoUpdatesInModal = renderTodoUpdatesInModal;
 
-function addTodoDatedUpdateFromUI() {
+function addTodoDatedUpdateFromUI(): void {
   const ui = getTodoEditorUi();
   const uDate = ui.updateDate || '';
   const uType = ui.updateType || 'general_update';
@@ -2156,36 +2529,36 @@ function addTodoDatedUpdateFromUI() {
   setTodoEditorUi({ updateText: '' });
   renderTodoUpdatesInModal();
 }
-window.addTodoDatedUpdateFromUI = addTodoDatedUpdateFromUI;
+tbWin().addTodoDatedUpdateFromUI = addTodoDatedUpdateFromUI;
 
-function removeTodoDatedUpdate(idx) {
+function removeTodoDatedUpdate(idx: number): void {
   if (Array.isArray(_todoModalUpdates) && idx >= 0 && idx < _todoModalUpdates.length) {
     _todoModalUpdates.splice(idx, 1);
     renderTodoUpdatesInModal();
   }
 }
-window.removeTodoDatedUpdate = removeTodoDatedUpdate;
+tbWin().removeTodoDatedUpdate = removeTodoDatedUpdate;
 
 // ═══ Todo Fusion Engine ═══
-function openTodoMergePanel() {
+function openTodoMergePanel(): void {
   _selectedMergeCandidateId = null;
   // React focuses the search field when the panel opens.
   setTodoEditorUi({ isMergePanelOpen: true, mergePreview: null, mergeQuery: '' });
   filterTodoMergeCandidates('');
 }
-window.openTodoMergePanel = openTodoMergePanel;
+tbWin().openTodoMergePanel = openTodoMergePanel;
 
-function closeTodoMergePanel() {
+function closeTodoMergePanel(): void {
   _selectedMergeCandidateId = null;
   setTodoEditorUi({ isMergePanelOpen: false, mergePreview: null });
 }
-window.closeTodoMergePanel = closeTodoMergePanel;
+tbWin().closeTodoMergePanel = closeTodoMergePanel;
 
-function filterTodoMergeCandidates(query = '') {
+function filterTodoMergeCandidates(query = ''): void {
   const currentId = _todoOverlayFile;
   const q = (query || '').toLowerCase().trim();
 
-  const mergeCandidates = (todosManifest || []).filter(t => t && t.id !== currentId && (
+  const mergeCandidates: TodoEditorMergeCandidate[] = (todosManifest || []).filter(t => t && t.id !== currentId && (
     !q ||
     (t.title || '').toLowerCase().includes(q) ||
     (t.owner || '').toLowerCase().includes(q) ||
@@ -2200,11 +2573,11 @@ function filterTodoMergeCandidates(query = '') {
 
   setTodoEditorUi({ mergeCandidates });
 }
-window.filterTodoMergeCandidates = filterTodoMergeCandidates;
+tbWin().filterTodoMergeCandidates = filterTodoMergeCandidates;
 
-function selectTodoMergeCandidate(candidateId) {
+function selectTodoMergeCandidate(candidateId: string): void {
   const candidate = getTodoById(candidateId);
-  const currentTodo = getTodoById(_todoOverlayFile);
+  const currentTodo = _todoOverlayFile ? getTodoById(_todoOverlayFile) : null;
   if (!candidate || !currentTodo) return;
 
   _selectedMergeCandidateId = candidateId;
@@ -2219,9 +2592,9 @@ function selectTodoMergeCandidate(candidateId) {
     },
   });
 }
-window.selectTodoMergeCandidate = selectTodoMergeCandidate;
+tbWin().selectTodoMergeCandidate = selectTodoMergeCandidate;
 
-async function confirmExecuteTodoMerge() {
+async function confirmExecuteTodoMerge(): Promise<void> {
   if (!_selectedMergeCandidateId || !_todoOverlayFile) return;
   const primaryId = _todoOverlayFile;
   const secondaryId = _selectedMergeCandidateId;
@@ -2239,7 +2612,7 @@ async function confirmExecuteTodoMerge() {
       const existingTexts = new Set(primaryTodo.checklist.map(c => (c.text || '').trim().toLowerCase()));
       secondaryTodo.checklist.forEach(item => {
         if (item && item.text && !existingTexts.has(item.text.trim().toLowerCase())) {
-          primaryTodo.checklist.push({
+          primaryTodo.checklist!.push({
             id: 'chk-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
             text: item.text,
             done: !!item.done
@@ -2273,7 +2646,7 @@ async function confirmExecuteTodoMerge() {
     if (Array.isArray(secondaryTodo.major_topic_tags)) {
       if (!Array.isArray(primaryTodo.major_topic_tags)) primaryTodo.major_topic_tags = [];
       secondaryTodo.major_topic_tags.forEach(tag => {
-        if (!primaryTodo.major_topic_tags.includes(tag)) primaryTodo.major_topic_tags.push(tag);
+        if (!primaryTodo.major_topic_tags!.includes(tag)) primaryTodo.major_topic_tags!.push(tag);
       });
     }
     if (Array.isArray(secondaryTodo.depends_on)) {
@@ -2354,29 +2727,36 @@ async function confirmExecuteTodoMerge() {
     setTodoOverlayBusy(false);
   }
 }
-window.confirmExecuteTodoMerge = confirmExecuteTodoMerge;
+tbWin().confirmExecuteTodoMerge = confirmExecuteTodoMerge;
 
 // ═══ Delegated & Follow-up Tasks Gantt Engine & Actions ═══
 
-function getGanttFilteredTasks(manifest = (typeof todosManifest !== 'undefined' ? todosManifest : []), scope = (typeof ganttTaskScope !== 'undefined' ? ganttTaskScope : 'delegated'), wsFilter = (typeof eisenhowerWorkstreamFilter !== 'undefined' ? eisenhowerWorkstreamFilter : null)) {
-  if (typeof manifest === 'string') {
+function getGanttFilteredTasks(
+  manifestInput: BoardTodoRecord[] | string = (typeof todosManifest !== 'undefined' ? todosManifest : []),
+  scope: string = (typeof ganttTaskScope !== 'undefined' ? ganttTaskScope : 'delegated'),
+  wsFilter: string | null | undefined = (typeof eisenhowerWorkstreamFilter !== 'undefined' ? eisenhowerWorkstreamFilter : null)
+): BoardTodoRecord[] {
+  let manifestList: BoardTodoRecord[] | undefined;
+  if (typeof manifestInput === 'string') {
     wsFilter = scope;
-    scope = manifest;
-    manifest = (typeof globalThis !== 'undefined' && Array.isArray(globalThis.todosManifest))
-      ? globalThis.todosManifest
+    scope = manifestInput;
+    manifestList = (typeof globalThis !== 'undefined' && Array.isArray(tbGlobal().todosManifest))
+      ? tbGlobal().todosManifest
       : (typeof todosManifest !== 'undefined' ? todosManifest : []);
+  } else {
+    manifestList = manifestInput;
   }
-  if (!manifest && typeof globalThis !== 'undefined' && Array.isArray(globalThis.todosManifest)) {
-    manifest = globalThis.todosManifest;
-  } else if (!manifest && typeof todosManifest !== 'undefined') {
-    manifest = todosManifest;
+  if (!manifestList && typeof globalThis !== 'undefined' && Array.isArray(tbGlobal().todosManifest)) {
+    manifestList = tbGlobal().todosManifest;
+  } else if (!manifestList && typeof todosManifest !== 'undefined') {
+    manifestList = todosManifest;
   }
   if (!scope) scope = typeof ganttTaskScope !== 'undefined' ? ganttTaskScope : 'delegated';
   if (wsFilter === undefined && typeof eisenhowerWorkstreamFilter !== 'undefined') {
     wsFilter = eisenhowerWorkstreamFilter;
   }
 
-  let list = (manifest || []).filter(t => t && t.priority !== 'Done');
+  let list = (manifestList || []).filter(t => t && t.priority !== 'Done');
   if (scope === 'delegated') {
     list = list.filter(isTodoDelegated);
   } else {
@@ -2384,12 +2764,13 @@ function getGanttFilteredTasks(manifest = (typeof todosManifest !== 'undefined' 
   }
 
   if (wsFilter) {
+    const activeFilterLower = wsFilter.toLowerCase();
     list = list.filter(t => {
       const ws = (t.workstream || (Array.isArray(t.major_topic_tags) && t.major_topic_tags[0]) || '').trim();
       if (wsFilter === 'Other' || wsFilter === 'Autre') {
         return !ws || ['other', 'autre'].includes(ws.toLowerCase());
       }
-      return ws.toLowerCase() === wsFilter.toLowerCase();
+      return ws.toLowerCase() === activeFilterLower;
     });
   }
 
@@ -2398,18 +2779,30 @@ function getGanttFilteredTasks(manifest = (typeof todosManifest !== 'undefined' 
   }
   return list;
 }
-window.getGanttFilteredTasks = getGanttFilteredTasks;
+tbWin().getGanttFilteredTasks = getGanttFilteredTasks;
 
-function calculateGanttTimeBounds(todos = [], scale = (typeof ganttTimeScale !== 'undefined' ? ganttTimeScale : '8w'), baseNow = new Date()) {
-  if (todos instanceof Date) {
-    const tempTodos = Array.isArray(baseNow) ? baseNow : (typeof baseNow === 'object' && baseNow !== null && !(baseNow instanceof Date) ? [baseNow] : []);
-    baseNow = todos;
+function calculateGanttTimeBounds(
+  todosInput: BoardTodoRecord[] | BoardTodoRecord | Date = [],
+  scale: string = (typeof ganttTimeScale !== 'undefined' ? ganttTimeScale : '8w'),
+  baseNow: Date | BoardTodoRecord[] | BoardTodoRecord = new Date()
+): GanttBounds {
+  let todos: BoardTodoRecord[];
+  let nowDate: Date;
+  if (todosInput instanceof Date) {
+    const tempTodos: BoardTodoRecord[] = Array.isArray(baseNow)
+      ? baseNow
+      : (typeof baseNow === 'object' && baseNow !== null && !(baseNow instanceof Date) ? [baseNow] : []);
+    nowDate = todosInput;
     todos = tempTodos;
-  } else if (!Array.isArray(todos) && typeof todos === 'object' && todos !== null) {
-    todos = [todos];
+  } else if (!Array.isArray(todosInput) && typeof todosInput === 'object' && todosInput !== null) {
+    todos = [todosInput];
+    nowDate = baseNow instanceof Date ? baseNow : new Date();
+  } else {
+    todos = Array.isArray(todosInput) ? todosInput : [];
+    nowDate = baseNow instanceof Date ? baseNow : new Date();
   }
 
-  const now = new Date(baseNow);
+  const now = new Date(nowDate);
   const todayStr = formatLocalDateValue(now);
   const todayTs = now.getTime();
 
@@ -2480,12 +2873,12 @@ function calculateGanttTimeBounds(todos = [], scale = (typeof ganttTimeScale !==
   const numWeeks = Math.max(1, Math.round((maxTime - minTime) / (7 * 86400000)));
   const totalDuration = Math.max(1, maxTime - minTime);
 
-  const getPercent = (time) => Math.max(0, Math.min(100, ((time - minTime) / totalDuration) * 100));
-  const getTimeFromPercent = (pct) => minTime + (Math.max(0, Math.min(100, pct)) / 100) * totalDuration;
+  const getPercent = (time: number): number => Math.max(0, Math.min(100, ((time - minTime) / totalDuration) * 100));
+  const getTimeFromPercent = (pct: number): number => minTime + (Math.max(0, Math.min(100, pct)) / 100) * totalDuration;
 
   // Build weeks metadata
   const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const weeks = [];
+  const weeks: GanttWeekItem[] = [];
   for (let i = 0; i < numWeeks; i++) {
     // By calendar day: a week in which the clocks change is an hour shorter or longer
     const wStart = new Date(minTime);
@@ -2496,7 +2889,7 @@ function calculateGanttTimeBounds(todos = [], scale = (typeof ganttTimeScale !==
     const thu = new Date(wStart);
     thu.setDate(wStart.getDate() + 3);
     const firstThursday = new Date(thu.getFullYear(), 0, 4);
-    const weekNum = Math.ceil((((thu - firstThursday) / 86400000) + (firstThursday.getDay() || 7) + 1) / 7);
+    const weekNum = Math.ceil((((thu.getTime() - firstThursday.getTime()) / 86400000) + (firstThursday.getDay() || 7) + 1) / 7);
 
     const startMonth = monthNames[wStart.getMonth()];
     const endMonth = monthNames[wEnd.getMonth()];
@@ -2538,19 +2931,33 @@ function calculateGanttTimeBounds(todos = [], scale = (typeof ganttTimeScale !==
     weeks
   };
 }
-window.calculateGanttTimeBounds = calculateGanttTimeBounds;
+tbWin().calculateGanttTimeBounds = calculateGanttTimeBounds;
 
-function calculateGanttTimeShift(todo, arg2, arg3) {
-  let deltaDays = arg2;
-  if (typeof todo === 'string' || todo === null) {
-    todo = { delegatedDate: todo, dueDate: arg2 };
+function calculateGanttTimeShift(
+  todoInput: BoardTodoRecord | string | null | undefined,
+  arg2?: number | string | null,
+  arg3?: number
+): {
+  updated: boolean;
+  startDate?: string | null;
+  dueDate?: string | null;
+  deltaDays?: number;
+  todo: BoardTodoRecord | null | undefined;
+} {
+  let todo: BoardTodoRecord | null | undefined;
+  let deltaDays: number | undefined;
+  if (typeof todoInput === 'string' || todoInput === null) {
+    todo = { id: '', delegatedDate: todoInput || undefined, dueDate: typeof arg2 === 'string' ? arg2 : undefined };
     deltaDays = arg3;
+  } else {
+    todo = todoInput;
+    deltaDays = typeof arg2 === 'number' ? arg2 : undefined;
   }
   if (!todo || deltaDays === undefined || deltaDays === null || isNaN(deltaDays)) return { updated: false, todo };
 
-  let newStartStr = null;
-  if (todo.delegatedDate || todo.created) {
-    const initialStartStr = todo.delegatedDate || todo.created;
+  let newStartStr: string | null = null;
+  const initialStartStr = todo.delegatedDate || todo.created;
+  if (initialStartStr) {
     const initialStartTs = new Date(initialStartStr).getTime();
     if (!isNaN(initialStartTs)) {
       const newStartTs = initialStartTs + deltaDays * 86400000;
@@ -2558,7 +2965,7 @@ function calculateGanttTimeShift(todo, arg2, arg3) {
     }
   }
 
-  let newDueStr = null;
+  let newDueStr: string | null = null;
   if (todo.dueDate) {
     const initialDueTs = new Date(todo.dueDate).getTime();
     if (!isNaN(initialDueTs)) {
@@ -2567,7 +2974,7 @@ function calculateGanttTimeShift(todo, arg2, arg3) {
     }
   }
 
-  const updatedTodo = {
+  const updatedTodo: BoardTodoRecord = {
     ...todo,
     ...(newStartStr ? { delegatedDate: newStartStr } : {}),
     ...(newDueStr ? { dueDate: newDueStr } : {})
@@ -2581,16 +2988,36 @@ function calculateGanttTimeShift(todo, arg2, arg3) {
     todo: updatedTodo
   };
 }
-window.calculateGanttTimeShift = calculateGanttTimeShift;
+tbWin().calculateGanttTimeShift = calculateGanttTimeShift;
 
-function calculateGanttDurationResize(todo, handle, deltaDays, arg4) {
-  if (typeof todo === 'string' || todo === null) {
-    const origStart = todo;
-    const origDue = handle;
-    const handleType = deltaDays;
+function calculateGanttDurationResize(
+  todoInput: BoardTodoRecord | string | null | undefined,
+  handleInput?: string | null,
+  deltaDaysInput?: number | string,
+  arg4?: number
+): {
+  updated: boolean;
+  startDate?: string;
+  dueDate?: string;
+  durationDays?: number;
+  handle?: string | null;
+  deltaDays?: number;
+  todo: BoardTodoRecord | null | undefined;
+} {
+  let todo: BoardTodoRecord | null | undefined;
+  let handle: string | null | undefined;
+  let deltaDays: number | undefined;
+  if (typeof todoInput === 'string' || todoInput === null) {
+    const origStart = todoInput;
+    const origDue = handleInput;
+    const handleType = typeof deltaDaysInput === 'string' ? deltaDaysInput : undefined;
     deltaDays = arg4;
-    todo = { delegatedDate: origStart, dueDate: origDue };
+    todo = { id: '', delegatedDate: origStart || undefined, dueDate: origDue || undefined };
     handle = handleType;
+  } else {
+    todo = todoInput;
+    handle = handleInput;
+    deltaDays = typeof deltaDaysInput === 'number' ? deltaDaysInput : undefined;
   }
   if (typeof handle === 'string' && handle.startsWith('handle-')) {
     handle = handle.replace('handle-', '');
@@ -2626,7 +3053,7 @@ function calculateGanttDurationResize(todo, handle, deltaDays, arg4) {
     ? Math.max(1, Math.round((finalDueTs - finalStartTs) / 86400000))
     : 1;
 
-  const updatedTodo = {
+  const updatedTodo: BoardTodoRecord = {
     ...todo,
     delegatedDate: newStartStr,
     dueDate: newDueStr
@@ -2642,9 +3069,9 @@ function calculateGanttDurationResize(todo, handle, deltaDays, arg4) {
     todo: updatedTodo
   };
 }
-window.calculateGanttDurationResize = calculateGanttDurationResize;
+tbWin().calculateGanttDurationResize = calculateGanttDurationResize;
 
-function buildGanttHoverCardData(todo, now = new Date()) {
+function buildGanttHoverCardData(todo: BoardTodoRecord | null | undefined, now = new Date()) {
   if (!todo) return null;
   const todayStr = formatLocalDateValue(now);
   const todayTs = now.getTime();
@@ -2654,7 +3081,7 @@ function buildGanttHoverCardData(todo, now = new Date()) {
   const dDue = todo.dueDate || '';
   const quad = getTodoQuadrant(todo);
   const meta = getQuadrantMeta(quad);
-  const ownerName = todo.owner || (typeof getColleagueLabelById === 'function' ? getColleagueLabelById(todo.ownerId, todo.ownerId) : todo.ownerId) || (isTodoDelegated(todo) ? 'Colleague' : 'Me');
+  const ownerName = todo.owner || (typeof getColleagueLabelById === 'function' ? getColleagueLabelById(todo.ownerId || '', todo.ownerId) : (todo.ownerId || '')) || (isTodoDelegated(todo) ? 'Colleague' : 'Me');
   const isDelegated = isTodoDelegated(todo);
   const cleanTitle = getCleanTaskTitle(todo);
   const ws = (todo.workstream || (Array.isArray(todo.major_topic_tags) && todo.major_topic_tags[0]) || '').trim();
@@ -2736,16 +3163,16 @@ function buildGanttHoverCardData(todo, now = new Date()) {
     latestUpdate
   };
 }
-window.buildGanttHoverCardData = buildGanttHoverCardData;
+tbWin().buildGanttHoverCardData = buildGanttHoverCardData;
 
-let _ganttHoverCardEl = null;
-let _ganttDragFeedbackBadgeEl = null;
-let _ganttHoverTimeout = null;
-let _ganttHideTimeout = null;
-let _ganttFadeTimeout = null;
+let _ganttHoverCardEl: HTMLDivElement | null = null;
+let _ganttDragFeedbackBadgeEl: HTMLDivElement | null = null;
+let _ganttHoverTimeout: ReturnType<typeof setTimeout> | null = null;
+let _ganttHideTimeout: ReturnType<typeof setTimeout> | null = null;
+let _ganttFadeTimeout: ReturnType<typeof setTimeout> | null = null;
 let _isGanttDragging = false;
 
-function cancelGanttHoverHide() {
+function cancelGanttHoverHide(): void {
   if (_ganttHideTimeout) {
     clearTimeout(_ganttHideTimeout);
     _ganttHideTimeout = null;
@@ -2762,7 +3189,7 @@ function cancelGanttHoverHide() {
   }
 }
 
-function attachGanttHoverCardEvents(card) {
+function attachGanttHoverCardEvents(card: HTMLElement | null): void {
   if (!card) return;
   card.addEventListener('mouseenter', () => {
     cancelGanttHoverHide();
@@ -2772,7 +3199,7 @@ function attachGanttHoverCardEvents(card) {
   });
 }
 
-function hideGanttHoverCard(immediate = false) {
+function hideGanttHoverCard(immediate = false): void {
   if (_ganttHoverTimeout) {
     clearTimeout(_ganttHoverTimeout);
     _ganttHoverTimeout = null;
@@ -2812,9 +3239,9 @@ function hideGanttHoverCard(immediate = false) {
     }, 150);
   }, 220);
 }
-window.hideGanttHoverCard = hideGanttHoverCard;
+tbWin().hideGanttHoverCard = hideGanttHoverCard;
 
-function showGanttHoverCard(event, todoId, immediate = false) {
+function showGanttHoverCard(event: MouseEvent, todoId: string, immediate = false): void {
   if (_isGanttDragging) return;
   if (_ganttHoverTimeout) clearTimeout(_ganttHoverTimeout);
 
@@ -2823,7 +3250,7 @@ function showGanttHoverCard(event, todoId, immediate = false) {
     return;
   }
 
-  const targetEl = event.currentTarget || event.target;
+  const targetEl = (event.currentTarget || event.target) as Element | null;
 
   const renderCard = () => {
     if (_isGanttDragging) return;
@@ -2945,7 +3372,7 @@ function showGanttHoverCard(event, todoId, immediate = false) {
     document.body.appendChild(card);
     _ganttHoverCardEl = card;
 
-    if (typeof targetEl.getBoundingClientRect === 'function') {
+    if (targetEl && typeof targetEl.getBoundingClientRect === 'function') {
       const targetRect = targetEl.getBoundingClientRect();
       const cardRect = card.getBoundingClientRect();
 
@@ -2974,9 +3401,9 @@ function showGanttHoverCard(event, todoId, immediate = false) {
     _ganttHoverTimeout = setTimeout(renderCard, 120);
   }
 }
-window.showGanttHoverCard = showGanttHoverCard;
+tbWin().showGanttHoverCard = showGanttHoverCard;
 
-function showGanttMilestoneHoverCard(event, todoId, updateIdx) {
+function showGanttMilestoneHoverCard(event: MouseEvent, todoId: string, updateIdx: number): void {
   if (_isGanttDragging) return;
   if (_ganttHoverTimeout) clearTimeout(_ganttHoverTimeout);
 
@@ -2985,7 +3412,7 @@ function showGanttMilestoneHoverCard(event, todoId, updateIdx) {
     return;
   }
 
-  const targetEl = event.currentTarget || event.target;
+  const targetEl = (event.currentTarget || event.target) as Element | null;
   _ganttHoverTimeout = setTimeout(() => {
     if (_isGanttDragging) return;
     cancelGanttHoverHide();
@@ -3029,7 +3456,7 @@ function showGanttMilestoneHoverCard(event, todoId, updateIdx) {
     document.body.appendChild(card);
     _ganttHoverCardEl = card;
 
-    if (typeof targetEl.getBoundingClientRect === 'function') {
+    if (targetEl && typeof targetEl.getBoundingClientRect === 'function') {
       const targetRect = targetEl.getBoundingClientRect();
       const cardRect = card.getBoundingClientRect();
 
@@ -3052,23 +3479,25 @@ function showGanttMilestoneHoverCard(event, todoId, updateIdx) {
     }
   }, 100);
 }
-window.showGanttMilestoneHoverCard = showGanttMilestoneHoverCard;
+tbWin().showGanttMilestoneHoverCard = showGanttMilestoneHoverCard;
 
-function initGanttDragAndResize() {
+function initGanttDragAndResize(): void {
   if (typeof document === 'undefined') return;
   const ganttSection = getDelegatedGanttSection();
   if (!ganttSection) return;
 
-  const barEls = ganttSection.querySelectorAll('.delegated-gantt-bar-wrap');
+  const barEls = ganttSection.querySelectorAll<HTMLElement>('.delegated-gantt-bar-wrap');
   barEls.forEach(barEl => {
-    barEl.onmousedown = (e) => {
-      if (e.target.closest('.btn-delegated-action, .delegated-flag-pin, button, input, textarea, a')) return;
+    barEl.onmousedown = (e: MouseEvent) => {
+      const evTarget = e.target as Element | null;
+      if (evTarget && evTarget.closest('.btn-delegated-action, .delegated-flag-pin, button, input, textarea, a')) return;
       
-      const handleEl = e.target.closest('.gantt-resize-handle');
+      const handleEl = evTarget ? evTarget.closest('.gantt-resize-handle') : null;
       const isResize = Boolean(handleEl);
-      const resizeHandleType = isResize ? handleEl.getAttribute('data-handle') : null;
+      const resizeHandleType = isResize && handleEl ? handleEl.getAttribute('data-handle') : null;
 
       const todoId = barEl.getAttribute('data-todo-id');
+      if (!todoId) return;
       const todo = typeof getTodoById === 'function' ? getTodoById(todoId) : (todosManifest || []).find(x => x && x.id === todoId);
       if (!todo) return;
 
@@ -3108,7 +3537,7 @@ function initGanttDragAndResize() {
       let finalStartStr = initialStartStr;
       let finalDueStr = todo.dueDate || '';
 
-      const onMouseMove = (moveEv) => {
+      const onMouseMove = (moveEv: MouseEvent) => {
         const deltaPx = moveEv.clientX - initialMouseX;
         const deltaPct = (deltaPx / timelineRect.width) * 100;
         const deltaMs = (deltaPct / 100) * bounds.totalDuration;
@@ -3117,8 +3546,8 @@ function initGanttDragAndResize() {
 
         if (isResize) {
           const res = calculateGanttDurationResize(todo, resizeHandleType, deltaDays);
-          finalStartStr = res.startDate;
-          finalDueStr = res.dueDate;
+          finalStartStr = res.startDate || initialStartStr;
+          finalDueStr = res.dueDate || '';
 
           const startPct = bounds.getPercent(new Date(finalStartStr).getTime());
           const endPct = bounds.getPercent(new Date(finalDueStr).getTime());
@@ -3128,11 +3557,11 @@ function initGanttDragAndResize() {
           barEl.style.left = `${newLeft.toFixed(2)}%`;
           barEl.style.width = `${newWidth.toFixed(2)}%`;
 
-          feedbackBadge.textContent = `${resizeHandleType === 'start' ? 'Start: ' + finalStartStr : 'Due: ' + finalDueStr} (${res.durationDays}d)`;
+          feedbackBadge!.textContent = `${resizeHandleType === 'start' ? 'Start: ' + finalStartStr : 'Due: ' + finalDueStr} (${res.durationDays}d)`;
         } else {
           const res = calculateGanttTimeShift(todo, deltaDays);
-          finalStartStr = res.startDate;
-          finalDueStr = res.dueDate;
+          finalStartStr = res.startDate || initialStartStr;
+          finalDueStr = res.dueDate || '';
 
           const startPct = bounds.getPercent(new Date(finalStartStr).getTime());
           let endPct = startPct;
@@ -3149,11 +3578,11 @@ function initGanttDragAndResize() {
           barEl.style.width = `${newWidth.toFixed(2)}%`;
 
           const daysLabel = deltaDays >= 0 ? `+${deltaDays}d` : `${deltaDays}d`;
-          feedbackBadge.textContent = `${finalStartStr} → ${finalDueStr || '...'} (${daysLabel})`;
+          feedbackBadge!.textContent = `${finalStartStr} → ${finalDueStr || '...'} (${daysLabel})`;
         }
 
-        feedbackBadge.style.left = `${moveEv.clientX + 14}px`;
-        feedbackBadge.style.top = `${moveEv.clientY - 28}px`;
+        feedbackBadge!.style.left = `${moveEv.clientX + 14}px`;
+        feedbackBadge!.style.top = `${moveEv.clientY - 28}px`;
       };
 
       const onMouseUp = async () => {
@@ -3188,30 +3617,30 @@ function initGanttDragAndResize() {
     };
   });
 }
-window.initGanttDragAndResize = initGanttDragAndResize;
+tbWin().initGanttDragAndResize = initGanttDragAndResize;
 
-async function scheduleTodoAtDateFromGantt(todoId, dateStr) {
+async function scheduleTodoAtDateFromGantt(todoId: string, dateStr: string): Promise<void> {
   const todo = typeof getTodoById === 'function' ? getTodoById(todoId) : (todosManifest || []).find(x => x && x.id === todoId);
   if (!todo) return;
   todo.dueDate = dateStr;
-  if (typeof (window.saveTodosManifest || saveTodosManifest) === 'function') await (window.saveTodosManifest || saveTodosManifest)();
+  if (typeof (tbWin().saveTodosManifest || saveTodosManifest) === 'function') await (tbWin().saveTodosManifest || saveTodosManifest)();
   if (typeof toast === 'function') toast(t('todo.ganttDurationUpdated', { duration: 7 }) || 'Due date scheduled');
-  (window.renderTodosBoard || renderTodosBoard)();
+  (tbWin().renderTodosBoard || renderTodosBoard)();
 }
-window.scheduleTodoAtDateFromGantt = scheduleTodoAtDateFromGantt;
+tbWin().scheduleTodoAtDateFromGantt = scheduleTodoAtDateFromGantt;
 
-function addQuickTaskToWorkstream(wsName) {
-  const fn = window.openNewTodoDialog || openNewTodoDialog;
+function addQuickTaskToWorkstream(wsName: string): void {
+  const fn = tbWin().openNewTodoDialog || openNewTodoDialog;
   if (typeof fn === 'function') {
-    fn({
+    void fn({
       workstream: wsName,
       ownerId: 'colleague'
     });
   }
 }
-window.addQuickTaskToWorkstream = addQuickTaskToWorkstream;
+tbWin().addQuickTaskToWorkstream = addQuickTaskToWorkstream;
 
-function renderDelegatedTasksGanttHtml() {
+function renderDelegatedTasksGanttHtml(): string {
   const filtered = getGanttFilteredTasks(todosManifest, ganttTaskScope, eisenhowerWorkstreamFilter);
 
   const now = new Date();
@@ -3239,11 +3668,11 @@ function renderDelegatedTasksGanttHtml() {
   });
 
   // Group by workstream
-  const wsGroups = new Map();
+  const wsGroups = new Map<string, BoardTodoRecord[]>();
   filtered.forEach(todo => {
     const ws = (todo.workstream || (Array.isArray(todo.major_topic_tags) && todo.major_topic_tags[0]) || t('todo.delegatedWorkstreamOther') || 'General').trim();
     if (!wsGroups.has(ws)) wsGroups.set(ws, []);
-    wsGroups.get(ws).push(todo);
+    wsGroups.get(ws)!.push(todo);
   });
 
   const emptyStateHtml = `
@@ -3285,7 +3714,7 @@ function renderDelegatedTasksGanttHtml() {
         const dDue = todo.dueDate || '';
         const quad = getTodoQuadrant(todo);
         const meta = getQuadrantMeta(quad);
-        const ownerName = todo.owner || (typeof getColleagueLabelById === 'function' ? getColleagueLabelById(todo.ownerId, todo.ownerId) : todo.ownerId) || (isTodoDelegated(todo) ? 'Colleague' : 'Me');
+        const ownerName = todo.owner || (typeof getColleagueLabelById === 'function' ? getColleagueLabelById(todo.ownerId || '', todo.ownerId) : (todo.ownerId || '')) || (isTodoDelegated(todo) ? 'Colleague' : 'Me');
         const askedByName = todo.askedBy || '';
         const cleanTitle = getCleanTaskTitle(todo);
 
@@ -3535,19 +3964,19 @@ function renderDelegatedTasksGanttHtml() {
     </div>
   `;
 }
-window.renderDelegatedTasksGanttHtml = renderDelegatedTasksGanttHtml;
+tbWin().renderDelegatedTasksGanttHtml = renderDelegatedTasksGanttHtml;
 
-async function toggleTodoDoneFromGantt(todoId) {
+async function toggleTodoDoneFromGantt(todoId: string): Promise<void> {
   const todo = typeof getTodoById === 'function' ? getTodoById(todoId) : (todosManifest || []).find(x => x && x.id === todoId);
   if (!todo) return;
-  const doneFn = window.setTodoDoneById || setTodoDoneById;
-  if (typeof doneFn === 'function') await doneFn(todoId);
+  const doneFn = tbWin().setTodoDoneById || setTodoDoneById;
+  if (typeof doneFn === 'function') await (doneFn as (id: string) => Promise<boolean>)(todoId);
   else todo.priority = 'Done';
-  (window.renderTodosBoard || renderTodosBoard)();
+  (tbWin().renderTodosBoard || renderTodosBoard)();
 }
-window.toggleTodoDoneFromGantt = toggleTodoDoneFromGantt;
+tbWin().toggleTodoDoneFromGantt = toggleTodoDoneFromGantt;
 
-async function setDelegatedReturnDateInline(todoId) {
+async function setDelegatedReturnDateInline(todoId: string): Promise<void> {
   const todo = typeof getTodoById === 'function' ? getTodoById(todoId) : (todosManifest || []).find(x => x && x.id === todoId);
   if (!todo) return;
   const newDate = prompt(t('todo.promptReturnDate') || 'Enter expected return date (YYYY-MM-DD):', formatLocalDateValue(new Date(Date.now() + 7 * 86400000)));
@@ -3557,26 +3986,26 @@ async function setDelegatedReturnDateInline(todoId) {
     renderTodosBoard();
   }
 }
-window.setDelegatedReturnDateInline = setDelegatedReturnDateInline;
+tbWin().setDelegatedReturnDateInline = setDelegatedReturnDateInline;
 
-async function pushTodoTo1on1(todoId) {
+async function pushTodoTo1on1(todoId: string): Promise<void> {
   const todo = typeof getTodoById === 'function' ? getTodoById(todoId) : (todosManifest || []).find(x => x && x.id === todoId);
   if (!todo) return;
-  const ownerName = todo.owner || (typeof getColleagueLabelById === 'function' ? getColleagueLabelById(todo.ownerId, todo.ownerId) : todo.ownerId) || 'Colleague';
+  const ownerName = todo.owner || (typeof getColleagueLabelById === 'function' ? getColleagueLabelById(todo.ownerId || '', todo.ownerId) : (todo.ownerId || '')) || 'Colleague';
   if (typeof createSyncNoteForCollaborator === 'function') {
     await createSyncNoteForCollaborator(ownerName);
   } else {
     if (typeof toast === 'function') toast(t('common.featureNotAvailable') || 'Sync note feature not available', true);
   }
 }
-window.pushTodoTo1on1 = pushTodoTo1on1;
+tbWin().pushTodoTo1on1 = pushTodoTo1on1;
 
-function closeQuickUpdatePopover() {
+function closeQuickUpdatePopover(): void {
   closeTodoQuickUpdateStore();
 }
-window.closeQuickUpdatePopover = closeQuickUpdatePopover;
+tbWin().closeQuickUpdatePopover = closeQuickUpdatePopover;
 
-function openQuickUpdatePopover(todoId, event) {
+function openQuickUpdatePopover(todoId: string, event?: MouseEvent): void {
   if (event) event.stopPropagation();
   closeQuickUpdatePopover();
   const todo = getTodoById(todoId);
@@ -3588,12 +4017,12 @@ function openQuickUpdatePopover(todoId, event) {
     defaultDate: todayStr,
     clientX: event?.clientX ?? 120,
     clientY: event?.clientY ?? 120,
-    onSave: (id) => saveQuickUpdateFromPopover(id),
+    onSave: (id: string) => saveQuickUpdateFromPopover(id),
   });
 }
-window.openQuickUpdatePopover = openQuickUpdatePopover;
+tbWin().openQuickUpdatePopover = openQuickUpdatePopover;
 
-async function saveQuickUpdateFromPopover(todoId) {
+async function saveQuickUpdateFromPopover(todoId: string): Promise<void> {
   const todo = getTodoById(todoId);
   if (!todo) return;
   const { dateInput: dateInp, typeSelect: typeInp, textArea: textInp } = getQuickUpdateRefs();
@@ -3621,7 +4050,7 @@ async function saveQuickUpdateFromPopover(todoId) {
   toast(t('common.updateSaved') || 'Update logged successfully');
   renderTodosBoard();
 }
-window.saveQuickUpdateFromPopover = saveQuickUpdateFromPopover;
+tbWin().saveQuickUpdateFromPopover = saveQuickUpdateFromPopover;
 
 // Single-Todo Interactive Matrix Picker Modal Logic
 let _tempMatrixX = 50;
@@ -3629,7 +4058,7 @@ let _tempMatrixY = 50;
 let _tempMatrixQuad = 'Q2';
 let _matrixPickerDragging = false;
 
-function openSingleTodoMatrixPicker() {
+function openSingleTodoMatrixPicker(): void {
   const currentQuad = _todoModalQuadrant && _todoModalQuadrant !== 'Done' ? _todoModalQuadrant : 'Q2';
   if (typeof _todoModalEisenhowerX === 'number' && typeof _todoModalEisenhowerY === 'number') {
     _tempMatrixX = _todoModalEisenhowerX;
@@ -3648,7 +4077,7 @@ function openSingleTodoMatrixPicker() {
   _setTodoOverlayOpen('todoMatrixPicker', true);
 }
 
-function updateSingleTodoMatrixPickerDisplay() {
+function updateSingleTodoMatrixPickerDisplay(): void {
   _tempMatrixQuad = (_tempMatrixX < 50) ? (_tempMatrixY < 50 ? 'Q1' : 'Q3') : (_tempMatrixY < 50 ? 'Q2' : 'Q4');
   const meta = getQuadrantMeta(_tempMatrixQuad);
   setTodoMatrixPickerUi({
@@ -3660,7 +4089,7 @@ function updateSingleTodoMatrixPickerDisplay() {
   });
 }
 
-function _setMatrixPickerPointFromEvent(e) {
+function _setMatrixPickerPointFromEvent(e: PointerEvent): void {
   const canvas = getMatrixPickerCanvas();
   if (!canvas) return;
   const rect = canvas.getBoundingClientRect();
@@ -3672,12 +4101,12 @@ function _setMatrixPickerPointFromEvent(e) {
   updateSingleTodoMatrixPickerDisplay();
 }
 
-function _handleMatrixPickerPointerMove(e) {
+function _handleMatrixPickerPointerMove(e: PointerEvent): void {
   if (!_matrixPickerDragging) return;
   _setMatrixPickerPointFromEvent(e);
 }
 
-function _handleMatrixPickerPointerUp() {
+function _handleMatrixPickerPointerUp(): void {
   _matrixPickerDragging = false;
   window.removeEventListener('pointermove', _handleMatrixPickerPointerMove);
   window.removeEventListener('pointerup', _handleMatrixPickerPointerUp);
@@ -3712,15 +4141,15 @@ function _handleMatrixPickerPointerUp() {
 }
 
 /** Pointer down on the picker's canvas: moves the dot there and follows the pointer until released. */
-function startSingleTodoMatrixPickerDrag(e) {
+function startSingleTodoMatrixPickerDrag(e: PointerEvent): void {
   _matrixPickerDragging = true;
   _setMatrixPickerPointFromEvent(e);
   window.addEventListener('pointermove', _handleMatrixPickerPointerMove);
   window.addEventListener('pointerup', _handleMatrixPickerPointerUp);
 }
-window.startSingleTodoMatrixPickerDrag = startSingleTodoMatrixPickerDrag;
+tbWin().startSingleTodoMatrixPickerDrag = startSingleTodoMatrixPickerDrag;
 
-function confirmSingleTodoMatrixPicker() {
+function confirmSingleTodoMatrixPicker(): void {
   _todoModalEisenhowerX = _tempMatrixX;
   _todoModalEisenhowerY = _tempMatrixY;
   _todoModalQuadrant = _tempMatrixQuad;
@@ -3729,16 +4158,16 @@ function confirmSingleTodoMatrixPicker() {
   closeSingleTodoMatrixPicker();
 }
 
-function closeSingleTodoMatrixPicker() {
+function closeSingleTodoMatrixPicker(): void {
   _setTodoOverlayOpen('todoMatrixPicker', false);
   _matrixPickerDragging = false;
 }
 
-function requestCloseTodoOverlay() {
+function requestCloseTodoOverlay(): void {
   closeTodoOverlay();
 }
 
-function closeTodoOverlay() {
+function closeTodoOverlay(): void {
   closeTodoContextMenu();
   setTodoOverlayBusy(false);
   setTodoEditorUi({ zIndex: '', isStatusComboOpen: false, isTitleEditing: false });
@@ -3750,44 +4179,44 @@ function closeTodoOverlay() {
   if (typeof refreshTodoViews === 'function') refreshTodoViews();
 }
 
-window.updateTodoDueDateDisplay = updateTodoDueDateDisplay;
-window.triggerTodoDatePicker = triggerTodoDatePicker;
-window.onTodoDueDateChanged = onTodoDueDateChanged;
-window.clearTodoDueDate = clearTodoDueDate;
-window.setTodoModalStatus = setTodoModalStatus;
-window.onTodoModalQuadrantChanged = onTodoModalQuadrantChanged;
-window.openSingleTodoMatrixPicker = openSingleTodoMatrixPicker;
-window.confirmSingleTodoMatrixPicker = confirmSingleTodoMatrixPicker;
-window.closeSingleTodoMatrixPicker = closeSingleTodoMatrixPicker;
-window.markTodoDoneFromOverlay = markTodoDoneFromOverlay;
-window.toggleWipFromOverlay = toggleWipFromOverlay;
-window.reopenTodoFromOverlay = reopenTodoFromOverlay;
-window.deleteTodoFromOverlay = deleteTodoFromOverlay;
-window.enterTodoEditMode = enterTodoEditMode;
-window.saveTodoFromOverlay = saveTodoFromOverlay;
-window.requestCloseTodoOverlay = requestCloseTodoOverlay;
-window.closeTodoOverlay = closeTodoOverlay;
+tbWin().updateTodoDueDateDisplay = updateTodoDueDateDisplay;
+tbWin().triggerTodoDatePicker = triggerTodoDatePicker;
+tbWin().onTodoDueDateChanged = onTodoDueDateChanged;
+tbWin().clearTodoDueDate = clearTodoDueDate;
+tbWin().setTodoModalStatus = setTodoModalStatus;
+tbWin().onTodoModalQuadrantChanged = onTodoModalQuadrantChanged;
+tbWin().openSingleTodoMatrixPicker = openSingleTodoMatrixPicker;
+tbWin().confirmSingleTodoMatrixPicker = confirmSingleTodoMatrixPicker;
+tbWin().closeSingleTodoMatrixPicker = closeSingleTodoMatrixPicker;
+tbWin().markTodoDoneFromOverlay = markTodoDoneFromOverlay;
+tbWin().toggleWipFromOverlay = toggleWipFromOverlay;
+tbWin().reopenTodoFromOverlay = reopenTodoFromOverlay;
+tbWin().deleteTodoFromOverlay = deleteTodoFromOverlay;
+tbWin().enterTodoEditMode = enterTodoEditMode;
+tbWin().saveTodoFromOverlay = saveTodoFromOverlay;
+tbWin().requestCloseTodoOverlay = requestCloseTodoOverlay;
+tbWin().closeTodoOverlay = closeTodoOverlay;
 
 /* ═══ Scatterplot Pointer Drag & Drop, Live Percentages & Ghost Dot ═══ */
 
 let _scatterplotInitialized = false;
-let activeDot = null;
-let activeTodoId = null;
+let activeDot: HTMLElement | null = null;
+let activeTodoId: string | null = null;
 let isDragging = false;
-let ghostDot = null;
-let _clusterMap = {};
-let activeClusterId = null;
+let ghostDot: HTMLElement | null = null;
+let _clusterMap: Record<string, ScatterCluster> = {};
+let activeClusterId: string | null = null;
 let activeIsClusterCenter = false;
 let activeIsRadialDot = false;
-let clusterInitialTodos = [];
-let radialDotProxy = null;
-let _eisenhowerDraftDot = null;
+let clusterInitialTodos: Array<{ todo: BoardTodoRecord; origX: number; origY: number }> = [];
+let radialDotProxy: HTMLDivElement | null = null;
+let _eisenhowerDraftDot: HTMLDivElement | null = null;
 let _draftDotX = 50;
 let _draftDotY = 50;
 let activeIsDraftDot = false;
 let wasAlreadyDraftDot = false;
 
-function removeEisenhowerDraftDot() {
+function removeEisenhowerDraftDot(): void {
   if (_eisenhowerDraftDot) {
     if (_eisenhowerDraftDot.parentElement) {
       _eisenhowerDraftDot.parentElement.removeChild(_eisenhowerDraftDot);
@@ -3795,9 +4224,9 @@ function removeEisenhowerDraftDot() {
     _eisenhowerDraftDot = null;
   }
 }
-window.removeEisenhowerDraftDot = removeEisenhowerDraftDot;
+tbWin().removeEisenhowerDraftDot = removeEisenhowerDraftDot;
 
-function openNewTodoFromDraftDot(initialTitle = '') {
+function openNewTodoFromDraftDot(initialTitle = ''): void {
   const curX = _draftDotX;
   const curY = _draftDotY;
   const curQuad = (typeof EisenhowerUtils !== 'undefined' && EisenhowerUtils.getQuadrantFromCoords)
@@ -3807,7 +4236,7 @@ function openNewTodoFromDraftDot(initialTitle = '') {
     ? EisenhowerUtils.getPriorityForQuadrant(curQuad)
     : (curQuad === 'Q1' ? 'High' : curQuad === 'Q2' ? 'Medium' : 'Low');
   removeEisenhowerDraftDot();
-  (window.openNewTodoDialog || openNewTodoDialog)({
+  void (tbWin().openNewTodoDialog || openNewTodoDialog)({
     priority: curPri,
     eisenhowerQuadrant: curQuad,
     eisenhowerX: Math.round(curX * 10) / 10,
@@ -3816,15 +4245,15 @@ function openNewTodoFromDraftDot(initialTitle = '') {
   });
 }
 
-function isEditableKeyTarget(el) {
-  if (!el || typeof el.tagName !== 'string') return false;
+function isEditableKeyTarget(el: EventTarget | Element | null): boolean {
+  if (!el || !('tagName' in el) || typeof el.tagName !== 'string') return false;
   const tag = el.tagName.toUpperCase();
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  if (el.isContentEditable) return true;
+  if ('isContentEditable' in el && (el as HTMLElement).isContentEditable) return true;
   return false;
 }
 
-function createOrUpdateEisenhowerDraftDot(canvas, pctX, pctY) {
+function createOrUpdateEisenhowerDraftDot(canvas: HTMLElement, pctX: number, pctY: number): HTMLDivElement {
   const minPct = (typeof EisenhowerUtils !== 'undefined' && EisenhowerUtils.MIN_SCATTER_PCT) ? EisenhowerUtils.MIN_SCATTER_PCT : 6;
   const maxPct = (typeof EisenhowerUtils !== 'undefined' && EisenhowerUtils.MAX_SCATTER_PCT) ? EisenhowerUtils.MAX_SCATTER_PCT : 94;
   pctX = Math.max(minPct, Math.min(maxPct, pctX));
@@ -3849,7 +4278,7 @@ function createOrUpdateEisenhowerDraftDot(canvas, pctX, pctY) {
       <span class="eisenhower-task-bullet" style="background-color:${meta.color};"></span>
       <span class="eisenhower-task-title-text">+ ${escH(typeof t === 'function' ? (t('todo.newShort') || 'Nouvelle tâche') : 'Nouvelle tâche')}</span>
     `;
-    _eisenhowerDraftDot.onkeydown = (ev) => {
+    _eisenhowerDraftDot.onkeydown = (ev: KeyboardEvent) => {
       if (ev.key === 'Enter' || ev.key === ' ') {
         ev.preventDefault();
         ev.stopPropagation();
@@ -3867,16 +4296,16 @@ function createOrUpdateEisenhowerDraftDot(canvas, pctX, pctY) {
   _eisenhowerDraftDot.style.top = `${pctY.toFixed(2)}%`;
   _eisenhowerDraftDot.style.setProperty('--task-accent', meta.color);
   _eisenhowerDraftDot.style.color = meta.color;
-  const bullet = _eisenhowerDraftDot.querySelector('.eisenhower-task-bullet');
+  const bullet = _eisenhowerDraftDot.querySelector<HTMLElement>('.eisenhower-task-bullet');
   if (bullet) bullet.style.backgroundColor = meta.color;
 
   return _eisenhowerDraftDot;
 }
-window.createOrUpdateEisenhowerDraftDot = createOrUpdateEisenhowerDraftDot;
+tbWin().createOrUpdateEisenhowerDraftDot = createOrUpdateEisenhowerDraftDot;
 
-function initScatterplotDragAndDrop() {
+function initScatterplotDragAndDrop(): void {
   const refs = getEisenhowerRefs();
-  const canvas = refs.canvasEl;
+  const canvas = refs.canvasEl as EisenhowerCanvasElement | null;
   if (!canvas) return;
 
   let startX = 0, startY = 0;
@@ -3890,27 +4319,34 @@ function initScatterplotDragAndDrop() {
   const pillPctImportant = refs.pillPctImportantEl;
   const pillPctNotImportant = refs.pillPctNotImportantEl;
 
-  function getEventCoords(e) {
-    const clientX = e.clientX ?? (e.touches && e.touches[0] && e.touches[0].clientX) ?? (e.changedTouches && e.changedTouches[0] && e.changedTouches[0].clientX) ?? 0;
-    const clientY = e.clientY ?? (e.touches && e.touches[0] && e.touches[0].clientY) ?? (e.changedTouches && e.changedTouches[0] && e.changedTouches[0].clientY) ?? 0;
-    return { clientX, clientY };
+  function getEventCoords(e: PointerEvent | TouchEvent | MouseEvent): { clientX: number; clientY: number } {
+    if ('touches' in e && e.touches && e.touches[0]) {
+      return { clientX: e.touches[0].clientX, clientY: e.touches[0].clientY };
+    }
+    if ('changedTouches' in e && e.changedTouches && e.changedTouches[0]) {
+      return { clientX: e.changedTouches[0].clientX, clientY: e.changedTouches[0].clientY };
+    }
+    if ('clientX' in e) {
+      return { clientX: e.clientX, clientY: e.clientY };
+    }
+    return { clientX: 0, clientY: 0 };
   }
 
-  function cleanupGhostDot() {
+  function cleanupGhostDot(): void {
     if (ghostDot && ghostDot.parentElement) {
       ghostDot.parentElement.removeChild(ghostDot);
     }
     ghostDot = null;
   }
 
-  function resetQuadrantHighlights() {
+  function resetQuadrantHighlights(): void {
     [refs.rectQ1El, refs.rectQ2El, refs.rectQ3El, refs.rectQ4El].forEach(el => {
       if (el) el.setAttribute('fill-opacity', '1');
     });
   }
 
-  function highlightActiveQuadrant(quad) {
-    const quadMap = { Q1: refs.rectQ1El, Q2: refs.rectQ2El, Q3: refs.rectQ3El, Q4: refs.rectQ4El };
+  function highlightActiveQuadrant(quad: TodoQuadrantId): void {
+    const quadMap: Record<TodoQuadrantId, SVGRectElement | null> = { Q1: refs.rectQ1El, Q2: refs.rectQ2El, Q3: refs.rectQ3El, Q4: refs.rectQ4El };
     [refs.rectQ1El, refs.rectQ2El, refs.rectQ3El, refs.rectQ4El].forEach(el => {
       if (el) {
         if (el === quadMap[quad]) el.setAttribute('fill-opacity', '1.8');
@@ -3919,7 +4355,7 @@ function initScatterplotDragAndDrop() {
     });
   }
 
-  function cancelDragState() {
+  function cancelDragState(): void {
     if (activeDot) {
       activeDot.classList.remove('dragging');
       if (activeIsRadialDot) {
@@ -3953,12 +4389,13 @@ function initScatterplotDragAndDrop() {
     window.removeEventListener('pointerup', onPointerUp);
   }
 
-  function onPointerDown(e) {
-    if (_eisenhowerQuickPopover && _eisenhowerQuickPopover.contains(e.target)) return;
-    if (e.target.closest('.eisenhower-quadrant-bg-title')) return;
+  function onPointerDown(e: PointerEvent): void {
+    const evTarget = e.target as Element | null;
+    if (_eisenhowerQuickPopover && evTarget && _eisenhowerQuickPopover.contains(evTarget)) return;
+    if (evTarget && evTarget.closest('.eisenhower-quadrant-bg-title')) return;
 
-    const draftDotEl = e.target.closest('.eisenhower-draft-dot');
-    const dot = e.target.closest('.eisenhower-task-text');
+    const draftDotEl = evTarget ? evTarget.closest<HTMLElement>('.eisenhower-draft-dot') : null;
+    const dot = evTarget ? evTarget.closest<HTMLElement>('.eisenhower-task-text') : null;
 
     // Immediately hide hover popover when clicking/interacting with matrix
     closeEisenhowerQuickActionPopover(true);
@@ -3968,7 +4405,7 @@ function initScatterplotDragAndDrop() {
     startX = coords.clientX;
     startY = coords.clientY;
 
-    const rect = canvas.getBoundingClientRect();
+    const rect = canvas!.getBoundingClientRect();
 
     if (draftDotEl) {
       // User clicked on existing draft dot
@@ -4004,7 +4441,7 @@ function initScatterplotDragAndDrop() {
       activeIsRadialDot = dot.classList.contains('eisenhower-radial-dot');
       activeTodoId = dot.getAttribute('data-todo-id');
 
-      const clusterGroupEl = dot.closest('.eisenhower-cluster-group');
+      const clusterGroupEl = dot.closest<HTMLElement>('.eisenhower-cluster-group');
       activeClusterId = activeIsClusterCenter
         ? dot.getAttribute('data-cluster-id')
         : (clusterGroupEl?.dataset.clusterId || null);
@@ -4029,7 +4466,7 @@ function initScatterplotDragAndDrop() {
     const pctX = Math.max(6, Math.min(94, (clickPxX / (rect.width || 1)) * 100));
     const pctY = Math.max(6, Math.min(94, (clickPxY / (rect.height || 1)) * 100));
 
-    const draftDot = createOrUpdateEisenhowerDraftDot(canvas, pctX, pctY);
+    const draftDot = createOrUpdateEisenhowerDraftDot(canvas!, pctX, pctY);
     activeDot = draftDot;
     activeIsDraftDot = true;
     wasAlreadyDraftDot = false;
@@ -4049,7 +4486,7 @@ function initScatterplotDragAndDrop() {
     window.addEventListener('pointerup', onPointerUp);
   }
 
-  function onPointerMove(e) {
+  function onPointerMove(e: PointerEvent): void {
     if (!activeDot) return;
     const coords = getEventCoords(e);
     const dx = coords.clientX - startX;
@@ -4071,7 +4508,7 @@ function initScatterplotDragAndDrop() {
         radialDotProxy.className = 'eisenhower-task-text dragging';
         radialDotProxy.innerHTML = activeDot.innerHTML;
         radialDotProxy.style.cssText = `position:absolute;left:${dotInitialLeft}px;top:${dotInitialTop}px;transform:translate(-50%,-50%);z-index:100;pointer-events:none;--task-accent:${taskAccent};color:${activeDot.style.color || taskAccent};`;
-        canvas.appendChild(radialDotProxy);
+        canvas!.appendChild(radialDotProxy);
 
         // Ghost at original fanout position
         cleanupGhostDot();
@@ -4079,7 +4516,7 @@ function initScatterplotDragAndDrop() {
         ghostDot.className = 'eisenhower-task-text eisenhower-task-text-ghost';
         ghostDot.innerHTML = activeDot.innerHTML;
         ghostDot.style.cssText = `position:absolute;left:${dotInitialLeft}px;top:${dotInitialTop}px;transform:translate(-50%,-50%);z-index:5;pointer-events:none;--task-accent:${taskAccent};color:${activeDot.style.color || taskAccent};`;
-        canvas.appendChild(ghostDot);
+        canvas!.appendChild(ghostDot);
 
         // Hide the original slot inside the fanout
         activeDot.style.opacity = '0';
@@ -4087,7 +4524,7 @@ function initScatterplotDragAndDrop() {
 
       } else if (activeIsClusterCenter) {
         // Snapshot all cluster todos for batch move
-        const cluster = _clusterMap[activeClusterId];
+        const cluster = activeClusterId ? _clusterMap[activeClusterId] : undefined;
         if (cluster) {
           clusterInitialTodos = cluster.items.map(it => ({
             todo: it.todo,
@@ -4102,22 +4539,22 @@ function initScatterplotDragAndDrop() {
         ghostDot.className = 'eisenhower-task-text eisenhower-task-text-ghost';
         ghostDot.innerHTML = activeDot.innerHTML;
         ghostDot.style.cssText = `position:absolute;left:${dotInitialLeft}px;top:${dotInitialTop}px;transform:translate(-50%,-50%);z-index:5;pointer-events:none;--task-accent:${taskAccent};color:${activeDot.style.color || taskAccent};`;
-        canvas.appendChild(ghostDot);
+        canvas!.appendChild(ghostDot);
 
       } else {
         // Solo dot drag
         activeDot.classList.add('dragging');
         cleanupGhostDot();
-        ghostDot = activeDot.cloneNode(true);
+        ghostDot = activeDot.cloneNode(true) as HTMLElement;
         ghostDot.className = 'eisenhower-task-text eisenhower-task-text-ghost';
         ghostDot.style.pointerEvents = 'none';
         ghostDot.style.zIndex = '5';
-        canvas.appendChild(ghostDot);
+        canvas!.appendChild(ghostDot);
       }
     }
 
     if (isDragging) {
-      const rect = canvas.getBoundingClientRect();
+      const rect = canvas!.getBoundingClientRect();
       let newPxX = dotInitialLeft + dx;
       let newPxY = dotInitialTop + dy;
       newPxX = Math.max(20, Math.min(rect.width - 20, newPxX));
@@ -4138,7 +4575,7 @@ function initScatterplotDragAndDrop() {
         const meta = (typeof getQuadrantMeta === 'function') ? getQuadrantMeta(currentQuad) : { color: '#f59e0b' };
         activeDot.style.setProperty('--task-accent', meta.color);
         activeDot.style.color = meta.color;
-        const bullet = activeDot.querySelector('.eisenhower-task-bullet');
+        const bullet = activeDot.querySelector<HTMLElement>('.eisenhower-task-bullet');
         if (bullet) bullet.style.backgroundColor = meta.color;
 
       } else if (activeIsRadialDot && radialDotProxy) {
@@ -4147,7 +4584,7 @@ function initScatterplotDragAndDrop() {
         radialDotProxy.style.top = `${newPxY}px`;
       } else if (activeIsClusterCenter) {
         // Slide whole cluster group
-        const clGroupEl = getClusterGroupElement(activeClusterId);
+        const clGroupEl = activeClusterId ? getClusterGroupElement(activeClusterId) : null;
         if (clGroupEl) { clGroupEl.style.left = `${pctX}%`; clGroupEl.style.top = `${pctY}%`; }
       } else {
         activeDot.style.left = `${pctX}%`;
@@ -4162,7 +4599,7 @@ function initScatterplotDragAndDrop() {
       const currImportance = Math.round(100 - pctY);
       const deltaImportance = currImportance - origImportance;
 
-      const currentQuad = (typeof EisenhowerUtils !== 'undefined')
+      const currentQuad: TodoQuadrantId = (typeof EisenhowerUtils !== 'undefined')
         ? EisenhowerUtils.getQuadrantFromCoords(pctX, pctY)
         : (pctX < 50 ? (pctY < 50 ? 'Q1' : 'Q3') : (pctY < 50 ? 'Q2' : 'Q4'));
       highlightActiveQuadrant(currentQuad);
@@ -4189,7 +4626,7 @@ function initScatterplotDragAndDrop() {
     }
   }
 
-  async function onPointerUp(e) {
+  async function onPointerUp(e: PointerEvent): Promise<void> {
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
 
@@ -4218,7 +4655,7 @@ function initScatterplotDragAndDrop() {
     if (activeIsDraftDot) {
       if (dist > 4 && isDragging) {
         // Dragged draft dot across matrix and released -> open modal with final coords
-        const rect = canvas.getBoundingClientRect();
+        const rect = canvas!.getBoundingClientRect();
         const finalPxX = Math.max(20, Math.min(rect.width - 20, dotInitialLeft + dx));
         const finalPxY = Math.max(20, Math.min(rect.height - 20, dotInitialTop + dy));
         const pctX = Math.max(minPct, Math.min(maxPct, (finalPxX / (rect.width || 1)) * 100));
@@ -4232,7 +4669,7 @@ function initScatterplotDragAndDrop() {
           : (quad === 'Q1' ? 'High' : quad === 'Q2' ? 'Medium' : 'Low');
 
         removeEisenhowerDraftDot();
-        (window.openNewTodoDialog || openNewTodoDialog)({
+        void (tbWin().openNewTodoDialog || openNewTodoDialog)({
           priority: pri,
           eisenhowerQuadrant: quad,
           eisenhowerX: Math.round(pctX * 10) / 10,
@@ -4252,7 +4689,7 @@ function initScatterplotDragAndDrop() {
           : (quad === 'Q1' ? 'High' : quad === 'Q2' ? 'Medium' : 'Low');
 
         removeEisenhowerDraftDot();
-        (window.openNewTodoDialog || openNewTodoDialog)({
+        void (tbWin().openNewTodoDialog || openNewTodoDialog)({
           priority: pri,
           eisenhowerQuadrant: quad,
           eisenhowerX: Math.round(pctX * 10) / 10,
@@ -4280,7 +4717,7 @@ function initScatterplotDragAndDrop() {
     }
 
     if (dist > 4 && isDragging) {
-      const rect = canvas.getBoundingClientRect();
+      const rect = canvas!.getBoundingClientRect();
 
       if (activeIsRadialDot) {
         // Radial dot dragged out of cluster — save individual position
@@ -4303,9 +4740,10 @@ function initScatterplotDragAndDrop() {
           const persistTodos = typeof saveTodosManifest === 'function'
             ? saveTodosManifest()
             : (typeof StorageAPI !== 'undefined' && StorageAPI.writeTodosManifest ? StorageAPI.writeTodosManifest(todosManifest) : Promise.resolve());
-          persistTodos.catch(err => {
+          persistTodos.catch((err: unknown) => {
             console.warn('Could not write todos manifest', err);
-            if (typeof toast === 'function') toast(t('common.saveFailed', { message: err.message }), true);
+            const msg = err instanceof Error ? err.message : String(err);
+            if (typeof toast === 'function') toast(t('common.saveFailed', { message: msg }), true);
           });
         }
 
@@ -4334,9 +4772,10 @@ function initScatterplotDragAndDrop() {
         const persistTodos = typeof saveTodosManifest === 'function'
           ? saveTodosManifest()
           : (typeof StorageAPI !== 'undefined' && StorageAPI.writeTodosManifest ? StorageAPI.writeTodosManifest(todosManifest) : Promise.resolve());
-        persistTodos.catch(err => {
+        persistTodos.catch((err: unknown) => {
           console.warn('Could not write todos manifest', err);
-          if (typeof toast === 'function') toast(t('common.saveFailed', { message: err.message }), true);
+          const msg = err instanceof Error ? err.message : String(err);
+          if (typeof toast === 'function') toast(t('common.saveFailed', { message: msg }), true);
         });
 
       } else if (!activeIsClusterCenter) {
@@ -4362,9 +4801,10 @@ function initScatterplotDragAndDrop() {
           const persistTodos = typeof saveTodosManifest === 'function'
             ? saveTodosManifest()
             : (typeof StorageAPI !== 'undefined' && StorageAPI.writeTodosManifest ? StorageAPI.writeTodosManifest(todosManifest) : Promise.resolve());
-          persistTodos.catch(err => {
+          persistTodos.catch((err: unknown) => {
             console.warn('Could not write todos manifest', err);
-            if (typeof toast === 'function') toast(t('common.saveFailed', { message: err.message }), true);
+            const msg = err instanceof Error ? err.message : String(err);
+            if (typeof toast === 'function') toast(t('common.saveFailed', { message: msg }), true);
           });
         }
       }
@@ -4372,8 +4812,8 @@ function initScatterplotDragAndDrop() {
       renderTodosBoard();
 
       // After drag and drop, show hover again for the dropped task
-      const droppedDot = getScatterDotElement(activeTodoId);
-      if (droppedDot) {
+      const droppedDot = activeTodoId ? getScatterDotElement(activeTodoId) : null;
+      if (droppedDot && activeTodoId) {
         showEisenhowerQuickActionPopover(null, activeTodoId, droppedDot);
       }
 
@@ -4408,7 +4848,7 @@ function initScatterplotDragAndDrop() {
     window.addEventListener('scroll', () => { hideDotTooltip(0); closeEisenhowerQuickActionPopover(); }, { passive: true });
     window.addEventListener('resize', () => { hideDotTooltip(0); closeEisenhowerQuickActionPopover(); }, { passive: true });
     
-    window.addEventListener('keydown', (ev) => {
+    window.addEventListener('keydown', (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') {
         closeEisenhowerQuickActionPopover();
         removeEisenhowerDraftDot();
@@ -4429,20 +4869,25 @@ function initScatterplotDragAndDrop() {
 }
 
 // ═══ Eisenhower Quick Action Popover ═══
-let _eisenhowerQuickPopover = null;
-let _eisenhowerQuickPopoverHandlers = null;
-let _quickPopoverHideTimer = null;
-let _activePopoverTargetEl = null;
-let _activePopoverTodoId = null;
+let _eisenhowerQuickPopover: HTMLDivElement | null = null;
+let _eisenhowerQuickPopoverHandlers: {
+  close: (ev: MouseEvent) => void;
+  esc: (ev: KeyboardEvent) => void;
+  pointermove: (e: PointerEvent) => void;
+} | null = null;
+let _quickPopoverHideTimer: ReturnType<typeof setTimeout> | null = null;
+let _activePopoverTargetEl: HTMLElement | null = null;
+let _activePopoverTodoId: string | null = null;
 
-function checkDirectionalHover(e) {
+function checkDirectionalHover(e: PointerEvent): void {
   if (!_eisenhowerQuickPopover || _eisenhowerQuickPopover.classList.contains('is-closing')) return;
 
   const mouseX = e.clientX;
   const mouseY = e.clientY;
+  const evTarget = e.target as Element | null;
 
   // 1. If mouse is directly over the popover itself, keep open
-  if (_eisenhowerQuickPopover.contains(e.target)) {
+  if (evTarget && _eisenhowerQuickPopover.contains(evTarget)) {
     if (_quickPopoverHideTimer) {
       clearTimeout(_quickPopoverHideTimer);
       _quickPopoverHideTimer = null;
@@ -4451,7 +4896,7 @@ function checkDirectionalHover(e) {
   }
 
   // 2. If mouse is directly over the originating task dot, keep open
-  const currentHoveredDot = e.target && e.target.closest ? e.target.closest('.eisenhower-task-text') : null;
+  const currentHoveredDot = evTarget && evTarget.closest ? evTarget.closest('.eisenhower-task-text') : null;
   if (currentHoveredDot && _activePopoverTodoId && currentHoveredDot.getAttribute('data-todo-id') === String(_activePopoverTodoId)) {
     if (_quickPopoverHideTimer) {
       clearTimeout(_quickPopoverHideTimer);
@@ -4494,7 +4939,7 @@ function checkDirectionalHover(e) {
   }
 }
 
-function closeEisenhowerQuickActionPopover(immediate = false) {
+function closeEisenhowerQuickActionPopover(immediate = false): void {
   if (_quickPopoverHideTimer) {
     clearTimeout(_quickPopoverHideTimer);
     _quickPopoverHideTimer = null;
@@ -4526,13 +4971,13 @@ function closeEisenhowerQuickActionPopover(immediate = false) {
     }
   }
 }
-window.closeEisenhowerQuickActionPopover = closeEisenhowerQuickActionPopover;
+tbWin().closeEisenhowerQuickActionPopover = closeEisenhowerQuickActionPopover;
 
-async function setTodoQuickStatus(todoId, newStatus) {
+async function setTodoQuickStatus(todoId: string, newStatus: string): Promise<void> {
   const todo = getTodoById(todoId);
   if (!todo) return;
 
-  const prevPriority = todo.priority;
+  const prevPriority = todo.priority || 'Medium';
   const prevStatus = todo.status || '';
 
   if (newStatus === 'wip') {
@@ -4559,7 +5004,7 @@ async function setTodoQuickStatus(todoId, newStatus) {
   }
 
   todo.modified = new Date().toISOString().slice(0, 10);
-  await updateTodoLinkedNote(todo, todo.title, todo.priority, todo.originalPriority || prevPriority, prevStatus);
+  await updateTodoLinkedNote(todo, todo.title || '', todo.priority || 'Medium', todo.originalPriority || prevPriority, prevStatus);
   if (typeof saveTodosManifest === 'function') await saveTodosManifest();
   if (typeof StateBus !== 'undefined') StateBus.emit(`todo:update:${todo.id}`, { todo });
 
@@ -4582,7 +5027,7 @@ async function setTodoQuickStatus(todoId, newStatus) {
       tObj.priority = restorePri;
       tObj.status = prevStatus || '';
       tObj.modified = new Date().toISOString().slice(0, 10);
-      await updateTodoLinkedNote(tObj, tObj.title, tObj.priority, tObj.originalPriority || '', 'Done');
+      await updateTodoLinkedNote(tObj, tObj.title || '', tObj.priority, tObj.originalPriority || '', 'Done');
       if (typeof saveTodosManifest === 'function') await saveTodosManifest();
       if (typeof StateBus !== 'undefined') StateBus.emit(`todo:update:${tObj.id}`, { todo: tObj });
       if (typeof refreshTodoViews === 'function') refreshTodoViews();
@@ -4601,9 +5046,13 @@ async function setTodoQuickStatus(todoId, newStatus) {
     toast(t('todo.quickStatusUpdated', { status: statusLabel }) || `Status: ${statusLabel}`);
   }
 }
-window.setTodoQuickStatus = setTodoQuickStatus;
+tbWin().setTodoQuickStatus = setTodoQuickStatus;
 
-function positionEisenhowerQuickActionPopover(popover, targetEl, e = null) {
+function positionEisenhowerQuickActionPopover(
+  popover: HTMLElement | null,
+  targetEl: HTMLElement | null,
+  e: MouseEvent | PointerEvent | KeyboardEvent | null = null
+): void {
   if (!popover) return;
   const popRect = popover.getBoundingClientRect();
   const popWidth = popRect.width || 290;
@@ -4618,9 +5067,10 @@ function positionEisenhowerQuickActionPopover(popover, targetEl, e = null) {
   const minY = pad;
   const maxY = Math.max(pad, viewportHeight - popHeight - pad);
 
-  if (!targetEl && e && (typeof e.clientX === 'number' || typeof e.pageX === 'number')) {
-    const rawX = typeof e.clientX === 'number' ? e.clientX : e.pageX;
-    const rawY = typeof e.clientY === 'number' ? e.clientY : e.pageY;
+  if (!targetEl && e && ('clientX' in e || 'pageX' in e)) {
+    const mouseE = e as MouseEvent;
+    const rawX = typeof mouseE.clientX === 'number' ? mouseE.clientX : mouseE.pageX;
+    const rawY = typeof mouseE.clientY === 'number' ? mouseE.clientY : mouseE.pageY;
     let posX = rawX - popWidth / 2;
     let posY = rawY + 10;
     posX = Math.max(minX, Math.min(maxX, posX));
@@ -4645,7 +5095,7 @@ function positionEisenhowerQuickActionPopover(popover, targetEl, e = null) {
   const targetCenterY = r.top + r.height / 2;
 
   // Sibling dots bounding boxes for collision checking (tie-breaker only)
-  const siblingRects = [];
+  const siblingRects: DOMRect[] = [];
   const mapCanvas = getEisenhowerRefs().canvasEl;
   if (mapCanvas) {
     const dots = mapCanvas.querySelectorAll('.eisenhower-task-text');
@@ -4686,12 +5136,12 @@ function positionEisenhowerQuickActionPopover(popover, targetEl, e = null) {
     }
   ];
 
-  let bestCandidate = null;
+  let bestCandidate: { x: number; y: number; dir: string } | null = null;
   let minScore = Infinity;
 
   candidates.forEach(cand => {
-    let clampedX = Math.max(minX, Math.min(maxX, cand.x));
-    let clampedY = Math.max(minY, Math.min(maxY, cand.y));
+    const clampedX = Math.max(minX, Math.min(maxX, cand.x));
+    const clampedY = Math.max(minY, Math.min(maxY, cand.y));
 
     // Viewport overflow penalty (heavily penalize positions that clip out of viewport)
     let overflowScore = 0;
@@ -4728,26 +5178,31 @@ function positionEisenhowerQuickActionPopover(popover, targetEl, e = null) {
     }
   });
 
-  const finalX = bestCandidate ? bestCandidate.x : Math.max(minX, Math.min(maxX, targetCenterX - popWidth / 2));
-  const finalY = bestCandidate ? bestCandidate.y : Math.max(minY, Math.min(maxY, r.bottom + 8));
+  const finalX = bestCandidate ? (bestCandidate as { x: number; y: number }).x : Math.max(minX, Math.min(maxX, targetCenterX - popWidth / 2));
+  const finalY = bestCandidate ? (bestCandidate as { x: number; y: number }).y : Math.max(minY, Math.min(maxY, r.bottom + 8));
 
   popover.style.left = `${Math.round(finalX)}px`;
   popover.style.top = `${Math.round(finalY)}px`;
 }
-window.positionEisenhowerQuickActionPopover = positionEisenhowerQuickActionPopover;
+tbWin().positionEisenhowerQuickActionPopover = positionEisenhowerQuickActionPopover;
 
-function showScatterDotContextMenu(e, todoId) {
+function showScatterDotContextMenu(e: MouseEvent, todoId: string): boolean {
   if (e) {
     e.preventDefault();
     e.stopPropagation();
   }
-  const dotEl = e ? (e.currentTarget || (e.target && e.target.closest ? e.target.closest('.eisenhower-task-text') : null)) : null;
+  const evTarget = e?.target as Element | null;
+  const dotEl = e ? ((e.currentTarget as HTMLElement | null) || (evTarget && evTarget.closest ? evTarget.closest<HTMLElement>('.eisenhower-task-text') : null)) : null;
   showEisenhowerQuickActionPopover(e, todoId, dotEl);
   return false;
 }
-window.showScatterDotContextMenu = showScatterDotContextMenu;
+tbWin().showScatterDotContextMenu = showScatterDotContextMenu;
 
-function showEisenhowerQuickActionPopover(e, todoId, targetEl) {
+function showEisenhowerQuickActionPopover(
+  e: Event | null,
+  todoId: string,
+  targetEl: HTMLElement | null
+): void {
   if (e && e.preventDefault && e.type === 'contextmenu') e.preventDefault();
   if (e && e.stopPropagation) e.stopPropagation();
 
@@ -4782,9 +5237,9 @@ function showEisenhowerQuickActionPopover(e, todoId, targetEl) {
   popover.setAttribute('data-todo-id', todoId);
 
   // Prevent popover clicks and presses from closing the popover
-  popover.onpointerdown = (ev) => ev.stopPropagation();
-  popover.onmousedown = (ev) => ev.stopPropagation();
-  popover.onclick = (ev) => ev.stopPropagation();
+  popover.onpointerdown = (ev: PointerEvent) => ev.stopPropagation();
+  popover.onmousedown = (ev: MouseEvent) => ev.stopPropagation();
+  popover.onclick = (ev: MouseEvent) => ev.stopPropagation();
 
   popover.innerHTML = `
     <div class="eq-popover-header">
@@ -4866,13 +5321,14 @@ function showEisenhowerQuickActionPopover(e, todoId, targetEl) {
 
   // Target element resolution
   if (!targetEl) {
-    targetEl = (e && e.target && e.target.closest) ? e.target.closest('.eisenhower-task-text') : null;
+    const evTarget = e?.target as Element | null;
+    targetEl = (evTarget && evTarget.closest) ? evTarget.closest<HTMLElement>('.eisenhower-task-text') : null;
   }
   if (!targetEl) {
     targetEl = getScatterDotElement(todoId);
   }
 
-  positionEisenhowerQuickActionPopover(popover, targetEl, e);
+  positionEisenhowerQuickActionPopover(popover, targetEl, e as MouseEvent | PointerEvent | KeyboardEvent | null);
 
   // Attach button events
   popover.querySelector('#eq-close-btn')?.addEventListener('click', (ev) => {
@@ -4910,15 +5366,15 @@ function showEisenhowerQuickActionPopover(e, todoId, targetEl) {
   popover.querySelector('#eq-edit-btn')?.addEventListener('click', (ev) => {
     ev.stopPropagation();
     closeEisenhowerQuickActionPopover(true);
-    openTodoOverlay(todoId);
+    void openTodoOverlay(todoId);
   });
 
   popover.querySelector('#eq-sched-btn')?.addEventListener('click', (ev) => {
     ev.stopPropagation();
     closeEisenhowerQuickActionPopover(true);
-    const cleanTitle = typeof getCleanTaskTitle === 'function' ? getCleanTaskTitle(todo) : (todo.title || todoId);
-    if (typeof quickScheduleTodo === 'function') quickScheduleTodo(todoId, cleanTitle);
-    else if (typeof openPlanEventModal === 'function') openPlanEventModal({ type: 'todo', title: cleanTitle, todoId });
+    const cleanTitleVal = typeof getCleanTaskTitle === 'function' ? getCleanTaskTitle(todo) : (todo.title || todoId);
+    if (typeof quickScheduleTodo === 'function') quickScheduleTodo(todoId, cleanTitleVal);
+    else if (typeof openPlanEventModal === 'function') openPlanEventModal({ type: 'todo', title: cleanTitleVal, todoId });
   });
 
   popover.querySelector('#eq-del-btn')?.addEventListener('click', async (ev) => {
@@ -4928,13 +5384,14 @@ function showEisenhowerQuickActionPopover(e, todoId, targetEl) {
   });
 
   // Clicking outside or pressing escape closes it
-  const closeOnOutsideClick = (ev) => {
-    if (_eisenhowerQuickPopover && !_eisenhowerQuickPopover.contains(ev.target)) {
-      if (_activePopoverTargetEl && _activePopoverTargetEl.contains(ev.target)) return;
+  const closeOnOutsideClick = (ev: MouseEvent) => {
+    const evTarget = ev.target as Node | null;
+    if (_eisenhowerQuickPopover && evTarget && !_eisenhowerQuickPopover.contains(evTarget)) {
+      if (_activePopoverTargetEl && _activePopoverTargetEl.contains(evTarget)) return;
       closeEisenhowerQuickActionPopover();
     }
   };
-  const closeOnEsc = (ev) => {
+  const closeOnEsc = (ev: KeyboardEvent) => {
     if (ev.key === 'Escape') {
       closeEisenhowerQuickActionPopover();
     }
@@ -4957,29 +5414,30 @@ function showEisenhowerQuickActionPopover(e, todoId, targetEl) {
   }, 0);
   document.addEventListener('keydown', closeOnEsc);
 }
-window.showEisenhowerQuickActionPopover = showEisenhowerQuickActionPopover;
+tbWin().showEisenhowerQuickActionPopover = showEisenhowerQuickActionPopover;
 
 // ═══ Non-Blocking Top-Attached Tooltips ═══
-let _tooltipHideTimer = null;
+let _tooltipHideTimer: ReturnType<typeof setTimeout> | null = null;
 
-function positionDotTooltipAboveTarget(_dotEl) {
+function positionDotTooltipAboveTarget(_dotEl: HTMLElement | null): void {
   // Dot tooltips are superseded by showEisenhowerQuickActionPopover.
 }
 
-function toggleEisenhowerCriticalPath() {
+function toggleEisenhowerCriticalPath(): void {
   showEisenhowerCriticalPath = !showEisenhowerCriticalPath;
   renderTodosBoard();
 }
-window.toggleEisenhowerCriticalPath = toggleEisenhowerCriticalPath;
+tbWin().toggleEisenhowerCriticalPath = toggleEisenhowerCriticalPath;
 
-function handleScatterDotMouseEnter(e, todoId) {
+function handleScatterDotMouseEnter(e: MouseEvent | null, todoId: string): void {
   if (isDragging) return;
   if (_quickPopoverHideTimer) {
     clearTimeout(_quickPopoverHideTimer);
     _quickPopoverHideTimer = null;
   }
 
-  const dotEl = e ? (e.currentTarget || (e.target && e.target.closest ? e.target.closest('.eisenhower-task-text') : null)) : null;
+  const evTarget = e?.target as Element | null;
+  const dotEl = e ? ((e.currentTarget as HTMLElement | null) || (evTarget && evTarget.closest ? evTarget.closest<HTMLElement>('.eisenhower-task-text') : null)) : null;
 
   if (!_eisenhowerQuickPopover || _eisenhowerQuickPopover.getAttribute('data-todo-id') !== String(todoId)) {
     showEisenhowerQuickActionPopover(e, todoId, dotEl);
@@ -5015,9 +5473,9 @@ function handleScatterDotMouseEnter(e, todoId) {
     }
   });
 }
-window.handleScatterDotMouseEnter = handleScatterDotMouseEnter;
+tbWin().handleScatterDotMouseEnter = handleScatterDotMouseEnter;
 
-function handleScatterDotMouseLeave(e, todoId) {
+function handleScatterDotMouseLeave(_e: MouseEvent | null, todoId: string): void {
   if (_eisenhowerQuickPopover && _activePopoverTodoId === String(todoId)) {
     if (!_quickPopoverHideTimer) {
       _quickPopoverHideTimer = setTimeout(() => {
@@ -5036,29 +5494,30 @@ function handleScatterDotMouseLeave(e, todoId) {
     vec.classList.remove('is-highlighted-vector');
   });
 }
-window.handleScatterDotMouseLeave = handleScatterDotMouseLeave;
+tbWin().handleScatterDotMouseLeave = handleScatterDotMouseLeave;
 
-function showDotTooltip(e, todoId) {
-  const dotEl = e ? (e.currentTarget || (e.target && e.target.closest ? e.target.closest('.eisenhower-task-text') : null)) : null;
+function showDotTooltip(e: MouseEvent | null, todoId: string): void {
+  const evTarget = e?.target as Element | null;
+  const dotEl = e ? ((e.currentTarget as HTMLElement | null) || (evTarget && evTarget.closest ? evTarget.closest<HTMLElement>('.eisenhower-task-text') : null)) : null;
   showEisenhowerQuickActionPopover(e, todoId, dotEl);
 }
-window.showDotTooltip = showDotTooltip;
+tbWin().showDotTooltip = showDotTooltip;
 
-function showClusterTooltip(e, count, primaryQuad, shortLabel) {
+function showClusterTooltip(_e: Event | null, _count: number, _primaryQuad: string, _shortLabel: string): void {
   // Overlapping cluster dot hover suppressed per requirement
 }
-window.showClusterTooltip = showClusterTooltip;
+tbWin().showClusterTooltip = showClusterTooltip;
 
-function hideDotTooltip(_delay = 80) {
+function hideDotTooltip(_delay = 80): void {
   if (_tooltipHideTimer) {
     clearTimeout(_tooltipHideTimer);
     _tooltipHideTimer = null;
   }
 }
 
-const _clusterTimeouts = new Map();
+const _clusterTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
 
-function handleClusterMouseEnter(groupEl, clusterId) {
+function handleClusterMouseEnter(groupEl: HTMLElement | null, clusterId: string): void {
   if (_clusterTimeouts.has(clusterId)) {
     clearTimeout(_clusterTimeouts.get(clusterId));
     _clusterTimeouts.delete(clusterId);
@@ -5066,7 +5525,7 @@ function handleClusterMouseEnter(groupEl, clusterId) {
   if (groupEl) groupEl.classList.add('is-expanded');
 }
 
-function handleClusterMouseLeave(groupEl, clusterId) {
+function handleClusterMouseLeave(groupEl: HTMLElement | null, clusterId: string): void {
   if (_clusterTimeouts.has(clusterId)) {
     clearTimeout(_clusterTimeouts.get(clusterId));
   }
@@ -5079,7 +5538,7 @@ function handleClusterMouseLeave(groupEl, clusterId) {
   _clusterTimeouts.set(clusterId, timer);
 }
 
-function handleClusterClick(event, clusterId) {
+function handleClusterClick(event: Event | null, clusterId: string): void {
   if (event) event.stopPropagation();
   const group = getClusterGroupElement(clusterId);
   if (!group) return;
@@ -5091,12 +5550,12 @@ function handleClusterClick(event, clusterId) {
   }
 }
 
-function expandRadialCluster(clusterId) {
+function expandRadialCluster(clusterId: string): void {
   const group = getClusterGroupElement(clusterId);
   if (group) group.classList.add('is-expanded');
 }
 
-function collapseRadialCluster(clusterId) {
+function collapseRadialCluster(clusterId: string): void {
   const group = getClusterGroupElement(clusterId);
   if (group) {
     group.classList.remove('is-expanded');
@@ -5104,26 +5563,27 @@ function collapseRadialCluster(clusterId) {
   }
 }
 
-function toggleRadialCluster(clusterId) {
+function toggleRadialCluster(clusterId: string): void {
   handleClusterClick(null, clusterId);
 }
 
-window.handleClusterMouseEnter = handleClusterMouseEnter;
-window.handleClusterMouseLeave = handleClusterMouseLeave;
-window.handleClusterClick = handleClusterClick;
-window.expandRadialCluster = expandRadialCluster;
-window.collapseRadialCluster = collapseRadialCluster;
-window.toggleRadialCluster = toggleRadialCluster;
+tbWin().handleClusterMouseEnter = handleClusterMouseEnter;
+tbWin().handleClusterMouseLeave = handleClusterMouseLeave;
+tbWin().handleClusterClick = handleClusterClick;
+tbWin().expandRadialCluster = expandRadialCluster;
+tbWin().collapseRadialCluster = collapseRadialCluster;
+tbWin().toggleRadialCluster = toggleRadialCluster;
 
-document.addEventListener('click', (e) => {
-  if (!e.target.closest('.eisenhower-cluster-group')) {
+document.addEventListener('click', (e: MouseEvent) => {
+  const evTarget = e.target as Element | null;
+  if (!evTarget || !evTarget.closest('.eisenhower-cluster-group')) {
     getAllClusterGroupElements().forEach(group => {
       group.classList.remove('is-pinned', 'is-expanded');
     });
   }
 });
 
-function openQuadrantDetailOverlay(qKey) {
+function openQuadrantDetailOverlay(qKey: string): void {
   hideDotTooltip(0);
   const meta = getQuadrantMeta(qKey);
 
@@ -5133,13 +5593,14 @@ function openQuadrantDetailOverlay(qKey) {
     items = items.filter(t => !isTodoDelegated(t));
   }
 
-  if (eisenhowerWorkstreamFilter) {
+  const activeWsFilter = eisenhowerWorkstreamFilter;
+  if (activeWsFilter) {
     items = items.filter(t => {
       const ws = (t.workstream || (Array.isArray(t.major_topic_tags) && t.major_topic_tags[0]) || '').trim();
-      if (eisenhowerWorkstreamFilter === 'Other' || eisenhowerWorkstreamFilter === 'Autre') {
+      if (activeWsFilter === 'Other' || activeWsFilter === 'Autre') {
         return !ws || ['other', 'autre'].includes(ws.toLowerCase());
       }
-      return ws.toLowerCase() === eisenhowerWorkstreamFilter.toLowerCase();
+      return ws.toLowerCase() === activeWsFilter.toLowerCase();
     });
   }
 
@@ -5160,24 +5621,24 @@ function openQuadrantDetailOverlay(qKey) {
     count: items.length,
     cards: items.map(todo => buildTodoCardData(todo, reactRank++)),
     callbacks: buildTodoCardCallbacks(),
-    onCreateInQuadrant: (key) => {
+    onCreateInQuadrant: (key: string) => {
       closeQuadrantDetailOverlay();
       showNewTodoInQuadrant(key);
     },
   });
 }
 
-function closeQuadrantDetailOverlay() {
+function closeQuadrantDetailOverlay(): void {
   closeTodoQuadrantOverlayStore();
 }
 
-window.showDotTooltip = showDotTooltip;
-window.hideDotTooltip = hideDotTooltip;
-window.openQuadrantDetailOverlay = openQuadrantDetailOverlay;
-window.closeQuadrantDetailOverlay = closeQuadrantDetailOverlay;
-window.handleScatterDotKeyDown = handleScatterDotKeyDown;
+tbWin().showDotTooltip = showDotTooltip;
+tbWin().hideDotTooltip = hideDotTooltip;
+tbWin().openQuadrantDetailOverlay = openQuadrantDetailOverlay;
+tbWin().closeQuadrantDetailOverlay = closeQuadrantDetailOverlay;
+tbWin().handleScatterDotKeyDown = handleScatterDotKeyDown;
 
-window.EisenhowerBoard = {
+tbWin().EisenhowerBoard = {
   render: renderTodosBoard,
   setMode: setEisenhowerViewMode,
   toggleColumn: toggleMatrixColumn,
@@ -5188,7 +5649,7 @@ window.EisenhowerBoard = {
 
 // ═══ Todos In-Task Checklist Engine ═══
 const TodoChecklistEngine = {
-  getProgress(todo) {
+  getProgress(todo: BoardTodoRecord | null | undefined) {
     const list = Array.isArray(todo?.checklist) ? todo.checklist : [];
     const total = list.length;
     if (total === 0) return { total: 0, completed: 0, percentage: 0, text: '0/0' };
@@ -5202,54 +5663,54 @@ const TodoChecklistEngine = {
     };
   },
 
-  addItem(todoId, text) {
+  addItem(todoId: string, text: string): TodoEditorChecklistItem | null {
     if (!text || !text.trim()) return null;
-    const manifest = globalThis.todosManifest || (typeof todosManifest !== 'undefined' ? todosManifest : []);
-    const todo = manifest.find(t => String(t.id) === String(todoId));
+    const manifestList = tbGlobal().todosManifest || (typeof todosManifest !== 'undefined' ? todosManifest : []);
+    const todo = manifestList.find(t => String(t.id) === String(todoId));
     if (!todo) return null;
     if (!Array.isArray(todo.checklist)) todo.checklist = [];
-    const newItem = {
+    const newItem: TodoEditorChecklistItem = {
       id: 'chk-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
       text: text.trim(),
       done: false
     };
     todo.checklist.push(newItem);
-    if (typeof saveTodosManifest === 'function') saveTodosManifest();
+    if (typeof saveTodosManifest === 'function') void saveTodosManifest();
     return newItem;
   },
 
-  toggleItem(todoId, itemId, done) {
-    const manifest = globalThis.todosManifest || (typeof todosManifest !== 'undefined' ? todosManifest : []);
-    const todo = manifest.find(t => String(t.id) === String(todoId));
+  toggleItem(todoId: string, itemId: string, done?: boolean): boolean {
+    const manifestList = tbGlobal().todosManifest || (typeof todosManifest !== 'undefined' ? todosManifest : []);
+    const todo = manifestList.find(t => String(t.id) === String(todoId));
     if (!todo || !Array.isArray(todo.checklist)) return false;
     const item = todo.checklist.find(i => String(i.id) === String(itemId));
     if (!item) return false;
     item.done = done !== undefined ? Boolean(done) : !item.done;
-    if (typeof saveTodosManifest === 'function') saveTodosManifest();
+    if (typeof saveTodosManifest === 'function') void saveTodosManifest();
     return true;
   },
 
-  removeItem(todoId, itemId) {
-    const manifest = globalThis.todosManifest || (typeof todosManifest !== 'undefined' ? todosManifest : []);
-    const todo = manifest.find(t => String(t.id) === String(todoId));
+  removeItem(todoId: string, itemId: string): boolean {
+    const manifestList = tbGlobal().todosManifest || (typeof todosManifest !== 'undefined' ? todosManifest : []);
+    const todo = manifestList.find(t => String(t.id) === String(todoId));
     if (!todo || !Array.isArray(todo.checklist)) return false;
     const idx = todo.checklist.findIndex(i => String(i.id) === String(itemId));
     if (idx === -1) return false;
     todo.checklist.splice(idx, 1);
-    if (typeof saveTodosManifest === 'function') saveTodosManifest();
+    if (typeof saveTodosManifest === 'function') void saveTodosManifest();
     return true;
   }
 };
-window.TodoChecklistEngine = TodoChecklistEngine;
+tbWin().TodoChecklistEngine = TodoChecklistEngine;
 
 // ═══ Recurring Tasks Engine ═══
 const TodoRecurrenceEngine = {
-  calculateNextDueDate(baseDateStr, freq, interval = 1) {
+  calculateNextDueDate(baseDateStr?: string, freq?: string, interval: number | string = 1): string {
     const base = baseDateStr ? parseLocalDateValue(baseDateStr) : new Date();
     if (!base) return formatLocalDateValue(new Date());
 
     const next = new Date(base.getTime());
-    const intv = Math.max(1, parseInt(interval, 10) || 1);
+    const intv = Math.max(1, parseInt(String(interval), 10) || 1);
 
     if (freq === 'daily') {
       next.setDate(next.getDate() + intv);
@@ -5266,14 +5727,14 @@ const TodoRecurrenceEngine = {
     return formatLocalDateValue(next);
   },
 
-  completeAndSpawnNext(todoId) {
+  completeAndSpawnNext(todoId: string): BoardTodoRecord | null {
     const todo = todosManifest.find(t => String(t.id) === String(todoId));
     if (!todo) return null;
 
     todo.status = 'Done';
 
     if (!todo.recurrence || !todo.recurrence.enabled) {
-      if (typeof saveTodosManifest === 'function') saveTodosManifest();
+      if (typeof saveTodosManifest === 'function') void saveTodosManifest();
       return null;
     }
 
@@ -5285,7 +5746,7 @@ const TodoRecurrenceEngine = {
       : [];
 
     const newTodoId = 'todo-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
-    const spawnedTodo = {
+    const spawnedTodo: BoardTodoRecord = {
       ...todo,
       id: newTodoId,
       status: 'To Do',
@@ -5296,11 +5757,11 @@ const TodoRecurrenceEngine = {
     };
 
     todosManifest = [...todosManifest, spawnedTodo];
-    if (typeof saveTodosManifest === 'function') saveTodosManifest();
+    if (typeof saveTodosManifest === 'function') void saveTodosManifest();
     return spawnedTodo;
   }
 };
-window.TodoRecurrenceEngine = TodoRecurrenceEngine;
+tbWin().TodoRecurrenceEngine = TodoRecurrenceEngine;
 
 // ═══ Todos Filter & Search Engine ═══
 const TodoFilterEngine = {
@@ -5310,9 +5771,9 @@ const TodoFilterEngine = {
     priority: 'all',
     status: 'all',
     workstream: 'all'
-  },
+  } as Required<TodoFilterCriteria>,
 
-  filterList(list, criteria = {}) {
+  filterList(list: BoardTodoRecord[], criteria: TodoFilterCriteria = {}): BoardTodoRecord[] {
     if (!Array.isArray(list)) return [];
     const q = (criteria.query !== undefined ? criteria.query : this.currentFilter.query || '').trim().toLowerCase();
     const assignee = criteria.assignee !== undefined ? criteria.assignee : this.currentFilter.assignee;
@@ -5382,9 +5843,9 @@ const TodoFilterEngine = {
     });
   }
 };
-window.TodoFilterEngine = TodoFilterEngine;
+tbWin().TodoFilterEngine = TodoFilterEngine;
 
-function onTodosSearchInput(val) {
+function onTodosSearchInput(val: string): void {
   if (typeof TodoFilterEngine !== 'undefined') {
     TodoFilterEngine.currentFilter.query = val;
   }
@@ -5395,7 +5856,7 @@ function onTodosSearchInput(val) {
     inp.setSelectionRange(inp.value.length, inp.value.length);
   }
 }
-window.onTodosSearchInput = onTodosSearchInput;
+tbWin().onTodosSearchInput = onTodosSearchInput;
 
 export function installTodosBoardModule(): void {
   const g = (typeof window !== 'undefined' ? window : globalThis) as unknown as Record<string, unknown>;
