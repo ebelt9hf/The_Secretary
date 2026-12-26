@@ -407,9 +407,9 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
       const hit = findHitNode(sim, e.clientX - cRect.left, e.clientY - cRect.top);
       if (hit) {
         sim.selectedNodeId = hit.id;
-        if (typeof window !== 'undefined' && typeof window.openNoteFromCard === 'function') {
+        if (typeof window !== 'undefined' && typeof window.openNoteOverlay === 'function') {
           handleClose();
-          window.openNoteFromCard(hit.id);
+          window.openNoteOverlay(hit.id);
         }
       }
     };

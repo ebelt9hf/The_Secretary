@@ -3883,7 +3883,6 @@ declare global {
     _lastScannedHighlights?: unknown[];
     _lastScannedVelocity?: RetroTodoEntry[];
     _lastScannedDebt?: RetroTodoEntry[];
-    openNoteFromCard?: (path: string) => void;
     renderStashList?: () => void;
     rebuildNoteGraphIndex?: (opts?: { fetchDisk?: boolean }) => Promise<void>;
     noteGraphIndex?: {

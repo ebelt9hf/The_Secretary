@@ -81,6 +81,7 @@ describe('React Knowledge Graph Modal (src/components/KnowledgeGraphModal.tsx)',
     cleanup();
     resetKnowledgeGraphStore();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     delete window.KnowledgeGraphViewer;
     delete window.noteGraphIndex;
     delete window.rebuildNoteGraphIndex;
@@ -134,6 +135,29 @@ describe('React Knowledge Graph Modal (src/components/KnowledgeGraphModal.tsx)',
     expect(overlay.classList.contains('active')).toBe(true);
 
     fireEvent.keyDown(window, { key: 'Escape' });
+    expect(overlay.classList.contains('active')).toBe(false);
+  });
+
+  it('opens a clicked note and closes the graph, but not after dragging or on empty space', () => {
+    const openNoteOverlay = vi.fn();
+    vi.stubGlobal('openNoteOverlay', openNoteOverlay);
+    render(<KnowledgeGraphModal />);
+    act(() => {
+      openKnowledgeGraph();
+    });
+    const overlay = document.getElementById('modal-knowledge-graph')!;
+    const canvas = overlay.querySelector('canvas')!;
+
+    fireEvent.click(canvas, { clientX: 400, clientY: 400 });
+    fireEvent.mouseDown(canvas, { clientX: 90, clientY: 100 });
+    fireEvent.mouseMove(canvas, { clientX: 100, clientY: 100 });
+    fireEvent.mouseUp(canvas);
+    fireEvent.click(canvas, { clientX: 110, clientY: 100 });
+    expect(openNoteOverlay).not.toHaveBeenCalled();
+    expect(overlay.classList.contains('active')).toBe(true);
+
+    fireEvent.click(canvas, { clientX: 110, clientY: 100 });
+    expect(openNoteOverlay).toHaveBeenCalledExactlyOnceWith('notes/a.html');
     expect(overlay.classList.contains('active')).toBe(false);
   });
 
