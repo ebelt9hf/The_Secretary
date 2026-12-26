@@ -1,12 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import fs from 'fs';
-import path from 'path';
-import { readScriptWithCompanions } from '../helpers/load-globals.js';
 import { mountNoteEditorOverlayForTest } from '../helpers/mount-note-editor-overlay.tsx';
 import { installLlmRefactorModule } from '../../src/modules/llmRefactor';
 import { installOverlayModule } from '../../src/modules/overlay';
 import { installNotesModule } from '../../src/modules/notes';
 import { installBoardModule } from '../../src/modules/board';
+import { noteEditorRepository } from '../../src/store/ui/noteEditorRepository';
 import {
   getContainerElement,
   getWorkstreamChipSelectorElement,
@@ -138,42 +136,32 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('updates title preview without calendar emojis and omits group tag when workstream is present', () => {
-    const appOverlayCode = readScriptWithCompanions('js/app-overlay.js');
-    const previewMatch = appOverlayCode.match(/function _updateMetaTitlePreview\(\)\s*\{([\s\S]*?)\n\}/);
-    expect(previewMatch).toBeTruthy();
+    installOverlayModule();
 
     registerTitleInputElement(document.getElementById('edit-title'));
     registerDateInputElement(document.getElementById('edit-date'));
-
-    let preview = '';
-    const updatePreview = () => new Function(
-      '_syncNoteEditorFieldsUI',
-      'setNoteEditorUI',
-      'getTitleInputElement',
-      'getDateInputElement',
-      'getNoteEditorUI',
-      previewMatch[1],
-    )(
-      () => {},
-      (key, value) => { if (key === 'metaTitlePreview') preview = value; },
-      () => document.getElementById('edit-title'),
-      () => document.getElementById('edit-date'),
-      () => '',
-    );
+    const groupContainer = document.getElementById('editor-group');
+    registerContainerElement('editor-group', groupContainer);
+    const pill = document.createElement('span');
+    pill.className = 'tag-pill';
+    pill.dataset.tag = 'Corporate';
+    pill.textContent = 'Corporate';
+    groupContainer.appendChild(pill);
 
     document.getElementById('edit-title').value = 'Meeting with Client';
     document.getElementById('edit-date').value = '2026-09-03';
-    document.getElementById('editor-group')._tags = ['Corporate'];
 
     // Case 1: No workstream -> Title · Date · Group
     globalThis.currentNote.workstream = '';
-    updatePreview();
+    globalThis._updateMetaTitlePreview();
+    let preview = noteEditorRepository.get('metaTitlePreview');
     expect(preview).toBe('Meeting with Client · 2026-09-03 · Corporate');
     expect(preview).not.toContain('📅');
 
     // Case 2: With workstream -> Title · Date · Workstream (no group tag)
     globalThis.currentNote.workstream = 'Strategic Initiatives';
-    updatePreview();
+    globalThis._updateMetaTitlePreview();
+    preview = noteEditorRepository.get('metaTitlePreview');
     expect(preview).toBe('Meeting with Client · 2026-09-03 · Strategic Initiatives');
     expect(preview).not.toContain('Corporate');
     expect(preview).not.toContain('📅');
@@ -181,24 +169,19 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('renders main block chip in row 2 and associated blocks in row 6', () => {
-    const appOverlayCode = readScriptWithCompanions('js/app-overlay.js');
-    const renderBlocksMatch = appOverlayCode.match(/function _renderPlannerBlocksForNote\(noteId\)\s*\{([\s\S]*?)\n\}\n(?=\n*(?:async\s+)?function\s)/);
-    expect(renderBlocksMatch).toBeTruthy();
-
     document.body.innerHTML = '';
     const { act, unmount } = mountNoteEditorOverlayForTest({ withOverlaysHost: true });
     try {
+      installOverlayModule();
       globalThis.plannerLoadState = 'ready';
       globalThis.plannerEvents = [
         { id: 'ev-main', noteId: 'note-123', startTime: '10:00', endTime: '11:00', title: 'Strategy Session', recurrenceId: 'series-999' },
         { id: 'ev-assoc', noteId: 'note-other', startTime: '14:00', endTime: '15:00', title: 'Review Followup' }
       ];
       globalThis.getPlannerEventsForNote = vi.fn(() => globalThis.plannerEvents);
-      globalThis._buildPlannerBlockDisplayItems = vi.fn((events) => events.map(e => ({ primary: e, kind: 'single' })));
 
-      const renderPlannerBlocks = new Function('noteId', renderBlocksMatch[1]);
       act(() => {
-        renderPlannerBlocks('note-123');
+        globalThis._renderPlannerBlocksForNote('note-123');
       });
 
       const mainContainer = document.getElementById('editor-main-block-container');
@@ -215,23 +198,18 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('hides associated blocks row when note has no associated blocks', () => {
-    const appOverlayCode = readScriptWithCompanions('js/app-overlay.js');
-    const renderBlocksMatch = appOverlayCode.match(/function _renderPlannerBlocksForNote\(noteId\)\s*\{([\s\S]*?)\n\}\n(?=\n*(?:async\s+)?function\s)/);
-    expect(renderBlocksMatch).toBeTruthy();
-
     document.body.innerHTML = '';
     const { act, unmount } = mountNoteEditorOverlayForTest({ withOverlaysHost: true });
     try {
+      installOverlayModule();
       globalThis.plannerLoadState = 'ready';
       globalThis.plannerEvents = [
         { id: 'ev-main', noteId: 'note-123', startTime: '09:00', endTime: '10:00', title: 'Solo Standup' }
       ];
       globalThis.getPlannerEventsForNote = vi.fn(() => globalThis.plannerEvents);
-      globalThis._buildPlannerBlockDisplayItems = vi.fn((events) => events.map(e => ({ primary: e, kind: 'single' })));
 
-      const renderPlannerBlocks = new Function('noteId', renderBlocksMatch[1]);
       act(() => {
-        renderPlannerBlocks('note-123');
+        globalThis._renderPlannerBlocksForNote('note-123');
       });
 
       const assocRow = document.getElementById('overlay-planner-blocks-row');
@@ -242,12 +220,14 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('assigns note to workstream and auto-fills group, major, topic tags from first selection group', async () => {
-    const appOverlayCode = readScriptWithCompanions('js/app-overlay.js');
-    const assignMatch = appOverlayCode.match(/async function assignNoteToWorkstream\(wsName\)\s*\{([\s\S]*?)\n\}\nwindow\.assignNoteToWorkstream/);
-    expect(assignMatch).toBeTruthy();
+    installOverlayModule();
+    registerTitleInputElement(document.getElementById('edit-title'));
+    registerDateInputElement(document.getElementById('edit-date'));
+    document.getElementById('edit-title').value = 'Project Kickoff';
+    document.getElementById('edit-date').value = '2026-09-03';
 
     globalThis.WorkstreamMemoryEngine = {
-      getMajorTopicMemory: vi.fn(async (ws) => ({
+      getMajorTopicMemory: vi.fn(async () => ({
         mappedTags: {
           tagGroups: [
             { group: 'Operations', major: 'Logistics', topic: 'SupplyChain' },
@@ -256,18 +236,16 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
         }
       }))
     };
-    globalThis.populateWorkstreamEditor = vi.fn();
-    globalThis._updateMetaTitlePreview = vi.fn();
+    globalThis.getNoteWorkstreams = (n) => n?.workstreams || (n?.workstream ? n.workstream.split(',').map(s => s.trim()).filter(Boolean) : []);
     globalThis.saveCurrentNote = vi.fn();
 
-    const assignNoteToWorkstream = new Function('wsName', `return (async () => { ${assignMatch[1]} })();`);
-    await assignNoteToWorkstream('Supply Chain');
+    await globalThis.assignNoteToWorkstream('Supply Chain');
 
     expect(globalThis.currentNote.workstream).toBe('Supply Chain');
     expect(globalThis.currentNote.group_tags).toEqual(['Operations']);
     expect(globalThis.currentNote.major_topic_tags).toEqual(['Logistics']);
     expect(globalThis.currentNote.topic_tags).toEqual(['SupplyChain']);
-    expect(globalThis._updateMetaTitlePreview).toHaveBeenCalled();
+    expect(noteEditorRepository.get('metaTitlePreview')).toBe('Project Kickoff · 2026-09-03 · Supply Chain');
   });
 
   it('parses and persists workstream in note HTML metadata', () => {
@@ -372,16 +350,10 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('renders auto-matched workstream chips without clear buttons and with selection group tooltips', () => {
-    const appOverlayCode = readScriptWithCompanions('js/app-overlay.js');
-    const popMatch = appOverlayCode.match(/function populateWorkstreamEditor\(note = currentNote\)\s*\{([\s\S]*?)\n\}\nwindow\.populateWorkstreamEditor/);
-    const fmtMatch = appOverlayCode.match(/function formatSelectionGroupForTooltip\(rule\)\s*\{([\s\S]*?)\n\}\nwindow\.formatSelectionGroupForTooltip/);
-    expect(popMatch).toBeTruthy();
-    expect(fmtMatch).toBeTruthy();
-
     document.body.innerHTML = '';
     const { act, unmount } = mountNoteEditorOverlayForTest({ withOverlaysHost: true });
     try {
-      globalThis.formatSelectionGroupForTooltip = new Function('rule', fmtMatch[1]);
+      installOverlayModule();
       globalThis.t = (k) => {
         if (k === 'editor.workstreamMatchedSelectionGroup') return 'Matched by selection group: {group} (change tags to modify)';
         if (k === 'editor.workstreamManualTooltip') return 'Manually assigned workstream (click ✕ to remove)';
@@ -391,34 +363,29 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
         return k;
       };
 
-      globalThis.detectWorkstreamDetailsForNote = () => [
-        {
-          name: 'Auto Workstream',
-          isSelectionGroupMatch: true,
-          matchedRule: { group: 'Engineering', major: 'Frontend', topic: 'UI' },
-          isManual: false
-        },
-        {
-          name: 'Manual Workstream',
-          isSelectionGroupMatch: false,
-          matchedRule: null,
-          isManual: true
+      globalThis.currentNote = {
+        id: 'note-123',
+        group_tags: ['Engineering'],
+        major_topic_tags: ['Frontend'],
+        topic_tags: ['UI'],
+        workstream: 'Manual Workstream',
+        workstreams: ['Manual Workstream'],
+      };
+      globalThis.getNoteWorkstreams = (n) => n?.workstreams || (n?.workstream ? n.workstream.split(',').map(s => s.trim()) : []);
+      globalThis.getKnownWorkstreamsList = () => ['Auto Workstream', 'Manual Workstream'];
+      globalThis.getMajorTopicMemorySync = (ws) => {
+        if (ws === 'Auto Workstream') {
+          return {
+            mappedTags: {
+              tagGroups: [{ group: 'Engineering', major: 'Frontend', topic: 'UI' }],
+            },
+          };
         }
-      ];
-      globalThis.removeWorkstreamFromNote = vi.fn();
+        return null;
+      };
 
-      const populateWorkstreamEditor = new Function(
-        'note = currentNote',
-        'getWorkstreamChipSelectorElement',
-        'noteEditorOverlaysStoreBridge',
-        popMatch[1],
-      );
       act(() => {
-        populateWorkstreamEditor(
-          globalThis.currentNote,
-          getWorkstreamChipSelectorElement,
-          noteEditorOverlaysStoreBridge,
-        );
+        globalThis.populateWorkstreamEditor(globalThis.currentNote);
       });
 
       const container = document.getElementById('workstream-chip-selector');
@@ -444,13 +411,13 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
   });
 
   it('removes workstream from note and updates workstream string in removeWorkstreamFromNote', async () => {
-    const appOverlayCode = readScriptWithCompanions('js/app-overlay.js');
-    const removeMatch = appOverlayCode.match(/async function removeWorkstreamFromNote\(wsName\)\s*\{([\s\S]*?)\n\}\nwindow\.removeWorkstreamFromNote/);
-    expect(removeMatch).toBeTruthy();
+    installOverlayModule();
+    registerTitleInputElement(document.getElementById('edit-title'));
+    registerDateInputElement(document.getElementById('edit-date'));
+    document.getElementById('edit-title').value = 'Sync Notes';
+    document.getElementById('edit-date').value = '2026-09-03';
 
     globalThis.getNoteWorkstreams = (n) => n?.workstreams || (n?.workstream ? n.workstream.split(',').map(s => s.trim()) : []);
-    globalThis.populateWorkstreamEditor = vi.fn();
-    globalThis._updateMetaTitlePreview = vi.fn();
     globalThis.saveCurrentNote = vi.fn();
 
     globalThis.currentNote = {
@@ -459,18 +426,13 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
       major_topic_tags: ['Workstream B']
     };
 
-    const removeWorkstreamFromNote = new Function(
-      'wsName',
-      'getContainerElement',
-      `return (async () => { ${removeMatch[1]} })();`,
-    );
-    await removeWorkstreamFromNote('Workstream B', getContainerElement);
+    await globalThis.removeWorkstreamFromNote('Workstream B');
 
     expect(globalThis.currentNote.workstreams).toEqual(['Workstream A']);
     expect(globalThis.currentNote.workstream).toBe('Workstream A');
     expect(globalThis.currentNote.excluded_workstreams).toContain('Workstream B');
     expect(globalThis.currentNote.major_topic_tags).toEqual([]);
-    expect(globalThis._updateMetaTitlePreview).toHaveBeenCalled();
+    expect(noteEditorRepository.get('metaTitlePreview')).toBe('Sync Notes · 2026-09-03 · Workstream A');
   });
 
   it('matches workstreams via wildcards, mapped tags, and associated notes', () => {
