@@ -8,6 +8,7 @@ import { installPlannerProposalsModule } from '../../src/modules/plannerProposal
 import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
 import { installPlannerModule } from '../../src/modules/planner';
 import { installCollabModule } from '../../src/modules/collab';
+import { plannerDialogsStoreBridge } from '../../src/store/plannerDialogsStore';
 import { mountCollabOverlaysForTest } from '../helpers/mount-collab-overlays.tsx';
 
 describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
@@ -800,6 +801,71 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
   });
 
 
+
+  /**
+   * 1. Protected Behavior: deleting a repeating prep series removes the whole series (first block, which links to its
+   *    call, and generated repeats, which have no link); deleting a call series never removes an unlinked prep block.
+   * 2. Regression Target: prep blocks filtered only by `prepForEventId`, which left the first block and its repeat rule
+   *    behind (so repeats came back blank) and deleted unlinked prep blocks of a call series.
+   * 3. Coverage Overlap / Redundancy: the test above only covers a linked prep block in a non-prep series.
+   * 4. Production Code Footprint: None.
+   */
+  describe('series deletion with prep blocks', () => {
+    const prepSeries = () => [
+      { id: 'call-x', type: 'call', date: '2026-09-14' },
+      { id: 'prep-first', type: 'prep', recurrenceId: 'rec-prep', prepForEventId: 'call-x', date: '2026-09-14', recurrenceRule: { interval: 1, unit: 'day' } },
+      { id: 'prep-2', type: 'prep', recurrenceId: 'rec-prep', prepForEventId: '', date: '2026-09-15' },
+      { id: 'prep-3', type: 'prep', recurrenceId: 'rec-prep', prepForEventId: '', date: '2026-09-16' }
+    ];
+    const callSeries = () => [
+      { id: 'call-1', type: 'call', recurrenceId: 'rec-call', date: '2026-09-14', recurrenceRule: { interval: 1, unit: 'week' } },
+      { id: 'call-2', type: 'call', recurrenceId: 'rec-call', date: '2026-09-21' },
+      { id: 'prep-linked', type: 'prep', recurrenceId: 'rec-call', prepForEventId: 'call-1', date: '2026-09-14' },
+      { id: 'prep-unlinked', type: 'prep', recurrenceId: 'rec-call', prepForEventId: '', date: '2026-09-15' }
+    ];
+    const remainingIds = () => window.plannerEvents.map(e => e.id);
+
+    function setup(events, scope) {
+      window.normalizePlannerEventsStrict = list => ({ events: list });
+      window.broadcastSync = vi.fn();
+      const planner = loadPlannerModule();
+      window.showConfirmDialog = vi.fn().mockResolvedValue(true);
+      window.StorageAPI.writePlanner = vi.fn().mockResolvedValue(true);
+      vi.spyOn(plannerDialogsStoreBridge, 'openScopePrompt').mockResolvedValue(scope);
+      vi.spyOn(plannerDialogsStoreBridge, 'openDeleteConfirm').mockResolvedValue({ confirmed: true, deleteBlocNote: false });
+      window.plannerEvents = events;
+      return planner;
+    }
+
+    it('removes a whole repeating prep series from the series modal', async () => {
+      const { deletePlannerSeries } = setup(prepSeries());
+      await deletePlannerSeries('rec-prep');
+      expect(remainingIds()).toEqual(['call-x']);
+    });
+
+    it('removes a whole repeating prep series with the "all" scope', async () => {
+      const { deletePlannerEvent } = setup(prepSeries(), 'all');
+      await deletePlannerEvent('prep-2');
+      expect(remainingIds()).toEqual(['call-x']);
+    });
+
+    it('removes this and following blocks of a repeating prep series and ends its rule', async () => {
+      const { deletePlannerEvent } = setup(prepSeries(), 'following');
+      await deletePlannerEvent('prep-2');
+      expect(remainingIds()).toEqual(['call-x', 'prep-first']);
+      expect(window.plannerEvents[1].recurrenceRule.until).toBe('2026-09-14');
+    });
+
+    it('keeps an unlinked prep block when a call series is deleted', async () => {
+      const { deletePlannerSeries } = setup(callSeries());
+      await deletePlannerSeries('rec-call');
+      expect(remainingIds()).toEqual(['prep-unlinked']);
+
+      const { deletePlannerEvent } = setup(callSeries(), 'all');
+      await deletePlannerEvent('call-1');
+      expect(remainingIds()).toEqual(['prep-unlinked']);
+    });
+  });
 
   it('deletePlannerSeries does nothing when user cancels the confirmation', async () => {
     const { deletePlannerSeries } = loadPlannerModule();

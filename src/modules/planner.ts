@@ -4167,6 +4167,24 @@ function closePlannerSeriesModal() {
   plWin()._plannerSeriesBaseline = null;
 }
 
+// A repeating prep block is a series of its own: only its first block links to a call, its repeats have no link.
+function _isPrepSeries(recurrenceId: string): boolean {
+  const members = plannerEvents.filter(e => e.recurrenceId === recurrenceId);
+  return members.some(e => e.type === 'prep' && e.recurrenceRule) || members.every(e => e.type === 'prep');
+}
+
+// Every event left once a whole series is removed. In a call or work series, only prep linked to a removed event goes too.
+function _withoutPlannerSeries(recurrenceId: string): PlannerEventItem[] {
+  if (_isPrepSeries(recurrenceId)) return plannerEvents.filter(e => e.recurrenceId !== recurrenceId);
+  const removedMainIds = new Set(
+    plannerEvents.filter(e => e.recurrenceId === recurrenceId && e.type !== 'prep').map(e => e.id)
+  );
+  return plannerEvents.filter(e => {
+    if (e.recurrenceId !== recurrenceId) return true;
+    return e.type === 'prep' && !(e.prepForEventId && removedMainIds.has(e.prepForEventId));
+  });
+}
+
 // Delete an entire recurring series
 async function deletePlannerSeries(recurrenceId: string): Promise<void> {
   if (!recurrenceId) return;
@@ -4177,14 +4195,7 @@ async function deletePlannerSeries(recurrenceId: string): Promise<void> {
   if (!confirmed) return;
 
   pushPlannerUndoState('Delete series');
-  const removedMainIds = new Set(
-    plannerEvents.filter(e => e.recurrenceId === recurrenceId && e.type !== 'prep').map(e => e.id)
-  );
-  plannerEvents = plannerEvents.filter(e => {
-    if (e.recurrenceId !== recurrenceId) return true;
-    if (e.type === 'prep') return Boolean(e.prepForEventId && !removedMainIds.has(e.prepForEventId));
-    return !removedMainIds.has(e.id);
-  });
+  plannerEvents = _withoutPlannerSeries(recurrenceId);
   closePlannerSeriesModal();
   await savePlanner();
   renderPlanner();
@@ -4895,25 +4906,17 @@ async function deletePlannerEvent(eventId: string): Promise<void> {
         parent.recurrenceExceptions = Array.from(new Set([...(parent.recurrenceExceptions || []), event.date]));
       }
     } else if (scope === 'all') {
-      const removedMainIds = new Set(
-        plannerEvents
-          .filter(e => e.recurrenceId === recurrenceId && e.type !== 'prep')
-          .map(e => e.id)
-      );
-      plannerEvents = plannerEvents.filter(e => {
-        if (e.recurrenceId !== recurrenceId) return true;
-        if (e.type === 'prep') return Boolean(e.prepForEventId && !removedMainIds.has(e.prepForEventId));
-        return !removedMainIds.has(e.id);
-      });
+      plannerEvents = _withoutPlannerSeries(recurrenceId);
     } else if (scope === 'following') {
       const targetDate = event.date;
+      const isPrepSeries = _isPrepSeries(recurrenceId);
       const removedIds = new Set(
         plannerEvents
-          .filter(e => e.recurrenceId === recurrenceId && e.type !== 'prep' && e.date >= targetDate)
+          .filter(e => e.recurrenceId === recurrenceId && (isPrepSeries || e.type !== 'prep') && e.date >= targetDate)
           .map(e => e.id)
       );
       plannerEvents = plannerEvents.filter(e => {
-        if (e.recurrenceId === recurrenceId && e.type !== 'prep' && removedIds.has(e.id)) return false;
+        if (removedIds.has(e.id)) return false;
         if (e.type === 'prep' && e.prepForEventId && removedIds.has(e.prepForEventId)) return false;
         return true;
       });

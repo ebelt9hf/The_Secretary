@@ -52,6 +52,7 @@ interface NotesDecisionEntry {
   status: string;
   isLinked: boolean;
   major_topic_tags: string[];
+  topic_tags?: string[];
   authority: string;
   impact: string;
   rationale: string;
@@ -1126,6 +1127,7 @@ function rebuildMetadataDecisionIndexes(): void {
         notePath: item.path,
         date: item.date || '',
         major_topic_tags: decMajors,
+        topic_tags: item.topic_tags || [],
       };
       localEntries.push(entry);
       metadataDecisionEntriesCache.push(entry);

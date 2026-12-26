@@ -100,6 +100,23 @@ describe('React Trash Bin Modal (src/components/TrashBinModal.tsx)', () => {
     expect(window.emptyTrashFromUI).toHaveBeenCalledTimes(1);
   });
 
+  it('calls listTrash as a method of StorageAPI, which the real implementation needs', async () => {
+    const storage = {
+      items: [{ filename: 'kept.html', title: 'Kept Context', deletedAt: '2026-11-01T10:00:00.000Z', originalPath: 'notes/kept.html' }],
+      async listTrash() {
+        return this.items;
+      },
+    };
+    window.StorageAPI = storage;
+
+    render(<TrashBinModal />);
+    await act(async () => {
+      openTrashBin();
+    });
+
+    await screen.findByText('Kept Context');
+  });
+
   it('closes via Close button and Escape key', async () => {
     render(<TrashBinModal />);
 

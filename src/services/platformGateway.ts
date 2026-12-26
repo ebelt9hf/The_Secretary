@@ -58,9 +58,8 @@ function getPlatformWindow(): PlatformWindowGlobals | undefined {
 }
 
 export async function listTrashItems(): Promise<TrashItem[]> {
-  const fn = getPlatformWindow()?.StorageAPI?.listTrash;
-  if (!fn) return [];
-  const list = await fn();
+  // Call it on StorageAPI: the real listTrash relies on `this`.
+  const list = await getPlatformWindow()?.StorageAPI?.listTrash?.();
   return Array.isArray(list) ? list : [];
 }
 
