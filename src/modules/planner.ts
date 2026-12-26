@@ -1,4 +1,3 @@
-// @ts-nocheck
 // ── Secretary: Planner Mode ──
 // Replaces legacy `js/app-planner.js`.
 import { getPlannerPanelWidthStore, plannerStoreBridge } from '../store/plannerStore';
@@ -9,6 +8,491 @@ import {
   openPlannerContextMenuStore,
 } from '../store/plannerContextMenuStore';
 import { overlaysRepository } from '../store/ui/overlaysRepository';
+import type {
+  PlannerContinueWorkPayload,
+  PlannerContinueWorkSaveValues,
+  PlannerContextMenuIcon,
+  PlannerContextMenuItem,
+  PlannerDeleteConfirmResult,
+  PlannerEventCallOption,
+  PlannerEventFormValues,
+  PlannerEventModalPayload,
+  PlannerEventNoteOption,
+  PlannerEventPrepSessionItem,
+  PlannerEventTodoOption,
+  PlannerGridDay,
+  PlannerGridEventItem,
+  PlannerGridOffHoursZone,
+  PlannerGridOooBanner,
+  PlannerGridState,
+  PlannerGridUnplannedSlot,
+  PlannerGridWeekTitle,
+  PlannerInspectorAssocRow,
+  PlannerInspectorRecurrenceChip,
+  PlannerInspectorState,
+  PlannerProgressPayload,
+  PlannerProgressUpdatePayload,
+  PlannerRecurrenceDraft,
+  PlannerScopeChoice,
+  PlannerSeriesModalPayload,
+  PlannerSeriesRuleDraft,
+  PlannerSeriesSaveValues,
+  PlannerSeriesSessionItem,
+  PlannerShellState,
+  PlannerSideTodoItem,
+  PlannerWorkstreamChipInfo,
+} from '../types/secretary';
+
+// ─── File-Local Types & Legacy Global Declarations ──────────────────────────
+
+interface PlannerRecurrenceRule {
+  enabled?: boolean;
+  unit?: 'day' | 'week' | 'month' | 'workdays' | string;
+  interval?: number;
+  startDate?: string;
+  endDate?: string;
+  until?: string | null;
+  workdaysOnly?: boolean;
+  weekdays?: number[];
+  monthMode?: 'date' | 'weekday' | string;
+  monthlyType?: 'day_of_month' | 'nth_workday' | 'nth_weekday' | string;
+  monthlyDay?: number;
+  monthlyNth?: number;
+  monthlyWeekday?: number;
+  endMode?: 'never' | 'after' | 'on' | string;
+  count?: number;
+  customDates?: string[];
+  [key: string]: unknown;
+}
+
+interface PlannerEventItem {
+  id: string;
+  title?: string;
+  date: string;
+  originalDate?: string;
+  isRescheduled?: boolean;
+  endDate?: string;
+  startTime?: string;
+  endTime?: string;
+  duration?: number;
+  type?: string;
+  description?: string;
+  notes?: string;
+  context?: string;
+  location?: string;
+  allDay?: boolean;
+  autoPlaced?: boolean;
+  withWhom?: string;
+  todoId?: string;
+  linkedTodoIds?: string[];
+  noteId?: string;
+  noteTemplateId?: string;
+  notePath?: string;
+  linkedNoteIds?: string[];
+  prepNoteId?: string;
+  prepForEventId?: string;
+  linkedPrepEventId?: string;
+  recurrenceId?: string;
+  recurrenceRule?: PlannerRecurrenceRule;
+  recurrenceExceptions?: string[];
+  recurrenceOverrides?: Record<string, Partial<PlannerEventItem>>;
+  collaborators?: string[];
+  collaboratorIds?: unknown[];
+  collaboratorName?: string;
+  workstream?: string;
+  workstreams?: string[];
+  excluded_workstreams?: string[];
+  tags?: string[];
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  isDraft?: boolean;
+  isProposal?: boolean;
+  proposalId?: string;
+  _proposalId?: string;
+  _isDraft?: boolean;
+  _proposalSource?: string;
+  _stashId?: string;
+  status?: string;
+  source?: string;
+  originalTimezone?: string;
+  timezone?: string;
+  completed?: boolean;
+  color?: string;
+  icsUid?: string;
+  [key: string]: unknown;
+}
+
+interface PlannerTodoItem {
+  id: string;
+  title?: string;
+  priority?: string;
+  originalPriority?: string;
+  status?: string;
+  dueDate?: string;
+  durationMins?: number;
+  eisenhowerQuadrant?: string;
+  isHighPriority?: boolean;
+  owner?: string;
+  ownerId?: string;
+  askedBy?: string;
+  askedById?: string;
+  noteId?: string;
+  linkedNoteIds?: string[];
+  plannerEventId?: string;
+  workstream?: string;
+  major_topic?: string;
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  context?: string;
+  collaborators?: string[];
+  [key: string]: unknown;
+}
+
+interface PlannerNoteItem {
+  id?: string;
+  path: string;
+  title?: string;
+  date?: string;
+  modified?: string;
+  summary?: string;
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  extra_tags?: string[];
+  collaborators?: string[];
+  collaboratorIds?: string[];
+  plannerEventId?: string;
+  workstream?: string;
+  workstreams?: string[];
+  [key: string]: unknown;
+}
+
+interface PlannerProposalItem {
+  id: string;
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  duration: number;
+  type: string;
+  description: string;
+  context?: string;
+  source: string;
+  collaborators: string[];
+  status: string;
+  timezone?: string;
+  originalTimezone?: string;
+  originalStartTime?: string;
+  originalDate?: string;
+  originalEndTime?: string;
+  isDraft?: boolean;
+  collaboratorIds?: unknown[];
+  todoId?: string;
+  prepForEventId?: string;
+  noteId?: string;
+  linkedNoteIds?: string[];
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  allDay?: boolean;
+  [key: string]: unknown;
+}
+
+interface PlannerDraggedEventState {
+  type?: 'todo' | 'event' | string;
+  id?: string;
+  eventId?: string;
+  todoId?: string;
+  title?: string;
+  duration?: number;
+  offsetY?: number;
+  isClone?: boolean;
+  [key: string]: unknown;
+}
+
+interface PlannerSeriesBaseline {
+  recurrenceId?: string;
+  date?: string;
+  startTime?: string;
+  endTime?: string;
+  duration?: number;
+  type?: string;
+  description?: string;
+  title?: string;
+  noteId?: string;
+  linkedNoteIds?: string[];
+  linkedTodoIds?: string[];
+  collaborators?: string[];
+  collaboratorIds?: unknown[];
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  recurrenceRule?: PlannerRecurrenceRule;
+  [key: string]: unknown;
+}
+
+interface PlannerWindow {
+  AIChatController?: typeof AIChatController;
+  AppBridge?: typeof AppBridge;
+  DailyReviewController?: typeof DailyReviewController;
+  PlannerReminderEngine?: typeof PlannerReminderEngine;
+  _draggedEventState?: PlannerDraggedEventState | null;
+  _getNthWeekdayOfMonth?: typeof _getNthWeekdayOfMonth;
+  _getNthWorkdayOfMonth?: typeof _getNthWorkdayOfMonth;
+  _getPlannerEventTypeSvg?: (type: string, size?: number) => string;
+  _handlePlannerSeriesCardDblClick?: (eventId: string) => void;
+  _handlePlannerSeriesNoteClick?: (event: Event | null | undefined, eventId: string) => void;
+  _isPlannerWorkday?: (date: Date) => boolean;
+  _lastPlannerDropTs?: number;
+  _onPlannerWheelSwipe?: (e: WheelEvent) => void;
+  _plannerInitialScrollDone?: boolean;
+  _plannerOnSideSearchInput?: (val: string) => void;
+  _plannerSeriesBaseline?: PlannerSeriesBaseline | null;
+  _plannerSetRightPaneWidth?: (w: number) => void;
+  _plannerSetSidePriority?: (p: string) => void;
+  _renderPlannerSvgIcon?: typeof _renderPlannerSvgIcon;
+  _renderPlannerTypeSegmentedControl?: typeof _renderPlannerTypeSegmentedControl;
+  _startPlannerEventResize?: typeof _startPlannerEventResize;
+  assignPlannerEventToWorkstream?: typeof assignPlannerEventToWorkstream;
+  clearPlannerCurrentTimeLineRefresh?: typeof clearPlannerCurrentTimeLineRefresh;
+  closePlannerDynamicModal?: typeof closePlannerDynamicModal;
+  closePlannerSeriesModal?: typeof closePlannerSeriesModal;
+  computePlannerWheelSwipe?: typeof computePlannerWheelSwipe;
+  currentPlannerWeekStart?: Date | null;
+  deletePlannerSeries?: typeof deletePlannerSeries;
+  drawCurrentTimeLine?: typeof drawCurrentTimeLine;
+  duplicatePlannerEventById?: typeof duplicatePlannerEventById;
+  formatLocalDateValue?: typeof formatLocalDateValue;
+  formatPlannerRecurrenceRuleSummary?: typeof formatPlannerRecurrenceRuleSummary;
+  getNextWorkingDay?: typeof getNextWorkingDay;
+  getPlannerDaysToDisplay?: typeof getPlannerDaysToDisplay;
+  getPlannerNoteSavingStageText?: typeof getPlannerNoteSavingStageText;
+  getPreviousWorkingDay?: typeof getPreviousWorkingDay;
+  handlePlannerDayColDragOver?: typeof handlePlannerDayColDragOver;
+  handlePlannerDayColDrop?: typeof handlePlannerDayColDrop;
+  handlePlannerEmptyMouseDown?: typeof handlePlannerEmptyMouseDown;
+  handlePlannerEventDragStart?: typeof handlePlannerEventDragStart;
+  hasPlannerDayGap?: typeof hasPlannerDayGap;
+  loadPlanner?: typeof loadPlanner;
+  manifest?: PlannerNoteItem[];
+  navigatePlannerWeek?: typeof navigatePlannerWeek;
+  openNoteOverlay?: typeof openNoteOverlay;
+  openPlanEventModal?: typeof openPlanEventModal;
+  openPlanEventModalById?: typeof openPlanEventModalById;
+  openPlannerLinkedNote?: typeof openPlannerLinkedNote;
+  openPlannerSeriesModal?: typeof openPlannerSeriesModal;
+  parseLocalDateValue?: typeof parseLocalDateValue;
+  plannerEvents?: PlannerEventItem[];
+  plannerProposals?: PlannerProposalItem[];
+  precreateRecurringEventsForWeek?: typeof precreateRecurringEventsForWeek;
+  quickCreateCallAndOpenNote?: typeof quickCreateCallAndOpenNote;
+  removePlannerCreatePreview?: typeof removePlannerCreatePreview;
+  removeWorkstreamFromPlannerEvent?: typeof removeWorkstreamFromPlannerEvent;
+  renderPlanner?: typeof renderPlanner;
+  renderPlannerEventsForDayHTML?: typeof renderPlannerEventsForDayHTML;
+  renderPlannerInspector?: typeof renderPlannerInspector;
+  saveManifest?: typeof saveManifest;
+  savePlanner?: typeof savePlanner;
+  savePlannerSeriesFromModal?: typeof savePlannerSeriesFromModal;
+  schedulePlannerCurrentTimeLineRefresh?: typeof schedulePlannerCurrentTimeLineRefresh;
+  selectPlannerEvent?: typeof selectPlannerEvent;
+  setPlannerPaneTab?: typeof setPlannerPaneTab;
+  setPlannerViewMode?: typeof setPlannerViewMode;
+  shouldEventOccurOnDate?: typeof shouldEventOccurOnDate;
+  showPlannerBlocCreationProgress?: typeof showPlannerBlocCreationProgress;
+  showPlannerEmptyContextMenu?: typeof showPlannerEmptyContextMenu;
+  showPlannerEventContextMenu?: typeof showPlannerEventContextMenu;
+  showPlannerProposals?: boolean;
+  syncFloatingChatContext?: () => void;
+  syncPlannerEventTagsToLinkedNote?: typeof syncPlannerEventTagsToLinkedNote;
+  syncPlannerModalCreationPreview?: typeof syncPlannerModalCreationPreview;
+  tagArrayContains?: (arr: unknown, tag: string) => boolean;
+  togglePlannerRightSidebar?: typeof togglePlannerRightSidebar;
+  togglePlannerTypeFilter?: typeof togglePlannerTypeFilter;
+  updateOrCreatePlannerCreationPreview?: typeof updateOrCreatePlannerCreationPreview;
+  [key: string]: unknown;
+}
+
+interface PlannerGlobalScope {
+  currentPlannerWeekStart?: Date | null;
+  getPlannerNoteSavingStageText?: typeof getPlannerNoteSavingStageText;
+  _customRecurrenceDates?: string[];
+  [key: string]: unknown;
+}
+
+const plWin = (): PlannerWindow => window as unknown as PlannerWindow;
+const plGlobal = (): PlannerGlobalScope => globalThis as unknown as PlannerGlobalScope;
+
+declare let plannerEvents: PlannerEventItem[];
+declare let selectedPlannerEventId: string | null;
+declare let currentPlannerWeekStart: Date | null;
+declare let plannerViewMode: PlannerShellState['viewMode'];
+declare let plannerRightSidebarCollapsed: boolean;
+declare let plannerLeftSidebarCollapsed: boolean;
+declare let plannerRightPaneWidth: number;
+declare let plannerActivePaneTab: string;
+declare let plannerDisplayDateOverride: string[] | null | undefined;
+declare let plannerInitialFocusDate: string | null | undefined;
+declare let plannerProposals: PlannerProposalItem[];
+declare let showPlannerProposals: boolean;
+declare let _customRecurrenceDates: string[];
+declare let _plannerSideSearchQuery: string;
+declare let _plannerSidePriorityFilter: string;
+declare let _plannerUndoStack: Array<{ description: string; events: PlannerEventItem[] }>;
+declare let _plannerRedoStack: Array<{ events: PlannerEventItem[] }>;
+declare let _plannerCategoryFilters: Set<string>;
+declare let _plannerQuietHoursCollapsed: boolean;
+declare let _plannerSelectedEventIds: Set<string>;
+declare let _lastProposalsJSON: string;
+declare let _lastPlannerFileCheckedAt: number;
+declare let _lastPlannerSelfSavedAt: number;
+declare let _isPlannerRefreshing: boolean;
+declare let _plannerTypeFilter: string | null;
+declare let manifest: PlannerNoteItem[];
+declare let todosManifest: PlannerTodoItem[];
+declare let currentNote: PlannerNoteItem | null | undefined;
+declare let activeTab: string;
+declare let rootHandle: unknown;
+
+declare const workStartTime: string;
+declare const workEndTime: string;
+declare const defaultPlannerDuration: number;
+declare const plannerWorkingDays: number[];
+declare const NOTE_TRANSLATIONS: Record<string, Record<string, string>>;
+
+declare const StorageAPI: {
+  getStorageEngine?: () => string;
+  hasPlanner?: () => Promise<boolean>;
+  readPlanner?: () => Promise<{ events?: PlannerEventItem[] } | null>;
+  hasPlannerProposals?: () => Promise<boolean>;
+  readPlannerProposals?: () => Promise<{ proposals?: unknown[]; events?: unknown[] } | unknown[]>;
+  writeNoteContent: (path: string, content: string) => Promise<void>;
+  deleteNoteContent?: (path: string) => Promise<void>;
+  _persistNoteTier1?: (...args: unknown[]) => Promise<void>;
+  _isProcessingSyncQueue?: boolean;
+  _syncQueue?: Set<string>;
+  _noteCache?: Map<string, string>;
+  [key: string]: unknown;
+};
+
+declare const WorkstreamMemoryEngine: {
+  getMajorTopicMemory?: (topic: string, opts?: Record<string, unknown>) => Promise<Record<string, unknown> | null>;
+  [key: string]: unknown;
+};
+
+declare const NoteTemplateManager: {
+  getTemplates?: (lang?: string) => Array<{ id: string; name: string; icon?: string }>;
+  getTemplateHTML?: (id: string, lang?: string, opts?: Record<string, unknown>) => string;
+  [key: string]: unknown;
+};
+
+declare const AIChatController: {
+  activeSuggestionRoute?: { proposalId?: string; eventId?: string; msgIdx?: number; actIdx?: number; [key: string]: unknown } | null;
+  messages?: Array<{ parsed?: { suggested_actions?: Array<{ accepted?: boolean; createdId?: string }> }; [key: string]: unknown }>;
+  renderMessages?: () => void;
+  saveCurrentConversation?: () => Promise<void>;
+  [key: string]: unknown;
+};
+
+declare const DailyReviewController: {
+  onRoutingSuccess?: (stashId: string) => Promise<void> | void;
+  [key: string]: unknown;
+};
+
+declare const AppBridge: {
+  isElectron?: boolean;
+  setProgressBar?: (progress: number) => void;
+  notifications?: { show?: (title: string, opts?: Record<string, unknown>) => void };
+  [key: string]: unknown;
+};
+
+declare const PlannerScheduler: {
+  detectCollisions?: (dateStr: string, eventsList?: PlannerEventItem[]) => Map<string, PlannerEventItem[]>;
+  [key: string]: unknown;
+};
+
+declare function t(key: string, params?: Record<string, unknown>): string;
+declare function escH(s: string): string;
+declare function escA(s: string): string;
+declare function jq(val: unknown): string;
+declare function toast(msg: string, isError?: boolean): void;
+declare function showConfirmDialog(msg: string, opts?: Record<string, unknown>): Promise<boolean>;
+declare function showUnsavedChangesDialog(...args: unknown[]): Promise<string>;
+declare function broadcastSync(payload: unknown): void;
+declare function formatLocalDateValue(date: Date): string;
+declare function parseLocalDateValue(dateStr: string): Date | null;
+declare function getAppLocale(): string;
+declare function getWorkingLanguage(): string;
+declare function getNoteLanguage(sampleText?: string): string;
+declare function stripHtmlTags(html: string): string;
+declare function mdToPreviewHTML(md: string): string;
+declare function generateNoteId(): string;
+declare function getCanonicalNotePath(noteId: string): string;
+declare function getNoteById(id: string): PlannerNoteItem | null | undefined;
+declare function buildNewNoteHTML(opts: Record<string, unknown>): string;
+declare function upsertManifest(entry: PlannerNoteItem): void;
+declare function saveManifest(opts?: Record<string, unknown>): Promise<void>;
+declare function openNoteOverlay(path: string, ...args: unknown[]): Promise<void> | void;
+declare function closeNoteOverlay(opts?: unknown): Promise<void> | void;
+declare function openTodoOverlay(todoId: string, opts?: Record<string, unknown>): Promise<void> | void;
+declare function getTodoById(id: string): PlannerTodoItem | null | undefined;
+declare function isUserTask(todo: PlannerTodoItem): boolean;
+declare function isTodoWip(todo: PlannerTodoItem): boolean;
+declare function getTodoQuadrant(todo: PlannerTodoItem): string;
+declare function getTodoDueDateInfo(todo: PlannerTodoItem): { label?: string; text?: string; urgent?: boolean; overdue?: boolean; urgencyClass?: string; date?: string; bracket?: string; [key: string]: unknown } | null;
+declare function getCleanTaskTitle(todo: PlannerTodoItem): string;
+declare function cleanTaskTitleText(title: string): string;
+declare function compareTodosByDueDate(a: PlannerTodoItem, b: PlannerTodoItem): number;
+declare function saveTodosManifest(opts?: unknown): Promise<void>;
+declare function renderFilterChips(): void;
+declare function knownTagsForType(type: string): string[];
+declare function getKnownWorkstreamsList(notes?: PlannerNoteItem[]): string[];
+declare function detectWorkstreamDetailsForNote(note: PlannerNoteItem | Record<string, unknown>, liveTags?: Record<string, unknown> | null): Array<{ name: string; isSelectionGroupMatch?: boolean; matchedRule?: Record<string, unknown> }>;
+declare function populateTagEditor(id: string, tags: string[], type: string, onChange?: () => void): void;
+declare function readTagEditor(id: string): string[];
+declare function populateCollaboratorMultiPicker(containerId: string, ids?: unknown[], opts?: { onChange?: (ids: string[]) => void; [key: string]: unknown }): void;
+declare function readCollaboratorMultiPicker(containerId: string): string[];
+declare function resolveColleagueId(nameOrId: string, opts?: Record<string, unknown>): string;
+declare function getColleagueLabelById(id: string, fallback?: string): string;
+declare function normalizePlannerCollaboratorIds(idsOrNames: unknown[], optsOrNames?: Record<string, unknown> | string[]): string[];
+declare function getPlannerCollaboratorLabelsByIds(ids: unknown[], names?: string[]): string[];
+declare function pruneUnusedAutoCreatedColleagues(): boolean;
+declare function isAskedByManagerChain(todo: PlannerTodoItem): boolean;
+declare function formatTagGroupSummary(rule: Record<string, unknown>): string;
+declare function getMostUsedSelectionGroup(topic: string, memory?: Record<string, unknown> | null): { group?: string; major?: string; topic?: string } | null;
+declare function formatSelectionGroupForTooltip(rule: Record<string, unknown>): string;
+declare function rememberDialogFormState(container: HTMLElement | null | undefined): void;
+declare function clearDialogFormState(container: HTMLElement | null | undefined): void;
+declare function loadPlanner(): Promise<void>;
+declare function savePlanner(): Promise<void>;
+declare function getPlannerProposals(): PlannerProposalItem[];
+declare function setPlannerProposals(list: PlannerProposalItem[]): void;
+declare function loadPlannerProposals(): Promise<void>;
+declare function persistPlannerProposals(changes?: PlannerProposalItem[]): Promise<void>;
+declare function markPlannerProposalAccepted(proposalId: string): Promise<void>;
+declare function discardPlannerDraft(draft: PlannerProposalItem): Promise<void>;
+declare function isPlannerProposalInPast(proposal: PlannerProposalItem | null | undefined, now?: Date): boolean;
+declare function parsePlannerDuration(val: unknown, fallback?: number | null): number | null;
+declare function inferPlannerEventType(title?: string, description?: string): string;
+declare function normalizePlannerEventsStrict(events: PlannerEventItem[]): { events: PlannerEventItem[]; mutated: boolean };
+declare function getTodoPlannerAssociations(todoId: string): { workSessions: PlannerEventItem[]; meetings: PlannerEventItem[] };
+declare function isDateCoveredByOoo(dateStr: unknown, events?: PlannerEventItem[] | null): boolean;
+declare function syncTagsBetweenBlocAndNote(evt: PlannerEventItem, note: PlannerNoteItem): Promise<void>;
+declare function rebuildIndexHTML(): Promise<void>;
+declare function pushPlannerUndoState(desc?: string): void;
+declare function undoPlannerAction(): void;
+declare function redoPlannerAction(): void;
+declare function duplicatePlannerSelectedEvent(): void;
+declare function nudgePlannerSelectedEventTime(deltaMins: number): void;
+declare function shiftPlannerSelectedEventDay(daysOffset: number): void;
+declare function deletePlannerEventWithDissolve(eventId: string): void;
+declare function setPlannerEventDuration(eventId: string, durationMins: number): void;
+declare function recordPlannerSeriesMoveException(evt: PlannerEventItem | null | undefined, prevDate: string, newDate: string): void;
+declare function detectVideoCallUrl(evt: PlannerEventItem | null | undefined): string | null;
+declare function getPlannerWeeklyStats(): { totalHours: string; callHours: string; workHours: string; prepHours: string };
+declare function isDailyReviewDateReviewed(dateStr: string): boolean;
 
 const _plannerBridge = plannerStoreBridge;
 const _plannerDialogsBridge = plannerDialogsStoreBridge;
@@ -18,15 +502,15 @@ const _plannerContextMenuBridge = {
 };
 
 // ── Clipboard & Clone State ──
-let _plannerClipboard = null;   // copied event object
-let _plannerCloneState = null;  // { event, ghostEl } for clone-drag
-let _plannerCurrentTimeRefreshTimer = null;
-let _plannerCurrentTimeRefreshKickoff = null;
+let _plannerClipboard: PlannerEventItem | null = null;   // copied event object
+let _plannerCloneState: { sourceEvent: PlannerEventItem; ghostEl: HTMLElement; durationMins: number; offsetY?: number } | null = null;  // { sourceEvent, ghostEl, durationMins } for clone-drag
+let _plannerCurrentTimeRefreshTimer: ReturnType<typeof setInterval> | null = null;
+let _plannerCurrentTimeRefreshKickoff: ReturnType<typeof setTimeout> | null = null;
 
 // ── 150 Points Usability & Search State ──
 let _plannerHudVisible = false;
-let _plannerHudTimer = null;
-let _activeCreationModalValues = null;
+let _plannerHudTimer: ReturnType<typeof setTimeout> | null = null;
+let _activeCreationModalValues: Partial<PlannerEventFormValues> | null = null;
 
 function togglePlannerHudOverlay() {
   _plannerHudVisible = !_plannerHudVisible;
@@ -51,7 +535,7 @@ function initPlannerWeek(date = new Date()) {
   const d = new Date(date);
   d.setHours(0, 0, 0, 0);
   const viewMode = (typeof plannerViewMode !== 'undefined') ? plannerViewMode : 'week';
-  let start;
+  let start: Date;
   if (viewMode === 'week') {
     const day = d.getDay();
     // Monday is 1, Sunday is 0. If Sunday, go back 6 days, otherwise go back day-1 days.
@@ -60,16 +544,16 @@ function initPlannerWeek(date = new Date()) {
   } else {
     start = d;
   }
-  const g = (typeof window !== 'undefined' ? window : globalThis);
+  const g = plWin();
   g.currentPlannerWeekStart = start;
-  if (typeof globalThis !== 'undefined') globalThis.currentPlannerWeekStart = start;
+  if (typeof globalThis !== 'undefined') plGlobal().currentPlannerWeekStart = start;
 }
 
-function getPlannerDaysToDisplay() {
+function getPlannerDaysToDisplay(): Date[] {
   if (typeof plannerDisplayDateOverride !== 'undefined' && Array.isArray(plannerDisplayDateOverride) && plannerDisplayDateOverride.length > 0) {
     return plannerDisplayDateOverride
       .map(dateStr => parseLocalDateValue(dateStr))
-      .filter(Boolean);
+      .filter((d): d is Date => Boolean(d));
   }
 
   const startWeek = (typeof currentPlannerWeekStart !== 'undefined' && currentPlannerWeekStart) ? currentPlannerWeekStart : new Date();
@@ -85,7 +569,7 @@ function getPlannerDaysToDisplay() {
 
   if (viewMode === 'week') {
     const baseDate = new Date(startWeek);
-    const weekDays = [];
+    const weekDays: Date[] = [];
     for (let i = 0; i < 7; i++) {
       const d = new Date(baseDate);
       d.setDate(baseDate.getDate() + i);
@@ -95,8 +579,8 @@ function getPlannerDaysToDisplay() {
     return weekDays;
   }
 
-  const days = [];
-  let curr = new Date(startDate);
+  const days: Date[] = [];
+  const curr = new Date(startDate);
   let iterations = 0;
 
   while (days.length < countNeeded && iterations < 30) {
@@ -118,14 +602,14 @@ function getPlannerDaysToDisplay() {
  * @param {Date|string} currDate - The current date displayed in the calendar.
  * @returns {boolean} True if currDate is more than 1 calendar day after prevDate.
  */
-function hasPlannerDayGap(prevDate, currDate) {
+function hasPlannerDayGap(prevDate: Date | string, currDate: Date | string): boolean {
   if (!prevDate || !currDate) return false;
   const p = (prevDate instanceof Date)
     ? prevDate
-    : ((typeof parseLocalDateValue === 'function') ? parseLocalDateValue(prevDate) : new Date(prevDate));
+    : ((typeof parseLocalDateValue === 'function' ? parseLocalDateValue(prevDate) : null) || new Date(prevDate));
   const c = (currDate instanceof Date)
     ? currDate
-    : ((typeof parseLocalDateValue === 'function') ? parseLocalDateValue(currDate) : new Date(currDate));
+    : ((typeof parseLocalDateValue === 'function' ? parseLocalDateValue(currDate) : null) || new Date(currDate));
   if (!p || !c || isNaN(p.getTime()) || isNaN(c.getTime())) return false;
   const utc1 = Date.UTC(p.getFullYear(), p.getMonth(), p.getDate());
   const utc2 = Date.UTC(c.getFullYear(), c.getMonth(), c.getDate());
@@ -133,7 +617,7 @@ function hasPlannerDayGap(prevDate, currDate) {
   return diffDays > 1;
 }
 if (typeof window !== 'undefined') {
-  window.hasPlannerDayGap = hasPlannerDayGap;
+  plWin().hasPlannerDayGap = hasPlannerDayGap;
 }
 
 /**
@@ -142,8 +626,10 @@ if (typeof window !== 'undefined') {
  * @param {number[]} activeWorkingDays - Array of active day numbers (0=Sun, 1=Mon, ..., 6=Sat)
  * @returns {Date}
  */
-function getPreviousWorkingDay(date, activeWorkingDays = [1, 2, 3, 4, 5]) {
-  const d = (date instanceof Date) ? new Date(date) : ((typeof parseLocalDateValue === 'function') ? parseLocalDateValue(date) : new Date(date));
+function getPreviousWorkingDay(date: Date | string, activeWorkingDays: number[] = [1, 2, 3, 4, 5]): Date {
+  const d = (date instanceof Date)
+    ? new Date(date)
+    : ((typeof parseLocalDateValue === 'function' ? parseLocalDateValue(date) : null) || new Date(date));
   d.setHours(0, 0, 0, 0);
   const validDays = (Array.isArray(activeWorkingDays) && activeWorkingDays.length > 0) ? activeWorkingDays : [1, 2, 3, 4, 5];
   let iterations = 0;
@@ -160,8 +646,10 @@ function getPreviousWorkingDay(date, activeWorkingDays = [1, 2, 3, 4, 5]) {
  * @param {number[]} activeWorkingDays - Array of active day numbers (0=Sun, 1=Mon, ..., 6=Sat)
  * @returns {Date}
  */
-function getNextWorkingDay(date, activeWorkingDays = [1, 2, 3, 4, 5]) {
-  const d = (date instanceof Date) ? new Date(date) : ((typeof parseLocalDateValue === 'function') ? parseLocalDateValue(date) : new Date(date));
+function getNextWorkingDay(date: Date | string, activeWorkingDays: number[] = [1, 2, 3, 4, 5]): Date {
+  const d = (date instanceof Date)
+    ? new Date(date)
+    : ((typeof parseLocalDateValue === 'function' ? parseLocalDateValue(date) : null) || new Date(date));
   d.setHours(0, 0, 0, 0);
   const validDays = (Array.isArray(activeWorkingDays) && activeWorkingDays.length > 0) ? activeWorkingDays : [1, 2, 3, 4, 5];
   let iterations = 0;
@@ -172,7 +660,7 @@ function getNextWorkingDay(date, activeWorkingDays = [1, 2, 3, 4, 5]) {
   return d;
 }
 
-function setPlannerViewMode(mode) {
+function setPlannerViewMode(mode: PlannerShellState['viewMode']) {
   plannerViewMode = mode;
   try { localStorage.setItem('secretaryPlannerViewMode', mode); } catch (e) { }
 
@@ -212,14 +700,14 @@ function togglePlannerRightSidebar() {
   renderPlanner();
 }
 
-function setPlannerPaneTab(tab) {
+function setPlannerPaneTab(tab: string) {
   const allowed = new Set(['unassigned', 'notdone', 'details']);
   plannerActivePaneTab = allowed.has(tab) ? tab : 'unassigned';
   try { sessionStorage.setItem('secretaryPlannerActivePaneTab', plannerActivePaneTab); } catch (e) { }
   renderPlanner();
 }
 
-function _filterTodosBySideQueryAndPriority(todos) {
+function _filterTodosBySideQueryAndPriority(todos: PlannerTodoItem[]): PlannerTodoItem[] {
   const prioFilter = (typeof _plannerSidePriorityFilter !== 'undefined' && _plannerSidePriorityFilter) ? _plannerSidePriorityFilter : 'All';
   const searchQuery = (typeof _plannerSideSearchQuery !== 'undefined' && _plannerSideSearchQuery) ? String(_plannerSideSearchQuery).trim() : '';
   return todos.filter(t => {
@@ -240,7 +728,7 @@ function _filterTodosBySideQueryAndPriority(todos) {
   });
 }
 
-function openPlanSyncModalForTodo(todoId) {
+function openPlanSyncModalForTodo(todoId: string) {
   const todo = (todosManifest || []).find(t => t.id === todoId);
   if (!todo) return;
   const cleanTitle = typeof getCleanTaskTitle === 'function' ? getCleanTaskTitle(todo) : (todo.title || todo.id);
@@ -255,7 +743,7 @@ function openPlanSyncModalForTodo(todoId) {
   });
 }
 
-function _plannerTodoCardHTML(todo, { scheduledTodoIds = null, hideWhenScheduled = false, draggable = false } = {}) {
+function _plannerTodoCardHTML(todo: PlannerTodoItem, { scheduledTodoIds = null, hideWhenScheduled = false, draggable = false }: { scheduledTodoIds?: Set<string> | null; hideWhenScheduled?: boolean; draggable?: boolean } = {}): string {
   const q = getTodoQuadrant(todo);
   const badgeCls = q === 'Q1' ? 'sl-badge-q1' : q === 'Q2' ? 'sl-badge-q2' : q === 'Q3' ? 'sl-badge-q3' : 'sl-badge-q4';
   const dueInfo = getTodoDueDateInfo(todo);
@@ -272,13 +760,13 @@ function _plannerTodoCardHTML(todo, { scheduledTodoIds = null, hideWhenScheduled
     ? `draggable="true" ondragstart="handlePlannerTodoDragStart(event, ${jq(todo.id)}, ${jq(displayTitle)})"`
     : '';
 
-  const qIcons = {
+  const qIcons: Record<string, string> = {
     Q1: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
     Q2: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>`,
     Q3: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
     Q4: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>`
   };
-  const qLabels = {
+  const qLabels: Record<string, string> = {
     Q1: `${t('todo.q1Short') || 'Do First'}`,
     Q2: `${t('todo.q2Short') || 'Schedule'}`,
     Q3: `${t('todo.q3Short') || 'Delegate'}`,
@@ -295,13 +783,13 @@ function _plannerTodoCardHTML(todo, { scheduledTodoIds = null, hideWhenScheduled
     `;
 
   return `
-    <div class="planner-todo-card${isHighStar ? ' todo-high-priority' : ''}${hasWorkSession || hasMeeting ? ' todo-commitment-ring' : ''}${dueInfo ? ` ${dueInfo.urgencyClass}` : ''}" ${dragAttrs}
+    <div class="planner-todo-card${isHighStar ? ' todo-high-priority' : ''}${hasWorkSession || hasMeeting ? ' todo-commitment-ring' : ''}${dueInfo ? ` ${dueInfo.urgencyClass || ''}` : ''}" ${dragAttrs}
       onclick="openTodoOverlay(${jq(todo.id)})"
       oncontextmenu="return showTodoCardContextMenu(event, ${jq(todo.id)})"
       title="${escA(t('todo.clickToOpen'))}">
       <div class="planner-todo-card-title">${isHighStar ? '<span class="planner-star-icon" title="Priority"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span> ' : ''}${escH(displayTitle)}</div>
       ${isManagerTask ? `<div style="font-size:0.62rem; color:#92400e; font-weight:700; margin-top:2px;">${escH(t('todo.fromManager') || 'Manager Requested')}</div>` : ''}
-      ${dueInfo ? `<div class="planner-todo-card-due ${escA(dueInfo.urgencyClass)}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> ${escH(dueInfo.date)} ${escH(dueInfo.bracket)}</div>` : ''}
+      ${dueInfo ? `<div class="planner-todo-card-due ${escA(dueInfo.urgencyClass || '')}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> ${escH(dueInfo.date || '')} ${escH(dueInfo.bracket || '')}</div>` : ''}
       <div class="planner-todo-card-footer" style="margin-top:4px;">
         <span class="planner-todo-card-badge ${badgeCls}" style="font-weight:700;">${qIcon ? `<span class="planner-side-pill-icon">${qIcon}</span> ` : ''}${escH(qLabel)}</span>
         <div style="display:flex; gap:3px;">${actionHtml}</div>
@@ -310,16 +798,16 @@ function _plannerTodoCardHTML(todo, { scheduledTodoIds = null, hideWhenScheduled
   `;
 }
 
-function getPlannerNotDoneTodos() {
+function getPlannerNotDoneTodos(): PlannerTodoItem[] {
   const todos = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) ? todosManifest : [];
   const checkUser = (typeof isUserTask === 'function') ? isUserTask : (() => true);
   const base = todos.filter(t => t && t.priority !== 'Done' && checkUser(t));
   return _filterTodosBySideQueryAndPriority(base);
 }
 
-function getPlannerActiveScheduledTodoIds() {
+function getPlannerActiveScheduledTodoIds(): Set<string> {
   const todayStr = formatLocalDateValue(new Date());
-  const ids = new Set();
+  const ids = new Set<string>();
   const events = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
   events
     .filter(e => e && e.date && e.date >= todayStr)
@@ -330,7 +818,7 @@ function getPlannerActiveScheduledTodoIds() {
   return ids;
 }
 
-function getPlannerUnassignedTodos() {
+function getPlannerUnassignedTodos(): PlannerTodoItem[] {
   const scheduledTodoIds = getPlannerActiveScheduledTodoIds();
   const todos = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) ? todosManifest : [];
   const checkUser = (typeof isUserTask === 'function') ? isUserTask : (() => true);
@@ -338,33 +826,33 @@ function getPlannerUnassignedTodos() {
   return _filterTodosBySideQueryAndPriority(base);
 }
 
-function _plannerOnSideSearchInput(val) {
+function _plannerOnSideSearchInput(val: string) {
   _plannerSideSearchQuery = String(val || '').trim();
   renderPlannerSidePaneContent();
 }
 
-function _plannerSetSidePriority(prio) {
+function _plannerSetSidePriority(prio: string) {
   _plannerSidePriorityFilter = prio;
   renderPlanner();
 }
 
-window._plannerOnSideSearchInput = _plannerOnSideSearchInput;
-window._plannerSetSidePriority = _plannerSetSidePriority;
+plWin()._plannerOnSideSearchInput = _plannerOnSideSearchInput;
+plWin()._plannerSetSidePriority = _plannerSetSidePriority;
 
-function _plannerText(key, fallback) {
+function _plannerText(key: string, fallback: string): string {
   const v = typeof t === 'function' ? t(key) : key;
   return (!v || v === key) ? fallback : v;
 }
 
-function _plannerTabLabel(base, count) {
+function _plannerTabLabel(base: string, count: number): string {
   return `${base} (${count})`;
 }
 
-function _plannerSetRightPaneWidth(width) {
+function _plannerSetRightPaneWidth(width: number | string) {
   plannerRightPaneWidth = Math.round(Number(width) || 320);
 }
 if (typeof window !== 'undefined') {
-  window._plannerSetRightPaneWidth = _plannerSetRightPaneWidth;
+  plWin()._plannerSetRightPaneWidth = _plannerSetRightPaneWidth;
 }
 
 function renderPlannerSidePaneContent() {
@@ -380,7 +868,7 @@ function renderPlannerSidePaneContent() {
   renderPlannerInspector();
 }
 
-function togglePlannerTypeFilter(type) {
+function togglePlannerTypeFilter(type: string) {
   if (_plannerTypeFilter === type) {
     _plannerTypeFilter = null;
   } else {
@@ -388,13 +876,13 @@ function togglePlannerTypeFilter(type) {
   }
   renderPlanner();
 }
-window.togglePlannerTypeFilter = togglePlannerTypeFilter;
+plWin().togglePlannerTypeFilter = togglePlannerTypeFilter;
 
-function duplicatePlannerEventById(id) {
+function duplicatePlannerEventById(id: string) {
   const evt = plannerEvents.find(e => e.id === id);
   if (!evt) return;
   pushPlannerUndoState('Duplicate event');
-  const clone = JSON.parse(JSON.stringify(evt));
+  const clone = JSON.parse(JSON.stringify(evt)) as PlannerEventItem;
   clone.id = 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
   const startMins = timeToMinutes(clone.startTime);
   const endMins = timeToMinutes(clone.endTime);
@@ -406,9 +894,9 @@ function duplicatePlannerEventById(id) {
   renderPlanner();
   toast(t('planner.quickDuplicate') || 'Event duplicated');
 }
-window.duplicatePlannerEventById = duplicatePlannerEventById;
+plWin().duplicatePlannerEventById = duplicatePlannerEventById;
 
-async function openPlannerLinkedNote(noteId) {
+async function openPlannerLinkedNote(noteId: string) {
   const note = manifest.find(n => n.id === noteId);
   if (note && typeof openNoteOverlay === 'function') {
     const linkedEvent = (Array.isArray(plannerEvents) ? plannerEvents : []).find(e => e && (String(e.noteId || '').trim() === String(noteId).trim() || (Array.isArray(e.linkedNoteIds) && e.linkedNoteIds.includes(noteId))));
@@ -418,9 +906,9 @@ async function openPlannerLinkedNote(noteId) {
     openNoteOverlay(note.path, null, null, false, null, { collapseMetadata: true, fromBloc: true, sourceEvent: linkedEvent || null });
   }
 }
-window.openPlannerLinkedNote = openPlannerLinkedNote;
+plWin().openPlannerLinkedNote = openPlannerLinkedNote;
 
-function _getPlannerIsoWeekNumber(d) {
+function _getPlannerIsoWeekNumber(d: Date): number {
   const target = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   const dayNr = (target.getUTCDay() + 6) % 7;
   target.setUTCDate(target.getUTCDate() - dayNr + 3);
@@ -429,12 +917,12 @@ function _getPlannerIsoWeekNumber(d) {
   if (target.getUTCDay() !== 4) {
     target.setUTCMonth(0, 1 + ((4 - target.getUTCDay()) + 7) % 7);
   }
-  return 1 + Math.ceil((firstThursday - target) / 604800000);
+  return 1 + Math.ceil((firstThursday - target.valueOf()) / 604800000);
 }
 
 // Main render entry point
 function renderPlanner() {
-  if (window.syncFloatingChatContext) window.syncFloatingChatContext();
+  if (plWin().syncFloatingChatContext) plWin().syncFloatingChatContext?.();
 
   if (typeof currentPlannerWeekStart === 'undefined' || !currentPlannerWeekStart) {
     if (typeof initPlannerWeek === 'function') initPlannerWeek();
@@ -465,7 +953,7 @@ function renderPlanner() {
 
   const locale = (typeof getAppLocale === 'function') ? getAppLocale() : 'en';
 
-  const _t = (typeof t === 'function') ? t : (k => k);
+  const _t = (typeof t === 'function') ? t : ((k: string) => k);
   let prevLabel = '';
   let nextLabel = '';
   let prevOffset = -7;
@@ -536,9 +1024,10 @@ function renderPlanner() {
   const eventsList = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
   if (typeof selectedPlannerEventId !== 'undefined' && selectedPlannerEventId) {
     const selectedEvt = eventsList.find(e => e && e.id === selectedPlannerEventId);
+    const evtEndDate = selectedEvt?.endDate;
     const isVisibleInDays = selectedEvt && (
       daysToDisplay.includes(selectedEvt.date) ||
-      (selectedEvt.endDate && daysToDisplay.some(d => d >= selectedEvt.date && d <= selectedEvt.endDate))
+      (evtEndDate && daysToDisplay.some(d => d >= selectedEvt.date && d <= evtEndDate))
     );
     if (!isVisibleInDays) {
       selectedPlannerEventId = null;
@@ -571,7 +1060,7 @@ function renderPlanner() {
 
   const allProposals = (typeof plannerProposals !== 'undefined' && typeof getPlannerProposals === 'function')
     ? getPlannerProposals()
-    : (typeof plannerProposals !== 'undefined' ? plannerProposals : (typeof window !== 'undefined' && Array.isArray(window.plannerProposals) ? window.plannerProposals : []));
+    : (typeof plannerProposals !== 'undefined' ? plannerProposals : (typeof window !== 'undefined' && Array.isArray(plWin().plannerProposals) ? plWin().plannerProposals : []));
   const pendingProposalsCount = (Array.isArray(allProposals) ? allProposals : []).filter(p => {
     if (!p || p.status !== 'pending') return false;
     if (eventsList.some(e => e && e.proposalId === p.id)) return false;
@@ -602,7 +1091,7 @@ function renderPlanner() {
     paneWidth,
     sidebarTitleText,
     hasSelectedBlock,
-    activePaneTab,
+    activePaneTab: (activePaneTab === 'details' || activePaneTab === 'notdone' ? activePaneTab : 'unassigned'),
     tabUnassigned,
     tabNotDone,
     tabDetails,
@@ -616,11 +1105,11 @@ function renderPlanner() {
   }
 
   // Scroll to current time / today on initial render only
-  if (!window._plannerInitialScrollDone) {
+  if (!plWin()._plannerInitialScrollDone) {
     const focusDateStr = (typeof plannerInitialFocusDate !== 'undefined' ? plannerInitialFocusDate : null) || formatLocalDateValue(new Date());
     const workStartMin = timeToMinutes((typeof workStartTime !== 'undefined' && workStartTime) ? workStartTime : '09:00');
     _plannerBridge?.requestInitialScroll?.(workStartMin, focusDateStr);
-    window._plannerInitialScrollDone = true;
+    plWin()._plannerInitialScrollDone = true;
   }
 
   // Play a short slide-in animation after a swipe-driven navigation
@@ -637,6 +1126,23 @@ const PLANNER_SWIPE_GESTURE_GAP_MS = 220; // pause that marks the end of one ges
 let _plannerPendingSwipeAnim = 0;
 const _plannerSwipeState = { accum: 0, lastEventAt: 0, locked: false };
 
+interface PlannerSwipeState {
+  accum: number;
+  lastEventAt: number;
+  locked: boolean;
+}
+
+interface PlannerSwipeInput {
+  deltaX?: number;
+  deltaY?: number;
+  shiftKey?: boolean;
+  ctrlKey?: boolean;
+  now?: number;
+  scrollLeft?: number;
+  scrollWidth?: number;
+  clientWidth?: number;
+}
+
 /**
  * Pure gesture interpreter for wheel events on the planner.
  * Returns { direction, handled }:
@@ -645,7 +1151,7 @@ const _plannerSwipeState = { accum: 0, lastEventAt: 0, locked: false };
  *    (caller should preventDefault to block the browser back/forward swipe).
  * One physical swipe (including macOS momentum events) triggers at most one navigation.
  */
-function computePlannerWheelSwipe(state, input) {
+function computePlannerWheelSwipe(state: PlannerSwipeState, input: PlannerSwipeInput) {
   const deltaX = Number(input.deltaX) || 0;
   const deltaY = Number(input.deltaY) || 0;
   const now = Number(input.now) || Date.now();
@@ -686,7 +1192,7 @@ function computePlannerWheelSwipe(state, input) {
   return { direction: 0, handled: true };
 }
 
-function _onPlannerWheelSwipe(e, scrollMetrics = null) {
+function _onPlannerWheelSwipe(e: WheelEvent, scrollMetrics: { scrollLeft?: number; scrollWidth?: number; clientWidth?: number } | null = null) {
   if (typeof plannerDisplayDateOverride !== 'undefined' && Array.isArray(plannerDisplayDateOverride) && plannerDisplayDateOverride.length > 0) return;
   const res = computePlannerWheelSwipe(_plannerSwipeState, {
     deltaX: e.deltaX,
@@ -721,14 +1227,14 @@ function _onPlannerWheelSwipe(e, scrollMetrics = null) {
 }
 
 if (typeof window !== 'undefined') {
-  window.computePlannerWheelSwipe = computePlannerWheelSwipe;
-  window._onPlannerWheelSwipe = _onPlannerWheelSwipe;
+  plWin().computePlannerWheelSwipe = computePlannerWheelSwipe;
+  plWin()._onPlannerWheelSwipe = _onPlannerWheelSwipe;
 }
 
 
 // Navigate week
-function navigatePlannerWeek(daysOffset) {
-  if (daysOffset === 0) {
+function navigatePlannerWeek(daysOffset: number) {
+  if (daysOffset === 0 || !currentPlannerWeekStart) {
     initPlannerWeek(new Date());
   } else {
     const nextStart = new Date(currentPlannerWeekStart);
@@ -739,8 +1245,8 @@ function navigatePlannerWeek(daysOffset) {
 }
 
 
-function _buildPlannerSideTodoItem(todo, scheduledTodoIds = null) {
-  const dueInfo = typeof getTodoDueDateInfo === 'function' ? getTodoDueDateInfo(todo) : { label: '', cls: '', isOverdue: false };
+function _buildPlannerSideTodoItem(todo: PlannerTodoItem, scheduledTodoIds: Set<string> | null = null): PlannerSideTodoItem {
+  const dueInfo = typeof getTodoDueDateInfo === 'function' ? getTodoDueDateInfo(todo) : null;
   const plannerAssoc = typeof getTodoPlannerAssociations === 'function'
     ? getTodoPlannerAssociations(todo.id)
     : { workSessions: [], meetings: [] };
@@ -763,7 +1269,7 @@ function _buildPlannerSideTodoItem(todo, scheduledTodoIds = null) {
 }
 
 // ── Left Sidebar: Unscheduled Todos ──
-function renderUnscheduledTodos(container = null) {
+function renderUnscheduledTodos(container: HTMLElement | null = null) {
   const bridge = typeof window !== 'undefined' ? _plannerBridge : null;
   if ((!container || container.id === 'planner-pane-tab-unassigned') && bridge && typeof bridge.syncUnassignedTodos === 'function') {
     const uncompletedTodos = getPlannerUnassignedTodos();
@@ -772,7 +1278,7 @@ function renderUnscheduledTodos(container = null) {
   }
 }
 
-function renderNotDoneTodos(container = null) {
+function renderNotDoneTodos(container: HTMLElement | null = null) {
   const bridge = typeof window !== 'undefined' ? _plannerBridge : null;
   if ((!container || container.id === 'planner-pane-tab-notdone') && bridge && typeof bridge.syncNotDoneTodos === 'function') {
     const allNotDone = getPlannerNotDoneTodos();
@@ -783,7 +1289,7 @@ function renderNotDoneTodos(container = null) {
 }
 
 // Quick schedule action from the sidebar list
-function quickScheduleTodo(todoId, todoTitle) {
+function quickScheduleTodo(todoId: string, todoTitle: string) {
   const cleanTitle = (typeof cleanTaskTitleText === 'function') ? cleanTaskTitleText(todoTitle) : (todoTitle || '');
   // Finds the first free slot starting today or during the visible week
   const todayStr = formatLocalDateValue(new Date());
@@ -798,16 +1304,16 @@ function quickScheduleTodo(todoId, todoTitle) {
   });
 }
 
-function _buildPlannerGridState() {
+function _buildPlannerGridState(): PlannerGridState {
   const days = getPlannerDaysToDisplay();
   const locale = (typeof getAppLocale === 'function') ? getAppLocale() : 'en';
 
-  let weekTitle;
+  let weekTitle: PlannerGridWeekTitle;
   if (days.length === 0) {
     weekTitle = { mode: 'empty', text: '' };
   } else if (days.length === 1) {
     const d = days[0];
-    const options = { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' };
+    const options: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' };
     weekTitle = { mode: 'single', text: new Intl.DateTimeFormat(locale, options).format(d) };
   } else {
     const startStr = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(days[0]);
@@ -821,7 +1327,7 @@ function _buildPlannerGridState() {
   const rawDayNames = typeof t === 'function' ? t('week.dayNames') : null;
   const dayNames = Array.isArray(rawDayNames) ? rawDayNames : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const gridDays = days.map((colDate, idx) => {
+  const gridDays: PlannerGridDay[] = days.map((colDate, idx) => {
     const colDateStr = formatLocalDateValue(colDate);
     const isToday = colDateStr === todayStr;
     const isReviewed = (typeof isDailyReviewDateReviewed === 'function') ? isDailyReviewDateReviewed(colDateStr) : false;
@@ -877,7 +1383,7 @@ function _buildPlannerGridState() {
   return { weekTitle, days: gridDays };
 }
 
-function openPlanEventModalById(eventId) {
+function openPlanEventModalById(eventId: string) {
   const evObj = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents))
     ? (plannerEvents.find(e => e.id === eventId) || {})
     : {};
@@ -900,13 +1406,25 @@ function renderCalendarGrid() {
 }
 
 // ── Drag-to-Create & Preview Event State ──
-let _dragCreateState = null;
+interface PlannerDragCreateState {
+  dateStr: string;
+  originMins: number;
+  startMins: number;
+  endMins: number;
+  defaultEndMins: number;
+  maxMins: number;
+  startY: number;
+  hasDragged: boolean;
+  colEl: HTMLElement | null;
+}
+
+let _dragCreateState: PlannerDragCreateState | null = null;
 
 function removePlannerCreatePreview() {
   _plannerBridge?.setCreationPreview?.(null);
 }
 
-function updateOrCreatePlannerCreationPreview({ dateStr, startMins, endMins, type = 'call', title = '' }) {
+function updateOrCreatePlannerCreationPreview({ dateStr, startMins, endMins, type = 'call', title = '' }: { dateStr: string; startMins: number; endMins: number; type?: string; title?: string }) {
   if (!dateStr || isNaN(startMins) || isNaN(endMins) || endMins <= startMins) {
     removePlannerCreatePreview();
     return null;
@@ -917,7 +1435,7 @@ function updateOrCreatePlannerCreationPreview({ dateStr, startMins, endMins, typ
   return preview;
 }
 
-function syncPlannerModalCreationPreview(values = null) {
+function syncPlannerModalCreationPreview(values: Partial<PlannerEventFormValues> | null = null) {
   const v = values || _activeCreationModalValues;
   if (!v) {
     removePlannerCreatePreview();
@@ -951,7 +1469,7 @@ function syncPlannerModalCreationPreview(values = null) {
   });
 }
 
-function handlePlannerEmptyMouseDown(e, dateStr, slotStartMins) {
+function handlePlannerEmptyMouseDown(e: MouseEvent, dateStr: string, slotStartMins: number) {
   if (e.button !== 0) return; // Only left click
   if (_plannerCloneState) return; // Clone mode: let the clone placement handler deal with this click
 
@@ -960,6 +1478,7 @@ function handlePlannerEmptyMouseDown(e, dateStr, slotStartMins) {
 
   const actualDuration = Math.min(duration, maxMins - slotStartMins);
 
+  const curTarget = e.currentTarget as HTMLElement | null;
   _dragCreateState = {
     dateStr,
     originMins: slotStartMins,
@@ -969,7 +1488,7 @@ function handlePlannerEmptyMouseDown(e, dateStr, slotStartMins) {
     maxMins: maxMins,
     startY: e.clientY,
     hasDragged: false,
-    colEl: e.currentTarget.closest('.planner-day-col')
+    colEl: curTarget ? curTarget.closest('.planner-day-col') : null
   };
 
   updateOrCreatePlannerCreationPreview({
@@ -984,7 +1503,7 @@ function handlePlannerEmptyMouseDown(e, dateStr, slotStartMins) {
   document.addEventListener('mouseup', _plannerEmptyMouseUp);
 }
 
-function _plannerEmptyMouseMove(e) {
+function _plannerEmptyMouseMove(e: MouseEvent) {
   if (!_dragCreateState) return;
 
   const dist = Math.abs(e.clientY - _dragCreateState.startY);
@@ -992,7 +1511,7 @@ function _plannerEmptyMouseMove(e) {
     _dragCreateState.hasDragged = true;
   }
 
-  if (_dragCreateState.hasDragged) {
+  if (_dragCreateState.hasDragged && _dragCreateState.colEl) {
     const colRect = _dragCreateState.colEl.getBoundingClientRect();
     const y = e.clientY - colRect.top;
 
@@ -1003,7 +1522,7 @@ function _plannerEmptyMouseMove(e) {
     currentMins = Math.round(currentMins / 15) * 15;
 
     const origin = _dragCreateState.originMins != null ? _dragCreateState.originMins : _dragCreateState.startMins;
-    let start, end;
+    let start: number, end: number;
     if (currentMins >= origin) {
       start = origin;
       end = Math.max(origin + 15, Math.min(_dragCreateState.maxMins, currentMins));
@@ -1024,7 +1543,7 @@ function _plannerEmptyMouseMove(e) {
   }
 }
 
-function _plannerEmptyMouseUp(e) {
+function _plannerEmptyMouseUp(_e: MouseEvent) {
   if (!_dragCreateState) return;
 
   document.removeEventListener('mousemove', _plannerEmptyMouseMove);
@@ -1060,7 +1579,7 @@ function _plannerEmptyMouseUp(e) {
 }
 
 // Render planned blocks in the day column
-function isPlannerEventLinked(evtA, evtB) {
+function isPlannerEventLinked(evtA: PlannerEventItem | null | undefined, evtB: PlannerEventItem | null | undefined): boolean {
   if (!evtA || !evtB) return false;
   if (evtA.id === evtB.id) return true;
   if (evtA.type === 'prep' && evtA.prepForEventId === evtB.id) return true;
@@ -1073,17 +1592,32 @@ function isPlannerEventLinked(evtA, evtB) {
   return false;
 }
 
-function _computePlannerDayEventLayoutItems(dateStr) {
+interface PlannerDayLayoutInternalItem {
+  event: PlannerEventItem | PlannerProposalItem;
+  start: number;
+  end: number;
+  isTimeInvalid?: boolean;
+  isContinuationFromYesterday?: boolean;
+  isAllDayOoo?: boolean;
+  isProposed?: boolean;
+  colIdx?: number;
+  totalCols?: number;
+}
+
+function _computePlannerDayEventLayoutItems(dateStr: string): Array<PlannerGridEventItem & { _rawEvent: PlannerEventItem | PlannerProposalItem }> {
   // 1. Find events that start today (excluding full-day OOO — those are shown as banners in the header)
   const startsToday = plannerEvents.filter(e => e.date === dateStr && !(e.type === 'ooo' && e.allDay));
 
   // 2. Find events that started yesterday but cross midnight (end on dateStr)
-  let startsYesterday = [];
+  let startsYesterday: PlannerEventItem[] = [];
   try {
-    const prevDate = new Date(parseLocalDateValue(dateStr));
-    prevDate.setDate(prevDate.getDate() - 1);
-    const prevDateStr = formatLocalDateValue(prevDate);
-    startsYesterday = plannerEvents.filter(e => e.date === prevDateStr && timeToMinutes(e.endTime) < timeToMinutes(e.startTime));
+    const parsedPrev = parseLocalDateValue(dateStr);
+    if (parsedPrev) {
+      const prevDate = new Date(parsedPrev);
+      prevDate.setDate(prevDate.getDate() - 1);
+      const prevDateStr = formatLocalDateValue(prevDate);
+      startsYesterday = plannerEvents.filter(e => e.date === prevDateStr && timeToMinutes(e.endTime) < timeToMinutes(e.startTime));
+    }
   } catch (err) {
     console.error('Failed to get yesterday date:', err);
   }
@@ -1099,14 +1633,14 @@ function _computePlannerDayEventLayoutItems(dateStr) {
   const fallbackStart = !isNaN(defaultWorkStartMins) ? defaultWorkStartMins : 540;
   const fallbackEnd = (!isNaN(defaultWorkEndMins) && defaultWorkEndMins > fallbackStart) ? defaultWorkEndMins : Math.min(1440, fallbackStart + 570);
 
-  const todayItems = startsToday.map(e => {
+  const todayItems: PlannerDayLayoutInternalItem[] = startsToday.map(e => {
     let start = timeToMinutes(e.startTime, false);
     let end = timeToMinutes(e.endTime, true);
     const isTimeInvalid = isNaN(start) || isNaN(end) || (end <= start && !(end === 1440 && start < 1440));
 
     if (isTimeInvalid) {
       start = fallbackStart;
-      const dur = parseInt(e.duration, 10) || 30;
+      const dur = parseInt(String(e.duration ?? ''), 10) || 30;
       end = start + dur;
     }
 
@@ -1119,7 +1653,7 @@ function _computePlannerDayEventLayoutItems(dateStr) {
     };
   });
 
-  const yesterdayItems = startsYesterday.map(e => {
+  const yesterdayItems: PlannerDayLayoutInternalItem[] = startsYesterday.map(e => {
     const end = timeToMinutes(e.endTime);
     return {
       event: e,
@@ -1129,19 +1663,19 @@ function _computePlannerDayEventLayoutItems(dateStr) {
     };
   });
 
-  const oooItems = coveringOooEvents.map(e => ({
+  const oooItems: PlannerDayLayoutInternalItem[] = coveringOooEvents.map(e => ({
     event: e,
     start: fallbackStart,
     end: fallbackEnd,
     isAllDayOoo: true
   }));
 
-  let proposalItems = [];
+  let proposalItems: PlannerDayLayoutInternalItem[] = [];
   const MAX_DAY_PROPOSALS_RENDERED = 50;
-  const isProposalsActive = (typeof showPlannerProposals !== 'undefined' && showPlannerProposals) || (typeof window !== 'undefined' && window.showPlannerProposals);
+  const isProposalsActive = (typeof showPlannerProposals !== 'undefined' && showPlannerProposals) || (typeof window !== 'undefined' && plWin().showPlannerProposals);
   const currentProposals = (typeof plannerProposals !== 'undefined' && typeof getPlannerProposals === 'function')
     ? getPlannerProposals()
-    : (typeof plannerProposals !== 'undefined' ? plannerProposals : (typeof window !== 'undefined' && Array.isArray(window.plannerProposals) ? window.plannerProposals : []));
+    : (typeof plannerProposals !== 'undefined' ? plannerProposals : (typeof window !== 'undefined' && Array.isArray(plWin().plannerProposals) ? plWin().plannerProposals : []));
   if (isProposalsActive && Array.isArray(currentProposals)) {
     let dayProposals = currentProposals.filter(p => {
       if (!p || p.status !== 'pending') return false;
@@ -1158,7 +1692,7 @@ function _computePlannerDayEventLayoutItems(dateStr) {
       const isTimeInvalid = isNaN(start) || isNaN(end) || (end <= start && !(end === 1440 && start < 1440));
       if (isTimeInvalid) {
         start = fallbackStart;
-        const dur = (typeof parsePlannerDuration === 'function' ? parsePlannerDuration(p.duration, 30) : (parseInt(p.duration, 10) || 30));
+        const dur = (typeof parsePlannerDuration === 'function' ? parsePlannerDuration(p.duration, 30) : null) ?? (parseInt(String(p.duration ?? ''), 10) || 30);
         end = start + dur;
       }
       return {
@@ -1183,8 +1717,8 @@ function _computePlannerDayEventLayoutItems(dateStr) {
   });
 
   // Group into contiguous overlapping clusters
-  const clusters = [];
-  let currentCluster = [];
+  const clusters: PlannerDayLayoutInternalItem[][] = [];
+  let currentCluster: PlannerDayLayoutInternalItem[] = [];
   let clusterEnd = -1;
 
   for (const item of sortedEvents) {
@@ -1203,7 +1737,7 @@ function _computePlannerDayEventLayoutItems(dateStr) {
 
   // Assign columns side-by-side within each cluster
   for (const cluster of clusters) {
-    const columns = [];
+    const columns: PlannerDayLayoutInternalItem[][] = [];
     for (const item of cluster) {
       let placed = false;
       for (let i = 0; i < columns.length; i++) {
@@ -1226,7 +1760,7 @@ function _computePlannerDayEventLayoutItems(dateStr) {
     }
   }
 
-  const matchesTypeFilter = (evType, filter) => {
+  const matchesTypeFilter = (evType: string | undefined, filter: string | null) => {
     if (!filter) return true;
     if (filter === 'call') return evType === 'call' || evType === 'sync';
     if (filter === 'work') return evType === 'work' || evType === 'todo';
@@ -1235,7 +1769,7 @@ function _computePlannerDayEventLayoutItems(dateStr) {
   };
 
   return sortedEvents.map((item, idx) => {
-    const event = item.event;
+    const event = item.event as PlannerEventItem;
     const topPx = item.start * (80 / 60);
     const heightPx = (item.end - item.start) * (80 / 60);
     const colIdx = item.colIdx || 0;
@@ -1248,9 +1782,9 @@ function _computePlannerDayEventLayoutItems(dateStr) {
       ? `calc(((100% - ${rightGutter + 4}px) / ${totalCols}) - 3px)`
       : `calc(100% - ${rightGutter + 4}px)`;
     const isShort = (item.end - item.start) <= 15;
-    const safeType = /^[a-z]+$/.test(event.type) ? event.type : 'work';
+    const safeType = event.type && /^[a-z]+$/.test(event.type) ? event.type : 'work';
 
-    const _t = (typeof t === 'function') ? t : (k => k);
+    const _t = (typeof t === 'function') ? t : ((k: string) => k);
     if (item.isProposed) {
       const isDraft = !!(event.isDraft || event.source === 'Draft');
       const timeLabel = item.isTimeInvalid ? '??:??' : `${event.startTime} - ${event.endTime}`;
@@ -1335,18 +1869,18 @@ function _computePlannerDayEventLayoutItems(dateStr) {
   });
 }
 
-function _buildPlannerDayGridEvents(dateStr) {
+function _buildPlannerDayGridEvents(dateStr: string): PlannerGridEventItem[] {
   return _computePlannerDayEventLayoutItems(dateStr).map(({ _rawEvent, ...rest }) => rest);
 }
 
-function renderPlannerEventsForDayHTML(dateStr) {
+function renderPlannerEventsForDayHTML(dateStr: string): string {
   const layoutItems = _computePlannerDayEventLayoutItems(dateStr);
   if (layoutItems.length === 0) return '';
 
   let html = '';
 
   for (const item of layoutItems) {
-    const event = item._rawEvent;
+    const event = item._rawEvent as PlannerEventItem;
     const top = item.topPx;
     const height = item.heightPx;
     const leftVal = item.leftVal;
@@ -1473,11 +2007,11 @@ function renderPlannerEventsForDayHTML(dateStr) {
   return html;
 }
 
-function plannerEventSupportsNoteAction(event) {
+function plannerEventSupportsNoteAction(event: PlannerEventItem | null | undefined): boolean {
   return !!event && event.type !== 'custom' && event.type !== 'ooo';
 }
 
-function getPlannerEventEffectiveNoteId(event) {
+function getPlannerEventEffectiveNoteId(event: PlannerEventItem | null | undefined): string | null {
   if (!event) return null;
   if (event.noteId) return event.noteId;
   if (Array.isArray(event.linkedNoteIds) && event.linkedNoteIds.length > 0) return event.linkedNoteIds[0];
@@ -1500,7 +2034,7 @@ function getPlannerEventEffectiveNoteId(event) {
   return null;
 }
 
-function getPlannerEventNoteActionLabel(event) {
+function getPlannerEventNoteActionLabel(event: PlannerEventItem | null | undefined): string {
   if (!event) return t('planner.openNote');
   const effectiveNoteId = getPlannerEventEffectiveNoteId(event);
   if (effectiveNoteId && (typeof getNoteById !== 'function' || getNoteById(effectiveNoteId))) {
@@ -1509,64 +2043,70 @@ function getPlannerEventNoteActionLabel(event) {
   return t('planner.generateNewNote') || 'Generate new note';
 }
 
-function getPlannerNoteSavingStageText() {
+function getPlannerNoteSavingStageText(): string {
   const isCloud = typeof StorageAPI !== 'undefined' && typeof StorageAPI.getStorageEngine === 'function' && StorageAPI.getStorageEngine() === 'firebase';
   return isCloud
     ? (t('planner.writingNoteContent') || 'Encrypting and saving note content...')
     : (t('planner.savingNoteContentLocal') || 'Saving note content...');
 }
-if (typeof window !== 'undefined') window.getPlannerNoteSavingStageText = getPlannerNoteSavingStageText;
-if (typeof globalThis !== 'undefined') globalThis.getPlannerNoteSavingStageText = getPlannerNoteSavingStageText;
+if (typeof window !== 'undefined') plWin().getPlannerNoteSavingStageText = getPlannerNoteSavingStageText;
+if (typeof globalThis !== 'undefined') plGlobal().getPlannerNoteSavingStageText = getPlannerNoteSavingStageText;
 
-function _createPlannerProgressDialog(logName, resolvedTitle, resolvedMessage) {
+interface PlannerProgressCloser {
+  (): void;
+  updateStage: (stageText?: string, detailText?: string | null, percentage?: number) => void;
+  update: (nextMessage?: string, percentage?: number) => void;
+  close: () => void;
+}
+
+function _createPlannerProgressDialog(logName: string, resolvedTitle: string, resolvedMessage: string): PlannerProgressCloser {
   const dialogsBridge = typeof window !== 'undefined' ? _plannerDialogsBridge : null;
   if (dialogsBridge && typeof dialogsBridge.showProgress === 'function') {
     dialogsBridge.showProgress({ title: resolvedTitle, message: resolvedMessage });
     let isClosed = false;
+    const closeCore = () => {
+      if (isClosed) return;
+      isClosed = true;
+      clearTimeout(watchdogTimer);
+      if (typeof window !== 'undefined' && plWin().AppBridge?.setProgressBar) {
+        try { plWin().AppBridge?.setProgressBar?.(-1); } catch (_e) {}
+      }
+      dialogsBridge.hideProgress?.();
+    };
+    const updateStage = (stageText?: string, detailText?: string | null, percentage?: number) => {
+      dialogsBridge.updateProgress?.({
+        message: stageText || undefined,
+        detail: detailText || '',
+        percentage,
+      });
+      if (percentage !== undefined && typeof window !== 'undefined' && plWin().AppBridge?.setProgressBar) {
+        const pct = Math.max(0, Math.min(100, typeof percentage === 'number' ? percentage : 0));
+        try { plWin().AppBridge?.setProgressBar?.(pct / 100); } catch (_e) {}
+      }
+    };
+    const closeFn: PlannerProgressCloser = Object.assign(closeCore, {
+      updateStage,
+      update: (nextMessage?: string, percentage?: number) => updateStage(nextMessage, null, percentage),
+      close: closeCore,
+    });
     const watchdogTimer = setTimeout(() => {
       if (!isClosed) {
         console.warn(`[${logName}] Watchdog timer fired: auto-dismissing progress dialog`);
         closeFn();
       }
     }, 10000);
-
-    const closeFn = () => {
-      if (isClosed) return;
-      isClosed = true;
-      clearTimeout(watchdogTimer);
-      if (typeof window !== 'undefined' && window.AppBridge?.setProgressBar) {
-        try { window.AppBridge.setProgressBar(-1); } catch (_e) {}
-      }
-      dialogsBridge.hideProgress?.();
-    };
-
-    closeFn.updateStage = (stageText, detailText, percentage) => {
-      dialogsBridge.updateProgress?.({
-        message: stageText || undefined,
-        detail: detailText || '',
-        percentage,
-      });
-      if (percentage !== undefined && typeof window !== 'undefined' && window.AppBridge?.setProgressBar) {
-        const pct = Math.max(0, Math.min(100, typeof percentage === 'number' ? percentage : 0));
-        window.AppBridge.setProgressBar(pct / 100);
-      }
-    };
-
-    closeFn.update = (nextMessage, percentage) => {
-      closeFn.updateStage(nextMessage, null, percentage);
-    };
-
-    closeFn.close = closeFn;
     return closeFn;
   }
-  const noopClose = () => {};
-  noopClose.updateStage = () => {};
-  noopClose.update = () => {};
-  noopClose.close = noopClose;
+  const noopCore = () => {};
+  const noopClose: PlannerProgressCloser = Object.assign(noopCore, {
+    updateStage: () => {},
+    update: () => {},
+    close: noopCore,
+  });
   return noopClose;
 }
 
-function showPlannerNoteGenerationProgress(message, customTitle) {
+function showPlannerNoteGenerationProgress(message?: string, customTitle?: string): PlannerProgressCloser {
   return _createPlannerProgressDialog(
     'showPlannerNoteGenerationProgress',
     customTitle || t('planner.generatingNoteTitle') || 'Generating note',
@@ -1574,7 +2114,7 @@ function showPlannerNoteGenerationProgress(message, customTitle) {
   );
 }
 
-function showPlannerBlocCreationProgress(message, customTitle) {
+function showPlannerBlocCreationProgress(message?: string, customTitle?: string): PlannerProgressCloser {
   return _createPlannerProgressDialog(
     'showPlannerBlocCreationProgress',
     customTitle || t('planner.creatingBlocTitle') || 'Creating bloc',
@@ -1582,7 +2122,7 @@ function showPlannerBlocCreationProgress(message, customTitle) {
   );
 }
 
-function findNextAvailablePlannerSlot(durationMins) {
+function findNextAvailablePlannerSlot(durationMins: number): { date: string; startTime: string; endTime: string } {
   const now = new Date();
   const startMins = timeToMinutes(workStartTime || '09:00');
   const endMins = timeToMinutes(workEndTime || '18:30');
@@ -1645,7 +2185,7 @@ function findNextAvailablePlannerSlot(durationMins) {
 //   2. Next available slot scanning backwards through same-day working hours
 //   3. Previous calendar day in working hours (future slots only)
 //   4. Fallback: after working hours on the call's day
-function _findSmartPrepSlot(callDate, callStartTime, prepDurationMins, events = plannerEvents) {
+function _findSmartPrepSlot(callDate: string, callStartTime: string, prepDurationMins: number, events: PlannerEventItem[] = plannerEvents) {
   const workStartMin = timeToMinutes(workStartTime || '09:00');
   const workEndMin = timeToMinutes(workEndTime || '18:30');
   const callStartMin = timeToMinutes(callStartTime);
@@ -1654,11 +2194,11 @@ function _findSmartPrepSlot(callDate, callStartTime, prepDurationMins, events = 
   const nowDateStr = formatLocalDateValue(now);
   const nowMins = now.getHours() * 60 + now.getMinutes();
 
-  function eventsOnDate(dateStr) {
+  function eventsOnDate(dateStr: string) {
     return events.filter(e => e.date === dateStr);
   }
 
-  function isSlotFree(dateStr, slotStart, slotEnd) {
+  function isSlotFree(dateStr: string, slotStart: number, slotEnd: number) {
     return !eventsOnDate(dateStr).some(ev => {
       const evStart = timeToMinutes(ev.startTime);
       const evEnd = timeToMinutes(ev.endTime);
@@ -1666,7 +2206,7 @@ function _findSmartPrepSlot(callDate, callStartTime, prepDurationMins, events = 
     });
   }
 
-  function isInFuture(dateStr, slotStart) {
+  function isInFuture(dateStr: string, slotStart: number) {
     if (dateStr > nowDateStr) return true;
     if (dateStr < nowDateStr) return false;
     return slotStart >= nowMins;
@@ -1725,7 +2265,7 @@ function drawCurrentTimeLine() {
     timeStr,
   });
 }
-window.drawCurrentTimeLine = drawCurrentTimeLine;
+plWin().drawCurrentTimeLine = drawCurrentTimeLine;
 
 function clearPlannerCurrentTimeLineRefresh() {
   if (_plannerCurrentTimeRefreshKickoff) {
@@ -1737,7 +2277,7 @@ function clearPlannerCurrentTimeLineRefresh() {
     _plannerCurrentTimeRefreshTimer = null;
   }
 }
-window.clearPlannerCurrentTimeLineRefresh = clearPlannerCurrentTimeLineRefresh;
+plWin().clearPlannerCurrentTimeLineRefresh = clearPlannerCurrentTimeLineRefresh;
 
 function schedulePlannerCurrentTimeLineRefresh() {
   clearPlannerCurrentTimeLineRefresh();
@@ -1758,16 +2298,16 @@ function schedulePlannerCurrentTimeLineRefresh() {
     _plannerCurrentTimeRefreshTimer = setInterval(tick, 60 * 1000);
   }, delayToNextMinute);
 }
-window.schedulePlannerCurrentTimeLineRefresh = schedulePlannerCurrentTimeLineRefresh;
+plWin().schedulePlannerCurrentTimeLineRefresh = schedulePlannerCurrentTimeLineRefresh;
 
-function _computePlannerDayZonesData(dateStr) {
+function _computePlannerDayZonesData(dateStr: string): { offHoursZones: PlannerGridOffHoursZone[]; unplannedSlots: PlannerGridUnplannedSlot[] } {
   const workStartMin = timeToMinutes((typeof workStartTime !== 'undefined' && workStartTime) ? workStartTime : '09:00');
   const workEndMin = timeToMinutes((typeof workEndTime !== 'undefined' && workEndTime) ? workEndTime : '18:30');
   const gridStart = 0; // 00:00
   const gridEnd = 1440; // 24:00
   const pxPerMin = 80 / 60;
 
-  const offHoursZones = [];
+  const offHoursZones: PlannerGridOffHoursZone[] = [];
   const preWorkH = Math.max(0, workStartMin - gridStart);
   if (preWorkH > 0) {
     offHoursZones.push({ topPx: 0, heightPx: preWorkH * pxPerMin });
@@ -1785,7 +2325,7 @@ function _computePlannerDayZonesData(dateStr) {
     .filter(e => !isNaN(e.s) && !isNaN(e.en) && e.en > e.s)
     .sort((a, b) => a.s - b.s);
 
-  const unplannedSlots = [];
+  const unplannedSlots: PlannerGridUnplannedSlot[] = [];
   let cursor = Math.max(gridStart, workStartMin);
   const workEnd = Math.min(gridEnd, workEndMin);
 
@@ -1821,15 +2361,20 @@ function _computePlannerDayZonesData(dateStr) {
 
 // Add off-hours dim zones and unplanned-time indicators for each day column
 
-function _startPlannerEventResize(e, eventId, edge) {
+interface PlannerResizeCardEl extends HTMLElement {
+  _pendingEndTime?: string;
+  _pendingStartTime?: string;
+}
+
+function _startPlannerEventResize(e: MouseEvent, eventId: string, edge: string) {
   e.stopPropagation();
   e.preventDefault();
   const evObj = plannerEvents.find(ev => ev.id === eventId);
   if (!evObj) return;
 
-  const targetEl = e.currentTarget;
-  const card = targetEl?.closest?.('.planner-event-card');
-  const col = card?.closest?.('.planner-day-col');
+  const targetEl = e.currentTarget as HTMLElement | null;
+  const card = targetEl?.closest?.('.planner-event-card') as PlannerResizeCardEl | null;
+  const col = card?.closest?.('.planner-day-col') as HTMLElement | null;
   if (!card || !col) return;
 
   const colRect = col.getBoundingClientRect();
@@ -1842,13 +2387,14 @@ function _startPlannerEventResize(e, eventId, edge) {
   const defaultWorkStartMins = timeToMinutes(workStartTime || '09:00');
   const isBottom = edge === 'bottom';
   const anchorStartMin = isTimeInvalid ? defaultWorkStartMins : startMinRaw;
-  const anchorEndMin = isTimeInvalid ? (defaultWorkStartMins + (parseInt(evObj.duration, 10) || 30)) : endMinRaw;
+  const anchorEndMin = isTimeInvalid ? (defaultWorkStartMins + (parseInt(String(evObj.duration ?? ''), 10) || 30)) : endMinRaw;
 
   const tooltip = document.createElement('div');
   tooltip.className = 'planner-resize-tooltip';
   document.body.appendChild(tooltip);
 
-  function onMove(mv) {
+  function onMove(mv: MouseEvent) {
+    if (!card) return;
     const y = mv.clientY - colRect.top;
     const rawMin = gridStart + y / pxPerMin;
     const snapped = Math.round(rawMin / 15) * 15;
@@ -1858,11 +2404,11 @@ function _startPlannerEventResize(e, eventId, edge) {
       card.style.height = `${(newEndMin - anchorStartMin) * pxPerMin}px`;
       const elStart = card.querySelector('.planner-event-time-start');
       const elEnd = card.querySelector('.planner-event-time-end');
-      if (elStart) elStart.textContent = evObj.startTime;
+      if (elStart) elStart.textContent = evObj?.startTime || '';
       if (elEnd) elEnd.textContent = newEndTime;
       card.classList.toggle('short-event', (newEndMin - anchorStartMin) <= 15);
       card._pendingEndTime = newEndTime;
-      tooltip.textContent = `${evObj.startTime} – ${newEndTime}`;
+      tooltip.textContent = `${evObj?.startTime || ''} – ${newEndTime}`;
     } else {
       const newStartMin = Math.min(anchorEndMin - 15, Math.max(0, snapped));
       const newStartTime = minutesToTime(newStartMin);
@@ -1871,10 +2417,10 @@ function _startPlannerEventResize(e, eventId, edge) {
       const elStart = card.querySelector('.planner-event-time-start');
       const elEnd = card.querySelector('.planner-event-time-end');
       if (elStart) elStart.textContent = newStartTime;
-      if (elEnd) elEnd.textContent = evObj.endTime;
+      if (elEnd) elEnd.textContent = evObj?.endTime || '';
       card.classList.toggle('short-event', (anchorEndMin - newStartMin) <= 15);
       card._pendingStartTime = newStartTime;
-      tooltip.textContent = `${newStartTime} – ${evObj.endTime}`;
+      tooltip.textContent = `${newStartTime} – ${evObj?.endTime || ''}`;
     }
     tooltip.style.left = `${mv.clientX + 14}px`;
     tooltip.style.top = `${mv.clientY - 18}px`;
@@ -1884,6 +2430,7 @@ function _startPlannerEventResize(e, eventId, edge) {
     document.removeEventListener('mousemove', onMove);
     document.removeEventListener('mouseup', onUp);
     tooltip.remove();
+    if (!card || !evObj) return;
     if (isBottom && card._pendingEndTime && card._pendingEndTime !== evObj.endTime) {
       if (isTimeInvalid) evObj.startTime = minutesToTime(anchorStartMin);
       evObj.endTime = card._pendingEndTime;
@@ -1906,7 +2453,7 @@ function _startPlannerEventResize(e, eventId, edge) {
 // Initialise top and bottom drag resize handles on rendered event cards
 
 // Select event to inspect
-function selectPlannerEvent(eventId) {
+function selectPlannerEvent(eventId: string) {
   selectedPlannerEventId = selectedPlannerEventId === eventId ? null : eventId;
   if (selectedPlannerEventId) {
     plannerActivePaneTab = 'details';
@@ -1916,7 +2463,7 @@ function selectPlannerEvent(eventId) {
 }
 
 // Click empty space cell to schedule
-function clickEmptySlot(dateStr, startTime, endTime) {
+function clickEmptySlot(dateStr: string, startTime: string, endTime: string) {
   openPlanEventModal({
     type: 'call',
     title: '',
@@ -1946,10 +2493,10 @@ function renderPlannerInspector() {
   let notePath = '';
   let todoId = '';
   let hasNoteOrCustom = false;
-  let eventGroupTags = [];
-  let eventMajorTags = [];
-  let eventTopicTags = [];
-  let tags = [];
+  let eventGroupTags: string[] = [];
+  let eventMajorTags: string[] = [];
+  let eventTopicTags: string[] = [];
+  let tags: string[] = [];
 
   const effectiveNoteId = getPlannerEventEffectiveNoteId(event);
   if (effectiveNoteId) {
@@ -1983,7 +2530,7 @@ function renderPlannerInspector() {
           tags = [...new Set([...eventGroupTags, ...eventMajorTags, ...eventTopicTags])];
         }
       } else {
-        tags = [...new Set([todo.priority, todo.status].filter(Boolean))];
+        tags = [...new Set([todo.priority, todo.status].filter((x): x is string => Boolean(x)))];
       }
     }
   }
@@ -1996,8 +2543,8 @@ function renderPlannerInspector() {
   // then complemented by tag-based related notes.
   const intrinsicAssociatedNotes = getIntrinsicAssociatedNotesForPlannerEvent(event, 6);
   const relatedNotesByTags = getRelatedNotesForTags(tags, event.noteId || (todoId ? getTodoById(todoId)?.noteId : ''), 6);
-  const relatedNotes = [];
-  const seenRelated = new Set();
+  const relatedNotes: PlannerNoteItem[] = [];
+  const seenRelated = new Set<string>();
   intrinsicAssociatedNotes.forEach(n => {
     if (!n || !n.id || seenRelated.has(n.id)) return;
     seenRelated.add(n.id);
@@ -2009,7 +2556,7 @@ function renderPlannerInspector() {
     relatedNotes.push(n);
   });
 
-  const eventTypeLabel = t(`planner.${event.type}`) || event.type;
+  const eventTypeLabel: string = (event.type ? t(`planner.${event.type}`) : '') || event.type || '';
 
   let btnContainer = '';
   if (plannerEventSupportsNoteAction(event)) {
@@ -2021,9 +2568,9 @@ function renderPlannerInspector() {
     `;
   }
 
-  const noteAssociationEntries = [];
-  const noteSeenIds = new Set();
-  const pushNoteEntry = (note, selected = false) => {
+  const noteAssociationEntries: Array<{ note: PlannerNoteItem; selected: boolean }> = [];
+  const noteSeenIds = new Set<string>();
+  const pushNoteEntry = (note: PlannerNoteItem | null | undefined, selected = false): void => {
     if (!note || !note.id || noteSeenIds.has(note.id)) return;
     noteSeenIds.add(note.id);
     noteAssociationEntries.push({ note, selected });
@@ -2033,9 +2580,9 @@ function renderPlannerInspector() {
   noteAssociationEntries.sort((a, b) => _plannerInspectorEventSortDate(a.note, b.note));
 
   const linkedTodoIds = getPlannerEventLinkedTodoIds(event, { includePrimary: false });
-  const todoAssociationEntries = [];
-  const todoSeenIds = new Set();
-  const pushTodoEntry = (todo, selected = false) => {
+  const todoAssociationEntries: Array<{ todo: PlannerTodoItem; selected: boolean }> = [];
+  const todoSeenIds = new Set<string>();
+  const pushTodoEntry = (todo: PlannerTodoItem | null | undefined, selected = false): void => {
     if (!todo || !todo.id || todoSeenIds.has(todo.id)) return;
     todoSeenIds.add(todo.id);
     todoAssociationEntries.push({ todo, selected });
@@ -2078,7 +2625,7 @@ function renderPlannerInspector() {
       onRemove: () => removePlannerInspectorPrepAssociation(event.id, prep.id)
     }));
 
-    const noteRows = [];
+    const noteRows: PlannerInspectorAssocRow[] = [];
     if (!effectiveNoteId && !noteAssociationEntries.some(e => e.selected)) {
       noteRows.push({
         id: `note-dummy-${event.id}`,
@@ -2092,16 +2639,17 @@ function renderPlannerInspector() {
     }
     noteAssociationEntries.forEach(entry => {
       const note = entry.note;
+      const noteIdStr = String(note.id || '');
       noteRows.push({
-        id: `note-${note.id}`,
+        id: `note-${noteIdStr}`,
         title: note.title || 'Untitled',
         subtitle: _plannerNoteSubtitle(note, event),
         selected: !!entry.selected,
         rowTitle: t('planner.openLinkedNoteTooltip') || 'Click or double-click to open note',
         removeTitle: t('planner.removeToChange') || 'Remove to change',
-        onClick: () => openPlannerLinkedNote(note.id),
-        onDblClick: () => openPlannerLinkedNote(note.id),
-        onRemove: () => removePlannerInspectorNoteAssociation(event.id, note.id)
+        onClick: () => openPlannerLinkedNote(noteIdStr),
+        onDblClick: () => openPlannerLinkedNote(noteIdStr),
+        onRemove: () => removePlannerInspectorNoteAssociation(event.id, noteIdStr)
       });
     });
 
@@ -2133,7 +2681,7 @@ function renderPlannerInspector() {
 
     bridge.syncInspector({
       eventId: event.id,
-      eventType: event.type,
+      eventType: event.type || 'custom',
       eventTypeLabel,
       title: event.title || '',
       date: event.date || '',
@@ -2163,27 +2711,27 @@ function renderPlannerInspector() {
 }
 
 // Find notes sharing the same tags prioritised by hierarchical overlap, then sorted by date (excluding active note)
-function getRelatedNotesForTags(tags, excludeNoteId, limit = 6) {
+function getRelatedNotesForTags(tags: string[], excludeNoteId: string | null | undefined, limit = 6): PlannerNoteItem[] {
   if (!tags || !tags.length) return [];
 
   // Find source note if possible to extract exact tag fields
   const sourceNote = manifest.find(n => n.id === excludeNoteId || n.path === excludeNoteId);
 
-  let sourceGroups = [];
-  let sourceMajors = [];
-  let sourceTopics = [];
+  let sourceGroups: string[] = [];
+  let sourceMajors: string[] = [];
+  let sourceTopics: string[] = [];
 
   if (sourceNote) {
-    sourceGroups = (sourceNote.group_tags || []).map(t => String(t).toLowerCase());
-    sourceMajors = (sourceNote.major_topic_tags || []).map(t => String(t).toLowerCase());
-    sourceTopics = (sourceNote.topic_tags || []).map(t => String(t).toLowerCase());
+    sourceGroups = (sourceNote.group_tags || []).map((t: string) => String(t).toLowerCase());
+    sourceMajors = (sourceNote.major_topic_tags || []).map((t: string) => String(t).toLowerCase());
+    sourceTopics = (sourceNote.topic_tags || []).map((t: string) => String(t).toLowerCase());
   } else {
     // Fallback classification
-    const knownGroups = new Set(knownTagsForType('group').map(t => String(t).toLowerCase()));
-    const knownMajors = new Set(knownTagsForType('major').map(t => String(t).toLowerCase()));
-    const knownTopics = new Set(knownTagsForType('topic').map(t => String(t).toLowerCase()));
+    const knownGroups = new Set(knownTagsForType('group').map((t: string) => String(t).toLowerCase()));
+    const knownMajors = new Set(knownTagsForType('major').map((t: string) => String(t).toLowerCase()));
+    const knownTopics = new Set(knownTagsForType('topic').map((t: string) => String(t).toLowerCase()));
 
-    tags.forEach(t => {
+    tags.forEach((t: string) => {
       const lower = String(t).toLowerCase();
       if (knownGroups.has(lower)) sourceGroups.push(lower);
       if (knownMajors.has(lower)) sourceMajors.push(lower);
@@ -2191,14 +2739,15 @@ function getRelatedNotesForTags(tags, excludeNoteId, limit = 6) {
     });
   }
 
-  function noteHasTag(noteList, sourceList) {
-    if (typeof window.tagArrayContains === 'function') {
-      return (sourceList || []).some(srcTag => window.tagArrayContains(noteList, srcTag));
+  function noteHasTag(noteList: string[] | undefined, sourceList: string[]): boolean {
+    const tagContainsFn = plWin().tagArrayContains;
+    if (typeof tagContainsFn === 'function') {
+      return (sourceList || []).some((srcTag: string) => tagContainsFn(noteList, srcTag));
     }
-    return (noteList || []).some(t => (sourceList || []).includes(String(t).toLowerCase()));
+    return (noteList || []).some((t: string) => (sourceList || []).includes(String(t).toLowerCase()));
   }
 
-  const scoredNotes = [];
+  const scoredNotes: Array<{ note: PlannerNoteItem; score: number }> = [];
   for (const n of manifest) {
     if (excludeNoteId && (n.id === excludeNoteId || n.path === excludeNoteId)) continue;
 
@@ -2238,7 +2787,7 @@ function getRelatedNotesForTags(tags, excludeNoteId, limit = 6) {
   return scoredNotes.map(x => x.note).slice(0, limit);
 }
 
-function normalizePlannerLinkedNoteIds(noteIds, primaryNoteId = '') {
+function normalizePlannerLinkedNoteIds(noteIds: unknown, primaryNoteId = ''): string[] {
   const primary = String(primaryNoteId || '').trim();
   const cleaned = Array.from(new Set((Array.isArray(noteIds) ? noteIds : [])
     .map(v => String(v || '').trim())
@@ -2247,7 +2796,7 @@ function normalizePlannerLinkedNoteIds(noteIds, primaryNoteId = '') {
   return cleaned;
 }
 
-function getPlannerEventLinkedNoteIds(event, options = {}) {
+function getPlannerEventLinkedNoteIds(event: PlannerEventItem | null | undefined, options: { includePrimary?: boolean } = {}): string[] {
   const includePrimary = options.includePrimary !== false;
   if (!event) return [];
   const primary = String(event.noteId || '').trim();
@@ -2256,7 +2805,7 @@ function getPlannerEventLinkedNoteIds(event, options = {}) {
   return normalizePlannerLinkedNoteIds(linked).filter(id => id !== primary);
 }
 
-function normalizePlannerLinkedTodoIds(todoIds, primaryTodoId = '') {
+function normalizePlannerLinkedTodoIds(todoIds: unknown, primaryTodoId = ''): string[] {
   const primary = String(primaryTodoId || '').trim();
   const cleaned = Array.from(new Set((Array.isArray(todoIds) ? todoIds : [])
     .map(v => String(v || '').trim())
@@ -2265,7 +2814,7 @@ function normalizePlannerLinkedTodoIds(todoIds, primaryTodoId = '') {
   return cleaned;
 }
 
-function getPlannerEventLinkedTodoIds(event, options = {}) {
+function getPlannerEventLinkedTodoIds(event: PlannerEventItem | null | undefined, options: { includePrimary?: boolean } = {}): string[] {
   const includePrimary = options.includePrimary !== false;
   if (!event) return [];
   const primary = String(event.todoId || '').trim();
@@ -2274,7 +2823,7 @@ function getPlannerEventLinkedTodoIds(event, options = {}) {
   return normalizePlannerLinkedTodoIds(linked).filter(id => id !== primary);
 }
 
-async function setPlannerEventAssociatedNote(eventId, noteId, shouldLink = true) {
+async function setPlannerEventAssociatedNote(eventId: string, noteId: string, shouldLink = true): Promise<boolean> {
   const targetEventId = String(eventId || '').trim();
   const targetNoteId = String(noteId || '').trim();
   if (!targetEventId || !targetNoteId) return false;
@@ -2309,7 +2858,7 @@ async function setPlannerEventAssociatedNote(eventId, noteId, shouldLink = true)
   return true;
 }
 
-async function syncPlannerAssociationsFromNote(noteId, { addedNoteId = '', addedTodoId = '' } = {}) {
+async function syncPlannerAssociationsFromNote(noteId: string, { addedNoteId = '', addedTodoId = '' }: { addedNoteId?: string; addedTodoId?: string } = {}): Promise<boolean> {
   const sourceNoteId = String(noteId || '').trim();
   const nextNoteId = String(addedNoteId || '').trim();
   const nextTodoId = String(addedTodoId || '').trim();
@@ -2351,17 +2900,18 @@ async function syncPlannerAssociationsFromNote(noteId, { addedNoteId = '', added
   return true;
 }
 
-function getIntrinsicAssociatedNotesForPlannerEvent(event, limit = 6) {
+function getIntrinsicAssociatedNotesForPlannerEvent(event: PlannerEventItem | null | undefined, limit = 6): PlannerNoteItem[] {
   if (!event || !Array.isArray(plannerEvents)) return [];
 
   const sourceNoteId = event.noteId || '';
   const sourceDate = event.date || '';
-  const byNoteId = new Map();
+  type IntrinsicPseudoOrEvent = { id?: string; noteId?: string; date?: string; startTime?: string };
+  const byNoteId = new Map<string, IntrinsicPseudoOrEvent>();
 
   const explicitLinked = getPlannerEventLinkedNoteIds(event, { includePrimary: false });
   explicitLinked.forEach(id => {
     if (id === sourceNoteId) return;
-    const pseudoEvent = {
+    const pseudoEvent: IntrinsicPseudoOrEvent = {
       id: `linked-${id}`,
       noteId: id,
       date: sourceDate,
@@ -2372,23 +2922,24 @@ function getIntrinsicAssociatedNotesForPlannerEvent(event, limit = 6) {
 
   if (!event.recurrenceId) {
     return Array.from(byNoteId.values())
-      .map(e => getNoteById(e.noteId))
-      .filter(Boolean)
+      .map(e => (e.noteId ? getNoteById(e.noteId) : null))
+      .filter((n): n is PlannerNoteItem => Boolean(n))
       .slice(0, Math.max(0, limit));
   }
 
   plannerEvents
     .filter(e => e && e.recurrenceId === event.recurrenceId && e.type !== 'prep' && e.noteId && e.noteId !== sourceNoteId)
     .forEach(e => {
-      const existing = byNoteId.get(e.noteId);
+      const noteIdKey = e.noteId!;
+      const existing = byNoteId.get(noteIdKey);
       if (!existing) {
-        byNoteId.set(e.noteId, e);
+        byNoteId.set(noteIdKey, e);
         return;
       }
       const existingDelta = Math.abs(new Date(existing.date || 0).getTime() - new Date(sourceDate || 0).getTime());
       const nextDelta = Math.abs(new Date(e.date || 0).getTime() - new Date(sourceDate || 0).getTime());
       if (nextDelta < existingDelta || (nextDelta === existingDelta && (e.startTime || '') < (existing.startTime || ''))) {
-        byNoteId.set(e.noteId, e);
+        byNoteId.set(noteIdKey, e);
       }
 
       const linkedIds = getPlannerEventLinkedNoteIds(e, { includePrimary: false });
@@ -2406,8 +2957,8 @@ function getIntrinsicAssociatedNotesForPlannerEvent(event, limit = 6) {
     });
 
   const noteEntries = Array.from(byNoteId.values())
-    .map(e => ({ event: e, note: getNoteById(e.noteId) }))
-    .filter(entry => !!entry.note)
+    .map(e => ({ event: e, note: e.noteId ? getNoteById(e.noteId) : null }))
+    .filter((entry): entry is { event: IntrinsicPseudoOrEvent; note: PlannerNoteItem } => !!entry.note)
     .sort((a, b) => {
       const aDate = a.event?.date || '';
       const bDate = b.event?.date || '';
@@ -2427,9 +2978,9 @@ function closePlannerDynamicModal() {
     _plannerDialogsBridge.closeEventModal();
   }
 }
-if (typeof window !== 'undefined') window.closePlannerDynamicModal = closePlannerDynamicModal;
+if (typeof window !== 'undefined') plWin().closePlannerDynamicModal = closePlannerDynamicModal;
 
-function getHeaderPrefixAndSuffix(type, lang, isEdit = false) {
+function getHeaderPrefixAndSuffix(type: string, _lang?: string, isEdit = false): { prefix: string; suffix: string } {
   let prefix = '';
   let suffix = '';
 
@@ -2464,8 +3015,8 @@ function getHeaderPrefixAndSuffix(type, lang, isEdit = false) {
   };
 }
 
-function getHeaderOptionsHtml(lang, currentType) {
-  const isSelected = (t_val) => t_val === currentType ? 'selected' : '';
+function getHeaderOptionsHtml(_lang: string | undefined, currentType: string): string {
+  const isSelected = (t_val: string): string => t_val === currentType ? 'selected' : '';
   const types = currentType === 'personal'
     ? ['call', 'sync', 'prep', 'todo', 'work', 'ooo', 'custom', 'personal']
     : ['call', 'sync', 'prep', 'todo', 'work', 'ooo', 'custom'];
@@ -2482,8 +3033,8 @@ function getHeaderOptionsHtml(lang, currentType) {
 /**
  * Return an array of YYYY-MM-DD strings for every date in [startStr, endStr] inclusive.
  */
-function getAllDatesInRange(startStr, endStr) {
-  const dates = [];
+function getAllDatesInRange(startStr: string, endStr?: string): string[] {
+  const dates: string[] = [];
   const start = parseLocalDateValue(startStr);
   const end = parseLocalDateValue(endStr || startStr);
   if (!start || !end) return dates;
@@ -2498,21 +3049,21 @@ function getAllDatesInRange(startStr, endStr) {
 /**
  * After saving a full-day OOO event, prompt the user to remove overlapping non-OOO events.
  */
-async function promptCancelOverlappingBlocs(oooEvent) {
-  const dates = getAllDatesInRange(oooEvent.date, oooEvent.endDate || oooEvent.date);
+async function promptCancelOverlappingBlocs(oooEvent: PlannerEventItem): Promise<void> {
+  const dates = getAllDatesInRange(oooEvent.date || '', oooEvent.endDate || oooEvent.date || '');
   if (!dates.length) return;
   const overlapping = plannerEvents.filter(e =>
     e.id !== oooEvent.id &&
     e.type !== 'ooo' &&
-    dates.includes(e.date)
+    Boolean(e.date && dates.includes(e.date))
   );
   if (!overlapping.length) return;
 
   const msgTemplate = t('planner.oooRemoveOverlappingConfirm') ||
     'This OOO period covers {count} event(s) across {days} day(s). Would you like to remove them all?';
   const msg = msgTemplate
-    .replace('{count}', overlapping.length)
-    .replace('{days}', dates.length);
+    .replace('{count}', String(overlapping.length))
+    .replace('{days}', String(dates.length));
 
   const confirmed = await showConfirmDialog(msg, {
     title: t('planner.oooRemoveOverlappingTitle') || 'Remove overlapping events?',
@@ -2526,13 +3077,13 @@ async function promptCancelOverlappingBlocs(oooEvent) {
   await savePlanner();
   renderPlanner();
   const toastTemplate = t('planner.oooOverlappingRemovedToast') || '{count} event(s) removed.';
-  toast(toastTemplate.replace('{count}', overlapping.length));
+  toast(toastTemplate.replace('{count}', String(overlapping.length)));
 }
 
 // ─── End OOO full-day helpers ────────────────────────────────────────────────
 
 // Remove workstream from planner event
-async function removeWorkstreamFromPlannerEvent(event, wsName, liveMajorsOverride = null) {
+async function removeWorkstreamFromPlannerEvent(event: PlannerEventItem | null | undefined, wsName: string, liveMajorsOverride: string[] | null = null): Promise<{ majorTags?: string[] }> {
   if (!event) return {};
   const cleanTarget = String(wsName || '').trim().toLowerCase();
   const currentList = Array.isArray(event.workstreams)
@@ -2565,13 +3116,13 @@ async function removeWorkstreamFromPlannerEvent(event, wsName, liveMajorsOverrid
 
   return { majorTags: newMajors };
 }
-window.removeWorkstreamFromPlannerEvent = removeWorkstreamFromPlannerEvent;
+plWin().removeWorkstreamFromPlannerEvent = removeWorkstreamFromPlannerEvent;
 
 // Assign planner event to workstream and fill tags from favored selection group
-async function assignPlannerEventToWorkstream(event, wsName) {
+async function assignPlannerEventToWorkstream(event: PlannerEventItem | null | undefined, wsName: string): Promise<{ groupTags?: string[]; majorTags?: string[]; topicTags?: string[] }> {
   if (!event) return {};
 
-  const patch = {};
+  const patch: { groupTags?: string[]; majorTags?: string[]; topicTags?: string[] } = {};
   if (!wsName) {
     event.workstream = '';
     event.workstreams = [];
@@ -2590,7 +3141,7 @@ async function assignPlannerEventToWorkstream(event, wsName) {
       event.excluded_workstreams = event.excluded_workstreams.filter(w => w.toLowerCase() !== wsName.toLowerCase());
     }
 
-    let memory = null;
+    let memory: Record<string, unknown> | null = null;
     if (typeof WorkstreamMemoryEngine !== 'undefined' && typeof WorkstreamMemoryEngine.getMajorTopicMemory === 'function') {
       try {
         memory = await WorkstreamMemoryEngine.getMajorTopicMemory(wsName);
@@ -2599,13 +3150,14 @@ async function assignPlannerEventToWorkstream(event, wsName) {
       }
     }
 
-    const favGroup = (typeof getMostUsedSelectionGroup === 'function')
+    const mappedTags = (memory as { mappedTags?: { tagGroups?: Array<{ group?: string; major?: string; topic?: string }> } } | null)?.mappedTags;
+    const favGroup: { group?: string; major?: string; topic?: string } = (typeof getMostUsedSelectionGroup === 'function'
       ? getMostUsedSelectionGroup(wsName, memory)
-      : (memory?.mappedTags?.tagGroups?.[0] || {});
+      : mappedTags?.tagGroups?.[0]) || {};
 
-    let tgGroup = (favGroup.group && favGroup.group !== '*') ? favGroup.group : '';
+    const tgGroup = (favGroup.group && favGroup.group !== '*') ? favGroup.group : '';
     let tgMajor = (favGroup.major && favGroup.major !== '*') ? favGroup.major : '';
-    let tgTopic = (favGroup.topic && favGroup.topic !== '*') ? favGroup.topic : '';
+    const tgTopic = (favGroup.topic && favGroup.topic !== '*') ? favGroup.topic : '';
 
     if (!tgMajor) {
       tgMajor = wsName;
@@ -2634,9 +3186,12 @@ async function assignPlannerEventToWorkstream(event, wsName) {
 
   return patch;
 }
-window.assignPlannerEventToWorkstream = assignPlannerEventToWorkstream;
+plWin().assignPlannerEventToWorkstream = assignPlannerEventToWorkstream;
 
-function _detectPlannerEventWorkstreamChips(event, values) {
+function _detectPlannerEventWorkstreamChips(
+  event: PlannerEventItem | null | undefined,
+  values?: { groupTags?: string[]; majorTags?: string[]; topicTags?: string[] } | null
+): PlannerWorkstreamChipInfo[] {
   const liveGroups = Array.isArray(values?.groupTags) ? values.groupTags : (event?.group_tags || []);
   const liveMajors = Array.isArray(values?.majorTags) ? values.majorTags : (event?.major_topic_tags || []);
   const liveTopics = Array.isArray(values?.topicTags) ? values.topicTags : (event?.topic_tags || []);
@@ -2688,18 +3243,19 @@ function _detectPlannerEventWorkstreamChips(event, values) {
   });
 }
 
-function sanitizePlannerInputText(val) {
+function sanitizePlannerInputText(val: unknown): string {
   if (val === null || val === undefined) return '';
-  const text = (typeof stripHtmlTags === 'function') ? stripHtmlTags(val) : String(val);
+  const text = (typeof stripHtmlTags === 'function') ? stripHtmlTags(String(val)) : String(val);
   return String(text).replace(/[&<>"']/g, '').trim();
 }
 
-function openPlanEventModal(prefill = {}) {
-  globalThis._customRecurrenceDates = [];
+function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
+  plGlobal()._customRecurrenceDates = [];
   const isDraft = Boolean(prefill._isDraft || prefill._proposalSource === 'Draft' || (prefill._proposalId && getPlannerProposals().some(p => p.id === prefill._proposalId && (p.isDraft || p.source === 'Draft'))));
-  const currentPlannerEvents = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents))
+  const winPlannerEvents = typeof window !== 'undefined' && Array.isArray(plWin().plannerEvents) ? plWin().plannerEvents : undefined;
+  const currentPlannerEvents: PlannerEventItem[] = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents))
     ? plannerEvents
-    : ((typeof window !== 'undefined' && Array.isArray(window.plannerEvents)) ? window.plannerEvents : []);
+    : (winPlannerEvents || []);
   const isExistingEvent = Boolean(prefill.id && currentPlannerEvents.some(e => e && e.id === prefill.id));
   const isProposal = !isExistingEvent && !isDraft && Boolean(prefill._proposalId || (prefill.proposalId && !prefill.id));
   const isEdit = isExistingEvent || (!isProposal && !isDraft && !!prefill.id);
@@ -2720,31 +3276,38 @@ function openPlanEventModal(prefill = {}) {
   let initialType = String(prefill.type || '').trim().toLowerCase();
   if (!validTypes.has(initialType)) {
     initialType = (typeof inferPlannerEventType === 'function')
-      ? inferPlannerEventType(prefill.title, prefill.context || prefill.description || '')
+      ? inferPlannerEventType(prefill.title || '', prefill.context || prefill.description || '')
       : 'call';
   }
 
-  const event = isEdit ? { ...prefill } : {
-    id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-    proposalId: prefill._proposalId || prefill.proposalId || '',
-    _isDraft: isDraft,
-    type: initialType,
-    title: (typeof cleanTaskTitleText === 'function') ? cleanTaskTitleText(prefill.title || '') : (prefill.title || ''),
-    date: nextDate || formatLocalDateValue(new Date()),
-    startTime: nextStart || '10:00',
-    endTime: nextEnd || minutesToTime(timeToMinutes(nextStart || '10:00') + defDur),
-    todoId: prefill.todoId || '',
-    prepForEventId: prefill.prepForEventId || '',
-    noteId: prefill.noteId || '',
-    collaboratorIds: prefill.collaboratorIds || [],
-    collaborators: prefill.collaborators || [],
-    group_tags: prefill.group_tags || [],
-    major_topic_tags: prefill.major_topic_tags || [],
-    topic_tags: prefill.topic_tags || [],
-    context: prefill.context || prefill.description || '',
-    description: prefill.description || prefill.context || '',
-    linkedNoteIds: prefill.linkedNoteIds || []
-  };
+  const event: PlannerEventItem = isEdit
+    ? {
+        ...prefill,
+        id: String(prefill.id || ''),
+        date: String(prefill.date || formatLocalDateValue(new Date())),
+        type: validTypes.has(String(prefill.type || '').trim().toLowerCase()) ? prefill.type : initialType
+      }
+    : {
+        id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        proposalId: prefill._proposalId || prefill.proposalId || '',
+        _isDraft: isDraft,
+        type: initialType,
+        title: (typeof cleanTaskTitleText === 'function') ? cleanTaskTitleText(prefill.title || '') : (prefill.title || ''),
+        date: nextDate || formatLocalDateValue(new Date()),
+        startTime: nextStart || '10:00',
+        endTime: nextEnd || minutesToTime(timeToMinutes(nextStart || '10:00') + defDur),
+        todoId: prefill.todoId || '',
+        prepForEventId: prefill.prepForEventId || '',
+        noteId: prefill.noteId || '',
+        collaboratorIds: prefill.collaboratorIds || [],
+        collaborators: prefill.collaborators || [],
+        group_tags: prefill.group_tags || [],
+        major_topic_tags: prefill.major_topic_tags || [],
+        topic_tags: prefill.topic_tags || [],
+        context: prefill.context || prefill.description || '',
+        description: prefill.description || prefill.context || '',
+        linkedNoteIds: prefill.linkedNoteIds || []
+      };
 
   if (isEdit && !validTypes.has(String(event.type || '').trim().toLowerCase())) {
     event.type = initialType;
@@ -2754,7 +3317,7 @@ function openPlanEventModal(prefill = {}) {
   const initialEventDate = isEdit ? String(prefill.date || event.date || '').trim() : '';
 
   const inferredLinkedIds = (isEdit && typeof getIntrinsicAssociatedNotesForPlannerEvent === 'function')
-    ? getIntrinsicAssociatedNotesForPlannerEvent(event, 12).map(n => n.id).filter(Boolean)
+    ? getIntrinsicAssociatedNotesForPlannerEvent(event, 12).map(n => n.id || '').filter(Boolean)
     : [];
   const initialLinkedNoteIds = Array.from(new Set([
     ...(Array.isArray(event.linkedNoteIds) ? event.linkedNoteIds : []),
@@ -2763,9 +3326,9 @@ function openPlanEventModal(prefill = {}) {
   const initialLinkedTodoIds = Array.from(new Set(
     getPlannerEventLinkedTodoIds(event, { includePrimary: false }).map(v => String(v || '').trim()).filter(Boolean)
   ));
-  const pendingPrimaryNoteTransferByNoteId = new Map();
+  const pendingPrimaryNoteTransferByNoteId = new Map<string, string>();
 
-  let parentEvent = null;
+  let parentEvent: PlannerEventItem | null | undefined = null;
   if (!event.recurrenceId && event.recurrenceRule) {
     event.recurrenceId = 'rec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
     const existing = (plannerEvents || []).find(e => e && e.id === event.id);
@@ -2844,8 +3407,8 @@ function openPlanEventModal(prefill = {}) {
     }
   }
 
-  const initialCollabIds = Array.from(new Set([
-    ...(Array.isArray(event.collaboratorIds) ? event.collaboratorIds : []),
+  const initialCollabIds: string[] = Array.from(new Set([
+    ...(Array.isArray(event.collaboratorIds) ? event.collaboratorIds.map(id => String(id || '').trim()) : []),
     ...(Array.isArray(event.collaborators)
       ? event.collaborators.map(name => (typeof resolveColleagueId === 'function')
         ? resolveColleagueId(name, { allowCreate: false, allowMe: false })
@@ -2854,17 +3417,18 @@ function openPlanEventModal(prefill = {}) {
   ].filter(Boolean)));
 
   const currentEventId = String(event.id || '').trim();
-  const linkedNoteMap = new Map();
+  const linkedNoteMap = new Map<string, PlannerEventItem>();
   (plannerEvents || []).forEach(pe => {
     if (pe && String(pe.id || '').trim() !== currentEventId && pe.noteId) {
       linkedNoteMap.set(String(pe.noteId).trim(), pe);
     }
   });
 
-  const noteOptions = (manifest || []).filter(Boolean).map(n => {
-    const owner = linkedNoteMap.get(String(n.id || '').trim());
+  const noteOptions: PlannerEventNoteOption[] = (manifest || []).filter((n): n is PlannerNoteItem => Boolean(n && n.id)).map(n => {
+    const noteIdStr = String(n.id || '');
+    const owner = linkedNoteMap.get(noteIdStr.trim());
     return {
-      id: n.id,
+      id: noteIdStr,
       title: n.title || 'Untitled',
       date: n.date || '',
       path: n.path || '',
@@ -2877,15 +3441,18 @@ function openPlanEventModal(prefill = {}) {
     };
   });
 
-  const mapTodoOption = (todo) => {
+  const mapTodoOption = (todo: PlannerTodoItem): PlannerEventTodoOption => {
     const isDone = todo.priority === 'Done';
     const isWip = typeof isTodoWip === 'function' ? isTodoWip(todo) : (todo.status === 'WIP' || todo.priority === 'WIP');
+    const rawQuad = typeof getTodoQuadrant === 'function' ? getTodoQuadrant(todo) : 'Q2';
+    const quadrant: PlannerEventTodoOption['quadrant'] =
+      (rawQuad === 'Q1' || rawQuad === 'Q2' || rawQuad === 'Q3' || rawQuad === 'Q4') ? rawQuad : 'Q2';
     return {
       id: String(todo.id),
       title: (typeof getCleanTaskTitle === 'function' ? getCleanTaskTitle(todo) : todo.title) || String(todo.id),
       priority: todo.priority || 'Medium',
       originalPriority: todo.originalPriority,
-      quadrant: typeof getTodoQuadrant === 'function' ? getTodoQuadrant(todo) : 'Q2',
+      quadrant,
       isHighPriority: Boolean(todo.isHighPriority),
       isDone,
       isWip,
@@ -2899,11 +3466,11 @@ function openPlanEventModal(prefill = {}) {
   const allTodoOptions = userTodos.map(mapTodoOption);
   const openTodoOptions = userTodos.filter(todo => todo.priority !== 'Done').map(mapTodoOption);
 
-  const callOptions = (plannerEvents || [])
+  const callOptions: PlannerEventCallOption[] = (plannerEvents || [])
     .filter(e => e && e.type === 'call')
     .map(c => ({ id: c.id, title: c.title || 'Call', date: c.date || '', startTime: c.startTime || '', endTime: c.endTime || '' }));
 
-  const buildPrepSessionsList = (evtId) => (plannerEvents || [])
+  const buildPrepSessionsList = (evtId: string): PlannerEventPrepSessionItem[] => (plannerEvents || [])
     .filter(pe => pe && pe.type === 'prep' && pe.prepForEventId === evtId)
     .sort((a, b) => `${a.date || ''} ${a.startTime || ''}`.localeCompare(`${b.date || ''} ${b.startTime || ''}`))
     .map(p => ({ id: p.id, title: p.title || 'Prep', date: p.date || '', startTime: p.startTime || '', endTime: p.endTime || '' }));
@@ -2918,16 +3485,27 @@ function openPlanEventModal(prefill = {}) {
   if (!dialogsBridge || typeof dialogsBridge.openEventModal !== 'function') return;
 
   // The people and tag widgets keep their values in the DOM, not in the form values.
-  const readFormState = (values) => JSON.stringify([
+  const readFormState = (values: PlannerEventFormValues): string => JSON.stringify([
     values,
     typeof readCollaboratorMultiPicker === 'function' ? readCollaboratorMultiPicker('pe-collaborators-list') : [],
     ...['pe-group-tags', 'pe-major-tags', 'pe-topic-tags'].map(id => (typeof readTagEditor === 'function' ? readTagEditor(id) : []))
   ]);
-  let savedFormState = null;
+  let savedFormState: string | null = null;
 
-  const initialFormValues = {
+  const rawRecUnit = recRule ? (recRule.unit || 'week') : 'week';
+  const recUnit: PlannerRecurrenceDraft['unit'] =
+    (rawRecUnit === 'day' || rawRecUnit === 'week' || rawRecUnit === 'month' || rawRecUnit === 'year')
+      ? rawRecUnit
+      : 'week';
+  const rawMonthlyType = recRule ? (recRule.monthlyType || 'day_of_month') : 'day_of_month';
+  const monthlyType: PlannerRecurrenceDraft['monthlyType'] =
+    (rawMonthlyType === 'day_of_month' || rawMonthlyType === 'nth_workday' || rawMonthlyType === 'nth_weekday')
+      ? rawMonthlyType
+      : 'day_of_month';
+
+  const initialFormValues: PlannerEventFormValues = {
     eventId: event.id,
-    type: event.type,
+    type: event.type || 'call',
     title: event.title || '',
     date: event.date || '',
     startTime: event.startTime || '10:00',
@@ -2944,10 +3522,10 @@ function openPlanEventModal(prefill = {}) {
     recurrence: {
       enabled: Boolean(recRule),
       interval: recRule ? (recRule.interval || 1) : 1,
-      unit: recRule ? (recRule.unit || 'week') : 'week',
+      unit: recUnit,
       workdaysOnly: recRule ? Boolean(recRule.workdaysOnly) : false,
       weekdays: (recRule && Array.isArray(recRule.weekdays) && recRule.weekdays.length) ? [...recRule.weekdays] : [evDate.getDay()],
-      monthlyType: recRule ? (recRule.monthlyType || 'day_of_month') : 'day_of_month',
+      monthlyType,
       monthlyDay: recRule ? (recRule.monthlyDay || evDate.getDate()) : evDate.getDate(),
       monthlyWorkdayNth: recRule && recRule.monthlyNth !== undefined ? Number(recRule.monthlyNth) : 1,
       monthlyWeekdayNth: recRule && recRule.monthlyNth !== undefined ? Number(recRule.monthlyNth) : 1,
@@ -2990,7 +3568,7 @@ function openPlanEventModal(prefill = {}) {
       const workEndMins = timeToMinutes(workEndTime || '18:30');
       if (isNaN(startMins) || isNaN(workEndMins)) return [];
       const dayEvents = (plannerEvents || []).filter(e => e && e.date === dateVal && e.id !== evtId);
-      const slots = [];
+      const slots: Array<{ time: string; booked: boolean }> = [];
       for (let currentMins = startMins + 15; currentMins + durationMins <= workEndMins && slots.length < 8; currentMins += 15) {
         const slotStart = currentMins;
         const slotEnd = currentMins + durationMins;
@@ -3004,7 +3582,7 @@ function openPlanEventModal(prefill = {}) {
       return slots;
     },
     onOpenSeries: (recurrenceId, evtId) => {
-      if (typeof openPlannerSeriesModal === 'function') openPlannerSeriesModal(recurrenceId, evtId);
+      if (typeof openPlannerSeriesModal === 'function') openPlannerSeriesModal(recurrenceId, evtId || null);
     },
     onConfirmNoteTransfer: async (noteOpt) => {
       const msg = t('planner.noteAlreadyLinkedToOtherMeeting', {
@@ -3051,7 +3629,7 @@ function openPlanEventModal(prefill = {}) {
         const existing = manifest.find(n => String(n?.id || '').trim() === noteId);
         if (existing?.path) {
           if (typeof syncTagsBetweenBlocAndNote === 'function') {
-            syncTagsBetweenBlocAndNote(event, existing).catch(() => {});
+            Promise.resolve(syncTagsBetweenBlocAndNote(event, existing)).catch(() => {});
           }
           openNoteOverlay(existing.path, null, null, false, null, { collapseMetadata: true, fromBloc: true, sourceEvent: event });
         }
@@ -3075,10 +3653,10 @@ function openPlanEventModal(prefill = {}) {
           const markdown = await generateEventNoteMarkdown(event, values.type, { lang: workingLang, context: values.context });
           mainHTML = mdToPreviewHTML(markdown);
         }
-        const note = { id: newNoteId, path: notePath, title: noteTitle, date: noteDate, group_tags: groupTags, major_topic_tags: majorTags, topic_tags: topicTags, extra_tags: [], mainHTML };
+        const note: PlannerNoteItem = { id: newNoteId, path: notePath, title: noteTitle, date: noteDate, group_tags: groupTags, major_topic_tags: majorTags, topic_tags: topicTags, extra_tags: [], mainHTML };
         const fullHTML = buildNewNoteHTML(note);
         if (StorageAPI?._noteCache) StorageAPI._noteCache.set(notePath, fullHTML);
-        if (window.AppBridge?.isElectron && typeof StorageAPI?._persistNoteTier1 === 'function') {
+        if (plWin().AppBridge?.isElectron && typeof StorageAPI?._persistNoteTier1 === 'function') {
           await StorageAPI._persistNoteTier1(newNoteId, notePath, fullHTML, note);
         }
         upsertManifest(note);
@@ -3097,13 +3675,13 @@ function openPlanEventModal(prefill = {}) {
           saveManifest({ force: true }),
           rebuildIndexHTML(),
           liveEv ? savePlanner() : Promise.resolve()
-        ]).catch(err => toast(t('planner.createNoteFailed', { message: err.message }), true));
+        ]).catch((err: unknown) => toast(t('planner.createNoteFailed', { message: err instanceof Error ? err.message : String(err) }), true));
         if (typeof openNoteOverlay === 'function') {
           openNoteOverlay(notePath, null, null, false, null, { collapseMetadata: true, fromBloc: true, sourceEvent: event });
         }
         return { id: newNoteId, title: noteTitle, date: noteDate, path: notePath, groupTags, majorTags, topicTags };
       } catch (err) {
-        toast(t('planner.createNoteFailed', { message: err.message }), true);
+        toast(t('planner.createNoteFailed', { message: err instanceof Error ? err.message : String(err) }), true);
       }
     },
     onCreatePrepSession: (evtId) => {
@@ -3165,7 +3743,7 @@ function openPlanEventModal(prefill = {}) {
         if (timeToMinutes(endTime) <= timeToMinutes(startTime)) throw new Error('End Time must be after Start Time.');
       }
 
-      const closeCreateProgress = !isEdit ? (window.showPlannerBlocCreationProgress || showPlannerBlocCreationProgress)() : null;
+      const closeCreateProgress = !isEdit ? (plWin().showPlannerBlocCreationProgress || showPlannerBlocCreationProgress)() : null;
       try {
         if (closeCreateProgress) {
           closeCreateProgress.updateStage?.(t('planner.validatingBloc') || 'Validating schedule details...', '', 20);
@@ -3182,7 +3760,7 @@ function openPlanEventModal(prefill = {}) {
           event.endTime = endTime;
         }
 
-        let recurrenceRule = null;
+        let recurrenceRule: PlannerRecurrenceRule | null = null;
         let recurrenceId = event.recurrenceId || '';
         const rec = values.recurrence;
         if (rec?.enabled && (!parentEvent || event.id === parentEvent.id)) {
@@ -3365,14 +3943,14 @@ function openPlanEventModal(prefill = {}) {
             event.recurrenceId = recurrenceId;
           }
           plannerEvents = [...plannerEvents, event];
-          if (window.AIChatController && AIChatController.activeSuggestionRoute) {
+          if (plWin().AIChatController && AIChatController.activeSuggestionRoute) {
             const { msgIdx, actIdx } = AIChatController.activeSuggestionRoute;
-            const msg = AIChatController.messages[msgIdx];
-            if (msg?.parsed?.suggested_actions?.[actIdx]) {
+            const msg = typeof msgIdx === 'number' ? AIChatController.messages?.[msgIdx] : undefined;
+            if (typeof actIdx === 'number' && msg?.parsed?.suggested_actions?.[actIdx]) {
               msg.parsed.suggested_actions[actIdx].accepted = true;
               msg.parsed.suggested_actions[actIdx].createdId = event.id;
-              AIChatController.saveCurrentConversation();
-              AIChatController.renderMessages();
+              AIChatController.saveCurrentConversation?.();
+              AIChatController.renderMessages?.();
             }
             AIChatController.activeSuggestionRoute = null;
           }
@@ -3405,15 +3983,15 @@ function openPlanEventModal(prefill = {}) {
             recordPlannerSeriesMoveException(event, initialEventDate, date);
           }
           const idx = plannerEvents.findIndex(e => e && e.id === event.id);
-          if (idx >= 0) plannerEvents = plannerEvents.with(idx, event);
+          if (idx >= 0) plannerEvents = plannerEvents.map((e, i) => (i === idx ? event : e));
           if (event.noteId) syncPlannerEventTagsToLinkedNote(event);
         }
 
         if (recurrenceRule && typeof precreateRecurringEventsForWeek === 'function') {
-          const getDaysFn = typeof getPlannerDaysToDisplay === 'function' ? getPlannerDaysToDisplay : window.getPlannerDaysToDisplay;
-          const formatFn = typeof formatLocalDateValue === 'function' ? formatLocalDateValue : (d => d.toISOString().slice(0, 10));
-          const parseFn = typeof parseLocalDateValue === 'function' ? parseLocalDateValue : (s => new Date(s));
-          const horizonDays = new Set((getDaysFn ? getDaysFn() : []).map(d => formatFn(d)));
+          const getDaysFn = typeof getPlannerDaysToDisplay === 'function' ? getPlannerDaysToDisplay : plWin().getPlannerDaysToDisplay;
+          const formatFn = typeof formatLocalDateValue === 'function' ? formatLocalDateValue : ((d: Date) => d.toISOString().slice(0, 10));
+          const parseFn = typeof parseLocalDateValue === 'function' ? parseLocalDateValue : ((s: string) => new Date(s));
+          const horizonDays = new Set((getDaysFn ? getDaysFn() : []).map((d: Date) => formatFn(d)));
           const baseDate = parseFn(event.date) || new Date();
           for (let i = 0; i <= 60; i++) {
             const d = new Date(baseDate);
@@ -3440,8 +4018,8 @@ function openPlanEventModal(prefill = {}) {
         if (typeof toast === 'function') {
           toast(isProposal ? (t('planner.proposalAccepted') || 'Proposed event added to planner') : (isEdit ? t('planner.eventUpdated') : t('planner.eventPlanned')));
         }
-        if (prefill._stashId && typeof window.DailyReviewController?.onRoutingSuccess === 'function') {
-          await window.DailyReviewController.onRoutingSuccess(prefill._stashId);
+        if (prefill._stashId && typeof plWin().DailyReviewController?.onRoutingSuccess === 'function') {
+          await plWin().DailyReviewController!.onRoutingSuccess!(prefill._stashId);
         }
         if (type === 'ooo' && event.allDay) {
           setTimeout(() => promptCancelOverlappingBlocs(event), 150);
@@ -3485,7 +4063,7 @@ function openPlanEventModal(prefill = {}) {
       const topicTags = (typeof readTagEditor === 'function') ? readTagEditor('pe-topic-tags') : (values.topicTags || []);
       const defaultTitle = type === 'sync' ? (t('planner.sync') || 'Sync Up') : (type === 'call' ? (t('planner.call') || 'Call') : (type === 'prep' ? 'Prep' : (type === 'ooo' ? (t('planner.oooFullDayBanner') || 'Out of Office') : (t('planner.blockLabel') || 'Event'))));
       const draftId = event._proposalId || event.proposalId || ('draft-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6));
-      const draftProposal = {
+      const draftProposal: PlannerProposalItem = {
         id: draftId,
         title: rawTitle || defaultTitle,
         date,
@@ -3515,7 +4093,7 @@ function openPlanEventModal(prefill = {}) {
       setPlannerProposals(existingProposals);
       await persistPlannerProposals([draftProposal]);
       showPlannerProposals = true;
-      if (typeof window !== 'undefined') window.showPlannerProposals = true;
+      if (typeof window !== 'undefined') plWin().showPlannerProposals = true;
       renderPlanner();
       toast(t('planner.savedAsDraft') || 'Saved as draft in planner');
       return true;
@@ -3535,13 +4113,14 @@ function openPlanEventModal(prefill = {}) {
       _activeCreationModalValues = null;
       if (typeof removePlannerCreatePreview === 'function') removePlannerCreatePreview();
       if (typeof clearDialogFormState === 'function' && overlayEl) clearDialogFormState(overlayEl);
-      if (window.AIChatController) window.AIChatController.activeSuggestionRoute = null;
+      const aiCtrl = plWin().AIChatController as { activeSuggestionRoute?: unknown } | undefined;
+      if (aiCtrl) aiCtrl.activeSuggestionRoute = null;
     }
   });
 }
 
 // Duration helpers for the event modal
-function _calcDurationMins(start, end) {
+function _calcDurationMins(start?: string | null, end?: string | null): number {
   const s = timeToMinutes(start);
   const e = timeToMinutes(end);
   if (isNaN(s) || isNaN(e) || e <= s) return typeof defaultPlannerDuration === 'number' ? defaultPlannerDuration : 30;
@@ -3549,7 +4128,7 @@ function _calcDurationMins(start, end) {
 }
 
 // Edit existing planned block
-function editPlannerEvent(eventId) {
+function editPlannerEvent(eventId: string): void {
   const event = plannerEvents.find(e => e.id === eventId);
   if (event) {
     openPlanEventModal(event);
@@ -3557,9 +4136,9 @@ function editPlannerEvent(eventId) {
 }
 
 // Synchronize event tags to linked note in manifest
-function syncPlannerEventTagsToLinkedNote(event) {
-  const mf = (typeof window !== 'undefined' && Array.isArray(window.manifest))
-    ? window.manifest
+function syncPlannerEventTagsToLinkedNote(event: PlannerEventItem | null | undefined): void {
+  const mf = (typeof window !== 'undefined' && Array.isArray(plWin().manifest))
+    ? plWin().manifest
     : ((typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : null);
   if (!event || !event.noteId || !mf) return;
   const linkedNote = mf.find(n => n && (n.id === event.noteId || n.path === event.noteId));
@@ -3569,7 +4148,7 @@ function syncPlannerEventTagsToLinkedNote(event) {
     linkedNote.topic_tags = Array.isArray(event.topic_tags) ? [...event.topic_tags] : [];
     const saveFn = (typeof saveManifest === 'function')
       ? saveManifest
-      : ((typeof window !== 'undefined' && typeof window.saveManifest === 'function') ? window.saveManifest : null);
+      : ((typeof window !== 'undefined' && typeof plWin().saveManifest === 'function') ? plWin().saveManifest : null);
     if (saveFn) {
       try {
         saveFn({ force: true });
@@ -3585,11 +4164,11 @@ function closePlannerSeriesModal() {
   if (typeof window !== 'undefined' && _plannerDialogsBridge?.closeSeriesModal) {
     _plannerDialogsBridge.closeSeriesModal();
   }
-  window._plannerSeriesBaseline = null;
+  plWin()._plannerSeriesBaseline = null;
 }
 
 // Delete an entire recurring series
-async function deletePlannerSeries(recurrenceId) {
+async function deletePlannerSeries(recurrenceId: string): Promise<void> {
   if (!recurrenceId) return;
   const confirmMsg = t('planner.confirmDeleteSeries') || 'Are you sure you want to delete all sessions in this series?';
   const confirmed = (typeof showConfirmDialog === 'function')
@@ -3603,7 +4182,7 @@ async function deletePlannerSeries(recurrenceId) {
   );
   plannerEvents = plannerEvents.filter(e => {
     if (e.recurrenceId !== recurrenceId) return true;
-    if (e.type === 'prep') return !removedMainIds.has(e.prepForEventId);
+    if (e.type === 'prep') return Boolean(e.prepForEventId && !removedMainIds.has(e.prepForEventId));
     return !removedMainIds.has(e.id);
   });
   closePlannerSeriesModal();
@@ -3613,7 +4192,7 @@ async function deletePlannerSeries(recurrenceId) {
 }
 
 // Open Dedicated Series Edit Modal
-function openPlannerSeriesModal(recurrenceId, initialEventId = null) {
+function openPlannerSeriesModal(recurrenceId: string, _initialEventId: string | null = null): void {
   if (!recurrenceId) return;
   closePlannerSeriesModal();
   closePlannerDynamicModal();
@@ -3636,7 +4215,7 @@ function openPlannerSeriesModal(recurrenceId, initialEventId = null) {
 
   // Identify master event (has recurrenceRule or is first event)
   const masterEvent = seriesEvents.find(e => e.recurrenceRule) || seriesEvents[0];
-  const recRule = masterEvent.recurrenceRule || { interval: 1, unit: 'week', until: null };
+  const recRule: PlannerRecurrenceRule = masterEvent.recurrenceRule || { interval: 1, unit: 'week', until: null };
   const baseInterval = recRule.interval || 1;
   const baseUnit = recRule.unit || 'week';
   const baseUntil = recRule.until || '';
@@ -3726,7 +4305,7 @@ function openPlannerSeriesModal(recurrenceId, initialEventId = null) {
   const ruleSummaryText = formatPlannerRecurrenceRuleSummary(recRule, masterEvent.date);
 
   // Store baseline snapshot for field modification detection
-  window._plannerSeriesBaseline = {
+  plWin()._plannerSeriesBaseline = {
     title: baseTitle,
     type: baseType,
     startTime: baseStartTime,
@@ -3741,7 +4320,7 @@ function openPlannerSeriesModal(recurrenceId, initialEventId = null) {
 
   // Find index of first upcoming session for scroll target
   const firstUpcomingIndex = analyzedSessions.findIndex(s => !s.isPast);
-  const rawCollabIds = Array.isArray(masterEvent.collaboratorIds) ? [...masterEvent.collaboratorIds] : [];
+  const rawCollabIds = Array.isArray(masterEvent.collaboratorIds) ? masterEvent.collaboratorIds.map(id => String(id || '').trim()).filter(Boolean) : [];
 
   const dialogsBridge = typeof window !== 'undefined' ? _plannerDialogsBridge : null;
   if (dialogsBridge && typeof dialogsBridge.openSeriesModal === 'function') {
@@ -3772,7 +4351,7 @@ function openPlannerSeriesModal(recurrenceId, initialEventId = null) {
       monthlyType: recRule.monthlyType || 'day_of_month',
       monthlyDay: recRule.monthlyDay || (masterEventDate ? masterEventDate.getDate() : 1),
       monthlyNth: String(recRule.monthlyNth || '1'),
-      monthlyWeekday: recRule.monthlyWeekday !== undefined ? parseInt(recRule.monthlyWeekday, 10) : (masterEventDate ? masterEventDate.getDay() : 2),
+      monthlyWeekday: recRule.monthlyWeekday !== undefined ? parseInt(String(recRule.monthlyWeekday), 10) : (masterEventDate ? masterEventDate.getDay() : 2),
       baseTemplateId,
       availableTemplates,
       sessions: analyzedSessions.map(item => ({
@@ -3827,7 +4406,7 @@ function openPlannerSeriesModal(recurrenceId, initialEventId = null) {
   }
 }
 
-window._handlePlannerSeriesCardDblClick = function(eventId) {
+plWin()._handlePlannerSeriesCardDblClick = function(eventId: string): void {
   closePlannerSeriesModal();
   const ev = (typeof plannerEvents !== 'undefined' ? plannerEvents : []).find(e => e.id === eventId);
   if (ev && typeof openPlanEventModal === 'function') {
@@ -3835,7 +4414,7 @@ window._handlePlannerSeriesCardDblClick = function(eventId) {
   }
 };
 
-window._handlePlannerSeriesNoteClick = function(event, eventId) {
+plWin()._handlePlannerSeriesNoteClick = function(event: Event | null | undefined, eventId: string): void {
   if (event) event.stopPropagation();
   closePlannerSeriesModal();
   const ev = (typeof plannerEvents !== 'undefined' ? plannerEvents : []).find(e => e.id === eventId);
@@ -3845,7 +4424,7 @@ window._handlePlannerSeriesNoteClick = function(event, eventId) {
 };
 
 // Save series modifications from modal
-async function savePlannerSeriesFromModal(recurrenceId, values = null) {
+async function savePlannerSeriesFromModal(recurrenceId: string, values: Partial<PlannerSeriesSaveValues> | null = null): Promise<void> {
   if (!recurrenceId) return;
 
   const seriesEvents = (typeof plannerEvents !== 'undefined' ? plannerEvents : [])
@@ -3871,7 +4450,7 @@ async function savePlannerSeriesFromModal(recurrenceId, values = null) {
   const originalTopicTags = [...(masterEvent.topic_tags || [])];
   const originalCollaboratorIds = [...(masterEvent.collaboratorIds || [])];
 
-  const v = values || {};
+  const v: Partial<PlannerSeriesSaveValues> = values || {};
   const newTitle = (v.title !== undefined ? String(v.title).trim() : '') || masterEvent.title || 'Event';
   const newType = v.type || masterEvent.type || 'work';
   const newStartTime = v.startTime || masterEvent.startTime || '09:00';
@@ -3928,7 +4507,7 @@ async function savePlannerSeriesFromModal(recurrenceId, values = null) {
   const todayStr = formatLocalDateValue(new Date());
 
   // Helper to determine if a session should be updated for a given dimension
-  function shouldUpdateSession(ev, scope, isDimensionDrifted) {
+  function shouldUpdateSession(ev: PlannerEventItem, scope: string, isDimensionDrifted: boolean): boolean {
     if (scope === 'selection') {
       return checkedEventIds.has(ev.id);
     }
@@ -3944,13 +4523,13 @@ async function savePlannerSeriesFromModal(recurrenceId, values = null) {
 
   // Read recurrence inputs from modal values if present
   let ruleChanged = false;
-  let updatedRule = masterEvent.recurrenceRule ? { ...masterEvent.recurrenceRule, until: newUntilDate } : null;
+  let updatedRule: PlannerRecurrenceRule | null = masterEvent.recurrenceRule ? { ...masterEvent.recurrenceRule, until: newUntilDate } : null;
   if (v.interval !== undefined && v.unit !== undefined) {
     const newInterval = parseInt(String(v.interval || '1'), 10) || 1;
     const newUnit = v.unit || 'week';
     const newWorkdaysOnly = (newUnit === 'day') && Boolean(v.workdaysOnly);
 
-    let newWeekdays = [];
+    let newWeekdays: number[] = [];
     if (newUnit === 'week' && Array.isArray(v.weekdays)) {
       newWeekdays = v.weekdays.map(n => parseInt(String(n), 10)).filter(n => !isNaN(n));
       newWeekdays.sort((a, b) => a - b);
@@ -3967,7 +4546,7 @@ async function savePlannerSeriesFromModal(recurrenceId, values = null) {
       newMonthlyWeekday = parseInt(String(v.monthlyWeekday ?? 2), 10);
     }
 
-    const oldRule = masterEvent.recurrenceRule || {};
+    const oldRule: PlannerRecurrenceRule = masterEvent.recurrenceRule || {};
     const oldWeekdays = Array.isArray(oldRule.weekdays) ? [...oldRule.weekdays].sort((a, b) => a - b) : [];
     ruleChanged = (
       (oldRule.interval || 1) !== newInterval ||
@@ -4020,11 +4599,13 @@ async function savePlannerSeriesFromModal(recurrenceId, values = null) {
     // 1. Preserve masterEvent in the past. If it held the recurrence rule, cap its until date to yesterday
     if (masterEvent.recurrenceRule) {
       const yesterday = parseLocalDateValue(todayStr);
-      yesterday.setDate(yesterday.getDate() - 1);
-      masterEvent.recurrenceRule = {
-        ...masterEvent.recurrenceRule,
-        until: formatLocalDateValue(yesterday)
-      };
+      if (yesterday) {
+        yesterday.setDate(yesterday.getDate() - 1);
+        masterEvent.recurrenceRule = {
+          ...masterEvent.recurrenceRule,
+          until: formatLocalDateValue(yesterday)
+        };
+      }
     }
     // 2. Establish the upcoming occurrence that becomes the recurrence anchor for future sessions
     const firstUpcoming = seriesEvents.find(e => (e.date || '') >= todayStr);
@@ -4036,13 +4617,13 @@ async function savePlannerSeriesFromModal(recurrenceId, values = null) {
       };
       activeMasterForRecurrence = firstUpcoming;
     }
-  } else if (masterEvent.recurrenceRule) {
+  } else if (masterEvent.recurrenceRule && updatedRule) {
     masterEvent.recurrenceRule = updatedRule;
   }
 
   // Keep track of modified events and notes to synchronize
   let updatedCount = 0;
-  const notesToSync = new Set();
+  const notesToSync = new Set<PlannerEventItem>();
   const upcomingEventIds = new Set(
     seriesEvents.filter(e => (e.date || '') >= todayStr).map(e => e.id)
   );
@@ -4059,7 +4640,7 @@ async function savePlannerSeriesFromModal(recurrenceId, values = null) {
 
     // 2. Schedule & Duration apply only if schedule was changed
     const isDurationDrifted = (_calcDurationMins(ev.startTime, ev.endTime) !== originalDuration);
-    const isScheduleDrifted = (ev.startTime !== originalStartTime) || ev.isRescheduled || (ev.originalDate && ev.originalDate !== ev.date);
+    const isScheduleDrifted = Boolean((ev.startTime !== originalStartTime) || ev.isRescheduled || (ev.originalDate && ev.originalDate !== ev.date));
     if (isScheduleDirty && shouldUpdateSession(ev, scopeSchedule, isScheduleDrifted || isDurationDrifted)) {
       ev.startTime = newStartTime;
       ev.endTime = newEndTime;
@@ -4135,7 +4716,7 @@ async function savePlannerSeriesFromModal(recurrenceId, values = null) {
   // If recurrence rule or schedule changed and schedule scope applies to upcoming/all, prune upcoming non-master occurrences and reschedule
   if ((ruleChanged || isScheduleDirty) && (scopeSchedule === 'all_history' || scopeSchedule === 'coming')) {
     const anchorId = activeMasterForRecurrence.id;
-    const removedOccIds = new Set();
+    const removedOccIds = new Set<string>();
     plannerEvents = plannerEvents.filter(e => {
       if (e.recurrenceId !== recurrenceId) return true;
       if (e.id === anchorId) return true;
@@ -4144,22 +4725,25 @@ async function savePlannerSeriesFromModal(recurrenceId, values = null) {
       return false;
     });
     if (removedOccIds.size > 0) {
-      plannerEvents = plannerEvents.filter(e => !(e.type === 'prep' && removedOccIds.has(e.prepForEventId)));
+      plannerEvents = plannerEvents.filter(e => !(e.type === 'prep' && e.prepForEventId && removedOccIds.has(e.prepForEventId)));
     }
 
     if (typeof precreateRecurringEventsForWeek === 'function') {
+      const winGetDays = typeof window !== 'undefined' ? plWin().getPlannerDaysToDisplay : undefined;
       const getDaysFn = typeof getPlannerDaysToDisplay === 'function'
         ? getPlannerDaysToDisplay
-        : (typeof window !== 'undefined' && typeof window.getPlannerDaysToDisplay === 'function' ? window.getPlannerDaysToDisplay : null);
+        : (typeof winGetDays === 'function' ? winGetDays : null);
+      const winFormatFn = typeof window !== 'undefined' ? plWin().formatLocalDateValue : undefined;
       const formatFn = typeof formatLocalDateValue === 'function'
         ? formatLocalDateValue
-        : (typeof window !== 'undefined' && typeof window.formatLocalDateValue === 'function' ? window.formatLocalDateValue : (d => d.toISOString().slice(0, 10)));
+        : (typeof winFormatFn === 'function' ? winFormatFn : ((d: Date) => d.toISOString().slice(0, 10)));
+      const winParseFn = typeof window !== 'undefined' ? plWin().parseLocalDateValue : undefined;
       const parseFn = typeof parseLocalDateValue === 'function'
         ? parseLocalDateValue
-        : (typeof window !== 'undefined' && typeof window.parseLocalDateValue === 'function' ? window.parseLocalDateValue : (s => new Date(s)));
+        : (typeof winParseFn === 'function' ? winParseFn : ((s: string) => new Date(s)));
 
-      const displayedDays = (getDaysFn ? getDaysFn() : []).map(d => formatFn(d));
-      const horizonDays = new Set(displayedDays);
+      const displayedDays = (getDaysFn ? getDaysFn() : []).map((d: Date) => formatFn(d));
+      const horizonDays = new Set<string>(displayedDays);
       const baseDate = parseFn(activeMasterForRecurrence.date) || new Date();
       for (let i = 0; i <= 60; i++) {
         const d = new Date(baseDate);
@@ -4185,25 +4769,25 @@ async function savePlannerSeriesFromModal(recurrenceId, values = null) {
   renderPlanner();
 
   const toastMsg = (t('planner.seriesUpdatedToast') || 'Recurring series updated across {count} session(s)')
-    .replace('{count}', updatedCount);
+    .replace('{count}', String(updatedCount));
   toast(toastMsg);
 }
 
-window.openPlannerSeriesModal = openPlannerSeriesModal;
-window.closePlannerSeriesModal = closePlannerSeriesModal;
-window.deletePlannerSeries = deletePlannerSeries;
-window.savePlannerSeriesFromModal = savePlannerSeriesFromModal;
-window.syncPlannerEventTagsToLinkedNote = syncPlannerEventTagsToLinkedNote;
-window.shouldEventOccurOnDate = shouldEventOccurOnDate;
-window.formatPlannerRecurrenceRuleSummary = formatPlannerRecurrenceRuleSummary;
-window._isPlannerWorkday = _isPlannerWorkday;
-window._getNthWeekdayOfMonth = _getNthWeekdayOfMonth;
-window._getNthWorkdayOfMonth = _getNthWorkdayOfMonth;
-window._renderPlannerSvgIcon = _renderPlannerSvgIcon;
-window.precreateRecurringEventsForWeek = precreateRecurringEventsForWeek;
+plWin().openPlannerSeriesModal = openPlannerSeriesModal;
+plWin().closePlannerSeriesModal = closePlannerSeriesModal;
+plWin().deletePlannerSeries = deletePlannerSeries;
+plWin().savePlannerSeriesFromModal = savePlannerSeriesFromModal;
+plWin().syncPlannerEventTagsToLinkedNote = syncPlannerEventTagsToLinkedNote;
+plWin().shouldEventOccurOnDate = shouldEventOccurOnDate;
+plWin().formatPlannerRecurrenceRuleSummary = formatPlannerRecurrenceRuleSummary;
+plWin()._isPlannerWorkday = _isPlannerWorkday;
+plWin()._getNthWeekdayOfMonth = _getNthWeekdayOfMonth;
+plWin()._getNthWorkdayOfMonth = _getNthWorkdayOfMonth;
+plWin()._renderPlannerSvgIcon = _renderPlannerSvgIcon;
+plWin().precreateRecurringEventsForWeek = precreateRecurringEventsForWeek;
 
-function _getPlannerReferencedNoteIds(events = plannerEvents) {
-  const ids = new Set();
+function _getPlannerReferencedNoteIds(events: PlannerEventItem[] = plannerEvents): Set<string> {
+  const ids = new Set<string>();
   (events || []).forEach(ev => {
     const primary = String(ev?.noteId || '').trim();
     if (primary) ids.add(primary);
@@ -4213,7 +4797,7 @@ function _getPlannerReferencedNoteIds(events = plannerEvents) {
   return ids;
 }
 
-async function _deletePlannerNotesById(noteIds = []) {
+async function _deletePlannerNotesById(noteIds: string[] = []): Promise<number> {
   const uniqueIds = Array.from(new Set((noteIds || []).map(id => String(id || '').trim()).filter(Boolean)));
   if (!uniqueIds.length) return 0;
 
@@ -4222,9 +4806,9 @@ async function _deletePlannerNotesById(noteIds = []) {
     const noteMeta = manifest.find(n => String(n?.id || '').trim() === noteId);
     if (!noteMeta?.path) continue;
     try {
-      await StorageAPI.deleteNoteContent(noteMeta.path);
+      await StorageAPI.deleteNoteContent?.(noteMeta.path);
       const idx = manifest.findIndex(n => String(n?.id || '').trim() === noteId);
-      if (idx >= 0) manifest = manifest.toSpliced(idx, 1);
+      if (idx >= 0) manifest = manifest.filter((_, i) => i !== idx);
       broadcastSync({ type: 'NOTE_DELETED', noteId, path: noteMeta.path });
       deletedCount += 1;
     } catch (err) {
@@ -4245,7 +4829,7 @@ async function _deletePlannerNotesById(noteIds = []) {
   return deletedCount;
 }
 
-function showPlannerDeleteConfirmDialog(event, scope = 'only') {
+function showPlannerDeleteConfirmDialog(event: PlannerEventItem | null | undefined, scope = 'only'): Promise<PlannerDeleteConfirmResult> {
   const scopeLabel = scope === 'all'
     ? (t('planner.deleteAllInSeries') || 'Delete all in series')
     : scope === 'following'
@@ -4264,11 +4848,11 @@ function showPlannerDeleteConfirmDialog(event, scope = 'only') {
       noteTitle: noteMeta ? (noteMeta.title || noteMeta.id || noteId) : undefined,
     });
   }
-  return Promise.resolve({ confirmed: false, deleteNote: false });
+  return Promise.resolve({ confirmed: false, deleteBlocNote: false });
 }
 
 // Delete planned block — uses custom in-app confirm dialog (native confirm() conflicts with context menu listeners)
-async function deletePlannerEvent(eventId) {
+async function deletePlannerEvent(eventId: string): Promise<void> {
   const event = plannerEvents.find(e => e.id === eventId);
   if (!event) return;
 
@@ -4298,7 +4882,7 @@ async function deletePlannerEvent(eventId) {
       if (!parent && event.recurrenceRule) {
         const nextOcc = plannerEvents.find(e => e.recurrenceId === recurrenceId && e.type === event.type);
         if (nextOcc) {
-          nextOcc.recurrenceRule = JSON.parse(JSON.stringify(event.recurrenceRule));
+          nextOcc.recurrenceRule = JSON.parse(JSON.stringify(event.recurrenceRule)) as PlannerRecurrenceRule;
           if (!nextOcc.recurrenceRule.startDate) nextOcc.recurrenceRule.startDate = event.date;
           if (nextOcc.recurrenceRule.unit === 'week' && (!Array.isArray(nextOcc.recurrenceRule.weekdays) || nextOcc.recurrenceRule.weekdays.length === 0)) {
             const td = parseLocalDateValue(event.date);
@@ -4318,7 +4902,7 @@ async function deletePlannerEvent(eventId) {
       );
       plannerEvents = plannerEvents.filter(e => {
         if (e.recurrenceId !== recurrenceId) return true;
-        if (e.type === 'prep') return !removedMainIds.has(e.prepForEventId);
+        if (e.type === 'prep') return Boolean(e.prepForEventId && !removedMainIds.has(e.prepForEventId));
         return !removedMainIds.has(e.id);
       });
     } else if (scope === 'following') {
@@ -4330,15 +4914,17 @@ async function deletePlannerEvent(eventId) {
       );
       plannerEvents = plannerEvents.filter(e => {
         if (e.recurrenceId === recurrenceId && e.type !== 'prep' && removedIds.has(e.id)) return false;
-        if (e.type === 'prep' && removedIds.has(e.prepForEventId)) return false;
+        if (e.type === 'prep' && e.prepForEventId && removedIds.has(e.prepForEventId)) return false;
         return true;
       });
       // Limit the parent's recurrence rule to stop before targetDate so it won't regenerate removed occurrences
       const parent = plannerEvents.find(e => e.recurrenceId === recurrenceId && e.recurrenceRule);
       if (parent) {
         const limitDate = parseLocalDateValue(targetDate);
-        limitDate.setDate(limitDate.getDate() - 1);
-        parent.recurrenceRule = { ...parent.recurrenceRule, until: formatLocalDateValue(limitDate) };
+        if (limitDate) {
+          limitDate.setDate(limitDate.getDate() - 1);
+          parent.recurrenceRule = { ...parent.recurrenceRule, until: formatLocalDateValue(limitDate) };
+        }
       }
     }
   } else {
@@ -4368,7 +4954,7 @@ async function deletePlannerEvent(eventId) {
   toast(t('planner.blockDeleted'));
 }
 
-async function deleteLinkedPrepSession(eventId) {
+async function deleteLinkedPrepSession(eventId: string): Promise<void> {
   const event = plannerEvents.find(e => e.id === eventId);
   if (!event) return;
 
@@ -4388,14 +4974,14 @@ async function deleteLinkedPrepSession(eventId) {
 
   const linkedIds = new Set(linkedPreps.map(e => e.id));
   plannerEvents = plannerEvents.filter(e => !linkedIds.has(e.id));
-  if (linkedIds.has(selectedPlannerEventId)) selectedPlannerEventId = null;
+  if (selectedPlannerEventId && linkedIds.has(selectedPlannerEventId)) selectedPlannerEventId = null;
   await savePlanner();
   renderPlanner();
   toast(t('planner.prepDeleted') || 'Prep session deleted');
 }
 
 // ── Schedule prep session action ──
-function schedulePrepBeforeCall(eventId) {
+function schedulePrepBeforeCall(eventId: string): void {
   const callEv = plannerEvents.find(e => e.id === eventId);
   if (!callEv || (callEv.type !== 'call' && callEv.type !== 'sync')) return;
 
@@ -4410,7 +4996,7 @@ function schedulePrepBeforeCall(eventId) {
   const prepStartTime = minutesToTime(prepStartMins);
   const prepEndTime = callEv.startTime;
 
-  const prepEv = {
+  const prepEv: PlannerEventItem = {
     id: 'evt-' + Date.now() + '-prep-' + Math.random().toString(36).slice(2, 6),
     type: 'prep',
     title: `Prep: ${callEv.title}`,
@@ -4429,11 +5015,11 @@ function schedulePrepBeforeCall(eventId) {
 }
 
 // Keep the old name as alias to avoid breaking inspector or other places
-function schedulePrepForCall(eventId) {
+function schedulePrepForCall(eventId: string): void {
   schedulePrepBeforeCall(eventId);
 }
 
-function schedulePrepAfterCall(eventId) {
+function schedulePrepAfterCall(eventId: string): void {
   const callEv = plannerEvents.find(e => e.id === eventId);
   if (!callEv || (callEv.type !== 'call' && callEv.type !== 'sync')) return;
 
@@ -4448,7 +5034,7 @@ function schedulePrepAfterCall(eventId) {
   const prepStartTime = callEv.endTime;
   const prepEndTime = minutesToTime(prepEndMins);
 
-  const prepEv = {
+  const prepEv: PlannerEventItem = {
     id: 'evt-' + Date.now() + '-prep-' + Math.random().toString(36).slice(2, 6),
     type: 'prep',
     title: `Prep: ${callEv.title}`,
@@ -4469,7 +5055,7 @@ function schedulePrepAfterCall(eventId) {
 
 
 // ── Todo Note link and creation in inspector ──
-async function createNoteForPlannerTodo(todoId) {
+async function createNoteForPlannerTodo(todoId: string): Promise<void> {
   const todo = getTodoById(todoId);
   if (!todo) return;
 
@@ -4480,7 +5066,7 @@ async function createNoteForPlannerTodo(todoId) {
   const markdown = `# Todo Details\n\n- Todo ID: ${todo.id}\n- Priority: ${todo.priority}\n- Status: ${todo.status}\n\n# Tasks / Checklist\n\n- `;
   const mainHTML = mdToPreviewHTML(markdown);
 
-  const note = {
+  const note: PlannerNoteItem = {
     id: noteId,
     path: notePath,
     title: noteTitle,
@@ -4495,7 +5081,7 @@ async function createNoteForPlannerTodo(todoId) {
 
   try {
     if (StorageAPI?._noteCache) StorageAPI._noteCache.set(notePath, fullHTML);
-    if (window.AppBridge?.isElectron && typeof StorageAPI?._persistNoteTier1 === 'function') {
+    if (plWin().AppBridge?.isElectron && typeof StorageAPI?._persistNoteTier1 === 'function') {
       await StorageAPI._persistNoteTier1(noteId, notePath, fullHTML, note);
     }
     upsertManifest(note);
@@ -4537,17 +5123,19 @@ async function createNoteForPlannerTodo(todoId) {
       if (typeof broadcastSync === 'function') {
         broadcastSync({ type: 'NOTE_SAVED', noteId, path: notePath, modified: new Date().toISOString(), isInitialCreate: true });
       }
-    }).catch(e => {
+    }).catch((e: unknown) => {
       console.error('Failed to persist note for todo:', e);
-      toast(t('planner.createNoteFailed', { message: e.message }) || ('Failed to create note: ' + e.message), true);
+      const msg = e instanceof Error ? e.message : String(e);
+      toast(t('planner.createNoteFailed', { message: msg }) || ('Failed to create note: ' + msg), true);
     });
-  } catch (e) {
+  } catch (e: unknown) {
     console.error('Failed to create note for todo:', e);
-    toast(t('planner.createNoteFailed', { message: e.message }) || ('Failed to create note: ' + e.message), true);
+    const msg = e instanceof Error ? e.message : String(e);
+    toast(t('planner.createNoteFailed', { message: msg }) || ('Failed to create note: ' + msg), true);
   }
 }
 
-async function associateNoteWithPlannerTodo(todoId, noteId) {
+async function associateNoteWithPlannerTodo(todoId: string, noteId: string): Promise<void> {
   if (!noteId) {
     toast(t('planner.selectNoteToAssociate'), true);
     return;
@@ -4581,15 +5169,15 @@ async function associateNoteWithPlannerTodo(todoId, noteId) {
     toast(t('planner.noteLinkedTodo'));
     renderPlannerInspector();
     renderPlanner();
-  } catch (e) {
+  } catch (e: unknown) {
     console.error('Failed to associate note with todo:', e);
-    toast(t('planner.linkNoteFailed', { message: e.message }), true);
+    toast(t('planner.linkNoteFailed', { message: e instanceof Error ? e.message : String(e) }), true);
   }
 }
 
 
 // Find all planner events linked to a note by noteId
-function getPlannerEventsForNote(noteId) {
+function getPlannerEventsForNote(noteId: string): PlannerEventItem[] {
   if (!noteId || !plannerEvents) return [];
   const events = plannerEvents.filter(e => {
     if (!e) return false;
@@ -4600,15 +5188,15 @@ function getPlannerEventsForNote(noteId) {
 
   const note = getNoteById(noteId);
   const noteDate = note?.date || '';
-  const byRecurrence = new Map();
-  const selected = [];
+  const byRecurrence = new Map<string, PlannerEventItem[]>();
+  const selected: PlannerEventItem[] = [];
 
-  const toDateObj = (dateStr) => {
+  const toDateObj = (dateStr?: string): Date | null => {
     const d = parseLocalDateValue(dateStr || '');
-    return Number.isNaN(d?.getTime?.()) ? null : d;
+    return !d || Number.isNaN(d.getTime()) ? null : d;
   };
 
-  const getWeekStartKey = (dateStr) => {
+  const getWeekStartKey = (dateStr?: string): string => {
     const d = toDateObj(dateStr);
     if (!d) return '';
     const day = d.getDay();
@@ -4617,7 +5205,7 @@ function getPlannerEventsForNote(noteId) {
     return formatLocalDateValue(d);
   };
 
-  const pickPrimaryRecurringEvent = (groupEvents) => {
+  const pickPrimaryRecurringEvent = (groupEvents: PlannerEventItem[]): PlannerEventItem | null => {
     const mains = (groupEvents || [])
       .filter(e => e && e.type !== 'prep')
       .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.startTime || '').localeCompare(b.startTime || ''));
@@ -4658,7 +5246,7 @@ function getPlannerEventsForNote(noteId) {
       return;
     }
     if (!byRecurrence.has(ev.recurrenceId)) byRecurrence.set(ev.recurrenceId, []);
-    byRecurrence.get(ev.recurrenceId).push(ev);
+    byRecurrence.get(ev.recurrenceId)!.push(ev);
   });
 
   byRecurrence.forEach(group => {
@@ -4670,8 +5258,8 @@ function getPlannerEventsForNote(noteId) {
     selected.push(...prepEvents);
   });
 
-  const deduped = [];
-  const seen = new Set();
+  const deduped: PlannerEventItem[] = [];
+  const seen = new Set<string>();
   selected.forEach(ev => {
     if (!ev || seen.has(ev.id)) return;
     seen.add(ev.id);
@@ -4688,7 +5276,17 @@ function getPlannerEventsForNote(noteId) {
   });
 }
 
-function _plannerInspectorAssocRowHtml({ title, subtitle = '', onClick = '', onDblClick = '', onRemove = '', removeTitle = '', dummy = false, selected = false, rowTitle = '' }) {
+function _plannerInspectorAssocRowHtml({ title, subtitle = '', onClick = '', onDblClick = '', onRemove = '', removeTitle = '', dummy = false, selected = false, rowTitle = '' }: {
+  title: string;
+  subtitle?: string;
+  onClick?: string;
+  onDblClick?: string;
+  onRemove?: string;
+  removeTitle?: string;
+  dummy?: boolean;
+  selected?: boolean;
+  rowTitle?: string;
+}): string {
   const classes = ['planner-assoc-row'];
   if (dummy) classes.push('dummy');
   if (selected) classes.push('selected');
@@ -4709,8 +5307,8 @@ function _plannerInspectorAssocRowHtml({ title, subtitle = '', onClick = '', onD
   `;
 }
 
-function _plannerNoteSubtitle(note, currentEvent = null) {
-  const parts = [];
+function _plannerNoteSubtitle(note: PlannerNoteItem | null | undefined, currentEvent: PlannerEventItem | null = null): string {
+  const parts: string[] = [];
   if (note?.date) parts.push(note.date);
   const linkedEvents = getPlannerEventsForNote(note?.id || '');
   const eventLabel = linkedEvents.find(ev => !currentEvent || ev.id !== currentEvent.id) || linkedEvents[0];
@@ -4720,14 +5318,14 @@ function _plannerNoteSubtitle(note, currentEvent = null) {
   return parts.filter(Boolean).join(' · ');
 }
 
-function _plannerTodoSubtitle(todo) {
-  const parts = [];
+function _plannerTodoSubtitle(todo: PlannerTodoItem | null | undefined): string {
+  const parts: string[] = [];
   if (todo?.priority) parts.push(todo.priority);
   if (todo?.status) parts.push(todo.status);
   return parts.filter(Boolean).join(' · ');
 }
 
-async function removePlannerInspectorNoteAssociation(eventId, noteId) {
+async function removePlannerInspectorNoteAssociation(eventId: string, noteId: string): Promise<void> {
   const event = plannerEvents.find(e => e.id === eventId);
   const targetNoteId = String(noteId || '').trim();
   if (!event || !targetNoteId) return;
@@ -4750,7 +5348,7 @@ async function removePlannerInspectorNoteAssociation(eventId, noteId) {
   renderPlannerInspector();
 }
 
-async function removePlannerInspectorTodoAssociation(eventId, todoId) {
+async function removePlannerInspectorTodoAssociation(eventId: string, todoId: string): Promise<void> {
   const event = plannerEvents.find(e => e.id === eventId);
   const targetTodoId = String(todoId || '').trim();
   if (!event || !targetTodoId) return;
@@ -4765,7 +5363,7 @@ async function removePlannerInspectorTodoAssociation(eventId, todoId) {
   renderPlannerInspector();
 }
 
-async function removePlannerInspectorPrepAssociation(eventId, prepId) {
+async function removePlannerInspectorPrepAssociation(eventId: string, prepId: string): Promise<void> {
   const event = plannerEvents.find(e => e.id === eventId);
   const targetPrepId = String(prepId || '').trim();
   if (!event || !targetPrepId) return;
@@ -4775,7 +5373,7 @@ async function removePlannerInspectorPrepAssociation(eventId, prepId) {
   renderPlannerInspector();
 }
 
-function _plannerInspectorEventSortDate(a, b) {
+function _plannerInspectorEventSortDate(a: { date?: string; startTime?: string; title?: string } | null | undefined, b: { date?: string; startTime?: string; title?: string } | null | undefined): number {
   const aDate = String(a?.date || '').trim();
   const bDate = String(b?.date || '').trim();
   const dateCmp = bDate.localeCompare(aDate);
@@ -4787,8 +5385,8 @@ function _plannerInspectorEventSortDate(a, b) {
   return String(a?.title || '').localeCompare(String(b?.title || ''));
 }
 
-function _plannerInspectorTodoSort(a, b) {
-  const priorityOrder = { High: 0, WIP: 1, Medium: 2, Low: 3 };
+function _plannerInspectorTodoSort(a: PlannerTodoItem | null | undefined, b: PlannerTodoItem | null | undefined): number {
+  const priorityOrder: Record<string, number> = { High: 0, WIP: 1, Medium: 2, Low: 3 };
   const aPrio = priorityOrder[String(a?.priority || 'Medium')] ?? 9;
   const bPrio = priorityOrder[String(b?.priority || 'Medium')] ?? 9;
   if (aPrio !== bPrio) return aPrio - bPrio;
@@ -4797,13 +5395,20 @@ function _plannerInspectorTodoSort(a, b) {
 
 // ── Context Menus and Right-Clicks ──
 
-function closePlannerContextMenu() {
+function closePlannerContextMenu(): void {
   if (typeof window !== 'undefined' && _plannerContextMenuBridge?.close) {
     _plannerContextMenuBridge.close();
   }
 }
 
-function _getPlannerContextMenuAnchor(e) {
+type PlannerMenuPointerLike = {
+  clientX?: number;
+  clientY?: number;
+  pageX?: number;
+  pageY?: number;
+};
+
+function _getPlannerContextMenuAnchor(e: PlannerMenuPointerLike | null | undefined): { anchorX: number; anchorY: number } {
   const anchorX = typeof e?.clientX === 'number'
     ? e.clientX
     : (typeof e?.pageX === 'number' ? e.pageX - window.scrollX : 8);
@@ -4813,12 +5418,12 @@ function _getPlannerContextMenuAnchor(e) {
   return { anchorX, anchorY };
 }
 
-function _getPlannerCtxLabel(key, fallback) {
+function _getPlannerCtxLabel(key: string, fallback: string): string {
   const raw = (key ? (t(key) || fallback) : fallback) || '';
   return raw.toString().replace(/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\uFE0F\u200D]+\s*/u, '').trim() || fallback;
 }
 
-function _placePlannerContextMenu(menu, e) {
+function _placePlannerContextMenu(menu: HTMLElement, e: PlannerMenuPointerLike | null | undefined): void {
   const viewport = window.visualViewport;
   const viewportLeft = viewport?.offsetLeft || 0;
   const viewportTop = viewport?.offsetTop || 0;
@@ -4860,7 +5465,7 @@ function _placePlannerContextMenu(menu, e) {
 }
 
 // Right click on a planned event card
-function showPlannerEventContextMenu(e, eventId) {
+function showPlannerEventContextMenu(e: MouseEvent, eventId: string): boolean {
   e.preventDefault();
   e.stopPropagation();
   const event = plannerEvents.find(evt => evt.id === eventId);
@@ -4894,7 +5499,7 @@ function showPlannerEventContextMenu(e, eventId) {
   const ctxBridge = typeof window !== 'undefined' ? _plannerContextMenuBridge : null;
   if (ctxBridge && typeof ctxBridge.open === 'function') {
     const { anchorX, anchorY } = _getPlannerContextMenuAnchor(e);
-    const items = [];
+    const items: PlannerContextMenuItem[] = [];
 
     const videoUrl = detectVideoCallUrl(event);
     if (videoUrl) {
@@ -4925,13 +5530,14 @@ function showPlannerEventContextMenu(e, eventId) {
     }
 
     if (event.type === 'todo' && event.todoId) {
+      const linkedTodoId = event.todoId;
       items.push({
         kind: 'action',
         id: 'open-todo',
         label: _getPlannerCtxLabel('planner.openTodo', 'Open Todo'),
         tooltip: t('planner.openTodoTooltip') || 'Open the linked todo details overlay',
         icon: 'todo',
-        onSelect: () => openTodoOverlay(event.todoId)
+        onSelect: () => openTodoOverlay(linkedTodoId)
       });
     }
 
@@ -4941,7 +5547,7 @@ function showPlannerEventContextMenu(e, eventId) {
       title: t('planner.setDuration') || 'Set Duration',
       durations: [15, 30, 45, 60, 120],
       tooltipTemplate: t('planner.setDurationMinutesTooltip') || 'Set block duration to {minutes} minutes',
-      onSelectDuration: mins => {
+      onSelectDuration: (mins: number) => {
         setPlannerEventDuration(eventId, mins);
       }
     });
@@ -4953,7 +5559,7 @@ function showPlannerEventContextMenu(e, eventId) {
       if (!hasPrepBefore) {
         const prepBeforeLabel = (t('planner.planPrepRange') || 'Plan Prep ({start} - {end})')
           .replace('{start}', prepStart)
-          .replace('{end}', event.startTime);
+          .replace('{end}', event.startTime || '');
         items.push({
           kind: 'action',
           id: 'prep-before',
@@ -5008,7 +5614,7 @@ function showPlannerEventContextMenu(e, eventId) {
       icon: 'copy',
       shortcut: '⌘C',
       onSelect: () => {
-        _plannerClipboard = JSON.parse(JSON.stringify(event));
+        _plannerClipboard = JSON.parse(JSON.stringify(event)) as PlannerEventItem;
         toast(t('planner.eventCopied'));
       }
     });
@@ -5030,7 +5636,7 @@ function showPlannerEventContextMenu(e, eventId) {
         tooltip: t('planner.pasteEventTooltip') || 'Paste the copied calendar block at this time slot',
         icon: 'copy',
         shortcut: '⌘V',
-        onSelect: () => _pastePlannerEvent(event.date, event.endTime)
+        onSelect: () => _pastePlannerEvent(event.date, event.endTime || '10:00')
       });
     }
 
@@ -5047,13 +5653,14 @@ function showPlannerEventContextMenu(e, eventId) {
     });
 
     if (seriesRecId) {
+      const targetRecId = seriesRecId;
       items.push({
         kind: 'action',
         id: 'edit-series',
         label: _getPlannerCtxLabel('planner.editSeries', 'Edit Series...'),
         tooltip: t('planner.editSeriesTooltip') || 'Edit this recurring series across sessions',
         icon: 'repeat',
-        onSelect: () => openPlannerSeriesModal(seriesRecId, eventId)
+        onSelect: () => openPlannerSeriesModal(targetRecId, eventId)
       });
     } else if (event.type !== 'ooo') {
       items.push({
@@ -5063,7 +5670,7 @@ function showPlannerEventContextMenu(e, eventId) {
         tooltip: t('planner.recurrenceTooltip') || 'Toggle the repeat settings for this calendar event',
         icon: 'repeat',
         onSelect: () => {
-          openPlanEventModal(event, true);
+          openPlanEventModal(event);
           setTimeout(() => {
             openPlannerRecurrenceOverlay();
           }, 50);
@@ -5096,7 +5703,7 @@ function showPlannerEventContextMenu(e, eventId) {
 }
 
 // Right click on an empty slot in the grid
-function showPlannerEmptyContextMenu(e, dateStr, startTime, endTime) {
+function showPlannerEmptyContextMenu(e: MouseEvent, dateStr: string, startTime: string, endTime: string): boolean {
   e.preventDefault();
   e.stopPropagation();
 
@@ -5105,7 +5712,16 @@ function showPlannerEmptyContextMenu(e, dateStr, startTime, endTime) {
   const ctxBridge = typeof window !== 'undefined' ? _plannerContextMenuBridge : null;
   if (ctxBridge && typeof ctxBridge.open === 'function') {
     const { anchorX, anchorY } = _getPlannerContextMenuAnchor(e);
-    const makeEmptySlotAction = (id, key, fallback, tooltipKey, tooltipFallback, icon, type, withRecurrence = false) => ({
+    const makeEmptySlotAction = (
+      id: string,
+      key: string,
+      fallback: string,
+      tooltipKey: string,
+      tooltipFallback: string,
+      icon: PlannerContextMenuIcon,
+      type: string,
+      withRecurrence = false
+    ): PlannerContextMenuItem => ({
       kind: 'action',
       id,
       label: _getPlannerCtxLabel(key, fallback),
@@ -5127,7 +5743,7 @@ function showPlannerEmptyContextMenu(e, dateStr, startTime, endTime) {
       }
     });
 
-    const items = [
+    const items: PlannerContextMenuItem[] = [
       makeEmptySlotAction('empty-call', 'planner.planCall', 'Plan Call', 'planner.planCallTooltip', 'Schedule a call or meeting in this time slot', 'call', 'call'),
       makeEmptySlotAction('empty-prep', 'planner.planPrep', 'Plan Prep', 'planner.planPrepTooltip', 'Schedule a preparation session in this time slot', 'edit', 'prep'),
       makeEmptySlotAction('empty-todo', 'planner.planTodo', 'Plan Todo', 'planner.planTodoTooltip', 'Schedule a task work session in this time slot', 'todo', 'todo'),
@@ -5170,7 +5786,7 @@ function showPlannerEmptyContextMenu(e, dateStr, startTime, endTime) {
 }
 
 // ── Paste a copied event at given date/startTime ──
-async function _pastePlannerEvent(dateStr, startTime) {
+async function _pastePlannerEvent(dateStr: string, startTime: string): Promise<void> {
   if (!_plannerClipboard) return;
   const src = _plannerClipboard;
   const srcDuration = timeToMinutes(src.endTime) - timeToMinutes(src.startTime);
@@ -5178,8 +5794,8 @@ async function _pastePlannerEvent(dateStr, startTime) {
   const endMin = startMin + Math.max(15, srcDuration);
   const endTime = minutesToTime(endMin);
 
-  const newEvent = {
-    ...JSON.parse(JSON.stringify(src)),
+  const newEvent: PlannerEventItem = {
+    ...(JSON.parse(JSON.stringify(src)) as PlannerEventItem),
     id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
     date: dateStr,
     startTime,
@@ -5200,7 +5816,7 @@ async function _pastePlannerEvent(dateStr, startTime) {
 }
 
 // ── Clone: attach ghost to mouse, place on left-click ──
-function _startPlannerClone(sourceEvent) {
+function _startPlannerClone(sourceEvent: PlannerEventItem): void {
   if (_plannerCloneState) _cancelPlannerClone();
 
   const durationMins = timeToMinutes(sourceEvent.endTime) - timeToMinutes(sourceEvent.startTime);
@@ -5223,11 +5839,11 @@ function _startPlannerClone(sourceEvent) {
   `;
   ghost.innerHTML = `
     <div class="planner-event-main-col">
-      <div class="planner-event-title">${escH(sourceEvent.title)}</div>
+      <div class="planner-event-title">${escH(sourceEvent.title || '')}</div>
     </div>
     <div class="planner-event-time-col">
-      <span class="planner-event-time-start">${escH(sourceEvent.startTime)}</span>
-      <span class="planner-event-time-end">${escH(sourceEvent.endTime)}</span>
+      <span class="planner-event-time-start">${escH(sourceEvent.startTime || '')}</span>
+      <span class="planner-event-time-end">${escH(sourceEvent.endTime || '')}</span>
     </div>
   `;
   document.body.appendChild(ghost);
@@ -5249,18 +5865,19 @@ function _startPlannerClone(sourceEvent) {
   toast(t('planner.cloneHint'), false);
 }
 
-function _plannerCloneMouseMove(e) {
+function _plannerCloneMouseMove(e: MouseEvent): void {
   if (!_plannerCloneState) return;
   const g = _plannerCloneState.ghostEl;
   g.style.left = (e.clientX + 8) + 'px';
   g.style.top = (e.clientY - 20) + 'px';
 }
 
-async function _plannerCloneMouseClick(e) {
+async function _plannerCloneMouseClick(e: MouseEvent): Promise<void> {
   if (!_plannerCloneState) return;
 
   // Find if we clicked inside a day column
-  const col = e.target.closest('.planner-day-col');
+  const target = e.target as HTMLElement | null;
+  const col = target?.closest<HTMLElement>('.planner-day-col') || null;
   if (!col) {
     // Clicking outside the grid cancels
     _cancelPlannerClone();
@@ -5273,7 +5890,7 @@ async function _plannerCloneMouseClick(e) {
   const { sourceEvent, durationMins, offsetY = 0 } = _plannerCloneState;
   _cancelPlannerClone();
 
-  const dateStr = col.dataset.date;
+  const dateStr = col.dataset.date || '';
   const rect = col.getBoundingClientRect();
   const y = e.clientY - rect.top;
   const pxPerMin = 80 / 60;
@@ -5283,8 +5900,8 @@ async function _plannerCloneMouseClick(e) {
   const startTime = minutesToTime(startMin);
   const endTime = minutesToTime(startMin + durationMins);
 
-  const newEvent = {
-    ...JSON.parse(JSON.stringify(sourceEvent)),
+  const newEvent: PlannerEventItem = {
+    ...(JSON.parse(JSON.stringify(sourceEvent)) as PlannerEventItem),
     id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
     date: dateStr,
     startTime,
@@ -5301,11 +5918,11 @@ async function _plannerCloneMouseClick(e) {
   toast(t('planner.eventCloned'));
 }
 
-function _plannerCloneKeyDown(e) {
+function _plannerCloneKeyDown(e: KeyboardEvent): void {
   if (e.key === 'Escape') _cancelPlannerClone();
 }
 
-function _cancelPlannerClone() {
+function _cancelPlannerClone(): void {
   if (!_plannerCloneState) return;
   _plannerCloneState.ghostEl?.remove();
   _plannerCloneState = null;
@@ -5317,10 +5934,10 @@ function _cancelPlannerClone() {
 
 // ── HTML5 Drag and Drop Handlers ──
 
-function handlePlannerTodoDragStart(event, todoId, todoTitle) {
+function handlePlannerTodoDragStart(event: DragEvent, todoId: string, todoTitle: string): void {
   const cleanTitle = (typeof cleanTaskTitleText === 'function') ? cleanTaskTitleText(todoTitle) : todoTitle;
   const duration = typeof defaultPlannerDuration === 'number' ? defaultPlannerDuration : 30;
-  window._draggedEventState = {
+  plWin()._draggedEventState = {
     type: 'todo-item',
     todoId: todoId,
     todoTitle: cleanTitle,
@@ -5328,56 +5945,58 @@ function handlePlannerTodoDragStart(event, todoId, todoTitle) {
     offsetY: 0
   };
 
-  event.dataTransfer.setData('text/plain', JSON.stringify({
+  event.dataTransfer?.setData('text/plain', JSON.stringify({
     type: 'todo-item',
     todoId: todoId,
     todoTitle: cleanTitle
   }));
-  event.dataTransfer.effectAllowed = 'copyMove';
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copyMove';
 }
 
-function handlePlannerEventDragStart(event, eventId) {
+function handlePlannerEventDragStart(event: DragEvent, eventId: string): void {
   // Record where inside the card the user grabbed so the drop position is accurate
-  const card = event.target.closest('.planner-event-card') || event.target;
-  const cardRect = card.getBoundingClientRect();
-  const offsetY = event.clientY - cardRect.top; // px from top of card
+  const target = event.target as HTMLElement | null;
+  const card = target?.closest<HTMLElement>('.planner-event-card') || target;
+  const cardRect = card?.getBoundingClientRect();
+  const offsetY = cardRect ? (event.clientY - cardRect.top) : 0; // px from top of card
 
   const evt = plannerEvents.find(e => e.id === eventId);
   const start = evt ? timeToMinutes(evt.startTime) : NaN;
   const end = evt ? timeToMinutes(evt.endTime) : NaN;
-  const duration = (!isNaN(start) && !isNaN(end) && end > start) ? (end - start) : (parseInt(evt?.duration, 10) || 30);
+  const duration = (!isNaN(start) && !isNaN(end) && end > start) ? (end - start) : (parseInt(String(evt?.duration || ''), 10) || 30);
 
-  window._draggedEventState = {
+  plWin()._draggedEventState = {
     type: 'event-item',
     eventId: eventId,
     offsetY: offsetY,
     duration: duration
   };
 
-  event.dataTransfer.setData('text/plain', JSON.stringify({
+  event.dataTransfer?.setData('text/plain', JSON.stringify({
     type: 'event-item',
     eventId: eventId,
     offsetY: offsetY
   }));
-  event.dataTransfer.effectAllowed = 'move';
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
 }
 
-function handlePlannerDayColDragOver(event, dateStr = null) {
+function handlePlannerDayColDragOver(event: DragEvent, dateStr: string | null = null): void {
   event.preventDefault();
-  event.dataTransfer.dropEffect = 'move';
-  if (!window._draggedEventState) return;
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+  const draggedState = plWin()._draggedEventState;
+  if (!draggedState) return;
 
   // Show a visual preview of where the dragged item would land, but do
   // not create an event on every dragover (that caused many duplicates).
-  const col = event.currentTarget;
+  const col = event.currentTarget as HTMLElement;
   const rect = col.getBoundingClientRect();
   const y = event.clientY - rect.top;
 
   const pxPerMin = 80 / 60;
-  const grabOffsetY = window._draggedEventState.offsetY || 0;
+  const grabOffsetY = draggedState.offsetY || 0;
   const rawMin = (y - grabOffsetY) / pxPerMin;
   const snapped = Math.round(rawMin / 15) * 15; // 15-min snap
-  const duration = window._draggedEventState.duration || (typeof defaultPlannerDuration === 'number' ? defaultPlannerDuration : 30);
+  const duration = draggedState.duration || (typeof defaultPlannerDuration === 'number' ? defaultPlannerDuration : 30);
   const startMin = Math.max(0, Math.min(1440 - duration, snapped));
 
   const topPx = startMin * pxPerMin;
@@ -5388,18 +6007,19 @@ function handlePlannerDayColDragOver(event, dateStr = null) {
   }
 }
 
-async function handlePlannerDayColDrop(e, dateStr) {
+async function handlePlannerDayColDrop(e: DragEvent, dateStr: string): Promise<void> {
   // Guard: avoid processing duplicate drop events for same drag operation
-  if (window._lastPlannerDropTs && (Date.now() - window._lastPlannerDropTs) < 300) return;
-  window._lastPlannerDropTs = Date.now();
+  const lastDrop = plWin()._lastPlannerDropTs;
+  if (lastDrop && (Date.now() - lastDrop) < 300) return;
+  plWin()._lastPlannerDropTs = Date.now();
   e.preventDefault();
   try {
-    const dataStr = e.dataTransfer.getData('text/plain');
+    const dataStr = e.dataTransfer?.getData('text/plain');
     if (!dataStr) return;
-    const dragData = JSON.parse(dataStr);
+    const dragData = JSON.parse(dataStr) as { type?: string; todoId?: string; todoTitle?: string; eventId?: string; offsetY?: number };
 
     // Calculate start time based on drop position relative to the day column
-    const dayCol = e.currentTarget;
+    const dayCol = e.currentTarget as HTMLElement;
     const rect = dayCol.getBoundingClientRect();
     const y = e.clientY - rect.top;
 
@@ -5409,14 +6029,14 @@ async function handlePlannerDayColDrop(e, dateStr) {
     const grabOffsetY = (dragData.type === 'event-item' && dragData.offsetY) ? dragData.offsetY : 0;
     const rawMin = (y - grabOffsetY) / pxPerMin;
     const snapped = Math.round(rawMin / 15) * 15; // 15-min snap
-    const duration = window._draggedEventState?.duration || 30;
+    const duration = plWin()._draggedEventState?.duration || 30;
     const startMin = Math.max(0, Math.min(1440 - duration, snapped));
     const startTimeStr = minutesToTime(startMin);
 
     if (dragData.type === 'todo-item') {
       // Create a todo event at this time
-      const duration = typeof defaultPlannerDuration === 'number' ? defaultPlannerDuration : 30;
-      const endMin = startMin + duration;
+      const dur = typeof defaultPlannerDuration === 'number' ? defaultPlannerDuration : 30;
+      const endMin = startMin + dur;
       const endTimeStr = minutesToTime(endMin);
       const matchingTodo = (Array.isArray(todosManifest) ? todosManifest : []).find(t => String(t.id) === String(dragData.todoId));
       const rawTitle = dragData.todoTitle || matchingTodo?.title || 'Todo';
@@ -5433,10 +6053,10 @@ async function handlePlannerDayColDrop(e, dateStr) {
         ? [matchingTodo.major_topic]
         : (Array.isArray(matchingTodo?.major_topic_tags) ? [...matchingTodo.major_topic_tags] : []);
       const todoTopicTags = Array.isArray(matchingTodo?.topic_tags) ? [...matchingTodo.topic_tags] : [];
-      const todoTags = Array.isArray(matchingTodo?.tags) ? [...matchingTodo.tags] : [];
-      const todoContext = matchingTodo?.description || matchingTodo?.context || matchingTodo?.details || '';
+      const todoTags = Array.isArray(matchingTodo?.tags) ? [...(matchingTodo.tags as string[])] : [];
+      const todoContext = matchingTodo?.description || matchingTodo?.context || (typeof matchingTodo?.details === 'string' ? matchingTodo.details : '') || '';
 
-      const newEvent = {
+      const newEvent: PlannerEventItem = {
         id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
         type: 'todo',
         title: cleanTitle,
@@ -5452,14 +6072,14 @@ async function handlePlannerDayColDrop(e, dateStr) {
         major_topic_tags: todoMajorTags,
         topic_tags: todoTopicTags,
         tags: [...new Set([...todoTags, ...todoGroupTags, ...todoMajorTags, ...todoTopicTags])],
-        context: todoContext
+        context: String(todoContext)
       };
       plannerEvents = [...plannerEvents, newEvent];
       savePlanner();
       renderPlanner();
       toast(t('planner.todoScheduled'));
       // Clear drag state to avoid duplicate drops
-      window._draggedEventState = null;
+      plWin()._draggedEventState = null;
       return;
     } else if (dragData.type === 'event-item') {
       // Reschedule existing event
@@ -5469,7 +6089,7 @@ async function handlePlannerDayColDrop(e, dateStr) {
         const evt = plannerEvents[eventIdx];
         const start = timeToMinutes(evt.startTime);
         const end = timeToMinutes(evt.endTime);
-        const oldDuration = (!isNaN(start) && !isNaN(end) && end > start) ? (end - start) : (parseInt(evt.duration, 10) || 30);
+        const oldDuration = (!isNaN(start) && !isNaN(end) && end > start) ? (end - start) : (parseInt(String(evt.duration || ''), 10) || 30);
         const newEndMin = startMin + oldDuration;
         const newEndTimeStr = minutesToTime(newEndMin);
 
@@ -5506,7 +6126,7 @@ async function handlePlannerDayColDrop(e, dateStr) {
         renderPlanner();
         toast(t('planner.eventRescheduled'));
         // Clear drag state to avoid duplicate drops
-        window._draggedEventState = null;
+        plWin()._draggedEventState = null;
       }
     }
   } catch (err) {
@@ -5517,7 +6137,7 @@ async function handlePlannerDayColDrop(e, dateStr) {
 }
 
 // Helper to convert minutes back to HH:MM format
-function minutesToTime(mins) {
+function minutesToTime(mins: number): string {
   const clamped = Math.max(0, Math.min(1439, mins));
   const h = Math.floor(clamped / 60);
   const m = clamped % 60;
@@ -5528,7 +6148,7 @@ function minutesToTime(mins) {
 // Returns { plannedMins, availableMins } for a given date string.
 // availableMins = workday minutes (workStartTime to workEndTime).
 // plannedMins   = total event minutes that fall within that window.
-function _getDayCapacity(dateStr) {
+function _getDayCapacity(dateStr: string): { plannedMins: number; availableMins: number } {
   const workStartMin = timeToMinutes((typeof workStartTime !== 'undefined' && workStartTime) ? workStartTime : '09:00');
   const workEndMin = timeToMinutes((typeof workEndTime !== 'undefined' && workEndTime) ? workEndTime : '18:30');
   const availableMins = Math.max(0, workEndMin - workStartMin);
@@ -5545,7 +6165,7 @@ function _getDayCapacity(dateStr) {
   return { plannedMins, availableMins };
 }
 
-function _renderPlannerSvgIcon(name, size = 16, className = '') {
+function _renderPlannerSvgIcon(name: string, size = 16, className = ''): string {
   const s = size;
   if (name === 'repeat') {
     return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>`;
@@ -5618,9 +6238,9 @@ function _renderPlannerSvgIcon(name, size = 16, className = '') {
   }
   return '';
 }
-window._renderPlannerSvgIcon = _renderPlannerSvgIcon;
+plWin()._renderPlannerSvgIcon = _renderPlannerSvgIcon;
 
-function _getPlannerEventTypeSvg(type, size = 13) {
+function _getPlannerEventTypeSvg(type: string, size = 13): string {
   const s = size;
   switch (type) {
     case 'call':
@@ -5642,9 +6262,9 @@ function _getPlannerEventTypeSvg(type, size = 13) {
       return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"/><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"/><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"/></svg>`;
   }
 }
-window._getPlannerEventTypeSvg = _getPlannerEventTypeSvg;
+plWin()._getPlannerEventTypeSvg = _getPlannerEventTypeSvg;
 
-function _renderPlannerTypeSegmentedControl(currentType) {
+function _renderPlannerTypeSegmentedControl(currentType: string): string {
   const types = ['call', 'sync', 'prep', 'work', 'todo', 'personal', 'ooo', 'custom'];
   return types.map(t_val => {
     const isSel = t_val === currentType;
@@ -5664,7 +6284,7 @@ function _renderPlannerTypeSegmentedControl(currentType) {
     `;
   }).join('');
 }
-window._renderPlannerTypeSegmentedControl = _renderPlannerTypeSegmentedControl;
+plWin()._renderPlannerTypeSegmentedControl = _renderPlannerTypeSegmentedControl;
 
 const _PLANNER_WEEKDAY_DEFS = [
   { day: 1, key: 'setupWizard.dayMon', fullKey: 'setupWizard.dayMonFull', fallback: 'Mon', fallbackFull: 'Monday' },
@@ -5676,15 +6296,15 @@ const _PLANNER_WEEKDAY_DEFS = [
   { day: 0, key: 'setupWizard.daySun', fullKey: 'setupWizard.daySunFull', fallback: 'Sun', fallbackFull: 'Sunday' }
 ];
 
-function _isPlannerWorkday(date) {
+function _isPlannerWorkday(date: Date | null | undefined): boolean {
   if (!date) return false;
   const day = date.getDay();
   return day >= 1 && day <= 5;
 }
 
-function _getNthWeekdayOfMonth(year, month, nth, weekday) {
+function _getNthWeekdayOfMonth(year: number, month: number, nth: number | string, weekday: number): number | null {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const matches = [];
+  const matches: number[] = [];
   for (let d = 1; d <= daysInMonth; d++) {
     const date = new Date(year, month, d);
     if (date.getDay() === weekday) {
@@ -5693,13 +6313,13 @@ function _getNthWeekdayOfMonth(year, month, nth, weekday) {
   }
   if (!matches.length) return null;
   if (nth === -1 || nth === 'last' || String(nth) === '-1') return matches[matches.length - 1];
-  const idx = parseInt(nth, 10) - 1;
+  const idx = parseInt(String(nth), 10) - 1;
   return (idx >= 0 && idx < matches.length) ? matches[idx] : null;
 }
 
-function _getNthWorkdayOfMonth(year, month, nth) {
+function _getNthWorkdayOfMonth(year: number, month: number, nth: number | string): number | null {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const workdays = [];
+  const workdays: number[] = [];
   for (let d = 1; d <= daysInMonth; d++) {
     const dayOfWeek = new Date(year, month, d).getDay();
     if (dayOfWeek >= 1 && dayOfWeek <= 5) {
@@ -5708,18 +6328,22 @@ function _getNthWorkdayOfMonth(year, month, nth) {
   }
   if (!workdays.length) return null;
   if (nth === -1 || nth === 'last' || String(nth) === '-1') return workdays[workdays.length - 1];
-  const idx = parseInt(nth, 10) - 1;
+  const idx = parseInt(String(nth), 10) - 1;
   return (idx >= 0 && idx < workdays.length) ? workdays[idx] : null;
 }
 
-function formatPlannerRecurrenceRuleSummary(recRule, startDate) {
+function formatPlannerRecurrenceRuleSummary(
+  recRule: PlannerRecurrenceRule | PlannerSeriesRuleDraft | null | undefined,
+  startDate?: string | null
+): string {
   if (!recRule) return t('planner.recurrence') || 'Recurrence';
-  const unit = recRule.unit || 'week';
-  const interval = parseInt(recRule.interval, 10) || 1;
+  const rule = recRule as PlannerRecurrenceRule;
+  const unit = rule.unit || 'week';
+  const interval = parseInt(String(rule.interval || 1), 10) || 1;
   const pDate = startDate ? parseLocalDateValue(startDate) : null;
 
-  function getNthLabel(n) {
-    const num = parseInt(n, 10);
+  function getNthLabel(n: number | string): string {
+    const num = parseInt(String(n), 10);
     if (num === -1 || n === 'last' || String(n) === '-1') return t('planner.nthLast') || 'Last';
     if (num === 1) return t('planner.nthFirst') || '1st';
     if (num === 2) return t('planner.nthSecond') || '2nd';
@@ -5728,14 +6352,14 @@ function formatPlannerRecurrenceRuleSummary(recRule, startDate) {
     return `${num}.`;
   }
 
-  function getWeekdayName(d) {
+  function getWeekdayName(d: number): string {
     const item = _PLANNER_WEEKDAY_DEFS.find(w => w.day === d);
     if (!item) return '';
     return t(item.fullKey) || item.fallbackFull;
   }
 
   if (unit === 'day') {
-    if (recRule.workdaysOnly) {
+    if (rule.workdaysOnly) {
       return t('planner.everyWorkday') || 'Every workday (Mon-Fri)';
     }
     const dayLabel = t('planner.dayLabel') || 'day(s)';
@@ -5745,8 +6369,8 @@ function formatPlannerRecurrenceRuleSummary(recRule, startDate) {
   if (unit === 'week') {
     const weekLabel = t('planner.weekLabel') || 'week(s)';
     const prefix = `${t('planner.repeatLabel') || 'Every'} ${interval > 1 ? interval + ' ' : ''}${weekLabel}`;
-    const days = (Array.isArray(recRule.weekdays) && recRule.weekdays.length > 0)
-      ? recRule.weekdays
+    const days = (Array.isArray(rule.weekdays) && rule.weekdays.length > 0)
+      ? rule.weekdays
       : (pDate ? [pDate.getDay()] : []);
     if (days.length > 0) {
       const dayNames = days.map(getWeekdayName).filter(Boolean).join(', ');
@@ -5758,19 +6382,19 @@ function formatPlannerRecurrenceRuleSummary(recRule, startDate) {
   if (unit === 'month') {
     const monthLabel = t('planner.monthLabel') || 'month(s)';
     const prefix = `${t('planner.repeatLabel') || 'Every'} ${interval > 1 ? interval + ' ' : ''}${monthLabel}`;
-    const mType = recRule.monthlyType || 'day_of_month';
+    const mType = rule.monthlyType || 'day_of_month';
     if (mType === 'nth_workday') {
-      const nthText = getNthLabel(recRule.monthlyNth !== undefined ? recRule.monthlyNth : 1);
+      const nthText = getNthLabel(rule.monthlyNth !== undefined ? rule.monthlyNth : 1);
       const wdText = t('planner.workdayLabel') || 'work day';
       return `${prefix} ${t('planner.onTheLabel') || 'on the'} ${nthText} ${wdText}`;
     }
     if (mType === 'nth_weekday') {
-      const nthText = getNthLabel(recRule.monthlyNth !== undefined ? recRule.monthlyNth : 1);
-      const dayNum = recRule.monthlyWeekday !== undefined ? parseInt(recRule.monthlyWeekday, 10) : (pDate ? pDate.getDay() : 2);
+      const nthText = getNthLabel(rule.monthlyNth !== undefined ? rule.monthlyNth : 1);
+      const dayNum = rule.monthlyWeekday !== undefined ? parseInt(String(rule.monthlyWeekday), 10) : (pDate ? pDate.getDay() : 2);
       const dayText = getWeekdayName(dayNum);
       return `${prefix} ${t('planner.onTheLabel') || 'on the'} ${nthText} ${dayText}`;
     }
-    const dayNum = recRule.monthlyDay !== undefined ? recRule.monthlyDay : (pDate ? pDate.getDate() : 1);
+    const dayNum = rule.monthlyDay !== undefined ? rule.monthlyDay : (pDate ? pDate.getDate() : 1);
     return `${prefix} ${t('planner.onDayLabel') || 'on day'} ${dayNum}`;
   }
 
@@ -5782,22 +6406,23 @@ function formatPlannerRecurrenceRuleSummary(recRule, startDate) {
   return `${t('planner.repeatLabel') || 'Every'} ${interval} ${unit}`;
 }
 if (typeof window !== 'undefined') {
-  window.formatPlannerRecurrenceRuleSummary = formatPlannerRecurrenceRuleSummary;
+  plWin().formatPlannerRecurrenceRuleSummary = formatPlannerRecurrenceRuleSummary;
 }
 
-function openPlannerRecurrenceOverlay(e) {
+function openPlannerRecurrenceOverlay(e?: Event): void {
   if (e) e.preventDefault();
   if (typeof window !== 'undefined' && _plannerDialogsBridge?.openRecurrencePopover) {
     _plannerDialogsBridge.openRecurrencePopover();
   }
 }
 
-function shouldEventOccurOnDate(parent, dateStr) {
+function shouldEventOccurOnDate(parent: PlannerEventItem, dateStr: string): boolean {
   if (!parent.recurrenceRule) return false;
   const { interval, unit, until, weekdays, monthlyType, monthlyDay, monthlyNth, monthlyWeekday, workdaysOnly } = parent.recurrenceRule;
+  const winParseFn = typeof window !== 'undefined' ? plWin().parseLocalDateValue : undefined;
   const parseFn = typeof parseLocalDateValue === 'function'
     ? parseLocalDateValue
-    : (typeof window !== 'undefined' && typeof window.parseLocalDateValue === 'function' ? window.parseLocalDateValue : (s => new Date(s)));
+    : (typeof winParseFn === 'function' ? winParseFn : ((s: string) => new Date(s)));
   const pDate = parseFn(parent.recurrenceRule?.startDate || parent.date);
   const tDate = parseFn(dateStr);
   if (!pDate || !tDate) return false;
@@ -5809,7 +6434,7 @@ function shouldEventOccurOnDate(parent, dateStr) {
     if (untilDate && tDate > untilDate) return false;
   }
 
-  const intVal = parseInt(interval, 10) || 1;
+  const intVal = parseInt(String(interval || 1), 10) || 1;
 
   if (unit === 'day') {
     if (workdaysOnly) {
@@ -5846,7 +6471,7 @@ function shouldEventOccurOnDate(parent, dateStr) {
     tMonday.setDate(tMonday.getDate() + (tDay === 0 ? -6 : 1 - tDay));
     tMonday.setHours(0, 0, 0, 0);
 
-    const weeksDiff = Math.round((tMonday - pMonday) / (7 * 24 * 60 * 60 * 1000));
+    const weeksDiff = Math.round((tMonday.getTime() - pMonday.getTime()) / (7 * 24 * 60 * 60 * 1000));
     return weeksDiff >= 0 && weeksDiff % intVal === 0;
   }
 
@@ -5856,20 +6481,20 @@ function shouldEventOccurOnDate(parent, dateStr) {
 
     const mType = monthlyType || 'day_of_month';
     if (mType === 'nth_workday') {
-      const nth = monthlyNth !== undefined ? parseInt(monthlyNth, 10) : 1;
+      const nth = monthlyNth !== undefined ? parseInt(String(monthlyNth), 10) : 1;
       const targetWorkday = _getNthWorkdayOfMonth(tDate.getFullYear(), tDate.getMonth(), nth);
       return targetWorkday !== null && tDate.getDate() === targetWorkday;
     }
 
     if (mType === 'nth_weekday') {
-      const nth = monthlyNth !== undefined ? parseInt(monthlyNth, 10) : 1;
-      const wday = monthlyWeekday !== undefined ? parseInt(monthlyWeekday, 10) : pDate.getDay();
+      const nth = monthlyNth !== undefined ? parseInt(String(monthlyNth), 10) : 1;
+      const wday = monthlyWeekday !== undefined ? parseInt(String(monthlyWeekday), 10) : pDate.getDay();
       const targetDay = _getNthWeekdayOfMonth(tDate.getFullYear(), tDate.getMonth(), nth, wday);
       return targetDay !== null && tDate.getDate() === targetDay;
     }
 
     // Default: day_of_month
-    const targetDay = monthlyDay !== undefined ? parseInt(monthlyDay, 10) : pDate.getDate();
+    const targetDay = monthlyDay !== undefined ? parseInt(String(monthlyDay), 10) : pDate.getDate();
     const daysInMonth = new Date(tDate.getFullYear(), tDate.getMonth() + 1, 0).getDate();
     const effectiveDay = Math.min(targetDay, daysInMonth);
     return tDate.getDate() === effectiveDay;
@@ -5884,9 +6509,9 @@ function shouldEventOccurOnDate(parent, dateStr) {
   return false;
 }
 
-function precreateRecurringEventsForWeek(days, options = {}) {
+function precreateRecurringEventsForWeek(days: string[], options: { skipSave?: boolean } = {}): Promise<boolean | void> {
   let changed = false;
-  const events = [...plannerEvents];
+  const events: PlannerEventItem[] = [...plannerEvents];
   const parents = events.filter(e => e.recurrenceRule);
 
   for (const parent of parents) {
@@ -5902,7 +6527,7 @@ function precreateRecurringEventsForWeek(days, options = {}) {
       if (shouldEventOccurOnDate(parent, dayStr)) {
         const exists = events.some(e => e.recurrenceId === parent.recurrenceId && e.date === dayStr && e.type === parent.type);
         if (!exists) {
-          const occEvent = {
+          const occEvent: PlannerEventItem = {
             id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '-occ',
             type: parent.type,
             title: parent.title,
@@ -5923,8 +6548,8 @@ function precreateRecurringEventsForWeek(days, options = {}) {
 
           const parentPrep = events.find(pe => pe.type === 'prep' && pe.prepForEventId === parent.id);
           if (parentPrep) {
-            const prepSlot = _findSmartPrepSlot(dayStr, parent.startTime, 30, events);
-            const prepEvent = {
+            const prepSlot = _findSmartPrepSlot(dayStr, parent.startTime || '09:00', 30, events);
+            const prepEvent: PlannerEventItem = {
               id: 'evt-' + Date.now() + '-prep-' + Math.random().toString(36).slice(2, 6),
               type: 'prep',
               title: `Prep: ${parent.title}`,
@@ -5952,7 +6577,7 @@ function precreateRecurringEventsForWeek(days, options = {}) {
 }
 
 // ── Edit/Delete Series Scope Selection Dialog ──
-function showScopePromptDialog(title, message, isDelete = false) {
+function showScopePromptDialog(title: string, message: string, isDelete = false): Promise<PlannerScopeChoice | null> {
   const dialogsBridge = typeof window !== 'undefined' ? _plannerDialogsBridge : null;
   if (dialogsBridge && typeof dialogsBridge.openScopePrompt === 'function') {
     return dialogsBridge.openScopePrompt({ title, message, isDelete });
@@ -5961,7 +6586,10 @@ function showScopePromptDialog(title, message, isDelete = false) {
 }
 
 // ── Continue Work Feature ──
-async function _saveContinueWorkFollowUp(sourceEvent, { title, date, startTime, endTime, linkNote }) {
+async function _saveContinueWorkFollowUp(
+  sourceEvent: PlannerEventItem,
+  { title, date, startTime, endTime, linkNote }: { title: string; date: string; startTime: string; endTime: string; linkNote: boolean }
+): Promise<boolean> {
   if (!date || !startTime || !endTime) {
     throw new Error(t('planner.fillDateTimeError') || 'Please fill in Date, Start Time and End Time.');
   }
@@ -5975,8 +6603,9 @@ async function _saveContinueWorkFollowUp(sourceEvent, { title, date, startTime, 
     sourceEvent.recurrenceId = recurrenceId;
   }
 
-  const noteId = linkNote ? sourceEvent.noteId : '';
-  const newEvent = {
+  const noteId = linkNote ? (sourceEvent.noteId || '') : '';
+  const extraTags = Array.isArray(sourceEvent.extra_tags) ? [...(sourceEvent.extra_tags as string[])] : [];
+  const newEvent: PlannerEventItem = {
     id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '-cont',
     type: sourceEvent.type,
     title: title || sourceEvent.title,
@@ -5989,7 +6618,7 @@ async function _saveContinueWorkFollowUp(sourceEvent, { title, date, startTime, 
     group_tags: [...(sourceEvent.group_tags || [])],
     major_topic_tags: [...(sourceEvent.major_topic_tags || [])],
     topic_tags: [...(sourceEvent.topic_tags || [])],
-    extra_tags: [...(sourceEvent.extra_tags || [])],
+    extra_tags: extraTags,
     recurrenceId
   };
 
@@ -6000,7 +6629,7 @@ async function _saveContinueWorkFollowUp(sourceEvent, { title, date, startTime, 
   return true;
 }
 
-function openContinueWorkModal(sourceEventId) {
+function openContinueWorkModal(sourceEventId: string): void {
   const sourceEvent = plannerEvents.find(e => e.id === sourceEventId);
   if (!sourceEvent) return;
 
@@ -6030,7 +6659,7 @@ function openContinueWorkModal(sourceEventId) {
   }
 }
 
-function selectPlannerEventAndFocus(eventId) {
+function selectPlannerEventAndFocus(eventId: string): void {
   const event = plannerEvents.find(e => e.id === eventId);
   if (!event) return;
 
@@ -6039,14 +6668,14 @@ function selectPlannerEventAndFocus(eventId) {
   const displayedDays = getPlannerDaysToDisplay().map(d => formatLocalDateValue(d));
   if (!displayedDays.includes(event.date)) {
     const eventDate = parseLocalDateValue(event.date);
-    initPlannerWeek(eventDate);
+    if (eventDate) initPlannerWeek(eventDate);
   }
 
   renderPlanner();
   _plannerBridge?.requestFocusEvent?.(eventId);
 }
 
-async function openNoteForEvent(event) {
+async function openNoteForEvent(event: PlannerEventItem | null | undefined): Promise<void> {
   if (!event) return;
 
   if (event.type === 'custom' || event.type === 'personal') {
@@ -6080,7 +6709,7 @@ async function openNoteForEvent(event) {
         const note = getNoteById(sharedNoteId);
         if (note) {
           if (typeof syncTagsBetweenBlocAndNote === 'function') {
-            syncTagsBetweenBlocAndNote(mainEv || event, note).catch(err => console.warn('Tag sync failed:', err));
+            Promise.resolve(syncTagsBetweenBlocAndNote(mainEv || event, note)).catch((err: unknown) => console.warn('Tag sync failed:', err));
           }
           openNoteOverlay(note.path, null, null, false, null, { collapseMetadata: true, fromBloc: true, sourceEvent: mainEv || event });
           savePlanner();
@@ -6104,7 +6733,7 @@ async function openNoteForEvent(event) {
         const note = getNoteById(event.noteId);
         if (note) {
           if (typeof syncTagsBetweenBlocAndNote === 'function') {
-            syncTagsBetweenBlocAndNote(event, note).catch(err => console.warn('Tag sync failed:', err));
+            Promise.resolve(syncTagsBetweenBlocAndNote(event, note)).catch((err: unknown) => console.warn('Tag sync failed:', err));
           }
           openNoteOverlay(note.path, null, null, false, null, { collapseMetadata: true, fromBloc: true, sourceEvent: event });
           return;
@@ -6118,7 +6747,7 @@ async function openNoteForEvent(event) {
         const noteTitle = todo.title || 'Todo Note';
         const markdown = `# Todo Details\n\n- Todo ID: ${todo.id}\n- Priority: ${todo.priority}\n- Status: ${todo.status}\n\n# Tasks / Checklist\n\n- `;
         const mainHTML = mdToPreviewHTML(markdown);
-        const note = {
+        const note: PlannerNoteItem = {
           id: noteId,
           path: notePath,
           title: noteTitle,
@@ -6132,7 +6761,7 @@ async function openNoteForEvent(event) {
         const fullHTML = buildNewNoteHTML(note);
 
         if (StorageAPI?._noteCache) StorageAPI._noteCache.set(notePath, fullHTML);
-        if (window.AppBridge?.isElectron && typeof StorageAPI?._persistNoteTier1 === 'function') {
+        if (plWin().AppBridge?.isElectron && typeof StorageAPI?._persistNoteTier1 === 'function') {
           await StorageAPI._persistNoteTier1(noteId, notePath, fullHTML, note);
         }
 
@@ -6162,7 +6791,7 @@ async function openNoteForEvent(event) {
           if (!todo.linkedNoteIds.includes(noteId)) todo.linkedNoteIds.push(noteId);
         }
 
-        (window.renderPlanner || renderPlanner)();
+        (plWin().renderPlanner || renderPlanner)();
         renderFilterChips();
         if (typeof renderPlannerInspector === 'function') renderPlannerInspector();
 
@@ -6179,18 +6808,20 @@ async function openNoteForEvent(event) {
           if (typeof broadcastSync === 'function') {
             broadcastSync({ type: 'NOTE_SAVED', noteId, path: notePath, modified: new Date().toISOString(), isInitialCreate: true });
           }
-        }).catch(e => {
+        }).catch((e: unknown) => {
           console.error('Failed to persist new note for todo bloc:', e);
-          toast(t('planner.createNoteFailed', { message: e.message }) || ('Failed to create note: ' + e.message), true);
+          const msg = e instanceof Error ? e.message : String(e);
+          toast(t('planner.createNoteFailed', { message: msg }) || ('Failed to create note: ' + msg), true);
         });
         void persistPromise;
 
         if (typeof openNoteOverlay === 'function') {
           openNoteOverlay(notePath, null, null, false, null, { collapseMetadata: true, fromBloc: true, sourceEvent: event });
         }
-      } catch (e) {
+      } catch (e: unknown) {
         console.error('Failed to create new note for todo bloc:', e);
-        toast(t('planner.createNoteFailed', { message: e.message }) || ('Failed to create note: ' + e.message), true);
+        const msg = e instanceof Error ? e.message : String(e);
+        toast(t('planner.createNoteFailed', { message: msg }) || ('Failed to create note: ' + msg), true);
       }
       return;
     }
@@ -6202,7 +6833,7 @@ async function openNoteForEvent(event) {
     if (note) {
       if (!event.noteId && note.id) event.noteId = note.id;
       if (typeof syncTagsBetweenBlocAndNote === 'function') {
-        syncTagsBetweenBlocAndNote(event, note).catch(err => console.warn('Tag sync failed:', err));
+        Promise.resolve(syncTagsBetweenBlocAndNote(event, note)).catch((err: unknown) => console.warn('Tag sync failed:', err));
       }
       openNoteOverlay(note.path, null, null, false, null, { collapseMetadata: true, fromBloc: true, sourceEvent: event });
       return;
@@ -6246,7 +6877,7 @@ async function openNoteForEvent(event) {
     const markdown = await generateEventNoteMarkdown(event, event.type, { lang: workingLang, context: blockContext });
     mainHTML = mdToPreviewHTML(markdown);
   }
-  const note = {
+  const note: PlannerNoteItem = {
     id: noteId,
     path: notePath,
     title: noteTitle,
@@ -6261,7 +6892,7 @@ async function openNoteForEvent(event) {
 
   try {
     if (StorageAPI?._noteCache) StorageAPI._noteCache.set(notePath, fullHTML);
-    if (window.AppBridge?.isElectron && typeof StorageAPI?._persistNoteTier1 === 'function') {
+    if (plWin().AppBridge?.isElectron && typeof StorageAPI?._persistNoteTier1 === 'function') {
       await StorageAPI._persistNoteTier1(noteId, notePath, fullHTML, note);
     }
 
@@ -6270,7 +6901,7 @@ async function openNoteForEvent(event) {
     upsertManifest(note);
 
     event.noteId = noteId;
-    const isNoteValid = id => id && (typeof getNoteById === 'function' ? !!getNoteById(id) : ((typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest.some(m => m && m.id === id) : false));
+    const isNoteValid = (id: string): boolean => Boolean(id && (typeof getNoteById === 'function' ? !!getNoteById(id) : ((typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest.some(m => m && m.id === id) : false)));
     const validExistingLinked = (event.linkedNoteIds || []).filter(isNoteValid);
     event.linkedNoteIds = normalizePlannerLinkedNoteIds([noteId, ...validExistingLinked], noteId);
     const liveEv = Array.isArray(plannerEvents) ? plannerEvents.find(e => e && e.id === event.id) : null;
@@ -6290,53 +6921,56 @@ async function openNoteForEvent(event) {
       });
     }
 
-    (window.renderPlanner || renderPlanner)();
+    (plWin().renderPlanner || renderPlanner)();
     renderFilterChips();
-    if (typeof (window.renderPlannerInspector || renderPlannerInspector) === 'function') (window.renderPlannerInspector || renderPlannerInspector)();
+    const inspectorFn = (typeof window !== 'undefined' && plWin().renderPlannerInspector) || renderPlannerInspector;
+    if (typeof inspectorFn === 'function') inspectorFn();
 
     const persistPromise = Promise.all([
       writeContentPromise,
-      (window.savePlanner || savePlanner)(),
+      (plWin().savePlanner || savePlanner)(),
       saveManifest({ force: true }),
       rebuildIndexHTML()
     ]).then(() => {
-      (window.renderPlanner || renderPlanner)();
+      (plWin().renderPlanner || renderPlanner)();
       renderFilterChips();
-      if (typeof (window.renderPlannerInspector || renderPlannerInspector) === 'function') (window.renderPlannerInspector || renderPlannerInspector)();
-    }).catch(err => {
+      const postInspectorFn = (typeof window !== 'undefined' && plWin().renderPlannerInspector) || renderPlannerInspector;
+      if (typeof postInspectorFn === 'function') postInspectorFn();
+    }).catch((err: unknown) => {
       console.error('Failed to persist note on demand:', err);
-      toast('Failed to create note: ' + err.message, true);
+      toast('Failed to create note: ' + (err instanceof Error ? err.message : String(err)), true);
     });
     void persistPromise;
 
-    if (typeof (window.openNoteOverlay || openNoteOverlay) === 'function') {
-      (window.openNoteOverlay || openNoteOverlay)(notePath, null, null, false, null, { collapseMetadata: true, fromBloc: true, sourceEvent: event });
+    const openNoteFn = (typeof window !== 'undefined' && plWin().openNoteOverlay) || openNoteOverlay;
+    if (typeof openNoteFn === 'function') {
+      openNoteFn(notePath, null, null, false, null, { collapseMetadata: true, fromBloc: true, sourceEvent: event });
     }
-  } catch (err) {
+  } catch (err: unknown) {
     console.error('Failed to create note on demand:', err);
-    toast('Failed to create note: ' + err.message, true);
+    toast('Failed to create note: ' + (err instanceof Error ? err.message : String(err)), true);
   }
 }
 
 // Clean up drag-drop highlights on dragend or drop
 document.addEventListener('dragend', () => {
   _plannerBridge?.setDropPreview?.(null);
-  window._draggedEventState = null;
+  plWin()._draggedEventState = null;
 });
 
 document.addEventListener('drop', () => {
   _plannerBridge?.setDropPreview?.(null);
-  window._draggedEventState = null;
+  plWin()._draggedEventState = null;
 });
 
 // ── Series detection and past history extraction helper functions ──
-async function getPreviousSessionInfo(currentEvent) {
+async function getPreviousSessionInfo(currentEvent: PlannerEventItem | null | undefined): Promise<{ lastEvent: PlannerEventItem; prevNote: PlannerNoteItem | null } | null> {
   if (!currentEvent || !currentEvent.recurrenceId) return null;
 
   // Sort all events in the same series chronologically
   const sameSeries = (typeof plannerEvents !== 'undefined' ? plannerEvents : []).filter(e => e.recurrenceId === currentEvent.recurrenceId && e.id !== currentEvent.id);
 
-  const getEventDateTime = (e) => {
+  const getEventDateTime = (e: PlannerEventItem): string => {
     const d = e.date || '1970-01-01';
     const t = e.startTime || '00:00';
     return `${d}T${t}`;
@@ -6352,7 +6986,7 @@ async function getPreviousSessionInfo(currentEvent) {
   const lastEvent = pastEvents[0];
 
   // Find the most recent past event that has a note
-  let prevNote = null;
+  let prevNote: PlannerNoteItem | null = null;
   for (const pe of pastEvents) {
     const noteIds = (typeof getPlannerEventLinkedNoteIds === 'function')
       ? getPlannerEventLinkedNoteIds(pe)
@@ -6375,8 +7009,8 @@ async function getPreviousSessionInfo(currentEvent) {
   };
 }
 
-function extractTodosFromMarkdown(md) {
-  const todos = [];
+function extractTodosFromMarkdown(md: string): Array<{ text: string; priority: string; id?: string; status?: string; type: 'token' | 'markdown' }> {
+  const todos: Array<{ text: string; priority: string; id?: string; status?: string; type: 'token' | 'markdown' }> = [];
   const lines = String(md || '').split('\n');
   for (let line of lines) {
     line = line.trim();
@@ -6402,7 +7036,7 @@ function extractTodosFromMarkdown(md) {
   return todos;
 }
 
-async function generateEventNoteMarkdown(event, type, options = {}) {
+async function generateEventNoteMarkdown(event: PlannerEventItem | null | undefined, type?: string | null, options: { lang?: string; context?: string; ignoreModal?: boolean } = {}): Promise<string> {
   type = type || event?.type || '';
   const lang = options?.lang || (typeof getWorkingLanguage === 'function' ? getWorkingLanguage() : (typeof getNoteLanguage === 'function' ? getNoteLanguage() : 'en'));
   const strings = (typeof NOTE_TRANSLATIONS !== 'undefined' && NOTE_TRANSLATIONS[lang]) ? NOTE_TRANSLATIONS[lang] : (typeof NOTE_TRANSLATIONS !== 'undefined' ? NOTE_TRANSLATIONS.en : {
@@ -6414,7 +7048,7 @@ async function generateEventNoteMarkdown(event, type, options = {}) {
     meetingNotes: "Meeting Notes"
   });
 
-  const sections = [];
+  const sections: string[] = [];
 
   const goalTitle = type === 'sync'
     ? (strings.syncGoal || strings.goal || 'Goal')
@@ -6433,7 +7067,7 @@ async function generateEventNoteMarkdown(event, type, options = {}) {
   return sections.join('\n\n');
 }
 
-async function quickCreateCallAndOpenNote(customTitle = '') {
+async function quickCreateCallAndOpenNote(customTitle = ''): Promise<void> {
   try {
     const now = new Date();
     const dateStr = formatLocalDateValue(now);
@@ -6452,7 +7086,7 @@ async function quickCreateCallAndOpenNote(customTitle = '') {
     
     const eventId = 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
     const eventTitle = typeof customTitle === 'string' && customTitle.trim() ? customTitle.trim() : ('Call ' + startTime);
-    const newEvent = {
+    const newEvent: PlannerEventItem = {
       id: eventId,
       type: 'call',
       title: eventTitle,
@@ -6470,7 +7104,7 @@ async function quickCreateCallAndOpenNote(customTitle = '') {
     const markdown = await generateEventNoteMarkdown(newEvent, 'call', { ignoreModal: true });
     const mainHTML = mdToPreviewHTML(markdown);
     
-    const note = {
+    const note: PlannerNoteItem = {
       id: noteId,
       path: notePath,
       title: eventTitle,
@@ -6497,18 +7131,18 @@ async function quickCreateCallAndOpenNote(customTitle = '') {
     if (typeof renderFilterChips === 'function') renderFilterChips();
     
     openNoteOverlay(notePath);
-  } catch (err) {
+  } catch (err: unknown) {
     console.error('Failed to quick-create call note:', err);
-    toast('Error: ' + err.message, true);
+    toast('Error: ' + (err instanceof Error ? err.message : String(err)), true);
   }
 }
 
-window.quickCreateCallAndOpenNote = quickCreateCallAndOpenNote;
+plWin().quickCreateCallAndOpenNote = quickCreateCallAndOpenNote;
 
 let _lastProposalsToastAt = 0;
-let _plannerRenderDebounceTimer = null;
+let _plannerRenderDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
-function _debouncedRenderPlanner() {
+function _debouncedRenderPlanner(): void {
   if (_plannerRenderDebounceTimer) clearTimeout(_plannerRenderDebounceTimer);
   _plannerRenderDebounceTimer = setTimeout(() => {
     _plannerRenderDebounceTimer = null;
@@ -6518,7 +7152,7 @@ function _debouncedRenderPlanner() {
   }, 100);
 }
 
-async function checkPlannerRefresh() {
+async function checkPlannerRefresh(): Promise<void> {
   const isStorageReady = Boolean((typeof rootHandle !== 'undefined' && rootHandle) || (typeof StorageAPI !== 'undefined' && typeof StorageAPI.getStorageEngine === 'function' && StorageAPI.getStorageEngine() === 'firebase'));
   if (!isStorageReady) return;
 
@@ -6535,7 +7169,7 @@ async function checkPlannerRefresh() {
       StorageAPI._syncQueue?.has('doc:planner:events') || StorageAPI._isProcessingSyncQueue
     );
     if (isPlannerActive && !isPlannerSyncInFlight && (now - _lastPlannerSelfSavedAt >= 5000) && typeof StorageAPI !== 'undefined' && typeof StorageAPI.hasPlanner === 'function' && await StorageAPI.hasPlanner()) {
-      const data = await StorageAPI.readPlanner();
+      const data = await StorageAPI.readPlanner?.();
       const rawEvents = (data && Array.isArray(data.events)) ? data.events : [];
       const newEvents = (typeof normalizePlannerEventsStrict === 'function')
         ? normalizePlannerEventsStrict(rawEvents).events
@@ -6544,13 +7178,13 @@ async function checkPlannerRefresh() {
       const currentEvents = plannerEvents || [];
       if (data && (currentEvents.length !== newEvents.length || JSON.stringify(currentEvents) !== JSON.stringify(newEvents))) {
         console.log('Planner file change detected on disk. Reloading...');
-        await (window.loadPlanner || loadPlanner)();
+        await (plWin().loadPlanner || loadPlanner)();
         _debouncedRenderPlanner();
       }
     }
 
     if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.hasPlannerProposals === 'function' && await StorageAPI.hasPlannerProposals()) {
-      const propData = await StorageAPI.readPlannerProposals();
+      const propData = await StorageAPI.readPlannerProposals?.();
       const propJSON = JSON.stringify(propData || {});
       if (propJSON !== _lastProposalsJSON) {
         const prevPendingCount = (Array.isArray(plannerProposals) ? plannerProposals : []).filter(p => p && p.status === 'pending' && (typeof isPlannerProposalInPast !== 'function' || !isPlannerProposalInPast(p)) && !(plannerEvents || []).some(e => e && e.proposalId === p.id)).length;
@@ -6594,12 +7228,13 @@ setInterval(() => {
 }, 5000);
 
 // Global Keyboard Shortcuts for Planner
-document.addEventListener('keydown', (e) => {
+document.addEventListener('keydown', (e: KeyboardEvent) => {
   if (typeof activeTab === 'undefined' || activeTab !== 'planner') return;
   
   // Ignore if user is typing inside an input field
-  const tag = (e.target.tagName || '').toUpperCase();
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target.isContentEditable) return;
+  const target = e.target as HTMLElement | null;
+  const tag = (target?.tagName || '').toUpperCase();
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
   
   const isMeta = e.metaKey || e.ctrlKey;
 
@@ -6686,33 +7321,38 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-window.removePlannerCreatePreview = removePlannerCreatePreview;
-window.syncPlannerModalCreationPreview = syncPlannerModalCreationPreview;
-window.updateOrCreatePlannerCreationPreview = updateOrCreatePlannerCreationPreview;
-window.renderPlannerEventsForDayHTML = renderPlannerEventsForDayHTML;
-window.openPlanEventModal = openPlanEventModal;
-window.openPlanEventModalById = openPlanEventModalById;
-window._startPlannerEventResize = _startPlannerEventResize;
-window.handlePlannerEmptyMouseDown = handlePlannerEmptyMouseDown;
-window.handlePlannerDayColDragOver = handlePlannerDayColDragOver;
-window.handlePlannerDayColDrop = handlePlannerDayColDrop;
-window.handlePlannerEventDragStart = handlePlannerEventDragStart;
-window.showPlannerEmptyContextMenu = showPlannerEmptyContextMenu;
-window.showPlannerEventContextMenu = showPlannerEventContextMenu;
-window.selectPlannerEvent = selectPlannerEvent;
+plWin().removePlannerCreatePreview = removePlannerCreatePreview;
+plWin().syncPlannerModalCreationPreview = syncPlannerModalCreationPreview;
+plWin().updateOrCreatePlannerCreationPreview = updateOrCreatePlannerCreationPreview;
+plWin().renderPlannerEventsForDayHTML = renderPlannerEventsForDayHTML;
+plWin().openPlanEventModal = openPlanEventModal;
+plWin().openPlanEventModalById = openPlanEventModalById;
+plWin()._startPlannerEventResize = _startPlannerEventResize;
+plWin().handlePlannerEmptyMouseDown = handlePlannerEmptyMouseDown;
+plWin().handlePlannerDayColDragOver = handlePlannerDayColDragOver;
+plWin().handlePlannerDayColDrop = handlePlannerDayColDrop;
+plWin().handlePlannerEventDragStart = handlePlannerEventDragStart;
+plWin().showPlannerEmptyContextMenu = showPlannerEmptyContextMenu;
+plWin().showPlannerEventContextMenu = showPlannerEventContextMenu;
+plWin().selectPlannerEvent = selectPlannerEvent;
 
 // Proposals window exports
-window.renderPlanner = renderPlanner;
-window.setPlannerViewMode = setPlannerViewMode;
-window.navigatePlannerWeek = navigatePlannerWeek;
-window.togglePlannerRightSidebar = togglePlannerRightSidebar;
-window.setPlannerPaneTab = setPlannerPaneTab;
-window.getPreviousWorkingDay = getPreviousWorkingDay;
-window.getNextWorkingDay = getNextWorkingDay;
+plWin().renderPlanner = renderPlanner;
+plWin().setPlannerViewMode = setPlannerViewMode;
+plWin().navigatePlannerWeek = navigatePlannerWeek;
+plWin().togglePlannerRightSidebar = togglePlannerRightSidebar;
+plWin().setPlannerPaneTab = setPlannerPaneTab;
+plWin().getPreviousWorkingDay = getPreviousWorkingDay;
+plWin().getNextWorkingDay = getNextWorkingDay;
 
 // ═══ Upcoming Event Desktop Reminders ═══
-const PlannerReminderEngine = {
-  notifiedEventIds: new Set(),
+const PlannerReminderEngine: {
+  notifiedEventIds: Set<string>;
+  checkInterval: ReturnType<typeof setInterval> | null;
+  start: () => void;
+  checkUpcomingEvents: () => void;
+} = {
+  notifiedEventIds: new Set<string>(),
   checkInterval: null,
 
   start() {
@@ -6725,9 +7365,9 @@ const PlannerReminderEngine = {
     if (typeof plannerEvents === 'undefined' || !Array.isArray(plannerEvents)) return;
     const now = new Date();
     const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const mo = String(now.getMonth() + 1).padStart(2, '0');
     const d = String(now.getDate()).padStart(2, '0');
-    const todayStr = `${y}-${m}-${d}`;
+    const todayStr = `${y}-${mo}-${d}`;
     const currentMins = now.getHours() * 60 + now.getMinutes();
 
     plannerEvents.forEach(evt => {
@@ -6741,9 +7381,10 @@ const PlannerReminderEngine = {
 
       if (diffMins > 0 && diffMins <= 10) {
         this.notifiedEventIds.add(evt.id);
-        if (window.AppBridge?.notifications?.show) {
+        const appBridge = plWin().AppBridge;
+        if (appBridge?.notifications?.show) {
           const bodyText = `${evt.title || 'Event'} starts at ${evt.startTime} (${diffMins}m)`;
-          window.AppBridge.notifications.show(typeof t === 'function' ? (t('planner.upcomingMeetingNotification') || 'Upcoming Event') : 'Upcoming Event', {
+          appBridge.notifications.show(typeof t === 'function' ? (t('planner.upcomingMeetingNotification') || 'Upcoming Event') : 'Upcoming Event', {
             body: bodyText
           });
         }
@@ -6751,7 +7392,7 @@ const PlannerReminderEngine = {
     });
   }
 };
-window.PlannerReminderEngine = PlannerReminderEngine;
+plWin().PlannerReminderEngine = PlannerReminderEngine;
 
 export function installPlannerModule(): void {
   const g = (typeof window !== 'undefined' ? window : globalThis) as unknown as Record<string, unknown>;
